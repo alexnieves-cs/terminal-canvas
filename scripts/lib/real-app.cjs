@@ -123,17 +123,21 @@ async function attachPage(port, timeoutMs = 30000) {
  */
 function launchApp(opts) {
   const { userData, socket } = opts
+  // The app to launch: this checkout's build unless `root` names another
+  // tree's (scripts/perf-stage1.cjs runs a baseline worktree's out/ beside
+  // this one's). The Electron binary is still this checkout's.
+  const root = opts.root ? resolve(opts.root) : ROOT
   const env = { ...process.env, TC_TMUX_SOCKET: socket, TC_ALLOW_MULTI: '1', ...(opts.env || {}) }
   // This suite may itself be running as node inside Electron's binary; the
   // child must be the app, not a second node.
   delete env.ELECTRON_RUN_AS_NODE
   // --enable-precise-memory-info: without it `performance.memory` is rounded
   // into coarse buckets, and a soak's heap series is a flat line that lies.
-  const args = [ROOT, `--user-data-dir=${userData}`, '--remote-debugging-port=0', '--remote-allow-origins=*', '--enable-precise-memory-info']
+  const args = [root, `--user-data-dir=${userData}`, '--remote-debugging-port=0', '--remote-allow-origins=*', '--enable-precise-memory-info']
   // A container has no user namespace for Chromium's sandbox. Never on darwin.
   if (process.platform === 'linux') args.push('--no-sandbox')
   const startedAt = Date.now()
-  const child = spawn(electronBinary(), args, { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(electronBinary(), args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   const stamps = []
   const onData = (b) => {
