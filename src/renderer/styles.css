@@ -14061,6 +14061,7 @@ tr[data-session-row]:focus-within .sessions-world,
   display: flex;
   align-items: center;
   gap: var(--sp-3);
+  width: max-content;
   max-width: 360px;
   transform: translate(var(--sp-4), var(--sp-4));
   padding: var(--sp-3) var(--sp-4);

@@ -39,6 +39,33 @@ export function wirePath(a: Point, b: Point): string {
   return `M ${a.x} ${a.y} C ${a.x + bow} ${a.y}, ${b.x - bow} ${b.y}, ${b.x} ${b.y}`
 }
 
+/** The point at t on wirePath's curve. */
+function curveAt(a: Point, b: Point, t: number): Point {
+  const bow = Math.max(40, Math.abs(b.x - a.x) / 2)
+  const u = 1 - t
+  const c1 = { x: a.x + bow, y: a.y }
+  const c2 = { x: b.x - bow, y: b.y }
+  return {
+    x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x,
+    y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y
+  }
+}
+
+const TAG_TRIES = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]
+/**
+ * Where a wire's tag sits: the middle of its curve, or the nearest point to
+ * it that no panel covers (curves run under the panels, and so do tags), so
+ * "Claude wired …" stays readable when a wire crosses a panel.
+ */
+export function tagPoint(a: Point, b: Point, rects: readonly WorldRect[]): Point {
+  const PAD = 16
+  for (const t of TAG_TRIES) {
+    const p = curveAt(a, b, t)
+    if (!rects.some((r) => p.x > r.x - PAD && p.x < r.x + r.w + PAD && p.y > r.y - PAD && p.y < r.y + r.h + PAD)) return p
+  }
+  return curveAt(a, b, 0.5)
+}
+
 export interface WireLayerProps {
   panels: readonly Panel[]
   wires: WiresApi
@@ -193,15 +220,19 @@ export function WireLayer({ panels, wires, readOnly, toWorld }: WireLayerProps):
           )
         })}
       </svg>
-      {drawn.map(({ w, a, b }) => (w.by === undefined && selected !== w.id ? null : (
+      {drawn.map(({ w, a, b }) => {
+        if (w.by === undefined && selected !== w.id) return null
+        const at = tagPoint(a, b, panels.map((p) => p.rect))
+        return (
         <div key={`tag:${w.id}`} className={`wire-tag${selected === w.id ? ' wire-tag--selected' : ''}`} data-wire-id={w.id} data-wire-tag=""
-          style={{ left: (a.x + b.x) / 2, top: (a.y + b.y) / 2 }}>
+          style={{ left: at.x, top: at.y }}>
           <span>{w.by === undefined ? `${w.from.port} to ${w.to.port}` : `${w.by} wired ${w.from.port} to ${w.to.port}`}</span>
           {selected === w.id && !readOnly ? (
             <button type="button" className="wire-tag__remove" data-wire-remove="" onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); wires.remove(w.id); setSelected(null) }}>Remove</button>
           ) : null}
         </div>
-      )))}
+        )
+      })}
       {handles.map((h) => {
         const key = `${h.panel}.${h.port}`
         const over = drag?.over?.to.panel === h.panel && drag.over.to.port === h.port ? drag.over : null
