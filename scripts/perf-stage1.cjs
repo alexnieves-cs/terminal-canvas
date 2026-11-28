@@ -422,6 +422,10 @@ async function runOnce(ctx, tree, scenario, runIndex) {
       await R.sleep(S.kitSettleMs)
       const before = []
       for (let i = 0; i < 3; i++) { before.push(await sample(app, 'before-kits')); await R.sleep(500) }
+      // The window's own clock: its longest gap between 200 ms ticks, and when the
+      // first kit frame left the shared site, to tell a blocked window from a
+      // blocked kit process when a stall moves kits.
+      await app.js(`(() => { const g = window.__perfGap = { maxMs: 0, at: 0, movedAt: 0 }; let last = performance.now(); setInterval(() => { const n = performance.now(); if (n - last > g.maxMs) { g.maxMs = Math.round(n - last); g.at = Date.now() } last = n; if (!g.movedAt && [...document.querySelectorAll('[data-kit-node] iframe')].some((f) => f.src && !f.src.includes('//shared.kits/'))) g.movedAt = Date.now() }, 200); return true })()`)
       const added = []
       for (const name of kits) {
         const r = await app.control({ verb: 'kit', op: 'add', name })
@@ -497,6 +501,9 @@ async function runOnce(ctx, tree, scenario, runIndex) {
     run.sessionsAtEnd = sessions
     if (sessions !== terminals) throw new Error(`main lists ${sessions} sessions at the end, not ${terminals}: a terminal's process died`)
     run.wantsYouAtEnd = await app.js(`document.querySelectorAll('.panel--agent-wants-you').length`)
+    // Which process each kit frame ended in: the shared site, or its own after a stall.
+    if (scenario === 'B') run.windowClockAtEnd = await app.js(`window.__perfGap ?? null`)
+    if (scenario === 'B') run.kitSitesAtEnd = await app.js(`(() => { const c = {}; for (const f of document.querySelectorAll('[data-kit-node] iframe')) { let h = 'none'; try { h = new URL(f.src).host } catch {} c[h] = (c[h] || 0) + 1 } return c })()`)
     run.userDataMb = Math.round((dirBytes(userData) / 1048576) * 10) / 10
     const phase = (p, name) => ({
       name,

@@ -49,6 +49,16 @@ export const SUPERVISION = {
 
 export const OFF: KitRun = { state: 'off', crashes: [], refused: 0 }
 
+/**
+ * The host's ping clock came back late: the page that sends the pings was
+ * itself blocked, so no ping went out for a while and no kit can be blamed for
+ * the silence. The host then gives every kit a full ping window from now, the
+ * way a start on its site does: a kit is judged only on pings it was sent.
+ */
+export function clockResumed(lastTickAt: number | undefined, now: number): boolean {
+  return lastTickAt !== undefined && now - lastTickAt >= SUPERVISION.pingMs * 2
+}
+
 export type KitEvent =
   | { e: 'enable' }
   | { e: 'disable' }

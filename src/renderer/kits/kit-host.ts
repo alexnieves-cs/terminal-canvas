@@ -27,7 +27,7 @@
  * Inputs and outputs go through kit-bus.ts, the seam wires will use.
  */
 import { KIT_SANDBOX, kitFrameUrl, sandboxIsTight } from '@shared/studio/kit-sandbox'
-import { OFF, SUPERVISION, stepKit, type KitEvent } from '@shared/studio/kit-supervisor'
+import { OFF, SUPERVISION, clockResumed, stepKit, type KitEvent } from '@shared/studio/kit-supervisor'
 import { gpuDrawing, type GpuCandidate } from '@shared/studio/kit-gpu'
 import { checkValue } from '@shared/studio/port-types'
 import type { KitManifest } from '@shared/studio/kit-manifest'
@@ -55,6 +55,14 @@ function sharedAt(h: KitHost): number | undefined {
   const site = siteOf(h)
   if ([...starting].some((o) => o !== h && siteOf(o) === site)) return Date.now()
   return startEnded.get(site)
+}
+/** The clock's last tick, and when it last came back late (the window was blocked and sent no pings). */
+let clockAt: number | undefined
+let clockResumedAt = 0
+/** Missed pings count from the latest of these: a start on the kit's site, or the clock coming back late. */
+function graceFrom(h: KitHost): number | undefined {
+  const s = sharedAt(h)
+  return clockResumedAt === 0 ? s : Math.max(s ?? 0, clockResumedAt)
 }
 function leaveStart(h: KitHost): void {
   if (starting.has(h)) startEnded.set(siteOf(h), Date.now())
@@ -100,7 +108,7 @@ function judgeSharedStall(): void {
   const stale = [...hosts.values()].filter((h) => {
     if (siteOf(h) !== KIT_SHARED_HOST || startQueue.includes(h)) return false
     const run = runs[h.panel]
-    return run?.state === 'running' && run.lastPong !== undefined && now - Math.max(run.lastPong, sharedAt(h) ?? 0) >= limit
+    return run?.state === 'running' && run.lastPong !== undefined && now - Math.max(run.lastPong, graceFrom(h) ?? 0) >= limit
   })
   if (stale.length === 0) return
   const names = new Set(stale.map((h) => h.kit.name))
@@ -210,7 +218,7 @@ export class KitHost {
   tick(): void {
     if (startQueue.includes(this)) return
     this.port?.postMessage({ t: 'ping', n: ++this.n })
-    this.step({ e: 'tick', sharedAt: sharedAt(this) })
+    this.step({ e: 'tick', sharedAt: graceFrom(this) })
   }
 
   /** True when this changed the panel's pause. */
@@ -353,6 +361,9 @@ let clock: number | null = null
 export function wireKitHosts(): void {
   if (clock !== null) return
   clock = window.setInterval(() => {
+    const now = Date.now()
+    if (clockResumed(clockAt, now)) clockResumedAt = now
+    clockAt = now
     recomputeGpu()
     judgeSharedStall()
     for (const h of hosts.values()) h.tick()

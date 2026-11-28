@@ -11,7 +11,8 @@
               an on and passing kit, never through .., an absolute path, an
               encoded path or a link; the same on the shared kit site
      move     the supervisor's move: a stall in the shared process restarts
-              a kit with no crash counted
+              a kit with no crash counted, and a kit is judged only on pings
+              the window actually sent
      csp      the renderer's CSP is the old one plus frame-src tc-kit:
      kind     a kit panel is not a terminal; it saves and loads, and one
               whose kit is gone is kept
@@ -204,6 +205,26 @@ async function main() {
         fromStopped.action === null && fromStopped.run.state === 'stopped' && fromOff.action === null &&
         crash.action === 'unmount' && crash.run.state === 'backoff' && crash.run.crashes.length === 2,
       JSON.stringify({ moved, fromStarting: fromStarting.run.state, fromStopped: fromStopped.run.state, crash: crash.run }))
+  }
+
+  /* ── move: only pings that were sent ──────────────────────────────── */
+  {
+    // Found by the 30-panel run: the window froze for 3.8 s, sent no pings,
+    // and two seconds after it woke every kit looked silent and moved.
+    const t0 = 1_000_000
+    const P = K.SUPERVISION.pingMs
+    const late = [K.clockResumed(undefined, t0), K.clockResumed(t0, t0 + P), K.clockResumed(t0, t0 + 2 * P - 1), K.clockResumed(t0, t0 + 2 * P), K.clockResumed(t0, t0 + 4 * P)]
+    const running = { state: 'running', crashes: [], lastPong: t0 - 4 * P, refused: 0 }
+    const spared = K.stepKit(running, { e: 'tick', sharedAt: t0 - P }, t0)
+    const judged = K.stepKit(running, { e: 'tick', sharedAt: t0 - 3 * P }, t0)
+    const host = code('src/renderer/kits/kit-host.ts')
+    const clock = host.slice(host.indexOf('clock = window.setInterval('), host.indexOf('judgeSharedStall()', host.indexOf('clock = window.setInterval(')))
+    const wired = /if \(clockResumed\(clockAt, now\)\) clockResumedAt = now/.test(clock) && /clockAt = now/.test(clock) &&
+      /now - Math\.max\(run\.lastPong, graceFrom\(h\) \?\? 0\) >= limit/.test(host) && /e: 'tick', sharedAt: graceFrom\(this\)/.test(host) &&
+      /return clockResumedAt === 0 \? s : Math\.max\(s \?\? 0, clockResumedAt\)/.test(host)
+    ok('appkit.move.2 a kit is judged only on pings it was sent: when the window\'s clock comes back 2 pings late, every kit gets a full window from then, for the shared stall and the crash alike',
+      JSON.stringify(late) === '[false,false,false,true,true]' && spared.action === null && spared.run.state === 'running' && judged.action === 'unmount' && wired,
+      JSON.stringify({ late, spared: spared.run.state, judged: judged.run.state, wired }))
   }
 
   /* ── csp ────────────────────────────────────────────────────────────── */
