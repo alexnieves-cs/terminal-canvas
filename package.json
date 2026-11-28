@@ -83,6 +83,7 @@
     "verify:app-kits": "node scripts/verify-app-kits.cjs",
     "verify:app-kits:electron": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-app-kits-electron.cjs",
     "verify:app-command": "node scripts/verify-app-command.cjs",
+    "verify:app-wires": "node scripts/verify-app-wires.cjs",
     "verify:machine-cost": "node scripts/verify-machine-cost.cjs",
     "verify:tmux": "node scripts/verify-tmux.cjs",
     "verify:agent-state": "node scripts/verify-agent-state.cjs",
