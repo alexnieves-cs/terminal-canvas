@@ -2,7 +2,7 @@
 
 A kit is a folder that adds one kind of panel to the canvas. Its panel draws in a sandboxed frame, takes values from wires on its inputs, sends values on its outputs, and can add `tc` commands. It can't reach the network, other panels, your files or the person's agents.
 
-Stage 1 (M702) runs kits in the Studio web demo. The app will load the same folder from `kits/<name>/`. This page is everything a kit author needs; the template in `docs/kits/template/` is a working kit to start from.
+Kits run in the Studio web demo and in the app, from the same built folder. This page is everything a kit author needs; the template in `docs/kits/template/` is a working kit to start from.
 
 ## Make one
 
@@ -12,6 +12,7 @@ Stage 1 (M702) runs kits in the Studio web demo. The app will load the same fold
 4. Try it: `npm run kit:try -- <name>`. It builds, opens a window, feeds the panel and prints pass or fail for each step (see [Checks](#checks)). `npm run build:studio` builds without a window.
 5. Run `npm run verify:kits`.
 6. To use it yourself: `npm run serve:studio`, open http://127.0.0.1:5190/, press **Kits** in the top bar, pick your kit, read the review and press **Turn on**, then **Add panel**. If port 5190 is taken, pass another: `npm run serve:studio -- --port 5191`.
+7. To use it in the app: `npm run build:studio`, then start the app from this checkout (`npm run dev`, or a build). The app finds built kits in `out/web/studio/kits/`, and also in a `kits/<name>/` folder inside its user data folder, where you can copy a built kit folder. Open the palette, choose **Kits…**, read the review, press **Turn on**, then **Add panel**.
 
 ## The folder
 
@@ -131,7 +132,7 @@ At most 6 `gpu-heavy` panels draw at once (the terminals keep their own 8 WebGL 
 ## Asks
 
 - `gpu-heavy`: say so if the panel keeps a WebGL context or draws every frame. It is the first to pause when the canvas is busy.
-- `camera`, `microphone`: the person grants each one in the review, once. Then `navigator.mediaDevices.getUserMedia` works while the panel is open. Without the grant it rejects; handle that and say so with `tc.status`.
+- `camera`, `microphone`: in the web demo the person grants each one in the review, once. Then `navigator.mediaDevices.getUserMedia` works while the panel is open. The app does not grant either yet, so there it always rejects. Without the grant it rejects; handle that and say so with `tc.status`.
 
 Nothing else can be asked for.
 
