@@ -7,8 +7,11 @@
      scheme   tc-kit:// is registered at module scope, before ready, with no
               privilege that loosens CSP
      serve    what the handler serves, from fixture kit folders: the entry
-              page with the kit CSP header, only from an on and passing kit,
-              never through .., an absolute path, an encoded path or a link
+              page with the kit CSP header narrowed to its folder, only from
+              an on and passing kit, never through .., an absolute path, an
+              encoded path or a link; the same on the shared kit site
+     move     the supervisor's move: a stall in the shared process restarts
+              a kit with no crash counted
      csp      the renderer's CSP is the old one plus frame-src tc-kit:
      kind     a kit panel is not a terminal; it saves and loads, and one
               whose kit is gone is kept
@@ -98,8 +101,10 @@ async function main() {
     const page = r('tc-kit://good/panel.html?i=good')
     const js = r('tc-kit://good/panel.js')
     const png = r('tc-kit://good/a.png')
-    ok('appkit.serve.1 a kit\'s page is served with the kit CSP as a header, nosniff and no-store; images carry ACAO, scripts do not',
-      entry.kind === 'file' && entry.headers['Content-Security-Policy'] === K.kitCsp() && entry.headers['Content-Type'].startsWith('text/html') &&
+    const soloCsp = K.kitCsp().replace(/'self'/g, 'tc-kit://good')
+    ok('appkit.serve.1 a kit\'s page is served with the kit CSP as a header (every \'self\' narrowed to the kit\'s own site), nosniff and no-store; images carry ACAO, scripts do not',
+      K.kitCspHeader('good', true) === soloCsp && !soloCsp.includes("'self'") &&
+        entry.kind === 'file' && entry.headers['Content-Security-Policy'] === soloCsp && entry.headers['Content-Type'].startsWith('text/html') &&
         entry.headers['X-Content-Type-Options'] === 'nosniff' && entry.headers['Cache-Control'] === 'no-store' &&
         page.kind === 'file' && page.path === entry.path &&
         js.kind === 'file' && js.headers['Content-Security-Policy'] === undefined && js.headers['Access-Control-Allow-Origin'] === undefined &&
@@ -143,6 +148,62 @@ async function main() {
     ok('appkit.serve.4 the switch is the gate: turned on (the review sheet\'s write) it is served, turned off it is a 404 again',
       turnedOn.ok === true && nowServed.kind === 'file' && turnedOff.ok === true && gone.kind === 'missing',
       JSON.stringify({ turnedOn: turnedOn.ok, nowServed: nowServed.kind, turnedOff: turnedOff.ok, gone: gone.kind }))
+
+    // The shared kit site: every kit by default, one process for all of them.
+    const S = 'tc-kit://shared.kits'
+    const sharedCsp = K.kitCsp().replace(/'self'/g, `${S}/good/`)
+    const sPage = r(`${S}/good/panel.html?i=good`)
+    const sEntry = r(`${S}/good/`)
+    const sJs = r(`${S}/good/panel.js`)
+    const sPng = r(`${S}/good/a.png`)
+    ok('appkit.serve.5 on the shared kit site a kit\'s page is served from its own folder with the CSP header narrowed to that folder; the same files as its own site',
+      K.KIT_SHARED_HOST === 'shared.kits' && K.kitFrameUrl({ name: 'good', panel: { entry: 'panel.html' } }, { app: true }, 'p1') === `${S}/good/panel.html?i=p1` &&
+        K.kitFrameUrl({ name: 'good', panel: { entry: 'panel.html' } }, { app: true, solo: true }, 'p1') === 'tc-kit://good/panel.html?i=p1' &&
+        K.kitCspHeader('good', false) === sharedCsp && !sharedCsp.includes("'self'") &&
+        sPage.kind === 'file' && sPage.path === page.path && sPage.headers['Content-Security-Policy'] === sharedCsp &&
+        sEntry.kind === 'file' && sEntry.path === entry.path &&
+        sJs.kind === 'file' && sJs.path === js.path && sJs.headers['Content-Security-Policy'] === undefined &&
+        sPng.kind === 'file' && sPng.headers['Access-Control-Allow-Origin'] === '*',
+      JSON.stringify({ sPage: sPage.kind === 'file' ? sPage.headers : sPage, sEntry: sEntry.kind, sJs: sJs.kind, sPng: sPng.kind }))
+    const sRefused = {
+      noName: r(`${S}/`),
+      bareFile: r(`${S}/panel.html`),
+      noSlash: r(`${S}/good`),
+      crossKit: r(`${S}/good/../offkit/panel.html`),
+      crossKitDeep: r(`${S}/good/x/../../badcsp/panel.html`),
+      encoded: r(`${S}/good/%2e%2e/offkit/panel.js`),
+      backslash: r(`${S}/good/..\\offkit\\panel.js`),
+      absolute: r(`${S}//etc/passwd`),
+      link: r(`${S}/good/link.js`),
+      dirLink: r(`${S}/good/sub/secret.js`),
+      off: r(`${S}/offkit/panel.html`),
+      failing: r(`${S}/badcsp/panel.html`),
+      unknown: r(`${S}/nosuch/panel.html`),
+      upperName: r(`${S}/Good/panel.js`),
+      port: r('tc-kit://shared.kits:99/good/panel.js'),
+      user: r('tc-kit://me@shared.kits/good/panel.js'),
+      post: r(`${S}/good/panel.js`, 'POST')
+    }
+    const sLeaked = Object.entries(sRefused).filter(([, v]) => v.kind !== 'missing').map(([k]) => k)
+    ok('appkit.serve.6 the shared site\'s path guard refuses a path with no kit, one that climbs into another kit, encoded, backslashed and absolute paths, links, an off, failing or unknown kit, ports, users and a POST',
+      sLeaked.length === 0, JSON.stringify({ sLeaked, sRefused }))
+  }
+
+  /* ── move ───────────────────────────────────────────────────────────── */
+  {
+    const t0 = 1_000_000
+    const running = { state: 'running', crashes: [t0 - 5000], lastPong: t0 - 4000, refused: 0 }
+    const moved = K.stepKit(running, { e: 'move', reason: 'stall' }, t0)
+    const fromStarting = K.stepKit({ state: 'starting', crashes: [], until: t0 + 1000, refused: 0 }, { e: 'move', reason: 'stall' }, t0)
+    const fromStopped = K.stepKit({ state: 'stopped', crashes: [1, 2, 3], refused: 0 }, { e: 'move', reason: 'stall' }, t0)
+    const fromOff = K.stepKit({ state: 'off', crashes: [], refused: 0 }, { e: 'move', reason: 'stall' }, t0)
+    const crash = K.stepKit(running, { e: 'tick' }, t0)
+    ok('appkit.move.1 a move restarts a running or starting kit with a fresh 5 s start and the same crash record (no crash counted); it leaves a stopped or off kit alone; a plain stall still crashes',
+      moved.action === 'mount' && moved.run.state === 'starting' && moved.run.until === t0 + K.SUPERVISION.startMs && moved.run.crashes.length === 1 && moved.run.reason === 'stall' &&
+        fromStarting.action === 'mount' && fromStarting.run.crashes.length === 0 &&
+        fromStopped.action === null && fromStopped.run.state === 'stopped' && fromOff.action === null &&
+        crash.action === 'unmount' && crash.run.state === 'backoff' && crash.run.crashes.length === 2,
+      JSON.stringify({ moved, fromStarting: fromStarting.run.state, fromStopped: fromStopped.run.state, crash: crash.run }))
   }
 
   /* ── csp ────────────────────────────────────────────────────────────── */
@@ -188,7 +249,7 @@ async function main() {
     ok('appkit.frame.1 the kit host makes one iframe, sandboxed with KIT_SANDBOX ("allow-scripts") only, camera and microphone denied, its src from kitFrameUrl',
       K.KIT_SANDBOX === 'allow-scripts' && iframes === 1 && sandboxSets.length === 1 && sandboxSets[0] === 'KIT_SANDBOX' &&
         /camera 'none'/.test(allow) && /microphone 'none'/.test(allow) &&
-        srcs.length === 1 && /^kitFrameUrl\(this\.kit, \{ app: true \}, this\.panel\)/.test(srcs[0]),
+        srcs.length === 1 && /^kitFrameUrl\(this\.kit, \{ app: true, solo: soloKits\.has\(this\.kit\.name\) \}, this\.panel\)/.test(srcs[0]),
       JSON.stringify({ sandboxSets, iframes, allow, srcs }))
     const { execFileSync } = require('node:child_process')
     let users = []
@@ -211,13 +272,20 @@ async function main() {
       web: [v('https://example.com/', { currentUrl: 'tc-kit://good/panel.html', kitAbove: true }), 'refuse'],
       file: [v('file:///etc/passwd', { currentUrl: 'tc-kit://good/panel.html', kitAbove: true }), 'refuse'],
       inner: [v('data:text/html,x', { depth: 2, kitAbove: true }), 'refuse'],
+      sharedFirst: [v('tc-kit://shared.kits/good/panel.html?i=good', { currentUrl: 'about:blank' }), 'allow'],
+      sharedReload: [v('tc-kit://shared.kits/good/panel.html?i=good', { currentUrl: 'tc-kit://shared.kits/good/panel.html?i=good', kitAbove: true }), 'allow'],
+      sharedToSolo: [v('tc-kit://good/panel.html?i=good', { currentUrl: 'tc-kit://shared.kits/good/panel.html?i=good', kitAbove: true }), 'allow'],
+      sharedOtherKit: [v('tc-kit://shared.kits/offkit/panel.html', { currentUrl: 'tc-kit://shared.kits/good/panel.html', kitAbove: true }), 'refuse'],
+      sharedToOtherSolo: [v('tc-kit://offkit/panel.html', { currentUrl: 'tc-kit://shared.kits/good/panel.html', kitAbove: true }), 'refuse'],
+      sharedNoKit: [v('tc-kit://shared.kits/', { currentUrl: 'about:blank' }), 'refuse'],
+      sharedNested: [v('tc-kit://shared.kits/good/panel.html', { depth: 2, kitAbove: true }), 'refuse'],
       notKits: [v('https://example.com/', { kitAbove: false }), 'pass']
     }
     const wrong = Object.entries(cases).filter(([, [got, want]]) => got !== want).map(([k, [got, want]]) => `${k}: ${got} not ${want}`)
     const win = code('src/main/bootstrap/window.ts')
     const guardAt = win.indexOf('guardKitFrames(window.webContents)')
     const attachAt = win.indexOf("'will-attach-webview'")
-    ok('appkit.nav.1 a kit frame loads only its own tc-kit page, once, one level down; it never navigates to the web, a file or another kit; the guard is on the app window before the webview hooks',
+    ok('appkit.nav.1 a kit frame loads only its own tc-kit page (on the shared site or its own), once, one level down; it never navigates to the web, a file or another kit; the guard is on the app window before the webview hooks',
       wrong.length === 0 && guardAt !== -1 && attachAt !== -1 && guardAt < attachAt,
       JSON.stringify({ wrong, guardAt, attachAt }))
   }

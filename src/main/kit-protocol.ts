@@ -1,7 +1,8 @@
 /**
  * M702. The tc-kit:// scheme: a kit panel's frame loads its files from here.
  *
- *   tc-kit://<name>/<file>
+ *   tc-kit://shared.kits/<name>/<file>   every kit by default: one process
+ *   tc-kit://<name>/<file>               a kit on its own, after a stall
  *
  * - Registered as privileged BEFORE app ready (Electron's rule): standard
  *   and secure, so the frame's `'self'` in the kit CSP means its own folder
@@ -13,7 +14,9 @@
  * - Only from a kit root, only for a kit that is ON and passes the kit
  *   rules, only plain files of a few known types, every path through
  *   isInsidePath and a no-link real-path walk. Anything else is a 404.
- * - The kit's HTML carries the kit CSP as a header too, beside its meta.
+ * - The kit's HTML carries the kit CSP as a header too, beside its meta,
+ *   with 'self' narrowed to the kit's own folder (kitCspHeader): on the
+ *   shared site that header is what keeps one kit off another's files.
  *
  * The frame guard (guardKitFrames) keeps kit frames where they belong: a
  * tc-kit:// page loads only into a frame directly under the app's own page,
@@ -22,8 +25,8 @@
 import { protocol, type WebContents, type WebFrameMain } from 'electron'
 import { readFileSync } from 'node:fs'
 import { isInsidePath } from '@shared/studio/kit-manifest'
-import { kitCsp } from '@shared/studio/kit-sandbox'
-import { KIT_SCHEME, isKitName } from '@shared/panel-kits'
+import { kitCspHeader } from '@shared/studio/kit-sandbox'
+import { KIT_SCHEME, kitOfUrl } from '@shared/panel-kits'
 import { realFileIn, type PanelKits } from './panel-kits'
 
 /** The privileges, named so a check can read them. */
@@ -66,8 +69,10 @@ export function resolveKitRequest(rawUrl: string, method: string, kits: Pick<Pan
     return { kind: 'missing', why: 'not a url' }
   }
   if (url.protocol !== `${KIT_SCHEME}:`) return { kind: 'missing', why: 'not tc-kit' }
-  const name = url.hostname
-  if (!isKitName(name)) return { kind: 'missing', why: 'not a kit name' }
+  const of = kitOfUrl(rawUrl)
+  if (of === null || of.name === '') return { kind: 'missing', why: 'not a kit name' }
+  const { name, solo } = of
+  if (!solo && !url.pathname.startsWith(`/${name}/`)) return { kind: 'missing', why: 'a shared kit path is /<name>/<file>' }
   if (url.username !== '' || url.password !== '' || url.port !== '') return { kind: 'missing', why: 'no user, password or port' }
   // Encoded bytes and backslashes in the PATH are refused outright rather
   // than decoded: %2e%2e and \ are the two ways round a segment check. (The
@@ -79,7 +84,8 @@ export function resolveKitRequest(rawUrl: string, method: string, kits: Pick<Pan
   const folder = kits.servingFolder(name)
   if (folder === null) return { kind: 'missing', why: 'kit is missing, failing or off' }
   const entry = kits.find(name)?.kit?.panel.entry ?? 'panel.html'
-  const rel = url.pathname === '/' || url.pathname === '' ? entry : url.pathname.slice(1)
+  const inFolder = solo ? url.pathname.slice(1) : url.pathname.slice(name.length + 2)
+  const rel = inFolder === '' ? entry : inFolder
   if (!isInsidePath(rel)) return { kind: 'missing', why: 'path leaves the kit folder' }
   const ext = (/\.([a-z0-9]+)$/i.exec(rel)?.[1] ?? '').toLowerCase()
   const mime = KIT_MIME[ext]
@@ -92,7 +98,7 @@ export function resolveKitRequest(rawUrl: string, method: string, kits: Pick<Pan
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer'
   }
-  if (ext === 'html') headers['Content-Security-Policy'] = kitCsp()
+  if (ext === 'html') headers['Content-Security-Policy'] = kitCspHeader(name, solo)
   if (CROSS_ORIGIN_OK.has(ext)) headers['Access-Control-Allow-Origin'] = '*'
   return { kind: 'file', path, headers }
 }
@@ -120,24 +126,16 @@ export type FrameVerdict = 'allow' | 'refuse' | 'pass'
  */
 export function kitFrameVerdict(n: { url: string; isMainFrame: boolean; depth: number; currentUrl: string; kitAbove: boolean }): FrameVerdict {
   if (n.isMainFrame) return 'pass'
-  const target = hostOf(n.url)
+  const target = kitOfUrl(n.url)
   if (target !== null) {
-    if (n.depth !== 1) return 'refuse'
+    if (n.depth !== 1 || target.name === '') return 'refuse'
     const now = n.currentUrl
     if (now === '' || now === 'about:blank') return 'allow'
-    return hostOf(now) === target ? 'allow' : 'refuse'
+    // The same kit only. A kit moving from the shared site to its own after
+    // a stall is the host re-mounting it: the same kit, a fresh page.
+    return kitOfUrl(now)?.name === target.name ? 'allow' : 'refuse'
   }
   return n.kitAbove ? 'refuse' : 'pass'
-}
-
-function hostOf(url: string): string | null {
-  if (!url.toLowerCase().startsWith(`${KIT_SCHEME}:`)) return null
-  try {
-    const u = new URL(url)
-    return isKitName(u.hostname) ? u.hostname : ''
-  } catch {
-    return ''
-  }
 }
 
 function frameFacts(frame: WebFrameMain | null | undefined): { depth: number; currentUrl: string; kitAbove: boolean } {

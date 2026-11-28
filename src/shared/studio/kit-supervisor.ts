@@ -3,13 +3,17 @@
  *
  * The host pings each kit frame once a second. A kit that throws past its
  * own handler, misses three pings in a row, or sends a value its port type
- * refuses too often is a crash. Panels of one kit share a process, so pings
- * missed while another panel of the same kit starts don't count: the start
- * has its own deadline, and the three-ping window begins again when it ends. A crashed kit restarts after 1 s, then 2 s,
- * then 4 s; the third crash inside a minute stops it, and it stays stopped
- * until the person restarts it from Kits. Restarting a kit never touches
- * another kit or the canvas, because each kit is its own frame (and, in the
- * app, its own process).
+ * refuses too often is a crash. Panels on one site share a process (in the
+ * app, every kit on the shared site), so pings missed while another panel on
+ * the same site starts don't count: the start has its own deadline, and the
+ * three-ping window begins again when it ends. A crashed kit restarts after
+ * 1 s, then 2 s, then 4 s; the third crash inside a minute stops it, and it
+ * stays stopped until the person restarts it from Kits. Restarting a kit
+ * never touches the canvas, because each kit is its own frame.
+ *
+ * `move` is the host's answer to a stall in a shared process: the kits it
+ * caught start again on their own sites, and the stall counts against none
+ * of them, because the host can't tell which one blocked the thread.
  *
  * A pure state machine over explicit times, so the verify tier can drive it
  * through a minute in a few microseconds.
@@ -54,8 +58,10 @@ export type KitEvent =
   | { e: 'error'; reason: string }
   | { e: 'refused' }
   | { e: 'accepted' }
-  /** sharedAt: the last time a panel of the same kit was starting. Panels of one kit share a process, so a start blocks them all. */
+  /** sharedAt: the last time another panel on the same site was starting. Panels on one site share a process, so a start blocks them all. */
   | { e: 'tick'; sharedAt?: number }
+  /** A stall in a shared process caught this kit: start again (on its own site), counting no crash. */
+  | { e: 'move'; reason: string }
   | { e: 'restart' }
 
 /** What the host must do after a step: mount a fresh frame, drop the frame, or nothing. */
@@ -77,6 +83,9 @@ export function stepKit(run: KitRun, ev: KitEvent, now: number): { run: KitRun; 
     case 'restart':
       if (run.state === 'off') return { run, action: null }
       return { run: { state: 'starting', crashes: run.state === 'stopped' ? [] : run.crashes, until: now + SUPERVISION.startMs, refused: 0 }, action: 'mount' }
+    case 'move':
+      if (run.state !== 'running' && run.state !== 'starting') return { run, action: null }
+      return { run: { state: 'starting', crashes: run.crashes, until: now + SUPERVISION.startMs, reason: ev.reason, refused: 0 }, action: 'mount' }
     case 'mounted':
       // The host mounts a frame when a start slot is free, so the start clock begins here, not at the request.
       if (run.state !== 'starting') return { run, action: null }
@@ -98,8 +107,8 @@ export function stepKit(run: KitRun, ev: KitEvent, now: number): { run: KitRun; 
       return crash(ev.reason)
     case 'tick':
       if (run.state === 'starting' && run.until !== undefined && now >= run.until) return crash('never said it was ready')
-      // Missed pings count from the later of the last answer and the last start of a panel of the same
-      // kit: that start blocks the shared process, and has its own 5 s deadline.
+      // Missed pings count from the later of the last answer and the last start of another panel on
+      // the same site: that start blocks the shared process, and has its own 5 s deadline.
       if (run.state === 'running' && run.lastPong !== undefined && now - Math.max(run.lastPong, ev.sharedAt ?? 0) >= SUPERVISION.pingMs * SUPERVISION.missedPings) return crash('stopped answering')
       if (run.state === 'backoff' && run.until !== undefined && now >= run.until) return { run: { ...run, state: 'starting', until: now + SUPERVISION.startMs }, action: 'mount' }
       return { run, action: null }

@@ -3,6 +3,7 @@
    installKitProtocol, registerPanelKitIpc, guardKitFrames), which the suite
    never calls. Everything it does call is node:fs and pure code. */
 module.exports = {
+  ...require('../src/shared/studio/kit-supervisor'),
   ...require('../src/shared/panel-kits'),
   ...require('../src/shared/studio/kit-sandbox'),
   ...require('../src/main/panel-kits'),

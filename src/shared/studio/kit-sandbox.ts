@@ -1,4 +1,5 @@
 import type { KitAsk, KitManifest } from './kit-manifest'
+import { kitFileUrl, kitSource } from '../panel-kits'
 
 /**
  * Stage 1 prototype (M702). How a kit's panel is framed.
@@ -13,6 +14,16 @@ import type { KitAsk, KitManifest } from './kit-manifest'
  * process (a busy loop in one froze the other for 3 s), and frames on two
  * sites did not (the other's timer gap stayed 51 ms). The host page never
  * stalled in either case.
+ *
+ * In the app, kits share one site (tc-kit://shared.kits/<name>/) and so one
+ * process: a renderer costs 85 to 95 MB, and a site per kit put 30 panels
+ * 15% over main's memory. The cost is that a kit that blocks its thread
+ * stalls the other kits in that process (never the app). The host restarts
+ * the kits a stall caught on their own sites (tc-kit://<name>/) and counts
+ * the stall against none of them, so a kit that stalls again does so alone.
+ * On the shared site a kit's page is held to its own folder by the CSP
+ * header (kitCspHeader), measured: a kit's page could not load another
+ * kit's script or image.
  *
  * Pure: the host and the verify suite both build the attributes from here,
  * so what is checked is what is mounted.
@@ -46,6 +57,16 @@ export function kitCsp(): string {
   ].join('; ')
 }
 
+/**
+ * The CSP main sends as the header on a kit's HTML in the app: kitCsp with
+ * every 'self' narrowed to the kit's own folder. On the shared site 'self'
+ * would be every kit; the page's own meta still says 'self', and the
+ * browser enforces both, so the narrower one decides.
+ */
+export function kitCspHeader(name: string, solo: boolean): string {
+  return kitCsp().replace(/'self'/g, kitSource(name, solo))
+}
+
 /** The frame's permissions policy: only what the person granted, and only for the frame itself. */
 export function kitAllow(kit: KitManifest, granted: readonly KitAsk[]): string {
   const parts: string[] = []
@@ -55,14 +76,14 @@ export function kitAllow(kit: KitManifest, granted: readonly KitAsk[]): string {
 }
 
 /**
- * Where a kit's page lives. In the app: its own scheme host, one site per
- * kit. In the web demo the page has one origin to give, so `origins` may map
- * a kit to a host (serve-studio gives each kit its own <kit>.localhost site);
- * otherwise kits share the demo's origin and say so.
+ * Where a kit's page lives. In the app: the shared kit site, or with `solo`
+ * the kit's own site. In the web demo the page has one origin to give, so
+ * `origins` may map a kit to a host (serve-studio gives each kit its own
+ * <kit>.localhost site); otherwise kits share the demo's origin and say so.
  */
-export function kitFrameUrl(kit: Pick<KitManifest, 'name' | 'panel'>, base: { app: true } | { web: string; origins?: Record<string, string> }, instance: string): string {
+export function kitFrameUrl(kit: Pick<KitManifest, 'name' | 'panel'>, base: { app: true; solo?: boolean } | { web: string; origins?: Record<string, string> }, instance: string): string {
   const q = `?i=${encodeURIComponent(instance)}`
-  if ('app' in base) return `tc-kit://${kit.name}/${kit.panel.entry}${q}`
+  if ('app' in base) return `${kitFileUrl(kit.name, kit.panel.entry, base.solo === true)}${q}`
   const origin = base.origins?.[kit.name]
   const root = origin ? `${origin.replace(/\/$/, '')}/` : base.web
   return `${root}kits/${kit.name}/${kit.panel.entry}${q}`

@@ -110,8 +110,8 @@ async function main() {
     const add = await app.control({ verb: 'kit', op: 'add', name: 'chart' })
     const running = await R.waitUntil(async () => (await app.js(`document.querySelector('[data-kit-node][data-kit-name="chart"]')?.getAttribute('data-kit-state') ?? null`)) === 'running', 15000, 150)
     const frame = await app.js(`(() => { const f = document.querySelector('[data-kit-node][data-kit-name="chart"] iframe'); return f ? { sandbox: f.getAttribute('sandbox'), allow: f.getAttribute('allow'), src: f.getAttribute('src') } : null })()`)
-    ok('appkit.e2e.3 tc kit add chart puts a Chart panel on the canvas whose frame is sandbox="allow-scripts" from tc-kit://chart/ and reaches ready; an off kit is refused',
-      add.ok === true && add.id === 'chart' && running && frame?.sandbox === 'allow-scripts' && /^tc-kit:\/\/chart\/panel\.html\?i=chart$/.test(frame?.src ?? '') &&
+    ok('appkit.e2e.3 tc kit add chart puts a Chart panel on the canvas whose frame is sandbox="allow-scripts" from the shared kit site tc-kit://shared.kits/chart/ and reaches ready; an off kit is refused',
+      add.ok === true && add.id === 'chart' && running && frame?.sandbox === 'allow-scripts' && /^tc-kit:\/\/shared\.kits\/chart\/panel\.html\?i=chart$/.test(frame?.src ?? '') &&
         /camera 'none'/.test(frame?.allow ?? '') && addOff.ok === false,
       JSON.stringify({ add, addOff, running, frame }))
 
@@ -154,6 +154,43 @@ async function main() {
     await app.js(`document.querySelector('button[aria-label="Fit all"]')?.click(), true`)
     await R.sleep(1500)
     const canvasShot = await shot(app, 'app-kits-canvas.png')
+
+    // appkit.e2e.8 — kits share one process: a kit that hangs there stalls
+    // the others with it. Every kit the stall caught restarts on its own
+    // site, and the stall counts against none of them.
+    const panelsNow = `[...document.querySelectorAll('[data-kit-node]')].map((n) => ({ id: n.getAttribute('data-kit-panel'), kit: n.getAttribute('data-kit-name'), state: n.getAttribute('data-kit-state'), src: n.querySelector('iframe')?.getAttribute('src') ?? null }))`
+    const beforeHang = await app.js(panelsNow)
+    const allShared = beforeHang.length === 3 && beforeHang.every((p) => p.state === 'running' && /^tc-kit:\/\/shared\.kits\//.test(p.src ?? ''))
+    const hang = await app.control({ verb: 'kit', op: 'verb', space: 'crash', name: 'hang', words: [] })
+    const seenHang = {}
+    const movedAll = await R.waitUntil(async () => {
+      const ps = await app.js(panelsNow)
+      for (const p of ps) (seenHang[p.id] ??= new Set()).add(p.state)
+      return ps.length === 3 && ps.every((p) => p.state === 'running' && p.src === `tc-kit://${p.kit}/panel.html?i=${p.id}`)
+    }, 25000, 100)
+    const chartsNoCrash = Object.entries(seenHang).filter(([id]) => id.startsWith('chart')).every(([, set]) => !set.has('backoff') && !set.has('stopped'))
+    const crashNoCrash = !(seenHang['crash-test'] ?? new Set()).has('backoff')
+    ok('appkit.e2e.8 kits start on one shared site; tc crash hang stalls it, and every kit the stall caught (crash-test and both Charts) restarts on its own site with no crash counted and runs again',
+      allShared && hang.ok === true && movedAll && chartsNoCrash && crashNoCrash,
+      JSON.stringify({ allShared, beforeHang, hang, movedAll, seen: Object.fromEntries(Object.entries(seenHang).map(([k, v]) => [k, [...v]])), after: await app.js(panelsNow) }))
+
+    // appkit.e2e.9 — on its own site, the same hang is crash-test's alone:
+    // it crashes and restarts, and the Charts answer all the while.
+    const hang2 = await app.control({ verb: 'kit', op: 'verb', space: 'crash', name: 'hang', words: [] })
+    await R.sleep(1500)
+    const tAns = Date.now()
+    const midHang = await app.control({ verb: 'kit', op: 'verb', space: 'chart', name: 'label', words: ['a', 'hang'] })
+    const answerMs = Date.now() - tAns
+    const seen2 = {}
+    const crashBack = await R.waitUntil(async () => {
+      const ps = await app.js(panelsNow)
+      for (const p of ps) (seen2[p.id] ??= new Set()).add(p.state)
+      return (seen2['crash-test'] ?? new Set()).has('backoff') && ps.find((p) => p.kit === 'crash-test')?.state === 'running'
+    }, 25000, 100)
+    const chartsSteady = Object.entries(seen2).filter(([id]) => id.startsWith('chart')).every(([, set]) => set.size === 1 && set.has('running'))
+    ok('appkit.e2e.9 on its own site the same hang is crash-test\'s alone: it crashes, backs off and runs again, while both Charts stay running and tc chart label answers inside 2 s mid-hang',
+      hang2.ok === true && midHang.ok === true && answerMs < 2000 && crashBack && chartsSteady,
+      JSON.stringify({ hang2, midHang, answerMs, crashBack, seen: Object.fromEntries(Object.entries(seen2).map(([k, v]) => [k, [...v]])) }))
 
     // appkit.e2e.6 — the panels survive a quit and come back; with the kit off, the panel stays and says so.
     await app.js(`window.dispatchEvent(new Event('beforeunload')), true`).catch(() => {})

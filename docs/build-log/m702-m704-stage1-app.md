@@ -27,6 +27,13 @@ Everything here is on local branches; nothing is pushed.
 - **`tc kit list | add`** and **`tc <space> <verb>`** on the socket and CLI. `tc kit on|off` is
   refused and opens that kit's review instead: turning a kit on is the person's choice.
 - A command that gets no answer is a refusal, not an ok (found by a planted fault in the live check).
+- **One process for all kits.** Kit pages load from `tc-kit://shared.kits/<name>/<file>`, so every
+  kit panel shares one renderer process instead of one each. The header CSP narrows `'self'` to the
+  kit's own folder, so one kit still can't load another's files, and a kit frame can only reload
+  itself. Starts on the shared process go one at a time. The cost: a kit that blocks its thread
+  stalls the others with it. When kits of two or more names stop answering together, each restarts
+  in its own process (`tc-kit://<name>/<file>`) with no crash counted, and stays there until the
+  app reloads, so a kit that stalls again stalls alone.
 
 ## M703: wires, typed data between panels
 
@@ -59,8 +66,8 @@ Everything here is on local branches; nothing is pushed.
 
 | Suite | Checks | Tier |
 | --- | --- | --- |
-| `verify:app-kits` | 16 | plain |
-| `verify:app-kits:electron` | 8 | Electron, the built app |
+| `verify:app-kits` | 19 | plain |
+| `verify:app-kits:electron` | 10 | Electron, the built app |
 | `verify:app-wires` | 17 | plain |
 | `app-wires:live` | 6 | hand-run, the built app |
 | `verify:app-command` | 26 | plain |

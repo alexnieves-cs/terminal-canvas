@@ -10,8 +10,14 @@
  *   it is refused, and 20 refusals in a row count as a crash;
  * - a kit that throws, hangs (3 missed pings) or never says ready in 5 s is
  *   torn down and restarted after 1, 2 then 4 s; after 3 crashes in a minute
- *   it stops and says so in its panel. Other kits never wait on it;
- * - at most SUPERVISION.maxStarting frames start at once, one per kit;
+ *   it stops and says so in its panel;
+ * - every kit starts on the shared site (one renderer process for all kits).
+ *   A stall there catches every kit in it: when kits of two or more names
+ *   stop answering together, each restarts on its own site and the stall
+ *   counts against none of them. A kit that stalls alone crashes as usual
+ *   and also restarts on its own site. Once on its own site, a kit stays
+ *   there until the app reloads, so a kit that stalls again does so alone;
+ * - at most SUPERVISION.maxStarting frames start at once, one per site;
  * - a gpu-heavy kit starts only with a slot in the GPU budget (kit-gpu.ts);
  *   without one it waits unmounted, and one that loses its slot pauses on
  *   its last frame.
@@ -25,7 +31,7 @@ import { OFF, SUPERVISION, stepKit, type KitEvent } from '@shared/studio/kit-sup
 import { gpuDrawing, type GpuCandidate } from '@shared/studio/kit-gpu'
 import { checkValue } from '@shared/studio/port-types'
 import type { KitManifest } from '@shared/studio/kit-manifest'
-import { KIT_NO_ANSWER, KIT_REPLY_MAX, KIT_VERB_TIMEOUT_MS, type KitVerbReply, type KitVerbRequest } from '@shared/panel-kits'
+import { KIT_NO_ANSWER, KIT_REPLY_MAX, KIT_SHARED_HOST, KIT_VERB_TIMEOUT_MS, type KitVerbReply, type KitVerbRequest } from '@shared/panel-kits'
 import { kitsStore } from './kit-store'
 import { publishKitOutput, setKitSink } from './kit-bus'
 
@@ -37,15 +43,21 @@ export const KIT_FRAME_ALLOW = "camera 'none'; microphone 'none'; geolocation 'n
 export const hosts = new Map<string, KitHost>()
 let pending = 0
 
+/** Kits a stall moved to their own site, by name, until the app reloads. */
+const soloKits = new Set<string>()
+/** The site, and so the process, a kit's frames load into. */
+function siteOf(h: KitHost): string { return soloKits.has(h.kit.name) ? h.kit.name : KIT_SHARED_HOST }
+
 const startQueue: KitHost[] = []
 const starting = new Set<KitHost>()
 const startEnded = new Map<string, number>()
 function sharedAt(h: KitHost): number | undefined {
-  if ([...starting].some((o) => o !== h && o.kit.name === h.kit.name)) return Date.now()
-  return startEnded.get(h.kit.name)
+  const site = siteOf(h)
+  if ([...starting].some((o) => o !== h && siteOf(o) === site)) return Date.now()
+  return startEnded.get(site)
 }
 function leaveStart(h: KitHost): void {
-  if (starting.has(h)) startEnded.set(h.kit.name, Date.now())
+  if (starting.has(h)) startEnded.set(siteOf(h), Date.now())
   const i = startQueue.indexOf(h)
   if (i >= 0) startQueue.splice(i, 1)
   starting.delete(h)
@@ -59,7 +71,7 @@ function pumpStarts(): void {
     for (let i = 0; i < startQueue.length && starting.size < SUPERVISION.maxStarting;) {
       const h = startQueue[i]!
       if (h.heavy && !drawing.includes(h.panel)) { i++; continue }
-      if ([...starting].some((o) => o.kit.name === h.kit.name)) { i++; continue }
+      if ([...starting].some((o) => siteOf(o) === siteOf(h))) { i++; continue }
       startQueue.splice(i, 1)
       starting.add(h)
       h.mount()
@@ -70,6 +82,32 @@ function pumpStarts(): void {
 
 /** Read-only, for the checks: how many frames are starting and waiting. */
 export function startSlots(): { starting: number; waiting: number } { return { starting: starting.size, waiting: startQueue.length } }
+
+/** Read-only, for the checks: the kits a stall moved to their own sites. */
+export function soloKitNames(): string[] { return [...soloKits].sort() }
+
+/**
+ * Before the pings are judged: the running panels on the shared site that
+ * have missed the ping window. Every one of them goes to its own site. When
+ * they are kits of two or more names, the shared process stalled and nobody
+ * can say which kit blocked it, so they move and no crash is counted; one
+ * kit alone is the one that stalled, and its tick crashes it as usual.
+ */
+function judgeSharedStall(): void {
+  const now = Date.now()
+  const limit = SUPERVISION.pingMs * SUPERVISION.missedPings
+  const runs = kitsStore.get().runs
+  const stale = [...hosts.values()].filter((h) => {
+    if (siteOf(h) !== KIT_SHARED_HOST || startQueue.includes(h)) return false
+    const run = runs[h.panel]
+    return run?.state === 'running' && run.lastPong !== undefined && now - Math.max(run.lastPong, sharedAt(h) ?? 0) >= limit
+  })
+  if (stale.length === 0) return
+  const names = new Set(stale.map((h) => h.kit.name))
+  for (const n of names) soloKits.add(n)
+  if (names.size < 2) return
+  for (const h of stale) h.step({ e: 'move', reason: 'restarted on its own after a stall in the shared process' })
+}
 
 export class KitHost {
   frame: HTMLIFrameElement | null = null
@@ -119,7 +157,7 @@ export class KitHost {
     f.setAttribute('title', `${this.kit.title} kit`)
     f.setAttribute('referrerpolicy', 'no-referrer')
     if (!sandboxIsTight(f.getAttribute('sandbox') ?? '')) throw new Error('kit sandbox is not tight')
-    f.src = kitFrameUrl(this.kit, { app: true }, this.panel)
+    f.src = kitFrameUrl(this.kit, { app: true, solo: soloKits.has(this.kit.name) }, this.panel)
     f.addEventListener('load', () => this.connect(f), { once: true })
     this.frame = f
     this.box.replaceChildren(f)
@@ -316,6 +354,7 @@ export function wireKitHosts(): void {
   if (clock !== null) return
   clock = window.setInterval(() => {
     recomputeGpu()
+    judgeSharedStall()
     for (const h of hosts.values()) h.tick()
   }, SUPERVISION.pingMs)
   // A kit runtime's hello: hand over the port now rather than at load. Only

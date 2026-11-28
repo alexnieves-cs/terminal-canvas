@@ -114,12 +114,13 @@ Return a short reply, up to 300 characters, or a promise of one. With no return 
 
 A kit starts off for every person. Turning it on is theirs: **Turn on** in its review, which lists what it can do, what it asks for and what it can't do. `tc kit on <name>` only opens that review. Once on, each panel of the kit gets a frame and the host supervises it:
 
-- **Start.** At most 2 frames start at once, and one panel per kit at a time, because a kit's panels share one process. A panel waiting its turn has no frame yet.
+- **Start.** At most 2 frames start at once, and one at a time per process. A panel waiting its turn has no frame yet. In the web demo a kit's panels share one process. In the app every kit shares one process, to save memory.
 - **Ready.** The panel must call `tc.ready()` within 5 s of its frame mounting, or that is a crash ("never said it was ready").
 - **Pings.** The host pings every second. Three missed pings is a crash ("stopped answering"), so never block the thread for 3 s. Split heavy setup into steps with `await` between them (for three.js, `renderer.compileAsync`).
 - **Errors.** An uncaught error, an unhandled promise rejection, or an error thrown by an input handler is a crash. Catch what you can recover from.
 - **Refusals.** 20 refused values in a row is a crash; one accepted value resets the count.
 - **Restart.** After a crash the panel restarts after 1 s, then 2 s, then 4 s. The third crash within a minute stops it, and the panel shows **Restart**. Other kits never wait on a crashed one.
+- **A stall in the app.** Because kits share one process in the app, a kit that blocks its thread stalls the others with it, never the app. When kits of two or more names stop answering together, each restarts in its own process and none of them counts a crash. From then until the app reloads, those kits keep their own processes, so a kit that stalls again stalls alone and crashes as usual.
 
 A restart is a fresh page: keep nothing you can't rebuild from the next values.
 
