@@ -175,10 +175,12 @@ export class KitHost {
     this.step({ e: 'tick', sharedAt: sharedAt(this) })
   }
 
-  pause(on: boolean): void {
-    if (on === this.paused) return
+  /** True when this changed the panel's pause. */
+  pause(on: boolean): boolean {
+    if (on === this.paused) return false
     this.paused = on
     this.port?.postMessage({ t: 'pause', on })
+    return true
   }
 
   isPaused(): boolean { return this.paused }
@@ -255,9 +257,57 @@ export async function runKitVerb(req: KitVerbRequest): Promise<KitVerbReply> {
   return answer.ok ? { kind: 'ok', panel: h.panel, reply: answer.reply } : { kind: 'refused', reason: answer.reason }
 }
 
+/**
+ * M703. The wire running set, handed in by the wire layer: given which
+ * panels are dormant on their own, which panels run (a dormant panel still
+ * runs while a running panel downstream needs it). Null until wires exist.
+ */
+export type WireRunning = (dormant: (panel: string) => boolean) => ReadonlySet<string>
+let wireRunning: WireRunning | null = null
+const pauseListeners = new Set<() => void>()
+
+/** Hard pauses no wire lifts: the window is hidden, or the GPU budget has no slot for it. */
+function hardPaused(h: KitHost, s: ReturnType<typeof kitsStore.get>): boolean {
+  return document.hidden || s.gpu.paused.includes(h.panel)
+}
+
+/** A kit panel is dormant on its own when it is hard-paused or off screen. No host (off, missing) is dormant. */
+export function kitDormant(panel: string): boolean {
+  const h = hosts.get(panel)
+  return h === undefined || hardPaused(h, kitsStore.get()) || !h.visible
+}
+
 function pauseAll(): void {
   const s = kitsStore.get()
-  for (const h of hosts.values()) h.pause(document.hidden || !h.visible || s.gpu.paused.includes(h.panel))
+  // M703. Off screen pauses a kit unless a running panel downstream needs
+  // what it sends; with no wire layer it is the M702 rule unchanged.
+  const running = wireRunning === null ? null : wireRunning(kitDormant)
+  let changed = false
+  for (const h of hosts.values()) {
+    if (h.pause(hardPaused(h, s) || (running === null ? !h.visible : !running.has(h.panel)))) changed = true
+  }
+  if (changed) for (const l of [...pauseListeners]) l()
+}
+
+/** M703. The wire layer's door: set the running-set reader (null removes it) and re-judge every pause. */
+export function setWireRunning(fn: WireRunning | null): void {
+  wireRunning = fn
+  pauseAll()
+}
+
+/** M703. Re-judge every pause now (the wires changed). */
+export function refreshKitPause(): void { pauseAll() }
+
+/** M703. Called after any kit panel's pause changed, so a state source can resend to a panel that woke. */
+export function onKitPauseChange(l: () => void): () => void {
+  pauseListeners.add(l)
+  return () => { pauseListeners.delete(l) }
+}
+
+/** M703. Whether a kit panel takes values now: running and not paused. */
+export function kitTakes(panel: string): boolean {
+  const h = hosts.get(panel)
+  return h !== undefined && !h.isPaused() && kitsStore.get().runs[panel]?.state === 'running'
 }
 
 let clock: number | null = null

@@ -13971,3 +13971,116 @@ tr[data-session-row]:focus-within .sessions-world,
 @media (prefers-reduced-motion: reduce) { .command-card { transition: none; } }
 @media (max-width: 1100px) { .command-host__lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* ── /st:command ── */
+/* ── st:wires ── */
+/* M703. Wires between panels. A handle per port at its panel's edge (inputs
+   left, outputs right), a curve per wire under the panels, and the refusal's
+   words where a wire was dropped. Every value is a token; nothing spells a
+   colour. The pulse on a wire that just carried a value is a colour change
+   only, so reduced motion keeps it and loses the dash march. */
+.wire-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  z-index: 0;
+  pointer-events: none;
+}
+.wire-layer--ghost { z-index: 2147483000; }
+.wire__line { fill: none; stroke: var(--fg-3); stroke-width: 2; transition: stroke var(--dur-1) var(--ease); }
+.wire__hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.wire--live .wire__line { stroke: var(--iris); stroke-width: 3; }
+.wire--selected .wire__line { stroke: var(--fg); stroke-width: 3; }
+.wire--pending .wire__line { stroke: var(--amber); stroke-dasharray: 2 6; }
+.wire__ghost { fill: none; stroke: var(--fg-2); stroke-width: 2; stroke-dasharray: 6 5; }
+.wire__ghost--yes { stroke: var(--green); }
+.wire__ghost--no { stroke: var(--red); }
+.wire-port {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--sp-6);
+  transform: translate(-50%, -50%);
+  font-family: var(--font-ui);
+  font-size: var(--t-xs);
+  color: var(--fg-2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wire-port--in { flex-direction: row-reverse; transform: translate(calc(-100% + var(--sp-2)), -50%); }
+.wire-port--out { transform: translate(calc(0px - var(--sp-2)), -50%); }
+.wire-port__dot {
+  width: var(--sp-4);
+  height: var(--sp-4);
+  border-radius: 50%;
+  border: 2px solid var(--fg-3);
+  background: var(--s-1);
+  pointer-events: auto;
+  cursor: crosshair;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.wire-port--in .wire-port__dot { cursor: default; }
+.wire-port__name { padding: 0 var(--sp-2); border-radius: var(--r-sm); background: var(--s-1); }
+.wire-port:hover .wire-port__dot, .wire-port--source .wire-port__dot { border-color: var(--fg); }
+.wire-port--wired .wire-port__dot { background: var(--fg-3); }
+.wire-port--yes .wire-port__dot { border-color: var(--green); background: var(--green); }
+.wire-port--yes .wire-port__name { color: var(--fg); }
+.wire-port--no .wire-port__dot { border-color: var(--red); }
+.wire-port--no .wire-port__name { color: var(--red); }
+.canvas--ports-hidden .wire-port { display: none; }
+.wire-tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  transform: translate(-50%, -50%);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--s-2);
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+  z-index: 0;
+}
+.wire-tag--selected { border-color: var(--line-strong); color: var(--fg); z-index: 2147482000; }
+.wire-tag__remove, .wire-refusal__replace {
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--s-3);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.wire-refusal {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  max-width: 360px;
+  transform: translate(var(--sp-4), var(--sp-4));
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--red);
+  border-radius: var(--r-md);
+  background: var(--s-2);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+  line-height: 1.35;
+  z-index: 2147483001;
+}
+.wire-refusal--hover { pointer-events: none; }
+.agents-node__body { overflow: auto; padding: var(--sp-3) var(--sp-4); font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); }
+.agents-node__empty { margin: 0; color: var(--fg-2); }
+.agents-node__table { width: 100%; border-collapse: collapse; }
+.agents-node__table th { text-align: left; font-weight: 600; font-size: var(--t-xs); color: var(--fg-2); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line); }
+.agents-node__table td { padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.agents-node__table tr[data-agents-state="wants-you"] td:nth-child(4) { color: var(--amber); }
+@media (prefers-reduced-motion: reduce) {
+  .wire__line, .wire-port__dot { transition: none; }
+}
+/* ── /st:wires ── */

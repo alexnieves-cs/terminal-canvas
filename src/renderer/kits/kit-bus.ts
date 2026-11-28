@@ -29,7 +29,9 @@ export function deliverToKit(panel: string, port: string, v: unknown, transfer?:
   if (s === undefined) return 'not running'
   const type = s.kit.inputs[port]
   if (type === undefined) return 'no such input'
-  if (!checkValue(type, v)) return 'refused'
+  // M703. canFeed's one widening: a number feeds a series input, which keeps
+  // the numbers as they arrive. Nothing else is let through.
+  if (!checkValue(type, v) && !(type === 'series' && checkValue('number', v))) return 'refused'
   return s.sink(port, v, transfer) ? 'sent' : 'not running'
 }
 
