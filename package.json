@@ -156,7 +156,8 @@
     "verify:reliability": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-reliability.cjs",
     "soak": "node scripts/soak.cjs",
     "app-command:live": "unset ELECTRON_RUN_AS_NODE && node scripts/app-command-live.cjs",
-    "app-wires:live": "unset ELECTRON_RUN_AS_NODE && node scripts/app-wires-live.cjs"
+    "app-wires:live": "unset ELECTRON_RUN_AS_NODE && node scripts/app-wires-live.cjs",
+    "perf:stage1": "unset ELECTRON_RUN_AS_NODE && node scripts/perf-stage1.cjs"
   },
   "dependencies": {
     "@hocuspocus/provider": "^4.7.0",
