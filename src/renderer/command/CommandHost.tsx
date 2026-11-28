@@ -9,6 +9,7 @@ import { getAgentAsk, getAgentSince, getAgentState, onAgentAsk, onAgentTransitio
 import { getLiveSession } from '@renderer/session/live-session-store'
 import { incomingHandoffs } from '@renderer/canvas/handoff-rules'
 import { isChatPanel, isTerminalPanel, type Panel } from '@renderer/panels/panels'
+import { TONE_NEEDS_YOU, TONE_WORKING, type Tone } from '@renderer/panels/panel-state'
 import { panelName } from '@renderer/palette/panel-name'
 import { reviewGroups } from '@renderer/review/ReviewHost'
 import type { TaskGroup } from '@renderer/shell/task-queue'
@@ -86,9 +87,10 @@ function markOf(card: CommandCard): 'claude' | 'codex' | 'shell' | 'other' {
   return 'other'
 }
 
-const LANE_TONE: Record<Lane, string> = { needs: 'needs-you', review: 'done', working: 'working', queued: 'idle' }
+/** Each lane's edge, in panel-state's own tones (the [data-tone] rules colour them). */
+const LANE_TONE: Record<Lane, Tone> = { needs: TONE_NEEDS_YOU, review: 'done', working: TONE_WORKING, queued: 'idle' }
 
-function toneOf(card: CommandCard, lane: Lane): string {
+function toneOf(card: CommandCard, lane: Lane): Tone {
   if (lane === 'review' && card.review?.checks === 'red') return 'exited'
   return LANE_TONE[lane]
 }
@@ -296,6 +298,7 @@ function Card({ card, lane, focus, now, onPick, onChoose }: { card: CommandCard;
           {w.buttons.map((choice, i) => (
             <button key={choice} type="button"
               className={`strip__pill${i === primary ? ' strip__pill--primary' : ''}`}
+              aria-label={choice}
               data-command-choice={choice}
               onClick={(event) => { event.stopPropagation(); onChoose(choice) }}
             >{choice}{i === primary && <kbd className="command-card__kbd">{COMMAND_KEYS[0].key}</kbd>}</button>
@@ -325,10 +328,10 @@ function Peek({ card, now, onChoose, onOpen }: { card: CommandCard | null; now: 
       {card.ask !== undefined && card.ask.choices.length === 1 && card.actions[card.ask.choices[0]]?.kind === 'open' && <p className="command-peek__note">{COMMAND_WORDS.answerInTerminal}</p>}
       <div className="command-card__choices">
         {w.buttons.map((choice, i) => (
-          <button key={choice} type="button" className={`strip__pill${i === primary ? ' strip__pill--primary' : ''}`} data-command-choice={choice} onClick={() => onChoose(card, choice)}>{choice}</button>
+          <button key={choice} type="button" className={`strip__pill${i === primary ? ' strip__pill--primary' : ''}`} aria-label={choice} data-command-choice={choice} onClick={() => onChoose(card, choice)}>{choice}</button>
         ))}
         {card.open !== undefined && w.buttons.length === 0 && (
-          <button type="button" className="strip__pill" data-command-open onClick={() => onOpen(card)}>{openWord}</button>
+          <button type="button" className="strip__pill" aria-label={openWord} data-command-open onClick={() => onOpen(card)}>{openWord}</button>
         )}
       </div>
     </aside>
