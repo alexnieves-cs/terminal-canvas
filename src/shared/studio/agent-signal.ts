@@ -52,6 +52,9 @@ function decodeKitty(meta: string, payload: string): string {
 }
 
 /** One complete OSC body to a signal, or null when it says nothing about state. */
+/** Between an OSC 99 notification's title chunks and its body chunks, while they arrive. */
+const KITTY_SPLIT = '\u001f'
+
 export function oscSignal(body: string, pos: Pos): { signal: Signal | null; kitty: string } {
   const semi = body.indexOf(';')
   const code = semi === -1 ? body : body.slice(0, semi)
@@ -86,9 +89,15 @@ export function oscSignal(body: string, pos: Pos): { signal: Signal | null; kitt
     const piece = decodeKitty(meta, payload)
     const more = /(^|:)d=0(:|$)/.test(meta)
     const isBody = /(^|:)p=body(:|$)/.test(meta)
-    const acc = isBody ? `${pos.kitty}${pos.kitty ? ' ' : ''}${piece}` : (pos.kitty ? `${piece} ${pos.kitty}` : piece)
+    // The title's chunks and the body's are kept apart (a unit separator
+    // between them) so each joins in the order it arrived and the title
+    // still reads first (M704: two title chunks used to come out reversed).
+    const [title = '', body = ''] = pos.kitty.split(KITTY_SPLIT)
+    const nextTitle = isBody ? title : (title ? `${title} ${piece}` : piece)
+    const nextBody = isBody ? (body ? `${body} ${piece}` : piece) : body
+    const acc = nextBody === '' ? nextTitle : `${nextTitle}${KITTY_SPLIT}${nextBody}`
     if (more) return { signal: null, kitty: acc.slice(0, MAX_BODY) }
-    const ask = cleanText(acc)
+    const ask = cleanText([nextTitle, nextBody].filter(Boolean).join(' '))
     return { signal: ask ? { source: 'osc99', state: 'wants-you', ask } : null, kitty: '' }
   }
   if (code === '133') {
