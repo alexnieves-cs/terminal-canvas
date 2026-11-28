@@ -4,8 +4,9 @@
    scratch --user-data-dir, a scratch tmux socket, TC_ALLOW_MULTI) and drives
    it from outside: the control socket for `tc kit`, DevTools for the DOM.
 
-   Needs `npm run build` and `npm run build:studio` first (the kit files come
-   from out/web/studio/kits). Declared like verify:reliability, so the
+   Needs `npm run build` first. It runs scripts/build-studio.cjs itself (the
+   kit files come from out/web/studio/kits), because verify:all's build wave
+   is `npm run build` alone. Declared like verify:reliability, so the
    runner puts it in the serial Electron tier after the build. On Linux,
    where that Mac binary path does not exist, run it with node under a
    display:
@@ -71,7 +72,11 @@ async function launch(userData, socket) {
 
 async function main() {
   if (!existsSync(join(ROOT, 'out', 'main', 'index.js'))) throw new Error('no out/main/index.js: run npm run build first')
-  if (!existsSync(join(ROOT, 'out', 'web', 'studio', 'kits', 'chart', 'panel.html'))) throw new Error('no built kits: run npm run build:studio first')
+  // verify:all's build wave runs `npm run build` only, so this suite builds the
+  // Studio's kits itself, every time, the way kit:try does: never a stale kit.
+  const b = require('node:child_process').spawnSync(process.execPath, [join(ROOT, 'scripts', 'build-studio.cjs')], { cwd: ROOT, encoding: 'utf8' })
+  if (b.status !== 0) throw new Error(`the Studio build failed: ${(b.stderr || b.stdout || '').trim().split('\n').slice(-5).join(' | ')}`)
+  if (!existsSync(join(ROOT, 'out', 'web', 'studio', 'kits', 'chart', 'panel.html'))) throw new Error('the Studio build wrote no kits')
   const userData = R.scratchUserData('app-kits')
   const socket = join(userData, 'tmux.sock')
   seed(userData, ['chart', 'shader', 'crash-test'])
