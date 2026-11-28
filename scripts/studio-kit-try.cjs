@@ -95,7 +95,8 @@ const SAMPLE = {
   time: 'i * 0.5',
   frames: 'await (async () => { const w = 320, h = 180, d = new Uint8ClampedArray(w * h * 4); for (let p = 0; p < w * h; p++) { const x = p % w, y = (p / w) | 0; d[p * 4] = (x + i * 8) % 256; d[p * 4 + 1] = y; d[p * 4 + 2] = 128; d[p * 4 + 3] = 255 } return createImageBitmap(new ImageData(d, w, h)) })()',
   boxes: '[{ x: 0.1 + (i % 5) * 0.1, y: 0.2, w: 0.2, h: 0.15, label: "car" }, { x: 0.6, y: 0.55, w: 0.1, h: 0.1, label: "roof" }]',
-  track: 'Array.from({ length: 200 }, (_, k) => ({ t: k / 10, x: Math.cos(k / 20) * 40, y: Math.sin(k / 20) * 40, z: 10 + k / 4 }))',
+  // x east, y up, z south, in metres: the axes log.track uses (docs/kits.md).
+  track: 'Array.from({ length: 200 }, (_, k) => ({ t: k / 10, x: Math.cos(k / 20) * 40, y: 10 + k / 4, z: Math.sin(k / 20) * 40 }))',
   pcm: '(() => { const a = new Float32Array(4800); for (let k = 0; k < a.length; k++) a[k] = Math.sin((k + i * 4800) * 2 * Math.PI * 440 / 48000) * 0.5; return a })()',
   table: '[["name", "value"], ["alpha", i], ["beta", i * 2], ["gamma", 7]]'
 }

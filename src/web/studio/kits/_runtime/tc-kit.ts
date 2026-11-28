@@ -4,7 +4,7 @@
  *
  *   tc.input(port, fn)        fn(value) when a wire delivers to an input
  *   tc.send(port, value)      send on an output; the host checks the type
- *   tc.verb(name, fn)         `tc <space> <name> ...` lands here; fn(args) returns a reply line
+ *   tc.verb(name, fn)         `tc <space> <name> ...` lands here; fn(args) returns a reply line, or a promise of one
  *   tc.status(text)           the panel header's status words
  *   tc.size                   { w, h } of the panel body, kept current
  *   tc.onResize(fn)           fn(w, h)
@@ -26,7 +26,7 @@ type Fn<A extends unknown[]> = (...a: A) => void
 interface TcApi {
   input(port: string, fn: Fn<[unknown]>): void
   send(port: string, value: unknown, transfer?: Transferable[]): void
-  verb(name: string, fn: (args: string[]) => string | void): void
+  verb(name: string, fn: (args: string[]) => string | void | Promise<string | void>): void
   status(text: string): void
   size: { w: number; h: number }
   onResize(fn: Fn<[number, number]>): void
@@ -39,7 +39,7 @@ interface TcApi {
 ;(() => {
   let port: MessagePort | null = null
   const inputs = new Map<string, Fn<[unknown]>>()
-  const verbs = new Map<string, (args: string[]) => string | void>()
+  const verbs = new Map<string, (args: string[]) => string | void | Promise<string | void>>()
   const resize: Fn<[number, number]>[] = []
   const pause: Fn<[boolean]>[] = []
   const queue: Array<[unknown, Transferable[]]> = []
@@ -81,9 +81,14 @@ interface TcApi {
       if (m.t === 'pause') { tc.paused = !!m.on; for (const f of pause) f(!!m.on); return }
       if (m.t === 'verb' && m.name) {
         const fn = verbs.get(m.name)
-        let reply: string | void = fn ? undefined : `no verb ${m.name}`
-        if (fn) { try { reply = fn(m.args ?? []) } catch (err) { reply = `error: ${err instanceof Error ? err.message : String(err)}` } }
-        port?.postMessage({ t: 'verb-reply', id: m.id, text: reply ?? 'done' })
+        const answer = (text: unknown): void => { port?.postMessage({ t: 'verb-reply', id: m.id, text: text === undefined || text === null ? 'done' : String(text) }) }
+        const wrong = (err: unknown): void => answer(`error: ${err instanceof Error ? err.message : String(err)}`)
+        if (!fn) { answer(`no verb ${m.name}`); return }
+        let reply: unknown
+        try { reply = fn(m.args ?? []) } catch (err) { wrong(err); return }
+        // A verb may answer later with a promise; the host still gives up after 2 s.
+        if (reply !== null && typeof reply === 'object' && typeof (reply as PromiseLike<unknown>).then === 'function') (reply as PromiseLike<unknown>).then(answer, wrong)
+        else answer(reply)
       }
     }
     for (const [m, t] of queue.splice(0)) port.postMessage(m, t)

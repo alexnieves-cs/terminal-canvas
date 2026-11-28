@@ -361,4 +361,22 @@ const errs = (over) => { const r = S.parseKitManifest({ ...base(), ...over }); r
   ok('docs.1 docs/kits.md quotes the kit CSP, reserved spaces, port types, limits, supervision and GPU numbers as the code has them, and the template parses, carries the CSP first and names no network API', off.length === 0, off.join(', ') || 'all match')
 }
 
+// docs.2. Every `npm run` command the kit docs name is a real script. Five fresh sessions
+// built kits from the docs and each one went looking for a build or typecheck command.
+{
+  const doc = read('docs/kits.md')
+  const scripts = JSON.parse(read('package.json')).scripts ?? {}
+  const named = [...new Set([...doc.matchAll(/npm run ([a-z][\w:-]*)/g)].map((m) => m[1]))]
+  const missing = named.filter((s) => !(s in scripts))
+  ok('docs.2 every `npm run` command docs/kits.md names is a script in package.json', named.length > 0 && missing.length === 0, missing.join(', ') || `${named.length} named: ${named.join(', ')}`)
+}
+
+// docs.3. The track axes in the docs are the ones log.track sends. A fresh session guessed
+// z was altitude, and its kit drew the flight log side-on.
+{
+  const doc = read('docs/kits.md')
+  const sends = /x: r\.east, y: r\.alt, z: -r\.north/.test(read('src/web/studio/app/panels.tsx'))
+  ok('docs.3 docs/kits.md gives the track axes log.track sends (x east, y up, z south, in metres)', sends && doc.includes('position in metres with x east, y up (altitude) and z south'), sends ? 'match' : 'log.track no longer sends x east, y alt, z -north')
+}
+
 summary(results)

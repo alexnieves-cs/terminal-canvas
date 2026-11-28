@@ -8,10 +8,10 @@ Stage 1 (M702) runs kits in the Studio web demo. The app will load the same fold
 
 1. Copy the template: `cp -r docs/kits/template src/web/studio/kits/<name>`. The name is 2 to 40 lowercase letters, digits and dashes, starting with a letter.
 2. In `kit.json`, set `name` to the folder name, set `title`, and rename the verb space (`mykit` in `mykit.reset`).
-3. Write `panel.ts`.
-4. Try it: `npm run kit:try -- <name>`. It builds, opens a window, feeds the panel and prints pass or fail for each step (see [Checks](#checks)).
+3. Write `panel.ts`, then typecheck it with `npm run typecheck:web`.
+4. Try it: `npm run kit:try -- <name>`. It builds, opens a window, feeds the panel and prints pass or fail for each step (see [Checks](#checks)). `npm run build:studio` builds without a window.
 5. Run `npm run verify:kits`.
-6. To use it yourself: `npm run serve:studio`, open http://127.0.0.1:5190/, press **Kits** in the top bar, pick your kit, read the review and press **Turn on**, then **Add panel**.
+6. To use it yourself: `npm run serve:studio`, open http://127.0.0.1:5190/, press **Kits** in the top bar, pick your kit, read the review and press **Turn on**, then **Add panel**. If port 5190 is taken, pass another: `npm run serve:studio -- --port 5191`.
 
 ## The folder
 
@@ -24,7 +24,7 @@ Stage 1 (M702) runs kits in the Studio web demo. The app will load the same fold
 | `*.json`, `*.txt`, `*.csv`, `*.bin`, `*.glb` | Data. Import it in `panel.ts` (`import table from './cities.json'`); the build inlines it. `.bin` and `.glb` arrive as a `Uint8Array`, `.txt` and `.csv` as a string. |
 | `*.frag`, `*.vert` | Shader source. `edges.frag` becomes the string `__EDGES__`; write `declare const __EDGES__: string` in `panel.ts`. |
 
-The build adds `tc-kit.js` (the runtime) and `panel.css` (a dark page with no margins) to every kit. Folders whose names start with `_` are skipped. Don't copy `tc.d.ts` into your folder: the web typecheck already gives every kit the `tc` types from `src/web/studio/kits/_runtime/tc.d.ts`, and a second copy declares `tc` twice.
+The build adds `tc-kit.js` (the runtime) and `panel.css` (a dark page with no margins) to every kit. Folders whose names start with `_` are skipped. Don't copy `tc.d.ts` into your folder: `npm run typecheck:web` already gives every kit the `tc` types from `src/web/studio/kits/_runtime/tc.d.ts`, and a second copy declares `tc` twice.
 
 npm packages already in the repo can be imported (the Scene kit bundles `three`). They count toward the panel's start time, so keep the first frame light.
 
@@ -49,12 +49,14 @@ npm packages already in the repo can be imported (the Scene kit bundles `three`)
 | `name` | Same as the folder. `^[a-z][a-z0-9-]{1,39}$`. |
 | `title` | 1 to 40 characters. Shown on the panel and in Kits. |
 | `version` | `x.y.z`. |
-| `description` | Optional, up to 200 characters. Shown in the review. |
+| `description` | Up to 200 characters. Shown in the review. |
 | `panel.entry` | An `.html` file inside the folder. |
-| `panel.size` | `[width, height]` in whole pixels, from 160×120 to 1600×1200. The panel's size on the canvas, header included. |
+| `panel.size` | `[width, height]` in whole pixels, from 160×120 to 1600×1200. The panel's size on the canvas at zoom 1, header included; the canvas scales it with its zoom, and `tc.size` tells you what you have now. |
 | `inputs`, `outputs` | Port name to [type](#ports-and-types). A name is a lowercase letter then up to 23 letters or digits. At most 8 of each. A name is an input or an output, never both. |
 | `asks` | Any of `microphone`, `camera`, `gpu-heavy`. See [Asks](#asks). |
 | `verbs` | Up to 12 commands, `space.verb`, all in one space. The space is 2 to 16 lowercase letters or digits; the verb a letter then up to 23 lowercase letters or dashes. |
+
+`name`, `title`, `version` and `panel` are required. `description`, `inputs`, `outputs`, `asks` and `verbs` are optional; leaving one out means none.
 
 The parser is strict: any other key is an error, and so is a `network`, `permissions`, `hosts` or `fetch` field. These spaces belong to `tc` itself and can't be a kit's: kit, kits, panel, wire, agent, open, new, focus, canvas, task, plan, run, review, world, command, mcp, help, tc.
 
@@ -65,17 +67,19 @@ Every value crossing a wire is checked against its port's type at the host. A va
 | Type | A value is | Limit |
 |---|---|---|
 | `number` | a finite number | |
-| `series` | an array of finite numbers | 10,000 |
-| `event` | an object, number, boolean, or a string | string up to 1,024 |
+| `series` | an array of finite numbers; each value is the whole series | 10,000 |
+| `event` | an object, number, boolean, or a string. It has no time of its own: put one in the object if you need it | string up to 1,024 |
 | `text` | a string | 65,536 characters |
-| `time` | a number of seconds, 0 or more | |
+| `time` | a number of seconds, 0 or more: a playhead. `video.time` sends one on each new video frame, and it jumps back when the footage is scrubbed or loops | |
 | `frames` | an `ImageBitmap` (anything with a finite `width` and `height`) | |
 | `boxes` | an array of `{ x, y, w, h, label? }`, each of x, y, w, h from 0 to 1 of the frame; label up to 40 characters | 500 boxes |
-| `track` | an array of `{ t, x, y, z }`, all finite | 20,000 points |
-| `pcm` | a `Float32Array` of samples (48 kHz unless it has a `sampleRate`) | |
-| `table` | an array of rows, each an array of numbers or strings | 5,000 rows, 64 columns |
+| `track` | an array of `{ t, x, y, z }`, all finite: `t` in seconds, position in metres with x east, y up (altitude) and z south. `log.track` and the Scene kit use these axes | 20,000 points |
+| `pcm` | a `Float32Array` of mono samples at 48 kHz, in chunks of any length | |
+| `table` | an array of rows, each an array of numbers or strings. Rows may differ in length, and an empty table is fine | 5,000 rows, 64 columns |
 
 A wire joins an output to an input of the same type. One widening is allowed: a `number` output feeds a `series` input, which receives the numbers one at a time; keep them yourself. Your input handler should still check what it gets, because a series input receives both arrays and single numbers.
+
+A track can hold more points than a series. To send a track's altitudes (its `y` values) on a `series` output, thin them to 10,000 first.
 
 Send a frame by transferring it: `tc.send('frames', bmp, [bmp])`. A frame that arrives on an input is yours: `close()` it when you are done.
 
@@ -103,7 +107,7 @@ Draw with a 2D canvas, WebGL or the DOM. Scale a canvas by `devicePixelRatio`, a
 
 Each verb in kit.json, such as `mykit.reset`, is registered in `panel.ts` without its space: `tc.verb('reset', fn)`. A person or an agent runs `tc mykit reset a b` in the console (⌘K); `fn` gets `['a', 'b']` (words starting with `--` are not passed). The command goes to the first open panel of the kit, or to one panel with `--panel <id>`.
 
-Return a short reply, up to 300 characters. With no return value the reply is "done". With no reply in 2 s the person sees "no answer in 2 s". A verb that throws replies `error: ...` and doesn't crash the panel. When the arguments are wrong, reply with how to call it, such as `tc chart label a|b <words>`.
+Return a short reply, up to 300 characters, or a promise of one. With no return value the reply is "done". With no reply in 2 s the person sees "no answer in 2 s". A verb that throws, or whose promise rejects, replies `error: ...` and doesn't crash the panel. When the arguments are wrong, reply with how to call it, such as `tc chart label a|b <words>`. A verb that needs arguments still answers when called with none: give its current setting and how to call it, such as `zoom is 1x; tc topdown zoom <factor>`. `kit:try` calls every verb that way.
 
 ## The life of a panel
 
@@ -156,21 +160,38 @@ Images used in WebGL, or read back with `getImageData`, need `img.crossOrigin = 
 
 ## Checks
 
-`npm run kit:try -- <name> [--shots DIR] [--json FILE]` tries one kit in a real Electron window, in about 20 s. Run it with plain node; on a Linux machine with no display it uses `xvfb-run`. Each check prints PASS or FAIL with what it saw:
+`npm run kit:try -- <name> [--shots DIR] [--json FILE]` tries one kit in a real Electron window, in about 20 s. It starts Electron itself (under `xvfb-run` on a Linux machine with no display), so run it from an ordinary shell. Each check prints PASS or FAIL with what it saw:
 
 | Check | Passes when |
 |---|---|
 | `build.try` | The build takes the kit: kit.json parses, the CSP is exact, `panel.ts` bundles. A failure prints the build's message. |
 | `ready.try` | The panel calls `tc.ready()` in time and runs. |
 | `status.try` | It sets a status with `tc.status`. |
-| `inputs.try` | Each input takes 20 values of its type and the kit keeps running. The values are synthetic: a sine, a gradient frame, a small table, a 440 Hz tone. |
+| `inputs.try` | Each input takes 20 values of its type, one every 100 ms, and the kit keeps running. See [Trial values](#trial-values). |
 | `verbs.try` | Each verb answers `tc <space> <verb>` with no arguments inside 2 s, without an error. |
-| `outputs.try` | Each output sends at least one value of its type, and the host refuses none. |
+| `outputs.try` | Each output sends at least one value of its type, and the host refuses none. Any value sent during the trial counts, wired or not, including one sent at start. |
 | `steady.try` | No crash in 12 s. |
 | `csp.try` | The page broke none of its CSP. |
 | `draws.try` | The panel shows more than a flat fill. |
 
 Camera and microphone are not granted in the trial, so a kit that needs one shows only that it copes without.
+
+### Trial values
+
+| Type | What `kit:try` sends, the i-th time |
+|---|---|
+| `number` | a sine between 10 and 90 |
+| `series` | 60 points of a sine |
+| `event` | `{ name: "tick", n: i }` |
+| `text` | a CSV: `name,value` then three rows |
+| `time` | `i × 0.5` seconds |
+| `frames` | a 320×180 gradient that slides each time |
+| `boxes` | two boxes, `car` and `roof`, the first moving right |
+| `track` | 200 points of a circle 40 m across, climbing from 10 m |
+| `pcm` | 4,800 samples of a 440 Hz tone at half scale |
+| `table` | a header row and three rows |
+
+`npm run typecheck:web` typechecks every kit against the `tc` types. `npm run build:studio` builds the demo and every kit without opening a window; `kit:try` runs it first.
 
 `npm run verify:kits` checks the kit rules over every kit folder: the exact CSP, and no network APIs in code. In the demo's console, `tc kit verify <name>` checks a built kit the way the review does.
 
