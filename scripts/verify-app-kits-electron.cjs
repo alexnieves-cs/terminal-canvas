@@ -5,8 +5,11 @@
    it from outside: the control socket for `tc kit`, DevTools for the DOM.
 
    Needs `npm run build` and `npm run build:studio` first (the kit files come
-   from out/web/studio/kits). On Linux run it under a display:
-     unset ELECTRON_RUN_AS_NODE; xvfb-run -a -s "-screen 0 1700x1100x24" npm run verify:app-kits:electron
+   from out/web/studio/kits). Declared like verify:reliability, so the
+   runner puts it in the serial Electron tier after the build. On Linux,
+   where that Mac binary path does not exist, run it with node under a
+   display:
+     unset ELECTRON_RUN_AS_NODE; xvfb-run -a -s "-screen 0 1700x1100x24" node scripts/verify-app-kits-electron.cjs
 
    A fourth distortion beside real-app.cjs's three: where node-pty's native
    module does not load (no Linux prebuild here), scripts/lib/pty-stub.cjs
