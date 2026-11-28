@@ -52,6 +52,7 @@ import type {
   SubagentUpdate
 } from './types'
 import type { KitAddReply, KitAddRequest, KitListResult, KitReviewRequest, KitSetRequest, KitSetResult, KitVerbReply, KitVerbRequest } from './panel-kits'
+import type { WireAnswer, WireAsk } from './wire-ask'
 import type { CanvasState, PersistedPanel } from './layout-schema'
 import type { PersistedTemplate } from './templates'
 import type { PersistedTeammate } from './teammates'
@@ -1420,7 +1421,9 @@ export const IPC_EVENTS = {
   /** M702. `tc <space> <verb>` asks the renderer's kit host the same way; the host waits 2 s for the panel. */
   KIT_VERB: 'kit:verb',
   /** M702. `tc kit on <name>` opens that kit's review sheet; it never turns the kit on. */
-  KIT_REVIEW: 'kit:review'
+  KIT_REVIEW: 'kit:review',
+  /** M703. `tc wire list | add | rm` asks the RENDERER, which owns the panels a wire lives on. */
+  WIRE_ASK: 'wire:ask'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2692,6 +2695,10 @@ export interface CanvasBridge {
     onAdd(handle: (req: KitAddRequest) => KitAddReply): () => void
     onVerb(handle: (req: KitVerbRequest) => Promise<KitVerbReply>): () => void
     onReview(listener: (req: KitReviewRequest) => void): () => void
+  }
+  /** M703. `tc wire`, answered by the canvas. Optional for the same reason as kits. */
+  wires?: {
+    onAsk(handle: (req: WireAsk) => WireAnswer): () => void
   }
 }
 

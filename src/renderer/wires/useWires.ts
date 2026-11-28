@@ -40,6 +40,7 @@ import { LineGate, noteNumbers, noteText } from './wire-sources'
 import { readAgentsTable, type TaskTitle } from './agents-source'
 import { sendAlong, type Deliver } from './wire-bus'
 import { markFlowed, setAgentsAdder, wireStore } from './wire-store'
+import { answerWire } from './wire-answer'
 
 export const AGENTS_EVERY_MS = 2_000
 const TITLE_MAX = 32
@@ -137,7 +138,7 @@ export function useWires(deps: WiresDeps): WiresApi {
   }, [panelsRef, nextIdRef])
 
   const tryAdd = useCallback<WiresApi['tryAdd']>((from, to, opts = {}) => {
-    if (!WIRE_PORT.test(from.port) || !WIRE_PORT.test(to.port)) return { ok: false, reason: 'A port name is a short word, like numbers or a' }
+    if (!WIRE_PORT.test(from.port) || !WIRE_PORT.test(to.port)) return { ok: false, reason: 'A port name is one short word, such as text or numbers' }
     const current = panelsRef.current
     const id = opts.dry === true ? 'dry' : mintWireId()
     const result = addWire(graphOf(current), nodesFor(current), from, to, { id, ...(opts.by === undefined ? {} : { by: opts.by }), ...(opts.replace === true ? { replace: true } : {}) })
@@ -188,6 +189,23 @@ export function useWires(deps: WiresDeps): WiresApi {
     })
     return () => setAgentsAdder(null)
   }, [panelsRef, placer, setPanels, centre, commitHistory, selectOnly])
+
+  // ── `tc wire`, from the socket ─────────────────────────────────────────
+  // Main parsed the line and named the caller from its token; the judging
+  // and the write are tryAdd's and remove's, the same doors a drag uses.
+  useEffect(() => {
+    const bridge = window.canvas?.wires
+    if (bridge === undefined) return
+    return bridge.onAsk((req) => answerWire(req, {
+      panels: panelsRef.current,
+      portsOf: portsIn(panelsRef.current),
+      titleOf: (id) => titleIn(panelsRef.current, id),
+      tryAdd: (from, to, opts) => tryAdd(from, to, opts),
+      remove,
+      takes: kitTakes,
+      by: wiredBy
+    }))
+  }, [panelsRef, tryAdd, remove])
 
   // ── The load-drop: wires whose ports are gone ──────────────────────────
   // Run once the kits have said their ports, again when they change, and on

@@ -16,6 +16,7 @@ import { CAPABILITY_ORDER, capabilityAcross, capabilityWords, normalizeCapabilit
 import type { Preset } from '../shared/layout-schema'
 import type { BoardControlRequest, ControlCanvasModel } from '../shared/ipc-contract'
 import type { KitAddReply, KitRow, KitVerbReply, KitVerbRequest } from '../shared/panel-kits'
+import type { WireAnswer, WireAsk } from '../shared/wire-ask'
 import { resolveOpen, type ControlRequest } from './control-protocol'
 import { unreviewedPresetReason } from './presets'
 import type { ControlReply } from './control-server'
@@ -110,6 +111,11 @@ export interface ControlHandlerDeps {
     verb(req: KitVerbRequest): Promise<KitVerbReply | null>
     review(name: string): boolean
   }
+  /**
+   * M703. Wires, asked of the RENDERER, which owns the panels a wire lives
+   * on (board's reason). null: no canvas answered.
+   */
+  wires?: { ask(req: WireAsk): Promise<WireAnswer | null> }
   /** M83. The project memory store: the only thing a control verb may write. */
   memory?: {
     list(root: string, limit: number): Promise<{ root: string; entries: unknown[]; skipped: number }>
@@ -206,6 +212,26 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         const answer = await deps.board(req.op === 'add' ? { op: 'add', title: req.title } : { op: 'done', id: req.id }).catch(() => null)
         if (answer === null) return { ok: false, error: 'no canvas is open to add to — open the app first' }
         return answer.kind === 'ok' ? { ok: true, id: answer.id } : { ok: false, error: answer.reason }
+      }
+      case 'wire': {
+        if (deps.wires === undefined) return { ok: false, error: 'wires are not available here' }
+        // The plan arm's rule: a token names the panel that REALLY asked, and
+        // one this window never minted is refused, never trusted. No token:
+        // no panel asked, and the wire reads "A script wired …".
+        let caller: string | undefined
+        if (req.op !== 'list' && req.token !== undefined) {
+          caller = deps.panelOfToken?.(req.token)
+          if (caller === undefined) return { ok: false, error: 'the panel token is not one this window minted — run tc from inside a panel this app opened' }
+        }
+        const ask: WireAsk = req.op === 'list'
+          ? { op: 'list', ...(req.panel === undefined ? {} : { panel: req.panel }) }
+          : req.op === 'add'
+            ? { op: 'add', from: req.from, to: req.to, ...(req.replace === true ? { replace: true } : {}), ...(caller === undefined ? {} : { caller }) }
+            : { op: 'rm', id: req.id, ...(caller === undefined ? {} : { caller }) }
+        const answer = await deps.wires.ask(ask).catch(() => null)
+        if (answer === null) return { ok: false, error: 'no canvas answered; open the app first' }
+        if (answer.kind === 'refused') return { ok: false, error: answer.reason }
+        return { ok: true, ...(answer.id === undefined ? {} : { id: answer.id }), ...(answer.wires === undefined ? {} : { wires: answer.wires }), ...(answer.said === undefined ? {} : { said: answer.said }) }
       }
       case 'kit': {
         if (deps.kits === undefined) return { ok: false, error: 'kits are not available here' }

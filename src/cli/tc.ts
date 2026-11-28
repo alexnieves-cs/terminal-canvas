@@ -16,12 +16,15 @@
  *   tc share-role <share-id> <login|user-id> <editor|viewer|none>
  *   tc view <file|url>   (M535 — a plan line: create-browser, image-add or file-open)
  *   tc mcp   (M487 — mcp.ts; tc-main.ts starts it, buildRequest never sees it)
+ *   tc wire list | add <panel.port> <panel.port> [--replace] | rm <id>   (M703 — tc-studio's grammar)
  *
  * Exit 0 on ok, 1 on a refusal (the app answered no), 2 when nothing is
  * listening — three answers, because "the app said no" and "there is no
  * app" need different fixes, and a script has to be able to tell them apart
  * without parsing prose. The reply is printed as JSON for the same reason.
  */
+import { parseStudioLine } from '../shared/studio/tc-studio'
+
 export type Connect = (socketPath: string, line: string) => Promise<string>
 
 export interface CliIo {
@@ -55,6 +58,9 @@ export const USAGE = [
   '       tc kit list | tc kit add <name>   (a kit panel; the kit must be on)',
   '       tc kit on <name>   (opens its review in the app; Turn on is yours to press there)',
   '       tc <space> <verb> [args…] [--panel <id>]   (a kit\'s command, such as tc chart clear)',
+  '       tc wire list [--panel <id>]   (every wire, or the ones touching one panel)',
+  '       tc wire add <panel.port> <panel.port> [--replace]   (output to input; the wire names who made it)',
+  '       tc wire rm <wire-id>   (or tc wire remove; undo in the app puts it back)',
   '',
   'login and join ask in the app before they act; login opens your browser and waits for it.',
   'use, share, open-share and share-role ask in the app too; accounts and shares only list.',
@@ -365,6 +371,35 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
       if (op === 'list' && name === undefined) return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op: 'list' }) }
       if ((op === 'add' || op === 'on' || op === 'off') && name !== undefined && extra.length === 0) return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op, name }) }
       return { kind: 'usage', error: 'kit takes list, add <name> or on <name>' }
+    }
+    case 'wire': {
+      // M703. The grammar is tc-studio's, the prototype's, not a fork; this
+      // arm only holds argv to it word for word and adds the panel's token,
+      // which main turns into the panel that really asked (the wire's tag).
+      const words = rest[0] === 'remove' ? ['rm', ...rest.slice(1)] : rest
+      if (words.some((w) => w === '' || /[\s"'\\]/.test(w))) return { kind: 'usage', error: 'a wire line takes panel.port pairs, wire ids and flags, no spaces or quotes' }
+      const parsed = parseStudioLine(['wire', ...words].join(' '))
+      if (!parsed.ok) return { kind: 'usage', error: parsed.reason }
+      const token = env['TC_PANEL_TOKEN']
+      const withToken = token === undefined || token === '' ? {} : { token }
+      const req = parsed.req
+      if (req.verb === 'wire.list') {
+        if (words.length !== 1 && !(words.length === 3 && words[1] === '--panel')) return { kind: 'usage', error: 'tc wire list [--panel <id>]' }
+        return { kind: 'ok', line: JSON.stringify({ verb: 'wire', op: 'list', ...(req.panel === undefined ? {} : { panel: req.panel }) }) }
+      }
+      if (req.verb === 'wire.add') {
+        const extra = words.length - 3
+        if (!(extra === 0 || (extra === 1 && words[3] === '--replace'))) return { kind: 'usage', error: 'tc wire add <panel.port> <panel.port> [--replace]' }
+        return {
+          kind: 'ok',
+          line: JSON.stringify({ verb: 'wire', op: 'add', from: `${req.from.panel}.${req.from.port}`, to: `${req.to.panel}.${req.to.port}`, ...(req.replace ? { replace: true } : {}), ...withToken })
+        }
+      }
+      if (req.verb === 'wire.rm') {
+        if (words.length !== 2) return { kind: 'usage', error: 'tc wire rm <wire-id>' }
+        return { kind: 'ok', line: JSON.stringify({ verb: 'wire', op: 'rm', id: req.id, ...withToken }) }
+      }
+      return { kind: 'usage', error: 'tc wire add | rm | list' }
     }
     default: {
       // M702. `tc <space> <verb> [args…] [--panel <id>]`, a kit's command.

@@ -18,6 +18,7 @@ import { recordDecision } from '../decision-audit'
 import type { LaneMergeRequest, LaneMergeResult } from '../../shared/lane-merge'
 import { KIT_NO_ANSWER, KIT_VERB_TIMEOUT_MS, type KitAddReply, type KitAddRequest, type KitVerbReply, type KitVerbRequest } from '../../shared/panel-kits'
 import type { PanelKits } from '../panel-kits'
+import type { WireAnswer, WireAsk } from '../../shared/wire-ask'
 import { denyMessageFor, type PermissionAnswer } from '../../shared/transcript'
 
 /**
@@ -162,6 +163,15 @@ export function createControlWiring(state: MainState, stores: Stores, places: Pl
         }
       }
     }),
+    // M703. Wires live on the renderer's panels; main only parsed the line
+    // and named the caller from its token.
+    wires: {
+      ask: async (req: WireAsk) => {
+        const wc = state.window?.webContents
+        if (!wc) return null
+        return requestFromRendererWith<WireAnswer | null, WireAsk>(wc, IPC_EVENTS.WIRE_ASK, req, null, 2000)
+      }
+    },
     phoneTest: () => stores.phoneAlerts.test(),
     hook: (panel, secret, state) => ptyManager.hook(panel, secret, state),
     // M369. The decision audit, read from main's own file.
