@@ -20,6 +20,9 @@
      nav      where a kit frame may navigate
      socket   tc kit on/off never turn a kit on or off; a command's words
               travel as `words`; a command finds its kit by declared space
+     air      the Airspace kit (M704) reads the Agents table as the
+              Agents panel sends it: lanes, caps, the same towers for the same
+              folder, tags written as text, a flat map without WebGL 2
 
    The real app, launched, is verify:app-kits:electron. */
 'use strict'
@@ -372,6 +375,56 @@ async function main() {
       writers.length > 0 && writers.every((f) => allowed.has(f)) && /setKitOn\(/.test(code('src/renderer/kits/KitsSheet.tsx')),
       JSON.stringify(writers))
   }
+}
+
+/* ── the Airspace kit (M704) ────────────────────────────────────────── */
+{
+  const A = K.air
+  const now = 100_000
+  const card = (id, agent, folder, state, since, task = `task ${id}`) => ({ agent, task, folder, state, since })
+  const cards = [
+    card('a', 'claude', 'api', 'wants-you', 40_000), card('b', 'codex', 'api', 'busy', 90_000), card('c', 'claude', 'web', 'idle', 10_000),
+    card('d', 'aider', 'web', 'wants-you', 85_000), card('e', 'claude', 'docs', 'exited', 1_000), card('f', 'shell', 'x', 'busy', 1)
+  ]
+  const table = K.agentsTable(cards, now)
+  const r = A.readRows(table)
+  const lanes = r.rows.map((x) => `${x.kind}:${x.lane}:${x.waited}`).join(' ')
+  const wrong = A.readRows([['name', 'value'], ['alpha', 3], ['beta', 6], ['gamma', 7]])
+  const odd = A.readRows([['claude', 't', 'f', 'sleeping', 1], ['claude', 'x'.repeat(300), 'f', 'busy', -5], 'row', null])
+  ok('appkit.air.1 Airspace reads the Agents table the way the Agents panel sends it: wants-you is Needs you, busy and starting Working, idle Idle; an exited agent has no craft; another table\'s rows are counted as not agent rows; cells are clipped and a bad wait reads 0',
+    K.checkValue('table', table) && table.length === 5 && r.rows.length === 4 && r.exited === 1 && r.skipped === 0 &&
+      lanes === 'claude:needs:60 codex:working:10 claude:idle:90 aider:needs:15' &&
+      wrong.rows.length === 0 && wrong.skipped === 4 && odd.skipped === 3 && odd.rows.length === 1 && odd.rows[0].task.length === 120 && odd.rows[0].waited === 0 &&
+      A.readRows('nope').rows.length === 0,
+    JSON.stringify({ lanes, exited: r.exited, wrong, odd: { skipped: odd.skipped, n: odd.rows.length } }))
+
+  const p = A.plan(r.rows)
+  const again = A.plan([...r.rows].reverse())
+  const needs = p.crafts.filter((c) => c.row.lane === 'needs')
+  const towersOf = (pl, f) => JSON.stringify(pl.blocks.find((b) => b.folder === f)?.towers)
+  const many = Array.from({ length: 70 }, (_, i) => ({ kind: 'claude', task: 'same', folder: `f${i % 20}`, lane: i % 3 === 0 ? 'needs' : 'working', waited: i }))
+  const big = A.plan(many)
+  const keys = new Set(big.crafts.map((c) => c.key))
+  ok('appkit.air.2 the plan counts every agent even past the caps (48 craft, 16 folders), gives each craft its own key even for twin rows, builds the same towers for the same folder whatever the order, flies a craft that wants you above working ones and lands idle ones, and the longest wait is the one view needs goes to',
+    p.counts.needs === 2 && p.counts.working === 1 && p.counts.idle === 1 && p.hidden === 0 && p.blocks.map((b) => b.folder).join() === 'api,web' &&
+      towersOf(p, 'api') === towersOf(again, 'api') && towersOf(p, 'web') !== towersOf(p, 'api') &&
+      needs.every((n) => n.alt > A.plan([{ kind: 'x', task: '', folder: n.row.folder, lane: 'working', waited: 0 }]).crafts[0].alt) &&
+      p.crafts.find((c) => c.row.lane === 'idle').alt < 2 && A.longestAsk(p).row.kind === 'claude' &&
+      big.counts.needs + big.counts.working === 70 && big.crafts.length === 48 && big.blocks.length <= 16 && big.hidden === 22 && keys.size === big.crafts.length &&
+      big.crafts.map((c) => c.row.lane).lastIndexOf('needs') < big.crafts.map((c) => c.row.lane).indexOf('working') &&
+      A.statusText(p, 0) === '2 need you, 1 working, 1 idle' && A.statusText(null, 0) === 'waiting for the Agents table' && A.statusText(A.plan([]), 4) === 'no agent rows in this table' &&
+      A.waitedText(45) === '45 s' && A.waitedText(240) === '4 min' && A.waitedText(3900) === '1 h 5 min',
+    JSON.stringify({ counts: p.counts, blocks: p.blocks.map((b) => b.folder), big: { crafts: big.crafts.length, blocks: big.blocks.length, hidden: big.hidden, keys: keys.size } }))
+
+  const src = code('src/web/studio/kits/airspace/panel.ts')
+  const manifest = JSON.parse(read('src/web/studio/kits/airspace/kit.json'))
+  const tagsAsText = !/innerHTML|outerHTML|insertAdjacentHTML/.test(src) && /textContent = kindName\(c\.row\.kind\)/.test(src)
+  const flat = /getContext\('webgl2'\)/.test(src) && /return new AirMap\(cv\)/.test(src) && /try \{ return new Air3D\(cv\) \} catch \{\s*\}/.test(src)
+  const ports = manifest.inputs?.agents === 'table' && manifest.outputs?.needs === 'number' && JSON.stringify(manifest.verbs) === '["airspace.view"]' && /tc\.input\('agents'/.test(src) && /tc\.send\('needs'/.test(src) && /tc\.verb\('view'/.test(src)
+  const rests = /if \(tc\.paused\) return/.test(src) && /tc\.onPause\(/.test(src)
+  const noCost = ![src, code('src/web/studio/kits/airspace/air-model.ts')].some((t) => /\btokens?\b|\bcost\b|\bspend\b|\busd\b|\$\d/i.test(t))
+  ok('appkit.air.3 the Airspace kit writes tags as text (no HTML from agent text), draws a flat map when WebGL 2 is missing or refuses, takes agents (table) and sends needs (number) as kit.json says, stops drawing while paused, and names no cost or tokens',
+    tagsAsText && flat && ports && rests && noCost, JSON.stringify({ tagsAsText, flat, ports, rests, noCost }))
 }
 
 main().then(() => {

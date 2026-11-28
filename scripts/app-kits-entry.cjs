@@ -16,5 +16,8 @@ module.exports = {
   fromPanels: require('../src/renderer/panels/layout-adapt').fromPanels,
   isTerminalPanel: require('../src/renderer/panels/panels').isTerminalPanel,
   isKitPanel: require('../src/renderer/panels/panels').isKitPanel,
-  makeKitPanel: require('../src/renderer/panels/panels').makeKitPanel
+  makeKitPanel: require('../src/renderer/panels/panels').makeKitPanel,
+  air: require('../src/web/studio/kits/airspace/air-model'),
+  agentsTable: require('../src/renderer/wires/wire-sources').agentsTable,
+  checkValue: require('../src/shared/studio/port-types').checkValue
 }

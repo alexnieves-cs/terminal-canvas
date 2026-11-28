@@ -70,6 +70,8 @@ const ACCEPTED = [
     why: 'M702\'s tc-kit:// handler sets kitCsp() as the header on a kit\'s HTML, beside the page\'s own meta; the value is a call, so the tool finds no policy to read' },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/studio.html', sample: 'content="default-src \'self\'; script-src \'self\'',
     why: 'the Studio web demo (M702-M704 prototypes): a static page, script-src \'self\', nothing remote, no preload or Node' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/airspace/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
+    why: 'a built-in kit\'s page (M704 Airspace): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/chart/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
     why: 'a built-in kit\'s page (M702): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/crash-test/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',

@@ -100,12 +100,13 @@ const fmt = (n) => (Math.abs(n) >= 100 ? n.toFixed(0) : Math.abs(n) >= 10 ? n.to
 
 const centreOf = (app, selector) => app.js(`(() => { const n = document.querySelector(${JSON.stringify(selector)}); if (!n) return null; const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } })()`)
 
-/* The kit's frame is a sandboxed tc-kit:// page in a process of its own:
+/* The kit's frame is a sandboxed tc-kit:// page in the kits' own process
+   (tc-kit://shared.kits/<name>/, or tc-kit://<name>/ once a stall moved it):
    DevTools lists it as an `iframe` target, read here by its own socket. */
 async function inKitFrame(app, urlPrefix, expression) {
   const port = await app.port()
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
-  const target = list.find((t) => t.type === 'iframe' && typeof t.url === 'string' && t.url.startsWith(urlPrefix) && typeof t.webSocketDebuggerUrl === 'string')
+  const target = list.find((t) => t.type === 'iframe' && typeof t.url === 'string' && [].concat(urlPrefix).some((u) => t.url.startsWith(u)) && typeof t.webSocketDebuggerUrl === 'string')
   if (!target) return { error: `no frame target at ${urlPrefix}`, targets: list.map((t) => `${t.type} ${t.url}`.slice(0, 80)) }
   const ws = new WebSocket(target.webSocketDebuggerUrl)
   try {
@@ -117,7 +118,7 @@ async function inKitFrame(app, urlPrefix, expression) {
     return { value: reply.result?.result?.value ?? null }
   } finally { try { ws.close() } catch { /* closed */ } }
 }
-const legend = (app) => inKitFrame(app, 'tc-kit://chart/', `document.getElementById('lg')?.textContent ?? null`)
+const legend = (app) => inKitFrame(app, ['tc-kit://shared.kits/chart/', 'tc-kit://chart/'], `document.getElementById('lg')?.textContent ?? null`)
 
 async function main() {
   if (!existsSync(join(ROOT, 'out', 'main', 'index.js'))) throw new Error('no out/main/index.js: run npm run build first')

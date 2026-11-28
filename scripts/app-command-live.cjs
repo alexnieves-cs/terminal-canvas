@@ -16,10 +16,17 @@
 
    Linux, headless: unset ELECTRON_RUN_AS_NODE; xvfb-run -a -s "-screen 0
    1700x1100x24" npm run app-command:live. Set TC_APPCMD_SHOTS to a
-   folder to keep the two screenshots (Needs you with two asks; after one
-   is answered). */
+   folder to keep the screenshots (Needs you with two asks; after one is
+   answered; the Airspace kit wired to the Agents table).
+
+   The last check turns on the Airspace kit (in kit-switches.json, standing
+   in for the person's Turn on in the Kits sheet), opens two Codex panels
+   (codex presets around /bin/sh: one asks, one works), adds the Agents table
+   from the palette, wires its table into Airspace over the socket and reads
+   the kit's own frame: the agent that wants you is amber and counted, and
+   `tc airspace view needs` answers with it. */
 'use strict'
-const { mkdirSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const RA = require('./lib/real-app.cjs')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
@@ -55,8 +62,64 @@ const onPage = (app) => app.js(`!!document.querySelector('[data-command-host]')`
 const laneOf = (app, id) => app.js(`(() => { const c = document.querySelector('[data-command-card=${JSON.stringify(id)}]'); return c ? c.closest('[data-command-lane]')?.getAttribute('data-command-lane') ?? null : null })()`)
 const focusedCard = (app) => app.js(`document.querySelector('[data-command-card][data-focus="true"]')?.getAttribute('data-command-card') ?? null`)
 
+/* The palette's own row, typed and entered (xvfb gives the window no
+   keyboard focus for a menu accelerator). */
+async function paletteRun(app, words) {
+  await app.js(`document.querySelector('.shell__search')?.click(), true`)
+  const open = await RA.waitUntil(() => app.js(`!!document.querySelector('input.palette__input:not(.palette__input--ghost)')`), 3000, 50)
+  if (!open) return false
+  await app.js(`document.querySelector('input.palette__input:not(.palette__input--ghost)')?.focus(), true`)
+  await app.page.send('Input.insertText', { text: words })
+  await RA.sleep(250)
+  await key(app, 'Enter', 'Enter', 0, 13)
+  return RA.waitUntil(() => app.js(`!document.querySelector('input.palette__input:not(.palette__input--ghost)')`), 3000, 50)
+}
+
+/* A kit's frame is its own DevTools target; read it by its own socket. */
+async function inKitFrame(app, prefixes, expression) {
+  const port = await app.port()
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+  const target = list.find((t) => t.type === 'iframe' && typeof t.url === 'string' && prefixes.some((u) => t.url.startsWith(u)) && typeof t.webSocketDebuggerUrl === 'string')
+  if (!target) return { error: 'no frame target', targets: list.map((t) => `${t.type} ${t.url}`.slice(0, 80)) }
+  const ws = new WebSocket(target.webSocketDebuggerUrl)
+  try {
+    await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', () => rej(new Error('frame socket refused')), { once: true }) })
+    const reply = await new Promise((res) => {
+      ws.addEventListener('message', (m) => { const msg = JSON.parse(String(m.data)); if (msg.id === 1) res(msg) })
+      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }))
+    })
+    return { value: reply.result?.result?.value ?? null }
+  } finally { try { ws.close() } catch { /* closed */ } }
+}
+const AIR = ['tc-kit://shared.kits/airspace/', 'tc-kit://airspace/']
+const airRead = (app) => inKitFrame(app, AIR, `JSON.stringify({ hud: document.getElementById('hud')?.innerText ?? '', empty: document.getElementById('empty')?.textContent ?? '', tags: [...document.querySelectorAll('#tags .tag')].map((t) => ({ text: t.innerText, need: t.classList.contains('need'), shown: t.style.display !== 'none' })) })`)
+
+/* A terminal saved as a codex preset around /bin/sh, spawned from the preset:
+   the canvas reads it as a Codex agent, and nothing but sh and the line runs. */
+async function codexPanel(app, line) {
+  const presets = async () => (await app.js(`window.canvas.preset.list()`)) || []
+  const had = new Set((await presets()).map((r) => r.id))
+  await app.js(`window.canvas.preset.savePanel({ cwd: '~', command: '/bin/sh', args: ['-c', ${JSON.stringify(line)}], w: 560, h: 340, agent: 'codex' }).then(() => true)`)
+  const row = await RA.waitUntil(async () => (await presets()).find((r) => !had.has(r.id)) || false, 5000, 100)
+  if (!row) throw new Error('the codex preset was not saved')
+  const before = new Set(await app.js(`[...document.querySelectorAll('.panel[data-panel-kind="terminal"]')].map((n) => n.getAttribute('data-panel-id'))`))
+  const refused = await app.js(`window.canvas.preset.spawnById(${JSON.stringify(row.id)})`)
+  if (refused) throw new Error(`the codex preset did not spawn: ${refused}`)
+  const id = await RA.waitUntil(async () => (await app.js(`[...document.querySelectorAll('.panel[data-panel-kind="terminal"]')].map((n) => n.getAttribute('data-panel-id'))`)).find((x) => !before.has(x)) || false, 15000, 100)
+  if (!id) throw new Error('the codex panel never reached the canvas')
+  const listed = await RA.waitUntil(async () => ((await app.control({ verb: 'list' })).sessions || []).some((x) => x.panelId === id), 15000, 100)
+  if (!listed) {
+    await app.control({ verb: 'plan', line: `focus ${id}` })
+    await RA.waitUntil(async () => ((await app.control({ verb: 'list' })).sessions || []).some((x) => x.panelId === id), 15000, 100)
+  }
+  return id
+}
+
 async function main() {
   const userData = RA.scratchUserData('appcmd')
+  // The Airspace kit on, as the person's Turn on in the Kits sheet would leave it.
+  mkdirSync(userData, { recursive: true })
+  writeFileSync(join(userData, 'kit-switches.json'), JSON.stringify({ enabled: ['airspace'], granted: { airspace: ['gpu-heavy'] } }))
   const app = RA.launchApp({ userData, socket: NO_TMUX })
   let shots = []
   try {
@@ -114,6 +177,34 @@ async function main() {
     ok('appcmd.live.answer ⌘↵ on the terminal ask leaves for the canvas with that panel focused, it stops wanting you, and back on Command only the OSC 777 ask is under Needs you',
       left && answered && focusedPanel === a && after.a !== 'needs' && after.b === 'needs', JSON.stringify({ left, answered, focusedPanel, after }))
     shots.push(await shot(app, 'app-command-answered.png'))
+
+    // Airspace: the Agents table wired into the kit. The table lists agents,
+    // not shells, and on the direct backend a shell running a program still
+    // reads as a shell, so two panels are saved as codex presets around
+    // /bin/sh (no codex runs): one asks with OSC 9, one works with OSC 9;4.
+    if (!existsSync(join(RA.ROOT, 'out', 'web', 'studio', 'kits', 'airspace', 'panel.html'))) throw new Error('no built Airspace kit: run npm run build:studio first')
+    await key(app, 'Escape', 'Escape', 0, 27)
+    if (await RA.waitUntil(async () => !(await onPage(app)), 1500, 50) === false) await commandKey(app)
+    await RA.waitUntil(async () => !(await onPage(app)), 5000, 50)
+    const d = await codexPanel(app, `printf '\\033]9;Name the new migration?\\007'; exec sleep 600`)
+    const e = await codexPanel(app, `printf '\\033]9;4;1;40\\007'; exec sleep 600`)
+    const dWants = await RA.waitUntil(() => wantsYou(app, d), 20000, 100)
+    await app.js(`document.querySelector('[data-onboard-skip]')?.click(), document.querySelector('[data-guide-skip]')?.click(), true`)
+    const kit = await app.control({ verb: 'kit', op: 'add', name: 'airspace' })
+    const airRunning = await RA.waitUntil(async () => (await app.js(`document.querySelector('[data-kit-node][data-kit-name="airspace"]')?.getAttribute('data-kit-state') ?? null`)) === 'running', 15000, 150)
+    const added = await paletteRun(app, 'Agents table')
+    const agentsId = await RA.waitUntil(() => app.js(`document.querySelector('[data-agents-panel]')?.getAttribute('data-agents-panel') ?? false`), 5000, 100)
+    const wire = await app.control({ verb: 'wire', op: 'add', from: `${agentsId}.table`, to: `${kit.id}.agents` })
+    const seen = await RA.waitUntil(async () => { const r = await airRead(app); const v = r.value ? JSON.parse(r.value) : null; return v && /1 need you/.test(v.hud) ? v : false }, 8000, 200)
+    const air = seen || await airRead(app)
+    const view = await app.control({ verb: 'kit', op: 'verb', space: 'airspace', name: 'view', words: ['needs'] })
+    const needTags = seen ? seen.tags.filter((t) => t.need) : []
+    ok('appcmd.live.airspace the Airspace kit runs, takes the Agents table over a wire and shows the one agent that wants you as an amber, counted craft with how long it has waited; tc airspace view needs answers with it',
+      typeof e === 'string' && dWants && kit.ok === true && airRunning && added && typeof agentsId === 'string' && wire.ok === true && !!seen &&
+        /1 working/.test(seen.hud) && needTags.length === 1 && needTags[0].shown && /\d+ (s|min)/.test(needTags[0].text) &&
+        view.ok === true && /^showing .+, waiting /.test(view.reply ?? ''),
+      JSON.stringify({ d, e, dWants, kit, airRunning, added, agentsId, wire, air, view }).slice(0, 1500))
+    shots.push(await shot(app, 'app-command-airspace.png'))
   } catch (e) {
     ok('appcmd.live.run the live check ran to the end', false, String(e && e.stack || e))
   } finally {

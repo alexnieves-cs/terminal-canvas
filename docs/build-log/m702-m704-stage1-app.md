@@ -3,7 +3,7 @@
 Step 5 of the plan Alex approved on 2026-11-27. The three capabilities came from the week of
 evidence (M701) and the opportunity tree, were prototyped in the Studio web demo
 (`src/web/studio`, `npm run serve:studio`) and shown to Alex, and he picked all three for the app.
-Everything here is on local branches; nothing is pushed.
+Built on the local branch `stage1-app`, then merged into main through a pull request on Alex's yes.
 
 ## M702: kits, new panels without a core build
 
@@ -34,6 +34,10 @@ Everything here is on local branches; nothing is pushed.
   stalls the others with it. When kits of two or more names stop answering together, each restarts
   in its own process (`tc-kit://<name>/<file>`) with no crash counted, and stays there until the
   app reloads, so a kit that stalls again stalls alone.
+- **Only pings that were sent count.** The 30-panel run found the window itself frozen for 3.8 s
+  under software rendering: it sent no pings, and two seconds after it woke every kit looked silent
+  and moved to its own process. When the window's ping clock comes back two pings late, every kit
+  now gets a full window from then (`clockResumed`, for the shared stall and the crash alike).
 
 ## M703: wires, typed data between panels
 
@@ -61,17 +65,26 @@ Everything here is on local branches; nothing is pushed.
   ask in focus with its default (Allow once; Open for a high-risk approval; never always-allow),
   or opens a terminal's panel; ⌘] next ask; Space peeks.
 - On the tmux backend tmux swallows these OSCs, so the signals arrive only on the direct backend.
+- **Airspace, as a kit** (`src/web/studio/kits/airspace`). The prototype's lens is a kit in the app,
+  so it needed no change to the canvas or the Command page: wire the Agents panel's `table` into
+  `airspace.agents`. Each folder in the table is a block of towers (made up from the folder's name,
+  so it always looks the same), each agent a craft over it: amber with a beam when it wants you,
+  cyan while it works, grey and landed when idle. Its `needs` output sends how many want you, and
+  `tc airspace view all|needs|top` moves the camera. three.js draws it where the panel gets WebGL 2;
+  without it a flat map from above draws the same plan. It asks for `gpu-heavy`, so it waits for a
+  GPU slot like Scene and Shader. The table has no review column, so there is no review lane, and
+  the prototype's repo city (from `git ls-files`) is not here: a kit reads no files.
 
 ## Checks
 
 | Suite | Checks | Tier |
 | --- | --- | --- |
-| `verify:app-kits` | 19 | plain |
+| `verify:app-kits` | 23 | plain |
 | `verify:app-kits:electron` | 10 | Electron, the built app |
 | `verify:app-wires` | 17 | plain |
 | `app-wires:live` | 6 | hand-run, the built app |
 | `verify:app-command` | 26 | plain |
-| `app-command:live` | 6 | hand-run, the built app |
+| `app-command:live` | 7 | hand-run, the built app |
 
 Each check was planted once to prove it fails. The prototype suites (`verify:kits`,
 `verify:wires`, `verify:command`) stay green.
@@ -89,12 +102,24 @@ judged), median of three:
 | B: 20 terminals and 10 kit panels | +15.0%, fail |
 | C: A with the Command page open | -4.0% to +3.6%, pass |
 
-B fails because each kit gets its own renderer process: about 85 to 95 MB for the first panel of
-a kit and a few MB for each one after. Frame numbers are owed from a Mac.
+B failed because each kit got its own renderer process: about 85 to 95 MB for the first panel of
+a kit and a few MB for each one after. So every kit now shares one process, and B ran again,
+paired with main, three runs each:
+
+| B run | Kit processes | Memory vs main |
+| --- | --- | --- |
+| Shared process | 1, or 2 to 3 after a split | +14.2%, fail |
+| Shared, with the window's clock recorded | 1 in two runs, 2 in one | not paired |
+| Shared, only pings that were sent count | 1 in all three | +8.8%, pass |
+
+The split runs were the window's fault, not a kit's: its clock showed a 3.8 s freeze, and the kits
+moved two seconds after it ended. With the fix, a 3.5 s freeze moved nothing. The shared process
+holds about 100 MB for ten panels. B now records which process each kit frame ended in and the
+window's longest clock gap (`kitSitesAtEnd`, `windowClockAtEnd` in the JSON). Frame numbers,
+and B with Scene and Shader (they need WebGL, which this machine has not got), are owed from a Mac.
 
 ## Owed
 
 - Frame times on a Mac (`npm run perf:stage1 -- --main <main build>`).
 - The before and after numbers (Needs you to answered, app switches an hour) from a week of use.
-- Owner decisions: the B memory result, `verify:electron` eneg.2's new `kit-protocol.ts` finding,
-  `verify:ipc`'s channel count (two new kit channels), and where Airspace lives.
+- Airspace's 3D view seen running: this machine has no WebGL 2, so only its flat map was seen.
