@@ -643,6 +643,16 @@ export function parsePanel(
     }
     return { ...base, kind: 'note', note: { form: note.form, text, ...(tint === undefined ? {} : { tint }) } }
   }
+  if (kind === 'kit') {
+    // M702. The kit's name is the panel's only identity. Not a kit name drops
+    // the panel by name; a kit that is not installed or not on keeps it.
+    const kitName = (raw as Record<string, unknown>).kitName
+    if (!isStr(kitName) || !/^[a-z][a-z0-9-]{1,39}$/.test(kitName)) {
+      warnings.push(`dropped kit panel ${id}: kitName was not a kit name`)
+      return null
+    }
+    return { ...base, kind: 'kit', kitName }
+  }
   if (kind !== undefined && kind !== 'terminal') {
     warnings.push(`dropped panel ${id}: unrecognised kind ${JSON.stringify(kind)}`)
     return null

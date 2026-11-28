@@ -298,7 +298,20 @@ export interface ShapePanel extends PanelBase {
   shape: ShapeRecord
 }
 
-export type Panel = ShapePanel | NotePanel | MemoryPanel | TerminalPanel | ReviewPanel | FilePanel | GithubPanel | ToolboxPanel | ChatPanel | WatcherPanel | BrowserPanel | WorkPanel | SkillPanel | WorkflowPanel | ImagePanel
+/**
+ * M702. A kit panel: one sandboxed tc-kit:// frame, drawn by a kit the
+ * person turned on. Sessionless like an image: no spec, no PTY, no WebGL
+ * slot of the canvas's own (a kit's GPU use has its own budget, kit-gpu.ts),
+ * so it joins isTerminalPanel's exclusion list below. It stores only the
+ * kit's name; a panel whose kit is missing or off still loads and saves, and
+ * says "kit not available" until the kit is back.
+ */
+export interface KitPanel extends PanelBase {
+  kind: 'kit'
+  kitName: string
+}
+
+export type Panel = ShapePanel | NotePanel | MemoryPanel | TerminalPanel | ReviewPanel | FilePanel | GithubPanel | ToolboxPanel | ChatPanel | WatcherPanel | BrowserPanel | WorkPanel | SkillPanel | WorkflowPanel | ImagePanel | KitPanel
 
 /**
  * The only kind test written against a `Panel` anywhere, and it is
@@ -378,6 +391,11 @@ export function isWorkflowPanel(panel: Panel): panel is WorkflowPanel {
 /** M181. The positive partition for the fifteenth kind (`verify:viewport image.kind.1`). */
 export function isImagePanel(panel: Panel): panel is ImagePanel {
   return panel.kind === 'image'
+}
+
+/** M702. The positive partition for the kit kind (`verify:app-kits appkit.kind.1`). */
+export function isKitPanel(panel: Panel): panel is KitPanel {
+  return panel.kind === 'kit'
 }
 
 export function isNotePanel(panel: Panel): panel is NotePanel {
@@ -529,7 +547,10 @@ export function isTerminalPanel(panel: Panel): panel is TerminalPanel {
     // reach assignTiers or registry.ensure as one.
     !isNotePanel(panel) &&
     // M388. The seventeenth kind, same reason: a shape has no spec.
-    !isShapePanel(panel)
+    !isShapePanel(panel) &&
+    // M702. A kit panel, same reason: a sandboxed frame has no spec and must
+    // never reach assignTiers or registry.ensure as a terminal.
+    !isKitPanel(panel)
   )
 }
 
@@ -1333,6 +1354,17 @@ export const IMAGE_H = 360
 /** M181. An image panel centred on the point (makePanel's contract); the path is copied by name. */
 export function makeImagePanel(id: string, centre: Point, z: number, path: string, title: string, asset?: string, artifact?: ArtifactReference): ImagePanel {
   return { kind: 'image', rect: { id, x: centre.x - IMAGE_W / 2, y: centre.y - IMAGE_H / 2, w: IMAGE_W, h: IMAGE_H }, z, title, image: { path, ...(asset === undefined ? {} : { asset }), ...(artifact === undefined ? {} : { artifact }) } }
+}
+
+/**
+ * M702. A kit panel centred on the point, sized from its kit.json
+ * (panel.size, already clamped by parseKitManifest) plus the panel header.
+ */
+export const KIT_HEADER_H = 32
+export function makeKitPanel(id: string, centre: Point, z: number, kitName: string, title: string, size: readonly [number, number]): KitPanel {
+  const w = size[0]
+  const h = size[1] + KIT_HEADER_H
+  return { kind: 'kit', rect: { id, x: centre.x - w / 2, y: centre.y - h / 2, w, h }, z, title, kitName }
 }
 
 export const WORKFLOW_W = 640

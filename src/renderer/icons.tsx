@@ -245,7 +245,11 @@ export const KindDeck = (p: IconProps): JSX.Element => (
 export const KindShape = (p: IconProps): JSX.Element => (
   <Svg {...p}><rect x="1.5" y="2.5" width="6" height="4" rx="1" /><path d="M11.5 8.5l3 3-3 3-3-3z" /><path d="M4.5 6.5v5h4" strokeWidth="1" /></Svg>
 )
-export const KIND_GLYPH = { shape: KindShape, review: KindReview, file: KindFile, note: KindNote, toolbox: KindToolbox, github: KindGithub, chat: KindChat, memory: KindMemory, watcher: KindWatcher, browser: KindBrowser, work: KindWork, skill: KindSkill, workflow: KindWorkflow, image: KindImage } as const
+/** M702. A kit panel: a framed square with a small plug at its foot, a piece that fits into the canvas. */
+export const KindKit = (p: IconProps): JSX.Element => (
+  <Svg {...p}><rect x="2.5" y="2.5" width="11" height="8.5" rx="1.5" /><path d="M6.5 11v2.5h3V11" /><path d="M5 6.5h6" strokeWidth="1" /></Svg>
+)
+export const KIND_GLYPH = { shape: KindShape, review: KindReview, file: KindFile, note: KindNote, toolbox: KindToolbox, github: KindGithub, chat: KindChat, memory: KindMemory, watcher: KindWatcher, browser: KindBrowser, work: KindWork, skill: KindSkill, workflow: KindWorkflow, image: KindImage, kit: KindKit } as const
 
 /** M92. A lock: the closed padlock, a state mark on a frame. */
 export const Lock = (

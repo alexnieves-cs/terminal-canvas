@@ -363,8 +363,19 @@ export interface PersistedShapePanel extends PersistedPanelBase {
   shape: ShapeRecord
 }
 
+/**
+ * M702. A kit panel on disk: the kit's name and nothing else. A name that is
+ * not a kit name drops the panel; a kit that is missing or off keeps it (the
+ * panel says "kit not available" and comes back when the kit does).
+ */
+export interface PersistedKitPanel extends PersistedPanelBase {
+  kind: 'kit'
+  kitName: string
+}
+
 export type PersistedPanel =
   | PersistedShapePanel
+  | PersistedKitPanel
   | PersistedNotePanel
   | PersistedImagePanel
   | PersistedMemoryPanel

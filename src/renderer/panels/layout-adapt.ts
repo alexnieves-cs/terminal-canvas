@@ -4,7 +4,7 @@ import type { WatchTrigger } from '@shared/watch-trigger'
 import type { PersistedPanel } from '@shared/layout-schema'
 import type { ChatSource } from '@shared/chat-panel'
 import type { ShapeRecord } from '@shared/flowchart'
-import { isShapePanel, isNotePanel, isImagePanel, isSkillPanel, isWorkflowPanel, isWorkPanel, isMemoryPanel, isFilePanel, isGithubPanel,
+import { isShapePanel, isNotePanel, isImagePanel, isSkillPanel, isWorkflowPanel, isKitPanel, isWorkPanel, isMemoryPanel, isFilePanel, isGithubPanel,
   isToolboxPanel, isChatPanel, isWatcherPanel, isReviewPanel, isBrowserPanel, type Panel } from './panels'
 
 /**
@@ -128,6 +128,8 @@ export function toPanels(persisted: PersistedPanel[]): Panel[] {
     if (p.kind === 'skill') return { ...base, kind: 'skill' as const, skill: { scope: p.skill.scope, name: p.skill.name } }
     // M133. The template id alone, field by field like every sibling.
     if (p.kind === 'workflow') return { ...base, kind: 'workflow' as const, workflow: { templateId: p.workflow.templateId } }
+    // M702. The kit's name alone.
+    if (p.kind === 'kit') return { ...base, kind: 'kit' as const, kitName: p.kitName }
     return {
       ...base,
       kind: 'terminal' as const,
@@ -231,6 +233,8 @@ export function fromPanels(panels: Panel[]): PersistedPanel[] {
     if (isSkillPanel(panel)) return { ...base, kind: 'skill' as const, skill: { scope: panel.skill.scope, name: panel.skill.name } }
     // M133. The template id alone, field by field like every sibling.
     if (isWorkflowPanel(panel)) return { ...base, kind: 'workflow' as const, workflow: { templateId: panel.workflow.templateId } }
+    // M702. The kit's name alone: no cwd, no args, no frame state.
+    if (isKitPanel(panel)) return { ...base, kind: 'kit' as const, kitName: panel.kitName }
     return {
       ...base,
       kind: 'terminal' as const,
