@@ -1,0 +1,10 @@
+{
+  "name": "scene",
+  "title": "Scene",
+  "version": "0.1.0",
+  "description": "A 3D scene from wired data: the ground photo, a flight track, where the drone is now and what it found.",
+  "panel": { "entry": "panel.html", "size": [560, 340] },
+  "inputs": { "track": "track", "time": "time", "boxes": "boxes" },
+  "asks": ["gpu-heavy"],
+  "verbs": ["scene.view"]
+}

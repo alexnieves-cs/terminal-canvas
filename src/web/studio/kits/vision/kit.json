@@ -1,0 +1,10 @@
+{
+  "name": "vision",
+  "title": "Vision",
+  "version": "0.1.0",
+  "description": "Finds roofs, pools and courts in aerial frames with color and shape rules, on this machine.",
+  "panel": { "entry": "panel.html", "size": [420, 300] },
+  "inputs": { "frames": "frames" },
+  "outputs": { "boxes": "boxes", "count": "number", "roofs": "number", "pools": "number" },
+  "verbs": ["vision.rules"]
+}
