@@ -386,7 +386,9 @@ async function runOnce(ctx, tree, scenario, runIndex) {
   }
   const app = R.launchApp({ userData, socket, root: tree.dir })
   ctx.live = { app, userData, socket, loopDir }
-  const run = { tree: tree.label, scenario, run: runIndex + 1, ok: false, error: null, phases: {}, notes: [] }
+  // The machine's load at both ends: a run beside someone else's build is
+  // noisier, and the JSON should let a reader see that.
+  const run = { tree: tree.label, scenario, run: runIndex + 1, ok: false, error: null, phases: {}, notes: [], loadAvgStart: os.loadavg().map((x) => Math.round(x * 100) / 100) }
   let ptyProcs = []
   try {
     await app.ready()
@@ -511,6 +513,7 @@ async function runOnce(ctx, tree, scenario, runIndex) {
     log(`canvas frames p95 ${f ? f.p95Ms.toFixed(1) : '-'} ms; app RSS ${run.phases.canvas.memory?.appRssMb} MB in ${run.phases.canvas.memory?.appProcesses} processes; heap ${run.phases.canvas.memory?.heapMb?.toFixed(1)} MB`)
     if (scenario === 'C') { const g = run.phases.command.frames; log(`command page frames p95 ${g ? g.p95Ms.toFixed(1) : '-'} ms; app RSS ${run.phases.command.memory?.appRssMb} MB`) }
     ptyProcs = costNow(app.pid)?.pty ?? []
+    run.loadAvgEnd = os.loadavg().map((x) => Math.round(x * 100) / 100)
   } catch (error) {
     run.error = String(error && error.stack || error)
     run.appOutputTail = app.out().slice(-2000)
