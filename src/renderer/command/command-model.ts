@@ -109,12 +109,19 @@ export const COMMAND_WORDS = {
   reviewChanges: 'Review changes',
   seeChecks: 'See checks',
   answerInTerminal: 'Answer it in its terminal: Open takes you there.',
-  keyAnswer: 'answer',
-  keyNext: 'next ask',
-  keyPeek: 'peek',
-  keyMove: 'move',
-  keyBack: 'back'
+  ageTitle: 'How long it has been in this lane',
+  peekLabel: 'Peek',
+  keysLabel: 'Keys'
 } as const
+
+/** The keys legend, in the prototype's order. ⌘↵ never sends a standing allow. */
+export const COMMAND_KEYS: readonly { key: string; does: string }[] = [
+  { key: '⌘↵', does: 'answer' },
+  { key: '⌘]', does: 'next ask' },
+  { key: 'Space', does: 'peek' },
+  { key: '↑ ↓', does: 'move' },
+  { key: '⌘⇧K', does: 'back' }
+]
 
 /** The attention kinds that are asks. A failure or a recovery is not a question. */
 const ASK_KINDS: ReadonlySet<string> = new Set(['approval', 'question', 'shell-prompt'])
@@ -205,9 +212,9 @@ export function commandCards(input: CommandInputs): CommandCard[] {
     cards.set(item.panelId, {
       ...card,
       state: 'wants-you',
-      // Main's (or the chat's) clock for when the panel started waiting; the
-      // page's first sight of the ask only when nobody stamped it.
-      since: finite(stamped) ? stamped : reads.seen(approval !== undefined ? `approval:${approval.requestId}` : `ask:${item.panelId}`),
+      // Main's (or the chat's) clock for when the panel started waiting, then
+      // the queue's; the page's first sight of the ask only when nobody stamped it.
+      since: finite(stamped) ? stamped : finite(item.since) ? item.since : reads.seen(approval !== undefined ? `approval:${approval.requestId}` : `ask:${item.panelId}`),
       ...ask
     })
   }

@@ -13,7 +13,7 @@ import { panelName } from '@renderer/palette/panel-name'
 import { reviewGroups } from '@renderer/review/ReviewHost'
 import type { TaskGroup } from '@renderer/shell/task-queue'
 import {
-  COMMAND_WORDS, commandCards, commandLanes, defaultAction,
+  COMMAND_KEYS, COMMAND_WORDS, commandCards, commandLanes, defaultAction,
   type CommandAction, type CommandApproval, type CommandCard, type CommandReads, type CommandReview, type CommandSession
 } from './command-model'
 
@@ -260,12 +260,8 @@ export function CommandHost(p: CommandHostProps): JSX.Element {
           )}
         {peek && <Peek card={focused} now={now} onChoose={(card, choice) => choose(card, choice)} onOpen={(card) => run(card.open)} />}
       </div>
-      <footer className="command-host__keys" aria-label="Keys">
-        <span><kbd>⌘↵</kbd>{COMMAND_WORDS.keyAnswer}</span>
-        <span><kbd>⌘]</kbd>{COMMAND_WORDS.keyNext}</span>
-        <span><kbd>Space</kbd>{COMMAND_WORDS.keyPeek}</span>
-        <span><kbd>↑ ↓</kbd>{COMMAND_WORDS.keyMove}</span>
-        <span><kbd>⌘⇧K</kbd>{COMMAND_WORDS.keyBack}</span>
+      <footer className="command-host__keys" aria-label={COMMAND_WORDS.keysLabel}>
+        {COMMAND_KEYS.map((k) => <span key={k.key}><kbd>{k.key}</kbd>{k.does}</span>)}
       </footer>
     </section>
   )
@@ -290,7 +286,7 @@ function Card({ card, lane, focus, now, onPick, onChoose }: { card: CommandCard;
       <div className="command-card__who">
         <span className="command-card__mark" data-mark={markOf(card)} aria-hidden="true" />
         <span className="command-card__agent">{w.who}</span>
-        <span className="command-card__age" title="How long it has been in this lane">{w.age}</span>
+        <span className="command-card__age" title={COMMAND_WORDS.ageTitle}>{w.age}</span>
       </div>
       <div className="command-card__task">{w.task}</div>
       {w.folder !== '' && <div className="command-card__folder">{w.folder}</div>}
@@ -302,7 +298,7 @@ function Card({ card, lane, focus, now, onPick, onChoose }: { card: CommandCard;
               className={`strip__pill${i === primary ? ' strip__pill--primary' : ''}`}
               data-command-choice={choice}
               onClick={(event) => { event.stopPropagation(); onChoose(choice) }}
-            >{choice}{i === primary && <kbd className="command-card__kbd">⌘↵</kbd>}</button>
+            >{choice}{i === primary && <kbd className="command-card__kbd">{COMMAND_KEYS[0].key}</kbd>}</button>
           ))}
         </div>
       )}
@@ -311,12 +307,12 @@ function Card({ card, lane, focus, now, onPick, onChoose }: { card: CommandCard;
 }
 
 function Peek({ card, now, onChoose, onOpen }: { card: CommandCard | null; now: number; onChoose: (card: CommandCard, choice: string) => void; onOpen: (card: CommandCard) => void }): JSX.Element {
-  if (card === null) return <aside className="command-peek" data-command-peek aria-label="Peek"><p className="command-peek__none">{COMMAND_WORDS.peekEmpty}</p></aside>
+  if (card === null) return <aside className="command-peek" data-command-peek aria-label={COMMAND_WORDS.peekLabel}><p className="command-peek__none">{COMMAND_WORDS.peekEmpty}</p></aside>
   const w = deckWords(card, now)
   const primary = defaultIndex(card)
   const openWord = card.open?.kind === 'review' ? (card.open.side === 'review' ? COMMAND_WORDS.reviewChanges : COMMAND_WORDS.seeChecks) : COMMAND_WORDS.showOnCanvas
   return (
-    <aside className="command-peek" data-command-peek={card.id} aria-label="Peek">
+    <aside className="command-peek" data-command-peek={card.id} aria-label={COMMAND_WORDS.peekLabel}>
       <div className="command-peek__who">
         <span className="command-card__mark" data-mark={markOf(card)} aria-hidden="true" />
         <span className="command-card__agent">{w.who}</span>
