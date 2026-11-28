@@ -1655,7 +1655,8 @@ export function Canvas({
   // receiving and discarding every other panel's updates — the same argument
   // the single Cmd+C/Cmd+V subscription above makes.
   useEffect(() => window.canvas.agent.onState((update) => {
-    applyAgentState(update.panelId, update.state, update.owner)
+    // M704. The ask and since ride along for the Command page; the store keeps them beside the state.
+    applyAgentState(update.panelId, update.state, update.owner, { ask: update.ask, since: update.since })
   }), [])
 
   /**
