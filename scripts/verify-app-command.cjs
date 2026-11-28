@@ -200,7 +200,7 @@ function harness(opts = {}) {
   const manager = new M.PtyManager(
     () => ({ isDestroyed: () => false, send: (channel, payload) => sent.push({ channel, payload }) }),
     () => fake.backend,
-    () => 1500,
+    () => opts.idleAfterMs ?? 1500,
     () => bell
   )
   return {
@@ -232,9 +232,10 @@ async function main() {
     for (const id of ['n9', 'n99', 'n777']) h.manager.kill(id)
   }
 
-  // pty.2. 9;4 makes busy; cleared settles idle; and wants-you is not undone by progress.
+  // pty.2. 9;4 makes busy; cleared settles idle; and wants-you is not undone
+  // by progress. The idle clock is a minute here, so only 9;4;0 can say idle.
   {
-    const h = harness()
+    const h = harness({ idleAfterMs: 60_000 })
     await h.manager.create(spec('pg'))
     const p = h.fake.ptys[0]
     p.emit(PROGRESS)
@@ -247,7 +248,7 @@ async function main() {
     p.emit(PROGRESS + CLEARED)
     await sleep(60)
     const after = h.states('pg').slice(before).map((s) => s.state)
-    ok('appcmd.pty.2 through PtyManager, OSC 9;4 sends busy, 9;4;0 then sends idle, and progress arriving while it wants you changes nothing',
+    ok('appcmd.pty.2 through PtyManager, OSC 9;4 sends busy, 9;4;0 then sends idle at once (the idle clock is a minute away), and progress arriving while it wants you changes nothing',
       busy && idle && after.every((s) => s === 'wants-you'), JSON.stringify({ busy, idle, after, all: h.states('pg').map((s) => s.state) }))
     h.manager.kill('pg')
   }
