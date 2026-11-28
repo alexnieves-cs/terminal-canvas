@@ -42,6 +42,13 @@ export function collectCopy(panels: readonly Panel[], ids: ReadonlySet<string>):
     const kept = (p.connectors ?? []).filter((c) => inSet.has(c.to)).map((c) => ({ ...c }))
     if (kept.length === 0) delete copy.connectors
     else copy.connectors = kept
+    // M703. A wire comes along only when its source is copied too: a copy
+    // fed by the original's source would take a second wire into a port
+    // the person never wired. (No copyable kind has an input today, so this
+    // keeps none; it is here so a kind that gains one cannot paste a stray.)
+    const wires = (p.wires ?? []).filter((w) => inSet.has(w.from.panel)).map((w) => ({ ...w, from: { ...w.from } }))
+    if (wires.length === 0) delete copy.wires
+    else copy.wires = wires
     // Links carry meaning (handoff, membership) between live objects; a copy
     // of a sticky does not inherit its original's rules.
     delete copy.links
@@ -91,6 +98,10 @@ export function placeCopies(objects: readonly Panel[], mint: () => number, dx: n
     const next = { ...structuredClone(p), rect: { ...p.rect, id, x: p.rect.x + dx, y: p.rect.y + dy }, z: zOf.get(p.rect.id) as number } as Panel
     if (connectors.length === 0) delete next.connectors
     else next.connectors = connectors
+    // M703. Wires the same way: only from a copied source, renamed to its copy, a fresh id each.
+    const wires = (p.wires ?? []).filter((w) => rename.has(w.from.panel)).map((w) => ({ ...w, id: `w${mint()}`, from: { panel: rename.get(w.from.panel) as string, port: w.from.port } }))
+    if (wires.length === 0) delete next.wires
+    else next.wires = wires
     return next
   })
   return { panels: out, ids: out.map((p) => p.rect.id) }

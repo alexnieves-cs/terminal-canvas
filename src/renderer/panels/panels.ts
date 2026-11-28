@@ -6,6 +6,7 @@ import type { ChatSource } from '@shared/chat-panel'
 import type { DeviceWidthId, PreviewBinding } from '@shared/preview'
 import type { NoteForm, NoteTint } from '@shared/notes'
 import { SHAPE_SIZE, type Connector, type ShapeForm, type ShapeRecord } from '@shared/flowchart'
+import { pruneWiresFrom, type PanelWire } from '@shared/studio/panel-wires'
 import type { ArtifactReference } from '@shared/artifact-reference'
 import type { Point, WorldRect } from '@renderer/canvas/viewport'
 import type { ReviewSubject } from '@shared/review'
@@ -103,6 +104,14 @@ export interface PanelBase {
    * (a terminal may point at a shape), and `to` may name any panel.
    */
   connectors?: Connector[]
+  /**
+   * M703. INCOMING wires: typed values another panel's output sends into one
+   * of this panel's inputs. Held on the INPUT side, one per input port, for
+   * the reason connectors ride Panel: undo, close-pruning, copy and save
+   * come with the snapshot history. Absent means none; read it through
+   * wiresOf (shared/studio/panel-wires.ts).
+   */
+  wires?: PanelWire[]
 }
 
 /**
@@ -841,7 +850,9 @@ export function setPanelRect(panels: Panel[], id: string, rect: WorldRect): Pane
 export function removePanel(panels: Panel[], id: string): Panel[] {
   // M389. Connectors pointing at the closed panel leave in the same gesture,
   // for the same one-undo-entry reason as links.
-  return panels.filter((p) => p.rect.id !== id).map((p) => pruneConnectorsTo(pruneLinksTo(p, id), id))
+  // M703. Wires INTO it leave with it (it holds them); wires it FED are held
+  // by the panels it fed and leave here, in the same history entry.
+  return panels.filter((p) => p.rect.id !== id).map((p) => pruneWiresFrom(pruneConnectorsTo(pruneLinksTo(p, id), id), id))
 }
 
 /** M389. The one place `connectors` being absent is normalised. */
@@ -1395,7 +1406,7 @@ export function maximiseRect(viewport: { x: number; y: number; scale: number }, 
  * `title` is: present only when set. Every site that rebuilds a Panel by
  * name spreads this, or a rename silently unlocks (the verifier's find).
  */
-export function carryMarks(p: Panel): { locked?: true; pinned?: true; maximised?: { restore: WorldRect }; skillTrail?: 'collapsed'; templateBinding?: { templateId: string; key: string } } {
+export function carryMarks(p: Panel): { locked?: true; pinned?: true; maximised?: { restore: WorldRect }; skillTrail?: 'collapsed'; templateBinding?: { templateId: string; key: string }; wires?: PanelWire[] } {
   return {
     ...(p.locked === true ? { locked: true as const } : {}),
     ...(p.pinned === true ? { pinned: true as const } : {}),
@@ -1405,6 +1416,10 @@ export function carryMarks(p: Panel): { locked?: true; pinned?: true; maximised?
     // the user folded away.
     ...(p.skillTrail === 'collapsed' ? { skillTrail: 'collapsed' as const } : {}),
     // M182. The fifth mark: a copy, never the same object, absent stays absent.
-    ...(p.templateBinding === undefined ? {} : { templateBinding: { templateId: p.templateBinding.templateId, key: p.templateBinding.key } })
+    ...(p.templateBinding === undefined ? {} : { templateBinding: { templateId: p.templateBinding.templateId, key: p.templateBinding.key } }),
+    // M703. Not a mark, but carried here for the marks' reason: every rename
+    // arm rebuilds the panel by name, and one that forgot this would cut
+    // every wire into the panel it renamed.
+    ...(p.wires === undefined ? {} : { wires: p.wires.map((w) => ({ ...w, from: { ...w.from } })) })
   }
 }

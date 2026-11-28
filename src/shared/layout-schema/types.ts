@@ -18,6 +18,7 @@ import { type DeviceWidthId, type PreviewBinding } from '../preview'
 import { type ArtifactReference } from '../artifact-reference'
 import { type NoteForm, type NoteTint } from '../notes'
 import { type Connector, type ShapeRecord } from '../flowchart'
+import type { PanelWire } from '../studio/panel-wires'
 import { type Annotation } from '../annotations'
 import { type PersistedStarter } from '../starter'
 import type { PersistedOrchestrate } from '../orchestrate-prefs'
@@ -124,6 +125,14 @@ export interface PersistedPanelBase {
    * the load is pruned by the workspace's second pass, like a link's.
    */
   connectors?: Connector[]
+  /**
+   * M703. INCOMING wires, held by the panel they feed (one per input port).
+   * Absent means none, every file ever written; parsed per entry by
+   * `parseWires` (shared/studio/panel-wires.ts); a source panel that did not
+   * survive the load is pruned by the workspace's second pass, and a port
+   * that no longer exists by the renderer once the kits have said theirs.
+   */
+  wires?: PanelWire[]
 }
 
 export interface PersistedTerminalPanel extends PersistedPanelBase {

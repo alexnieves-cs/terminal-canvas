@@ -28,6 +28,7 @@ import { parseAgentCaps } from '../agent-session'
 import { parseArtifactReference } from '../artifact-reference'
 import { NOTE_FORMS, NOTE_TINTS, isNoteForm, isNoteTint, normaliseNoteText, type NoteTint } from '../notes'
 import { SHAPE_MIN, parseConnectors, parseShapeRecord } from '../flowchart'
+import { parseWires } from '../studio/panel-wires'
 import type { ReviewSubject } from '../review'
 import type { FileSource } from '../file-panel'
 import type { ToolboxSource } from '../toolbox'
@@ -491,6 +492,13 @@ export function parsePanel(
     ...(() => {
       const connectors = parseConnectors(raw.connectors, warnings, id)
       return connectors === undefined || connectors.length === 0 ? {} : { connectors }
+    })(),
+    // M703. Incoming wires, any kind may hold them (the kind decides which
+    // ports exist, and that is judged once the ports are known, not here).
+    // Absent stays absent; an all-dropped list is absent too.
+    ...(() => {
+      const wires = parseWires(raw.wires, warnings, id)
+      return wires === undefined || wires.length === 0 ? {} : { wires }
     })()
   }
 

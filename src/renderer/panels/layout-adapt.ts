@@ -68,7 +68,9 @@ export function toPanels(persisted: PersistedPanel[]): Panel[] {
         ? {}
         : { links: p.links.map((l) => ({ ...l, ...(l.automation === undefined ? {} : { automation: { ...l.automation } }) })) }),
       // M389. Connectors, element-wise for the same shared-array reason.
-      ...(p.connectors === undefined ? {} : { connectors: p.connectors.map((c) => ({ ...c })) })
+      ...(p.connectors === undefined ? {} : { connectors: p.connectors.map((c) => ({ ...c })) }),
+      // M703. Incoming wires, element-wise for the same reason.
+      ...(p.wires === undefined ? {} : { wires: p.wires.map((w) => ({ ...w, from: { ...w.from } })) })
     }
     // The disk rule stated once, in the one place it converts: only 'review'
     // is tested positively, so an absent kind — every pre-M9b file — becomes
@@ -179,7 +181,8 @@ export function fromPanels(panels: Panel[]): PersistedPanel[] {
       ...(panel.links === undefined
         ? {}
         : { links: panel.links.map((l) => ({ ...l, ...(l.automation === undefined ? {} : { automation: { ...l.automation } }) })) }),
-      ...(panel.connectors === undefined ? {} : { connectors: panel.connectors.map((c) => ({ ...c })) })
+      ...(panel.connectors === undefined ? {} : { connectors: panel.connectors.map((c) => ({ ...c })) }),
+      ...(panel.wires === undefined ? {} : { wires: panel.wires.map((w) => ({ ...w, from: { ...w.from } })) })
     }
     // No cwd and no args keys AT ALL on this branch — not `cwd: undefined`.
     // A review record carrying an explicit undefined cwd fails its own parse

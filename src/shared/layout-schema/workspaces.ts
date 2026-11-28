@@ -280,6 +280,25 @@ function parseWorkspace(raw: unknown, index: number, warnings: string[]): Worksp
     if (kept.length === 0) delete p.connectors
     else p.connectors = kept
   }
+  // M703. The same on-disk half for wires: a wire whose SOURCE panel did not
+  // survive is dropped, only it, with a count; a wire id is unique in the
+  // workspace (remove finds the first holder). Ports are judged later, in the
+  // renderer, once the kits have said which ports they have.
+  const wireIds = new Set<string>()
+  for (const p of panels) {
+    if (p.wires === undefined) continue
+    const kept = p.wires.filter((w) => {
+      if (!surviving.has(w.from.panel)) return false
+      if (wireIds.has(w.id)) { warnings.push(`dropped wire ${w.id} on panel ${p.id}: another panel already holds that id`); return false }
+      wireIds.add(w.id)
+      return true
+    })
+    if (kept.length === p.wires.length) continue
+    const gone = p.wires.filter((w) => !surviving.has(w.from.panel)).length
+    if (gone > 0) warnings.push(`dropped ${gone} wire(s) on panel ${p.id}: no such panel`)
+    if (kept.length === 0) delete p.wires
+    else p.wires = kept
+  }
 
   // #24's functional half is intentionally narrower than decorative links:
   // only terminal panels can emit an exit or accept a restart. A hand-edited
