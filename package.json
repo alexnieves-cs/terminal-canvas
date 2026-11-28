@@ -80,6 +80,8 @@
     "verify:kits": "node scripts/verify-kits.cjs",
     "verify:wires": "node scripts/verify-wires.cjs",
     "verify:command": "node scripts/verify-command.cjs",
+    "verify:app-kits": "node scripts/verify-app-kits.cjs",
+    "verify:app-kits:electron": "node scripts/verify-app-kits-electron.cjs",
     "verify:machine-cost": "node scripts/verify-machine-cost.cjs",
     "verify:tmux": "node scripts/verify-tmux.cjs",
     "verify:agent-state": "node scripts/verify-agent-state.cjs",

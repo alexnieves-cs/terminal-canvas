@@ -74,6 +74,8 @@ export function resolveKitRequest(rawUrl: string, method: string, kits: Pick<Pan
   // query carries the panel id, encoded by kitFrameUrl, and is never read.)
   const rawPath = rawUrl.split(/[?#]/, 1)[0] ?? ''
   if (rawPath.includes('%') || rawPath.includes('\\')) return { kind: 'missing', why: 'encoded or backslashed path' }
+  // A dot segment is refused as written, before URL parsing folds it away.
+  if (rawPath.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '').split('/').some((s) => s === '..' || s === '.')) return { kind: 'missing', why: 'dot segment in path' }
   const folder = kits.servingFolder(name)
   if (folder === null) return { kind: 'missing', why: 'kit is missing, failing or off' }
   const entry = kits.find(name)?.kit?.panel.entry ?? 'panel.html'

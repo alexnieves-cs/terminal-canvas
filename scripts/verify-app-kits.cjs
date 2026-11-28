@@ -1,0 +1,296 @@
+/* M702 — verify:app-kits. KITS IN THE APP, CHECKED WITHOUT THE APP.
+
+   Plain node. Bundles scripts/app-kits-entry.cjs (electron external: no
+   function here that touches it is called) and checks the seams the
+   Electron check can't see from outside:
+
+     scheme   tc-kit:// is registered at module scope, before ready, with no
+              privilege that loosens CSP
+     serve    what the handler serves, from fixture kit folders: the entry
+              page with the kit CSP header, only from an on and passing kit,
+              never through .., an absolute path, an encoded path or a link
+     csp      the renderer's CSP is the old one plus frame-src tc-kit:
+     kind     a kit panel is not a terminal; it saves and loads, and one
+              whose kit is gone is kept
+     frame    the frame is sandboxed with KIT_SANDBOX, devices denied
+     nav      where a kit frame may navigate
+     socket   tc kit on/off never turn a kit on or off; a command's words
+              travel as `words`; a command finds its kit by declared space
+
+   The real app, launched, is verify:app-kits:electron. */
+'use strict'
+const { buildSync } = require('esbuild')
+const { join } = require('node:path')
+const { mkdirSync, mkdtempSync, writeFileSync, symlinkSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { ROOT, read, code, summary } = require('./lib/studio-load.cjs')
+
+const OUT = join(ROOT, 'out', 'verify', 'app-kits.cjs')
+mkdirSync(join(ROOT, 'out', 'verify'), { recursive: true })
+buildSync({
+  entryPoints: [join(__dirname, 'app-kits-entry.cjs')],
+  outfile: OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'error',
+  external: ['electron', 'node-pty'],
+  alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
+})
+const K = require(OUT)
+
+/* ── fixtures: an app folder with built kits, a userData with switches ── */
+const scratch = mkdtempSync(join(tmpdir(), 'tc-app-kits-'))
+const appPath = join(scratch, 'app')
+const userData = join(scratch, 'user')
+const builtDir = join(appPath, 'out', 'web', 'studio', 'kits')
+const outside = join(scratch, 'outside')
+mkdirSync(builtDir, { recursive: true })
+mkdirSync(userData, { recursive: true })
+mkdirSync(outside, { recursive: true })
+writeFileSync(join(outside, 'secret.js'), 'secret')
+writeFileSync(join(outside, 'secret.png'), 'png')
+
+function kit(name, opts = {}) {
+  const dir = join(builtDir, name)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'kit.json'), JSON.stringify({
+    name, title: name, version: '0.1.0', description: `${name} fixture`,
+    panel: { entry: 'panel.html', size: [320, 200] }, verbs: opts.verbs ?? [`${name}.ping`], ...(opts.asks ? { asks: opts.asks } : {})
+  }))
+  const csp = opts.csp ?? K.kitCsp()
+  writeFileSync(join(dir, 'panel.html'), `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}"><script src="panel.js"></script></head><body></body></html>`)
+  writeFileSync(join(dir, 'panel.js'), 'tc.ready()')
+  writeFileSync(join(dir, 'a.png'), 'png')
+  writeFileSync(join(dir, 'notes.txt'), 'text')
+  return dir
+}
+const good = kit('good', { verbs: ['good.ping'] })
+kit('offkit')
+kit('badcsp', { csp: "default-src *" })
+kit('crash-test', { verbs: ['crash.throw', 'crash.hang'] })
+symlinkSync(join(outside, 'secret.js'), join(good, 'link.js'))
+symlinkSync(outside, join(good, 'sub'))
+symlinkSync(join(good, 'panel.js'), join(good, 'alias.js'))
+writeFileSync(join(userData, 'kit-switches.json'), JSON.stringify({ enabled: ['good', 'badcsp', 'crash-test'], granted: {} }))
+const kits = K.createPanelKits({ appPath: () => appPath, userData: () => userData })
+
+async function main() {
+  /* ── scheme ─────────────────────────────────────────────────────────── */
+  {
+    const index = code('src/main/index.ts')
+    const lines = index.split('\n')
+    const at = lines.findIndex((l) => /^registerKitScheme\(\)/.test(l))
+    const ready = lines.findIndex((l) => /app\.whenReady\(\)/.test(l))
+    const installAt = lines.findIndex((l) => /installKitProtocol\(/.test(l))
+    const proto = code('src/main/kit-protocol.ts')
+    const priv = K.KIT_SCHEME_PRIVILEGES ?? {}
+    const registers = /registerSchemesAsPrivileged\(\s*\[\s*\{\s*scheme:\s*KIT_SCHEME,\s*privileges:\s*\{\s*\.\.\.KIT_SCHEME_PRIVILEGES\s*\}\s*\}\s*\]\s*\)/.test(proto)
+    ok('appkit.scheme.1 tc-kit is registered as privileged at module scope, before app.whenReady, and handled only inside it',
+      at !== -1 && ready !== -1 && at < ready && installAt > ready && registers && K.KIT_SCHEME === 'tc-kit',
+      JSON.stringify({ at, ready, installAt, registers }))
+    ok('appkit.scheme.2 the scheme\'s privileges are standard and secure, and never bypass CSP or run service workers',
+      priv.standard === true && priv.secure === true && !('bypassCSP' in priv) && !('allowServiceWorkers' in priv) && !('stream' in priv),
+      JSON.stringify(priv))
+  }
+
+  /* ── serve ──────────────────────────────────────────────────────────── */
+  {
+    const r = (url, method = 'GET') => K.resolveKitRequest(url, method, kits)
+    const entry = r('tc-kit://good/')
+    const page = r('tc-kit://good/panel.html?i=good')
+    const js = r('tc-kit://good/panel.js')
+    const png = r('tc-kit://good/a.png')
+    ok('appkit.serve.1 a kit\'s page is served with the kit CSP as a header, nosniff and no-store; images carry ACAO, scripts do not',
+      entry.kind === 'file' && entry.headers['Content-Security-Policy'] === K.kitCsp() && entry.headers['Content-Type'].startsWith('text/html') &&
+        entry.headers['X-Content-Type-Options'] === 'nosniff' && entry.headers['Cache-Control'] === 'no-store' &&
+        page.kind === 'file' && page.path === entry.path &&
+        js.kind === 'file' && js.headers['Content-Security-Policy'] === undefined && js.headers['Access-Control-Allow-Origin'] === undefined &&
+        png.kind === 'file' && png.headers['Access-Control-Allow-Origin'] === '*',
+      JSON.stringify({ entry, js: js.kind === 'file' ? js.headers : js, png: png.kind }))
+    const refused = {
+      dots: r('tc-kit://good/../offkit/panel.html'),
+      dotsDeep: r('tc-kit://good/x/../../offkit/panel.js'),
+      dot: r('tc-kit://good/./panel.js'),
+      encoded: r('tc-kit://good/%2e%2e/offkit/panel.js'),
+      encodedSlash: r('tc-kit://good/..%2fofkit/panel.js'),
+      backslash: r('tc-kit://good/..\\offkit\\panel.js'),
+      absolute: r('tc-kit://good//etc/passwd'),
+      absoluteHost: r('tc-kit:///etc/passwd'),
+      fileLink: r('tc-kit://good/link.js'),
+      dirLink: r('tc-kit://good/sub/secret.js'),
+      dirLinkImage: r('tc-kit://good/sub/secret.png'),
+      insideLink: r('tc-kit://good/alias.js'),
+      port: r('tc-kit://good:99/panel.js'),
+      user: r('tc-kit://me@good/panel.js'),
+      notKit: r('tc-kit://Good/panel.js'),
+      otherScheme: r('file:///etc/passwd')
+    }
+    const leaked = Object.entries(refused).filter(([, v]) => v.kind !== 'missing').map(([k]) => k)
+    ok('appkit.serve.2 the path guard refuses .., ., encoded and backslashed paths, absolute paths, symlinked files and folders (even one pointing inside the kit), ports, users and other schemes',
+      leaked.length === 0, JSON.stringify({ leaked, refused }))
+    const off = r('tc-kit://offkit/panel.html')
+    const failing = r('tc-kit://badcsp/panel.html')
+    const txt = r('tc-kit://good/notes.txt')
+    const post = r('tc-kit://good/panel.js', 'POST')
+    const unknown = r('tc-kit://nosuch/panel.html')
+    const badRow = kits.find('badcsp')
+    ok('appkit.serve.3 a turned-off kit is not served, nor a kit whose page fails the CSP (even switched on), nor an unknown kit, a non-kit file type or a POST',
+      off.kind === 'missing' && failing.kind === 'missing' && txt.kind === 'missing' && post.kind === 'missing' && unknown.kind === 'missing' &&
+        badRow !== undefined && badRow.on === false && badRow.errors.some((e) => /CSP/.test(e)) && kits.find('good')?.on === true,
+      JSON.stringify({ off, failing, txt, post, unknown, badErrors: badRow?.errors }))
+    const turnedOn = kits.set('offkit', true)
+    const nowServed = r('tc-kit://offkit/panel.html')
+    const turnedOff = kits.set('offkit', false)
+    const gone = r('tc-kit://offkit/panel.html')
+    ok('appkit.serve.4 the switch is the gate: turned on (the review sheet\'s write) it is served, turned off it is a 404 again',
+      turnedOn.ok === true && nowServed.kind === 'file' && turnedOff.ok === true && gone.kind === 'missing',
+      JSON.stringify({ turnedOn: turnedOn.ok, nowServed: nowServed.kind, turnedOff: turnedOff.ok, gone: gone.kind }))
+  }
+
+  /* ── csp ────────────────────────────────────────────────────────────── */
+  {
+    // The renderer's CSP at aeef5cd, before kits. The only change M702 may
+    // make is one directive on the end.
+    const OLD = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    const html = read('src/renderer/index.html')
+    const metas = [...html.matchAll(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/gi)].map((m) => m[1])
+    ok('appkit.csp.1 the renderer CSP is exactly the old one plus "; frame-src tc-kit:", in one meta tag',
+      metas.length === 1 && metas[0] === `${OLD}; frame-src tc-kit:`, JSON.stringify(metas))
+  }
+
+  /* ── kind ───────────────────────────────────────────────────────────── */
+  {
+    const p = K.makeKitPanel('chart', { x: 100, y: 80 }, 3, 'chart', 'Chart', [420, 260])
+    ok('appkit.kind.1 a kit panel is a kit panel and never a terminal panel',
+      K.isKitPanel(p) === true && K.isTerminalPanel(p) === false && p.kind === 'kit' && p.kitName === 'chart',
+      JSON.stringify({ kind: p.kind, kitName: p.kitName, terminal: K.isTerminalPanel(p) }))
+    const persisted = JSON.parse(JSON.stringify(K.fromPanels([p])))
+    const warnings = []
+    const parsed = K.parsePanel(persisted[0], new Set(), warnings)
+    const back = parsed === null ? [] : K.toPanels([parsed])
+    const gone = K.parsePanel({ ...persisted[0], id: 'gone', kitName: 'no-such-kit' }, new Set(), warnings)
+    const badWarn = []
+    const bad = K.parsePanel({ ...persisted[0], id: 'bad', kitName: 'Not A Kit' }, new Set(), badWarn)
+    ok('appkit.layout.1 a kit panel saves and loads as { kind: "kit", kitName }; one whose kit is not installed is kept; a bad kitName is dropped by name',
+      persisted[0]?.kind === 'kit' && persisted[0]?.kitName === 'chart' && parsed?.kind === 'kit' &&
+        back[0]?.kind === 'kit' && back[0]?.kitName === 'chart' && back[0]?.rect.id === 'chart' &&
+        back[0]?.rect.x === p.rect.x && back[0]?.rect.w === p.rect.w &&
+        gone?.kind === 'kit' && gone?.kitName === 'no-such-kit' && warnings.length === 0 &&
+        bad === null && badWarn.some((w) => /kit panel bad/.test(w)),
+      JSON.stringify({ persisted: persisted[0], parsed, gone, bad, warnings, badWarn }))
+  }
+
+  /* ── frame ──────────────────────────────────────────────────────────── */
+  {
+    const host = code('src/renderer/kits/kit-host.ts')
+    const sandboxSets = [...host.matchAll(/setAttribute\(\s*'sandbox'\s*,\s*([^)]+)\)/g)].map((m) => m[1].trim())
+    const iframes = [...host.matchAll(/createElement\(\s*'iframe'\s*\)/g)].length
+    const allow = /export const KIT_FRAME_ALLOW = "([^"]*)"/.exec(host)?.[1] ?? ''
+    const srcs = [...host.matchAll(/\.src\s*=\s*([^\n]+)/g)].map((m) => m[1].trim())
+    ok('appkit.frame.1 the kit host makes one iframe, sandboxed with KIT_SANDBOX ("allow-scripts") only, camera and microphone denied, its src from kitFrameUrl',
+      K.KIT_SANDBOX === 'allow-scripts' && iframes === 1 && sandboxSets.length === 1 && sandboxSets[0] === 'KIT_SANDBOX' &&
+        /camera 'none'/.test(allow) && /microphone 'none'/.test(allow) &&
+        srcs.length === 1 && /^kitFrameUrl\(this\.kit, \{ app: true \}, this\.panel\)/.test(srcs[0]),
+      JSON.stringify({ sandboxSets, iframes, allow, srcs }))
+    const { execFileSync } = require('node:child_process')
+    let users = []
+    try { users = execFileSync('grep', ['-rlE', 'tc-kit:|iframe', join(ROOT, 'src', 'renderer'), '--include=*.ts', '--include=*.tsx'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map((f) => f.slice(ROOT.length + 1)) } catch { users = [] }
+    // Code only: a comment that mentions an iframe makes none.
+    users = users.filter((f) => /tc-kit:|createElement\(\s*'iframe'\s*\)|<iframe\b/.test(code(f)))
+    ok('appkit.frame.2 nothing else in the renderer makes an iframe or names tc-kit: (only src/renderer/kits/)',
+      users.length > 0 && users.every((f) => f.startsWith('src/renderer/kits/')), JSON.stringify(users))
+  }
+
+  /* ── nav ────────────────────────────────────────────────────────────── */
+  {
+    const v = (url, o = {}) => K.kitFrameVerdict({ url, isMainFrame: false, depth: 1, currentUrl: '', kitAbove: false, ...o })
+    const cases = {
+      main: [K.kitFrameVerdict({ url: 'tc-kit://good/', isMainFrame: true, depth: 0, currentUrl: '', kitAbove: false }), 'pass'],
+      firstLoad: [v('tc-kit://good/panel.html?i=good', { currentUrl: 'about:blank' }), 'allow'],
+      reload: [v('tc-kit://good/panel.html?i=good', { currentUrl: 'tc-kit://good/panel.html?i=good', kitAbove: true }), 'allow'],
+      otherKit: [v('tc-kit://offkit/panel.html', { currentUrl: 'tc-kit://good/panel.html', kitAbove: true }), 'refuse'],
+      nested: [v('tc-kit://good/panel.html', { depth: 2, kitAbove: true }), 'refuse'],
+      web: [v('https://example.com/', { currentUrl: 'tc-kit://good/panel.html', kitAbove: true }), 'refuse'],
+      file: [v('file:///etc/passwd', { currentUrl: 'tc-kit://good/panel.html', kitAbove: true }), 'refuse'],
+      inner: [v('data:text/html,x', { depth: 2, kitAbove: true }), 'refuse'],
+      notKits: [v('https://example.com/', { kitAbove: false }), 'pass']
+    }
+    const wrong = Object.entries(cases).filter(([, [got, want]]) => got !== want).map(([k, [got, want]]) => `${k}: ${got} not ${want}`)
+    const win = code('src/main/bootstrap/window.ts')
+    const guardAt = win.indexOf('guardKitFrames(window.webContents)')
+    const attachAt = win.indexOf("'will-attach-webview'")
+    ok('appkit.nav.1 a kit frame loads only its own tc-kit page, once, one level down; it never navigates to the web, a file or another kit; the guard is on the app window before the webview hooks',
+      wrong.length === 0 && guardAt !== -1 && attachAt !== -1 && guardAt < attachAt,
+      JSON.stringify({ wrong, guardAt, attachAt }))
+  }
+
+  /* ── socket ─────────────────────────────────────────────────────────── */
+  {
+    const calls = []
+    const rows = () => kits.list()
+    const handler = K.createControlHandler({
+      presets: () => [], defaultId: () => null, exists: () => true, spawn: () => {}, list: () => [], focus: () => true,
+      kits: {
+        list: () => { calls.push('list'); return rows() },
+        add: async (name) => { calls.push(`add:${name}`); return { kind: 'ok', id: name } },
+        verb: async (req) => { calls.push(`verb:${req.kit}:${req.space}.${req.verb}:${req.args.join(' ')}`); return { kind: 'ok', panel: req.kit, reply: 'pong' } },
+        review: (name) => { calls.push(`review:${name}`); return true }
+      }
+    })
+    const before = JSON.stringify(rows().map((r) => [r.name, r.on]))
+    const parsedOn = K.parseControlLine('{"verb":"kit","op":"on","name":"offkit"}')
+    const on = parsedOn.kind === 'ok' ? await handler(parsedOn.req) : null
+    const parsedOff = K.parseControlLine('{"verb":"kit","op":"off","name":"good"}')
+    const off = parsedOff.kind === 'ok' ? await handler(parsedOff.req) : null
+    const after = JSON.stringify(rows().map((r) => [r.name, r.on]))
+    const handlerSrc = code('src/main/control-handler.ts')
+    const kitArm = handlerSrc.slice(handlerSrc.indexOf("case 'kit':"), handlerSrc.indexOf("case 'login':"))
+    ok('appkit.socket.1 tc kit on and tc kit off are refused over the socket and change no switch; on opens the kit\'s review; the socket\'s kit door has no way to set a switch',
+      on?.ok === false && /yours/.test(on?.error ?? '') && off?.ok === false && /yours/.test(off?.error ?? '') &&
+        before === after && calls.includes('review:offkit') && !calls.some((c) => c.startsWith('add') || c.startsWith('verb')) &&
+        kitArm.length > 0 && !/\.set\(/.test(kitArm) && !/setKit|writeFile|kit-switches/.test(kitArm),
+      JSON.stringify({ on, off, before, after, calls }))
+
+    calls.length = 0
+    const withArgs = K.parseControlLine('{"verb":"kit","op":"verb","space":"good","name":"ping","args":["x"]}')
+    const withWords = K.parseControlLine('{"verb":"kit","op":"verb","space":"crash","name":"throw","words":["now"]}')
+    const routed = withWords.kind === 'ok' ? await handler(withWords.req) : null
+    const undeclared = await handler({ verb: 'kit', op: 'verb', space: 'crash', name: 'explode', args: [] })
+    const noSpace = await handler({ verb: 'kit', op: 'verb', space: 'nope', name: 'x', args: [] })
+    const offVerb = await handler({ verb: 'kit', op: 'verb', space: 'offkit', name: 'ping', args: [] })
+    const addOff = await handler({ verb: 'kit', op: 'add', name: 'offkit' })
+    ok('appkit.socket.2 a kit command\'s words travel as `words` (an `args` field is still refused); it finds its kit by declared space (crash.throw is crash-test\'s); undeclared, unknown and off are refused by name',
+      withArgs.kind === 'bad' && withWords.kind === 'ok' && routed?.ok === true && calls.includes('verb:crash-test:crash.throw:now') &&
+        undeclared.ok === false && /no command explode/.test(undeclared.error ?? '') &&
+        noSpace.ok === false && /no kit space nope/.test(noSpace.error ?? '') &&
+        offVerb.ok === false && /offkit is off/.test(offVerb.error ?? '') && addOff.ok === false && /off/.test(addOff.error ?? ''),
+      JSON.stringify({ withArgs, routed, undeclared, noSpace, offVerb, addOff, calls }))
+
+    const b = (argv) => { const r = K.buildRequest(argv, {}); return r.kind === 'ok' ? JSON.parse(r.line) : r }
+    const cli = { list: b(['kit', 'list']), add: b(['kit', 'add', 'chart']), on: b(['kit', 'on', 'chart']), verb: b(['chart', 'label', 'a', 'cpu', '--panel', 'chart-2']) }
+    ok('appkit.cli.1 tc kit list / add / on and tc <space> <verb> build the socket lines the handler reads (words, never args)',
+      cli.list.verb === 'kit' && cli.list.op === 'list' && cli.add.op === 'add' && cli.add.name === 'chart' && cli.on.op === 'on' &&
+        cli.verb.verb === 'kit' && cli.verb.op === 'verb' && cli.verb.space === 'chart' && cli.verb.name === 'label' &&
+        JSON.stringify(cli.verb.words) === '["a","cpu"]' && cli.verb.panel === 'chart-2' && !('args' in cli.verb),
+      JSON.stringify(cli))
+  }
+
+  /* ── the switch's one writer ────────────────────────────────────────── */
+  {
+    const { execFileSync } = require('node:child_process')
+    let writers = []
+    try { writers = execFileSync('grep', ['-rlE', 'kits\\??\\.set\\(|setKitOn\\(', join(ROOT, 'src'), '--include=*.ts', '--include=*.tsx'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map((f) => f.slice(ROOT.length + 1)) } catch { writers = [] }
+    const allowed = new Set(['src/renderer/kits/kit-store.ts', 'src/renderer/kits/KitsSheet.tsx'])
+    ok('appkit.switch.1 a kit switch is written only from the Kits review sheet (kit-store\'s setKitOn, called from KitsSheet)',
+      writers.length > 0 && writers.every((f) => allowed.has(f)) && /setKitOn\(/.test(code('src/renderer/kits/KitsSheet.tsx')),
+      JSON.stringify(writers))
+  }
+}
+
+main().then(() => {
+  rmSync(scratch, { recursive: true, force: true })
+  summary(results)
+}, (error) => {
+  rmSync(scratch, { recursive: true, force: true })
+  console.error(error)
+  ok('appkit.run the suite ran to the end', false, String(error))
+  summary(results)
+})

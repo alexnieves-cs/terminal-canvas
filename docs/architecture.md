@@ -52,6 +52,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        export:deck-pdf / deck:export-pptx / tool:generate
                        export:flowchart / export:night-film / film:night
                        memory:list / memory:add / vault:read
+                       kits:list / kits:set (M702: kit-switches.json, written only from the Kits sheet)
                        watcher:create / watcher:run / watcher:stop
                        watcher:dispose / watcher:list
                        env:report / tmux:adoptable / link:open / ledger:list / ledger:usage / ledger:timeline / ledger:event
@@ -114,6 +115,7 @@ renderer  <--send---   pty:data (batched ~16ms) / pty:exit                      
                        canvas:tidy / canvas:flip
                        canvas:feedback
                        board:add
+                       kits:changed / kit:add / kit:verb / kit:review (M702)
                        pool:mint / pool:event / boot:progress / cloud:changed
 main      --send-->    edit:copy / edit:paste / edit:undo / edit:redo              -->  renderer
                        canvas:counts / canvas:model / canvas:reset / canvas:plan
