@@ -63,6 +63,11 @@ export function oscSignal(body: string, pos: Pos): { signal: Signal | null; kitt
       if (st === 0) return { signal: { source: 'osc9-progress', state: 'idle', detail: 'progress cleared' }, kitty: pos.kitty }
       return { signal: { source: 'osc9-progress', state: 'busy', detail: prog[2] ? `${prog[2]}%` : 'working' }, kitty: pos.kitty }
     }
+    // ConEmu's other OSC 9 commands (9;1 sleep, 9;3 tab title, 9;9 the cwd a
+    // Windows prompt reports, ...) are numbered the same way and are not
+    // notifications. Reading 9;9;C:\src as "wants you" would light a panel
+    // on every prompt.
+    if (/^\d{1,2}(;|$)/.test(rest)) return { signal: null, kitty: pos.kitty }
     const text = cleanText(rest)
     return { signal: text ? { source: 'osc9', state: 'wants-you', ask: text } : null, kitty: pos.kitty }
   }

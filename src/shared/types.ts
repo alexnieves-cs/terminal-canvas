@@ -117,6 +117,13 @@ export interface AgentStateUpdate {
   state: AgentState
   /** The Supabase user whose agent this is, stamped at the send (see AgentSessionEvent's `owner`). Absent when signed out. */
   owner?: string
+  /**
+   * M704. What a terminal agent asked, from its notification (OSC 9, 99,
+   * 777). Only beside wants-you, and only when the agent said something.
+   */
+  ask?: string
+  /** M704. When the panel entered this state (main's clock, ms). Absent from senders that do not track it. */
+  since?: number
 }
 
 /**

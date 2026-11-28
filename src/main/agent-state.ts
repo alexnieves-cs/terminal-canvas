@@ -1,18 +1,22 @@
 /**
  * The agent-state detector: a BEL scanner and a state machine, both pure.
  *
- * This module imports nothing at RUNTIME — not electron, not node-pty, not
- * node:fs; its one import is a type, which the compiler erases. That is
- * deliberate and load-bearing: it is what puts the two pieces most able to
- * be subtly wrong into the cheapest, fastest verify tier the repo has, next to
- * tmux-args.ts and presets.ts. If this file ever needs a PTY or a window, the
- * impure part belongs in pty-manager.ts.
+ * This module imports nothing IMPURE at runtime — not electron, not node-pty,
+ * not node:fs. Its one runtime import is shared/studio/agent-signal.ts (M704),
+ * which is itself pure and imports only a type. That is deliberate and
+ * load-bearing: it is what puts the pieces most able to be subtly wrong into
+ * the cheapest, fastest verify tier the repo has, next to tmux-args.ts and
+ * presets.ts. If this file ever needs a PTY or a window, the impure part
+ * belongs in pty-manager.ts.
  */
 
-// Type-only, and it must stay that way: an erased import is what keeps this
-// module free of any runtime dependency at all, which is the whole reason it
-// sits in the plain-node verify tier next to tmux-args.ts.
+// Type-only, and it must stay that way: an erased import keeps this module's
+// runtime dependencies down to the one pure module below.
 import type { AgentState } from '../shared/types'
+// M704. Universal agent state: OSC 9, 9;4, 99 and 777 bodies are read by the
+// same pure functions the Command prototype tests (verify:command), so the
+// app and the prototype cannot disagree about what a notification says.
+import { oscSignal, type Signal } from '../shared/studio/agent-signal'
 
 /**
  * Where the scanner is in the escape grammar. It has to be carried BETWEEN
@@ -57,8 +61,13 @@ export function scanForBell(
  * OSC 133 mark is kept (the prefix is checked as it arrives, and the body is
  * capped), so a window title costs nothing and the hot path stays a byte
  * loop.
+ *
+ * M704. The same holds for the four agent signals (OSC 9, 9;4, 99, 777):
+ * their prefixes are kept too, and a title, a cwd report (OSC 7) or a
+ * hyperlink (OSC 8) is still poisoned on its first bytes. `kitty` is OSC 99's
+ * chunked-notification text, carried between bodies until the last chunk.
  */
-export interface ScanPos { state: ScanState; osc: string }
+export interface ScanPos { state: ScanState; osc: string; kitty?: string }
 export const INITIAL_POS: ScanPos = { state: 'text', osc: '' }
 
 /** An OSC 133 mark: prompt start, prompt end, command start (with the command), command end (with the exit code). */
@@ -70,6 +79,18 @@ export type OscMark =
 
 const OSC_PREFIX = '133;'
 const OSC_MAX = 4096
+// M704. Every body worth keeping starts with one of these. OSC_PREFIX is
+// first and its handling is unchanged: a 133 body still goes to markOf.
+const KEEP_PREFIXES: readonly string[] = [OSC_PREFIX, '9;', '99;', '777;']
+const KEEP_PREFIX_MAX = 4
+
+/** Whether `body` is still a prefix of, or starts with, a body worth keeping. */
+function worthKeeping(body: string): boolean {
+  for (const p of KEEP_PREFIXES) {
+    if (body.length >= p.length ? body.startsWith(p) : p.startsWith(body)) return true
+  }
+  return false
+}
 
 function markOf(body: string): OscMark | null {
   if (!body.startsWith(OSC_PREFIX)) return null
@@ -95,12 +116,18 @@ function markOf(body: string): OscMark | null {
  * terminator is NOT a bell — the trap scanForBell exists for holds for the
  * marks too. Runs on every chunk at the choke point and must never bump
  * anything higher-frequency than the per-command events it yields.
+ *
+ * M704. `signals` are the agent signals the chunk completed, in order:
+ * notifications (OSC 9, 99, 777) and progress (OSC 9;4), read by
+ * agent-signal.ts's `oscSignal`. Their BEL terminator is not a bell either.
  */
-export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: number; marks: OscMark[]; ends: number[] } {
+export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: number; marks: OscMark[]; ends: number[]; signals: Signal[] } {
   let bells = 0
   let s = pos.state
   let osc = pos.osc
+  let kitty = pos.kitty ?? ''
   const marks: OscMark[] = []
+  const signals: Signal[] = []
   // M306. Where each mark's terminator ENDS in this chunk, parallel to
   // `marks` — a separate array so a mark's own shape (which verifiers compare
   // whole) is unchanged. It is what lets a command's captured output be the
@@ -110,13 +137,22 @@ export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: n
   const endOsc = (): void => {
     const mark = markOf(osc)
     if (mark) { marks.push(mark); ends.push(i + 1) }
+    else if (osc !== '' && !osc.startsWith(OSC_PREFIX) && worthKeeping(osc)) {
+      const read = oscSignal(osc, { mode: 'text', body: '', kitty })
+      kitty = read.kitty
+      if (read.signal) signals.push(read.signal)
+    }
     osc = ''
   }
   const take = (c: number): void => {
-    // Accumulate only while the body can still be a mark: the prefix must
-    // match as it arrives, and the whole body is capped.
-    if (osc.length < OSC_MAX && (osc.length >= OSC_PREFIX.length ? osc.startsWith(OSC_PREFIX) : OSC_PREFIX.startsWith(osc + String.fromCharCode(c)) || osc.startsWith(OSC_PREFIX))) osc += String.fromCharCode(c)
-    else if (osc.length < OSC_PREFIX.length) osc = '\u0000' // poisoned: cannot become a mark, and never matches the prefix
+    // Accumulate only while the body can still be a mark or an agent signal:
+    // a prefix must match as it arrives, and the whole body is capped. A body
+    // KEEP_PREFIX_MAX long has matched a prefix at every byte on its way in,
+    // so past that length only the cap is checked.
+    if (osc.length >= OSC_MAX) return
+    const next = osc + String.fromCharCode(c)
+    if (osc.length >= KEEP_PREFIX_MAX || worthKeeping(next)) osc = next
+    else osc = '\u0000' // poisoned: cannot become a mark or a signal, and never matches a prefix
   }
   for (i = 0; i < chunk.length; i += 1) {
     const c = chunk.charCodeAt(i)
@@ -160,7 +196,7 @@ export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: n
         break
     }
   }
-  return { pos: { state: s, osc }, bells, marks, ends }
+  return { pos: kitty === '' ? { state: s, osc } : { state: s, osc, kitty }, bells, marks, ends, signals }
 }
 
 /**
@@ -179,6 +215,12 @@ export interface Detector {
   scan: ScanPos
   /** M534 (G4). When claude's Stop hook last said the turn ended; see DONE_SETTLE_MS. */
   doneAt?: number
+  /**
+   * M704. What the agent asked, from its terminal notification (OSC 9, 99,
+   * 777). Present only in wants-you, and dropped the moment the panel leaves
+   * it, so a stale question is never shown beside a working agent.
+   */
+  ask?: string
 }
 
 /**
@@ -204,6 +246,36 @@ export type AgentEvent =
    * answered by the turn ending.
    */
   | { kind: 'done' }
+  /**
+   * M704. A terminal notification (OSC 9, 99 or 777): the agent wants you,
+   * and `ask` is what it said. The bell's twin, with words.
+   */
+  | { kind: 'notify'; ask: string }
+  /**
+   * M704. OSC 9;4 progress. Active is working (busy); cleared is the end of
+   * the work, which settles to idle exactly as `done` does. Neither clears
+   * wants-you: a progress bar is not an answer to a question.
+   */
+  | { kind: 'progress'; active: boolean }
+
+/** M704. The detector without its ask: every way out of wants-you drops it. */
+function dropAsk(d: Detector): Detector {
+  if (d.ask === undefined) return d
+  const next = { ...d }
+  delete next.ask
+  return next
+}
+
+/**
+ * M704. One agent signal from `scanChunk` as a state-machine event, or null
+ * when it says nothing the machine acts on. Only the five AgentStates come
+ * out of nextState: a signal is an input, never a new state.
+ */
+export function signalEvent(signal: Signal): AgentEvent | null {
+  if (signal.source === 'osc9-progress') return { kind: 'progress', active: signal.state === 'busy' }
+  if (signal.state === 'wants-you') return { kind: 'notify', ask: signal.ask ?? '' }
+  return null
+}
 
 export function initialDetector(now: number): Detector {
   // 'starting', not 'idle': a panel that has never emitted a byte has not
@@ -220,6 +292,9 @@ export function initialDetector(now: number): Detector {
  *   (busy | idle) --bell--> wants-you
  *   wants-you --user input to this panel, or focus--> busy | idle
  *   (starting | busy | idle) --claude's Stop hook (M534)--> idle
+ *   (busy | idle) --terminal notification, OSC 9/99/777 (M704)--> wants-you
+ *   (starting | idle) --progress, OSC 9;4 (M704)--> busy
+ *   (starting | busy | idle) --progress cleared (M704)--> idle
  *   any --pty exit--> exited
  *
  * Pure, and takes `now` as a parameter, so every transition above is testable
@@ -236,7 +311,7 @@ export function nextState(
   // detector that revived on them would leave a dead panel glowing busy for
   // the rest of the run.
   if (prev.state === 'exited') return prev
-  if (event.kind === 'exit') return { ...prev, state: 'exited' }
+  if (event.kind === 'exit') return { ...dropAsk(prev), state: 'exited' }
 
   switch (event.kind) {
     case 'output':
@@ -254,6 +329,17 @@ export function nextState(
       // "finished" from "asked a question"; this can, which is why M6d's
       // notification will be gated on this state and not on idleness.
       return { ...prev, lastOutputAt: now, state: 'wants-you' }
+    case 'notify':
+      // M704. The bell with words: the same transition, and the words kept.
+      // An empty ask (a notification with no text) is still a request.
+      return event.ask === '' ? { ...dropAsk(prev), lastOutputAt: now, state: 'wants-you' } : { ...prev, lastOutputAt: now, state: 'wants-you', ask: event.ask }
+    case 'progress':
+      // M704. wants-you stays sticky either way. Active is work (busy, and
+      // fresh output for the idle clock); cleared is the end of the work,
+      // settling to idle exactly as `done` does.
+      if (prev.state === 'wants-you') return prev
+      if (event.active) return { ...prev, lastOutputAt: now, state: 'busy' }
+      return { ...prev, state: 'idle', doneAt: now }
     case 'done':
       return prev.state === 'wants-you' ? prev : { ...prev, state: 'idle', doneAt: now }
     case 'tick':
@@ -267,7 +353,7 @@ export function nextState(
       // since nothing further arrives to move it along.
       if (prev.state !== 'wants-you') return prev
       return {
-        ...prev,
+        ...dropAsk(prev),
         state: now - prev.lastOutputAt >= idleAfterMs ? 'idle' : 'busy'
       }
   }
