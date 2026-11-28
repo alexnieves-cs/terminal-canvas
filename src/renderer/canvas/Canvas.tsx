@@ -121,6 +121,8 @@ import { seedAfter } from '@renderer/panels/recover'
 import { nextCardDetail, type CardDetail } from './card-detail'
 import { createHistory, pushHistory, type History } from '@renderer/panels/history'
 import { usePalette } from '@renderer/palette/usePalette'
+import { KitsSheet } from '@renderer/kits/KitsSheet'
+import { useKitDoors } from '@renderer/kits/useKitDoors'
 import { type InputMode } from '@renderer/palette/Palette'
 import type { PresetRow} from '@renderer/palette/commands'
 import type { WorkItem } from '@shared/work-item'
@@ -3420,6 +3422,8 @@ export function Canvas({
     return { kind: 'ran', note: `${displayPath(path).short}${stored.wrote ? '' : ' (already in this canvas\'s pictures)'}` }
   }, [commitHistory, selectOnly])
   addImageRef.current = addImageFromPath
+  // M702. Kit panels: the sheet's Add panel, `tc kit add` and `tc <space> <verb>`.
+  useKitDoors({ panels: () => panelsRef.current, setPanels, commitHistory, selectOnly, placer, centre: () => viewCentre(hostRef.current, viewportRef.current) })
   /**
    * M250. A .docx into a NEW note, the one door all four gestures take (the
    * drop, the palette row, the agent's verb, an action node). Main converts
@@ -3970,6 +3974,8 @@ export function Canvas({
         {renderHostOverlays({
           activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy, history
         })}
+        {/* M702. The Kits review sheet, in screen space beside the palette. */}
+        <KitsSheet />
       </div>
       {/* M507. The inspector column, in InspectorPane.tsx: a plain function called here. */}
       {renderInspector({

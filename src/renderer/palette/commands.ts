@@ -62,6 +62,7 @@ import { panelRows } from './commands/panel-rows'
 import { newPanelRows } from './commands/new-panel-rows'
 import { canvasRows } from './commands/canvas-rows'
 import { manageRows } from './commands/manage-rows'
+import { kitRows } from './commands/kit-rows'
 
 // Re-exported so verify-palette.cjs's bundle (fuzzy.ts + palette-model.ts +
 // commands.ts) can drive buildCredentialRows directly against the same
@@ -1031,6 +1032,8 @@ export function buildCommands(ctx: PaletteContext): Command[] {
 
   // --- Manage (commands/manage-rows.ts) ---
   out.push(...manageRows(ctx))
+  // --- M702. Kits (commands/kit-rows.ts) ---
+  out.push(...kitRows(ctx))
 
   // --- M96: the verb line ------------------------------------------------------
   // ONE row takes a verb and its arguments. Present at rest, never hidden,

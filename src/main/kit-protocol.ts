@@ -69,9 +69,11 @@ export function resolveKitRequest(rawUrl: string, method: string, kits: Pick<Pan
   const name = url.hostname
   if (!isKitName(name)) return { kind: 'missing', why: 'not a kit name' }
   if (url.username !== '' || url.password !== '' || url.port !== '') return { kind: 'missing', why: 'no user, password or port' }
-  // Encoded bytes and backslashes are refused outright rather than decoded:
-  // %2e%2e and \ are the two ways round a segment check.
-  if (rawUrl.includes('%') || rawUrl.includes('\\')) return { kind: 'missing', why: 'encoded or backslashed path' }
+  // Encoded bytes and backslashes in the PATH are refused outright rather
+  // than decoded: %2e%2e and \ are the two ways round a segment check. (The
+  // query carries the panel id, encoded by kitFrameUrl, and is never read.)
+  const rawPath = rawUrl.split(/[?#]/, 1)[0] ?? ''
+  if (rawPath.includes('%') || rawPath.includes('\\')) return { kind: 'missing', why: 'encoded or backslashed path' }
   const folder = kits.servingFolder(name)
   if (folder === null) return { kind: 'missing', why: 'kit is missing, failing or off' }
   const entry = kits.find(name)?.kit?.panel.entry ?? 'panel.html'

@@ -13811,3 +13811,67 @@ tr[data-session-row]:focus-within .sessions-world,
 .sv-card__error { margin: 0; font-size: var(--t-sm); color: var(--red); overflow-wrap: anywhere; }
 .sv-card__note { margin: 0; font-size: var(--t-sm); color: var(--fg-3); }
 /* ── /st:M670 ── */
+/* ── st:kits ── */
+/* M702. Kit panels and the Kits review sheet, in this file's own tokens: the
+   sheet takes the palette's place, radius, elevation and scrim; its buttons
+   are the Strip bay's pills (tokens.css); a kit panel's body is its frame,
+   edge to edge. */
+.kit-node__body { position: relative; padding: 0; overflow: hidden; background: var(--well); }
+.kit-node__box { position: absolute; inset: 0; }
+.kit-node__frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.kit-node__words {
+  position: absolute; left: var(--sp-5); right: var(--sp-5); top: 50%; transform: translateY(-50%);
+  margin: 0; text-align: center; font-family: var(--font-ui); font-size: var(--t-sm); line-height: 1.45; color: var(--fg-2);
+  pointer-events: none;
+}
+.kit-node__status {
+  position: absolute; left: var(--sp-4); bottom: var(--sp-3); max-width: calc(100% - var(--sp-6));
+  margin: 0; padding: var(--sp-1) var(--sp-4); border-radius: var(--r-full);
+  background: var(--s-2); border: 1px solid var(--line);
+  font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+}
+.kits-sheet__scrim { position: fixed; inset: 0; z-index: 999; background: var(--scrim); animation: palette-scrim-in var(--dur-2) var(--ease) both; }
+.kits-sheet {
+  position: fixed; z-index: 1000; top: 10%; left: 50%; transform: translateX(-50%);
+  width: min(760px, 92vw); max-height: 80vh; display: flex; flex-direction: column;
+  border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  background: var(--s-3); color: var(--fg); font-family: var(--font-ui);
+  outline: none;
+  animation: palette-scrim-in var(--dur-2) var(--ease) both;
+}
+.kits-sheet__top { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--sp-1) var(--sp-5); padding: var(--sp-6) var(--sp-7) var(--sp-5); border-bottom: 1px solid var(--line); }
+.kits-sheet__title { margin: 0; font-size: var(--t-lg); font-weight: 600; line-height: 1.3; }
+.kits-sheet__sub { grid-column: 1; margin: 0; font-size: var(--t-sm); color: var(--fg-2); }
+.kits-sheet__close { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.kits-sheet__body { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.kits-sheet__rows { margin: 0; padding: var(--sp-4); list-style: none; border-right: 1px solid var(--line); overflow-y: auto; }
+.kits-sheet__row {
+  display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5); border: 0; border-radius: var(--r-md); background: transparent; color: var(--fg);
+  font-family: var(--font-ui); font-size: var(--t-md); font-weight: 500; line-height: 1.3; text-align: left; cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+.kits-sheet__row:hover { background: var(--s-2); }
+.kits-sheet__row[aria-selected="true"] { background: var(--s-4); }
+.kits-sheet__row:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.kits-sheet__row-state { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); white-space: nowrap; }
+.kits-sheet__row[data-kits-state="on"] .kits-sheet__row-state { color: var(--fg); }
+.kits-sheet__detail { padding: var(--sp-6) var(--sp-7); overflow-y: auto; overscroll-behavior: contain; }
+.kits-sheet__lead { margin: 0 0 var(--sp-5); font-size: var(--t-md); line-height: 1.5; color: var(--fg); }
+.kits-sheet__facts { display: grid; grid-template-columns: 82px minmax(0, 1fr); row-gap: var(--sp-3); margin: 0 0 var(--sp-3); font-size: var(--t-sm); }
+.kits-sheet__facts > div { display: contents; }
+.kits-sheet__facts dt { color: var(--fg-2); }
+.kits-sheet__facts dd { margin: 0; min-width: 0; color: var(--fg); }
+.kits-sheet__mono { font-family: var(--font-mono); font-size: var(--t-xs); }
+.kits-sheet__head { margin: var(--sp-6) 0 var(--sp-2); font-size: var(--t-xs); font-weight: 600; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-2); }
+.kits-sheet__list { margin: 0; padding-left: var(--sp-6); font-size: var(--t-sm); line-height: 1.5; color: var(--fg); }
+.kits-sheet__list--problems { color: var(--fg-2); }
+.kits-sheet__verbs { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-6); }
+.kits-sheet__verbs .strip__pill:disabled { color: var(--fg-4); cursor: default; }
+.kits-sheet__said { margin: 0; padding: var(--sp-5) var(--sp-7); border-top: 1px solid var(--line); font-size: var(--t-sm); color: var(--fg-2); }
+@media (prefers-reduced-motion: reduce) {
+  .kits-sheet, .kits-sheet__scrim { animation: none; }
+  .kits-sheet__row { transition: none; }
+}
+/* ── /st:kits ── */
