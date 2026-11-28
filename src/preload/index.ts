@@ -586,6 +586,37 @@ const bridge: CanvasBridge = {
   // M610. A FIELD like `platform`: the hosted page stamps `--tc-hosted=1`
   // (src/host-web/install.ts); the desktop app never does.
   hosted: process.argv.includes('--tc-hosted=1'),
+  // M702. Kit panels: two invokes for the review sheet, and the socket's
+  // three asks answered on board:add's ephemeral reply channel.
+  kits: {
+    list: () => ipcRenderer.invoke(IPC.KITS_LIST),
+    set: (req) => ipcRenderer.invoke(IPC.KITS_SET, req),
+    onChanged: (listener) => {
+      const wrapped = (): void => listener()
+      ipcRenderer.on(IPC_EVENTS.KITS_CHANGED, wrapped)
+      return () => ipcRenderer.removeListener(IPC_EVENTS.KITS_CHANGED, wrapped)
+    },
+    onAdd: (handle) => {
+      const wrapped = (_event: IpcRendererEvent, envelope: { replyChannel: string; req: Parameters<typeof handle>[0] }): void => {
+        ipcRenderer.send(envelope.replyChannel, handle(envelope.req))
+      }
+      ipcRenderer.on(IPC_EVENTS.KIT_ADD, wrapped)
+      return () => ipcRenderer.removeListener(IPC_EVENTS.KIT_ADD, wrapped)
+    },
+    onVerb: (handle) => {
+      const wrapped = (_event: IpcRendererEvent, envelope: { replyChannel: string; req: Parameters<typeof handle>[0] }): void => {
+        handle(envelope.req).then((reply) => ipcRenderer.send(envelope.replyChannel, reply),
+          () => ipcRenderer.send(envelope.replyChannel, { kind: 'refused', reason: 'the kit panel could not run the command' }))
+      }
+      ipcRenderer.on(IPC_EVENTS.KIT_VERB, wrapped)
+      return () => ipcRenderer.removeListener(IPC_EVENTS.KIT_VERB, wrapped)
+    },
+    onReview: (listener) => {
+      const wrapped = (_event: IpcRendererEvent, req: Parameters<typeof listener>[0]): void => listener(req)
+      ipcRenderer.on(IPC_EVENTS.KIT_REVIEW, wrapped)
+      return () => ipcRenderer.removeListener(IPC_EVENTS.KIT_REVIEW, wrapped)
+    }
+  },
   boot: {
     onProgress: (listener) => {
       bootListener = listener

@@ -106,6 +106,17 @@ export type ControlRequest =
   | { verb: 'hook'; panel: string; secret: string; state: 'waiting' | 'done' | 'busy' }
   | { verb: 'answer'; panelId: string; requestId: string; allow: boolean; token?: string }
   | { verb: 'accept'; lane: string; title?: string; expectHead?: string; token?: string }
+  /**
+   * M702. Kit panels. `list` reads; `add` asks the renderer for a panel of an
+   * ON kit; `verb` runs `tc <space> <verb>` on the kit's first panel (or
+   * --panel). `on` and `off` parse so the handler can REFUSE them by name:
+   * a kit switch is the person's, pressed in the review sheet.
+   */
+  | { verb: 'kit'; op: 'list' }
+  | { verb: 'kit'; op: 'add'; name: string }
+  | { verb: 'kit'; op: 'on'; name: string }
+  | { verb: 'kit'; op: 'off'; name: string }
+  | { verb: 'kit'; op: 'verb'; space: string; name: string; args: string[]; panel?: string }
 
 export type ParsedControl =
   | { kind: 'ok'; req: ControlRequest }
@@ -331,6 +342,29 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
         return { kind: 'ok', req: { verb: 'board', op: 'done', id } }
       }
       return { kind: 'bad', error: `unknown board op ${JSON.stringify(op)} — use add or done` }
+    }
+    case 'kit': {
+      // M702. Shape only here; whether the kit exists and is on is the handler's.
+      const op = fields['op']
+      const kitName = (v: unknown): string | null => (typeof v === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(v) ? v : null)
+      if (op === 'list') return { kind: 'ok', req: { verb: 'kit', op: 'list' } }
+      if (op === 'add' || op === 'on' || op === 'off') {
+        const name = kitName(fields['name'])
+        if (name === null) return { kind: 'bad', error: `kit ${op} needs a kit name` }
+        return { kind: 'ok', req: { verb: 'kit', op, name } }
+      }
+      if (op === 'verb') {
+        const space = kitName(fields['space'])
+        const name = fields['name']
+        const args = fields['args'] ?? []
+        const panel = optionalString(fields['panel'])
+        if (space === null) return { kind: 'bad', error: 'a kit command needs its space, such as chart' }
+        if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(name)) return { kind: 'bad', error: 'a kit command needs a verb name' }
+        if (!Array.isArray(args) || args.length > 32 || !args.every((a) => typeof a === 'string' && a.length <= 400)) return { kind: 'bad', error: 'a kit command\'s args are up to 32 words' }
+        if (panel === null) return { kind: 'bad', error: '--panel needs a panel id' }
+        return { kind: 'ok', req: { verb: 'kit', op: 'verb', space, name, args: args as string[], ...(panel === undefined ? {} : { panel }) } }
+      }
+      return { kind: 'bad', error: `unknown kit op ${JSON.stringify(op)} — use list, add or a kit command` }
     }
     case 'api': {
       const service = optionalString(fields['service'])

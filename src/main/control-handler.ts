@@ -15,6 +15,7 @@ import type { ToolInventoryResult } from '../shared/toolbox'
 import { CAPABILITY_ORDER, capabilityAcross, capabilityWords, normalizeCapability } from '../shared/toolbox-query'
 import type { Preset } from '../shared/layout-schema'
 import type { BoardControlRequest, ControlCanvasModel } from '../shared/ipc-contract'
+import type { KitAddReply, KitRow, KitVerbReply, KitVerbRequest } from '../shared/panel-kits'
 import { resolveOpen, type ControlRequest } from './control-protocol'
 import { unreviewedPresetReason } from './presets'
 import type { ControlReply } from './control-server'
@@ -98,6 +99,17 @@ export interface ControlHandlerDeps {
   phoneTest?: () => Promise<{ ok: true } | { ok: false; reason: string }>
   /** M534 (G4). A claude panel's hook; false when the panel or its secret does not match. */
   hook?: (panel: string, secret: string, state: 'waiting' | 'done' | 'busy') => boolean
+  /**
+   * M702. Kit panels. `list` reads main's own rows; `add` and `verb` ask the
+   * renderer (null: no canvas answered). There is NO switch here: `review`
+   * only opens a kit's review sheet in the app, where the person decides.
+   */
+  kits?: {
+    list(): KitRow[]
+    add(name: string): Promise<KitAddReply | null>
+    verb(req: KitVerbRequest): Promise<KitVerbReply | null>
+    review(name: string): boolean
+  }
   /** M83. The project memory store: the only thing a control verb may write. */
   memory?: {
     list(root: string, limit: number): Promise<{ root: string; entries: unknown[]; skipped: number }>
@@ -194,6 +206,48 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         const answer = await deps.board(req.op === 'add' ? { op: 'add', title: req.title } : { op: 'done', id: req.id }).catch(() => null)
         if (answer === null) return { ok: false, error: 'no canvas is open to add to — open the app first' }
         return answer.kind === 'ok' ? { ok: true, id: answer.id } : { ok: false, error: answer.reason }
+      }
+      case 'kit': {
+        if (deps.kits === undefined) return { ok: false, error: 'kits are not available here' }
+        const kits = deps.kits
+        const k = req
+        if (k.op === 'list') {
+          return {
+            ok: true,
+            kits: kits.list().map((r) => ({
+              name: r.name, title: r.kit?.title ?? r.name, on: r.on,
+              ...(r.errors.length > 0 ? { problems: r.errors } : {}),
+              verbs: (r.kit?.verbs ?? []).map((v) => `tc ${v.replace('.', ' ')}`)
+            }))
+          }
+        }
+        // A kit switch is the person's yes, pressed in its review sheet.
+        // `on` opens that sheet so the next step is one press away.
+        if (k.op === 'on' || k.op === 'off') {
+          const row = kits.list().find((r) => r.name === k.name)
+          if (row === undefined) return { ok: false, error: `no kit named ${k.name}` }
+          const opened = k.op === 'on' && kits.review(k.name)
+          return {
+            ok: false,
+            error: k.op === 'on'
+              ? `turning a kit on is yours to press: ${opened ? 'its review is open in the app' : 'open Kits in the app (⌘K, Kits)'}; press Turn on there`
+              : 'turning a kit off is yours to press: open Kits in the app (⌘K, Kits) and press Keep off'
+          }
+        }
+        const name = k.op === 'add' ? k.name : k.space
+        const row = kits.list().find((r) => r.name === name)
+        if (row === undefined) return { ok: false, error: k.op === 'add' ? `no kit named ${name}` : `no kit space ${name}` }
+        if (!row.on) return { ok: false, error: `${name} is off; turning it on is yours: tc kit on ${name} opens its review` }
+        if (k.op === 'add') {
+          const answer = await kits.add(name).catch(() => null)
+          if (answer === null) return { ok: false, error: 'no canvas is open to add to; open the app first' }
+          return answer.kind === 'ok' ? { ok: true, id: answer.id } : { ok: false, error: answer.reason }
+        }
+        const full = `${k.space}.${k.name}`
+        if (!(row.kit?.verbs ?? []).includes(full)) return { ok: false, error: `${k.space} has no command ${k.name}; it has ${(row.kit?.verbs ?? []).map((v) => v.split('.')[1]).join(', ') || 'none'}` }
+        const answer = await kits.verb({ space: k.space, verb: k.name, args: k.args, ...(k.panel === undefined ? {} : { panel: k.panel }) }).catch(() => null)
+        if (answer === null) return { ok: false, error: 'no canvas answered; open the app first' }
+        return answer.kind === 'ok' ? { ok: true, panel: answer.panel, reply: answer.reply } : { ok: false, error: answer.reason }
       }
       case 'login':
       case 'logout':

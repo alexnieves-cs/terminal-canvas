@@ -16,6 +16,8 @@ import { resolveToolboxHome } from '../toolbox-read'
 import type { PluginListResult } from '../plugin-list'
 import { recordDecision } from '../decision-audit'
 import type { LaneMergeRequest, LaneMergeResult } from '../../shared/lane-merge'
+import { KIT_NO_ANSWER, KIT_VERB_TIMEOUT_MS, type KitAddReply, type KitAddRequest, type KitVerbReply, type KitVerbRequest } from '../../shared/panel-kits'
+import type { PanelKits } from '../panel-kits'
 import { denyMessageFor, type PermissionAnswer } from '../../shared/transcript'
 
 /**
@@ -35,7 +37,9 @@ export interface ControlWiring {
 export function createControlWiring(state: MainState, stores: Stores, places: Places, tokens: PanelTokens, account?: AccountService, sharing?: ShareControl, listPlugins?: () => Promise<PluginListResult>,
   // M488. Appended last (no positional caller shifts). Called at USE, since
   // the kit is built after this wiring in index.ts.
-  laneMerge?: (req: LaneMergeRequest) => Promise<LaneMergeResult>): ControlWiring {
+  laneMerge?: (req: LaneMergeRequest) => Promise<LaneMergeResult>,
+  // M702. Appended last (no positional caller shifts): the kit panels' rows.
+  panelKits?: PanelKits): ControlWiring {
   const { layoutStore, credentialStore, brokerAudit, ptyManager, memoryStore, teammateMemory } = stores
 
   // M102. A panel's teammate is MAIN's own record (the chat's `teammateId`),
@@ -134,6 +138,30 @@ export function createControlWiring(state: MainState, stores: Stores, places: Pl
       }
     }),
     // M489. The phone's test push, past the idle rule: a person asked for it.
+    // M702. Kit panels: main's rows, the renderer's panels. No switch: on
+    // only opens the review sheet, and only in a window that is already open.
+    ...(panelKits === undefined ? {} : {
+      kits: {
+        list: () => panelKits.list(),
+        add: async (name: string) => {
+          const wc = state.window?.webContents
+          if (!wc) return null
+          return requestFromRendererWith<KitAddReply | null, KitAddRequest>(wc, IPC_EVENTS.KIT_ADD, { name }, null, 2000)
+        },
+        verb: async (req: KitVerbRequest) => {
+          const wc = state.window?.webContents
+          if (!wc) return null
+          // The host answers "no answer in 2 s" itself; this wait is only for a renderer that never answers at all.
+          return requestFromRendererWith<KitVerbReply | null, KitVerbRequest>(wc, IPC_EVENTS.KIT_VERB, req, { kind: 'refused', reason: KIT_NO_ANSWER }, KIT_VERB_TIMEOUT_MS + 800)
+        },
+        review: (name: string) => {
+          const wc = state.window?.webContents
+          if (!wc) return false
+          wc.send(IPC_EVENTS.KIT_REVIEW, { name })
+          return true
+        }
+      }
+    }),
     phoneTest: () => stores.phoneAlerts.test(),
     hook: (panel, secret, state) => ptyManager.hook(panel, secret, state),
     // M369. The decision audit, read from main's own file.

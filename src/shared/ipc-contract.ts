@@ -51,6 +51,7 @@ import type {
   PtyWriteRequest,
   SubagentUpdate
 } from './types'
+import type { KitAddReply, KitAddRequest, KitListResult, KitReviewRequest, KitSetRequest, KitSetResult, KitVerbReply, KitVerbRequest } from './panel-kits'
 import type { CanvasState, PersistedPanel } from './layout-schema'
 import type { PersistedTemplate } from './templates'
 import type { PersistedTeammate } from './teammates'
@@ -1091,7 +1092,11 @@ export const IPC = {
   /** The world feed's connection, read once on load (the push is WORLD_CONNECTION). Never rejects. */
   WORLD_STATUS: 'world:status',
   /** Asks main to rebuild the world feed and say every agent's status again; answers the connection that results. Never rejects. */
-  WORLD_RETRY: 'world:retry'
+  WORLD_RETRY: 'world:retry',
+  /** M702. Every kit folder main found, checked, with its on/off switch (shared/panel-kits.ts). Never rejects. */
+  KITS_LIST: 'kits:list',
+  /** M702. The Kits review sheet's Turn on / Keep off: the only write to a kit switch. The socket has no door to it. */
+  KITS_SET: 'kits:set'
   /**
    * M439. `boot:progress` is a send (main → renderer), so it lives on
    * IPC_EVENTS rather than here. An invoke would need an ipcMain.handle
@@ -1407,7 +1412,15 @@ export const IPC_EVENTS = {
    */
   BOOT_PROGRESS: 'boot:progress',
   /** M543. One cloud lane as it now stands, after a poll that moved it. */
-  CLOUD_CHANGED: 'cloud:changed'
+  CLOUD_CHANGED: 'cloud:changed',
+  /** M702. A kit switch changed: every kit panel re-reads its kit. */
+  KITS_CHANGED: 'kits:changed',
+  /** M702. `tc kit add <name>` asks the RENDERER over an ephemeral reply channel (board:add's shape). */
+  KIT_ADD: 'kit:add',
+  /** M702. `tc <space> <verb>` asks the renderer's kit host the same way; the host waits 2 s for the panel. */
+  KIT_VERB: 'kit:verb',
+  /** M702. `tc kit on <name>` opens that kit's review sheet; it never turns the kit on. */
+  KIT_REVIEW: 'kit:review'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2667,6 +2680,18 @@ export interface CanvasBridge {
    */
   boot?: {
     onProgress(listener: (event: BootProgressEvent) => void): () => void
+  }
+  /**
+   * M702. Kit panels. Optional, so a bridge built before it (the hosted
+   * page, a harness) reads as "no kits here" rather than a type error.
+   */
+  kits?: {
+    list(): Promise<KitListResult>
+    set(req: KitSetRequest): Promise<KitSetResult>
+    onChanged(listener: () => void): () => void
+    onAdd(handle: (req: KitAddRequest) => KitAddReply): () => void
+    onVerb(handle: (req: KitVerbRequest) => Promise<KitVerbReply>): () => void
+    onReview(listener: (req: KitReviewRequest) => void): () => void
   }
 }
 

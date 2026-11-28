@@ -40,6 +40,8 @@ import { createCrashLog, installCrashGuard } from './crash-guard'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
+import { createPanelKits } from './panel-kits'
+import { installKitProtocol, registerKitScheme } from './kit-protocol'
 import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
@@ -72,6 +74,16 @@ import {
 
 const state = createMainState()
 const tokens = createPanelTokens()
+
+// M702. tc-kit:// must be privileged before ready (Electron's rule), so it is
+// registered here, at module scope; its handler is installed in whenReady,
+// before the window loads. The kits read app and userData paths at use.
+registerKitScheme()
+const panelKits = createPanelKits({
+  appPath: () => app.getAppPath(),
+  userData: () => app.getPath('userData'),
+  changed: () => { const wc = state.window?.webContents; if (wc && !wc.isDestroyed()) wc.send(IPC_EVENTS.KITS_CHANGED) }
+})
 
 // M650. FIRST, before the object graph below can throw: every later line of
 // this file runs with a listener already installed. It reads `state.window`
@@ -209,7 +221,7 @@ const shareControl = createShareControl({
 // ask plugins through the SAME runner; it reads `state` at use, not here.
 const toolbox = createToolboxHandlers(state, places)
 // M488. The kit is built on the next lines; the merger is reached through it at use.
-const control = createControlWiring(state, stores, places, tokens, account, shareControl, toolbox.listPlugins, (req) => kit.laneMerge(req))
+const control = createControlWiring(state, stores, places, tokens, account, shareControl, toolbox.listPlugins, (req) => kit.laneMerge(req), panelKits)
 // M311–M314. Built at module scope with the other collaborators; every
 // closure inside reads `state` at the point of use (context.ts's rule).
 const kit = createKitHandlers(state, stores, app.getPath('userData'))
@@ -446,7 +458,9 @@ app.whenReady().then(async () => {
     {
       status: () => state.worldFeed?.status() ?? { state: 'live' },
       retry: () => state.worldFeed?.retry() ?? { state: 'live' }
-    }
+    },
+    // M702. Kit panels: the list and the review sheet's one switch.
+    { list: () => ({ kits: panelKits.list() }), set: (name, on) => panelKits.set(name, on) }
   )
   // M651. The run marker, behind the gate and BEFORE the window: its first
   // call reads what the previous run left, and the renderer's `lastExit` ask
@@ -463,6 +477,8 @@ app.whenReady().then(async () => {
     }
   }
   markAlive()
+  // M702. Kit files, before the window can ask for one.
+  installKitProtocol(panelKits)
   let markTimer: ReturnType<typeof setTimeout> | null = null
   stores.ptyManager.onSessionsChanged = () => {
     if (markTimer !== null) return

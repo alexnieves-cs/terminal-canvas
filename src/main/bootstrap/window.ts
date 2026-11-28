@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, session, shell } from 'electron'
 import { attachPtyLifecycle } from '../window-lifecycle'
 import { pushDefaultPreset } from '../presets'
+import { guardKitFrames } from '../kit-protocol'
 import type { Stores } from './stores'
 import type { MainState } from './context'
 
@@ -100,6 +101,10 @@ export function createWindow(state: MainState, stores: Stores): void {
     event.preventDefault()
     console.warn(`[window] blocked navigation to ${url}`)
   })
+
+  // M702. A tc-kit:// page loads only into a frame directly under this page,
+  // and a kit frame never leaves its own kit (kit-protocol.ts).
+  guardKitFrames(window.webContents)
 
   // Never let a link navigate the shell window itself. And only the web leaves:
   // `shell.openExternal` hands ANY scheme to the OS (file:, smb:, an app's own

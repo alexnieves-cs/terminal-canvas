@@ -52,6 +52,9 @@ export const USAGE = [
   '       tc mcp   (an MCP server on stdio, for Claude Code or any MCP client)',
   '       tc phone-test   (one test push to the ntfy topic in Settings)',
   '       tc hook waiting|done|busy   (run by a claude panel\'s own hooks; needs TC_PANEL_ID and TC_HOOK_SECRET)',
+  '       tc kit list | tc kit add <name>   (a kit panel; the kit must be on)',
+  '       tc kit on <name>   (opens its review in the app; Turn on is yours to press there)',
+  '       tc <space> <verb> [args…] [--panel <id>]   (a kit\'s command, such as tc chart clear)',
   '',
   'login and join ask in the app before they act; login opens your browser and waits for it.',
   'use, share, open-share and share-role ask in the app too; accounts and shares only list.',
@@ -355,8 +358,34 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
     }
     case 'focus':
       return rest.length === 1 ? { kind: 'ok', line: JSON.stringify({ verb: 'focus', id: rest[0] }) } : { kind: 'usage', error: 'focus takes exactly one panel id' }
-    default:
-      return { kind: 'usage' }
+    case 'kit': {
+      // M702. list and add; on and off are sent so the app can say whose
+      // they are (on also opens the kit's review). Nothing here flips one.
+      const [op, name, ...extra] = rest
+      if (op === 'list' && name === undefined) return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op: 'list' }) }
+      if ((op === 'add' || op === 'on' || op === 'off') && name !== undefined && extra.length === 0) return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op, name }) }
+      return { kind: 'usage', error: 'kit takes list, add <name> or on <name>' }
+    }
+    default: {
+      // M702. `tc <space> <verb> [args…] [--panel <id>]`, a kit's command.
+      // The app answers "no kit space" for a name that is not a kit.
+      const verbName = rest[0]
+      if (verb === undefined || !/^[a-z][a-z0-9-]{1,39}$/.test(verb) || verbName === undefined || !/^[a-z][a-z0-9-]{0,39}$/.test(verbName)) return { kind: 'usage' }
+      const args: string[] = []
+      let panel: string | undefined
+      for (let i = 1; i < rest.length; i += 1) {
+        const w = rest[i]!
+        if (w === '--panel') {
+          const id = rest[i + 1]
+          if (id === undefined || id === '') return { kind: 'usage', error: '--panel needs a panel id' }
+          panel = id
+          i += 1
+        } else if (!w.startsWith('--')) {
+          args.push(w)
+        }
+      }
+      return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op: 'verb', space: verb, name: verbName, args, ...(panel === undefined ? {} : { panel }) }) }
+    }
   }
 }
 
