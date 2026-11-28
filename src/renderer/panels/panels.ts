@@ -320,7 +320,18 @@ export interface KitPanel extends PanelBase {
   kitName: string
 }
 
-export type Panel = ShapePanel | NotePanel | MemoryPanel | TerminalPanel | ReviewPanel | FilePanel | GithubPanel | ToolboxPanel | ChatPanel | WatcherPanel | BrowserPanel | WorkPanel | SkillPanel | WorkflowPanel | ImagePanel | KitPanel
+/**
+ * M703. The agents source: one row per agent on the canvas (its kind, task,
+ * folder, state and how long it has been in that state), offered on one
+ * `table` output for a wire to carry. Sessionless like a kit: no spec, so it
+ * joins isTerminalPanel's exclusion list below. It stores nothing of its
+ * own; every row is read live from the session board and agent state.
+ */
+export interface AgentsPanel extends PanelBase {
+  kind: 'agents'
+}
+
+export type Panel = ShapePanel | NotePanel | MemoryPanel | TerminalPanel | ReviewPanel | FilePanel | GithubPanel | ToolboxPanel | ChatPanel | WatcherPanel | BrowserPanel | WorkPanel | SkillPanel | WorkflowPanel | ImagePanel | KitPanel | AgentsPanel
 
 /**
  * The only kind test written against a `Panel` anywhere, and it is
@@ -405,6 +416,11 @@ export function isImagePanel(panel: Panel): panel is ImagePanel {
 /** M702. The positive partition for the kit kind (`verify:app-kits appkit.kind.1`). */
 export function isKitPanel(panel: Panel): panel is KitPanel {
   return panel.kind === 'kit'
+}
+
+/** M703. The positive partition for the agents source (`verify:app-wires appwire.kind.1`). */
+export function isAgentsPanel(panel: Panel): panel is AgentsPanel {
+  return panel.kind === 'agents'
 }
 
 export function isNotePanel(panel: Panel): panel is NotePanel {
@@ -559,7 +575,9 @@ export function isTerminalPanel(panel: Panel): panel is TerminalPanel {
     !isShapePanel(panel) &&
     // M702. A kit panel, same reason: a sandboxed frame has no spec and must
     // never reach assignTiers or registry.ensure as a terminal.
-    !isKitPanel(panel)
+    !isKitPanel(panel) &&
+    // M703. The agents source, same reason: it reads the board, it runs nothing.
+    !isAgentsPanel(panel)
   )
 }
 
@@ -1376,6 +1394,13 @@ export function makeKitPanel(id: string, centre: Point, z: number, kitName: stri
   const w = size[0]
   const h = size[1] + KIT_HEADER_H
   return { kind: 'kit', rect: { id, x: centre.x - w / 2, y: centre.y - h / 2, w, h }, z, title, kitName }
+}
+
+export const AGENTS_W = 460
+export const AGENTS_H = 280
+/** M703. The agents source at the centre, titled "Agents". */
+export function makeAgentsPanel(id: string, centre: Point, z: number): AgentsPanel {
+  return { kind: 'agents', rect: { id, x: centre.x - AGENTS_W / 2, y: centre.y - AGENTS_H / 2, w: AGENTS_W, h: AGENTS_H }, z, title: 'Agents' }
 }
 
 export const WORKFLOW_W = 640

@@ -1,5 +1,5 @@
 import { workflowWatchLabel } from '@renderer/workflow/workflow-diagram'
-import { isShapePanel, isNotePanel, isImagePanel, isKitPanel, isSkillPanel, isWorkflowPanel, isWorkPanel, isBrowserPanel, isWatcherPanel, isMemoryPanel, isFilePanel, isGithubPanel, isReviewPanel, isToolboxPanel, isChatPanel, isTerminalPanel, type Panel } from '@renderer/panels/panels'
+import { isShapePanel, isNotePanel, isImagePanel, isKitPanel, isAgentsPanel, isSkillPanel, isWorkflowPanel, isWorkPanel, isBrowserPanel, isWatcherPanel, isMemoryPanel, isFilePanel, isGithubPanel, isReviewPanel, isToolboxPanel, isChatPanel, isTerminalPanel, type Panel } from '@renderer/panels/panels'
 import { browserHost } from '@shared/browser-panel'
 import { BACKENDS, backendOf, DEFAULT_BACKEND } from '@shared/agent-backends'
 import type { PanelStatus } from '@renderer/session/panel-session'
@@ -105,6 +105,7 @@ export function railLabel(
   if (isImagePanel(panel)) return panel.title ?? `image · ${panel.image.path.split('/').pop() ?? 'image'}`
   // M702. A kit panel names its kit, the image panel's shape.
   if (isKitPanel(panel)) return panel.title ?? `kit · ${panel.kitName}`
+  if (isAgentsPanel(panel)) return panel.title ?? 'Agents'
   // The user's own title is the first link for BOTH kinds — it is the one
   // link the user chose.
   if (panel.title !== undefined) return panel.title

@@ -34,7 +34,7 @@ import { getChat } from '@renderer/chat/chat-store'
 import { templateRefusal } from '@renderer/palette/template-model'
 import { SUPERVISOR_PROMPT } from '@shared/agent-session'
 import { normaliseShapeText } from '@shared/flowchart'
-import { isWatcherPanel, isGithubPanel, isMemoryPanel, isBrowserPanel, isWorkPanel, isSkillPanel, isImagePanel, isKitPanel, isNotePanel, isShapePanel, isChatPanel, isFilePanel, isReviewPanel, isTerminalPanel, isToolboxPanel, isWorkflowPanel, type Panel } from '@renderer/panels/panels'
+import { isWatcherPanel, isGithubPanel, isMemoryPanel, isBrowserPanel, isWorkPanel, isSkillPanel, isImagePanel, isKitPanel, isAgentsPanel, isNotePanel, isShapePanel, isChatPanel, isFilePanel, isReviewPanel, isTerminalPanel, isToolboxPanel, isWorkflowPanel, type Panel } from '@renderer/panels/panels'
 import type { CapturedPanel } from '@shared/ipc-contract'
 import { railLabel } from '../../shell/rail-rows'
 import { commandPanelCwd } from '@renderer/palette/command-panel'
@@ -582,6 +582,10 @@ export function presetsActions(ctx: ActionCtx): PresetsActions {
           // M702. A kit panel carries its kit's name, field by field like every sibling.
           if (isKitPanel(p)) {
             return { kind: p.kind, rect: p.rect, kitName: p.kitName, z: p.z, title: name, ...carryMarks(p), ...(p.links === undefined ? {} : { links: p.links }), ...(p.connectors === undefined ? {} : { connectors: p.connectors }) }
+          }
+          // M703. The agents source: its kind and title, field by field.
+          if (isAgentsPanel(p)) {
+            return { kind: p.kind, rect: p.rect, z: p.z, title: name, ...carryMarks(p), ...(p.links === undefined ? {} : { links: p.links }), ...(p.connectors === undefined ? {} : { connectors: p.connectors }) }
           }
           // M49. `fontSize` and `links` ride along field by field, absent
           // staying absent: a rename that rebuilt the panel without them

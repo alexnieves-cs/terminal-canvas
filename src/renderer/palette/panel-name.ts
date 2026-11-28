@@ -1,5 +1,5 @@
 import { shapeSummary } from '@shared/flowchart'
-import { isTerminalPanel, isShapePanel, isKitPanel, isNotePanel, isImagePanel, isSkillPanel, isWorkflowPanel, isWorkPanel, isFilePanel, isGithubPanel, isWatcherPanel, isMemoryPanel, isReviewPanel, isToolboxPanel, isChatPanel, isBrowserPanel, type Panel } from '@renderer/panels/panels'
+import { isTerminalPanel, isShapePanel, isKitPanel, isAgentsPanel, isNotePanel, isImagePanel, isSkillPanel, isWorkflowPanel, isWorkPanel, isFilePanel, isGithubPanel, isWatcherPanel, isMemoryPanel, isReviewPanel, isToolboxPanel, isChatPanel, isBrowserPanel, type Panel } from '@renderer/panels/panels'
 import { browserHost } from '@shared/browser-panel'
 import { noteSummary } from '@shared/notes'
 import { displayPath } from '@shared/display-path'
@@ -261,6 +261,8 @@ export function panelName(panel: Panel, resolvedCommand?: string, opts?: PanelNa
   if (isShapePanel(panel)) return shapeSummary(panel.shape.text, panel.shape.form)
   // M702. A kit panel names its kit, like the rail.
   if (isKitPanel(panel)) return panel.title ?? `kit · ${panel.kitName}`
+  // M703. The agents source, by its title.
+  if (isAgentsPanel(panel)) return panel.title ?? 'Agents'
   // M405 (D2). The place first; the program only when there is no place.
   // M407: the rim's published name when the caller did not hand one in.
   const named = opts?.defaultName ?? publishedTerminalName(panel.rect.id) ?? terminalBaseName(panel.spec)
@@ -295,5 +297,7 @@ export function panelPath(panel: Panel): string | undefined {
   if (isShapePanel(panel)) return undefined
   // M702. A kit panel draws in a sandbox; it has no directory.
   if (isKitPanel(panel)) return undefined
+  // M703. The agents source reads every folder; it has none of its own.
+  if (isAgentsPanel(panel)) return undefined
   return panel.spec.cwd
 }

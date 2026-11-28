@@ -382,9 +382,18 @@ export interface PersistedKitPanel extends PersistedPanelBase {
   kitName: string
 }
 
+/**
+ * M703. The agents source on disk: its kind and nothing else. Every row it
+ * offers is read live; nothing about an agent is saved here.
+ */
+export interface PersistedAgentsPanel extends PersistedPanelBase {
+  kind: 'agents'
+}
+
 export type PersistedPanel =
   | PersistedShapePanel
   | PersistedKitPanel
+  | PersistedAgentsPanel
   | PersistedNotePanel
   | PersistedImagePanel
   | PersistedMemoryPanel

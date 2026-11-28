@@ -27,7 +27,7 @@ import { publishedTerminalName, terminalNames } from '@renderer/palette/panel-na
 import type { PendingApproval } from './rail-sections'
 import { TRIGGER_WORDS } from '@renderer/canvas/trigger-words'
 import { noteSummary } from '@shared/notes'
-import { isKitPanel, isNotePanel, isShapePanel } from '@renderer/panels/panels'
+import { isAgentsPanel, isKitPanel, isNotePanel, isShapePanel } from '@renderer/panels/panels'
 import { shapeFormWord, type ShapeRecord } from '@shared/flowchart'
 
 /**
@@ -575,7 +575,8 @@ export const KIND_NOUN: Record<Exclude<Panel['kind'], 'terminal'>, string> = {
   file: 'A file panel',
   toolbox: 'A toolbox node',
   chat: 'A chat panel',
-  kit: 'A kit panel'
+  kit: 'A kit panel',
+  agents: 'The agents source'
 }
 
 /**
@@ -1056,6 +1057,12 @@ export function buildInspectorModelBare(
   if (isKitPanel(panel)) {
     return { kind: 'kit', reviewable: false, state: { kind: 'kit', status: undefined, dormant: false }, id: panel.rect.id, heading: railLabel(panel, undefined), ...(panel.title === undefined ? {} : { title: panel.title }), restartable: false, reattached: false, links, usage: NO_USAGE, fields: [
       { key: 'kit', label: 'kit', value: panel.kitName }
+    ] }
+  }
+  // M703. The agents source: what it offers, and nothing about a process (it has none).
+  if (isAgentsPanel(panel)) {
+    return { kind: 'agents', reviewable: false, state: { kind: 'agents', status: undefined, dormant: false }, id: panel.rect.id, heading: railLabel(panel, undefined), ...(panel.title === undefined ? {} : { title: panel.title }), restartable: false, reattached: false, links, usage: NO_USAGE, fields: [
+      { key: 'offers', label: 'offers', value: 'table: one row per agent' }
     ] }
   }
   const running = status?.kind === 'running' ? status : undefined

@@ -249,7 +249,11 @@ export const KindShape = (p: IconProps): JSX.Element => (
 export const KindKit = (p: IconProps): JSX.Element => (
   <Svg {...p}><rect x="2.5" y="2.5" width="11" height="8.5" rx="1.5" /><path d="M6.5 11v2.5h3V11" /><path d="M5 6.5h6" strokeWidth="1" /></Svg>
 )
-export const KIND_GLYPH = { shape: KindShape, review: KindReview, file: KindFile, note: KindNote, toolbox: KindToolbox, github: KindGithub, chat: KindChat, memory: KindMemory, watcher: KindWatcher, browser: KindBrowser, work: KindWork, skill: KindSkill, workflow: KindWorkflow, image: KindImage, kit: KindKit } as const
+/** M703. The agents source: three short rows beside three dots, a list of who is working. */
+export const KindAgents = (p: IconProps): JSX.Element => (
+  <Svg {...p}><circle cx="3.5" cy="4" r="1" /><circle cx="3.5" cy="8" r="1" /><circle cx="3.5" cy="12" r="1" /><path d="M6.5 4h7M6.5 8h5M6.5 12h6" /></Svg>
+)
+export const KIND_GLYPH = { shape: KindShape, review: KindReview, file: KindFile, note: KindNote, toolbox: KindToolbox, github: KindGithub, chat: KindChat, memory: KindMemory, watcher: KindWatcher, browser: KindBrowser, work: KindWork, skill: KindSkill, workflow: KindWorkflow, image: KindImage, kit: KindKit, agents: KindAgents } as const
 
 /** M92. A lock: the closed padlock, a state mark on a frame. */
 export const Lock = (

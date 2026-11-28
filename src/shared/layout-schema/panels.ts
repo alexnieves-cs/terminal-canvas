@@ -661,6 +661,8 @@ export function parsePanel(
     }
     return { ...base, kind: 'kit', kitName }
   }
+  // M703. The agents source: the kind alone.
+  if (kind === 'agents') return { ...base, kind: 'agents' }
   if (kind !== undefined && kind !== 'terminal') {
     warnings.push(`dropped panel ${id}: unrecognised kind ${JSON.stringify(kind)}`)
     return null
