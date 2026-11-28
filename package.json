@@ -82,6 +82,7 @@
     "verify:command": "node scripts/verify-command.cjs",
     "verify:app-kits": "node scripts/verify-app-kits.cjs",
     "verify:app-kits:electron": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-app-kits-electron.cjs",
+    "verify:app-command": "node scripts/verify-app-command.cjs",
     "verify:machine-cost": "node scripts/verify-machine-cost.cjs",
     "verify:tmux": "node scripts/verify-tmux.cjs",
     "verify:agent-state": "node scripts/verify-agent-state.cjs",
@@ -152,7 +153,8 @@
     "verify:learn": "node scripts/verify-learn.cjs",
     "verify:host": "node scripts/verify-host.cjs",
     "verify:reliability": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-reliability.cjs",
-    "soak": "node scripts/soak.cjs"
+    "soak": "node scripts/soak.cjs",
+    "app-command:live": "unset ELECTRON_RUN_AS_NODE && node scripts/app-command-live.cjs"
   },
   "dependencies": {
     "@hocuspocus/provider": "^4.7.0",
