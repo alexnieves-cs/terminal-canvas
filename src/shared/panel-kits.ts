@@ -59,6 +59,8 @@ export type KitAddReply = { kind: 'ok'; id: string } | { kind: 'refused'; reason
 
 /** `tc <space> <verb> [args] [--panel <id>]`: main asks the renderer's host. */
 export interface KitVerbRequest {
+  /** The kit whose `verbs` declare `space.verb` (main finds it; crash-test declares crash.*). */
+  kit: string
   space: string
   verb: string
   args: string[]

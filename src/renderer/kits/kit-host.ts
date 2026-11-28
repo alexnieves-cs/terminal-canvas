@@ -244,9 +244,9 @@ export function holdKitPanel(panel: string): void {
  * panel of the kit. The reply is the kit's words, cut to 300 characters.
  */
 export async function runKitVerb(req: KitVerbRequest): Promise<KitVerbReply> {
-  const of = [...hosts.values()].filter((h) => h.kit.name === req.space)
+  const of = [...hosts.values()].filter((h) => h.kit.name === req.kit)
   const h = req.panel === undefined ? of[0] : of.find((x) => x.panel === req.panel)
-  if (h === undefined) return { kind: 'refused', reason: req.panel === undefined ? `no ${req.space} panel is open; tc kit add ${req.space} adds one` : `no ${req.space} panel ${req.panel}` }
+  if (h === undefined) return { kind: 'refused', reason: req.panel === undefined ? `no ${req.kit} panel is open; tc kit add ${req.kit} adds one` : `no ${req.kit} panel ${req.panel}` }
   const reply = await h.verb(req.verb, req.args)
   return { kind: 'ok', panel: h.panel, reply: reply.slice(0, KIT_REPLY_MAX) }
 }

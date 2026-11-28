@@ -97,7 +97,7 @@ export function KitNode(props: KitNodeProps): JSX.Element {
       linkTarget={props.linkTarget}
       readOnly={props.readOnly === true}
       className="kit-node"
-      rootAttrs={{ 'data-kit-node': '', 'data-kit-name': panel.kitName, 'data-kit-state': state }}
+      rootAttrs={{ 'data-kit-node': '', 'data-kit-panel': id, 'data-kit-name': panel.kitName, 'data-kit-state': state }}
       title={title}
       chrome={props.readOnly === true ? undefined : (
         <>

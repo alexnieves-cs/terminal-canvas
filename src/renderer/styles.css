@@ -13840,6 +13840,7 @@ tr[data-session-row]:focus-within .sessions-world,
   outline: none;
   animation: palette-scrim-in var(--dur-2) var(--ease) both;
 }
+.kits-sheet:focus-visible { outline: none; } /* the sheet takes focus only to hear Escape; its rows and buttons ring */
 .kits-sheet__top { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--sp-1) var(--sp-5); padding: var(--sp-6) var(--sp-7) var(--sp-5); border-bottom: 1px solid var(--line); }
 .kits-sheet__title { margin: 0; font-size: var(--t-lg); font-weight: 600; line-height: 1.3; }
 .kits-sheet__sub { grid-column: 1; margin: 0; font-size: var(--t-sm); color: var(--fg-2); }

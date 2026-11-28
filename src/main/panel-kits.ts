@@ -91,8 +91,8 @@ function entryErrors(folder: string, entry: string): string[] {
     return [`its page ${entry} can't be read`]
   }
   const errors: string[] = []
-  const meta = /<meta\s+http-equiv=["']Content-Security-Policy["']\s+content=["']([^"']*)["']/i.exec(html)
-  if (meta === null || meta[1] !== kitCsp()) errors.push('its page does not carry the kit CSP word for word')
+  const meta = /<meta\s+http-equiv=(["'])Content-Security-Policy\1\s+content=(["'])(.*?)\2/i.exec(html)
+  if (meta === null || meta[3] !== kitCsp()) errors.push('its page does not carry the kit CSP word for word')
   for (const m of html.matchAll(/<script\b([^>]*)>/gi)) {
     const src = /\bsrc=["']([^"']+)["']/i.exec(m[1] ?? '')?.[1]
     if (src === undefined) { errors.push('its page has an inline script'); continue }

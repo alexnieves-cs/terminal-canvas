@@ -234,18 +234,26 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
               : 'turning a kit off is yours to press: open Kits in the app (⌘K, Kits) and press Keep off'
           }
         }
-        const name = k.op === 'add' ? k.name : k.space
-        const row = kits.list().find((r) => r.name === name)
-        if (row === undefined) return { ok: false, error: k.op === 'add' ? `no kit named ${name}` : `no kit space ${name}` }
-        if (!row.on) return { ok: false, error: `${name} is off; turning it on is yours: tc kit on ${name} opens its review` }
         if (k.op === 'add') {
-          const answer = await kits.add(name).catch(() => null)
+          const row = kits.list().find((r) => r.name === k.name)
+          if (row === undefined) return { ok: false, error: `no kit named ${k.name}` }
+          if (!row.on) return { ok: false, error: `${k.name} is off; turning it on is yours: tc kit on ${k.name} opens its review` }
+          const answer = await kits.add(k.name).catch(() => null)
           if (answer === null) return { ok: false, error: 'no canvas is open to add to; open the app first' }
           return answer.kind === 'ok' ? { ok: true, id: answer.id } : { ok: false, error: answer.reason }
         }
+        // A command's space is the part before the dot in the kit's own
+        // `verbs` (crash-test declares crash.throw), not always its name.
         const full = `${k.space}.${k.name}`
-        if (!(row.kit?.verbs ?? []).includes(full)) return { ok: false, error: `${k.space} has no command ${k.name}; it has ${(row.kit?.verbs ?? []).map((v) => v.split('.')[1]).join(', ') || 'none'}` }
-        const answer = await kits.verb({ space: k.space, verb: k.name, args: k.args, ...(k.panel === undefined ? {} : { panel: k.panel }) }).catch(() => null)
+        const rows = kits.list()
+        const row = rows.find((r) => (r.kit?.verbs ?? []).includes(full))
+        if (row === undefined) {
+          const inSpace = rows.find((r) => (r.kit?.verbs ?? []).some((v) => v.startsWith(`${k.space}.`)))
+          return inSpace === undefined ? { ok: false, error: `no kit space ${k.space}` }
+            : { ok: false, error: `${k.space} has no command ${k.name}; it has ${(inSpace.kit?.verbs ?? []).filter((v) => v.startsWith(`${k.space}.`)).map((v) => v.slice(k.space.length + 1)).join(', ')}` }
+        }
+        if (!row.on) return { ok: false, error: `${row.name} is off; turning it on is yours: tc kit on ${row.name} opens its review` }
+        const answer = await kits.verb({ kit: row.name, space: k.space, verb: k.name, args: k.args, ...(k.panel === undefined ? {} : { panel: k.panel }) }).catch(() => null)
         if (answer === null) return { ok: false, error: 'no canvas answered; open the app first' }
         return answer.kind === 'ok' ? { ok: true, panel: answer.panel, reply: answer.reply } : { ok: false, error: answer.reason }
       }

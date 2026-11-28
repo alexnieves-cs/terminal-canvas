@@ -356,11 +356,14 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
       if (op === 'verb') {
         const space = kitName(fields['space'])
         const name = fields['name']
-        const args = fields['args'] ?? []
+        // `words`, never `args`: a field named args or command is refused
+        // above, whatever the verb. A kit command's words reach only the
+        // kit's own sandboxed panel, never a process.
+        const args = fields['words'] ?? []
         const panel = optionalString(fields['panel'])
         if (space === null) return { kind: 'bad', error: 'a kit command needs its space, such as chart' }
         if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(name)) return { kind: 'bad', error: 'a kit command needs a verb name' }
-        if (!Array.isArray(args) || args.length > 32 || !args.every((a) => typeof a === 'string' && a.length <= 400)) return { kind: 'bad', error: 'a kit command\'s args are up to 32 words' }
+        if (!Array.isArray(args) || args.length > 32 || !args.every((a) => typeof a === 'string' && a.length <= 400)) return { kind: 'bad', error: 'a kit command takes up to 32 words' }
         if (panel === null) return { kind: 'bad', error: '--panel needs a panel id' }
         return { kind: 'ok', req: { verb: 'kit', op: 'verb', space, name, args: args as string[], ...(panel === undefined ? {} : { panel }) } }
       }

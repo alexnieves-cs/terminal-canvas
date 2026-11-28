@@ -83,6 +83,15 @@ export function KitsSheet(): JSX.Element | null {
   const ref = useRef<HTMLDivElement | null>(null)
   useEffect(() => { wireKits() }, [])
   useEffect(() => { if (kits.sheet.open) { setSaid(null); ref.current?.focus() } }, [kits.sheet.open])
+  // Escape closes the sheet wherever focus is: it can open from the socket
+  // (tc kit on) while focus sits on the canvas. Capture, so the canvas's own
+  // Escape does not also act behind the scrim.
+  useEffect(() => {
+    if (!kits.sheet.open) return
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeKitsSheet() } }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [kits.sheet.open])
   if (!kits.sheet.open) return null
   const focus = kits.sheet.focus ?? kits.rows[0]?.name ?? null
   const pick = (name: string): void => kitsStore.set((s) => ({ ...s, sheet: { ...s.sheet, focus: name } }))
@@ -90,7 +99,6 @@ export function KitsSheet(): JSX.Element | null {
     <>
       <div className="kits-sheet__scrim" onMouseDown={() => closeKitsSheet()} />
       <div className="kits-sheet" data-kits-sheet="" role="dialog" aria-label="Kits" tabIndex={-1} ref={ref}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeKitsSheet() } }}
         onMouseDown={(e) => e.stopPropagation()}>
         <header className="kits-sheet__top">
           <h3 className="kits-sheet__title">Kits</h3>

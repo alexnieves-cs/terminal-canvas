@@ -384,7 +384,7 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
           args.push(w)
         }
       }
-      return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op: 'verb', space: verb, name: verbName, args, ...(panel === undefined ? {} : { panel }) }) }
+      return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op: 'verb', space: verb, name: verbName, words: args, ...(panel === undefined ? {} : { panel }) }) }
     }
   }
 }
