@@ -219,13 +219,33 @@ function costNow(pid) {
     else if (app.has(r.ppid)) app.add(r.pid)
   }
   const sum = (set) => Math.round(rows.filter((r) => set.has(r.pid)).reduce((a, r) => a + r.rssKb, 0) / 1024)
-  return { at: Date.now(), appRssMb: sum(app), appProcesses: app.size, ptyRssMb: sum(pty), ptyProcesses: pty.size, mainRssMb: Math.round(rows[0].rssKb / 1024), pty: rows.filter((r) => pty.has(r.pid)).map((r) => ({ pid: r.pid, comm: r.comm })) }
+  const types = typesOf([...app])
+  return {
+    at: Date.now(), appRssMb: sum(app), appProcesses: app.size, ptyRssMb: sum(pty), ptyProcesses: pty.size, mainRssMb: Math.round(rows[0].rssKb / 1024),
+    procs: rows.filter((r) => app.has(r.pid)).map((r) => ({ pid: r.pid, type: types.get(r.pid) ?? '?', rssMb: Math.round(r.rssKb / 1024) })),
+    pty: rows.filter((r) => pty.has(r.pid)).map((r) => ({ pid: r.pid, comm: r.comm }))
+  }
+}
+/* Each app process's role, from Chromium's own --type switch: main (none),
+   zygote, gpu-process, utility (with its sub-type), renderer, crashpad. */
+function typesOf(pids) {
+  let text = ''
+  try { text = execFileSync('ps', ['-o', 'pid=,args=', '-p', pids.join(',')], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }) } catch (e) { text = String(e.stdout || '') }
+  const out = new Map()
+  for (const line of text.split('\n')) {
+    const m = /^\s*(\d+)\s+(.*)$/.exec(line)
+    if (!m) continue
+    const t = /--type=([\w-]+)/.exec(m[2])
+    const u = /--utility-sub-type=([\w.]+)/.exec(m[2])
+    out.set(Number(m[1]), t ? `${t[1]}${u ? `:${u[1]}` : ''}` : /crashpad/i.test(m[2]) ? 'crashpad' : 'main')
+  }
+  return out
 }
 const pageNow = (app) => app.js(`({ heapMb: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null, domNodes: document.getElementsByTagName('*').length })`).catch(() => ({ heapMb: null, domNodes: null }))
 async function sample(app, label) {
   const c = costNow(app.pid)
   const p = await pageNow(app)
-  return { label, appRssMb: c?.appRssMb ?? null, appProcesses: c?.appProcesses ?? null, ptyRssMb: c?.ptyRssMb ?? null, ptyProcesses: c?.ptyProcesses ?? null, mainRssMb: c?.mainRssMb ?? null, heapMb: p.heapMb, domNodes: p.domNodes }
+  return { label, appRssMb: c?.appRssMb ?? null, appProcesses: c?.appProcesses ?? null, ptyRssMb: c?.ptyRssMb ?? null, ptyProcesses: c?.ptyProcesses ?? null, mainRssMb: c?.mainRssMb ?? null, heapMb: p.heapMb, domNodes: p.domNodes, procs: c?.procs ?? [] }
 }
 const sampleMedian = (samples) => samples.length === 0 ? null : {
   samples: samples.length,
@@ -235,7 +255,10 @@ const sampleMedian = (samples) => samples.length === 0 ? null : {
   ptyProcesses: median(samples.map((s) => s.ptyProcesses)),
   mainRssMb: median(samples.map((s) => s.mainRssMb)),
   heapMb: median(samples.map((s) => s.heapMb)),
-  domNodes: median(samples.map((s) => s.domNodes))
+  domNodes: median(samples.map((s) => s.domNodes)),
+  // RSS by process role (renderer counts every renderer: the window's and each kit site's).
+  byTypeMb: Object.fromEntries([...new Set(samples.flatMap((s) => (s.procs || []).map((q) => q.type)))].sort().map((t) =>
+    [t, median(samples.map((s) => (s.procs || []).filter((q) => q.type === t).reduce((a, q) => a + q.rssMb, 0)))]))
 }
 
 /* rAF deltas for `ms`, in the page, where a dropped frame is felt. From
@@ -401,11 +424,17 @@ async function runOnce(ctx, tree, scenario, runIndex) {
       for (let i = 0; i < 3; i++) { after.push(await sample(app, 'after-kits')); await R.sleep(500) }
       const b = sampleMedian(before)
       const a = sampleMedian(after)
+      // The processes that came with the kits (kit frames are out-of-process:
+      // a sandboxed tc-kit:// frame is its own site), and what they hold.
+      const had = new Set(before.flatMap((x) => x.procs.map((q) => q.pid)))
+      const fresh = after.map((x) => x.procs.filter((q) => !had.has(q.pid)))
       run.kits = {
         added: kits, ids: added,
         before: b, after: a,
         perKitAppRssMb: (a.appRssMb - b.appRssMb) / added.length,
         addedAppProcesses: a.appProcesses - b.appProcesses,
+        newProcesses: fresh[fresh.length - 1],
+        newProcessesRssMb: median(fresh.map((ps) => ps.reduce((t, q) => t + q.rssMb, 0))),
         perKitHeapMb: (a.heapMb - b.heapMb) / added.length
       }
       order.push(...added)
@@ -497,7 +526,10 @@ function rowOf(runs, phase) {
     softwareGpu: ok.some((r) => r.softwareGpu),
     gpu: [...new Set(ok.map((r) => r.gpu?.renderer))].join(' | '),
     frames: { p50Ms: f('p50Ms'), p95Ms: f('p95Ms'), p99Ms: f('p99Ms'), maxMs: f('maxMs'), frames: f('frames') },
-    memory: { appRssMb: m('appRssMb'), appProcesses: m('appProcesses'), heapMb: m('heapMb'), mainRssMb: m('mainRssMb'), ptyRssMb: m('ptyRssMb'), ptyProcesses: m('ptyProcesses'), domNodes: m('domNodes') },
+    memory: {
+      appRssMb: m('appRssMb'), appProcesses: m('appProcesses'), heapMb: m('heapMb'), mainRssMb: m('mainRssMb'), ptyRssMb: m('ptyRssMb'), ptyProcesses: m('ptyProcesses'), domNodes: m('domNodes'),
+      byTypeMb: Object.fromEntries([...new Set(ok.flatMap((r) => Object.keys(r.phases[phase].memory?.byTypeMb ?? {})))].sort().map((t) => [t, median(ok.map((r) => r.phases[phase].memory?.byTypeMb?.[t]))]))
+    },
     perRun: ok.map((r) => ({ run: r.run, p95Ms: r.phases[phase].frames?.p95Ms ?? null, appRssMb: r.phases[phase].memory?.appRssMb ?? null }))
   }
 }
@@ -620,6 +652,7 @@ function machine() {
     skipped: kitRuns[0].kitsSkipped,
     perKitAppRssMb: median(kitRuns.map((r) => r.kits.perKitAppRssMb)),
     addedAppProcesses: median(kitRuns.map((r) => r.kits.addedAppProcesses)),
+    newProcessesRssMb: median(kitRuns.map((r) => r.kits.newProcessesRssMb)),
     perKitHeapMb: median(kitRuns.map((r) => r.kits.perKitHeapMb))
   }
 
@@ -644,7 +677,7 @@ function machine() {
 
   console.log(`\n${table(rows)}\n`)
   if (result.softwareGpu) console.log(`GPU: ${result.gpu.join(' | ')} — software, so frame times are recorded but not meaningful here, and neither frame limit is judged. The memory limit is.`)
-  if (kitCost) console.log(`Kits: ${kitCost.kits.join(', ')}${kitCost.skipped.length ? ` (left out: ${kitCost.skipped.join(', ')}, no WebGL)` : ''}; each kit panel added ${fmt(kitCost.perKitAppRssMb)} MB of app RSS and ${fmt(kitCost.perKitHeapMb, 2)} MB of window heap; the 10 added ${kitCost.addedAppProcesses} processes.`)
+  if (kitCost) console.log(`Kits: ${kitCost.kits.join(', ')}${kitCost.skipped.length ? ` (left out: ${kitCost.skipped.join(', ')}, no WebGL)` : ''}; adding the ${KIT_PANELS} panels grew app RSS by ${fmt(kitCost.perKitAppRssMb)} MB a panel and the window heap by ${fmt(kitCost.perKitHeapMb, 2)} MB a panel; they added ${kitCost.addedAppProcesses} processes holding ${fmt(kitCost.newProcessesRssMb, 0)} MB.`)
   for (const r of runs.filter((x) => !x.ok)) console.log(`FAILED RUN ${r.tree} ${r.scenario} ${r.run}: ${String(r.error).split('\n')[0]}`)
   console.log(`Overall: ${overall}. JSON: ${f.out}`)
   process.exit(overall === 'broken' ? 2 : overall === 'fail' ? 1 : 0)
