@@ -278,6 +278,15 @@
 .rail-list--panels .rail-row__kind[data-mark="shell"] { -webkit-mask-image: var(--g-shell); mask-image: var(--g-shell); }
 .rail-list--panels .rail-row__kind[data-mark="other"] { -webkit-mask-image: var(--g-other); mask-image: var(--g-other); }
 .rail-list--panels .rail-row__kind:not([data-mark]) { background: transparent; color: var(--text-2); }
+/* M704. The Command page's cards carry the strip's mark and drop (styles.css st:command lays them out). */
+.command-card__mark[data-mark] { flex: 0 0 auto; width: var(--mark); height: var(--mark); background: var(--text-2); -webkit-mask: var(--g-claude) center / contain no-repeat; mask: var(--g-claude) center / contain no-repeat; }
+.command-card__mark[data-mark="codex"] { -webkit-mask-image: var(--g-codex); mask-image: var(--g-codex); }
+.command-card__mark[data-mark="shell"] { -webkit-mask-image: var(--g-shell); mask-image: var(--g-shell); }
+.command-card__mark[data-mark="other"] { -webkit-mask-image: var(--g-other); mask-image: var(--g-other); }
+.command-card { box-shadow: var(--drop-strip); }
+.command-card[data-needs="true"] { box-shadow: var(--drop-offset); }
+.command-card[data-focus="true"] { box-shadow: inset 0 0 0 .5px var(--select), var(--drop-strip); }
+.command-card[data-needs="true"][data-focus="true"] { box-shadow: inset 0 0 0 .5px var(--state-needs), var(--drop-offset); }
 .strip__agent { flex: 0 0 auto; min-width: 46px; font-weight: 600; color: var(--text); }
 .rail-list--panels .rail-row__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .rail-list--panels .rail-row__state-dot { display: none; }

@@ -40,8 +40,12 @@ export interface DeckAgent {
   state: AgentState
   since: number
   ask?: DeckAsk
-  /** Present once it stopped with a diff. */
-  review?: { checks: 'green' | 'red' | 'running'; files: number; plus: number; minus: number }
+  /**
+   * Present once it stopped with a diff. `claimed` (M704, the app): no check
+   * ran, the agent only says it is done. The diff numbers are optional: the
+   * app's review queue knows a task is ready, not its line counts.
+   */
+  review?: { checks: 'green' | 'red' | 'running' | 'claimed'; files?: number; plus?: number; minus?: number }
   /** Queued behind another piece of work. */
   after?: string
   /** One line on what it is doing now. */
@@ -103,15 +107,24 @@ export function age(ms: number): string {
 const KNOWN: Record<string, string> = { 'claude-code': 'Claude', claude: 'Claude', codex: 'Codex', copilot: 'Copilot', shell: 'Shell', aider: 'Aider', gemini: 'Gemini' }
 export const agentName = (a: Pick<DeckAgent, 'agent' | 'label'>): string => a.label ?? KNOWN[a.agent] ?? a.agent
 
+/** What a review card's line says about its checks. */
+export const REVIEW_LINE: Record<NonNullable<DeckAgent['review']>['checks'], string> = {
+  green: 'checks green',
+  red: 'a check failed',
+  running: 'checks running',
+  claimed: 'the agent says it is done'
+}
+
 /** Every string a card can show. The verify suite feeds it every state and checks none carries money or tokens. */
 export function deckWords(a: DeckAgent, now: number): { who: string; age: string; task: string; folder: string; line: string; buttons: string[]; meta: string } {
   const lane = laneOf(a)
   let line = a.doing ?? ''
   if (lane === 'needs' && a.ask) line = a.ask.text
-  else if (lane === 'review' && a.review) line = a.review.checks === 'green' ? 'checks green' : a.review.checks === 'red' ? 'a check failed' : 'checks running'
+  else if (lane === 'review' && a.review) line = REVIEW_LINE[a.review.checks]
   else if (lane === 'queued' && a.after) line = `Starts after ${a.after}`
   const buttons = lane === 'needs' && a.ask ? (a.ask.choices.length ? a.ask.choices : ['Answer']) : []
-  const meta = lane === 'review' && a.review ? `${a.review.files} ${a.review.files === 1 ? 'file' : 'files'}, +${a.review.plus} -${a.review.minus}` : ''
+  const r = lane === 'review' ? a.review : undefined
+  const meta = r !== undefined && r.files !== undefined ? `${r.files} ${r.files === 1 ? 'file' : 'files'}, +${r.plus ?? 0} -${r.minus ?? 0}` : ''
   return { who: agentName(a), age: age(now - a.since), task: a.task, folder: a.folder, line, buttons, meta }
 }
 

@@ -31,6 +31,8 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'make-task', chord: '⌘G', scope: 'canvas', group: 'create', label: 'Make task from selection' },
 
   { id: 'sessions', chord: '⌘⇧S', scope: 'canvas', group: 'sessions', label: 'Sessions' },
+  // M704. The Command page: every ask on one page. K is the command key (⌘K finds or runs anything).
+  { id: 'command', chord: '⌘⇧K', scope: 'canvas', group: 'sessions', label: 'Command' },
   { id: 'jump', chord: '⌘J', scope: 'canvas', group: 'sessions', label: 'Next that needs you' },
   { id: 'jump-prev', chord: '⌘⇧J', scope: 'canvas', group: 'sessions', label: 'Previous that needs you' },
   { id: 'allow', chord: '⌘Y', scope: 'canvas', group: 'sessions', label: 'Allow pending request' },
@@ -101,6 +103,7 @@ export const SHORTCUT_HANDLERS: Readonly<Record<string, string>> = {
   'spawn-sheet': 'openSpawnSheet',
   'make-task': 'makeTask',
   'sessions': 'toggleSessions',
+  'command': 'toggleCommand',
   'jump': 'jumpAttention',
   'jump-prev': 'jumpAttentionBack',
   'allow': 'allowPending',

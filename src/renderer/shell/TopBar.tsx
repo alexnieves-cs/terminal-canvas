@@ -157,6 +157,8 @@ export function TopBar({
         options={[
           { id: 'canvas', label: <><span className="shell__center-name">Canvas</span>{' '}<span className="shell__center-purpose">Arrange and work</span></>, title: 'Canvas — arrange and work: your objects, where you edit and run them', className: 'shell__center-btn' },
           { id: 'sessions', label: <><span className="shell__center-name">Sessions{badge !== null && <span className="shell__nav-badge" data-sessions-badge>{badge}</span>}</span></>, title: 'Sessions', className: 'shell__center-btn' },
+          // M704. Command, next to Sessions: every ask on one page (⌘⇧K).
+          { id: 'command', label: <><span className="shell__center-name">Command</span></>, title: 'Command: every ask on one page (⌘⇧K)', className: 'shell__center-btn' },
           { id: 'review', label: <><span className="shell__center-name">Review</span></>, title: 'Review', className: 'shell__center-btn' },
           // D2. Orchestrate is not a tab. The segment stays in this control so
           // the panels harness can still press [data-seg="orchestration"];
