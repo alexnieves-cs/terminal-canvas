@@ -117,7 +117,7 @@ async function main() {
     const verb = await app.control({ verb: 'kit', op: 'verb', space: 'chart', name: 'label', words: ['a', 'cpu'] })
     const bad = await app.control({ verb: 'kit', op: 'verb', space: 'chart', name: 'explode', words: [] })
     ok('appkit.e2e.4 tc chart label a cpu answers from the panel inside 2 s; a command the kit does not declare is refused by name',
-      verb.ok === true && verb.panel === 'chart' && typeof verb.reply === 'string' && verb.reply !== 'no answer in 2 s' && Date.now() - t0 < 2500 &&
+      verb.ok === true && verb.panel === 'chart' && typeof verb.reply === 'string' && /cpu/.test(verb.reply) && Date.now() - t0 < 2500 &&
         bad.ok === false && /no command explode/.test(bad.error ?? ''),
       JSON.stringify({ verb, bad, ms: Date.now() - t0 }))
 

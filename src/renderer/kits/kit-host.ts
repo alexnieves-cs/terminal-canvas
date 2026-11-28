@@ -30,6 +30,8 @@ import { kitsStore } from './kit-store'
 import { publishKitOutput, setKitSink } from './kit-bus'
 
 /** The `allow` every kit frame gets: no device is delegated to a kit in this build. */
+type VerbAnswer = { ok: true; reply: string } | { ok: false; reason: string }
+
 export const KIT_FRAME_ALLOW = "camera 'none'; microphone 'none'; geolocation 'none'"
 
 export const hosts = new Map<string, KitHost>()
@@ -75,7 +77,8 @@ export class KitHost {
   /** Set by the panel: true while any of its box is on screen. */
   visible = true
   private n = 0
-  private replies = new Map<string, (t: string) => void>()
+  /** A kit's answer, or why there is none: the socket says ok only for an answer. */
+  private replies = new Map<string, (r: VerbAnswer) => void>()
   private paused = false
   readonly heavy: boolean
 
@@ -139,7 +142,7 @@ export class KitHost {
     this.port = null
     this.frame?.remove()
     this.frame = null
-    for (const r of this.replies.values()) r('the kit stopped')
+    for (const r of this.replies.values()) r({ ok: false, reason: `${this.kit.title} stopped before it answered` })
     this.replies.clear()
   }
 
@@ -160,7 +163,7 @@ export class KitHost {
       case 'verb-reply': {
         const id = typeof m['id'] === 'string' ? m['id'] : undefined
         const r = id === undefined ? undefined : this.replies.get(id)
-        if (r !== undefined && id !== undefined) { this.replies.delete(id); r(String(m['text'] ?? '').slice(0, KIT_REPLY_MAX)) }
+        if (r !== undefined && id !== undefined) { this.replies.delete(id); r({ ok: true, reply: String(m['text'] ?? '').slice(0, KIT_REPLY_MAX) }) }
         break
       }
     }
@@ -180,13 +183,14 @@ export class KitHost {
 
   isPaused(): boolean { return this.paused }
 
-  verb(name: string, args: readonly string[]): Promise<string> {
-    if (!this.port || kitsStore.get().runs[this.panel]?.state !== 'running') return Promise.resolve(`${this.kit.title} is not running`)
+  verb(name: string, args: readonly string[]): Promise<VerbAnswer> {
+    const state = kitsStore.get().runs[this.panel]?.state
+    if (!this.port || state !== 'running') return Promise.resolve({ ok: false, reason: `${this.kit.title} is not running${state === undefined ? '' : ` (${state})`}` })
     const id = `v${++pending}`
     return new Promise((res) => {
       this.replies.set(id, res)
       this.port?.postMessage({ t: 'verb', id, name, args: [...args] })
-      setTimeout(() => { if (this.replies.delete(id)) res(KIT_NO_ANSWER) }, KIT_VERB_TIMEOUT_MS)
+      setTimeout(() => { if (this.replies.delete(id)) res({ ok: false, reason: KIT_NO_ANSWER }) }, KIT_VERB_TIMEOUT_MS)
     })
   }
 
@@ -247,8 +251,8 @@ export async function runKitVerb(req: KitVerbRequest): Promise<KitVerbReply> {
   const of = [...hosts.values()].filter((h) => h.kit.name === req.kit)
   const h = req.panel === undefined ? of[0] : of.find((x) => x.panel === req.panel)
   if (h === undefined) return { kind: 'refused', reason: req.panel === undefined ? `no ${req.kit} panel is open; tc kit add ${req.kit} adds one` : `no ${req.kit} panel ${req.panel}` }
-  const reply = await h.verb(req.verb, req.args)
-  return { kind: 'ok', panel: h.panel, reply: reply.slice(0, KIT_REPLY_MAX) }
+  const answer = await h.verb(req.verb, req.args)
+  return answer.ok ? { kind: 'ok', panel: h.panel, reply: answer.reply } : { kind: 'refused', reason: answer.reason }
 }
 
 function pauseAll(): void {
