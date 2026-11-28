@@ -1,0 +1,93 @@
+# M702–M704: Stage 1 in the app (kits, wires, Command)
+
+Step 5 of the plan Alex approved on 2026-11-27. The three capabilities came from the week of
+evidence (M701) and the opportunity tree, were prototyped in the Studio web demo
+(`src/web/studio`, `npm run serve:studio`) and shown to Alex, and he picked all three for the app.
+Everything here is on local branches; nothing is pushed.
+
+## M702: kits, new panels without a core build
+
+- **`tc-kit://`**: a privileged scheme registered at module scope before ready
+  (`src/main/kit-protocol.ts`). It serves only kits that are turned on and pass `parseKitManifest`,
+  from the dev build (`out/web/studio/kits`) or `<userData>/kits/<name>/`. Every path is checked
+  (no `..`, `.`, encoded separators, backslashes, absolute paths, symlinks, ports or users), kit
+  pages get `kitCsp()` as a header, images get `Access-Control-Allow-Origin: *` so WebGL can load
+  them from the frame's opaque origin.
+- **Renderer CSP**: the old value plus `frame-src tc-kit:`. `default-src 'self'` is unchanged.
+  `src/renderer/CLAUDE.md` names the one exception to "no iframes" and why.
+- **The `kit` panel kind** (`{ kind: 'kit', kitName }`) through every kind list; `isTerminalPanel`
+  excludes it. A saved kit panel whose kit is off or gone stays and reads "Kit not available".
+- **KitNode**: `<iframe sandbox="allow-scripts">`, never same-origin, with the prototype host
+  ported (`src/renderer/kits/kit-host.ts`): start slots, ready deadline, pings, crash backoff,
+  verbs with a 2 s answer, pause off screen, and `KIT_GPU_BUDGET` (6) for gpu-heavy kits.
+  Camera and microphone are denied: granting one frame a device needs a session-wide permission
+  handler, which would change the whole app.
+- **The Kits sheet** (palette, Kits…): what each kit takes, sends, asks for and adds, with
+  Turn on / Keep off / Add panel. Only the sheet writes `kit-switches.json`.
+- **`tc kit list | add`** and **`tc <space> <verb>`** on the socket and CLI. `tc kit on|off` is
+  refused and opens that kit's review instead: turning a kit on is the person's choice.
+- A command that gets no answer is a refusal, not an ok (found by a planted fault in the live check).
+
+## M703: wires, typed data between panels
+
+- A wire is plain data on its INPUT panel (`id`, `port`, `from`, optional `by`), parsed beside the
+  connectors, so undo, redo, paste and save come from the snapshot history. Deleting a panel prunes
+  its wires in the same step; a wire whose source is gone is dropped on load with a count.
+- The bus checks each value against the output's type and `VALUE_LIMITS`, then `deliverToKit`
+  checks it against the input's. Only panels in `runningSet` receive anything.
+- Built-in sources: a note's `text` (text) and `numbers` (series); a terminal's `lines` (text,
+  escape-stripped, at most one every 250 ms); the Agents panel's `table` (kind, task, folder,
+  state, waited; no spend). A single number widens into a series at the kit door.
+- Dragging from an output dot to an input dot wires them; a refused drag shows the reason from
+  `wires.ts` where it was dropped. `tc wire list | add | rm` tags a wire with who made it.
+
+## M704: Command, and agents other than Claude can say "needs you"
+
+- `scanChunk` reads OSC 9 (notify), 9;4 (progress), 99 (kitty, chunked) and 777 through
+  `agent-signal.ts`. Notify makes wants-you only while `agent.bell` is on, the gate BEL already
+  has; progress is state, not an alert, so it is not gated. OSC 133, BEL-ends-an-OSC and the flush
+  gate are unchanged, and the event log still sees only the five states.
+- wants-you stays sticky exactly as the bell's does: only typing into the panel or focusing it
+  clears it.
+- **The Command page** (⌘⇧K, palette "Show Command", a TopBar segment): Needs you, Ready for
+  review, Working, Queued, in `command-lanes.ts` order, every word from `deckWords`. ⌘↵ answers the
+  ask in focus with its default (Allow once; Open for a high-risk approval; never always-allow),
+  or opens a terminal's panel; ⌘] next ask; Space peeks.
+- On the tmux backend tmux swallows these OSCs, so the signals arrive only on the direct backend.
+
+## Checks
+
+| Suite | Checks | Tier |
+| --- | --- | --- |
+| `verify:app-kits` | 16 | plain |
+| `verify:app-kits:electron` | 8 | Electron, the built app |
+| `verify:app-wires` | 17 | plain |
+| `app-wires:live` | 6 | hand-run, the built app |
+| `verify:app-command` | 26 | plain |
+| `app-command:live` | 6 | hand-run, the built app |
+
+Each check was planted once to prove it fails. The prototype suites (`verify:kits`,
+`verify:wires`, `verify:command`) stay green.
+
+## The 30-panel limit
+
+`npm run perf:stage1` (hand-run) launches main's build and this one through `real-app.cjs`.
+The limits were written into the script before its first run: frame time p95 ≤ 16.7 ms and ≤ 10%
+above main, memory ≤ 10% above main. First run, Linux under xvfb with no GPU (so frames are not
+judged), median of three:
+
+| Scenario | Memory vs main |
+| --- | --- |
+| A: 30 printing terminals | +4.0%, pass |
+| B: 20 terminals and 10 kit panels | +15.0%, fail |
+| C: A with the Command page open | -4.0% to +3.6%, pass |
+
+B fails because each kit gets its own renderer process: about 85 to 95 MB for the first panel of
+a kit and a few MB for each one after. Frame numbers are owed from a Mac.
+
+## Owed
+
+- Frame times on a Mac (`npm run perf:stage1 -- --main <main build>`).
+- The before and after numbers (Needs you to answered, app switches an hour) from a week of use.
+- Owner decisions: the B memory result, `verify:electron` eneg.2's new `kit-protocol.ts` finding,
+  `verify:ipc`'s channel count (two new kit channels), and where Airspace lives.
