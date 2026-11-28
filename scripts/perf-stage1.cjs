@@ -71,7 +71,10 @@ const LIMITS = Object.freeze({
    p50/p95/max. When the page's GPU is software (no WebGL context, or a
    SwiftShader/llvmpipe renderer: a VM, xvfb), frame times say nothing about
    the app, so they are recorded and reported as not meaningful, and neither
-   frame limit is passed or failed. The memory limit still applies.
+   frame limit is passed or failed. The memory limit still applies. The same
+   goes for a window that was hidden or behind another while it was timed:
+   Chromium throttles its frames. So on a Mac, leave the app's window in
+   front and the machine alone for the ~25 minutes a full run takes.
 
    MEMORY is sampled with `ps` after a warm-up, several times, median. The
    tree is the app's own processes: main and every Electron helper under it
