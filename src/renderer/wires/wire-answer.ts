@@ -8,7 +8,8 @@
 import type { PortRef, WireResult } from '@shared/studio/wires'
 import { graphOf } from '@shared/studio/panel-wires'
 import { portRefText, type WireAnswer, type WireAsk, type WireListRow } from '@shared/wire-ask'
-import type { Panel } from '@renderer/panels/panels'
+import { isTerminalPanel, type Panel } from '@renderer/panels/panels'
+import { engineLabel } from '@renderer/sessions/sessions-model'
 import type { Ports } from './wire-ports'
 
 export interface WireAnswerContext {
@@ -55,4 +56,14 @@ export function answerWire(req: WireAsk, ctx: WireAnswerContext): WireAnswer {
   const swapped = result.replaced === undefined ? '' : `, in place of ${result.replaced.id} from ${portRefText(result.replaced.from)}`
   const waits = ctx.takes(req.to.panel) ? '' : `; ${ctx.titleOf(req.to.panel)} takes values once it is running and on screen`
   return { kind: 'ok', id, said: `${by} wired ${req.from.port} on ${ctx.titleOf(req.from.panel)} to ${req.to.port} on ${ctx.titleOf(req.to.panel)} (${id})${swapped}${waits}` }
+}
+
+/** What a wire says about who made it, from the panel `tc wire` ran in. */
+export function wiredBy(caller: Panel | undefined): string {
+  if (caller === undefined) return 'A script'
+  const word = isTerminalPanel(caller)
+    ? engineLabel(caller.spec.agent, caller.spec.agent === undefined)
+    : caller.kind === 'chat' ? engineLabel(caller.chat.backend ?? 'claude', false) : 'shell'
+  if (word === 'shell') return 'A script'
+  return word.charAt(0).toUpperCase() + word.slice(1)
 }

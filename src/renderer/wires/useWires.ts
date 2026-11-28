@@ -23,27 +23,26 @@
  * needs.
  */
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
-import { addWire, removeWire, runningSet, liveTargets, type PortRef, type Wire, type WireResult } from '@shared/studio/wires'
-import { applyGraph, graphOf, pruneDeadWires, wireNodes, WIRE_PORT } from '@shared/studio/panel-wires'
+import { removeWire, liveTargets, type PortRef, type Wire, type WireResult } from '@shared/studio/wires'
+import { applyGraph, graphOf, pruneDeadWires, WIRE_PORT } from '@shared/studio/panel-wires'
 import type { History } from '@renderer/panels/history'
-import { isAgentsPanel, isKitPanel, isNotePanel, isTerminalPanel, makeAgentsPanel, nextZ, type Panel } from '@renderer/panels/panels'
+import { isAgentsPanel, isNotePanel, isTerminalPanel, makeAgentsPanel, nextZ, type Panel } from '@renderer/panels/panels'
 import { screenToWorld, type Point, type Viewport } from '@renderer/canvas/viewport'
 import type { PlaceFn } from '@renderer/canvas/place-new'
 import { kitPanelId } from '@renderer/kits/useKitDoors'
-import { panelName } from '@renderer/palette/panel-name'
-import { engineLabel } from '@renderer/sessions/sessions-model'
-import { kitsStore, kitRowOf } from '@renderer/kits/kit-store'
-import { deliverToKit, onKitOutput } from '@renderer/kits/kit-bus'
+import { kitsStore } from '@renderer/kits/kit-store'
+import { onKitOutput } from '@renderer/kits/kit-bus'
 import { kitDormant, kitTakes, onKitPauseChange, refreshKitPause, setWireRunning } from '@renderer/kits/kit-host'
-import { portsOfPanel, type Ports } from './wire-ports'
+import type { Ports } from './wire-ports'
 import { LineGate, noteNumbers, noteText } from './wire-sources'
 import { readAgentsTable, type TaskTitle } from './agents-source'
-import { sendAlong, type Deliver } from './wire-bus'
+import { sendAlong } from './wire-bus'
 import { markFlowed, setAgentsAdder, wireStore } from './wire-store'
-import { answerWire } from './wire-answer'
+import { judgeAdd, portsIn, runningIn, titleIn } from './wire-judge'
+import { deliverToRunningKit, kitPorts } from './wire-kits'
+import { answerWire, wiredBy } from './wire-answer'
 
 export const AGENTS_EVERY_MS = 2_000
-const TITLE_MAX = 32
 
 export interface WiresDeps {
   panels: readonly Panel[]
@@ -72,44 +71,10 @@ export interface WiresApi {
   toWorld: (clientX: number, clientY: number) => Point
 }
 
-/** What a wire says about who made it, from the panel `tc wire` ran in. */
-export function wiredBy(caller: Panel | undefined): string {
-  if (caller === undefined) return 'A script'
-  const word = isTerminalPanel(caller)
-    ? engineLabel(caller.spec.agent, caller.spec.agent === undefined)
-    : caller.kind === 'chat' ? engineLabel(caller.chat.backend ?? 'claude', false) : 'shell'
-  if (word === 'shell') return 'A script'
-  return word.charAt(0).toUpperCase() + word.slice(1)
-}
-
-const kitPorts = {
-  get loaded() { return kitsStore.get().loaded },
-  manifest: (name: string) => kitRowOf(name)?.kit
-}
-
-function titleIn(panels: readonly Panel[], id: string): string {
-  const p = panels.find((x) => x.rect.id === id)
-  if (p === undefined) return id
-  const t = isKitPanel(p) ? p.title ?? kitRowOf(p.kitName)?.kit?.title ?? p.kitName : isNotePanel(p) && p.title === undefined ? 'the note' : panelName(p)
-  return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1)}…` : t
-}
-
-function portsIn(panels: readonly Panel[]): (id: string) => Ports | null {
-  const byId = new Map(panels.map((p) => [p.rect.id, p]))
-  return (id) => {
-    const p = byId.get(id)
-    return p === undefined ? null : portsOfPanel(p, kitPorts)
-  }
-}
-
-/** The running set now: a kit by its own dormancy, every built-in source dormant always. */
-function runningNow(panels: readonly Panel[], graph: readonly Wire[], dormant: (id: string) => boolean = kitDormant): Set<string> {
-  const kinds = new Map(panels.map((p) => [p.rect.id, isKitPanel(p)]))
-  const nodes = wireNodes(panels, portsIn(panels), (id) => id, (id) => (kinds.get(id) === true ? dormant(id) : true))
-  return runningSet(graph, nodes)
-}
-
-const deliver: Deliver = (panel, port, v) => (kitTakes(panel) ? deliverToKit(panel, port, v) : 'not running')
+const portsHere = (panels: readonly Panel[]): ((id: string) => Ports | null) => portsIn(panels, kitPorts)
+const titleHere = (panels: readonly Panel[], id: string): string => titleIn(panels, id, kitPorts)
+const runningNow = (panels: readonly Panel[], graph: readonly Wire[], dormant: (id: string) => boolean = kitDormant): Set<string> => runningIn(panels, graph, kitPorts, dormant)
+const deliver = deliverToRunningKit
 
 export function useWires(deps: WiresDeps): WiresApi {
   const { panels, panelsRef, setPanels, commitHistory, setHistory, nextIdRef, workItemsRef, activeWorkspaceId, hostRef, viewportRef, selectOnly, placer, centre } = deps
@@ -125,10 +90,9 @@ export function useWires(deps: WiresDeps): WiresApi {
   // ── Ports and titles ───────────────────────────────────────────────────
   // kitRows and kitsLoaded stand for kitPorts' reads, so a kit list that
   // arrives re-judges every port.
-  const portsOf = useMemo(() => { void kitRows; void kitsLoaded; return portsIn(panels) }, [panels, kitRows, kitsLoaded])
-  const titleOf = useCallback((id: string) => titleIn(panelsRef.current, id), [panelsRef])
+  const portsOf = useMemo(() => { void kitRows; void kitsLoaded; return portsHere(panels) }, [panels, kitRows, kitsLoaded])
+  const titleOf = useCallback((id: string) => titleHere(panelsRef.current, id), [panelsRef])
 
-  const nodesFor = useCallback((list: readonly Panel[]) => wireNodes(list, portsIn(list), (id) => titleIn(list, id), () => false), [])
 
   const mintWireId = useCallback((): string => {
     const taken = new Set(graphOf(panelsRef.current).map((w) => w.id))
@@ -141,19 +105,19 @@ export function useWires(deps: WiresDeps): WiresApi {
     if (!WIRE_PORT.test(from.port) || !WIRE_PORT.test(to.port)) return { ok: false, reason: 'A port name is one short word, such as text or numbers' }
     const current = panelsRef.current
     const id = opts.dry === true ? 'dry' : mintWireId()
-    const result = addWire(graphOf(current), nodesFor(current), from, to, { id, ...(opts.by === undefined ? {} : { by: opts.by }), ...(opts.replace === true ? { replace: true } : {}) })
+    const result = judgeAdd(current, kitPorts, from, to, { id, ...(opts.by === undefined ? {} : { by: opts.by }), ...(opts.replace === true ? { replace: true } : {}) })
     if (!result.ok || opts.dry === true) return result
     // The write: judged again inside the updater against the panels it
     // writes, so two adds in one tick cannot both take one input.
     setPanels((prev) => {
-      const again = addWire(graphOf(prev), nodesFor(prev), from, to, { id, ...(opts.by === undefined ? {} : { by: opts.by }), ...(opts.replace === true ? { replace: true } : {}) })
+      const again = judgeAdd(prev, kitPorts, from, to, { id, ...(opts.by === undefined ? {} : { by: opts.by }), ...(opts.replace === true ? { replace: true } : {}) })
       if (!again.ok) return prev
       const next = applyGraph(prev, again.wires)
       commitHistory(next)
       return next
     })
     return result
-  }, [panelsRef, mintWireId, nodesFor, setPanels, commitHistory])
+  }, [panelsRef, mintWireId, setPanels, commitHistory])
 
   const remove = useCallback((id: string): boolean => {
     if (!graphOf(panelsRef.current).some((w) => w.id === id)) return false
@@ -198,8 +162,8 @@ export function useWires(deps: WiresDeps): WiresApi {
     if (bridge === undefined) return
     return bridge.onAsk((req) => answerWire(req, {
       panels: panelsRef.current,
-      portsOf: portsIn(panelsRef.current),
-      titleOf: (id) => titleIn(panelsRef.current, id),
+      portsOf: portsHere(panelsRef.current),
+      titleOf: (id) => titleHere(panelsRef.current, id),
       tryAdd: (from, to, opts) => tryAdd(from, to, opts),
       remove,
       takes: kitTakes,
@@ -214,11 +178,11 @@ export function useWires(deps: WiresDeps): WiresApi {
   // take back), with the count logged.
   useEffect(() => {
     if (!kitsLoaded) return
-    const reader = portsIn(panelsRef.current)
+    const reader = portsHere(panelsRef.current)
     const { panels: pruned, dropped } = pruneDeadWires(panelsRef.current, reader)
     if (dropped.length === 0) return
     console.warn(`[wires] dropped ${dropped.length} wire(s) on load: ${dropped.map((d) => `${d.wire} on ${d.panel} (${d.why})`).join('; ')}`)
-    const drop = (list: Panel[]): Panel[] => pruneDeadWires(list, portsIn(list)).panels
+    const drop = (list: Panel[]): Panel[] => pruneDeadWires(list, portsHere(list)).panels
     setPanels(pruned)
     setHistory((h) => ({ past: h.past.map(drop), present: pruned, future: h.future.map(drop) }))
   }, [kitsLoaded, kitRows, activeWorkspaceId, panelsRef, setPanels, setHistory])
@@ -245,7 +209,7 @@ export function useWires(deps: WiresDeps): WiresApi {
     for (const w of g) if (!kitTakes(w.to.panel)) sent.current.delete(w.id)
     const running = runningNow(list, g)
     const byId = new Map(list.map((p) => [p.rect.id, p]))
-    const reader = portsIn(list)
+    const reader = portsHere(list)
     const sources = new Map<string, Set<string>>()
     for (const w of g) {
       const s = sources.get(w.from.panel) ?? new Set<string>()
@@ -283,7 +247,7 @@ export function useWires(deps: WiresDeps): WiresApi {
     const g = graphRef.current
     if (!g.some((w) => w.from.panel === o.panel && w.from.port === o.port)) return
     const list = panelsRef.current
-    const r = sendAlong(g, runningNow(list, g), { panel: o.panel, port: o.port }, portsIn(list)(o.panel)?.outputs[o.port], o.v, deliver)
+    const r = sendAlong(g, runningNow(list, g), { panel: o.panel, port: o.port }, portsHere(list)(o.panel)?.outputs[o.port], o.v, deliver)
     markFlowed(r.sent, Date.now())
   }), [panelsRef])
 
