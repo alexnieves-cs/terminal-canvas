@@ -265,12 +265,19 @@ const sampleMedian = (samples) => samples.length === 0 ? null : {
    `wheelAfterMs` on, a wheel event every frame — a pan that swings back and
    forth, or (ctrl held, which is what a trackpad pinch IS) a zoom out and
    back. `wheel: false` for a page that covers the canvas. Resolves with what
-   it has if frames stop coming, and says so. */
+   it has if frames stop coming, and says so. `hidden` says the window was
+   hidden or occluded at some point (a window behind another on a Mac):
+   Chromium throttles such a window's frames, so they time the throttle, not
+   the app. */
 const frameWindow = (app, { ms, wheelAfterMs = 0, wheel = true, pinch = false }) => app.js(`new Promise((resolve) => {
   const host = ${wheel ? `document.querySelector('.canvas')` : 'null'}
   const r = host ? host.getBoundingClientRect() : null
   const dts = []; let last = -1; let t0 = -1; let i = 0
-  const bail = setTimeout(() => resolve({ dts, stalled: true }), ${ms} + 5000)
+  let hidden = document.visibilityState !== 'visible'
+  const seen = () => { if (document.visibilityState !== 'visible') hidden = true }
+  document.addEventListener('visibilitychange', seen)
+  const done = (stalled) => { document.removeEventListener('visibilitychange', seen); seen(); resolve({ dts, stalled, hidden }) }
+  const bail = setTimeout(() => done(true), ${ms} + 5000)
   const step = (now) => {
     if (t0 < 0) t0 = now
     if (last >= 0) dts.push(now - last)
@@ -281,7 +288,7 @@ const frameWindow = (app, { ms, wheelAfterMs = 0, wheel = true, pinch = false })
       host.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaMode: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
         ctrlKey: ${pinch}, deltaX: ${pinch ? '0' : 'sign * 24'}, deltaY: ${pinch ? 'sign * 6' : 'sign * 12'} }))
     }
-    if (now - t0 < ${ms}) requestAnimationFrame(step); else { clearTimeout(bail); resolve({ dts, stalled: false }) }
+    if (now - t0 < ${ms}) requestAnimationFrame(step); else { clearTimeout(bail); done(false) }
   }
   requestAnimationFrame(step)
 })`)
@@ -335,7 +342,7 @@ async function visit(app, id, k, S) {
   const timed = frameWindow(app, { ms: S.visitMs, wheelAfterMs: S.flyMs, pinch: k % 3 === 2 })
   const went = await app.control({ verb: 'plan', line: `focus ${id}` }, 10_000)
   const r = await timed
-  return { dts: r.dts, stalled: r.stalled, focused: went.ok === true }
+  return { dts: r.dts, stalled: r.stalled, hidden: r.hidden, focused: went.ok === true }
 }
 
 const dirBytes = (dir) => {
@@ -384,6 +391,8 @@ async function runOnce(ctx, tree, scenario, runIndex) {
     run.backend = seen
     if (seen !== backend) throw new Error(`the app started on the ${seen} backend, not ${backend}`)
     await pastFirstRun(app)
+    // In front, so no other window occludes it while frames are timed.
+    await app.page.send('Page.bringToFront').catch(() => {})
     run.gpu = await gpuOf(app)
     run.softwareGpu = isSoftware(run.gpu)
     run.window = await app.js(`({ width: innerWidth, height: innerHeight, devicePixelRatio })`)
@@ -448,8 +457,8 @@ async function runOnce(ctx, tree, scenario, runIndex) {
     log(`warmed up (${k} visits)`)
 
     // ---- measured ---------------------------------------------------------
-    const canvas = { dts: [], samples: [], stalls: 0, unfocused: 0 }
-    const page = { dts: [], samples: [], stalls: 0, keys: 0 }
+    const canvas = { dts: [], samples: [], stalls: 0, hidden: 0, unfocused: 0 }
+    const page = { dts: [], samples: [], stalls: 0, hidden: 0, keys: 0 }
     for (let v = 0; v < S.visits; v++) {
       if (scenario === 'C' && v === S.visits / 2) {
         // The Command page, open for a fixed window in the middle of the run.
@@ -466,7 +475,7 @@ async function runOnce(ctx, tree, scenario, runIndex) {
           await R.sleep(S.commandKeyMs)
         }
         const r = await timed
-        page.dts.push(...r.dts); if (r.stalled) page.stalls += 1
+        page.dts.push(...r.dts); if (r.stalled) page.stalls += 1; if (r.hidden) page.hidden += 1
         await commandKey(app)
         if (!(await R.waitUntil(async () => !(await onCommand(app)), 5000, 50))) throw new Error('⌘⇧K did not close the Command page')
         await R.sleep(300)
@@ -474,7 +483,7 @@ async function runOnce(ctx, tree, scenario, runIndex) {
       const id = order[(k * STRIDE) % order.length]
       const r = await visit(app, id, k, S)
       k += 1
-      canvas.dts.push(...r.dts); if (r.stalled) canvas.stalls += 1; if (!r.focused) canvas.unfocused += 1
+      canvas.dts.push(...r.dts); if (r.stalled) canvas.stalls += 1; if (r.hidden) canvas.hidden += 1; if (!r.focused) canvas.unfocused += 1
       if ((v + 1) % S.memoryEvery === 0) canvas.samples.push(await sample(app, 'canvas'))
     }
     if (app.exit() !== null) throw new Error(`the app exited ${JSON.stringify(app.exit())} during the run`)
@@ -488,6 +497,7 @@ async function runOnce(ctx, tree, scenario, runIndex) {
       name,
       frames: frameStats(p.dts),
       stalledWindows: p.stalls,
+      hiddenWindows: p.hidden,
       memory: sampleMedian(p.samples),
       raw: { samples: p.samples }
     })
@@ -524,6 +534,7 @@ function rowOf(runs, phase) {
     runs: ok.length,
     failedRuns: runs.length - ok.length,
     softwareGpu: ok.some((r) => r.softwareGpu),
+    hiddenWindows: ok.reduce((a, r) => a + (r.phases[phase].hiddenWindows ?? 0), 0),
     gpu: [...new Set(ok.map((r) => r.gpu?.renderer))].join(' | '),
     frames: { p50Ms: f('p50Ms'), p95Ms: f('p95Ms'), p99Ms: f('p99Ms'), maxMs: f('maxMs'), frames: f('frames') },
     memory: {
@@ -544,6 +555,10 @@ function judge(row, base, smoke) {
   const p95 = row.frames.p95Ms
   if (row.softwareGpu || (base && base.softwareGpu)) {
     const why = `software GPU (${row.gpu}): frame times are not meaningful here`
+    out.frameP95 = v('not measured', { why, valueMs: p95 })
+    out.frameVsMain = v('not measured', { why, valueMs: p95, mainMs: base ? base.frames.p95Ms : null })
+  } else if (row.hiddenWindows > 0 || (base && base.hiddenWindows > 0)) {
+    const why = 'the window was hidden or behind another while frames were timed, so they timed Chromium\'s throttle: run again with the window in front'
     out.frameP95 = v('not measured', { why, valueMs: p95 })
     out.frameVsMain = v('not measured', { why, valueMs: p95, mainMs: base ? base.frames.p95Ms : null })
   } else {
@@ -567,7 +582,7 @@ function table(rows) {
   const head = ['Row', 'Runs', 'Frame p50', 'p95', 'max', 'Memory MB', 'Heap MB', 'Procs', 'p95 ≤ 16.7', 'p95 vs main', 'Memory vs main']
   const cell = (j) => (j.verdict === 'not measured' ? 'not measured' : `${j.verdict}${typeof j.overMainPct === 'number' ? ` (${j.overMainPct >= 0 ? '+' : ''}${j.overMainPct}%)` : ''}`)
   const lines = rows.map((r) => {
-    const fr = r.row.softwareGpu ? ['not measured: software GPU', '', ''] : [fmt(r.row.frames.p50Ms), fmt(r.row.frames.p95Ms), fmt(r.row.frames.maxMs)]
+    const fr = r.row.softwareGpu ? ['not measured: software GPU', '', ''] : r.row.hiddenWindows > 0 ? ['not measured: window hidden', '', ''] : [fmt(r.row.frames.p50Ms), fmt(r.row.frames.p95Ms), fmt(r.row.frames.maxMs)]
     return [r.name, `${r.row.runs}${r.row.failedRuns ? ` (+${r.row.failedRuns} failed)` : ''}`, ...fr, fmt(r.row.memory.appRssMb, 0), fmt(r.row.memory.heapMb), fmt(r.row.memory.appProcesses, 0),
       r.judged ? cell(r.judged.frameP95) : '(baseline)', r.judged ? cell(r.judged.frameVsMain) : '', r.judged ? cell(r.judged.memoryVsMain) : '']
   })
@@ -585,6 +600,9 @@ function treeInfo(dir, label) {
     label, dir,
     commit: git('rev-parse', 'HEAD'),
     subject: git('log', '-1', '--format=%s'),
+    // The last commit that touched src/: what out/ was built from when it
+    // was built at HEAD (a commit to scripts/ changes no build).
+    srcCommit: git('log', '-1', '--format=%H %s', '--', 'src'),
     branch: git('rev-parse', '--abbrev-ref', 'HEAD'),
     dirty: (git('status', '--porcelain', '--untracked-files=no') ?? '') !== '',
     builtAt: existsSync(built) ? statSync(built).mtime.toISOString() : null
