@@ -4,7 +4,7 @@ Terminal Canvas is a Mac app that puts coding agents in real terminals on a canv
 It shows you which agent needs you, lets you review what each one changed, and can work through
 a list of tasks while you sleep.
 
-![The workspace: a workflow panel, a list of agents with one that needs you, and the activity feed.](../../verify/visual/goldens/wide.png)
+![The Terminal Canvas window: one task's panels on the canvas, the panel list on the left with two agents that need you, and the inspector on the right.](../assets/screens/canvas.png)
 
 ## Start here
 
@@ -25,6 +25,5 @@ a list of tasks while you sleep.
 Not sure yet? The [live demo](https://alexnieves-cs.github.io/terminal-canvas/demo/) runs in a
 browser with scripted agents and nothing to install.
 
-The pictures in this guide are the real app. They are the reference screenshots the project's
-visual check compares against, painted on a Mac from sample data, so names like "Steward" and
-"ledger-export" are examples.
+The pictures in this guide are the real app with made-up sample data, so the project, task and
+folder names in them are examples.
