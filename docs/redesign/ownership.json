@@ -47,7 +47,7 @@
       "src/renderer/canvas/task-regions.ts",
       "src/renderer/canvas/zoom-tier.ts",
       "src/renderer/session/useAttentionQueue.ts",
-      "scripts/fixtures/rd-steward/**",
+      "scripts/fixtures/rd-sample/**",
       "scripts/verify-rd-f2.cjs",
       "scripts/shot-scenes/rd-f2.cjs"
     ],

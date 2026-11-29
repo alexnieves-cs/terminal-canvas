@@ -100,18 +100,18 @@ ok('rd-l-f.host.2 a retry keeps the same pane pid and ends the panes tmux did no
   M.explainExit(137) === 'killed, usually by memory pressure',
   JSON.stringify({ phase: back.phase, paused: back.paused, ended: back.ended }))
 
-const crashed = M.reduceRecovery(M.initialRecovery(), { type: 'crashed', at: 5, panelId: 'steward', code: 137, prompt: 'ship the ledger' })
+const crashed = M.reduceRecovery(M.initialRecovery(), { type: 'crashed', at: 5, panelId: 'fernhill', code: 137, prompt: 'ship the recipes' })
 const view = M.viewOf(crashed, 5)
 ok('rd-l-f.crash.1 an unexpected end keeps the panel id and says what the code means and what was kept',
   view.crashes.length === 1 &&
-  view.crashes[0].panelId === 'steward' &&
-  M.restartKeepsPanel(view.crashes[0].panelId) === 'steward' &&
+  view.crashes[0].panelId === 'fernhill' &&
+  M.restartKeepsPanel(view.crashes[0].panelId) === 'fernhill' &&
   view.crashes[0].title === 'This session ended unexpectedly' &&
   view.crashes[0].explain === 'killed, usually by memory pressure' &&
   view.crashes[0].kept === 'The pending edit was not applied' &&
   view.crashes[0].restart === 'Restart with last prompt' &&
   view.crashes[0].log === 'Read log' &&
-  view.crashes[0].prompt === 'ship the ledger' &&
+  view.crashes[0].prompt === 'ship the recipes' &&
   M.keystrokesBlocked('paused') === true &&
   M.keystrokesBlocked('crashed') === false &&
   M.keystrokesBlocked('live') === false,
@@ -145,7 +145,7 @@ ok('rd-l-f.offline.1 cached data names the clock, and the toast says what keeps 
 const catalog = M.catalogView({
   paused: panes,
   reattaching: [{ panelId: 'ghost' }],
-  crashes: [{ panelId: 'steward', code: 137, prompt: 'ship the ledger' }, { panelId: 'other', code: 1, prompt: null }],
+  crashes: [{ panelId: 'fernhill', code: 137, prompt: 'ship the recipes' }, { panelId: 'other', code: 1, prompt: null }],
   offline: [{ source: 'github', lastUpdated: '7:22 PM' }],
   bootIssue: 'The layout could not be read. A fresh canvas is open.',
   retryInMs: 8000

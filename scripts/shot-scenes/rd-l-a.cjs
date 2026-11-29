@@ -8,7 +8,7 @@ module.exports = [
       await k.theme('dark')
       const fixture = {
         facts: {
-          workspace: { name: 'steward', path: '~/code/steward' },
+          workspace: { name: 'fernhill', path: '~/code/fernhill' },
           layout: { tasks: 2, objects: 9 },
           tmux: { done: 3, total: 5 },
           agentsPlanned: ['claude', 'codex']
@@ -32,7 +32,7 @@ module.exports = [
       const fixture = {
         onboard: {
           initialStep: 'agents',
-          workspaceName: 'steward',
+          workspaceName: 'fernhill',
           probes: [
             { id: 'claude', path: '/opt/homebrew/bin/claude', version: '2.1.19' },
             { id: 'codex', path: '/opt/homebrew/bin/codex', version: '0.98.0' },
@@ -50,7 +50,7 @@ module.exports = [
     size: [1600, 1000],
     run: async (k) => {
       await k.theme('dark')
-      const fixture = { empty: { workspace: 'steward', repo: 'steward' } }
+      const fixture = { empty: { workspace: 'fernhill', repo: 'fernhill' } }
       const ok = await k.js(`Boolean(window.__rdLA && window.__rdLA.mount('empty', ${JSON.stringify(fixture)}))`)
       if (ok !== true) throw new Error('rd-empty: window.__rdLA.mount is absent (StartupSplash registers it)')
       await k.shot('rd-empty')

@@ -179,11 +179,11 @@ ok('rd-frame.count.1 the session count never prints a zero or a dollar, and 7 is
   JSON.stringify({ seven: P.sessionCountLabel?.(7), zero: P.sessionCountLabel?.(0), badge0: P.sessionsBadgeLabel?.(0) }))
 
 const line = P.attentionPillLine?.([
-  { id: 'a', kind: 'approval', panelId: 'p', taskId: null, sentence: 'Codex wants to edit ledger.ts', since: 1, verb: 'Allow' },
+  { id: 'a', kind: 'approval', panelId: 'p', taskId: null, sentence: 'Codex wants to edit recipes.ts', since: 1, verb: 'Allow' },
   { id: 'b', kind: 'question', panelId: 'q', taskId: null, sentence: 'later sentence', since: 2, verb: 'Answer' }
 ])
 ok('rd-pill.line.1 the rest line follows queue order and the mockup sentence, and never shows a zero',
-  line === '2 agents need you · Codex wants to edit ledger.ts · Go ⌘J · + New ⌘N' &&
+  line === '2 agents need you · Codex wants to edit recipes.ts · Go ⌘J · + New ⌘N' &&
   P.attentionPillLine?.([]) === '' &&
   P.attentionPillLine?.(null) === '' &&
   P.attentionPillLine?.([{ id: 'a', kind: 'failed', panelId: 'p', taskId: null, sentence: '  ', since: 1, verb: 'Open' }]) === '1 agent needs you · Go ⌘J · + New ⌘N' &&

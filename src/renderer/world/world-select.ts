@@ -138,7 +138,7 @@ export interface FocusQuestion {
 }
 
 /**
- * The shot may publish a preview for one robot (the steward cast has a world
+ * The shot may publish a preview for one robot (the sample cast has a world
  * status and no chat approval). A real approval wins for every other robot.
  * Absent description falls through to the ask line. The argument is the diff,
  * which is the one mono leaf, so a command never becomes the question's UI text.

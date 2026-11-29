@@ -62,9 +62,9 @@ const M = require(OUT)
 
 const fact = (over) => ({
   id: 'a',
-  name: 'Claude — ledger-export',
+  name: 'Claude — recipe-export',
   agent: 'claude',
-  folder: 'ledger-export',
+  folder: 'recipe-export',
   branch: 'feature/csv-export',
   word: 'idle',
   tone: 'idle',
@@ -104,9 +104,9 @@ const fact = (over) => ({
 
 {
   const rows = [
-    fact({ id: 'c', taskId: 'plaid', taskTitle: 'Plaid webhook retry', taskTicket: 'SW-398' }),
-    fact({ id: 'a', taskId: 'ledger', taskTitle: 'Ledger CSV export', taskTicket: 'SW-412' }),
-    fact({ id: 'b', taskId: 'ledger', taskTitle: 'Ledger CSV export', taskTicket: 'SW-412' }),
+    fact({ id: 'c', taskId: 'upload', taskTitle: 'Photo upload retry', taskTicket: 'FH-398' }),
+    fact({ id: 'a', taskId: 'recipe', taskTitle: 'Recipe CSV export', taskTicket: 'FH-412' }),
+    fact({ id: 'b', taskId: 'recipe', taskTitle: 'Recipe CSV export', taskTicket: 'FH-412' }),
     fact({ id: 'z' }),
     fact({ id: 'y' })
   ]
@@ -114,9 +114,9 @@ const fact = (over) => ({
   const loose = groups[groups.length - 1]
   ok('rd-sessions.group.1 rows group by task in first-seen order, and a session with no task stays in one trailing group',
     groups.length === 3 &&
-    groups[0].id === 'plaid' && groups[0].rows.map((r) => r.id).join(',') === 'c' &&
-    groups[1].id === 'ledger' && groups[1].rows.map((r) => r.id).join(',') === 'a,b' &&
-    M.groupHeading(groups[1]) === 'Ledger CSV export · SW-412' &&
+    groups[0].id === 'upload' && groups[0].rows.map((r) => r.id).join(',') === 'c' &&
+    groups[1].id === 'recipe' && groups[1].rows.map((r) => r.id).join(',') === 'a,b' &&
+    M.groupHeading(groups[1]) === 'Recipe CSV export · FH-412' &&
     loose.id === '' && loose.title === null && loose.rows.map((r) => r.id).join(',') === 'z,y' &&
     M.groupHeading(loose) === null,
     JSON.stringify(groups.map((g) => [g.id, g.rows.map((r) => r.id)])))
@@ -212,12 +212,12 @@ const fact = (over) => ({
 
 {
   const panels = [
-    { id: 'claude', kind: 'terminal', title: 'Claude — ledger-export', cwd: '/work/ledger-export', engine: 'claude-code', shell: false },
+    { id: 'claude', kind: 'terminal', title: 'Claude — recipe-export', cwd: '/work/recipe-export', engine: 'claude-code', shell: false },
     { id: 'shell', kind: 'terminal', title: 'shell — infra', cwd: '/work/infra', shell: true },
     { id: 'note', kind: 'terminal', title: 'twice', cwd: '/work/x', shell: true }
   ]
   const tasks = [
-    { id: 'ledger', title: 'Ledger CSV export', ticket: 'SW-412', panelId: 'claude' },
+    { id: 'recipe', title: 'Recipe CSV export', ticket: 'FH-412', panelId: 'claude' },
     { id: 'other', title: 'Other', ticket: null, panelId: 'note' },
     { id: 'also', title: 'Also', ticket: null, panelId: 'note' }
   ]
@@ -238,12 +238,12 @@ const fact = (over) => ({
   const twice = facts.find((f) => f.id === 'note')
   ok('rd-sessions.source.1 a terminal and a shell become rows, a panel named by two tasks is not assigned, and a non-session kind is refused by the caller',
     facts.length === 3 &&
-    claude.agent === 'claude' && claude.folder === 'ledger-export' && claude.taskId === 'ledger' &&
+    claude.agent === 'claude' && claude.folder === 'recipe-export' && claude.taskId === 'recipe' &&
     claude.branch === 'feature/csv-export' && claude.lastLine === 'Writing tests' && claude.shell === false &&
     shell.agent === 'shell' && shell.shell === true && shell.taskId === null &&
     twice.taskId === null &&
     M.engineLabel('claude-code', false) === 'claude' && M.engineLabel(undefined, true) === 'shell' &&
-    M.folderName('/work/ledger-export/') === 'ledger-export',
+    M.folderName('/work/recipe-export/') === 'recipe-export',
     JSON.stringify(facts.map((f) => [f.id, f.agent, f.taskId])))
 }
 

@@ -23,7 +23,7 @@ import {
  * them bumps `registry.version()` — a 2s read while this page is mounted is
  * how a per-id store is seen without a canvas-wide subscription.
  *
- * `tc-sessions-feed` is the shot's door. The steward layout stores a title
+ * `tc-sessions-feed` is the shot's door. The sample layout stores a title
  * and one cwd, not the cast's engine, folder, branch or state, so the scene
  * hands facts the same model already accepts. A malformed payload is ignored.
  */

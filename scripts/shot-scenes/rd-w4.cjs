@@ -10,12 +10,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 module.exports = [
   { name: 'rd-world-focus', reference: ['docs/redesign/mockups/12-world-focus.png'], intent: 'A picked agent, camera in, focus sheet open on a pending request.',
     run: async (k) => {
-      process.env.TC_FIXTURE = 'rd-steward'
+      process.env.TC_FIXTURE = 'rd-sample'
       await k.loadMain()
       // The harness preference is light. The sheet is judged on the dark concept.
       await k.theme('dark')
       await k.zoom(0.18)
-      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-steward', 'workspace.json'), 'utf8'))
+      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-sample', 'workspace.json'), 'utf8'))
       const now = Date.now()
       const events = []
       let pending = null

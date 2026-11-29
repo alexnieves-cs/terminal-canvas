@@ -42,7 +42,7 @@ buildSync({
       export { CLUSTER_PAD } from '../src/renderer/canvas/task-clusters'
       export { panelState } from '../src/renderer/panels/panel-state'
       export { assignTiers, LIVE_BUDGET, LIVE_MIN_SCALE } from '../src/renderer/canvas/lod'
-      export { stewardWorldEvents, stewardWorldTally } from './fixtures/rd-steward/world-sim'
+      export { sampleWorldEvents, sampleWorldTally } from './fixtures/rd-sample/world-sim'
     `,
     resolveDir: __dirname,
     sourcefile: 'rd-f2-entry.ts',
@@ -129,7 +129,7 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
     { panelId: 'note', agent: false, rect: { x: 340, y: 300, w: 80, h: 40 } }
   ]
   const [region] = M.buildRegions([{
-    id: 'ledger', ticket: 'SW-412', title: 'Ledger CSV export',
+    id: 'recipe', ticket: 'FH-412', title: 'Recipe CSV export',
     criteriaDone: 2, criteriaTotal: 4, members
   }])
   const onGrid = [region.bounds.x, region.bounds.y, region.bounds.x + region.bounds.w, region.bounds.y + region.bounds.h]
@@ -145,8 +145,8 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
     region.bounds.x === 72 && region.bounds.y === 72 &&
     region.bounds.w === 552 && region.bounds.h === 312 &&
     contains &&
-    M.regionLabel(region) === 'Ledger CSV export · SW-412 · 2 agents · 2 of 4 criteria' &&
-    M.regionLabel({ ...region, ticket: null, agentCount: 1, criteriaTotal: 0 }) === 'Ledger CSV export · 1 agent' &&
+    M.regionLabel(region) === 'Recipe CSV export · FH-412 · 2 agents · 2 of 4 criteria' &&
+    M.regionLabel({ ...region, ticket: null, agentCount: 1, criteriaTotal: 0 }) === 'Recipe CSV export · 1 agent' &&
     M.buildRegions([{ id: 'empty', ticket: null, title: 'Empty', criteriaDone: 0, criteriaTotal: 0, members: [] }]).length === 0,
     JSON.stringify(region.bounds))
 
@@ -191,7 +191,7 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
   ]
   const meta = {
     one: { ticket: null, title: 'One', criteriaDone: 0, criteriaTotal: 0 },
-    two: { ticket: 'SW-1', title: 'Two', criteriaDone: 0, criteriaTotal: 0 }
+    two: { ticket: 'FH-1', title: 'Two', criteriaDone: 0, criteriaTotal: 0 }
   }
   const built = M.regionsFromMemberships(memberships, panels, meta)
   ok('rd-region.member.1 a region is the membership, not the neighbours, and a panel in two tasks is not assigned by guessing',
@@ -344,10 +344,10 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
     JSON.stringify({ problems, callers, sessionsHost: read(sessions) !== null }))
 }
 
-// ── steward fixture ──────────────────────────────────────────────────────────
+// ── sample fixture ──────────────────────────────────────────────────────────
 
 {
-  const workspace = JSON.parse(read('scripts/fixtures/rd-steward/workspace.json'))
+  const workspace = JSON.parse(read('scripts/fixtures/rd-sample/workspace.json'))
   const regions = M.buildRegions(workspace.tasks.map((task) => ({
     id: task.id,
     ticket: task.ticket,
@@ -357,24 +357,24 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
     members: task.panels.map((panel) => ({ panelId: panel.id, agent: panel.agent === true, rect: panel.rect }))
   })))
   const byId = new Map(regions.map((r) => [r.id, r]))
-  const ledger = byId.get('ledger-csv')
-  const events = M.stewardWorldEvents(workspace.tasks, 1_700_000_000_000)
-  const tally = M.stewardWorldTally(events)
+  const recipe = byId.get('recipe-csv')
+  const events = M.sampleWorldEvents(workspace.tasks, 1_700_000_000_000)
+  const tally = M.sampleWorldTally(events)
   const kinds = new Set(workspace.tasks.flatMap((task) => task.panels.map((panel) => panel.attention).filter(Boolean)))
-  ok('rd-steward.1 five tasks from the mockups, the ledger chip, and a world feed with 3 waiting, 1 failed and 4 working',
+  ok('rd-sample.1 five tasks from the mockups, the recipe chip, and a world feed with 3 waiting, 1 failed and 4 working',
     regions.length === 5 &&
-    ledger !== undefined && M.regionLabel(ledger) === 'Ledger CSV export · SW-412 · 3 agents · 2 of 4 criteria' &&
-    byId.get('plaid') !== undefined && M.regionLabel(byId.get('plaid')).startsWith('Plaid webhook retry · SW-398 · ') &&
+    recipe !== undefined && M.regionLabel(recipe) === 'Recipe CSV export · FH-412 · 3 agents · 2 of 4 criteria' &&
+    byId.get('upload') !== undefined && M.regionLabel(byId.get('upload')).startsWith('Photo upload retry · FH-398 · ') &&
     byId.get('infra') !== undefined && byId.get('infra').ticket === null &&
-    byId.get('pricing') !== undefined &&
-    byId.get('mobile') !== undefined && byId.get('mobile').ticket === 'SW-421' &&
+    byId.get('search') !== undefined &&
+    byId.get('mobile') !== undefined && byId.get('mobile').ticket === 'FH-421' &&
     kinds.has('approval') && kinds.has('question') && kinds.has('shell-prompt') && kinds.has('failed') &&
     tally.waiting === 3 && tally.failed === 1 && tally.working === 4 &&
     events.every((event) => event.seq >= 1),
     JSON.stringify({ labels: regions.map((r) => M.regionLabel(r)), tally, kinds: [...kinds] }))
 }
 
-// ── live sessions and the steward loader ────────────────────────────────────
+// ── live sessions and the sample loader ────────────────────────────────────
 
 {
   const liveOut = join(ROOT, 'out', 'verify', 'rd-f2-live.cjs')
@@ -413,22 +413,22 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
     during === 3 && n === 3,
     JSON.stringify({ during, n }))
 
-  const { readWorkspace, stewardLayout } = require('./fixtures/rd-steward/load.cjs')
+  const { readWorkspace, sampleLayout } = require('./fixtures/rd-sample/load.cjs')
   const workspace = readWorkspace(ROOT)
   const wanted = workspace.tasks.flatMap((task) => task.panels.map((panel) => panel.id))
-  const parsed = L.parseLayout(JSON.stringify(stewardLayout(workspace, '/tmp/steward')))
+  const parsed = L.parseLayout(JSON.stringify(sampleLayout(workspace, '/tmp/fernhill')))
   const got = new Set((parsed.snapshot.workspaces[0]?.panels ?? []).map((panel) => panel.id))
   const missing = wanted.filter((id) => !got.has(id))
   const dropped = parsed.warnings.filter((w) => /dropped a panel|dropped work item/.test(w))
   const indexSrc = read('src/main/index.ts') || ''
   const shotSrc = read('scripts/shot.cjs') || ''
   const hook = read('src/renderer/session/useAttentionQueue.ts') || ''
-  ok('rd-steward.load.1 the shared loader keeps every fixture panel, and dev and shot both take TC_FIXTURE=rd-steward',
+  ok('rd-sample.load.1 the shared loader keeps every fixture panel, and dev and shot both take TC_FIXTURE=rd-sample',
     missing.length === 0 && dropped.length === 0 && wanted.length === got.size &&
     /subscribeLiveSessions/.test(hook) &&
-    /TC_FIXTURE === 'rd-steward'/.test(indexSrc) && /setPath\('userData'/.test(indexSrc) &&
-    /!app\.isPackaged/.test(indexSrc) && /writeStewardLayout/.test(indexSrc) &&
-    /TC_FIXTURE === 'rd-steward'/.test(shotSrc) && /writeStewardLayout/.test(shotSrc) &&
+    /TC_FIXTURE === 'rd-sample'/.test(indexSrc) && /setPath\('userData'/.test(indexSrc) &&
+    /!app\.isPackaged/.test(indexSrc) && /writeSampleLayout/.test(indexSrc) &&
+    /TC_FIXTURE === 'rd-sample'/.test(shotSrc) && /writeSampleLayout/.test(shotSrc) &&
     /writeFixtureLayout\(\)/.test(shotSrc),
     JSON.stringify({ missing, dropped, wanted: wanted.length, got: got.size, warnings: parsed.warnings }))
 }

@@ -9,12 +9,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 module.exports = [
   { name: 'rd-world-overview', reference: ['docs/redesign/mockups/14-world-overview.png'], intent: 'Map tier, near top-down, with the camera panel, replay scrubber and away card.',
     run: async (k) => {
-      process.env.TC_FIXTURE = 'rd-steward'
+      process.env.TC_FIXTURE = 'rd-sample'
       await k.loadMain()
       // The harness preference is light. Map tier is judged on the dark concept.
       await k.theme('dark')
       await k.zoom(0.18)
-      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-steward', 'workspace.json'), 'utf8'))
+      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-sample', 'workspace.json'), 'utf8'))
       const now = Date.now()
       const events = []
       for (const task of cast.tasks) {

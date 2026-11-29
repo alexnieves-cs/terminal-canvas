@@ -26,12 +26,13 @@
 </p>
 
 <p align="center">
-  <img src="verify/visual/goldens/wide.png" alt="The Terminal Canvas window: a workflow of four blocks on the canvas, the list of agents on the left with one marked needs you, and the activity feed on the right." width="920">
+  <img src="docs/assets/screens/canvas.png" alt="The Terminal Canvas window: one task's four panels on the canvas, Claude Code at work and Codex asking to edit a file, beside a test watcher and a diff, the panel list on the left with two agents that need you, and the inspector on the right." width="920">
 </p>
 
 <p align="center"><sub>
-  The real app. Every still on this page is one of the reference screenshots the visual check
-  compares against, painted on a Mac from sample data.
+  Captured from the current build in the dark theme, with made-up sample data. The canvas,
+  Sessions and the palette are the <a href="https://alexnieves-cs.github.io/terminal-canvas/demo/">live demo</a>;
+  Command and the kits are the desktop app.
 </sub></p>
 
 > **Status: `v6.2.0`.** macOS, Apple silicon and Intel. Free and open source under MIT. The release is
@@ -61,11 +62,13 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
 - **Hands work on.** Draw a link between two panels. When the first finishes, the second starts
   with its output.
 - **Adds panels without a new build.** A kit is a folder that adds one kind of panel, drawn in a
-  sandboxed frame. The app ships five: Airspace, Chart, Scene, Shader and Vision. Turn one on
+  sandboxed frame. Builds from `main` ship five: Airspace, Chart, Scene, Shader and Vision. Turn one on
   from the palette with **Kits…**. [Kits](docs/kits.md).
 - **Wires live data into kits.** Drag from a panel's output to a kit's input: a note's numbers,
   a terminal's lines or the Agents panel's table. Wire that table into Airspace and each agent
   shows as a craft over its folder, amber when it wants you.
+- **Shows the work as a place.** `⌘⇧W` opens World, the same tasks and agents in 3D, with a
+  catch-up of what happened while you were away.
 - **Works overnight.** Give it a list of tasks, and come back to a queue of checked results.
   [Overnight](docs/guide/overnight.md).
 
@@ -95,16 +98,12 @@ usage limit, and wait for you in the morning queue.
 
 <table>
   <tr>
-    <td width="50%"><img src="verify/visual/goldens/rd-sessions.png" alt="The Sessions page: three agents that need you, above a table of every session grouped by task."><br><b>Sessions.</b> Who needs you, and every agent grouped by task.</td>
-    <td width="50%"><img src="verify/visual/goldens/approval.png" alt="A review panel with a diff of one file, beside the list of what needs you and the request it is waiting on."><br><b>Review.</b> One agent's diff, and the request it is waiting on.</td>
+    <td width="50%"><img src="docs/assets/screens/command.png" alt="The Command page: three agents under Needs you, Claude asking to edit a file, Codex asking to run a migration on staging and Claude asking to rebuild a search index, beside three agents under Working."><br><b>Command.</b> Every ask on one page. <code>⌘⇧K</code> opens it and <code>⌘↵</code> answers.</td>
+    <td width="50%"><img src="docs/assets/screens/sessions.png" alt="The Sessions page: the agents that need you in a row of cards, above a table of every session grouped by task with its agent, folder, branch and state."><br><b>Sessions.</b> Who needs you, and every agent grouped by task.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="verify/visual/goldens/rd-plan-palette.png" alt="The command palette filtered by the word plaid, listing two panels and matching commands."><br><b>Find anything.</b> <code>⌘K</code> searches panels, tasks, files and commands.</td>
-    <td width="50%"><img src="verify/visual/goldens/rd-workspace.png" alt="The canvas with one task's panels, the panel list on the left and the inspector on the right."><br><b>The canvas.</b> One task's panels, with the inspector beside them.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="verify/visual/goldens/rd-world-overview.png" alt="The World view: agents standing in task rooms with name tags, and a While you were away summary."><br><b>The World.</b> The same layout in 3D, with a catch-up when you return.</td>
-    <td width="50%"><img src="verify/visual/goldens/rd-world-focus.png" alt="The World view focused on an agent asking permission to edit a file, with Allow once and Deny in a side sheet."><br><b>Focus and act.</b> Answer an agent's request from a side sheet.</td>
+    <td width="50%"><img src="docs/assets/screens/palette.png" alt="The command palette filtered by the word recipe, listing the agent panels, test watcher and diff for that folder above matching commands."><br><b>Find anything.</b> <code>⌘K</code> searches panels, tasks, files and commands.</td>
+    <td width="50%"><img src="docs/assets/screens/wires.png" alt="Kits on the canvas: the Agents table wired into the Airspace kit, which shows each agent in 3D and counts three that need you; two notes of numbers wired into the Chart kit, which draws uploads and retries as lines; two agents at work on the right."><br><b>Kits and wires.</b> Drag from one panel's output to another's input. Here the Agents table feeds the 3D Airspace and two notes feed a Chart.</td>
   </tr>
 </table>
 
@@ -155,6 +154,8 @@ Every canvas shortcut uses `⌘`, because an agent's terminal uses every plain k
 | `⌘⇧K` | Open the Command page |
 | `⌘Y` | Allow the pending request |
 | `⌘⇧S` | Open Sessions |
+| `⌘⇧W` | Open World |
+| `⌘1` `⌘2` `⌘3` | Work, Plan and Map zoom levels |
 | `⌘/` | Show every shortcut |
 
 The [keyboard guide](docs/guide/keyboard.md) lists them all.
@@ -174,7 +175,9 @@ The [keyboard guide](docs/guide/keyboard.md) lists them all.
 `npm run verify` is the whole check: every suite, a typecheck and a build, on a Mac runner for
 every pull request. The screenshot check, `npm run verify:visual`, is run by hand on a Mac. What
 it cannot prove is listed at the end of [docs/load-bearing.md](docs/load-bearing.md).
-[Development](docs/development.md#verification) says how the suites are organised.
+[Development](docs/development.md#verification) says how the suites are organised. The pictures on
+this page are captures of the current build, not the check's references;
+[CAPTURE.md](docs/assets/CAPTURE.md) says how to re-take each one.
 
 ## Contributing
 

@@ -2342,17 +2342,17 @@ app.whenReady().then(async () => {
     },
     loadMain: async () => {
       // R-014. One switch, shared with npm run dev. The default fixture
-      // stays the shot scenes' layout. The steward cast has no live/twin
+      // stays the shot scenes' layout. The sample cast has no live/twin
       // cards, so those clicks would miss and are skipped.
-      if (process.env.TC_FIXTURE === 'rd-steward') {
-        // M467. The steward cast is asleep by design, and the harness keeps
+      if (process.env.TC_FIXTURE === 'rd-sample') {
+        // M467. The sample cast is asleep by design, and the harness keeps
         // main's PTYs across a reload. rd-arrange's real drag woke
-        // claude-ledger, so every later steward scene re-created a panel
+        // claude-recipe, so every later sample scene re-created a panel
         // main still held: "already has a live PTY" in rd-map's inspector, a
         // red dot in rd-world-focus. A fresh fixture starts from no sessions.
         ptyManager.killAll()
-        const { writeStewardLayout } = require('./fixtures/rd-steward/load.cjs')
-        writeStewardLayout(layoutPath, REPO, join(__dirname, '..'))
+        const { writeSampleLayout } = require('./fixtures/rd-sample/load.cjs')
+        writeSampleLayout(layoutPath, REPO, join(__dirname, '..'))
       } else {
         writeFixtureLayout()
       }
@@ -2363,7 +2363,7 @@ app.whenReady().then(async () => {
       // Wake the live panel and the twin by clicking their cards at the
       // centre: a mousedown with no coordinates hit-tests world (0,0) and
       // misses (verify:panels' own lesson).
-      if (process.env.TC_FIXTURE !== 'rd-steward') {
+      if (process.env.TC_FIXTURE !== 'rd-sample') {
         for (const id of ['live', 'twin']) {
           await js(`(() => { const card = document.querySelector('.panel[data-panel-id="${id}"] .panel__card'); if (!card) return false
             const r = card.getBoundingClientRect(); card.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); return true })()`)
@@ -2568,14 +2568,14 @@ app.whenReady().then(async () => {
     if (only.length > 0 && !only.includes(scene.name)) continue
     console.log(`scene ${scene.name}`)
     if (scene.size) await kit.resize(scene.size[0], scene.size[1])
-    // M465. The redesign scenes are pictures of the steward cast and the
+    // M465. The redesign scenes are pictures of the sample cast and the
     // older scenes of the default fixture, and one run has to paint both: a
     // whole-run TC_FIXTURE left either set half-red (rd-l-c throws without
     // it, the old scenes miss their cards with it). So the fixture is the
-    // scene's own: a redesign scene gets rd-steward unless it names another
+    // scene's own: a redesign scene gets rd-sample unless it names another
     // `fixture`, and the run's own value comes back after it.
     const runFixture = process.env.TC_FIXTURE
-    const fixture = scene.fixture !== undefined ? scene.fixture : rdScenes.includes(scene) ? 'rd-steward' : runFixture
+    const fixture = scene.fixture !== undefined ? scene.fixture : rdScenes.includes(scene) ? 'rd-sample' : runFixture
     if (fixture === undefined) delete process.env.TC_FIXTURE
     else process.env.TC_FIXTURE = fixture
     try {

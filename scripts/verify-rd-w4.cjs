@@ -93,7 +93,7 @@ ok('rd-w4.diff.1 Full diff is the whole argument; the folded view keeps the firs
   SEL.diffPreview('one', false) === 'one')
 
 ok('rd-w4.crumb.1 the breadcrumb is World, the task, then the agent, and a missing task is the room',
-  SEL.focusCrumb('Ledger CSV export', 'Codex').join(' › ') === 'World › Ledger CSV export › Codex' &&
+  SEL.focusCrumb('Recipe CSV export', 'Codex').join(' › ') === 'World › Recipe CSV export › Codex' &&
   SEL.focusCrumb(null, 'Codex')[1] === 'Room' && SEL.focusCrumb('  ', 'Codex')[1] === 'Room')
 
 const steps = [{ id: '1', title: 'Read the schema', word: 'Finished — not verified', tone: 'done' }]

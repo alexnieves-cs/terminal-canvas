@@ -9,12 +9,24 @@ What is in this folder, where it came from, and how to add a real screen recordi
 | `logo.png` | `build/icon.png` at 256 px. |
 | `night-film.gif` | M564. The app's own night film (`src/shared/night-film.ts`, drawn and encoded by `src/renderer/film/`) run on the sample night in `src/shared/night-film-sample.ts`, at 720 px and 8 fps. Regenerate it with `node_modules/.bin/electron scripts/film-sample.cjs` (ffmpeg on PATH). It replaced `tour.gif`, a slideshow of the design mockups. |
 | `social-preview.png` | 1280×640 card for the repository's social preview (Settings → General → Social preview). |
+| `screens/` | The README's, the landing page's and the guide's pictures, captured from `main` with the made-up Fernhill sample data. Each one's source is below. |
 
-The README's stills are not in this folder. Since M632 they are the visual check's goldens,
-read straight from [`verify/visual/goldens/`](../../verify/visual/goldens/): real captures of the
-real app, painted on the Mac runner by `shots.yml` and approved before they were committed. The
-site build copies the same files (`scripts/build-site.cjs`). To change a still, change which scene
-the README names; to change what a scene shows, that is a golden update and follows its rule.
+## The pictures in `screens/`
+
+Every picture is a capture of the real interface in the dark theme, not a mockup, with sample data
+that is made up (a recipe app called Fernhill, its FH tickets and folders under
+`/Users/you/fernhill`). Re-take them after a change a visitor would see.
+
+| File | Where it comes from | How to re-take it |
+|---|---|---|
+| `canvas.png`, `sessions.png`, `palette.png` | The browser demo (`out/web`), the app's own interface with scripted agents. | `npm run build:web`, then `node_modules/.bin/electron scripts/readme-shots.cjs`. |
+| `command.png`, `wires.png` | The desktop app with eight stand-in agents playing the scenes in `scripts/readme-scenes/`; the kits picture has its panels moved and wires drawn with the mouse. | `npm run build && npm run build:studio`, then `node scripts/readme-app-shots.cjs`. Run it after `build:web`, which clears the kits out of `out/web`. |
+| `onboarding.png` | The Mac app, from the shot harness's `rd-onboarding` scene. | `SHOT_ONLY=rd-onboarding npm run shot`, then copy it from the shot folder. |
+
+Until M632 the README showed the visual check's goldens from
+[`verify/visual/goldens/`](../../verify/visual/goldens/). Those are painted on a Mac and still
+carry an older sample project, so the front page no longer reads them. A golden update stays the
+visual check's business and follows its own rule.
 
 ## Recording a real demo (needs a Mac)
 
@@ -50,6 +62,4 @@ ffmpeg -i demo.mov -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palette
 
 ### Real still screenshots
 
-`npm run shot` on a Mac writes a PNG per scene into `out/shots/`; the `shots` workflow does the
-same on the hosted runner and publishes a gallery. A scene becomes usable in the README once its
-golden is committed.
+See [The pictures in `screens/`](#the-pictures-in-screens) above.

@@ -5,7 +5,7 @@
 On first launch, a short setup shows which agent CLIs it found on your Mac. Turn on the ones you
 want as presets.
 
-![The first-run setup: which agents were found on this Mac, each with a switch.](../../verify/visual/goldens/rd-onboarding.png)
+![The first-run setup: which agents were found on this Mac, each with a switch.](../assets/screens/onboarding.png)
 
 Then the empty canvas asks two things: what you want to work on, in a plain sentence, and in
 which repository. Press **Start work** (`⌘N` asks the same thing later).
@@ -30,7 +30,7 @@ start** and in the palette, `⌘K`.
   cards that keep their name and state.
 - `⌘0` fits everything on screen.
 
-![The workspace with one task's panels, the panel list on the left and the inspector on the right.](../../verify/visual/goldens/rd-workspace.png)
+![One task's panels on the canvas: one agent at work and one asking a question, linked to a test watcher and a diff, with the panel list on the left and the inspector on the right.](../assets/screens/canvas.png)
 
 ## Add a second agent
 
@@ -39,8 +39,6 @@ start** and in the palette, `⌘K`.
   the second panel starts when the first one finishes, with its output as context.
 - For two agents on one repository, use **Claude in a fresh worktree** from the palette. Each
   agent gets its own checkout and branch.
-
-![Dragging from a port to start a connected agent.](../../verify/visual/goldens/rd-arrange.png)
 
 ## Notice who needs you
 
@@ -52,7 +50,7 @@ When an agent stops to ask permission or finishes its turn:
 
 Press `⌘J` to go to the next agent that needs you. `⌘Y` allows the pending request.
 
-![The Sessions page: three agents that need you, above a table of every session.](../../verify/visual/goldens/rd-sessions.png)
+![The Sessions page: the agents that need you, above a table of every session grouped by task.](../assets/screens/sessions.png)
 
 **Sessions** (`⌘⇧S`) lists every agent with its state, grouped by task.
 
@@ -61,6 +59,6 @@ Press `⌘J` to go to the next agent that needs you. `⌘Y` allows the pending r
 `⌘K` opens the palette. It searches panels, tasks, files, settings and commands. A row that
 cannot run right now stays in the list with the reason beside it.
 
-![The palette filtered by the word plaid.](../../verify/visual/goldens/rd-plan-palette.png)
+![The palette filtered by the word recipe, listing that folder's panels and matching commands.](../assets/screens/palette.png)
 
 Next: [review what the agent changed](review.md).

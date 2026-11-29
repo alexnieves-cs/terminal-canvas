@@ -158,10 +158,10 @@ if (!hasInstanceLock) {
 // userData at construction, so the throwaway directory is chosen first.
 // A packaged build ignores the switch: it has no fixture beside it, and
 // must not retarget the real store.
-if (process.env.TC_FIXTURE === 'rd-steward' && !app.isPackaged) {
-  const dir = mkdtempSync(join(tmpdir(), 'tc-rd-steward-'))
+if (process.env.TC_FIXTURE === 'rd-sample' && !app.isPackaged) {
+  const dir = mkdtempSync(join(tmpdir(), 'tc-rd-sample-'))
   app.setPath('userData', dir)
-  console.log(`[fixture] TC_FIXTURE=rd-steward userData=${dir}`)
+  console.log(`[fixture] TC_FIXTURE=rd-sample userData=${dir}`)
 }
 
 const stores = createStores(state)
@@ -312,14 +312,14 @@ app.whenReady().then(async () => {
   // Load before the menu and window exist: Task 10 gives the menu the restore
   // settings, and the renderer's first act is layout:load, which needs a
   // resolved store to answer from.
-  if (process.env.TC_FIXTURE === 'rd-steward' && !app.isPackaged) {
+  if (process.env.TC_FIXTURE === 'rd-sample' && !app.isPackaged) {
     // Runtime require: the loader is a script outside the bundle. A static
     // import would try to pack scripts/ into the asar, and this branch is
     // already unreachable in a packaged build.
-    const { writeStewardLayout } = require(join(process.cwd(), 'scripts/fixtures/rd-steward/load.cjs')) as {
-      writeStewardLayout: (layoutPath: string, cwd: string, root?: string) => void
+    const { writeSampleLayout } = require(join(process.cwd(), 'scripts/fixtures/rd-sample/load.cjs')) as {
+      writeSampleLayout: (layoutPath: string, cwd: string, root?: string) => void
     }
-    writeStewardLayout(join(app.getPath('userData'), 'layout.json'), process.cwd())
+    writeSampleLayout(join(app.getPath('userData'), 'layout.json'), process.cwd())
   }
   stores.layoutStore.load()
   // M701. After the store loads (the switch lives there) and after the gate.

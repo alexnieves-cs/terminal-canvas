@@ -66,7 +66,7 @@ export interface DemoBridge {
 
 export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
   const home = options.home ?? '/Users/you'
-  const cwd = `${home}/steward`
+  const cwd = `${home}/fernhill`
   const { canvas, name } = demoCanvas(options.cast, cwd)
   const castPanels = new Map<string, CastPanel>()
   for (const task of options.cast.tasks) for (const panel of task.panels) castPanels.set(panel.id, panel)
@@ -269,7 +269,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
       async read() { return { repos: [], agents: false } }
     },
     team: {
-      async flow() { return { handoffs: [], reviews: [], mine: [], stewards: [], held: [], teammates: [] } }
+      async flow() { return { handoffs: [], reviews: [], mine: [], holders: [], held: [], teammates: [] } }
     },
     setup: {
       async preflight(req) { return { tools: Object.fromEntries(req.tools.map((t) => [t, false])), ports: null } }
