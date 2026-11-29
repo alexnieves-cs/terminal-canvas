@@ -37,7 +37,8 @@
 > **Status: `v6.2.0`.** macOS, Apple silicon and Intel. Free and open source under MIT. The release is
 > not signed yet, so macOS objects on first launch; [Install](#install) has the fix. Want a look
 > first? The [live demo](https://alexnieves-cs.github.io/terminal-canvas/demo/) runs in your browser
-> with scripted agents, nothing to install.
+> with scripted agents, nothing to install. Kits, wires and the Command page are in `main` but not
+> in a release yet; [build from source](#install) to try them.
 
 ## Why
 
@@ -51,11 +52,20 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
   your own shell work as they do anywhere else. [Supported agents](docs/guide/agents.md).
 - **Tells you who needs you.** A waiting agent lights its panel's edge and the dock count.
   `⌘J` goes to the next one.
+- **Puts every ask on one page.** The Command page (`⌘⇧K`) lists what needs you, what is ready
+  for review, what is working and what is queued, and `⌘↵` answers the ask in focus. Codex and
+  other CLIs can ask too, with a standard terminal notification, when tmux is not in use.
 - **Reviews each agent's work.** You see what that one agent changed since it started, and you
   commit from the canvas. [Review](docs/guide/review.md).
 - **Keeps agents apart.** Each agent can have its own git worktree and branch.
 - **Hands work on.** Draw a link between two panels. When the first finishes, the second starts
   with its output.
+- **Adds panels without a new build.** A kit is a folder that adds one kind of panel, drawn in a
+  sandboxed frame. The app ships five: Airspace, Chart, Scene, Shader and Vision. Turn one on
+  from the palette with **Kits…**. [Kits](docs/kits.md).
+- **Wires live data into kits.** Drag from a panel's output to a kit's input: a note's numbers,
+  a terminal's lines or the Agents panel's table. Wire that table into Airspace and each agent
+  shows as a craft over its folder, amber when it wants you.
 - **Works overnight.** Give it a list of tasks, and come back to a queue of checked results.
   [Overnight](docs/guide/overnight.md).
 
@@ -142,6 +152,7 @@ Every canvas shortcut uses `⌘`, because an agent's terminal uses every plain k
 | `⌘N` | Start a new task |
 | `⌘K` | Find or run anything |
 | `⌘J` | Go to the next agent that needs you |
+| `⌘⇧K` | Open the Command page |
 | `⌘Y` | Allow the pending request |
 | `⌘⇧S` | Open Sessions |
 | `⌘/` | Show every shortcut |
@@ -154,15 +165,16 @@ The [keyboard guide](docs/guide/keyboard.md) lists them all.
 |---|---|
 | Using the app | The [user guide](docs/guide/README.md): install, first task, review, overnight, agents, FAQ. |
 | Choosing a tool | The [comparison](docs/guide/compare.md) with similar tools. |
+| Making a panel kind | [Kits](docs/kits.md): the folder, its ports and wires, the `tc` commands it adds, and its checks. |
 | What is in each release | [Release notes](docs/release-notes/). |
 | Working on the code | [Development](docs/development.md), [architecture](docs/architecture.md) and [milestones](docs/milestones.md). |
 
 ## Verification
 
 `npm run verify` is the whole check: every suite, a typecheck and a build, on a Mac runner for
-every pull request. What it cannot prove is listed at the end of
-[docs/load-bearing.md](docs/load-bearing.md). [Development](docs/development.md#verification)
-says how the suites are organised.
+every pull request. The screenshot check, `npm run verify:visual`, is run by hand on a Mac. What
+it cannot prove is listed at the end of [docs/load-bearing.md](docs/load-bearing.md).
+[Development](docs/development.md#verification) says how the suites are organised.
 
 ## Contributing
 
