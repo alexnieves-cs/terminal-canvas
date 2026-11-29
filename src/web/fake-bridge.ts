@@ -310,6 +310,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     shelf: {
       async list() { return { columns: [] } }
     },
+    kits: {
+      // M702. The browser demo serves no tc-kit:// pages, so it lists no kits.
+      async list() { return { kits: [] } }
+    },
     toolbox: {
       async read() { return { kind: 'unavailable', reason: 'The browser demo has no tools.' } },
       async permissions() { return { rules: [], total: 0, status: 'The browser demo has no settings files.' } }

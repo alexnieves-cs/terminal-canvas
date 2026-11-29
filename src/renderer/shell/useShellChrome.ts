@@ -12,7 +12,7 @@ export type ContextTab = 'detail' | 'work' | 'tools' | 'activity'
  * a place they did not ask to be. Every "is the canvas covered" test reads
  * `!== 'canvas'`, so a third page is covered the way Orchestrate is.
  */
-export type CenterView = 'canvas' | 'orchestration' | 'focus' | 'team' | 'sessions' | 'review' | 'learn'
+export type CenterView = 'canvas' | 'orchestration' | 'focus' | 'team' | 'sessions' | 'review' | 'learn' | 'command'
 
 export interface ShellChrome {
   /** The breakpoint the shell measured for itself; stamped as `data-bp`. */
@@ -166,7 +166,8 @@ export function useShellChrome(deps: {
           // Sessions and Review persist (R-010). Focus and People are not enum
           // values, so a stored read cannot name them.
           setCenterViewState((cur) => {
-            if (cur === 'focus') return cur
+            // M704. Command is not persisted either, so a re-read leaves it open.
+            if (cur === 'focus' || cur === 'command') return cur
             const value = center.value
             if (value === 'orchestration' && suppress) return 'canvas'
             if (value === 'orchestration' || value === 'sessions' || value === 'review') return value
@@ -245,7 +246,8 @@ export function useShellChrome(deps: {
     // places a person goes to look, and a relaunch into observer mode would
     // attach to someone's workspace without being asked. M570's Lessons page
     // is the same kind of place: looked at, never relaunched into.
-    if (view !== 'focus' && view !== 'team' && view !== 'learn') write('shell.centerView', view)
+    // M704. Command is a place you visit to clear asks, not a page to boot into: not persisted.
+    if (view !== 'focus' && view !== 'team' && view !== 'learn' && view !== 'command') write('shell.centerView', view)
     if (view !== 'canvas') {
       setNavDrawer(false)
       setCtxDrawer(false)
@@ -348,6 +350,15 @@ export function useShellChrome(deps: {
         event.preventDefault()
         if (event.repeat) return
         setCenterView(centerRef.current === 'sessions' ? 'canvas' : 'sessions')
+        return
+      }
+      // M704. ⌘⇧K: Command, and back. K is the command key (⌘K is Find or
+      // run anything); Shift opens the page where every ask is answered.
+      if (event.shiftKey && event.code === 'KeyK') {
+        if (paletteIsOpen()) return
+        event.preventDefault()
+        if (event.repeat) return
+        setCenterView(centerRef.current === 'command' ? 'canvas' : 'command')
         return
       }
       // Cmd+B: the Files pane. preventDefault BEFORE the repeat bail: this

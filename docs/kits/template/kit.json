@@ -1,0 +1,10 @@
+{
+  "name": "my-kit",
+  "title": "My kit",
+  "version": "0.1.0",
+  "description": "Shows the last number that arrived and the highest so far, and sends the highest on.",
+  "panel": { "entry": "panel.html", "size": [360, 220] },
+  "inputs": { "value": "number" },
+  "outputs": { "peak": "number" },
+  "verbs": ["mykit.reset"]
+}

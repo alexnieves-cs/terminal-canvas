@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Stage 1 prototype. The app's CSP stays default-src 'self', with no inline styles
+     (styles come from app.css; React and three.js set them through the DOM). frame-src adds
+     only the kit origins, which serve-studio.cjs fills in (none in a static build). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'">
+<meta name="tc-kit-origins" content="">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal Canvas Studio, Stage 1 prototype</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

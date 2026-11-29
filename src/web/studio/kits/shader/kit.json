@@ -1,0 +1,10 @@
+{
+  "name": "shader",
+  "title": "Shader",
+  "version": "0.1.0",
+  "description": "Runs a GLSL fragment shader over video frames. Wire text into code to hot-reload it.",
+  "panel": { "entry": "panel.html", "size": [560, 320] },
+  "inputs": { "frames": "frames", "uCount": "number", "code": "text" },
+  "asks": ["gpu-heavy"],
+  "verbs": ["shader.reload", "shader.source"]
+}

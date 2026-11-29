@@ -342,8 +342,8 @@ export const SETTINGS: readonly SettingDef[] = [
     id: 'agent.bell',
     planWritable: true,
     label: 'Detect the terminal bell',
-    description: 'treat a bell as “this panel wants you” — your CLI must be set to ring it; Claude Code’s notification channel defaults to auto',
-    keywords: ['bell', 'alert', 'notify', 'notification', 'attention', 'ping', 'sound'],
+    description: 'treat a bell, or a terminal notification (OSC 9, 99 or 777), as “this panel wants you” — your CLI must be set to send one; Claude Code’s notification channel defaults to auto',
+    keywords: ['bell', 'alert', 'notify', 'notification', 'attention', 'ping', 'sound', 'osc'],
     type: 'boolean',
     default: true,
     category: AGENT_CATEGORY

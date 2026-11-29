@@ -1,0 +1,11 @@
+{
+  "name": "airspace",
+  "title": "Airspace",
+  "version": "0.1.0",
+  "description": "Your agents as craft over the folders they work in, from the Agents table. Amber ones need you.",
+  "panel": { "entry": "panel.html", "size": [560, 340] },
+  "inputs": { "agents": "table" },
+  "outputs": { "needs": "number" },
+  "asks": ["gpu-heavy"],
+  "verbs": ["airspace.view"]
+}

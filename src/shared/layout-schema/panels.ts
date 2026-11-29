@@ -28,6 +28,7 @@ import { parseAgentCaps } from '../agent-session'
 import { parseArtifactReference } from '../artifact-reference'
 import { NOTE_FORMS, NOTE_TINTS, isNoteForm, isNoteTint, normaliseNoteText, type NoteTint } from '../notes'
 import { SHAPE_MIN, parseConnectors, parseShapeRecord } from '../flowchart'
+import { parseWires } from '../studio/panel-wires'
 import type { ReviewSubject } from '../review'
 import type { FileSource } from '../file-panel'
 import type { ToolboxSource } from '../toolbox'
@@ -491,6 +492,13 @@ export function parsePanel(
     ...(() => {
       const connectors = parseConnectors(raw.connectors, warnings, id)
       return connectors === undefined || connectors.length === 0 ? {} : { connectors }
+    })(),
+    // M703. Incoming wires, any kind may hold them (the kind decides which
+    // ports exist, and that is judged once the ports are known, not here).
+    // Absent stays absent; an all-dropped list is absent too.
+    ...(() => {
+      const wires = parseWires(raw.wires, warnings, id)
+      return wires === undefined || wires.length === 0 ? {} : { wires }
     })()
   }
 
@@ -643,6 +651,18 @@ export function parsePanel(
     }
     return { ...base, kind: 'note', note: { form: note.form, text, ...(tint === undefined ? {} : { tint }) } }
   }
+  if (kind === 'kit') {
+    // M702. The kit's name is the panel's only identity. Not a kit name drops
+    // the panel by name; a kit that is not installed or not on keeps it.
+    const kitName = (raw as Record<string, unknown>).kitName
+    if (!isStr(kitName) || !/^[a-z][a-z0-9-]{1,39}$/.test(kitName)) {
+      warnings.push(`dropped kit panel ${id}: kitName was not a kit name`)
+      return null
+    }
+    return { ...base, kind: 'kit', kitName }
+  }
+  // M703. The agents source: the kind alone.
+  if (kind === 'agents') return { ...base, kind: 'agents' }
   if (kind !== undefined && kind !== 'terminal') {
     warnings.push(`dropped panel ${id}: unrecognised kind ${JSON.stringify(kind)}`)
     return null

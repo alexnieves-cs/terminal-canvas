@@ -6,6 +6,7 @@ import type { ChatSource } from '@shared/chat-panel'
 import type { DeviceWidthId, PreviewBinding } from '@shared/preview'
 import type { NoteForm, NoteTint } from '@shared/notes'
 import { SHAPE_SIZE, type Connector, type ShapeForm, type ShapeRecord } from '@shared/flowchart'
+import { pruneWiresFrom, type PanelWire } from '@shared/studio/panel-wires'
 import type { ArtifactReference } from '@shared/artifact-reference'
 import type { Point, WorldRect } from '@renderer/canvas/viewport'
 import type { ReviewSubject } from '@shared/review'
@@ -103,6 +104,14 @@ export interface PanelBase {
    * (a terminal may point at a shape), and `to` may name any panel.
    */
   connectors?: Connector[]
+  /**
+   * M703. INCOMING wires: typed values another panel's output sends into one
+   * of this panel's inputs. Held on the INPUT side, one per input port, for
+   * the reason connectors ride Panel: undo, close-pruning, copy and save
+   * come with the snapshot history. Absent means none; read it through
+   * wiresOf (shared/studio/panel-wires.ts).
+   */
+  wires?: PanelWire[]
 }
 
 /**
@@ -298,7 +307,31 @@ export interface ShapePanel extends PanelBase {
   shape: ShapeRecord
 }
 
-export type Panel = ShapePanel | NotePanel | MemoryPanel | TerminalPanel | ReviewPanel | FilePanel | GithubPanel | ToolboxPanel | ChatPanel | WatcherPanel | BrowserPanel | WorkPanel | SkillPanel | WorkflowPanel | ImagePanel
+/**
+ * M702. A kit panel: one sandboxed tc-kit:// frame, drawn by a kit the
+ * person turned on. Sessionless like an image: no spec, no PTY, no WebGL
+ * slot of the canvas's own (a kit's GPU use has its own budget, kit-gpu.ts),
+ * so it joins isTerminalPanel's exclusion list below. It stores only the
+ * kit's name; a panel whose kit is missing or off still loads and saves, and
+ * says "kit not available" until the kit is back.
+ */
+export interface KitPanel extends PanelBase {
+  kind: 'kit'
+  kitName: string
+}
+
+/**
+ * M703. The agents source: one row per agent on the canvas (its kind, task,
+ * folder, state and how long it has been in that state), offered on one
+ * `table` output for a wire to carry. Sessionless like a kit: no spec, so it
+ * joins isTerminalPanel's exclusion list below. It stores nothing of its
+ * own; every row is read live from the session board and agent state.
+ */
+export interface AgentsPanel extends PanelBase {
+  kind: 'agents'
+}
+
+export type Panel = ShapePanel | NotePanel | MemoryPanel | TerminalPanel | ReviewPanel | FilePanel | GithubPanel | ToolboxPanel | ChatPanel | WatcherPanel | BrowserPanel | WorkPanel | SkillPanel | WorkflowPanel | ImagePanel | KitPanel | AgentsPanel
 
 /**
  * The only kind test written against a `Panel` anywhere, and it is
@@ -378,6 +411,16 @@ export function isWorkflowPanel(panel: Panel): panel is WorkflowPanel {
 /** M181. The positive partition for the fifteenth kind (`verify:viewport image.kind.1`). */
 export function isImagePanel(panel: Panel): panel is ImagePanel {
   return panel.kind === 'image'
+}
+
+/** M702. The positive partition for the kit kind (`verify:app-kits appkit.kind.1`). */
+export function isKitPanel(panel: Panel): panel is KitPanel {
+  return panel.kind === 'kit'
+}
+
+/** M703. The positive partition for the agents source (`verify:app-wires appwire.kind.1`). */
+export function isAgentsPanel(panel: Panel): panel is AgentsPanel {
+  return panel.kind === 'agents'
 }
 
 export function isNotePanel(panel: Panel): panel is NotePanel {
@@ -529,7 +572,12 @@ export function isTerminalPanel(panel: Panel): panel is TerminalPanel {
     // reach assignTiers or registry.ensure as one.
     !isNotePanel(panel) &&
     // M388. The seventeenth kind, same reason: a shape has no spec.
-    !isShapePanel(panel)
+    !isShapePanel(panel) &&
+    // M702. A kit panel, same reason: a sandboxed frame has no spec and must
+    // never reach assignTiers or registry.ensure as a terminal.
+    !isKitPanel(panel) &&
+    // M703. The agents source, same reason: it reads the board, it runs nothing.
+    !isAgentsPanel(panel)
   )
 }
 
@@ -820,7 +868,9 @@ export function setPanelRect(panels: Panel[], id: string, rect: WorldRect): Pane
 export function removePanel(panels: Panel[], id: string): Panel[] {
   // M389. Connectors pointing at the closed panel leave in the same gesture,
   // for the same one-undo-entry reason as links.
-  return panels.filter((p) => p.rect.id !== id).map((p) => pruneConnectorsTo(pruneLinksTo(p, id), id))
+  // M703. Wires INTO it leave with it (it holds them); wires it FED are held
+  // by the panels it fed and leave here, in the same history entry.
+  return panels.filter((p) => p.rect.id !== id).map((p) => pruneWiresFrom(pruneConnectorsTo(pruneLinksTo(p, id), id), id))
 }
 
 /** M389. The one place `connectors` being absent is normalised. */
@@ -1335,6 +1385,24 @@ export function makeImagePanel(id: string, centre: Point, z: number, path: strin
   return { kind: 'image', rect: { id, x: centre.x - IMAGE_W / 2, y: centre.y - IMAGE_H / 2, w: IMAGE_W, h: IMAGE_H }, z, title, image: { path, ...(asset === undefined ? {} : { asset }), ...(artifact === undefined ? {} : { artifact }) } }
 }
 
+/**
+ * M702. A kit panel centred on the point, sized from its kit.json
+ * (panel.size, already clamped by parseKitManifest) plus the panel header.
+ */
+export const KIT_HEADER_H = 32
+export function makeKitPanel(id: string, centre: Point, z: number, kitName: string, title: string, size: readonly [number, number]): KitPanel {
+  const w = size[0]
+  const h = size[1] + KIT_HEADER_H
+  return { kind: 'kit', rect: { id, x: centre.x - w / 2, y: centre.y - h / 2, w, h }, z, title, kitName }
+}
+
+export const AGENTS_W = 460
+export const AGENTS_H = 280
+/** M703. The agents source at the centre, titled "Agents". */
+export function makeAgentsPanel(id: string, centre: Point, z: number): AgentsPanel {
+  return { kind: 'agents', rect: { id, x: centre.x - AGENTS_W / 2, y: centre.y - AGENTS_H / 2, w: AGENTS_W, h: AGENTS_H }, z, title: 'Agents' }
+}
+
 export const WORKFLOW_W = 640
 export const WORKFLOW_H = 460
 /**
@@ -1363,7 +1431,7 @@ export function maximiseRect(viewport: { x: number; y: number; scale: number }, 
  * `title` is: present only when set. Every site that rebuilds a Panel by
  * name spreads this, or a rename silently unlocks (the verifier's find).
  */
-export function carryMarks(p: Panel): { locked?: true; pinned?: true; maximised?: { restore: WorldRect }; skillTrail?: 'collapsed'; templateBinding?: { templateId: string; key: string } } {
+export function carryMarks(p: Panel): { locked?: true; pinned?: true; maximised?: { restore: WorldRect }; skillTrail?: 'collapsed'; templateBinding?: { templateId: string; key: string }; wires?: PanelWire[] } {
   return {
     ...(p.locked === true ? { locked: true as const } : {}),
     ...(p.pinned === true ? { pinned: true as const } : {}),
@@ -1373,6 +1441,10 @@ export function carryMarks(p: Panel): { locked?: true; pinned?: true; maximised?
     // the user folded away.
     ...(p.skillTrail === 'collapsed' ? { skillTrail: 'collapsed' as const } : {}),
     // M182. The fifth mark: a copy, never the same object, absent stays absent.
-    ...(p.templateBinding === undefined ? {} : { templateBinding: { templateId: p.templateBinding.templateId, key: p.templateBinding.key } })
+    ...(p.templateBinding === undefined ? {} : { templateBinding: { templateId: p.templateBinding.templateId, key: p.templateBinding.key } }),
+    // M703. Not a mark, but carried here for the marks' reason: every rename
+    // arm rebuilds the panel by name, and one that forgot this would cut
+    // every wire into the panel it renamed.
+    ...(p.wires === undefined ? {} : { wires: p.wires.map((w) => ({ ...w, from: { ...w.from } })) })
   }
 }

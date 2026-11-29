@@ -32,7 +32,7 @@ import type {
   SubagentUpdate,
   WorktreeOutcome
 } from '../shared/types'
-import { initialDetector, nextState, scanChunk, type AgentEvent, type Detector } from './agent-state'
+import { initialDetector, nextState, scanChunk, signalEvent, type AgentEvent, type Detector } from './agent-state'
 import { shellIntegrationFor } from './shell-integration'
 import type { RunLedger } from './run-ledger'
 import { sendHostReport, type SessionBackend } from './session-backend'
@@ -344,6 +344,8 @@ interface Session {
   watched: boolean
   /** M534 (G4). The secret `tc hook` must carry to set this panel's state; absent when no hooks were passed. */
   hookSecret?: string
+  /** M704. When the detector last CHANGED state, so the Command page can say how long a panel has waited. */
+  stateSince: number
 }
 
 /** M52. The run ledger and the shell-integration directory, injected. */
@@ -640,10 +642,18 @@ export class PtyManager {
    */
   resendStates(): void {
     for (const session of this.sessions.values()) {
-      this.send(IPC_EVENTS.AGENT_STATE, {
-        panelId: session.panelId,
-        state: session.detector.state satisfies AgentState
-      })
+      this.send(IPC_EVENTS.AGENT_STATE, this.stateUpdate(session))
+    }
+  }
+
+  /** M704. One panel's AGENT_STATE payload: the state, when it began, and the agent's ask beside wants-you. */
+  private stateUpdate(session: Session): AgentStateUpdate {
+    const ask = session.detector.ask
+    return {
+      panelId: session.panelId,
+      state: session.detector.state satisfies AgentState,
+      since: session.stateSince,
+      ...(ask !== undefined ? { ask } : {})
     }
   }
 
@@ -876,6 +886,7 @@ export class PtyManager {
       cwd,
       reattached,
       detector: initialDetector(Date.now()),
+      stateSince: Date.now(),
       run: null,
       spawnedAt,
       agent: spec.agent,
@@ -1511,17 +1522,22 @@ export class PtyManager {
    */
   private applyEvent(session: Session, event: AgentEvent, mute = false): void {
     const before = session.detector.state
+    const askBefore = session.detector.ask
     session.detector = nextState(session.detector, event, Date.now(), this.getIdleAfterMs())
-    if (session.detector.state === before) return
-    // The waiting set is recomputed on EVERY real state change, mute or not: a
-    // killed panel leaving wants-you must still drop the badge, even though its
-    // agent:state is not sent (the renderer's teardown handles that half).
-    this.syncAttention()
+    const changed = session.detector.state !== before
+    // M704. A new question while already waiting is news too (the Command
+    // page shows the words), but it is still one message per human-speed
+    // signal, never per flush: a repeated identical ask sends nothing.
+    if (!changed && session.detector.ask === askBefore) return
+    if (changed) {
+      session.stateSince = Date.now()
+      // The waiting set is recomputed on EVERY real state change, mute or not: a
+      // killed panel leaving wants-you must still drop the badge, even though its
+      // agent:state is not sent (the renderer's teardown handles that half).
+      this.syncAttention()
+    }
     if (mute) return
-    this.send(IPC_EVENTS.AGENT_STATE, {
-      panelId: session.panelId,
-      state: session.detector.state satisfies AgentState
-    })
+    this.send(IPC_EVENTS.AGENT_STATE, this.stateUpdate(session))
   }
 
   private enqueue(session: Session, data: string): void {
@@ -1618,6 +1634,18 @@ export class PtyManager {
     // attention.
     if (scanned.bells > 0 && this.getBellEnabled()) {
       this.applyEvent(session, { kind: 'bell' }, session.killed)
+    }
+    // M704. The agent signals (OSC 9, 9;4, 99, 777), in the order the chunk
+    // carried them, after output and bell for the reason bell follows output.
+    // A notification is the bell with words, so it obeys the bell's own gate
+    // (agent.bell): one switch for "my terminal's attention signals mean this
+    // panel wants me". Progress is not an attention signal and is not gated;
+    // it only says busy or done, which output and the idle clock already say.
+    for (const signal of scanned.signals) {
+      const event = signalEvent(signal)
+      if (event === null) continue
+      if (event.kind === 'notify' && !this.getBellEnabled()) continue
+      this.applyEvent(session, event, session.killed)
     }
 
     session.buffer.push(data)

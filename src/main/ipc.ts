@@ -15,6 +15,7 @@ import type { Discovery as PreviewDiscovery } from '@shared/preview'
 import type { Trail } from '@shared/skill-trail'
 import type { SkillWriteResult } from '@shared/skill-edit'
 import { ipcMain, dialog, type WebContents, type BrowserWindow } from 'electron'
+import { INERT_PANEL_KITS, registerPanelKitIpc, type PanelKitHandlers } from './panel-kits'
 import { confirm } from './bootstrap/dialogs'
 import type { WatcherCreateRequest, WatcherCreateResult, WatcherStateEvent, GithubListResult } from '@shared/ipc-contract'
 import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentImportRequest, AutoStartRequest, AutoStartResult, AgentImportResult, ChatAttachment, ClipboardImage, QueueEditRequest, CorrectionAnswer } from '../shared/agent-session'
@@ -766,8 +767,11 @@ export function registerIpcHandlers(
   /** The flowchart's file doors. Appended last, like every collaborator before it — an unwired harness gets a named refusal, never a dialog. */
   flowcharts: FlowchartHandlers = INERT_FLOWCHARTS,
   /** The world feed's status and retry. Appended last, like every collaborator before it. */
-  world: WorldHandlers = INERT_WORLD
+  world: WorldHandlers = INERT_WORLD,
+  /** M702. Kit panels: the list and the review sheet's switch. Appended last, like every collaborator before it. */
+  panelKits: PanelKitHandlers = INERT_PANEL_KITS
 ): void {
+  registerPanelKitIpc(panelKits)
   ipcMain.handle(IPC.PRESENCE_LOCAL, (_event, raw: unknown) => {
     const report = parseLocalPresence(raw)
     if (report !== undefined) presence.local(report)
