@@ -166,8 +166,8 @@ jobs:
         run: node node_modules/electron/install.js
       - name: Build
         run: npm run build
-      # The same scale and watchdog env as verify.yml's verify:visual job, so
-      # the goldens are the pictures that job will compare against.
+      # The same scale and watchdog env verify:visual ran under in CI before
+      # its job was removed, so these goldens match a run of it on this runner.
       # Every scene is painted, never a SHOT_ONLY subset: scenes run in one
       # app and inherit the state the earlier ones leave (the account, the
       # People tab, the workspace a scene sits over), so a narrowed run paints
