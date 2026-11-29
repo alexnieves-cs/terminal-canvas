@@ -188,7 +188,9 @@ process.on('exit', cleanup)
   // kits.2 (after M704). The built-in kits are read from inside app.asar, by
   // the same fs calls (readdir, lstat, realpath) that panel-kits.ts makes in
   // the dev build. Asked over the packaged app's own control socket: the five
-  // that ship, each from the built root and with no errors, and no Crash test.
+  // that ship, each with no problems, and no Crash test. The reply names no
+  // root, so the throwaway USER_DATA must hold no kits folder: then the only
+  // place the five can come from is inside the app.
   {
     const SHIPPED = ['airspace', 'chart', 'scene', 'shader', 'vision']
     let kits = null
@@ -199,13 +201,13 @@ process.on('exit', cleanup)
           env: { PATH: STRIPPED_PATH, HOME: process.env.HOME, TC_CONTROL_SOCKET: controlSocket },
           encoding: 'utf8', timeout: 20_000
         }))
-        kits = (reply.kits ?? []).map((k) => ({ name: k.name, root: k.root, errors: (k.errors ?? []).length }))
+        kits = (reply.kits ?? []).map((k) => ({ name: k.name, problems: (k.problems ?? []).length }))
       } catch (error) { kitError = `${error.status ?? ''} ${error.stdout ?? ''} ${error.stderr ?? ''} ${error.message}`.trim() }
     } else kitError = 'the control socket never came up'
-    const built = (kits ?? []).filter((k) => k.root === 'built')
-    ok('kits.2 the packaged app lists the five built-in kits from inside its asar, each without errors, and no Crash test',
-      kits !== null && built.map((k) => k.name).sort().join(',') === SHIPPED.join(',') && built.every((k) => k.errors === 0),
-      JSON.stringify({ kits, kitError }))
+    const userKits = existsSync(join(USER_DATA, 'kits'))
+    ok('kits.2 the packaged app lists the five built-in kits from inside its asar, each without problems, and no Crash test',
+      kits !== null && !userKits && kits.map((k) => k.name).sort().join(',') === SHIPPED.join(',') && kits.every((k) => k.problems === 0),
+      JSON.stringify({ kits, userKits, kitError }))
   }
 
   // 5. LAUNCHD'S BARE PATH, RECOVERED. The stripped PATH above contains only
