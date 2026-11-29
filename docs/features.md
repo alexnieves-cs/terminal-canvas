@@ -152,6 +152,26 @@ The long list. The [README](../README.md) is the short version and the [user gui
   CLIs** — `codex` and the rest write no such directory, so a panel running one
   of them shows no nodes, which is a CLI this feature does not support rather
   than a bug.
+- **The Command page.** `⌘⇧K`, or **Show Command** in the palette, opens one page
+  with four lanes: Needs you, Ready for review, Working and Queued. `⌘↵` answers
+  the ask in focus with its default (Allow once, or Open for a high-risk
+  approval; never always-allow), `⌘]` moves to the next ask and Space peeks at
+  it. Agents other than Claude Code can say they need you with a standard
+  terminal notification (OSC 9, 99 or 777). Those arrive only on the direct
+  backend, because tmux does not pass them on.
+- **Kits.** A kit is a folder that adds one kind of panel, drawn in a sandboxed
+  frame, so a new kind needs no new build of the app. The app ships five:
+  Airspace, Chart, Scene, Shader and Vision. Turning a kit on is always your own
+  press, in **Kits…** from the palette. After that, `tc kit add <name>` puts a
+  panel of it on the canvas and `tc kit list` shows every kit and whether it is
+  on. Your own kits go in the app's user data folder. [Kits](kits.md) says how
+  to make one.
+- **Wires.** Drag from an output dot to an input dot to send live data from one
+  panel to another. A note offers its `text` and `numbers`, a terminal its
+  `lines` and the Agents panel its `table`; `tc wire list | add | rm` does the
+  same from a shell. Wire the Agents table into Airspace and each folder becomes
+  a block of towers with a craft for each agent: amber with a beam when it wants
+  you, cyan while it works, grey when idle.
 
 
 ## What it looks like
