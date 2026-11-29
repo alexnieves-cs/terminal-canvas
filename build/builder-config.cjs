@@ -74,6 +74,13 @@ function buildConfig(opts) {
       'out/main/**',
       'out/preload/**',
       'out/renderer/**',
+      // After M704, on Alex's yes: the built-in kits, read from
+      // <appPath>/out/web/studio/kits by src/main/panel-kits.ts (Airspace is the
+      // Command page's map). Only the kits folder, never the rest of the Studio
+      // site, and never Crash test, which breaks on purpose for the checks.
+      // `npm run package` builds them first (verify:package kits.1).
+      'out/web/studio/kits/**',
+      '!out/web/studio/kits/crash-test/**',
       'package.json',
       '!**/*.tsbuildinfo',
       '!src/**',

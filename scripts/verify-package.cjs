@@ -264,6 +264,25 @@ console.log('\n' + '='.repeat(60))
     '')
 }
 
+// kits.1 (after M704). The built-in kits ship inside the app, five of the six:
+// main lists kits by reading <appPath>/out/web/studio/kits, so a package
+// without that folder has no Airspace on its Command page and no starter
+// kits at all, and says nothing. Crash test breaks on purpose for
+// verify:app-kits:electron and stays out. `npm run build` does not build
+// the Studio, so the package script must, or the glob matches nothing.
+{
+  const files = config.files ?? []
+  const pkg = require('../package.json')
+  const pack = String(pkg.scripts.package || '')
+  const kitsIn = files.includes('out/web/studio/kits/**')
+  const crashOut = files.includes('!out/web/studio/kits/crash-test/**')
+  const studioRest = files.some((f) => /^out\/web\/(\*\*|studio\/\*\*)/.test(f))
+  const builds = /npm run build:studio/.test(pack) && pack.indexOf('build:studio') < pack.indexOf('electron-builder')
+  ok('kits.1 the built-in kits ship without Crash test or the rest of the Studio, and the package script builds them first',
+    kitsIn && crashOut && !studioRest && builds,
+    JSON.stringify({ kitsIn, crashOut, studioRest, builds, pack }))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))
