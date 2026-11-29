@@ -47,7 +47,7 @@
 import * as Y from 'yjs'
 import { redactSecrets } from '../../shared/redact'
 import {
-  applyCanvasOp, diffLocal, docKey, groupToLocal, inspectUpdate, localIdOf, opContext, panelSteward, panelToLocal, readSharedAsks, readSharedGroups, readSharedHandoffs, readSharedPanels, readSharedReviews,
+  applyCanvasOp, diffLocal, docKey, groupToLocal, inspectUpdate, localIdOf, opContext, panelHolder, panelToLocal, readSharedAsks, readSharedGroups, readSharedHandoffs, readSharedPanels, readSharedReviews,
   CANVAS_FILES, CANVAS_GROUPS, CANVAS_PANELS, type LocalGroupLike, type LocalPanelLike
 } from '../../shared/canvas-doc'
 import {
@@ -413,7 +413,7 @@ export function createCanvasSync(deps: CanvasSyncDeps): CanvasSync {
 
     teamFlow(nameOf) {
       const me = deps.userId()
-      const out: TeamFlowSnapshot = { handoffs: [], reviews: [], mine: [], stewards: [], held: [], teammates: [] }
+      const out: TeamFlowSnapshot = { handoffs: [], reviews: [], mine: [], holders: [], held: [], teammates: [] }
       if (me === null) return out
       const host = deps.host()
       // A row's panel in the RENDERER's terms: this machine's own panel by its
@@ -431,11 +431,11 @@ export function createCanvasSync(deps: CanvasSyncDeps): CanvasSync {
           out.mine.push(...mineRows(ws, handoffs, reviews, live, me, names).map((r) => ({ ...r, panelId: toRenderer(r.panelId) })))
         }
         for (const p of live) {
-          const s = panelSteward(b.doc, p.id)
+          const s = panelHolder(b.doc, p.id)
           if (s === null) continue
-          if (s.steward === me && s.open === null && (role === 'owner' || role === 'editor')) out.held.push({ workspaceId: ws, panelId: toRenderer(p.id), title: p.title })
-          if (s.steward === p.owner) continue
-          out.stewards.push({ workspaceId: ws, panelId: toRenderer(p.id), name: s.steward === me ? 'you' : nameOf(ws, s.steward) ?? 'a teammate', you: s.steward === me })
+          if (s.holder === me && s.open === null && (role === 'owner' || role === 'editor')) out.held.push({ workspaceId: ws, panelId: toRenderer(p.id), title: p.title })
+          if (s.holder === p.owner) continue
+          out.holders.push({ workspaceId: ws, panelId: toRenderer(p.id), name: s.holder === me ? 'you' : nameOf(ws, s.holder) ?? 'a teammate', you: s.holder === me })
         }
       }
       out.handoffs.sort((a, b) => Number(b.named) - Number(a.named) || a.at - b.at)
@@ -462,7 +462,7 @@ export function createCanvasSync(deps: CanvasSyncDeps): CanvasSync {
       switch (req.kind) {
         case 'hand-off': {
           const panel = keyOf(req.panelId)
-          const chain = panelSteward(b.doc, panel)
+          const chain = panelHolder(b.doc, panel)
           const note = scrub(req.note.trim(), HANDOFF_NOTE_MAX)
           return write(b, { kind: 'handoff-open', handoff: { id: mint('h'), panel, from: me, to: req.to, note: note.text, scrubbed: note.count, at, n: (chain?.handed ?? 0) + 1 } })
         }

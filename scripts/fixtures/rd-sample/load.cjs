@@ -1,6 +1,6 @@
 'use strict'
 /**
- * TC_FIXTURE=rd-steward. One loader for `npm run dev` and `scripts/shot.cjs`.
+ * TC_FIXTURE=rd-sample. One loader for `npm run dev` and `scripts/shot.cjs`.
  *
  * The cast in workspace.json is not a layout file. This turns it into one
  * the store can read: a terminal per panel, titled with the cast's name,
@@ -12,16 +12,16 @@
 const { readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 
-const FIXTURE_ID = 'rd-steward'
+const FIXTURE_ID = 'rd-sample'
 
 /** Layout `agent` is an AgentKind. A shell or a review stays a shell. */
 const AGENT_OF = { claude: 'claude-code', codex: 'codex', copilot: 'copilot' }
 
 function readWorkspace(root) {
-  return JSON.parse(readFileSync(join(root, 'scripts/fixtures/rd-steward/workspace.json'), 'utf8'))
+  return JSON.parse(readFileSync(join(root, 'scripts/fixtures/rd-sample/workspace.json'), 'utf8'))
 }
 
-function stewardLayout(workspace, cwd) {
+function sampleLayout(workspace, cwd) {
   const now = 1_700_000_000_000
   let z = 1
   const panels = []
@@ -68,7 +68,7 @@ function stewardLayout(workspace, cwd) {
     activeWorkspaceId: 'w1',
     workspaces: [{
       id: 'w1',
-      name: typeof workspace.workspace === 'string' && workspace.workspace !== '' ? workspace.workspace : 'Steward',
+      name: typeof workspace.workspace === 'string' && workspace.workspace !== '' ? workspace.workspace : 'Fernhill',
       camera: { x: 0, y: 0, scale: 1 },
       selectedId: panels[0] ? panels[0].id : null,
       focusedId: null,
@@ -82,9 +82,9 @@ function stewardLayout(workspace, cwd) {
   }
 }
 
-function writeStewardLayout(layoutPath, cwd, root) {
+function writeSampleLayout(layoutPath, cwd, root) {
   const workspace = readWorkspace(root || cwd)
-  writeFileSync(layoutPath, JSON.stringify(stewardLayout(workspace, cwd)))
+  writeFileSync(layoutPath, JSON.stringify(sampleLayout(workspace, cwd)))
 }
 
-module.exports = { FIXTURE_ID, readWorkspace, stewardLayout, writeStewardLayout }
+module.exports = { FIXTURE_ID, readWorkspace, sampleLayout, writeSampleLayout }

@@ -59,7 +59,7 @@
  */
 import * as Y from 'yjs'
 import { TEAM_DOC_MAP } from './team'
-import { handoffState, reviewDecision, stewardOf, type HandoffRead, type ReviewRead } from './team-flow'
+import { handoffState, reviewDecision, holderOf, type HandoffRead, type ReviewRead } from './team-flow'
 import {
   ASK_OUTCOMES, CANVAS_ASKS, CANVAS_FILES, CANVAS_HANDOFFS, CANVAS_REVIEWS, HANDOFF_NOTE_MAX, REVIEW_OUTCOMES, REVIEW_SUMMARY_MAX, REVIEW_TITLE_MAX, RECT_FIELDS, SHARED_CONNECTORS_MAX, SHARED_SHAPE_MAX, SHARED_TEXT_MAX,
   type AskAnswer, type AskOutcome, type CanvasOp, type HandoffReply, type ReviewOutcome, type ReviewVerdict, type SharedHandoff, type SharedReview, type OpContext, type PanelContentField, type SharedAsk, type SharedGroup, type SharedPanel
@@ -176,27 +176,27 @@ export function readSharedReviews(doc: Y.Doc): ReviewRead[] {
   return out
 }
 
-/** M581. Who holds a live panel's agent now, from the doc (team-flow.ts stewardOf); null when the panel is not live. */
-export function panelSteward(doc: Y.Doc, panel: string): ReturnType<typeof stewardOf> | null {
+/** M581. Who holds a live panel's agent now, from the doc (team-flow.ts holderOf); null when the panel is not live. */
+export function panelHolder(doc: Y.Doc, panel: string): ReturnType<typeof holderOf> | null {
   const fm = panelsOf(doc).get(panel)
   const owner = fm === undefined || isTombstone(fm) ? undefined : str(fm.get('owner'))
-  return owner === undefined ? null : stewardOf(panel, owner, readSharedHandoffs(doc))
+  return owner === undefined ? null : holderOf(panel, owner, readSharedHandoffs(doc))
 }
 
-/** The context handoff-open / review-open is judged in: the panel's owner and its steward chain. */
-type StewardContext = Pick<OpContext, 'panelOwner' | 'panelSteward' | 'panelHandoffOpen' | 'panelHanded'>
+/** The context handoff-open / review-open is judged in: the panel's owner and its holder chain. */
+type HolderContext = Pick<OpContext, 'panelOwner' | 'panelHolder' | 'panelHandoffOpen' | 'panelHanded'>
 
 /** The context handoff-open / review-open is judged in, from a panel's owner and the handoffs as read (one read per judgement, never one per panel). */
-function stewardFrom(panel: string, owner: string | null, reads: readonly HandoffRead[]): StewardContext {
-  if (owner === null) return { panelOwner: null, panelSteward: null }
-  const s = stewardOf(panel, owner, reads)
-  return { panelOwner: owner, panelSteward: s.steward, panelHandoffOpen: s.open !== null, panelHanded: s.handed }
+function holderFrom(panel: string, owner: string | null, reads: readonly HandoffRead[]): HolderContext {
+  if (owner === null) return { panelOwner: null, panelHolder: null }
+  const s = holderOf(panel, owner, reads)
+  return { panelOwner: owner, panelHolder: s.holder, panelHandoffOpen: s.open !== null, panelHanded: s.handed }
 }
 
-function stewardContext(doc: Y.Doc, panel: string): StewardContext {
+function holderContext(doc: Y.Doc, panel: string): HolderContext {
   const fm = panelsOf(doc).get(panel)
   const owner = fm === undefined || isTombstone(fm) ? null : str(fm.get('owner')) ?? null
-  return stewardFrom(panel, owner, owner === null ? [] : readSharedHandoffs(doc).filter((q) => q.handoff.panel === panel))
+  return holderFrom(panel, owner, owner === null ? [] : readSharedHandoffs(doc).filter((q) => q.handoff.panel === panel))
 }
 
 const handoffContextOf = (q: HandoffRead | undefined): OpContext['handoff'] =>
@@ -349,9 +349,9 @@ export function readSharedGroups(doc: Y.Doc): SharedGroup[] {
 
 /** The context authorizeCanvasOp needs, read from the doc as it stands now. */
 export function opContext(doc: Y.Doc, op: CanvasOp, userId: string): OpContext {
-  if (op.kind === 'handoff-open') return { userId, ...stewardContext(doc, op.handoff.panel) }
+  if (op.kind === 'handoff-open') return { userId, ...holderContext(doc, op.handoff.panel) }
   if (op.kind === 'handoff-reply' || op.kind === 'handoff-withdraw') return { userId, panelOwner: null, handoff: handoffContext(doc, op.handoffId) }
-  if (op.kind === 'review-open') return { userId, ...stewardContext(doc, op.review.panel), review: reviewContext(doc, op.review.id) }
+  if (op.kind === 'review-open') return { userId, ...holderContext(doc, op.review.panel), review: reviewContext(doc, op.review.id) }
   if (op.kind === 'review-claim' || op.kind === 'review-verdict' || op.kind === 'review-close') return { userId, panelOwner: null, review: reviewContext(doc, op.reviewId) }
   if (op.kind === 'ask-answer' || op.kind === 'ask-close') {
     const fm = asksOf(doc).get(op.askId)
@@ -553,7 +553,7 @@ export function inspectUpdate(doc: Y.Doc, update: Uint8Array): Array<{ op: Canva
   // already existed is being rewritten (refused), never written.
   const askBefore = new Map<string, { owner: string | null; fields: Set<string> }>()
   asks.forEach((fm, key) => { askBefore.set(key, { owner: str(fm.get('owner')) ?? null, fields: new Set(fm.keys()) }) })
-  // M581. The same, for handoffs and reviews — and each panel's steward chain
+  // M581. The same, for handoffs and reviews — and each panel's holder chain
   // as it stood, so an update cannot hand itself the right to hand.
   // Each map is READ ONCE here (a judgement touching no handoff costs one
   // pass, not one pass per panel), and every context is built from these
@@ -563,7 +563,7 @@ export function inspectUpdate(doc: Y.Doc, update: Uint8Array): Array<{ op: Canva
   handoffs.forEach((fm, key) => { handoffBefore.set(key, { ctx: handoffContextOf(handoffReads.find((q) => q.handoff.id === key)), fields: new Set(fm.keys()) }) })
   const reviewBefore = new Map<string, { ctx: OpContext['review']; fields: Set<string> }>()
   reviews.forEach((fm, key) => { reviewBefore.set(key, { ctx: reviewContextOf(reviewReads.find((q) => q.review.id === key)), fields: new Set(fm.keys()) }) })
-  const stewardCtx = (panel: string): StewardContext => stewardFrom(panel, ctxBefore.get(panel)?.panelOwner ?? null, handoffReads.filter((q) => q.handoff.panel === panel))
+  const holderCtx = (panel: string): HolderContext => holderFrom(panel, ctxBefore.get(panel)?.panelOwner ?? null, handoffReads.filter((q) => q.handoff.panel === panel))
   // One handoff per panel per update: each is judged against the chain as it
   // stood, so two in one update would both pass "nothing is waiting".
   const handoffPanels = new Set<string>()
@@ -692,7 +692,7 @@ export function inspectUpdate(doc: Y.Doc, update: Uint8Array): Array<{ op: Canva
           if (h === undefined || [...(fm?.keys() ?? [])].some((k) => !HANDOFF_FIELDS.has(k))) { unknown(`handoff ${key} created malformed`); continue }
           if (handoffPanels.has(h.panel)) { unknown(`a second handoff of ${h.panel} in one update`); continue }
           handoffPanels.add(h.panel)
-          out.push({ op: { kind: 'handoff-open', handoff: h }, ctx: stewardCtx(h.panel) })
+          out.push({ op: { kind: 'handoff-open', handoff: h }, ctx: holderCtx(h.panel) })
         }
       } else if (parent === handoffs && item !== null && typeof item.parentSub === 'string') {
         const key = item.parentSub
@@ -716,7 +716,7 @@ export function inspectUpdate(doc: Y.Doc, update: Uint8Array): Array<{ op: Canva
           const fm = reviews.get(key)
           const r = reviewOf(key, fm)
           if (r === undefined || [...(fm?.keys() ?? [])].some((k) => !REVIEW_FIELDS.has(k))) { unknown(`review ${key} created malformed`); continue }
-          out.push({ op: { kind: 'review-open', review: r }, ctx: { ...stewardCtx(r.panel), review: null } })
+          out.push({ op: { kind: 'review-open', review: r }, ctx: { ...holderCtx(r.panel), review: null } })
         }
       } else if (parent === reviews && item !== null && typeof item.parentSub === 'string') {
         const key = item.parentSub

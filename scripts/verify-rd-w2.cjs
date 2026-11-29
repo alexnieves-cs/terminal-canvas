@@ -51,29 +51,29 @@ const M = require(OUT)
   const region = { x: 240, y: 192, w: 1056, h: 624 }
   const floor = M.terraceFloor(region)
   const center = M.canvasToFloor({ x: region.x + region.w / 2, y: region.y + region.h / 2 })
-  const panel = { id: 'codex-ledger', x: 792, y: 216, w: 480, h: 288 }
+  const panel = { id: 'codex-recipe', x: 792, y: 216, w: 480, h: 288 }
   const desk = M.panelFloor(panel)
   const deskCenter = M.canvasToFloor({ x: panel.x + panel.w / 2, y: panel.y + panel.h / 2 })
   const from = floor.center
   const to = { x: from.x + 1.5, z: from.z - 0.4 }
   const delta = M.terraceDragCanvas(from, to)
-  const members = [{ id: 'claude-ledger', x: 264, y: 216, w: 480, h: 288 }, { id: 'codex-ledger', x: 792, y: 216, w: 480, h: 288 }]
+  const members = [{ id: 'claude-recipe', x: 264, y: 216, w: 480, h: 288 }, { id: 'codex-recipe', x: 792, y: 216, w: 480, h: 288 }]
   const moved = M.moveRegion(members, delta.dx, delta.dy)
   const same = moved.rects.length === members.length && moved.rects.every((rect, i) => rect.id === members[i].id && rect.w === members[i].w && rect.h === members[i].h && rect.x === members[i].x + delta.dx && rect.y === members[i].y + delta.dy)
   const station = {
-    agentId: 'codex-ledger', conductor: false, index: 1,
+    agentId: 'codex-recipe', conductor: false, index: 1,
     desk: { x: 1, z: 2, facing: 0.2 },
     home: { x: 1, z: 3, facing: 0.2 },
     seat: { x: 0, z: 0, facing: 0 }
   }
   const placed = M.placeStations(new Map([[station.agentId, station]]), [panel])
-  const home = placed.get('codex-ledger').home
+  const home = placed.get('codex-recipe').home
   ok('rd-world.layout.1 terrace centre and size are canvasToFloor of the region, a desk sits at the panel floor point, and a terrace drag is one moveRegion plan',
     floor.center.x === center.x && floor.center.z === center.z && floor.w === region.w / M.FLOOR_SCALE && floor.d === region.h / M.FLOOR_SCALE &&
       desk.x === deskCenter.x && desk.z === deskCenter.z &&
       same && moved.rects.length === 2 &&
       home.x === desk.x && home.z > desk.z &&
-      M.terraceSignFromChip('Ledger CSV export · SW-412 · 4 agents · 2 of 4 criteria') === 'Ledger CSV export · SW-412 · 2/4' &&
+      M.terraceSignFromChip('Recipe CSV export · FH-412 · 4 agents · 2 of 4 criteria') === 'Recipe CSV export · FH-412 · 2/4' &&
       M.boxFromStyle('a', '10px', '20px', '0', '4') === null,
     `floor=${JSON.stringify(floor)} delta=${JSON.stringify(delta)}`)
 }
@@ -141,14 +141,14 @@ const M = require(OUT)
 // The beacon is the only vertical column and only while waiting. The desk
 // screen reads stateHexForAgent (R-039).
 {
-  const waiting = { status: 'waiting_approval', events: [{ type: 'message', payload: { text: 'wants to edit ledger.ts' } }] }
+  const waiting = { status: 'waiting_approval', events: [{ type: 'message', payload: { text: 'wants to edit recipes.ts' } }] }
   const quiet = { status: 'working', events: [{ type: 'message', payload: { text: 'Writing tests' } }] }
   const failed = { status: 'error', events: [{ type: 'message', payload: { text: 'exited 1' } }] }
   const robot = readFileSync(join(ROOT, 'src', 'renderer', 'world', 'WorldRobot.tsx'), 'utf8')
   const office = readFileSync(join(ROOT, 'src', 'renderer', 'world', 'WorldOffice.tsx'), 'utf8')
   const beaconAt = robot.indexOf('function NeedsBeacon')
   ok('rd-world.state.1 a waiting agent chips its message, a failure pills its own line, and only that wait raises the beacon',
-    M.askChip(waiting) === 'wants to edit ledger.ts' && M.askChip(quiet) === null && M.failedLine(failed) === 'exited 1' && M.failedLine(quiet) === null &&
+    M.askChip(waiting) === 'wants to edit recipes.ts' && M.askChip(quiet) === null && M.failedLine(failed) === 'exited 1' && M.failedLine(quiet) === null &&
       beaconAt > 0 && /status === 'waiting_approval' \? <NeedsBeacon /.test(robot) && /stateHexForAgent\('waiting_approval'\)/.test(robot.slice(beaconAt)) &&
       /material\.emissive\.set\(stateHexForAgent\(status\)\)/.test(office) && /const drawTable = false/.test(office),
     `ask=${M.askChip(waiting)} fail=${M.failedLine(failed)}`)

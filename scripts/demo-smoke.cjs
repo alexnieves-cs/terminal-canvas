@@ -73,7 +73,7 @@ const ok = (id, pass, detail) => {
     const terminals = await page.locator('.xterm-screen').count()
     ok('smoke.mount.1 the canvas mounts with terminals on it', terminals > 0, `${terminals} terminals`)
     // xterm draws to a canvas, so the text comes from the bridge's own record.
-    const joined = await page.evaluate(() => ['claude-ledger', 'codex-ledger'].map((id) => window.tcDemo.transcript(id)).join('\n'))
+    const joined = await page.evaluate(() => ['claude-recipe', 'codex-recipe'].map((id) => window.tcDemo.transcript(id)).join('\n'))
     ok('smoke.recording.1 a terminal plays its recording', joined.includes('Claude Code') || joined.includes('OpenAI Codex'), joined.slice(0, 160).replace(/\s+/g, ' '))
     ok('smoke.world.1 the scripted agents reach a terminal past the opening frame', /[●⎿]/.test(joined))
     ok('smoke.strip.1 the demo strip names what this page is', (await page.locator('.tc-demo-strip').textContent() ?? '').includes('Live demo'))
@@ -87,7 +87,7 @@ const ok = (id, pass, detail) => {
     // reads too: the find box (scrollback.search) and the Sessions tab
     // (scrollback.tail).
     await page.getByText('Find or run anything').first().click()
-    await page.keyboard.type('ledger')
+    await page.keyboard.type('recipe')
     await page.waitForTimeout(800)
     await page.keyboard.press('Escape')
     // By its name span, not by exact text: the tab's label holds the "needs

@@ -178,10 +178,10 @@ ok('rd-l-c.sentence.1 the plan sentence is the last line, else the state word',
 
 {
   const rows = [
-    { id: 'panel.goto.plaid', title: 'plaid', group: 'panel', pathText: undefined },
+    { id: 'panel.goto.upload', title: 'upload', group: 'panel', pathText: undefined },
     { id: 'panel.goto.stream', title: 'streamCsv.ts', group: 'panel', pathText: '/repo/streamCsv.ts' },
     { id: 'canvas.fit', title: 'Fit all', group: 'canvas' },
-    { id: 'task.lead', title: 'Steward', group: 'task' }
+    { id: 'task.lead', title: 'Fernhill', group: 'task' }
   ]
   const everything = M.filterByKind(rows, 'everything')
   const files = M.filterByKind(rows, 'files')
@@ -199,7 +199,7 @@ ok('rd-l-c.sentence.1 the plan sentence is the last line, else the state word',
     everything.length === rows.length &&
     files.length === 1 && files[0].id === 'panel.goto.stream' &&
     commands.length === 1 && commands[0].id === 'canvas.fit' &&
-    M.panelIdOfGoto(rows[0]) === 'plaid' &&
+    M.panelIdOfGoto(rows[0]) === 'upload' &&
     M.panelIdOfGoto(rows[2]) === null &&
     M.bandHeaderAt(rows, 0, 'everything') === 'Panels & tasks' &&
     M.bandHeaderAt(rows, 2, 'everything') === 'Commands' &&

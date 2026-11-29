@@ -118,23 +118,23 @@ ok('rd-w5.walk.2 the room steps that rule on the published queue and does not so
   !/from '@renderer\/canvas\//.test(viewSrc) && !/from 'three'/.test(flightSrc) && !/from 'react'/.test(flightSrc) &&
   !/\bdocument\.|\bwindow\./.test(flightSrc))
 
-const strip = F.queueStrip(['codex', 'shell', 'pricing'], 'shell')
+const strip = F.queueStrip(['codex', 'shell', 'search'], 'shell')
 ok('rd-w5.queue.1 the strip reads NEEDS YOU · 2 of 3, with done, current and next chips in that order',
   strip.headline === 'NEEDS YOU · 2 of 3' && strip.index === 2 && strip.total === 3 &&
   strip.chips.join(',') === 'done,current,next' &&
   F.queueStrip([], null).total === 0 && F.queueStrip(['only'], null).chips.join(',') === 'current')
 
-const ready = { root: '/repo', baseline: 'base', subjectId: 'codex-ledger', paths: ['ledger.ts'] }
+const ready = { root: '/repo', baseline: 'base', subjectId: 'codex-recipe', paths: ['recipes.ts'] }
 const emptyOffer = { root: ' ', baseline: 'base', subjectId: 'p', paths: ['a'] }
-const yes = F.approvalToast({ agent: 'Codex', file: 'ledger.ts', discard: ready })
-const no = F.approvalToast({ agent: 'Codex', file: 'ledger.ts', discard: null })
-const blank = F.approvalToast({ agent: 'Codex', file: 'ledger.ts', discard: emptyOffer })
+const yes = F.approvalToast({ agent: 'Codex', file: 'recipes.ts', discard: ready })
+const no = F.approvalToast({ agent: 'Codex', file: 'recipes.ts', discard: null })
+const blank = F.approvalToast({ agent: 'Codex', file: 'recipes.ts', discard: emptyOffer })
 ok('rd-w5.undo.1 Undo is rendered only when review discard is available for that panel; otherwise View diff and the same sentence, with no hold',
   F.discardReady(ready) === true && F.discardReady(null) === false && F.discardReady(emptyOffer) === false &&
   yes.undo === true && yes.viewDiff === false &&
   no.undo === false && no.viewDiff === true &&
   blank.undo === false && blank.viewDiff === true &&
-  yes.sentence === "Approved Codex's edit to ledger.ts" && no.sentence === yes.sentence &&
+  yes.sentence === "Approved Codex's edit to recipes.ts" && no.sentence === yes.sentence &&
   !Object.prototype.hasOwnProperty.call(yes, 'hold') && !Object.prototype.hasOwnProperty.call(no, 'hold'))
 
 const toast = read('src/renderer/shell/toast.ts')
@@ -142,15 +142,15 @@ ok('rd-w5.undo.2 the sonner action is Undo only on that decision, and View diff 
   /decision\.undo[\s\S]{0,160}label: 'Undo'[\s\S]{0,200}label: 'View diff'/.test(toast) &&
   /from 'sonner'/.test(toast))
 
-const across = F.offerFromReview({ root: '/repo', baseline: 'across', subjectId: 'codex', acrossBaseline: 'across', discard: { kind: 'ready', paths: ['ledger.ts'] } })
-const realOffer = F.offerFromReview({ root: '/repo', baseline: 'abc123', subjectId: 'codex', acrossBaseline: 'across', discard: { kind: 'ready', paths: ['ledger.ts'] } })
+const across = F.offerFromReview({ root: '/repo', baseline: 'across', subjectId: 'codex', acrossBaseline: 'across', discard: { kind: 'ready', paths: ['recipes.ts'] } })
+const realOffer = F.offerFromReview({ root: '/repo', baseline: 'abc123', subjectId: 'codex', acrossBaseline: 'across', discard: { kind: 'ready', paths: ['recipes.ts'] } })
 const blockedOffer = F.offerFromReview({ root: '/repo', baseline: 'abc123', subjectId: 'codex', acrossBaseline: 'across', discard: { kind: 'blocked' } })
 const sheetSrc = read('src/renderer/world/WorldFocusSheet.tsx')
 const reviewNode = read('src/renderer/review/ReviewNode.tsx')
 const pubSrc = read('src/renderer/world/useWorldContextPublisher.ts')
 const chromeSrc = read('src/renderer/world/WorldChrome.tsx')
 ok('rd-w5.undo.3 a live Approve passes the review discard when one can revert that panel, and the across sentinel is not an Undo',
-  across === null && blockedOffer === null && realOffer !== null && realOffer.paths[0] === 'ledger.ts' && realOffer.baseline === 'abc123' &&
+  across === null && blockedOffer === null && realOffer !== null && realOffer.paths[0] === 'recipes.ts' && realOffer.baseline === 'abc123' &&
   /const discard = actions\.answer\(id, asked\.requestId, allow\)/.test(sheetSrc) && /discard,?\s*$/m.test(sheetSrc) &&
   !/discard:\s*null/.test(sheetSrc) && !/review\.discard/.test(sheetSrc) &&
   /publishReadyDiscard\(/.test(reviewNode) && /offerFromReview\(/.test(reviewNode) && /ACROSS_BASELINE/.test(reviewNode) &&
@@ -171,9 +171,9 @@ ok('rd-w5.shell.1 a shell console has the room sentence and no reply field',
   sheet.indexOf('actions.answer(') !== -1 && sheet.indexOf('actions.answer(') < sheet.indexOf('emitApproved('))
 
 ok('rd-w5.shell.2 the file in the toast is the one the question names',
-  F.fileOf('wants to edit ledger.ts', 'export function streamCsv(rows)') === 'ledger.ts' &&
+  F.fileOf('wants to edit recipes.ts', 'export function streamCsv(rows)') === 'recipes.ts' &&
   F.fileOf('', 'no path here') === 'the file' &&
-  F.agentShort('Codex — ledger-export') === 'Codex')
+  F.agentShort('Codex — recipe-export') === 'Codex')
 
 const span = css.slice(css.indexOf(open), css.indexOf(close))
 ok('rd-w5.css.1 the strip and the shell card live in the W5 span, with no state hex',

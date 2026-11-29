@@ -7,11 +7,11 @@ const { join } = require('node:path')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function cast(k) {
-  process.env.TC_FIXTURE = 'rd-steward'
+  process.env.TC_FIXTURE = 'rd-sample'
   await k.loadMain()
   // The mockup is the night studio. The harness defaults to the light theme.
   await k.theme('dark')
-  const layout = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-steward', 'workspace.json'), 'utf8'))
+  const layout = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-sample', 'workspace.json'), 'utf8'))
   const now = Date.now()
   const events = []
   for (const task of layout.tasks ?? []) {

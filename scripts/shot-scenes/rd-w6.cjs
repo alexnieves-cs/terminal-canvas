@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 module.exports = [
   { name: 'rd-world-flat', reference: ['docs/redesign/mockups/11-world-main.png'], intent: 'The flat room with the probe off. Judge the words and the doors, not the 3D picture.',
     run: async (k) => {
-      process.env.TC_FIXTURE = 'rd-steward'
+      process.env.TC_FIXTURE = 'rd-sample'
       await k.loadMain()
       // The harness preference is light. The flat room's words are judged on the dark concept.
       await k.theme('dark')
@@ -25,7 +25,7 @@ module.exports = [
           return orig.apply(this, [type, ...args])
         }
       })()`)
-      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-steward', 'workspace.json'), 'utf8'))
+      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-sample', 'workspace.json'), 'utf8'))
       const now = Date.now()
       const events = []
       for (const task of cast.tasks) {

@@ -101,17 +101,17 @@ async function until(pred, ms = 3000) {
   {
     const A = M.ops.authorizeCanvasOp
     const h = (over = {}) => ({ id: 'ha_h1', panel: 'ha_c1', from: UA, to: UB, note: 'tests are flaky on CI, rerun twice', scrubbed: 0, at: 1, n: 1, ...over })
-    const held = { userId: UA, panelOwner: UA, panelSteward: UA, panelHandoffOpen: false, panelHanded: 0 }
+    const held = { userId: UA, panelOwner: UA, panelHolder: UA, panelHandoffOpen: false, panelHanded: 0 }
     const verdicts = {
       open: A('editor', { kind: 'handoff-open', handoff: h() }, held),
       openViewer: A('viewer', { kind: 'handoff-open', handoff: h() }, held),
       openOthersName: A('owner', { kind: 'handoff-open', handoff: h({ from: UB }) }, held),
-      openNotHolder: A('owner', { kind: 'handoff-open', handoff: h() }, { ...held, panelSteward: UB }),
+      openNotHolder: A('owner', { kind: 'handoff-open', handoff: h() }, { ...held, panelHolder: UB }),
       openTwice: A('owner', { kind: 'handoff-open', handoff: h() }, { ...held, panelHandoffOpen: true }),
       openWrongN: A('owner', { kind: 'handoff-open', handoff: h({ n: 3 }) }, held),
       openToSelf: A('owner', { kind: 'handoff-open', handoff: h({ to: UA }) }, held),
       openLong: A('owner', { kind: 'handoff-open', handoff: h({ note: 'x'.repeat(M.ops.HANDOFF_NOTE_MAX + 1) }) }, held),
-      openGone: A('owner', { kind: 'handoff-open', handoff: h() }, { userId: UA, panelOwner: null, panelSteward: null }),
+      openGone: A('owner', { kind: 'handoff-open', handoff: h() }, { userId: UA, panelOwner: null, panelHolder: null }),
       take: A('editor', { kind: 'handoff-reply', handoffId: 'ha_h1', by: UB, reply: 'accept' }, { userId: UB, panelOwner: null, handoff: { from: UA, to: UB, settled: false } }),
       takeOthers: A('editor', { kind: 'handoff-reply', handoffId: 'ha_h1', by: UC, reply: 'accept' }, { userId: UC, panelOwner: null, handoff: { from: UA, to: UB, settled: false } }),
       takeOpen: A('editor', { kind: 'handoff-reply', handoffId: 'ha_h1', by: UC, reply: 'accept' }, { userId: UC, panelOwner: null, handoff: { from: UA, to: '', settled: false } }),
@@ -132,7 +132,7 @@ async function until(pred, ms = 3000) {
     const r = (over = {}) => ({ id: 'ha_r1', panel: 'ha_c1', owner: UA, title: 'api: retry on 429', summary: '3 files, +40 −12 · check passed', scrubbed: 0, at: 1, ...over })
     const rv = {
       post: A('editor', { kind: 'review-open', review: r() }, { ...held, review: null }),
-      postNotHolder: A('editor', { kind: 'review-open', review: r() }, { ...held, panelSteward: UB, review: null }),
+      postNotHolder: A('editor', { kind: 'review-open', review: r() }, { ...held, panelHolder: UB, review: null }),
       postOthersName: A('editor', { kind: 'review-open', review: r({ owner: UB }) }, { ...held, review: null }),
       postViewer: A('viewer', { kind: 'review-open', review: r() }, { ...held, review: null }),
       postLong: A('owner', { kind: 'review-open', review: r({ summary: 'x'.repeat(M.ops.REVIEW_SUMMARY_MAX + 1) }) }, { ...held, review: null }),
@@ -168,18 +168,18 @@ async function until(pred, ms = 3000) {
     ]
     const hr = (id, n, to, replies, panel = 'ha_c1') => ({ handoff: { id, panel, from: UA, to, note: '', scrubbed: 0, at: 100 - n, n }, replies, withdrawn: false })
     // The chain is ordered by n, never by `at`: h2's clock ran slow.
-    const chain = M.flow.stewardOf('ha_c1', UA, [hr('h1', 1, UB, { [UB]: 'accept' }), hr('h2', 2, UC, { [UC]: 'accept' }), hr('h9', 1, UB, { [UB]: 'accept' }, 'ha_other')])
-    const none = M.flow.stewardOf('ha_c1', UA, [hr('h1', 1, UB, {})])
+    const chain = M.flow.holderOf('ha_c1', UA, [hr('h1', 1, UB, { [UB]: 'accept' }), hr('h2', 2, UC, { [UC]: 'accept' }), hr('h9', 1, UB, { [UB]: 'accept' }, 'ha_other')])
+    const none = M.flow.holderOf('ha_c1', UA, [hr('h1', 1, UB, {})])
     // Two of one number (the server lets one in; a reader still agrees): the lower id wins, whatever the order.
-    const tieA = M.flow.stewardOf('ha_c1', UA, [hr('hb', 1, UC, { [UC]: 'accept' }), hr('ha', 1, UB, { [UB]: 'accept' })]).steward
-    const tieB = M.flow.stewardOf('ha_c1', UA, [hr('ha', 1, UB, { [UB]: 'accept' }), hr('hb', 1, UC, { [UC]: 'accept' })]).steward
+    const tieA = M.flow.holderOf('ha_c1', UA, [hr('hb', 1, UC, { [UC]: 'accept' }), hr('ha', 1, UB, { [UB]: 'accept' })]).holder
+    const tieB = M.flow.holderOf('ha_c1', UA, [hr('ha', 1, UB, { [UB]: 'accept' }), hr('hb', 1, UC, { [UC]: 'accept' })]).holder
     const D = M.flow.reviewDecision
     ok('mp.state.1 a named handoff is handed by its person\'s accept and ended by their decline (no one else\'s reply counts); an open one by the first accept, ties broken by user id, never its maker\'s; a withdrawal ends it; the holder follows the chain by number, not clock; one "changes" decides a review over any approvals',
-      states[0] === 'open' && states[1].state === 'handed' && states[1].steward === UB && states[2] === 'declined' && states[3] === 'open' && states[4] === 'withdrawn' &&
-        states[5] === 'open' && states[6].steward === UB && states[7] === 'open' &&
-        chain.steward === UC && chain.handed === 2 && chain.open === null && none.steward === UA && none.open !== null && tieA === UB && tieB === UB &&
+      states[0] === 'open' && states[1].state === 'handed' && states[1].holder === UB && states[2] === 'declined' && states[3] === 'open' && states[4] === 'withdrawn' &&
+        states[5] === 'open' && states[6].holder === UB && states[7] === 'open' &&
+        chain.holder === UC && chain.handed === 2 && chain.open === null && none.holder === UA && none.open !== null && tieA === UB && tieB === UB &&
         D({}) === 'open' && D({ [UB]: 'approve' }) === 'approved' && D({ [UB]: 'approve', [UC]: 'changes' }) === 'changes',
-      JSON.stringify({ states, chain: { s: chain.steward, h: chain.handed } }))
+      JSON.stringify({ states, chain: { s: chain.holder, h: chain.handed } }))
   }
 
   // ── M581: a raw update read back as the ops it makes ─────────────────────
@@ -211,7 +211,7 @@ async function until(pred, ms = 3000) {
     const rClose = kinds((d) => M.doc.applyCanvasOp(d, { kind: 'review-close', reviewId: 'ha_r1', outcome: 'approved' }, 'x'))
     const rJunk = kinds((d) => d.getMap(M.ops.CANVAS_REVIEWS).get('ha_r1').set('verdict:' + UA, 'lgtm'))
     ok('mp.inspect.1 the server\'s read-back: handoff open / reply / withdraw and review open / claim / verdict / close come back as themselves, a handoff-open with the holder chain as it stood; a rewritten field, a second reply, a handoff born already taken, a second handoff of one panel in the same update and a verdict that is not one are unknown',
-      opened.join() === 'handoff-open' && doubled.filter((k) => k === 'handoff-open').length === 1 && doubled.some((k) => /second handoff/.test(k)) && ctxOpen?.panelSteward === UA && ctxOpen?.panelHanded === 0 && ctxOpen?.panelHandoffOpen === false &&
+      opened.join() === 'handoff-open' && doubled.filter((k) => k === 'handoff-open').length === 1 && doubled.some((k) => /second handoff/.test(k)) && ctxOpen?.panelHolder === UA && ctxOpen?.panelHanded === 0 && ctxOpen?.panelHandoffOpen === false &&
         reply.join() === 'handoff-reply' && withdraw.join() === 'handoff-withdraw' && /^unknown:.*rewritten/.test(rewrite.join()) &&
         /^unknown:.*malformed/.test(bornTaken.join()) && /^unknown:.*rewritten/.test(replyAgain.join()) &&
         rOpen.join() === 'review-open' && rAll.slice().sort().join() === 'review-claim,review-verdict' && rClose.join() === 'review-close' && /^unknown:/.test(rJunk.join()),
@@ -246,11 +246,11 @@ async function until(pred, ms = 3000) {
         !row.note.includes(secret) && row.scrubbed === 1 && onV.handoffs.length === 0 &&
         mineA.length === 1 && mineA[0].standing === 'waiting for Bea' && mineA[0].panelId === 'c1' && twice.ok === false && /already has a handoff/.test(twice.reason) &&
         took.ok === true && afterB.handoffs.length === 0 && afterA.mine.length === 0 &&
-        afterA.stewards.some((s) => s.panelId === 'c1' && s.name === 'Bea' && !s.you) && afterB.stewards.some((s) => s.panelId === 'hosta1_c1' && s.you) &&
+        afterA.holders.some((s) => s.panelId === 'c1' && s.name === 'Bea' && !s.you) && afterB.holders.some((s) => s.panelId === 'hosta1_c1' && s.you) &&
         ownerAgain.ok === false && /holds an agent now/.test(ownerAgain.reason) && onward.ok === true &&
         backToA.length === 1 && backToA[0].panelId === 'c1' && backToA[0].named === false && A.flowPushes() > 0 &&
         heldBefore.some((h) => h.panelId === 'c1') && afterA.held.length === 0 && afterB.held.some((h) => h.panelId === 'hosta1_c1') && V.sync.teamFlow(nameOf).held.length === 0,
-      JSON.stringify({ made, row, onV: onV.handoffs.length, mineA, twice, took, stewards: afterA.stewards, ownerAgain, onward, backToA }))
+      JSON.stringify({ made, row, onV: onV.handoffs.length, mineA, twice, took, holders: afterA.holders, ownerAgain, onward, backToA }))
 
     const declinedFlow = (() => {
       const C = machine({ host: 'hostc1', userId: UC, role: 'owner', panels: [panel('c9')] })
@@ -363,7 +363,7 @@ async function until(pred, ms = 3000) {
       const viewerDropped = hOf(owner.doc, 'hosta1_h1')?.replies[UV] === undefined && viewer.st.closed === 0
       M.doc.applyCanvasOp(editor.doc, { kind: 'handoff-reply', handoffId: 'hosta1_h1', by: UB, reply: 'accept' }, 'test')
       await until(() => hOf(owner.doc, 'hosta1_h1')?.replies[UB] === 'accept')
-      const held = M.doc.panelSteward(owner.doc, 'hosta1_c1')?.steward
+      const held = M.doc.panelHolder(owner.doc, 'hosta1_c1')?.holder
 
       // Now B holds it: the owner can no longer hand it on; B's review is accepted.
       const ownerLate = join('towner')

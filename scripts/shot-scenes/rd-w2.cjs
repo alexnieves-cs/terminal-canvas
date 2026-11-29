@@ -1,4 +1,4 @@
-/* W2 (M450). The room at the Plan tier, fed by the steward cast.
+/* W2 (M450). The room at the Plan tier, fed by the sample cast.
    `{ name:` stays on one line so verify:meta visual.1 sees `run`.
    A missing golden is expected until Phase 4. Never UPDATE_GOLDENS. */
 const { readFileSync } = require('node:fs')
@@ -9,12 +9,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 module.exports = [
   { name: 'rd-world-room', reference: ['docs/redesign/mockups/11-world-main.png'], intent: 'Plan tier room: five terraces at canvas positions, three waiting beacons, one failed agent, shared pill and minimap.',
     run: async (k) => {
-      process.env.TC_FIXTURE = 'rd-steward'
+      process.env.TC_FIXTURE = 'rd-sample'
       await k.loadMain()
       // The harness preference is light. The room is judged on the dark concept.
       await k.theme('dark')
       await k.zoom(0.34)
-      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-steward', 'workspace.json'), 'utf8'))
+      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-sample', 'workspace.json'), 'utf8'))
       const now = Date.now()
       const events = []
       for (const task of cast.tasks) {

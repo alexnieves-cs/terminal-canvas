@@ -20,7 +20,7 @@ import type { HandoffReply, ReviewOutcome, ReviewVerdict, SharedHandoff, SharedR
 
 export type HandoffState =
   | { state: 'open' }
-  | { state: 'handed'; steward: string }
+  | { state: 'handed'; holder: string }
   | { state: 'declined' }
   | { state: 'withdrawn' }
 
@@ -30,10 +30,10 @@ export function handoffState(h: Pick<SharedHandoff, 'to' | 'from'>, replies: Rea
   if (withdrawn) return { state: 'withdrawn' }
   if (h.to !== '') {
     const r = replies[h.to]
-    return r === 'accept' ? { state: 'handed', steward: h.to } : r === 'decline' ? { state: 'declined' } : { state: 'open' }
+    return r === 'accept' ? { state: 'handed', holder: h.to } : r === 'decline' ? { state: 'declined' } : { state: 'open' }
   }
   const takers = Object.entries(replies).filter(([u, r]) => r === 'accept' && u !== h.from).map(([u]) => u).sort()
-  return takers.length > 0 ? { state: 'handed', steward: takers[0] as string } : { state: 'open' }
+  return takers.length > 0 ? { state: 'handed', holder: takers[0] as string } : { state: 'open' }
 }
 
 /**
@@ -41,8 +41,8 @@ export function handoffState(h: Pick<SharedHandoff, 'to' | 'from'>, replies: Rea
  * handoff, or its owner when none was. `n` is the chain's order, checked by
  * the server as each one opens, so a skewed clock cannot reorder it.
  */
-export function stewardOf(panel: string, owner: string, reads: readonly HandoffRead[]): { steward: string; handed: number; open: HandoffRead | null } {
-  let steward = owner, top = 0, handed = 0, topId = ''
+export function holderOf(panel: string, owner: string, reads: readonly HandoffRead[]): { holder: string; handed: number; open: HandoffRead | null } {
+  let holder = owner, top = 0, handed = 0, topId = ''
   let open: HandoffRead | null = null
   for (const q of reads) {
     if (q.handoff.panel !== panel) continue
@@ -52,9 +52,9 @@ export function stewardOf(panel: string, owner: string, reads: readonly HandoffR
     handed += 1
     // Ties by id: the server lets only one handoff per number in, but a reader
     // must still answer the same on every peer whatever the map's order.
-    if (q.handoff.n > top || (q.handoff.n === top && q.handoff.id < topId)) { top = q.handoff.n; topId = q.handoff.id; steward = s.steward }
+    if (q.handoff.n > top || (q.handoff.n === top && q.handoff.id < topId)) { top = q.handoff.n; topId = q.handoff.id; holder = s.holder }
   }
-  return { steward, handed, open }
+  return { holder, handed, open }
 }
 
 export interface ReviewRead {
@@ -271,7 +271,7 @@ export interface TeamFlowSnapshot {
   reviews: ReviewRow[]
   mine: FlowMineRow[]
   /** Panels (doc keys, and this machine's own local ids) handed to someone, by that person's name — the "with Bea" line. */
-  stewards: Array<{ workspaceId: string; panelId: string; name: string; you: boolean }>
+  holders: Array<{ workspaceId: string; panelId: string; name: string; you: boolean }>
   /**
    * M583. The agents this person may hand on or put up for review now: they
    * hold it, may edit the workspace, and no handoff of it is waiting — the
@@ -282,7 +282,7 @@ export interface TeamFlowSnapshot {
   teammates: Array<{ workspaceId: string; userId: string; name: string }>
 }
 
-export const EMPTY_TEAM_FLOW: TeamFlowSnapshot = { handoffs: [], reviews: [], mine: [], stewards: [], held: [], teammates: [] }
+export const EMPTY_TEAM_FLOW: TeamFlowSnapshot = { handoffs: [], reviews: [], mine: [], holders: [], held: [], teammates: [] }
 
 /** M582. The person's open offers and their reviews' standing (a closed review leaves; a decided one stays until it is closed). */
 export function mineRows(
