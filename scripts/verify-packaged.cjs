@@ -86,6 +86,8 @@ process.on('exit', cleanup)
   let buildError = ''
   try {
     execFileSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'inherit' })
+    // The built-in kits (verify:package kits.1): `npm run build` leaves them out.
+    execFileSync('npm', ['run', 'build:studio'], { cwd: ROOT, stdio: 'inherit' })
     execFileSync(
       'npx',
       ['electron-builder', '--config', 'electron-builder.config.cjs', '--dir', '--mac'],
@@ -182,6 +184,29 @@ process.on('exit', cleanup)
   // build or an unpackaged directory, and every check below would be measuring
   // the wrong app.
   ok('4 the launched app reports itself packaged', /packaged=true/.test(startup), startup)
+
+  // kits.2 (after M704). The built-in kits are read from inside app.asar, by
+  // the same fs calls (readdir, lstat, realpath) that panel-kits.ts makes in
+  // the dev build. Asked over the packaged app's own control socket: the five
+  // that ship, each from the built root and with no errors, and no Crash test.
+  {
+    const SHIPPED = ['airspace', 'chart', 'scene', 'shader', 'vision']
+    let kits = null
+    let kitError = ''
+    if (doorUp()) {
+      try {
+        const reply = JSON.parse(execFileSync(launcher, ['kit', 'list'], {
+          env: { PATH: STRIPPED_PATH, HOME: process.env.HOME, TC_CONTROL_SOCKET: controlSocket },
+          encoding: 'utf8', timeout: 20_000
+        }))
+        kits = (reply.kits ?? []).map((k) => ({ name: k.name, root: k.root, errors: (k.errors ?? []).length }))
+      } catch (error) { kitError = `${error.status ?? ''} ${error.stdout ?? ''} ${error.stderr ?? ''} ${error.message}`.trim() }
+    } else kitError = 'the control socket never came up'
+    const built = (kits ?? []).filter((k) => k.root === 'built')
+    ok('kits.2 the packaged app lists the five built-in kits from inside its asar, each without errors, and no Crash test',
+      kits !== null && built.map((k) => k.name).sort().join(',') === SHIPPED.join(',') && built.every((k) => k.errors === 0),
+      JSON.stringify({ kits, kitError }))
+  }
 
   // 5. LAUNCHD'S BARE PATH, RECOVERED. The stripped PATH above contains only
   // system directories; a resolved PATH that adds nothing to it means

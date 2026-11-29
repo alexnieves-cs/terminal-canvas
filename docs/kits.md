@@ -12,7 +12,7 @@ Kits run in the Studio web demo and in the app, from the same built folder. This
 4. Try it: `npm run kit:try -- <name>`. It builds, opens a window, feeds the panel and prints pass or fail for each step (see [Checks](#checks)). `npm run build:studio` builds without a window.
 5. Run `npm run verify:kits`.
 6. To use it yourself: `npm run serve:studio`, open http://127.0.0.1:5190/, press **Kits** in the top bar, pick your kit, read the review and press **Turn on**, then **Add panel**. If port 5190 is taken, pass another: `npm run serve:studio -- --port 5191`.
-7. To use it in the app: `npm run build:studio`, then start the app from this checkout (`npm run dev`, or a build). The app finds built kits in `out/web/studio/kits/`, and also in a `kits/<name>/` folder inside its user data folder, where you can copy a built kit folder. Open the palette, choose **Kits…**, read the review, press **Turn on**, then **Add panel**.
+7. To use it in the app: `npm run build:studio`, then start the app from this checkout (`npm run dev`, or a build). The app finds built kits in `out/web/studio/kits/`, and also in a `kits/<name>/` folder inside its user data folder, where you can copy a built kit folder. The packaged app ships Airspace, Chart, Scene, Shader and Vision inside it, so a kit of your own goes in that user data folder. Open the palette, choose **Kits…**, read the review, press **Turn on**, then **Add panel**.
 
 ## The folder
 
