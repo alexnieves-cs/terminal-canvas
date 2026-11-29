@@ -26,13 +26,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screens/canvas.png" alt="The Terminal Canvas window: one task's four panels on the canvas, Claude Code and Codex at work beside a test watcher and a diff, the panel list on the left with two agents that need you, and the inspector on the right." width="920">
+  <img src="docs/assets/screens/canvas.png" alt="The Terminal Canvas window: one task's four panels on the canvas, Claude Code at work and Codex asking to edit a file, beside a test watcher and a diff, the panel list on the left with two agents that need you, and the inspector on the right." width="920">
 </p>
 
 <p align="center"><sub>
-  Captured from the current build with made-up sample data. The canvas, Sessions and the palette
-  are the <a href="https://alexnieves-cs.github.io/terminal-canvas/demo/">live demo</a>; Command
-  and wires are the Mac app.
+  Captured from the current build in the dark theme, with made-up sample data. The canvas,
+  Sessions and the palette are the <a href="https://alexnieves-cs.github.io/terminal-canvas/demo/">live demo</a>;
+  Command and the kits are the desktop app.
 </sub></p>
 
 > **Status: `v6.2.0`.** macOS, Apple silicon and Intel. Free and open source under MIT. The release is
@@ -98,12 +98,12 @@ usage limit, and wait for you in the morning queue.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/screens/command.png" alt="The Command page: two shells under Needs you, one asking to approve a deploy to staging and one asking to run a migration, with the focused ask open on the right."><br><b>Command.</b> Every ask on one page. <code>⌘⇧K</code> opens it and <code>⌘↵</code> answers.</td>
+    <td width="50%"><img src="docs/assets/screens/command.png" alt="The Command page: three agents under Needs you, Claude asking to edit a file, Codex asking to run a migration on staging and Claude asking to rebuild a search index, beside three agents under Working."><br><b>Command.</b> Every ask on one page. <code>⌘⇧K</code> opens it and <code>⌘↵</code> answers.</td>
     <td width="50%"><img src="docs/assets/screens/sessions.png" alt="The Sessions page: the agents that need you in a row of cards, above a table of every session grouped by task with its agent, folder, branch and state."><br><b>Sessions.</b> Who needs you, and every agent grouped by task.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/screens/palette.png" alt="The command palette filtered by the word upload, listing two agent panels, a new panel and matching commands."><br><b>Find anything.</b> <code>⌘K</code> searches panels, tasks, files and commands.</td>
-    <td width="50%"><img src="docs/assets/screens/wires.png" alt="A note full of numbers wired from its numbers output into the Chart kit's input, which draws them as a line."><br><b>Kits and wires.</b> A note's numbers wired into the Chart kit.</td>
+    <td width="50%"><img src="docs/assets/screens/palette.png" alt="The command palette filtered by the word recipe, listing the agent panels, test watcher and diff for that folder above matching commands."><br><b>Find anything.</b> <code>⌘K</code> searches panels, tasks, files and commands.</td>
+    <td width="50%"><img src="docs/assets/screens/wires.png" alt="Kits on the canvas: the Agents table wired into the Airspace kit, which shows each agent in 3D and counts three that need you; two notes of numbers wired into the Chart kit, which draws uploads and retries as lines; two agents at work on the right."><br><b>Kits and wires.</b> Drag from one panel's output to another's input. Here the Agents table feeds the 3D Airspace and two notes feed a Chart.</td>
   </tr>
 </table>
 

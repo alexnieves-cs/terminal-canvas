@@ -30,7 +30,7 @@ start** and in the palette, `⌘K`.
   cards that keep their name and state.
 - `⌘0` fits everything on screen.
 
-![One task's panels on the canvas: two agents at work, linked to a test watcher and a diff, with the panel list on the left and the inspector on the right.](../assets/screens/canvas.png)
+![One task's panels on the canvas: one agent at work and one asking a question, linked to a test watcher and a diff, with the panel list on the left and the inspector on the right.](../assets/screens/canvas.png)
 
 ## Add a second agent
 
@@ -59,6 +59,6 @@ Press `⌘J` to go to the next agent that needs you. `⌘Y` allows the pending r
 `⌘K` opens the palette. It searches panels, tasks, files, settings and commands. A row that
 cannot run right now stays in the list with the reason beside it.
 
-![The palette filtered by the word upload, listing two panels and matching commands.](../assets/screens/palette.png)
+![The palette filtered by the word recipe, listing that folder's panels and matching commands.](../assets/screens/palette.png)
 
 Next: [review what the agent changed](review.md).

@@ -13,15 +13,14 @@ What is in this folder, where it came from, and how to add a real screen recordi
 
 ## The pictures in `screens/`
 
-Every picture is a capture of the real interface, not a mockup, with sample data that is made up
-(a recipe app called Fernhill, its FH tickets and folders under `/Users/you/fernhill`). Re-take
-them after a change a visitor would see.
+Every picture is a capture of the real interface in the dark theme, not a mockup, with sample data
+that is made up (a recipe app called Fernhill, its FH tickets and folders under
+`/Users/you/fernhill`). Re-take them after a change a visitor would see.
 
 | File | Where it comes from | How to re-take it |
 |---|---|---|
 | `canvas.png`, `sessions.png`, `palette.png` | The browser demo (`out/web`), the app's own interface with scripted agents. | `npm run build:web`, then `node_modules/.bin/electron scripts/readme-shots.cjs`. |
-| `command.png` | The Mac app, from the Command page's live check. | `TC_APPCMD_SHOTS=<dir> npm run app-command:live`, then copy `app-command-needs.png`. |
-| `wires.png` | The Mac app, from the wires live check. | `TC_APPWIRES_SHOTS=<dir> npm run app-wires:live`, then crop `app-wires-note-to-chart.png` to the two panels. |
+| `command.png`, `wires.png` | The desktop app with eight stand-in agents playing the scenes in `scripts/readme-scenes/`; the kits picture has its panels moved and wires drawn with the mouse. | `npm run build && npm run build:studio`, then `node scripts/readme-app-shots.cjs`. Run it after `build:web`, which clears the kits out of `out/web`. |
 | `onboarding.png` | The Mac app, from the shot harness's `rd-onboarding` scene. | `SHOT_ONLY=rd-onboarding npm run shot`, then copy it from the shot folder. |
 
 Until M632 the README showed the visual check's goldens from

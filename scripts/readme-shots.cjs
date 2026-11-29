@@ -4,9 +4,10 @@
    (unset ELECTRON_RUN_AS_NODE first if your shell sets it; on Linux, under xvfb-run.)
 
    It serves the built browser demo (out/web) on a loopback port, opens it in
-   Electron's own Chromium at 1600×1000, lets the scripted agents run past the
-   opening frame, and writes three pictures: the canvas fitted to the first
-   task, the Sessions page, and the palette searching for "upload". The demo's
+   Electron's own Chromium at 1600×1000 in the dark theme, lets the scripted
+   agents run past the opening frame, and writes three pictures: the canvas
+   fitted to the first task, the Sessions page, and the palette searching for
+   "recipe". The demo's
    own strip at the foot of the page is hidden so it does not cover the
    canvas; nothing else on the page is touched. README_SHOTS_DIR changes
    where the files go.
@@ -15,7 +16,7 @@
    lists each one and how to re-take it. Not a verify suite: it needs a
    display and a built out/web. */
 'use strict'
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, nativeTheme } = require('electron')
 const { createServer } = require('node:http')
 const { readFile, writeFile, mkdir } = require('node:fs/promises')
 const { existsSync } = require('node:fs')
@@ -30,6 +31,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 app.commandLine.appendSwitch('force-device-scale-factor', '1')
 
 app.whenReady().then(async () => {
+  // The demo follows the system theme; the README shows it dark.
+  nativeTheme.themeSource = 'dark'
   if (!existsSync(join(WEB, 'index.html'))) {
     console.error('out/web/index.html is missing: run `npm run build:web` first')
     app.exit(1)
@@ -76,7 +79,7 @@ app.whenReady().then(async () => {
     await wait(1500)
     if (!(await click('button', 'Find or run anything'))) throw new Error('no find box')
     await wait(800)
-    const typed = await js(`(() => { const i = document.activeElement; if (!i || i.tagName !== 'INPUT') return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'upload'); i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+    const typed = await js(`(() => { const i = document.activeElement; if (!i || i.tagName !== 'INPUT') return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'recipe'); i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
     if (!typed) throw new Error('the palette did not take focus')
     await wait(1200)
     await shot('palette')
