@@ -1,3 +1,4 @@
+import type { RepoShape } from '@shared/repo-shape'
 import { useSyncExternalStore } from 'react'
 import type { CapHold } from '@shared/agent-session'
 import type { DiscardOffer } from './world-flight'
@@ -124,6 +125,19 @@ export interface WorldContext {
   peers: readonly WorldPeer[]
   /** M428. By agent (= panel) id; an agent nothing knows anything about has no entry. */
   facts: Readonly<Record<string, WorldAgentFacts>>
+  /**
+   * M712. What the set pieces stand on, polled by the canvas while the room is up: a running
+   * tournament's entrants (by panel id), whether a Tonight batch runs, the agents in a sandboxed
+   * VM lane, how many cloud lanes there are. Absent until the first poll answers.
+   */
+  stage?: WorldStageFacts
+}
+
+export interface WorldStageFacts {
+  tournament: { title: string; entrants: readonly { agentId: string; label: string; state: string }[] } | null
+  tonight: boolean
+  sandboxed: readonly string[]
+  cloud: number
 }
 
 export const EMPTY_CONTEXT: WorldContext = { tasks: [], approvals: [], handoffs: [], peers: [], facts: {} }
@@ -196,6 +210,12 @@ export interface WorldActions {
   orchestrate(agentId: string): void
   /** M432. Whether Orchestrate has a row for it: a panel on THIS canvas (another workspace's, or the simulator's, has none). */
   canOrchestrate(agentId: string): boolean
+  /**
+   * M709. The City lens's map: the repository the room's first chat agent works in, as paths and
+   * changed-line counts only (`git:shape`). Optional — the flat room and a test double have none,
+   * and the City then builds from the files the agents touched alone.
+   */
+  repoShape?(): Promise<{ root: string; shape: RepoShape } | null>
 }
 
 let actions: WorldActions | null = null

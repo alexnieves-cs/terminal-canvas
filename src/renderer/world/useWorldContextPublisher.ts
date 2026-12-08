@@ -11,7 +11,7 @@ import type { PresenceRoster } from '@shared/presence'
 import { readyDiscardFor } from '@renderer/review/discard-offer'
 import { inboxKeyOf, questionSnoozeKey } from '@renderer/shell/decision-inbox'
 import { decisionSnoozed, snoozeDecision } from '@renderer/shell/useDecisionInbox'
-import { getWorldContext, publishWorldContext, setRegionMover, setWorldActions, type RegionMoveCommit, type WorldAgentFacts, type WorldContext, type WorldHandoff, type WorldPeer, type WorldTask } from './world-context-store'
+import { getWorldContext, publishWorldContext, setRegionMover, setWorldActions, type RegionMoveCommit, type WorldAgentFacts, type WorldContext, type WorldHandoff, type WorldPeer, type WorldTask, type WorldStageFacts } from './world-context-store'
 import { bindDecisionSnooze, SNOOZE_FOR_MS, type DiscardOffer } from './world-flight'
 import { agentFacts } from './world-facts'
 import { SHELL_REPLY_REASON } from './world-select'
@@ -160,6 +160,33 @@ export function useWorldContextPublisher(input: PublisherInput): void {
   const latest = useRef(input)
   latest.current = input
 
+  // M712. The set pieces' facts: four read-only polls while the room is up, each allowed to fail
+  // alone (the browser demo has none of them; an older main answers nothing).
+  const [stage, setStage] = useState<WorldStageFacts | undefined>(undefined)
+  useEffect(() => {
+    if (!on) return
+    let live = true
+    const poll = async (): Promise<void> => {
+      const quiet = <T,>(p: () => Promise<T>): Promise<T | null> => { try { return p().catch(() => null) } catch { return Promise.resolve(null) } }
+      const [t, n, v, c] = await Promise.all([
+        quiet(() => window.canvas.tournament.status()),
+        quiet(() => window.canvas.tonight.status()),
+        quiet(() => window.canvas.vm.lanes()),
+        quiet(() => window.canvas.cloud.list())
+      ])
+      if (!live) return
+      setStage({
+        tournament: t === null || t.state === 'done' || t.state === 'stopped' ? null : { title: t.title, entrants: t.entrants.map((e) => ({ agentId: e.panelId, label: e.label, state: e.state })) },
+        tonight: n !== null && n.state === 'running',
+        sandboxed: v === null ? [] : v.lanes.filter((l) => l.running).map((l) => l.panelId),
+        cloud: c === null ? 0 : c.length
+      })
+    }
+    void poll()
+    const timer = window.setInterval(() => { void poll() }, 4000)
+    return () => { live = false; window.clearInterval(timer) }
+  }, [on])
+
   useEffect(() => {
     if (!on) return
     const next: WorldContext = {
@@ -167,7 +194,8 @@ export function useWorldContextPublisher(input: PublisherInput): void {
       approvals: approvals.map((a) => ({ agentId: a.id, requestId: a.requestId, toolName: a.toolName, argument: a.argument, ...(a.description === undefined ? {} : { description: a.description }) })),
       handoffs: handoffsOf(panels),
       peers: peersOf(roster),
-      facts: factsOf(panels, input.branchOf, input.teammateNameOf)
+      facts: factsOf(panels, input.branchOf, input.teammateNameOf),
+      ...(stage === undefined ? {} : { stage })
     }
     publishWorldContext(next)
   })
@@ -242,7 +270,22 @@ export function useWorldContextPublisher(input: PublisherInput): void {
         if (byId(agentId) === undefined) return
         orchestrate(agentId)
       },
-      canOrchestrate: (agentId) => byId(agentId) !== undefined
+      canOrchestrate: (agentId) => byId(agentId) !== undefined,
+      // M709. Read-only: the first chat agent's folder → its repository root → paths and line counts.
+      repoShape: async () => {
+        // The first agent's folder: a chat's place, else an agent terminal's working directory.
+        let cwd: string | undefined
+        for (const p of latest.current.panels) {
+          if (isChatPanel(p)) cwd = p.chat.cwd
+          else if (isTerminalPanel(p) && p.spec.agent !== undefined) cwd = p.spec.cwd
+          if (cwd !== undefined && cwd !== '') break
+        }
+        if (cwd === undefined || cwd === '') return null
+        // Not a repository answers null twice over: no root, then no shape for the folder itself.
+        const root = (await window.canvas.git.root(cwd)) ?? cwd
+        const shape = await window.canvas.git.shape(root)
+        return shape === null ? null : { root, shape }
+      }
     })
   }, [panels, jump, canJump, closeWorld, orchestrate])
 

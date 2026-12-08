@@ -380,6 +380,7 @@
   --world-mask:         #fff; /* M431: an opaque stop for a mask-image — only its alpha is read */
   --world-flat-ground:  #eef0f3; /* M431: the flat room's floor — STUDIO.ground, the lit room's own, in both themes */
   --world-chrome-hover: rgba(20, 23, 29, .07);
+  --world-lens-faint:  rgba(214, 226, 240, .78);
 }
 
 :root[data-theme="dark"] {
@@ -544,6 +545,7 @@
   --world-mask:         #fff; /* M431: an opaque stop for a mask-image — only its alpha is read */
   --world-flat-ground:  #eef0f3; /* M431: the flat room's floor — STUDIO.ground, the lit room's own, in both themes */
   --world-chrome-hover: rgba(20, 23, 29, .07);
+  --world-lens-faint:  rgba(214, 226, 240, .78);
 }
 
 /* Forced colours. Every boundary in this file is already a border, so the UA
@@ -10906,6 +10908,47 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .world-view canvas { display: block; touch-action: none; }
 /* Where drei's <Html> cards mount (WorldCard's `portal`): the canvas's own box, so a card is clipped to the view and sits under the page's buttons. */
 .world-view__cards { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
+/* M706. The lenses (WorldLensBar.tsx, WorldLenses.tsx). A lens past the Studio hides the robots' cards
+   (their robots are hidden too) and labels its tokens from its own layer; the bar is the same white glass
+   as the camera buttons, a radio group of five words with the lens's question under it. */
+.world-view:not([data-lens="studio"]) .world-view__cards { visibility: hidden; }
+.world-lenses__labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.world-lenses-label {
+  position: absolute; left: 0; top: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-full);
+  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
+  font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 500; white-space: nowrap; opacity: 0;
+  will-change: transform;
+}
+.world-lenses-label[data-kind="district"], .world-lenses-label[data-kind="tick"] { background: transparent; box-shadow: none; color: var(--world-lens-faint); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.world-lenses-label[data-kind="task"] { font-weight: 600; }
+/* A conflict or a wait is ringed in its tone, drawn through [data-tone] like every state colour. */
+.world-lenses-label[data-tone] { outline: 2px solid var(--tone); }
+.world-lenses { display: grid; justify-items: start; gap: var(--sp-2); font-family: var(--font-ui); color: var(--world-holo-ink); pointer-events: none; }
+.world-lenses__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
+.world-lenses__choice { height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-full); background: transparent; color: inherit; font: inherit; font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
+.world-lenses__choice:hover { background: var(--world-chrome-hover); }
+.world-lenses__choice[aria-checked="true"] { background: var(--world-holo-ink); color: var(--world-holo-solid); }
+.world-lenses__choice:focus-visible, .world-lenses__twin-toggle:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-lenses__question { margin: 0; min-height: 1em; font-size: var(--t-sm); color: var(--world-lens-faint); }
+.world-lenses__twin-toggle { border: 0; background: transparent; color: var(--world-lens-faint); font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; pointer-events: auto; }
+.world-lenses__twin { margin: 0; padding: var(--sp-2); list-style: none; width: 320px; max-height: 40vh; overflow: auto; border-radius: var(--r-md); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; font-size: var(--t-sm); }
+.world-lenses__twin li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2); }
+.world-lenses__detail, .world-lenses__empty { color: var(--world-lens-faint); }
+.world-topbar { position: absolute; top: calc(var(--sp-3) + 44px); left: var(--sp-3); display: flex; align-items: flex-start; gap: var(--sp-3); pointer-events: none; }
+/* M711. The Director's switches, the same glass, and its lower third at the foot of the room. */
+.world-director__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
+.world-director__bar button { height: 28px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink); font: inherit; font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
+.world-director__bar button:hover { background: var(--world-chrome-hover); }
+.world-director__bar button[aria-pressed="true"] { background: var(--world-holo-ink); color: var(--world-holo-solid); }
+.world-director__bar button:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-director__caption {
+  position: absolute; left: 50%; bottom: calc(30px + var(--sp-6) + 120px); transform: translateX(-50%); margin: 0;
+  padding: var(--sp-2) var(--sp-5); border-radius: var(--r-md); background: var(--world-holo-solid); color: var(--world-holo-ink);
+  box-shadow: var(--world-holo-shade); font-family: var(--font-ui); font-size: var(--t-md); font-weight: 500; pointer-events: none; white-space: nowrap;
+}
+/* TV: the room alone. Every overlay folds but the lower third and the top bar (so TV can be left by a click too). */
+.world-view[data-tv] > :not(:first-child):not(.world-topbar):not(.world-director__caption):not(.world-lenses__labels):not(.world-view__cards) { visibility: hidden; }
+.world-view[data-tv] .world-lenses { visibility: hidden; }
 .world-view__stats {
   position: absolute; left: var(--sp-6); top: var(--sp-6);
   font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2);

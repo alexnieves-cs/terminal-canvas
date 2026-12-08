@@ -28,7 +28,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        review:panel / review:baseline / review:at
                        review:diff / review:commit / review:discard
                        review:across / review:identity / git:status
-                       git:root
+                       git:root / git:shape
                        credential:list / credential:set / credential:delete
                        credential:verify
                        auth:login / auth:logout / auth:sessions

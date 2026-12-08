@@ -3,17 +3,24 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { WorldBloom } from './WorldBloom'
+import { WorldMoments } from './WorldMoments'
+import { WorldLenses } from './WorldLenses'
+import { WorldLensBar } from './WorldLensBar'
+import { WorldSets } from './WorldSets'
+import { WorldDirectorBar } from './WorldDirectorBar'
+import { lensSwitch, MORPH_MS, subscribeLens, useLens } from './world-lens'
+import { IDLE_FPS, idleFrameDue, idleMode, isIdle, lastChangeAt, noteChange, setIdle } from './world-idle'
 import { acesPreimage, bloomDprCap, isBloomOn } from './world-bloom'
 import { WorldChrome } from './WorldChrome'
 import { WorldOffice } from './WorldOffice'
 import { WorldRobot } from './WorldRobot'
 import { WorldStructure } from './WorldStructure'
-import { useWorldContext } from './world-context-store'
+import { subscribeWorldContext, useWorldContext } from './world-context-store'
 import { bindTerraceOrbit, boxFromStyle, consoleBoxes, frameOf, placeStations, shiftPlacement, taskOfAgent, terraceFloor, terraceSignFromChip, type CanvasBox, type FloorTerrace } from './world-structure'
 import { NIGHT } from './world-palette'
 import { cardTiers, clampDpr, statsOn, type CardCandidate } from './world-perf'
 import { bloomRenders, createQualityGovernor, getWorldQuality, pinWorldQuality, qualityPlan, readQualityPin, sessionDpr, sessionQuality, SETTLE_WINDOWS, stepSessionDpr, stepWorldQuality, useBloomRendered, useWorldQuality, worldDpr, type QualityGovernor as Governor } from './world-quality'
-import { getAgent, getAgentIds } from './agent-world-store'
+import { getAgent, getAgentIds, replayAt, subscribeAgentWorld } from './agent-world-store'
 import { engageFocus, FIELD_SELECTOR, focusedAgent, hasArrival, selectAgent, selectedAgent, takeArrival, useFocusedAgent } from './world-select'
 import { useRoster, useWaiting } from './world-roster'
 import { ROBOT_HEAD_Y, standsAt, stationPlan, type RosterEntry, type Station } from './world-scene'
@@ -391,25 +398,28 @@ function TransitionRig({ transition, start, controls, api, arcRadius, reduced, s
       apply: (pose: CameraPose) => {
         const c = controls.current
         if (!c) return
-        // Floor point → scene point. The group is shifted so the frame centre
-        // sits on the origin; the pose's target is the unshifted floor point.
-        const look = {
-          x: pose.target.x + (shift?.[0] ?? 0),
-          y: ORBIT_TARGET.y,
-          z: pose.target.z + (shift?.[2] ?? 0)
-        }
-        const dx = camera.position.x - c.target.x
-        const dz = camera.position.z - c.target.z
-        const azimuth = Math.atan2(dx, dz)
-        const polar = Math.min(c.maxPolarAngle, Math.max(c.minPolarAngle, Math.PI / 2 - pose.pitch))
-        const distance = Math.min(c.maxDistance, Math.max(c.minDistance, pose.distance))
-        const s = Math.sin(polar)
-        begin({
-          x: look.x + distance * s * Math.sin(azimuth),
-          y: look.y + distance * Math.cos(polar),
-          z: look.z + distance * s * Math.cos(azimuth)
-        }, look, FIT_MS)
+        lookAt(pose, Math.atan2(camera.position.x - c.target.x, camera.position.z - c.target.z))
+      },
+      look: (pose: CameraPose, azimuth: number) => lookAt(pose, azimuth)
+    }
+    function lookAt(pose: CameraPose, azimuth: number): void {
+      const c = controls.current
+      if (!c) return
+      // Floor point → scene point. The group is shifted so the frame centre
+      // sits on the origin; the pose's target is the unshifted floor point.
+      const look = {
+        x: pose.target.x + (shift?.[0] ?? 0),
+        y: ORBIT_TARGET.y,
+        z: pose.target.z + (shift?.[2] ?? 0)
       }
+      const polar = Math.min(c.maxPolarAngle, Math.max(c.minPolarAngle, Math.PI / 2 - pose.pitch))
+      const distance = Math.min(c.maxDistance, Math.max(c.minDistance, pose.distance))
+      const s = Math.sin(polar)
+      begin({
+        x: look.x + distance * s * Math.sin(azimuth),
+        y: look.y + distance * Math.cos(polar),
+        z: look.z + distance * s * Math.cos(azimuth)
+      }, look, FIT_MS)
     }
     return () => { api.current = null }
   }, [api, camera, controls, shift, stations])
@@ -552,6 +562,62 @@ function StatsProbe({ target }: { target: RefObject<HTMLDivElement | null> }): n
 }
 
 /**
+ * M706. THE IDLE GOVERNOR. A still room (no event, no touch, no lens morph,
+ * no glide for IDLE_AFTER_MS) switches the loop to `demand` and asks for
+ * IDLE_FPS frames a second; a hidden window asks for none; anything that
+ * changes runs it full again at once. Header (4b)'s `frameloop="always"`
+ * stays the Canvas's prop and the state the room opens in. The quality
+ * governor skips idle frames (`isIdle`), or the slow-on-purpose frames would
+ * read as a slow GPU and step the tier down for the rest of the session.
+ */
+function IdleGovernor(): null {
+  const setFrameloop = useThree((s) => s.setFrameloop)
+  const invalidate = useThree((s) => s.invalidate)
+  const dom = useThree((s) => s.gl.domElement)
+  useEffect(() => {
+    let mode: 'full' | 'idle' | 'paused' = 'full'
+    let lastFrame = 0
+    let touching = false
+    noteChange()
+    const touch = (): void => noteChange()
+    const down = (): void => { touching = true; noteChange() }
+    const up = (): void => { touching = false; noteChange() }
+    const offs = [subscribeAgentWorld(touch), subscribeWorldContext(touch), subscribeLens(touch)]
+    dom.addEventListener('pointermove', touch)
+    dom.addEventListener('wheel', touch, { passive: true })
+    // A press anywhere (the chrome's buttons glide the camera too), not only on the canvas.
+    window.addEventListener('pointerdown', down)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('keydown', touch)
+    document.addEventListener('visibilitychange', touch)
+    const timer = window.setInterval(() => {
+      const now = performance.now()
+      const sw = lensSwitch()
+      const next = idleMode({ hidden: document.hidden, lastChangeAt: lastChangeAt(), interacting: touching, animating: now - sw.at < MORPH_MS + 400 || replayAt() !== null, now })
+      if (next !== mode) {
+        mode = next
+        setIdle(next !== 'full')
+        setFrameloop(next === 'full' ? 'always' : 'demand')
+      }
+      if (mode === 'idle' && idleFrameDue(lastFrame, now)) { lastFrame = now; invalidate() }
+    }, Math.floor(1000 / IDLE_FPS / 2))
+    return () => {
+      window.clearInterval(timer)
+      for (const off of offs) off()
+      dom.removeEventListener('pointermove', touch)
+      dom.removeEventListener('wheel', touch)
+      window.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('keydown', touch)
+      document.removeEventListener('visibilitychange', touch)
+      setIdle(false)
+      setFrameloop('always')
+    }
+  }, [dom, invalidate, setFrameloop])
+  return null
+}
+
+/**
  * The room's quality tier and pixel ratio (M430, `world-quality.ts`). Reads the
  * same once-per-half-second window `StatsProbe` writes to the readout, but
  * through its own frame hook so neither depends on the other being mounted.
@@ -598,6 +664,8 @@ function QualityGovernor({ onDpr, bloom }: { onDpr: (dpr: number) => void; bloom
   useFrame((state) => {
     const a = acc.current
     const now = state.clock.elapsedTime
+    // M706: an idle room is drawn at IDLE_FPS on purpose — never a frame rate to step the tier on.
+    if (isIdle()) { a.frames = 0; a.since = now; governor.current!.gap(); return }
     if (a.since === 0) a.since = now
     a.frames++
     const span = now - a.since
@@ -830,6 +898,9 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
   // M430: the room's tier, and the bloom as RENDERED — the person's choice AND the tier's, never the person's bit alone.
   const quality = useWorldQuality()
   const tierPlan = qualityPlan(quality)
+  // M706: the lens. The Studio is the room as it was; every other lens hides it and draws the token set.
+  const lens = useLens()
+  const lensLabels = useRef<HTMLDivElement>(null)
   const bloom = useBloomRendered()
   // The ratio the governor reports; it rides the Canvas's prop (header, (4c)).
   // The first frame is drawn at what the governor will ask for — the session's ratio and, while the
@@ -970,7 +1041,7 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
   }, [])
 
   return (
-    <div className="world-view" data-world-view data-quality={quality} data-world-focus={focused !== null ? '' : undefined}>
+    <div className="world-view" data-world-view data-quality={quality} data-lens={lens} data-world-focus={focused !== null ? '' : undefined}>
       <Canvas
         shadows="percentage"
         dpr={dpr}
@@ -981,7 +1052,7 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
       >
         <color attach="background" args={[ground]} />
         <Lights extent={half + 3} shadowMap={tierPlan.shadowMap} />
-        <group position={shift ?? [0, 0, 0]}>
+        <group position={shift ?? [0, 0, 0]} visible={lens === 'studio'}>
           <PlanGround panels={placement.panels} regions={placement.regions} />
           <group ref={terraces}>
             <WorldOffice stations={stations} leftAt={leftAt} arcRadius={anchor?.arc ?? plan.arcRadius} reduced={reduced} waiting={waiting.length} anchor={anchor} consoles={consoles} />
@@ -991,7 +1062,10 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
             <WorldRobot key={station.agentId} agentId={station.agentId} station={station} cards={cards} transition={transition} delay={delays.get(station.agentId) ?? 0} compact={leftAt.has(station.agentId) || (full !== null && !full.has(station.agentId))} reduced={reduced} leftAt={leftAt.get(station.agentId) ?? null} />
           ))}
           <FlightDots />
+          <WorldMoments stations={live} reduced={reduced} particles={quality !== 'flat'} visible={lens === 'studio'} />
         </group>
+        <WorldLenses stations={live} shift={shift} reduced={reduced} api={camera} labels={lensLabels} />
+        <WorldSets stations={live} ground={ground} reduced={reduced} arcRadius={anchor?.arc ?? plan.arcRadius} studio={lens === 'studio'} shift={shift} />
         <Controls controls={controls} limit={limit} maxDistance={Math.max(80, half * 6)} />
         <TransitionRig transition={transition} start={start} controls={controls} api={camera} arcRadius={plan.arcRadius} reduced={reduced} stations={stationsRef} terraces={terraces} shift={shift} />
         {bloom && <WorldBloom />}
@@ -1000,8 +1074,14 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
         <CardBudget stations={live} max={tierPlan.cards} onChange={setFull} />
         <TagDeclutter />
         <ContextWatch onLost={onLost} />
+        <IdleGovernor />
       </Canvas>
       <div className="world-view__cards" ref={cards} />
+      <div className="world-lenses__labels" ref={lensLabels} aria-hidden="true" />
+      <div className="world-topbar">
+        <WorldLensBar />
+        <WorldDirectorBar camera={camera} />
+      </div>
       <WorldChrome camera={camera} />
       <WorldQueueStrip />
       {/* rd:W1 mount. WorldLens is on the canvas. The rig reads motionOf, popDelaysFromTarget, setWorldCameraTarget and paintPlanFloor. */}

@@ -66,6 +66,8 @@ Every canvas shortcut uses `⌘`. An agent's terminal uses every plain key (`Tab
 | `F` | Follow picked |
 | `]` | Next agent in the World |
 | `[` | Previous agent in the World |
+| `L` | Next World lens |
+| `⇧L` | Previous World lens |
 | `⌘\` | Navigator |
 | `⇧⌘\` | Inspector |
 | `⌘B` | Files pane |
