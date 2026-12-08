@@ -1,5 +1,5 @@
 /**
- * M706. When the room may draw less (P0 of the vision, docs/build-log/m706-world-lenses.md).
+ * M706. When the room may draw less (P0 of the vision, docs/build-log/m706-m713-world-lenses.md).
  *
  * The room ran `frameloop="always"` (WorldView header, (4b)) because the
  * robots' idle motion is the point. That is right while something is

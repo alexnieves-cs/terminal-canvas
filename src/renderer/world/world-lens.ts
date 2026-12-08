@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * M706. THE LENSES — one world seen five ways (docs/build-log/m706-world-lenses.md).
+ * M706. THE LENSES — one world seen five ways (docs/build-log/m706-m713-world-lenses.md).
  *
  * Every agent, file and finished thing keeps its identity in every lens; only
  * where it stands, how big it is and what lights it up changes. Switching lens

@@ -16,7 +16,7 @@ import type { Activity } from './world-activity'
 import type { Tone } from '@renderer/panels/panel-state'
 
 /**
- * M706–M710. The four lenses past the Studio (docs/build-log/m706-world-lenses.md).
+ * M706–M710. The four lenses past the Studio (docs/build-log/m706-m713-world-lenses.md).
  *
  * ONE token set — agents, the files they touched this hour, the things they
  * finished — drawn as three instanced meshes whose every vertex is placed by

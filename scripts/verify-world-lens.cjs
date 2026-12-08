@@ -5,7 +5,7 @@
 
    Plain node. Everything here is a pure module bundled with esbuild, and the
    scene files are read as text: what this cannot see is a frame — the look of
-   each lens is judged by the screenshots in docs/build-log/m706-world-lenses.md
+   each lens is judged by the screenshots in docs/build-log/m706-m713-world-lenses.md
    and by the hand-run verify:visual. */
 'use strict'
 const { buildSync } = require('esbuild')
