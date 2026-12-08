@@ -30,6 +30,19 @@
      samples — because either alone is fooled: a slope by one late spike, a
      difference by a slow sawtooth of GC.
 
+   A THIRD TEST FOR RESIDENT MEMORY (`reclaimable`). `ps` reports resident
+   size, and macOS takes pages OUT of it without the app freeing anything:
+   the compressor and the purge move them aside under the runner's memory
+   pressure, and they come back the moment they are touched. The 2026-12-06
+   weekly run is the case: the tree fell from 1,204 to 871 MB at minute 38,
+   came back to 1,085 at minute 128 and was flat from there to the end, BELOW
+   where it stood at minute 21. Starting the judged window inside that dip
+   made a flat app read as 58 MB/hour. So a resident series must ALSO end
+   above the highest sample of its own warm-up to have grown: a leak keeps
+   climbing past where the app settled, a reclaim only returns to it. The
+   renderer heap and DOM count are read from inside the page and are not
+   subject to this, so they keep the two tests.
+
    The warm-up is long on purpose. Every terminal's scrollback fills to its
    cap, xterm's buffers fill to theirs, V8 settles its heap: all of that is
    growth, none of it is a leak, and a soak that starts measuring at minute
@@ -63,8 +76,8 @@ const warmupMinutes = () => (MINUTES < GROWTH_MIN_MINUTES ? Math.min(2, MINUTES 
 /* The growth limits. `perHour` is the slope; `total` is the quarter-median
    difference over the whole post-warm-up window. BOTH must be exceeded. */
 const LIMITS = {
-  treeRssMb: { perHour: 40, total: 150, label: 'memory, whole process tree (MB)' },
-  mainRssMb: { perHour: 15, total: 60, label: 'memory, main process (MB)' },
+  treeRssMb: { perHour: 40, total: 150, label: 'memory, whole process tree (MB)', reclaimable: true },
+  mainRssMb: { perHour: 15, total: 60, label: 'memory, main process (MB)', reclaimable: true },
   openFiles: { perHour: 5, total: 20, label: 'open file descriptors, main' },
   processes: { perHour: 1, total: 3, label: 'processes in the tree' },
   heapMb: { perHour: 20, total: 80, label: 'renderer JS heap (MB)' },
@@ -114,6 +127,12 @@ const quarterDelta = (rows, key) => {
   const v = rows.map((r) => r[key]).filter((x) => typeof x === 'number' && Number.isFinite(x))
   const q = Math.max(1, Math.floor(v.length / 4))
   return median(v.slice(v.length - q)) - median(v.slice(0, q))
+}
+
+/* The last quarter's median: where a series ended, steadier than its last sample. */
+const endLevel = (rows, key) => {
+  const v = rows.map((r) => r[key]).filter((x) => typeof x === 'number' && Number.isFinite(x))
+  return median(v.slice(v.length - Math.max(1, Math.floor(v.length / 4))))
 }
 
 /* One chart per series, hand-drawn SVG: nothing to install on the runner, and
@@ -233,13 +252,22 @@ function chart(rows, warmup) {
 
     // ---- growth ---------------------------------------------------------
     const post = rows.filter((r) => r.minute >= warmup)
+    const pre = rows.filter((r) => r.minute < warmup)
     const table = []
     for (const [key, lim] of Object.entries(LIMITS)) {
       const slope = slopePerHour(post, key)
       const delta = quarterDelta(post, key)
-      const grew = Number.isFinite(slope) && Number.isFinite(delta) && slope > lim.perHour && delta > lim.total
-      table.push({ key, label: lim.label, first: post[0]?.[key], last: post[post.length - 1]?.[key], slope, delta, lim, grew })
-      if (judged && grew) fail(`${lim.label} grew: ${slope.toFixed(1)}/hour (limit ${lim.perHour}) and ${delta.toFixed(1)} across the run (limit ${lim.total})`)
+      // The reclaim test (see the header): where the series ended against the
+      // highest it reached while settling. NaN (no warm-up samples) passes it,
+      // so a run without a warm-up is judged on the two tests as before.
+      const settled = Math.max(...pre.map((r) => r[key]).filter((x) => typeof x === 'number' && Number.isFinite(x)))
+      const ended = endLevel(post, key)
+      const pastSettled = !lim.reclaimable || !Number.isFinite(settled) || !Number.isFinite(ended) || ended > settled
+      const grew = Number.isFinite(slope) && Number.isFinite(delta) && slope > lim.perHour && delta > lim.total && pastSettled
+      const returned = !pastSettled && slope > lim.perHour && delta > lim.total
+      table.push({ key, label: lim.label, first: post[0]?.[key], last: post[post.length - 1]?.[key], slope, delta, lim, grew, returned })
+      if (judged && grew) fail(`${lim.label} grew: ${slope.toFixed(1)}/hour (limit ${lim.perHour}) and ${delta.toFixed(1)} across the run (limit ${lim.total}), ending at ${ended} against a warm-up high of ${settled}`)
+      if (returned) log(`${lim.label}: slope and difference are over their limits, but it ended at ${ended}, under its warm-up high of ${settled} — the OS took pages back and they returned, not a leak`)
     }
     if (judged && post.length < 10) fail(`only ${post.length} samples after the warm-up — not enough to judge growth`)
 
@@ -256,7 +284,7 @@ function chart(rows, warmup) {
       '',
       '| Series | After warm-up | At the end | Per hour | Limit | Across the run | Limit | |',
       '|---|---:|---:|---:|---:|---:|---:|---|',
-      ...table.map((t) => `| ${t.label} | ${fmt(t.first)} | ${fmt(t.last)} | ${fmt(t.slope)} | ${t.lim.perHour} | ${fmt(t.delta)} | ${t.lim.total} | ${t.grew ? (judged ? 'GREW' : 'grew (not judged)') : 'flat'} |`),
+      ...table.map((t) => `| ${t.label} | ${fmt(t.first)} | ${fmt(t.last)} | ${fmt(t.slope)} | ${t.lim.perHour} | ${fmt(t.delta)} | ${t.lim.total} | ${t.grew ? (judged ? 'GREW' : 'grew (not judged)') : t.returned ? 'returned to its warm-up level' : 'flat'} |`),
       '',
       `Sessions alive at every sample: ${rows.every((r) => r.sessions === PANELS) ? 'yes' : 'NO'}. Peak scrollback on disk: ${fmt(Math.max(0, ...rows.map((r) => r.scrollbackMb)))} MB. Mean CPU: ${fmt(rows.reduce((a, r) => a + r.cpuPct, 0) / Math.max(1, rows.length))}% of one core.`,
       '',
