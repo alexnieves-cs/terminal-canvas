@@ -96,6 +96,12 @@ on disk passes its per-panel cap, when a clean quit leaves a session behind,
 or, on a run of 90 minutes or more, when a series **grew** after the warm-up:
 both its slope per hour and its first-to-last-quarter difference over the
 limits in `LIMITS`. A shorter run is a smoke and reports growth without judging it.
+The two memory series (`reclaimable` in `LIMITS`) must also END above the highest
+sample of their own warm-up: `ps` reports resident size, and macOS compresses or
+purges pages under the runner's memory pressure and hands them back later, so a
+flat app can dip and return. The 2026-12-06 run did exactly that (1,204 → 871 →
+1,085 MB, flat after) and read as 58 MB/hour until this rule. The summary marks
+such a series "returned to its warm-up level".
 
 Each run uploads `samples.csv`, `summary.md` and `chart.svg` and writes the
 summary to the job page.
