@@ -56,7 +56,7 @@ export function installDemoChrome(doc: Document = document): { notice(door: stri
   strip.className = 'tc-demo-strip'
   strip.setAttribute('role', 'note')
   strip.innerHTML =
-    '<span class="tc-demo-strip__what"><b>Live demo.</b> Scripted agents on a sample canvas; terminals are recordings.</span>' +
+    '<span class="tc-demo-strip__what"><b>Live demo.</b> Scripted agents on a sample canvas; terminals play scripted output.</span>' +
     `<a class="tc-demo-strip__get" href="${RELEASES_URL}" target="_blank" rel="noopener">Get the Mac app</a>` +
     `<a class="tc-demo-strip__src" href="${FEEDBACK_URL}" target="_blank" rel="noopener">Feedback</a>` +
     `<a class="tc-demo-strip__src" href="${REPO_URL}" target="_blank" rel="noopener">Source</a>`

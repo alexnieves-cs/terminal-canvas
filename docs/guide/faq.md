@@ -19,7 +19,9 @@ Check a picture before you share it.
 ## Does it send my code anywhere?
 
 No. The app needs no account and has no server of its own. Your agent CLI talks to its own provider, as it does in
-any terminal. Crash reports are off unless you add your own Sentry address in Settings.
+any terminal. Crash reports are off unless you add your own Sentry address in Settings. The update check
+asks GitHub's releases list once per launch only if you turn on *Check for updates at launch* in Settings;
+otherwise **Check for updates…** in the palette asks when you choose it.
 
 ## What does it cost?
 
@@ -53,7 +55,7 @@ restart the app.
 
 ## A shortcut types into the terminal instead
 
-Every canvas shortcut uses `⌘`, because an agent's terminal uses every plain key. If `⌘K` clears
+Every shortcut that could reach a terminal uses `⌘`, because an agent's terminal uses every plain key. If `⌘K` clears
 the terminal, the panel has focus lock on. `⌘⇧L` turns it off. See [Keyboard](keyboard.md).
 
 ## Can a screen reader use it?
