@@ -3238,6 +3238,15 @@ toggle. With no project address the plan is off BY NAME (`no-project-dsn`) and t
 description says nothing is sent. `verify:file telemetry.6` fails when the constant and that
 sentence disagree.
 
+**The usage log writes nothing while it is off, and never content while it is on (`main/event-log.ts`, `shared/event-log.ts`).**
+M701. `telemetry.localEventLog` is off by default, never `planWritable`, and read at every record:
+off creates no folder and drops the unflushed batch. A record carries only the fields in
+`shared/event-log.ts`'s union; panel and request ids are salted hashes and a tool is its built-in
+name or a class, because an MCP tool's name says which services a person uses. A repeat state is
+not a record (the PTY manager re-sends every state for the dock badge), a day's file stops at its
+cap, and files past 30 days go by name. Nothing in the log, its wiring, the report or the collector
+touches the network. `verify:event-log` writer.1, writer.2, writer.5, writer.6, writer.7, setting.1, wiring.2.
+
 **What was running when the window went away is RECORDED before the teardown, sealed by the quit, and read-and-deleted at the next boot (`main/last-exit.ts`, `shared/persistence.ts`, `shell/ReopenNotice.tsx`, `session:last-exit`).**
 Brief #20. On reopening, a reattached session, a kept session that died, and a process the quit
 stopped by design wear the same dormant card, and only the second is a problem — but the renderer
@@ -5799,3 +5808,12 @@ entry script's lock leaves only the proxy reachable; that a VM reaches the Mac a
 `container run` client and then `container stop` by name leaves no VM; that a uid-501 `agent` writes
 files the Mac user owns through the bind mount; that claude in the image honours `HTTPS_PROXY` with
 Basic credentials; and that `CLAUDE_CODE_OAUTH_TOKEN` signs it in with no Keychain.
+
+**The terminal face is awaited before the first render (M700, Strip bay).** `main.tsx` awaits
+`document.fonts.load` for Geist Mono, regular and bold, before `createRoot`, capped at 1.5s;
+`create-terminal.ts` names `"Geist Mono"` first and `tokens.css` sets `--font-mono` to the same
+list. xterm measures its cell grid once, at `open()`, so a face that swapped in afterwards would
+leave every open terminal on a stale cell width with no error, which is why M303 left
+`--font-mono` alone. The cap is what keeps a missing or slow font file from holding the window
+blank: the system mono stack stands instead. Geist Mono is `font-display: block` for the same
+reason; Instrument Sans, the chrome face, is `swap`.

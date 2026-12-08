@@ -2,9 +2,9 @@ import type { CanvasState } from '@shared/layout-schema'
 import { parseLayout } from '@shared/layout-schema/workspaces'
 
 /**
- * Lane N (M565). The demo's canvas: the rd-steward cast (the mockups' five
- * tasks), turned into a layout the way `scripts/fixtures/rd-steward/load.cjs`
- * does for `TC_FIXTURE=rd-steward npm run dev`.
+ * Lane N (M565). The demo's canvas: the rd-sample cast (the mockups' five
+ * tasks), turned into a layout the way `scripts/fixtures/rd-sample/load.cjs`
+ * does for `TC_FIXTURE=rd-sample npm run dev`.
  *
  * A port, not an import: load.cjs reads the cast with `node:fs`, which a
  * browser bundle cannot. `verify:demo demo.layout.1` holds the two equal on
@@ -40,8 +40,8 @@ export interface Cast {
 
 const AGENT_OF: Record<string, string> = { claude: 'claude-code', codex: 'codex', copilot: 'copilot' }
 
-/** load.cjs's `stewardLayout`, line for line. `cwd` joins with '/', as node:path does on a Mac. */
-export function stewardLayout(workspace: Cast, cwd: string): Record<string, unknown> {
+/** load.cjs's `sampleLayout`, line for line. `cwd` joins with '/', as node:path does on a Mac. */
+export function sampleLayout(workspace: Cast, cwd: string): Record<string, unknown> {
   const now = 1_700_000_000_000
   let z = 1
   const panels: Record<string, unknown>[] = []
@@ -84,7 +84,7 @@ export function stewardLayout(workspace: Cast, cwd: string): Record<string, unkn
     activeWorkspaceId: 'w1',
     workspaces: [{
       id: 'w1',
-      name: typeof workspace.workspace === 'string' && workspace.workspace !== '' ? workspace.workspace : 'Steward',
+      name: typeof workspace.workspace === 'string' && workspace.workspace !== '' ? workspace.workspace : 'Fernhill',
       camera: { x: 0, y: 0, scale: 1 },
       selectedId: panels[0] ? panels[0].id : null,
       focusedId: null,
@@ -100,7 +100,7 @@ export function stewardLayout(workspace: Cast, cwd: string): Record<string, unkn
 
 /** What `layout.load` answers: the active workspace, as main's `initial()` hands it over. */
 export function demoCanvas(cast: Cast, cwd: string): { canvas: CanvasState; name: string } {
-  const { snapshot } = parseLayout(JSON.stringify(stewardLayout(cast, cwd)))
+  const { snapshot } = parseLayout(JSON.stringify(sampleLayout(cast, cwd)))
   const active = snapshot.workspaces.find((w) => w.id === snapshot.activeWorkspaceId) ?? snapshot.workspaces[0]
   const { id: _id, name, share: _share, ...canvas } = active
   return { canvas: canvas as CanvasState, name }

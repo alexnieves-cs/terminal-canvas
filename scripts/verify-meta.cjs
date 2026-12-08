@@ -775,10 +775,13 @@ console.log('\n' + '='.repeat(60))
 // rest); raise the number only on purpose.
 //
 // readme.2. Every picture and local link the README names exists. Its stills
-// are the visual check's own goldens, read straight from verify/visual/goldens
-// so the README can only show what the app really paints; the price is that
-// renaming or deleting a scene would leave a broken image on the repository's
-// front page, which GitHub renders as a small grey icon and no error.
+// are captures of the real interface kept in docs/assets/screens, and each one
+// has a row in docs/assets/CAPTURE.md saying how to re-take it, so the README
+// shows only what the app really paints and nobody has to guess how a picture
+// was made. (It used to read the visual check's goldens, which
+// are painted on a Mac and carry an older sample project.) A renamed or deleted
+// picture would leave a broken image on the repository's front page, which
+// GitHub renders as a small grey icon and no error.
 {
   const README_MAX_LINES = 220
   const lines = README.split('\n').length
@@ -789,10 +792,12 @@ console.log('\n' + '='.repeat(60))
     ...[...README.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1])
   ].filter((ref) => !/^(https?:|mailto:|#)/.test(ref)).map((ref) => ref.split('#')[0])
   const gone = [...new Set(local)].filter((ref) => !existsSync(join(ROOT, ref)))
-  const stills = local.filter((ref) => ref.startsWith('verify/visual/goldens/')).length
-  ok('readme.2 every picture and local link in the README exists, and its stills are visual goldens',
-    gone.length === 0 && stills >= 4 && !/mockup/i.test(README),
-    JSON.stringify({ links: local.length, stills, gone }))
+  const CAPTURE = readFileSync(join(ROOT, 'docs/assets/CAPTURE.md'), 'utf8')
+  const shots = [...new Set(local.filter((ref) => ref.startsWith('docs/assets/screens/')))]
+  const undocumented = shots.filter((ref) => !CAPTURE.includes(`\`${ref.slice('docs/assets/screens/'.length)}\``))
+  ok('readme.2 every picture and local link in the README exists, and its stills are captures in docs/assets/screens that CAPTURE.md says how to re-take',
+    gone.length === 0 && shots.length >= 4 && undocumented.length === 0 && !/mockup/i.test(README),
+    JSON.stringify({ links: local.length, stills: shots.length, undocumented, gone }))
 }
 
 // M632 — guide.keys.1. The user guide's shortcut tables are GENERATED from

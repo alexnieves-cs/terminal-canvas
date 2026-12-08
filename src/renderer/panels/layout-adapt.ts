@@ -4,7 +4,7 @@ import type { WatchTrigger } from '@shared/watch-trigger'
 import type { PersistedPanel } from '@shared/layout-schema'
 import type { ChatSource } from '@shared/chat-panel'
 import type { ShapeRecord } from '@shared/flowchart'
-import { isShapePanel, isNotePanel, isImagePanel, isSkillPanel, isWorkflowPanel, isWorkPanel, isMemoryPanel, isFilePanel, isGithubPanel,
+import { isShapePanel, isNotePanel, isImagePanel, isSkillPanel, isWorkflowPanel, isKitPanel, isAgentsPanel, isWorkPanel, isMemoryPanel, isFilePanel, isGithubPanel,
   isToolboxPanel, isChatPanel, isWatcherPanel, isReviewPanel, isBrowserPanel, type Panel } from './panels'
 
 /**
@@ -68,7 +68,9 @@ export function toPanels(persisted: PersistedPanel[]): Panel[] {
         ? {}
         : { links: p.links.map((l) => ({ ...l, ...(l.automation === undefined ? {} : { automation: { ...l.automation } }) })) }),
       // M389. Connectors, element-wise for the same shared-array reason.
-      ...(p.connectors === undefined ? {} : { connectors: p.connectors.map((c) => ({ ...c })) })
+      ...(p.connectors === undefined ? {} : { connectors: p.connectors.map((c) => ({ ...c })) }),
+      // M703. Incoming wires, element-wise for the same reason.
+      ...(p.wires === undefined ? {} : { wires: p.wires.map((w) => ({ ...w, from: { ...w.from } })) })
     }
     // The disk rule stated once, in the one place it converts: only 'review'
     // is tested positively, so an absent kind — every pre-M9b file — becomes
@@ -128,6 +130,10 @@ export function toPanels(persisted: PersistedPanel[]): Panel[] {
     if (p.kind === 'skill') return { ...base, kind: 'skill' as const, skill: { scope: p.skill.scope, name: p.skill.name } }
     // M133. The template id alone, field by field like every sibling.
     if (p.kind === 'workflow') return { ...base, kind: 'workflow' as const, workflow: { templateId: p.workflow.templateId } }
+    // M702. The kit's name alone.
+    if (p.kind === 'kit') return { ...base, kind: 'kit' as const, kitName: p.kitName }
+    // M703. The agents source: the kind alone.
+    if (p.kind === 'agents') return { ...base, kind: 'agents' as const }
     return {
       ...base,
       kind: 'terminal' as const,
@@ -177,7 +183,8 @@ export function fromPanels(panels: Panel[]): PersistedPanel[] {
       ...(panel.links === undefined
         ? {}
         : { links: panel.links.map((l) => ({ ...l, ...(l.automation === undefined ? {} : { automation: { ...l.automation } }) })) }),
-      ...(panel.connectors === undefined ? {} : { connectors: panel.connectors.map((c) => ({ ...c })) })
+      ...(panel.connectors === undefined ? {} : { connectors: panel.connectors.map((c) => ({ ...c })) }),
+      ...(panel.wires === undefined ? {} : { wires: panel.wires.map((w) => ({ ...w, from: { ...w.from } })) })
     }
     // No cwd and no args keys AT ALL on this branch — not `cwd: undefined`.
     // A review record carrying an explicit undefined cwd fails its own parse
@@ -231,6 +238,9 @@ export function fromPanels(panels: Panel[]): PersistedPanel[] {
     if (isSkillPanel(panel)) return { ...base, kind: 'skill' as const, skill: { scope: panel.skill.scope, name: panel.skill.name } }
     // M133. The template id alone, field by field like every sibling.
     if (isWorkflowPanel(panel)) return { ...base, kind: 'workflow' as const, workflow: { templateId: panel.workflow.templateId } }
+    // M702. The kit's name alone: no cwd, no args, no frame state.
+    if (isKitPanel(panel)) return { ...base, kind: 'kit' as const, kitName: panel.kitName }
+    if (isAgentsPanel(panel)) return { ...base, kind: 'agents' as const }
     return {
       ...base,
       kind: 'terminal' as const,

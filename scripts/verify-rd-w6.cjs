@@ -91,7 +91,7 @@ const w6css = css.slice(css.indexOf(open), css.indexOf(close))
 {
   const panel = { id: 'codex', x: 100, y: 200, w: 100, h: 80 }
   const other = { id: 'claude', x: 0, y: 0, w: 80, h: 80 }
-  const region = { id: 'ledger', x: 0, y: 0, w: 400, h: 400 }
+  const region = { id: 'recipe', x: 0, y: 0, w: 400, h: 400 }
   const door = M.worldDoor('codex', 'panel', [other, panel], [region])
   const floor = M.panelFloor(panel)
   const same = door.floor !== null && door.floor.x === floor.x && door.floor.z === floor.z
@@ -106,7 +106,7 @@ const w6css = css.slice(css.indexOf(open), css.indexOf(close))
   const panel = { id: 'codex', x: 200, y: 200, w: 40, h: 40 }
   const other = { id: 'claude', x: 10, y: 10, w: 40, h: 40 }
   const outside = { id: 'other', x: 900, y: 900, w: 40, h: 40 }
-  const region = { id: 'ledger', x: 0, y: 0, w: 400, h: 400 }
+  const region = { id: 'recipe', x: 0, y: 0, w: 400, h: 400 }
   const door = M.worldDoor('codex', 'task', [other, outside, panel], [region])
   const floor = M.panelFloor(region)
   ok('rd-w6.door.2 View in World on a task lands on the terrace centre and picks the asked agent ahead of the other members',

@@ -7,7 +7,7 @@
 const settle = (k, ms) => k.js(`new Promise((resolve) => setTimeout(resolve, ${ms}))`)
 
 module.exports = [
-  { name: 'first-guide', reference: ['docs/redesign/mockups/04-main-workspace.png'], intent: 'M644. The guided first canvas on its first step, over the steward workspace: a small card in the corner, never a modal, with three dots, "1 of 3", Skip tour, the move to make and a Next button; the canvas under it stays live.', size: [1440, 900],
+  { name: 'first-guide', reference: ['docs/redesign/mockups/04-main-workspace.png'], intent: 'M644. The guided first canvas on its first step, over the sample workspace: a small card in the corner, never a modal, with three dots, "1 of 3", Skip tour, the move to make and a Next button; the canvas under it stays live.', size: [1440, 900],
     run: async (k) => {
       // The store reads its key once at load, so the key goes in before the reload.
       await k.js(`window.localStorage.setItem('tc.guide', 'on:0')`)

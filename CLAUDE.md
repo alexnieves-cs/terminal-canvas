@@ -143,14 +143,15 @@ shelf:save plugin:details skill:write skill:create skill:rename skill:delete ski
 browser:read preview:discover preview:capture asset:put asset:choose node:fetch portable:export
 portable:import pack:read pack:add pack:export preset:mark-reviewed github:publish pack:sample
 board:lane board:lane-status board:open-pr board:comment-pr board:repositories update:check
-image:read starter:prepare docx:import flowchart:read world:status world:retry pty:data
-pty:exit edit:copy edit:paste edit:undo edit:redo canvas:counts canvas:model canvas:reset
-preset:spawn preset:default preset:capture agent:state attention:jump settings:changed
-spawn:open-sheet agent:event presence:remote team:observed team:asks-changed team:flow-changed
-canvas:shared auth:changed text:remote world:events world:connection vm:lanes-changed
-watcher:state vault:changed session:live session:host session:recover subagent:state
-file:changed usage:panel routine:fire canvas:tidy canvas:feedback canvas:flip board:add
-canvas:plan pool:mint pool:event boot:progress cloud:changed
+image:read starter:prepare docx:import flowchart:read world:status world:retry kits:list
+kits:set pty:data pty:exit edit:copy edit:paste edit:undo edit:redo canvas:counts canvas:model
+canvas:reset preset:spawn preset:default preset:capture agent:state attention:jump
+settings:changed spawn:open-sheet agent:event presence:remote team:observed team:asks-changed
+team:flow-changed canvas:shared auth:changed text:remote world:events world:connection
+vm:lanes-changed watcher:state vault:changed session:live session:host session:recover
+subagent:state file:changed usage:panel routine:fire canvas:tidy canvas:feedback canvas:flip
+board:add canvas:plan pool:mint pool:event boot:progress cloud:changed kits:changed kit:add
+kit:verb kit:review wire:ask
 ```
 <!-- /ipc:channels -->
 
@@ -199,7 +200,11 @@ any of these when the change calls for it — just do so knowingly rather than b
   hit this invoking `electron-vite` directly. **`Error: Electron uninstall`** — run
   `node node_modules/electron/install.js`.
 - The renderer's CSP is `default-src 'self'`: no CDN scripts, no remote assets, and an
-  iframe is refused — a browser pane is a `<webview>` guest for that reason.
+  iframe is refused — a browser pane is a `<webview>` guest for that reason. The one exception
+  (M702) is `frame-src tc-kit:`: a kit panel's frame, always `sandbox="allow-scripts"` (an opaque
+  origin, so it can't reach the app, its storage or the bridge), its files served by main only
+  for a kit the person turned on (`src/main/kit-protocol.ts`), and kept from navigating anywhere
+  else by the window's frame guard. A kit draws inside a panel; a web page still needs a webview.
 - A trackpad pinch arrives as a wheel event with **`ctrlKey: true`** and no key held — the only
   signal separating pinch from scroll. `deltaMode` is not always pixels: trackpads report `0`,
   mouse wheels report lines (`1`) and need roughly a 16x multiplier.

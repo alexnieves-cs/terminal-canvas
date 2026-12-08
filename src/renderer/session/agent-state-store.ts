@@ -33,18 +33,57 @@ function notify(panelId: PanelId): void {
  */
 const owners = new Map<PanelId, string>()
 
+/**
+ * M704. What a terminal agent asked (its OSC 9/99/777 notification text) and
+ * when the panel entered its state, both as main sent them. Cached beside
+ * the state, never decided here: an ask exists only while main says
+ * wants-you, and `since` falls back to when THIS renderer first saw the
+ * state (a sender that does not stamp it, such as a chat's approval).
+ */
+const asks = new Map<PanelId, string>()
+const sinces = new Map<PanelId, number>()
+
+/** M704. Fan-out of an ask that changed while the state did not (a second question). */
+type AskListener = (panelId: PanelId) => void
+const askListeners = new Set<AskListener>()
+
+export function onAgentAsk(listener: AskListener): () => void {
+  askListeners.add(listener)
+  return () => askListeners.delete(listener)
+}
+
 /** Called by the one IPC subscription in Canvas.tsx. */
-export function applyAgentState(panelId: PanelId, state: AgentState, owner?: string): void {
+export function applyAgentState(panelId: PanelId, state: AgentState, owner?: string, extra?: { ask?: string; since?: number }): void {
   if (owner !== undefined && owners.get(panelId) !== owner) {
     owners.set(panelId, owner)
     notify(panelId)
   }
   const prev = states.get(panelId)
-  if (prev === state) return
+  const since = extra?.since
+  if (typeof since === 'number' && Number.isFinite(since)) sinces.set(panelId, since)
+  else if (prev !== state || !sinces.has(panelId)) sinces.set(panelId, Date.now())
+  const ask = state === 'wants-you' && typeof extra?.ask === 'string' && extra.ask !== '' ? extra.ask : undefined
+  const askChanged = asks.get(panelId) !== ask
+  if (ask === undefined) asks.delete(panelId)
+  else asks.set(panelId, ask)
+  if (prev === state) {
+    if (askChanged) for (const listener of askListeners) listener(panelId)
+    return
+  }
   states.set(panelId, state)
   notify(panelId)
   syncAttention(panelId, state)
   for (const listener of transitionListeners) listener(panelId, state, prev)
+}
+
+/** M704. The agent's own words for what it wants, while it wants you. */
+export function getAgentAsk(panelId: PanelId): string | undefined {
+  return asks.get(panelId)
+}
+
+/** M704. When the panel entered its current state (epoch ms), or undefined before any state. */
+export function getAgentSince(panelId: PanelId): number | undefined {
+  return states.has(panelId) ? sinces.get(panelId) : undefined
 }
 
 /**
@@ -70,6 +109,8 @@ export function onAgentTransition(listener: TransitionListener): () => void {
  */
 export function clearAgentState(panelId: PanelId): void {
   owners.delete(panelId)
+  asks.delete(panelId)
+  sinces.delete(panelId)
   if (!states.has(panelId)) return
   states.delete(panelId)
   notify(panelId)

@@ -26,6 +26,7 @@ import { createAccountWiring } from './bootstrap/account-handlers'
 import { createCanvasSyncWiring, createPresenceWiring, createShareDoors, createTeamReporterWiring, createTeamAskWiring, createTeamAskDoors, createTeamFlowDoors } from './bootstrap/presence-wiring'
 import { startWorldSimWiring } from './bootstrap/world-sim-wiring'
 import { createWorldFeedWiring } from './bootstrap/world-feed-wiring'
+import { createEventLogWiring } from './bootstrap/event-log-wiring'
 import type { WorldSim } from './world-sim'
 import { createShareControl } from './share-control'
 import { confirm } from './bootstrap/dialogs'
@@ -39,6 +40,8 @@ import { createCrashLog, installCrashGuard } from './crash-guard'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
+import { createPanelKits } from './panel-kits'
+import { installKitProtocol, registerKitScheme } from './kit-protocol'
 import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
@@ -71,6 +74,16 @@ import {
 
 const state = createMainState()
 const tokens = createPanelTokens()
+
+// M702. tc-kit:// must be privileged before ready (Electron's rule), so it is
+// registered here, at module scope; its handler is installed in whenReady,
+// before the window loads. The kits read app and userData paths at use.
+registerKitScheme()
+const panelKits = createPanelKits({
+  appPath: () => app.getAppPath(),
+  userData: () => app.getPath('userData'),
+  changed: () => { const wc = state.window?.webContents; if (wc && !wc.isDestroyed()) wc.send(IPC_EVENTS.KITS_CHANGED) }
+})
 
 // M650. FIRST, before the object graph below can throw: every later line of
 // this file runs with a listener already installed. It reads `state.window`
@@ -145,10 +158,10 @@ if (!hasInstanceLock) {
 // userData at construction, so the throwaway directory is chosen first.
 // A packaged build ignores the switch: it has no fixture beside it, and
 // must not retarget the real store.
-if (process.env.TC_FIXTURE === 'rd-steward' && !app.isPackaged) {
-  const dir = mkdtempSync(join(tmpdir(), 'tc-rd-steward-'))
+if (process.env.TC_FIXTURE === 'rd-sample' && !app.isPackaged) {
+  const dir = mkdtempSync(join(tmpdir(), 'tc-rd-sample-'))
   app.setPath('userData', dir)
-  console.log(`[fixture] TC_FIXTURE=rd-steward userData=${dir}`)
+  console.log(`[fixture] TC_FIXTURE=rd-sample userData=${dir}`)
 }
 
 const stores = createStores(state)
@@ -169,7 +182,13 @@ stores.ptyManager.ownerOf = () => account.currentUserId()
 // The world view's real feed: observes the agent runtime's fan-out and every
 // agent:state, and changes neither. Read at use through `state` (rule 1).
 state.worldFeed = createWorldFeedWiring(state, () => stores.ptyManager.resendStates())
-stores.ptyManager.onAgentState = (update, agent) => state.worldFeed?.terminal(update, agent)
+// M701. The opt-in local event log. Built here so its focus listeners exist
+// before the first window; it writes nothing while the setting is off.
+state.eventLog = createEventLogWiring(stores, app.getPath('userData'))
+stores.ptyManager.onAgentState = (update, agent) => {
+  state.worldFeed?.terminal(update, agent)
+  state.eventLog?.terminal(update, agent)
+}
 // Presence rides the account's identity; built here, started after the env probe.
 state.presence = createPresenceWiring(state, stores, account)
 // The shared canvas binds into the hub's rooms (bindCanvas reads this at use).
@@ -202,7 +221,7 @@ const shareControl = createShareControl({
 // ask plugins through the SAME runner; it reads `state` at use, not here.
 const toolbox = createToolboxHandlers(state, places)
 // M488. The kit is built on the next lines; the merger is reached through it at use.
-const control = createControlWiring(state, stores, places, tokens, account, shareControl, toolbox.listPlugins, (req) => kit.laneMerge(req))
+const control = createControlWiring(state, stores, places, tokens, account, shareControl, toolbox.listPlugins, (req) => kit.laneMerge(req), panelKits)
 // M311–M314. Built at module scope with the other collaborators; every
 // closure inside reads `state` at the point of use (context.ts's rule).
 const kit = createKitHandlers(state, stores, app.getPath('userData'))
@@ -293,16 +312,18 @@ app.whenReady().then(async () => {
   // Load before the menu and window exist: Task 10 gives the menu the restore
   // settings, and the renderer's first act is layout:load, which needs a
   // resolved store to answer from.
-  if (process.env.TC_FIXTURE === 'rd-steward' && !app.isPackaged) {
+  if (process.env.TC_FIXTURE === 'rd-sample' && !app.isPackaged) {
     // Runtime require: the loader is a script outside the bundle. A static
     // import would try to pack scripts/ into the asar, and this branch is
     // already unreachable in a packaged build.
-    const { writeStewardLayout } = require(join(process.cwd(), 'scripts/fixtures/rd-steward/load.cjs')) as {
-      writeStewardLayout: (layoutPath: string, cwd: string, root?: string) => void
+    const { writeSampleLayout } = require(join(process.cwd(), 'scripts/fixtures/rd-sample/load.cjs')) as {
+      writeSampleLayout: (layoutPath: string, cwd: string, root?: string) => void
     }
-    writeStewardLayout(join(app.getPath('userData'), 'layout.json'), process.cwd())
+    writeSampleLayout(join(app.getPath('userData'), 'layout.json'), process.cwd())
   }
   stores.layoutStore.load()
+  // M701. After the store loads (the switch lives there) and after the gate.
+  state.eventLog?.app('start')
 
   // AFTER the store loads (the setting lives there) and BEFORE the window
   // exists (the renderer learns the decision as an argv flag, not a channel).
@@ -418,6 +439,7 @@ app.whenReady().then(async () => {
       canvasOp: (op) => state.canvasSync?.op(op) ?? { ok: true },
       canvasView: () => state.canvasSync?.view() ?? null,
       canvasSaved: (ack) => state.canvasSync?.saved(ack),
+      layoutSaved: (panels) => state.eventLog?.panels(panels),
       canvasActivated: () => state.canvasSync?.activated(),
       textOpen: (id) => state.canvasSync?.textOpen(id) ?? null,
       textClose: (id) => state.canvasSync?.textClose(id),
@@ -436,7 +458,9 @@ app.whenReady().then(async () => {
     {
       status: () => state.worldFeed?.status() ?? { state: 'live' },
       retry: () => state.worldFeed?.retry() ?? { state: 'live' }
-    }
+    },
+    // M702. Kit panels: the list and the review sheet's one switch.
+    { list: () => ({ kits: panelKits.list() }), set: (name, on) => panelKits.set(name, on) }
   )
   // M651. The run marker, behind the gate and BEFORE the window: its first
   // call reads what the previous run left, and the renderer's `lastExit` ask
@@ -453,6 +477,8 @@ app.whenReady().then(async () => {
     }
   }
   markAlive()
+  // M702. Kit files, before the window can ask for one.
+  installKitProtocol(panelKits)
   let markTimer: ReturnType<typeof setTimeout> | null = null
   stores.ptyManager.onSessionsChanged = () => {
     if (markTimer !== null) return
@@ -581,6 +607,10 @@ app.on('before-quit', () => {
   // -> shutdown() is kill-server on a socket the WINNER owns, while flushSync
   // writes a store this process never loaded. Both are total and silent.
   if (!hasInstanceLock) return
+
+  // M701. The quit record, written now: the process may be gone before a timer.
+  state.eventLog?.app('quit')
+  state.eventLog?.flushSync()
 
   // M54. Unlink the socket on the way out; a stale file is replaced at the
   // next listen anyway, but a clean quit should not leave a door on disk.

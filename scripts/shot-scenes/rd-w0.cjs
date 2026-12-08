@@ -1,4 +1,4 @@
-/* W0 (M448). The night studio at the Plan tier, fed by the steward cast.
+/* W0 (M448). The night studio at the Plan tier, fed by the sample cast.
    `{ name:` stays on one line so verify:meta visual.1 sees `run`.
    A missing golden is expected until Phase 4. Never UPDATE_GOLDENS. */
 const { readFileSync } = require('node:fs')
@@ -9,12 +9,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 module.exports = [
   { name: 'rd-world-night', reference: ['docs/redesign/mockups/11-world-main.png'], intent: 'The World at Plan tier in the night studio, state colour only, agents at their tasks.',
     run: async (k) => {
-      process.env.TC_FIXTURE = 'rd-steward'
+      process.env.TC_FIXTURE = 'rd-sample'
       await k.loadMain()
       // The harness preference is light. The night studio is the dark concept.
       await k.theme('dark')
       await k.zoom(0.34)
-      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-steward', 'workspace.json'), 'utf8'))
+      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-sample', 'workspace.json'), 'utf8'))
       const now = Date.now()
       const events = []
       for (const task of cast.tasks) {

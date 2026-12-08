@@ -118,6 +118,16 @@ export function canvasRows(ctx: PaletteContext): Command[] {
     group: 'canvas',
     run: () => actions.setCenterView('orchestration')
   })
+  // M704. The Command page's palette door (⌘⇧K is the key): every ask on
+  // one page, four lanes by what each agent needs from you.
+  out.push({
+    id: 'canvas.command',
+    title: 'Show Command',
+    subtitle: 'every agent in four lanes: needs you, ready for review, working, queued',
+    searchText: 'command asks needs you answer approvals waiting lanes queue agents attention',
+    group: 'canvas',
+    run: () => actions.setCenterView('command')
+  })
   out.push({
     id: 'canvas.show',
     title: 'Show Canvas',

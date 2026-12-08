@@ -137,7 +137,7 @@ ok('rd-l-b.wait.1 waiting duration',
 // ── task region chip ─────────────────────────────────────────────────────────
 
 ok('rd-l-b.region.1 region chip',
-  M.regionLabel({ title: 'Ledger CSV export', ticket: 'SW-412', agentCount: 3, criteriaDone: 2, criteriaTotal: 4 }) === 'Ledger CSV export · SW-412 · 3 agents · 2 of 4 criteria' &&
+  M.regionLabel({ title: 'Recipe CSV export', ticket: 'FH-412', agentCount: 3, criteriaDone: 2, criteriaTotal: 4 }) === 'Recipe CSV export · FH-412 · 3 agents · 2 of 4 criteria' &&
   M.regionLabel({ title: 'Solo', ticket: null, agentCount: 0, criteriaDone: 0, criteriaTotal: 0 }) === 'Solo' &&
   /regionLabel\(/.test(cluster) &&
   /1px dashed/.test(span) && /var\(--r-region\)/.test(span) && /padding:\s*var\(--sp-7\)/.test(span) && /--sp-7:\s*24px/.test(css),
@@ -176,7 +176,7 @@ ok('rd-l-b.slot.1 tier layer and recovery slot',
 // ── inspector session and criteria ───────────────────────────────────────────
 
 {
-  const facts = M.sessionFacts({ state: 'working', agent: 'Claude Code', folder: '~/ledger', branch: 'export', host: 'tmux · survives quit', usage: '$0.40' })
+  const facts = M.sessionFacts({ state: 'working', agent: 'Claude Code', folder: '~/recipes', branch: 'export', host: 'tmux · survives quit', usage: '$0.40' })
   const labels = facts.map((f) => f.label)
   const bare = M.sessionFacts({ state: 'idle' })
   const list = M.criteriaChecklist(['a', 'b', 'c', 'd'], ['a', 'b'])
@@ -227,12 +227,12 @@ ok('rd-l-b.slot.1 tier layer and recovery slot',
   const marquee = read('src/renderer/canvas/MarqueeLayer.tsx') || ''
   const a = M.makePanel('a', { x: 0, y: 0 }, 1)
   const b = M.makePanel('b', { x: 800, y: 0 }, 2)
-  const made = M.applyMakeTask({ panels: [a, b], selectedIds: ['a', 'b'], cardId: 'card', itemId: 'item', now: 1, title: 'Ledger' })
+  const made = M.applyMakeTask({ panels: [a, b], selectedIds: ['a', 'b'], cardId: 'card', itemId: 'item', now: 1, title: 'Recipes' })
   const membership = made === null ? null : M.taskMembership({ item: { id: 'item' }, panels: made.panels, cwdOf: () => undefined, runs: [] })
   const regions = made === null || membership === null ? [] : M.regionsFromMemberships(
     [membership],
     made.panels.map((panel) => ({ panelId: panel.rect.id, rect: panel.rect, agent: panel.kind === 'terminal' })),
-    { item: { ticket: null, title: 'Ledger', criteriaDone: 0, criteriaTotal: 0 } }
+    { item: { ticket: null, title: 'Recipes', criteriaDone: 0, criteriaTotal: 0 } }
   )
   const memberIds = membership === null ? [] : membership.members.map((member) => member.panelId).sort()
   ok('rd-l-b.marquee.1 toolbar and one task from the selection',

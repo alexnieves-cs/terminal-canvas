@@ -21,11 +21,11 @@
      github.com;
    - a picture is copied next to the site and its `src` follows it.
 
-   PICTURES ARE THE REAL APP. `shots/<scene>.png` is
-   verify/visual/goldens/<scene>.png, the reference verify:visual compares a
-   Mac runner's capture against, so the site and the README can only show what
-   the app really paints, and a re-taken golden updates both with no copy to
-   forget. `assets/<file>` is docs/assets/<file>.
+   PICTURES ARE THE REAL APP. `assets/<file>` is docs/assets/<file>; the
+   front-page pictures live in docs/assets/screens/, captures of current main
+   with made-up sample data (docs/assets/CAPTURE.md says how each is re-taken).
+   `shots/<scene>.png` is verify/visual/goldens/<scene>.png, the reference
+   verify:visual compares a Mac runner's capture against.
 
    Two things fail the build rather than ship quietly: a relative link that
    resolves to nothing in out/site (GitHub Pages answers a missing file with a

@@ -1,13 +1,13 @@
 /* Lane L-B (M442, M443). A `run` makes verify:meta visual.1 demand a golden.
    Those goldens are the lead's, after a person has looked. This file does
    not set UPDATE_GOLDENS and does not write under verify/visual/goldens.
-   The harness paints the steward fixture only when TC_FIXTURE=rd-steward. */
+   The harness paints the sample fixture only when TC_FIXTURE=rd-sample. */
 module.exports = [
   { name: 'rd-workspace', reference: ['docs/redesign/mockups/04-main-workspace.png'], intent: 'The Work-tier canvas: a task region, a needs-you panel, a handoff and the inspector.',
     run: async (kit) => {
-      // A filtered shot has no earlier scene to load the layout. The steward
+      // A filtered shot has no earlier scene to load the layout. The sample
       // cast is what this picture is of, and loadMain writes it only when
-      // TC_FIXTURE is rd-steward. The harness preference is light; the mockup
+      // TC_FIXTURE is rd-sample. The harness preference is light; the mockup
       // is the dark concept.
       await kit.loadMain()
       await kit.theme('dark')
@@ -32,13 +32,13 @@ module.exports = [
       await kit.click('.shell__rail-toggle')
       await sleep(500)
       await kit.zoom(0.82)
-      const start = await rect('claude-ledger')
-      if (start === null) throw new Error('rd-arrange: the steward ledger task is not on the canvas')
-      // Wheel without ctrl pans (canvas-input.ts): the ledger task to the
+      const start = await rect('claude-recipe')
+      if (start === null) throw new Error('rd-arrange: the sample recipe task is not on the canvas')
+      // Wheel without ctrl pans (canvas-input.ts): the recipe task to the
       // left, room on the right for the menu.
       await kit.js(`(() => { const host = document.querySelector('.canvas'); const r = host.getBoundingClientRect(); host.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: ${start.l - 140}, deltaY: ${start.t - 150}, deltaMode: 0, clientX: r.left + 40, clientY: r.bottom - 40 })); return true })()`)
       await sleep(500)
-      const claude = await rect('claude-ledger'), codex = await rect('codex-ledger')
+      const claude = await rect('claude-recipe'), codex = await rect('codex-recipe')
       // 1. A marquee across the top row's lower edge: Claude and Codex, not
       //    the row beneath (a band selects what it intersects, marquee.ts).
       const from = { x: claude.l + 60, y: claude.b + 20 }, to = { x: codex.l + 80, y: claude.b - 12 }
@@ -46,7 +46,7 @@ module.exports = [
       await glide(from, to)
       await mouse('mouseUp', to.x, to.y); await sleep(400)
       // 2. Codex's east port released on empty ground opens the connected menu.
-      const port = await kit.js(`(() => { const e = document.querySelector('.panel[data-panel-id="codex-ledger"] [data-port="e"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+      const port = await kit.js(`(() => { const e = document.querySelector('.panel[data-panel-id="codex-recipe"] [data-port="e"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
       if (port === null) throw new Error('rd-arrange: Codex has no east port')
       const drop = { x: codex.r + 110, y: codex.b - 40 }
       await mouse('mouseDown', port.x, port.y); await sleep(60)

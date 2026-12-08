@@ -8,7 +8,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 module.exports = [
   { name: 'rd-world-attention', reference: ['docs/redesign/mockups/13-world-attention.png'], intent: 'Attention flight settled: queue strip 2 of 3, a shell card with no reply field, the approval toast.',
     run: async (k) => {
-      process.env.TC_FIXTURE = 'rd-steward'
+      process.env.TC_FIXTURE = 'rd-sample'
       await k.loadMain()
       // The harness preference is light. The strip and the card are judged on the dark concept.
       await k.theme('dark')
@@ -33,13 +33,13 @@ module.exports = [
         if (!door) return false
         door.pose({
           items: [
-            { panelId: 'codex-ledger', kind: 'approval', label: 'Codex' },
+            { panelId: 'codex-recipe', kind: 'approval', label: 'Codex' },
             { panelId: 'shell-infra', kind: 'shell-prompt', label: 'terraform plan', shell: {
               agentId: 'shell-infra', title: 'terraform plan', place: 'Infra',
               prompt: 'Do you want to perform these actions?',
               command: 'terraform plan\\naws_instance.api'
             } },
-            { panelId: 'codex-pricing', kind: 'failed', label: 'Codex' }
+            { panelId: 'codex-search', kind: 'failed', label: 'Codex' }
           ],
           cursor: 'shell-infra',
           shell: {
@@ -52,9 +52,9 @@ module.exports = [
         })
         door.approve({
           agent: 'Codex',
-          file: 'ledger.ts',
-          panelId: 'codex-ledger',
-          discard: { root: '/repo', baseline: 'base', subjectId: 'codex-ledger', paths: ['ledger.ts'] }
+          file: 'recipes.ts',
+          panelId: 'codex-recipe',
+          discard: { root: '/repo', baseline: 'base', subjectId: 'codex-recipe', paths: ['recipes.ts'] }
         })
         return true
       })()`)
@@ -68,7 +68,7 @@ module.exports = [
           return !!strip && !!card && !reply &&
             text.includes('2 of 3') &&
             text.includes('A shell prompt is answered in its terminal') &&
-            text.includes("Approved Codex's edit to ledger.ts") &&
+            text.includes("Approved Codex's edit to recipes.ts") &&
             text.includes('Undo')
         })()`)
         if (ready) break

@@ -6,6 +6,7 @@ import { backendAvailable } from '@renderer/palette/commands'
 import type { Registry } from '@renderer/session/session-registry'
 import { SessionsHost } from '@renderer/sessions/SessionsHost'
 import { ReviewHost } from '@renderer/review/ReviewHost'
+import { CommandHost } from '@renderer/command/CommandHost'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
 import { insertIntoComposer, type useApprovals } from '@renderer/chat/chat-store'
 import { OrchestrationView, type OrchestrationViewProps } from '../orchestration/OrchestrationView'
@@ -84,6 +85,8 @@ export interface CenterPagesProps {
   pendingApprovals: ReturnType<typeof useApprovals>
   backendInfo: SessionBackendInfo | null
   registry: Registry
+  /** M704. The canvas's own panel focus (keyboard focus and acknowledge), for Command's Open. */
+  focusPanel: (panelId: string) => void
 }
 
 export function CenterPages({
@@ -94,7 +97,7 @@ export function CenterPages({
   taskHandoffOf, refreshTaskHandoffs, automationResult, presetRows, beginNewChat, workspaceRows,
   selectedId, setOrchSelectedId, taskQueue, openFocusTask, closeFocusTask, planViewsFor,
   accounts, focusTask, setFocusTask, taskContextFor, teammates, moveSessionsToTask,
-  pendingApprovals, backendInfo, registry
+  pendingApprovals, backendInfo, registry, focusPanel
 }: CenterPagesProps): JSX.Element {
   // M570 (lane O). Mounted with the pages, which are always mounted, so a sent
   // comment is offered as a lesson whether or not the Lessons page is open.
@@ -341,6 +344,26 @@ export function CenterPages({
           Orchestrate does. `.shell__page` is absolutely positioned against
           `.shell`, so the hosts are direct children of it. TopBar used to
           portal them; that stand-in is gone. */}
+      {/* M704. Command: every agent in four lanes by what it needs from you.
+          The same page cell as Sessions. A terminal's ask is answered in the
+          terminal, so its Open goes to the panel and focuses it; a chat's
+          approval goes through answerApproval with no scope, which is once. */}
+      {centerView === 'command' && (
+        <div className="shell__page" data-center-view="command">
+          <CommandHost
+            panels={panels}
+            approvals={pendingApprovals}
+            groups={taskQueue.groups}
+            onAnswer={(panelId, requestId, allow) => paletteActions.answerApproval(panelId, requestId, allow)}
+            onOpenPanel={(id) => {
+              leaveForCanvas()
+              goToPanelOrRequest(id)
+              requestAnimationFrame(() => focusPanel(id))
+            }}
+            onOpenTask={(itemId, side) => openFocusTask(itemId, side)}
+          />
+        </div>
+      )}
       {(centerView === 'sessions' || centerView === 'review' || centerView === 'learn') && (
         <div className="shell__page" data-center-view={centerView}>
           {centerView === 'sessions'

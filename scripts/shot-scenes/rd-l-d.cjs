@@ -40,9 +40,9 @@ function factsFromCast(cast, now) {
         taskTitle: task.title,
         taskTicket: task.ticket,
         shell,
-        survives: panel.id === 'claude-ledger' || panel.id === 'shell-infra',
+        survives: panel.id === 'claude-recipe' || panel.id === 'shell-infra',
         tokens: panel.engine === 'claude' || panel.engine === 'codex' ? 18400 : null,
-        changes: panel.id === 'claude-ledger' ? '4 files' : null,
+        changes: panel.id === 'claude-recipe' ? '4 files' : null,
         canPaste: !shell,
         kind: 'terminal'
       })
@@ -52,29 +52,29 @@ function factsFromCast(cast, now) {
 }
 
 module.exports = [
-  { name: 'rd-sessions', reference: ['docs/redesign/mockups/07-sessions.png'], intent: 'Sessions triage: attention cards, a table grouped by task, three rows selected, Claude on ledger-export open.',
+  { name: 'rd-sessions', reference: ['docs/redesign/mockups/07-sessions.png'], intent: 'Sessions triage: attention cards, a table grouped by task, three rows selected, Claude on recipe-export open.',
     run: async (k) => {
-      if (process.env.TC_FIXTURE !== 'rd-steward') {
-        throw new Error('rd-sessions requires TC_FIXTURE=rd-steward')
+      if (process.env.TC_FIXTURE !== 'rd-sample') {
+        throw new Error('rd-sessions requires TC_FIXTURE=rd-sample')
       }
       await k.loadMain()
       await k.theme('dark')
-      for (const id of ['codex-ledger', 'claude-plaid', 'shell-infra']) {
+      for (const id of ['codex-recipe', 'claude-upload', 'shell-infra']) {
         k.wc.send('agent:state', { panelId: id, state: 'wants-you' })
       }
       const opened = await k.click('[data-seg="sessions"]')
       if (!opened) throw new Error('sessions segment missing')
-      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-steward', 'workspace.json'), 'utf8'))
+      const cast = JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'rd-sample', 'workspace.json'), 'utf8'))
       const facts = factsFromCast(cast, Date.now())
       await k.js(`window.dispatchEvent(new CustomEvent('tc-sessions-feed', { detail: ${JSON.stringify(facts)} }))`)
       const fed = await k.js(`document.querySelectorAll('[data-session-row]').length`)
       if (typeof fed !== 'number' || fed < 3) throw new Error(`rd-sessions feed painted ${fed} rows`)
-      for (const id of ['claude-ledger', 'vitest-ledger', 'codex-plaid']) {
+      for (const id of ['claude-recipe', 'vitest-recipe', 'codex-upload']) {
         const toggled = await k.js(`(() => { const box = document.querySelector('[data-session-select="${id}"]'); if (!box) return false; box.click(); return true })()`)
         if (!toggled) throw new Error(`rd-sessions could not select ${id}`)
       }
-      const detail = await k.click('[data-session-open="claude-ledger"]')
-      if (!detail) throw new Error('rd-sessions could not open claude-ledger')
+      const detail = await k.click('[data-session-open="claude-recipe"]')
+      if (!detail) throw new Error('rd-sessions could not open claude-recipe')
       const selected = await k.js(`document.querySelectorAll('[data-session-row][data-selected]').length`)
       if (selected !== 3) throw new Error(`rd-sessions selected ${selected}, wanted 3`)
       await k.shot('rd-sessions')

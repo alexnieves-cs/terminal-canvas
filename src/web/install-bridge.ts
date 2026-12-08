@@ -1,4 +1,4 @@
-import cast from '../../scripts/fixtures/rd-steward/workspace.json'
+import cast from '../../scripts/fixtures/rd-sample/workspace.json'
 import shapes from 'virtual:tc-door-shapes'
 import { createDemoBridge } from './fake-bridge'
 import { installDemoChrome } from './demo-chrome'
@@ -6,7 +6,7 @@ import type { Cast } from './demo-layout'
 
 /**
  * Lane N (M565). Puts the fake bridge where preload would have put the real
- * one. The cast is the rd-steward fixture's JSON, imported from its own
+ * one. The cast is the rd-sample fixture's JSON, imported from its own
  * directory so the sample names stay there (its README).
  */
 const chrome = installDemoChrome()

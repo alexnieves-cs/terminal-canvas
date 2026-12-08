@@ -21,6 +21,8 @@ import { DeckNode } from '@renderer/file/DeckNode'
 import { FileNode } from '@renderer/file/FileNode'
 import { GithubNode } from '@renderer/github/GithubNode'
 import { ImageNode } from '@renderer/image/ImageNode'
+import { KitNode } from '@renderer/kits/KitNode'
+import { AgentsNode } from '@renderer/wires/AgentsNode'
 import { MemoryNode } from '@renderer/memory/MemoryNode'
 import { NoteNode } from '@renderer/note/NoteNode'
 import { ReviewNode, type ReviewTaskContext } from '@renderer/review/ReviewNode'
@@ -31,7 +33,7 @@ import { WatcherNode } from '@renderer/watcher/WatcherNode'
 import { WorkNode } from '@renderer/work/WorkNode'
 import { WorkflowNode } from '@renderer/workflow/WorkflowNode'
 import { backendOf } from '@shared/agent-backends'
-import { isBrowserPanel, isChatPanel, isFilePanel, isGithubPanel, isImagePanel, isMemoryPanel, isNotePanel, isReviewPanel, isShapePanel, isSkillPanel, isTerminalPanel, isToolboxPanel, isWatcherPanel, isWorkPanel, isWorkflowPanel, type Panel } from '@renderer/panels/panels'
+import { isBrowserPanel, isChatPanel, isFilePanel, isGithubPanel, isImagePanel, isKitPanel, isAgentsPanel, isMemoryPanel, isNotePanel, isReviewPanel, isShapePanel, isSkillPanel, isTerminalPanel, isToolboxPanel, isWatcherPanel, isWorkPanel, isWorkflowPanel, type Panel } from '@renderer/panels/panels'
 import { templateRefusal } from '@renderer/palette/template-model'
 import type { ChecklistView } from '@shared/checklist'
 import type { DeckView } from '@shared/deck'
@@ -314,6 +316,40 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
     )
   }
   // M181. The fifteenth kind: a picture, sessionless like the file panel.
+  // M702. A kit panel: one sandboxed tc-kit:// frame, sessionless like an image.
+  if (isKitPanel(panel)) {
+    return (
+      <KitNode
+        key={panel.rect.id}
+        panel={panel}
+        selected={selectedIds.has(panel.rect.id)}
+        onSelect={selectAndRaise}
+        onFocus={onFocusPanel}
+        onBeginDrag={onBeginDrag}
+        onClose={onClosePanel}
+        readOnly={merged}
+        onBeginLink={onBeginLink}
+        linkTarget={linkDraw.state?.target === panel.rect.id}
+      />
+    )
+  }
+  // M703. The agents source: the table its wire output sends.
+  if (isAgentsPanel(panel)) {
+    return (
+      <AgentsNode
+        key={panel.rect.id}
+        panel={panel}
+        selected={selectedIds.has(panel.rect.id)}
+        onSelect={selectAndRaise}
+        onFocus={onFocusPanel}
+        onBeginDrag={onBeginDrag}
+        onClose={onClosePanel}
+        readOnly={merged}
+        onBeginLink={onBeginLink}
+        linkTarget={linkDraw.state?.target === panel.rect.id}
+      />
+    )
+  }
   if (isImagePanel(panel)) {
     return (
       <ImageNode

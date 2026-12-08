@@ -62,6 +62,8 @@ import { panelRows } from './commands/panel-rows'
 import { newPanelRows } from './commands/new-panel-rows'
 import { canvasRows } from './commands/canvas-rows'
 import { manageRows } from './commands/manage-rows'
+import { kitRows } from './commands/kit-rows'
+import { wireRows } from './commands/wire-rows'
 
 // Re-exported so verify-palette.cjs's bundle (fuzzy.ts + palette-model.ts +
 // commands.ts) can drive buildCredentialRows directly against the same
@@ -340,7 +342,7 @@ export interface PaletteActions {
    * M268. Show the canvas or the Orchestration center page. The canvas host
    * stays mounted either way — this only chooses which sibling is visible.
    */
-  setCenterView(view: 'canvas' | 'orchestration' | 'team' | 'learn'): void
+  setCenterView(view: 'canvas' | 'orchestration' | 'team' | 'learn' | 'command'): void
   /**
    * Arm the one-shot link mode with this panel as the source. The NEXT click
    * on the canvas completes or cancels it; see useLinkMode and Canvas.tsx's
@@ -1031,6 +1033,10 @@ export function buildCommands(ctx: PaletteContext): Command[] {
 
   // --- Manage (commands/manage-rows.ts) ---
   out.push(...manageRows(ctx))
+  // --- M702. Kits (commands/kit-rows.ts) ---
+  out.push(...kitRows(ctx))
+  // --- M703. Wires: the agents source (commands/wire-rows.ts) ---
+  out.push(...wireRows(ctx))
 
   // --- M96: the verb line ------------------------------------------------------
   // ONE row takes a verb and its arguments. Present at rest, never hidden,

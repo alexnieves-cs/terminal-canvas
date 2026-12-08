@@ -33,9 +33,9 @@ const layout = load('src/web/demo-layout.ts', 'layout')
 const bridgeMod = load('src/web/fake-bridge.ts', 'bridge')
 const doors = load('src/web/stub-door.ts', 'doors')
 const script = load('src/web/demo-script.ts', 'script')
-const stewardWorld = load('scripts/fixtures/rd-steward/world-sim.ts', 'steward-world')
-const cast = JSON.parse(read('scripts/fixtures/rd-steward/workspace.json') || '{"tasks":[]}')
-const loader = require('./fixtures/rd-steward/load.cjs')
+const sampleWorld = load('scripts/fixtures/rd-sample/world-sim.ts', 'sample-world')
+const cast = JSON.parse(read('scripts/fixtures/rd-sample/workspace.json') || '{"tasks":[]}')
+const loader = require('./fixtures/rd-sample/load.cjs')
 const { bridgeShapes } = require('./lib/bridge-shapes.cjs')
 let shapes = {}
 let shapesError = null
@@ -76,18 +76,18 @@ function demo(extra = {}) {
 }
 
 // M565 — demo.layout.1. The web port of the fixture loader is the loader:
-//        load.cjs feeds `TC_FIXTURE=rd-steward npm run dev`, and a demo that
+//        load.cjs feeds `TC_FIXTURE=rd-sample npm run dev`, and a demo that
 //        drifted from it would show a canvas the app never does.
-check('demo.layout.1 the demo canvas is byte-for-byte the layout TC_FIXTURE=rd-steward writes for the same cast', layout, (L) => {
-  const web = JSON.stringify(L.stewardLayout(cast, '/Users/you/steward'))
-  const app = JSON.stringify(loader.stewardLayout(cast, '/Users/you/steward'))
+check('demo.layout.1 the demo canvas is byte-for-byte the layout TC_FIXTURE=rd-sample writes for the same cast', layout, (L) => {
+  const web = JSON.stringify(L.sampleLayout(cast, '/Users/you/fernhill'))
+  const app = JSON.stringify(loader.sampleLayout(cast, '/Users/you/fernhill'))
   return { pass: web === app && web.length > 100, detail: { webLength: web.length, appLength: app.length } }
 })
 
 // demo.layout.2. Read back through parseLayout (main's own parser), every
 //        cast panel and task survives, so the parser did not drop the cast.
 check('demo.layout.2 the canvas layout.load answers keeps every cast panel and task through parseLayout', layout, (L) => {
-  const { canvas } = L.demoCanvas(cast, '/Users/you/steward')
+  const { canvas } = L.demoCanvas(cast, '/Users/you/fernhill')
   const castPanels = cast.tasks.flatMap((t) => t.panels.map((p) => p.id))
   const ids = canvas.panels.map((p) => p.id)
   return {
@@ -125,19 +125,19 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
 
   // M566 — demo.world.1. The scripts open on the cast's own frame: the
   //        same tally the World room shot asks of the fixture
-  //        (stewardWorldTally), so the first thing a visitor sees is the mockup.
-  if (bridgeMod.mod !== undefined && stewardWorld.mod !== undefined && script.mod !== undefined) {
+  //        (sampleWorldTally), so the first thing a visitor sees is the mockup.
+  if (bridgeMod.mod !== undefined && sampleWorld.mod !== undefined && script.mod !== undefined) {
     const { bridge, clock, stop } = demo()
     const events = []
     bridge.world.onEvents((batch) => events.push(...batch))
     clock.advance(2000)
     const latest = new Map()
     for (const e of events) if (e.type === 'status') latest.set(e.agentId, e)
-    const opening = stewardWorld.mod.stewardWorldTally([...latest.values()])
-    const expected = stewardWorld.mod.stewardWorldTally(stewardWorld.mod.stewardWorldEvents(cast.tasks))
+    const opening = sampleWorld.mod.sampleWorldTally([...latest.values()])
+    const expected = sampleWorld.mod.sampleWorldTally(sampleWorld.mod.sampleWorldEvents(cast.tasks))
     stop()
     ok('demo.world.1 the scripted agents open on the cast frame the World room shot uses', JSON.stringify(opening) === JSON.stringify(expected) && expected.working > 0, JSON.stringify({ opening, expected }))
-  } else ok('demo.world.1 the scripted agents open on the cast frame the World room shot uses', false, bridgeMod.error ?? stewardWorld.error ?? script.error)
+  } else ok('demo.world.1 the scripted agents open on the cast frame the World room shot uses', false, bridgeMod.error ?? sampleWorld.error ?? script.error)
 
   // demo.world.2. "Scripted agents work, wait and finish": over one loop
   //        every Claude and Codex agent is working, waiting for you, and idle
@@ -170,12 +170,12 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     clock.advance(30000)
     const chunks = []
     bridge.pty.onData((c) => chunks.push(c))
-    await bridge.pty.create({ panelId: 'claude-ledger', cwd: '/', args: [], cols: 80, rows: 24 })
+    await bridge.pty.create({ panelId: 'claude-recipe', cwd: '/', args: [], cols: 80, rows: 24 })
     await new Promise((r) => setTimeout(r, 0))
     clock.advance(5000)
     stop()
-    const mine = chunks.filter((c) => c.panelId === 'claude-ledger').map((c) => c.data).join('')
-    const others = chunks.filter((c) => c.panelId !== 'claude-ledger').length
+    const mine = chunks.filter((c) => c.panelId === 'claude-recipe').map((c) => c.data).join('')
+    const others = chunks.filter((c) => c.panelId !== 'claude-recipe').length
     const pass = mine.indexOf('Claude Code') >= 0 && mine.indexOf('Claude Code') < mine.indexOf('●') && others === 0
     ok('demo.recording.1 a terminal attached late replays its opener and its own agent lines, and no other panel\'s', pass, JSON.stringify({ length: mine.length, others, head: mine.slice(0, 60) }))
   } else ok('demo.recording.1 a terminal attached late replays its opener and its own agent lines, and no other panel\'s', false, bridgeMod.error)
@@ -189,9 +189,9 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     await bridge.agentSession.create({})
     await bridge.review.commit({})
     await bridge.github.publish({})
-    await bridge.pty.write({ panelId: 'claude-ledger', data: 'ls' })
+    await bridge.pty.write({ panelId: 'claude-recipe', data: 'ls' })
     await bridge.layout.save({})
-    await bridge.agent.acknowledge('claude-ledger')
+    await bridge.agent.acknowledge('claude-recipe')
     const usage = await bridge.ledger.usage(0)
     const root = await bridge.git.root('/x')
     const off = bridge.routine.onFire(() => {})

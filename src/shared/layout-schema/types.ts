@@ -18,6 +18,7 @@ import { type DeviceWidthId, type PreviewBinding } from '../preview'
 import { type ArtifactReference } from '../artifact-reference'
 import { type NoteForm, type NoteTint } from '../notes'
 import { type Connector, type ShapeRecord } from '../flowchart'
+import type { PanelWire } from '../studio/panel-wires'
 import { type Annotation } from '../annotations'
 import { type PersistedStarter } from '../starter'
 import type { PersistedOrchestrate } from '../orchestrate-prefs'
@@ -124,6 +125,14 @@ export interface PersistedPanelBase {
    * the load is pruned by the workspace's second pass, like a link's.
    */
   connectors?: Connector[]
+  /**
+   * M703. INCOMING wires, held by the panel they feed (one per input port).
+   * Absent means none, every file ever written; parsed per entry by
+   * `parseWires` (shared/studio/panel-wires.ts); a source panel that did not
+   * survive the load is pruned by the workspace's second pass, and a port
+   * that no longer exists by the renderer once the kits have said theirs.
+   */
+  wires?: PanelWire[]
 }
 
 export interface PersistedTerminalPanel extends PersistedPanelBase {
@@ -363,8 +372,28 @@ export interface PersistedShapePanel extends PersistedPanelBase {
   shape: ShapeRecord
 }
 
+/**
+ * M702. A kit panel on disk: the kit's name and nothing else. A name that is
+ * not a kit name drops the panel; a kit that is missing or off keeps it (the
+ * panel says "kit not available" and comes back when the kit does).
+ */
+export interface PersistedKitPanel extends PersistedPanelBase {
+  kind: 'kit'
+  kitName: string
+}
+
+/**
+ * M703. The agents source on disk: its kind and nothing else. Every row it
+ * offers is read live; nothing about an agent is saved here.
+ */
+export interface PersistedAgentsPanel extends PersistedPanelBase {
+  kind: 'agents'
+}
+
 export type PersistedPanel =
   | PersistedShapePanel
+  | PersistedKitPanel
+  | PersistedAgentsPanel
   | PersistedNotePanel
   | PersistedImagePanel
   | PersistedMemoryPanel

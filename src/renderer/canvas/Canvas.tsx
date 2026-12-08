@@ -121,6 +121,9 @@ import { seedAfter } from '@renderer/panels/recover'
 import { nextCardDetail, type CardDetail } from './card-detail'
 import { createHistory, pushHistory, type History } from '@renderer/panels/history'
 import { usePalette } from '@renderer/palette/usePalette'
+import { KitsSheet } from '@renderer/kits/KitsSheet'
+import { useKitDoors } from '@renderer/kits/useKitDoors'
+import { useWires } from '@renderer/wires/useWires'
 import { type InputMode } from '@renderer/palette/Palette'
 import type { PresetRow} from '@renderer/palette/commands'
 import type { WorkItem } from '@shared/work-item'
@@ -1653,7 +1656,8 @@ export function Canvas({
   // receiving and discarding every other panel's updates — the same argument
   // the single Cmd+C/Cmd+V subscription above makes.
   useEffect(() => window.canvas.agent.onState((update) => {
-    applyAgentState(update.panelId, update.state, update.owner)
+    // M704. The ask and since ride along for the Command page; the store keeps them beside the state.
+    applyAgentState(update.panelId, update.state, update.owner, { ask: update.ask, since: update.since })
   }), [])
 
   /**
@@ -2492,10 +2496,10 @@ export function Canvas({
   // failing check, the changes to review); absent, the task's remembered side.
   const [focusTask, setFocusTask] = useState<{ itemId: string; from: 'canvas' | 'orchestration'; side?: FocusSide; at: number } | null>(null)
   const openFocusTask = useCallback((itemId: string, side?: FocusSide): void => {
-    // Sessions, Review, People and Lessons are pages, not a task's origin. Back returns
+    // Sessions, Review, People, Lessons and Command are pages, not a task's origin. Back returns
     // to the canvas, the same way team already did. Orchestrate is an origin,
     // and a task opened from focus keeps the one it was opened from.
-    setFocusTask((cur) => ({ itemId, from: centerViewNow === 'focus' ? (cur?.from ?? 'canvas') : centerViewNow === 'team' || centerViewNow === 'sessions' || centerViewNow === 'review' || centerViewNow === 'learn' ? 'canvas' : centerViewNow, ...(side === undefined ? {} : { side }), at: Date.now() }))
+    setFocusTask((cur) => ({ itemId, from: centerViewNow === 'focus' ? (cur?.from ?? 'canvas') : centerViewNow === 'team' || centerViewNow === 'sessions' || centerViewNow === 'review' || centerViewNow === 'learn' || centerViewNow === 'command' ? 'canvas' : centerViewNow, ...(side === undefined ? {} : { side }), at: Date.now() }))
     setCenterView('focus')
   }, [centerViewNow, setCenterView])
   const closeFocusTask = useCallback((): void => {
@@ -3420,6 +3424,11 @@ export function Canvas({
     return { kind: 'ran', note: `${displayPath(path).short}${stored.wrote ? '' : ' (already in this canvas\'s pictures)'}` }
   }, [commitHistory, selectOnly])
   addImageRef.current = addImageFromPath
+  // M702. Kit panels: the sheet's Add panel, `tc kit add` and `tc <space> <verb>`.
+  useKitDoors({ panels: () => panelsRef.current, setPanels, commitHistory, selectOnly, placer, centre: () => viewCentre(hostRef.current, viewportRef.current) })
+  // M703. Wires between panels: the graph on the panels, the bus, the agents source.
+  const wireCentre = useCallback(() => viewCentre(hostRef.current, viewportRef.current), [])
+  const wires = useWires({ panels, panelsRef, setPanels, commitHistory, setHistory, nextIdRef, workItemsRef, activeWorkspaceId, hostRef, viewportRef, selectOnly, placer, centre: wireCentre })
   /**
    * M250. A .docx into a NEW note, the one door all four gestures take (the
    * drop, the palette row, the agent's verb, an action node). Main converts
@@ -3866,7 +3875,7 @@ export function Canvas({
         openFocusTask={openFocusTask} closeFocusTask={closeFocusTask} planViewsFor={planViewsFor}
         accounts={accounts} focusTask={focusTask} setFocusTask={setFocusTask} taskContextFor={taskContextFor}
         teammates={teammates} moveSessionsToTask={moveSessionsToTask} pendingApprovals={pendingApprovals}
-        backendInfo={backendInfo} registry={registry}
+        backendInfo={backendInfo} registry={registry} focusPanel={onFocusPanel}
       />
       <div
         // `panning` is real React state (flips only at drag begin/end, so no
@@ -3961,7 +3970,7 @@ export function Canvas({
         >
           {/* M507. What the world layer holds, in WorldLayers.tsx: a plain function called here, so the tree is unchanged. */}
           {renderWorldLayers({
-            activeWorkspaceId, addGithubToBoard, agentLinksOn, annotating, annotations, annotationsRef, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, clusterHulls, collapsedPanelIds, commitAnnotation, connectors, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, displayPanels, docFocusId, edgeLabels, editingAnnotation, enteringPanelIds, firstTaskStrip, flipped, flowchart, focusedId, glowEnabled, goToPanelOrRequest, groups, hostRef, imageReloads, inkDraft, landingLit, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, mergedView, nameChat, noteVault, onBeginDrag, onBeginGroupDrag, onBeginLink, onBeginPlaceholderDrag, onBrowserNavigated, onClosePanel, onConnectorSelect, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onPeerShapePress, onPeerShapeRemove, onRemoveGroup, onRemovePlaceholder, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openDraftReview, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openSkillPanel, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, peerFlow, peerRemovable, pendingApprovals, presetRows, previewSubjectReason, railRows, registry, releaseFocusStable, reloadWorkflowDraft, removeLinkStable, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runFrames, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectLink, selectOnly, selectedAnnotation, selectedIds, selectedLink, setChecklistView, setDeckView, setEditingAnnotation, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setSelectedAnnotation, setWatcherArmed, shapeLive, shapePanels, shared, shelf, skillSources, snapGuides, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, taskRegions, teammates, templateRows, terminalNameOf, terminalPanels, toggleGroupCollapsed, vaultReady, version, viewport, wakingPanelIds, workItems, workItemsRef
+            activeWorkspaceId, addGithubToBoard, agentLinksOn, annotating, annotations, annotationsRef, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, clusterHulls, collapsedPanelIds, commitAnnotation, connectors, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, displayPanels, docFocusId, edgeLabels, editingAnnotation, enteringPanelIds, firstTaskStrip, flipped, flowchart, focusedId, glowEnabled, goToPanelOrRequest, groups, hostRef, imageReloads, inkDraft, landingLit, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, mergedView, nameChat, noteVault, onBeginDrag, onBeginGroupDrag, onBeginLink, onBeginPlaceholderDrag, onBrowserNavigated, onClosePanel, onConnectorSelect, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onPeerShapePress, onPeerShapeRemove, onRemoveGroup, onRemovePlaceholder, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openDraftReview, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openSkillPanel, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, peerFlow, peerRemovable, pendingApprovals, presetRows, previewSubjectReason, railRows, registry, releaseFocusStable, reloadWorkflowDraft, removeLinkStable, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runFrames, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectLink, selectOnly, selectedAnnotation, selectedIds, selectedLink, setChecklistView, setDeckView, setEditingAnnotation, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setSelectedAnnotation, setWatcherArmed, shapeLive, shapePanels, shared, shelf, skillSources, snapGuides, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, taskRegions, teammates, templateRows, terminalNameOf, terminalPanels, toggleGroupCollapsed, vaultReady, version, viewport, wakingPanelIds, wires, workItems, workItemsRef
           })}
         </div>
         </PanelMarksContext.Provider>
@@ -3970,6 +3979,8 @@ export function Canvas({
         {renderHostOverlays({
           activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy, history
         })}
+        {/* M702. The Kits review sheet, in screen space beside the palette. */}
+        <KitsSheet />
       </div>
       {/* M507. The inspector column, in InspectorPane.tsx: a plain function called here. */}
       {renderInspector({

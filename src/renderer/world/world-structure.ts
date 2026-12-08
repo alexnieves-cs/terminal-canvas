@@ -340,7 +340,7 @@ export function consoleBoxes(panels: readonly CanvasBox[], deskIds: ReadonlySet<
 
 /**
  * The ask chip. Only a waiting agent wears one; the words are its latest
- * message (the fixture's "wants to edit ledger.ts"), else a short ask.
+ * message (the fixture's "wants to edit recipes.ts"), else a short ask.
  */
 export function askChip(record: Pick<AgentRecord, 'status' | 'events'>): string | null {
   if (record.status !== 'waiting_approval') return null

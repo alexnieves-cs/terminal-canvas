@@ -17,6 +17,9 @@ import type { Preset } from '../shared/layout-schema'
 import { SWARM_PRESET_IDS, type SwarmPresetId } from '../shared/swarm'
 import { normalizeCapability } from '../shared/toolbox-query'
 import { isRecord } from '../shared/guards'
+import { WIRE_ID, WIRE_PANEL, WIRE_PORT } from '../shared/studio/panel-wires'
+import { splitPortRef } from '../shared/wire-ask'
+import type { PortRef } from '../shared/studio/wires'
 
 export type ControlRequest =
   | { verb: 'open'; preset?: string; cwd?: string }
@@ -106,6 +109,25 @@ export type ControlRequest =
   | { verb: 'hook'; panel: string; secret: string; state: 'waiting' | 'done' | 'busy' }
   | { verb: 'answer'; panelId: string; requestId: string; allow: boolean; token?: string }
   | { verb: 'accept'; lane: string; title?: string; expectHead?: string; token?: string }
+  /**
+   * M702. Kit panels. `list` reads; `add` asks the renderer for a panel of an
+   * ON kit; `verb` runs `tc <space> <verb>` on the kit's first panel (or
+   * --panel). `on` and `off` parse so the handler can REFUSE them by name:
+   * a kit switch is the person's, pressed in the review sheet.
+   */
+  | { verb: 'kit'; op: 'list' }
+  | { verb: 'kit'; op: 'add'; name: string }
+  | { verb: 'kit'; op: 'on'; name: string }
+  | { verb: 'kit'; op: 'off'; name: string }
+  | { verb: 'kit'; op: 'verb'; space: string; name: string; args: string[]; panel?: string }
+  /**
+   * M703. Wires between panels. `from` and `to` are `panel.port`; `token`
+   * is the caller's own, which main maps to the panel that really asked, so
+   * the wire's tag ("Claude wired …") is never a claim the line makes.
+   */
+  | { verb: 'wire'; op: 'list'; panel?: string }
+  | { verb: 'wire'; op: 'add'; from: PortRef; to: PortRef; replace?: boolean; token?: string }
+  | { verb: 'wire'; op: 'rm'; id: string; token?: string }
 
 export type ParsedControl =
   | { kind: 'ok'; req: ControlRequest }
@@ -331,6 +353,64 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
         return { kind: 'ok', req: { verb: 'board', op: 'done', id } }
       }
       return { kind: 'bad', error: `unknown board op ${JSON.stringify(op)} — use add or done` }
+    }
+    case 'kit': {
+      // M702. Shape only here; whether the kit exists and is on is the handler's.
+      const op = fields['op']
+      const kitName = (v: unknown): string | null => (typeof v === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(v) ? v : null)
+      if (op === 'list') return { kind: 'ok', req: { verb: 'kit', op: 'list' } }
+      if (op === 'add' || op === 'on' || op === 'off') {
+        const name = kitName(fields['name'])
+        if (name === null) return { kind: 'bad', error: `kit ${op} needs a kit name` }
+        return { kind: 'ok', req: { verb: 'kit', op, name } }
+      }
+      if (op === 'verb') {
+        const space = kitName(fields['space'])
+        const name = fields['name']
+        // `words`, never `args`: a field named args or command is refused
+        // above, whatever the verb. A kit command's words reach only the
+        // kit's own sandboxed panel, never a process.
+        const args = fields['words'] ?? []
+        const panel = optionalString(fields['panel'])
+        if (space === null) return { kind: 'bad', error: 'a kit command needs its space, such as chart' }
+        if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(name)) return { kind: 'bad', error: 'a kit command needs a verb name' }
+        if (!Array.isArray(args) || args.length > 32 || !args.every((a) => typeof a === 'string' && a.length <= 400)) return { kind: 'bad', error: 'a kit command takes up to 32 words' }
+        if (panel === null) return { kind: 'bad', error: '--panel needs a panel id' }
+        return { kind: 'ok', req: { verb: 'kit', op: 'verb', space, name, args: args as string[], ...(panel === undefined ? {} : { panel }) } }
+      }
+      return { kind: 'bad', error: `unknown kit op ${JSON.stringify(op)} — use list, add or a kit command` }
+    }
+    case 'wire': {
+      // M703. Shape only here; whether the panels and ports exist, and the
+      // type, double-input and loop rules, are the renderer's (wires.ts).
+      const op = fields['op']
+      const token = optionalString(fields['token'])
+      if (token === null) return { kind: 'bad', error: 'token must be a non-empty string' }
+      const withToken = token === undefined ? {} : { token: token.slice(0, 128) }
+      if (op === 'list') {
+        const panel = optionalString(fields['panel'])
+        if (panel === null || (panel !== undefined && !WIRE_PANEL.test(panel))) return { kind: 'bad', error: 'wire list --panel needs a panel id' }
+        return { kind: 'ok', req: { verb: 'wire', op: 'list', ...(panel === undefined ? {} : { panel }) } }
+      }
+      if (op === 'add') {
+        const ref = (v: unknown): PortRef | null => {
+          if (typeof v !== 'string') return null
+          const r = splitPortRef(v)
+          return r !== null && WIRE_PANEL.test(r.panel) && WIRE_PORT.test(r.port) ? r : null
+        }
+        const from = ref(fields['from'])
+        const to = ref(fields['to'])
+        if (from === null || to === null) return { kind: 'bad', error: 'wire add needs from and to, each panel.port, such as n1.text and k2.a' }
+        const replace = fields['replace']
+        if (replace !== undefined && typeof replace !== 'boolean') return { kind: 'bad', error: 'replace must be true or false' }
+        return { kind: 'ok', req: { verb: 'wire', op: 'add', from, to, ...(replace === true ? { replace: true } : {}), ...withToken } }
+      }
+      if (op === 'rm') {
+        const id = fields['id']
+        if (typeof id !== 'string' || !WIRE_ID.test(id)) return { kind: 'bad', error: 'wire rm needs the wire id that tc wire list shows' }
+        return { kind: 'ok', req: { verb: 'wire', op: 'rm', id, ...withToken } }
+      }
+      return { kind: 'bad', error: `unknown wire op ${JSON.stringify(op)} — use list, add or rm` }
     }
     case 'api': {
       const service = optionalString(fields['service'])

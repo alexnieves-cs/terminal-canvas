@@ -342,8 +342,8 @@ export const SETTINGS: readonly SettingDef[] = [
     id: 'agent.bell',
     planWritable: true,
     label: 'Detect the terminal bell',
-    description: 'treat a bell as “this panel wants you”; your CLI must be set to ring it; Claude Code’s notification channel defaults to auto',
-    keywords: ['bell', 'alert', 'notify', 'notification', 'attention', 'ping', 'sound'],
+    description: 'treat a bell, or a terminal notification (OSC 9, 99 or 777), as “this panel wants you”; your CLI must be set to send one; Claude Code’s notification channel defaults to auto',
+    keywords: ['bell', 'alert', 'notify', 'notification', 'attention', 'ping', 'sound', 'osc'],
     type: 'boolean',
     default: true,
     category: AGENT_CATEGORY
@@ -734,6 +734,22 @@ export const SETTINGS: readonly SettingDef[] = [
     label: 'Send crash reports to the maintainers',
     description: 'when the app hits an error, send the error’s name, its message and where in the code it happened; tokens and paths under your home folder are removed first, and terminal output, file contents and prompts are never included; your own Sentry DSN above takes its place when set; takes effect on next launch; this build has no reporting address yet, so nothing is sent',
     keywords: ['crash', 'report', 'telemetry', 'errors', 'privacy', 'maintainers', 'opt in', 'sentry'],
+    type: 'boolean',
+    default: false,
+    category: TELEMETRY_CATEGORY
+  },
+  {
+    // M701. A log for the person, on their own machine: when agents needed
+    // them, when they answered, when the app lost focus, which panel kinds
+    // were open (shared/event-log.ts holds the record format, and every field
+    // a record can carry). OFF by default and never planWritable, for
+    // telemetry.crashReports' reason. Read at every record, so it takes
+    // effect at once. The description names what is written and what never
+    // is, and `verify:event-log setting.1` holds it to that.
+    id: 'telemetry.localEventLog',
+    label: 'Keep a usage log on this Mac',
+    description: 'write a private log of when agents need you, when you answer, when the app loses or regains focus and which panel kinds are open, so you can measure how you work; it never leaves this Mac, and commands, output, prompts, paths and titles are never written; files are kept 30 days in the app’s data folder under event-log',
+    keywords: ['usage', 'log', 'event', 'measure', 'metrics', 'focus', 'attention', 'local', 'privacy', 'opt in'],
     type: 'boolean',
     default: false,
     category: TELEMETRY_CATEGORY

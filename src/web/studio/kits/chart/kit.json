@@ -1,0 +1,9 @@
+{
+  "name": "chart",
+  "title": "Chart",
+  "version": "0.1.0",
+  "description": "Draws up to two number series as lines that scroll as values arrive.",
+  "panel": { "entry": "panel.html", "size": [420, 260] },
+  "inputs": { "a": "series", "b": "series" },
+  "verbs": ["chart.clear", "chart.label"]
+}

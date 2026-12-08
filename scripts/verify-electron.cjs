@@ -65,7 +65,23 @@ const ACCEPTED = [
   { check: 'OPEN_EXTERNAL_JS_CHECK', file: 'src/main/bootstrap/kit-handlers.ts', sample: 'shell.openExternal(url)',
     why: "M313's Open in editor: an editor's own URL scheme from a fixed table, on a path main checked exists — the renderer never supplies the URL" },
   { check: 'PROTOCOL_HANDLER_JS_CHECK', file: 'src/main/index.ts', sample: 'app.setAsDefaultProtocolClient(CONTROL_SCHEME)',
-    why: 'the tc:// URL door, restricted to open (M54)' }
+    why: 'the tc:// URL door, restricted to open (M54)' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/main/kit-protocol.ts', sample: '',
+    why: 'M702\'s tc-kit:// handler sets kitCsp() as the header on a kit\'s HTML, beside the page\'s own meta; the value is a call, so the tool finds no policy to read' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/studio.html', sample: 'content="default-src \'self\'; script-src \'self\'',
+    why: 'the Studio web demo (M702-M704 prototypes): a static page, script-src \'self\', nothing remote, no preload or Node' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/airspace/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
+    why: 'a built-in kit\'s page (M704 Airspace): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/chart/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
+    why: 'a built-in kit\'s page (M702): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/crash-test/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
+    why: 'a built-in kit\'s page (M702): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/scene/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
+    why: 'a built-in kit\'s page (M702): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/shader/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
+    why: 'a built-in kit\'s page (M702): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/studio/kits/vision/panel.html', sample: 'content="default-src \'none\'; script-src \'self\'',
+    why: 'a built-in kit\'s page (M702): the kit CSP, default-src \'none\', script-src \'self\', connect-src \'none\'; inline styles only, in a frame sandboxed to allow-scripts' }
 ]
 
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))

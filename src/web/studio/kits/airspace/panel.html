@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="stylesheet" href="panel.css">
+<style>
+#gl,#c{position:absolute;inset:0}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:baseline;gap:6px;max-width:220px;padding:3px 7px;border:1px solid #2E2E33;border-radius:5px;background:#141417;color:#C9C9CE;font-size:11px;white-space:nowrap}
+.tag b{color:#EDEDEE;font-weight:600}
+.tag span{overflow:hidden;text-overflow:ellipsis}
+.tag.need{border-color:#7A5414;background:#1E1707}
+.tag.need b{color:#F5A524}
+.tag .w{color:#F5A524;flex:none}
+#hud{position:absolute;left:12px;bottom:9px;display:flex;gap:14px;color:#A0A0A6;font-size:11px}
+#hud b{color:#EDEDEE;font-weight:600}
+#hud .n{color:#F5A524}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#86868D;font-size:12px}
+</style></head>
+<body><canvas id="c"></canvas><div id="tags"></div><div id="hud"></div><div id="empty"></div>
+<script src="tc-kit.js"></script><script src="panel.js"></script></body></html>

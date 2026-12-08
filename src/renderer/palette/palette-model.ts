@@ -259,9 +259,10 @@ export function filterCommands(
     const lifted = scope === null && (leadsQuery(query, command) || (resting && command.leadsAtRest === true))
     const weak = isWeakMatch(query, command)
     // M609. A SETTING found only by a scattered subsequence is never shown:
-    // "plaid" lit p-l-a-i-d across "Phone alerts: after this many idle
-    // minutes", and setting rows crowded out the panels typed for. A setting
-    // still answers its own words (word starts, initials, a lead).
+    // a short panel name lit its letters one by one across "Phone alerts:
+    // after this many idle minutes", and setting rows crowded out the panels
+    // typed for. A setting still answers its own words (word starts,
+    // initials, a lead).
     if (match !== null && weak && scope === null && command.group === 'setting') return
     if (match !== null) scored.push({ command: lifted ? { ...command, group: 'task' } : command, score: match, order, weak })
   })

@@ -15,6 +15,7 @@ import type { Discovery as PreviewDiscovery } from '@shared/preview'
 import type { Trail } from '@shared/skill-trail'
 import type { SkillWriteResult } from '@shared/skill-edit'
 import { ipcMain, dialog, type WebContents, type BrowserWindow } from 'electron'
+import { INERT_PANEL_KITS, registerPanelKitIpc, type PanelKitHandlers } from './panel-kits'
 import { confirm } from './bootstrap/dialogs'
 import type { WatcherCreateRequest, WatcherCreateResult, WatcherStateEvent, GithubListResult } from '@shared/ipc-contract'
 import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentImportRequest, AutoStartRequest, AutoStartResult, AgentImportResult, ChatAttachment, ClipboardImage, QueueEditRequest, CorrectionAnswer } from '../shared/agent-session'
@@ -492,6 +493,13 @@ export interface PresenceHandlers {
   canvasView(): CanvasSharedView | null
   /** After layout:save stored the active workspace. */
   canvasSaved(sharedAck: number | undefined): void
+  /**
+   * M701. After layout:save too, with the saved panels, for the local event
+   * log's panel counts (it reads each panel's kind and nothing else).
+   * Optional so a harness that builds its own presence still registers, and
+   * here rather than a new positional parameter, which would shift every one.
+   */
+  layoutSaved?(panels: readonly { kind?: unknown }[]): void
   /** After a workspace switch. */
   canvasActivated(): void
   share(req: { orgId?: string }): Promise<ShareResult>
@@ -759,8 +767,11 @@ export function registerIpcHandlers(
   /** The flowchart's file doors. Appended last, like every collaborator before it — an unwired harness gets a named refusal, never a dialog. */
   flowcharts: FlowchartHandlers = INERT_FLOWCHARTS,
   /** The world feed's status and retry. Appended last, like every collaborator before it. */
-  world: WorldHandlers = INERT_WORLD
+  world: WorldHandlers = INERT_WORLD,
+  /** M702. Kit panels: the list and the review sheet's switch. Appended last, like every collaborator before it. */
+  panelKits: PanelKitHandlers = INERT_PANEL_KITS
 ): void {
+  registerPanelKitIpc(panelKits)
   ipcMain.handle(IPC.PRESENCE_LOCAL, (_event, raw: unknown) => {
     const report = parseLocalPresence(raw)
     if (report !== undefined) presence.local(report)
@@ -1121,6 +1132,7 @@ export function registerIpcHandlers(
     // (restore settings applied), not the renderer's raw state.
     const ack = (meta as { sharedAck?: unknown } | undefined)?.sharedAck
     presence.canvasSaved(typeof ack === 'number' && Number.isSafeInteger(ack) && ack >= 0 ? ack : undefined)
+    presence.layoutSaved?.(Array.isArray(state?.panels) ? state.panels : [])
   })
 
   ipcMain.handle(IPC.SESSION_BACKEND, () => getBackendInfo())

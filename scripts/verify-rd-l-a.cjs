@@ -62,7 +62,7 @@ const M = require(OUT)
 {
   const none = M.restoreLines({})
   const frozen = M.restoreLines({
-    workspace: { name: 'steward', path: '~/code/steward' },
+    workspace: { name: 'fernhill', path: '~/code/fernhill' },
     layout: { tasks: 2, objects: 9 },
     tmux: { done: 3, total: 5 },
     agentsPlanned: ['claude', 'codex']
@@ -76,7 +76,7 @@ const M = require(OUT)
     none.lines.map((line) => line.id).join(',') === 'workspace,layout,tmux,agents' &&
       none.lines.every((line) => line.phase === 'pending' && line.detail === undefined) &&
       none.settled === false && none.breathing === false &&
-      byId(frozen, 'workspace').phase === 'done' && byId(frozen, 'workspace').detail === '~/code/steward' &&
+      byId(frozen, 'workspace').phase === 'done' && byId(frozen, 'workspace').detail === '~/code/fernhill' &&
       layout.phase === 'done' && layout.detail === '2 tasks, 9 objects' &&
       tmux.phase === 'active' && tmux.detail === '3 of 5' && frozen.breathing === true &&
       agents.phase === 'pending' && agents.detail === 'claude, codex' && agents.found === undefined &&
@@ -211,14 +211,14 @@ const M = require(OUT)
 }
 
 {
-  const named = M.blankCanvasTitle('steward')
+  const named = M.blankCanvasTitle('fernhill')
   const unnamed = M.blankCanvasTitle('  ')
   const emptyVerb = M.blankTaskVerb('')
   const readyVerb = M.blankTaskVerb('Explain the deploy')
   ok('rd-empty.title.1 the title names the workspace when there is one, the purpose is one sentence, and an empty task cannot start',
-    named === 'A blank canvas for steward' && unnamed === 'A blank canvas' &&
+    named === 'A blank canvas for fernhill' && unnamed === 'A blank canvas' &&
       M.BLANK_CANVAS_PURPOSE === 'Describe a task and an agent works on it on its own branch, or start with something smaller.' &&
-      M.repoChipLabel('') === 'no repository chosen' && M.repoChipLabel('steward') === 'steward' &&
+      M.repoChipLabel('') === 'no repository chosen' && M.repoChipLabel('fernhill') === 'fernhill' &&
       emptyVerb.enabled === false && emptyVerb.label === 'Start task' && emptyVerb.reason === 'Describe the task first' &&
       readyVerb.enabled === true && readyVerb.reason === undefined,
     JSON.stringify({ named, unnamed, emptyVerb, readyVerb }))

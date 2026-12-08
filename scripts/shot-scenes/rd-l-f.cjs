@@ -10,14 +10,14 @@ module.exports = [
       await k.theme('dark')
       const fixture = {
         paused: [
-          { panelId: 'ledger', pid: 11 },
+          { panelId: 'recipe', pid: 11 },
           { panelId: 'vitest', pid: 22 },
           { panelId: 'codex', pid: 33 },
           { panelId: 'shell', pid: 44 }
         ],
         reattaching: [{ panelId: 'ghost' }],
         crashes: [
-          { panelId: 'steward', code: 137, prompt: 'ship the ledger' },
+          { panelId: 'fernhill', code: 137, prompt: 'ship the recipes' },
           { panelId: 'other', code: 1, prompt: null }
         ],
         offline: [{ source: 'github', lastUpdated: '7:22 PM' }],

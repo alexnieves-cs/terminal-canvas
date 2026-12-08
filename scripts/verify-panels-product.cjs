@@ -1124,6 +1124,27 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       for (let i = 1; i <= 5; i++) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(from.x + (to.x - from.x) * i / 5), y: Math.round(from.y + (to.y - from.y) * i / 5), button: 'left', buttons: 1 }); await settle() }
       wc.sendInputEvent({ type: 'mouseUp', x: to.x, y: to.y, button: 'left', clickCount: 1 }); await settle()
     }
+    // The flow REFITS whenever the library opens or collapses and when the Add lands, and a
+    // drag aimed at points read mid-refit lands on whatever moved under
+    // them (watched on the runner: n2 read at x 652, then sitting at 548,
+    // the drop landing in n3 and only the reverse wire made). Measure once
+    // every block's rect holds for three reads 100 ms apart.
+    // Each read waits two animation frames first. The refit on a resize is
+    // queued on requestAnimationFrame (WorkflowFlow's ResizeObserver), and
+    // the hidden CI window makes no frames between gestures, so three equal
+    // reads could all come BEFORE that queued fit, and the drag's own first
+    // mouseMove then produced the frame that ran it: the blocks jumped
+    // (-92, +160) under the pointer and the drop landed on the bare pane.
+    // invalidate() asks for a frame; frames run queued callbacks in order,
+    // so the fit has run by the time ours do. The 1 s fallback keeps a
+    // window that never paints from hanging the read.
+    const blocksSettled = async (timeoutMs = 3000) => {
+      const read = () => { wc.invalidate(); return wc.executeJavaScript(`new Promise((resolve) => { let done = false; const fin = () => { if (done) return; done = true; resolve([...document.querySelectorAll('[data-workflow-block]')].map((b) => { const r = b.getBoundingClientRect(); return b.getAttribute('data-workflow-block') + '@' + Math.round(r.left) + ',' + Math.round(r.top) }).join(' ')) }; requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 1000) })`) }
+      let last = await read(), same = 0
+      const until = Date.now() + timeoutMs
+      while (same < 2 && Date.now() < until) { await sleep(100); const now = await read(); same = now === last ? same + 1 : 0; last = now }
+      return same >= 2
+    }
     try {
       layoutStore.saveTemplate({ id: TPL, name: 'library shape', nodes: [
         { key: 'n1', kind: 'terminal', cwd: '/tmp', dx: 0, dy: 0 }, { key: 'n2', kind: 'pool', width: 2, list: '/tmp/l.txt', prompt: 'p', cwd: '/tmp', dx: 0, dy: 160 }
@@ -1134,8 +1155,16 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       await waitUntil(() => wc.executeJavaScript(`document.querySelector('[data-workflow-library-toggle]') !== null && document.querySelector('[data-workflow-block="n1"]') !== null`), 4000)
       await wc.executeJavaScript(`(() => { const t = document.querySelector('[data-workflow-library-toggle]'); if (t && t.getAttribute('aria-pressed') !== 'true') t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); return true })()`)
       await waitUntil(() => wc.executeJavaScript(`document.querySelector('[data-workflow-library-kind="chat"]') !== null`), 3000)
-      // The drawer narrows the flow and the flow refits to it on the next frame (WorkflowFlow's FIT): measure after that, as a person would see it.
-      await settle()
+      // The drawer narrows the flow and the flow refits to it on a queued
+      // animation frame (WorkflowFlow's FIT). A bare settle() is not enough:
+      // the hidden CI window makes no frames between gestures, so the drop
+      // point was read BEFORE the refit and the drag's own first move ran it,
+      // sliding n1 out from under the aim and the drop onto the drawer. Then
+      // the library stayed open, the reopen press below CLOSED it, the Add
+      // control never appeared and its click threw, failing all three checks
+      // as "Script failed to execute" (main 69b468f). Wait for the blocks to
+      // hold still, frames forced, as wire.1 already does.
+      const steadyBeforeDrop = await blocksSettled()
       // lib.1: drag the chat entry onto the diagram, well right of the blocks.
       const entry = await centreOf('[data-workflow-library-kind="chat"]')
       // The drop point: to the right of n1's block, inside the SVG's drop room.
@@ -1147,10 +1176,14 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       // M259. The library COLLAPSES after a placement — so the Add below
       // reopens it the way a person would, through its own toggle.
       const collapsed = await wc.executeJavaScript(`document.querySelector('[data-workflow-library]') === null && document.querySelector('[data-workflow-library-toggle]')?.getAttribute('aria-pressed') === 'false'`)
-      await wc.executeJavaScript(`(() => { const t = document.querySelector('[data-workflow-library-toggle]'); if (t) t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); return true })()`)
+      // Only press when it reads closed: if the drop missed, the library is
+      // still open and a press would close it, hiding the Add below.
+      await wc.executeJavaScript(`(() => { const t = document.querySelector('[data-workflow-library-toggle]'); if (t && t.getAttribute('aria-pressed') !== 'true') t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); return true })()`)
       await waitUntil(() => wc.executeJavaScript(`document.querySelector('[data-workflow-library-kind="terminal"] [data-workflow-library-add]') !== null`), 3000)
       // Add through the keyboard-reachable control on the terminal entry.
-      await wc.executeJavaScript(`document.querySelector('[data-workflow-library-kind="terminal"] [data-workflow-library-add]').click(); true`)
+      // Guarded: a missing control is a red lib.1 with its detail, never a
+      // throw that takes wire.1 and inspect.1 down with it.
+      const addFound = await wc.executeJavaScript(`(() => { const b = document.querySelector('[data-workflow-library-kind="terminal"] [data-workflow-library-add]'); if (!b) return false; b.click(); return true })()`)
       // The placement, not just the presence: a regression to dx 0 would stack the new block on an existing one, which is what placementFor exists to prevent.
       const added = await waitUntil(() => wc.executeJavaScript(`(() => { const g = document.querySelector('[data-workflow-block="n4"]'); if (!g) return false; const others = [...document.querySelectorAll('[data-workflow-block]')].filter((r) => r !== g).map((r) => r.getBoundingClientRect().right); return { ax: g.getBoundingClientRect().left, rightmost: Math.max(...others) } })()`), 3000)
       const dirty = await wc.executeJavaScript(`document.querySelector('.panel[data-panel-id="wfl"]')?.getAttribute('data-workflow-dirty')`)
@@ -1158,29 +1191,8 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       const onDisk = layoutStore.current().templates.find((t) => t.id === TPL)
       const collapsedAgain = await wc.executeJavaScript(`document.querySelector('[data-workflow-library]') === null`)
       ok(ids[0], afterDrop && afterDrop.kind === 'chat' && n1Box && afterDrop.x > n1Box.x + 100 && added && added.ax >= added.rightmost && dirty === 'true' && onDisk && onDisk.nodes.length === 2 && collapsed === true && collapsedAgain === true,
-        JSON.stringify({ entry, svgBox, afterDrop, n1Box, added, dirty, diskNodes: onDisk && onDisk.nodes.length, collapsed, collapsedAgain }))
+        JSON.stringify({ steadyBeforeDrop, entry, svgBox, afterDrop, n1Box, addFound, added, dirty, diskNodes: onDisk && onDisk.nodes.length, collapsed, collapsedAgain }))
       // wire.1: port of n1 → block n2 wires n1 → n2; then n2's port → n1 would close a cycle.
-      // The flow REFITS after the library collapses and the Add lands, and a
-      // drag aimed at points read mid-refit lands on whatever moved under
-      // them (watched on the runner: n2 read at x 652, then sitting at 548,
-      // the drop landing in n3 and only the reverse wire made). Measure once
-      // every block's rect holds for three reads 100 ms apart.
-      // Each read waits two animation frames first. The refit on a resize is
-      // queued on requestAnimationFrame (WorkflowFlow's ResizeObserver), and
-      // the hidden CI window makes no frames between gestures, so three equal
-      // reads could all come BEFORE that queued fit, and the drag's own first
-      // mouseMove then produced the frame that ran it: the blocks jumped
-      // (-92, +160) under the pointer and the drop landed on the bare pane.
-      // invalidate() asks for a frame; frames run queued callbacks in order,
-      // so the fit has run by the time ours do. The 1 s fallback keeps a
-      // window that never paints from hanging the read.
-      const blocksSettled = async (timeoutMs = 3000) => {
-        const read = () => { wc.invalidate(); return wc.executeJavaScript(`new Promise((resolve) => { let done = false; const fin = () => { if (done) return; done = true; resolve([...document.querySelectorAll('[data-workflow-block]')].map((b) => { const r = b.getBoundingClientRect(); return b.getAttribute('data-workflow-block') + '@' + Math.round(r.left) + ',' + Math.round(r.top) }).join(' ')) }; requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 1000) })`) }
-        let last = await read(), same = 0
-        const until = Date.now() + timeoutMs
-        while (same < 2 && Date.now() < until) { await sleep(100); const now = await read(); same = now === last ? same + 1 : 0; last = now }
-        return same >= 2
-      }
       const steadyBeforeWire = await blocksSettled()
       const port1 = await centreOf('[data-workflow-block="n1"] [data-workflow-port]')
       const block2 = await centreOf('[data-workflow-block="n2"]')

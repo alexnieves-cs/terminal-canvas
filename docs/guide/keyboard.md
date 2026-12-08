@@ -34,6 +34,7 @@ Every canvas shortcut uses `⌘`. An agent's terminal uses every plain key (`Tab
 | Keys | What it does |
 |---|---|
 | `⌘⇧S` | Sessions |
+| `⌘⇧K` | Command |
 | `⌘J` | Next that needs you |
 | `⌘⇧J` | Previous that needs you |
 | `⌘Y` | Allow pending request |

@@ -430,6 +430,16 @@ export const globalShortcut = {
   unregisterAll: (): void => {}
 }
 
+/**
+ * M702. INERT: a hosted canvas serves no tc-kit:// pages. The renderer is a
+ * web page here, and a kit frame needs the app's own scheme, so a kit panel
+ * on a hosted canvas never starts (its supervisor stops it and says so).
+ */
+export const protocol = {
+  registerSchemesAsPrivileged: (): void => {},
+  handle: (): void => {}
+}
+
 let nextBlocker = 1
 const blockers = new Set<number>()
 export const powerSaveBlocker = {

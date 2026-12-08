@@ -1,0 +1,9 @@
+{
+  "name": "crash-test",
+  "title": "Crash test",
+  "version": "0.1.0",
+  "description": "A kit that breaks on purpose, to show what supervision does.",
+  "panel": { "entry": "panel.html", "size": [320, 160] },
+  "outputs": { "beat": "number" },
+  "verbs": ["crash.throw", "crash.hang", "crash.junk"]
+}
