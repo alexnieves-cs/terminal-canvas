@@ -312,3 +312,23 @@ export function hasArrival(): boolean {
 export function arrivalTarget(ids: readonly string[], inRoom: (agentId: string) => boolean): string | null {
   return ids.find(inRoom) ?? null
 }
+
+/**
+ * M705. `]` and `[`: the next or previous robot in the room, in the order the room lists them
+ * (the roster's), wrapping at the ends. With nothing picked, `]` takes the first and `[` the last;
+ * a pick that has left the room starts again from those ends. Null when the room is empty.
+ * Before M705 a keyboard could open, approve and walk the queue (⌘J) but not move from one
+ * robot to the next, so a robot that was not waiting could not be reached without a pointer.
+ */
+export function stepPick(ids: readonly string[], current: string | null, direction: 1 | -1): string | null {
+  if (ids.length === 0) return null
+  const at = current === null ? -1 : ids.indexOf(current)
+  if (at < 0) return direction > 0 ? ids[0]! : ids[ids.length - 1]!
+  return ids[(at + direction + ids.length) % ids.length]!
+}
+
+/** M705. What the room says aloud when a pick changes: who, in what state, and where in the list. */
+export function pickAnnouncement(name: string, state: string, index: number, count: number): string {
+  const where = count > 1 && index >= 0 ? ` ${index + 1} of ${count}.` : ''
+  return `${name}, ${state.toLowerCase()}.${where}`
+}

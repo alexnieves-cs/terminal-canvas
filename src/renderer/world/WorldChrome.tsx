@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type JSX, type KeyboardEvent, type RefObject } from 'react'
 import { matchShortcut, type ShortcutEvent } from '@shared/shortcuts'
 import { KindChat, Minus, Plus, Send } from '@renderer/icons'
-import { getAgent, postTeamAsk, replayAt, useAgentIds, useReplayAt } from './agent-world-store'
+import { getAgent, postTeamAsk, replayAt, useAgentIds, useReplayAt, worldNow } from './agent-world-store'
+import { badgeFor } from './world-facts'
 import { getWorldContext, useWorldActions, useWorldContext, worldActions } from './world-context-store'
 import { WorldFocusSheet } from './WorldFocusSheet'
 import { useWorldCamera } from './WorldCameraPanel'
-import { askTarget, clearFocus, CONTROL_SELECTOR, engageFocus, enterOpens, FIELD_SELECTOR, focusCrumb, focusedAgent, focusPreview, openableFrom, OVERLAY_SELECTOR, selectAgent, selectedAgent, setFocusPreview, useFocusedAgent, useFocusPreview, useSelectedAgent, type FocusPreview } from './world-select'
+import { askTarget, clearFocus, CONTROL_SELECTOR, engageFocus, enterOpens, FIELD_SELECTOR, focusCrumb, focusedAgent, focusPreview, openableFrom, OVERLAY_SELECTOR, pickAnnouncement, selectAgent, selectedAgent, setFocusPreview, stepPick, useFocusedAgent, useFocusPreview, useSelectedAgent, type FocusPreview } from './world-select'
 import { isWorldOn } from './world-toggle'
 import { registerFollow } from '../canvas/follow-door'
 import { useRoster, useWaiting } from './world-roster'
@@ -220,6 +221,17 @@ export function WorldChrome({ camera, flat = false }: { camera: RefObject<Camera
         door.answer(id, requestId, true)
         return
       }
+      // M705. ] and [ step the pick through the room. A pick glides in and opens its close-up
+      // (the effect on `picked` above), so the keyboard reaches every robot, not only the waiting ones.
+      if (chord?.id === 'world-next' || chord?.id === 'world-prev') {
+        if (inField || event.repeat) return
+        const next = stepPick(inRoom.current, selectedAgent(), chord.id === 'world-next' ? 1 : -1)
+        if (next === null) return
+        event.preventDefault()
+        event.stopPropagation()
+        selectAgent(next)
+        return
+      }
       if (event.key !== 'Escape' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       if (inField || focusedAgent() === null) return
       event.preventDefault()
@@ -252,6 +264,14 @@ export function WorldChrome({ camera, flat = false }: { camera: RefObject<Camera
     (preview !== null && preview.agentId === focusedId ? preview.taskTitle : null) ?? ctx.tasks.find((item) => item.members.includes(focusedId))?.title ?? null,
     getAgent(focusedId)?.name ?? focusedId
   )
+  // M705. Said aloud when the pick changes, so a person on a screen reader hears where ] and [ landed.
+  const pickedRecord = picked === null ? undefined : getAgent(picked)
+  const announce = picked === null || pickedRecord === undefined ? '' : pickAnnouncement(
+    pickedRecord.name,
+    badgeFor(pickedRecord, worldNow(), past ? false : ctx.facts[picked]?.held !== undefined).word,
+    roster.findIndex((a) => a.agentId === picked),
+    roster.length
+  )
   const stepBack = (): void => {
     stepping.current = 'room'
     clearFocus()
@@ -260,6 +280,7 @@ export function WorldChrome({ camera, flat = false }: { camera: RefObject<Camera
 
   return (
     <div className="world-chrome" data-world-chrome data-flat={flat ? '' : undefined}>
+      <p className="sr-only" role="status" aria-live="polite" data-world-pick-said>{announce}</p>
       {crumb === null ? null : (
         <nav className="world-crumb" data-world-crumb aria-label="Where you are">
           <button type="button" onClick={stepBack} aria-label="World">{crumb[0]}</button>

@@ -93,7 +93,16 @@ export function useWorldCamera(camera: RefObject<CameraApi | null>): WorldCamera
     camera: cam,
     pose: toPose(cam),
     setTier: (tier) => apply(tierPose(tier, steered.current ? camRef.current.target : worldCameraTarget(), sizeRef.current, camRef.current.azimuth), 'none'),
-    fit: () => { steered.current = true; apply(fitRoom(roomBounds(camera), sizeRef.current, 'map'), 'fit') },
+    // M705. The pose is recorded for the tier buttons, but the rig frames the room itself: `fitRoom` is
+    // a plan-view fit, and pushed through `apply` it framed the robots' footprint at a pitch it was
+    // never computed for, so the room sat off-centre (CONCEPT.md, "Fit room sits off-centre").
+    fit: () => {
+      steered.current = true
+      const next = fitRoom(roomBounds(camera), sizeRef.current, 'map')
+      camRef.current = next
+      setCam(next)
+      camera.current?.fit()
+    },
     follow: () => {
       const id = selectedAgent()
       const at = id === null ? undefined : camera.current?.plan()?.agents.find((agent) => agent.agentId === id)?.at
@@ -160,48 +169,58 @@ export function WorldCameraPanel({ camera }: { camera: RefObject<CameraApi | nul
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // M705. Folded by default: open, the panel was a 248 × 280 block over the left of the room
+  // in every shot, and the keys it lists are in the keyboard sheet too. The fold keeps the tier word.
+  const [open, setOpen] = useState(false)
+  const tierLabel = TIERS.find((row) => row.tier === handle.camera.tier)?.label ?? ''
   return (
-    <div className="world-camera" role="group" aria-label="Camera" data-world-camera data-camera-tier={handle.camera.tier}>
-      <div className="world-camera__row" data-world-gesture="orbit">
-        <span>Orbit</span>
-        <span className="world-camera__kbd">drag</span>
-      </div>
-      <div className="world-camera__row" data-world-gesture="pan">
-        <span>Pan</span>
-        <span className="world-camera__kbd">Shift-drag</span>
-      </div>
-      <div className="world-camera__row" data-world-gesture="zoom" title="Scroll, or pinch. A pinch arrives as a wheel with ctrlKey.">
-        <span>Zoom to cursor</span>
-        <span className="world-camera__chords">
-          <Chord id={'zoom-scroll'} />
-          <Chord id={'zoom-pinch'} />
-        </span>
-      </div>
-      {TIERS.map((row) => (
-        <button
-          key={row.tier}
-          type="button"
-          className="world-camera__row"
-          aria-pressed={handle.camera.tier === row.tier}
-          data-world-tier={row.tier}
-          onClick={() => handle.setTier(row.tier)}
-        >
-          <span>{row.label}</span>
-          <Chord id={row.id} />
+    <div className="world-camera" role="group" aria-label="Camera" data-world-camera data-camera-tier={handle.camera.tier} data-open={open ? '' : undefined}>
+      <button type="button" className="world-camera__toggle" aria-expanded={open} aria-controls="world-camera-rows" onClick={() => setOpen((v) => !v)} data-world-camera-toggle>
+        <span>Camera</span>
+        <span className="world-camera__kbd">{tierLabel}</span>
+      </button>
+      <div id="world-camera-rows" className="world-camera__rows" hidden={!open}>
+        <div className="world-camera__row" data-world-gesture="orbit">
+          <span>Orbit</span>
+          <span className="world-camera__kbd">drag</span>
+        </div>
+        <div className="world-camera__row" data-world-gesture="pan">
+          <span>Pan</span>
+          <span className="world-camera__kbd">Shift-drag</span>
+        </div>
+        <div className="world-camera__row" data-world-gesture="zoom" title="Scroll, or pinch. A pinch arrives as a wheel with ctrlKey.">
+          <span>Zoom to cursor</span>
+          <span className="world-camera__chords">
+            <Chord id={'zoom-scroll'} />
+            <Chord id={'zoom-pinch'} />
+          </span>
+        </div>
+        {TIERS.map((row) => (
+          <button
+            key={row.tier}
+            type="button"
+            className="world-camera__row"
+            aria-pressed={handle.camera.tier === row.tier}
+            data-world-tier={row.tier}
+            onClick={() => handle.setTier(row.tier)}
+          >
+            <span>{row.label}</span>
+            <Chord id={row.id} />
+          </button>
+        ))}
+        <button type="button" className="world-camera__row" onClick={() => handle.fit()} data-world-fit-room>
+          <span>Fit room</span>
+          <Chord id={'fit-all'} />
         </button>
-      ))}
-      <button type="button" className="world-camera__row" onClick={() => handle.fit()} data-world-fit-room>
-        <span>Fit room</span>
-        <Chord id={'fit-all'} />
-      </button>
-      <button type="button" className="world-camera__row" onClick={() => handle.follow()} data-world-follow>
-        <span>Follow picked</span>
-        <Chord id={'follow'} />
-      </button>
-      <button type="button" className="world-camera__row" onClick={() => handle.backTo2d()} data-world-back>
-        <span>Back to 2D</span>
-        <Chord id={'world'} />
-      </button>
+        <button type="button" className="world-camera__row" onClick={() => handle.follow()} data-world-follow>
+          <span>Follow picked</span>
+          <Chord id={'follow'} />
+        </button>
+        <button type="button" className="world-camera__row" onClick={() => handle.backTo2d()} data-world-back>
+          <span>Back to 2D</span>
+          <Chord id={'world'} />
+        </button>
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
-import { Fragment, memo, useReducer, useRef, type JSX, type MutableRefObject, type RefObject } from 'react'
+import { Fragment, memo, useEffect, useReducer, useRef, type JSX, type MutableRefObject, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
-import type { Group } from 'three'
+import { Vector3, type Group } from 'three'
 import { getAgent, replayAt, useAgent, useReplayAt, worldNow } from './agent-world-store'
 import { ACTIVITY_VERB, activityOf, type Activity } from './world-activity'
 import { getWorldContext, useWorldActions, useWorldContext } from './world-context-store'
@@ -12,6 +12,7 @@ import { OPEN_HINT, openableFrom, useFocusedAgent, useSelectedAgent } from './wo
 import { cardScale } from './world-perf'
 import { cardStand, cardTiltDeg } from './world-transition'
 import { ACTIVITY_ICON, AskApprove, headlineOf, RequestBlock } from './WorldCardBody'
+import { declutter, DECLUTTER_MS, PILL_LIFT_PX, tagRank, type TagBox } from './world-declutter'
 
 /**
  * What floats over a robot (M415): a white NAME PILL above its head, and —
@@ -67,6 +68,87 @@ import { ACTIVITY_ICON, AskApprove, headlineOf, RequestBlock } from './WorldCard
  * (`shared/world-feed.ts`): the renderer has no second gate to put here.
  */
 
+/**
+ * M705. Every tag in the room, for the declutter pass (`world-declutter.ts`).
+ * A card registers its anchor point and its tag node while mounted; `rank` is
+ * written on each render from what the card already knows (picked, waiting,
+ * stopped). The size is the pill's (and ask chip's) as last measured OPEN, so
+ * a folded pill is judged by the room it would take, not by its dot.
+ */
+interface TagEntry {
+  point: RefObject<Group | null>
+  tag: RefObject<HTMLDivElement | null>
+  rank: number
+  w: number
+  h: number
+}
+const TAGS = new Map<string, TagEntry>()
+
+/**
+ * M705. Folds the pills that would land on a pill already standing (`declutter`).
+ * Mounted once inside the room's Canvas. A few times a second, not per frame:
+ * it reads layout (the open pills' sizes), and the eye takes in a fold at that rate.
+ * Writes `data-crowded` on the tag and nothing else; CSS draws the folded pill.
+ */
+export function TagDeclutter(): null {
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  const last = useRef(0)
+  const folded = useRef<Set<string>>(new Set())
+  const at = useRef(new Vector3())
+  useEffect(() => () => {
+    for (const entry of TAGS.values()) delete entry.tag.current?.dataset.crowded
+  }, [])
+  useFrame(() => {
+    const now = performance.now()
+    if (now - last.current < DECLUTTER_MS) return
+    last.current = now
+    const boxes: TagBox[] = []
+    for (const [id, entry] of TAGS) {
+      const tag = entry.tag.current
+      const point = entry.point.current
+      if (!tag || !point) continue
+      if (!folded.current.has(id)) {
+        const pill = tag.querySelector<HTMLElement>('.world-pill')
+        const chip = tag.querySelector<HTMLElement>('.world-chip')
+        const chipOn = chip !== null && chip.offsetParent !== null
+        if (pill !== null && pill.offsetWidth > 0) {
+          entry.w = Math.max(pill.offsetWidth, chipOn ? chip.offsetWidth : 0)
+          // The chip stands on its own `bottom` above the anchor; the box reaches its top.
+          entry.h = chipOn ? Math.max(pill.offsetHeight, (parseFloat(getComputedStyle(chip).bottom) || 0) + chip.offsetHeight - PILL_LIFT_PX) : pill.offsetHeight
+        }
+      }
+      at.current.setFromMatrixPosition(point.matrixWorld)
+      const depth = at.current.distanceTo(camera.position)
+      at.current.project(camera)
+      // Behind the camera, or far off the edge: takes no room.
+      if (at.current.z > 1 || Math.abs(at.current.x) > 1.4 || Math.abs(at.current.y) > 1.4) continue
+      // The picked robot's card stands beside its pill: measured where it is drawn, from the anchor.
+      let extra: TagBox['extra']
+      if (entry.rank === 0) {
+        const card = tag.querySelector<HTMLElement>('.world-card')
+        if (card !== null && card.offsetParent !== null) {
+          const a = tag.getBoundingClientRect()
+          const c = card.getBoundingClientRect()
+          extra = { dx: c.left - a.left, dy: c.top - a.top, w: c.width, h: c.height }
+        }
+      }
+      boxes.push({ id, x: ((at.current.x + 1) / 2) * size.width, y: ((1 - at.current.y) / 2) * size.height, w: entry.w, h: entry.h, rank: entry.rank, depth, ...(extra === undefined ? {} : { extra }) })
+    }
+    const next = declutter(boxes, folded.current)
+    for (const [id, entry] of TAGS) {
+      const tag = entry.tag.current
+      if (!tag) continue
+      const fold = next.has(id)
+      if (fold === (tag.dataset.crowded !== undefined)) continue
+      if (fold) tag.dataset.crowded = ''
+      else delete tag.dataset.crowded
+    }
+    folded.current = next
+  })
+  return null
+}
+
 /** World units from the robot's axis to the card's left edge: half a robot's width and a gap. */
 const REACH_UNITS = 0.62
 const REACH_GAP_PX = 8
@@ -96,6 +178,12 @@ export const WorldCard = memo(function WorldCard({ agentId, y, layer, pop, compa
   const [, recheck] = useReducer((n: number) => n + 1, 0)
   const camera = useThree((s) => s.camera)
   const height = useThree((s) => s.size.height)
+  // M705: this tag's entry for the declutter pass. One object for the card's life; its rank follows each render.
+  const entry = useRef<TagEntry>({ point, tag: anchor, rank: 3, w: 0, h: 0 })
+  useEffect(() => {
+    TAGS.set(agentId, entry.current)
+    return () => { if (TAGS.get(agentId) === entry.current) TAGS.delete(agentId) }
+  }, [agentId])
 
   useFrame((state) => {
     const tag = anchor.current
@@ -157,6 +245,7 @@ export const WorldCard = memo(function WorldCard({ agentId, y, layer, pop, compa
   // `full` stays the budget formula world.perf.11 and world.quality.cards.1
   // read; the visible card is the picked robot inside that branch.
   const waiting = record.status === 'waiting_approval'
+  entry.current.rank = tagRank({ picked, focused, waiting, stopped: badge.kind === 'stopped' })
   const full = !compact || waiting || picked
   const ask = askChip(record)
   const fail = failedLine(record)

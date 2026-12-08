@@ -48,6 +48,7 @@ const PAGES = [
   ['first-task.md', 'first-task', 'Your first task'],
   ['review.md', 'review', 'Review'],
   ['overnight.md', 'overnight', 'Overnight'],
+  ['world.md', 'world', 'The World view'],
   ['keyboard.md', 'keyboard', 'Keyboard'],
   ['agents.md', 'agents', 'Supported agents'],
   ['faq.md', 'faq', 'FAQ'],

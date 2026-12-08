@@ -236,6 +236,17 @@ export function goalOf(status: AgentStatus, conductor: boolean): Goal {
   return conductor || status === 'waiting_approval' ? 'table' : 'home'
 }
 
+/**
+ * M705. Where a robot actually stands. Since M448 nobody walks to the table — the desk is the
+ * place, and a conductor, who has no home, stands at its seat (`WorldRobot`'s slot). The camera's
+ * focus, the minimap, ⌘J's flight and the file tiles still asked `goalOf`, so a WAITING robot's
+ * focus glided to an empty seat at the table and the robot stood off the edge of the view
+ * (`rd-world-focus` before M705). Everything that looks for a robot asks this.
+ */
+export function standsAt(station: { home?: { x: number; z: number; facing: number }; seat: { x: number; z: number; facing: number } }): { x: number; z: number; facing: number } {
+  return station.home ?? station.seat
+}
+
 /** The one-shot a new event sets off, if any. Status and tool starts do not: they are STATES (below), not blips. */
 export type Effect = 'tilt' | 'wave' | 'hit'
 
