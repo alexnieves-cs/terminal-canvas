@@ -50,6 +50,11 @@ is open. With no lane set the hook allows everything, which is the lead's mode.
    If an item turns out to need one, mark its row `held` with the reason and take the next.
 9. **A check before the work.** A new check takes a scoped id and is watched failing first.
 
+## `scripts/build-site.cjs`
+
+It lists the guide's pages by hand, so a new page in `docs/guide/` needs a row there. The file is
+shared for that reason: GD adds its page rows, and everything else in it is ST's, under the SITE lock.
+
 ## `styles.css`
 
 FR, AG, WF, RL, FB and IN have a fence at the end of the file, `/* ── st:<lane> ── */`. Write only

@@ -47,7 +47,8 @@
     "scripts/verify-ipc-surface.cjs",
     "docs/streams/bold.md",
     "docs/build-log/m800-m889-ledger.md",
-    "docs/milestones.md"
+    "docs/milestones.md",
+    "scripts/build-site.cjs"
   ],
   "lanes": {
     "A": [
@@ -193,7 +194,6 @@
     ],
     "ST": [
       "site/**",
-      "scripts/build-site.cjs",
       ".github/workflows/pages.yml"
     ],
     "FR": [
