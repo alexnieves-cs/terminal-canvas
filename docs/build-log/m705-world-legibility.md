@@ -49,3 +49,13 @@ The first Mac shots of `rd-world-room` landed with a front-row robot below the f
 same room in the browser build framed every robot. The opening pose was computed once at mount;
 it is now re-taken from the live stations on every frame of the opening move (`world.frame.2`),
 so the camera lands on the room as it is when the move ends, with no second move after it.
+
+## Goldens
+
+Re-taken on the macOS runner (shots.yml goldens run 48198340855) for the eight `rd-world-*`
+scenes after Alex looked at the before/after gallery and approved (2026-12-09). Critic's line per
+scene: room and overview, no stacked pills, readable asks, robots larger; focus, the picked robot
+beside the sheet; attention, the shell console card still lands; night and transitions, the same
+room through the move; flat, unchanged room with the new chip style. The bottom ~190px of every
+CI capture is outside the shot (1440x679 of an 865-tall layout), so a front-row robot sitting
+there is the harness, not the framing.
