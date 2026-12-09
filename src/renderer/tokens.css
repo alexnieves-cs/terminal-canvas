@@ -227,6 +227,14 @@
    ─────────────────────────────────────────────────────────── */
 .shell__rail { background: var(--bay); }
 .rail-list--panels { display: flex; flex-direction: column; gap: 6px; padding: 0 var(--sp-4) var(--sp-5); }
+/* Nothing in the panels column may shrink. A flex item's automatic minimum
+   is its content, EXCEPT when it sets min-height itself (a strip does, to
+   --strip-h-sm) or scrolls (the filter row scrolls sideways, which makes its
+   overflow-y auto too). Then a full column squeezes it below its content and
+   the rest paints over its neighbour: a selected strip's sheet ("State
+   working") lay over the next group's heading, and the filter row over the
+   Resume card. The list scrolls instead, which is what it is for. */
+.rail-list--panels > *, .navigator__filters, .shell__rail .resume-banner { flex-shrink: 0; }
 .rail-list--panels .rail-heading { margin: var(--sp-4) 0 2px; padding: 0 2px; min-height: 22px; color: var(--text-2); font-size: 12.5px; }
 .rail-list--panels .rail-heading:first-child { margin-top: var(--sp-2); }
 .rail-list--panels .rail-heading[data-rail-group="needs"] { color: var(--state-needs-text); }
