@@ -30,6 +30,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
+| FB9 | A public roadmap page | Crash reports and feedback | In progress ([#165](https://github.com/alexnieves-cs/terminal-canvas/pull/165)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Planned |
 | AG3 | Weekly drift watch | Agent CLIs | Planned |
 | FB1 | Report a crash without a server | Crash reports and feedback | Planned |
@@ -37,7 +38,6 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FB3 | Diagnostics export shows what is in it | Crash reports and feedback | Planned |
 | FB6 | One quiet ask | Crash reports and feedback | Planned |
 | FB8 | "Was this page helpful?" | Crash reports and feedback | Planned |
-| FB9 | A public roadmap page | Crash reports and feedback | Planned |
 | FR1 | The first run as a test | The first run | Planned |
 | FR2 | Setup that fixes | The first run | Planned |
 | FR3 | Nothing installed still works | The first run | Planned |
