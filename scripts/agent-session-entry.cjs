@@ -17,6 +17,8 @@ module.exports = {
   copilot: (() => { try { return require('../src/shared/copilot-transcript') } catch { return undefined } })(),
   /* M119. The ACP codec: JSON-RPC over the line seam to the same union, both directions. */
   acp: require('../src/shared/acp-transcript'),
+  /* M722. The codex app-server codec: codex's own JSON-RPC door, the same union. */
+  codexApp: require('../src/shared/codex-app-transcript'),
   session: require('../src/main/agent-session'),
   args: require('../src/main/agent-session-args'),
   quit: require('../src/main/quit'),

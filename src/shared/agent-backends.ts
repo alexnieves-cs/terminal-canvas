@@ -30,10 +30,10 @@
  */
 
 /** M90. Which headless CLI answers. Absent on a record is claude — every pre-M90 file. */
-export type AgentBackend = 'claude' | 'codex' | 'copilot' | 'acp'
+export type AgentBackend = 'claude' | 'codex' | 'copilot' | 'acp' | 'codex-app'
 
 /** Registry order — the spawn sheet's row order, and the union's, so a new backend is one row here. */
-export const BACKEND_IDS: readonly AgentBackend[] = ['claude', 'codex', 'copilot', 'acp']
+export const BACKEND_IDS: readonly AgentBackend[] = ['claude', 'codex', 'copilot', 'acp', 'codex-app']
 
 /** What an absent `backend` means, named once: every pre-M90 record. */
 export const DEFAULT_BACKEND: AgentBackend = 'claude'
@@ -253,6 +253,46 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
       noPermissions: 'copilot (acp) asks before a command runs — a grant answers allow_always for the session',
       noPrompt: 'copilot (acp) takes no appended prompt — a supervisor, a routine or a dispatched lane would silently not be one',
       noSandbox: 'copilot (acp) has no read-only mode to run a chat with no folder in — use the copilot row instead'
+    }
+  },
+  // M722. `codex app-server`: codex's own JSON-RPC door, a RESIDENT process
+  // (shared/codex-app-transcript.ts). Opt-in beside the `codex` row, which
+  // stays the default for a codex chat: everything `exec` lacks is here —
+  // `turn/interrupt`, approval requests answered accept / acceptForSession /
+  // decline, `developerInstructions` for an appended prompt, a read-only
+  // sandbox chosen per thread. `thread/start` mints the id (adopted) and
+  // `thread/resume` names it. Images ride `turn/start` as data URLs but were
+  // never measured, so the row says no until someone does.
+  'codex-app': {
+    id: 'codex-app',
+    label: 'codex (app server)',
+    binary: 'codex',
+    mark: 'codex',
+    resumes: true,
+    interrupts: true,
+    images: false,
+    reportsCost: false,
+    asksPermission: true,
+    pastesImagePath: 'reads an image path in its input',
+    terminalDoor: false,
+    oneProcessPerTurn: false,
+    closeStdin: false,
+    adoptsThreadId: true,
+    appendsPrompt: true,
+    handshake: true,
+    batchesReads: false,
+    forksTurns: false,
+    // Empty on purpose: the read-only sandbox is a thread/start PARAMETER
+    // (`sandbox: 'read-only'`), not argv. Present means chat mode is offered.
+    sandboxArgs: [],
+    reasons: {
+      noCli: 'codex was not found on the login PATH — install it, or check the environment report',
+      noInterrupt: 'nothing is answering — there is no turn to interrupt',
+      noImages: 'codex (app server) takes no images here yet — reference a file by its path instead',
+      noTerminal: 'a codex (app server) chat continues only here — the terminal door is claude --resume',
+      noPermissions: 'codex (app server) asks before a command or an edit runs — a grant answers acceptForSession',
+      noPrompt: 'codex (app server) takes an appended prompt as developer instructions',
+      noSandbox: 'codex (app server) has a read-only sandbox'
     }
   }
 }

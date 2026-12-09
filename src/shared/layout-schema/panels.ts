@@ -309,7 +309,7 @@ function parseChatSource(raw: unknown, id: string, warnings: string[]): ChatSour
   // is not a known backend warns and is dropped (the panel keeps claude).
   if (raw.backend !== undefined) {
     // The ONE place a literal member is allowed (registry.1): absent-vs-malformed needs it.
-    if (raw.backend === 'codex' || raw.backend === 'copilot' || raw.backend === 'acp') chat.backend = raw.backend
+    if (raw.backend === 'codex' || raw.backend === 'copilot' || raw.backend === 'acp' || raw.backend === 'codex-app') chat.backend = raw.backend
     else if (raw.backend !== 'claude') warnings.push(`panel ${id}: chat backend ${JSON.stringify(raw.backend)} is not claude, codex, copilot or acp; using claude`)
   }
   const agentOptions = parseAgentOptions(raw.agentOptions, `panel ${id}`, warnings)

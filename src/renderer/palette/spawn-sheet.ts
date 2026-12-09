@@ -63,7 +63,7 @@ export function teammateOptions(teammates: readonly PersistedTeammate[], claudeA
 }
 
 /** M99. Each backend's value in the `what` select — the two M73/M90 ids, by row. */
-export const WHAT_ID_BY_BACKEND: Readonly<Record<AgentBackend, string>> = { claude: CHAT_WHAT_ID, codex: CODEX_WHAT_ID, copilot: '__copilot__', acp: '__acp__' }
+export const WHAT_ID_BY_BACKEND: Readonly<Record<AgentBackend, string>> = { claude: CHAT_WHAT_ID, codex: CODEX_WHAT_ID, copilot: '__copilot__', acp: '__acp__', 'codex-app': '__codex-app__' }
 
 /** The inverse: which backend a `what` id names, or undefined for every non-chat id. */
 export function backendOfWhatId(whatId: string): AgentBackend | undefined {
@@ -94,7 +94,7 @@ export function supervisorRowReason(backend: AgentBackend): string | null {
 
 /** M120. The row's closed model list where the CLI has one, null for free text — what the sheet's model field renders as a select or an input. */
 /** M118. The preset KIND a backend's headless row shares its flags with — the sheet's how row reads the kind's flag table; acp shares copilot's binary and flags. */
-export const PRESET_KIND_BY_BACKEND: Readonly<Record<AgentBackend, AgentKind>> = { claude: 'claude-code', codex: 'codex', copilot: 'copilot', acp: 'copilot' }
+export const PRESET_KIND_BY_BACKEND: Readonly<Record<AgentBackend, AgentKind>> = { claude: 'claude-code', codex: 'codex', copilot: 'copilot', acp: 'copilot', 'codex-app': 'codex' }
 
 /** M119. What a user chooses between two rows on: the row's facts as one sentence, derived — never a second table. */
 export function rowCapabilitySentence(backend: AgentBackend): string {

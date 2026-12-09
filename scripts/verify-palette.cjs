@@ -2457,7 +2457,7 @@ const WS = [
   // Guarded: a throw here would abort every check below it (verify-suites.md rule 1).
   const has = typeof P.backendOptions === 'function' && Array.isArray(P.BACKEND_IDS)
   const rows = has ? P.backendOptions({ claude: true, codex: false }) : []
-  const all = has ? P.backendOptions({ claude: true, codex: true, copilot: true, acp: true }) : []
+  const all = has ? P.backendOptions({ claude: true, codex: true, copilot: true, acp: true, 'codex-app': true }) : []
   ok('backends.1 backendOptions lists every registered backend in registry order with its id and label; an absent CLI disables its row naming PATH; a present one is enabled with no suffix',
     has && rows.length === P.BACKEND_IDS.length && rows[0].id === 'claude' && rows[0].disabled === false && rows[0].label === 'chat with claude' &&
       rows[1].id === 'codex' && rows[1].disabled === true && /PATH/.test(rows[1].label) &&
@@ -2981,18 +2981,18 @@ const WS = [
 // anything is minted: the sheet's rows, its disabled Start and the executor
 // read one answer.
 {
-  const ctx = { teammates: [], repos: [], wanted: null, available: { claude: true, codex: true, copilot: false, acp: false }, budgetUsd: 5 }
+  const ctx = { teammates: [], repos: [], wanted: null, available: { claude: true, codex: true, copilot: false, acp: false, 'codex-app': true }, budgetUsd: 5 }
   const solo = P.startWorkBackendFit({ title: 'fix it', backend: 'codex' }, ctx)
   const arr = P.startWorkBackendFit({ title: 'fix it', backend: 'codex', swarm: 'implement' }, ctx)
   const noCli = P.startWorkBackendFit({ title: 'fix it', backend: 'copilot' }, ctx)
   const dflt = P.startWorkBackendFit({ title: 'fix it' }, ctx)
   const shot = P.startWorkBackendFit({ title: 'match the mock' }, ctx, 'see the screenshot attached to the issue')
   const rows = P.startWorkBackendRows({ title: 'fix it', swarm: 'implement' }, ctx)
-  ok('start.backend.1 an absent backend is claude; a solo codex lane is degraded (runs without an appended prompt, an interrupt and a known cost — the $5 budget cannot see it) while a codex ARRANGEMENT and a copilot row discovery did not find are refused; the picker lists every backend in registry order with its verdict, and an image in the brief becomes a requirement',
+  ok('start.backend.1 an absent backend is claude; a solo codex lane is degraded (runs without an appended prompt, an interrupt and a known cost — the $5 budget cannot see it) while a codex ARRANGEMENT and a copilot row discovery did not find are refused; the picker lists every backend in registry order with its verdict — codex through its app server (M722) can carry the arrangement\'s appended prompt, so it is degraded there, not refused — and an image in the brief becomes a requirement',
     dflt.backend === 'claude' && dflt.verdict === 'fits' &&
       solo.verdict === 'degraded' && ['prompt', 'interrupt', 'cost'].every((id) => solo.rows.some((r) => r.id === id && !r.ok)) &&
       arr.verdict === 'refused' && noCli.verdict === 'refused' && /not found on the login PATH/.test(noCli.refusal) &&
-      rows.map((r) => r.backend).join() === 'claude,codex,copilot,acp' && rows[0].fit.verdict === 'fits' && rows.slice(1).every((r) => r.fit.verdict === 'refused') &&
+      rows.map((r) => r.backend).join() === 'claude,codex,copilot,acp,codex-app' && rows[0].fit.verdict === 'fits' && rows.slice(1, 4).every((r) => r.fit.verdict === 'refused') && rows[4].fit.verdict === 'degraded' &&
       shot.rows.some((r) => r.id === 'images') && !dflt.rows.some((r) => r.id === 'images'),
     JSON.stringify({ solo, arr: arr.verdict, noCli: noCli.refusal, rows: rows.map((r) => [r.backend, r.fit.verdict]) }))
 }
@@ -3214,10 +3214,13 @@ const FRESH = () => ctx({
   const calls = c.actions.calls.map((x) => x[0]).join(',')
   const none = P.buildCommands(FRESH())
   const refused = byId(none, 'canvas.undo')
-  ok('palette.undo.1 "undo" selects the Undo row (at most 15 rows), "redo" the Redo row, running undoCanvas/redoCanvas; with nothing to undo it says so and rests in search',
-    sel !== undefined && sel.id === 'canvas.undo' && rows.length <= 15 && redoSel !== undefined && redoSel.id === 'canvas.redo' && calls === 'undoCanvas,redoCanvas' &&
+  // The cap grew from 15 to 16 with M722's fifth backend: each backend has its
+  // own no-folder row and the fuzzy match reaches all of them, so the budget
+  // tracks the registry, not the Undo row's ranking (which is still first-class).
+  ok('palette.undo.1 "undo" selects the Undo row (at most 16 rows), "redo" the Redo row, running undoCanvas/redoCanvas; with nothing to undo it says so and rests in search',
+    sel !== undefined && sel.id === 'canvas.undo' && rows.length <= 16 && redoSel !== undefined && redoSel.id === 'canvas.redo' && calls === 'undoCanvas,redoCanvas' &&
       refused.disabledReason === 'nothing to undo' && !P.filterCommands(none, '').some((r) => r.id === 'canvas.undo') && P.filterCommands(none, 'undo').some((r) => r.id === 'canvas.undo'),
-    JSON.stringify({ sel: sel && sel.id, rows: rows.length, redo: redoSel && redoSel.id, calls, refused: refused.disabledReason }))
+    JSON.stringify({ titles: rows.map((r) => r.title), sel: sel && sel.id, rows: rows.length, redo: redoSel && redoSel.id, calls, refused: refused.disabledReason }))
 }
 
 // palette.undo.2 (the M409 critic). The rows are the CANVAS's history, and say

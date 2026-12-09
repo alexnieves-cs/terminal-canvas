@@ -105,7 +105,11 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     // `refused-backend`, never a spawn of a bare name that ENOENTs.
     ...(state.codexPath === null ? {} : { codex: { command: state.codexPath } }),
     // M118/M119. Present only when found, like codex: the copilot binary serves both its JSONL row and its ACP row.
-    ...(state.copilotPath === null ? {} : { binaries: { copilot: { command: state.copilotPath }, acp: { command: state.copilotPath } } }),
+    // M722. The codex binary likewise serves its app-server row.
+    binaries: {
+      ...(state.copilotPath === null ? {} : { copilot: { command: state.copilotPath }, acp: { command: state.copilotPath } }),
+      ...(state.codexPath === null ? {} : { 'codex-app': { command: state.codexPath } })
+    },
     hasTurns: (id) => agentTranscripts.read(id).turns.length > 0,
     // M354. The meter a relaunch starts from, read from the panel's own log.
     carried: (id) => carriedMeter(agentTranscripts.read(id)),

@@ -2125,9 +2125,10 @@ const isResult = (l) => l.includes('"type":"result"')
     const ids = B.BACKEND_IDS
     const rows = ids.map((id) => B.BACKENDS[id])
     ok('registry.2 BACKENDS has a row per member of the union with a label, a binary, every capability the manager reads and every named reason; AGENT_CAPABILITIES.headless is DERIVED from it; codex is one process per turn with stdin closed and adopts its thread id, claude is neither',
-      ids.join(',') === 'claude,codex,copilot,acp' && rows.every((r) => typeof r.label === 'string' && typeof r.binary === 'string' &&
+      ids.join(',') === 'claude,codex,copilot,acp,codex-app' && rows.every((r) => typeof r.label === 'string' && typeof r.binary === 'string' &&
         ['resumes', 'interrupts', 'images', 'reportsCost', 'asksPermission', 'terminalDoor', 'oneProcessPerTurn', 'closeStdin', 'adoptsThreadId', 'appendsPrompt', 'handshake'].every((k) => typeof r[k] === 'boolean') &&
-        (r.sandboxArgs === undefined || (Array.isArray(r.sandboxArgs) && r.sandboxArgs.length > 0)) && (r.models === undefined || Array.isArray(r.models)) &&
+        // M722: an EMPTY tail only on a handshake row, whose read-only sandbox is a request parameter (codex-app's thread/start), not argv.
+        (r.sandboxArgs === undefined || (Array.isArray(r.sandboxArgs) && (r.sandboxArgs.length > 0 || r.handshake))) && (r.models === undefined || Array.isArray(r.models)) &&
         ['noCli', 'noInterrupt', 'noImages', 'noTerminal', 'noPermissions', 'noPrompt', 'noSandbox'].every((k) => typeof r.reasons[k] === 'string')) &&
         B.BACKENDS.codex.oneProcessPerTurn && B.BACKENDS.codex.closeStdin && B.BACKENDS.codex.adoptsThreadId && !B.BACKENDS.codex.interrupts && !B.BACKENDS.codex.asksPermission &&
         // M118/M119. The two measured rows: copilot is codex's shape with the HOST's id; acp is resident with a handshake and a permission door.
@@ -3266,6 +3267,180 @@ const isResult = (l) => l.includes('"type":"result"')
       recorded !== null && recorded.type === 'result' && recorded.contextWindow === 200000 && two === 1000000 &&
         M.transcript.conversationWindow({ m: { inputTokens: 1 } }) === undefined && M.transcript.conversationWindow(undefined) === undefined,
       JSON.stringify({ recorded: recorded && recorded.contextWindow, two }))
+  }
+
+  /* M722 — codex-app.1–.6. THE CODEX APP-SERVER DOOR. `codex app-server` is
+     codex's own JSON-RPC wire: a resident process with a handshake, an
+     adopted thread id, an interrupt REQUEST naming the running turn, and
+     approval requests answered accept / acceptForSession / decline. The
+     fixtures in fixtures/agent-session/codex-app are recorded against
+     codex-cli 0.174.0 except turn.log's items, written from its generated
+     schema (the file says which). What breaks without each check: a missing
+     `initialized` leaves the server waiting forever (the panel reads
+     starting); an interrupt that names no turn is refused and the turn runs
+     on; an answer in ACP's or claude's shape never reaches the command and
+     the turn hangs on an id nobody answers; a resume error the panel does
+     not read as "resume lost" fails every later message the same way.
+     Guarded: before the codec lands `M.codexApp` is undefined. */
+  {
+    const CX = M.codexApp
+    const cxLines = (name) => readFileSync(join(FIX, 'codex-app', name), 'utf8').split('\n').filter((l) => l.startsWith('<- ')).map((l) => l.slice(3))
+    const answerTo = (name, id) => cxLines(name).find((l) => { try { const j = JSON.parse(l); return j.id === id && j.method === undefined } catch { return false } })
+    // One write may hold two lines (initialized + thread/start): split before parsing.
+    const parsed = (proc) => proc.stdin.flatMap((w) => w.split('\n')).map((l) => { try { return JSON.parse(l) } catch { return { raw: l } } })
+    const THREAD = '01a2584d-d5b4-75d1-864b-c114a47b7b3b'
+    const TURN = '01a2584d-d5bf-7082-8424-c415dc60e45f'
+    if (!CX || typeof CX.parseCodexAppLine !== 'function') {
+      ok('codex-app.1 the codex app-server codec exists (shared/codex-app-transcript.ts, bundled as M.codexApp)', false, 'no codex-app codec in the bundle')
+    } else {
+      // codex-app.1 — the codec alone over turn.log.
+      let state = CX.freshCodexAppState()
+      state = CX.noteCodexAppRequest(state, 1, 'initialize')
+      state = CX.noteCodexAppRequest(state, 2, 'thread/start')
+      state = CX.noteCodexAppRequest(state, 3, 'turn/start')
+      const evs = []
+      for (const l of cxLines('turn.log')) { const out = CX.parseCodexAppLine(l, state); state = out.state; evs.push(...out.events) }
+      const sessions = evs.filter((e) => e.type === 'session')
+      const asks = evs.filter((e) => e.type === 'permission-request')
+      const texts = evs.filter((e) => e.type === 'assistant' && e.blocks[0].type === 'text').map((e) => e.blocks[0].text)
+      const use = evs.find((e) => e.type === 'assistant' && e.blocks[0].type === 'tool_use')
+      const res = evs.find((e) => e.type === 'user' && e.blocks[0].type === 'tool_result')
+      const result = evs.find((e) => e.type === 'result')
+      const loud = evs.filter((e) => e.type === 'unknown' || e.type === 'malformed')
+      ok('codex-app.1 turn.log through the codec: initialize\'s answer is a session with no id and the server version (0.174.0), thread/start\'s is the adopted thread id; the approval request is a permission-request (requestId \'0\', shell, the command); the text is stored as the two complete messages, the command as a tool_use and its tool_result; turn/completed is ONE ok result whose usage is the last breakdown with the cached tokens out of input; nothing is unknown or malformed',
+        sessions.length === 2 && sessions[0].sessionId === '' && sessions[0].version === '0.174.0' && sessions[1].sessionId === THREAD &&
+          asks.length === 1 && asks[0].requestId === '0' && asks[0].toolName === 'shell' && asks[0].input.command === 'ls' && asks[0].toolUseId === 'call_1' &&
+          JSON.stringify(texts) === JSON.stringify(['I will list the files.', 'One file: README.md.']) &&
+          use !== undefined && use.blocks[0].id === 'call_1' && use.blocks[0].name === 'shell' && use.blocks[0].input.command === 'ls' &&
+          res !== undefined && res.blocks[0].toolUseId === 'call_1' && res.blocks[0].content === 'README.md\n' && res.blocks[0].isError === false &&
+          result !== undefined && result.ok === true && result.usage.input === 500 && result.usage.cacheRead === 1800 && result.usage.output === 100 &&
+          evs.filter((e) => e.type === 'result').length === 1 && loud.length === 0 && state.turnId === '' && Object.keys(state.pending).length === 0,
+        JSON.stringify({ sessions, asks, texts, use, res, result, loud }))
+
+      // codex-app.2 — the recorded interrupt and the recorded network noise.
+      let s2 = CX.freshCodexAppState()
+      for (const [id, m] of [[1, 'initialize'], [2, 'thread/start'], [3, 'turn/start'], [4, 'turn/interrupt']]) s2 = CX.noteCodexAppRequest(s2, id, m)
+      const ev2 = []
+      const turnIds = []
+      for (const l of cxLines('interrupt.log')) { const out = CX.parseCodexAppLine(l, s2); s2 = out.state; ev2.push(...out.events); turnIds.push(s2.turnId) }
+      const r2 = ev2.filter((e) => e.type === 'result')
+      const line = CX.codexAppTurnInterrupt(9, THREAD, TURN)
+      ok('codex-app.2 interrupt.log (recorded): the running turn\'s id is held from turn/start\'s answer, the encoder names thread and turn, turn/interrupt\'s {} answer is quiet, and turn/completed with status interrupted is ONE ok result (stopReason interrupted); the reconnect errors and the transport warning are ignored, never unknown',
+        turnIds.includes(TURN) && JSON.parse(line).method === 'turn/interrupt' && JSON.parse(line).params.threadId === THREAD && JSON.parse(line).params.turnId === TURN &&
+          r2.length === 1 && r2[0].ok === true && r2[0].stopReason === 'interrupted' && !ev2.some((e) => e.type === 'unknown' || e.type === 'malformed') && s2.turnId === '',
+        JSON.stringify({ r2, unknown: ev2.filter((e) => e.type === 'unknown' || e.type === 'malformed') }))
+
+      // codex-app.3 — the whole wire through the manager.
+      try {
+        const { manager, spawns, events } = makeManager({ binaries: { 'codex-app': { command: '/fake/bin/codex' } } })
+        manager.create({ id: 'cx', cwd: '/w', backend: 'codex-app', appendSystemPrompt: 'You supervise.' })
+        const r1 = manager.send('cx', 'list the files')
+        const s1 = spawns[0]
+        const afterSend = s1 ? parsed(s1.proc) : []
+        if (s1) s1.proc.emitLines([answerTo('turn.log', 1)])
+        await tick(10)
+        const afterInit = s1 ? parsed(s1.proc) : []
+        if (s1) s1.proc.emitLines([answerTo('turn.log', 2)])
+        await tick(10)
+        const afterStart = s1 ? parsed(s1.proc) : []
+        const snap = manager.get('cx')
+        ok('codex-app.3 a codex-app send spawns the codex binary with app-server and stdin open, writes ONLY initialize; once it answers, the initialized notification and thread/start go together (the cwd, on-request approvals, a workspace-write sandbox, the appended prompt as developerInstructions); the prompt is held until thread/start answers, then turn/start names the adopted thread with the text',
+          r1 === 'sent' && s1 !== undefined && s1.command === '/fake/bin/codex' && JSON.stringify(s1.args) === JSON.stringify(['app-server']) && s1.closeStdin === undefined &&
+            afterSend.length === 1 && afterSend[0].method === 'initialize' && afterSend[0].id === 1 &&
+            afterInit.length === 3 && afterInit[1].method === 'initialized' && afterInit[1].id === undefined && afterInit[2].method === 'thread/start' && afterInit[2].id === 2 &&
+            afterInit[2].params.cwd === '/w' && afterInit[2].params.approvalPolicy === 'on-request' && afterInit[2].params.sandbox === 'workspace-write' && afterInit[2].params.developerInstructions === 'You supervise.' &&
+            afterStart.length === 4 && afterStart[3].method === 'turn/start' && afterStart[3].params.threadId === THREAD && afterStart[3].params.input[0].text === 'list the files' &&
+            snap.sessionId === THREAD && snap.status === 'streaming' && snap.backend === 'codex-app',
+          JSON.stringify({ r1, args: s1 && s1.args, afterSend, afterInit, afterStart, snap }))
+
+        // The turn's own lines (everything after the recorded handshake answers).
+        const body = cxLines('turn.log').filter((l) => !/^\{"id":[12],/.test(l))
+        const ask = body.findIndex((l) => l.includes('requestApproval'))
+        if (s1) s1.proc.emitLines(body.slice(0, ask + 1))
+        await tick(10)
+        const pending = manager.get('cx').pending
+        const allowed = manager.answerPermission('cx', '0', { allow: true })
+        const allowLine = s1 && parsed(s1.proc).slice(-1)[0]
+        if (s1) s1.proc.emitLines(body.slice(ask + 1))
+        await tick(10)
+        const done = manager.get('cx')
+        const turns = manager.transcript('cx')
+        ok('codex-app.3.b the approval request is pending (requestId 0, shell, ls) and allow writes { id: 0, result: { decision: accept } } — codex\'s shape, never ACP\'s outcome or claude\'s control_response; turn/completed ends the turn: ready, one turn, the usage counted, the process kept, the transcript holding the user turn, the text, the tool use, its result and the closing text',
+          pending.length === 1 && pending[0].requestId === '0' && pending[0].toolName === 'shell' && pending[0].input.command === 'ls' &&
+            allowed === true && allowLine.id === 0 && allowLine.result.decision === 'accept' && allowLine.result.outcome === undefined &&
+            done.status === 'ready' && done.turns === 1 && done.usage.input === 500 && done.pid !== undefined && done.pending.length === 0 &&
+            turns.length === 5 && turns[0].role === 'user' && turns[1].blocks[0].text === 'I will list the files.' && turns[2].blocks[0].type === 'tool_use' && turns[3].blocks[0].type === 'tool_result' && turns[4].blocks[0].text === 'One file: README.md.' &&
+            !s1.proc.stdin.some((l) => l.includes('control_response')),
+          JSON.stringify({ pending, allowLine, done, turns: turns.map((t) => [t.role, t.blocks[0].type]) }))
+
+        // Deny and grant, through the same door.
+        const reask = (id) => body[ask].replace('"id":0', `"id":${id}`)
+        manager.send('cx', 'again')
+        await tick(10)
+        if (s1) s1.proc.emitLines([JSON.stringify({ id: 4, result: { turn: { id: TURN, status: 'inProgress' } } }), reask(1)])
+        await tick(10)
+        manager.answerPermission('cx', '1', { allow: false, message: 'no' })
+        const denyLine = parsed(s1.proc).slice(-1)[0]
+        // A grant: main grants FIRST, then answers (index.ts's order) — preAnswer is what the manager reads.
+        const interrupted = manager.interrupt('cx')
+        const intLine = parsed(s1.proc).slice(-1)[0]
+        if (s1) s1.proc.emitLines(cxLines('interrupt.log').filter((l) => l.includes('"turn/completed"')))
+        await tick(10)
+        const cancelled = events.filter((e) => e.id === 'cx' && e.type === 'result')[1]
+        ok('codex-app.3.c deny writes decision decline; interrupt writes turn/interrupt naming the thread AND the running turn (from turn/start\'s answer) and answers true; the recorded turn/completed (status interrupted) is a result marked interrupted and the session is ready, the process not killed',
+          denyLine.id === 1 && denyLine.result.decision === 'decline' &&
+            interrupted === true && intLine.method === 'turn/interrupt' && intLine.params.threadId === THREAD && intLine.params.turnId === TURN &&
+            cancelled !== undefined && cancelled.interrupted === true && manager.get('cx').status === 'ready' && s1.proc.killed === 0,
+          JSON.stringify({ denyLine, interrupted, intLine, cancelled, status: manager.get('cx').status }))
+      } catch (error) {
+        ok('codex-app.3 the codex-app wire through the manager', false, String(error && error.stack))
+      }
+
+      // codex-app.4 — resume, its recorded refusal, and the grant word.
+      try {
+        const { manager, spawns } = makeManager({ binaries: { 'codex-app': { command: '/fake/bin/codex' } }, transcriptExists: () => true })
+        manager.create({ id: 'rs', cwd: '/w', backend: 'codex-app', resume: THREAD })
+        manager.send('rs', 'what did I ask?')
+        const s1 = spawns[0]
+        if (s1) s1.proc.emitLines([answerTo('resume.log', 1)])
+        await tick(10)
+        const opened = parsed(s1.proc)
+        if (s1) s1.proc.emitLines(cxLines('resume.log').slice(1))
+        await tick(10)
+        const after = parsed(s1.proc)
+        const lost = cxLines('resume-lost.log').find((l) => l.includes('"error"'))
+        let st = CX.noteCodexAppRequest(CX.freshCodexAppState(), 2, 'thread/resume', '01a2584d-0000-7000-8000-000000000000')
+        const lostEv = CX.parseCodexAppLine(lost, st).events.find((e) => e.type === 'result')
+        const B2 = M.backends
+        ok('codex-app.4 a session that has a transcript opens with thread/resume (the thread id, the cwd, excludeTurns) instead of thread/start; the recorded answer adopts the same id and the held prompt goes as turn/start; the recorded refusal of an unknown thread is a failed result that resumeLostDetail reads as resume-lost; a grant is acceptForSession',
+          opened.length === 3 && opened[2].method === 'thread/resume' && opened[2].params.threadId === THREAD && opened[2].params.cwd === '/w' && opened[2].params.excludeTurns === true &&
+            after.length === 4 && after[3].method === 'turn/start' && after[3].params.threadId === THREAD && manager.get('rs').sessionId === THREAD &&
+            lostEv !== undefined && lostEv.ok === false && /no rollout found for thread id/.test(lostEv.error) &&
+            /no rollout found for thread id 01a2584d-0000/.test(M.fit.resumeLostDetail('codex-app', lostEv.error) ?? '') &&
+            CX.codexAppDecision({ allow: true }, true) === 'acceptForSession' && CX.codexAppDecision({ allow: true }, false) === 'accept' && CX.codexAppDecision({ allow: false }, true) === 'decline' &&
+            B2.BACKENDS['codex-app'].binary === 'codex',
+          JSON.stringify({ opened, after, lostEv }))
+      } catch (error) {
+        ok('codex-app.4 resume through the manager', false, String(error && error.stack))
+      }
+
+      // codex-app.5 — the no-folder chat: read-only, whatever the options say.
+      const ro = JSON.parse(CX.codexAppThreadStart(2, { cwd: '/w', sandbox: true, agentOptions: { sandbox: 'danger-full-access', approvalPolicy: 'never', model: 'gpt-x' } }))
+      const plain = JSON.parse(CX.codexAppThreadStart(2, { cwd: '/w' }))
+      ok('codex-app.5 a sandboxed chat opens its thread read-only even when the options asked for full access (the option\'s model and approval policy still ride); an unsandboxed thread with no options is on-request and workspace-write, with no model and no developerInstructions key',
+        ro.params.sandbox === 'read-only' && ro.params.approvalPolicy === 'never' && ro.params.model === 'gpt-x' &&
+          plain.params.sandbox === 'workspace-write' && plain.params.approvalPolicy === 'on-request' && !('model' in plain.params) && !('developerInstructions' in plain.params),
+        JSON.stringify({ ro, plain }))
+
+      // codex-app.6 — the row, and that the default codex door did not move.
+      const B = M.backends
+      const row = B.BACKENDS['codex-app'], codex = B.BACKENDS.codex
+      ok('codex-app.6 codex-app is a registry row (resident, handshake, interrupts, asks permission, takes an appended prompt, adopts its thread id, no cost claimed, images declined until measured) and the codex row is unchanged — still one process per turn with stdin closed, no interrupt, no prompt — so codex exec stays the default door',
+        B.BACKEND_IDS.includes('codex-app') && row.label === 'codex (app server)' && row.oneProcessPerTurn === false && row.closeStdin === false && row.handshake === true &&
+          row.interrupts === true && row.asksPermission === true && row.appendsPrompt === true && row.adoptsThreadId === true && row.reportsCost === false && row.images === false && Array.isArray(row.sandboxArgs) &&
+          codex.oneProcessPerTurn === true && codex.closeStdin === true && codex.interrupts === false && codex.appendsPrompt === false && B.DEFAULT_BACKEND === 'claude',
+        JSON.stringify({ row, codex }))
+    }
   }
 
   // M384 — acp.transport.1. THE ACP TRANSPORT SEAM. An ACP agent is reached

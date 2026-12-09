@@ -437,6 +437,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M704 | Command: every agent on one page by what it needs from you, ⌘↵ to answer the oldest ask, and OSC 9, 99 and 777 read into agent state so agents other than Claude can say they need you. [Log](build-log/m702-m704-stage1-app.md). | 🔨 built, a week of data owed |
 | M720 | Small finishes from the unfinished-features sweep: Canvas stops re-rendering on every mouse move (backlog #87), `tc tonight [stop]` (Q-002), the lit orchestration connector stands down under reduced motion (Q-007), and a sandboxed auto run says so in the task and morning queues after its lane has left (Q-009). [Log](build-log/m720-small-finishes.md). | ✅ done |
 | M721 | The guide and the index catch up with the app: guide pages for kits, wires and the Command page, Full mode, and `tc mcp`; CLAUDE.md's version and live-run lines; three closed backlog entries moved. [Log](build-log/m721-docs-catch-up.md). | ✅ done |
+| M722 | Codex through its app server: a fifth, opt-in backend row (`codex-app`) on `codex app-server`'s JSON-RPC, with interrupts, approval questions answered accept / for the session / decline, an appended prompt and a read-only thread for a chat with no folder. `codex exec` stays the default. [Log](build-log/m722-codex-app-server.md). | 🔨 built, one real turn owed from a signed-in Mac |
 
 ### What's next — the v10 run (D01–D20)
 

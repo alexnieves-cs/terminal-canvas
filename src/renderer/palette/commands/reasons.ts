@@ -145,6 +145,6 @@ export function copilotAvailable(presets: readonly PresetRow[]): boolean {
 
 /** M99. The fact by ROW: a panel asks for its own backend's availability without naming one. */
 export function backendAvailable(presets: readonly PresetRow[], backend: AgentBackend): boolean {
-  const probes: Record<AgentBackend, (rows: readonly PresetRow[]) => boolean> = { claude: claudeAvailable, codex: codexAvailable, copilot: copilotAvailable, acp: copilotAvailable }
+  const probes: Record<AgentBackend, (rows: readonly PresetRow[]) => boolean> = { claude: claudeAvailable, codex: codexAvailable, copilot: copilotAvailable, acp: copilotAvailable, 'codex-app': codexAvailable }
   return probes[backend](presets)
 }
