@@ -22,6 +22,7 @@ a list of tasks while you sleep.
 - [Use it from another agent](mcp.md): `tc mcp`, an MCP server for Claude Code or any MCP client.
 - [The World view](world.md): the same work as a 3D room, in Full mode.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
+- [Uninstall](uninstall.md): remove the app, and where its data lives.
 - [Comparison](compare.md): how it differs from similar tools.
 - [Getting started](../getting-started.md): a longer walk through workflows, previews, notes and
   sharing a canvas.

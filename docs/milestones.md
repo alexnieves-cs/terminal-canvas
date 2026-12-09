@@ -478,6 +478,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M840 | One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend registry, and the first-run card takes its install and sign-in lines from the same rows. [Log](build-log/m840-agent-support-table.md). | ✅ done |
 | M860 | A red night files itself: when the scheduled `verify-full` run fails, its last job opens or updates ONE issue labelled `nightly-red` naming the failing suites and check ids (a hang and a setup failure each say so), and the next green night closes it. A `report_test` dispatch tests the reporter in two minutes without a Mac. [Log](build-log/m860-nightly-red.md). | ✅ done |
 | M870 | Issue intake: a new issue is labelled by the form it came from (bug, enhancement, feedback), a bug report without the app or macOS version gets one automatic reply asking for them and a `needs-info` label that lifts when the author answers, a Known issues issue is rebuilt from the `known-issue` label, and `SUPPORT.md` points to the guide, the FAQ and the forms. [Log](build-log/m870-issue-intake.md). | ✅ done |
+| M880 | An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. [Log](build-log/m880-uninstall.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
