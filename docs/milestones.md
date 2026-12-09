@@ -444,6 +444,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M711 | The Director: beats scored (a wait above a conflict above a stop …, halved every 30 s), a shot held 4–12 s, the camera cut through `CameraApi.focus`, a spoken lower third; TV mode inside the window; the last hour replayed at 60× in the room (no video export: it would be a second binary export with no gate). [Log](build-log/m706-m713-world-lenses.md). | 🔨 built, look owed |
 | M712 | Set pieces: a sky that is night by the person's clock (and during Tonight), a tournament arena over the table, glass round sandboxed agents, a dock of ships for cloud lanes, teammate halos — each from facts the canvas polls read-only. [Log](build-log/m706-m713-world-lenses.md). | 🔨 built, look owed |
 | M713 | Sound, off by default (soft synthesised cues on Director cuts, capped), and a WebGPU trial written up: not viable yet without porting the room's GLSL and the bloom to TSL. [Log](build-log/m706-m713-world-lenses.md). | 🔨 built |
+| M714 | Inspect, find and read the lenses: click any token for a card (facts and links onward), a pick or a find lights what is related and dims the rest, a key per lens, building windows lit by how recently each file was written, a dormant city around the work, the City framed on the work. [Log](build-log/m714-world-inspect.md). | 🔨 built, look owed |
 
 ### What's next — the v10 run (D01–D20)
 

@@ -8,6 +8,7 @@ import { WorldLenses } from './WorldLenses'
 import { WorldLensBar } from './WorldLensBar'
 import { WorldSets } from './WorldSets'
 import { WorldDirectorBar } from './WorldDirectorBar'
+import { WorldLensInspector } from './WorldLensInspector'
 import { lensSwitch, MORPH_MS, subscribeLens, useLens } from './world-lens'
 import { IDLE_FPS, idleFrameDue, idleMode, isIdle, lastChangeAt, noteChange, setIdle } from './world-idle'
 import { acesPreimage, bloomDprCap, isBloomOn } from './world-bloom'
@@ -1082,6 +1083,7 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
         <WorldLensBar />
         <WorldDirectorBar camera={camera} />
       </div>
+      <WorldLensInspector camera={camera} />
       <WorldChrome camera={camera} />
       <WorldQueueStrip />
       {/* rd:W1 mount. WorldLens is on the canvas. The rig reads motionOf, popDelaysFromTarget, setWorldCameraTarget and paintPlanFloor. */}

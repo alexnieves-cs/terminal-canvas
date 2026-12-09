@@ -351,8 +351,12 @@ export function buildingHeight(f: Pick<LensFile, 'lines' | 'touches'>): number {
 
 export interface CityPlan {
   districts: { name: string; rect: Rect }[]
-  /** Untouched files from the repo shape, as flat footprints (scenery). */
-  footprints: Rect[]
+  /**
+   * Untouched files from the repo shape, as low dormant blocks (scenery). M714: `h` is the block's
+   * height — a hair for a file unchanged since the last commit, taller by the log of its changed
+   * lines for one changed earlier and not touched this hour — so the skyline has a real texture.
+   */
+  footprints: (Rect & { h: number; lines: number; path: string })[]
   layout: Layout
 }
 
@@ -365,6 +369,11 @@ export interface RepoFile { path: string; lines: number }
  * same repo is the same city every time. Touched files are buildings (tokens);
  * the rest are footprints. Agents hover as drones over the file they touched last.
  */
+/** M714. A dormant block's height: 0.1 unchanged, growing with the log of its changed lines, below any building's floor. */
+export function dormantHeight(lines: number): number {
+  return lines > 0 ? Math.min(0.6, 0.1 + Math.log2(1 + lines) * 0.06) : 0.1
+}
+
 export function cityLayout(facts: LensFacts, repo: readonly RepoFile[] = []): CityPlan {
   const all = new Map<string, number>()
   for (const r of repo) all.set(r.path, r.lines)
@@ -394,9 +403,10 @@ export function cityLayout(facts: LensFacts, repo: readonly RepoFile[] = []): Ci
     })
   })
   const touched = new Set(facts.files.map((f) => f.path))
-  const footprints: Rect[] = paths.filter((p) => !touched.has(p)).map((p) => {
+  const footprints = paths.filter((p) => !touched.has(p)).map((p) => {
     const l = lotOf.get(p)!
-    return { x: l.x, z: l.z, w: l.size, d: l.size }
+    const lines = all.get(p) ?? 0
+    return { x: l.x, z: l.z, w: l.size, d: l.size, h: dormantHeight(lines), lines, path: p }
   })
   const files = facts.files.map((f): Place => {
     const l = lotOf.get(f.path)!
@@ -495,7 +505,7 @@ export function riverGates(facts: LensFacts): { x: number; z0: number; z1: numbe
 
 export function riverLayout(facts: LensFacts): Layout {
   const n = facts.agents.length
-  const agents = facts.agents.map((_, i): Place => ({ x: laneX(i, n), y: 0.2, z: 1.2, s: 0.75 }))
+  const agents = facts.agents.map((_, i): Place => ({ x: laneX(i, n), y: 0.2, z: 1.2, s: 0.55 }))
   const index = new Map(facts.agents.map((a, i) => [a.id, i]))
   const files = facts.files.map((f, i): Place => {
     const last = f.touches[f.touches.length - 1]
@@ -570,3 +580,19 @@ export function layoutFor(lens: 'web' | 'city' | 'river' | 'hall', facts: LensFa
 
 /** An event's type, re-exported so the scene does not import the event module for a type alone. */
 export type { AgentEvent }
+
+/**
+ * M714. Where the activity is: the centre and half-extent of every place drawn (s > 0). The City
+ * frames this rather than the whole repository — a real repo's dormant blocks run past what the
+ * room's camera may pull back to see, and the question the City answers is where the work IS.
+ */
+export function activeFrame(places: readonly Place[]): { x: number; z: number; span: number } | null {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+  for (const p of places) {
+    if (p.s <= 0) continue
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x)
+    minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z)
+  }
+  if (minX === Infinity) return null
+  return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, span: Math.max(maxX - minX, maxZ - minZ) / 2 + 3 }
+}

@@ -2,7 +2,8 @@ import { useEffect, useState, type JSX } from 'react'
 import { matchShortcut, type ShortcutEvent } from '@shared/shortcuts'
 import { getAgent, getAgentIds, getJournal, worldNow } from './agent-world-store'
 import { getWorldContext, worldActions } from './world-context-store'
-import { getLens, LENSES, lensInfo, resetLens, setCityMap, setLens, stepLens, useLens, type Lens } from './world-lens'
+import { getCityMap, getLens, LENSES, lensInfo, resetLens, setCityMap, setLens, stepLens, useLens, type Lens } from './world-lens'
+import { findMatches, lensLegend, resetInspect, setFind, useFind } from './world-lens-inspect'
 import { lensFacts, type LensFacts } from './world-lens-layout'
 import { FIELD_SELECTOR } from './world-select'
 import { isWorldOn } from './world-toggle'
@@ -21,13 +22,17 @@ import { isWorldOn } from './world-toggle'
  * description of the picture. It folds by default and remembers nothing.
  */
 
-function freshFacts(): LensFacts {
+/** The lenses' facts as the scene folds them, for the DOM beside it (the twin, the find count, the inspector). */
+export function freshFacts(): LensFacts {
   const ctx = getWorldContext()
+  const map = getCityMap()
   const now = worldNow()
   const ids = getAgentIds().filter((id) => !id.startsWith('world:'))
   const taskOf = new Map<string, string>()
-  for (const t of ctx.tasks) for (const m of t.members) if (!taskOf.has(m)) taskOf.set(m, t.id)
+  for (const t of ctx.tasks) if (t.state !== 'done') for (const m of t.members) if (!taskOf.has(m)) taskOf.set(m, t.id)
   return lensFacts({
+    root: map.root,
+    lines: new Map(map.files.map((f) => [f.path, f.lines])),
     agents: ids.map((id) => ({ id, name: getAgent(id)?.name ?? id, status: getAgent(id)?.status ?? 'idle', taskId: taskOf.get(id) ?? null })),
     journal: getJournal().filter((e) => e.at <= now),
     tasks: ctx.tasks,
@@ -70,6 +75,8 @@ export function twinRows(lens: Lens, facts: LensFacts): { title: string; detail:
 export function WorldLensBar(): JSX.Element {
   const lens = useLens()
   const [twin, setTwin] = useState(false)
+  const [key, setKey] = useState(true)
+  const find = useFind()
   const [facts, setFacts] = useState<LensFacts | null>(null)
 
   useEffect(() => {
@@ -85,8 +92,9 @@ export function WorldLensBar(): JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      // A reopened room starts in the Studio (world-lens.ts header).
+      // A reopened room starts in the Studio (world-lens.ts header), with nothing picked or found.
       resetLens()
+      resetInspect()
     }
   }, [])
 
@@ -114,6 +122,8 @@ export function WorldLensBar(): JSX.Element {
   }, [twin, lens])
 
   const info = lensInfo(lens)
+  const legend = lensLegend(lens)
+  const found = find.trim() === '' || lens === 'studio' ? null : findMatches(freshFacts(), find).size
   const rows = twin && facts !== null ? twinRows(lens, facts) : []
   return (
     <div className="world-lenses" data-lens={lens}>
@@ -134,9 +144,32 @@ export function WorldLensBar(): JSX.Element {
       </div>
       <p className="world-lenses__question" aria-live="polite">{lens === 'studio' ? '' : info.question}</p>
       {lens !== 'studio' && (
-        <button type="button" className="world-lenses__twin-toggle" aria-expanded={twin} onClick={() => setTwin((v) => !v)}>
-          {twin ? 'Hide list' : 'Show as a list'}
-        </button>
+        <div className="world-lenses__tools">
+          {/* M714. Find: everything that does not match dims, so the answer stands out in any lens. */}
+          <input
+            type="search"
+            className="world-lenses__find"
+            placeholder="Find an agent, file or task"
+            aria-label="Find in this lens"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setFind(''); e.currentTarget.blur() } }}
+          />
+          {found !== null && <span className="world-lenses__found" aria-live="polite">{found === 0 ? 'No match' : `${found} found`}</span>}
+          <button type="button" className="world-lenses__twin-toggle" aria-expanded={key} onClick={() => setKey((v) => !v)}>
+            {key ? 'Hide key' : 'Key'}
+          </button>
+          <button type="button" className="world-lenses__twin-toggle" aria-expanded={twin} onClick={() => setTwin((v) => !v)}>
+            {twin ? 'Hide list' : 'Show as a list'}
+          </button>
+        </div>
+      )}
+      {key && legend.length > 0 && (
+        <dl className="world-lenses__legend" aria-label={`${info.label} key`}>
+          {legend.map((r) => (
+            <div key={r.mark} className="world-lenses__legend-row"><dt>{r.mark}</dt><dd>{r.meaning}</dd></div>
+          ))}
+        </dl>
       )}
       {twin && lens !== 'studio' && (
         <ul className="world-lenses__twin" aria-label={`${info.label}, as a list`}>

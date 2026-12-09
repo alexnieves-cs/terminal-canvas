@@ -63,6 +63,8 @@ attribute vec4 aTo;
 attribute float aDelay;
 attribute vec3 aTint;
 attribute vec2 aTall;
+// M714: x = heat (how recently written or active, 0..1), y = lit (0 dimmed, 1 lit, 2 the pick).
+attribute vec2 aState;
 uniform float uElapsed;
 uniform float uFly;
 uniform float uStagger;
@@ -70,6 +72,10 @@ uniform float uTime;
 uniform float uBob;
 varying vec3 vTint;
 varying vec3 vNormal2;
+varying vec3 vLocal;
+varying vec3 vObjNormal;
+varying vec2 vSize;
+varying vec2 vState;
 float easeInOutCubic(float x) {
   x = clamp(x, 0.0, 1.0);
   return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0;
@@ -80,24 +86,107 @@ void main() {
   // A token in flight rises on a shallow arc, so crossing paths read as flight and not as a slide.
   p.y += sin(3.14159265 * k) * min(1.2, distance(aFrom.xyz, aTo.xyz) * 0.35);
   p.y += uBob * sin(uTime * 2.0 + aDelay * 0.05) * 0.06;
-  vec3 local = position * p.w;
+  // The pick breathes a little larger, so it is found again after a glance away.
+  float grow = aState.y > 1.5 ? 1.0 + 0.08 * uBob * (0.5 + 0.5 * sin(uTime * 4.0)) : 1.0;
+  vec3 local = position * p.w * grow;
   // A building or a crystal is taller than it is wide: the y stretch morphs too.
-  local.y *= mix(aTall.x, aTall.y, k);
+  float tall = mix(aTall.x, aTall.y, k);
+  local.y *= tall;
   vTint = aTint;
   vNormal2 = normalize(normalMatrix * normal);
+  vLocal = position;
+  vObjNormal = normal;
+  vSize = vec2(p.w, p.w * tall);
+  vState = aState;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(local + p.xyz, 1.0);
 }
 `
 
 export const MORPH_FRAGMENT = /* glsl */ `
+// KIND is a define per token set (M714): 0 an agent, 1 a file, 2 a finished thing.
 uniform float uOpacity;
+uniform float uTime;
 varying vec3 vTint;
 varying vec3 vNormal2;
+varying vec3 vLocal;
+varying vec3 vObjNormal;
+varying vec2 vSize;
+varying vec2 vState;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
-  float light = 0.55 + 0.45 * max(dot(vNormal2, normalize(vec3(0.4, 0.8, 0.5))), 0.0);
+  vec3 n = normalize(vNormal2);
+  float light = 0.55 + 0.45 * max(dot(n, normalize(vec3(0.4, 0.8, 0.5))), 0.0);
   // A glass rim: the edge facing away from the eye glows in the token's own colour.
-  float rim = pow(1.0 - abs(normalize(vNormal2).z), 2.0);
-  gl_FragColor = vec4(vTint * light + (vTint * 0.6 + 0.25) * rim, uOpacity);
+  float rim = pow(1.0 - abs(n.z), 2.0);
+  vec3 col = vTint * light + (vTint * 0.6 + 0.25) * rim;
+  float heat = vState.x;
+#if KIND == 1
+  // A building: a facade of windows, as many as its size holds, lit by how recently it was
+  // written. The roof is a lighter slab with a rim, so the skyline reads from above.
+  vec3 o = vObjNormal;
+  if (abs(o.y) < 0.5) {
+    float u = (abs(o.x) > 0.5 ? vLocal.z : vLocal.x) + 0.5;
+    float v = vLocal.y + 0.5;
+    vec2 grid = vec2(max(1.0, floor(vSize.x / 0.26)), max(1.0, floor(vSize.y / 0.3)));
+    vec2 cell = vec2(u, v) * grid;
+    vec2 f = fract(cell);
+    float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.28, f.y) * step(f.y, 0.72);
+    float on = step(hash(floor(cell) + o.xz * 7.0), heat * 0.85 + 0.06);
+    vec3 facade = vTint * (0.32 + 0.25 * light);
+    vec3 glass = mix(vec3(0.07, 0.09, 0.13), vTint * 1.25 + vec3(0.35, 0.3, 0.18), on);
+    col = mix(facade, glass, win) + (vTint * 0.4 + 0.12) * rim * 0.6;
+  } else if (o.y > 0.5) {
+    float edge = max(abs(vLocal.x), abs(vLocal.z));
+    col = vTint * 0.85 + step(0.44, edge) * 0.25;
+  }
+#elif KIND == 2
+  // A crystal: a hard facet highlight that walks round as the light does.
+  vec3 sun = normalize(vec3(sin(uTime * 0.4), 0.9, cos(uTime * 0.4)));
+  col += pow(max(dot(n, sun), 0.0), 18.0) * 0.8;
+#else
+  // An agent: a lit core that pulses with how recently it acted.
+  col += vTint * heat * (0.25 + 0.15 * sin(uTime * 3.0)) * (1.0 - rim);
+#endif
+  // Inspect (M714): what is not part of the answer recedes; the pick gets a bright rim.
+  float lit = clamp(vState.y, 0.0, 1.0);
+  col *= mix(0.22, 1.0, lit);
+  if (vState.y > 1.5) col += vec3(0.9, 0.95, 1.0) * rim * 0.9;
+  gl_FragColor = vec4(col, uOpacity * mix(0.35, 1.0, lit));
+}
+`
+
+/**
+ * M714. The lens floor: a fine grid with a major line every five, fading out
+ * radially, so a token's place reads against something and the empty space
+ * between districts and lanes is a measured space, not a void.
+ */
+export const GRID_VERTEX = /* glsl */ `
+varying vec2 vXZ;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vXZ = w.xz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`
+
+export const GRID_FRAGMENT = /* glsl */ `
+uniform float uOpacity;
+uniform float uRadius;
+uniform vec3 uColor;
+varying vec2 vXZ;
+float lineAt(vec2 p, float size) {
+  vec2 q = p / size;
+  vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q);
+  return 1.0 - min(min(g.x, g.y), 1.0);
+}
+void main() {
+  // Quiet on purpose: the grid is a ruler under the work, never the brightest thing in the frame.
+  float minor = lineAt(vXZ, 1.0) * 0.3;
+  float major = lineAt(vXZ, 5.0);
+  float fade = 1.0 - smoothstep(uRadius * 0.3, uRadius, length(vXZ));
+  float a = max(minor, major) * fade * uOpacity * 0.16;
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(uColor, a);
 }
 `
 

@@ -60,6 +60,15 @@ The bar under **2D | World** shows the same agents five ways. Each lens answers 
 
 **Show as a list** gives the same facts as rows of text.
 
+**Click anything** in a lens to see what it is. A card on the right gives its facts, with links
+to the files or agents it connects to. Whatever it is connected to stays lit and the rest dims.
+This works in every lens, so you can pick a file in the City and switch to the Web to see who
+worked on it. `Esc` closes the card. The **Find** field does the same for a name, a path or a
+task title. **Key** explains what each lens's shapes and colours mean.
+
+In the City, a building's lit windows show how recently that file was written. The low blocks
+around them are files nobody has touched this hour.
+
 **Director** moves the camera to whatever matters most at the moment, with a caption at the
 bottom. **TV** hides the buttons so the room can run on a second screen (`Esc` to leave).
 **Replay hour** plays the last hour at 60 times speed. **Sound** is off until you turn it on.

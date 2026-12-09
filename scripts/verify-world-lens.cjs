@@ -29,7 +29,8 @@ buildSync({
       "  shaders: require('./src/renderer/world/world-shaders.ts'),",
       "  palette: require('./src/shared/state-palette.ts'),",
       "  keys: require('./src/shared/shortcuts.ts'),",
-      "  shape: require('./src/shared/repo-shape.ts')",
+      "  shape: require('./src/shared/repo-shape.ts'),",
+      "  inspect: require('./src/renderer/world/world-lens-inspect.ts')",
       '}'
     ].join('\n'),
     resolveDir: root, loader: 'js'
@@ -38,7 +39,7 @@ buildSync({
   bundle: true, platform: 'node', format: 'cjs', logLevel: 'error', external: ['react', 'electron'],
   alias: { '@shared': join(root, 'src/shared'), '@renderer': join(root, 'src/renderer') }
 })
-const { lens: L, layout: Y, idle: I, moments: M, director: D, sets: S, sound: SO, shaders: SH, palette: P, keys: K, shape: RS } = require('../out/verify/world-lens.cjs')
+const { lens: L, layout: Y, idle: I, moments: M, director: D, sets: S, sound: SO, shaders: SH, palette: P, keys: K, shape: RS, inspect: IN } = require('../out/verify/world-lens.cjs')
 const src = (p) => readFileSync(join(root, p), 'utf8')
 const code = (p) => src(p).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
@@ -268,13 +269,13 @@ const facts = Y.lensFacts({ agents, journal, tasks, handoffs: [{ from: 'a', to: 
 // ── the doors ───────────────────────────────────────────────────────────────
 {
   const STATE = new Set(Object.values(P.STATE_PALETTE).flatMap((t) => Object.values(t)).map((h) => String(h).toLowerCase()))
-  const drawn = ['WorldMoments.tsx', 'WorldLenses.tsx', 'WorldSets.tsx', 'WorldDirectorBar.tsx', 'world-shaders.ts', 'world-lens-layout.ts', 'world-director.ts', 'world-sets.ts']
+  const drawn = ['WorldMoments.tsx', 'WorldLenses.tsx', 'WorldLensInspector.tsx', 'world-lens-inspect.ts', 'WorldSets.tsx', 'WorldDirectorBar.tsx', 'world-shaders.ts', 'world-lens-layout.ts', 'world-director.ts', 'world-sets.ts']
   const leaks = drawn.flatMap((f) => (src(`src/renderer/world/${f}`).toLowerCase().match(/#[0-9a-f]{6}\b/g) ?? []).filter((h) => STATE.has(h)).map((h) => `${f}:${h}`))
   ok('wl.tone.1 no lens, moment or set piece spells a state colour: each comes through toneHex(tone), the frozen palette (a literal drifts from the theme silently)',
     leaks.length === 0 && /toneHex\('needs-you'\)/.test(src('src/renderer/world/WorldMoments.tsx')), leaks.join())
 
   const dir = join(root, 'src/renderer/world')
-  const pure = ['world-lens.ts', 'world-lens-layout.ts', 'world-idle.ts', 'world-moments.ts', 'world-shaders.ts', 'world-director.ts', 'world-sets.ts', 'world-sound.ts', 'WorldLensBar.tsx', 'WorldDirectorBar.tsx']
+  const pure = ['world-lens.ts', 'world-lens-layout.ts', 'world-idle.ts', 'world-moments.ts', 'world-shaders.ts', 'world-director.ts', 'world-sets.ts', 'world-sound.ts', 'WorldLensBar.tsx', 'WorldDirectorBar.tsx', 'world-lens-inspect.ts', 'WorldLensInspector.tsx']
   const THREE_DOOR = /from '(?:three|@react-three\/fiber|@react-three\/drei)(?:\/[^']*)?'/
   ok('wl.door.1 the pure lens, moment, director, set and sound modules and the DOM bars import no three.js; the scene files that do are on world.door.1\'s list',
     pure.every((f) => !THREE_DOOR.test(src(`src/renderer/world/${f}`))) &&
@@ -293,6 +294,80 @@ const facts = Y.lensFacts({ agents, journal, tasks, handoffs: [{ from: 'a', to: 
   ok('wl.keys.1 L and Shift+L step the lens, bound to no other shortcut; the bar is a radio group whose question is said politely',
     byId('world-lens')?.chord === 'L' && byId('world-lens-prev')?.chord === '⇧L' && K.duplicateChords(defs.length ? defs : []).length === 0 &&
       /role="radiogroup"/.test(src('src/renderer/world/WorldLensBar.tsx')) && /aria-live="polite"/.test(src('src/renderer/world/WorldLensBar.tsx')))
+}
+
+// ── inspect, find and read (M714) ───────────────────────────────────────────
+{
+  const T = 1_000_000
+  const facts = {
+    agents: [{ id: 'a', name: 'Ada', status: 'working', taskId: 't1' }, { id: 'b', name: 'Bo', status: 'idle', taskId: null }, { id: 'c', name: 'Cy', status: 'idle', taskId: null }],
+    files: [
+      { path: 'src/x.ts', name: 'x.ts', district: 'src', touches: [{ agentId: 'a', at: T - 60_000, write: true }, { agentId: 'b', at: T - 30_000, write: false }], conflict: false, lines: 12 },
+      { path: 'docs/y.md', name: 'y.md', district: 'docs', touches: [{ agentId: 'b', at: T - 1_200_000, write: true }], conflict: false, lines: null },
+      { path: 'src/z.ts', name: 'z.ts', district: 'src', touches: [{ agentId: 'c', at: T - 5_000, write: false }], conflict: false, lines: 3 }
+    ],
+    done: [{ id: 'd1', title: 'Ship export', members: ['a'], files: 1, edits: 1, at: T - 90_000 }],
+    events: [{ agentId: 'a', at: T - 60_000, activity: 'edit' }, { agentId: 'c', at: T - 5_000, activity: 'read' }],
+    gates: [], handoffs: [{ from: 'a', to: 'c', firedAt: T - 1000 }], now: T
+  }
+  const agentPick = IN.related(facts, { kind: 'agent', key: 'a' })
+  const filePick = IN.related(facts, { kind: 'file', key: 'src/x.ts' })
+  const donePick = IN.related(facts, { kind: 'done', key: 'd1' })
+  ok('wl.inspect.1 a picked agent lights the files it touched, what it finished and who it handed to; a picked file lights its agents; a finished thing its members and the files they wrote — and nothing else',
+    [...agentPick].sort().join() === 'agent:a,agent:c,done:d1,file:src/x.ts' &&
+      [...filePick].sort().join() === 'agent:a,agent:b,file:src/x.ts' &&
+      [...donePick].sort().join() === 'agent:a,done:d1,file:src/x.ts',
+    JSON.stringify({ agentPick: [...agentPick], filePick: [...filePick], donePick: [...donePick] }))
+
+  const none = IN.litKeys(facts, null, '  ')
+  const found = IN.litKeys(facts, null, 'SRC')
+  const both = IN.litKeys(facts, { kind: 'file', key: 'docs/y.md' }, 'src')
+  ok('wl.inspect.2 nothing asked lights everything (null); a find matches names, paths and titles, case ignored; a pick wins over a find; levels are 0 dimmed, 1 lit, 2 the pick',
+    none === null && [...found].sort().join() === 'file:src/x.ts,file:src/z.ts' && [...both].sort().join() === 'agent:b,file:docs/y.md' &&
+      IN.findMatches(facts, 'ship').has('done:d1') && IN.findMatches(facts, 'zzz').size === 0 &&
+      IN.litLevel(null, null, 'file', 'x') === 1 && IN.litLevel(found, null, 'file', 'docs/y.md') === 0 &&
+      IN.litLevel(found, { kind: 'file', key: 'src/x.ts' }, 'file', 'src/x.ts') === 2)
+
+  ok('wl.inspect.3 a file\'s heat is 1 at its last write and halves every HEAT_HALF_MS; a file only read is cold; an agent\'s heat follows its last action',
+    IN.heatOf({ touches: [{ agentId: 'a', at: T, write: true }] }, T) === 1 &&
+      Math.abs(IN.heatOf({ touches: [{ agentId: 'a', at: T - IN.HEAT_HALF_MS, write: true }, { agentId: 'b', at: T, write: false }] }, T) - 0.5) < 1e-9 &&
+      IN.heatOf({ touches: [{ agentId: 'a', at: T, write: false }] }, T) === 0 &&
+      IN.agentHeat(facts, 'c', T) > IN.agentHeat(facts, 'a', T) && IN.agentHeat(facts, 'b', T) === 0)
+
+  const tokens = [{ kind: 'agent', key: 'a', x: 100, y: 100, r: 20 }, { kind: 'file', key: 'f', x: 130, y: 100, r: 4 }]
+  ok('wl.inspect.4 a click picks the token whose screen disc holds it, the nearest edge winning; a tiny token still takes a click within 8px plus slack; empty space picks nothing',
+    IN.pickNearest(tokens, 105, 100)?.key === 'a' && IN.pickNearest(tokens, 131, 101)?.key === 'f' &&
+      IN.pickNearest([{ kind: 'file', key: 'g', x: 0, y: 0, r: 1 }], 12, 0)?.key === 'g' && IN.pickNearest(tokens, 400, 400) === null)
+
+  const look = (p) => IN.inspect({ facts, word: (id) => (id === 'a' ? 'busy-word' : 'rest-word'), more: { a: { model: 'opus', spentUsd: 1.5, capUsd: 5, contextPct: 40 } }, tasks: new Map([['t1', 'Recipe export']]) }, p)
+  const ia = look({ kind: 'agent', key: 'a' }), ifl = look({ kind: 'file', key: 'src/x.ts' }), idn = look({ kind: 'done', key: 'd1' })
+  const row = (x, label) => x.rows.find((r) => r.label === label)?.value
+  ok('wl.inspect.5 the card says what the pick is: an agent\'s task, model, spend against its cap, context and the files it wrote as links; a file\'s lines, touches, last writer and each agent as a link; a finished thing\'s work and members; a pick gone from the facts is no card',
+    ia.title === 'Ada' && ia.subtitle === 'busy-word' && row(ia, 'Task') === 'Recipe export' && row(ia, 'Spent') === '$1.50 of $5.00' &&
+      row(ia, 'Context') === '40% used' && ia.rows.some((r) => r.link?.kind === 'file' && r.link.key === 'src/x.ts') &&
+      ifl.subtitle === 'src/x.ts' && row(ifl, 'Changed') === '12 lines since the last commit' && row(ifl, 'Touches') === '1 write, 1 read' &&
+      ifl.rows.filter((r) => r.link?.kind === 'agent').length === 2 &&
+      row(idn, 'Work') === '1 file, 1 edit' && idn.rows.some((r) => r.link?.key === 'a') &&
+      look({ kind: 'file', key: 'gone' }) === null,
+    JSON.stringify({ ia, ifl, idn }))
+
+  ok('wl.inspect.6 every lens past the Studio has a key; the Studio has none (the room explains itself); a district label counts its touched files and their lines',
+    ['web', 'city', 'river', 'hall'].every((l) => IN.lensLegend(l).length >= 3) && IN.lensLegend('studio').length === 0 &&
+      IN.districtLabel('src', facts.files) === 'src · 2 files · 15 lines' && IN.districtLabel('docs', facts.files) === 'docs · 1 file' && IN.districtLabel('lib', facts.files) === 'lib')
+
+  const af = Y.activeFrame([{ x: -2, y: 0, z: 0, s: 1 }, { x: 4, y: 0, z: 2, s: 1 }, { x: 99, y: 0, z: 99, s: 0 }])
+  ok('wl.inspect.7 the City frames where the work is — hidden tokens excluded — and a dormant block grows with its changed lines but stays below a building\'s floor',
+    af.x === 1 && af.z === 1 && af.span === 6 && Y.activeFrame([{ x: 0, y: 0, z: 0, s: 0 }]) === null &&
+      Y.dormantHeight(0) === 0.1 && Y.dormantHeight(100) > Y.dormantHeight(10) && Y.dormantHeight(1e9) <= 0.6, JSON.stringify(af))
+
+  const frag = SH.MORPH_FRAGMENT, lenses = code('src/renderer/world/WorldLenses.tsx'), insp = code('src/renderer/world/WorldLensInspector.tsx')
+  ok('wl.inspect.8 the shader dims by the lit level and rims the pick, draws windows on buildings by heat and a glint on crystals; each token set compiles with its KIND; the grid is a ShaderMaterial disposed with the kit',
+    /attribute vec2 aState/.test(SH.MORPH_VERTEX) && /#if KIND == 1/.test(frag) && /#elif KIND == 2/.test(frag) && /mix\(0\.22, 1\.0, lit\)/.test(frag) &&
+      /defines: \{ KIND \}/.test(lenses) && /kit\.grid\.geometry\.dispose\(\)/.test(lenses) && /fwidth/.test(SH.GRID_FRAGMENT))
+  ok('wl.inspect.9 a click is a press that did not travel (a drag orbits, never picks), resolved in screen space; the pick is brought into view once, never on a refresh; Escape lets the pick go before it can leave the room',
+    /Math\.hypot\(p\.x - pointer\.current\.downX, p\.y - pointer\.current\.downY\) < 5/.test(lenses) && /pickNearest\(tokens\(\)/.test(lenses) &&
+      /framedAt === inspectVersion\(\)/.test(lenses) && /stopImmediatePropagation\(\)/.test(insp) && /addEventListener\('keydown', onKey, true\)/.test(insp) &&
+      /resetInspect\(\)/.test(src('src/renderer/world/WorldLensBar.tsx')))
 }
 
 const failures = results.filter((r) => !r.pass)

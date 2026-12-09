@@ -8,10 +8,11 @@ import { ROBOT_HEAD_Y, standsAt, type Station } from './world-scene'
 import type { CameraApi } from './world-set'
 import { getCityMap, getLens, lensPose, lensSwitch, morphProgress, MORPH_MS, MORPH_STAGGER_MS, REDUCED_FADE_MS, sceneryIn, staggerDelays, type Lens } from './world-lens'
 import {
-  cityLayout, cityTrail, crystalOf, DONE_MAX, FILE_TOKENS_MAX, hallLayout, lensFacts, riverGates, riverGlyphs, riverLayout, riverZ,
+  activeFrame, cityLayout, cityTrail, crystalOf, DONE_MAX, FILE_TOKENS_MAX, hallLayout, lensFacts, riverGates, riverGlyphs, riverLayout, riverZ,
   webEdges, webLayout, webMemory, type Layout, type LensFacts, type Place, type RepoFile
 } from './world-lens-layout'
-import { FLOW_FRAGMENT, FLOW_VERTEX, MORPH_FRAGMENT, MORPH_VERTEX } from './world-shaders'
+import { FLOW_FRAGMENT, FLOW_VERTEX, GRID_FRAGMENT, GRID_VERTEX, MORPH_FRAGMENT, MORPH_VERTEX } from './world-shaders'
+import { agentHeat, districtLabel, getFind, getPick, heatOf, inspectVersion, litKeys, litLevel, pickNearest, setPick, type LensPick, type PickKind, type ScreenToken } from './world-lens-inspect'
 import type { Activity } from './world-activity'
 import type { Tone } from '@renderer/panels/panel-state'
 
@@ -74,6 +75,9 @@ interface TokenSet {
   tall: THREE.InstancedBufferAttribute
   delay: THREE.InstancedBufferAttribute
   tint: THREE.InstancedBufferAttribute
+  /** M714: x heat, y lit level (world-lens-inspect.ts). */
+  state: THREE.InstancedBufferAttribute
+  kind: PickKind
   keys: string[]
 }
 
@@ -85,23 +89,26 @@ interface Scenery {
   dispose: () => void
 }
 
-function tokenSet(geometry: THREE.BufferGeometry, cap: number, uniforms: Record<string, THREE.IUniform>): TokenSet {
+function tokenSet(kind: PickKind, geometry: THREE.BufferGeometry, cap: number, uniforms: Record<string, THREE.IUniform>): TokenSet {
   const attr = (size: number): THREE.InstancedBufferAttribute => {
     const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * size), size)
     a.setUsage(THREE.DynamicDrawUsage)
     return a
   }
-  const from = attr(4), to = attr(4), tall = attr(2), delay = attr(1), tint = attr(3)
+  const from = attr(4), to = attr(4), tall = attr(2), delay = attr(1), tint = attr(3), state = attr(2)
+  state.array.fill(1)
   geometry.setAttribute('aFrom', from)
   geometry.setAttribute('aTo', to)
   geometry.setAttribute('aTall', tall)
   geometry.setAttribute('aDelay', delay)
   geometry.setAttribute('aTint', tint)
-  const material = new THREE.ShaderMaterial({ uniforms, vertexShader: MORPH_VERTEX, fragmentShader: MORPH_FRAGMENT, transparent: true, toneMapped: false })
+  geometry.setAttribute('aState', state)
+  const KIND = kind === 'agent' ? 0 : kind === 'file' ? 1 : 2
+  const material = new THREE.ShaderMaterial({ uniforms, defines: { KIND }, vertexShader: MORPH_VERTEX, fragmentShader: MORPH_FRAGMENT, transparent: true, toneMapped: false })
   const mesh = new THREE.InstancedMesh(geometry, material, cap)
   mesh.count = 0
   mesh.frustumCulled = false
-  return { mesh, from, to, tall, delay, tint, keys: [] }
+  return { mesh, from, to, tall, delay, tint, state, kind, keys: [] }
 }
 
 /** Where a token is drawn `elapsed` ms into its morph — the CPU twin of MORPH_VERTEX (without the arc). */
@@ -117,7 +124,7 @@ function placeAt(set: TokenSet, i: number, elapsed: number, reduced: boolean): P
  * now (keyed by identity, so a refresh that reorders nothing jumps nothing);
  * a token new to the set grows out of its own target.
  */
-function retarget(set: TokenSet, keys: readonly string[], places: readonly Place[], tints: readonly string[], delays: readonly number[], elapsed: number, reduced: boolean): void {
+function retarget(set: TokenSet, keys: readonly string[], places: readonly Place[], tints: readonly string[], delays: readonly number[], heats: readonly number[], elapsed: number, reduced: boolean): void {
   const now = new Map<string, Place & { t: number }>()
   set.keys.forEach((key, i) => now.set(key, placeAt(set, i, elapsed, reduced)))
   const f = set.from.array as Float32Array, t = set.to.array as Float32Array, h = set.tall.array as Float32Array
@@ -132,10 +139,18 @@ function retarget(set: TokenSet, keys: readonly string[], places: readonly Place
     d[i] = delays[i] ?? 0
     const col = new THREE.Color(tints[i] ?? FILE_PALE)
     c.set([col.r, col.g, col.b], i * 3)
+    ;(set.state.array as Float32Array)[i * 2] = heats[i] ?? 0
   }
   set.keys = keys.slice(0, n)
   set.mesh.count = n
-  for (const a of [set.from, set.to, set.tall, set.delay, set.tint]) a.needsUpdate = true
+  for (const a of [set.from, set.to, set.tall, set.delay, set.tint, set.state]) a.needsUpdate = true
+}
+
+/** M714. Each token's lit level for the current pick and find: one attribute write per set. */
+function relight(set: TokenSet, lit: Set<string> | null, pick: LensPick | null): void {
+  const a = set.state.array as Float32Array
+  set.keys.forEach((key, i) => { a[i * 2 + 1] = litLevel(lit, pick, set.kind, key) })
+  set.state.needsUpdate = true
 }
 
 /** The Studio as a layout: agents where their robots stand, files folded into the desk that last wrote them. */
@@ -276,16 +291,23 @@ function cityScenery(facts: LensFacts, repo: readonly RepoFile[], tints: readonl
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(plate.geometry), basic('#4fd0d8', 0.35) as unknown as THREE.LineBasicMaterial)
     edge.position.copy(plate.position)
     group.add(edge)
-    labels.push({ text: d.name, x: r.x + 0.4, y: 0.2, z: r.z + 0.4, kind: 'district' })
+    labels.push({ text: districtLabel(d.name, facts.files), x: r.x + 0.4, y: 0.2, z: r.z + 0.4, kind: 'district' })
   }
   if (plan.footprints.length > 0) {
-    const foot = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.08, 1), basic('#3a4558', 0.85, { depthWrite: true }), plan.footprints.length)
+    // M714. The dormant city: every file nobody touched this hour, a low block whose height is the
+    // lines it changed earlier; shades vary by path so a district reads as many buildings, not a slab.
+    const foot = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), basic('#ffffff', 0.9, { depthWrite: true }), plan.footprints.length)
     const o = new THREE.Object3D()
+    const c = new THREE.Color()
     plan.footprints.forEach((r, i) => {
-      o.position.set(r.x, 0.1, r.z)
-      o.scale.set(r.w, 1, r.d)
+      o.position.set(r.x, 0.06 + r.h / 2, r.z)
+      o.scale.set(r.w * 0.86, r.h, r.d * 0.86)
       o.updateMatrix()
       foot.setMatrixAt(i, o.matrix)
+      let hash = 0
+      for (let k = 0; k < r.path.length; k++) hash = (hash * 31 + r.path.charCodeAt(k)) | 0
+      const shade = ((hash >>> 0) % 1000) / 1000
+      foot.setColorAt(i, c.set(r.lines > 0 ? '#3b4a63' : '#253041').offsetHSL(0, 0, (shade - 0.5) * 0.05))
     })
     group.add(foot)
   }
@@ -357,7 +379,8 @@ function riverScenery(facts: LensFacts): Scenery {
     tick.rotation.x = -Math.PI / 2
     tick.position.set(0, 0.04, z)
     group.add(tick)
-    labels.push({ text: label, x: -width / 2 - 0.4, y: 0.1, z, kind: 'tick' })
+    // On the right bank (M714): the left one sits under the lens bar and its key.
+    labels.push({ text: label, x: width / 2 + 0.6, y: 0.1, z, kind: 'tick' })
   }
   return scenery(group, labels)
 }
@@ -399,16 +422,29 @@ export function WorldLenses({ stations, shift, reduced, api, labels }: Props): J
     const beacons = new THREE.InstancedMesh(beaconGeo, new THREE.MeshBasicMaterial({ color: WAIT, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), MAX_AGENTS)
     beacons.frustumCulled = false
     beacons.count = 0
+    // M714. The lens floor, under every lens's scenery and faded with it.
+    const grid = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.ShaderMaterial({
+      uniforms: { uOpacity: { value: 0 }, uRadius: { value: 40 }, uColor: { value: new THREE.Color('#4fd0d8') } },
+      vertexShader: GRID_VERTEX, fragmentShader: GRID_FRAGMENT, transparent: true, depthWrite: false, toneMapped: false
+    }))
+    grid.rotation.x = -Math.PI / 2
+    grid.position.y = 0.004
+    grid.frustumCulled = false
+    grid.renderOrder = -1
     return {
       uniforms,
-      agents: tokenSet(agentGeo, MAX_AGENTS, uniforms),
-      files: tokenSet(fileGeo, FILE_TOKENS_MAX, uniforms),
-      done: tokenSet(doneGeo, DONE_MAX, uniforms),
-      beacons
+      agents: tokenSet('agent', agentGeo, MAX_AGENTS, uniforms),
+      files: tokenSet('file', fileGeo, FILE_TOKENS_MAX, uniforms),
+      done: tokenSet('done', doneGeo, DONE_MAX, uniforms),
+      beacons,
+      grid
     }
   }, [])
   const group = useRef<THREE.Group>(null)
   const sceneryRef = useRef<Scenery | null>(null)
+  const gl = useThree((s) => s.gl)
+  // M714. The pointer over the lens layer: where it is (for the hover), and where a press began (a click, not a drag).
+  const pointer = useRef({ x: -1, y: -1, inside: false, downX: 0, downY: 0, down: false, click: null as { x: number; y: number } | null, hover: null as LensPick | null, litAt: -1, span: 8, pose: null as ReturnType<typeof lensPose> | null, framedAt: -1 })
   const state = useRef({ morphAt: -Infinity, switchAt: NaN, refreshAt: -Infinity, factsAt: -Infinity, facts: null as LensFacts | null, web: undefined as Map<string, { x: number; y: number; z: number }> | undefined, to: 'studio' as Lens, from: 'studio' as Lens })
   const pool = useRef<HTMLSpanElement[]>([])
   const v = useMemo(() => new THREE.Vector3(), [])
@@ -421,11 +457,44 @@ export function WorldLenses({ stations, shift, reduced, api, labels }: Props): J
     for (const s of [kit.agents, kit.files, kit.done]) { s.mesh.geometry.dispose(); (s.mesh.material as THREE.Material).dispose() }
     kit.beacons.geometry.dispose()
     ;(kit.beacons.material as THREE.Material).dispose()
+    kit.grid.geometry.dispose()
+    ;(kit.grid.material as THREE.Material).dispose()
     sceneryRef.current?.dispose()
     sceneryRef.current = null
     for (const el of pool.current) el.remove()
     pool.current = []
   }, [kit])
+
+  // M714. A click on a token in a lens picks it; a click on nothing lets the pick go. A press that
+  // travelled is the camera being dragged, never a pick. Resolved in the frame, where the tokens'
+  // drawn places are known (they are placed on the GPU, so a raycast would hit nothing).
+  useEffect(() => {
+    const el = gl.domElement
+    const local = (e: PointerEvent): { x: number; y: number } => {
+      const r = el.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top }
+    }
+    const move = (e: PointerEvent): void => { const p = local(e); pointer.current.x = p.x; pointer.current.y = p.y; pointer.current.inside = true }
+    const leave = (): void => { pointer.current.inside = false }
+    const down = (e: PointerEvent): void => { if (e.button !== 0) return; const p = local(e); pointer.current.downX = p.x; pointer.current.downY = p.y; pointer.current.down = true }
+    const up = (e: PointerEvent): void => {
+      if (!pointer.current.down || e.button !== 0) return
+      pointer.current.down = false
+      const p = local(e)
+      if (Math.hypot(p.x - pointer.current.downX, p.y - pointer.current.downY) < 5) pointer.current.click = p
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerleave', leave)
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointerup', up)
+    return () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerleave', leave)
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointerup', up)
+      el.style.cursor = ''
+    }
+  }, [gl])
 
   useFrame((frame, delta) => {
     const g = group.current
@@ -493,9 +562,11 @@ export function WorldLenses({ stations, shift, reduced, api, labels }: Props): J
         const i = facts.agents.findIndex((a) => a.id === w.agentId)
         return new THREE.Color(FILE_PALE).lerp(new THREE.Color(agentTints[i] ?? FILE_PALE), 0.45).getStyle()
       })
-      retarget(kit.agents, facts.agents.map((a) => a.id), layout.agents, agentTints, ripple(layout.agents), elapsed, reduced)
-      retarget(kit.files, facts.files.map((f) => f.path), layout.files, fileTints, ripple(layout.files), elapsed, reduced)
-      retarget(kit.done, facts.done.map((d) => d.id), layout.done, facts.done.map(() => DONE), ripple(layout.done), elapsed, reduced)
+      retarget(kit.agents, facts.agents.map((a) => a.id), layout.agents, agentTints, ripple(layout.agents), facts.agents.map((a) => agentHeat(facts, a.id, facts.now)), elapsed, reduced)
+      retarget(kit.files, facts.files.map((f) => f.path), layout.files, fileTints, ripple(layout.files), facts.files.map((f) => heatOf(f, facts.now)), elapsed, reduced)
+      retarget(kit.done, facts.done.map((d) => d.id), layout.done, facts.done.map(() => DONE), ripple(layout.done), facts.done.map(() => 1), elapsed, reduced)
+      pointer.current.litAt = -1
+      pointer.current.span = layout.span
       st.morphAt = now
       st.refreshAt = now
       if (switched) {
@@ -504,7 +575,11 @@ export function WorldLenses({ stations, shift, reduced, api, labels }: Props): J
         st.switchAt = sw.at
         // (2) apply adds the Studio's shift back; a lens is centred on the origin.
         if (lens !== 'studio') {
-          const pose = lensPose(lens, layout.span)
+          // M714. The City frames the busy blocks and the drones over them, not the whole repository.
+          const busy = lens === 'city' ? activeFrame([...layout.files, ...layout.agents]) : null
+          const pose = lensPose(lens, busy?.span ?? layout.span)
+          if (busy) pose.target = { x: busy.x, z: busy.z }
+          pointer.current.pose = pose
           const cam = { tier: 'plan' as const, target: { x: pose.target.x - (shiftRef.current?.[0] ?? 0), z: pose.target.z - (shiftRef.current?.[2] ?? 0) }, distance: pose.distance, pitch: pose.pitch }
           if (pose.azimuth !== null && api.current?.look) api.current.look(cam, pose.azimuth)
           else api.current?.apply(cam)
@@ -549,6 +624,64 @@ export function WorldLenses({ stations, shift, reduced, api, labels }: Props): J
       })
     }
 
+    // M714. The floor grid fades with the scenery and reaches as far as the lens's layout does.
+    const gm = kit.grid.material as THREE.ShaderMaterial
+    gm.uniforms['uOpacity']!.value = fade
+    gm.uniforms['uRadius']!.value = Math.max(24, pointer.current.span * 2.2)
+    kit.grid.visible = fade > 0.001
+
+    // M714. Re-light the tokens when the pick or the find moved, or the tokens were retargeted.
+    const pick = getPick()
+    if (pointer.current.litAt !== inspectVersion()) {
+      const lit = litKeys(facts, pick, getFind())
+      for (const set of [kit.agents, kit.files, kit.done]) relight(set, lit, pick)
+      pointer.current.litAt = inspectVersion()
+      // A pick out of frame (a link in the card, a find) is brought into view; one in view is left where it is.
+      // Once per pick, never on a refresh: a person who panned away from it has their reason.
+      const framed = pointer.current.framedAt === inspectVersion()
+      pointer.current.framedAt = inspectVersion()
+      if (!framed && pick !== null && st.to !== 'studio' && pointer.current.pose) {
+        const set = pick.kind === 'agent' ? kit.agents : pick.kind === 'file' ? kit.files : kit.done
+        const i = set.keys.indexOf(pick.key)
+        if (i >= 0) {
+          const p = placeAt(set, i, elapsed, reduced)
+          v.set(p.x, p.y, p.z).project(camera)
+          if (v.z > 1 || Math.abs(v.x) > 0.8 || Math.abs(v.y) > 0.8) {
+            const pose = pointer.current.pose
+            api.current?.apply({ tier: 'plan', target: { x: p.x - (shiftRef.current?.[0] ?? 0), z: p.z - (shiftRef.current?.[2] ?? 0) }, distance: pose.distance, pitch: pose.pitch })
+          }
+        }
+      }
+    }
+
+    // M714. Hover and click, tested in screen space against where each token is drawn now.
+    const pt = pointer.current
+    const fw = frame.size.width, fh = frame.size.height
+    const tokens = (): ScreenToken[] => {
+      const out: ScreenToken[] = []
+      for (const set of [kit.agents, kit.files, kit.done]) {
+        for (let i = 0; i < set.mesh.count; i++) {
+          const p = placeAt(set, i, elapsed, reduced)
+          if (p.s <= 0.001) continue
+          const half = (p.s * Math.max(1, p.t)) / 2
+          v.set(p.x, p.y, p.z).project(camera)
+          if (v.z > 1) continue
+          const cx = ((v.x + 1) / 2) * fw, cy = ((1 - v.y) / 2) * fh
+          v.set(p.x + half, p.y, p.z).project(camera)
+          const r = Math.hypot(((v.x + 1) / 2) * fw - cx, ((1 - v.y) / 2) * fh - cy)
+          out.push({ kind: set.kind, key: set.keys[i]!, x: cx, y: cy, r })
+        }
+      }
+      return out
+    }
+    if (st.to !== 'studio' && opacity > 0.5) {
+      if (pt.click) setPick(pickNearest(tokens(), pt.click.x, pt.click.y))
+      pt.hover = pt.inside && !pt.down ? pickNearest(tokens(), pt.x, pt.y) : null
+    } else pt.hover = null
+    pt.click = null
+    const cursor = pt.hover ? 'pointer' : ''
+    if (gl.domElement.style.cursor !== cursor) gl.domElement.style.cursor = cursor
+
     // Beacons over every agent waiting on a person, wherever the lens put it.
     let b = 0
     const dummy = new THREE.Object3D()
@@ -572,9 +705,36 @@ export function WorldLenses({ stations, shift, reduced, api, labels }: Props): J
       facts.agents.forEach((a, i) => {
         if (i >= kit.agents.mesh.count) return
         const p = placeAt(kit.agents, i, elapsed, reduced)
-        all.push({ text: a.name, x: p.x, y: p.y + p.s * 0.9 + 0.25, z: p.z, kind: 'agent', ...(a.status === 'waiting_approval' ? { tone: 'needs-you' as const } : {}), alpha: opacity })
+        // M714. An agent outside the answer keeps its name, faintly, so the picture is still navigable.
+        const dim = (set: TokenSet): number => ((set.state.array as Float32Array)[i * 2 + 1]! < 0.5 ? 0.35 : 1)
+        all.push({ text: a.name, x: p.x, y: p.y + p.s * 0.9 + 0.25, z: p.z, kind: 'agent', ...(a.status === 'waiting_approval' ? { tone: 'needs-you' as const } : {}), alpha: opacity * dim(kit.agents) })
       })
       for (const l of sc?.labels ?? []) all.push({ ...l, alpha: fade })
+      // M714. The answer, named: the files and finished things a pick or a find lights (up to a dozen).
+      const asked = getFind().trim() !== ''
+      if (pick !== null || asked) {
+        const lit = litKeys(facts, pick, getFind())
+        let named = 0
+        for (const set of [kit.files, kit.done]) {
+          set.keys.forEach((key, i) => {
+            if (named >= 12 || !lit?.has(`${set.kind}:${key}`)) return
+            const p = placeAt(set, i, elapsed, reduced)
+            const text = set.kind === 'file' ? (facts.files.find((f) => f.path === key)?.name ?? key) : (facts.done.find((d) => d.id === key)?.title ?? key)
+            all.push({ text, x: p.x, y: p.y + (p.s * (p.t ?? 1)) / 2 + 0.35, z: p.z, kind: 'lit', alpha: fade })
+            named++
+          })
+        }
+      }
+      const hv = pt.hover
+      if (hv !== null && hv.kind !== 'agent') {
+        const set = hv.kind === 'file' ? kit.files : kit.done
+        const i = set.keys.indexOf(hv.key)
+        if (i >= 0) {
+          const p = placeAt(set, i, elapsed, reduced)
+          const text = hv.kind === 'file' ? hv.key : (facts.done.find((d) => d.id === hv.key)?.title ?? hv.key)
+          all.push({ text, x: p.x, y: p.y + (p.s * (p.t ?? 1)) / 2 + 0.5, z: p.z, kind: 'hover', alpha: 1 })
+        }
+      }
     }
     const w = frame.size.width, h = frame.size.height
     while (pool.current.length < all.length) {
@@ -603,6 +763,7 @@ export function WorldLenses({ stations, shift, reduced, api, labels }: Props): J
       <primitive object={kit.files.mesh} />
       <primitive object={kit.done.mesh} />
       <primitive object={kit.beacons} />
+      <primitive object={kit.grid} />
     </group>
   )
 }

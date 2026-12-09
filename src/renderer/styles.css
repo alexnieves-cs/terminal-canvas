@@ -10935,6 +10935,50 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .world-lenses__twin li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2); }
 .world-lenses__detail, .world-lenses__empty { color: var(--world-lens-faint); }
 .world-topbar { position: absolute; top: calc(var(--sp-3) + 44px); left: var(--sp-3); display: flex; align-items: flex-start; gap: var(--sp-3); pointer-events: none; }
+/* M714. Find, the key, the inspector card and the pick's labels (WorldLensBar.tsx, WorldLensInspector.tsx). */
+.world-lenses__tools { display: flex; align-items: center; gap: var(--sp-3); pointer-events: auto; }
+.world-lenses__find {
+  width: 220px; height: 28px; box-sizing: border-box; padding: 0 var(--sp-3);
+  border: 1px solid var(--world-holo-line); border-radius: var(--r-full);
+  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
+  font: inherit; font-size: var(--t-xs);
+}
+.world-lenses__find:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-lenses__found { font-size: var(--t-xs); font-weight: 600; color: var(--world-lens-faint); }
+.world-lenses__legend {
+  display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: 0;
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
+  font-size: var(--t-xs); max-width: 360px;
+}
+.world-lenses__legend-row { display: contents; }
+.world-lenses__legend dt { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--world-holo-ink-2); }
+.world-lenses__legend dd { margin: 0; }
+.world-lenses-label[data-kind="lit"] { font-weight: 600; }
+.world-lenses-label[data-kind="hover"] { font-family: var(--font-mono); background: var(--world-holo-ink); color: var(--world-holo-solid); }
+.world-inspect {
+  /* Below the canvas map that sits in the room's top-right corner, so neither covers the other. */
+  position: absolute; top: calc(var(--sp-3) + 150px); right: var(--sp-3); width: 300px; max-height: calc(100% - 200px); overflow: auto;
+  box-sizing: border-box; padding: var(--sp-3) var(--sp-4) var(--sp-4); border-radius: var(--r-md);
+  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
+  font-family: var(--font-ui); font-size: var(--t-sm);
+}
+.world-inspect__head { display: flex; align-items: center; justify-content: space-between; }
+.world-inspect__kind { font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--world-holo-ink-2); }
+.world-inspect__close { height: 24px; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink-2); font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; }
+.world-inspect__close:hover { background: var(--world-chrome-hover); }
+.world-inspect__title { margin: var(--sp-1) 0 0; font-size: var(--t-md); font-weight: 600; overflow-wrap: anywhere; }
+.world-inspect__subtitle { margin: var(--sp-1) 0 0; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2); overflow-wrap: anywhere; }
+.world-inspect__subtitle[data-tone] { font-family: var(--font-ui); font-weight: 600; color: var(--tone); }
+.world-inspect__rows { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: var(--sp-3) 0 0; }
+.world-inspect__row { display: contents; }
+.world-inspect__rows dt { color: var(--world-holo-ink-2); font-size: var(--t-xs); padding-top: var(--sp-1); }
+.world-inspect__rows dd { margin: 0; overflow-wrap: anywhere; }
+.world-inspect__link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-family: var(--font-mono); font-size: var(--t-xs); text-align: left; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
+.world-inspect__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-4); }
+.world-inspect__actions button { height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-full); background: var(--world-holo-ink); color: var(--world-holo-solid); font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
+.world-inspect__actions button + button { background: var(--world-chrome-hover); color: var(--world-holo-ink); }
+.world-inspect button:focus-visible, .world-inspect__link:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-view[data-tv] .world-inspect { visibility: hidden; }
 /* M711. The Director's switches, the same glass, and its lower third at the foot of the room. */
 .world-director__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
 .world-director__bar button { height: 28px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink); font: inherit; font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
