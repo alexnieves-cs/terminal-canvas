@@ -122,6 +122,11 @@ export function deckWords(a: DeckAgent, now: number): { who: string; age: string
   if (lane === 'needs' && a.ask) line = a.ask.text
   else if (lane === 'review' && a.review) line = REVIEW_LINE[a.review.checks]
   else if (lane === 'queued' && a.after) line = `Starts after ${a.after}`
+  // M754. A terminal that says it wants you but not what for reaches here as
+  // its state word ("needs you", or "<name> wants you"), which only repeats
+  // the column the card sits in. The card shows nothing rather than that;
+  // its Open still says where the question is.
+  if (lane === 'needs' && /^(?:.*\s)?(?:needs|wants) you\.?$/i.test(line.trim())) line = ''
   const buttons = lane === 'needs' && a.ask ? (a.ask.choices.length ? a.ask.choices : ['Answer']) : []
   const r = lane === 'review' ? a.review : undefined
   const meta = r !== undefined && r.files !== undefined ? `${r.files} ${r.files === 1 ? 'file' : 'files'}, +${r.plus ?? 0} -${r.minus ?? 0}` : ''
