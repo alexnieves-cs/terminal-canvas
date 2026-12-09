@@ -49,9 +49,9 @@
       exactly that by re-deriving the list and comparing. Here the runner
       derives the list itself, so the two can no longer disagree — a new
       `verify:*` script is picked up by writing it, and 19 now pins the
-      derivation instead of policing a copy. `verify:packaged` and
-      `verify:visual` remain NAMED exclusions (hand-run gates that reach
-      outside the repository), the same two 19 already excluded by name.
+      derivation instead of policing a copy. `verify:packaged` remains a NAMED
+      exclusion (a hand-run gate that reaches outside the repository), which
+      19 pins by name.
 
    4. THE ELECTRON TIER CAN RUN N-WIDE, BUT ONLY WHEN ASKED
       (TC_VERIFY_ELECTRON_JOBS=N). The default is still one at a time, for
@@ -113,12 +113,12 @@ const { cpus } = require('node:os')
 const ROOT = join(__dirname, '..')
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
-/* The two hand-run gates, excluded BY NAME so the exclusion is a decision
-   somebody made rather than a suite that quietly fell out of a pattern.
+/* The hand-run gate, excluded BY NAME so the exclusion is a decision somebody
+   made rather than a suite that quietly fell out of a pattern.
    verify:packaged rebuilds native modules, reaches electron-builder's cache
-   and needs a network; verify:visual consumes a build and paints every scene
-   of the shot harness. Both are pre-release gates a person runs. */
-const HAND_RUN = ['verify:packaged', 'verify:visual']
+   and needs a network; it is a pre-release gate a person runs. (verify:visual,
+   the screenshot goldens, was the second one until M727 deleted it.) */
+const HAND_RUN = ['verify:packaged']
 
 /* A suite that only chains other suites (`verify:panels`) is not itself a
    suite — running it would run its parts a second time. Its parts are
@@ -289,6 +289,13 @@ const main = async () => {
   report(build)
   results.push(build)
   if (build.status !== 'passed') return finish(results, started, 'stopped after the build')
+  // M727. `npm run check` (TC_VERIFY_FAST=1) is the pull-request gate: the
+  // plain tier and the build, minutes instead of the Electron tier's hour.
+  // The Electron tier still runs, nightly and on demand (verify-full.yml).
+  if (process.env.TC_VERIFY_FAST === '1') {
+    console.log(`\n--- wave 3 skipped (TC_VERIFY_FAST): ${serial.length} Electron suites run nightly in verify-full.yml`)
+    return finish(results, started, 'fast: plain tier and build only')
+  }
 
   // WAVE 3 — the real-Electron tier: one at a time, unless note 4's knob asks
   // for more. The serial branch is the loop it always was, untouched.

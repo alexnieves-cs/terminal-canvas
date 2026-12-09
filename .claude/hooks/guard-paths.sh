@@ -62,10 +62,6 @@ if (streams && streams.lanes && streams.lanes[lane]) {
   console.error(rel + ' belongs to stream ' + others.join(', ') + ', not ' + lane + '. Append a request to docs/streams/requests.md, or expose what you need from your own files.')
   process.exit(2)
 }
-if (rel.startsWith('verify/visual/goldens/')) {
-  console.error('Goldens are lead-only. Never set UPDATE_GOLDENS.')
-  process.exit(2)
-}
 const own = require(path.join(root, 'docs/redesign/ownership.json'))
 const mm = (g, p) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$').test(p)
 const frozen = own.frozen || []

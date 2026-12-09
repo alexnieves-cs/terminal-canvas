@@ -33,11 +33,14 @@ npm run dev
 ## Checking your change
 
 There is no unit-test runner and no linter. One command runs every suite, a typecheck and a
-build, and CI runs the same thing on a Mac for every pull request:
+build:
 
 ```sh
 npm run verify
 ```
+
+A pull request's CI runs the fast part, `npm run check` (the plain-node suites and the build),
+in about ten minutes; the real-Electron suites run on main every night.
 
 Between full runs, `npm run affected` runs only the suites your branch's changes reach.
 [docs/development.md](docs/development.md) explains how the suites are organised, and
@@ -66,10 +69,10 @@ to "why is this written so strangely": the obvious version fails silently.
 
 ## Screens and screenshots
 
-The README's pictures are the visual goldens in `verify/visual/goldens/`, and `verify:visual`
-compares the app against them. A change that moves pixels on purpose says so in the pull
-request. The maintainer regenerates goldens after looking at them; please do not commit new
-ones yourself.
+There are no screenshot baselines to update. A change that moves pixels on purpose says which
+screens in the pull request, with a picture; `npm run shot` paints every scene of the real
+renderer if you want one. The README's pictures are re-taken by hand
+([CAPTURE.md](docs/assets/CAPTURE.md)).
 
 ## Commits and pull requests
 

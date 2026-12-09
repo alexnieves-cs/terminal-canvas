@@ -7,9 +7,8 @@
    scene and its author judged their own work. Handing a critic the reference
    "as well" is a habit, and habits are what a fresh context does not have —
    so the harness hands them ONE image per scene: the reference(s) on the top
-   row; beneath, the last committed golden (what the previous critic approved,
-   so a regression against it is visible in the same glance) beside the fresh
-   capture, each labelled in the image itself. A critic reading that image
+   row; beneath, the fresh capture, each labelled in the image itself. (Until
+   M727 the last committed golden sat beside it; the goldens were deleted.) A critic reading that image
    cannot skip the comparison.
 
    Image work: the repo's only PNG decoder is Electron's nativeImage, which
@@ -282,7 +281,7 @@ const resolve = (p, from) => (isAbsolute(p) ? p : existsSync(join(from, p)) ? jo
 const load = (p, from) => (p && existsSync(resolve(p, from)) ? decodePNG(readFileSync(resolve(p, from)), p) : null)
 
 /** For every manifest entry with a `reference`, write
- *  <shotDir>/<scene>.vs-reference.png: reference(s) | golden | fresh capture.
+ *  <shotDir>/<scene>.vs-reference.png: reference(s) over the fresh capture.
  *  Returns the paths written. Pure file work; safe to call from inside the
  *  Electron harness or from the CLI on an old shot dir. */
 function composeManifest(shotDir, manifest = JSON.parse(readFileSync(join(shotDir, 'manifest.json'), 'utf8'))) {
@@ -292,9 +291,7 @@ function composeManifest(shotDir, manifest = JSON.parse(readFileSync(join(shotDi
     const scene = entry.file.replace(/\.png$/, '')
     const refs = Array.isArray(entry.reference) ? entry.reference : [entry.reference]
     const references = refs.map((r) => ({ label: `REFERENCE: ${r.replace(/^docs\//, '')}`, image: load(r, ROOT), note: 'THE ART DIRECTION. NOT EVERY FEATURE IS TO BE COPIED - SEE THE BRIEF' }))
-    const goldenPath = join(ROOT, 'verify', 'visual', 'goldens', `${scene}.png`)
     const judged = [
-      { label: 'LAST GOLDEN (WHAT THE PREVIOUS CRITIC ACCEPTED)', image: load(goldenPath, ROOT), note: existsSync(goldenPath) ? 'VERIFY/VISUAL/GOLDENS' : 'NO GOLDEN COMMITTED FOR THIS SCENE YET' },
       { label: 'CURRENT CAPTURE (JUDGE THIS ONE)', image: load(join(shotDir, entry.file), shotDir), note: `OUT/SHOTS/${entry.file}` }
     ]
     const outPath = join(shotDir, `${scene}.vs-reference.png`)

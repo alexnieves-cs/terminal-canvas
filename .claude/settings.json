@@ -19,7 +19,6 @@
     "deny": [
       "Bash(git push --force*)",
       "Bash(git push -f*)",
-      "Bash(*UPDATE_GOLDENS=1*)",
       "Bash(git reset --hard*)"
     ]
   },

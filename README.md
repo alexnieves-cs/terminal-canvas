@@ -174,11 +174,11 @@ The [keyboard guide](docs/guide/keyboard.md) lists them all.
 
 ## Verification
 
-`npm run verify` is the whole check: every suite, a typecheck and a build, on a Mac runner for
-every pull request. The screenshot check, `npm run verify:visual`, is run by hand on a Mac. What
-it cannot prove is listed at the end of [docs/load-bearing.md](docs/load-bearing.md).
+`npm run verify` is the whole check: every suite, a typecheck and a build. A pull request runs
+the fast part, `npm run check` (the plain-node suites and the build), on a Mac runner; the whole
+harness, real-Electron suites included, runs on main every night. What it cannot prove is listed at the end of [docs/load-bearing.md](docs/load-bearing.md).
 [Development](docs/development.md#verification) says how the suites are organised. The pictures on
-this page are captures of the current build, not the check's references;
+this page are captures of the current build;
 [CAPTURE.md](docs/assets/CAPTURE.md) says how to re-take each one.
 
 ## Contributing
