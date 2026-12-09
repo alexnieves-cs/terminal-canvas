@@ -444,6 +444,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M723 | One home for every owed check: each step in `scripts/handcheck-steps.cjs` has a group (runner, cli, person), the person group is `docs/manual/owed-checks.md`, and a weekly Mac workflow runs the rest against the newest claude and codex. Its first run found codex refusing `--ask-for-approval` after `exec` (fixed) and proved the fork's resume in claude. [Log](build-log/m723-owed-checks-home.md). | 🔨 built, the CLI token secret owed |
 | M724 | Decks removed (the slides view of a Markdown file, its present, PDF and PowerPoint doors, the `decks` lab and `pptxgenjs`); a saved deck reopens as a plain file panel. The toolbox stays hidden, since the Inspector's Tools section shows the same facts. [Log](build-log/m724-remove-decks.md). | ✅ built |
 | M725 | The copilot door takes images (one `--attachment` file per image, written owner-only for the turn and cleared at its exit), its model field is free text with reported suggestions instead of a pinned list, and two owed checks test its flags and one real image turn weekly. [Log](build-log/m725-copilot-door.md). | 🔨 built, one real copilot turn owed (needs COPILOT_GITHUB_TOKEN) |
+| M726 | The panels column no longer squeezes a strip or the filter row below its content (a selected strip's sheet painted over the next heading), and every visual golden is re-taken after a look at the whole gallery. [Log](build-log/m726-goldens-retaken.md). | ✅ built |
 
 ### What's next — the v10 run (D01–D20)
 
