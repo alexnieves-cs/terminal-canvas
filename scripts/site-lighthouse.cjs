@@ -25,7 +25,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 /** The floor per category, 0 to 100. Performance is absent on purpose (see above). */
 const BUDGET = { accessibility: 95, 'best-practices': 95, seo: 95 }
 /** One page of each kind the build makes; the demo is the app and has its own smoke test. */
-const PAGES = ['', 'docs/', 'docs/install.html', 'changelog/']
+const PAGES = ['', 'docs/', 'docs/install.html', 'changelog/', 'for/claude-code/']
 
 ;(async () => {
   if (!existsSync(join(ROOT, 'index.html'))) {

@@ -417,6 +417,22 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     ok('demo.guide.1 the guide loads one same-origin script (no inline, no remote, no innerHTML) and pages.yml smoke-tests it after assembling the site', pass, csp)
   }
 
+  // M826 (ST6) — demo.for.1. The pages by use: Claude Code, Codex and
+  //        overnight runs, each pointing at a guide page that exists and at a
+  //        recipe that is a heading in docs/guide/recipes.md (the build checks
+  //        the same against the rendered guide), each linked from the landing
+  //        page, and no em dash in their copy.
+  {
+    const { USES } = require('./site-for.cjs')
+    const recipes = read('docs/guide/recipes.md')
+    const landing = read('site/index.html')
+    const bad = USES.filter((u) => !existsSync(join(ROOT, 'docs/guide', `${u.setup.page}.md`)) || !recipes.includes(`## ${u.recipe}\n`) || !landing.includes(`href="./for/${u.slug}/"`))
+    const dashed = USES.filter((u) => /\u2014/.test(JSON.stringify(u)))
+    ok('demo.for.1 each page by use links a real setup page and a real recipe, and the landing page links it',
+      USES.map((u) => u.slug).join() === 'claude-code,codex,overnight' && bad.length === 0 && dashed.length === 0 && /buildForPages\(/.test(read('scripts/build-site.cjs')),
+      JSON.stringify({ bad: bad.map((u) => u.slug), dashed: dashed.map((u) => u.slug) }))
+  }
+
   // M823 (ST4) — demo.meta.1. Every page the site build writes names itself
   //        to a crawler and a link preview (canonical URL, title, description,
   //        social card) through site-meta.cjs, a sitemap lists them, and
