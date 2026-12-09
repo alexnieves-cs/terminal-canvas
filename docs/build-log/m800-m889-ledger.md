@@ -34,7 +34,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | todo |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | open #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
-| AG3 | Weekly drift watch | ∥ | AG1 | 1 | todo |
+| AG3 | Weekly drift watch | ∥ | AG1 | 1 | open #151 |
 | AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
 | AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | todo |
