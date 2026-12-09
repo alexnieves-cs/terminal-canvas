@@ -31,7 +31,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR5 | A "what's new" card | ∥ | none | 1 | todo |
 | FR6 | Help where you are | → | GD5 | 2 | todo |
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |
-| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | todo |
+| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | open #179 |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
@@ -50,7 +50,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF9 | Editor handoff check | ∥ | none | 2 | todo |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
-| RL3 | Hostile setup suite | ∥ | none | 1 | open #176 |
+| RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; five setups fail today (old tmux, C locale, read-only data folder, full disk, no network), see m862 log |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |
