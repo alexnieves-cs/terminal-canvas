@@ -66,6 +66,8 @@ Every shortcut that could reach a terminal uses `⌘`. An agent's terminal uses 
 | `F` | Follow picked |
 | `]` | Next agent in the World |
 | `[` | Previous agent in the World |
+| `L` | Next World lens |
+| `⇧L` | Previous World lens |
 | `⌘\` | Navigator |
 | `⇧⌘\` | Inspector |
 | `⌘B` | Files pane |

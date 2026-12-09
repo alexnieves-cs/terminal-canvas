@@ -365,7 +365,9 @@ app.whenReady().then(() => {
   // +2: kits:list / kits:set (M702) — the kits the app found and their
   // on/off switches, read by the Kits sheet and written by its Turn on.
   // -2: export:deck-pdf / deck:export-pptx (M724) — decks were removed.
-  const EXPECTED_CHANNELS = 222
+  // +1: git:shape (M708) — the City lens's repo shape: paths and lines
+  // changed since HEAD, read-only, never a file's contents.
+  const EXPECTED_CHANNELS = 223
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

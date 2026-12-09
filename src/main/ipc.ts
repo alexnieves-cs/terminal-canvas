@@ -1,6 +1,7 @@
 import type { SnapshotMeta, ClipboardFile } from '@shared/ipc-contract'
 import { homedir } from 'node:os'
 import { statusPlaceFacts } from './home-dir'
+import { readRepoShape } from './repo-shape'
 import type { CheckOutputRead } from '../shared/check-output'
 import type { LastExit } from '../shared/persistence'
 import { INERT_JOBS, type JobHandlers } from './job-recovery'
@@ -997,6 +998,8 @@ export function registerIpcHandlers(
     const repo = await reviewEngine.resolveRepo(dir)
     return repo.kind === 'root' ? repo.root : null
   })
+  // M709. Read-only; never contents (main/repo-shape.ts).
+  ipcMain.handle(IPC.GIT_SHAPE, (_event, root: unknown) => readRepoShape(root))
   ipcMain.handle(IPC.REVIEW_ACROSS, (_event, root: string) => reviewEngine.reviewAcross(root))
   // M286. `undefined` does not survive an invoke as a distinct answer; null does.
   ipcMain.handle(IPC.REVIEW_IDENTITY, async (_event, req: { root: string; base: string }) => (await reviewEngine.identityOf(req.root, req.base)) ?? null)

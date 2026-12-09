@@ -204,7 +204,9 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
         const panel = [...castPanels.values()].find((p) => p.folder !== undefined && root.endsWith(`/${p.folder}`)) as (CastPanel & { branch?: string }) | undefined
         if (panel?.branch === undefined) return { kind: 'unreadable', detail: 'The browser demo has no repository.' }
         return { kind: 'status', root, repository: root, branch: panel.branch, upstream: { name: `origin/${panel.branch}`, ahead: 2, behind: 0 } }
-      }
+      },
+      // M709. The demo has no disk; the City gets a made-up repository of the sample project's size and shape.
+      async shape() { return demoRepoShape() }
     },
     ledger: {
       async timeline() { return { entries: [], reachedStart: true } },
@@ -369,4 +371,32 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     },
     transcript: (panelId) => sent.get(panelId) ?? ''
   }
+}
+
+/** A seeded sample repository for the demo's City: a web app's folders, a few hundred files, some changed. */
+function demoRepoShape(): { files: { path: string; lines: number }[]; truncated: boolean } {
+  const tree: Record<string, readonly string[]> = {
+    'src/app': ['main', 'router', 'store', 'theme', 'env', 'errors', 'flags'],
+    'src/recipes': ['list', 'detail', 'export', 'csv', 'import', 'search', 'filters', 'card', 'editor', 'units', 'scale'],
+    'src/upload': ['photo', 'retry', 'queue', 'resize', 'exif', 'progress'],
+    'src/ui': ['button', 'dialog', 'menu', 'toast', 'input', 'select', 'tabs', 'tooltip', 'avatar', 'badge', 'grid', 'icon'],
+    'src/api': ['client', 'auth', 'recipes', 'users', 'photos', 'search'],
+    'server/routes': ['recipes', 'photos', 'users', 'health', 'export'],
+    'server/db': ['schema', 'migrate', 'seed', 'pool'],
+    'infra': ['deploy', 'terraform', 'docker', 'ci', 'alerts'],
+    'mobile/screens': ['home', 'recipe', 'camera', 'settings', 'search'],
+    'docs': ['readme', 'api', 'deploy', 'contributing'],
+    'tests': ['recipes', 'upload', 'export', 'search', 'auth', 'api', 'e2e']
+  }
+  let seed = 7
+  const rand = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  const files: { path: string; lines: number }[] = []
+  for (const [dir, names] of Object.entries(tree)) {
+    for (const name of names) {
+      for (const ext of dir.startsWith('docs') ? ['.md'] : ['.ts', '.test.ts']) {
+        files.push({ path: `${dir}/${name}${ext}`, lines: rand() < 0.18 ? Math.round(rand() * 240) : 0 })
+      }
+    }
+  }
+  return { files, truncated: false }
 }

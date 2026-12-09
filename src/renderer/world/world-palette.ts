@@ -149,3 +149,12 @@ export const NIGHT: WorldPalette = {
 
 /** The name the rest of the room already imports. Same object as `NIGHT`. */
 export const STUDIO: WorldPalette = NIGHT
+
+/**
+ * M707. A tone's colour, for the vision's new marks (beacons, test ticks, the
+ * Hall's crystal cores). The ONLY way a state colour reaches a shader: the
+ * Tone through `state-palette.ts` (`verify:world-lens wl.tone.1`), never a hex.
+ */
+export function toneHex(tone: Tone, theme: PaletteTheme = 'dark'): string {
+  return STATE_PALETTE[theme][TONE_TO_TOKEN[tone]]
+}

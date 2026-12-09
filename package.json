@@ -127,6 +127,7 @@
     "collab:deploy": "bash server/collab/deploy/deploy.sh",
     "collab:backup": "node scripts/collab-server.cjs --build-only && node out/collab/backup.cjs",
     "verify:world": "node scripts/verify-world.cjs",
+    "verify:world-lens": "node scripts/verify-world-lens.cjs",
     "verify:rd-f1": "node scripts/verify-rd-f1.cjs",
     "verify:rd-f2": "node scripts/verify-rd-f2.cjs",
     "verify:rd-f3": "node scripts/verify-rd-f3.cjs",

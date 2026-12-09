@@ -466,7 +466,7 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
   const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   // The flat room's whole local import closure: no file in it may be a scene file, or import three itself.
   const THREE_DOOR = /from '(?:three|@react-three\/fiber|@react-three\/drei|postprocessing)(?:\/[^']*)?'|import\('(?:three|@react-three|postprocessing)/
-  const SCENE = ['WorldBloom.tsx', 'WorldCard.tsx', 'WorldOffice.tsx', 'WorldPlatform.tsx', 'WorldProps.tsx', 'WorldRobot.tsx', 'WorldStructure.tsx', 'WorldView.tsx', 'world-gloss.ts']
+  const SCENE = ['WorldBloom.tsx', 'WorldCard.tsx', 'WorldLenses.tsx', 'WorldMoments.tsx', 'WorldOffice.tsx', 'WorldPlatform.tsx', 'WorldProps.tsx', 'WorldRobot.tsx', 'WorldSets.tsx', 'WorldStructure.tsx', 'WorldView.tsx', 'world-gloss.ts']
   const seen = new Set()
   const walk = (f) => {
     if (seen.has(f)) return
@@ -508,8 +508,8 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
   const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f))
   const THREE_DOOR = /from '(?:three|@react-three\/fiber|@react-three\/drei)(?:\/[^']*)?'/
   const importers = files.filter((f) => THREE_DOOR.test(read(f))).sort()
-  const SCENE = ['WorldBloom.tsx', 'WorldCard.tsx', 'WorldOffice.tsx', 'WorldPlatform.tsx', 'WorldProps.tsx', 'WorldRobot.tsx', 'WorldStructure.tsx', 'WorldView.tsx', 'world-gloss.ts']
-  ok('world.door.1 three, fiber and drei are imported by exactly the nine scene files (M416 added the platform, the props and the shared gloss; M420 the bloom composer; M423 the structure — terraces, file tiles, handoff arcs) — never by the pure modules, the chrome, the roster hook, the palette, the store or the route (a ninth importer is how three.js reaches the first chunk)',
+  const SCENE = ['WorldBloom.tsx', 'WorldCard.tsx', 'WorldLenses.tsx', 'WorldMoments.tsx', 'WorldOffice.tsx', 'WorldPlatform.tsx', 'WorldProps.tsx', 'WorldRobot.tsx', 'WorldSets.tsx', 'WorldStructure.tsx', 'WorldView.tsx', 'world-gloss.ts']
+  ok('world.door.1 three, fiber and drei are imported by exactly the scene files (M416 added the platform, the props and the shared gloss; M420 the bloom composer; M423 the structure — terraces, file tiles, handoff arcs; M706–M712 the moments, the lenses and the set pieces) — never by the pure modules, the chrome, the roster hook, the palette, the store or the route (a ninth importer is how three.js reaches the first chunk)',
     importers.join() === SCENE.join(), importers.join())
 
   const { execFileSync } = require('node:child_process')

@@ -256,6 +256,12 @@ export interface CameraApi {
    * side the camera is already on — a pose does not carry one.
    */
   apply(pose: CameraPose): void
+  /**
+   * M706: a lens's pose WITH the side it is seen from — `azimuth` radians about Y, 0 putting
+   * the eye on +z of the target (the River looks upstream from now, the Hall from its newest
+   * crystal). Optional: the flat room has no camera to turn.
+   */
+  look?(pose: CameraPose, azimuth: number): void
 }
 
 /**

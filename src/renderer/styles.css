@@ -380,6 +380,7 @@
   --world-mask:         #fff; /* M431: an opaque stop for a mask-image — only its alpha is read */
   --world-flat-ground:  #eef0f3; /* M431: the flat room's floor — STUDIO.ground, the lit room's own, in both themes */
   --world-chrome-hover: rgba(20, 23, 29, .07);
+  --world-lens-faint:  rgba(214, 226, 240, .78);
 }
 
 :root[data-theme="dark"] {
@@ -544,6 +545,7 @@
   --world-mask:         #fff; /* M431: an opaque stop for a mask-image — only its alpha is read */
   --world-flat-ground:  #eef0f3; /* M431: the flat room's floor — STUDIO.ground, the lit room's own, in both themes */
   --world-chrome-hover: rgba(20, 23, 29, .07);
+  --world-lens-faint:  rgba(214, 226, 240, .78);
 }
 
 /* Forced colours. Every boundary in this file is already a border, so the UA
@@ -10842,6 +10844,93 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .world-view canvas { display: block; touch-action: none; }
 /* Where drei's <Html> cards mount (WorldCard's `portal`): the canvas's own box, so a card is clipped to the view and sits under the page's buttons. */
 .world-view__cards { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
+/* M706. The lenses (WorldLensBar.tsx, WorldLenses.tsx). A lens past the Studio hides the robots' cards
+   (their robots are hidden too) and labels its tokens from its own layer; the bar is the same white glass
+   as the camera buttons, a radio group of five words with the lens's question under it. */
+.world-view:not([data-lens="studio"]) .world-view__cards { visibility: hidden; }
+.world-lenses__labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.world-lenses-label {
+  position: absolute; left: 0; top: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-full);
+  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
+  font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 500; white-space: nowrap; opacity: 0;
+  will-change: transform;
+}
+.world-lenses-label[data-kind="district"], .world-lenses-label[data-kind="tick"] { background: transparent; box-shadow: none; color: var(--world-lens-faint); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.world-lenses-label[data-kind="task"] { font-weight: 600; }
+/* A conflict or a wait is ringed in its tone, drawn through [data-tone] like every state colour. */
+.world-lenses-label[data-tone] { outline: 2px solid var(--tone); }
+.world-lenses { display: grid; justify-items: start; gap: var(--sp-2); font-family: var(--font-ui); color: var(--world-holo-ink); pointer-events: none; }
+.world-lenses__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
+.world-lenses__choice { height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-full); background: transparent; color: inherit; font: inherit; font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
+.world-lenses__choice:hover { background: var(--world-chrome-hover); }
+.world-lenses__choice[aria-checked="true"] { background: var(--world-holo-ink); color: var(--world-holo-solid); }
+.world-lenses__choice:focus-visible, .world-lenses__twin-toggle:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-lenses__question { margin: 0; min-height: 1em; font-size: var(--t-sm); color: var(--world-lens-faint); }
+.world-lenses__twin-toggle { border: 0; background: transparent; color: var(--world-lens-faint); font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; pointer-events: auto; }
+.world-lenses__twin { margin: 0; padding: var(--sp-2); list-style: none; width: 320px; max-height: 40vh; overflow: auto; border-radius: var(--r-md); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; font-size: var(--t-sm); }
+.world-lenses__twin li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2); }
+.world-lenses__detail, .world-lenses__empty { color: var(--world-lens-faint); }
+.world-topbar { position: absolute; top: calc(var(--sp-3) + 44px); left: var(--sp-3); display: flex; align-items: flex-start; gap: var(--sp-3); pointer-events: none; }
+/* M714. Find, the key, the inspector card and the pick's labels (WorldLensBar.tsx, WorldLensInspector.tsx). */
+.world-lenses__tools { display: flex; align-items: center; gap: var(--sp-3); pointer-events: auto; }
+.world-lenses__find {
+  width: 220px; height: 28px; box-sizing: border-box; padding: 0 var(--sp-3);
+  border: 1px solid var(--world-holo-line); border-radius: var(--r-full);
+  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
+  font: inherit; font-size: var(--t-xs);
+}
+.world-lenses__find:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-lenses__found { font-size: var(--t-xs); font-weight: 600; color: var(--world-lens-faint); }
+.world-lenses__legend {
+  display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: 0;
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
+  font-size: var(--t-xs); max-width: 360px;
+}
+.world-lenses__legend-row { display: contents; }
+.world-lenses__legend dt { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--world-holo-ink-2); }
+.world-lenses__legend dd { margin: 0; }
+.world-lenses-label[data-kind="lit"] { font-weight: 600; }
+.world-lenses-label[data-kind="hover"] { font-family: var(--font-mono); background: var(--world-holo-ink); color: var(--world-holo-solid); }
+.world-inspect {
+  /* Below the canvas map that sits in the room's top-right corner, so neither covers the other. */
+  position: absolute; top: calc(var(--sp-3) + 150px); right: var(--sp-3); width: 300px; max-height: calc(100% - 200px); overflow: auto;
+  box-sizing: border-box; padding: var(--sp-3) var(--sp-4) var(--sp-4); border-radius: var(--r-md);
+  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
+  font-family: var(--font-ui); font-size: var(--t-sm);
+}
+.world-inspect__head { display: flex; align-items: center; justify-content: space-between; }
+.world-inspect__kind { font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--world-holo-ink-2); }
+.world-inspect__close { height: 24px; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink-2); font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; }
+.world-inspect__close:hover { background: var(--world-chrome-hover); }
+.world-inspect__title { margin: var(--sp-1) 0 0; font-size: var(--t-md); font-weight: 600; overflow-wrap: anywhere; }
+.world-inspect__subtitle { margin: var(--sp-1) 0 0; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2); overflow-wrap: anywhere; }
+.world-inspect__subtitle[data-tone] { font-family: var(--font-ui); font-weight: 600; color: var(--tone); }
+.world-inspect__rows { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: var(--sp-3) 0 0; }
+.world-inspect__row { display: contents; }
+.world-inspect__rows dt { color: var(--world-holo-ink-2); font-size: var(--t-xs); padding-top: var(--sp-1); }
+.world-inspect__rows dd { margin: 0; overflow-wrap: anywhere; }
+.world-inspect__link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-family: var(--font-mono); font-size: var(--t-xs); text-align: left; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
+.world-inspect__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-4); }
+.world-inspect__actions button { height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-full); background: var(--world-holo-ink); color: var(--world-holo-solid); font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
+.world-inspect__actions button + button { background: var(--world-chrome-hover); color: var(--world-holo-ink); }
+.world-inspect button:focus-visible, .world-inspect__link:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-view[data-tv] .world-inspect { visibility: hidden; }
+/* The close-up sheet takes the top-left corner; the lens and Director bars under it would poke out past its edge. */
+.world-view[data-world-focus] .world-topbar { visibility: hidden; }
+/* M711. The Director's switches, the same glass, and its lower third at the foot of the room. */
+.world-director__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
+.world-director__bar button { height: 28px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink); font: inherit; font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
+.world-director__bar button:hover { background: var(--world-chrome-hover); }
+.world-director__bar button[aria-pressed="true"] { background: var(--world-holo-ink); color: var(--world-holo-solid); }
+.world-director__bar button:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+.world-director__caption {
+  position: absolute; left: 50%; bottom: calc(30px + var(--sp-6) + 120px); transform: translateX(-50%); margin: 0;
+  padding: var(--sp-2) var(--sp-5); border-radius: var(--r-md); background: var(--world-holo-solid); color: var(--world-holo-ink);
+  box-shadow: var(--world-holo-shade); font-family: var(--font-ui); font-size: var(--t-md); font-weight: 500; pointer-events: none; white-space: nowrap;
+}
+/* TV: the room alone. Every overlay folds but the lower third and the top bar (so TV can be left by a click too). */
+.world-view[data-tv] > :not(:first-child):not(.world-topbar):not(.world-director__caption):not(.world-lenses__labels):not(.world-view__cards) { visibility: hidden; }
+.world-view[data-tv] .world-lenses { visibility: hidden; }
 .world-view__stats {
   position: absolute; left: var(--sp-6); top: var(--sp-6);
   font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2);

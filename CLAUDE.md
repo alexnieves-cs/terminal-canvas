@@ -118,10 +118,10 @@ template:save template:delete vault:read snapshot:list snapshot:restore memory:l
 watcher:create watcher:run watcher:stop watcher:dispose watcher:list settings:list settings:set
 agent:acknowledge workspace:list workspace:activate workspace:create workspace:rename
 workspace:delete workspace:merged workspace:move-panels review:panel review:baseline review:at
-review:diff git:status git:root review:across review:identity review:commit review:discard
-credential:list credential:set credential:delete credential:verify auth:login auth:logout
-auth:sessions auth:use auth:status presence:local presence:rosters team:list team:observe
-team:asks team:ask-answer team:flow team:flow-write canvas:op canvas:shared-view
+review:diff git:status git:root git:shape review:across review:identity review:commit
+review:discard credential:list credential:set credential:delete credential:verify auth:login
+auth:logout auth:sessions auth:use auth:status presence:local presence:rosters team:list
+team:observe team:asks team:ask-answer team:flow team:flow-write canvas:op canvas:shared-view
 workspace:share workspace:shares workspace:open-share workspace:share-member
 workspace:share-members text:open text:close text:update github:list broker:audit file:open
 file:read file:close fs:list toolbox:read toolbox:permissions file:write file:create
