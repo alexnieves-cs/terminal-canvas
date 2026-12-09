@@ -1,0 +1,519 @@
+{
+  "version": 1,
+  "activeWorkspaceId": "ws-2",
+  "workspaces": [
+    {
+      "id": "default",
+      "name": "Main",
+      "panels": [
+        {
+          "id": "p-term",
+          "x": 0,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 1,
+          "title": "terminal p-term",
+          "locked": true,
+          "pinned": true,
+          "fontSize": 14,
+          "links": [
+            {
+              "to": "p-agent"
+            }
+          ],
+          "cwd": "/Users/me/app",
+          "args": [
+            "-l"
+          ],
+          "command": "zsh"
+        },
+        {
+          "id": "p-agent",
+          "x": 500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 51,
+          "title": "terminal p-agent",
+          "kind": "terminal",
+          "cwd": "/Users/me/app",
+          "args": [],
+          "command": "claude",
+          "agent": "claude-code",
+          "agentOptions": {
+            "permissionMode": "plan",
+            "model": "opus"
+          },
+          "worktree": true,
+          "env": {
+            "FOO": "bar"
+          }
+        },
+        {
+          "id": "p-codex",
+          "x": 1000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 101,
+          "title": "terminal p-codex",
+          "kind": "terminal",
+          "cwd": "/Users/me/app",
+          "args": [],
+          "command": "codex",
+          "agent": "codex"
+        },
+        {
+          "id": "p-review",
+          "x": 1500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 151,
+          "title": "review p-review",
+          "kind": "review",
+          "subject": {
+            "subjectId": "p-agent",
+            "repoRoot": "/Users/me/app",
+            "baselineSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": "claude"
+          }
+        },
+        {
+          "id": "p-file",
+          "x": 2000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 201,
+          "title": "file p-file",
+          "kind": "file",
+          "source": {
+            "path": "/Users/me/app/README.md"
+          }
+        },
+        {
+          "id": "p-github",
+          "x": 2500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 251,
+          "title": "github p-github",
+          "kind": "github"
+        },
+        {
+          "id": "p-toolbox",
+          "x": 3000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 301,
+          "title": "toolbox p-toolbox",
+          "kind": "toolbox",
+          "source": {
+            "cwd": "/Users/me/app",
+            "label": "app"
+          }
+        },
+        {
+          "id": "p-memory",
+          "x": 3500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 351,
+          "title": "memory p-memory",
+          "kind": "memory",
+          "source": {
+            "root": "/Users/me/app"
+          }
+        },
+        {
+          "id": "p-watcher",
+          "x": 4000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 401,
+          "title": "watcher p-watcher",
+          "kind": "watcher",
+          "watch": {
+            "cwd": "/Users/me/app",
+            "command": "npm",
+            "args": [
+              "test"
+            ],
+            "trigger": {
+              "kind": "path",
+              "path": "/Users/me/app/src"
+            }
+          }
+        },
+        {
+          "id": "p-chat",
+          "x": 4500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 451,
+          "title": "chat p-chat",
+          "kind": "chat",
+          "chat": {
+            "cwd": "/Users/me/app",
+            "sessionId": "chat-session-1"
+          }
+        },
+        {
+          "id": "p-browser",
+          "x": 5000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 501,
+          "title": "browser p-browser",
+          "kind": "browser",
+          "url": "http://localhost:5173/"
+        },
+        {
+          "id": "p-work",
+          "x": 5500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 551,
+          "title": "work p-work",
+          "kind": "work",
+          "work": {
+            "itemId": "item-1"
+          }
+        },
+        {
+          "id": "p-skill",
+          "x": 6000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 601,
+          "title": "skill p-skill",
+          "kind": "skill",
+          "skill": {
+            "scope": "user",
+            "name": "review-pr"
+          }
+        },
+        {
+          "id": "p-workflow",
+          "x": 6500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 651,
+          "title": "workflow p-workflow",
+          "kind": "workflow",
+          "workflow": {
+            "templateId": "tpl-1"
+          }
+        },
+        {
+          "id": "p-image",
+          "x": 7000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 701,
+          "title": "image p-image",
+          "kind": "image",
+          "image": {
+            "path": "/Users/me/Pictures/diagram.png"
+          }
+        },
+        {
+          "id": "p-shape",
+          "x": 7500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 751,
+          "title": "shape p-shape",
+          "kind": "shape",
+          "shape": {
+            "form": "decision",
+            "text": "Ship it?"
+          }
+        },
+        {
+          "id": "p-sticky",
+          "x": 8000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 801,
+          "title": "note p-sticky",
+          "kind": "note",
+          "note": {
+            "form": "sticky",
+            "text": "Remember the migration",
+            "tint": "yellow"
+          }
+        },
+        {
+          "id": "p-frame",
+          "x": 8500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 851,
+          "title": "note p-frame",
+          "kind": "note",
+          "note": {
+            "form": "frame",
+            "text": "Area"
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "g-1",
+          "label": "Agents",
+          "colour": "violet",
+          "panelIds": [
+            "p-agent",
+            "p-codex"
+          ]
+        }
+      ],
+      "camera": {
+        "x": -120,
+        "y": 60,
+        "scale": 0.75
+      },
+      "selectedId": "p-agent",
+      "focusedId": "p-term",
+      "bookmarks": [
+        {
+          "id": "b-1",
+          "name": "Review corner",
+          "camera": {
+            "x": 1400,
+            "y": 0,
+            "scale": 1
+          }
+        }
+      ],
+      "runs": []
+    },
+    {
+      "id": "ws-2",
+      "name": "Side project",
+      "panels": [
+        {
+          "id": "q-term",
+          "x": 0,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 1,
+          "title": "terminal q-term",
+          "cwd": "/Users/me/side",
+          "args": [],
+          "command": "zsh"
+        }
+      ],
+      "groups": [],
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "scale": 1
+      },
+      "selectedId": null,
+      "focusedId": null,
+      "bookmarks": [],
+      "runs": []
+    }
+  ],
+  "presets": [
+    {
+      "id": "my-claude",
+      "name": "My Claude",
+      "cwd": "/Users/me/app",
+      "args": [
+        "--verbose"
+      ],
+      "command": "claude",
+      "w": 640,
+      "h": 400,
+      "agent": "claude-code",
+      "agentOptions": {
+        "model": "sonnet"
+      },
+      "worktree": true,
+      "env": {
+        "A": "1"
+      }
+    }
+  ],
+  "defaultPresetId": "my-claude",
+  "prompts": [
+    {
+      "id": "pr-1",
+      "name": "Explain",
+      "body": "Explain this file line by line."
+    }
+  ],
+  "templates": [
+    {
+      "id": "tpl-1",
+      "name": "Review a repo",
+      "description": "Two agents and a handoff",
+      "nodes": [
+        {
+          "key": "a",
+          "kind": "terminal",
+          "cwd": "/Users/me/app",
+          "dx": 0,
+          "dy": 0,
+          "command": "claude",
+          "args": [],
+          "title": "Writer",
+          "message": "Write the change"
+        },
+        {
+          "key": "b",
+          "kind": "terminal",
+          "cwd": "/Users/me/app",
+          "dx": 520,
+          "dy": 0,
+          "command": "codex",
+          "args": [],
+          "title": "Reviewer"
+        }
+      ],
+      "edges": [
+        {
+          "from": "a",
+          "to": "b",
+          "trigger": "exit-ok"
+        }
+      ]
+    }
+  ],
+  "shelf": {
+    "columns": [
+      {
+        "id": "col-1",
+        "title": "Daily",
+        "keys": []
+      }
+    ]
+  },
+  "teammates": [
+    {
+      "id": "tm-1",
+      "name": "Reviewer",
+      "brief": "Reviews every PR",
+      "places": [
+        "/Users/me/app"
+      ],
+      "services": [],
+      "skills": [
+        "review-pr"
+      ],
+      "memory": "tm-1",
+      "chats": [],
+      "messaging": false,
+      "scheduling": false
+    }
+  ],
+  "routines": [
+    {
+      "id": "rt-1",
+      "name": "Morning review",
+      "teammateId": "tm-1",
+      "everyMs": 86400000,
+      "prompt": "Review what changed overnight",
+      "paused": true
+    }
+  ],
+  "preferences": {
+    "restore.layout": false,
+    "restore.camera": false,
+    "restore.focus": false,
+    "canvas.agentLinks": false,
+    "agent.glow": false,
+    "agents.maxConcurrent": 1,
+    "agents.budgetUsd": 1,
+    "agents.budgetWindowPercent": 1,
+    "agents.nodeCapUsd": 1,
+    "agents.nodeCapContextK": 1,
+    "agents.teamAsks": true,
+    "agents.teamEscalateUsd": 1,
+    "agent.bell": false,
+    "attention.notify": false,
+    "attention.sound": true,
+    "accessibility.screenReaderMode": true,
+    "accessibility.highContrast": true,
+    "appearance.theme": "light",
+    "appearance.startupAnimation": false,
+    "agent.idleAfterMs": 1501,
+    "agent.edgeIndicators": false,
+    "canvas.minimap": false,
+    "shell.railOpen": false,
+    "shell.inspectorOpen": false,
+    "shell.layout.wide": "none",
+    "shell.layout.narrow": "none",
+    "shell.navigator": "workspaces",
+    "shell.centerView": "orchestration",
+    "shell.inspectorWidth": 261,
+    "shell.navWidth": 301,
+    "shell.inspectorPinned": true,
+    "shell.contextTab": "work",
+    "shell.collapsedRailGroups": [
+      "upgrade-fixture"
+    ],
+    "terminal.fontSize": 14,
+    "hints.seen": [
+      "upgrade-fixture"
+    ],
+    "placement.snap": false,
+    "files.treeOpen": true,
+    "vault.root": "upgrade-fixture",
+    "files.editor": "vscode",
+    "files.showHidden": true,
+    "session.keepOnQuit": true,
+    "scrollback.persist": false,
+    "telemetry.sentryDsn": "upgrade-fixture",
+    "telemetry.nativeCrashes": true,
+    "update.checkOnLaunch": true,
+    "keyboard.overrides": [
+      "upgrade-fixture"
+    ]
+  },
+  "baselines": {
+    "p-agent": {
+      "root": "/Users/me/app",
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "sessions": {
+    "p-agent": "11111111-2222-4333-8444-555555555555"
+  },
+  "worktrees": [
+    {
+      "id": "wt-1",
+      "root": "/Users/me/app",
+      "path": "/Users/me/app-wt/p-agent",
+      "branch": "tc/p-agent",
+      "createdAt": 1765000000000,
+      "panelId": "p-agent"
+    }
+  ],
+  "recentDirectories": [
+    "/Users/me/app",
+    "/Users/me/side"
+  ],
+  "recentDirectoryUsed": {
+    "/Users/me/app": 1765000000000
+  }
+}
