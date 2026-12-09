@@ -25,6 +25,17 @@
 # M631: two DMGs, Apple silicon and Intel, one `build` leg each; `publish`
 # runs once after both and is the only job that creates the release.
 #
+# M881: between the build and the release, `install-check` installs each
+# DMG the way a person would, on a fresh runner of its chip, twice: mounted
+# and copied out, then with `brew install --cask` from this repository's own
+# cask. Each copy has to start and answer. `publish` needs it, so a DMG that
+# cannot start is never published.
+#
+# M882: the DMGs carry a GitHub artifact attestation (build provenance), so
+# anyone can check a download came from this workflow on this repository:
+# `gh attestation verify <dmg> --repo alexnieves-cs/terminal-canvas`. It needs
+# no secret; publish asks for an OIDC token and the attestations permission.
+#
 # Run by hand (workflow_dispatch), or on a PR that touches the packaging, it
 # does everything except publish, so the pipeline is proved without minting a
 # tag. The DMGs are still uploaded as artifacts.
@@ -45,6 +56,8 @@ on:
       - build/**
       - electron-builder.config.cjs
       - scripts/verify-packaged.cjs
+      - scripts/install-smoke.cjs
+      - scripts/cask-bump.cjs
       - Casks/**
 
 permissions:
@@ -265,14 +278,129 @@ jobs:
           path: dist/
           retention-days: 30
 
+  # M881 (IN1). EVERY RELEASE IS INSTALLED BEFORE IT IS PUBLISHED. The build
+  # leg already launched its release/ bundle (verify:packaged); what nothing
+  # had touched is the DMG itself, the file a person downloads. So each DMG
+  # goes to a FRESH runner of its own chip (not the one that built it, which
+  # has the build tree, node_modules and a warm tmux), is mounted, and its
+  # app is copied out with ditto (what Finder's drag does: symlinks, modes and
+  # extended attributes kept). scripts/install-smoke.cjs launches the copy with
+  # launchd's bare PATH and waits for packaged=true, the app's own `tc`
+  # launcher and an answer over its control socket, then quits it.
+  #
+  # Then the Homebrew path, from this repository's cask FILE (the tap the
+  # install guide names), not the published one: the release does not exist
+  # yet, so the cask is pointed at this leg's DMG with cask-bump (this chip's
+  # real hash, a placeholder for the other chip's, which this leg never
+  # downloads) and a file:// url that keeps the cask's own #{arch}. A local
+  # tap holds it, `brew install --cask` installs it into /Applications, the
+  # same smoke runs against that copy, and `brew uninstall --zap` must remove
+  # both the app and the userData folder (the uninstall guide's promise,
+  # M880). Quarantine is cleared the way the guide tells a person to, because
+  # the build is unsigned; when it is signed, Gatekeeper is the build leg's gate.
+  install-check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ matrix.arch }}
+      # The hosted Intel image is the slower machine by a wide margin.
+      TC_SMOKE_BOOT_MS: ${{ matrix.arch == 'x64' && '240000' || '120000' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmg-${{ matrix.arch }}
+          path: dist
+
+      - name: Mount the DMG and copy the app out
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          dmg="dist/Terminal-Canvas-$version-$ARCH.dmg"
+          ls -la dist
+          mnt=$(mktemp -d)
+          hdiutil attach "$dmg" -nobrowse -readonly -noautoopen -mountpoint "$mnt"
+          mkdir -p "$RUNNER_TEMP/from-dmg"
+          ditto "$mnt/Terminal Canvas.app" "$RUNNER_TEMP/from-dmg/Terminal Canvas.app"
+          hdiutil detach "$mnt"
+          want=$([ "$ARCH" = x64 ] && echo x86_64 || echo "$ARCH")
+          lipo -archs "$RUNNER_TEMP/from-dmg/Terminal Canvas.app/Contents/MacOS/Terminal Canvas" | grep -qx "$want"
+
+      - name: Launch the copy from the DMG
+        run: node scripts/install-smoke.cjs "$RUNNER_TEMP/from-dmg/Terminal Canvas.app"
+
+      - name: brew install --cask from this repository's cask
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_ANALYTICS: '1'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          other=$([ "$ARCH" = x64 ] && echo arm64 || echo x64)
+          mkdir -p "$RUNNER_TEMP/dl"
+          cp "dist/Terminal-Canvas-$version-$ARCH.dmg" "$RUNNER_TEMP/dl/"
+          { shasum -a 256 "$RUNNER_TEMP/dl/Terminal-Canvas-$version-$ARCH.dmg" | awk -v n="Terminal-Canvas-$version-$ARCH.dmg" '{print $1"  "n}'
+            printf '%064d  Terminal-Canvas-%s-%s.dmg\n' 0 "$version" "$other"; } > "$RUNNER_TEMP/sums.txt"
+          node scripts/cask-bump.cjs "$version" "$RUNNER_TEMP/sums.txt"
+          # The url only: everything else in the cask is exactly what ships.
+          node -e '
+            const fs = require("fs"); const f = "Casks/terminal-canvas.rb"; const dir = process.argv[1]
+            const c = fs.readFileSync(f, "utf8"); const re = /^  url "[^"]*"$/m
+            if (!re.test(c)) { console.error("the cask has no url line"); process.exit(1) }
+            fs.writeFileSync(f, c.replace(re, `  url "file://${dir}/Terminal-Canvas-#{version}-#{arch}.dmg"`))' "$RUNNER_TEMP/dl"
+          grep -n '^  url \|^  version \|^  sha256 \|intel:' Casks/terminal-canvas.rb
+          brew tap-new --no-git tc-local/release
+          tap="$(brew --repository)/Library/Taps/tc-local/homebrew-release"
+          mkdir -p "$tap/Casks"
+          cp Casks/terminal-canvas.rb "$tap/Casks/"
+          brew install --cask tc-local/release/terminal-canvas
+          test -x "/Applications/Terminal Canvas.app/Contents/MacOS/Terminal Canvas"
+          xattr -dr com.apple.quarantine "/Applications/Terminal Canvas.app"
+
+      - name: Launch the copy Homebrew installed
+        run: node scripts/install-smoke.cjs "/Applications/Terminal Canvas.app"
+
+      - name: brew uninstall --zap removes the app and its data
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          data="$HOME/Library/Application Support/Terminal Canvas"
+          mkdir -p "$data" && touch "$data/layout.json"
+          brew uninstall --zap --cask tc-local/release/terminal-canvas
+          if [ -e "/Applications/Terminal Canvas.app" ] || [ -e "$data" ]; then
+            echo "::error::brew uninstall --zap left the app or its data behind"
+            ls -la /Applications "$HOME/Library/Application Support" || true
+            exit 1
+          fi
+
   # M631. The only job that talks to GitHub's releases, and it runs once, after
   # BOTH legs: two legs each creating the release would race, and the loser
-  # would leave a version with one chip's DMG.
+  # would leave a version with one chip's DMG. M881: and after both install
+  # checks, so a DMG that did not start from a fresh install never ships.
   publish:
-    needs: build
+    needs: [build, install-check]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # M882. A job's permissions replace the workflow's, so contents: write is
+    # restated. id-token mints the OIDC token Sigstore signs with;
+    # attestations stores the result on the repository.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
 
@@ -281,6 +409,15 @@ jobs:
           pattern: dmg-*
           path: dist
           merge-multiple: true
+
+      # M882 (IN2). Build provenance for both DMGs, BEFORE the release exists:
+      # a release must not go out with files nobody can trace. The versionless
+      # copies made below are the same bytes, so the same attestation covers
+      # them (an attestation names a digest, not a file name).
+      - name: Attest the DMGs' build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/Terminal-Canvas-*.dmg
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
@@ -311,7 +448,9 @@ jobs:
 
           Or with Homebrew: \`brew tap alexnieves-cs/terminal-canvas https://github.com/alexnieves-cs/terminal-canvas && brew install --cask terminal-canvas\`.
 
-          Each DMG's app passed \`verify:packaged\` on a runner of its own chip, and its signature, Gatekeeper assessment and stapled notarization ticket were checked, before this release was created.
+          Check that a DMG was built by this repository's release workflow: \`gh attestation verify Terminal-Canvas-${TAG#v}-arm64.dmg --repo alexnieves-cs/terminal-canvas\`.
+
+          Each DMG's app passed \`verify:packaged\` on a runner of its own chip, and its signature, Gatekeeper assessment and stapled notarization ticket were checked. Then each DMG was mounted and its app copied out and launched on a fresh runner of its chip, and installed and launched again with \`brew install --cask\`, before this release was created.
           EOF
           else
           cat > notes.md <<EOF
@@ -329,7 +468,9 @@ jobs:
 
           Or with Homebrew: \`brew tap alexnieves-cs/terminal-canvas https://github.com/alexnieves-cs/terminal-canvas && brew install --cask terminal-canvas\`.
 
-          Each DMG's app passed \`verify:packaged\` on a runner of its own chip before this release was created.
+          Check that a DMG was built by this repository's release workflow: \`gh attestation verify Terminal-Canvas-${TAG#v}-arm64.dmg --repo alexnieves-cs/terminal-canvas\`.
+
+          Each DMG's app passed \`verify:packaged\` on a runner of its own chip. Then each DMG was mounted and its app copied out and launched on a fresh runner of its chip, and installed and launched again with \`brew install --cask\`, before this release was created.
           EOF
           fi
           # The version's own notes, under the install steps, when the repo has them.

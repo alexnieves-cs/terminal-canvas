@@ -22,6 +22,24 @@ release later.
 
 Releases before 6.1.1 had an Apple Silicon download only.
 
+### Check the download
+
+Each release lists a `SHA256SUMS.txt`. In the folder with the `.dmg`, `shasum -a 256 -c SHA256SUMS.txt
+--ignore-missing` says whether your file matches.
+
+Releases after 6.4.0 also give each `.dmg` a signed record of where it was built. With the
+[GitHub CLI](https://cli.github.com) you can check it came from this repository's release workflow:
+
+```sh
+gh attestation verify Terminal-Canvas-arm64.dmg --repo alexnieves-cs/terminal-canvas
+```
+
+Use the name of the file you downloaded. It prints *Verification succeeded!* when the file is the
+one the workflow built. This is not an Apple signature, so the step below is still needed.
+
+Before a release is published, each `.dmg` is opened and the app copied out and started on a fresh
+Mac of its chip, and installed and started again with Homebrew.
+
 ## If macOS refuses to open it
 
 Releases are not signed with an Apple Developer ID yet, so macOS blocks the first launch. It says
