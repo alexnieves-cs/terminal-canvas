@@ -1,0 +1,45 @@
+# M821 (ST5). The outside links in the README, the guide, the release notes
+# and the site, checked once a week. A dead one opens an issue (or comments on
+# the open one) labelled `links`; it never fails a pull request, because
+# another site being down is not a reason to block a change here. The
+# internal links are verify:links, in the plain tier of every PR's check.
+name: links
+
+on:
+  schedule:
+    # Mondays 06:00 UTC, so the issue is waiting at the start of the week.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  outside:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm install: the script is plain node with the built-in fetch.
+      - name: Check outside links
+        id: check
+        continue-on-error: true
+        run: node scripts/check-outside-links.cjs --report links-report.md
+      # One open issue at a time: a second dead week comments on the first
+      # rather than opening a pile of duplicates.
+      - name: File or update the issue
+        if: steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create links --color d93f0b --description 'A dead link in the docs or site' 2>/dev/null || true
+          open=$(gh issue list --label links --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file links-report.md
+          else
+            gh issue create --title 'Dead outside links in the docs or site' --label links --body-file links-report.md
+          fi
