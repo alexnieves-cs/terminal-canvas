@@ -63,7 +63,7 @@ async function finish(code) {
   console.log(`${results.length - failed.length}/${results.length} passed`)
   process.exit(code ?? (failed.length === 0 ? 0 : 1))
 }
-const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished inside its eight minutes', false, 'timed out; the last MEASURE line says how far it got'); void finish(1) }, 8 * 60 * 1000)
+const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished inside its eight minutes', false, 'timed out; the last MEASURE line says how far it got'); if (app !== null) console.log(`--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`); void finish(1) }, 8 * 60 * 1000)
 
 ;(async () => {
   const machine = cleanMachine('slow-mac')

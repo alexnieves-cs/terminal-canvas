@@ -72,7 +72,7 @@ async function finish(code) {
   console.log(`${results.length - failed.length}/${results.length} passed`)
   process.exit(code ?? (failed.length === 0 ? 0 : 1))
 }
-const watchdog = setTimeout(() => { ok('hostile.watchdog the suite finished inside its fifteen minutes', false, 'timed out; the last CASE line above says how far it got'); void finish(1) }, 15 * 60 * 1000)
+const watchdog = setTimeout(() => { ok('hostile.watchdog the suite finished inside its fifteen minutes', false, 'timed out; the last CASE line above says how far it got'); for (const a of live) console.log(`--- app output (last 60 lines) ---\n${a.out().split('\n').slice(-60).join('\n')}`); void finish(1) }, 15 * 60 * 1000)
 
 function chmodTree(dir, writable) {
   chmodSync(dir, writable ? 0o755 : 0o555)

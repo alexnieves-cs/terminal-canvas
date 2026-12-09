@@ -79,7 +79,7 @@ async function finish(code) {
   console.log(`${results.length - failed.length}/${results.length} passed`)
   process.exit(code ?? (failed.length === 0 ? 0 : 1))
 }
-const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished inside its four minutes', false, 'timed out; the last STEP line above says how far it got'); void finish(1) }, 4 * 60 * 1000)
+const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished inside its four minutes', false, 'timed out; the last STEP line above says how far it got'); if (app !== null) console.log(`--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`); void finish(1) }, 4 * 60 * 1000)
 
 ;(async () => {
   // ---- the clean machine ----------------------------------------------
@@ -127,6 +127,11 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   const replyMs = Date.now() - startedAt
   measure({ id: 'fr-walk.reply', ms: replyMs })
   ok('fr-walk.reply.1 Start task reaches the agent and its first reply is on screen', replied === true, `${replyMs} ms after Start task`)
+  if (replied !== true) {
+    // What the person was looking at, and what the app said, for the log.
+    const seen = await Promise.race([page.js(`document.body.innerText.slice(-1500)`), R.sleep(5000).then(() => '(the page did not answer)')])
+    console.log(`--- the page, no reply ---\n${seen}\n--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`)
+  }
 
   // ---- the review -----------------------------------------------------
   const diff = await w.wait('the review with the agent\'s change', () => page.js(`document.body.innerText.includes(${JSON.stringify(EDIT_LINE)}) && !!(${`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Mark reviewed' && !b.disabled)`})`), 30000).catch(() => false)
