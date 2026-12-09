@@ -193,7 +193,7 @@
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.186.0",
     "@types/ws": "^8.18.1",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^6.3.1",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/addon-unicode11": "^0.8.0",
     "@xterm/addon-webgl": "0.18.0",
