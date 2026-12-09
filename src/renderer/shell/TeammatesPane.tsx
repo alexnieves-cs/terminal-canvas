@@ -69,9 +69,9 @@ function TeammatesPaneImpl(props: TeammatesPaneProps): JSX.Element {
         <button type="button" className="shell__region-add icon-button" data-teammates-add title="Add this agent profile" aria-label="Add this agent profile" disabled={draft.trim() === ''} {...shellControl(submitNew)}><Plus /></button>
       </div>
       {!props.loaded ? (
-        <p className="pf__note" data-teammates-note>reading the roster…</p>
+        <p className="pf__note" data-teammates-note>Reading the roster…</p>
       ) : props.teammates.length === 0 ? (
-        <p className="pf__note" data-teammates-note>no agent profiles yet. Name one above; it starts with no places, no services and no schedule</p>
+        <p className="pf__note" data-teammates-note>No agent profiles yet. Name one above; it starts with no places, no services and no schedule.</p>
       ) : (
         <ul className="rail-list rail-list--teammates" data-teammates-list>
           {props.teammates.map((t) => (

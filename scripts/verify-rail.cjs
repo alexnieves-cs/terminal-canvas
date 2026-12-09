@@ -3958,6 +3958,14 @@ console.log('\n' + '='.repeat(60))
     reopened?.lastOutcome === 'ready to review' && reopened?.nextAction === 'Review' && reopened?.action === 'review' &&
       running?.lastOutcome === 'working' && running?.action === 'resume' && summary?.action === undefined,
     JSON.stringify({ reopened, running }))
+  // M752. A session that never started and a lane with no word: no outcome
+  // line at all, never "not started" and never the board's "working".
+  {
+    const fresh = build({ item: { id: 'f', title: 'F', state: 'working' }, execution: { word: 'not started', detail: 'no session' } })
+    ok('resume.unstarted.1 a never-started session with no lane word reports no last outcome',
+      fresh !== null && fresh.lastOutcome === undefined && !/not started/.test(JSON.stringify(fresh)),
+      JSON.stringify(fresh))
+  }
   // M401 (B2). resume.done.1 — closing a merged task's conversation retains
   // an outcome; a DONE task is never offered as "Resume work" for it.
   {
@@ -4326,6 +4334,39 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
   const css = fs.readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8')
   ok('menu-row.1 a worded verb in the canvas context menu is a plain row, not a bordered pill',
     /\.canvas-context__item\.pf__verb--word\s*\{[^}]*border-color:\s*transparent/.test(css))
+}
+
+{
+  // M748. A terminal this window has not attached to, but whose process main
+  // is reporting on, says what main says rather than "not started".
+  const t = (status, agent, dormant = false) => R.panelState({ kind: 'terminal', status, dormant }, agent).word
+  const words = {
+    never: t(undefined, undefined), birth: t({ kind: 'idle' }, undefined),
+    needs: t(undefined, 'wants-you'), busy: t({ kind: 'idle' }, 'busy'), ended: t({ kind: 'idle' }, 'exited'),
+    asleep: t(undefined, 'wants-you', true)
+  }
+  ok('unattached.1 an unattached terminal with an agent word from main reads that word (needs you, working, exited); with none it is still "not started", and asleep still outranks both',
+    words.never === 'not started' && words.birth === 'not started' && words.needs === 'needs you' && words.busy === 'working' && words.ended === 'exited' && words.asleep === 'asleep',
+    JSON.stringify(words))
+}
+
+{
+  // M749. A board card in the scrolling column keeps its height and stacks.
+  const css = require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const noShrink = /\.rail-list--board\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/.test(css)
+  const grid = /\.board-pane \.board-row\s*\{[^}]*display:\s*grid/.test(css)
+  const facts = /\.board-pane \.board-row__facts,\s*\.board-pane \.board-row__note\s*\{[^}]*flex:\s*0 0 auto/.test(css)
+  ok('board-card.1 a board card never shrinks in its column, its facts line does not take the card\'s height, and its verbs sit on one row under the facts',
+    noShrink && grid && facts, JSON.stringify({ noShrink, grid, facts }))
+}
+
+{
+  // M751. An inspector link row wraps its controls under the name.
+  const css = require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const wrap = /\.inspector__link\s*\{[^}]*flex-wrap:\s*wrap/.test(css)
+  const line = /\.inspector__link-title\s*\{[^}]*flex:\s*1 1 calc\(100%/.test(css)
+  ok('inspector-link.1 an inspector link row gives the linked panel\'s name its own line and wraps the controls under it, so the name is never clipped to a letter',
+    wrap && line, JSON.stringify({ wrap, line }))
 }
 
 const failed = results.filter((r) => !r.pass)

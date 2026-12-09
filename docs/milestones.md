@@ -461,6 +461,11 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M745 | The Sessions page files every agent and shell under the task that holds it, the same members the canvas frames, instead of listing all but one under "No task". [Log](build-log/m745-sessions-by-task.md). | ✅ done |
 | M746 | The Command page draws its ⌘↵ hint only on the card the key answers, not on every card that needs you. [Log](build-log/m746-command-key-hint.md). | ✅ done |
 | M747 | Symbol-only buttons (the panel's ⋯, Orchestrate's ▲/▼) carry a spoken name, and a check keeps new ones honest. [Log](build-log/m747-glyph-names.md). | ✅ done |
+| M748 | A running agent the window has not attached to yet reads main's word for it (needs you, working, exited) instead of "not started", so the rail agrees with the bell and the edge pips. [Log](build-log/m748-unattached-state.md). | ✅ done |
+| M749 | Board cards keep their height in a full column and stack their lines, instead of spilling their facts and verbs off the card's edge. [Log](build-log/m749-board-cards.md). | ✅ done |
+| M750 | Connections drops its "never verified, never used" line until there is something to say, and Agent profiles' notes sit at the pane's inset. [Log](build-log/m750-pane-rest.md). | ✅ done |
+| M751 | The inspector's Links rows give the linked panel's name its own line, instead of clipping it to a letter beside four controls. [Log](build-log/m751-inspector-links.md). | ✅ done |
+| M752 | The Resume card no longer reads "Last outcome: not started" for a lane that never ran; the line is left out until something happened. [Log](build-log/m752-resume-outcome.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
