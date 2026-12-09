@@ -183,6 +183,8 @@ export interface CopilotArgsInput {
   /** The id the HOST pinned — on `--session-id` first, on `--resume=` after. */
   sessionId: string
   agentOptions?: AgentOptions
+  /** M725. Image files for this turn, each one `--attachment` ("only valid in non-interactive mode", which every turn here is). */
+  attachments?: readonly string[]
 }
 
 /**
@@ -202,5 +204,6 @@ export function copilotArgs(input: CopilotArgsInput): string[] {
   args.push('-C', input.cwd)
   const model = input.agentOptions?.model
   if (model !== undefined && model !== '') args.push('--model', model)
+  for (const path of input.attachments ?? []) args.push('--attachment', path)
   return args
 }

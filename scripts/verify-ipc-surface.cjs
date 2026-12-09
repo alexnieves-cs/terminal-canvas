@@ -262,8 +262,7 @@ app.whenReady().then(() => {
   // M189 portable:export (132) / portable:import (133) — one portable canvas
   // file written and read by main; what to make of a parse is the renderer's.
   // M250 docx:import (134) — a .docx converted in main into a NEW note beside it.
-  // M248 export:deck-pdf (135) — a deck printed to PDF by a hidden, script-less window in main.
-  // M251 deck:export-pptx (137) — main reads the deck and writes the .pptx.
+  // (M248 export:deck-pdf and M251 deck:export-pptx were removed with decks in M724.)
   // M252 tool:generate (138) — one headless run with no tools; its answer is data.
   // M253 pack:read / pack:add / pack:export and preset:mark-reviewed (135-138)
   // — a pack is read and held by main, added by token, and a pack preset is
@@ -365,9 +364,10 @@ app.whenReady().then(() => {
   // view (M685) — the pty relay was removed (docs/streams/cut-list.md).
   // +2: kits:list / kits:set (M702) — the kits the app found and their
   // on/off switches, read by the Kits sheet and written by its Turn on.
+  // -2: export:deck-pdf / deck:export-pptx (M724) — decks were removed.
   // +1: git:shape (M708) — the City lens's repo shape: paths and lines
   // changed since HEAD, read-only, never a file's contents.
-  const EXPECTED_CHANNELS = 225
+  const EXPECTED_CHANNELS = 223
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

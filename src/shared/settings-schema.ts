@@ -161,7 +161,7 @@ export const SETTINGS: readonly SettingDef[] = [
     id: 'canvas.agentLinks',
     planWritable: true,
     label: 'Show agent links',
-    description: 'draw a line from each agent to the files, notes, checklists and decks it read, wrote or drafted',
+    description: 'draw a line from each agent to the files, notes and checklists it read, wrote or drafted',
     keywords: ['links', 'edges', 'agent', 'files', 'touched', 'read', 'wrote', 'draft', 'lines'],
     type: 'boolean',
     default: true,
@@ -414,13 +414,15 @@ export const SETTINGS: readonly SettingDef[] = [
     description: 'call a working panel idle after this many milliseconds of silence',
     keywords: ['idle', 'timeout', 'threshold', 'delay', 'quiet', 'silence', 'milliseconds'],
     type: 'number',
-    // PROVISIONAL — a stand-in, not a measured value. Task 1 measures the
-    // within-turn gap distribution against a real `claude` session (p50, p99,
-    // shortest turn-boundary gap) and this default is meant to sit above the
-    // p99 of within-turn gaps and below the shortest turn boundary worth
-    // noticing. That measurement has not been run yet; 1500 is a placeholder
-    // so this milestone's settings surface has something to show, and a later
-    // task must replace it with the measured number before shipping.
+    // PROVISIONAL, half measured. The within-turn half was measured on
+    // 2026-12-09 (`npm run handcheck` 18, claude 2.1.340 on haiku, three short
+    // tasks): across 231 gaps in claude's headless stream, p50 21 ms, p99
+    // 835 ms, max 1226 ms. A terminal shows the TUI, whose spinner prints
+    // between those, so a panel's own gaps are shorter still: 1500 sits above
+    // every within-turn gap seen, which is the half that stops a thinking
+    // agent from flickering idle. The other half, the shortest turn boundary
+    // worth noticing, is a judgement nobody has made; and the weekly handcheck
+    // workflow re-measures the first half on a Mac against the newest CLI.
     default: 1500,
     min: 250,
     max: 60000,
@@ -875,15 +877,6 @@ export const SETTINGS: readonly SettingDef[] = [
     label: 'Show accounts and sharing',
     description: 'show the account menu, the People page and the sign-in and share rows, which need a configured accounts server',
     keywords: ['account', 'sign in', 'login', 'share', 'team', 'people', 'presence', 'supabase', 'labs'],
-    type: 'boolean',
-    default: false,
-    category: LABS_CATEGORY
-  },
-  {
-    id: 'labs.decks',
-    label: 'Show decks',
-    description: 'offer New Deck; a deck already on a canvas still opens and exports',
-    keywords: ['deck', 'slides', 'presentation', 'pptx', 'powerpoint', 'labs'],
     type: 'boolean',
     default: false,
     category: LABS_CATEGORY

@@ -17,6 +17,21 @@ import {
   writeAcpCarry,
   type AcpMethod
 } from '@shared/acp-transcript'
+import {
+  CODEX_APP_INITIALIZED,
+  codexAppApprovalAnswer,
+  codexAppDecision,
+  codexAppInitialize,
+  codexAppThreadResume,
+  codexAppThreadStart,
+  codexAppTurnInterrupt,
+  codexAppTurnStart,
+  noteCodexAppRequest,
+  parseCodexAppChunk,
+  readCodexAppCarry,
+  writeCodexAppCarry,
+  type CodexAppMethod
+} from '@shared/codex-app-transcript'
 import { headlessArgs } from './agent-session-args'
 
 /**
@@ -53,6 +68,8 @@ export interface BackendArgsInput {
   appendSystemPrompt?: string
   /** M120. A chat with no place: the row's `sandboxArgs` are appended. */
   sandbox?: true
+  /** M725. The turn's images as files, for a row that takes them by path (copilot's `--attachment`). */
+  attachments?: readonly string[]
 }
 
 /** M118. What a parser may be TOLD: the id the host pinned, for a stream that never states its own (copilot). claude's and codex's parsers ignore it. */
@@ -69,6 +86,10 @@ export interface AdapterSession {
   sessionId: string
   cwd: string
   carry: string
+  /** M722. Read by a wire that opens its conversation with a REQUEST (codex app-server's thread/start), where claude takes argv. */
+  agentOptions?: AgentOptions
+  appendSystemPrompt?: string
+  sandbox?: boolean
 }
 
 export interface BackendAdapter {
@@ -97,6 +118,22 @@ function acpRequest(session: AdapterSession, method: AcpMethod, line: (id: numbe
   return line(id)
 }
 
+/** M722. The app-server's twin of `acpRequest`: every request goes through the carry's pending map. */
+function codexAppRequest(session: AdapterSession, method: CodexAppMethod, line: (id: number) => string, threadId?: string): string {
+  const { rest, state } = readCodexAppCarry(session.carry)
+  const id = state.nextId
+  session.carry = writeCodexAppCarry(rest, noteCodexAppRequest(state, id, method, threadId))
+  return line(id)
+}
+
+/** M722. What a thread opens with, read from the manager's session at the moment it opens. */
+const threadOptions = (session: AdapterSession) => ({
+  cwd: session.cwd,
+  ...(session.agentOptions === undefined ? {} : { agentOptions: session.agentOptions }),
+  ...(session.appendSystemPrompt === undefined ? {} : { appendSystemPrompt: session.appendSystemPrompt }),
+  ...(session.sandbox === true ? { sandbox: true } : {})
+})
+
 /** M120. The row's tool-denying argv, appended when the chat is sandboxed; a row without them never reaches here (`send` refused by name). */
 const sandboxTail = (backend: AgentBackend, input: BackendArgsInput): string[] => (input.sandbox === true ? [...(BACKENDS[backend].sandboxArgs ?? [])] : [])
 
@@ -124,7 +161,7 @@ export const BACKEND_ADAPTERS: Readonly<Record<AgentBackend, BackendAdapter>> = 
   // backend whose binary is absent, and `binaries` carries no entry yet.
   // M118. codex's process model with the HOST's id: the parser is told the pinned id because the stream never states one.
   copilot: {
-    args: (input) => [...copilotArgs({ cwd: input.cwd, text: input.text, resume: input.resume, sessionId: input.sessionId, agentOptions: input.agentOptions }), ...sandboxTail('copilot', input)],
+    args: (input) => [...copilotArgs({ cwd: input.cwd, text: input.text, resume: input.resume, sessionId: input.sessionId, agentOptions: input.agentOptions, ...(input.attachments === undefined ? {} : { attachments: input.attachments }) }), ...sandboxTail('copilot', input)],
     parseChunk: (chunk, carry, ctx) => parseCopilotChunk(chunk, carry, ctx)
   },
   // M119. `copilot --acp`: a resident process speaking JSON-RPC. The argv is
@@ -148,5 +185,27 @@ export const BACKEND_ADAPTERS: Readonly<Record<AgentBackend, BackendAdapter>> = 
       const options = Array.isArray(input.__options) ? input.__options.filter((o): o is string => typeof o === 'string') : []
       return acpPermissionAnswer(requestId, acpOptionFor(options, answer, grant))
     }
+  },
+  // M722. `codex app-server`: the same shape as ACP — a resident process, a
+  // sequential handshake, an adopted id — with codex's own methods. The
+  // server waits for the `initialized` NOTIFICATION after initialize's
+  // answer, so it rides in front of the thread request on one write (two
+  // lines; the runner adds the last newline).
+  'codex-app': {
+    args: () => ['app-server'],
+    parseChunk: parseCodexAppChunk,
+    handshake: (session) => codexAppRequest(session, 'initialize', (id) => codexAppInitialize(id)),
+    openSession: (session, resume) => `${CODEX_APP_INITIALIZED}\n${resume
+      ? codexAppRequest(session, 'thread/resume', (id) => codexAppThreadResume(id, session.sessionId, threadOptions(session)), session.sessionId)
+      : codexAppRequest(session, 'thread/start', (id) => codexAppThreadStart(id, threadOptions(session)))}`,
+    encodeUser: (session, text, images) => codexAppRequest(session, 'turn/start', (id) => codexAppTurnStart(id, session.sessionId, text, images)),
+    // A request naming the RUNNING turn, which only the codec's state knows.
+    // The turn then completes with status `interrupted`; the manager's own
+    // `interrupting` flag marks that result interrupted.
+    encodeInterrupt: (session) => {
+      const { state } = readCodexAppCarry(session.carry)
+      return codexAppRequest(session, 'turn/interrupt', (id) => codexAppTurnInterrupt(id, session.sessionId, state.turnId))
+    },
+    encodePermission: (_session, requestId, _input, answer, grant) => codexAppApprovalAnswer(requestId, codexAppDecision(answer, grant))
   }
 }

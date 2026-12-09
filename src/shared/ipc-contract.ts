@@ -26,8 +26,7 @@ import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnaps
 import type { PermissionAnswer } from './transcript'
 import type { OrphanRow } from './orphans'
 import type { HostState } from './exit-explain'
-import type { PanelTextExportRequest, PanelTextExportResult, CanvasPngExportResult, DeckPdfExportRequest, DeckPdfExportResult, NightFilmExportRequest, NightFilmExportResult, NightFilmRecord, NightFilmRecordRequest } from './export'
-import type { DeckExportRequest, DeckExportResult } from './deck-pptx'
+import type { PanelTextExportRequest, PanelTextExportResult, CanvasPngExportResult, NightFilmExportRequest, NightFilmExportResult, NightFilmRecord, NightFilmRecordRequest } from './export'
 import type { FlowchartExportRequest, FlowchartExportResult, FlowchartReadRequest, FlowchartReadResult } from './flowchart-files'
 import type { ToolGenerateRequest, ToolGenerateResult } from './tool-spec'
 import type { EnvReport } from './env-report'
@@ -682,8 +681,6 @@ export const IPC = {
   EXPORT_PANEL_TEXT: 'export:panel-text',
   /** M58. The composited frame as PNG, through a save dialog. */
   EXPORT_CANVAS_PNG: 'export:canvas-png',
-  /** M248. A deck file to PDF, one 16:9 page per slide, through a save dialog. */
-  EXPORT_DECK_PDF: 'export:deck-pdf',
   /**
    * A flowchart's Mermaid or SVG TEXT to a file the person chooses. Text, so it
    * passes the outward gate and reports its scrub count (unlike the canvas PNG,
@@ -704,8 +701,6 @@ export const IPC = {
    * comes back with the path.
    */
   EXPORT_NIGHT_FILM: 'export:night-film',
-  /** M251. A Markdown deck as .pptx, scrubbed field by field, through a save dialog. */
-  DECK_EXPORT_PPTX: 'deck:export-pptx',
   /**
    * M252. Describe a tool: ONE headless agent run with no tools, whose reply
    * becomes a workflow template or a mini app's files — which arrive INERT.
@@ -2320,10 +2315,6 @@ export interface CanvasBridge {
     /** M58; M112 carries the live buffer when the panel has one. */
     panelText(req: PanelTextExportRequest): Promise<PanelTextExportResult>
     canvasPng(): Promise<CanvasPngExportResult>
-    /** M251. The deck's path; main reads it, so the renderer never hands over text it could have altered. */
-    deckPptx(req: DeckExportRequest): Promise<DeckExportResult>
-    /** M248. Main reads the deck file itself; the renderer names only its path. */
-    deckPdf(req: DeckPdfExportRequest): Promise<DeckPdfExportResult>
     /** A diagram's Mermaid/SVG text, scrubbed by the outward gate, to a file the person chooses; the count is on the answer. */
     flowchart(req: FlowchartExportRequest): Promise<FlowchartExportResult>
     /** M563. See EXPORT_NIGHT_FILM. */

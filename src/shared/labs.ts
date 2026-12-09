@@ -10,19 +10,20 @@
  *
  * Two rules, both so that hiding can never strand anyone:
  *
- * - **Hide what mints, never what acts on what exists.** A deck already on a
- *   canvas still renders, edits and exports. So `deck.edit` stays, and only
- *   `object.create.deck` goes. A row hidden here that a saved
- *   object needs is a dead end, which `verify:palette labs.3` refuses.
- * - **The agent line and the workflow node stay.** `tc plan create-deck` is
- *   typed on purpose by someone who knows the verb; the four-doors rule
+ * - **Hide what mints, never what acts on what exists.** A shape already on a
+ *   canvas keeps its label, style, layout and export rows; only what starts
+ *   one goes. A row hidden here that a saved object needs is a dead end,
+ *   which `verify:palette labs.3` refuses. (M248's decks were the first lab
+ *   written to this rule; M724 removed them.)
+ * - **The agent line and the workflow node stay.** A verb typed as a `tc plan`
+ *   line is typed on purpose by someone who knows it; the four-doors rule
  *   (`V9_DOORS`) is about the verb existing, and it still does.
  *
  * Like settings-schema.ts this module imports nothing, so main, the renderer
  * and the plain-node suites all read the same list.
  */
 
-export type LabId = 'world' | 'accounts' | 'decks' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork'
+export type LabId = 'world' | 'accounts' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork'
 
 /**
  * M642 (lane W). SIMPLE AND FULL. One boolean, off by default, that the
@@ -70,7 +71,6 @@ export const LABS: readonly LabDef[] = [
   // The account menu and the People page go with these rows. A DMG without
   // TC_SUPABASE_URL already answers "accounts are not configured" behind each.
   { id: 'accounts', setting: 'labs.accounts', shown: false, rows: ['account.sign-in', 'canvas.people', 'share.workspace', 'share.open', 'share.role'] },
-  { id: 'decks', setting: 'labs.decks', shown: false, rows: ['object.create.deck'] },
   { id: 'toolbox', setting: 'labs.toolbox', shown: false, rows: ['panel.toolbox', 'panel.memory'] },
   // M642. The other three surfaces Simple hides. Only what STARTS one: a
   // tournament already running keeps its stop, pick, judge and combine rows,

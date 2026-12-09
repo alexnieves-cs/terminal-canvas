@@ -48,6 +48,9 @@ const PAGES = [
   ['first-task.md', 'first-task', 'Your first task'],
   ['review.md', 'review', 'Review'],
   ['overnight.md', 'overnight', 'Overnight'],
+  ['kits-and-wires.md', 'kits-and-wires', 'Kits, wires and Command'],
+  ['full-mode.md', 'full-mode', 'Full mode'],
+  ['mcp.md', 'mcp', 'Use it from another agent'],
   ['world.md', 'world', 'The World view'],
   ['keyboard.md', 'keyboard', 'Keyboard'],
   ['agents.md', 'agents', 'Supported agents'],
@@ -126,10 +129,9 @@ ${body}
 }
 
 /**
- * The app's own Markdown grammar (src/shared/markdown.ts, with the deck's
- * `slides` option for pictures and tables), bundled the way ipc-list.cjs
- * bundles the contract. NOT a Markdown library: verify:deck deck.deps.1
- * refuses one by name, because this repository renders Markdown with one
+ * The app's own Markdown grammar (src/shared/markdown.ts, with its `slides`
+ * option for pictures and tables), bundled the way ipc-list.cjs bundles the
+ * contract. NOT a Markdown library (M248's deck.deps.1 refused one by name), because this repository renders Markdown with one
  * small closed grammar and a second renderer is a second set of answers to
  * "what does this line mean". The price is that the guide is written inside
  * that grammar: headings to three levels, paragraphs, flat lists, fenced

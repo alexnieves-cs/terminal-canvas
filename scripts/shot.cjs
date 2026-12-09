@@ -383,7 +383,7 @@ const SCENES = [
       await k.shot('board')
       await k.dock('panels'); await sleep(300)
     } },
-  { name: 'chat-copilot', intent: 'M118/M120. The spawn sheet on the copilot row under the harness\'s stripped PATH: `what` reads `chat with copilot — not on PATH` (the disabled arm, by name, like the codex scene), the how row says `no mode flag` and `no effort flag` because copilot has neither, the model field is a SELECT whose empty choice is `auto (the CLI\'s default)` over the row\'s closed list, and the preview names the engine with its capability sentence (runs every tool on its own policy · no interrupt · no images · a read-only mode). A third engine is a row, not a new surface.',
+  { name: 'chat-copilot', intent: 'M118/M120. The spawn sheet on the copilot row under the harness\'s stripped PATH: `what` reads `chat with copilot — not on PATH` (the disabled arm, by name, like the codex scene), the how row says `no mode flag` and `no effort flag` because copilot has neither, the model field is free text (M725: the CLI has no list command, so a closed list hid every newer model), and the preview names the engine with its capability sentence (runs every tool on its own policy · no interrupt · images · a read-only mode). A third engine is a row, not a new surface.',
     run: async (kit) => {
       await kit.press('k', { metaKey: true }); await sleep(400)
       await kit.type('new panel'); await sleep(300)

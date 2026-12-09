@@ -2492,12 +2492,12 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
     /* M118. The sheet's copilot and acp rows, from the registry          */
     /* ---------------------------------------------------------------- */
     {
-      const IDS = ['copilot.1 the sheet offers `chat with copilot` and `chat with copilot (acp)` beside claude and codex, each disabled BY NAME (`— not on PATH`) when the binary is absent from the harness PATH, and never dropped']
+      const IDS = ['copilot.1 the sheet offers `chat with copilot` and `chat with copilot (acp)` beside claude, codex and (M722) codex (app server), each disabled BY NAME (`— not on PATH`) when the binary is absent from the harness PATH, and never dropped']
       try {
         win.webContents.send(IPC_EVENTS.SPAWN_OPEN_SHEET)
         const rows = await waitUntil(() => wc.executeJavaScript(`(() => { const o = [...document.querySelectorAll('[data-sheet-what] option[data-sheet-backend]')]; return o.length >= 4 ? o.map((x) => ({ id: x.getAttribute('data-sheet-backend'), text: x.textContent, disabled: x.disabled })) : false })()`), 4000)
         const cp = rows && rows.find((r) => r.id === 'copilot'), acp = rows && rows.find((r) => r.id === 'acp')
-        ok(IDS[0], rows && rows.map((r) => r.id).join(',') === 'claude,codex,copilot,acp' && cp && /chat with copilot/.test(cp.text) && cp.disabled === true && /PATH/.test(cp.text) && acp && /copilot \(acp\)/.test(acp.text) && acp.disabled === true,
+        ok(IDS[0], rows && rows.map((r) => r.id).join(',') === 'claude,codex,copilot,acp,codex-app' && cp && /chat with copilot/.test(cp.text) && cp.disabled === true && /PATH/.test(cp.text) && acp && /copilot \(acp\)/.test(acp.text) && acp.disabled === true,
           JSON.stringify({ rows }))
         await wc.executeJavaScript(`(() => { const s = document.querySelector('[data-spawn-sheet]'); if (s) s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return !!s })()`)
         await settle()

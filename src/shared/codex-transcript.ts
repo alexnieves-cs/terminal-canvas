@@ -140,20 +140,35 @@ export interface CodexArgsInput {
 }
 
 /**
- * The argv. First turn: `exec --json -C <cwd> --skip-git-repo-check
- * [--sandbox …] [--model …] [--ask-for-approval …] <prompt>`. Later turns:
- * `exec resume <thread> <prompt> --json` — the resume subcommand takes the
- * prompt positionally after the id and accepts the JSON flag after it.
- * `--skip-git-repo-check` because a chat's directory need not be a
- * repository and codex refuses to start in one that is not, with a prompt
- * this app has no stdin to answer.
+ * The argv. First turn: `[--ask-for-approval …] exec --json -C <cwd>
+ * --skip-git-repo-check [--sandbox …] [--model …] <prompt>`. Later turns:
+ * `[--ask-for-approval …] exec resume <thread> <prompt> --json` — the resume
+ * subcommand takes the prompt positionally after the id and accepts the JSON
+ * flag after it. `--skip-git-repo-check` because a chat's directory need not
+ * be a repository and codex refuses to start in one that is not, with a
+ * prompt this app has no stdin to answer.
+ *
+ * M723. `--ask-for-approval` is a GLOBAL option, not an `exec` one: codex-cli
+ * 0.174.0 answers `exec --ask-for-approval never` with "unexpected argument"
+ * and exits, so a codex chat with an approval policy set never started. Found
+ * by handcheck 14 (the app's argv against `codex exec --help`). It goes in
+ * front of the subcommand, where the TUI preset has always put it.
  */
+const CODEX_GLOBAL_OPTIONS: readonly (keyof AgentOptions)[] = ['approvalPolicy']
+
 export function codexArgs(input: CodexArgsInput): string[] {
-  if (input.resume) return ['exec', 'resume', input.sessionId, input.text, '--json']
-  const args = ['exec', '--json', '-C', input.cwd, '--skip-git-repo-check']
   const flags = AGENT_CAPABILITIES.codex.flags
   const options: AgentOptions = input.agentOptions ?? {}
+  const global: string[] = []
+  for (const key of CODEX_GLOBAL_OPTIONS) {
+    const value = options[key]
+    const flag = flags[key]
+    if (value !== undefined && flag !== undefined) global.push(flag, value)
+  }
+  if (input.resume) return [...global, 'exec', 'resume', input.sessionId, input.text, '--json']
+  const args = [...global, 'exec', '--json', '-C', input.cwd, '--skip-git-repo-check']
   for (const key of Object.keys(flags) as (keyof AgentOptions)[]) {
+    if (CODEX_GLOBAL_OPTIONS.includes(key)) continue
     const value = options[key]
     const flag = flags[key]
     if (value !== undefined && flag !== undefined) args.push(flag, value)
