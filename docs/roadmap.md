@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**9 of 62 planned items done.**
+**16 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -13,12 +13,12 @@ Ships as: A `dev` to `main` merge before the launch (the Pages site builds from 
 
 | | Item | Area | Status |
 |---|---|---|---|
-| GD1 | A setup page per agent CLI | The guide | Planned |
-| GD2 | Troubleshooting by exact message | The guide | Planned |
-| GD4 | Concepts in one picture | The guide | Planned |
-| GD8 | Privacy and security page | The guide | Planned |
 | AG1 | One support table as data | Agent CLIs | Done ([#145](https://github.com/alexnieves-cs/terminal-canvas/pull/145)) |
 | FB4 | Issue intake | Crash reports and feedback | Done ([#146](https://github.com/alexnieves-cs/terminal-canvas/pull/146)) |
+| GD1 | A setup page per agent CLI | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
+| GD2 | Troubleshooting by exact message | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
+| GD4 | Concepts in one picture | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
+| GD8 | Privacy and security page | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | IN4 | Uninstall and reset | Install and release | Done ([#140](https://github.com/alexnieves-cs/terminal-canvas/pull/140)) |
 | RL1 | A red night files itself | Reliability | Done ([#150](https://github.com/alexnieves-cs/terminal-canvas/pull/150)) |
 | ST3 | A changelog page and a feed | The website | Done ([#141](https://github.com/alexnieves-cs/terminal-canvas/pull/141)) |
@@ -42,10 +42,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR5 | A "what's new" card | The first run | Planned |
 | FR7 | Empty views audit | The first run | Planned |
 | FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Planned |
-| GD3 | Eight workflow recipes | The guide | Planned |
 | GD5 | Search, previous and next, copy buttons and heading anchors | The guide | Planned |
-| GD7 | Guide truth check | The guide | Planned |
-| GD9 | Coming from tmux, a plain terminal or another agent manager | The guide | Planned |
 | IN1 | Every release is installed before it is published | Install and release | Planned |
 | IN2 | Build provenance | Install and release | Planned |
 | IN3 | An update in two clicks | Install and release | Planned |
@@ -53,9 +50,12 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | RL4 | The crash notice offers the previous canvas | Reliability | Planned |
 | ST1 | Landing page pass | The website | Planned |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | The website | Planned |
-| WF8 | MCP setup for more clients | Fitting the workflow | Planned |
+| WF8 | MCP setup for more clients | Fitting the workflow | Held ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
 | FB9 | A public roadmap page | Crash reports and feedback | Done ([#165](https://github.com/alexnieves-cs/terminal-canvas/pull/165)) |
+| GD3 | Eight workflow recipes | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
+| GD7 | Guide truth check | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
+| GD9 | Coming from tmux, a plain terminal or another agent manager | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | RL2 | Upgrade test | Reliability | Done ([#153](https://github.com/alexnieves-cs/terminal-canvas/pull/153)) |
 
 ## Wave 2: Fit the workflow. More agents, the PR loop, search, starter workflows (4 to 29 Jan)
@@ -113,8 +113,8 @@ Ships as: 7.0.0.
 - **M840** One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend... ([log](build-log/m840-agent-support-table.md))
 - **M821** ST5: `verify:links` checks every internal link, picture and anchor in the README, the guide, the release notes and the site on every PR; `links.yml` checks outside links weekly and files one issue. ([log](build-log/m821-link-check.md))
 - **M820** ST3: the site's `/changelog/` page and an Atom feed, both built from docs/release-notes, with each release's date in `dates.json`. ([log](build-log/m820-changelog-page.md))
-- **M800** The user-ready run starts: eight lanes (guide, website, first run, agent CLIs, workflow, reliability, reports, install) registered for the edit hook, with their CSS fences, a ledger and the plan in `docs/user-ready/`. ([log](build-log/m800-user-ready-setup.md))
-- **M763** Refactor audit 2: an unshared workspace's presence room names its owner (`tc:workspace:<owner>:<local id>`), because every install's first workspace is `w1` and strangers with presence on met in one room. ([log](build-log/m763-presence-room-owner.md))
-- **M762** Refactor audit 1: the shipped advisories (`hono`, `@hono/node-server`, `cross-spawn` under the MCP SDK) fixed in the lockfile, and `@react-three/postprocessing` removed, since nothing imported it. ([log](build-log/m762-advisories-and-unused-dep.md))
+- **M817** The guide truth check: every shortcut, setting, palette row and quoted message the guide names must exist in the code (`verify:meta guide.truth.1`). ([log](build-log/m817-guide-truth.md))
+- **M816** MCP setup for more clients in the guide: copy-ready config for Codex, Cursor, VS Code and Gemini CLI beside Claude Code's line. ([log](build-log/m816-mcp-clients.md))
+- **M815** Coming from tmux, a plain terminal or another agent manager: what maps to what, linked from the comparison page. ([log](build-log/m815-coming-from.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
