@@ -55,10 +55,35 @@ function deliver(channel: string, args: unknown[]): void {
   }
 }
 
+/**
+ * M864. A call that fails because this tab lost the host is an EXPECTED
+ * failure: the person is told why by the dialog `onLost` raises, once. The
+ * renderer was written for Electron, where a window that loses main is gone
+ * and its calls never settle, so much of it reads `void bridge.x().then(...)`
+ * with no catch. Here those calls reject, and each became an uncaught error
+ * in the console of a tab that had already said what happened. Whether one
+ * was in flight at the moment of the takeover is timing, which is how the
+ * host smoke test went red once in dozens of runs (`update:check`, the
+ * launch read that asks the network).
+ *
+ * The rejection stays: a caller that awaits is still told. Only the report
+ * of an UNHANDLED one is dropped, and only for these exact errors, kept by
+ * identity so a host error that merely reads the same is still reported.
+ */
+const lossErrors = new WeakSet<Error>()
+function lossError(channel: string): Error {
+  const error = remoteError(channel, 'the host connection closed')
+  lossErrors.add(error)
+  return error
+}
+window.addEventListener('unhandledrejection', (event) => {
+  if (event.reason instanceof Error && lossErrors.has(event.reason)) event.preventDefault()
+})
+
 function goneWith(why: 'replaced' | 'closed'): void {
   if (lost !== null) return
   lost = why
-  for (const [, p] of pending) p.reject(remoteError(p.channel, 'the host connection closed'))
+  for (const [, p] of pending) p.reject(lossError(p.channel))
   pending.clear()
   lostHandler?.(why)
 }
@@ -104,7 +129,7 @@ interface IpcRendererLike {
 
 export const ipcRenderer: IpcRendererLike = {
   invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-    if (lost !== null) return Promise.reject(remoteError(channel, 'the host connection closed'))
+    if (lost !== null) return Promise.reject(lossError(channel))
     const id = nextId++
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject, channel })

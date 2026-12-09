@@ -38,7 +38,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
 | AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | todo |
-| AG7 | State accuracy bench | ∥ | AG1 | 2 | open #169 |
+| AG7 | State accuracy bench | ∥ | AG1 | 2 | done #169 |
 | WF1 | `tc` on the PATH in one click | ∥ | none | 2 | todo |
 | WF2 | The loop ends at a pull request | → | FR1 | 2 | todo |
 | WF3 | Search across every panel's output | ① CSS | none | 2 | todo |

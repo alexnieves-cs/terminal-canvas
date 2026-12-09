@@ -460,6 +460,39 @@ function fakeSocket() {
       /TC_HOST_TOKEN/.test(doc) && /## Deploy/.test(doc) && /## Security/.test(doc) && /## What the hosted version cannot do/.test(doc))
   }
 
+  // ── a tab that lost the host (M864) ──
+  // The tab's ipcRenderer, loaded under plain node with the three globals it
+  // reads at module scope. A call in flight when a newer tab takes over is
+  // rejected, so a caller that awaits is told; the report of an UNHANDLED
+  // one is dropped, because the renderer is full of `void x().then(...)`
+  // written for Electron and the dialog has already said why. Any other
+  // unhandled error is still reported. Before this, whether such a call was
+  // in flight at the takeover decided if host-smoke's smoke.errors.1 was red.
+  {
+    const socketListeners = {}
+    const windowListeners = {}
+    globalThis.location = { protocol: 'http:', host: 'verify.invalid' }
+    globalThis.WebSocket = class { addEventListener(type, fn) { socketListeners[type] = fn } send() {} }
+    globalThis.window = { addEventListener(type, fn) { windowListeners[type] = fn } }
+    const page = load('src/host-web/ipc-renderer.ts', 'ipc-renderer')
+    await check('host.lost.1 a call in flight when the tab is replaced rejects for a caller that awaits, and is not reported as an uncaught error; any other unhandled error still is', page, async (m) => {
+      const inFlight = m.ipcRenderer.invoke('update:check')
+      const seen = inFlight.then(() => null, (error) => error)
+      socketListeners.message?.({ data: JSON.stringify({ t: 'replaced' }) })
+      const loss = await seen
+      const after = await m.ipcRenderer.invoke('layout:load').then(() => null, (error) => error)
+      const reported = (reason) => { let prevented = false; windowListeners.unhandledrejection?.({ reason, preventDefault() { prevented = true } }); return !prevented }
+      const lookalike = new Error(String(loss?.message))
+      return {
+        pass: loss instanceof Error && /host connection closed/.test(loss.message) && after instanceof Error &&
+          typeof windowListeners.unhandledrejection === 'function' &&
+          reported(loss) === false && reported(after) === false && reported(lookalike) === true && reported(new Error('boom')) === true && reported('text') === true,
+        detail: { loss: loss?.message, handler: typeof windowListeners.unhandledrejection, lossReported: reported(loss), afterReported: reported(after), lookalikeReported: reported(lookalike) }
+      }
+    })
+    delete globalThis.location; delete globalThis.WebSocket; delete globalThis.window
+  }
+
   console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
   if (results.some((r) => !r.pass)) process.exitCode = 1
   // The ws server and timers above are closed; nothing should hold the loop, but a stray one must not hang the runner.
