@@ -101,11 +101,6 @@ export function sameReviewIdentity(a: ReviewIdentity | undefined, b: ReviewIdent
   return a !== undefined && b !== undefined && a.base === b.base && a.content === b.content
 }
 
-/** For a map key or a data attribute. */
-export function reviewIdentityKey(id: ReviewIdentity): string {
-  return `${id.base}:${id.content}`
-}
-
 /** A fresh object, so a later mutation of one copy cannot reach the other (the `carryWorkItem` rule). */
 export function carryReviewIdentity(id: ReviewIdentity): ReviewIdentity {
   return { base: id.base, content: id.content }

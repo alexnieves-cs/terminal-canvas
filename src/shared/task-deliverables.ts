@@ -102,12 +102,6 @@ export interface LivePanel {
   backend?: AgentBackend
 }
 
-/** A capture that still has an image panel on the canvas, keyed by capture id. */
-export interface LiveCapture {
-  id: string
-  panelId: string
-}
-
 export interface CollectInput {
   item: PersistedWorkItem
   /** The task's timeline rows (any order). */

@@ -184,7 +184,6 @@ export function chatHasRun(state: { snapshot: AgentSessionSnapshot | null; turns
 export { DENY_MESSAGE, KEEP_PLANNING_MESSAGE, denyMessageFor } from '@shared/transcript'
 /** M76. A question is open: the composer names the fix, which is above it. */
 /** M119. The row's label, not `claude`: acp is the first other row that asks. */
-export const REASON_CHAT_PENDING = 'claude is waiting for your answer; allow or deny above'
 // M358. A plan is approved or sent back, never "allowed or denied".
 export const reasonChatPending = (label: string, toolName?: string): string =>
   toolName === PLAN_TOOL ? `${label} has a plan waiting; approve it or keep planning above` : `${label} is waiting for your answer; allow or deny above`
@@ -193,7 +192,7 @@ export const REASON_CHAT_HANDSHAKE_INTERRUPT = 'the agent has not opened its ses
 /** M99: claude's own `noCli` row, under the name every M73 door imports. */
 export const REASON_CHAT_NO_CLAUDE = BACKENDS.claude.reasons.noCli
 export const REASON_CHAT_IDLE = 'nothing is in flight'
-export { REASON_NO_CODEX as REASON_CHAT_NO_CODEX, REASON_CODEX_NO_INTERRUPT } from '@shared/agent-session'
+export { REASON_CODEX_NO_INTERRUPT } from '@shared/agent-session'
 
 export interface ComposerArm {
   enabled: boolean
