@@ -14,14 +14,21 @@ a list of tasks while you sleep.
 
 ## Then
 
+- [Concepts in one picture](concepts.md): workspace, task, panel, worktree, Simple and Full.
 - [Keyboard](keyboard.md): every shortcut.
-- [Supported agents](agents.md): which CLIs work, and what each one gets.
+- [Supported agents](agents.md): which CLIs work, and what each one gets, with a setup page for
+  each: [Claude Code](agent-claude-code.md), [Codex](agent-codex.md),
+  [GitHub Copilot CLI](agent-copilot.md), [Gemini CLI](agent-gemini.md),
+  [OpenCode](agent-opencode.md), [Cursor Agent](agent-cursor.md), [Amp](agent-amp.md),
+  [Kimi Code](agent-kimi.md) and [your own command](agent-your-own.md).
+- [Troubleshooting](troubleshooting.md): every setup and crash message, with its cause and fix.
 - [Overnight](overnight.md): hand over a list of tasks and wake up to a queue.
 - [Kits, wires and Command](kits-and-wires.md): panels from a folder, live data between panels, and every agent on one page.
 - [Full mode](full-mode.md): the World, tournaments, flowcharts, the night film and fork.
 - [Use it from another agent](mcp.md): `tc mcp`, an MCP server for Claude Code or any MCP client.
 - [The World view](world.md): the same work as a 3D room, in Full mode.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
+- [Privacy and security](privacy.md): what is stored, what leaves your Mac, what an agent can reach.
 - [Comparison](compare.md): how it differs from similar tools.
 - [Getting started](../getting-started.md): a longer walk through workflows, previews, notes and
   sharing a canvas.

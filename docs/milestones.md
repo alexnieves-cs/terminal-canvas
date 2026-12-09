@@ -473,6 +473,10 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M760 | 6.4.0: the World's lenses and legibility pass, copy as sentences and four polish batches reach a release; Dependabot opens grouped weekly npm and Actions updates. [Log](build-log/m760-release-6-4-and-dependabot.md). | ✅ done |
 | M761 | Two long-lived branches: `dev` takes every pull request, `main` is what ships and moves only when dev is merged into it. Pushes to dev run the check, the nightly harness runs on dev, Dependabot targets dev, and a release merges main back into dev. [Log](build-log/m761-dev-branch.md). | ✅ done |
 | M800 | The user-ready run starts: eight lanes (guide, website, first run, agent CLIs, workflow, reliability, reports, install) registered for the edit hook, with their CSS fences, a ledger and the plan in `docs/user-ready/`. Milestones M810–M889 are theirs. [Log](build-log/m800-user-ready-setup.md). | ✅ done |
+| M810 | A setup page per agent CLI (Claude Code, Codex, Copilot, Gemini, OpenCode, Cursor Agent, Amp, Kimi and your own command): install, sign-in, a first check, what the app gives it and its known limits. [Log](build-log/m810-agent-setup-pages.md). | ✅ done |
+| M811 | Troubleshooting by exact message: every setup, Start work, environment, exit and crash sentence with its cause and fix. [Log](build-log/m811-troubleshooting.md). | ✅ done |
+| M812 | Concepts in one picture: workspace, task, panel, worktree, Simple and Full, with one diagram. [Log](build-log/m812-concepts.md). | ✅ done |
+| M813 | A privacy and security page: what is stored where, what leaves the Mac, why the build is unsigned, what an agent can reach. [Log](build-log/m813-privacy-security.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
