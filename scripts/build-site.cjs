@@ -27,8 +27,8 @@
 
    Two things fail the build rather than ship quietly: a relative link that
    resolves to nothing in out/site (GitHub Pages answers a missing file with a
-   404 and no error), and a guide page this script does not name (a page
-   written and never published). */
+   404 and no error), and a row in PAGES whose file is not in docs/guide. A
+   guide file with no row is published all the same (see below PAGES). */
 const { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } = require('fs')
 const { dirname, join, posix, resolve } = require('path')
 
@@ -54,6 +54,25 @@ const PAGES = [
   ['faq.md', 'faq', 'FAQ'],
   ['compare.md', 'compare', 'Comparison']
 ]
+
+/* M800. A guide page with no row above is still published. It is appended in
+   file-name order, its page named for its file and its label its first
+   heading. A row is for ORDER and a shorter label, not for being published:
+   when it was the only way in, every lane that wrote a guide page had to edit
+   this list, and two open pull requests that each added a row collided here. */
+{
+  const listed = new Set(PAGES.map((p) => p[0]))
+  const taken = new Set(PAGES.map((p) => p[1]))
+  for (const file of readdirSync(GUIDE).filter((f) => f.endsWith('.md') && !listed.has(f)).sort()) {
+    const page = file.replace(/\.md$/, '')
+    if (taken.has(page)) {
+      console.error(`docs/guide/${file} would be published as ${page}.html, which a listed page already is`)
+      process.exit(1)
+    }
+    const heading = /^#\s+(.+)$/m.exec(readFileSync(join(GUIDE, file), 'utf8'))
+    PAGES.push([file, page, heading ? heading[1].trim() : page])
+  }
+}
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** GitHub's heading anchor: lower case, punctuation dropped, spaces to hyphens. */

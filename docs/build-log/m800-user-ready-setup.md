@@ -17,4 +17,12 @@ sequential or one at a time. This is its setup PR.
 - **Check.** `verify:meta user-ready.1`: the eight lanes are registered with a range inside
   M810–M889, the fenced ones have their fences, and the ledger has a row for every item in the plan.
 
+**Added the same day, after the first lanes opened their pull requests.** `scripts/build-site.cjs`
+listed the guide's pages by hand and failed the build on a file it did not name, so every lane that
+wrote a guide page had to edit one shared list, and two open pull requests each adding a row met
+there. The script now appends any guide file its list does not name (file-name order, the label is
+the page's first heading). `PAGES` still decides order and short labels, and a row whose file is gone
+still fails the build and `verify:demo demo.docs.1`. Checked by building the site with a throwaway
+unlisted page: it was written to `/docs/`, linked from the side list, and its links resolved.
+
 Nothing owed.

@@ -335,9 +335,11 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
   }
 
   // M632 — demo.docs.1. The user guide is published. build-site.cjs renders
-  //        docs/guide/*.md into /docs/ and names every page it publishes; a
-  //        guide file it does not name fails the BUILD, but only on the Pages
-  //        job, so the same comparison is made here where every suite runs.
+  //        docs/guide/*.md into /docs/ and names every page it publishes. A
+  //        file with no row in its list is appended by the script itself
+  //        (M800), so what this comparison still catches is a ROW whose file
+  //        is gone: that fails the BUILD, but only on the Pages job, so the
+  //        same comparison is made here where every suite runs.
   //        The landing page links the guide, and a guide page carries no
   //        script, because the frame's CSP would refuse it without a word.
   {

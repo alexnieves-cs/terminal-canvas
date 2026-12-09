@@ -482,6 +482,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M816 | MCP setup for more clients in the guide: copy-ready config for Codex, Cursor, VS Code and Gemini CLI beside Claude Code's line. [Log](build-log/m816-mcp-clients.md). | ✅ done |
 | M817 | The guide truth check: every shortcut, setting, palette row and quoted message the guide names must exist in the code (`verify:meta guide.truth.1`). [Log](build-log/m817-guide-truth.md). | ✅ done |
 | M840 | One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend registry, and the first-run card takes its install and sign-in lines from the same rows. [Log](build-log/m840-agent-support-table.md). | ✅ done |
+| M870 | Issue intake: a new issue is labelled by the form it came from (bug, enhancement, feedback), a bug report without the app or macOS version gets one automatic reply asking for them and a `needs-info` label that lifts when the author answers, a Known issues issue is rebuilt from the `known-issue` label, and `SUPPORT.md` points to the guide, the FAQ and the forms. [Log](build-log/m870-issue-intake.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

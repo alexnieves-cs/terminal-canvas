@@ -1,0 +1,59 @@
+# Issue intake (M870): label a new issue by the form it came from, and ask
+# once for the app and macOS versions when a bug report lacks them.
+#
+# The logic is .github/scripts/issue-intake.cjs (with a --self-test). Issue
+# text is untrusted, so it reaches only that script, through the event file:
+# never a `${{ }}` expansion in a run line. The token is the workflow's own,
+# allowed to write issues and nothing else. Like every `issues` trigger, this
+# runs from the copy of the file on the DEFAULT branch.
+name: issue-intake
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Issue number to run the intake on'
+        required: true
+        type: string
+      dry_run:
+        description: 'Print the writes instead of making them'
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: issue-intake-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    # A comment on a pull request is an issue_comment too; skip those.
+    if: ${{ !github.event.issue.pull_request }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Self-test
+        run: node .github/scripts/issue-intake.cjs --self-test
+      - name: Intake
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -n "$ISSUE" ]; then
+            node .github/scripts/issue-intake.cjs --issue "$ISSUE" $DRY_RUN
+          else
+            node .github/scripts/issue-intake.cjs
+          fi

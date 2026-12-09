@@ -1,0 +1,53 @@
+# The Known issues list (M870): one issue, labelled known-issues-list,
+# rebuilt from every open issue labelled known-issue. Add or remove that label
+# on an issue and the list follows within a minute.
+#
+# The logic is .github/scripts/known-issues.cjs (with a --self-test). The
+# daily run is a backstop for an event that was missed. Only issue titles are
+# read, and the script flattens them before writing.
+name: known-issues
+
+on:
+  issues:
+    types: [labeled, unlabeled, closed, reopened, edited, deleted]
+  schedule:
+    - cron: '41 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Print the writes instead of making them'
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Every run rebuilds the whole list, so only the newest one matters.
+concurrency:
+  group: known-issues
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    # Skip events that cannot change the list: an issue that neither carries
+    # known-issue nor just lost it.
+    if: >-
+      ${{ github.event_name != 'issues'
+        || github.event.label.name == 'known-issue'
+        || contains(github.event.issue.labels.*.name, 'known-issue') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Self-test
+        run: node .github/scripts/known-issues.cjs --self-test
+      - name: Rebuild the list
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node .github/scripts/known-issues.cjs $DRY_RUN
