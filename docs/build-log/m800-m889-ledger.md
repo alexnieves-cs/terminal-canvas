@@ -59,7 +59,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB1 | Report a crash without a server | ① OUT | none | 1 | todo |
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | todo |
 | FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | todo |
-| FB4 | Issue intake | ∥ | none | 0 | todo |
+| FB4 | Issue intake | ∥ | none | 0 | open #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | todo |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
