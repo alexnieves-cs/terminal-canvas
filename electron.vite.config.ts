@@ -34,10 +34,21 @@ export default defineConfig({
     root: resolve(__dirname, 'src/renderer'),
     plugins: [react()],
     build: {
+      // M770. electron-vite leaves the renderer unminified, and the first chunk
+      // the window parses before anything paints was 6.9MB of it. Whitespace
+      // and syntax are minified; IDENTIFIERS are kept (esbuild option below),
+      // because checks read the built entry as text (orch-zoom.3 looks for
+      // three's class names in the first chunk; a mangled name would pass it
+      // vacuously) and a crash report that names a component is worth the bytes.
+      minify: 'esbuild',
+      // CSS stays as written: the styles are judged by eye, and no measurement
+      // here says its 0.9MB costs the first paint anything.
+      cssMinify: false,
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/renderer/index.html') }
       }
     },
+    esbuild: { minifyIdentifiers: false },
     resolve: {
       alias: {
         '@shared': resolve(__dirname, 'src/shared'),
