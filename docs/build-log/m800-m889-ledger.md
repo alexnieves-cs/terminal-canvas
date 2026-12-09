@@ -31,7 +31,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR5 | A "what's new" card | ∥ | none | 1 | todo |
 | FR6 | Help where you are | → | GD5 | 2 | todo |
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |
-| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | open #179 |
+| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | held #179: the walk is done and the whole run works by keyboard; five faults found (focus behind the card, Tab misses Start task, two Copy buttons, no current step, silent step change), see m831 log |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
@@ -47,7 +47,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF6 | Pick up what is already running | ① ONB | FR3 | 2 | todo |
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
 | WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
-| WF9 | Editor handoff check | ∥ | none | 2 | todo |
+| WF9 | Editor handoff check | ∥ | none | 2 | open #180 |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
 | RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; five setups fail today (old tmux, C locale, read-only data folder, full disk, no network), see m862 log |
