@@ -1778,5 +1778,16 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
     inset !== undefined && /top:\s*0/.test(inset.body) && /bottom:\s*auto/.test(inset.body), JSON.stringify(inset && inset.body))
 }
 
+{
+  // Q-007. A reduced-motion stand-down only wins if it comes AFTER the base
+  // rule it overrides at the same specificity; the orchestration block's copy
+  // sat above `.orch__connector--lit`'s base rule, which therefore won.
+  const base = src.lastIndexOf('.orch__connector--lit { stroke:')
+  const standDown = src.lastIndexOf('{ .orch__connector--lit { animation: none; } }')
+  const media = src.lastIndexOf('@media (prefers-reduced-motion: reduce)', standDown)
+  ok('motion.order.1', 'the lit orchestration connector\'s reduced-motion stand-down comes after its animated base rule (Q-007)',
+    base !== -1 && standDown > base && media !== -1 && media > base, JSON.stringify({ base, standDown, media }))
+}
+
 console.log(`\n${checks - failures}/${checks} checks passed`)
 process.exit(failures === 0 ? 0 : 1)

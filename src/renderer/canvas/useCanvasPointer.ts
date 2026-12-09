@@ -1,5 +1,4 @@
 import { useCallback, useEffect, type MouseEvent, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { isCorrectedEvent } from '@renderer/components/xterm-pointer'
 import { addLink, occupiedRect, terminalRimAt, type Panel } from '@renderer/panels/panels'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import { marqueeRect, marqueeSelection } from './marquee'
@@ -46,14 +45,12 @@ export interface CanvasPointerDeps {
   setSelectedIds: Dispatch<SetStateAction<ReadonlySet<string>>>
   setFocusedId: Dispatch<SetStateAction<string | null>>
   setMarquee: Dispatch<SetStateAction<MarqueeScreenRect | null>>
-  setCursor: Dispatch<SetStateAction<Point>>
 }
 
 export interface CanvasPointer {
   onCanvasMouseDownCapture: (event: MouseEvent<HTMLDivElement>) => void
   onMouseDown: (event: MouseEvent<HTMLDivElement>) => void
   onMouseDownCapture: (event: MouseEvent<HTMLDivElement>) => void
-  onMouseMove: (event: MouseEvent<HTMLDivElement>) => void
 }
 
 /**
@@ -81,7 +78,7 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
     hostRef, viewport, viewportRef, panelsRef, marqueeFromRef, marqueeEndRef,
     navGridIsOpenRef, hitOrder, palette, linkMode, merged, spaceHeld,
     beginPanDrag, commitHistory, selectAndRaise, selectOnly, onSelectPanel,
-    setPanels, setSelectedIds, setFocusedId, setMarquee, setCursor
+    setPanels, setSelectedIds, setFocusedId, setMarquee
   } = deps
 
   const toWorld = (event: MouseEvent<HTMLDivElement>): Point | null => {
@@ -445,22 +442,16 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
     palette.dismissPalette()
   }
 
-  const onMouseMove = (event: MouseEvent<HTMLDivElement>): void => {
-    // Ignore the corrected clones xterm-pointer dispatches during a selection
-    // drag. Those carry CSS-pixel client coordinates measured against the
-    // panel's slot — right for xterm, wrong for anything that converts a real
-    // screen point to world space. They bubble through .canvas like any other
-    // event, so without this the HUD's world cursor jumps for the whole drag,
-    // by (1 - 1/scale) times the offset into the panel.
-    if (isCorrectedEvent(event.nativeEvent)) return
-    const world = toWorld(event)
-    if (world) setCursor(world)
-  }
+  // Backlog #87: the pointer no longer writes a cursor state on every
+  // mousemove. The HUD that read it went in M173, and the write re-rendered
+  // the whole Canvas at pointer speed for nothing. The corrected-clone guard
+  // that lived here moved to Canvas's own onMouseMove, beside the one write
+  // that is left (the spawn cursor).
 
   // toWorld, beginMarquee and onLinkModeMouseDownCapture are deliberately
   // NOT returned: nothing outside called them even when they lived in
   // Canvas.tsx, and onLinkModeMouseDownCapture in particular must stay
   // internal — it is composed INTO onCanvasMouseDownCapture rather than
   // mounted as a listener of its own.
-  return { onCanvasMouseDownCapture, onMouseDown, onMouseDownCapture, onMouseMove }
+  return { onCanvasMouseDownCapture, onMouseDown, onMouseDownCapture }
 }

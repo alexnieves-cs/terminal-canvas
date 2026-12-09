@@ -304,6 +304,8 @@ interface AutoRun {
   /** M475. Set while the check runs; aborting it kills the command. */
   checking?: AbortController
   checkFailures: number
+  /** Q-009. Started in a sandboxed lane; carried onto every status this run emits. */
+  sandboxed?: true
 }
 
 const AUTO_PERMISSION_GRACE_MS = 60_000
@@ -731,14 +733,14 @@ export class AgentSessionManager {
    * `agents.budgetUsd` by name, unchanged — and every result after that is
    * counted HERE. The limit is the mode's unless the caller lowers it.
    */
-  startAuto(id: string, opts: { mode: AutoModeId; task?: string; limit?: number; check?: AutoCheck }): AutoStartResult {
+  startAuto(id: string, opts: { mode: AutoModeId; task?: string; limit?: number; check?: AutoCheck; sandboxed?: true }): AutoStartResult {
     const session = this.sessions.get(id)
     if (!session) return { kind: 'refused', reason: 'no such session' }
     if (session.auto !== undefined) return { kind: 'refused', reason: `an auto run is already running here (${session.auto.mode}) — stop it first` }
     if (opts.check !== undefined && this.deps.runCheck === undefined) return { kind: 'refused', reason: 'this app cannot run a check here, so a checked run cannot start' }
     const prompts = autoPlanOf(opts.mode, id, opts.task, opts.check)
     const limit = Math.max(1, Math.min(prompts.limit, opts.limit ?? prompts.limit))
-    session.auto = { sending: false, mode: opts.mode, turn: 0, limit, continuation: prompts.continuation, permissionTimer: null, checkFailures: 0, ...(opts.check === undefined ? {} : { check: opts.check }) }
+    session.auto = { sending: false, mode: opts.mode, turn: 0, limit, continuation: prompts.continuation, permissionTimer: null, checkFailures: 0, ...(opts.check === undefined ? {} : { check: opts.check }), ...(opts.sandboxed === true ? { sandboxed: true as const } : {}) }
     session.autoLast = undefined
     this.emitAuto(session, 'running')
     session.auto.sending = true
@@ -768,7 +770,8 @@ export class AgentSessionManager {
       ...(run.check === undefined ? {} : { check: run.check.command }),
       ...(state === 'running' && run.checking !== undefined ? { checking: true as const } : {}),
       ...(run.checkFailures > 0 ? { checkFailures: run.checkFailures } : {}),
-      ...(extra.verdict === undefined ? {} : { verdict: extra.verdict })
+      ...(extra.verdict === undefined ? {} : { verdict: extra.verdict }),
+      ...(run.sandboxed === true ? { sandboxed: true as const } : {})
     }
   }
 
