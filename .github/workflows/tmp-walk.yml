@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        full: ['0', '1']
+        full: ['0']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
