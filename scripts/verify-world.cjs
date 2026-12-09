@@ -66,7 +66,8 @@ buildSync({
       "  session: require('./src/shared/agent-session.ts'),",
       "  quality: require('./src/renderer/world/world-quality.ts'),",
       "  probe: require('./src/renderer/webgl-probe.ts'),",
-      "  statePalette: require('./src/shared/state-palette.ts')",
+      "  statePalette: require('./src/shared/state-palette.ts'),",
+      "  declutter: require('./src/renderer/world/world-declutter.ts')",
       "}"
     ].join('\n'),
     resolveDir: root, loader: 'js'
@@ -75,7 +76,7 @@ buildSync({
   bundle: true, platform: 'node', format: 'cjs', logLevel: 'error', external: ['react', 'electron'],
   alias: { '@shared': join(root, 'src/shared'), '@renderer': join(root, 'src/renderer') }
 })
-const { contract: C, sim: S, store: W, scene: Z, set: SET, palette: PAL, trans: T, toggle: G, presence: P, feed: F, perf: PF, bloom: BL, wiring: WW, ipc: IPCC, panelState: PS, activity: AC, ctx: CTX, sel: SEL, struct: ST, replay: RP, away: AW, facts: FX, session: AS, quality: Q, probe: PROBE, statePalette: SP } = require('../out/verify/world.cjs')
+const { contract: C, sim: S, store: W, scene: Z, set: SET, palette: PAL, trans: T, toggle: G, presence: P, feed: F, perf: PF, bloom: BL, wiring: WW, ipc: IPCC, panelState: PS, activity: AC, ctx: CTX, sel: SEL, struct: ST, replay: RP, away: AW, facts: FX, session: AS, quality: Q, probe: PROBE, statePalette: SP, declutter: DC } = require('../out/verify/world.cjs')
 
 const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 1000 + seq, type, payload, ...extra })
 
@@ -1022,7 +1023,8 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
   const rigAt = view.indexOf('if (atRest && g && c)'), handBackAt = view.indexOf('if (c && !c.enabled)')
   ok('world.rig.1 a Fit-room or zoom glide runs BEFORE the rig\'s hand-back at rest and disables the controls while it writes the camera — the hand-back snaps the camera to the rest pose whenever the controls are off, so a glide that ran after it would be undone on its first frame — and a move to or from the canvas ends the glide',
     rigAt > 0 && handBackAt > rigAt && /if \(!atRest\) gliding\.current = null/.test(view) && /c\.enabled = false\n\s*const at = mix/.test(view) && /gliding\.current = null\n\s*c\.enabled = true\n\s*c\.update\(\)/.test(view) &&
-      /fit: \(\) => begin\(isoPose\(arc\.current\), ORBIT_TARGET, FIT_MS\)/.test(view))
+      // M705: Fit frames the robots standing now (framedPose), aimed at their middle, through the same glide.
+      /begin\(framedPose\(points, arc\.current, [^)]*\), centre\), centre, FIT_MS\)/.test(view))
 }
 
 // ── the critic pass against the cortxos references (M417) ────────────────────
@@ -1087,9 +1089,12 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
   const props = code('src/renderer/world/WorldProps.tsx')
   const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).reduce((a, b) => a + b, 0) / 3
   const structSrc = code('src/renderer/world/WorldStructure.tsx')
-  ok('world.critic.label.1 the room\'s signs stay quiet room labels, as the reference\'s are (M423: the zone sign is now each task\'s terrace sign): a letter-spaced title in a dark grey and its progress in the zone grey, both lighter than the room\'s ink, with a pale outline so they read over the floor',
-    /ctx\.letterSpacing = '6px'/.test(structSrc) && /ctx\.fillStyle = STUDIO\.zoneInk/.test(structSrc) && /ctx\.fillStyle = '#3a404d'/.test(structSrc) && /strokeStyle = 'rgba\(244, 246, 249, 0\.9\)'/.test(structSrc) &&
-      lum(PAL.STUDIO.zoneInk) > lum(PAL.STUDIO.ink) + 80 && lum(PAL.STUDIO.zoneInk) < 180 && lum('#3a404d') > lum(PAL.STUDIO.ink))
+  // M705 changed this rule on purpose: grey letters with a pale halo read at about 2:1 on the night
+  // room's dark terraces (the M448 room the M417 rule predates). The sign is still small and letter-spaced.
+  ok('world.critic.label.1 the room\'s signs are small letter-spaced labels that read on the night floor (M705): ink on a near-white plate sized to the words, the progress line in a mid grey, and a sprite that grows only to hold a readable height (SIGN_MIN_PX), never past SIGN_MAX_GROW',
+    /ctx\.letterSpacing = '6px'/.test(structSrc) && /ctx\.fillStyle = 'rgba\(244, 246, 249, 0\.94\)'/.test(structSrc) && /ctx\.roundRect\(\(W - plateW\) \/ 2/.test(structSrc) && /ctx\.fillStyle = STUDIO\.ink/.test(structSrc) &&
+      !/strokeText/.test(structSrc) && /const SIGN_MIN_PX = \d+/.test(structSrc) && /const SIGN_MAX_GROW = [\d.]+/.test(structSrc) && (structSrc.match(/<Sign texture=/g) ?? []).length === 2 && !/<sprite position=/.test(structSrc) &&
+      lum(PAL.STUDIO.ink) < 60)
 
   // The shell takes the palette's colour as it is: a saturation push turns the white and graphite robots into colours.
   ok('world.critic.shell.1 the shell is the one neutral, taken as is — no HSL push — and the chest light is the identity tint; the robot, its desk screen and its legend dot all read the store\'s first-seen order',
@@ -1393,7 +1398,7 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
     H(rec('waiting_approval', editing), { approval: { toolName: 'Bash' } }).text === 'Asks to run Bash' && H(rec('waiting_approval', [])).text === 'Waiting on you' &&
       H(rec('error', [at(1, 'error', { message: 'rate limited' })])).text === 'Stopped: rate limited' &&
       H(rec('working', failed)).text === 'Failed: 1 failed' && H(rec('working', failed), { now: 1002 + ST.FAILED_MS + 1 }).tone !== 'stop' &&
-      H(rec('working', editing), { partners: { file: 'b.ts', others: ['z'] }, partnerName: () => 'Zed' }).text === 'b.ts — also being written by Zed' &&
+      H(rec('working', editing), { partners: { file: 'b.ts', others: ['z'] }, partnerName: () => 'Zed' }).text === 'b.ts, also being written by Zed' &&
       H(rec('working', editing)).text === 'Editing b.ts' && H(rec('working', [], 0), { activity: 'quiet', now: 5 * 60_000 }).text === 'Quiet for 5 min' &&
       H(rec('thinking', [])).text === 'my words' && H(rec('thinking', [])).tone === 'said')
   const retried = [...failed, at(3, 'tool_call', { tool: 'Bash', summary: 'npm test', status: 'started', callId: 'y' }), at(4, 'tool_result', { tool: 'Bash', summary: 'npm test', status: 'done', callId: 'y' })]
@@ -1988,6 +1993,81 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
   ok('rd-world.identity.1 no chest-light hue is within Delta-E 20 of a state colour',
     PAL.ROBOT_TINTS.length >= 2 && near.length === 0 && deltaE(PAL.SHELL, SP.STATE_PALETTE.dark['--state-idle']) >= 20,
     near.map((row) => `${row.hex}:${row.min.toFixed(1)}`).join(', ') || 'clear')
+}
+
+// ── M705: the World, easier to read ─────────────────────────────────────────
+{
+  const src = (rel) => readFileSync(join(root, rel), 'utf8')
+  const box = (id, x, y, rank = 3, depth = 10, w = 120, h = 20) => ({ id, x, y, w, h, rank, depth })
+  // Two pills on the same spot: the nearer stands, the farther folds. Apart, both stand.
+  const same = DC.declutter([box('far', 400, 300, 3, 20), box('near', 410, 302, 3, 5)])
+  const apart = DC.declutter([box('a', 100, 300), box('b', 400, 300)])
+  // A waiting agent outranks a nearer idle one; the pick stands over anything, even another waiting.
+  const ranked = DC.declutter([box('idle', 400, 300, 3, 1), box('wait', 400, 300, 1, 30)])
+  const picked = DC.declutter([box('wait', 400, 300, 1, 1), box('pick', 400, 300, 0, 50)])
+  // Hysteresis: a folded pill 4px clear stays folded; an open pill 4px clear stays open.
+  const near = [box('a', 100, 300, 3, 1), box('b', 224, 300, 3, 2)]
+  const stays = DC.declutter(near, new Set(['b']))
+  const open = DC.declutter(near, new Set())
+  // The picked card takes room beside its pill.
+  const card = DC.declutter([{ ...box('pick', 100, 300, 0, 1), extra: { dx: 60, dy: -4, w: 200, h: 120 } }, box('under', 200, 380)])
+  ok('world.declutter.1 a pill that would land on one already standing folds to its dot: the nearer stands inside a rank, a waiting agent outranks the rest, the pick stands over anything, a folded pill must clear by HYSTERESIS_PX to open, and the picked card takes room too',
+    same.has('far') && !same.has('near') && apart.size === 0 && ranked.has('idle') && !ranked.has('wait') && picked.has('wait') && !picked.has('pick') &&
+      stays.has('b') && open.size === 0 && card.has('under') && DC.declutter([box('x', NaN, 0), box('y', 0, 0)]).size === 0 &&
+      DC.tagRank({ picked: false, focused: true, waiting: true, stopped: false }) === 0 && DC.tagRank({ picked: false, focused: false, waiting: false, stopped: true }) === 2,
+    `same=${[...same]} ranked=${[...ranked]} picked=${[...picked]} stays=${[...stays]} card=${[...card]}`)
+  const cardSrc = src('src/renderer/world/WorldCard.tsx'), viewSrc = src('src/renderer/world/WorldView.tsx'), declSrc = src('src/renderer/world/world-declutter.ts')
+  ok('world.declutter.2 the pass is wired once and runs a few times a second: TagDeclutter is mounted inside the Canvas, throttled by DECLUTTER_MS, measures a pill only while it is open, writes data-crowded and nothing else, and CSS folds a crowded pill to its dot; world-declutter.ts imports nothing',
+    (viewSrc.match(/<TagDeclutter \/>/g) ?? []).length === 1 && viewSrc.indexOf('<TagDeclutter />') > viewSrc.indexOf('<Canvas') && viewSrc.indexOf('<TagDeclutter />') < viewSrc.indexOf('</Canvas>') &&
+      /now - last\.current < DECLUTTER_MS/.test(cardSrc) && /if \(!folded\.current\.has\(id\)\)/.test(cardSrc) && /tag\.dataset\.crowded = ''/.test(cardSrc) &&
+      /\.world-tag\[data-crowded\] \.world-pill > :not\(\.world-dot\) \{ display: none; \}/.test(src('src/renderer/styles.css')) && !/^import /m.test(declSrc))
+  // Framing: a point off the view line asks for its offset over the half-angle; one nearer the eye by 1 asks for 1 more.
+  const dir = { x: 0, y: 0, z: 1 }
+  const t0 = { x: 0, y: 0, z: 0 }
+  const tan = Math.tan((34 * Math.PI) / 360)
+  const d1 = SET.frameDistance([{ x: 0, y: 2, z: 0 }], t0, dir, 34, 1, 1)
+  const d2 = SET.frameDistance([{ x: 3, y: 0, z: 0 }], t0, dir, 34, 2, 1)
+  const d3 = SET.frameDistance([{ x: 0, y: 2, z: 1 }], t0, dir, 34, 1, 1)
+  const far = SET.isoPose(20)
+  const framed = SET.framedPose([{ x: 1, y: 0, z: 1 }, { x: -1, y: 2, z: -1 }], 20, 1.6)
+  const lone = SET.framedPose([{ x: 0, y: 0, z: 0 }], 20, 1.6)
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)
+  ok('world.frame.1 the opening and Fit are framed on the robots: frameDistance is the perspective closed form (offset over tan of the half fov, less the depth already along the line, wider by the aspect), and framedPose stands at VIEW\'s angle, never farther than the slab framing it replaced nor nearer than FRAME_MIN_DISTANCE',
+    Math.abs(d1 - 2 / tan) < 1e-9 && Math.abs(d2 - 3 / (tan * 2)) < 1e-9 && Math.abs(d3 - (2 / tan + 1)) < 1e-9 &&
+      dist(framed, SET.ORBIT_TARGET) < dist(far, SET.ORBIT_TARGET) && Math.abs(dist(lone, SET.ORBIT_TARGET) - SET.FRAME_MIN_DISTANCE) < 1e-9 &&
+      JSON.stringify(SET.framedPose([], 20, 1.6)) === JSON.stringify(far) && /framedPose\(robotPoints\(placed\.values\(\), shift\)/.test(viewSrc),
+    `d1=${d1.toFixed(3)} d2=${d2.toFixed(3)} d3=${d3.toFixed(3)}`)
+  ok('world.frame.2 the opening move re-frames on the room as it is while the move runs (rest is re-taken from the live stations before each dolly frame), so a room that re-flows after mount does not land with a robot outside the frame',
+    /rest\.current = framedPose\(points, arc\.current,[^\n]*\n\s*const at = dollyAt\(rest\.current/.test(viewSrc))
+  // Beside the sheet: both ends slide the same way, along the view's left, by half the sheet in world units.
+  const pos = { x: 0, y: 5, z: 10 }, tgt = { x: 0, y: 0, z: 0 }
+  const moved = SET.besideSheet(pos, tgt, 34, 800)
+  const right = SET.besideSheet(pos, tgt, 34, 800, -SET.SHELL_CARD_PX)
+  const per = 800 / (2 * Math.hypot(0, 5, 10) * tan)
+  ok('world.focus.side.1 while the close-up sheet is open a glide lands its look point in the part of the view the sheet leaves: both ends move along the view\'s left by half the sheet (FOCUS_SHEET_PX) in world units at that distance, a shell card on the right moves them the other way, and the angle is unchanged',
+    Math.abs(moved.target.x - -(SET.FOCUS_SHEET_PX / 2) / per) < 1e-9 && moved.target.z === 0 && Math.abs(moved.position.x - moved.target.x) < 1e-9 && moved.position.y === 5 &&
+      right.target.x > 0 && /focusedAgent\(\) === null \? \{ position: to, target: toTarget \}|focus === null \? \{ position: to, target: toTarget \} : besideSheet\(/.test(viewSrc),
+    `x=${moved.target.x.toFixed(3)}`)
+  const stray = ['WorldView.tsx', 'WorldStructure.tsx', 'WorldChrome.tsx', 'WorldMinimap.tsx', 'world-flight.ts'].filter((f) => /goalOf\(/.test(src(`src/renderer/world/${f}`)))
+  ok('world.stands.1 everything that looks for a robot asks where it STANDS (standsAt: its home, else its seat), as WorldRobot places it since M448: the camera\'s focus, the minimap\'s plan, ⌘J\'s flight and the file tiles no longer aim at an empty table seat for a waiting robot',
+    stray.length === 0 && Z.standsAt({ home: { x: 1, z: 2, facing: 0 }, seat: { x: 9, z: 9, facing: 0 } }).x === 1 && Z.standsAt({ seat: { x: 9, z: 8, facing: 0 } }).z === 8 &&
+      (viewSrc.match(/standsAt\(station\)/g) ?? []).length >= 3 && /const slot = here\.home \?\? here\.seat/.test(src('src/renderer/world/WorldRobot.tsx')),
+    stray.join(', ') || 'none')
+  const chrome = src('src/renderer/world/WorldChrome.tsx'), keys = src('src/shared/shortcuts.ts')
+  ok('world.keys.1 ] and [ step the pick through the room in its own order, wrapping, from either end when nothing is picked; a field keeps its brackets; the change is said in a polite live region (name, state, where in the list)',
+    SEL.stepPick(['a', 'b', 'c'], null, 1) === 'a' && SEL.stepPick(['a', 'b', 'c'], null, -1) === 'c' && SEL.stepPick(['a', 'b', 'c'], 'c', 1) === 'a' && SEL.stepPick(['a', 'b', 'c'], 'a', -1) === 'c' &&
+      SEL.stepPick(['a', 'b'], 'gone', 1) === 'a' && SEL.stepPick([], 'a', 1) === null &&
+      SEL.pickAnnouncement('Codex', 'Needs you', 1, 4) === 'Codex, needs you. 2 of 4.' && SEL.pickAnnouncement('Solo', 'Idle', 0, 1) === 'Solo, idle.' &&
+      /\{ id: 'world-next', chord: '\]'/.test(keys) && /\{ id: 'world-prev', chord: '\['/.test(keys) &&
+      /chord\?\.id === 'world-next' \|\| chord\?\.id === 'world-prev'/.test(chrome) && /if \(inField \|\| event\.repeat\) return/.test(chrome) && /stepPick\(inRoom\.current, selectedAgent\(\)/.test(chrome) &&
+      /role="status" aria-live="polite" data-world-pick-said/.test(chrome))
+  const panel = src('src/renderer/world/WorldCameraPanel.tsx'), css = src('src/renderer/styles.css')
+  ok('world.camera.fold.1 the camera panel opens folded to one row that keeps the tier word, says whether it is open (aria-expanded), and stands aside while the close-up is open; its Fit asks the rig to frame the room rather than pushing a plan-view pose',
+    /useState\(false\)/.test(panel) && /aria-expanded=\{open\}/.test(panel) && /hidden=\{!open\}/.test(panel) && /camera\.current\?\.fit\(\)/.test(panel) && !/apply\(fitRoom\(/.test(panel) &&
+      /\.world-view\[data-world-focus\] \.world-camera \{ display: none; \}/.test(css))
+  ok('world.chip.1 an ask or a card\'s lead is ink on the solid pill colour, its tone a bar on the edge: amber text on the frosted chip read at about 1.4:1 in the dark room',
+    /\.world-tag \.world-chip\[data-ask\] \{\s*--world-chip-tone: transparent;\s*background: var\(--world-holo-solid\);\s*color: var\(--world-holo-ink\);/.test(css) &&
+      /box-shadow: inset 3px 0 0 var\(--world-chip-tone\)/.test(css) && /\.world-tag \.world-chip\[data-ask\] \{ --world-chip-tone: var\(--state-needs\);/.test(css))
 }
 
 const failures = results.filter((r) => !r.pass)

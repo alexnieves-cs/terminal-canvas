@@ -13696,6 +13696,38 @@ tr[data-session-row]:focus-within .sessions-world,
    fixed icon slot, then the name, on one baseline (unslop.dock.1). */
 .shell[data-dock="expanded"] .dock__button { display: flex; align-items: center; gap: var(--sp-3); }
 .shell[data-dock="expanded"] .dock__button > svg { flex: 0 0 auto; }
+/* M648. A TERMINAL'S STRIP, SHOWN, KEEPS ITS NAME AND ITS STATE WHOLE. M641
+   fixed the strip at rest; once it was hovered or selected, all six facts
+   came back onto a default-size terminal (476px) and each got a sliver:
+   `Claude — l…`, `…/steward/…`, `feature/…`, `ledger-ex…`, and the state
+   pill squeezed to its 4ch floor, which read as `( w`. Two causes. The word
+   kept M410's shrink of 100, made for a state that is a SENTENCE, so it
+   gave way first; and the three contextual facts (path, branch, the agent
+   line) had nowhere to go but narrower. Now:
+     * the word does not shrink at all, shown or at rest (M641 already did
+       this at rest). M410's 22ch cap still bounds a state that is a
+       sentence; a short one (`idle`, `working`) reads whole, and the name
+       is what ellipsises. A first cut let the word shrink like the name,
+       and the overview scene's narrower terminal still read `( i…`;
+     * the path, the branch and the agent line give way first (100), and
+       below the width each needs to read whole they are not laid out at
+       all. Half a path is not a fact, and every one of them is still a
+       hover away: the name's tooltip carries the command and the full
+       working directory (M407), the inspector the rest.
+   The order they leave in is the order they repeat the name. The agent line
+   (`ledger-export · claude`) is the name's folder and engine again, so it
+   goes first; the path's leaf is usually the name's folder, so it goes next;
+   the branch says something nothing else on the strip says, so it stays
+   longest. The widths are the strip's own (a container query on the strip,
+   which is absolutely positioned with left and right set, so its size never
+   depends on its content and the containment changes nothing it lays out).
+   Nothing here refits xterm: the strip is outside the body (the frame rule). */
+.pf--kind-terminal:has(.panel__slot) .pf__chrome { container: tc-rim / inline-size; }
+.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word { flex-shrink: 0; }
+.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { flex-shrink: 100; }
+@container tc-rim (max-width: 759px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__summary { display: none; } }
+@container tc-rim (max-width: 619px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__path { display: none; } }
+@container tc-rim (max-width: 459px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__branch { display: none; } }
 /* ── /st:W ── */
 
 
@@ -14021,3 +14053,45 @@ tr[data-session-row]:focus-within .sessions-world,
   .wire__line, .wire-port__dot { transition: none; }
 }
 /* ── /st:wires ── */
+
+/* ── M705: the World, easier to read ── */
+/* A pill that would land on one already standing folds to its dot (world-declutter.ts).
+   The dot keeps the state colour; the tag's aria-label keeps the name. */
+.world-tag[data-crowded] .world-pill {
+  gap: 0;
+  padding: var(--sp-2);
+}
+.world-tag[data-crowded] .world-pill > :not(.world-dot) { display: none; }
+.world-tag[data-crowded] .world-chip { display: none; }
+/* An ask, or a card's lead, on the solid pill colour with ink text. Amber text on the
+   frosted chip measured about 1.4:1 in the dark room; the tone moves to a bar on its edge. */
+.world-chip,
+.world-tag .world-chip[data-ask] {
+  --world-chip-tone: transparent;
+  background: var(--world-holo-solid);
+  color: var(--world-holo-ink);
+  box-shadow: inset 3px 0 0 var(--world-chip-tone), var(--world-holo-shade);
+  padding-left: calc(var(--sp-4) + var(--sp-2));
+}
+.world-chip[data-lead="wait"], .world-chip[data-lead="warn"], .world-tag .world-chip[data-ask] { --world-chip-tone: var(--state-needs); color: var(--world-holo-ink); }
+.world-chip[data-lead="stop"] { --world-chip-tone: var(--state-failed); color: var(--world-holo-ink); }
+.world-chip[data-lead="quiet"] { color: var(--world-holo-ink-2); }
+/* The camera panel folds to one row (WorldCameraPanel): open, it covered the left of the room. */
+.world-camera { padding: var(--sp-2); gap: 0; width: auto; min-width: 160px; }
+.world-camera[data-open] { width: 248px; }
+.world-camera__toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5);
+  min-height: 28px; margin: 0; padding: 0 var(--sp-3);
+  border: 0; border-radius: var(--r-sm);
+  background: transparent; color: inherit;
+  font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer;
+}
+.world-camera__toggle:hover { background: var(--s-3); }
+.world-camera__toggle:focus-visible { outline: 2px solid var(--iris); outline-offset: 1px; }
+.world-camera__rows { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-1); }
+.world-camera__rows[hidden] { display: none; }
+/* The close-up is about one robot: nothing else stands over the room's left while it is open. */
+.world-view[data-world-focus] .world-camera { display: none; }
+/* Clear of the 2D | World lens, which sits over the room's top-left corner. */
+.world-focus:not([data-world-shell-card]) { top: 48px; }
+/* ── /M705 ── */

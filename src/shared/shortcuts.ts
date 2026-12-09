@@ -60,6 +60,9 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   // R-061. Bare F, so it does not collide with Search (⌘F). The overview
   // panel is the handler; a bare key is not a canvas nav chord.
   { id: 'follow', chord: 'F', scope: 'canvas', group: 'navigate', label: 'Follow picked' },
+  // M705. Bare brackets, like F: the World's next and previous robot. ⌘[ and ⌘] stay the trail.
+  { id: 'world-next', chord: ']', scope: 'canvas', group: 'navigate', label: 'Next agent in the World' },
+  { id: 'world-prev', chord: '[', scope: 'canvas', group: 'navigate', label: 'Previous agent in the World' },
   { id: 'navigator', chord: '⌘\\', scope: 'canvas', group: 'navigate', label: 'Navigator' },
   { id: 'context', chord: '⇧⌘\\', scope: 'canvas', group: 'navigate', label: 'Inspector' },
   // The UX pass. Chords that already fired but were listed nowhere, so
@@ -128,6 +131,8 @@ export const SHORTCUT_HANDLERS: Readonly<Record<string, string>> = {
   'world': 'toggleWorld',
   'search': 'openSearch',
   'follow': 'followPicked',
+  'world-next': 'pickNextRobot',
+  'world-prev': 'pickPreviousRobot',
   'navigator': 'toggleNavigator',
   'context': 'toggleContext',
   'files-pane': 'toggleTree',

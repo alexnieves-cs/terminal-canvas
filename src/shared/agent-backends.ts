@@ -141,11 +141,11 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     // Plan mode: read-only, no edits, no shell writes — the one flag that makes a chat with no folder safe.
     sandboxArgs: ['--permission-mode', 'plan'],
     reasons: {
-      noCli: 'claude was not found on the login PATH — install it, or check the environment report',
-      noInterrupt: 'nothing is answering — there is no turn to interrupt',
-      noImages: 'claude takes images — this message could not be decoded',
+      noCli: 'claude was not found on the login PATH; install it, or check the environment report',
+      noInterrupt: 'nothing is answering, so there is no turn to interrupt',
+      noImages: 'claude takes images, but this message could not be decoded',
       noTerminal: 'a claude chat continues in a terminal as claude --resume',
-      noPermissions: 'claude asks before a tool runs — a grant answers that question for the session',
+      noPermissions: 'claude asks before a tool runs, and a grant answers that question for the session',
       noPrompt: 'claude takes an appended prompt',
       noSandbox: 'claude has plan mode'
     }
@@ -171,12 +171,12 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     forksTurns: false,
     sandboxArgs: ['--sandbox', 'read-only'],
     reasons: {
-      noCli: 'codex was not found on the login PATH — install it, or check the environment report',
-      noInterrupt: 'codex has no interrupt — close the panel to stop it',
-      noImages: 'codex takes no images here — reference a file by its path instead',
-      noTerminal: 'a codex chat continues only here — the terminal door is claude --resume',
-      noPermissions: 'codex asks no permission here — its sandbox policy decides',
-      noPrompt: 'codex takes no appended prompt — a supervisor, a routine or a dispatched lane would silently not be one',
+      noCli: 'codex was not found on the login PATH; install it, or check the environment report',
+      noInterrupt: 'codex has no interrupt; close the panel to stop it',
+      noImages: 'codex takes no images here; reference a file by its path instead',
+      noTerminal: 'a codex chat continues only here, and the terminal door is claude --resume',
+      noPermissions: 'codex asks no permission here; its sandbox policy decides',
+      noPrompt: 'codex takes no appended prompt, so a supervisor, a routine or a dispatched lane would silently not be one',
       noSandbox: 'codex has a read-only sandbox'
     }
   },
@@ -200,7 +200,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     images: true,
     reportsCost: false,
     asksPermission: false,
-    pastesImagePath: 'unmeasured — a pasted path is plain text to it until someone checks',
+    pastesImagePath: 'unmeasured: a pasted path is plain text to it until someone checks',
     terminalDoor: false,
     oneProcessPerTurn: true,
     closeStdin: true,
@@ -212,12 +212,12 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     // Denial rules outrank --allow-all-tools (`copilot help permissions`).
     sandboxArgs: ['--deny-tool', 'shell', '--deny-tool', 'write'],
     reasons: {
-      noCli: 'copilot was not found on the login PATH — install it, or check the environment report',
-      noInterrupt: 'copilot has no interrupt — close the panel to stop it',
-      noImages: 'copilot takes images as files here — this one could not be written for it',
-      noTerminal: 'a copilot chat continues only here — the terminal door is claude --resume',
-      noPermissions: 'copilot asks no permission here — every tool runs on its own policy (--allow-all-tools is required headless)',
-      noPrompt: 'copilot takes no appended prompt — a supervisor, a routine or a dispatched lane would silently not be one',
+      noCli: 'copilot was not found on the login PATH; install it, or check the environment report',
+      noInterrupt: 'copilot has no interrupt; close the panel to stop it',
+      noImages: 'copilot takes images as files here; this one could not be written for it',
+      noTerminal: 'a copilot chat continues only here, and the terminal door is claude --resume',
+      noPermissions: 'copilot asks no permission here; every tool runs on its own policy (--allow-all-tools is required headless)',
+      noPrompt: 'copilot takes no appended prompt, so a supervisor, a routine or a dispatched lane would silently not be one',
       noSandbox: 'copilot can deny its shell and write tools'
     }
   },
@@ -238,7 +238,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     images: true,
     reportsCost: false,
     asksPermission: true,
-    pastesImagePath: 'unmeasured — the ACP door has no image-path measurement yet',
+    pastesImagePath: 'unmeasured: the ACP door has no image-path measurement yet',
     terminalDoor: false,
     oneProcessPerTurn: false,
     closeStdin: false,
@@ -248,13 +248,13 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     batchesReads: false,
     forksTurns: false,
     reasons: {
-      noCli: 'copilot was not found on the login PATH — install it, or check the environment report',
-      noInterrupt: 'nothing is answering — there is no turn to cancel',
-      noImages: 'copilot (acp) takes images — this message could not be decoded',
-      noTerminal: 'a copilot (acp) chat continues only here — the terminal door is claude --resume',
-      noPermissions: 'copilot (acp) asks before a command runs — a grant answers allow_always for the session',
-      noPrompt: 'copilot (acp) takes no appended prompt — a supervisor, a routine or a dispatched lane would silently not be one',
-      noSandbox: 'copilot (acp) has no read-only mode to run a chat with no folder in — use the copilot row instead'
+      noCli: 'copilot was not found on the login PATH; install it, or check the environment report',
+      noInterrupt: 'nothing is answering, so there is no turn to cancel',
+      noImages: 'copilot (acp) takes images, but this message could not be decoded',
+      noTerminal: 'a copilot (acp) chat continues only here, and the terminal door is claude --resume',
+      noPermissions: 'copilot (acp) asks before a command runs, and a grant answers allow_always for the session',
+      noPrompt: 'copilot (acp) takes no appended prompt, so a supervisor, a routine or a dispatched lane would silently not be one',
+      noSandbox: 'copilot (acp) has no read-only mode to run a chat with no folder in; use the copilot row instead'
     }
   },
   // M722. `codex app-server`: codex's own JSON-RPC door, a RESIDENT process
@@ -288,11 +288,11 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     // (`sandbox: 'read-only'`), not argv. Present means chat mode is offered.
     sandboxArgs: [],
     reasons: {
-      noCli: 'codex was not found on the login PATH — install it, or check the environment report',
-      noInterrupt: 'nothing is answering — there is no turn to interrupt',
-      noImages: 'codex (app server) takes no images here yet — reference a file by its path instead',
-      noTerminal: 'a codex (app server) chat continues only here — the terminal door is claude --resume',
-      noPermissions: 'codex (app server) asks before a command or an edit runs — a grant answers acceptForSession',
+      noCli: 'codex was not found on the login PATH; install it, or check the environment report',
+      noInterrupt: 'nothing is answering, so there is no turn to interrupt',
+      noImages: 'codex (app server) takes no images here yet; reference a file by its path instead',
+      noTerminal: 'a codex (app server) chat continues only here; the terminal door is claude --resume',
+      noPermissions: 'codex (app server) asks before a command or an edit runs; a grant answers acceptForSession',
       noPrompt: 'codex (app server) takes an appended prompt as developer instructions',
       noSandbox: 'codex (app server) has a read-only sandbox'
     }

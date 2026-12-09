@@ -20,6 +20,7 @@ a list of tasks while you sleep.
 - [Kits, wires and Command](kits-and-wires.md): panels from a folder, live data between panels, and every agent on one page.
 - [Full mode](full-mode.md): the World, tournaments, flowcharts, the night film and fork.
 - [Use it from another agent](mcp.md): `tc mcp`, an MCP server for Claude Code or any MCP client.
+- [The World view](world.md): the same work as a 3D room, in Full mode.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
 - [Comparison](compare.md): how it differs from similar tools.
 - [Getting started](../getting-started.md): a longer walk through workflows, previews, notes and
