@@ -207,8 +207,11 @@ layout on every save, so a second author's edit would be undone a moment later.
 - **`onAuthenticate`**: `GET /auth/v1/user` with the connecting person's token, then
   `rpc/workspace_role` as that person. A non-member is denied, and a viewer's
   connection is marked read-only: its doc writes are dropped, and its cursor still
-  flows. An unshared `tc:workspace:<local id>` room admits any signed-in person with
-  role null, so it serves presence only.
+  flows. An unshared room is named for its owner too, `tc:workspace:<owner id>:<local id>`
+  (M763: local ids repeat, every install's first workspace is `w1`). It admits its owner,
+  and anyone `rpc/shares_org_with` says shares an organization with them (the Team
+  view's observer), with role null, so it serves presence only. The pre-M763 unowned
+  name is refused.
 - **`beforeSync`**: every sync-step-2 or update from a writable connection is applied
   to a throwaway copy of the doc and read back as ops (`canvas-doc.ts`
   `inspectUpdate`). Each op goes through the same table. One refusal closes the
