@@ -15,6 +15,8 @@ a list of tasks while you sleep.
 ## Then
 
 - [Concepts in one picture](concepts.md): workspace, task, panel, worktree, Simple and Full.
+- [Recipes](recipes.md): eight common jobs, from a bug to a pull request.
+- [Coming from tmux or another tool](coming-from.md): what maps to what.
 - [Keyboard](keyboard.md): every shortcut.
 - [Supported agents](agents.md): which CLIs work, and what each one gets, with a setup page for
   each: [Claude Code](agent-claude-code.md), [Codex](agent-codex.md),

@@ -477,6 +477,10 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M811 | Troubleshooting by exact message: every setup, Start work, environment, exit and crash sentence with its cause and fix. [Log](build-log/m811-troubleshooting.md). | ✅ done |
 | M812 | Concepts in one picture: workspace, task, panel, worktree, Simple and Full, with one diagram. [Log](build-log/m812-concepts.md). | ✅ done |
 | M813 | A privacy and security page: what is stored where, what leaves the Mac, why the build is unsigned, what an agent can reach. [Log](build-log/m813-privacy-security.md). | ✅ done |
+| M814 | Eight workflow recipes in the guide: a bug to a pull request, two agents on one repository, review then commit, overnight, a test watcher, a handoff, driving the canvas from Claude Code, and phone alerts. [Log](build-log/m814-recipes.md). | ✅ done |
+| M815 | Coming from tmux, a plain terminal or another agent manager: what maps to what, linked from the comparison page. [Log](build-log/m815-coming-from.md). | ✅ done |
+| M816 | MCP setup for more clients in the guide: copy-ready config for Codex, Cursor, VS Code and Gemini CLI beside Claude Code's line. [Log](build-log/m816-mcp-clients.md). | ✅ done |
+| M817 | The guide truth check: every shortcut, setting, palette row and quoted message the guide names must exist in the code (`verify:meta guide.truth.1`). [Log](build-log/m817-guide-truth.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

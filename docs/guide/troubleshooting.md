@@ -106,7 +106,7 @@ asked a question, so the shell never answered. Move PATH changes (Homebrew, npm,
 into `~/.zprofile`, which is read without the slow parts, then reopen the app. Your CLIs are
 probably installed: this is not "not found".
 
-### "… not found. Install it so it is on the login PATH"
+### "… not found. Install … so … on the login PATH"
 
 The shell answered, and the CLI was not in any folder on its PATH. Run `which <name>` in a new
 terminal. If it prints nothing, install the CLI. If it prints a folder, add that folder to the
@@ -148,13 +148,15 @@ The app was killed, crashed or the Mac lost power, so it did not get to quit cle
 layout is back. With tmux, terminals that were running are reconnected and named in the same
 sentence.
 
-### "… ended when the app closed unexpectedly. Start again or leave stopped"
+### "… when the app closed unexpectedly. Start again or leave stopped"
 
-These panels were running and did not survive. Click one to start it again, or leave it.
+For example "Shell ended when the app closed unexpectedly". These panels were running and did
+not survive. Click one to start it again, or leave it.
 
-### "… stopped when you quit. Click it to start it again"
+### "… stopped when … Click … to start it again"
 
-Without *Keep agents running after quit*, quitting stops terminals. Click one to start it.
+For example "Shell stopped when you quit. Click it to start it again". Without
+*Keep agents running after quit*, quitting stops terminals. Click one to start it.
 
 ### "Terminal Canvas could not start"
 
