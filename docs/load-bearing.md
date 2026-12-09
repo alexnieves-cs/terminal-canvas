@@ -2370,7 +2370,7 @@ the feed (M125 cuts it) — could not have been. Unproven, by construction, at m
 confirmed once, by hand, against a real machine/keyboard/CLI/build rather than by anything
 `npm run verify` re-runs — treat a green suite as silent on each of them, not as proof:
 
-- **A fork's conversation resuming in claude (lane K, M557) — NOT YET confirmed by hand.**
+- **A fork's conversation resuming in claude (lane K, M557) — confirmed against claude 2.1.340 on Linux (2026-12-09, `npm run handcheck` 16: the cut kept one prompt and the fork remembered the first turn's word and not the second's); not yet on a Mac, where the weekly handcheck workflow runs it once the repository has the CLI token.**
   `main/turn-forks.ts` writes the cut copy of claude's JSONL to
   `~/.claude/projects/<claudeProjectSlug(fork cwd)>/<new id>.jsonl`, betting on two facts of
   another program: the folder rule (every non-alphanumeric of the cwd becomes `-`) and that
@@ -5817,3 +5817,16 @@ leave every open terminal on a stale cell width with no error, which is why M303
 `--font-mono` alone. The cap is what keeps a missing or slow font file from holding the window
 blank: the system mono stack stands instead. Geist Mono is `font-display: block` for the same
 reason; Instrument Sans, the chrome face, is `swap`.
+
+**The owed checks have one home (M723).** Every owed check, these and the ones in build logs, is
+a step in `scripts/handcheck-steps.cjs` with a group: `runner` (any Mac, no login), `cli` (a
+signed-in claude or codex) and `person`. `.github/workflows/handcheck.yml` runs the first two
+weekly. The person group is `docs/manual/owed-checks.md`, rendered from the same file; it holds
+the steps above plus these four (one per line, because `verify:meta handcheck.1` reads titles
+whole):
+- Sandboxed lanes on a real Mac with Apple container (M555)
+- The World's quality tiers measured live (M430)
+- Airspace's 3D view seen running (M702)
+- Multiplayer across two Macs (M583) — after the launch
+
+A new owed check goes into the steps file, never only into a doc.

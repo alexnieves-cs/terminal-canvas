@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from 'node:fs'
-import { basename } from 'node:path'
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 
 /**
  * M75. What the composer attaches to a message, resolved in MAIN into the
@@ -61,4 +61,42 @@ export function resolveAttachment(attachment: Attachment, maxBytes = ATTACHMENT_
 
 function label(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} B`
+}
+
+/**
+ * M725. A row whose prompt is an ARGUMENT (copilot) has no block to carry an
+ * image in; it takes one as a file (`--attachment <path>`). The manager writes
+ * the turn's images here just before the turn's process spawns and clears the
+ * session's folder when that process exits: the CLI reads the file at start,
+ * and a screenshot of someone's screen does not outlive the turn on disk.
+ * Owner-only (0700 folder, 0600 files), under the app's temp folder.
+ */
+export interface AttachmentFiles {
+  /** The images as files, in order; [] for none. Throws when the folder cannot be written. */
+  write(sessionId: string, images: readonly { mediaType: string; base64: string }[]): string[]
+  /** Removes the session's files. Never throws. */
+  clear(sessionId: string): void
+}
+
+const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
+
+export function createAttachmentFiles(root: string): AttachmentFiles {
+  // A session id is a UUID the host minted; anything else would be a path segment we did not choose.
+  const dirOf = (sessionId: string): string => join(root, sessionId.replace(/[^\w-]/g, '_'))
+  return {
+    write(sessionId, images) {
+      if (images.length === 0) return []
+      const dir = dirOf(sessionId)
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      const stem = Date.now().toString(36)
+      return images.map((img, i) => {
+        const path = join(dir, `${stem}-${i + 1}.${EXT[img.mediaType] ?? 'bin'}`)
+        writeFileSync(path, Buffer.from(img.base64, 'base64'), { mode: 0o600 })
+        return path
+      })
+    },
+    clear(sessionId) {
+      try { rmSync(dirOf(sessionId), { recursive: true, force: true }) } catch { /* best effort: a temp folder the OS also clears */ }
+    }
+  }
 }

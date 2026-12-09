@@ -1,0 +1,68 @@
+# M723. The owed checks a machine can pay, weekly. scripts/handcheck-steps.cjs
+# holds every owed check in three groups; this runs two of them:
+#
+#   runner  any Mac, no login: the real Trash, a real createSkill under a
+#           fenced home, the kits' frame times with 30 live panels.
+#   cli     a signed-in agent CLI: claude's, codex's and copilot's flags
+#           against their own --help, a copilot turn reading an image, claude's transcript file rule, a forked turn resumed
+#           in claude, one real codex app-server turn, the output gaps that
+#           agent.idleAfterMs is set from. Each arm SKIPS (never fails) when
+#           the CLI says it is not signed in, so this job is green-with-skips
+#           until the repository has the CLAUDE_CODE_OAUTH_TOKEN secret
+#           (`claude setup-token`), and codex's arms until it has
+#           OPENAI_API_KEY, and copilot's until it has COPILOT_GITHUB_TOKEN (a
+#           fine-grained token with the Copilot Requests permission). A run spends a few cents of the cheapest model.
+#
+# The person group is docs/manual/owed-checks.md, and no job runs it.
+#
+# NOT a pull request check and not part of `npm run verify`: it reaches real
+# CLIs and real accounts, the same reason verify:packaged stays out.
+name: handcheck
+
+on:
+  schedule:
+    # Mondays 07:00 UTC, the morning after the soak.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  handcheck:
+    name: handcheck
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Fetch Electron's binary
+        run: node node_modules/electron/install.js
+      - name: Build the app and the kits
+        run: npm run build && npm run build:studio
+      # The CLIs at their newest: the point is to notice when THEY change.
+      - name: Install claude, codex and copilot
+        run: npm install -g @anthropic-ai/claude-code @openai/codex @github/copilot
+      - name: Owed checks (runner and cli groups)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: caffeinate -dims npm run handcheck -- --group runner,cli
+      - name: Upload the recordings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: handcheck-${{ github.run_id }}
+          path: out/handcheck/
+          if-no-files-found: ignore
+          retention-days: 30

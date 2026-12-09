@@ -90,8 +90,6 @@ const TEAMMATE_REFUSED_VERBS = new Set([
   // M391. The same: a Mermaid import READS a path the caller names, and an
   // export asks this person where to write — neither is a teammate's to start.
   'flowchart-import', 'flowchart-export',
-  // M248. A deck's file is the person's; a teammate may neither propose into it nor review it.
-  'deck-edit', 'deck-write', 'deck-review',
   // M246: `sheet-edit` is deliberately NOT here. Through the agent door it
   // PROPOSES — a draft, no file changes — and keeping a draft is refused to
   // every agent by name (sheet-draft.ts's sheetReviewRefusal).

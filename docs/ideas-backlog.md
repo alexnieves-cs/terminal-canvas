@@ -216,61 +216,9 @@ together: the canvas as an agentic super app, not a terminal multiplexer.**
 
 → Closed; the full entry is in [ideas-backlog-closed.md](ideas-backlog-closed.md) under the same number.
 
-## 12. Jira connection — reads landed in M19 and the two writes in M24; Server/DC, OAuth and a second provider are what's left
+## 12. Jira connection — removed in M683, declined
 
-**M19 shipped the Jira Cloud read path AND the handoff this entry called "the version worth
-building".** Jira is deliberately the first #9 tier-2 implementation rather than an invented
-integration surface: `main/jira-client.ts` behind the `jira:list` invoke, a `kind: 'jira'`
-panel listing the tickets assigned to the authenticated user, and a **Start session** control
-per ticket that spawns an ordinary titled terminal panel with the ticket's description handed
-to the agent as a bracketed `paste()` — never a raw `write()`, the distinction #27 records and
-`verify:panels` 40 is the only check able to tell apart. The vendor-neutral boundary this entry
-asked for is `shared/work-item.ts`'s `WorkItem` (`id`, `title`, `description`, `assignee`,
-`state`, `url`), and the Jira types genuinely do not leak into the panel-spawning code.
-
-Two decisions worth not re-litigating. **Cloud API-token Basic auth was chosen deliberately
-over OAuth 3LO** for this private client — the redirect, expiry and refresh lifecycle needs a
-milestone of its own, and #28's constraint about an OAuth callback navigating the window
-(which would kill every PTY) is the reason it is not a small one. And the credential itself
-goes through M14's store, so this integration **inherited a boundary rather than inventing
-one** — which is what #9's design-pass bullet said the first tier-2 implementation should be
-able to do.
-
-**M24 made the decision this entry said had not been made, and settled it narrowly.** The
-read-only-first constraint was a stance rather than a scope cut — writing to Jira from an app
-where agents run arbitrary commands is a meaningfully different risk posture than reading —
-and what shipped is the smallest thing that answers it: exactly **two verbs**, comment and
-transition, on a ticket the panel is already showing. Both are reached **only from a human
-gesture** in the renderer; there is no channel taking a panel id and nothing main can call on
-a PTY's behalf, so no agent-reachable path triggers a write. That rule has **no runtime symptom
-when broken** — add such a path and the app works exactly as it does now, plus one capability
-nobody asked for — so it is pinned as **source text** rather than as behaviour, by `verify:meta`
-22 (the `JIRA_*` channel set asserted exactly equal to {list, transitions, comment, transition},
-an allowlist so a fifth cannot arrive unremarked) and 23 (no module that builds a process
-environment imports the Jira client), with both of 23's honest limits stated in its own comment
-rather than left to be discovered. **Transition screens are explicitly still open**: a Jira
-workflow can require fields at transition time, and this app neither collects nor renders them,
-so a transition into such a screen is refused with Jira's own sentence rather than handled.
-
-What's still open:
-
-- ~~**One declaration for the three Jira result types.**~~ **Done, M36**: all three are
-  declared in `shared/ipc-contract.ts` alone and `main/jira-client.ts` imports them, pinned
-  by `verify:jira` `types.1`. What is still open from that note:
-  **`listAssignedWorkItems` is where the same drift recurs next** — it still maps HTTP
-  statuses inline rather than through `statusFailure`, correctly for now (a different
-  union answering a different question), and the day it grows a `refused` arm is the day
-  that inline copy has to agree with a mapping it does not share.
-
-- **Server / Data Center.** A different auth story entirely, and still unaddressed. Cloud was
-  assumed and said so, which is what this entry asked for.
-- **OAuth 3LO**, per the deferral above.
-- **A second provider — Linear or GitHub Issues.** `WorkItem` is the vendor-neutral shape the
-  original note asked to keep, and the constraint it came with is unchanged: **do not build
-  the abstraction until the second provider is actually wanted.** One adapter exists.
-- **The wall-of-tickets-in-progress view.** Combined with the agent-state glow (M6c), several
-  ticket-spawned panels running at once are legible at a glance in a way a Jira board is not —
-  but nothing groups or labels them as such today. That is #35's territory, not this entry's.
+→ Closed; the full entry is in [ideas-backlog-closed.md](ideas-backlog-closed.md) under the same number.
 
 ## 13. Drag and drop images into a session — the guard and the path both landed; the handoff did not
 
@@ -1942,16 +1890,9 @@ is the rule's fallback and not its intent. What closes it: a `repoRoot` resolved
 and it needs an IPC answer the file kind does not have today — its own milestone or a rider
 on the next one that touches the file model.
 
-## 87. The cursor state that re-renders `Canvas` on every mousemove — what M173 left
+## 87. The cursor state that re-renders `Canvas` on every mousemove — DONE, M720
 
-The HUD printed the world-space cursor from M2 to M173, and `useCanvasPointer` sets a
-`cursor` state on every mousemove over `.canvas` to feed it; three comments in `Canvas.tsx`
-(M28's hook split) reason about that re-render when they memoise. M173 removed the readout
-and left the state unread (`const [, setCursor]`), so the re-render now feeds nothing. What
-closes it: drop `setCursor` from the pointer hook's `Deps` and the state from `Canvas`, then
-re-read the three memo comments that cite the mousemove churn as their reason — each may be
-simpler once it is gone. A behaviour-preserving change with a measurable payoff (a 5,900-line
-component re-rendering at pointer speed), its own milestone.
+→ Closed; the full entry is in [ideas-backlog-closed.md](ideas-backlog-closed.md) under the same number.
 
 ## 88. What the 4.1 audit owed — the small words the second walk found
 
@@ -1998,14 +1939,7 @@ than the pointer and layout fixes that pass made, and each block needs its entri
 not just copied.
 
 
-## 90. `exited 0` paints red — a completed process and a failed one share a tone
+## 90. `exited 0` paints red — DONE, the `done` tone
 
-M279's audit mapped the brief's eight agent states onto the vocabulary and found one the
-backend already distinguishes and the vocabulary does not: a terminal or chat that exits
-with code 0 reads `exited 0` in the `exited` tone — red, the same as `exited 1`. The state
-edge, the rail dot, the minimap block and the far tiers all say "failed" for a process that
-finished. The fix is a ninth tone (`done`, or `exited` split by code) in
-`panels/panel-state.ts`'s closed set, its `[data-tone]` rule in the tone block, and the five
-suites that enumerate `TONES` (`verify:rail state.1/2`, `verify:styles tone.1`, the minimap
-legend, the far-tier fills) — a milestone of its own, not a restyle's side effect, which is
-why M279 recorded it here rather than widening the closed set in passing.
+→ Closed; the full entry is in [ideas-backlog-closed.md](ideas-backlog-closed.md) under the same number.
+

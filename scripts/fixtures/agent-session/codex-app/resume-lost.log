@@ -1,0 +1,10 @@
+## Recorded 2026-12-09 against codex-cli 0.174.0 (`codex app-server`) by probe-client.cjs.
+## The cwd and CODEX_HOME paths are rewritten to /w and /codex-home; nothing else is edited.
+## The recording machine could not reach the model (the turn waits on the network), so this records a resume of a thread id that never existed: the error codex answers.
+-> {"id":1,"method":"initialize","params":{"clientInfo":{"name":"terminal-canvas","title":"Terminal Canvas","version":"6"},"capabilities":null}}
+<- {"id":1,"result":{"userAgent":"terminal-canvas/0.174.0 (Ubuntu 24.4.0; x86_64) linux (terminal-canvas; 6)","codexHome":"/codex-home","platformFamily":"unix","platformOs":"linux"}}
+-> {"method":"initialized"}
+-> {"id":2,"method":"thread/resume","params":{"threadId":"01a2584d-0000-7000-8000-000000000000","cwd":"/w"}}
+<- {"method":"configWarning","params":{"summary":"Codex could not find bubblewrap on PATH. Install bubblewrap with your OS package manager. See the sandbox prerequisites: https://developers.openai.com/codex/concepts/sandboxing#prerequisites. Codex will use the bundled bubblewrap in the meantime.","details":null},"emittedAtMs":1796777855805}
+<- {"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"vm","installationId":"00000000-0000-4000-8000-000000000000","environmentId":null},"emittedAtMs":1796777855805}
+<- {"error":{"code":-32600,"message":"no rollout found for thread id 01a2584d-0000-7000-8000-000000000000"},"id":2}

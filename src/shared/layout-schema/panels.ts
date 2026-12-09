@@ -14,7 +14,6 @@
 import { MIN_PANEL_H, MIN_PANEL_W } from '../panel-geometry'
 import { parseChecklistView } from '../checklist'
 import { parseImportedNote } from '../imported-note'
-import { parseDeckView } from '../deck'
 import { isReadableUrl } from '../browser-panel'
 import {
   DEVICE_WIDTHS,
@@ -309,7 +308,7 @@ function parseChatSource(raw: unknown, id: string, warnings: string[]): ChatSour
   // is not a known backend warns and is dropped (the panel keeps claude).
   if (raw.backend !== undefined) {
     // The ONE place a literal member is allowed (registry.1): absent-vs-malformed needs it.
-    if (raw.backend === 'codex' || raw.backend === 'copilot' || raw.backend === 'acp') chat.backend = raw.backend
+    if (raw.backend === 'codex' || raw.backend === 'copilot' || raw.backend === 'acp' || raw.backend === 'codex-app') chat.backend = raw.backend
     else if (raw.backend !== 'claude') warnings.push(`panel ${id}: chat backend ${JSON.stringify(raw.backend)} is not claude, codex, copilot or acp; using claude`)
   }
   const agentOptions = parseAgentOptions(raw.agentOptions, `panel ${id}`, warnings)
@@ -359,12 +358,10 @@ export function parseFileSource(raw: unknown, id: string, warnings: string[]): F
   // rather than a silent "someone read this".
   const imported = parseImportedNote(raw.imported)
   if (imported.kind === 'malformed') warnings.push(`file panel ${id}: malformed imported-note record dropped`)
-  // M248. The same three states; a malformed view costs the VIEW by name, never the panel.
-  const deck = parseDeckView(raw.deck)
-  if (deck.kind === 'malformed') warnings.push(`file panel ${id}: malformed deck view dropped (${deck.reason})`)
-  // M684. Sheets were removed: a saved `sheet` view is dropped quietly and the
-  // file reopens as a plain file panel. Not a warning — nothing was malformed.
-  return { path, ...(raw.prose === true ? { prose: true as const } : {}), ...(checklist.kind === 'view' ? { checklist: checklist.view } : {}), ...(imported.kind === 'view' ? { imported: imported.view } : {}), ...(deck.kind === 'view' ? { deck: deck.view } : {}) }
+  // M684/M724. Sheets and decks were removed: a saved `sheet` or `deck` view is
+  // dropped quietly and the file reopens as a plain file panel (a deck was a
+  // Markdown file, so its text is all still there). Not a warning: nothing was malformed.
+  return { path, ...(raw.prose === true ? { prose: true as const } : {}), ...(checklist.kind === 'view' ? { checklist: checklist.view } : {}), ...(imported.kind === 'view' ? { imported: imported.view } : {}) }
 }
 
 

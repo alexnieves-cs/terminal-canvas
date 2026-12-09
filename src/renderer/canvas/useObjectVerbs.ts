@@ -1,7 +1,6 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { ChecklistView } from '@shared/checklist'
-import type { DeckView } from '@shared/deck'
 import type { ImportedNote } from '@shared/imported-note'
 import type { InputMode } from '@renderer/palette/Palette'
 import type { PaletteActions } from '@renderer/palette/commands'
@@ -36,7 +35,7 @@ export interface UseObjectVerbsDeps {
   hostRef: RefObject<HTMLDivElement | null>
   nextIdRef: RefObject<number>
   noteRootRef: RefObject<string | null>
-  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; deck?: DeckView; exact?: true; }) => void
+  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; exact?: true; }) => void
   palette: PaletteController
   paletteActionsRef: RefObject<PaletteActions | null>
   panelsRef: RefObject<Panel[]>

@@ -13,16 +13,16 @@ An index. Every rule in this repository exists because the obvious version fails
 | [docs/verify-suites.md](docs/verify-suites.md) + [table](docs/verify-suite-table.md) | Adding or debugging a check. Five rules that fail silently if unknown live in the first. |
 | [docs/reliability.md](docs/reliability.md) | You are touching crash handling, the reopen notice, telemetry, a perf budget or the soak. What breaks, what the app does, and how a budget is re-pinned. |
 | [docs/milestone-history.md](docs/milestone-history.md) | You need the run-by-run story. |
-| `docs/build-log/*-ledger.md` | You need a run's state — the ledger, not memory, is the state. **More than one run is live, and they number apart:** v10 (D01–D20 → M193–M224, by the [product guide](docs/product-development-guide-2026-09-08.md)), ledger [m193-m224](docs/build-log/m193-m224-ledger.md); and v11 visual (M225–M243, by its [run prompt](docs/superpowers/specs/2026-09-09-v11-visual-run-prompt.md)), ledger [m225-m243](docs/build-log/m225-m243-ledger.md); and the M248–M250 integration (deck, command pill, rich notes and .docx import), ledger [m248-m250](docs/build-log/m248-m250-ledger.md); and CoS Waves 1–4 (M270–M273), ledger [m270-m273](docs/build-log/m270-m273-ledger.md); and the canvas remade + flowcharts (M388–M396, by its [run prompt](docs/superpowers/specs/2026-09-29-canvas-revamp-flowchart-prompt-opus55.md)), ledger [m388-m396](docs/build-log/m388-m396-ledger.md); and the daily-loop run (M397–M410, by its [run prompt](docs/superpowers/specs/2026-09-30-ux-critique-run-prompt-gpt61-sol.md)), ledger [m397-m410](docs/build-log/m397-m410-ledger.md). Work numbered past a ledger's range is logged per milestone beside them in `docs/build-log/` (`ls` it; [milestone-history](docs/milestone-history.md) has the story). The redesign (M435–M456) is its own run, ledger [m435-m456](docs/build-log/m435-m456-ledger.md). **The streams run (M457–M509) is the live one:** five parallel streams by its [run book](docs/streams/RUN.md), ledger [m457-m509](docs/build-log/m457-m509-ledger.md). `verify:meta ledger.1` goes red when a newer ledger lands without a link here. |
+| `docs/build-log/*-ledger.md` | You need a run's state — the ledger, not memory, is the state. **Each run had its own ledger, and they number apart:** v10 (D01–D20 → M193–M224, by the [product guide](docs/product-development-guide-2026-09-08.md)), ledger [m193-m224](docs/build-log/m193-m224-ledger.md); and v11 visual (M225–M243, by its [run prompt](docs/superpowers/specs/2026-09-09-v11-visual-run-prompt.md)), ledger [m225-m243](docs/build-log/m225-m243-ledger.md); and the M248–M250 integration (deck, command pill, rich notes and .docx import), ledger [m248-m250](docs/build-log/m248-m250-ledger.md); and CoS Waves 1–4 (M270–M273), ledger [m270-m273](docs/build-log/m270-m273-ledger.md); and the canvas remade + flowcharts (M388–M396, by its [run prompt](docs/superpowers/specs/2026-09-29-canvas-revamp-flowchart-prompt-opus55.md)), ledger [m388-m396](docs/build-log/m388-m396-ledger.md); and the daily-loop run (M397–M410, by its [run prompt](docs/superpowers/specs/2026-09-30-ux-critique-run-prompt-gpt61-sol.md)), ledger [m397-m410](docs/build-log/m397-m410-ledger.md). Work numbered past a ledger's range is logged per milestone beside them in `docs/build-log/` (`ls` it; [milestone-history](docs/milestone-history.md) has the story). The redesign (M435–M456) is its own run, ledger [m435-m456](docs/build-log/m435-m456-ledger.md). The streams run (M457–M509, five parallel streams by its [run book](docs/streams/RUN.md), ledger [m457-m509](docs/build-log/m457-m509-ledger.md)) is the newest ledger and is finished. **Since then no run is live: each milestone (M600 on) has its own log in `docs/build-log/` and a row in [milestones.md](docs/milestones.md).** `verify:meta ledger.1` goes red when a newer ledger lands without a link here. |
 | [docs/ideas-backlog.md](docs/ideas-backlog.md) | Picking unscheduled work. Entries marked DONE or declined live in [-closed](docs/ideas-backlog-closed.md) under the same number. |
-| [docs/streams/RUN.md](docs/streams/RUN.md) | The streams run (M457–M509), the live one: five lanes, their files, and the rules for the shared ones. Open it before any edit in a stream. |
+| [docs/streams/RUN.md](docs/streams/RUN.md) | The streams run (M457–M509, finished): five lanes, their files, and the rules for the shared ones. Its [requests](docs/streams/requests.md) list is still where cross-area asks are written down. |
 | [docs/redesign/RUN.md](docs/redesign/RUN.md) | The redesign run (M435–M456): decisions, lane briefs, ownership. Open it before any redesign edit. |
 
 ## What this is
 
 An Electron app for macOS: an infinite canvas of authored objects — agents, terminals, files,
 previews, workflows, pictures and notes — each of which a person arranges, edits and keeps.
-A terminal is ONE thing a panel can be. **This is 6.0, the redesign (M435–M456). 5.0 was M192; the v10 run opened at M193.**
+A terminal is ONE thing a panel can be. **This is 6.x (`package.json` has the exact version). 6.0 was the redesign (M435–M456); 5.0 was M192.** The app opens in **Simple** mode; **Full** (`labs.full`) adds the World, tournaments, flowchart shapes, the night film and fork, and every harness runs in Full (`TC_FULL`).
 
 The core job: move a meaningful task from intention to reviewed result while the person keeps
 control and understanding. *A workspace holds your work; tasks connect agents, tools and
@@ -125,33 +125,32 @@ team:asks team:ask-answer team:flow team:flow-write canvas:op canvas:shared-view
 workspace:share workspace:shares workspace:open-share workspace:share-member
 workspace:share-members text:open text:close text:update github:list broker:audit file:open
 file:read file:close fs:list toolbox:read toolbox:permissions file:write file:create
-diagnostics:sample diagnostics:export export:panel-text export:canvas-png export:deck-pdf
-export:flowchart film:night export:night-film deck:export-pptx tool:generate env:report
-tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event check:output
-combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:radar learn:read
-learn:record learn:propose learn:decide learn:prove setup:read setup:save setup:prepare
-setup:preflight editor:open recipe:list recipe:save recipe:delete recipe:history spawn:sheet
-spawn:recent spawn:recent-used agent:create agent:send agent:interrupt agent:dispose
-agent:cancel-queued agent:terminate agent:queue-edit agent:send-correction agent:answer
-agent:list agent:transcript agent:import agent:clipboard-image attachment:clipboard-file
-agent:auto-start agent:auto-stop tonight:start tonight:stop tonight:status vm:lanes fork:turns
-fork:branch tournament:start tournament:stop tournament:status cloud:list cloud:dispatch
-cloud:refresh cloud:forget cloud:merge cloud:radar agent:grants agent:revoke-grants
-agent:pool-start agent:pool-stop teammate:list teammate:save teammate:delete
-teammate:choose-place routine:list routine:save routine:delete routine:run shelf:list
-shelf:save plugin:details skill:write skill:create skill:rename skill:delete skill:trail
-browser:read preview:discover preview:capture asset:put asset:choose node:fetch portable:export
-portable:import pack:read pack:add pack:export preset:mark-reviewed github:publish pack:sample
-board:lane board:lane-status board:open-pr board:comment-pr board:repositories update:check
-image:read starter:prepare docx:import flowchart:read world:status world:retry kits:list
-kits:set pty:data pty:exit edit:copy edit:paste edit:undo edit:redo canvas:counts canvas:model
-canvas:reset preset:spawn preset:default preset:capture agent:state attention:jump
-settings:changed spawn:open-sheet agent:event presence:remote team:observed team:asks-changed
-team:flow-changed canvas:shared auth:changed text:remote world:events world:connection
-vm:lanes-changed watcher:state vault:changed session:live session:host session:recover
-subagent:state file:changed usage:panel routine:fire canvas:tidy canvas:feedback canvas:flip
-board:add canvas:plan pool:mint pool:event boot:progress cloud:changed kits:changed kit:add
-kit:verb kit:review wire:ask
+diagnostics:sample diagnostics:export export:panel-text export:canvas-png export:flowchart
+film:night export:night-film tool:generate env:report tmux:adoptable link:open ledger:list
+ledger:usage ledger:timeline ledger:event check:output combine:run combine:inputs
+combine:integrate combine:receipts lane:merge lane:radar learn:read learn:record learn:propose
+learn:decide learn:prove setup:read setup:save setup:prepare setup:preflight editor:open
+recipe:list recipe:save recipe:delete recipe:history spawn:sheet spawn:recent spawn:recent-used
+agent:create agent:send agent:interrupt agent:dispose agent:cancel-queued agent:terminate
+agent:queue-edit agent:send-correction agent:answer agent:list agent:transcript agent:import
+agent:clipboard-image attachment:clipboard-file agent:auto-start agent:auto-stop tonight:start
+tonight:stop tonight:status vm:lanes fork:turns fork:branch tournament:start tournament:stop
+tournament:status cloud:list cloud:dispatch cloud:refresh cloud:forget cloud:merge cloud:radar
+agent:grants agent:revoke-grants agent:pool-start agent:pool-stop teammate:list teammate:save
+teammate:delete teammate:choose-place routine:list routine:save routine:delete routine:run
+shelf:list shelf:save plugin:details skill:write skill:create skill:rename skill:delete
+skill:trail browser:read preview:discover preview:capture asset:put asset:choose node:fetch
+portable:export portable:import pack:read pack:add pack:export preset:mark-reviewed
+github:publish pack:sample board:lane board:lane-status board:open-pr board:comment-pr
+board:repositories update:check image:read starter:prepare docx:import flowchart:read
+world:status world:retry kits:list kits:set pty:data pty:exit edit:copy edit:paste edit:undo
+edit:redo canvas:counts canvas:model canvas:reset preset:spawn preset:default preset:capture
+agent:state attention:jump settings:changed spawn:open-sheet agent:event presence:remote
+team:observed team:asks-changed team:flow-changed canvas:shared auth:changed text:remote
+world:events world:connection vm:lanes-changed watcher:state vault:changed session:live
+session:host session:recover subagent:state file:changed usage:panel routine:fire canvas:tidy
+canvas:feedback canvas:flip board:add canvas:plan pool:mint pool:event boot:progress
+cloud:changed kits:changed kit:add kit:verb kit:review wire:ask
 ```
 <!-- /ipc:channels -->
 
@@ -218,8 +217,9 @@ any of these when the change calls for it — just do so knowingly rather than b
 - **A dispatched event on `.panel__slot` never reaches xterm's listeners** — xterm binds on
   `.xterm`, one level below the slot, and capture does not visit a target's descendants.
   Dispatch on `.xterm-screen`, the node a real cursor would be over.
-- **Jira ticket context is `paste()`, never `write()`.** Raw writes submit every newline
-  separately, firing fragments at the agent before the description arrives.
+- **Context handed to an agent in a terminal is `paste()`, never `write()`.** Raw writes submit
+  every newline separately, firing fragments at the agent before the description arrives (found
+  with Jira tickets, which were removed in M683; the rule outlived them).
 - **`Cmd+V`/`Cmd+C`/`Cmd+Z` arrive as `edit:*` IPC, never as native clipboard events.** Any
   focused input, textarea or contenteditable outside `.xterm` now takes them itself
   (`canvas/draft-focus.ts`), so they no longer reach the terminal or canvas history. A surface

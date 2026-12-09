@@ -87,11 +87,6 @@ export interface PaletteActions {
   /** M247. Show, hide or toggle the agent → object links (the `canvas.agentLinks` setting). */
   setAgentLinks(mode: string): Promise<CreationResult>
   /** M248. `origin` is 'door' when the step came through runAgentPlan (the agent door or a workflow node): edits then stage. */
-  editDeck(panel: string, slide: number, text: string, origin?: 'person' | 'door'): Promise<CreationResult>
-  writeDeck(panel: string, text: string, origin?: 'person' | 'door'): Promise<CreationResult>
-  reviewDeck(panel: string, action: string, slides: string, origin?: 'person' | 'door'): Promise<CreationResult>
-  presentDeck(panel: string, origin?: 'person' | 'door'): Promise<CreationResult>
-  exportDeckPdf(panel: string): Promise<CreationResult>
   spawnPreset(id: string): void
   beginRenamePreset(id: string, currentName: string): void
   deletePreset(id: string): void
@@ -455,8 +450,6 @@ export interface PaletteActions {
    */
   reviewComment(panelId: string, place: string, comment: string, origin?: 'person' | 'door', caller?: import('@shared/plan').AgentPlanCaller): { kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }
   exportCanvas(path?: string, pictures?: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
-  /** M251. A Markdown file panel's deck as .pptx, through main's save dialog; the note is the export sentence. */
-  exportDeck(panelId: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
   importCanvas(path?: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
   /** M250. A .docx into a new, unreviewed note beside it; no path opens the system's chooser. */
   importDocx(path?: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
@@ -638,7 +631,7 @@ export function buildCommands(ctx: PaletteContext): Command[] {
   const { actions } = ctx
   const out: Command[] = []
   // M409 (C5). The verb-line rows. Their subtitles WERE the grammar
-  // ("deck-edit <panel> <slide> <markdown>"), nine rows of CLI syntax in the
+  // ("checklist-edit <panel> <operation> [value]"), rows of CLI syntax in the
   // resting list of a palette whose ⌘K was the first thing a person opened.
   // They now say what they do in words, rest behind "Run a verb…" (hidden at
   // rest, found by search), and open the verb line PREFILLED with their verb,
@@ -646,11 +639,6 @@ export function buildCommands(ctx: PaletteContext): Command[] {
   // Each keeps its literal `id: '…'`: `closure.v9.1` reads this file as text
   // for the palette door of every verb (load-bearing, M275).
   out.push({ id: 'checklist.edit', title: 'Checklist: edit an item…', subtitle: 'add, tick, delete or move a line, undo or redo', group: 'canvas', searchText: 'checklist task add toggle check reorder delete undo redo', hiddenAtRest: true, run: () => actions.beginRunVerb('checklist-edit') })
-  out.push({ id: 'deck.edit', title: 'Deck: edit a slide…', subtitle: 'replace one slide with Markdown', group: 'canvas', searchText: 'deck slides slide edit markdown presentation', hiddenAtRest: true, run: () => actions.beginRunVerb('deck-edit') })
-  out.push({ id: 'deck.write', title: 'Deck: replace the whole deck…', subtitle: 'the whole file, as Markdown', group: 'canvas', searchText: 'deck slides write replace markdown presentation', hiddenAtRest: true, run: () => actions.beginRunVerb('deck-write') })
-  out.push({ id: 'deck.review', title: 'Deck: keep or discard proposed slides…', subtitle: 'an agent\'s proposed slides, one by one or all', group: 'canvas', searchText: 'deck slides review keep discard proposal draft', hiddenAtRest: true, run: () => actions.beginRunVerb('deck-review') })
-  out.push({ id: 'deck.present', title: 'Deck: present…', subtitle: 'full-window slides', group: 'canvas', searchText: 'deck slides present presentation full screen', hiddenAtRest: true, run: () => actions.beginRunVerb('deck-present') })
-  out.push({ id: 'deck.export-pdf', title: 'Deck: export to PDF…', subtitle: 'one page per slide, through a save dialog', group: 'canvas', searchText: 'deck slides export pdf print', hiddenAtRest: true, run: () => actions.beginRunVerb('deck-export-pdf') })
   out.push({ id: 'checklist.hand', title: 'Checklist: hand an item to an agent…', subtitle: 'send one line to an idle conversation', group: 'canvas', searchText: 'checklist hand task agent teammate send', hiddenAtRest: true, run: () => actions.beginRunVerb('checklist-hand') })
   out.push({ id: 'canvas.agent-links', title: 'Agent links: show or hide', subtitle: 'the lines from each agent to what it read, wrote or drafted', group: 'canvas', searchText: 'agent links edges lines files touched read wrote draft show hide toggle', run: () => { void actions.setAgentLinks('toggle') } })
 

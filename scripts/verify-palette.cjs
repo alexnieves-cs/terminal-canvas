@@ -2457,7 +2457,7 @@ const WS = [
   // Guarded: a throw here would abort every check below it (verify-suites.md rule 1).
   const has = typeof P.backendOptions === 'function' && Array.isArray(P.BACKEND_IDS)
   const rows = has ? P.backendOptions({ claude: true, codex: false }) : []
-  const all = has ? P.backendOptions({ claude: true, codex: true, copilot: true, acp: true }) : []
+  const all = has ? P.backendOptions({ claude: true, codex: true, copilot: true, acp: true, 'codex-app': true }) : []
   ok('backends.1 backendOptions lists every registered backend in registry order with its id and label; an absent CLI disables its row naming PATH; a present one is enabled with no suffix',
     has && rows.length === P.BACKEND_IDS.length && rows[0].id === 'claude' && rows[0].disabled === false && rows[0].label === 'chat with claude' &&
       rows[1].id === 'codex' && rows[1].disabled === true && /PATH/.test(rows[1].label) &&
@@ -2576,10 +2576,10 @@ const WS = [
     choices = { copilot: P.modelChoices('copilot'), claude: P.modelChoices('claude') }
   } catch (e) { threw = String(e) }
   const claude = rows.find((r) => r.id === 'chat.sandbox.claude'), acp = rows.find((r) => r.id === 'chat.sandbox.acp'), codex = rows.find((r) => r.id === 'chat.sandbox.codex')
-  ok('sandbox.1 New chat (no folder) is one spawn-group row per registered backend: enabled for claude when it is on the PATH, disabled by name for codex when it is not, and disabled with the row\'s noSandbox sentence for acp whatever the PATH says; modelChoices is copilot\'s closed list and null for claude',
+  ok('sandbox.1 New chat (no folder) is one spawn-group row per registered backend: enabled for claude when it is on the PATH, disabled by name for codex when it is not, and disabled with the row\'s noSandbox sentence for acp whatever the PATH says; modelChoices is null for copilot (free text since M725, the CLI has no list command) and null for claude',
     threw === null && claude && claude.group === 'spawn' && claude.disabledReason === undefined && /no folder/.test(claude.title) &&
       codex && /PATH/.test(codex.disabledReason || '') && acp && /read-only/.test(acp.disabledReason || '') &&
-      Array.isArray(choices.copilot) && choices.copilot.includes('gpt-5-mini') && !choices.copilot.includes('auto') && choices.claude === null,
+      choices.copilot === null && choices.claude === null,
     JSON.stringify({ threw, rows: rows.map((r) => [r.id, r.group, r.disabledReason]), choices }))
 }
 
@@ -2981,18 +2981,18 @@ const WS = [
 // anything is minted: the sheet's rows, its disabled Start and the executor
 // read one answer.
 {
-  const ctx = { teammates: [], repos: [], wanted: null, available: { claude: true, codex: true, copilot: false, acp: false }, budgetUsd: 5 }
+  const ctx = { teammates: [], repos: [], wanted: null, available: { claude: true, codex: true, copilot: false, acp: false, 'codex-app': true }, budgetUsd: 5 }
   const solo = P.startWorkBackendFit({ title: 'fix it', backend: 'codex' }, ctx)
   const arr = P.startWorkBackendFit({ title: 'fix it', backend: 'codex', swarm: 'implement' }, ctx)
   const noCli = P.startWorkBackendFit({ title: 'fix it', backend: 'copilot' }, ctx)
   const dflt = P.startWorkBackendFit({ title: 'fix it' }, ctx)
   const shot = P.startWorkBackendFit({ title: 'match the mock' }, ctx, 'see the screenshot attached to the issue')
   const rows = P.startWorkBackendRows({ title: 'fix it', swarm: 'implement' }, ctx)
-  ok('start.backend.1 an absent backend is claude; a solo codex lane is degraded (runs without an appended prompt, an interrupt and a known cost — the $5 budget cannot see it) while a codex ARRANGEMENT and a copilot row discovery did not find are refused; the picker lists every backend in registry order with its verdict, and an image in the brief becomes a requirement',
+  ok('start.backend.1 an absent backend is claude; a solo codex lane is degraded (runs without an appended prompt, an interrupt and a known cost — the $5 budget cannot see it) while a codex ARRANGEMENT and a copilot row discovery did not find are refused; the picker lists every backend in registry order with its verdict — codex through its app server (M722) can carry the arrangement\'s appended prompt, so it is degraded there, not refused — and an image in the brief becomes a requirement',
     dflt.backend === 'claude' && dflt.verdict === 'fits' &&
       solo.verdict === 'degraded' && ['prompt', 'interrupt', 'cost'].every((id) => solo.rows.some((r) => r.id === id && !r.ok)) &&
       arr.verdict === 'refused' && noCli.verdict === 'refused' && /not found on the login PATH/.test(noCli.refusal) &&
-      rows.map((r) => r.backend).join() === 'claude,codex,copilot,acp' && rows[0].fit.verdict === 'fits' && rows.slice(1).every((r) => r.fit.verdict === 'refused') &&
+      rows.map((r) => r.backend).join() === 'claude,codex,copilot,acp,codex-app' && rows[0].fit.verdict === 'fits' && rows.slice(1, 4).every((r) => r.fit.verdict === 'refused') && rows[4].fit.verdict === 'degraded' &&
       shot.rows.some((r) => r.id === 'images') && !dflt.rows.some((r) => r.id === 'images'),
     JSON.stringify({ solo, arr: arr.verdict, noCli: noCli.refusal, rows: rows.map((r) => [r.backend, r.fit.verdict]) }))
 }
@@ -3167,16 +3167,17 @@ const FRESH = () => ctx({
   const c = ctx({ ...FRESH(), panels, selectedIds: panels.map((p) => p.id), capturedId: 'chat', noteRoot: '/w', workflowTemplateOf: () => 't1' })
   const all = P.buildCommands(c)
   const grammar = all.filter((r) => /<[a-z]/i.test(r.subtitle || '')).map((r) => r.id)
-  const GRAMMAR_ROWS = ['checklist.edit', 'deck.edit', 'deck.write', 'deck.review', 'deck.present', 'deck.export-pdf', 'checklist.hand']
+  // M724: the five deck rows went with decks; the two checklist rows remain.
+  const GRAMMAR_ROWS = ['checklist.edit', 'checklist.hand']
   const rest = new Set(P.filterCommands(all, '').map((r) => r.id))
   const atRest = GRAMMAR_ROWS.filter((id) => rest.has(id))
-  const deck = P.filterCommands(all, 'deck').map((r) => r.id)
+  const found = P.filterCommands(all, 'checklist').map((r) => r.id)
   c.actions.calls.length = 0
-  byId(all, 'deck.edit').run()
+  byId(all, 'checklist.edit').run()
   const call = c.actions.calls[0]
-  ok('palette.verbs.2 no row subtitle carries <arg> grammar; the seven grammar rows are hidden at rest, found by "deck", and open the verb line prefilled with their verb',
-    grammar.length === 0 && atRest.length === 0 && ['deck.edit', 'deck.write', 'deck.review', 'deck.present', 'deck.export-pdf'].every((id) => deck.includes(id)) &&
-      call !== undefined && call[0] === 'beginRunVerb' && call[1] === 'deck-edit' && rest.has('canvas.run-verb'),
+  ok('palette.verbs.2 no row subtitle carries <arg> grammar; the grammar rows are hidden at rest, found by "checklist", and open the verb line prefilled with their verb',
+    grammar.length === 0 && atRest.length === 0 && GRAMMAR_ROWS.every((id) => found.includes(id)) &&
+      call !== undefined && call[0] === 'beginRunVerb' && call[1] === 'checklist-edit' && rest.has('canvas.run-verb'),
     JSON.stringify({ grammar, atRest, call }))
 }
 
@@ -3214,10 +3215,13 @@ const FRESH = () => ctx({
   const calls = c.actions.calls.map((x) => x[0]).join(',')
   const none = P.buildCommands(FRESH())
   const refused = byId(none, 'canvas.undo')
-  ok('palette.undo.1 "undo" selects the Undo row (at most 15 rows), "redo" the Redo row, running undoCanvas/redoCanvas; with nothing to undo it says so and rests in search',
-    sel !== undefined && sel.id === 'canvas.undo' && rows.length <= 15 && redoSel !== undefined && redoSel.id === 'canvas.redo' && calls === 'undoCanvas,redoCanvas' &&
+  // The cap grew from 15 to 16 with M722's fifth backend: each backend has its
+  // own no-folder row and the fuzzy match reaches all of them, so the budget
+  // tracks the registry, not the Undo row's ranking (which is still first-class).
+  ok('palette.undo.1 "undo" selects the Undo row (at most 16 rows), "redo" the Redo row, running undoCanvas/redoCanvas; with nothing to undo it says so and rests in search',
+    sel !== undefined && sel.id === 'canvas.undo' && rows.length <= 16 && redoSel !== undefined && redoSel.id === 'canvas.redo' && calls === 'undoCanvas,redoCanvas' &&
       refused.disabledReason === 'nothing to undo' && !P.filterCommands(none, '').some((r) => r.id === 'canvas.undo') && P.filterCommands(none, 'undo').some((r) => r.id === 'canvas.undo'),
-    JSON.stringify({ sel: sel && sel.id, rows: rows.length, redo: redoSel && redoSel.id, calls, refused: refused.disabledReason }))
+    JSON.stringify({ titles: rows.map((r) => r.title), sel: sel && sel.id, rows: rows.length, redo: redoSel && redoSel.id, calls, refused: refused.disabledReason }))
 }
 
 // palette.undo.2 (the M409 critic). The rows are the CANVAS's history, and say
@@ -3248,7 +3252,7 @@ const FRESH = () => ctx({
   const sel = rows[P.bestMatchIndex(rows, 'add a')]
   ok('palette.rank.1 "add a" lists at most 40 rows and selects a row whose title starts "Add a"; wordStarts and initialsStart say yes to word starts and initials, no to a scatter',
     rows.length <= 40 && sel !== undefined && /^Add a/.test(sel.title) &&
-      P.wordStarts('add a', 'Add a sticky note') && !P.wordStarts('add a', 'Deck: keep or discard proposed slides') &&
+      P.wordStarts('add a', 'Add a sticky note') && !P.wordStarts('add a', 'Checklist: hand an item to an agent') &&
       P.initialsStart('np', 'New panel') && !P.initialsStart('np', 'Insert prompt'),
     JSON.stringify({ rows: rows.length, sel: sel && sel.title }))
 }
@@ -3372,10 +3376,9 @@ const FRESH = () => ctx({
   ok('labs.2 every row a lab hides is a row the palette builds', stale.length === 0, JSON.stringify(stale))
 
   // The no-dead-end rule: what acts on an object already on a canvas stays.
-  const kept = ['deck.edit', 'deck.export-pptx', 'credential.set.github', 'credential.verify.github', 'team.allow.w1.a1', 'spawn.sheet', 'object.create.note', 'capability.open']
+  const kept = ['checklist.edit', 'shape.label', 'credential.set.github', 'credential.verify.github', 'team.allow.w1.a1', 'spawn.sheet', 'object.create.note', 'capability.open']
   ok('labs.3 no lab hides a verb on an existing object, a credential row, a team ask or a near-namesake',
     kept.every((id) => P.labOfRow(id) === undefined) &&
-      P.labOfRow('object.create.deck') === 'decks' &&
       P.labOfRow('world.view') === 'world' && P.labOfRow('share.open') === 'accounts' && P.labOfRow('panel.memory') === 'toolbox',
     JSON.stringify(kept.map((id) => [id, P.labOfRow(id)])))
 
@@ -3388,8 +3391,8 @@ const FRESH = () => ctx({
   const off = P.withoutHiddenLabs(rows, allOff).map((r) => r.id)
   ok('labs.4 at the defaults only the hidden labs are off (World stays); switched off, a lab\'s rows leave; switched on, nothing leaves; a malformed value is off',
     allOff.size === P.LABS.length && allOn.size === 0 && P.labsOff(() => 'true').size === P.LABS.length &&
-      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown).map((l) => l.id).sort().join() && !atDefaults.has('world') && atDefaults.has('decks') &&
-      !off.includes('object.create.deck') && !off.includes('jira.open') && off.includes('object.create.note') && off.includes('spawn.sheet') &&
+      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown).map((l) => l.id).sort().join() && !atDefaults.has('world') && atDefaults.has('toolbox') &&
+      !off.includes('jira.open') && off.includes('object.create.note') && off.includes('spawn.sheet') &&
       P.withoutHiddenLabs(rows, allOn).length === rows.length && off.length === rows.length - rows.filter((r) => P.labOfRow(r.id) !== undefined).length,
     JSON.stringify({ off: allOff.size, kept: off.length, rows: rows.length }))
 

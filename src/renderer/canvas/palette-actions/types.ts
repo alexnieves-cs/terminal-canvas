@@ -20,7 +20,7 @@ import type { FlowchartVerbs } from '../useFlowchartVerbs'
  *
  * A getter (`ctx.self()`) would have worked too and been marginally safer, but
  * it would have rewritten every one of those call sites — including the exact
- * strings `verify:deck deck.origin.1` and `verify:draft draft.door.4` read out
+ * strings `verify:draft draft.door.4` reads out
  * of the source. Moving bodies untouched is what makes this split reviewable.
  *
  * The identity matters beyond tidiness: `Palette.tsx` memoizes its command list

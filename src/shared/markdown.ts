@@ -32,7 +32,8 @@ export type Block =
 /**
  * M248. The slide grammar is an OPTION, never the default: the chat's grammar
  * (md.1) renders a table as its source and an image as its alt text, and a
- * transcript is not a page. Only the deck asks for `slides`.
+ * transcript is not a page. M248's deck asked for it first; since decks went
+ * (M724) the docs site's build (scripts/build-site.cjs) is the one that does.
  */
 export interface MarkdownOptions { slides?: boolean }
 
