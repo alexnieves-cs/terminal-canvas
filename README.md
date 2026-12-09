@@ -22,7 +22,7 @@
   <a href="https://github.com/alexnieves-cs/terminal-canvas/releases/latest"><strong>Download</strong></a> ·
   <a href="https://alexnieves-cs.github.io/terminal-canvas/docs/"><strong>Docs</strong></a> ·
   <a href="https://alexnieves-cs.github.io/terminal-canvas/">Website</a> ·
-  <a href="docs/release-notes/6.2.0.md">6.2 release notes</a>
+  <a href="docs/release-notes/6.3.0.md">6.3 release notes</a>
 </p>
 
 <p align="center">
@@ -35,11 +35,10 @@
   Command and the kits are the desktop app.
 </sub></p>
 
-> **Status: `v6.2.0`.** macOS, Apple silicon and Intel. Free and open source under MIT. The release is
+> **Status: `v6.3.0`.** macOS, Apple silicon and Intel. Free and open source under MIT. The release is
 > not signed yet, so macOS objects on first launch; [Install](#install) has the fix. Want a look
 > first? The [live demo](https://alexnieves-cs.github.io/terminal-canvas/demo/) runs in your browser
-> with scripted agents, nothing to install. Kits, wires and the Command page are in `main` but not
-> in a release yet; [build from source](#install) to try them.
+> with scripted agents, nothing to install.
 
 ## Why
 

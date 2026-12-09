@@ -2,6 +2,15 @@
 
 Each release's full notes live in [docs/release-notes/](docs/release-notes/).
 
+## 6.3.0
+
+Kits, wires and the Command page. A kit is a folder that adds one kind of panel in a sandboxed
+frame, and five ship built in (Airspace, Chart, Scene, Shader, Vision). Wires carry live data from
+one panel to another, and the Command page puts every ask on one page. The shell has a new look
+(the Strip bay). `brew upgrade` now picks up new releases, the public pages say plainly what works
+best with Claude Code, and the overnight soak no longer mistakes macOS reclaiming memory for a
+leak. [Notes](docs/release-notes/6.3.0.md).
+
 ## 6.2.0
 
 The wrap-up release. The website, live demo and user guide are live on GitHub Pages. An
@@ -12,6 +21,7 @@ chart across a clock change, pricing and the hosted Open/Save dialog, and the fl
 
 ## Earlier
 
+- [6.2.0](docs/release-notes/6.2.0.md)
 - [6.1.1](docs/release-notes/6.1.1.md)
 - [6.1.0](docs/release-notes/6.1.0.md)
 - [6.0.1](docs/release-notes/6.0.1.md)
