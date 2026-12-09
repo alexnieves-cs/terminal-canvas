@@ -70,6 +70,8 @@ export interface SessionSourceTask {
   title: string
   ticket: string | null
   panelId?: string
+  /** M745. Every panel the task holds (its members), the named panel included. Absent: only `panelId`. */
+  members?: readonly string[]
 }
 
 export interface SessionReads {
@@ -386,8 +388,12 @@ export function stripAnsi(text: string): string {
 }
 
 function taskFor(id: string, tasks: readonly SessionSourceTask[]): SessionSourceTask | null {
-  const hits = tasks.filter((task) => task.panelId === id)
-  return hits.length === 1 ? hits[0] : null
+  // The task that NAMES the panel wins; otherwise the one task it is a member
+  // of. A panel in two tasks stays under neither: picking one is a guess.
+  const named = tasks.filter((task) => task.panelId === id)
+  if (named.length > 0) return named.length === 1 ? named[0] : null
+  const holding = tasks.filter((task) => task.members?.includes(id) === true)
+  return holding.length === 1 ? holding[0] : null
 }
 
 export function factsFromSources(

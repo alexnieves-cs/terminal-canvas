@@ -458,6 +458,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M742 | The zoomed-out canvas says each thing once: a Plan card no longer repeats its state word under the pill, and each task has one label (the region chip, readable at Plan) instead of two overlapping ones. [Log](build-log/m742-plan-zoom.md). | ✅ done |
 | M743 | Plan and Map from the HUD zoom about the work, not the HUD: a pointer over the screen's own controls is no longer a tier anchor, so the panels stay in view instead of collapsing into the bottom corner. [Log](build-log/m743-tier-anchor.md). | ✅ done |
 | M744 | Plain rows in the canvas context menu, and a selected strip in the rail scrolls its sheet into view instead of unfolding below the fold. [Log](build-log/m744-menu-rows-strip-scroll.md). | ✅ done |
+| M745 | The Sessions page files every agent and shell under the task that holds it, the same members the canvas frames, instead of listing all but one under "No task". [Log](build-log/m745-sessions-by-task.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
