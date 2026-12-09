@@ -4,21 +4,11 @@
    and driven with fixtures, so no Electron, shell, CLI or network is touched.
    Every check reports even when its module fails to load, so one missing
    export cannot hide the rest. */
-const { buildSync } = require('esbuild')
 const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 
-const ALIAS = { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
-function load(entry, name) {
-  try {
-    const outfile = join(ROOT, 'out/verify', `borrow-${name}.cjs`)
-    buildSync({ entryPoints: [join(ROOT, entry)], outfile, bundle: true, platform: 'node', format: 'cjs', alias: ALIAS, logLevel: 'silent' })
-    return { mod: require(outfile) }
-  } catch (error) {
-    return { error: error.message.split('\n')[0] }
-  }
-}
+const load = require('./lib/load-ts.cjs').createLoader('borrow')
 const check = (id, loaded, test) => {
   if (loaded.mod === undefined) { ok(id, false, loaded.error); return }
   try {
