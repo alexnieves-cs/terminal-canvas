@@ -134,6 +134,10 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   // read (verify-xterm-detach.cjs says why), so the frame after the bytes
   // land is the closest honest stand-in for "on screen".
   let echoMs = null
+  // The line typed is `echo tc""123`, so the marker `tc123` only arrives in
+  // the shell's answer: a line editor (zsh's, on the Mac runner) redraws
+  // what is typed with escapes between the characters, so counting the
+  // marker twice, once typed and once answered, never saw two.
   // A terminal with its shell running: on macOS a panel's session starts
   // when the camera reaches it, so ask the control door, and send the camera
   // to the first panel if none has started yet.
@@ -152,11 +156,11 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
       const off = window.canvas.pty.onData((chunk) => {
         if (chunk.panelId !== id) return
         seen += chunk.data
-        if (seen.split(${JSON.stringify(marker)}).length < 3) return // the typed line, then the echo
+        if (!seen.includes(${JSON.stringify(marker)})) return // the shell's answer, never the typed line
         off(); clearTimeout(bail)
         requestAnimationFrame(() => resolve(Math.round(performance.now() - t0)))
       })
-      window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker}
+      window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker.slice(0, 2)}""${marker.slice(2)}
 `)} })
     })`)
   }
