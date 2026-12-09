@@ -93,7 +93,7 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   app = R.launchApp({
     userData, socket: SOCKET, args: ['--inspect=0'],
     // A clean HOME, the plain login shell, the fake CLI first on PATH.
-    env: walkEnv(machine, process.env.TC_WALK_FULL === '1' ? { TC_FULL: '1' } : {})
+    env: walkEnv(machine)
   })
   await app.ready()
   const page = app.page

@@ -158,6 +158,12 @@ function launchApp(opts) {
   // FR1 (M830): a caller's own switches, such as `--inspect=0` for main's
   // Node inspector, which the first-run walk uses to answer the folder dialog.
   if (Array.isArray(opts.args)) args.push(...opts.args)
+  // A walk on its own HOME (scripts/lib/first-run-walk.cjs) has no login
+  // keychain there, so on macOS the first safeStorage call (an agent turn's
+  // sealed transcript) waits on a Keychain prompt nobody can answer, and main
+  // stops: found on the Mac runner as a silent stall after Start task.
+  // Chromium's own test keychain stands in.
+  if (process.platform === 'darwin' && opts.env && opts.env.HOME !== undefined && opts.env.HOME !== process.env.HOME) args.push('--use-mock-keychain')
   const startedAt = Date.now()
   const child = spawn(electronBinary(), args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
