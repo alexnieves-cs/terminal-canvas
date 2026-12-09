@@ -23,7 +23,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | ST3 | A changelog page and a feed | ① SITE | none | 0 | done #141 |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | done #182 |
 | ST5 | Link check | ∥ | none | 0 | done #152 |
-| ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
+| ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | done #187 |
 | FR1 | The first run as a test | ∥ | none | 1 | held #170: the walk is done; it found two app bugs ("version unknown", raw `start-work` text), see m830 log |
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
