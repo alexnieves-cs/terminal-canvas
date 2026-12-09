@@ -11,7 +11,7 @@ import { recordDecision } from '../decision-audit'
 import { createTeamAskRouter, type TeamAskRouter } from '../team-ask-router'
 import type { TeamAskRow } from '../../shared/team-asks'
 import { EMPTY_TEAM_FLOW, type FlowRequest, type TeamFlowSnapshot } from '../../shared/team-flow'
-import type { Verdict } from '../../shared/canvas-ops'
+import { workspaceRoomName, type Verdict } from '../../shared/canvas-ops'
 import { shareDecisionRow, type ShareDecision } from '../../shared/decision-audit'
 import { requestFromRenderer } from '../ipc'
 import { IPC_EVENTS, type ControlCanvasModel, type TeamAskAnswerRequest } from '../../shared/ipc-contract'
@@ -45,11 +45,14 @@ export function createPresenceWiring(state: MainState, stores: Stores, account: 
     },
     connect: hocuspocusConnect,
     // A shared workspace meets its teammates' copies under the SHARE's id;
-    // an unshared one keeps its per-machine room, for presence only.
-    docName: (id) => {
-      const share = stores.layoutStore.workspaceShare(id)
-      return `tc:workspace:${share?.id ?? id}`
-    },
+    // an unshared one gets a presence-only room named for its OWNER as well
+    // (M763): local ids repeat across installs, so `w1` alone was a room
+    // strangers shared. Read at use: signing in or switching account renames
+    // the room, and the hub's reconcile moves to it.
+    docName: (id) => workspaceRoomName({ shareId: stores.layoutStore.workspaceShare(id)?.id ?? null, ownerId: account.currentUserId(), workspaceId: id }),
+    // Observing a teammate: THEIR room, by their id. A shared workspace's id
+    // in their Team row is the share's uuid, which names the shared room.
+    observedDocName: (userId, id) => workspaceRoomName({ ownerId: userId, workspaceId: id, observing: true }),
     // Read at use: built after the hub in index.ts, and null in a harness.
     bindCanvas: (id, doc) => state.canvasSync?.bind(id, doc) ?? (() => {}),
     emit: (roster) => { readyContents(state)?.send(IPC_EVENTS.PRESENCE_REMOTE, roster) },

@@ -85,6 +85,12 @@ export interface PresenceHubDeps {
    */
   docName?: (workspaceId: string) => string
   /**
+   * M763. The room to join to OBSERVE another member's workspace: theirs, named
+   * by their user id, not ours (an unshared room's name carries its owner,
+   * canvas-ops.ts `workspaceRoomName`). Defaults to `docName`.
+   */
+  observedDocName?: (userId: string, workspaceId: string) => string
+  /**
    * The shared canvas (canvas-sync.ts): handed each room's doc BEFORE it
    * connects, so persisted state is in the doc when the server's sync step
    * compares. Returns the unbind, called when the room closes.
@@ -164,6 +170,7 @@ export function createPresenceHub(deps: PresenceHubDeps): PresenceHub {
   const every = deps.setInterval ?? ((f, ms) => { const h = setInterval(f, ms); h.unref?.(); return h })
   const cancel = deps.clearInterval ?? ((h) => clearInterval(h as ReturnType<typeof setInterval>))
   const docName = deps.docName ?? ((id: string) => `tc:workspace:${id}`)
+  const observedDocName = deps.observedDocName ?? ((_userId: string, id: string) => docName(id))
 
   const rooms = new Map<string, Room>()
   /** Per panel, from agent:event. Kept across reconciles: an agent outlives a workspace list re-read. */
@@ -294,7 +301,7 @@ export function createPresenceHub(deps: PresenceHubDeps): PresenceHub {
     o.off = () => { map.unobserve(onMap); awareness.off('update', onUpdate) }
     const identityNow = identity
     o.connection = deps.connect({
-      url, name: docName(req.workspaceId), document: doc, awareness, token: identityNow.token,
+      url, name: observedDocName(req.userId, req.workspaceId), document: doc, awareness, token: identityNow.token,
       onStatus: (st) => {
         if (observer !== o) return
         o.state = st
