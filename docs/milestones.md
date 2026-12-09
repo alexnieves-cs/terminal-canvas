@@ -471,6 +471,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M754 | Command's Needs you cards drop an ask that only says "needs you", which repeated the column. [Log](build-log/m754-command-ask-restate.md). | ✅ done |
 | M755 | Review's empty page gives its New task button full size and ink. [Log](build-log/m755-review-empty-verb.md). | ✅ done |
 | M760 | 6.4.0: the World's lenses and legibility pass, copy as sentences and four polish batches reach a release; Dependabot opens grouped weekly npm and Actions updates. [Log](build-log/m760-release-6-4-and-dependabot.md). | ✅ done |
+| M761 | Two long-lived branches: `dev` takes every pull request, `main` is what ships and moves only when dev is merged into it. Pushes to dev run the check, the nightly harness runs on dev, Dependabot targets dev, and a release merges main back into dev. [Log](build-log/m761-dev-branch.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

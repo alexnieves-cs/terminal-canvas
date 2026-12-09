@@ -40,7 +40,17 @@ npm run verify
 ```
 
 A pull request's CI runs the fast part, `npm run check` (the plain-node suites and the build),
-in about ten minutes; the real-Electron suites run on main every night.
+in about ten minutes; the real-Electron suites run on `dev` every night.
+
+## Branches
+
+There are two long-lived branches. **`dev`** is where work happens: open every pull request
+against `dev`, and Dependabot's updates land there too. **`main`** is what ships. It changes only
+when `dev` is merged into it, through a pull request from `dev` to `main`. Releases, the Homebrew
+cask and the website are built from `main`, so merging `dev` into `main` is what updates them.
+
+After a release, the release workflow merges `main` back into `dev`, so the cask commit it makes
+on `main` doesn't show up as a difference later.
 
 Between full runs, `npm run affected` runs only the suites your branch's changes reach.
 [docs/development.md](docs/development.md) explains how the suites are organised, and

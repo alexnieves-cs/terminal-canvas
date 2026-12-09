@@ -272,6 +272,24 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     `workflow=${workflow !== null} check=${check} full=${/npm run verify/.test(full)} badge=${badged}`)
 }
 
+// M761 — branches.1. TWO LONG-LIVED BRANCHES: dev takes the pull requests,
+// main is what ships. Pushes to dev must still run the PR check, and the
+// nightly full harness must check out dev (a schedule always starts on the
+// default branch, which is main until Alex flips it, and main only moves on a
+// dev merge, so a night on main would test yesterday's release, not today's
+// work). Dependabot's updates are day-to-day work and target dev too.
+{
+  const strip = (t) => (t ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const pr = strip(read('.github/workflows/verify.yml'))
+  const full = strip(read('.github/workflows/verify-full.yml'))
+  const bot = strip(read('.github/dependabot.yml'))
+  const onDev = /branches:\s*\[[^\]]*\bdev\b[^\]]*\]/.test(pr)
+  const nightDev = /ref:[^\n]*'schedule'[^\n]*'dev'/.test(full)
+  const botDev = (bot.match(/target-branch:\s*dev/g) || []).length === (bot.match(/package-ecosystem:/g) || []).length && /package-ecosystem:/.test(bot)
+  ok('branches.1 pushes to dev run the PR check, the nightly harness checks out dev, Dependabot targets dev',
+    onDev && nightDev && botDev, JSON.stringify({ onDev, nightDev, botDev }))
+}
+
 // 17. CONTRIBUTING exists and names the one thing a contributor must do, as a
 // COMMAND rather than a passing mention. A substring test anywhere in the file
 // is satisfied by a sentence that merely talks about verification; requiring

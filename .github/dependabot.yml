@@ -6,6 +6,8 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # M761: updates are day-to-day work, so they land on dev like everything else.
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -15,6 +17,7 @@ updates:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
