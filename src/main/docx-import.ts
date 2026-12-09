@@ -98,7 +98,7 @@ export async function importDocx(req: { path?: unknown }, deps: DocxImportDeps):
   const path = req?.path
   if (typeof path !== 'string' || !isAbsolute(path)) return { kind: 'refused', reason: 'a .docx import needs an absolute path' }
   const name = basename(path)
-  if (extname(path).toLowerCase() !== '.docx') return { kind: 'refused', reason: `only a .docx file can be imported — ${name} is not one` }
+  if (extname(path).toLowerCase() !== '.docx') return { kind: 'refused', reason: `only a .docx file can be imported; ${name} is not one` }
   const cap = deps.maxBytes ?? DOCX_MAX_BYTES
   let size: number
   try {
@@ -106,13 +106,13 @@ export async function importDocx(req: { path?: unknown }, deps: DocxImportDeps):
     if (!st.isFile()) return { kind: 'refused', reason: `no file at ${path}` }
     size = st.size
   } catch { return { kind: 'refused', reason: `no file at ${path}` } }
-  if (size > cap) return { kind: 'refused', reason: `${name} is ${(size / 1048576).toFixed(1)} MB — over the ${(cap / 1048576).toFixed(cap < 1048576 ? 5 : 0)} MB this app imports` }
+  if (size > cap) return { kind: 'refused', reason: `${name} is ${(size / 1048576).toFixed(1)} MB; over the ${(cap / 1048576).toFixed(cap < 1048576 ? 5 : 0)} MB this app imports` }
   let bytes: Buffer
   try { bytes = readFileSync(path) } catch (error) { return { kind: 'refused', reason: `${name} could not be read: ${error instanceof Error ? error.message : String(error)}` } }
 
   let report: DocxLossReport
   try { report = await analyzeDocx(bytes, deps.maxInflatedBytes) } catch (error) {
-    if (error instanceof InflatedTooLarge) return { kind: 'refused', reason: `${name} expands to ${(error.bytes / 1048576).toFixed(1)} MB when unpacked — over what this app imports` }
+    if (error instanceof InflatedTooLarge) return { kind: 'refused', reason: `${name} expands to ${(error.bytes / 1048576).toFixed(1)} MB when unpacked; over what this app imports` }
     return { kind: 'refused', reason: `${name} is not a Word document this app can read` }
   }
 

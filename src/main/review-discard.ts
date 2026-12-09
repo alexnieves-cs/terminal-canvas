@@ -49,13 +49,13 @@ export function createReviewDiscarder(
     if (peers > 0) {
       return {
         kind: 'refused',
-        detail: `${peers + 1} panels share this checkout — the changes are not provably this one's work`
+        detail: `${peers + 1} panels share this checkout; the changes are not provably this one's work`
       }
     }
 
     const exists = await deps.run(buildObjectExistsArgs(req.root, req.baseline))
     if (exists.notFound) return { kind: 'refused', detail: 'git could not be run' }
-    if (!exists.ok) return { kind: 'refused', detail: 'the baseline snapshot is gone — there is nothing to restore to' }
+    if (!exists.ok) return { kind: 'refused', detail: 'the baseline snapshot is gone; there is nothing to restore to' }
 
     // Directories are refused per path BEFORE ls-tree: a directory pathspec
     // lists its children and never itself, so it would read as "absent" and
@@ -83,9 +83,9 @@ export function createReviewDiscarder(
     // name, with nothing restored and nothing removed. The reasoning is the
     // commit sequencer's, one door over.
     if (req.expect !== undefined) {
-      if (deps.identityOf === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before discarding — this build cannot compute a content identity' }
+      if (deps.identityOf === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before discarding; this build cannot compute a content identity' }
       const now = await deps.identityOf(req.root, req.expect.base)
-      if (now === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before discarding — look again and retry' }
+      if (now === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before discarding; look again and retry' }
       if (!sameReviewIdentity(now, req.expect)) return { kind: 'subject-moved' }
     }
 

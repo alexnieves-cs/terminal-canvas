@@ -66,12 +66,12 @@ export function parseDispatchRequest(raw: unknown): DispatchRequest | string {
   if (raw === null || typeof raw !== 'object') return 'the cloud lane request was not an object'
   const r = raw as Record<string, unknown>
   if (typeof r.id !== 'string' || !LANE_ID.test(r.id)) return 'a cloud lane id is letters, digits, - and _, at most 64'
-  if (typeof r.provider !== 'string' || providerById(r.provider) === undefined) return `${JSON.stringify(r.provider)} is not a cloud agent this app knows — Copilot coding agent or Claude (GitHub Action)`
-  if (typeof r.repo !== 'string' || !isRepo(r.repo)) return `${JSON.stringify(r.repo)} is not a repository — write it as owner/name`
-  if (typeof r.title !== 'string' || r.title.trim() === '') return 'a cloud lane needs a title — it becomes the issue\'s title'
+  if (typeof r.provider !== 'string' || providerById(r.provider) === undefined) return `${JSON.stringify(r.provider)} is not a cloud agent this app knows; Copilot coding agent or Claude (GitHub Action)`
+  if (typeof r.repo !== 'string' || !isRepo(r.repo)) return `${JSON.stringify(r.repo)} is not a repository; write it as owner/name`
+  if (typeof r.title !== 'string' || r.title.trim() === '') return 'a cloud lane needs a title; it becomes the issue\'s title'
   if (r.title.length > TITLE_MAX) return `a title is at most ${TITLE_MAX} characters`
-  if (typeof r.task !== 'string' || r.task.trim() === '') return 'a cloud lane needs a task — it is what the agent is asked to do'
-  if (r.task.length > TASK_MAX) return `a task is at most ${TASK_MAX / 1024} KB — put the detail in a file in the repository and name it`
+  if (typeof r.task !== 'string' || r.task.trim() === '') return 'a cloud lane needs a task; it is what the agent is asked to do'
+  if (r.task.length > TASK_MAX) return `a task is at most ${TASK_MAX / 1024} KB; put the detail in a file in the repository and name it`
   if (r.issue !== undefined && (typeof r.issue !== 'number' || !Number.isInteger(r.issue) || r.issue <= 0)) return `${JSON.stringify(r.issue)} is not an issue number`
   if (r.workItemId !== undefined && (typeof r.workItemId !== 'string' || r.workItemId === '')) return 'the task id was not text'
   return {
@@ -117,7 +117,7 @@ export async function dispatchCloudLane(deps: DispatchDeps, raw: unknown): Promi
   const neutralised = title.neutralised + task.neutralised
   const lines = task.text.split('\n').filter((l) => l.trim() !== '')
   const hidden = Math.max(0, lines.length - 8)
-  const preview = `${lines.slice(0, 8).join('\n')}${hidden === 0 ? '' : `\n\n… and ${hidden} more line${hidden === 1 ? '' : 's'} not shown here — the whole task is sent`}`
+  const preview = `${lines.slice(0, 8).join('\n')}${hidden === 0 ? '' : `\n\n… and ${hidden} more line${hidden === 1 ? '' : 's'} not shown here; the whole task is sent`}`
   const notes = [
     redacted === 0 ? 'nothing looked like a secret' : `${redacted} secret${redacted === 1 ? '' : 's'} redacted before sending`,
     ...(neutralised === 0 ? [] : [`${neutralised} @mention${neutralised === 1 ? '' : 's'} or /command${neutralised === 1 ? '' : 's'} sent as plain text, so nobody is pinged and no bot is triggered`])
@@ -145,10 +145,10 @@ export async function dispatchCloudLane(deps: DispatchDeps, raw: unknown): Promi
     const made = issueRequest(req.repo, req.id, title.text, task.text)
     const opened = await post(made.path, made.body)
     if (!opened.ok) return refusalOf(opened)
-    if (opened.status === 401) return { kind: 'refused', reason: 'GitHub rejected the credential — replace it in ⌘K › Credentials' }
-    if (opened.status !== 201) return { kind: 'unavailable', reason: `GitHub answered ${opened.status}${suffix(opened.body)} — no issue was opened` }
+    if (opened.status === 401) return { kind: 'refused', reason: 'GitHub rejected the credential; replace it in ⌘K › Credentials' }
+    if (opened.status !== 201) return { kind: 'unavailable', reason: `GitHub answered ${opened.status}${suffix(opened.body)}; no issue was opened` }
     number = numberOf(opened.body)
-    if (number === null) return { kind: 'unavailable', reason: 'GitHub opened an issue but did not say which — look in the repository\'s issues' }
+    if (number === null) return { kind: 'unavailable', reason: 'GitHub opened an issue but did not say which; look in the repository\'s issues' }
   }
 
   const lane: CloudLane = {
@@ -162,7 +162,7 @@ export async function dispatchCloudLane(deps: DispatchDeps, raw: unknown): Promi
     : handoffTook(provider, handed.status, handed.body)
       ? null
       : handed.status === 201 || handed.status === 200
-        ? `GitHub accepted the request but ${provider.label} is not among the assignees — ${provider.needs} is the usual cause`
+        ? `GitHub accepted the request but ${provider.label} is not among the assignees; ${provider.needs} is the usual cause`
         : `GitHub answered ${handed.status}${suffix(handed.body)}`
   if (failed !== null && req.issue !== undefined) {
     // Nothing was opened, so nothing is kept: the person's own issue is as it was.
@@ -283,7 +283,7 @@ export async function readCloudFacts(broker: CloudBroker, lane: CloudLane): Prom
   }
   const base = `/repos/${lane.repo}`
   const issueRaw = await get(`${base}/issues/${lane.issue}`)
-  if (issueRaw.kind === 'gone') return { kind: 'gone', reason: `issue #${lane.issue} on ${lane.repo} is gone — it was deleted, transferred, or the repository was` }
+  if (issueRaw.kind === 'gone') return { kind: 'gone', reason: `issue #${lane.issue} on ${lane.repo} is gone; it was deleted, transferred, or the repository was` }
   if (issueRaw.kind !== 'json') return issueRaw
   const st = (issueRaw.value as { state?: unknown } | null)?.state
   if (st !== 'open' && st !== 'closed') return { kind: 'malformed', reason: `issue #${lane.issue} came back without a state` }
@@ -511,7 +511,7 @@ export function printablePath(path: string): string {
 
 const MERGE_BLOCKED: Record<string, string> = {
   dirty: 'it has merge conflicts with its base branch',
-  blocked: 'the repository\'s branch rules block it — a required review or check is missing'
+  blocked: 'the repository\'s branch rules block it; a required review or check is missing'
 }
 
 /**
@@ -536,7 +536,7 @@ export async function mergeCloudLane(deps: MergeDeps, lane: CloudLane): Promise<
     const pr = read.facts.pr
     if (pr === null) return { kind: 'refused', reason: 'the lane\'s pull request could not be found' }
     const derived = cloudLaneState(lane, read.facts, deps.now())
-    if (derived.state !== 'ready') return { kind: 'refused', reason: `#${pr.number} is not ready to merge — ${derived.reason}` }
+    if (derived.state !== 'ready') return { kind: 'refused', reason: `#${pr.number} is not ready to merge; ${derived.reason}` }
     if (read.headSha === undefined) return { kind: 'refused', reason: `#${pr.number}'s head commit could not be read, so a merge cannot be pinned to what passed` }
     const blocked = pr.mergeableState === undefined ? undefined : MERGE_BLOCKED[pr.mergeableState]
     if (blocked !== undefined) return { kind: 'refused', reason: `GitHub will not merge #${pr.number}: ${blocked}` }
@@ -549,7 +549,7 @@ export async function mergeCloudLane(deps: MergeDeps, lane: CloudLane): Promise<
   const files = await deps.broker.call({ service: 'github', method: 'GET', path: `/repos/${lane.repo}/pulls/${pr.number}/files?per_page=100` })
   const listed = files.ok && files.status === 200 ? toDiffFiles(files.body) : null
   // Nobody is asked to merge what they cannot be shown.
-  if (listed === null) return { kind: 'unavailable', reason: `#${pr.number}'s changed files could not be read — open it on GitHub` }
+  if (listed === null) return { kind: 'unavailable', reason: `#${pr.number}'s changed files could not be read; open it on GitHub` }
   const stat = statOfPr(pr)
   const total = stat?.files ?? listed.length
   const size = stat === undefined ? '' : ` (+${stat.additions} −${stat.deletions} in ${stat.files} file${stat.files === 1 ? '' : 's'})`
@@ -561,7 +561,7 @@ export async function mergeCloudLane(deps: MergeDeps, lane: CloudLane): Promise<
   const approved = approvers(facts.reviews)
   const who = [
     `Opened by ${pr.author === undefined ? 'an unknown account' : printablePath(pr.author)} on ${printablePath(pr.head)}.`,
-    approved.length === 0 ? 'Nobody has approved it — the checks are the only evidence.' : `Approved by ${approved.map(printablePath).join(', ')}.`
+    approved.length === 0 ? 'Nobody has approved it; the checks are the only evidence.' : `Approved by ${approved.map(printablePath).join(', ')}.`
   ]
   const ask: MergeAsk = {
     message: ci.length === 0
@@ -572,29 +572,29 @@ export async function mergeCloudLane(deps: MergeDeps, lane: CloudLane): Promise<
   if (!(await deps.confirm(ask))) return { kind: 'cancelled' }
 
   const again = await judge()
-  if ('kind' in again) return again.kind === 'refused' ? { kind: 'refused', reason: `${again.reason} — it changed while you were asked; nothing was merged` } : again
-  if (again.sha !== sha) return { kind: 'refused', reason: `#${pr.number} moved while you were asked — nothing was merged; look at the new commits first` }
+  if ('kind' in again) return again.kind === 'refused' ? { kind: 'refused', reason: `${again.reason}; it changed while you were asked; nothing was merged` } : again
+  if (again.sha !== sha) return { kind: 'refused', reason: `#${pr.number} moved while you were asked; nothing was merged; look at the new commits first` }
 
   const body = JSON.stringify({ sha, merge_method: 'squash' })
   const done = await deps.broker.call({ service: 'github', method: 'PUT', path: `/repos/${lane.repo}/pulls/${pr.number}/merge`, body, personConfirmed: true })
-  const maybe = `whether #${pr.number} merged is not known — open it on GitHub before trying again`
+  const maybe = `whether #${pr.number} merged is not known; open it on GitHub before trying again`
   if (!done.ok) {
     const r = refusalOf(done)
     // Refused before sending (no credential, not asked) is known; a transport failure after sending is not.
-    return r.kind === 'unavailable' ? { kind: 'unavailable', reason: `${done.reason} — ${maybe}` } : r
+    return r.kind === 'unavailable' ? { kind: 'unavailable', reason: `${done.reason}; ${maybe}` } : r
   }
   if (done.status === 200) {
     try {
       const v = JSON.parse(done.body) as { merged?: unknown; sha?: unknown }
       if (v.merged === true && typeof v.sha === 'string') return { kind: 'merged', sha: v.sha, pr: pr.number }
     } catch { /* fall through to the plain answer */ }
-    return { kind: 'unavailable', reason: `GitHub answered 200 but did not say #${pr.number} merged — ${maybe}` }
+    return { kind: 'unavailable', reason: `GitHub answered 200 but did not say #${pr.number} merged; ${maybe}` }
   }
-  if (done.status === 409) return { kind: 'refused', reason: `#${pr.number} moved after it was checked — nothing was merged; look at the new commits first` }
-  if (done.status === 405) return { kind: 'refused', reason: `GitHub will not merge #${pr.number}${suffix(done.body)} — nothing was merged` }
-  if (done.status === 401 || done.status === 403) return { kind: 'refused', reason: `GitHub refused the merge (${done.status})${suffix(done.body)} — nothing was merged; the credential may not be allowed to write to ${lane.repo}` }
-  if (done.status === 422) return { kind: 'refused', reason: `GitHub refused the merge${suffix(done.body)} — nothing was merged` }
-  return { kind: 'unavailable', reason: `GitHub answered ${done.status}${suffix(done.body)} — ${maybe}` }
+  if (done.status === 409) return { kind: 'refused', reason: `#${pr.number} moved after it was checked; nothing was merged; look at the new commits first` }
+  if (done.status === 405) return { kind: 'refused', reason: `GitHub will not merge #${pr.number}${suffix(done.body)}; nothing was merged` }
+  if (done.status === 401 || done.status === 403) return { kind: 'refused', reason: `GitHub refused the merge (${done.status})${suffix(done.body)}; nothing was merged; the credential may not be allowed to write to ${lane.repo}` }
+  if (done.status === 422) return { kind: 'refused', reason: `GitHub refused the merge${suffix(done.body)}; nothing was merged` }
+  return { kind: 'unavailable', reason: `GitHub answered ${done.status}${suffix(done.body)}; ${maybe}` }
 }
 
 /** Reviewers whose latest decisive review approves; the ask says when there are none. */

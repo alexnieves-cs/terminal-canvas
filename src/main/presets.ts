@@ -308,7 +308,7 @@ export function presetRows(entries: PresetAvailability[], defaultId: string): Pr
  */
 export function unreviewedPresetReason(preset: { name: string; reviewed?: false }): string | null {
   if (preset.reviewed !== false) return null
-  return `"${preset.name}" came from a pack and has not been read yet — open it in ⌘K › Presets and choose "I've read this" before spawning it`
+  return `"${preset.name}" came from a pack and has not been read yet; open it in ⌘K › Presets and choose "I've read this" before spawning it`
 }
 
 /**

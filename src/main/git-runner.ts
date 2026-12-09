@@ -61,7 +61,7 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
         if (!warned) {
           warned = true
           console.warn(
-            '[review] git NOT FOUND on the resolved login PATH — the Changes ' +
+            '[review] git NOT FOUND on the resolved login PATH; the Changes ' +
               'section will report that git is missing rather than guessing. ' +
               'macOS launches GUI apps with a bare PATH, so a git installed ' +
               'only under /opt/homebrew/bin is invisible unless the login ' +

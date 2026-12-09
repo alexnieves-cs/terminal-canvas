@@ -200,7 +200,7 @@ export function createControlWiring(state: MainState, stores: Stores, places: Pl
       const wc = state.window?.webContents
       if (!wc) return null
       return requestFromRendererWith<AgentPlanReply, AgentPlanRequest>(wc, IPC_EVENTS.CANVAS_PLAN, { line, ...(caller === undefined ? {} : { caller }) },
-        { kind: 'refused', reason: 'the plan is still running on the canvas — it did not finish within 30 s; check the canvas before repeating it' }, 30000)
+        { kind: 'refused', reason: 'the plan is still running on the canvas; it did not finish within 30 s; check the canvas before repeating it' }, 30000)
     },
     board: async (req) => {
       const wc = state.window?.webContents

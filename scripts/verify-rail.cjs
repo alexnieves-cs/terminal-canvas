@@ -4306,6 +4306,16 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
     R.permissionRecordTitle(true, 'session', { toolName: 'Bash', argument: '' }))
 }
 
+{
+  // M726. The panels list scrolls, and a strip sets its own min-height, which
+  // replaces the `auto` floor a flex item takes from its content: without this
+  // rule a long list squeezed every strip to one line and the selected strip's
+  // sheet painted over the next group's heading.
+  const tokens = require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  ok('strip-shrink.1 nothing in the scrolling panels list may shrink, so an unfolded strip (sheet, ask band, last line) keeps its height instead of painting over the heading below',
+    /\.rail-list--panels\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/.test(tokens))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))

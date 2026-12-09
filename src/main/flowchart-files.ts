@@ -106,7 +106,7 @@ function wordsLength(parts: ReadonlyArray<readonly [list: unknown, read: (item: 
   }
   return n
 }
-const tooBig = (): { kind: 'refused'; reason: string } => ({ kind: 'refused', reason: `the diagram holds over ${(FLOWCHART_EXPORT_MAX_CHARS / 1_000_000).toFixed(0)} million characters of words — over what this app exports; split it into smaller diagrams` })
+const tooBig = (): { kind: 'refused'; reason: string } => ({ kind: 'refused', reason: `the diagram holds over ${(FLOWCHART_EXPORT_MAX_CHARS / 1_000_000).toFixed(0)} million characters of words; over what this app exports; split it into smaller diagrams` })
 
 /**
  * The Mermaid, built in MAIN from the graph: each shape's words, each arrow's
@@ -117,9 +117,9 @@ const tooBig = (): { kind: 'refused'; reason: string } => ({ kind: 'refused', re
  */
 function buildScrubbedMermaid(rawGraph: unknown, gate: (text: string, source: string) => { text: string; redacted: number }): { kind: 'ok'; text: string; redacted: number } | { kind: 'refused'; reason: string } {
   const g = (typeof rawGraph === 'object' && rawGraph !== null ? rawGraph : {}) as { direction?: unknown; nodes?: unknown; edges?: unknown; groups?: unknown }
-  if (!Array.isArray(g.nodes) || g.nodes.length === 0) return { kind: 'refused', reason: 'the diagram is empty — add a shape, then export it' }
+  if (!Array.isArray(g.nodes) || g.nodes.length === 0) return { kind: 'refused', reason: 'the diagram is empty; add a shape, then export it' }
   if (g.nodes.length > MAX_SHAPES || (Array.isArray(g.edges) && g.edges.length > MAX_CONNECTORS) || (Array.isArray(g.groups) && g.groups.length > MAX_GROUPS)) {
-    return { kind: 'refused', reason: 'the diagram is too large to export — split it into smaller diagrams' }
+    return { kind: 'refused', reason: 'the diagram is too large to export; split it into smaller diagrams' }
   }
   if (wordsLength([[g.nodes, (n) => field(n, 'text')], [g.edges, (e) => field(e, 'label')], [g.groups, (x) => field(x, 'label')]]) > FLOWCHART_EXPORT_MAX_CHARS) return tooBig()
   let redacted = 0
@@ -133,7 +133,7 @@ function buildScrubbedMermaid(rawGraph: unknown, gate: (text: string, source: st
     idOf.set(n.id, id)
     nodes.push({ id, form: n.form, text: typeof n.text === 'string' ? clean(n.text) : '', w: SHAPE_SIZE[n.form].w, h: SHAPE_SIZE[n.form].h })
   }
-  if (nodes.length === 0) return { kind: 'refused', reason: 'the diagram is empty — add a shape, then export it' }
+  if (nodes.length === 0) return { kind: 'refused', reason: 'the diagram is empty; add a shape, then export it' }
   const edges: FlowEdge[] = []
   for (const raw of Array.isArray(g.edges) ? g.edges : []) {
     const e = raw as { from?: unknown; to?: unknown; label?: unknown; ends?: unknown; dashed?: unknown; route?: unknown }
@@ -171,9 +171,9 @@ function buildScrubbedMermaid(rawGraph: unknown, gate: (text: string, source: st
  */
 function buildScrubbedSvg(rawModel: unknown, rawColours: unknown, gate: (text: string, source: string) => { text: string; redacted: number }): { kind: 'ok'; svg: string; redacted: number } | { kind: 'refused'; reason: string } {
   const m = (typeof rawModel === 'object' && rawModel !== null ? rawModel : {}) as { shapes?: unknown; connectors?: unknown; panels?: unknown }
-  if (!Array.isArray(m.shapes) || m.shapes.length === 0) return { kind: 'refused', reason: 'the diagram is empty — add a shape, then export it' }
+  if (!Array.isArray(m.shapes) || m.shapes.length === 0) return { kind: 'refused', reason: 'the diagram is empty; add a shape, then export it' }
   if (m.shapes.length > MAX_SHAPES || (Array.isArray(m.connectors) && m.connectors.length > MAX_CONNECTORS) || (Array.isArray(m.panels) && m.panels.length > MAX_SHAPES)) {
-    return { kind: 'refused', reason: 'the diagram is too large to export as a picture — export it as Mermaid' }
+    return { kind: 'refused', reason: 'the diagram is too large to export as a picture; export it as Mermaid' }
   }
   if (wordsLength([[m.shapes, (x) => field(field(x, 'shape'), 'text')], [m.connectors, (c) => field(field(c, 'connector'), 'label')], [m.panels, (x) => field(x, 'title')]]) > FLOWCHART_EXPORT_MAX_CHARS) return tooBig()
   let redacted = 0
@@ -219,7 +219,7 @@ function buildScrubbedSvg(rawModel: unknown, rawColours: unknown, gate: (text: s
   const single = (v: unknown): string | null => (typeof v === 'string' && COLOUR.test(v.trim()) ? v.trim() : null)
   const background = single(cr.background)
   const line = single(cr.line)
-  if (fill === null || stroke === null || ink === null || background === null || line === null) return { kind: 'refused', reason: 'the theme\'s colours could not be read as colours — export as Mermaid, or switch theme and try again' }
+  if (fill === null || stroke === null || ink === null || background === null || line === null) return { kind: 'refused', reason: 'the theme\'s colours could not be read as colours; export as Mermaid, or switch theme and try again' }
   const svg = flowchartSvg({ shapes, connectors, panels }, { fill, stroke, ink, background, line })
   return { kind: 'ok', svg, redacted }
 }
@@ -228,7 +228,7 @@ function buildScrubbedSvg(rawModel: unknown, rawColours: unknown, gate: (text: s
 export async function exportFlowchart(req: unknown, deps: FlowchartFileDeps): Promise<FlowchartExportResult> {
   const r = (typeof req === 'object' && req !== null ? req : {}) as { format?: unknown; graph?: unknown; model?: unknown; colours?: unknown; suggestedName?: unknown }
   const format = r.format
-  if (format !== 'mermaid' && format !== 'svg') return { kind: 'refused', reason: 'a flowchart exports as mermaid or svg — choose one of those' }
+  if (format !== 'mermaid' && format !== 'svg') return { kind: 'refused', reason: 'a flowchart exports as mermaid or svg; choose one of those' }
   const gate = deps.outward ?? outwardGate
   let scrubbed: string
   let redacted: number
@@ -240,7 +240,7 @@ export async function exportFlowchart(req: unknown, deps: FlowchartFileDeps): Pr
     // The tripwire, on what THIS process built — defence in depth, since the
     // builder writes none of it.
     const active = svgActiveContent(built.svg)
-    if (active !== null) return { kind: 'refused', reason: `the SVG contains ${active} — an exported SVG carries no scripts, links or embedded pictures; export as Mermaid` }
+    if (active !== null) return { kind: 'refused', reason: `the SVG contains ${active}; an exported SVG carries no scripts, links or embedded pictures; export as Mermaid` }
     scrubbed = built.svg
     redacted = built.redacted
   } else {
@@ -262,7 +262,7 @@ export async function exportFlowchart(req: unknown, deps: FlowchartFileDeps): Pr
   try {
     (deps.write ?? atomicWrite)(path, scrubbed)
   } catch (error) {
-    return { kind: 'refused', reason: `the file could not be written: ${said(error)} — choose another folder` }
+    return { kind: 'refused', reason: `the file could not be written: ${said(error)}; choose another folder` }
   }
   return { kind: 'written', path, redacted }
 }
@@ -340,7 +340,7 @@ function injectedRead(path: string, deps: FlowchartFileDeps): Opened {
 /** A Mermaid file as text — the system's chooser with no path, else the path an agent or a recent list named. */
 export async function readFlowchart(req: unknown, deps: FlowchartFileDeps): Promise<FlowchartReadResult> {
   const named = (typeof req === 'object' && req !== null ? req : {}) as { path?: unknown }
-  if (named.path !== undefined && typeof named.path !== 'string') return { kind: 'refused', reason: 'a flowchart path is text — name the file as an absolute path' }
+  if (named.path !== undefined && typeof named.path !== 'string') return { kind: 'refused', reason: 'a flowchart path is text; name the file as an absolute path' }
   let path: string
   if (typeof named.path === 'string' && named.path.trim() !== '') {
     path = named.path.trim()
@@ -354,10 +354,10 @@ export async function readFlowchart(req: unknown, deps: FlowchartFileDeps): Prom
     if (chosen === null) return { kind: 'cancelled' }
     path = chosen
   }
-  if (!isAbsolute(path)) return { kind: 'refused', reason: `${path} is not an absolute path — name the file from the top, like /Users/you/flow.mmd` }
+  if (!isAbsolute(path)) return { kind: 'refused', reason: `${path} is not an absolute path; name the file from the top, like /Users/you/flow.mmd` }
   const file = basename(path)
   if (!FLOWCHART_READ_EXTENSIONS.includes(extname(path).toLowerCase())) {
-    return { kind: 'refused', reason: `${file} is not a Mermaid file — a flowchart is read from ${FLOWCHART_READ_EXTENSIONS.join(', ')}` }
+    return { kind: 'refused', reason: `${file} is not a Mermaid file; a flowchart is read from ${FLOWCHART_READ_EXTENSIONS.join(', ')}` }
   }
   // The REAL file, and its extension checked again (the boundary critic's
   // finding 5): `flow.mmd` linked to `~/.ssh/config` passed the name check and
@@ -368,23 +368,23 @@ export async function readFlowchart(req: unknown, deps: FlowchartFileDeps): Prom
     real = (deps.realpath ?? realpathSync)(path)
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code
-    return { kind: 'refused', reason: code === 'ENOENT' || code === 'ENOTDIR' ? `there is no file at ${path} — check the path` : `${file} could not be read: ${said(error)}` }
+    return { kind: 'refused', reason: code === 'ENOENT' || code === 'ENOTDIR' ? `there is no file at ${path}; check the path` : `${file} could not be read: ${said(error)}` }
   }
   if (!FLOWCHART_READ_EXTENSIONS.includes(extname(real).toLowerCase())) {
-    return { kind: 'refused', reason: `${file} links to a file that is not a Mermaid file — a flowchart is read from ${FLOWCHART_READ_EXTENSIONS.join(', ')}` }
+    return { kind: 'refused', reason: `${file} links to a file that is not a Mermaid file; a flowchart is read from ${FLOWCHART_READ_EXTENSIONS.join(', ')}` }
   }
   const got = (deps.stat !== undefined || deps.readText !== undefined ? injectedRead : boundedRead)(real, deps)
   switch (got.kind) {
-    case 'missing': return { kind: 'refused', reason: `there is no file at ${path} — check the path` }
+    case 'missing': return { kind: 'refused', reason: `there is no file at ${path}; check the path` }
     case 'error': return { kind: 'refused', reason: `${file} could not be read: ${said(got.error)}` }
-    case 'dir': return { kind: 'refused', reason: `${path} is a folder, not a file — name the .mmd file inside it` }
-    case 'special': return { kind: 'refused', reason: `${path} is not a regular file — name a .mmd file` }
-    case 'big': return { kind: 'refused', reason: `${file} is ${got.size > FLOWCHART_READ_MAX_BYTES ? `${Math.ceil(got.size / 1000)} KB — ` : ''}over the ${FLOWCHART_READ_MAX_BYTES / 1000} KB a flowchart is read from; split it into smaller diagrams` }
+    case 'dir': return { kind: 'refused', reason: `${path} is a folder, not a file; name the .mmd file inside it` }
+    case 'special': return { kind: 'refused', reason: `${path} is not a regular file; name a .mmd file` }
+    case 'big': return { kind: 'refused', reason: `${file} is ${got.size > FLOWCHART_READ_MAX_BYTES ? `${Math.ceil(got.size / 1000)} KB; ` : ''}over the ${FLOWCHART_READ_MAX_BYTES / 1000} KB a flowchart is read from; split it into smaller diagrams` }
   }
   let text = got.text
   // A .txt that is really a binary decodes to text with NULs in it, and Mermaid
   // parsed from that is noise the person would have to debug by eye.
-  if (text.includes('\u0000')) return { kind: 'refused', reason: `${file} is not text — a flowchart is read from a plain-text Mermaid file` }
+  if (text.includes('\u0000')) return { kind: 'refused', reason: `${file} is not text; a flowchart is read from a plain-text Mermaid file` }
   // A BOM is the editor's, not the diagram's, and the parser's first line is `flowchart`.
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
   return { kind: 'ok', text, name: basename(path, extname(path)), path }

@@ -492,7 +492,7 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
       const asGit = top.ok ? parseRepoRoot(top.stdout) : null
       const stillATree = asGit !== null && (trees === null || trees.includes(asGit))
       if (!stillATree) {
-        sections.push({ path: record.path, branch: record.branch, label: record.panelTitle ?? record.branch, panelId: record.panelId, result: { kind: 'baseline-lost', root: record.path }, note: 'no longer a worktree — it was removed outside this app' })
+        sections.push({ path: record.path, branch: record.branch, label: record.panelTitle ?? record.branch, panelId: record.panelId, result: { kind: 'baseline-lost', root: record.path }, note: 'no longer a worktree; it was removed outside this app' })
         continue
       }
       const fork = await run(buildMergeBaseArgs(record.path, headSha))
@@ -510,7 +510,7 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
         panelId: record.panelId,
         result,
         ...(forkSha === null ? {} : { base: forkSha }),
-        ...(forkSha === null ? { note: fork.code === 1 ? 'no common history with the main tree' : `git could not read it — ${firstLine(fork.stderr)}` } : {})
+        ...(forkSha === null ? { note: fork.code === 1 ? 'no common history with the main tree' : `git could not read it; ${firstLine(fork.stderr)}` } : {})
       })
     }
     return { kind: 'across', root, sections }

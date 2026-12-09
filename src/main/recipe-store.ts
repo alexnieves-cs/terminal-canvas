@@ -56,7 +56,7 @@ export function createRecipeStore(o: { dir: string }): RecipeStore {
       const all = await read()
       const live = all.find((r) => r.id === parsed.id)
       const list = all.filter((r) => r.id !== parsed.id)
-      if (list.length >= RECIPES_MAX) return { ok: false as const, reason: `${RECIPES_MAX} recipes is the most kept — delete one first` }
+      if (list.length >= RECIPES_MAX) return { ok: false as const, reason: `${RECIPES_MAX} recipes is the most kept; delete one first` }
       // M321. The version is the STORE's to assign: the same definition keeps
       // its number, a changed one lands one past the newest ever stored for
       // this id, and the version it replaces moves to the history file.

@@ -96,7 +96,7 @@ export async function checkForUpdate(current: string, deps: UpdateCheckDeps): Pr
     return { kind: 'could-not-check', reason: e instanceof Error && e.message !== '' ? e.message : 'the releases feed could not be reached' }
   }
   if (answer.status !== 200) {
-    return { kind: 'could-not-check', reason: `GitHub answered ${answer.status}${answer.status === 403 ? ' — the unauthenticated rate limit may be spent; try again later' : ''}` }
+    return { kind: 'could-not-check', reason: `GitHub answered ${answer.status}${answer.status === 403 ? '; the unauthenticated rate limit may be spent; try again later' : ''}` }
   }
   const feed = parseFeed(answer.body)
   if (feed === null) return { kind: 'could-not-check', reason: 'the releases feed could not be read' }

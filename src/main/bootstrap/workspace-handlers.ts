@@ -59,7 +59,7 @@ export function createBoardHandlers(stores: Stores, places: Places, control: Con
     ),
     openPr: async (req: { worktreeId: string; panelId: string; teammateId: string; repo: string; title: string; body: string }) => {
       const lane = layoutStore.worktrees().find((w) => w.id === req.worktreeId)
-      if (lane === undefined) return { kind: 'no-lane' as const, reason: 'the lane\'s worktree record is gone — check the Worktrees list' }
+      if (lane === undefined) return { kind: 'no-lane' as const, reason: 'the lane\'s worktree record is gone; check the Worktrees list' }
       const pushed = await gitRunner(buildPushArgs(lane.path, lane.branch))
       if (!pushed.ok) return { kind: 'push-failed' as const, reason: pushed.notFound ? 'git could not be run' : (pushed.stderr.split('\n').map((l) => l.trim()).filter((l) => l !== '').find((l) => /^(fatal|error):/i.test(l)) ?? pushed.stderr.trim().split('\n').pop() ?? 'git push failed') }
       const root = await reviewEngine.status(lane.root)

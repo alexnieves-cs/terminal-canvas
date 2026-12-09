@@ -42,23 +42,23 @@ export function createBoardLane(deps: BoardLaneDeps): BoardLane {
   return {
     async lane(req) {
       const mate = deps.teammate(req.teammateId)
-      if (mate === undefined) return { kind: 'refused', reason: `no agent profile is called ${req.teammateId} — it may have been deleted; open Agent profiles` }
+      if (mate === undefined) return { kind: 'refused', reason: `no agent profile is called ${req.teammateId}; it may have been deleted; open Agent profiles` }
       let root: string
       if (req.root !== undefined) {
         root = req.root
       } else if (req.repo !== undefined) {
         const found = findRepoUnderPlaces(req.repo, mate.places, deps)
-        if (found === null) return { kind: 'refused', reason: `${mate.name} has no place that holds ${req.repo} — add a folder with a clone of it in Agent profiles` }
+        if (found === null) return { kind: 'refused', reason: `${mate.name} has no place that holds ${req.repo}; add a folder with a clone of it in Agent profiles` }
         root = found
       } else {
-        return { kind: 'refused', reason: `this item names no repository — choose which place ${mate.name} should work it in` }
+        return { kind: 'refused', reason: `this item names no repository; choose which place ${mate.name} should work it in` }
       }
       const place = deps.gate.check(req.teammateId, root)
       if (!place.ok) return { kind: 'refused', reason: place.reason }
       const outcome = await deps.worktrees.ensureForPanel(req.chatPanelId, root)
       if (outcome.kind !== 'active') return { kind: 'refused', reason: outcome.reason }
       const record = deps.recordFor(req.chatPanelId, outcome.root)
-      if (record === undefined) return { kind: 'refused', reason: `the worktree was created but no record names it — check the Worktrees list` }
+      if (record === undefined) return { kind: 'refused', reason: `the worktree was created but no record names it; check the Worktrees list` }
       return { kind: 'lane', path: outcome.path, worktreeId: record.id, branch: outcome.branch, root: outcome.root }
     }
   }

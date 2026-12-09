@@ -186,9 +186,9 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     prepare: async () => {
       state.vmProbe = await probeVmRuntimesLive((name) => whichFromEnv(name, env), env)
       const runtime = state.vmProbe.chosen
-      if (runtime === null) return { kind: 'refused', reason: 'no VM runtime is usable on this Mac — see Environment… for why' }
+      if (runtime === null) return { kind: 'refused', reason: 'no VM runtime is usable on this Mac; see Environment… for why' }
       const place = vmProxyPlace(runtime, networkInterfaces())
-      if (place === null) return { kind: 'refused', reason: 'the VM network is not up — run `container system start`, then try again' }
+      if (place === null) return { kind: 'refused', reason: 'the VM network is not up; run `container system start`, then try again' }
       if (!proxies.has(place.bind)) {
         try {
           // Each bind address gets its own server, so the proxy serves the Apple and docker networks at once.

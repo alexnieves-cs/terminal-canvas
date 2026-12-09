@@ -147,7 +147,7 @@ function resolve(service: string, secret: string, path: string): { url: string; 
   if (service === 'github') {
     return { url: `https://api.github.com${path}`, origin: 'https://api.github.com', prefix: '/', headers: { authorization: `Bearer ${secret}`, accept: 'application/vnd.github+json', 'user-agent': 'terminal-canvas', 'content-type': 'application/json' }, secrets: [secret] }
   }
-  return { refused: `unknown service ${JSON.stringify(service)} — the broker knows github` }
+  return { refused: `unknown service ${JSON.stringify(service)}; the broker knows github` }
 }
 
 /**
@@ -209,25 +209,25 @@ export function createBroker(deps: BrokerDeps): Broker {
     async call(req) {
       if (typeof req.service !== 'string' || req.service.length > 32 || typeof req.method !== 'string' || req.method.length > 16) return refuse({ ...req, service: String(req.service).slice(0, 32), method: String(req.method).slice(0, 16), path: String(req.path).slice(0, 64) }, 'the service or the method is not a name the broker knows')
       const method = String(req.method ?? '').toUpperCase()
-      if (!METHODS.has(method)) return refuse(req, `${JSON.stringify(req.method)} is not a method the broker performs — GET, POST, PUT, PATCH or DELETE`)
+      if (!METHODS.has(method)) return refuse(req, `${JSON.stringify(req.method)} is not a method the broker performs; GET, POST, PUT, PATCH or DELETE`)
       const pathProblem = checkPath(req.path)
       if (pathProblem !== null) return refuse(req, pathProblem)
       if (req.body !== undefined && Buffer.byteLength(req.body) > BROKER_BODY_MAX) return refuse(req, `the body is over the ${BROKER_BODY_MAX / 1024 / 1024} MB cap`)
-      if (req.service !== 'github') return refuse(req, `unknown service ${JSON.stringify(req.service)} — the broker knows github`)
+      if (req.service !== 'github') return refuse(req, `unknown service ${JSON.stringify(req.service)}; the broker knows github`)
       // M102. The grant, BEFORE the credential is read: a refused teammate
       // never causes a read, so the store's readers stay what they are and
       // the audit shows the attempt with no token behind it.
       if (req.teammateId !== undefined) {
         const granted = deps.services?.(req.teammateId)
-        if (granted === undefined) return refuse(req, `no agent profile is called ${req.teammateId}, or this window scopes no services — open Agent profiles`, NOT_GRANTED_CODE)
-        if (!granted.includes(req.service)) return refuse(req, `${req.service} is not granted to this agent profile — grant ${req.service} to it in Agent profiles`, NOT_GRANTED_CODE)
+        if (granted === undefined) return refuse(req, `no agent profile is called ${req.teammateId}, or this window scopes no services; open Agent profiles`, NOT_GRANTED_CODE)
+        if (!granted.includes(req.service)) return refuse(req, `${req.service} is not granted to this agent profile; grant ${req.service} to it in Agent profiles`, NOT_GRANTED_CODE)
       }
       // M255. A write needs someone to have been asked: a teammate's card
       // (below) or a person's confirmation in main. Checked BEFORE the
       // credential is read, like the grant — an unasked write never touches
       // the token.
       if (req.teammateId === undefined && req.personConfirmed !== true && !READ_ONLY_METHODS.has(method)) {
-        return refuse(req, `${method} ${req.path} on ${req.service}: no one was asked — a write from outside a teammate's chat goes through ⌘K › Publish…, which shows you the text first`, NOT_ASKED_CODE)
+        return refuse(req, `${method} ${req.path} on ${req.service}: no one was asked; a write from outside a teammate's chat goes through ⌘K › Publish…, which shows you the text first`, NOT_ASKED_CODE)
       }
       const secret = deps.store.read(req.service)
       if (secret === undefined) return refuse(req, notConnectedReason(req.service), NOT_CONNECTED_CODE)
@@ -246,9 +246,9 @@ export function createBroker(deps: BrokerDeps): Broker {
       // answer comes through M98's door, `Allow for session` included.
       if (req.teammateId !== undefined && !READ_ONLY_METHODS.has(method)) {
         const allowed = deps.approve === undefined ? false : await deps.approve({ teammateId: req.teammateId, service: req.service, method, path: asked.path, account: deps.account?.(req.service) ?? req.service, cost: req.cost ?? 'unknown', ...(req.panelId === undefined ? {} : { panelId: req.panelId }) })
-        if (!allowed) return refuse(asked, `${method} ${asked.path} on ${req.service} was not allowed — a write through the broker asks first, on the teammate's chat`, NOT_ANSWERED_CODE)
+        if (!allowed) return refuse(asked, `${method} ${asked.path} on ${req.service} was not allowed; a write through the broker asks first, on the teammate's chat`, NOT_ANSWERED_CODE)
       }
-      if (inFlight >= BROKER_IN_FLIGHT_MAX) return refuse(asked, `${BROKER_IN_FLIGHT_MAX} calls are already in flight — wait for one to finish`)
+      if (inFlight >= BROKER_IN_FLIGHT_MAX) return refuse(asked, `${BROKER_IN_FLIGHT_MAX} calls are already in flight; wait for one to finish`)
       inFlight += 1
       let answer: { status: number; body: string }
       try {
@@ -258,7 +258,7 @@ export function createBroker(deps: BrokerDeps): Broker {
         // secret, every occurrence — a URL with a token in it, a header
         // echoed back, the basic-auth blob.
         const text = scrub(String(error instanceof Error ? error.message : error), resolved.secrets)
-        return refuse(asked, `the request failed — ${text}`)
+        return refuse(asked, `the request failed; ${text}`)
       } finally {
         inFlight -= 1
       }

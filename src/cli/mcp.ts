@@ -71,8 +71,8 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim
 
 function panelArg(args: Record<string, unknown>): { ok: true; id: string } | { ok: false; error: string } {
   const id = str(args['panel'])
-  if (id === undefined) return { ok: false, error: 'panel is required — canvas_status lists the ids' }
-  if (!PANEL_ID.test(id)) return { ok: false, error: `${JSON.stringify(id.slice(0, 40))} is not a panel id — canvas_status lists the ids` }
+  if (id === undefined) return { ok: false, error: 'panel is required; canvas_status lists the ids' }
+  if (!PANEL_ID.test(id)) return { ok: false, error: `${JSON.stringify(id.slice(0, 40))} is not a panel id; canvas_status lists the ids` }
   return { ok: true, id }
 }
 
@@ -85,7 +85,7 @@ function panelArg(args: Record<string, unknown>): { ok: true; id: string } | { o
 function planText(v: unknown): { ok: true; text: string } | { ok: false; error: string } {
   const text = str(v)
   if (text === undefined) return { ok: false, error: 'text is required' }
-  if (text.includes(';')) return { ok: false, error: 'text may not contain ";" — it separates plan steps; use a comma or send it in two messages' }
+  if (text.includes(';')) return { ok: false, error: 'text may not contain ";"; it separates plan steps; use a comma or send it in two messages' }
   // C0 and C1 controls, the line and paragraph separators, and the bidi
   // overrides that make a line read differently from what it sends.
   if (/[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(text)) return { ok: false, error: 'text must be one line with no control or direction-override characters' }
@@ -227,8 +227,8 @@ export const MCP_TOOLS: readonly McpToolDef[] = [
       const raw = (status.reply['canvas'] as { panels?: unknown } | undefined)?.panels
       const panels = Array.isArray(raw) ? (raw as Array<{ id: string; kind: string }>) : []
       const panel = panels.find((x) => x.id === p.id)
-      if (panel === undefined) return refused(`no panel ${p.id} on the canvas — canvas_status lists the ids`)
-      if (panel.kind !== 'chat') return refused(`${p.id} is a ${panel.kind}, not a chat — a message is typed into a terminal by the person at the screen, because Enter there can answer a permission prompt`)
+      if (panel === undefined) return refused(`no panel ${p.id} on the canvas; canvas_status lists the ids`)
+      if (panel.kind !== 'chat') return refused(`${p.id} is a ${panel.kind}, not a chat; a message is typed into a terminal by the person at the screen, because Enter there can answer a permission prompt`)
       return ctx.send(planLine(`send ${p.id} ${t.text}`, ctx.env))
     }
   },
@@ -284,7 +284,7 @@ export const MCP_WRITE_TOOLS: readonly McpToolDef[] = [
       const p = panelArg(args)
       if (!p.ok) return refused(p.error)
       const request = str(args['request'])
-      if (request === undefined || request.length > 128) return refused('request is required — list_approvals lists the ids')
+      if (request === undefined || request.length > 128) return refused('request is required; list_approvals lists the ids')
       if (typeof args['allow'] !== 'boolean') return refused('allow must be true or false')
       return ctx.send(withToken({ verb: 'answer', panelId: p.id, requestId: request, allow: args['allow'] }, ctx.env))
     }

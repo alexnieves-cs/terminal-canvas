@@ -60,7 +60,7 @@ export function createShareControl(deps: ShareControlDeps): ShareControl {
 
     async use(who) {
       const target = accountOf(who)
-      if (target === undefined) return { ok: false, error: `no account ${who} is signed in on this Mac — \`tc accounts\` lists them`, kind: 'refused' }
+      if (target === undefined) return { ok: false, error: `no account ${who} is signed in on this Mac; \`tc accounts\` lists them`, kind: 'refused' }
       if (deps.account.sessions()[0]?.githubId === target.githubId) return { ok: true, active: target.githubLogin, changed: false }
       const yes = await deps.confirm({
         message: `Switch to ${target.githubLogin}?`,
@@ -86,7 +86,7 @@ export function createShareControl(deps: ShareControlDeps): ShareControl {
       if (team.kind !== 'ok') return refused(team)
       const yes = await deps.confirm({
         message: `Share “${name}” with ${team.org.name}?`,
-        detail: 'A terminal asked to share this workspace. Teammates see each panel as a card — its place, kind, a scrubbed title and owner. No command, folder or transcript leaves this Mac.',
+        detail: 'A terminal asked to share this workspace. Teammates see each panel as a card: its place, kind, a scrubbed title and owner. No command, folder or transcript leaves this Mac.',
         verb: 'Share'
       })
       if (!yes) return declined('sharing')

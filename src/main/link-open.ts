@@ -52,7 +52,7 @@ export function resolveLinkOpen(req: LinkOpenRequest, deps: LinkOpenDeps): LinkO
   const path = isAbsolute(expanded) ? expanded : join(req.cwd, expanded)
   if (!deps.exists(path)) return { kind: 'refused', reason: `${path} does not exist` }
   return m
-    ? { kind: 'path', path, line: Number(m[1]), ...(m[2] !== undefined ? { col: Number(m[2]) } : {}), note: `opened in its default app; going to line ${m[1]} needs an editor — set “Open files in”` }
+    ? { kind: 'path', path, line: Number(m[1]), ...(m[2] !== undefined ? { col: Number(m[2]) } : {}), note: `opened in its default app; going to line ${m[1]} needs an editor; set “Open files in”` }
     : { kind: 'path', path }
 }
 

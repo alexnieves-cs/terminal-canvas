@@ -11,6 +11,7 @@ import type { Accounts } from '../account/useAccounts'
 import { setFullMode, useFullMode, useLab } from '@renderer/labs/useLabs'
 import { sessionCountLabel, sessionsBadgeLabel, useAttentionCensus } from '@renderer/canvas/command-pill'
 import { useAttentionQueue } from '@renderer/session/useAttentionQueue'
+import { closeSettingsPage } from '@renderer/settings/open'
 
 export interface TopBarProps {
   presets: PresetRow[]
@@ -146,7 +147,10 @@ export function TopBar({
         label="Center view"
         // M605. Lessons is a tab of the Review page, so Review stays lit on it.
         value={centerView === 'learn' ? 'review' : centerView}
-        onChange={onSetCenterView}
+        // M740. Settings is a page below this bar, so the bar stays live while
+        // it is open: choosing a page closes Settings, or the click would
+        // change a view nobody can see.
+        onChange={(view) => { closeSettingsPage(); onSetCenterView(view) }}
         // Each place is introduced by its PURPOSE under its name — the two
         // are different jobs, not two views of one thing, and a bare
         // "Orchestrate" never said what a person goes there to do. The name

@@ -186,7 +186,7 @@ export function createTurnForks(deps: TurnForkDeps): TurnForks {
         kind: 'refused',
         reason: deps.enabled()
           ? `no snapshot was taken at or before message ${turn}`
-          : 'turn snapshots are off — turn on "Snapshot each agent turn" in Settings, and turns from then on can be branched'
+          : 'turn snapshots are off; turn on "Snapshot each agent turn" in Settings, and turns from then on can be branched'
       }
     }
     const now = deps.now()

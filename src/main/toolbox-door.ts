@@ -46,7 +46,7 @@ export function createToolboxDoor(deps: ToolboxDoorDeps): (req: ToolboxReadReque
     try {
       if (!statSync(cwd).isDirectory()) return { kind: 'unavailable', reason: 'that path is a file, not a directory' }
     } catch {
-      return { kind: 'unavailable', reason: 'the directory is no longer there — it may have been moved or deleted' }
+      return { kind: 'unavailable', reason: 'the directory is no longer there; it may have been moved or deleted' }
     }
     return deps.cache.read(
       { cwd, home, spawnStamps: deps.stampsFor(req.panelId) },

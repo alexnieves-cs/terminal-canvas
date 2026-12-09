@@ -149,7 +149,7 @@ export function createMemoryStore(deps: { dir: string; now?: () => number }): Me
 
     add(req) {
       if (!MEMORY_KINDS.includes(req.kind as MemoryKind)) {
-        return { ok: false, reason: `${JSON.stringify(req.kind)} is not a memory kind — use decided, tried, failed or note` }
+        return { ok: false, reason: `${JSON.stringify(req.kind)} is not a memory kind; use decided, tried, failed or note` }
       }
       if (typeof req.text !== 'string' || req.text.trim() === '') {
         return { ok: false, reason: 'a memory needs text' }

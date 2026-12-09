@@ -579,7 +579,7 @@ export function createPresenceHub(deps: PresenceHubDeps): PresenceHub {
 export function readPresenceConfig(...envs: Array<Record<string, string | undefined>>): PresenceConfigRead {
   let raw: string | undefined
   for (const env of envs) { const v = env['TC_PRESENCE_URL']; if (v !== undefined && v.trim() !== '') { raw = v.trim(); break } }
-  if (raw === undefined) return { kind: 'missing', reason: 'presence is not configured — set TC_PRESENCE_URL to the Hocuspocus server' }
+  if (raw === undefined) return { kind: 'missing', reason: 'presence is not configured; set TC_PRESENCE_URL to the Hocuspocus server' }
   let parsed: URL
   try { parsed = new URL(raw) } catch { return { kind: 'missing', reason: 'TC_PRESENCE_URL is not a URL' } }
   const local = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost'

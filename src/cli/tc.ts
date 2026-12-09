@@ -65,7 +65,7 @@ export const USAGE = [
   '',
   'login and join ask in the app before they act; login opens your browser and waits for it.',
   'use, share, open-share and share-role ask in the app too; accounts and shares only list.',
-  'api exits 1 when the service answered 4xx or 5xx, so a script can test $? — the reply',
+  'api exits 1 when the service answered 4xx or 5xx, so a script can test $?; the reply',
   'carries the status and body either way.',
   '',
   'A memory is kept per repository. --root defaults to the panel\'s own directory',
@@ -122,9 +122,9 @@ export function callerPath(path: string, env: Record<string, string | undefined>
 export function viewPlan(target: string, env: Record<string, string | undefined>): { kind: 'ok'; line: string } | { kind: 'usage'; error: string } {
   // `;` would start a second plan step, and the plan splits words on runs of
   // whitespace, so neither can ride inside one argument.
-  if (target.includes(';') || /\s\s|[\t\r\n]/.test(target)) return { kind: 'usage', error: 'tc view cannot pass a path or URL holding ; or a run of spaces — rename it, or open it from the canvas' }
+  if (target.includes(';') || /\s\s|[\t\r\n]/.test(target)) return { kind: 'usage', error: 'tc view cannot pass a path or URL holding ; or a run of spaces; rename it, or open it from the canvas' }
   if (/^https?:\/\//i.test(target)) {
-    if (/\s/.test(target)) return { kind: 'usage', error: 'a URL has no spaces — quote-encode them as %20' }
+    if (/\s/.test(target)) return { kind: 'usage', error: 'a URL has no spaces; quote-encode them as %20' }
     return { kind: 'ok', line: `create-browser ${target}` }
   }
   if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return { kind: 'usage', error: 'tc view opens http and https pages, or a file' }
@@ -133,7 +133,7 @@ export function viewPlan(target: string, env: Record<string, string | undefined>
   const path = absolute(target, base ?? '/')
   if (/\.(png|jpe?g|gif|webp)$/i.test(path)) {
     // image-add takes ONE word; the file panel takes the rest of the line.
-    if (/\s/.test(path)) return { kind: 'usage', error: 'a picture whose path has a space cannot go through a plan line — drop it on the canvas instead' }
+    if (/\s/.test(path)) return { kind: 'usage', error: 'a picture whose path has a space cannot go through a plan line; drop it on the canvas instead' }
     return { kind: 'ok', line: `image-add ${path}` }
   }
   return { kind: 'ok', line: `file-open ${path}` }
@@ -243,7 +243,7 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
       }
       if (fields.teammate !== undefined) {
         delete fields.teammate
-        if (flags.includes('--root')) return { kind: 'usage', error: '--teammate and --root name two subjects — give one' }
+        if (flags.includes('--root')) return { kind: 'usage', error: '--teammate and --root name two subjects; give one' }
       }
       // The panel's own directory is the default subject, which is what makes
       // `tc memory add --kind decided --text "…"` work with no --root at all.
@@ -321,21 +321,21 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
     case 'shares':
       return rest.length === 0 ? { kind: 'ok', line: JSON.stringify({ verb }) } : { kind: 'usage', error: `${verb} takes no arguments` }
     case 'use':
-      return rest.length === 1 && rest[0] !== '' ? { kind: 'ok', line: JSON.stringify({ verb: 'use', who: rest[0] }) } : { kind: 'usage', error: 'use takes one GitHub login — `tc accounts` lists them' }
+      return rest.length === 1 && rest[0] !== '' ? { kind: 'ok', line: JSON.stringify({ verb: 'use', who: rest[0] }) } : { kind: 'usage', error: 'use takes one GitHub login; `tc accounts` lists them' }
     case 'share': {
       if (rest.length === 0) return { kind: 'ok', line: JSON.stringify({ verb: 'share' }) }
       if (rest.length === 2 && rest[0] === '--org' && rest[1] !== '') return { kind: 'ok', line: JSON.stringify({ verb: 'share', orgId: rest[1] }) }
       return { kind: 'usage', error: 'share takes nothing, or --org <org-id>' }
     }
     case 'open-share':
-      return rest.length === 1 && rest[0] !== '' ? { kind: 'ok', line: JSON.stringify({ verb: 'open-share', shareId: rest[0] }) } : { kind: 'usage', error: 'open-share takes one shared workspace id — `tc shares` lists them' }
+      return rest.length === 1 && rest[0] !== '' ? { kind: 'ok', line: JSON.stringify({ verb: 'open-share', shareId: rest[0] }) } : { kind: 'usage', error: 'open-share takes one shared workspace id; `tc shares` lists them' }
     case 'share-role':
       return rest.length === 3 ? { kind: 'ok', line: JSON.stringify({ verb: 'share-role', shareId: rest[0], who: rest[1], role: rest[2] }) } : { kind: 'usage', error: 'share-role takes a share id, a login or user id, and editor, viewer or none' }
     // M366. `tc toolbox <name>`: which panels' toolboxes hold a capability
     // by that name — the palette's "Which agents can…" from a shell.
     case 'toolbox': {
       const name = rest.join(' ').trim()
-      return name === '' ? { kind: 'usage', error: 'toolbox takes a capability name — a skill, command, agent or MCP server' } : { kind: 'ok', line: JSON.stringify({ verb: 'toolbox', name }) }
+      return name === '' ? { kind: 'usage', error: 'toolbox takes a capability name; a skill, command, agent or MCP server' } : { kind: 'ok', line: JSON.stringify({ verb: 'toolbox', name }) }
     }
     // M369. `tc audit [--limit N]`: what a person decided, newest first.
     // Placed ABOVE the no-argument group, never inside it: M369 first landed
@@ -450,7 +450,7 @@ export type SocketAnswer = { kind: 'reply'; reply: Record<string, unknown> } | {
  */
 export async function ask(line: string, env: Record<string, string | undefined>, connect: Connect): Promise<SocketAnswer> {
   const candidates = socketCandidates(env)
-  if (candidates.length === 0) return { kind: 'down', error: 'no socket path — set TC_CONTROL_SOCKET', notRunning: true }
+  if (candidates.length === 0) return { kind: 'down', error: 'no socket path; set TC_CONTROL_SOCKET', notRunning: true }
   let lastError: unknown = null
   for (const path of candidates) {
     try {

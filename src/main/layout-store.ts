@@ -656,8 +656,8 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
       const current = standing?.revision ?? 0
       if (expectedRevision !== undefined && (standing === undefined ? expectedRevision !== 0 : expectedRevision !== current)) {
         // A record read at revision N that no longer exists is not resurrected under its old id (the critic).
-        if (standing === undefined) return { kind: 'stale', reason: `${template.name} no longer exists — save yours as a copy` }
-        return { kind: 'stale', current: { ...standing, nodes: standing.nodes.map((n) => ({ ...n })), edges: standing.edges.map((e) => ({ ...e })) }, reason: `${standing.name} was saved by someone else at revision ${current} — reload it, or save yours as a copy` }
+        if (standing === undefined) return { kind: 'stale', reason: `${template.name} no longer exists; save yours as a copy` }
+        return { kind: 'stale', current: { ...standing, nodes: standing.nodes.map((n) => ({ ...n })), edges: standing.edges.map((e) => ({ ...e })) }, reason: `${standing.name} was saved by someone else at revision ${current}; reload it, or save yours as a copy` }
       }
       const revision = standing === undefined ? 0 : current + 1
       const copy: PersistedTemplate = { ...template, nodes: template.nodes.map((n) => ({ ...n })), edges: template.edges.map((e) => ({ ...e })), revision }

@@ -167,7 +167,7 @@ export function createWatchWiring(state: MainState, stores: Stores): WatchWiring
         }
         if (w === null) {
           disarmWatch(req.id)
-          return { ok: false, reason: `${root} is not a git working tree — nothing to watch` }
+          return { ok: false, reason: `${root} is not a git working tree; nothing to watch` }
         }
         watchGitWatchers.set(req.id, w)
       } else if (trigger.kind === 'path') {

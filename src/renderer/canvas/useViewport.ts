@@ -378,7 +378,13 @@ export function useViewport(
       const bounds = host.getBoundingClientRect()
       const x = event.clientX - bounds.left
       const y = event.clientY - bounds.top
-      if (x < 0 || y < 0 || x > bounds.width || y > bounds.height) setTierPointer(null)
+      // M743. A pointer over the screen's own controls (the HUD, the minimap,
+      // the command pill: each marks itself data-screen-control) is not a
+      // place on the canvas. Anchoring there, a click on the HUD's Plan or Map
+      // zoomed about the HUD itself and swept the work into the bottom corner;
+      // with no canvas point the anchor falls back to the selection or centre.
+      const overControl = event.target instanceof Element && event.target.closest('[data-screen-control]') !== null
+      if (overControl || x < 0 || y < 0 || x > bounds.width || y > bounds.height) setTierPointer(null)
       else setTierPointer({ x, y })
     }
     window.addEventListener('mousemove', onMove)

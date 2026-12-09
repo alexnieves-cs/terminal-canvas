@@ -295,7 +295,7 @@ interface QueueEntry {
 }
 
 /** M322. What the transcript says about a message the agent never received because its process ended. */
-const NOT_DELIVERED_EXIT = 'not delivered — the agent stopped before this message was sent'
+const NOT_DELIVERED_EXIT = 'not delivered: the agent stopped before this message was sent'
 
 interface AutoRun {
   /** True while `send` is being called BY the run, so the queue entry is tagged. */
@@ -744,7 +744,7 @@ export class AgentSessionManager {
   startAuto(id: string, opts: { mode: AutoModeId; task?: string; limit?: number; check?: AutoCheck; sandboxed?: true }): AutoStartResult {
     const session = this.sessions.get(id)
     if (!session) return { kind: 'refused', reason: 'no such session' }
-    if (session.auto !== undefined) return { kind: 'refused', reason: `an auto run is already running here (${session.auto.mode}) — stop it first` }
+    if (session.auto !== undefined) return { kind: 'refused', reason: `an auto run is already running here (${session.auto.mode}); stop it first` }
     if (opts.check !== undefined && this.deps.runCheck === undefined) return { kind: 'refused', reason: 'this app cannot run a check here, so a checked run cannot start' }
     const prompts = autoPlanOf(opts.mode, id, opts.task, opts.check)
     const limit = Math.max(1, Math.min(prompts.limit, opts.limit ?? prompts.limit))

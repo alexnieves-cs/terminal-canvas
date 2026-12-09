@@ -65,12 +65,12 @@ export function createToolGenerator(deps: ToolGeneratorDeps): ToolHandlers {
   return {
     async generate(req) {
       const description = typeof req?.description === 'string' ? req.description.trim() : ''
-      if (description === '') return { kind: 'refused', reason: 'describe the tool first — a sentence about what it should do' }
+      if (description === '') return { kind: 'refused', reason: 'describe the tool first; a sentence about what it should do' }
       if (description.length > TOOL_DESCRIPTION_MAX) return { kind: 'refused', reason: `describe it in under ${TOOL_DESCRIPTION_MAX} characters` }
       const folder = typeof req?.folder === 'string' ? req.folder : ''
       let isDir = false
       try { isDir = isAbsolute(folder) && statSync(folder).isDirectory() } catch { isDir = false }
-      if (!isDir) return { kind: 'refused', reason: `${folder || 'the workspace folder'} is not a folder on this machine — a tool is made inside one` }
+      if (!isDir) return { kind: 'refused', reason: `${folder || 'the workspace folder'} is not a folder on this machine; a tool is made inside one` }
 
       const outcome = await new Promise<{ kind: 'answered'; stdout: string } | { kind: 'refused'; reason: string }>((settle) => {
         let stdout = ''
@@ -84,7 +84,7 @@ export function createToolGenerator(deps: ToolGeneratorDeps): ToolHandlers {
         const proc = deps.runner({ command: deps.command(), args: toolArgs(description), cwd: folder, env: deps.env(), closeStdin: true })
         const timer = setTimeout(() => {
           proc.kill()
-          finish({ kind: 'refused', reason: `the agent took longer than ${waited(timeoutMs)} — it was stopped and nothing was made` })
+          finish({ kind: 'refused', reason: `the agent took longer than ${waited(timeoutMs)}; it was stopped and nothing was made` })
         }, timeoutMs)
         proc.onData((chunk) => { stdout += chunk })
         proc.onExit((info) => {
@@ -110,7 +110,7 @@ export function createToolGenerator(deps: ToolGeneratorDeps): ToolHandlers {
           const target = resolve(root, file.path)
           // parseToolReply already refused `..` and absolute paths; this is
           // the belt to its braces, on the resolved path the write will use.
-          if (!target.startsWith(root + sep)) return { kind: 'refused', reason: `${file.path} resolves outside the tool's folder — nothing more was written` }
+          if (!target.startsWith(root + sep)) return { kind: 'refused', reason: `${file.path} resolves outside the tool's folder; nothing more was written` }
           mkdirSync(dirname(target), { recursive: true })
           writeFileSync(target, file.text, { mode: 0o644 })
         }

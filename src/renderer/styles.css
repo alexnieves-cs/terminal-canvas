@@ -19,6 +19,12 @@
      top bar's left padding so the lights sit inside one continuous surface. */
   --titlebar-h: 38px;
   --titlebar-inset: 48px;
+  /* The shell's top bar. On :root, not .shell, because Settings is a page
+     whose host sits outside #root and has to start below the bar (M740). */
+  --shell-top-h: 56px;
+  /* The band the zoom HUD and the attention pill float in, at the canvas's
+     foot: what a canvas overlay keeps clear of (M740). */
+  --hud-clear: 60px;
 
   /* M11. One nav-grid cell. */
   --navgrid-cell: 150px;
@@ -619,7 +625,6 @@ body {
   --shell-dock-w: 48px;
   --shell-nav-w: 300px;
   --shell-ctx-w: 260px;
-  --shell-top-h: 56px;
   position: relative;
   /* M109. A stacking context of its own, so the aura at z-index -1 sits
      under every region and never under the body. */
@@ -4879,6 +4884,11 @@ body {
 .edge-indicators {
   position: absolute;
   inset: 0;
+  /* M740. Stop above the zoom HUD and the attention pill along the bottom:
+     with the layer to the canvas's edge, a pip for a panel below the view hung
+     its chip right under the HUD, where nobody could read or click it. The
+     layer measures itself, so edgeIndicator clips against this box. */
+  bottom: var(--hud-clear);
   /* Never a click target. A pip's mousedown would reach .canvas's background
      handler, which clears focus, hit-tests a world point and wakes whatever
      it finds — spawning a process from an arrow. */
@@ -8811,6 +8821,15 @@ th[aria-sort="descending"] .orch__list-sort::after { content: ' \25BC'; font-siz
   font-weight: 500;
   color: var(--fg-2);
 }
+/* M742. Since M442 a task's territory at the near tiers is drawn by
+   .task-region (its dashed edge and its chip: title, ticket, agent count).
+   These hulls stayed painted under it, so every task had two dashed boxes and
+   two labels, the hull's title peeking out as a stray letter beside the chip
+   at 100% and as overlapping text at Plan zoom. The hull stays in the DOM (the
+   placer and its probe read its rect as an obstacle); it just draws nothing. */
+.task-clusters--region .task-cluster { border-color: transparent; }
+.task-clusters--region .task-cluster__title,
+.task-clusters--region .task-cluster__count { display: none; }
 .world[data-detail="cluster"] .panel__card-cluster {
   width: 100%;
   height: 100%;
@@ -11670,11 +11689,16 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
   top: 0;
   left: var(--sp-6);
   transform: translateY(-50%);
-  padding: var(--sp-1) var(--sp-4);
+  padding: calc(var(--sp-1) * var(--chip-scale)) calc(var(--sp-4) * var(--chip-scale));
   background: var(--s-0);
   border-radius: var(--r-sm);
   color: var(--fg-2);
-  font-size: var(--t-xs);
+  /* M742. Counter-scaled to a steady size on screen (to a fifth zoom), so the
+     task's name stays readable when the camera pulls back to Plan; the hull
+     title that used to be readable there is no longer drawn. */
+  --chip-scale: max(1, min(5, var(--far-scale, 1)));
+  font-size: calc(var(--t-xs) * var(--chip-scale));
+  white-space: nowrap;
   font-family: var(--font-ui);
 }
 
@@ -12200,7 +12224,9 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
    is why the page sets its own face instead of inheriting a panel's. */
 .rd-settings {
   position: fixed;
-  top: var(--titlebar-h);
+  /* Below the whole top bar. --titlebar-h (38px) is only the traffic-light
+     clearance, and starting there cut the 56px bar in half (M740). */
+  top: var(--shell-top-h);
   right: 0;
   bottom: 0;
   left: 0;

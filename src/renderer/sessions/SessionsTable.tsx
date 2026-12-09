@@ -88,8 +88,10 @@ function Row({ row, cols, theme, selected, open, onToggle, onOpen, onShowInWorld
   )
 }
 
-function Group({ group, cols, theme, selected, openId, onToggle, onOpen, onShowInWorld }: {
+function Group({ group, alone, cols, theme, selected, openId, onToggle, onOpen, onShowInWorld }: {
   group: SessionGroup
+  /** True when this is the only group, so a "No task" heading would label nothing. */
+  alone: boolean
   cols: ReadonlySet<Column>
   theme: PaletteTheme
   selected: ReadonlySet<string>
@@ -98,7 +100,10 @@ function Group({ group, cols, theme, selected, openId, onToggle, onOpen, onShowI
   onOpen: (id: string) => void
   onShowInWorld: (id: string) => void
 }): JSX.Element {
-  const heading = groupHeading(group)
+  // M740. Sessions outside any task sit LAST, and without a heading of their
+  // own they read as members of the task above them. They get one, unless
+  // nothing on the page is in a task.
+  const heading = groupHeading(group) ?? (group.id === '' && !alone ? 'No task' : null)
   return (
     <>
       {heading !== null && (
@@ -147,7 +152,7 @@ export function SessionsTable({ facts, theme, selected, openId, tasks, onToggle,
           </thead>
           <tbody>
             {groups.map((group) => (
-              <Group key={group.id === '' ? 'loose' : group.id} group={group} cols={cols} theme={theme} selected={selected} openId={openId} onToggle={onToggle} onOpen={onOpen} onShowInWorld={onShowInWorld} />
+              <Group key={group.id === '' ? 'loose' : group.id} group={group} alone={groups.length === 1} cols={cols} theme={theme} selected={selected} openId={openId} onToggle={onToggle} onOpen={onOpen} onShowInWorld={onShowInWorld} />
             ))}
           </tbody>
         </table>

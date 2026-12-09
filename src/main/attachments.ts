@@ -34,7 +34,7 @@ const MEDIA: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpe
 
 export function resolveAttachment(attachment: Attachment, maxBytes = ATTACHMENT_MAX_BYTES): ResolvedAttachment {
   if (attachment.kind === 'data') {
-    if (!Object.values(MEDIA).includes(attachment.mediaType)) return { kind: 'refused', reason: `only png, jpeg, gif and webp images can be attached — ${attachment.name} is ${attachment.mediaType}` }
+    if (!Object.values(MEDIA).includes(attachment.mediaType)) return { kind: 'refused', reason: `only png, jpeg, gif and webp images can be attached; ${attachment.name} is ${attachment.mediaType}` }
     const size = Buffer.byteLength(attachment.base64, 'base64')
     if (size > maxBytes) return { kind: 'refused', reason: `${attachment.name} is larger than the ${label(maxBytes)} attachment cap` }
     return { kind: 'image', mediaType: attachment.mediaType, base64: attachment.base64, name: attachment.name, size }
@@ -42,12 +42,12 @@ export function resolveAttachment(attachment: Attachment, maxBytes = ATTACHMENT_
   const name = basename(attachment.path)
   const dot = name.lastIndexOf('.')
   const mediaType = dot < 0 ? undefined : MEDIA[name.slice(dot + 1).toLowerCase()]
-  if (mediaType === undefined) return { kind: 'refused', reason: `only png, jpeg, gif and webp images can be attached — reference ${name} by its path instead` }
+  if (mediaType === undefined) return { kind: 'refused', reason: `only png, jpeg, gif and webp images can be attached; reference ${name} by its path instead` }
   let size: number
   try {
     size = statSync(attachment.path).size
   } catch {
-    return { kind: 'refused', reason: `${name} could not be read — is it still there?` }
+    return { kind: 'refused', reason: `${name} could not be read; is it still there?` }
   }
   if (size > maxBytes) return { kind: 'refused', reason: `${name} is larger than the ${label(maxBytes)} attachment cap` }
   let bytes: Buffer

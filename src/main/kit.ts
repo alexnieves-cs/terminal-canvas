@@ -96,7 +96,7 @@ export function createEditorOpener(deps: EditorOpenerDeps): (t: EditorTarget) =>
     if (plan.kind === 'refused') return plan
     if (plan.kind === 'cli') {
       const err = await deps.launch(plan.bin, plan.args)
-      return err === null ? { kind: 'opened', editor: plan.label } : { kind: 'refused', reason: `${plan.label} did not start — ${err}` }
+      return err === null ? { kind: 'opened', editor: plan.label } : { kind: 'refused', reason: `${plan.label} did not start; ${err}` }
     }
     if (plan.kind === 'url') { await deps.openUrl(plan.url); return { kind: 'opened', editor: plan.label } }
     const err = await deps.openPath(plan.path)

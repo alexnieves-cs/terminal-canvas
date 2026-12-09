@@ -286,12 +286,12 @@ export function createPoolCaller(deps: PoolCallerDeps): PoolCaller {
 
   const start = (req: PoolStartRequest): PoolStartResult => {
     const address = addressOf(req.templateId, req.key)
-    if (live.has(address)) return { kind: 'refused', reason: `${req.key} is already running — stop it before running it again` }
+    if (live.has(address)) return { kind: 'refused', reason: `${req.key} is already running; stop it before running it again` }
     const listed = deps.readList(req.node.list)
     if (listed.kind === 'error') return { kind: 'refused', reason: `could not read the work list: ${listed.why}` }
     if (req.joined === true) {
       const atOnce = Math.min(req.node.width, deps.limits().maxConcurrent || Infinity)
-      if (listed.items.length > atOnce) return { kind: 'refused', reason: `${req.key} hands off into a collect, so every worker must run at once — ${listed.items.length} items but only ${atOnce} at a time (raise the width${deps.limits().maxConcurrent ? ' and agents.maxConcurrent' : ''}, shorten the list, or drop the collect edge)` }
+      if (listed.items.length > atOnce) return { kind: 'refused', reason: `${req.key} hands off into a collect, so every worker must run at once; ${listed.items.length} items but only ${atOnce} at a time (raise the width${deps.limits().maxConcurrent ? ' and agents.maxConcurrent' : ''}, shorten the list, or drop the collect edge)` }
     }
     let jobId: string | undefined
     if (journal !== undefined) {
@@ -311,14 +311,14 @@ export function createPoolCaller(deps: PoolCallerDeps): PoolCaller {
     if (journal === undefined) return { kind: 'refused', reason: 'no job journal is kept' }
     const job = journal.get(jobId)
     if (job === undefined) return { kind: 'refused', reason: 'that job is no longer recorded' }
-    if (live.has(addressOf(job.templateId, job.key)) || [...draining].some((d) => d.jobId === jobId)) return { kind: 'refused', reason: `${job.key} is already running — stop it before running it again` }
+    if (live.has(addressOf(job.templateId, job.key)) || [...draining].some((d) => d.jobId === jobId)) return { kind: 'refused', reason: `${job.key} is already running; stop it before running it again` }
     const items: Array<{ index: number; item: string }> = []
     for (const idx of indices) {
       const it = job.items.find((i) => i.index === idx)
       if (it === undefined) return { kind: 'refused', reason: `${job.key} has no item ${idx}` }
       // The last guard, below every plan: a finished item is never run again,
       // whoever asked.
-      if (itemFinished(it)) return { kind: 'refused', reason: `${it.item} already finished — it is not run twice` }
+      if (itemFinished(it)) return { kind: 'refused', reason: `${it.item} already finished; it is not run twice` }
       items.push({ index: it.index, item: it.item })
     }
     if (items.length === 0) return { kind: 'refused', reason: `nothing of ${job.key} to run` }

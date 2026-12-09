@@ -35,7 +35,7 @@ export function createPlacesGate(deps: PlacesGateDeps): PlacesGate {
     check(teammateId, path) {
       if (teammateId === undefined) return { ok: true }
       const t = deps.teammate(teammateId)
-      if (t === undefined) return { ok: false, reason: `no agent profile is called ${teammateId} — it may have been deleted; open Agent profiles` }
+      if (t === undefined) return { ok: false, reason: `no agent profile is called ${teammateId}; it may have been deleted; open Agent profiles` }
       // M114. A lane is judged by the repository it forks; the refusal names
       // that root, because "add /Library/…/worktrees/lane to ada's places"
       // is a fix nobody should ever apply.
@@ -48,7 +48,7 @@ export function createPlacesGate(deps: PlacesGateDeps): PlacesGate {
 
 /** M120. A teammate has places; a chat with no folder has none — the ONE sentence agent:create asks before anything is made. */
 export function sandboxTeammateRefusal(spec: { sandbox?: true; teammateId?: string }): string | null {
-  return spec.sandbox === true && spec.teammateId !== undefined ? 'a teammate has places; a chat with no folder has none — pick one or the other' : null
+  return spec.sandbox === true && spec.teammateId !== undefined ? 'a teammate has places; a chat with no folder has none; pick one or the other' : null
 }
 
 /** The real filesystem's realpath — the only non-pure line in this module. */
