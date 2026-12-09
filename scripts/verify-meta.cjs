@@ -1426,6 +1426,41 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ newest: newest && newest.file, linked, broken }))
 }
 
+// M800 — user-ready.1. The user-ready run (docs/user-ready/) has eight lanes
+// on `dev` at once. Three things go wrong with nothing red: a lane that is
+// not in the hook's map is treated as a REDESIGN lane and refused everywhere,
+// a registered lane with no CSS fence cannot edit styles.css at all, and an
+// item that is in the plan but not in the ledger is an item no thread ever
+// marks done. So the map, the fences and the ledger are read against the plan.
+{
+  let own = null
+  try { own = JSON.parse(read('docs/streams/ownership.json') || '') } catch { own = null }
+  const lanes = (own && own.lanes) || {}
+  const ranges = (own && own.milestones) || {}
+  const ids = ['GD', 'ST', 'FR', 'AG', 'WF', 'RL', 'FB', 'IN']
+  const unregistered = ids.filter((id) => !Array.isArray(lanes[id]) || lanes[id].length === 0)
+  const badRanges = ids.filter((id) => {
+    const m = /^M(\d+)-M(\d+)$/.exec(ranges[id] || '')
+    return !m || Number(m[1]) < 810 || Number(m[2]) > 889 || Number(m[2]) - Number(m[1]) !== 9
+  })
+  const css = read('src/renderer/styles.css') || ''
+  const badFences = ['FR', 'AG', 'WF', 'RL', 'FB', 'IN'].filter((id) => {
+    const a = css.indexOf(`/* ── st:${id} ── */`)
+    const b = css.indexOf(`/* ── /st:${id} ── */`)
+    return a < 0 || b < a
+  })
+  const plan = read('docs/user-ready/PLAN.md') || ''
+  const ledger = read('docs/build-log/m800-m889-ledger.md') || ''
+  const planItems = [...new Set([...plan.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d) \|/gm)].map((m) => m[1]))]
+  const ledgerItems = new Set([...ledger.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d|M800) \|/gm)].map((m) => m[1]))
+  const unledgered = planItems.filter((id) => !ledgerItems.has(id))
+  const badStatus = [...ledger.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d|M800) \|.*\| ([^|]+) \|$/gm)]
+    .filter((m) => !/^(todo|open( #\d+)?|done( #\d+)?|held\b.*)$/.test(m[2].trim())).map((m) => `${m[1]}: ${m[2].trim()}`)
+  ok('user-ready.1 lanes GD–IN are in the hook\'s map with a ten inside M810–M889, the six fenced lanes have st: fences, and the ledger has a row with a known status for every item in the plan',
+    unregistered.length === 0 && badRanges.length === 0 && badFences.length === 0 && planItems.length >= 60 && unledgered.length === 0 && ledgerItems.has('M800') && badStatus.length === 0,
+    JSON.stringify({ unregistered, badRanges, badFences, planItems: planItems.length, unledgered, badStatus }))
+}
+
 // lb.1 / lb.2. `npm run lb` (scripts/lb.cjs) is how CLAUDE.md now says to
 // search the load-bearing files. A parse that silently orphans text shrinks
 // every search with no error — an unmatched ``` did that to all of

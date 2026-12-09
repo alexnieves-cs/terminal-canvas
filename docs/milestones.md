@@ -472,6 +472,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M755 | Review's empty page gives its New task button full size and ink. [Log](build-log/m755-review-empty-verb.md). | ✅ done |
 | M760 | 6.4.0: the World's lenses and legibility pass, copy as sentences and four polish batches reach a release; Dependabot opens grouped weekly npm and Actions updates. [Log](build-log/m760-release-6-4-and-dependabot.md). | ✅ done |
 | M761 | Two long-lived branches: `dev` takes every pull request, `main` is what ships and moves only when dev is merged into it. Pushes to dev run the check, the nightly harness runs on dev, Dependabot targets dev, and a release merges main back into dev. [Log](build-log/m761-dev-branch.md). | ✅ done |
+| M800 | The user-ready run starts: eight lanes (guide, website, first run, agent CLIs, workflow, reliability, reports, install) registered for the edit hook, with their CSS fences, a ledger and the plan in `docs/user-ready/`. Milestones M810–M889 are theirs. [Log](build-log/m800-user-ready-setup.md). | ✅ done |
 | M820 | ST3: the site's `/changelog/` page and an Atom feed, both built from docs/release-notes, with each release's date in `dates.json`. [Log](build-log/m820-changelog-page.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
