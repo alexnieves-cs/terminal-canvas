@@ -81,24 +81,28 @@ export function buildResumeSummary(input: ResumeSummaryInput): ResumeSummary {
   if (purpose !== '') sources.push('description')
 
   let lastOutcome: string | undefined
-  if (retained !== undefined) {
-    lastOutcome = retained.execution.replace(/-/g, ' ')
+  // M752. "not started" is a fact about a process that does not exist yet,
+  // from any of the three sources: the session registry, the lane's handoff
+  // ("no-lane" reads "not started" too) or a retained run ("not recorded"
+  // when the run left nothing). Neither is ever an
+  // outcome, so each source that says it is skipped, and with none left the
+  // line is left out rather than filled with the board state ("working"
+  // would claim progress nobody saw).
+  const said = (word: string | undefined): word is string => word !== undefined && word !== 'not started' && word !== 'not recorded'
+  const kept = retained === undefined ? undefined : retained.execution.replace(/-/g, ' ')
+  if (said(kept)) {
+    lastOutcome = kept
     sources.push('retained-outcome')
-  } else if (execution !== undefined && execution.word !== 'not started') {
+  } else if (said(execution?.word)) {
     lastOutcome = execution.word
     sources.push('execution')
-  } else if (handoff?.word !== undefined) {
+  } else if (said(handoff?.word)) {
     // M315. A session that is not running in THIS process (the app was
     // closed) reads "not started" — a fact about the process, not the task.
     // The lane's own word ("ready to review") is what happened to the work.
     lastOutcome = handoff.word
     sources.push('review-word')
-  } else if (execution !== undefined) {
-    // M752. A session that never started, with no lane word either, has no
-    // outcome yet. "Last outcome: not started" is a zero-value statement at
-    // rest, and the board state ("working") would claim progress nobody saw,
-    // so the line is left out and the purpose and next action carry the card.
-  } else {
+  } else if (retained === undefined && execution === undefined && handoff === undefined) {
     lastOutcome = item.state
     sources.push('board-state')
   }

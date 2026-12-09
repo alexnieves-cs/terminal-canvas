@@ -3962,9 +3962,14 @@ console.log('\n' + '='.repeat(60))
   // line at all, never "not started" and never the board's "working".
   {
     const fresh = build({ item: { id: 'f', title: 'F', state: 'working' }, execution: { word: 'not started', detail: 'no session' } })
-    ok('resume.unstarted.1 a never-started session with no lane word reports no last outcome',
-      fresh !== null && fresh.lastOutcome === undefined && !/not started/.test(JSON.stringify(fresh)),
-      JSON.stringify(fresh))
+    // The demo's first card: no lane yet, so the handoff itself reads "not started".
+    const noLane = build({ item: { id: 'n', title: 'N', state: 'working' }, execution: { word: 'not started', detail: 'no session' }, handoff: { actionLabel: 'Start task…', detail: 'no lane', word: 'not started', action: 'start' } })
+    const unrecorded = build({ item: { id: 'u', title: 'U', state: 'working' }, retained: { execution: 'not-recorded', state: 'working' }, handoff: { actionLabel: 'Review', detail: 'd', word: 'ready to review', action: 'review' } })
+    ok('resume.unstarted.1 "not started" from the session, the lane or a retained run is never a last outcome; a real lane word still wins over a retained "not recorded"',
+      fresh !== null && fresh.lastOutcome === undefined && !/not started/.test(JSON.stringify(fresh)) &&
+        noLane !== null && noLane.lastOutcome === undefined && noLane.nextAction === 'Start task…' &&
+        unrecorded?.lastOutcome === 'ready to review',
+      JSON.stringify({ fresh, noLane, unrecorded }))
   }
   // M401 (B2). resume.done.1 — closing a merged task's conversation retains
   // an outcome; a DONE task is never offered as "Resume work" for it.
