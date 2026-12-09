@@ -8,7 +8,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 
 | Item | What | Mode | Needs | Wave | Status |
 |---|---|---|---|---|---|
-| M800 | Run setup: lanes, ledger, plan in the repo | ① | the `dev` branch | 0 | open |
+| M800 | Run setup: lanes, ledger, plan in the repo | ① | the `dev` branch | 0 | done #139 |
 | GD1 | A setup page per agent CLI | ∥ | none (refreshed after AG1) | 0 | todo |
 | GD2 | Troubleshooting by exact message | ∥ | none | 0 | todo |
 | GD3 | Eight workflow recipes | ∥, then → WF | none for v1 | 1 | todo |
@@ -20,7 +20,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | todo |
 | ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | todo |
 | ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
-| ST3 | A changelog page and a feed | ① SITE | none | 0 | todo |
+| ST3 | A changelog page and a feed | ① SITE | none | 0 | done #141 |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | todo |
 | ST5 | Link check | ∥ | none | 0 | todo |
 | ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
@@ -32,7 +32,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR6 | Help where you are | → | GD5 | 2 | todo |
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |
 | FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | todo |
-| AG1 | One support table as data | ①, first in the lane | M800 | 0 | todo |
+| AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | todo |
 | AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
@@ -59,7 +59,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB1 | Report a crash without a server | ① OUT | none | 1 | todo |
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | todo |
 | FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | todo |
-| FB4 | Issue intake | ∥ | none | 0 | todo |
+| FB4 | Issue intake | ∥ | none | 0 | done #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | todo |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
@@ -68,7 +68,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | todo |
 | IN2 | Build provenance | ① REL | IN1 | 1 | todo |
 | IN3 | An update in two clicks | ① ONB | FR2 | 1 | todo |
-| IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | open #140 |
+| IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | done #140 |
 | IN5 | The release train | ① REL | #132 | ongoing | todo |
 | IN6 | A Linux preview build | → | RL3, FR1 | 3 | todo |
 

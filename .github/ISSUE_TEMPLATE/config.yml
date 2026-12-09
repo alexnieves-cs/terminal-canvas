@@ -3,6 +3,9 @@
 # report something.
 blank_issues_enabled: true
 contact_links:
+  - name: Known issues
+    url: https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3Aknown-issues-list
+    about: Problems we already know about, each with its issue and any workaround. Worth a look before reporting.
   - name: Try the live demo
     url: https://alexnieves-cs.github.io/terminal-canvas/demo/
     about: The app's interface in your browser, with scripted agents. Nothing to install.
