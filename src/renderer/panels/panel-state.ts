@@ -189,6 +189,17 @@ export function panelState(input: StateInput, agent: AgentState | undefined): Pa
   if (input.kind !== 'terminal') return { word: input.kind, tone: 'kind' }
   if (input.dormant) return { word: 'asleep', tone: 'asleep' }
   const status = input.status
+  // M748. No status (or the registry's birth status, `idle`, which a session
+  // leaves on its first spawn and never returns to) but an agent word from
+  // main: the process exists and this window has not attached to it yet (a
+  // session that outlived the last quit, off camera, reattaches only when
+  // tiering makes it live). Main only speaks for a process it runs, so "not
+  // started" was false, and the rail said it while the bell and the edge pip
+  // said the same panel needed you. An `exited` word reads `exited`: main saw
+  // that process end, which is not "never started" either.
+  if ((status === undefined || status.kind === 'idle') && agent !== undefined) {
+    return panelState({ ...input, status: { kind: 'running', pid: 0, command: '', cwd: '', reattached: true } }, agent)
+  }
   if (status === undefined || status.kind === 'idle') return { word: 'not started', tone: 'none' }
   switch (status.kind) {
     case 'starting': return { word: 'starting', tone: 'starting' }

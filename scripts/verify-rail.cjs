@@ -4328,6 +4328,20 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
     /\.canvas-context__item\.pf__verb--word\s*\{[^}]*border-color:\s*transparent/.test(css))
 }
 
+{
+  // M748. A terminal this window has not attached to, but whose process main
+  // is reporting on, says what main says rather than "not started".
+  const t = (status, agent, dormant = false) => R.panelState({ kind: 'terminal', status, dormant }, agent).word
+  const words = {
+    never: t(undefined, undefined), birth: t({ kind: 'idle' }, undefined),
+    needs: t(undefined, 'wants-you'), busy: t({ kind: 'idle' }, 'busy'), ended: t({ kind: 'idle' }, 'exited'),
+    asleep: t(undefined, 'wants-you', true)
+  }
+  ok('unattached.1 an unattached terminal with an agent word from main reads that word (needs you, working, exited); with none it is still "not started", and asleep still outranks both',
+    words.never === 'not started' && words.birth === 'not started' && words.needs === 'needs you' && words.busy === 'working' && words.ended === 'exited' && words.asleep === 'asleep',
+    JSON.stringify(words))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))
