@@ -4,22 +4,12 @@
    browser, Electron or network is touched. The browser half (does the page
    mount) is scripts/demo-smoke.cjs, run by pages.yml; demo.pages.* pins that.
    Every check reports even when its module fails to load. */
-const { buildSync } = require('esbuild')
 const { readFileSync, existsSync } = require('node:fs')
 const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 
-const ALIAS = { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
-function load(entry, name) {
-  try {
-    const outfile = join(ROOT, 'out/verify', `demo-${name}.cjs`)
-    buildSync({ entryPoints: [join(ROOT, entry)], outfile, bundle: true, platform: 'node', format: 'cjs', alias: ALIAS, logLevel: 'silent' })
-    return { mod: require(outfile) }
-  } catch (error) {
-    return { error: error.message.split('\n')[0] }
-  }
-}
+const load = require('./lib/load-ts.cjs').createLoader('demo')
 const check = (id, loaded, test) => {
   if (loaded.mod === undefined) { ok(id, false, loaded.error); return }
   try {
