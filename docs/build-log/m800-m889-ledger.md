@@ -1,0 +1,78 @@
+# The user-ready run (M800–M889): ledger
+
+The state of [the plan](../user-ready/PLAN.md). A lane thread changes its own rows in the same PR that
+does the work: `open` when the PR is up (with its number), `done` when it is merged to `dev`. Rules:
+[RUN.md](../user-ready/RUN.md).
+
+Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
+
+| Item | What | Mode | Needs | Wave | Status |
+|---|---|---|---|---|---|
+| M800 | Run setup: lanes, ledger, plan in the repo | ① | the `dev` branch | 0 | open |
+| GD1 | A setup page per agent CLI | ∥ | none (refreshed after AG1) | 0 | todo |
+| GD2 | Troubleshooting by exact message | ∥ | none | 0 | todo |
+| GD3 | Eight workflow recipes | ∥, then → WF | none for v1 | 1 | todo |
+| GD4 | Concepts in one picture | ∥ | none | 0 | todo |
+| GD5 | Search, previous and next, copy buttons and heading anchors | ① SITE | ST3 | 1 | todo |
+| GD6 | Guide pictures regenerate on release | → | a quiet polish thread | 2 | todo |
+| GD7 | Guide truth check | → | GD1, GD2, GD4 | 1 | todo |
+| GD8 | Privacy and security page | ∥ | none | 0 | todo |
+| GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | todo |
+| ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | todo |
+| ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
+| ST3 | A changelog page and a feed | ① SITE | none | 0 | todo |
+| ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | todo |
+| ST5 | Link check | ∥ | none | 0 | todo |
+| ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
+| FR1 | The first run as a test | ∥ | none | 1 | todo |
+| FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
+| FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
+| FR4 | A safe first target | → | FR3 | 2 | todo |
+| FR5 | A "what's new" card | ∥ | none | 1 | todo |
+| FR6 | Help where you are | → | GD5 | 2 | todo |
+| FR7 | Empty views audit | ① CSS | none | 1 | todo |
+| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | todo |
+| AG1 | One support table as data | ①, first in the lane | M800 | 0 | todo |
+| AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
+| AG3 | Weekly drift watch | ∥ | AG1 | 1 | todo |
+| AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
+| AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
+| AG6 | A recommended preset per agent | ∥ | AG1 | 2 | todo |
+| AG7 | State accuracy bench | ∥ | AG1 | 2 | todo |
+| WF1 | `tc` on the PATH in one click | ∥ | none | 2 | todo |
+| WF2 | The loop ends at a pull request | → | FR1 | 2 | todo |
+| WF3 | Search across every panel's output | ① CSS | none | 2 | todo |
+| WF4 | A repository carries its own setup | → | audit of `repo-setup` | 2 | todo |
+| WF5 | Six starter workflows | ∥ | none | 2 | todo |
+| WF6 | Pick up what is already running | ① ONB | FR3 | 2 | todo |
+| WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
+| WF8 | MCP setup for more clients | ∥ | none | 1 | todo |
+| WF9 | Editor handoff check | ∥ | none | 2 | todo |
+| RL1 | A red night files itself | ∥ | none | 0 | todo |
+| RL2 | Upgrade test | ∥ | none | 1 | todo |
+| RL3 | Hostile setup suite | ∥ | none | 1 | todo |
+| RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
+| RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
+| RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |
+| RL7 | Dependabot triage | ① EL | #132 | ongoing | todo |
+| RL8 | A slow-Mac figure | ∥ | none | 2 | todo |
+| FB1 | Report a crash without a server | ① OUT | none | 1 | todo |
+| FB2 | A crash fingerprint in the title | → | FB1 | 1 | todo |
+| FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | todo |
+| FB4 | Issue intake | ∥ | none | 0 | todo |
+| FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
+| FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | todo |
+| FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
+| FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | todo |
+| FB9 | A public roadmap page | ∥ | none | 1 | todo |
+| IN1 | Every release is installed before it is published | ① REL | none | 1 | todo |
+| IN2 | Build provenance | ① REL | IN1 | 1 | todo |
+| IN3 | An update in two clicks | ① ONB | FR2 | 1 | todo |
+| IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | open #140 |
+| IN5 | The release train | ① REL | #132 | ongoing | todo |
+| IN6 | A Linux preview build | → | RL3, FR1 | 3 | todo |
+
+## Notes
+
+- 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
+- The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.

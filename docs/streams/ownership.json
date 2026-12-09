@@ -1,5 +1,5 @@
 {
-  "_comment": "The streams run (M457-M509). Read by .claude/hooks/guard-paths.sh and verify:meta streams.own.1. A file owned by one lane is refused to every other lane. A file owned by no lane is open to all, so a stream is never blocked on something nobody claimed; shared_writable files are the hot ones every stream may touch, under the rules in docs/streams/RUN.md.",
+  "_comment": "The streams run (M457-M509). Read by .claude/hooks/guard-paths.sh and verify:meta streams.own.1. A file owned by one lane is refused to every other lane. A file owned by no lane is open to all, so a stream is never blocked on something nobody claimed; shared_writable files are the hot ones every stream may touch, under the rules in docs/streams/RUN.md. The user-ready run (M800-M889, docs/user-ready/RUN.md) added lanes GD, ST, FR, AG, WF, RL, FB and IN and took over the files of finished lanes it now works in (release.yml and electron-builder from B, src/cli from D, pages.yml from N, the first-run files from W).",
   "milestones": {
     "S0": "M457",
     "A": "M458-M464",
@@ -20,7 +20,16 @@
     "Q": "M590-M599",
     "U": "M600-M614",
     "V": "M615-M629",
-    "W": "M640-M649"
+    "W": "M640-M649",
+    "UR0": "M800",
+    "GD": "M810-M819",
+    "ST": "M820-M829",
+    "FR": "M830-M839",
+    "AG": "M840-M849",
+    "WF": "M850-M859",
+    "RL": "M860-M869",
+    "FB": "M870-M879",
+    "IN": "M880-M889"
   },
   "shared_writable": [
     "docs/build-log/m457-m509-ledger.md",
@@ -36,7 +45,10 @@
     "src/renderer/styles.css",
     "scripts/verify-meta.cjs",
     "scripts/verify-ipc-surface.cjs",
-    "docs/streams/bold.md"
+    "docs/streams/bold.md",
+    "docs/build-log/m800-m889-ledger.md",
+    "docs/milestones.md",
+    "scripts/build-site.cjs"
   ],
   "lanes": {
     "A": [
@@ -51,10 +63,8 @@
       "scripts/shot-scenes/**"
     ],
     "B": [
-      ".github/workflows/release.yml",
       ".github/workflows/shots.yml",
       "build/**",
-      "electron-builder.config.cjs",
       "scripts/shot-composite.cjs",
       "verify/visual/**",
       "scripts/verify-package.cjs",
@@ -83,7 +93,6 @@
       "scripts/verify-auto.cjs"
     ],
     "D": [
-      "src/cli/**",
       "src/main/control-server.ts",
       "src/main/control-protocol.ts",
       "src/main/control-handler.ts",
@@ -142,8 +151,7 @@
       "scripts/verify-demo.cjs",
       "scripts/demo-smoke.cjs",
       "src/web/**",
-      "vite.web.config.ts",
-      ".github/workflows/pages.yml"
+      "vite.web.config.ts"
     ],
     "O": [
       "scripts/verify-learn.cjs"
@@ -177,12 +185,53 @@
       "src/main/atomic-file.ts"
     ],
     "W": [
-      "src/main/sign-in-evidence.ts",
-      "src/shared/first-canvas-guide.ts",
-      "src/renderer/onboarding/FirstCanvasGuide.tsx",
-      "src/renderer/onboarding/guide-store.ts",
       "src/renderer/primitives/focus-guard-stops.ts",
       "scripts/verify-a11y.cjs"
+    ],
+    "GD": [
+      "docs/guide/**",
+      "docs/assets/screens/**"
+    ],
+    "ST": [
+      "site/**",
+      ".github/workflows/pages.yml"
+    ],
+    "FR": [
+      "src/renderer/onboarding/**",
+      "src/shared/onboarding.ts",
+      "src/shared/first-run.ts",
+      "src/shared/first-canvas-guide.ts",
+      "src/shared/starter.ts",
+      "src/main/starter-prepare.ts"
+    ],
+    "AG": [
+      "src/shared/agent-backends.ts",
+      "src/main/backend-adapters.ts",
+      "src/main/sign-in-evidence.ts",
+      "scripts/handcheck-steps.cjs",
+      ".github/workflows/handcheck.yml"
+    ],
+    "WF": [
+      "src/cli/**",
+      "src/shared/editor-open.ts"
+    ],
+    "RL": [
+      "scripts/verify-reliability.cjs",
+      "scripts/soak.cjs",
+      ".github/workflows/soak.yml",
+      ".github/workflows/verify-full.yml"
+    ],
+    "FB": [
+      "src/shared/feedback.ts",
+      "src/main/crash-guard.ts",
+      "src/main/telemetry.ts",
+      ".github/ISSUE_TEMPLATE/**"
+    ],
+    "IN": [
+      ".github/workflows/release.yml",
+      "electron-builder.config.cjs",
+      "Casks/**",
+      "src/main/update-check.ts"
     ]
   }
 }
