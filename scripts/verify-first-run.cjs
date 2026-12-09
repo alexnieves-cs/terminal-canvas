@@ -372,12 +372,32 @@ check(HUD, 'revamp.create.1 the canvas\'s one Create door sits inside the HUD be
   ok('fr-walk-fixture.2 a user line on stdin gets the recorded turn back, every line JSON, under the session id the app pinned, and leaves an edit to review',
     turn.status === 0 && lines.length > 3 && parsed.every((p) => p !== null) && parsed[0].type === 'system' && parsed[0].session_id === sid && !turn.stdout.includes('11111111-1111') && edited,
     JSON.stringify({ status: turn.status, n: lines.length, err: turn.stderr.slice(0, 200), edited }))
+  // RL3 (M862) walks the same fake with no network: the turn must end in the
+  // error a real CLI prints when it cannot reach its API, and edit nothing.
+  const offDir = require('node:fs').mkdtempSync(join(require('node:os').tmpdir(), 'fr-fake-off-'))
+  const off = spawnSync(process.execPath, [fake, '-p', '--output-format', 'stream-json', '--session-id', sid], {
+    input: `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'hello' } })}\n`, encoding: 'utf8', cwd: offDir, timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', TC_FAKE_OFFLINE: '1' }
+  })
+  const offLast = (() => { try { return JSON.parse(off.stdout.trim().split('\n').pop()) } catch { return null } })()
+  ok('hostile-fixture.1 the fake claude with TC_FAKE_OFFLINE ends its turn in a connection-error result and edits nothing',
+    off.status === 0 && offLast?.type === 'result' && offLast.is_error === true && /Connection error/.test(offLast.result) && offLast.session_id === sid &&
+    !require('node:fs').existsSync(join(offDir, 'README.md')), off.stdout.slice(-300) + off.stderr.slice(0, 200))
+  const hostileScript = JSON.parse(require('node:fs').readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts['verify:hostile'] ?? ''
+  const hostileSrc = require('node:fs').readFileSync(join(ROOT, 'scripts/verify-hostile.cjs'), 'utf8')
+  const caseIds = [...hostileSrc.matchAll(/^\s+id: '([a-z-]+)', what:/gm)].map((m) => m[1])
+  const heldIds = [...(hostileSrc.match(/const HELD = \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/^\s+'?([a-z-]+)'?:/gm)].map((m) => m[1])
+  ok('hostile-fixture.2 verify:hostile is a nightly Electron-tier suite, and every case it holds is a case it runs',
+    /ELECTRON_RUN_AS_NODE=1/.test(hostileScript) && /verify-hostile\.cjs/.test(hostileScript) && caseIds.length >= 10 &&
+    heldIds.length > 0 && heldIds.every((id) => caseIds.includes(id)), JSON.stringify({ caseIds, heldIds }))
   const pkg = JSON.parse(require('node:fs').readFileSync(join(ROOT, 'package.json'), 'utf8'))
   const walkScript = pkg.scripts['verify:first-run:walk'] ?? ''
   const walkSrc = require('node:fs').readFileSync(join(ROOT, 'scripts/verify-first-run-walk.cjs'), 'utf8')
+  // The clean HOME, the fake CLI's PATH and the login shell are built in the shared walk parts.
+  const walkLib = require('node:fs').readFileSync(join(ROOT, 'scripts/lib/first-run-walk.cjs'), 'utf8')
   ok('fr-walk-fixture.3 the walk is a suite of the nightly Electron tier, pins its step count with no headroom, and starts the app on a clean HOME with the fake CLI first on PATH',
     /ELECTRON_RUN_AS_NODE=1/.test(walkScript) && /verify-first-run-walk\.cjs/.test(walkScript) &&
-    /steps: \{ measured: (\d+), budget: \1 \}/.test(walkSrc) && /HOME: home/.test(walkSrc) && /PATH: `\$\{FAKE_BIN\}:/.test(walkSrc) && /SHELL: LOGIN_SHELL/.test(walkSrc),
+    /steps: \{ measured: (\d+), budget: \1 \}/.test(walkSrc) && /env: walkEnv\(machine\)/.test(walkSrc) &&
+    /HOME: machine\.home/.test(walkLib) && /PATH: `\$\{FAKE_BIN\}:/.test(walkLib) && /SHELL: LOGIN_SHELL/.test(walkLib),
     walkScript)
 }
 
