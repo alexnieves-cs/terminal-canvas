@@ -38,6 +38,7 @@
     "package": "npm run build && npm run build:studio && electron-builder --config electron-builder.config.cjs",
     "lb": "node scripts/lb.cjs",
     "ipc:list": "node scripts/ipc-list.cjs --write",
+    "agents:table": "node scripts/agent-table.cjs --write",
     "guide:keys": "node scripts/guide-keys.cjs --write",
     "affected": "node scripts/affected.cjs",
     "event-report": "node scripts/event-report.cjs",
