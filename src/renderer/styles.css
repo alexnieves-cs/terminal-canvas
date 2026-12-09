@@ -6170,6 +6170,9 @@ body {
 /* M100. The Teammates pane: the roster as rail rows, one record open beneath
    it. A place is a mono path with its remove beside it; the three
    permissions are three separate controls. */
+/* M750. The pane's notes (loading, empty) sit at its own inset, not flush
+   against the rail's edge. */
+.teammates-pane > .pf__note { margin: 0; padding: var(--sp-2) var(--sp-3); }
 .teammates-pane__new { display: flex; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); align-items: center; }
 /* M397 (A11). The name field takes the panes' shared input look (the
    inspector's field and the vault filter): `font: inherit` alone inherited

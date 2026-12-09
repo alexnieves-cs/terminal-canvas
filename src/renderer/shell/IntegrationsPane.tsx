@@ -173,9 +173,14 @@ function IntegrationCard({ row, now, grants, panelLabel, onConnect, onVerify }: 
         </p>
       )}
       <p className="integration__permission" data-integration-grants={row.id}>{permissionLine(grants)}</p>
-      <p className="integration__meta-line" data-integration-meta={row.id}>
-        Last verified {whenIso(row.verifiedAt, now)} · Last used {row.lastUsedAt === undefined ? 'never' : when(row.lastUsedAt, now)}
-      </p>
+      {/* M750. Nothing to say until the token was ever checked or used: a
+          "Last verified never · Last used never" line under a row that already
+          says "not connected" is a zero-value statement at rest. */}
+      {(row.verifiedAt !== undefined || row.lastUsedAt !== undefined) && (
+        <p className="integration__meta-line" data-integration-meta={row.id}>
+          Last verified {whenIso(row.verifiedAt, now)} · Last used {row.lastUsedAt === undefined ? 'never' : when(row.lastUsedAt, now)}
+        </p>
+      )}
       <details className="integration__details">
         <summary className="integration__details-summary">Activity{row.rows.length > 0 ? ` (${row.rows.length})` : ''}</summary>
         {row.rows.length === 0 ? (
