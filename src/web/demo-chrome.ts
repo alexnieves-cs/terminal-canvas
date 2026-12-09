@@ -51,7 +51,7 @@ export function noticeText(door: string): string {
 const REPEAT_MS = 4000
 const SHOW_MS = 3600
 
-export function installDemoChrome(doc: Document = document): { notice(door: string): void } {
+export function installDemoChrome(doc: Document = document): { notice(door: string): void; action(label: string, run: () => void): void } {
   const strip = doc.createElement('div')
   strip.className = 'tc-demo-strip'
   strip.setAttribute('role', 'note')
@@ -75,6 +75,15 @@ export function installDemoChrome(doc: Document = document): { notice(door: stri
   const last = new Map<string, number>()
   let hide: ReturnType<typeof setTimeout> | undefined
   return {
+    /** M827 (ST2). A button at the strip's start, for the tour's "Replay tour". */
+    action(label, run) {
+      const button = doc.createElement('button')
+      button.type = 'button'
+      button.className = 'tc-demo-strip__src tc-demo-strip__act'
+      button.textContent = label
+      button.addEventListener('click', run)
+      strip.insertBefore(button, strip.querySelector('.tc-demo-strip__get'))
+    },
     notice(door) {
       const now = Date.now()
       if ((last.get(door) ?? -Infinity) > now - REPEAT_MS) return
