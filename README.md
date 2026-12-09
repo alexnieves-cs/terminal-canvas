@@ -170,20 +170,22 @@ The [keyboard guide](docs/guide/keyboard.md) lists them all.
 | Choosing a tool | The [comparison](docs/guide/compare.md) with similar tools. |
 | Making a panel kind | [Kits](docs/kits.md): the folder, its ports and wires, the `tc` commands it adds, and its checks. |
 | What is in each release | [Release notes](docs/release-notes/). |
+| What comes next | The [roadmap](docs/roadmap.md): what is planned, in progress and just shipped. |
 | Working on the code | [Development](docs/development.md), [architecture](docs/architecture.md) and [milestones](docs/milestones.md). |
 
 ## Verification
 
 `npm run verify` is the whole check: every suite, a typecheck and a build. A pull request runs
 the fast part, `npm run check` (the plain-node suites and the build), on a Mac runner; the whole
-harness, real-Electron suites included, runs on main every night. What it cannot prove is listed at the end of [docs/load-bearing.md](docs/load-bearing.md).
+harness, real-Electron suites included, runs on `dev` every night. What it cannot prove is listed at the end of [docs/load-bearing.md](docs/load-bearing.md).
 [Development](docs/development.md#verification) says how the suites are organised. The pictures on
 this page are captures of the current build;
 [CAPTURE.md](docs/assets/CAPTURE.md) says how to re-take each one.
 
 ## Contributing
 
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Tried the
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Tried the
 app or the demo? [Share feedback](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml);
 it is a short form. Found a security problem? Report it privately, as [SECURITY.md](SECURITY.md)
 describes.

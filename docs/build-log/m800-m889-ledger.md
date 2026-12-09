@@ -64,7 +64,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | todo |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | todo |
-| FB9 | A public roadmap page | ∥ | none | 1 | todo |
+| FB9 | A public roadmap page | ∥ | none | 1 | open #PR |
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | todo |
 | IN2 | Build provenance | ① REL | IN1 | 1 | todo |
 | IN3 | An update in two clicks | ① ONB | FR2 | 1 | todo |

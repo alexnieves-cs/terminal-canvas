@@ -1,0 +1,44 @@
+# Keeps docs/roadmap.md (M871, FB9) in step with the files it is built from.
+# When the plan, the ledger or milestones.md changes on dev, this reruns
+# `npm run roadmap` and commits the page if it changed, so no lane has to
+# remember to. A commit made with GITHUB_TOKEN starts no other workflow, so
+# this cannot loop. It touches docs/roadmap.md and nothing else.
+name: roadmap
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - docs/milestones.md
+      - docs/user-ready/PLAN.md
+      - docs/build-log/m800-m889-ledger.md
+      - scripts/roadmap.cjs
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: roadmap
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild the roadmap
+        run: node scripts/roadmap.cjs
+      - name: Commit it if it changed
+        run: |
+          if git diff --quiet -- docs/roadmap.md; then
+            echo "docs/roadmap.md is current"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/roadmap.md
+          git commit -m "docs(m871): refresh the roadmap"
+          git push origin HEAD:${GITHUB_REF_NAME}
