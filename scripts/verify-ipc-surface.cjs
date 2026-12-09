@@ -364,7 +364,8 @@ app.whenReady().then(() => {
   // view (M685) — the pty relay was removed (docs/streams/cut-list.md).
   // +2: kits:list / kits:set (M702) — the kits the app found and their
   // on/off switches, read by the Kits sheet and written by its Turn on.
-  const EXPECTED_CHANNELS = 224
+  // -2: export:deck-pdf / deck:export-pptx (M724) — decks were removed.
+  const EXPECTED_CHANNELS = 222
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
