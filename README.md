@@ -49,8 +49,10 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
 
 ## What it does
 
-- **Runs any agent CLI.** Every panel is a real terminal, so `claude`, `codex`, `gemini` or
-  your own shell work as they do anywhere else. [Supported agents](docs/guide/agents.md).
+- **Runs any agent CLI in a terminal panel.** Each panel is a real terminal, so `claude`, `codex`,
+  `gemini` or your own shell work as they do anywhere else. Approvals on the canvas, overnight
+  batches and cost work best with Claude Code; Codex and Copilot get chat panels too.
+  [Supported agents](docs/guide/agents.md).
 - **Tells you who needs you.** A waiting agent lights its panel's edge and the dock count.
   `⌘J` goes to the next one.
 - **Puts every ask on one page.** The Command page (`⌘⇧K`) lists what needs you, what is ready
@@ -67,9 +69,10 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
 - **Wires live data into kits.** Drag from a panel's output to a kit's input: a note's numbers,
   a terminal's lines or the Agents panel's table. Wire that table into Airspace and each agent
   shows as a craft over its folder, amber when it wants you.
-- **Shows the work as a place.** `⌘⇧W` opens World, the same tasks and agents in 3D, with a
+- **Shows the work as a place (Full mode).** `⌘⇧W` opens World, the same tasks and agents in 3D, with a
   catch-up of what happened while you were away.
-- **Works overnight.** Give it a list of tasks, and come back to a queue of checked results.
+- **Works overnight.** Give it a list of tasks, and come back to a morning queue that says which
+  results passed their check and which did not.
   [Overnight](docs/guide/overnight.md).
 
 The full list is in [docs/features.md](docs/features.md).
@@ -82,15 +85,15 @@ side. When one asks a question, `⌘J` takes you to it.
 **One task, start to merge.** Type what you want and pick a repository. The app makes a branch,
 starts the agent, and shows you the diff when it is done.
 
-**A night of work.** Queue tasks with **Run tonight**. They run one at a time, pause at your
-usage limit, and wait for you in the morning queue.
+**A night of work.** Queue tasks with **Run tonight**. They run one at a time, wait for you in the
+morning queue, and with Claude Code pause at your usage limit and resume when it resets.
 
 <p align="center">
   <img src="docs/assets/night-film.gif" alt="Last night as a one-minute film: tasks start, a test watcher fails and passes, an agent stops for permission, and the morning queue lists the failed task first." width="720">
 </p>
 
 <p align="center"><sub>
-  <b>The night as a film.</b> The app renders a batch as a 60-second MP4. This clip is that code
+  <b>The night as a film (Full mode).</b> The app renders a batch as a 60-second MP4. This clip is that code
   run on a sample night.
 </sub></p>
 

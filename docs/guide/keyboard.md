@@ -1,6 +1,6 @@
 # Keyboard
 
-Every canvas shortcut uses `⌘`. An agent's terminal uses every plain key (`Tab` completes,
+Every shortcut that could reach a terminal uses `⌘`. An agent's terminal uses every plain key (`Tab` completes,
 `Esc` interrupts), so a plain keystroke always goes to the terminal.
 
 `⌘/` shows this list in the app, and **Settings → Keyboard** shows it too.

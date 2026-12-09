@@ -342,3 +342,26 @@ jobs:
             --title "Terminal Canvas ${TAG#v}" \
             --notes-file notes.md \
             $verify
+
+      # M706. Move the Homebrew tap to this release: the cask pins a version and
+      # a hash per chip (plain `brew upgrade` skips a `:latest` cask), so it is
+      # rewritten here, after the release exists, and pushed to main. A push
+      # made with this job's token starts no other workflow, so this commit does
+      # not re-run CI; the change is three lines verify:package cask.3 pins.
+      - name: Point the Homebrew cask at this release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
+        run: |
+          TAG="v$(node -p 'require("./package.json").version')"
+          git fetch --no-tags origin main
+          git checkout -B cask-bump FETCH_HEAD
+          node scripts/cask-bump.cjs "${TAG#v}" dist/SHA256SUMS.txt
+          git diff --quiet Casks/ && { echo "the cask already names $TAG"; exit 0; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore(cask): point Homebrew at $TAG" Casks/terminal-canvas.rb
+          # main may move while the DMGs build: rebase onto it and retry.
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            sleep $((i * 5)); git fetch --no-tags origin main; git rebase FETCH_HEAD
+          done
+          echo "::error::could not push the cask bump to main; run scripts/cask-bump.cjs by hand"; exit 1
