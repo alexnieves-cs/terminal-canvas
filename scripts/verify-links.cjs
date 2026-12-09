@@ -98,6 +98,8 @@ function siteSource(path, pages) {
   if (p === '' || p === 'index.html') return { file: 'site/index.html' }
   if (p === 'demo/' || p === 'demo' || p === 'demo/index.html') return { generated: 'the demo build' }
   if (p === 'changelog/' || p === 'changelog/index.html' || p === 'changelog/feed.xml') return { generated: 'the changelog' }
+  // M826 (ST6): the pages by use, one per row of site-for.cjs's USES.
+  if (require('./site-for.cjs').USES.some((u) => p === `for/${u.slug}/` || p === `for/${u.slug}/index.html`)) return { generated: 'the pages by use' }
   if (p.startsWith('assets/')) return { file: `docs/${p}` }
   const doc = /^docs\/(?:([\w-]+)\.html|)$/.exec(p)
   if (doc !== null) {
