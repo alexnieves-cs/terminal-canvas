@@ -248,9 +248,18 @@ const CASES = [
       await W.walkSetup(page, w)
       await W.walkSheet(page, w, 'Add a line to the README')
       const t0 = Date.now()
-      const done = await R.waitUntil(async () => (await page.js(W.showsLine(W.REPLY))) && (await page.js(`document.body.innerText.includes(${JSON.stringify(W.EDIT_LINE)})`)), 120000, 250)
-      measure({ id: 'hostile.large-repo.reply-to-diff', ms: Date.now() - t0 })
-      return { said: done ? `the reply and the diff, ${Date.now() - t0} ms after Start task` : null, pass: done === true }
+      // The reply and the diff timed apart, so a slow one says which.
+      const replied = await R.waitUntil(() => page.js(W.showsLine(W.REPLY)), 120000, 250)
+      const replyMs = Date.now() - t0
+      const diff = replied === true && await R.waitUntil(() => page.js(`document.body.innerText.includes(${JSON.stringify(W.EDIT_LINE)})`), 120000, 250)
+      const diffMs = Date.now() - t0
+      measure({ id: 'hostile.large-repo.reply', ms: replied === true ? replyMs : null })
+      measure({ id: 'hostile.large-repo.reply-to-diff', ms: diff === true ? diffMs : null })
+      if (diff !== true) {
+        const shown = await Promise.race([page.js(`document.body.innerText.slice(-600)`), R.sleep(5000).then(() => '(the page did not answer)')])
+        return { said: null, pass: false, error: `${replied === true ? `replied after ${replyMs} ms, no diff after ${diffMs - replyMs} ms more` : `no reply after ${replyMs} ms`}; on screen: ${JSON.stringify(shown)}` }
+      }
+      return { said: `the reply and the diff, ${diffMs} ms after Start task`, pass: true }
     }
   },
   {

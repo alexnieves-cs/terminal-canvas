@@ -134,10 +134,19 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   // read (verify-xterm-detach.cjs says why), so the frame after the bytes
   // land is the closest honest stand-in for "on screen".
   let echoMs = null
-  if (ids.length > 0) {
+  // A terminal with its shell running: on macOS a panel's session starts
+  // when the camera reaches it, so ask the control door, and send the camera
+  // to the first panel if none has started yet.
+  let live = ((await app.control({ verb: 'list' })).sessions || []).map((x) => x.panelId).filter((id) => ids.includes(id))
+  if (live.length === 0 && ids.length > 0) {
+    await app.control({ verb: 'focus', id: ids[0] })
+    await R.waitUntil(async () => { live = ((await app.control({ verb: 'list' })).sessions || []).map((x) => x.panelId).filter((id) => ids.includes(id)); return live.length > 0 }, 15000, 100)
+  }
+  measure({ id: 'slow-mac.sessions', live: live.length })
+  if (live.length > 0) {
     const marker = `tc${Date.now() % 100000}`
     echoMs = await app.page.js(`new Promise((resolve) => {
-      const id = ${JSON.stringify(ids[0])}; let seen = ''
+      const id = ${JSON.stringify(live[0])}; let seen = ''
       const bail = setTimeout(() => { off(); resolve(null) }, 15000)
       const t0 = performance.now()
       const off = window.canvas.pty.onData((chunk) => {
