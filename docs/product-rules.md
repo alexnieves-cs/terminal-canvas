@@ -81,14 +81,11 @@ and 5.0 did not spend them.
   RE-VALUATION of an existing token is one theme's, recorded in the run's ledger with its
   finding; `--well` stays the xterm background and `--amber` a literal. No styling
   dependency is added — no Tailwind, no component library, no icon font; `icons.tsx` grows.
-- **A golden changes on purpose or not at all** (the golden-sentence rule). A restyle
-  regenerates its scenes with `npm run verify:visual`, and each changed scene gets a critic's
-  sentence in the ledger before `UPDATE_GOLDENS=1` writes it; a change UNDER the budgets that
-  matters is forced by deleting the golden, with its sentence. A blind re-baseline is a
-  regression that cannot be seen. Two harness facts the run learned: the shot window's
-  content is pinned to the goldens' 1440x865 (macOS clamps a window to the work area at
-  creation only), and the fixture directory is a FIXED name — a per-run suffix in a printed
-  path moved goldens past the tile budget on some runs and not others.
+- **A restyle is looked at before it lands.** There are no committed goldens since M727; a
+  restyle runs `npm run shot` and a person or a fresh-context critic looks at the scenes it
+  moves, and the pull request says which screens changed. Two harness facts still hold: the
+  shot window's content is pinned to 1440x865 (macOS clamps a window to the work area at
+  creation only), and the fixture directory is a FIXED name, so a printed path does not move.
 - **What a restyle may not touch.** The DOM aliases (`.panel__*`, the `*-node__*` hooks) that
   roughly two hundred checks select on — restyle the classes, never rename them. `.pf__body`,
   which is never transformed (`verify:panels frame.2`). xterm's cell metrics, the pointer
@@ -106,8 +103,8 @@ all. Both are the same gap: the reference was a habit, and a fresh context has n
 - **The reference is in the harness** (`verify:meta critic.reference.1`). An `orchestration*`
   scene in `scripts/shot.cjs` names its `reference` PNG(s) beside its intent — repo paths,
   tracked, so a clone has them — and `npm run shot` writes `<scene>.vs-reference.png` next to
-  the capture: the reference(s) on the top row, the last golden beside the fresh capture
-  beneath, labelled in the pixels. That composite is what the critic is handed, one image
+  the capture: the reference(s) on the top row and the fresh capture beneath, labelled in
+  the pixels. That composite is what the critic is handed, one image
   per scene, so the comparison cannot be skipped. `node scripts/shot-composite.cjs
   [shotDir]` remakes them from an old shot directory without Electron.
 - **The critic is fresh-context** — an Agent with no repo context, given only the
@@ -119,10 +116,10 @@ all. Both are the same gap: the reference was a habit, and a fresh context has n
   placement), **composition** (the scene's share of the window, the focal point, the fill),
   **chrome** (header, rails, workbench, cards). Dark first, then light; the working scene
   against the dark idle one.
-- **Every changed scene gets the critic's sentence in the ledger BEFORE `UPDATE_GOLDENS=1`**
+- **Every changed scene gets the critic's sentence in the ledger before the restyle merges**
   — verbatim, including the divergences the author disagrees with, with the disagreement
   written beside them. The divergence list is the input to the next pass, not a verdict on
-  the branch; a golden is still written only after a person has looked.
+  the branch.
 - **Reference features that are deliberately NOT copied.** The critic is told these so a
   missing one is not reported as a divergence, and so their absence is never "fixed":
   the central **orchestrator/supervisor hub** and its spokes (`docs/orchestrate-reference-plan.md`:

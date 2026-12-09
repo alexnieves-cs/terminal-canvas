@@ -24,8 +24,6 @@
    PICTURES ARE THE REAL APP. `assets/<file>` is docs/assets/<file>; the
    front-page pictures live in docs/assets/screens/, captures of current main
    with made-up sample data (docs/assets/CAPTURE.md says how each is re-taken).
-   `shots/<scene>.png` is verify/visual/goldens/<scene>.png, the reference
-   verify:visual compares a Mac runner's capture against.
 
    Two things fail the build rather than ship quietly: a relative link that
    resolves to nothing in out/site (GitHub Pages answers a missing file with a
@@ -38,7 +36,6 @@ const ROOT = resolve(__dirname, '..')
 const OUT = join(ROOT, 'out/site')
 const WEB = join(ROOT, 'out/web')
 const GUIDE = join(ROOT, 'docs/guide')
-const GOLDENS = join(ROOT, 'verify/visual/goldens')
 const REPO = 'https://github.com/alexnieves-cs/terminal-canvas'
 
 /** The guide's pages in reading order: [source file, page name, label in the side list]. */
@@ -68,9 +65,9 @@ function pngSize(file) {
   return b.length > 24 && b.toString('latin1', 1, 4) === 'PNG' ? { width: b.readUInt32BE(16), height: b.readUInt32BE(20) } : null
 }
 
-/** Copy one site-relative picture (`shots/x.png`, `assets/y.gif`) into out/site. False when its source does not exist. */
+/** Copy one site-relative picture (`assets/y.gif`) into out/site. False when its source does not exist. */
 function copyPicture(ref) {
-  const from = ref.startsWith('shots/') ? join(GOLDENS, ref.slice('shots/'.length)) : ref.startsWith('assets/') ? join(ROOT, 'docs', ref) : null
+  const from = ref.startsWith('assets/') ? join(ROOT, 'docs', ref) : null
   if (from === null || !existsSync(from)) return false
   mkdirSync(dirname(join(OUT, ref)), { recursive: true })
   cpSync(from, join(OUT, ref))
@@ -203,7 +200,7 @@ function renderGuide() {
     const text = (runs) => runs.map((r) => r.kind === 'text' || r.kind === 'code' || r.kind === 'link' ? r.text : text(r.children)).join('')
     const picture = (src, alt) => {
       const target = posix.normalize(posix.join('docs/guide', src))
-      const ref = target.startsWith('verify/visual/goldens/') ? `shots/${target.slice('verify/visual/goldens/'.length)}` : target.startsWith('docs/assets/') ? target.slice('docs/'.length) : null
+      const ref = target.startsWith('docs/assets/') ? target.slice('docs/'.length) : null
       if (ref === null || !copyPicture(ref)) { problems.push(`picture ${src}`); return '' }
       const size = ref.endsWith('.png') ? pngSize(join(OUT, ref)) : null
       const dims = size === null ? '' : ` width="${size.width}" height="${size.height}"`
@@ -270,7 +267,7 @@ function build() {
   cpSync(WEB, join(OUT, 'demo'), { recursive: true })
 
   const html = readFileSync(join(ROOT, 'site/index.html'), 'utf8')
-  for (const m of html.matchAll(/(?:href|src)="\.\/((?:shots|assets)\/[^"#?]*)/g)) copyPicture(m[1])
+  for (const m of html.matchAll(/(?:href|src)="\.\/(assets\/[^"#?]*)/g)) copyPicture(m[1])
   // The og:image is absolute (a crawler needs a full URL), so the pattern above
   // does not see it; the guide's frame names the logo the same way. Copy both by name.
   copyPicture('assets/social-preview.png')

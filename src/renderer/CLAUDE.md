@@ -31,7 +31,7 @@ far more than the helper asked for: take named helpers (`Html`, `Grid`, `OrbitCo
 
 Installing the wrapper moved `@react-three/fiber` from 9.4.0 to 9.8.1 (its peer range) under the
 working diorama. `npm run build` and `verify:orchestration` do not look at the scene; the bloom
-and the Watch lens are judged by the hand-run `verify:visual`, so run it before trusting the
+and the Watch lens are judged by eye, so run `npm run shot` and look before trusting the
 diorama's pixels after a fiber bump.
 
 Renderer libraries are vite-bundled, so nothing here ships `node_modules` and the

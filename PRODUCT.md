@@ -95,8 +95,8 @@ is one thing a panel can be.
 
 ## Evidence on Hand
 
-- `npm run shot` renders the real renderer's scenes to PNGs with a stated intent each;
-  `verify:visual` compares them against committed goldens.
+- `npm run shot` renders the real renderer's scenes to PNGs with a stated intent each, for a
+  person or a fresh-context critic to look at. There are no committed goldens since M727.
 - `docs/dead-end-audit.md` walks every surface for dead ends.
 - No customer quotes, usage numbers or testimonials exist in the sources; none may be
   invented.

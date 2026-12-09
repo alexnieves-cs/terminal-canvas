@@ -262,9 +262,14 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     .filter((l) => !l.trim().startsWith('#'))
     .join('\n')
   const badged = README.includes('workflows/verify.yml/badge.svg')
-  ok('16 CI runs verify, and the README carries its badge',
-    workflow !== null && /npm run verify/.test(workflowCode) && badged,
-    `workflow=${workflow !== null} badge=${badged}`)
+  // M727. Pull requests run `npm run check` (plain tier and build); the whole
+  // harness runs nightly in verify-full.yml. Both halves are asserted, so the
+  // Electron tier cannot quietly stop running anywhere.
+  const full = (read('.github/workflows/verify-full.yml') ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const check = /TC_VERIFY_FAST=1 node scripts\/verify-all\.cjs/.test(String(pkg.scripts.check || ''))
+  ok('16 CI runs check on every pull request and the full verify nightly, and the README carries its badge',
+    workflow !== null && /npm run check/.test(workflowCode) && check && /npm run verify/.test(full) && /schedule:/.test(full) && badged,
+    `workflow=${workflow !== null} check=${check} full=${/npm run verify/.test(full)} badge=${badged}`)
 }
 
 // 17. CONTRIBUTING exists and names the one thing a contributor must do, as a
@@ -330,10 +335,10 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
 //   - `verify` still points AT the runner. Edited back to anything else, the
 //     whole harness goes with it and every other check here would still pass.
 //
-// verify:packaged and verify:visual stay excluded BY NAME (in the runner's
-// HAND_RUN, read from there rather than restated here — they rebuild native
-// modules or paint every scene of the shot harness, and are pre-release gates
-// a person runs). Requiring a sibling script is the pattern handcheck.1
+// verify:packaged stays excluded BY NAME (in the runner's HAND_RUN, read from
+// there rather than restated here — it rebuilds native modules and is a
+// pre-release gate a person runs). verify:visual, the second exclusion, was
+// deleted in M727 with the screenshot goldens. Requiring a sibling script is the pattern handcheck.1
 // below already uses.
 {
   const runner = require(join(ROOT, 'scripts', 'verify-all.cjs'))
@@ -343,13 +348,13 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
   const aggregates = declared.filter((k) => runner.isAggregate(pkg.scripts[k]))
   // Not "is every declared suite derived" — tierOf's fallback means every one
   // of them is, so such a clause could never go red and would be decoration.
-  const handRunDrift = runner.HAND_RUN.slice().sort().join(',') !== 'verify:packaged,verify:visual'
+  const handRunDrift = runner.HAND_RUN.slice().sort().join(',') !== 'verify:packaged'
   const aggregateParts = aggregates.flatMap((k) =>
     [...String(pkg.scripts[k]).matchAll(/npm run (verify:[\w:-]+)/g)].map((m) => m[1]))
   const orphanParts = aggregateParts.filter((k) => !run.has(k))
   const unclassified = derived.filter((s) => s.tier === 'unclassified').map((s) => s.name)
   const wired = /node scripts\/verify-all\.cjs/.test(String(pkg.scripts.verify || ''))
-  ok('19 every verify suite is run by the derived runner, the hand-run exclusions are exactly two, and every aggregate part is declared',
+  ok('19 every verify suite is run by the derived runner, the one hand-run exclusion is verify:packaged, and every aggregate part is declared',
     derived.length > 10 && !handRunDrift && orphanParts.length === 0 &&
       unclassified.length === 0 && wired,
     JSON.stringify({ derived: derived.length, handRunDrift, orphanParts, unclassified,
@@ -1088,59 +1093,6 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ err, same: page === rendered, wf: wf.length }))
 }
 
-// visual.1 (M148). The visual-regression suite over the shot harness: the
-// script exists and is its own Electron entry, `package.json` names it OUTSIDE
-// the chain (it is a hand-run gate, like verify:packaged), the goldens hold
-// one PNG per scene the harness DECLARES (read from scripts/shot.cjs as text —
-// a scene added to the harness without a golden is a scene the suite cannot
-// see, silently), and the two tolerance constants are numbers with a sentence
-// each, because the constant that turns the suite off is one nobody explained.
-{
-  const { readdirSync } = require('node:fs')
-  const script = read('scripts/verify-visual.cjs')
-  const shot = read('scripts/shot.cjs') || ''
-  // A SCENE is `{ name: '…', intent:` — the bare `{ name: '…'` form also
-  // matched a DevTools media feature (`{ name: 'prefers-reduced-motion', value:`)
-  // inside the reduced-motion scene and counted it as a scene with no golden.
-  // M297: a scene may carry `reference: [...]` between its name and intent.
-  const declared = [...shot.matchAll(/\{ name: '([a-z0-9-]+)', (?:reference: \[[^\]]*\], )?intent:/g)].map((m) => m[1])
-  // M435. A redesign scene is painted only once its shot-scenes file gives it
-  // a `run` key. Planned scenes (name + reference, no run) are seams and have
-  // no golden yet. A `run` without a golden is the hole visual.1 exists to catch.
-  {
-    const { readdirSync } = require('node:fs')
-    const sceneDir = join(ROOT, 'scripts', 'shot-scenes')
-    if (existsSync(sceneDir)) {
-      for (const file of readdirSync(sceneDir)) {
-        if (!/^rd-.*\.cjs$/.test(file)) continue
-        const text = read(`scripts/shot-scenes/${file}`) || ''
-        for (const block of text.split(/\{ name: '/).slice(1)) {
-          const name = /^([a-z0-9-]+)'/.exec(block)
-          if (name && /\brun\s*:/.test(block)) declared.push(name[1])
-        }
-      }
-    }
-  }
-  const goldensDir = join(ROOT, 'verify', 'visual', 'goldens')
-  const goldens = existsSync(goldensDir) ? readdirSync(goldensDir).filter((f) => f.endsWith('.png')).map((f) => f.replace(/\.png$/, '')) : []
-  // A scene waiting for a person to look at it on a Mac is named in
-  // verify/visual/pending-goldens.json with the reason. The list is not a way
-  // to skip a scene: a listed scene that the harness no longer declares, or
-  // that already HAS a golden, fails here, so the entry cannot outlive the wait.
-  let pending = []
-  try { pending = JSON.parse(read('verify/visual/pending-goldens.json') || '{}').scenes || [] } catch { pending = null }
-  const pendingBad = pending === null ? ['unreadable'] : pending.filter((n) => !declared.includes(n) || goldens.includes(n))
-  const missing = declared.filter((n) => !goldens.includes(n) && !(pending || []).includes(n))
-  const stray = goldens.filter((n) => !declared.includes(n))
-  const chain = String(pkg.scripts.verify || '')
-  const channel = script ? script.match(/const CHANNEL_TOLERANCE = (\d+)\s*\/\/ [^\n]{20,}/) : null
-  const budget = script ? script.match(/const PIXEL_BUDGET = ([\d.]+)\s*\/\/ [^\n]{20,}/) : null
-  ok('visual.1 verify:visual exists as an Electron entry outside the chain, holds one golden per scene the shot harness declares, and states its two tolerance constants with a sentence each',
-    script !== null && /require\('electron'\)/.test(script) && typeof pkg.scripts['verify:visual'] === 'string' && !chain.includes('verify:visual') &&
-      declared.length >= 50 && missing.length === 0 && stray.length === 0 && pendingBad.length === 0 && channel !== null && budget !== null,
-    JSON.stringify({ script: script !== null, declared: declared.length, goldens: goldens.length, missing: missing.slice(0, 8), stray: stray.slice(0, 8), pendingBad, channel: channel && channel[1], budget: budget && budget[1] }))
-}
-
 // M297 — critic.reference.1. Every Orchestrate scene the shot harness
 // declares names the reference image it is meant to read as, the file
 // exists AND is tracked, the harness reaches the composite helper, and the
@@ -1160,7 +1112,7 @@ console.log('\n' + '='.repeat(60))
   const composite = read('scripts/shot-composite.cjs')
   // Each scene is one object literal starting `{ name: '…', ` and running to
   // the next scene or the end of SCENES; `reference: [...]` must sit inside
-  // the orchestration ones. Text, like visual.1, because requiring shot.cjs
+  // the orchestration ones. Text, because requiring shot.cjs
   // needs Electron.
   const heads = [...shot.matchAll(/\{ name: '([a-z0-9-]+)', (?:reference: \[([^\]]*)\], )?intent:/g)]
   const orch = heads.filter((m) => m[1].startsWith('orchestration'))
@@ -1178,7 +1130,7 @@ console.log('\n' + '='.repeat(60))
   }
   const brief = /^## The critic and the reference/m.test(rules) && /deliberately (NOT|not) copied/.test(rules) && /vs-reference\.png/.test(rules)
   // M435. Redesign scenes are not in shot.cjs (that file's scene literals are
-  // what visual.1 counts, and a planned scene has no golden yet). They live in
+  // the original harness's). They live in
   // scripts/shot-scenes/rd-<lane>.cjs, one file per ownership.json lane. Each
   // scene that names a reference must point at a tracked PNG. A lane file that
   // goes missing is a seam a later session cannot find.

@@ -3,7 +3,7 @@
 Every agent's work is reviewed before it reaches your branch. Review is part of the canvas, so
 you do not need a separate diff tool.
 
-![A review panel showing the files one chat touched and a diff, beside the list of what needs you.](../../verify/visual/goldens/approval.png)
+![A review panel showing the files one chat touched and a diff, beside the list of what needs you.](../assets/screens/approval.png)
 
 ## What a review shows
 

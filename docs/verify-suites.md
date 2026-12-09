@@ -323,31 +323,10 @@ rather than a hang.
 
 ## The v7 run, Act III (M148–M149)
 
-**`verify:visual` (M148)** is `scripts/verify-visual.cjs`, its own Electron entry and NOT in the
-chain (`verify:meta` 19 names it as the second exclusion beside `verify:packaged`; `visual.1`
-pins the shape). It paints every scene of `scripts/shot.cjs` into a scratch `SHOT_DIR` through
-a child `npm run shot`, then decodes each capture and its golden under
-`verify/visual/goldens/<scene>.png` with Electron's own `nativeImage` and compares: a pixel
-differs when any channel differs by more than `CHANNEL_TOLERANCE` (24 of 255 — antialiasing
-and WebGL subpixel jitter sit under it), a scene fails when more than `PIXEL_BUDGET` (0.5 %)
-of its pixels differ or its size changed, and every red writes `out/visual/<scene>.diff.png`
-(differing pixels in red over the dimmed golden) beside `<scene>.fresh.png`. Three outcomes
-per scene: PASS with the ratio, FAIL with the ratio and the diff's path, MISSING with no golden.
-A golden with no scene is a red too. **To update goldens:** `UPDATE_GOLDENS=1 npm run
-verify:visual` writes every fresh capture over its golden — ONLY after looking at the fresh
-image and the diff and deciding the change is the intended one; a golden updated to turn a
-red green is the suite turned off. A milestone that changes a scene commits its golden in the
-same commit, so `git log -- verify/visual/goldens` is the visual changelog.
-
-**What the suite cannot see, stated.** Antialiasing jitter on a WebGL terminal reaches a
-worst tile of about 23 % in the two measured runs, so `TILE_BUDGET` sits at 35 %; a single
-new line of small text is about 15 % of a tile, UNDER it. A milestone that adds one row of
-text to a scene will not move that scene's golden, and `UPDATE_GOLDENS=1` keeps a golden
-that still passes byte for byte (a PNG re-encode of the same pixels is a different file,
-and an update that rewrote all fifty-four for one changed scene made every update a 14 MB
-commit). The person LOOKS at the fresh capture in that case — the suite's job is the change
-it can see, and the audit's is the rest. To force one golden the budgets cannot see, delete
-the file and update: a missing golden is always written (M155's ink golden was refreshed so).
+**`verify:visual` (M148) was deleted in M727**, with its committed goldens and the shots
+workflow: Alex asked for a simpler CI (2026-12-09), and the goldens had drifted stale because
+the suite was hand-run. `npm run shot` still paints every scene for a person or a critic to look
+at. What follows is history: the checks M149's golden walk produced still run.
 
 **M149's checks came from the walk, and each names its golden.** `verify:panels shell
 workspace.template.2` (a template with a hole asks its sheet before any workspace is minted —
@@ -409,13 +388,6 @@ signal: the same fall-through is a throw inside a React render for a renderer ta
 or newer main. Both `buildToolboxFields` and `buildToolboxNodeModel` now test
 `kind === 'inventory'` positively, and `context.tools.2` wraps its call in a `try` anyway, so the
 check that exists for the missing guard cannot be defeated by the missing guard.
-
-**`verify:visual` must run under the `TMPDIR` its goldens were baked under — the system one.**
-Running it with `TMPDIR=/private/tmp` failed four scenes; three of them (`chat-copilot`,
-`supervisor`, `inspector-detail`) differed ONLY in painted temp paths, a pid, a port and a CPU/RAM
-reading. Under the system `TMPDIR` the same tree is 58/59 with only the intended scene moving.
-The v9 run recorded the opposite direction of this (a repository-local `TMPDIR` wrapping a long
-path in a 78-column terminal); the rule has no direction — do not override it at all.
 
 **`verify:panels:*` does not consume the build's exit code.** A `npm run build` that fails its
 typecheck leaves the PREVIOUS bundle in `out/`, and the suite then runs against it and prints a
@@ -551,11 +523,11 @@ q11 and q12's own warnings contain the substring, which reported a correct check
 `panel <id>:`. (`preview.device.1` one milestone earlier has the same bare form and the same
 latent trap.)
 
-**A shot harness that fails to LOAD hangs `verify:visual` instead of failing it.** An unescaped
+**A shot harness that fails to LOAD hangs instead of failing.** An unescaped
 apostrophe in a scene's intent string made `scripts/shot.cjs` a syntax error; the child never
 exited, so the suite reported `watchdog — run did not finish within 221000ms` and nothing about
-the cause. The suite handles a non-zero child exit; it cannot handle a child that never exits.
-`node --check scripts/shot.cjs` before believing a visual watchdog.
+the cause (that was verify:visual, deleted in M727; `npm run shot` hangs the same way).
+`node --check scripts/shot.cjs` before believing a hang.
 
 **Fixture directories must be `realpathSync`'d when a live session's cwd is part of the
 evidence** (macOS's `/var` is a symlink to `/private/var`; a live session answers the resolved form

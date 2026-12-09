@@ -1,18 +1,15 @@
-# The whole quality signal, on every push and pull request.
+# The pull-request gate (M727): the plain-node tier and the build.
 #
-# macOS only, and not as a preference: node-pty is compiled natively against
-# Electron's ABI at postinstall, the session backend shells out to tmux, and the
-# app is a macOS desktop application. A Linux runner could not build it, let
-# alone exercise it.
+# Until M727 every push and pull request ran the whole harness, the
+# real-Electron tier included, which took 45 to 90 minutes on a Mac runner and
+# often needed a re-run for a timing flake. Alex asked for a simpler CI so more
+# progress can be made (2026-12-09), so a pull request now runs `npm run check`:
+# every plain-node suite, the typecheck and the bundle, in about ten minutes.
+# The Electron tier did not go away. It runs every night on main, and on
+# demand, in verify-full.yml. A red night is fixed like any red build.
 #
-# One job, not two. An enumerated list of suites — a "plain node" job and an
-# "electron" job each naming its own scripts by hand — cannot see a new suite:
-# a task that adds verify:something and forgets this file leaves it silently
-# unrun in CI forever, the exact stale-by-omission failure verify-meta.cjs's
-# own check 14 exists to prevent, reintroduced here if the chain is spelled out
-# by name. `npm run verify` is this repository's own declared single
-# green-or-not signal (CLAUDE.md says so directly), so CI runs exactly that,
-# and nothing more.
+# macOS, not Linux: npm ci compiles node-pty against Electron's ABI, and
+# several plain suites read tmux.
 name: verify
 
 on:
@@ -20,11 +17,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-
-# Every suite blocks. The known-red partition (a KNOWN_RED list skipped here and
-# run in a non-blocking second job) was emptied and deleted in M464, once each
-# Electron suite had passed three of three runs on a Mac runner (Stream A,
-# M458–M461). A suite that turns flaky is fixed, never moved back out of the gate.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,67 +26,20 @@ jobs:
   verify:
     name: verify
     runs-on: macos-latest
-    # The brief's two-job split budgeted 25 + 35 minutes because those jobs ran
-    # in PARALLEL, each needing its own ceiling for the sequential work inside
-    # it. Collapsing them into one job removes that parallelism, so this job
-    # now performs both tiers' work sequentially plus a cold `npm ci` that
-    # runs electron-rebuild against node-pty before any of it starts — the
-    # correct budget is closer to the SUM, not less than either half. GitHub
-    # bills minutes actually consumed, so a generous ceiling costs nothing; a
-    # tight one produces a timeout, a red badge indistinguishable from a real
-    # failure. 90 since M464 folded the known-red job's suites (agents and
-    # product, about 20 minutes on the runner) back into this one.
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          # M135. verify:meta panels-split.2 reads scripts/verify-panels.cjs at
-          # the `pre-v7-run` commit through `git show`; a depth-1 checkout has
-          # no such commit and the check would read as red on the runner for a
-          # reason that is not the code's. The check names the commit by sha
-          # because the tag was never pushed; full history is what it needs.
+          # verify:meta panels-split.2 reads an old commit through `git show`.
           fetch-depth: 0
-
       - uses: actions/setup-node@v4
         with:
-          # 22, not 20: verify:canvas-sync uses the global `WebSocket`, which
-          # Node only has from 22. On 20 it threw `WebSocket is not defined`
-          # (verify:relay, removed in M685, hung to its watchdog the same way).
+          # 22: verify:canvas-sync uses the global WebSocket.
           node-version: 22
           cache: npm
-
-      # Several suites skip loudly rather than failing when no tmux binary is
-      # found. This is what makes them actually run instead of silently skip.
       - name: Install tmux
         run: brew install tmux
-
-      # postinstall runs electron-rebuild against node-pty. This is the step
-      # that fails first if the native toolchain is wrong.
       - name: Install dependencies
         run: npm ci
-      # M125's first CI run after the ship: every plain-node suite passed on the
-      # runner (the across fixture's fix held), then the chain died at verify:pty
-      # with `Electron.app: No such file or directory` — npm ci on the runner did
-      # not leave Electron's binary in node_modules (the README's own
-      # `Error: Electron uninstall` gotcha). Fetch it explicitly; a no-op when
-      # the postinstall already did.
-      - name: Fetch Electron's binary
-        run: node node_modules/electron/install.js
-
-      # The whole harness: every plain-node suite, the typecheck, the build,
-      # and every suite that needs the real Electron runtime and a hidden
-      # window. Since M237 `npm run verify` is scripts/verify-all.cjs, which
-      # DERIVES its suite list from package.json — so the stale-by-omission
-      # failure the one-job decision above avoids is now impossible on the
-      # other side too, and neither this file nor a chain can forget a suite.
-      # Each suite's output is buffered and flushed as one block headed by its
-      # name and its own N/M, so a failure here still names its suite even
-      # though the plain tier now runs concurrently; the run ends with a
-      # slowest-first table of every suite.
-      - name: Run the full verification harness
-        env:
-          # The runner is roughly twice as slow as the machine the watchdogs were
-          # measured on; headroom.1 skips itself above 1, so a slow runner
-          # cannot read as a regression.
-          TC_WATCHDOG_SCALE: '2'
-        run: npm run verify
+      - name: Plain-node suites and the build
+        run: npm run check

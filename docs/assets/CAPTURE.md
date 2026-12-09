@@ -23,10 +23,8 @@ that is made up (a recipe app called Fernhill, its FH tickets and folders under
 | `command.png`, `wires.png` | The desktop app with eight stand-in agents playing the scenes in `scripts/readme-scenes/`; the kits picture has its panels moved and wires drawn with the mouse. | `npm run build && npm run build:studio`, then `node scripts/readme-app-shots.cjs`. Run it after `build:web`, which clears the kits out of `out/web`. |
 | `onboarding.png` | The Mac app, from the shot harness's `rd-onboarding` scene. | `SHOT_ONLY=rd-onboarding npm run shot`, then copy it from the shot folder. |
 
-Until M632 the README showed the visual check's goldens from
-[`verify/visual/goldens/`](../../verify/visual/goldens/). Those are painted on a Mac and still
-carry an older sample project, so the front page no longer reads them. A golden update stays the
-visual check's business and follows its own rule.
+Until M632 the README showed the visual check's goldens. That check and its goldens were
+deleted in M727; `approval.png` (the review guide's picture) is the last of them, kept here.
 
 ## Recording a real demo (needs a Mac)
 

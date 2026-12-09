@@ -9,7 +9,7 @@ An index. Every rule in this repository exists because the obvious version fails
 | [docs/milestones.md](docs/milestones.md) | The roadmap contract — modules are shaped for milestones that have not landed; don't "simplify" those away. A new build log needs its row here (`verify:meta` `milestones.1`). |
 | [docs/load-bearing.md](docs/load-bearing.md) (+ [-recovered](docs/load-bearing-recovered.md)) | Before changing any module. Both files are far too large to read whole; **search them, never scroll** — `npm run lb -- <module>` lists every entry naming it, as whole entries with a file:line. Entries are written from the CAUSE, so searching a symptom fails. |
 | [docs/architecture-map.md](docs/architecture-map.md) | You need to know what a seam is and who owns it. Module-by-module. |
-| [docs/product-rules.md](docs/product-rules.md) | You are touching UI, copy, tokens or goldens. The face/rest/path/metrics rules and what a restyle may not touch. |
+| [docs/product-rules.md](docs/product-rules.md) | You are touching UI, copy or tokens. The face/rest/path/metrics rules and what a restyle may not touch. |
 | [docs/verify-suites.md](docs/verify-suites.md) + [table](docs/verify-suite-table.md) | Adding or debugging a check. Five rules that fail silently if unknown live in the first. |
 | [docs/reliability.md](docs/reliability.md) | You are touching crash handling, the reopen notice, telemetry, a perf budget or the soak. What breaks, what the app does, and how a budget is re-pinned. |
 | [docs/milestone-history.md](docs/milestone-history.md) | You need the run-by-run story. |
@@ -70,7 +70,7 @@ never a zero-value statement), *contextual* (next action, blocker; opacity 0 →
 verification story** — there is no unit-test runner and no linter. It's useful signal to run
 before merging, not a hard gate. It is `scripts/verify-all.cjs`, which **DERIVES** its suite
 list from package.json's `verify:*` keys rather than enumerating one, so a new suite runs by
-being written; `verify:packaged` and `verify:visual` are the only exclusions and they are
+being written; `verify:packaged` is the only exclusion and it is
 named in the runner's `HAND_RUN` (`verify:meta` 19 pins all of that, and that `verify` still
 points at the runner). Three waves: the plain-node tier **concurrently**, then `npm run build`,
 then the Electron tier **serially** — the build is early so a type error costs seconds
@@ -88,8 +88,13 @@ changed file no suite reads printed as UNMAPPED — and says on every run that i
 gate; `--list` shows the selection without running it.
 
 Outside the chain, all real Electron: `npm run soak` (the built app with terminals printing for hours, red on growth; weekly on the Mac runner, `.github/workflows/soak.yml`), `npm run shot` (a PNG per scene of the real renderer for a
-fresh-context critic), `verify:visual` (those scenes against committed goldens;
-`UPDATE_GOLDENS=1` only after LOOKING), `verify:packaged` (a pre-release gate).
+fresh-context critic), `verify:packaged` (a pre-release gate). There are no screenshot goldens
+since M727.
+
+**CI (M727).** A pull request runs `npm run check` (`TC_VERIFY_FAST=1`: the plain tier and the
+build, about ten minutes, `.github/workflows/verify.yml`). The whole harness, Electron tier
+included, runs nightly on main and on demand (`verify-full.yml`); a red night is fixed like any
+red build. `verify:meta` 16 pins both.
 
 **Whether a bundle needs a `@shared`/`@renderer` esbuild alias is settled by deleting it and
 building** — reading the imports and reasoning about which are `import type` has been wrong
@@ -234,8 +239,8 @@ they help you move faster, not as a checklist to clear first. `npm run affected`
 `npm run verify` are useful signal for whether a change is safe — run them when they'll tell
 you something — but treat them as feedback, not a hard precondition for merging to main.
 
-A **fresh-context critic** is worth getting for a visible surface that changed (see goldens
-below) or a boundary — `outward`, `redactSecrets`, import inertness, credentials — since those
+A **fresh-context critic** is worth getting for a visible surface that changed (hand it
+`npm run shot`'s pictures) or a boundary — `outward`, `redactSecrets`, import inertness, credentials — since those
 are easy to get subtly wrong in ways that are hard to self-review.
 
 - Commits: conventional format scoped by milestone — `feat(m3): …`, `fix(m3): …`.
@@ -248,9 +253,6 @@ are easy to get subtly wrong in ways that are hard to self-review.
 - **Don't restate a count in prose in more than one place.** Record the rule, not the tally
   (`verify:meta` 23). Where a count must be written down, `verify:meta` is where it gets
   pinned so it cannot drift silently.
-- **A golden changes on purpose or not at all.** A restyle regenerates its scenes, and each
-  changed scene gets a critic's sentence in the ledger before `UPDATE_GOLDENS=1` writes it. A
-  blind re-baseline is a regression that cannot be seen.
 - **A restyle towards a reference is judged against the reference** — the fresh-context
   critic is handed `<scene>.vs-reference.png` and the brief in
   [docs/product-rules.md](docs/product-rules.md) ("The critic and the reference"), which also
@@ -270,5 +272,4 @@ Ledger: [docs/build-log/m435-m456-ledger.md](docs/build-log/m435-m456-ledger.md)
 - State colour comes ONLY from the Tone in `panels/panel-state.ts`, drawn through `[data-tone]` and `state-palette.ts`. Never write a state hex or a state word anywhere else (`verify:rail` `state.2`, `rd-tone.*`).
 - Write CSS inside your pre-cut seam only: `styles.css` `/* ── rd:<lane> ── */` blocks. F1 also owns the token blocks. Shot scenes live in `scripts/shot-scenes/rd-<lane>.cjs`. Checks live in `scripts/verify-rd-<lane>.cjs` (the npm key is the lane id lowercased).
 - Run Electron-tier verification through `scripts/redesign/with-electron-lock.sh`: two worktrees running Electron suites at once corrupt each other's results.
-- Never run `UPDATE_GOLDENS=1`. Goldens are written by the lead after a person has looked.
 - Before editing a module: `npm run lb -- <module>` (or ask the lb-scout subagent).
