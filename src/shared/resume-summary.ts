@@ -84,7 +84,7 @@ export function buildResumeSummary(input: ResumeSummaryInput): ResumeSummary {
   if (retained !== undefined) {
     lastOutcome = retained.execution.replace(/-/g, ' ')
     sources.push('retained-outcome')
-  } else if (execution !== undefined && !(execution.word === 'not started' && handoff?.word !== undefined)) {
+  } else if (execution !== undefined && execution.word !== 'not started') {
     lastOutcome = execution.word
     sources.push('execution')
   } else if (handoff?.word !== undefined) {
@@ -93,6 +93,11 @@ export function buildResumeSummary(input: ResumeSummaryInput): ResumeSummary {
     // The lane's own word ("ready to review") is what happened to the work.
     lastOutcome = handoff.word
     sources.push('review-word')
+  } else if (execution !== undefined) {
+    // M752. A session that never started, with no lane word either, has no
+    // outcome yet. "Last outcome: not started" is a zero-value statement at
+    // rest, and the board state ("working") would claim progress nobody saw,
+    // so the line is left out and the purpose and next action carry the card.
   } else {
     lastOutcome = item.state
     sources.push('board-state')

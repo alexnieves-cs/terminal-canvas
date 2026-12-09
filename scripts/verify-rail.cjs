@@ -3958,6 +3958,14 @@ console.log('\n' + '='.repeat(60))
     reopened?.lastOutcome === 'ready to review' && reopened?.nextAction === 'Review' && reopened?.action === 'review' &&
       running?.lastOutcome === 'working' && running?.action === 'resume' && summary?.action === undefined,
     JSON.stringify({ reopened, running }))
+  // M752. A session that never started and a lane with no word: no outcome
+  // line at all, never "not started" and never the board's "working".
+  {
+    const fresh = build({ item: { id: 'f', title: 'F', state: 'working' }, execution: { word: 'not started', detail: 'no session' } })
+    ok('resume.unstarted.1 a never-started session with no lane word reports no last outcome',
+      fresh !== null && fresh.lastOutcome === undefined && !/not started/.test(JSON.stringify(fresh)),
+      JSON.stringify(fresh))
+  }
   // M401 (B2). resume.done.1 — closing a merged task's conversation retains
   // an outcome; a DONE task is never offered as "Resume work" for it.
   {
