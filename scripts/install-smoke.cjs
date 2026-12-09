@@ -27,7 +27,7 @@
    dependencies: it runs from a checkout with no node_modules. */
 'use strict'
 const { spawn, execFileSync } = require('node:child_process')
-const { existsSync, mkdtempSync, realpathSync, rmSync } = require('node:fs')
+const { accessSync, constants, existsSync, mkdtempSync, realpathSync, rmSync } = require('node:fs')
 const { join, basename } = require('node:path')
 const { tmpdir } = require('node:os')
 
@@ -67,7 +67,12 @@ const ok = (id, pass, detail = '') => {
   const launcher = join(userData, 'bin', 'tc')
   const controlSocket = join(userData, 'control.sock')
   const started = Date.now()
-  const up = () => /\[startup\] packaged=/.test(out) && existsSync(launcher) && existsSync(controlSocket)
+  // EXECUTABLE, not merely present: main writes bin/tc and chmods it after
+  // (index.ts, writeLauncher's writeFile), so a poll that lands between the
+  // two sees a file it cannot run. The Intel runner hit exactly that window
+  // (spawnSync EACCES) on the first run of this job.
+  const runnable = (p) => { try { accessSync(p, constants.X_OK); return true } catch { return false } }
+  const up = () => /\[startup\] packaged=/.test(out) && runnable(launcher) && existsSync(controlSocket)
   while (Date.now() - started < BOOT_MS && !up() && exit === null) await sleep(500)
 
   ok('smoke.2 the installed app stays up and reports itself packaged',
