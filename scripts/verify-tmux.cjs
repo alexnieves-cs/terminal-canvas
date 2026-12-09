@@ -456,6 +456,20 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ url, bad, file, rel, tilde, missing, abs }))
 }
 
+// M764 — link-open.reveal.1. A path macOS would RUN when opened (an app, a
+//      .command, an installer, a file with an execute bit) resolves to a
+//      reveal in Finder with a sentence, never to an open; a plain file still opens.
+{
+  const can = typeof T.resolveLinkOpen === 'function'
+  const there = new Set(['/w/Evil.app', '/w/run.command', '/w/setup.pkg', '/w/bin/tool', '/w/notes.md', '/w/Go.webloc'])
+  const deps = { home: '/Users/x', exists: (p) => there.has(p), isExecutableFile: (p) => p === '/w/bin/tool' }
+  const r = (target) => (can ? T.resolveLinkOpen({ target, cwd: '/w' }, deps) : null)
+  const got = ['Evil.app', 'run.command:3', 'setup.pkg', 'bin/tool', 'Go.webloc', 'notes.md'].map(r)
+  ok('link-open.reveal.1 an app, a .command (even with a :line), an installer, a link file and an executable are revealed in Finder with a reason; a note still opens',
+    can && got.slice(0, 5).every((x) => x.kind === 'reveal' && /program/.test(x.note)) && got[5].kind === 'path' && got[5].path === '/w/notes.md',
+    JSON.stringify(got))
+}
+
 // M52 — shell-integration.1. Injection is decided by the RESOLVED shell,
 //      for a panel whose command was absent (a login shell): zsh gets
 //      ZDOTDIR pointed at the integration directory, whose rc files source

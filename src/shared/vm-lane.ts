@@ -55,9 +55,6 @@ export interface VmProbe {
   chosen: VmRuntimeId | null
 }
 
-/** For a caller with no probe behind it (a fixture, an older main). */
-export const INERT_VM_PROBE: VmProbe = { runtimes: [], chosen: null }
-
 /**
  * The hosts a sandboxed lane may reach by default: the model's API and the
  * CLI's own sign-in. Everything else — a package registry, GitHub — is a
@@ -236,6 +233,3 @@ export interface VmLanesView {
 /** The label a sandboxed lane wears everywhere it shows (chip, morning queue, Tonight row). */
 export const VM_LANE_LABEL = 'sandboxed'
 
-export function vmLaneWords(runtime: VmRuntimeId, promptsOff: boolean): string {
-  return `${VM_LANE_LABEL} · ${VM_RUNTIME_NAME[runtime]}${promptsOff ? ' · prompts off' : ''}`
-}

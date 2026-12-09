@@ -1,0 +1,11 @@
+#!/bin/sh
+# FR1/RL3 (M830, M862). A login shell with no dotfiles: the app runs
+# `$SHELL -ilc '<probe>'` once at start (src/main/shell-env.ts), and a real
+# /etc/profile on the machine that runs the suite would put whatever CLIs it
+# has ahead of the fake one. This keeps the PATH the suite chose. With
+# TC_FAKE_SHELL_DELAY set it first sleeps that many seconds: the slow
+# login shell of the hostile-setup suite.
+for last; do :; done
+if [ -n "$TC_FAKE_SHELL_DELAY" ]; then sleep "$TC_FAKE_SHELL_DELAY"; fi
+case "$1" in -*c) exec /bin/sh -c "$last" ;; esac
+exec /bin/sh "$@"

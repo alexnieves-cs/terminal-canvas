@@ -79,6 +79,7 @@ const LABELS = {
   'known-issue': { color: 'b60205', description: 'Confirmed, and listed in the pinned Known issues issue' },
   'known-issues-list': { color: 'ededed', description: 'The one Known issues issue itself, kept up to date by a workflow' },
   'nightly-red': { color: 'e11d21', description: 'The nightly full verification failed' },
+  'cli-drift': { color: 'c5def5', description: 'An agent CLI changed under the app (weekly drift watch)' },
 }
 
 const ensureLabels = async (gh, names) => {

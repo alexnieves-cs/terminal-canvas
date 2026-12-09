@@ -63,7 +63,3 @@ export function usePoolsLive(templateId: string, keys: readonly string[]): strin
   return live === '' ? [] : live.split('\u0000')
 }
 
-/** For a check or a relaunch: nothing survives a reload, and the store says so by being empty. */
-export function clearPools(): void {
-  states.clear()
-}

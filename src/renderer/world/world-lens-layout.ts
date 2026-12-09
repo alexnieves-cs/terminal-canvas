@@ -568,16 +568,6 @@ export function hallLayout(facts: LensFacts): Layout {
   return { agents, files, done, span }
 }
 
-/** The lens's layout, by name: the scene's one entry point. Studio is the caller's (the robots' own places). */
-export function layoutFor(lens: 'web' | 'city' | 'river' | 'hall', facts: LensFacts, repo: readonly RepoFile[], web?: ReadonlyMap<string, { x: number; y: number; z: number }>): Layout {
-  switch (lens) {
-    case 'web': return webLayout(facts, web)
-    case 'city': return cityLayout(facts, repo).layout
-    case 'river': return riverLayout(facts)
-    default: return hallLayout(facts)
-  }
-}
-
 /** An event's type, re-exported so the scene does not import the event module for a type alone. */
 export type { AgentEvent }
 

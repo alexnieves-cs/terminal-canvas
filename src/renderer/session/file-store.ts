@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { PanelId } from '@shared/types'
 import type { FileResult } from '@shared/file-panel'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * What each open file panel's file currently says, as told by main.
@@ -27,12 +28,10 @@ import type { FileResult } from '@shared/file-panel'
  */
 
 const results = new Map<PanelId, FileResult>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 
 function notify(panelId: PanelId): void {
-  const set = listeners.get(panelId)
-  if (!set) return
-  for (const listener of set) listener()
+  listeners.notify(panelId)
 }
 
 /**
@@ -63,16 +62,7 @@ export function clearFileResult(panelId: PanelId): void {
 }
 
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  let set = listeners.get(panelId)
-  if (!set) {
-    set = new Set()
-    listeners.set(panelId, set)
-  }
-  set.add(listener)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 /**

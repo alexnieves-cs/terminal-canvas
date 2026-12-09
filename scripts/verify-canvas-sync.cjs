@@ -677,24 +677,49 @@ async function until(pred, ms = 3000) {
 
   // ── collab auth (onAuthenticate's lookup) ───────────────────────────────
   {
+    const UC = 'cccccccc-0000-4000-8000-000000000003'
     const calls = []
     const fetch = async (url, init) => {
       calls.push(url)
       const token = init.headers.authorization.replace('Bearer ', '')
-      if (url.endsWith('/auth/v1/user')) return token === 'dead' ? { status: 401, text: async () => '{}' } : { status: 200, text: async () => JSON.stringify({ id: token === 'tb' ? UB : UA }) }
+      if (url.endsWith('/auth/v1/user')) return token === 'dead' ? { status: 401, text: async () => '{}' } : { status: 200, text: async () => JSON.stringify({ id: token === 'tb' ? UB : token === 'tc' ? UC : UA }) }
       if (url.endsWith('/rest/v1/rpc/workspace_role')) return { status: 200, text: async () => (token === 'tb' ? 'null' : '"editor"') }
+      // M763: UB shares an organization with UA; a third person (token 'tc') does not.
+      if (url.endsWith('/rest/v1/rpc/shares_org_with')) return { status: 200, text: async () => (token === 'tb' ? 'true' : 'false') }
       return { status: 404, text: async () => '' }
     }
     const auth = M.auth.createCollabAuth({ supabaseUrl: 'https://p.example', anonKey: 'anon', fetch })
     const reason = async (p) => { try { await p; return null } catch (e) { return e.reason ?? String(e) } }
     const shared = await auth('ta', `tc:workspace:${SHARE}`)
-    const local = await auth('ta', 'tc:workspace:w3')
+    const local = await auth('ta', `tc:workspace:${UA}:w3`)
     ok('cs.auth.1 a shared room\'s role is the share\'s, asked as the person; an unshared room is presence-only (role null)',
       shared.role === 'editor' && shared.userId === UA && shared.shareId === SHARE && local.role === null && local.shareId === null)
     ok('cs.auth.2 a dead token, a non-member and a room that is not ours are each refused by name',
       /not valid/.test(await reason(auth('dead', `tc:workspace:${SHARE}`))) &&
       /not a member/.test(await reason(auth('tb', `tc:workspace:${SHARE}`))) &&
       /not a Terminal Canvas room/.test(await reason(auth('ta', 'other:doc'))))
+    // M763. Local ids repeat across installs (every first workspace is w1), so an
+    // unshared room names its owner: the owner and their org's members get in, a
+    // stranger and the old unowned name do not.
+    const observer = await auth('tb', `tc:workspace:${UA}:w1`)
+    ok('cs.auth.3 an unshared room admits its owner and someone in an org with them, and refuses a stranger and the pre-M763 unowned name by name',
+      observer.role === null && observer.userId === UB &&
+      /not in an organization/.test(await reason(auth('tc', `tc:workspace:${UA}:w1`))) &&
+      /names no owner/.test(await reason(auth('ta', 'tc:workspace:w1'))) &&
+      /not a Terminal Canvas room/.test(await reason(auth('ta', `tc:workspace:not-a-uuid:w1`))))
+    const R = M.ops
+    const names = {
+      own: R.workspaceRoomName({ ownerId: UA, workspaceId: 'w1' }),
+      other: R.workspaceRoomName({ ownerId: UB, workspaceId: 'w1' }),
+      shared: R.workspaceRoomName({ shareId: SHARE, ownerId: UA, workspaceId: 'w1' }),
+      sharedById: R.workspaceRoomName({ ownerId: UB, workspaceId: SHARE, observing: true }),
+      uuidLocal: R.workspaceRoomName({ ownerId: UA, workspaceId: SHARE }),
+      signedOut: R.workspaceRoomName({ ownerId: null, workspaceId: 'w1' })
+    }
+    ok('cs.room.1 two people\'s `w1` are two rooms; a share names its own room whoever asks, and only an observer reads a uuid-shaped id as a share; signed out, the name has no owner and does not parse',
+      names.own !== names.other && names.shared === `tc:workspace:${SHARE}` && names.sharedById === names.shared && names.uuidLocal === `tc:workspace:${UA}:${SHARE}` &&
+      R.parseWorkspaceRoom(names.own)?.ownerId === UA && R.parseWorkspaceRoom(names.shared)?.kind === 'shared' && R.parseWorkspaceRoom(names.signedOut) === null,
+      JSON.stringify(names))
   }
 
   // ── M375: the team ask queue — the policy, the table, the reader ──────────

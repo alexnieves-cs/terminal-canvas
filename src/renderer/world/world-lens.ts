@@ -98,12 +98,6 @@ export function sceneryIn(elapsed: number, reduced: boolean): number {
   return Math.min(1, Math.max(0, (elapsed - (MORPH_MS - SCENERY_FADE_MS)) / SCENERY_FADE_MS))
 }
 
-/** And of the lens being left: gone before the tokens leave their marks. */
-export function sceneryOut(elapsed: number, reduced: boolean): number {
-  const span = reduced ? REDUCED_FADE_MS : SCENERY_FADE_MS
-  return 1 - Math.min(1, Math.max(0, elapsed / span))
-}
-
 /**
  * Where each lens puts the camera: a pose for `CameraApi.apply` (target on the
  * floor, distance, pitch down from the horizon). `span` is the lens's own

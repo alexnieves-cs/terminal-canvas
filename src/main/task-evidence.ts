@@ -95,9 +95,6 @@ export async function probeFiles(root: string, paths: readonly string[]): Promis
   return out
 }
 
-
-
-
 export const EVIDENCE_LIMIT = 400
 
 const sanitize = (s: string): string => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'task'
@@ -181,8 +178,6 @@ export function createTaskEvidence(deps: TaskEvidenceDeps) {
     }
   }
 }
-
-export type TaskEvidenceDoors = ReturnType<typeof createTaskEvidence>
 
 /**
  * M320–M321. The task doors as `registerIpcHandlers` takes them — one

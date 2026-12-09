@@ -54,6 +54,7 @@ const PAGES = [
   ['keyboard.md', 'keyboard', 'Keyboard'],
   ['agents.md', 'agents', 'Supported agents'],
   ['faq.md', 'faq', 'FAQ'],
+  ['uninstall.md', 'uninstall', 'Uninstall'],
   ['compare.md', 'compare', 'Comparison']
 ]
 

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { PanelId } from '@shared/types'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * Where each panel IS and what it is RUNNING, as told by main.
@@ -21,15 +22,14 @@ export interface LiveSession {
 }
 
 const live = new Map<PanelId, LiveSession>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 // Canvas-wide. useAttentionQueue cannot subscribe per id in a loop whose
 // length is the census. Fired only from notify(), which apply and clear
 // call after a real cwd or command change.
 const anyListeners = new Set<() => void>()
 
 function notify(panelId: PanelId): void {
-  const set = listeners.get(panelId)
-  if (set) for (const listener of set) listener()
+  listeners.notify(panelId)
   for (const listener of anyListeners) listener()
 }
 
@@ -72,16 +72,7 @@ export function getLiveSession(panelId: PanelId): LiveSession | undefined {
 }
 
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  let set = listeners.get(panelId)
-  if (!set) {
-    set = new Set()
-    listeners.set(panelId, set)
-  }
-  set.add(listener)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 /**
