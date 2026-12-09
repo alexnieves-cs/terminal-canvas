@@ -47,7 +47,7 @@ const { verifySocket } = require('./verify-socket.cjs')
 const R = require('./lib/real-app.cjs')
 // The clean machine, the fake CLI, the dialog's answer and the walker are
 // shared with verify:hostile (RL3), which walks the same path on bad machines.
-const { stuckStack, armDebugger, FAKE_BIN, REPLY, SCOPE, EDIT_LINE, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine } = require('./lib/first-run-walk.cjs')
+const { FAKE_BIN, REPLY, SCOPE, EDIT_LINE, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine } = require('./lib/first-run-walk.cjs')
 
 /* ---- the budgets -------------------------------------------------------
    `steps` is the walk's own count when it was pinned, with NO headroom: a
@@ -102,8 +102,6 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
 
   // The one act outside the window (header): the folder dialog's answer.
   const main = await answerFolderDialog(app, machine.repo)
-  // So a stuck page can say where it is stuck (stuckStack, below).
-  await armDebugger(page)
 
   const w = walker(page)
   w.waitedMsAtBoot = bootMs
@@ -133,7 +131,6 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
     // What the person was looking at, and what the app said, for the log.
     const seen = await Promise.race([page.js(`document.body.innerText.slice(-1500)`), R.sleep(5000).then(() => '(the page did not answer)')])
     console.log(`--- the page, no reply ---\n${seen}\n--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`)
-    if (seen === '(the page did not answer)') console.log(`--- where the page is stuck ---\n${await stuckStack(page)}`)
     const mainSays = await Promise.race([main.js(`(() => { const { BrowserWindow, webContents } = require('electron'); return JSON.stringify({ windows: BrowserWindow.getAllWindows().map((w) => ({ url: w.webContents.getURL(), visible: w.isVisible(), crashed: w.webContents.isCrashed(), loading: w.webContents.isLoading(), pid: w.webContents.getOSProcessId() })), contents: webContents.getAllWebContents().map((c) => ({ type: c.getType(), url: c.getURL().slice(0, 120), pid: c.getOSProcessId() })) }) })()`), R.sleep(5000).then(() => '(main did not answer)')])
     console.log(`--- main ---\n${mainSays}`)
     try { console.log(`--- processes ---\n${require('node:child_process').execFileSync('ps', ['-axo', 'pid,ppid,pcpu,rss,state,command'], { encoding: 'utf8' }).split('\n').filter((l) => /Electron|claude|node |tmux|git/.test(l)).map((l) => l.slice(0, 220)).join('\n')}`) } catch (e) { console.log(String(e)) }

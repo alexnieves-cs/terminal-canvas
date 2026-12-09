@@ -132,26 +132,4 @@ async function walkSheet(page, w, task, afterPick = async () => {}) {
 const showsLine = (text) => `document.body.innerText.split('\\n').some((line) => line.trim() === ${JSON.stringify(text)})`
 
 
-/* Where a page's main thread is, when it stops answering: pause it through
-   the debugger (V8 interrupts running script for this) and read the stack.
-   For the log only. The debugger must be ENABLED before the page sticks
-   (armDebugger), since a busy page answers no new domain; this only pauses,
-   reads and resumes. */
-async function armDebugger(page) {
-  await page.send('Debugger.enable')
-}
-async function stuckStack(page, ms = 8000) {
-  let off = () => {}
-  const paused = new Promise((resolve) => { off = page.onEvent((m) => { if (m.method === 'Debugger.paused') resolve(m.params) }) })
-  try {
-    void page.send('Debugger.pause').catch(() => {})
-    const p = await Promise.race([paused, R.sleep(ms).then(() => null)])
-    if (p === null) return '(the debugger could not pause the page either)'
-    return p.callFrames.slice(0, 25).map((f) => `  at ${f.functionName || '(anonymous)'} ${f.url.split('/').slice(-2).join('/')}:${f.location.lineNumber + 1}:${f.location.columnNumber + 1}`).join('\n')
-  } finally {
-    off()
-    void page.send('Debugger.resume').catch(() => {})
-  }
-}
-
-module.exports = { stuckStack, armDebugger, FIXTURES, FAKE_BIN, LOGIN_SHELL, REPLY, EDIT_LINE, SCOPE, findButton, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine }
+module.exports = { FIXTURES, FAKE_BIN, LOGIN_SHELL, REPLY, EDIT_LINE, SCOPE, findButton, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine }
