@@ -75,10 +75,17 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   await answerFolderDialog(app, machine.repo)
 
   // The throttle, then a read of it: a rate the page did not take is no figure.
-  await page.send('Emulation.setCPUThrottlingRate', { rate: RATE })
-  const spin = await page.js(`(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i; return performance.now() - t })()`)
-  await page.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-  const fast = await page.js(`(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i; return performance.now() - t })()`)
+  // Best of three each way, taken in turn: one reading caught the page busy
+  // after the walk and read 1.8x on the Mac runner.
+  const LOOP = `(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i; return performance.now() - t })()`
+  let spin = Infinity
+  let fast = Infinity
+  for (let i = 0; i < 3; i++) {
+    await page.send('Emulation.setCPUThrottlingRate', { rate: RATE })
+    spin = Math.min(spin, await page.js(LOOP))
+    await page.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    fast = Math.min(fast, await page.js(LOOP))
+  }
   await page.send('Emulation.setCPUThrottlingRate', { rate: RATE })
   measure({ id: 'slow-mac.throttle', slowMs: Math.round(spin), fastMs: Math.round(fast), ratio: Math.round((spin / fast) * 10) / 10 })
   ok(`slow-mac.throttle.1 the renderer took the ${RATE}x throttle (the same loop runs at least 2x slower)`, spin >= fast * 2, JSON.stringify({ spin, fast }))

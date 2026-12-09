@@ -61,3 +61,15 @@ HOME with the fake first on PATH).
   `data-handoff` line). A person reads it as stray text.
 
 Neither turns the walk red; both are for the FR lane after the freeze.
+
+## First nights on the Mac runner
+
+The walk, the keyboard walk and the hostile suite all stalled on the Mac runner right after Start
+task: the page stopped answering and so did main. The cause was a **Keychain prompt**. Each walk runs
+on a scratch HOME, so the first use of `safeStorage` (sealing the agent's transcript) asked macOS for a
+login keychain that does not exist there, and the dialog nobody can see held main. `launchApp` now
+passes Chromium's `--use-mock-keychain` when a suite gives the app a HOME of its own on macOS. A
+person never meets this: their HOME has its keychain. The fake `claude` also answers `plugin list`
+with an empty list and exits on any call that is not a headless turn, so no fake lingers after a run.
+A watchdog in each suite now prints the app's last lines, and the walk prints the page, main's windows
+and the processes left when the reply never comes.
