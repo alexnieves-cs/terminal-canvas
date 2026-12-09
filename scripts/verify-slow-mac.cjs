@@ -136,9 +136,10 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   let echoMs = null
   let echoWhy = 'no terminal had a running session'
   // The line typed is `echo tc""123`, so the marker `tc123` only arrives in
-  // the shell's answer: a line editor (zsh's, on the Mac runner) redraws
-  // what is typed with escapes between the characters, so counting the
-  // marker twice, once typed and once answered, never saw two.
+  // the shell's answer, never in the redraw of what was typed. It ends in a
+  // carriage return, the byte the Return key sends: on the Mac runner a
+  // line ended in a bare newline never ran (echo null twice) and one ended
+  // in a carriage return answered in 223 ms.
   // A terminal with its shell running: on macOS a panel's session starts
   // when the camera reaches it, so ask the control door, and send the camera
   // to the first panel if none has started yet.

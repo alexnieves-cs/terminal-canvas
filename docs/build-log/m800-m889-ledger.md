@@ -50,7 +50,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF9 | Editor handoff check | ∥ | none | 2 | held #180: the checks are done; a path with # or ? breaks the editor URL door, see m850 log |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
-| RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; five setups fail today (old tmux, C locale, read-only data folder, full disk, no network), see m862 log |
+| RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; six setups fail today (old tmux, C locale, read-only data folder, full disk, no network, and on a Mac a 100,000-file repository), see m862 log |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |

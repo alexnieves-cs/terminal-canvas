@@ -20,7 +20,7 @@ was told:
 | `readonly-home` | HOME and the data folder in it are read-only | **held** (skipped when run as root) |
 | `full-disk` | the data folder is on a volume with no space left | **held** (an `hdiutil` image on macOS, a tmpfs as root on Linux; skipped otherwise) |
 | `no-network` | the agent cannot reach its API; walked to its first turn | **held** |
-| `large-repo` | the repository holds 100,000 files; walked to the diff | passes: reply and diff 5.6 s after Start task (Linux container) |
+| `large-repo` | the repository holds 100,000 files; walked to the diff | passes in the Linux container (reply and diff 5.6 s after Start task); **held** on the Mac runner |
 | `odd-paths` | the repository is at `My Projects/Café Ünïcode app`; walked to the diff | passes |
 
 The walk's parts (the clean machine, the env, the folder dialog's answer through main's inspector, the
@@ -56,10 +56,20 @@ lift. A held case that starts passing is RED, so the list cannot outlive the bug
    the task sits idle and nothing is said. Fix: show a turn's error result as the task's blocker, with
    "check your connection, then Retry".
 
+6. **A large repository takes minutes to start a task on a Mac.** Found on the Mac runner after
+   this suite merged: the task's worktree checks out all 100,000 files before the agent starts, and
+   git was at 48% after two minutes and 62% after eight, with its `Updating files` lines as the only
+   word on screen. The Linux container checks the same tree out in seconds. The cause is not found
+   yet; worth ruling out first is how the sheet takes git's progress output, which it shows as one
+   growing line. Fix candidates: a sparse or no-checkout worktree, or say how long it will take and
+   offer to work in the folder itself. Held on macOS only (`HELD` adds it when `process.platform`
+   is `darwin`).
+
 Found by the FR1 walk (M830), recorded there: the setup card says "version unknown" for every CLI it
 finds, and step 4 shows the raw id `start-work`.
 
 ## Measured
 
 Locally on the Linux cloud container (Xvfb, the built app): the whole suite runs in about 4 minutes;
-`large-repo` reply-to-diff 5,570 ms. The nightly Mac runner is the figure that counts.
+`large-repo` reply-to-diff 5,570 ms. The nightly Mac runner is the figure that counts: there
+`large-repo` gave no reply in eight minutes (finding 6).
