@@ -1065,8 +1065,8 @@ console.log('\n' + '='.repeat(60))
   // count is pinned HERE and nowhere in prose (verify:meta 23's rule).
   const GROUPS = ['runner', 'cli', 'person']
   const numbers = Array.isArray(steps) ? steps.map((s) => s.n) : []
-  ok('handcheck.1 scripts/handcheck-steps.cjs holds the twenty-three owed checks numbered 1 to 23, each in a group (runner, cli or person, and every hand step is a person\'s), every HAND title is in the manual-only block, every step has an arm, and handcheck is a script outside the verify chain',
-    loadErr === null && Array.isArray(steps) && steps.length === 23 && hand.length + auto.length === 23 &&
+  ok('handcheck.1 scripts/handcheck-steps.cjs holds the twenty-five owed checks numbered 1 to 25, each in a group (runner, cli or person, and every hand step is a person\'s), every HAND title is in the manual-only block, every step has an arm, and handcheck is a script outside the verify chain',
+    loadErr === null && Array.isArray(steps) && steps.length === 25 && hand.length + auto.length === 25 &&
       numbers.every((n, i) => n === i + 1) && steps.every((s) => GROUPS.includes(s.group)) && hand.every((s) => s.group === 'person') &&
       hand.every((s) => Array.isArray(s.steps) && s.steps.length >= 2) && auto.every((s) => typeof s.run === 'function') &&
       missing.length === 0 && typeof pkg.scripts.handcheck === 'string' && !chain.includes('handcheck'),

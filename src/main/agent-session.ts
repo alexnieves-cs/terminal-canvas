@@ -138,6 +138,12 @@ export interface AgentSessionDeps {
    */
   hasTurns?: (id: string) => boolean
   /**
+   * M725. Where a one-process-per-turn row's images become files for its argv
+   * (copilot's `--attachment`). Absent refuses an image to such a row by name
+   * (`refused-images`), as before M725: nothing is written anywhere.
+   */
+  attachmentFiles?: import('./attachments').AttachmentFiles
+  /**
    * M354. What this panel's earlier runs of the app measured: its spend
    * carried across every process, and its context at its last message. Read
    * once, at `create`: a relaunch re-creates every chat by id, and without
@@ -417,6 +423,8 @@ export class AgentSessionManager {
     // Refused whole and stored nowhere, like the budget's refusal. M119: the
     // handshake's answer outranks the row when this process gave one.
     if (images.length > 0 && !imagesAllowed(session, BACKENDS[session.backend])) return 'refused-images'
+    // M725. An argv row takes an image only as a file; with no place to write one, refused the same way.
+    if (images.length > 0 && BACKENDS[session.backend].oneProcessPerTurn && this.deps.attachmentFiles === undefined) return 'refused-images'
     // M97. A send by hand after a resolved run supersedes its chip: the next
     // snapshot no longer carries it (the renderer's dismiss is local; this is
     // main's half, so a workspace switch does not resurrect a dismissed chip).
@@ -614,7 +622,7 @@ export class AgentSessionManager {
    */
   private startTurn(session: Session, text: string, images: readonly OutgoingImage[]): void {
     if (BACKENDS[session.backend].oneProcessPerTurn) {
-      this.spawnTurnProcess(session, text)
+      this.spawnTurnProcess(session, text, images)
       return
     }
     this.ensureProcess(session)
@@ -970,9 +978,21 @@ export class AgentSessionManager {
    * `exec` first, `exec resume <thread>` once the thread id has been adopted
    * from the first stream.
    */
-  private spawnTurnProcess(session: Session, text: string): void {
+  private spawnTurnProcess(session: Session, text: string, images: readonly OutgoingImage[] = []): void {
     if (session.proc) return
-    const proc = this.spawn(session, { text, resume: session.everSpawned })
+    // M725. The files live until this process exits (handleExit clears them).
+    let attachments: string[] = []
+    if (images.length > 0 && this.deps.attachmentFiles !== undefined) {
+      try {
+        attachments = this.deps.attachmentFiles.write(session.sessionId, images)
+      } catch {
+        // A temp folder that cannot be written sends the text without the
+        // pictures rather than failing the turn; the user turn already shows
+        // what was attached, and the agent's answer will say it saw none.
+        attachments = []
+      }
+    }
+    const proc = this.spawn(session, { text, resume: session.everSpawned, ...(attachments.length === 0 ? {} : { attachments }) })
     if (proc === undefined) return
     session.turnEnded = false
     session.inFlight = true
@@ -987,7 +1007,7 @@ export class AgentSessionManager {
    * chunk reaches the backend's parser. Undefined when the binary is absent
    * — `send` refused that by name already; this is the second lock.
    */
-  private spawn(session: Session, turn: { text: string; resume: boolean }): AgentProcess | undefined {
+  private spawn(session: Session, turn: { text: string; resume: boolean; attachments?: readonly string[] }): AgentProcess | undefined {
     const binary = this.binaryFor(session.backend)
     if (binary === undefined) return undefined
     const row: BackendDef = BACKENDS[session.backend]
@@ -999,7 +1019,8 @@ export class AgentSessionManager {
       sessionId: session.sessionId,
       agentOptions: session.agentOptions,
       ...(session.appendSystemPrompt === undefined ? {} : { appendSystemPrompt: session.appendSystemPrompt }),
-      ...(session.sandbox ? { sandbox: true as const } : {})
+      ...(session.sandbox ? { sandbox: true as const } : {}),
+      ...(turn.attachments === undefined ? {} : { attachments: turn.attachments })
     })
     // `closeStdin` is written only when true: the fake runner records the
     // spawn as handed, and M71's checks compare the claude spawn by shape.
@@ -1256,6 +1277,8 @@ export class AgentSessionManager {
   private handleExit(session: Session, info: AgentExitInfo): void {
     const id = session.id
     session.proc = undefined
+    // M725. The turn's image files were read at its start; they go with its process.
+    if (BACKENDS[session.backend].oneProcessPerTurn) this.deps.attachmentFiles?.clear(session.sessionId)
     // M319. codex and copilot answer a resume of a missing conversation on
     // STDERR and exit 1 with no stream at all (the recorded fixtures).
     const lost = resumeLostDetail(session.backend, info.stderr)
@@ -1273,7 +1296,7 @@ export class AgentSessionManager {
       // M350. A held node serves nothing until a cap releases it.
       const next = session.held === undefined ? this.takeNext(session) : undefined
       if (next !== undefined) {
-        this.spawnTurnProcess(session, next.text)
+        this.spawnTurnProcess(session, next.text, next.images)
         this.emit({ id, type: 'dequeued', text: next.text })
       }
       return

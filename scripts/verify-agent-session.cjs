@@ -2083,10 +2083,57 @@ const isResult = (l) => l.includes('"type":"result"')
       afterResult && afterResult.turns === 1 && afterResult.sessionId === 'pin-1' && afterResult.model === 'claude-haiku-4.5' && afterResult.costUsd === undefined &&
       afterExit && afterExit.status === 'ready' && afterExit.exitCode === undefined && !events.some((e) => e.id === 'cp' && e.type === 'turn-aborted'),
     JSON.stringify({ threw, r1, args: s1 && s1.args, closeStdin: s1 && s1.closeStdin, afterResult, afterExit }))
-  ok('copilot.2.b the second send spawns a NEW process naming `--resume=<the same id>` and no `--session-id`; interrupt answers false (no door); an image send is refused BY NAME with the row\'s sentence; a send between result and exit QUEUES and the exit serves it',
+  ok('copilot.2.b the second send spawns a NEW process naming `--resume=<the same id>` and no `--session-id`; interrupt answers false (no door); an image send with no place to write it as a file (no `attachmentFiles`) is refused BY NAME; a send between result and exit QUEUES and the exit serves it',
     r2 === 'sent' && s2 && s2.args.includes('--resume=pin-1') && !s2.args.includes('--session-id') && interrupted === false && imgRefused === 'refused-images' &&
       r3 === 'queued' && spawns.length === 3 && spawns[2].args[1] === 'between' && manager.get('cp').queued === 0,
     JSON.stringify({ r2, args: s2 && s2.args, interrupted, imgRefused, r3, n: spawns.length }))
+}
+
+{
+  /* M725 — copilot.img.1. copilot takes images as FILES: the manager writes the
+     turn's images through `attachmentFiles` just before the turn's process, the
+     argv carries `--attachment <path>` per image after everything else, and the
+     process's exit clears them. The real writer: owner-only files with the
+     decoded bytes, a folder named by the session, gone after clear. */
+  const writes = [], clears = []
+  const files = {
+    write: (sid, imgs) => { writes.push([sid, imgs.length]); return imgs.map((_, i) => `/tmp/att/${sid}/${i + 1}.png`) },
+    clear: (sid) => { clears.push(sid) }
+  }
+  const { manager, spawns } = makeManager({ binaries: { copilot: { command: '/fake/bin/copilot' } }, attachmentFiles: files })
+  let r1, s1, threw = null, cleared = null
+  try {
+    manager.create({ id: 'cpi', cwd: '/w', backend: 'copilot', sessionId: 'pin-i' })
+    r1 = manager.send('cpi', 'what is this', [{ mediaType: 'image/png', base64: 'AAAA', name: 'a.png' }, { mediaType: 'image/jpeg', base64: 'BBBB', name: 'b.jpg' }])
+    s1 = spawns[0]
+    if (s1) { s1.proc.exit(0, null); cleared = [...clears] }
+  } catch (e) { threw = String(e) }
+  const att = s1 ? s1.args.flatMap((a, i) => (a === '--attachment' ? [s1.args[i + 1]] : [])) : []
+  ok('copilot.img.1 an image send to copilot is SENT: its images are written for the turn, ride the argv as `--attachment <path>` each, and are cleared when the process exits',
+    threw === null && r1 === 'sent' && writes.length === 1 && writes[0][0] === 'pin-i' && writes[0][1] === 2 &&
+      JSON.stringify(att) === JSON.stringify(['/tmp/att/pin-i/1.png', '/tmp/att/pin-i/2.png']) && s1.args[1] === 'what is this' &&
+      cleared !== null && cleared.includes('pin-i'),
+    JSON.stringify({ threw, r1, writes, att, cleared }))
+
+  const ATT = M.attachments || {}
+  let real = null
+  try {
+    const fs = require('node:fs')
+    const root = mkdtempSync(join(tmpdir(), 'tc att files '))
+    const af = ATT.createAttachmentFiles(root)
+    const paths = af.write('s-1', [{ mediaType: 'image/png', base64: Buffer.from('png bytes').toString('base64') }, { mediaType: 'image/webp', base64: Buffer.from('webp').toString('base64') }])
+    const modes = paths.map((p) => fs.statSync(p).mode & 0o777)
+    const bytes = fs.readFileSync(paths[0], 'utf8')
+    const none = af.write('s-1', [])
+    af.clear('s-1')
+    af.clear('never-written')
+    real = { paths, modes, bytes, none, under: paths.every((p) => p.startsWith(join(root, 's-1'))), gone: paths.every((p) => !fs.existsSync(p)), ext: paths.map((p) => p.slice(p.lastIndexOf('.'))) }
+    fs.rmSync(root, { recursive: true, force: true })
+  } catch (e) { real = { threw: String(e) } }
+  ok('copilot.img.2 the real writer puts each image under the session\'s folder, owner-only (0600) with its decoded bytes and its type\'s extension; no images writes nothing; clear removes them and never throws',
+    real !== null && real.threw === undefined && real.paths.length === 2 && real.modes.every((m) => m === 0o600) && real.bytes === 'png bytes' &&
+      real.none.length === 0 && real.under && real.gone && JSON.stringify(real.ext) === JSON.stringify(['.png', '.webp']),
+    JSON.stringify(real))
 }
 
 {
@@ -2144,7 +2191,7 @@ const isResult = (l) => l.includes('"type":"result"')
         ['noCli', 'noInterrupt', 'noImages', 'noTerminal', 'noPermissions', 'noPrompt', 'noSandbox'].every((k) => typeof r.reasons[k] === 'string')) &&
         B.BACKENDS.codex.oneProcessPerTurn && B.BACKENDS.codex.closeStdin && B.BACKENDS.codex.adoptsThreadId && !B.BACKENDS.codex.interrupts && !B.BACKENDS.codex.asksPermission &&
         // M118/M119. The two measured rows: copilot is codex's shape with the HOST's id; acp is resident with a handshake and a permission door.
-        B.BACKENDS.copilot.oneProcessPerTurn && B.BACKENDS.copilot.closeStdin && !B.BACKENDS.copilot.adoptsThreadId && !B.BACKENDS.copilot.asksPermission && !B.BACKENDS.copilot.appendsPrompt && !B.BACKENDS.copilot.reportsCost && Array.isArray(B.BACKENDS.copilot.models) &&
+        B.BACKENDS.copilot.oneProcessPerTurn && B.BACKENDS.copilot.closeStdin && !B.BACKENDS.copilot.adoptsThreadId && !B.BACKENDS.copilot.asksPermission && !B.BACKENDS.copilot.appendsPrompt && !B.BACKENDS.copilot.reportsCost && B.BACKENDS.copilot.images && B.BACKENDS.copilot.models === undefined &&
         B.BACKENDS.acp.handshake && B.BACKENDS.acp.asksPermission && B.BACKENDS.acp.interrupts && B.BACKENDS.acp.adoptsThreadId && !B.BACKENDS.acp.oneProcessPerTurn && !B.BACKENDS.acp.closeStdin && B.BACKENDS.acp.sandboxArgs === undefined &&
         B.BACKENDS.claude.appendsPrompt && !B.BACKENDS.acp.appendsPrompt && !B.BACKENDS.claude.handshake &&
         !B.BACKENDS.claude.oneProcessPerTurn && B.BACKENDS.claude.interrupts && B.BACKENDS.claude.asksPermission &&

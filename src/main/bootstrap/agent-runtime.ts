@@ -5,6 +5,7 @@ import { homedir, networkInterfaces } from 'node:os'
 import { connect as netConnect } from 'node:net'
 import { join } from 'node:path'
 import { AgentSessionManager } from '../agent-session'
+import { createAttachmentFiles } from '../attachments'
 import { claudeCliRunner } from '../claude-cli-runner'
 import { runAutoCheck } from '../auto-check-runner'
 import { createTonightRunner } from '../tonight-runner'
@@ -111,6 +112,8 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
       ...(state.codexPath === null ? {} : { 'codex-app': { command: state.codexPath } })
     },
     hasTurns: (id) => agentTranscripts.read(id).turns.length > 0,
+    // M725. Where copilot's images become `--attachment` files, owner-only, for one turn.
+    attachmentFiles: createAttachmentFiles(join(app.getPath('temp'), 'terminal-canvas-attachments')),
     // M354. The meter a relaunch starts from, read from the panel's own log.
     carried: (id) => carriedMeter(agentTranscripts.read(id)),
     env,

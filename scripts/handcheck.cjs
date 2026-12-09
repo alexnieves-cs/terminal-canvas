@@ -176,7 +176,8 @@ const ctx = {
   ...entry, which, exec, electronNode,
   run, scratchDir, notSignedIn, findTranscript, claudeProjectFolder, codexAppTurn, measureGaps,
   uuid: () => randomUUID(), join, exists: existsSync, root: ROOT,
-  readText: (f) => readFileSync(f, 'utf8'), writeText
+  readText: (f) => readFileSync(f, 'utf8'), writeText,
+  writeBytes: (f, bytes) => writeFileSync(f, bytes)
 }
 const summary = (line) => { if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${line.replace(/\n/g, ' ')}\n`) }
 

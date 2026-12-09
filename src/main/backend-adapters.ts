@@ -68,6 +68,8 @@ export interface BackendArgsInput {
   appendSystemPrompt?: string
   /** M120. A chat with no place: the row's `sandboxArgs` are appended. */
   sandbox?: true
+  /** M725. The turn's images as files, for a row that takes them by path (copilot's `--attachment`). */
+  attachments?: readonly string[]
 }
 
 /** M118. What a parser may be TOLD: the id the host pinned, for a stream that never states its own (copilot). claude's and codex's parsers ignore it. */
@@ -159,7 +161,7 @@ export const BACKEND_ADAPTERS: Readonly<Record<AgentBackend, BackendAdapter>> = 
   // backend whose binary is absent, and `binaries` carries no entry yet.
   // M118. codex's process model with the HOST's id: the parser is told the pinned id because the stream never states one.
   copilot: {
-    args: (input) => [...copilotArgs({ cwd: input.cwd, text: input.text, resume: input.resume, sessionId: input.sessionId, agentOptions: input.agentOptions }), ...sandboxTail('copilot', input)],
+    args: (input) => [...copilotArgs({ cwd: input.cwd, text: input.text, resume: input.resume, sessionId: input.sessionId, agentOptions: input.agentOptions, ...(input.attachments === undefined ? {} : { attachments: input.attachments }) }), ...sandboxTail('copilot', input)],
     parseChunk: (chunk, carry, ctx) => parseCopilotChunk(chunk, carry, ctx)
   },
   // M119. `copilot --acp`: a resident process speaking JSON-RPC. The argv is

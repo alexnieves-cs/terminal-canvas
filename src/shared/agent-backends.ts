@@ -187,13 +187,17 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
   // resumes with `--resume=` — claude's shape behind codex's process model.
   // `--allow-all-tools` is "required for non-interactive mode", so no
   // permission ever reaches the host. Usage is credits, never dollars.
+  // M725 (checked against `copilot --help`, 1.0.123): images go as files,
+  // `--attachment <path>` per image, written by the manager for the turn
+  // (`main/attachments.ts`). The model list is free text now: the CLI has no
+  // list command, and a pinned list hid every model shipped after M118.
   copilot: {
     id: 'copilot',
     label: 'copilot',
     binary: 'copilot',
     resumes: true,
     interrupts: false,
-    images: false,
+    images: true,
     reportsCost: false,
     asksPermission: false,
     pastesImagePath: 'unmeasured — a pasted path is plain text to it until someone checks',
@@ -207,12 +211,10 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     forksTurns: false,
     // Denial rules outrank --allow-all-tools (`copilot help permissions`).
     sandboxArgs: ['--deny-tool', 'shell', '--deny-tool', 'write'],
-    // The fixtures' own `availableModels`; `auto` (the CLI's router) is what NO `--model` means, so it is the empty choice, not a second row.
-    models: ['claude-haiku-4.5', 'gpt-5-mini', 'mai-code-1.1-flash'],
     reasons: {
       noCli: 'copilot was not found on the login PATH — install it, or check the environment report',
       noInterrupt: 'copilot has no interrupt — close the panel to stop it',
-      noImages: 'copilot takes an image only as a file path — reference it by its path instead',
+      noImages: 'copilot takes images as files here — this one could not be written for it',
       noTerminal: 'a copilot chat continues only here — the terminal door is claude --resume',
       noPermissions: 'copilot asks no permission here — every tool runs on its own policy (--allow-all-tools is required headless)',
       noPrompt: 'copilot takes no appended prompt — a supervisor, a routine or a dispatched lane would silently not be one',

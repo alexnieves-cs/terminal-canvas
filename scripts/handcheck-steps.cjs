@@ -322,6 +322,39 @@ const STEPS = [
       'On Mac A hand a panel to B; on Mac B the handoff appears in ⌘J and the bell; answer a team ask from B and see A\'s agent continue; send a review to the shared queue and approve it from the other Mac.',
       'Expected: each arrives within a few seconds with the right names, and nothing reaches a Mac that is not in the workspace.'
     ]
+  },
+  {
+    n: 24, group: 'cli', arm: 'auto',
+    title: 'copilot still has every flag the app passes it, `--attachment` included (M118, M120, M725)',
+    run: async (ctx) => {
+      const copilot = ctx.which('copilot')
+      if (copilot === null) return { skip: true, detail: 'no `copilot` on the login shell PATH' }
+      // The argv the app builds for a resumed, sandboxed turn with a model and an image: every flag it can carry.
+      const argv = [...ctx.copilotArgs({ cwd: '/w', text: 'x', resume: true, sessionId: 'x', agentOptions: { model: 'm' }, attachments: ['/w/a.png'] }), ...ctx.copilotSandboxArgs]
+      const flags = [...new Set(argv.filter((a) => /^-/.test(a)).map((a) => a.split('=')[0]))]
+      const help = (await ctx.run(copilot, ['--help'], { timeoutMs: 30000 })).stdout
+      // `-C <directory>` and `--resume [<value>]` are spelled with their argument in the help text.
+      const missing = flags.filter((f) => !new RegExp(`(^|[\\s,])${f.replace(/[-]/g, '\\-')}(\\s|\\[|$|,|=)`, 'm').test(help))
+      const version = (await ctx.run(copilot, ['--version'], { timeoutMs: 30000 })).stdout.trim().split('\n')[0]
+      return { pass: missing.length === 0, detail: `${version}: ${flags.length} flags checked${missing.length ? '; MISSING: ' + missing.join(', ') : ''}` }
+    }
+  },
+  {
+    n: 25, group: 'cli', arm: 'auto',
+    title: 'One real copilot turn that reads an image through `--attachment` (M725)',
+    run: async (ctx) => {
+      const copilot = ctx.which('copilot')
+      if (copilot === null) return { skip: true, detail: 'no `copilot` on the login shell PATH' }
+      const cwd = ctx.scratchDir('copilot-image')
+      // A 1x1 red PNG: the smallest picture whose one honest description is a colour.
+      const png = ctx.join(cwd, 'red.png')
+      ctx.writeBytes(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64'))
+      const argv = ctx.copilotArgs({ cwd, text: 'What single colour fills the attached image? Answer with one word.', resume: false, sessionId: ctx.uuid(), attachments: [png] })
+      const r = await ctx.run(copilot, argv, { cwd, timeoutMs: 240000 })
+      if (ctx.notSignedIn(r)) return { skip: true, detail: 'copilot is not signed in here (COPILOT_GITHUB_TOKEN with Copilot access, or copilot login)' }
+      const said = r.stdout.split('\n').map((l) => { try { return JSON.parse(l) } catch { return null } }).filter((e) => e && e.type === 'assistant.message').map((e) => String(e.data && e.data.content || '')).join(' ')
+      return { pass: r.code === 0 && /red/i.test(said), detail: `exit ${r.code}; said ${JSON.stringify(said.slice(0, 80))}` }
+    }
   }
 ]
 
