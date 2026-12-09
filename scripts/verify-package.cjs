@@ -248,6 +248,37 @@ console.log('\n' + '='.repeat(60))
   }
 }
 
+// install.* (M881) and attest.1 (M882). The release is installed before it is
+// published, and its DMGs carry build provenance. Both are things release.yml
+// does only on a tag, so the first sign of their loss would be a release that
+// shipped without them. Read as text: the order and the needs edge are the
+// rule, and a YAML parser here would be a dependency for two lookups.
+{
+  const { readFileSync } = require('node:fs')
+  const { join } = require('node:path')
+  const root = join(__dirname, '..')
+  const wf = readFileSync(join(root, '.github', 'workflows', 'release.yml'), 'utf8')
+  const job = (name) => { const m = new RegExp(`^  ${name}:\\n([\\s\\S]*?)(?=^  [a-z][a-z-]*:\\n|(?![\\s\\S]))`, 'm').exec(wf); return m ? m[1] : '' }
+  const check = job('install-check')
+  const publish = job('publish')
+  const smoke = readFileSync(join(root, 'scripts', 'install-smoke.cjs'), 'utf8')
+  ok('install.1 publish needs install-check, which mounts each DMG on a fresh runner of its chip, launches the copy, then brew-installs, launches and zaps it',
+    /^    needs: \[build, install-check\]$/m.test(publish) && /^    needs: build$/m.test(check) &&
+      check.includes('runner: macos-latest') && check.includes('runner: macos-15-intel') &&
+      check.includes('hdiutil attach') && check.includes('ditto ') &&
+      (check.match(/node scripts\/install-smoke\.cjs/g) || []).length === 2 &&
+      check.includes('node scripts/cask-bump.cjs') && check.includes('brew install --cask') &&
+      check.includes('brew uninstall --zap --cask') && !check.includes('continue-on-error'))
+  ok('install.2 the smoke waits for packaged=true, the app\'s own tc launcher answering, and a quit',
+    smoke.includes('[startup\\] packaged=true') && smoke.includes("'ping'") && smoke.includes("'SIGTERM'") && smoke.includes('process.exit(failed.length === 0 ? 0 : 1)'))
+  const attestAt = publish.indexOf('actions/attest-build-provenance@')
+  const guide = readFileSync(join(root, 'docs', 'guide', 'install.md'), 'utf8')
+  ok('attest.1 publish attests both DMGs before the release exists, with its own id-token and attestations permissions, and the install page says how to verify',
+    attestAt > 0 && attestAt < publish.indexOf('gh release create') && publish.includes('subject-path: dist/Terminal-Canvas-*.dmg') &&
+      /^      id-token: write$/m.test(publish) && /^      attestations: write$/m.test(publish) && /^      contents: write$/m.test(publish) &&
+      guide.includes('gh attestation verify') && guide.includes('--repo alexnieves-cs/terminal-canvas'))
+}
+
 // sign.* (M630). Signing and notarization are a MODE, off by default. The
 // unsigned path is check 8's; these pin the signed one, which only the release
 // job runs and only when the Apple secrets exist, so a regression here would
