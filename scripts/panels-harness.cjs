@@ -1416,7 +1416,11 @@ app.whenReady().then(async () => {
     share: async () => ({ kind: 'refused', reason: 'the panels harness does not share' })
   }
   installTmuxAdopt(() => ({}))
-  registerIpcHandlers(ptyManager, layoutStore, () => ({ kind: backend.kind, reason: backend.reason }), {
+  registerIpcHandlers({
+    ptyManager,
+    layoutStore,
+    getBackendInfo: () => ({ kind: backend.kind, reason: backend.reason }),
+    palette: {
     list: () => presetRows(
       resolveAvailability(allPresets(layoutStore.presets()), whichHere),
       layoutStore.defaultPresetId()
@@ -1561,7 +1565,8 @@ app.whenReady().then(async () => {
       return layoutStore.saveTemplate({ ...template, id }, expectedRevision)
     },
     removeTemplate: (id) => (isBuiltInTemplate(id) ? false : layoutStore.deleteTemplate(id))
-  }, () => {
+  },
+    rebuildMenu: () => {
     // This entry point is its own Electron process with no application menu
     // at all — createMenu()/rebuildMenu() belong to main/index.ts, which this
     // harness deliberately does not run (see the hand-wiring note above). The
@@ -1569,15 +1574,20 @@ app.whenReady().then(async () => {
     // still has to reach a callable fifth argument or a real settings-palette
     // exercise here would throw "rebuildMenu is not a function" instead of
     // testing what it means to.
-  }, reviewEngine, reviewCommit, credentialStore, new FileWatchers(), () => win,
-  // A REAL cache, not a stub, and fenced onto the harness's own fixture home
+  },
+    reviewEngine,
+    reviewCommit,
+    credentialStore,
+    fileWatchers: new FileWatchers(),
+    getWindow: () => win,
+    // A REAL cache, not a stub, and fenced onto the harness's own fixture home
   // by the TOOLBOX_HOME below rather than by homedir(): the toolbox reader is
   // the one thing in this milestone that would otherwise read the running
   // developer's real ~/.claude, which is the rule M9a's git fence and M15's
   // projects-root fence each cost a fix round to learn.
   // Wrapped, not replaced: every read still goes to the REAL cache except the
   // one cwd a check has armed a refusal for.
-  { read: (input, resolvePlugins) => {
+    toolboxCache: { read: (input, resolvePlugins) => {
     // Compared on the REAL path: the request's cwd has already been through
     // resolveCwd, and a temp directory under /var is /private/var once
     // resolved — an equality on the raw string would arm nothing.
@@ -1586,56 +1596,58 @@ app.whenReady().then(async () => {
     if (toolboxRefusedCwd !== null && real === toolboxRefusedCwd) throw new Error('the toolbox read is refused in this fixture')
     return toolboxCache.read(input, resolvePlugins)
   } },
-  // Backlog #75's export directory, scoped to this suite's own temp home so
+    // Backlog #75's export directory, scoped to this suite's own temp home so
   // an export check never writes into the running developer's real userData.
-  join(mkdtempSync(join(tmpdir(), 'tc-panels-diagnostics-')), 'diagnostics'),
-  // M37. Real list/remove over the manager above; reveal is a no-op here
+    diagnosticsDir: join(mkdtempSync(join(tmpdir(), 'tc-panels-diagnostics-')), 'diagnostics'),
+    // M37. Real list/remove over the manager above; reveal is a no-op here
   // because a Finder window is not something a hidden-window suite can open.
-  {
+    worktrees: {
     list: () => layoutStore.worktrees(),
     remove: (id) => worktreeManager.remove(id),
     reveal: () => true
   },
-  // M39. Real tail/clear over the log above.
-  {
+    // M39. Real tail/clear over the log above.
+    scrollback: {
     tail: (panelId, lines) => scrollbackLog.tail(panelId, lines),
     clear: () => scrollbackLog.clearAll(),
     // M42. The same shape main/index.ts wires, so the SCROLLBACK_SEARCH handler
     // registerIpcHandlers installs has a real implementation to call.
     search: async (panelIds, query) => ({ hits: (await scrollbackLog.search(panelIds, query, { maxHits: 50, maxPerPanel: 5 })).map((h) => ({ ...h, kind: 'scrollback' })), capped: false, cap: 50, redacted: 0 })
   },
-  // M48. The environment report, as a fixture the checks can swap: env.1
+    // M48. The environment report, as a fixture the checks can swap: env.1
   // needs a FAILED probe, which no harness machine should produce for real.
-  () => harnessEnvReport,
-  // M51. link:open RECORDS rather than opens: a harness must never open the
+    envReport: () => harnessEnvReport,
+    // M51. link:open RECORDS rather than opens: a harness must never open the
   // developer's browser or editor. The renderer's half — the corrected
   // hover, the Cmd-only activation, the request's shape — is what the
   // checks are about.
-  { open: (req) => { linkOpens.push(req); return { kind: 'opened' } } },
-  // M52. The ledger's read half, over the scratch ledger the manager writes.
-  (panelId, limit) => runLedger.list(panelId, limit),
-  // M53. Exactly main/index.ts's wiring: the store's own peer count, a FILE
+    links: { open: (req) => { linkOpens.push(req); return { kind: 'opened' } } },
+    // M52. The ledger's read half, over the scratch ledger the manager writes.
+    ledgerList: (panelId, limit) => runLedger.list(panelId, limit),
+    // M53. Exactly main/index.ts's wiring: the store's own peer count, a FILE
   // unlink, and stat for the directory refusal.
-  createReviewDiscarder({
+    reviewDiscard: createReviewDiscarder({
     run: fencedGitRunner,
     peersInRepo: (root, except) => layoutStore.baselinePeers(root, except),
     removeFile: (p) => unlinkSync(p),
     isDirectory: (p) => { try { return statSync(p).isDirectory() } catch { return false } },
     identityOf: (root, base) => reviewEngine.identityOf(root, base)
   }),
-  // M58. Main's own exporters over this harness's "dialog": whatever path
+    // M58. Main's own exporters over this harness's "dialog": whatever path
   // exportTarget names, or a cancel when it is null.
-  createExporters({
+    exporters: createExporters({
     log: scrollbackLog,
     persistOn: () => layoutStore.getSetting('scrollback.persist') === true,
     askPath: async () => exportTarget,
     capture: async () => (await win.webContents.capturePage()).toPNG()
-  }), agentHandlers, watcherHandlers,
-  // M103. The real read over the real guest, the same adapter main/index.ts wires.
-  createBrowserHandlers({ guestOf: (id) => webContents.fromId(id) ?? null }),
-  // M114. The REAL lane over the harness's own worktree manager and a real
+  }),
+    agents: agentHandlers,
+    watchers: watcherHandlers,
+    // M103. The real read over the real guest, the same adapter main/index.ts wires.
+    browser: createBrowserHandlers({ guestOf: (id) => webContents.fromId(id) ?? null }),
+    // M114. The REAL lane over the harness's own worktree manager and a real
   // Places gate, so dispatch.1 mints a real worktree in a fixture repository.
-  { laneStatus: (req) => reviewEngine.laneStatus(req.path, req.root),
+    board: { laneStatus: (req) => reviewEngine.laneStatus(req.path, req.root),
     // M115. The harness's PR door never pushes and never reaches GitHub: a fake success with a fixed number, so the record's `pr` and the `review` word can be asserted offline.
     openPr: async () => ({ kind: 'opened', number: 42, url: 'https://github.com/acme/canvas/pull/42' }), commentPr: async () => ({ kind: 'commented', url: 'https://github.com/acme/canvas/issues/1#issuecomment-1' }),
     ...createBoardLane({
@@ -1656,17 +1668,17 @@ app.whenReady().then(async () => {
         isRepoRoot: (dir) => { try { return existsSync(join(dir, '.git')) } catch { return false } }
       }
     ) },
-  // M126/M128. The plugin list and the details text, both fixtures: no suite
+    // M126/M128. The plugin list and the details text, both fixtures: no suite
   // spawns the real CLI. `unknown` while the flag is off is exactly what an
   // uninstalled `claude` produces, so every read before skill.panel.1 sees
   // the same answer it saw before this fixture existed.
-  async () => (pluginFixtureOn
+    listPlugins: async () => (pluginFixtureOn
     ? { kind: 'ok', plugins: [{ id: PLUGIN_ID, installPath: PLUGIN_DIR, enabled: true }] }
     : { kind: 'unknown', why: 'plugin list is not wired' }),
-  async (id) => (pluginFixtureOn && id === PLUGIN_ID
+    pluginDetails: async (id) => (pluginFixtureOn && id === PLUGIN_ID
     ? { kind: 'ok', text: PLUGIN_DETAILS_TEXT }
     : { kind: 'unknown', why: `claude plugin details ${id} did not answer` }),
-  // M129 fix. The REAL writers, so editor.2 drives the same create / rename
+    // M129 fix. The REAL writers, so editor.2 drives the same create / rename
   // / delete path production does rather than three inert fakes that could
   // never have caught the three channels having NO renderer caller at all.
   //
@@ -1675,17 +1687,17 @@ app.whenReady().then(async () => {
   // in this file already runs behind — an unfenced home attributes the
   // developer's own skills to a fixture panel), and `trash` RECORDS rather
   // than trashes, so a delete is observable and moves nothing on disk.
-  skillWriteHandlers({
+    skillWriters: skillWriteHandlers({
     resolveCwd,
     home: () => process.env.TC_TOOLBOX_HOME,
     realpath: (x) => realpathSync(x),
     plugins: async () => (pluginFixtureOn ? [{ id: PLUGIN_ID, installPath: PLUGIN_DIR }] : []),
     trash: async (path) => { skillTrashCalls.push(path) }
   }),
-  // M130. The REAL trailFor over the harness's own fixture transcript — the
+    // M130. The REAL trailFor over the harness's own fixture transcript — the
   // same byte-offset tail main wires, with the projects lookup replaced by
   // this suite's file so nothing reads the developer's ~/.claude/projects.
-  async (panelId) => (trailFixture !== null && trailFixture.panelIds.includes(panelId)
+    skillTrail: async (panelId) => (trailFixture !== null && trailFixture.panelIds.includes(panelId)
     ? trailFor({
       backend: 'claude',
       panelId,
@@ -1706,15 +1718,15 @@ app.whenReady().then(async () => {
       }
     })
     : { kind: 'unreadable', why: 'the skill trail is not wired' }),
-  // M123. No harness reaches the network: the third state, by name.
-  { check: async () => ({ kind: 'could-not-check', reason: 'no network in the harness' }),
+    // M123. No harness reaches the network: the third state, by name.
+    update: { check: async () => ({ kind: 'could-not-check', reason: 'no network in the harness' }),
   },
-  // M185. The REAL preview handlers — the same discoverer and the same
+    // M185. The REAL preview handlers — the same discoverer and the same
   // capture main/index.ts wires. Discovery's process seam is the real `lsof`
   // (the check drives it with no pid, so nothing is asked), and the capture
   // writes into the harness's own userData, so preview.1 reads a real PNG
   // off disk rather than trusting a fake.
-  {
+    preview: {
     discover: (req) => discoverPreview({
       // M186. The tree, from ONE `ps` snapshot: the socket is held by a
       // descendant of the panel's shell, never by the shell.
@@ -1758,24 +1770,24 @@ app.whenReady().then(async () => {
       })
     }
   },
-  // M186. The REAL store, into the harness's own userData; the chooser
+    // M186. The REAL store, into the harness's own userData; the chooser
   // answers whatever a check planted, so no dialog opens in a suite.
-  {
+    assets: {
     put: (req) => putAsset({ dir: join(app.getPath('userData'), 'assets'), ...(req && typeof req.path === 'string' ? { path: req.path } : {}), ...(req && req.bytes !== undefined ? { bytes: req.bytes } : {}) }),
     choose: async () => state.assetChoice ?? null
   },
-  // M188. The REAL runHttpNode over a FAKE fetcher: no suite reaches the
+    // M188. The REAL runHttpNode over a FAKE fetcher: no suite reaches the
   // network (the rule that keeps `verify` fast and offline), and every refusal
   // arm — which is the part that matters — is the production one.
-  {
+    nodes: {
     fetch: (req) => runHttpNode({ url: String((req && req.url) || ''), ...(req && typeof req.method === 'string' ? { method: req.method } : {}) }, {
       now: () => Date.now(),
       fetch: async () => { state.nodeFetches = (state.nodeFetches || 0) + 1; return { status: 200, body: 'a harness body' } }
     })
   },
-  // M189. The REAL write and read, into a path the check plants (no dialog
+    // M189. The REAL write and read, into a path the check plants (no dialog
   // opens in a suite — `state.portablePath` stands in for the chooser).
-  {
+    portable: {
     write: async (req) => {
       const path = (req && typeof req.path === 'string' && req.path) || state.portablePath
       if (!path) return { kind: 'cancelled' }
@@ -1791,21 +1803,17 @@ app.whenReady().then(async () => {
       return { kind: 'read', path, parse: parsePortable(text) }
     }
   },
-  // M250's `docx` slot, left to its INERT default: the parameters are
-  // positional, and without this placeholder the tools stub below lands in
-  // docx's place and every tool.* check reads "not wired here".
-  undefined,
-  // M252. Describe a tool, answered by a PLANTED result: no suite starts a
+    // M252. Describe a tool, answered by a PLANTED result: no suite starts a
   // `claude` process. What the renderer does with the answer — save it
   // unreviewed, refuse its run by name, open its preview without a page —
   // is the production path the tool.* checks drive.
-  {
+    tools: {
     generate: async () => state.toolReply ?? { kind: 'refused', reason: 'no tool reply was planted by this check' }
   },
-  // M253. The PRODUCTION pack factory, not a copy: only the choosers are the
+    // M253. The PRODUCTION pack factory, not a copy: only the choosers are the
   // harness's (`state.packPath` stands in for both dialogs), and the credential
   // store is the harness's real one — metadata only, exactly as in main.
-  createPackHandlers({
+    pack: createPackHandlers({
     store: layoutStore,
     credentials: () => credentialStore.list(),
     which: () => null,
@@ -1816,10 +1824,10 @@ app.whenReady().then(async () => {
     // M255. The sample pack lands in a harness temp dir, never the real userData.
     sampleDir: require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'tc harness packs '))
   }),
-  // M255. The PRODUCTION publisher: only the confirm (answers
+    // M255. The PRODUCTION publisher: only the confirm (answers
   // `state.publishAnswer`, default CANCEL, and records every ask), the remote
   // and the broker (records every call, reaches no network) are the harness's.
-  {
+    publisher: {
     publish: async (raw) => {
       const req = parsePublishRequest(raw)
       if (typeof req === 'string') return { kind: 'refused', reason: req }
@@ -1830,38 +1838,34 @@ app.whenReady().then(async () => {
       }, req)
     }
   },
-  // M300. The durable record's two doors, on the harness's OWN run ledger —
+    // M300. The durable record's two doors, on the harness's OWN run ledger —
   // the same object its `ledger.list` argument above uses.
   //
-  // This is the positional form of Phase B's trap, and it cost a red run to
-  // find: `registerIpcHandlers` appends new collaborators LAST with inert
-  // defaults, and this file constructs its own call, so a door added in main
-  // is silently INERT here. The inert timeline answers "no entries", the page
+  // This is Phase B's trap, and it cost a red run to find: a collaborator
+  // `registerIpcHandlers` gives an inert default, and this file constructs
+  // its own call, so a door added in main is silently INERT here. The inert timeline answers "no entries", the page
   // believes the record is empty, and the Electron tier proves a different app
   // with nothing red. Every future collaborator has to be added here too.
-  (filter, limit) => runLedger.timeline(filter, limit),
-  async (row) => { try { await runLedger.append(row); return true } catch { return false } },
-  // M306. The check-output door, on the harness's own store (the same trap).
-  (runId) => checkOutputs.read(runId),
-  // M311–M314. The kit, on the harness's own stores (the same trap again).
-  kit,
-  // Positions 40–42 (lastExit, jobs, tasks) take their defaults; 43–44 are
-  // M345's account and presence doors below.
-  undefined, undefined, undefined,
-  harnessAccountDoors,
-  harnessPresence,
-  // Position 45 (the pty relay's slot, retired in M685) stays undefined. 46 is M388's flowchart
-  // file doors: the PRODUCTION reader and exporter (the outward gate and every
-  // refusal arm are theirs), with the two system sheets answered by what a
-  // check planted — `state.flowchartOpenPath` / `state.flowchartSavePath`,
-  // cancelled when absent. Left to its inert default, `flowchart-import`
-  // through the agent door answered "not available here" for EVERY caller,
-  // so a teammate refusal could not be told from the door being unwired.
-  undefined,
-  createFlowchartFiles({
+    ledgerTimeline: (filter, limit) => runLedger.timeline(filter, limit),
+    ledgerEvent: async (row) => { try { await runLedger.append(row); return true } catch { return false } },
+    // M306. The check-output door, on the harness's own store (the same trap).
+    checkOutput: (runId) => checkOutputs.read(runId),
+    // M311–M314. The kit, on the harness's own stores (the same trap again).
+    kit,
+    account: harnessAccountDoors,
+    presence: harnessPresence,
+    // M388's flowchart file doors: the PRODUCTION reader and exporter (the
+    // outward gate and every refusal arm are theirs), with the two system
+    // sheets answered by what a check planted (`state.flowchartOpenPath` /
+    // `state.flowchartSavePath`), cancelled when absent. Left to its inert
+    // default, `flowchart-import` through the agent door answered "not
+    // available here" for EVERY caller, so a teammate refusal could not be
+    // told from the door being unwired.
+    flowcharts: createFlowchartFiles({
     askOpen: async () => state.flowchartOpenPath ?? null,
     askSave: async () => state.flowchartSavePath ?? null
-  }))
+  }),
+  })
   ipcMain.handle = realIpcMainHandle
 
   // The same listener createWindow() installs, calling the same production
