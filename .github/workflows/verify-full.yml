@@ -9,12 +9,28 @@
 # requests merge into dev and main only moves when dev is merged into it, so
 # dev is where a regression first appears; a dispatch runs the branch it is
 # started on.
+#
+# M860: a red night files itself. The `report` job opens or updates ONE issue
+# labelled nightly-red naming the failing suites and check ids, and the next
+# green night closes it (.github/scripts/nightly-red.cjs). Only the scheduled
+# run reports: a dispatch tests a branch, which may be red on purpose. To test
+# the reporter, dispatch with report_test red (or green): the harness is
+# skipped, a canned log stands in for it, and the report runs.
 name: verify-full
 
 on:
   schedule:
     - cron: '17 7 * * *'
   workflow_dispatch:
+    inputs:
+      report_test:
+        description: 'Skip the harness and test the nightly-red reporter with a canned red or green result'
+        type: choice
+        options: [none, red, green]
+        default: none
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,29 +39,95 @@ concurrency:
 jobs:
   verify:
     name: verify-full
-    runs-on: macos-latest
+    # A reporter test needs no Mac.
+    runs-on: ${{ (inputs.report_test == 'red' || inputs.report_test == 'green') && 'ubuntu-latest' || 'macos-latest' }}
     # The plain tier, the build and every Electron suite in series, after a
     # cold npm ci: closer to the sum of the parts than to either.
     timeout-minutes: 90
+    env:
+      REAL: ${{ inputs.report_test != 'red' && inputs.report_test != 'green' }}
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
           fetch-depth: 0
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Reporter test (a canned log in place of the harness)
+        if: env.REAL != 'true'
+        env:
+          WANT: ${{ inputs.report_test }}
+        run: |
+          printf '=== verify:meta \u2014 ok (1.0s)\n' > verify.log
+          if [ "$WANT" = red ]; then
+            printf '=== verify:report-test \u2014 FAILED (1.0s)\nFAIL  report-test.1 a canned failure for the reporter test\n' >> verify.log
+            exit 1
+          fi
       - uses: actions/setup-node@v4
+        if: env.REAL == 'true'
         with:
           node-version: 22
           cache: npm
       - name: Install tmux
+        if: env.REAL == 'true'
         run: brew install tmux
       - name: Install dependencies
+        if: env.REAL == 'true'
         run: npm ci
       # npm ci does not always leave Electron's binary in node_modules.
       - name: Fetch Electron's binary
+        if: env.REAL == 'true'
         run: node node_modules/electron/install.js
       - name: Run the full verification harness
+        if: env.REAL == 'true'
+        shell: bash
         env:
           # The runner is about twice as slow as the machine the watchdogs were
           # measured on; headroom.1 skips itself above 1.
           TC_WATCHDOG_SCALE: '2'
-        run: npm run verify
+        # Actions' bash runs with -o pipefail, so tee keeps the harness's exit
+        # code. The log is what the report job reads the failing ids from.
+        run: npm run verify 2>&1 | tee verify.log
+      - name: Keep the log for the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-log
+          path: verify.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    needs: verify
+    # The night reports; so does a reporter test. A cancelled run says nothing.
+    if: >-
+      ${{ always() && (github.event_name == 'schedule' || inputs.report_test == 'red' || inputs.report_test == 'green') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Not cone mode: the self-test reads one file outside .github.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/
+            /scripts/verify-all.cjs
+          persist-credentials: false
+      - name: Self-test
+        run: node .github/scripts/nightly-red.cjs --self-test
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: verify-log
+      - name: Open, update or close the nightly-red issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          TC_SHA: ${{ needs.verify.outputs.sha }}
+          TEST: ${{ github.event_name != 'schedule' && '--test' || '' }}
+        run: node .github/scripts/nightly-red.cjs --log verify.log $TEST
