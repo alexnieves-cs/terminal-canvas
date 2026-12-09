@@ -95,6 +95,14 @@ const ok = (id, pass, detail) => {
     const h2 = await page.locator('.docs__page h2').count()
     ok('site.anchor.1 every h2 links to itself', h2 > 0 && anchors === h2, `${anchors}/${h2}`)
 
+    // M824 (FB8). The page's feedback link opens an issue that already names this page.
+    const ask = await page.locator('.helpful a').getAttribute('href').catch(() => null)
+    const asked = ask === null ? null : new URL(ask)
+    const h1 = (await page.locator('.docs__page h1').textContent())?.trim()
+    ok('site.helpful.1 "Was this page helpful?" opens a new GitHub issue whose title and body name the page',
+      asked !== null && asked.pathname.endsWith('/issues/new') && asked.searchParams.get('title') === `Docs: ${h1}` && (asked.searchParams.get('body') ?? '').includes('docs/install.html'),
+      ask?.slice(0, 120))
+
     ok('site.errors.1 no script error or CSP refusal on the way', errors.length === 0, errors.join(' | '))
   } finally {
     await browser.close()

@@ -219,3 +219,9 @@ pre.has-copy:hover .copy, .copy:focus-visible { opacity: 1; }
   .docs__menu > summary span { color: var(--muted); }
   .docs__menu[open] > summary { margin-bottom: 4px; }
 }
+
+/* M824 (FB8). "Was this page helpful?" above previous and next. */
+.helpful { margin-top: 56px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-raised); }
+.helpful p { margin: 0; color: var(--muted); font-size: 15px; }
+.helpful strong { color: var(--text); font-weight: 600; }
+.helpful + .pager { margin-top: 16px; }

@@ -98,6 +98,32 @@ function prevNext(all, name) {
         </nav>`
 }
 
+/**
+ * M824 (FB8). "Was this page helpful?" at the foot of every guide page: a link
+ * to a new GitHub issue whose title and body already name the page, so a
+ * reader only has to say what was missing. A plain issue, not one of the
+ * forms: the feedback form asks where the app was tried, which a reader of the
+ * docs may not have done yet. No script and no counter: a page view is not
+ * recorded anywhere, the issue is the whole channel.
+ */
+function helpful(repo, siteUrl, { name, title, file }) {
+  const page = `${siteUrl}docs/${name === 'index' ? '' : `${name}.html`}`
+  const body = [
+    `Page: ${page}`,
+    `Source: docs/guide/${file}`,
+    '',
+    'What were you looking for, and what did the page leave out or get wrong?',
+    '',
+    ''
+  ].join('\n')
+  // %20, not URLSearchParams' "+", so a space survives whatever decodes the query.
+  const q = (k, v) => `${k}=${encodeURIComponent(v)}`
+  const href = `${repo}/issues/new?${[q('title', `Docs: ${title}`), q('labels', 'docs'), q('body', body)].join('&')}`
+  return `<aside class="helpful" aria-label="Feedback on this page">
+          <p><strong>Was this page helpful?</strong> <a href="${esc(href)}">Tell us what was missing</a>. It opens a GitHub issue that names this page.</p>
+        </aside>`
+}
+
 /** The search box. Hidden until guide.js runs, because without the script it could do nothing. */
 function searchBox() {
   return `<form class="search" role="search" hidden>
@@ -123,4 +149,4 @@ function writeSearchIndex(OUT, pages) {
   return entries.length
 }
 
-module.exports = { sideNav, inSideOrder, heading, sectionsOf, prevNext, searchBox, writeSearchIndex }
+module.exports = { sideNav, inSideOrder, heading, sectionsOf, prevNext, searchBox, writeSearchIndex, helpful }
