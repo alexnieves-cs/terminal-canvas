@@ -63,6 +63,7 @@ import { useViewport, prefersReducedMotion } from './useViewport'
 import { type StartupInput } from './splash'
 import { type TaskCluster } from './task-clusters'
 import { moveRegion} from './task-regions'
+import { isCorrectedEvent } from '@renderer/components/xterm-pointer'
 import { noteSpawnCursor, openConnectedSpawn, spawnCursor, spawnSize, takeArmedSpawn} from '@renderer/panels/spawn-cursor'
 import { useCanvasClipboard } from './useCanvasClipboard'
 import { useCanvasContextMenu } from './useCanvasContextMenu'
@@ -980,9 +981,6 @@ export function Canvas({
     })
   }, [])
   const [focusedId, setFocusedId] = useState<string | null>(initial.focusedId)
-  // M173: the HUD no longer prints the cursor; the state stays (the pointer hook
-  // sets it per mousemove — backlog #87 owns removing that re-render) and nothing reads it.
-  const [, setCursor] = useState<Point>({ x: 0, y: 0 })
   /**
    * The rubber band, in SCREEN pixels, or null when no marquee is in
    * progress. Screen rather than world because that is what the band is
@@ -1477,7 +1475,8 @@ export function Canvas({
   // Stable identity, reading a stable callback and a ref, because it sits in
   // useViewport's keydown effect dep array — a fresh arrow per render would
   // tear that listener down and reinstall it on every mousemove over the
-  // canvas (Canvas re-renders on setCursor).
+  // canvas (Canvas re-rendered on every mousemove until backlog #87, and any
+  // other state change still re-renders it).
   // The UX pass (ux-proposals 2.5, overriding D4 for two chords at the
   // owner's word): the same predicate WITHOUT the focus lock. ⌘J and ⌘Y are
   // the two chords a person needs most while a locked agent works — "who
@@ -1576,7 +1575,7 @@ export function Canvas({
       return { kind: 'ok', id: 'start-work' }
     }
     const item = workItemsRef.current.find((i) => i.id === req.id)
-    if (item === undefined) return { kind: 'refused', reason: `no work item is called ${req.id} — tc status lists the board` }
+    if (item === undefined) return { kind: 'refused', reason: `no work item is called ${req.id}; tc status lists the board` }
     actions.markDone(req.id)
     return { kind: 'ok', id: req.id }
   }), [])
@@ -1927,9 +1926,9 @@ export function Canvas({
     }
   })
   // Ruling P3: a STABLE identity, never an inline arrow at the TerminalPanel
-  // call site. Canvas re-renders on every mousemove over .canvas (setCursor),
-  // so a fresh arrow per render would be a changed prop on every memoized
-  // panel on every frame — the exact hazard resetViewport's own comment
+  // call site. Canvas re-renders on many state changes (and until backlog #87
+  // on every mousemove), so a fresh arrow per render would be a changed prop
+  // on every memoized panel on every one of them — the exact hazard resetViewport's own comment
   // records for the palette's dependency arrays. `linkDraw.begin` is itself
   // stable (a useCallback with an empty dep array inside useLinkDraw), so
   // depending on it alone keeps this callback's identity fixed too.
@@ -2119,13 +2118,13 @@ export function Canvas({
   // — see the hook's doc comment for why memoizing them would be a behaviour
   // change rather than a cleanup.
   const {
-    onCanvasMouseDownCapture, onMouseDown, onMouseDownCapture, onMouseMove
+    onCanvasMouseDownCapture, onMouseDown, onMouseDownCapture
   } = useCanvasPointer({
     hostRef, viewport, viewportRef, panelsRef, marqueeFromRef, marqueeEndRef,
     // M395. pickOrder, not hitOrder: a frame's middle is ground to a press.
     navGridIsOpenRef, hitOrder: pickOrder, palette, linkMode, merged, spaceHeld,
     beginPanDrag, commitHistory, selectAndRaise, selectOnly, onSelectPanel,
-    setPanels, setSelectedIds, setFocusedId, setMarquee, setCursor,
+    setPanels, setSelectedIds, setFocusedId, setMarquee,
     annotate: (world) => placeAnnotationRef.current(world),
     // M155. The draw tool, through refs: the hook is installed once.
     inkTool: () => inkToolRef.current(),
@@ -2516,8 +2515,8 @@ export function Canvas({
     const panel = panelsRef.current.find((p) => p.rect.id === panelId)
     if (panel === undefined) return { kind: 'refused', reason: `there is no panel ${panelId} on this canvas` }
     const owners = isWorkPanel(panel) ? [panel.work.itemId] : taskMemberships(displayPanelsRef.current, workItemsRef.current).filter((m) => m.members.some((x) => x.panelId === panelId)).map((m) => m.itemId)
-    if (owners.length === 0) return { kind: 'refused', reason: 'that panel is not part of a task — select a work card or one of its panels' }
-    if (owners.length > 1) return { kind: 'refused', reason: `that panel is part of ${owners.length} tasks — focus one from its card` }
+    if (owners.length === 0) return { kind: 'refused', reason: 'that panel is not part of a task; select a work card or one of its panels' }
+    if (owners.length > 1) return { kind: 'refused', reason: `that panel is part of ${owners.length} tasks, so focus one from its card` }
     const itemId = owners[0]!
     window.setTimeout(() => openFocusTaskRef.current(itemId), 0)
     return { kind: 'ran' }
@@ -2546,8 +2545,8 @@ export function Canvas({
     if (panel === undefined) return { kind: 'refused', reason: `there is no panel ${panelId} on this canvas` }
     const itemId = isReviewPanel(panel) && panel.subject.workItemId !== undefined ? panel.subject.workItemId : boardVerbsRef.current.taskOfPanel?.(panelId)
     const item = itemId === undefined ? undefined : workItemsRef.current.find((w) => w.id === itemId)
-    if (item === undefined) return { kind: 'refused', reason: `${panelId} is not part of one task — name its card, its review, or a panel only that task holds` }
-    if ((item.comments ?? []).length >= REVIEW_COMMENTS_MAX) return { kind: 'refused', reason: `${item.title} already holds ${REVIEW_COMMENTS_MAX} comments — resolve or remove some first` }
+    if (item === undefined) return { kind: 'refused', reason: `${panelId} is not part of one task; name its card, its review, or a panel only that task holds` }
+    if ((item.comments ?? []).length >= REVIEW_COMMENTS_MAX) return { kind: 'refused', reason: `${item.title} already holds ${REVIEW_COMMENTS_MAX} comments; resolve or remove some first` }
     const comment = newReviewComment({ ...draft, quote: '', at: Date.now() })
     setWorkItems((current) => current.map((w) => (w.id === item.id ? carryWorkItem({ ...w, comments: [...(w.comments ?? []), comment], updatedAt: Date.now() }) : w)))
     return { kind: 'ran', note: `${draft.proposedBy === undefined ? 'commented' : 'proposed a comment'} on ${commentPlace(comment)} in ${item.title}` }
@@ -2564,9 +2563,9 @@ export function Canvas({
   const diagnostics = useDiagnostics({ paletteIsOpen: palette.isOpen })
   // Stable identity, for the same reason resetViewport/centreOn must stay
   // useCallbacks: the overlay's own poll effect depends on this, and Canvas
-  // re-renders on every mousemove over .canvas (setCursor) — an unstable
-  // identity would restart that effect's interval on every frame the mouse
-  // moves while the overlay is open.
+  // re-renders on many state changes (on every mousemove until backlog #87) —
+  // an unstable identity would restart that effect's interval on each one
+  // while the overlay is open.
   const getDiagnosticsInput = useCallback(
     () => ({
       panels: registry.all(),
@@ -2829,11 +2828,11 @@ export function Canvas({
        * `useCallback(…, [])` and so is the same function every render.
        */
       if (!target || !isTerminalPanel(target) || !session || session.dormant) {
-        setHandoffResult(key, 'skipped — target is dormant')
+        setHandoffResult(key, 'skipped: target is dormant')
         continue
       }
       if (!isRestartable(session.status)) {
-        setHandoffResult(key, 'skipped — target has not started')
+        setHandoffResult(key, 'skipped: target has not started')
         continue
       }
       setHandoffResult(key, `ran after exit ${info.exitCode}`)
@@ -3439,7 +3438,7 @@ export function Canvas({
   const importDocxFile = useCallback(async (path?: string, world?: Point): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }> => {
     const result = await window.canvas.docx.import(path === undefined ? {} : { path })
     if (result.kind === 'cancelled') return { kind: 'refused', reason: 'no document chosen' }
-    if (result.kind === 'exists') return { kind: 'refused', reason: `${displayPath(result.path).short} already exists — rename or move it, then import again` }
+    if (result.kind === 'exists') return { kind: 'refused', reason: `${displayPath(result.path).short} already exists; rename or move it, then import again` }
     if (result.kind === 'refused') return result
     const at = world ?? viewCentre(hostRef.current, viewportRef.current)
     openFilePanel(result.path, at, { prose: true, exact: true, imported: { from: result.source, dropped: result.dropped } })
@@ -3878,17 +3877,16 @@ export function Canvas({
         backendInfo={backendInfo} registry={registry} focusPanel={onFocusPanel}
       />
       <div
-        // `panning` is real React state (flips only at drag begin/end, so no
-        // 60Hz cost); spaceHeld.isHeld() reads a ref and is therefore
-        // best-effort here — Canvas already re-renders on nearly every
-        // mousemove (setCursor), so the class catches up within a frame or
-        // two of the keypress rather than exactly on it. Cursor feedback
-        // only; the gesture itself never consults this className.
+        // `panning` and `spaceHeld.held` are real React state, each flipping
+        // only at its edge (drag begin/end, Space down/up), so no 60Hz cost.
+        // Before backlog #87 this read the ref and relied on Canvas
+        // re-rendering on every mousemove to catch up. Cursor feedback only;
+        // the gesture itself reads `isHeld()`, never this className.
         // M121. The flip as a readable FACT on the host (verify:panels flip.1),
         // never inferred from which panels happen to render summaries.
         data-flipped={flipped ? '' : undefined}
         data-cluster-arrival={clusterArrival ? '' : undefined}
-        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.isHeld() ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${viewport.scale < PORT_MIN_SCALE ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}${worldOn ? ' canvas--behind-world' : ''}`}
+        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.held ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${viewport.scale < PORT_MIN_SCALE ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}${worldOn ? ' canvas--behind-world' : ''}`}
         ref={hostRef}
         aria-hidden={canvasCovered ? true : undefined}
         // M283. Covered means out of the tab order and deaf to clicks and keys, not only
@@ -3908,12 +3906,15 @@ export function Canvas({
         onMouseDown={onMouseDown}
         onContextMenu={contextMenu.onContextMenu}
         onMouseMove={(event) => {
+          // The corrected clones xterm-pointer dispatches during a selection
+          // drag carry slot-relative coordinates; converting one to world
+          // space would put the spawn cursor in the wrong place.
+          if (isCorrectedEvent(event.nativeEvent)) return
           const host = hostRef.current
           if (host !== null) {
             const box = host.getBoundingClientRect()
             noteSpawnCursor(screenToWorld({ x: event.clientX - box.left, y: event.clientY - box.top }, viewportRef.current))
           }
-          onMouseMove(event)
         }}
         onDoubleClick={onCanvasDoubleClick}
         onDragOver={onDragOver}
@@ -3934,7 +3935,7 @@ export function Canvas({
         <CommandPill actions={paletteActions} panels={panels}
           {...(lens !== null ? { taskTitle: workItems.find((i) => i.id === lens.itemId)?.title ?? lens.itemId } : {})}
           selectedIds={[...selectedIds]} orchestratorId={orchestratorTarget(orchestratorCandidates(panels))}
-          engineReason={onboardingReadiness(envReport).preferred === undefined ? 'no conversation engine available — check readiness' : undefined}
+          engineReason={onboardingReadiness(envReport).preferred === undefined ? 'no conversation engine available; check readiness' : undefined}
           onJump={pillJump} onSend={sendFromPill} openRef={pillOpenRef} />
         {/* M548. The live tournament's bracket, in screen space; nothing at all until one has run. */}
         <TournamentBracket run={paletteActions.runTournament} say={paletteActions.say} />

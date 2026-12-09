@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
  * Tracks whether the bare Space key is currently held — backlog #68's
@@ -21,9 +21,19 @@ import { useCallback, useEffect, useRef } from 'react'
  * `useLinkMode.isArmed` and `useNavGrid.isOpen` already use, so a caller can
  * put it in a dep array without tearing a listener down on every press.
  */
-export function useSpaceHeld(): { isHeld: () => boolean } {
+export function useSpaceHeld(): { isHeld: () => boolean; held: boolean } {
   const heldRef = useRef(false)
   const isHeld = useCallback(() => heldRef.current, [])
+  // Backlog #87. The cursor class (`canvas--space-armed`) needs a render when
+  // Space goes down or up. It used to ride Canvas's per-mousemove re-render;
+  // that is gone, so the edge itself is state. Set only on a change, so a
+  // held key's auto-repeat keydowns cost nothing.
+  const [held, setHeld] = useState(false)
+  const mark = useCallback((next: boolean): void => {
+    if (heldRef.current === next) return
+    heldRef.current = next
+    setHeld(next)
+  }, [])
 
   useEffect(() => {
     const nothingFocused = (): boolean => {
@@ -46,16 +56,16 @@ export function useSpaceHeld(): { isHeld: () => boolean } {
       // "this chord isn't mine."
       if (!nothingFocused()) return
       event.preventDefault()
-      heldRef.current = true
+      mark(true)
     }
 
     const onKeyUp = (event: KeyboardEvent): void => {
-      if (event.code === 'Space') heldRef.current = false
+      if (event.code === 'Space') mark(false)
     }
 
     // blur disarms too, useNavGrid's and useLinkMode's reason: Cmd+Tab away
     // must not leave Space "held" forever with no keyup ever delivered here.
-    const onBlur = (): void => { heldRef.current = false }
+    const onBlur = (): void => { mark(false) }
 
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
@@ -65,7 +75,7 @@ export function useSpaceHeld(): { isHeld: () => boolean } {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
-  }, [])
+  }, [mark])
 
-  return { isHeld }
+  return { isHeld, held }
 }

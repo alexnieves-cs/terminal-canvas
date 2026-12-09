@@ -1398,7 +1398,7 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
     H(rec('waiting_approval', editing), { approval: { toolName: 'Bash' } }).text === 'Asks to run Bash' && H(rec('waiting_approval', [])).text === 'Waiting on you' &&
       H(rec('error', [at(1, 'error', { message: 'rate limited' })])).text === 'Stopped: rate limited' &&
       H(rec('working', failed)).text === 'Failed: 1 failed' && H(rec('working', failed), { now: 1002 + ST.FAILED_MS + 1 }).tone !== 'stop' &&
-      H(rec('working', editing), { partners: { file: 'b.ts', others: ['z'] }, partnerName: () => 'Zed' }).text === 'b.ts — also being written by Zed' &&
+      H(rec('working', editing), { partners: { file: 'b.ts', others: ['z'] }, partnerName: () => 'Zed' }).text === 'b.ts, also being written by Zed' &&
       H(rec('working', editing)).text === 'Editing b.ts' && H(rec('working', [], 0), { activity: 'quiet', now: 5 * 60_000 }).text === 'Quiet for 5 min' &&
       H(rec('thinking', [])).text === 'my words' && H(rec('thinking', [])).tone === 'said')
   const retried = [...failed, at(3, 'tool_call', { tool: 'Bash', summary: 'npm test', status: 'started', callId: 'y' }), at(4, 'tool_result', { tool: 'Bash', summary: 'npm test', status: 'done', callId: 'y' })]
@@ -2037,6 +2037,8 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
       dist(framed, SET.ORBIT_TARGET) < dist(far, SET.ORBIT_TARGET) && Math.abs(dist(lone, SET.ORBIT_TARGET) - SET.FRAME_MIN_DISTANCE) < 1e-9 &&
       JSON.stringify(SET.framedPose([], 20, 1.6)) === JSON.stringify(far) && /framedPose\(robotPoints\(placed\.values\(\), shift\)/.test(viewSrc),
     `d1=${d1.toFixed(3)} d2=${d2.toFixed(3)} d3=${d3.toFixed(3)}`)
+  ok('world.frame.2 the opening move re-frames on the room as it is while the move runs (rest is re-taken from the live stations before each dolly frame), so a room that re-flows after mount does not land with a robot outside the frame',
+    /rest\.current = framedPose\(points, arc\.current,[^\n]*\n\s*const at = dollyAt\(rest\.current/.test(viewSrc))
   // Beside the sheet: both ends slide the same way, along the view's left, by half the sheet in world units.
   const pos = { x: 0, y: 5, z: 10 }, tgt = { x: 0, y: 0, z: 0 }
   const moved = SET.besideSheet(pos, tgt, 34, 800)

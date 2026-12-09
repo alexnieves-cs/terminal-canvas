@@ -17,7 +17,7 @@ The clip is the app's own film code run on a sample night.
 ## What happens while you are away
 
 - Tasks run one at a time, in order.
-- If you reach your usage limit, the batch pauses. It resumes the same task when the limit
+- With Claude Code, if you reach your usage limit, the batch pauses. It resumes the same task when the limit
   resets. A task is never marked failed because the account ran out.
 - The Mac is kept awake while a batch runs, and only then.
 - A task can have a spend ceiling. Work on it stops when the ceiling is reached.

@@ -186,9 +186,11 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify(MAC_DIR))
 }
 
-// cask.* (M631). The Homebrew cask points at the VERSIONLESS DMG names, which
-// exist only because release.yml's publish job copies them. Rename one side
-// alone and `brew install` 404s on the next release, with no suite to say so.
+// cask.* (M631, M706). The Homebrew cask points at the VERSIONED DMG names the
+// build legs make and the publish job uploads, pinned to one version with a
+// hash per chip (a `:latest` cask is skipped by plain `brew upgrade`). Rename
+// one side alone and `brew install` 404s on the next release, with no suite to
+// say so; drop the bump step and the tap silently stays on the old release.
 {
   const { readFileSync } = require('node:fs')
   const { join } = require('node:path')
@@ -197,13 +199,26 @@ console.log('\n' + '='.repeat(60))
   const workflow = readFileSync(join(root, '.github', 'workflows', 'release.yml'), 'utf8')
   const repo = require('../package.json').repository.url.replace(/^git\+/, '').replace(/\.git$/, '')
 
-  ok('cask.1 the cask downloads the names the release job uploads',
-    cask.includes(`${repo}/releases/latest/download/Terminal-Canvas-#{arch}.dmg`) &&
+  ok('cask.1 the cask downloads the versioned names the release job uploads, and is pinned',
+    cask.includes(`${repo}/releases/download/v#{version}/Terminal-Canvas-#{version}-#{arch}.dmg`) &&
       /arch arm: "arm64", intel: "x64"/.test(cask) &&
-      workflow.includes('"Terminal-Canvas-$arch.dmg"') && /for arch in arm64 x64;/.test(workflow))
+      /^  version "\d+\.\d+\.\d+"$/m.test(cask) && !cask.includes(':latest') && !cask.includes(':no_check') &&
+      workflow.includes('/Terminal-Canvas-$version-$ARCH.dmg"') && workflow.includes('gh release create "$TAG" dist/*.dmg'))
 
   ok('cask.2 the cask installs the app the config names',
     cask.includes(`app "${config.productName}.app"`) && cask.includes(config.appId))
+
+  {
+    const { bump } = require('./cask-bump.cjs')
+    const sums = 'a'.repeat(64) + '  Terminal-Canvas-9.8.7-arm64.dmg\n' + 'b'.repeat(64) + '  Terminal-Canvas-9.8.7-x64.dmg\n'
+    let out = ''; let refused = false
+    try { out = bump(cask, '9.8.7', sums) } catch { /* reported below */ }
+    try { bump(cask, '9.8.7', sums.split('\n')[0]) } catch { refused = true }
+    ok('cask.3 cask-bump rewrites the version and both hashes, refuses a sums file missing a chip, and release.yml runs it and pushes to main',
+      out.includes('version "9.8.7"') && out.includes(`arm:   "${'a'.repeat(64)}"`) && out.includes(`intel: "${'b'.repeat(64)}"`) &&
+        out.replace(/version "[^"]*"/, '').replace(/"[0-9a-f]{64}"/g, '') === cask.replace(/version "[^"]*"/, '').replace(/"[0-9a-f]{64}"/g, '') &&
+        refused && /node scripts\/cask-bump\.cjs "\$\{TAG#v\}" dist\/SHA256SUMS\.txt/.test(workflow) && /git push origin HEAD:main/.test(workflow))
+  }
 }
 
 // sign.* (M630). Signing and notarization are a MODE, off by default. The

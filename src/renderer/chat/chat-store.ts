@@ -560,7 +560,9 @@ export function applyChatEvent(event: AgentSessionEvent): void {
         mode: event.mode, turn: event.turn, limit: event.limit, state: event.state, ...(event.reason === undefined ? {} : { reason: event.reason }),
         // M475. The gate's fields, by name like `reason`: a verdict dropped here would read every checked run as claimed.
         ...(event.check === undefined ? {} : { check: event.check }), ...(event.checking === true ? { checking: true as const } : {}),
-        ...(event.checkFailures === undefined ? {} : { checkFailures: event.checkFailures }), ...(event.verdict === undefined ? {} : { verdict: event.verdict })
+        ...(event.checkFailures === undefined ? {} : { checkFailures: event.checkFailures }), ...(event.verdict === undefined ? {} : { verdict: event.verdict }),
+        // Q-009. Dropped here, the morning queue could never say a run was sandboxed.
+        ...(event.sandboxed === true ? { sandboxed: true as const } : {})
       }
       update(event.id, { ...prev, snapshot: { ...snap, auto: status } })
       for (const l of autoListeners) l(event.id, status)

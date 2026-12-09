@@ -103,7 +103,7 @@ function autoOfMembers(panelIds: readonly string[]): BriefingTaskInput['auto'] {
     const a = getChat(id).snapshot?.auto
     if (a === undefined) continue
     const v = autoVerdictOf(a)
-    if (v !== undefined) return { verdict: v, ...(a.check === undefined ? {} : { check: a.check }) }
+    if (v !== undefined) return { verdict: v, ...(a.check === undefined ? {} : { check: a.check }), ...(a.sandboxed === true ? { sandboxed: true as const } : {}) }
     if (a.state === 'stuck' && a.reason === 'check') return { stuck: 'check', ...(a.check === undefined ? {} : { check: a.check }) }
   }
   return undefined
