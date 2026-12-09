@@ -345,60 +345,58 @@ app.whenReady().then(async () => {
   // was closed is marked missed here (startup only), never fired.
   palette.armRoutines(true)
 
-  // POSITIONAL, AND THE ORDER IS THE CONTRACT. Every parameter of
-  // `registerIpcHandlers` is documented "appended last so no existing
-  // positional call site shifts" — `scripts/panels-entry.cjs` and the other
-  // Electron harness entries construct it the same way. Inserting, removing
-  // or reordering an argument here silently re-binds every later one to the
-  // wrong collaborator, and the failure is a wrong answer on a channel rather
-  // than a type error.
-  registerIpcHandlers(
-    stores.ptyManager,
-    stores.layoutStore,
-    () => ({
+  // M769. By NAME (IpcDeps in main/ipc.ts). Until M769 this call was
+  // positional, so a skipped or swapped argument re-bound every later one to
+  // the wrong collaborator and showed up as a wrong answer on a channel, not
+  // a type error. The harness entries (scripts/panels-harness.cjs, shot.cjs,
+  // verify-canvas.cjs, verify-ipc-surface.cjs) pass the same named object.
+  registerIpcHandlers({
+    ptyManager: stores.ptyManager,
+    layoutStore: stores.layoutStore,
+    getBackendInfo: () => ({
       kind: state.backend.kind,
       reason: state.backend.reason
     }),
-    palette.handlers,
-    menu.rebuildMenu,
-    stores.reviewEngine,
-    stores.reviewCommit,
-    stores.credentialStore,
-    stores.fileWatchers,
-    () => state.window,
-    stores.toolboxCache,
-    join(app.getPath('userData'), 'diagnostics'),
-    createWorktreeHandlers(stores),
-    createScrollbackHandlers(stores),
-    createEnvReporter(state, stores, which),
-    createLinkHandlers(stores, kit.editorOpen),
+    palette: palette.handlers,
+    rebuildMenu: menu.rebuildMenu,
+    reviewEngine: stores.reviewEngine,
+    reviewCommit: stores.reviewCommit,
+    credentialStore: stores.credentialStore,
+    fileWatchers: stores.fileWatchers,
+    getWindow: () => state.window,
+    toolboxCache: stores.toolboxCache,
+    diagnosticsDir: join(app.getPath('userData'), 'diagnostics'),
+    worktrees: createWorktreeHandlers(stores),
+    scrollback: createScrollbackHandlers(stores),
+    envReport: createEnvReporter(state, stores, which),
+    links: createLinkHandlers(stores, kit.editorOpen),
     // M52. The ledger's read half.
-    (panelId, limit) => stores.runLedger.list(panelId, limit),
-    stores.reviewDiscard,
-    createExportHandlers(state, stores),
-    createAgentHandlers(state, stores, places),
-    watch.handlers,
+    ledgerList: (panelId, limit) => stores.runLedger.list(panelId, limit),
+    reviewDiscard: stores.reviewDiscard,
+    exporters: createExportHandlers(state, stores),
+    agents: createAgentHandlers(state, stores, places),
+    watchers: watch.handlers,
     // M103. The guest is resolved by the id the node learned on did-attach;
     // main checks it is a webview before reading anything.
-    createBrowserHandlers({ guestOf: (id) => webContents.fromId(id) ?? null }),
-    createBoardHandlers(stores, places, control),
-    toolbox.listPlugins,
-    toolbox.pluginDetails,
-    toolbox.skillWrite,
-    createTrailReader(state, stores),
-    createUpdateHandlers(),
-    createPreviewHandlers(),
-    createAssetHandlers(state),
-    createNodeFetchHandlers(),
-    createPortableHandlers(state),
-    createDocxHandlers(state),
-    createToolGeneratorWiring(state),
-    createPackWiring(state, stores, menu.afterPresetChange, which),
-    createPublishHandlers(state, stores, control),
+    browser: createBrowserHandlers({ guestOf: (id) => webContents.fromId(id) ?? null }),
+    board: createBoardHandlers(stores, places, control),
+    listPlugins: toolbox.listPlugins,
+    pluginDetails: toolbox.pluginDetails,
+    skillWriters: toolbox.skillWrite,
+    skillTrail: createTrailReader(state, stores),
+    update: createUpdateHandlers(),
+    preview: createPreviewHandlers(),
+    assets: createAssetHandlers(state),
+    nodes: createNodeFetchHandlers(),
+    portable: createPortableHandlers(state),
+    docx: createDocxHandlers(state),
+    tools: createToolGeneratorWiring(state),
+    pack: createPackWiring(state, stores, menu.afterPresetChange, which),
+    publisher: createPublishHandlers(state, stores, control),
     // M300. The durable record's two doors, on the SAME ledger the M52 read
     // half above uses — one file, one queue, one trim.
-    (filter, limit) => stores.runLedger.timeline(filter, limit),
-    async (row) => {
+    ledgerTimeline: (filter, limit) => stores.runLedger.timeline(filter, limit),
+    ledgerEvent: async (row) => {
       try {
         // M320. An artifact row's per-path digests are MAIN's, taken from
         // the files as they are now, at the moment the row lands — the
@@ -416,20 +414,20 @@ app.whenReady().then(async () => {
       }
     },
     // M306. One check run's exact output, from its own store beside the ledger.
-    (runId) => stores.checkOutputs.read(runId),
+    checkOutput: (runId) => stores.checkOutputs.read(runId),
     // M311–M314. The workflow kit: combine, repository setup, editor, recipes.
     kit,
     // Brief #20. What was running when the window last went away, once.
-    () => stores.lastExit.take(),
+    lastExit: () => stores.lastExit.take(),
     // M316. The job journal's doors: what an interrupted pool left, and the choices.
-    createJobDoors(state, stores),
+    jobs: createJobDoors(state, stores),
     // M320–M321. The task doors: deliverables, their search index, the gated
     // hand-off export, and the recipe preflight.
-    createTaskDoors(state, stores),
+    tasks: createTaskDoors(state, stores),
     // The account: sign in through GitHub, sign out, the sessions on this Mac.
     account,
     // Presence: the renderer's reports in, every workspace's roster out.
-    {
+    presence: {
       local: (r) => state.presence?.local(r),
       rosters: () => state.presence?.rosters() ?? [],
       // The Team view: the org's rows through the account, and one read-only room.
@@ -450,18 +448,16 @@ app.whenReady().then(async () => {
       writeTeamFlow: teamFlowDoors.writeTeamFlow,
       ...shareDoors
     },
-    // M685. The pty relay's retired slot (registerIpcHandlers keeps it so the two below keep their places).
-    undefined,
     // The flowchart's file doors: a diagram out through the outward gate, a Mermaid file in.
-    createFlowchartHandlers(state),
+    flowcharts: createFlowchartHandlers(state),
     // The world feed's connection and its retry.
-    {
+    world: {
       status: () => state.worldFeed?.status() ?? { state: 'live' },
       retry: () => state.worldFeed?.retry() ?? { state: 'live' }
     },
     // M702. Kit panels: the list and the review sheet's one switch.
-    { list: () => ({ kits: panelKits.list() }), set: (name, on) => panelKits.set(name, on) }
-  )
+    panelKits: { list: () => ({ kits: panelKits.list() }), set: (name, on) => panelKits.set(name, on) },
+  })
   // M651. The run marker, behind the gate and BEFORE the window: its first
   // call reads what the previous run left, and the renderer's `lastExit` ask
   // must find that answer already there. Kept current from the manager's own
@@ -569,8 +565,7 @@ app.whenReady().then(async () => {
   installMenuBar(() => state.window)
   installTmuxAdopt(() => state.loginEnv)
   // M543. Cloud lanes: beside registerIpcHandlers like tmux:adopt, since they
-  // need the control wiring's broker and a positional parameter would shift
-  // every harness entry. The origin is read per dispatch, at use.
+  // need the control wiring's broker, which is built after it. The origin is read per dispatch, at use.
   const cloud = installCloudLanes(state, {
     broker: control.broker,
     originOf: async (cwd) => {

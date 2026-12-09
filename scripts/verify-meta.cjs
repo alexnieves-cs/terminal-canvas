@@ -1588,6 +1588,44 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ glb: glb.picked.map((p) => p.suite.name), unmapped: glb.unmapped }))
 }
 
+// M769 — ipc-deps.1. registerIpcHandlers takes ONE named object (IpcDeps). The
+// harness entries are plain JS, so a misspelled or stale key there compiles
+// and leaves that door on its inert default without a word: the Electron tier
+// then proves a different app. Every key every caller passes must be a member
+// of IpcDeps, and every caller must pass exactly one object.
+{
+  const ts = require('typescript')
+  const ipcSrc = read('src/main/ipc.ts') ?? ''
+  const ipcSf = ts.createSourceFile('ipc.ts', ipcSrc, ts.ScriptTarget.Latest, true)
+  const members = new Set()
+  ipcSf.forEachChild((n) => {
+    if (ts.isInterfaceDeclaration(n) && n.name.text === 'IpcDeps') for (const m of n.members) if (m.name) members.add(m.name.getText(ipcSf))
+  })
+  const callers = ['src/main/index.ts', 'scripts/panels-harness.cjs', 'scripts/shot.cjs', 'scripts/verify-canvas.cjs', 'scripts/verify-ipc-surface.cjs']
+  const bad = []
+  let calls = 0
+  for (const rel of callers) {
+    const text = read(rel) ?? ''
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS)
+    const walk = (n) => {
+      if (ts.isCallExpression(n) && n.expression.getText(sf) === 'registerIpcHandlers') {
+        calls++
+        const [arg, ...rest] = n.arguments
+        if (arg === undefined || rest.length > 0 || !ts.isObjectLiteralExpression(arg)) { bad.push(`${rel}: not one object literal`); return }
+        for (const p of arg.properties) {
+          const key = p.name === undefined ? '(spread)' : p.name.getText(sf)
+          if (!members.has(key)) bad.push(`${rel}: ${key}`)
+        }
+      }
+      ts.forEachChild(n, walk)
+    }
+    walk(sf)
+  }
+  ok('ipc-deps.1 every registerIpcHandlers call (main and the harness entries) passes one object whose keys are all IpcDeps members',
+    members.size > 40 && calls === callers.length && bad.length === 0,
+    bad.length ? bad.join('; ') : `${calls} calls, ${members.size} members`)
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))

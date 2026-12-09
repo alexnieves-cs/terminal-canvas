@@ -120,24 +120,24 @@ app.whenReady().then(() => {
     closeAll: () => {},
     count: () => 0
   }
-  registerIpcHandlers(
-    stub,
-    layoutStoreStub,
-    () => ({ kind: 'direct', reason: 'verify: direct', hasSession: () => false }),
-    presetsStub,
-    () => {},
-    reviewEngineStub,
-    reviewCommitStub,
-    credentialStoreStub,
-    fileWatchersStub,
-    () => null,
+  registerIpcHandlers({
+    ptyManager: stub,
+    layoutStore: layoutStoreStub,
+    getBackendInfo: () => ({ kind: 'direct', reason: 'verify: direct', hasSession: () => false }),
+    palette: presetsStub,
+    rebuildMenu: () => {},
+    reviewEngine: reviewEngineStub,
+    reviewCommit: reviewCommitStub,
+    credentialStore: credentialStoreStub,
+    fileWatchers: fileWatchersStub,
+    getWindow: () => null,
     // M21's inventory cache. A stub, like every other collaborator here: this
     // check is about the DOOR existing, not about what is behind it.
-    { read: () => ({ kind: 'no-cwd' }), size: () => 0, clear: () => {} },
+    toolboxCache: { read: () => ({ kind: 'no-cwd' }), size: () => 0, clear: () => {} },
     // Backlog #75's export directory. Never invoked here either — this suite
     // only asserts REGISTRATION, never drives diagnostics:export.
-    join(tmpdir(), 'tc-verify-ipc-diagnostics')
-  )
+    diagnosticsDir: join(tmpdir(), 'tc-verify-ipc-diagnostics'),
+  })
 
   // M-UX. tmux:adoptable is installed by main/index.ts beside registerIpcHandlers
   // (it needs the login env), so this harness installs it the same way.

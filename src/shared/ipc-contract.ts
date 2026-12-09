@@ -1669,14 +1669,6 @@ export interface CapturedPanel {
   worktree?: boolean
 }
 
-/** One row of the palette's prompt list. Mirrors PromptListRow in main. */
-/** M42. One search hit: the panel, the matching line (ANSI-stripped) and its line index. */
-export interface ScrollbackSearchHit {
-  panelId: PanelId
-  line: string
-  lineIndex: number
-}
-
 /** M122. One hit of Find in panels: a scrollback line or a transcript line, REDACTED. */
 export interface PanelSearchHit {
   panelId: PanelId

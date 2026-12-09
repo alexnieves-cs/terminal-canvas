@@ -176,19 +176,18 @@ app.whenReady().then(async () => {
   // that carries a spawn() function, which structured clone cannot carry.
   // No check in this suite drives a preset mutation from IPC, so a stub that
   // is never called is enough — what matters here is that registration still
-  // succeeds with every argument in place. ALL of them are passed, including
-  // rebuildMenu and reviewEngine, for the reason verify-ipc-surface.cjs was
-  // already patched: neither closure runs here today, but a handler that
-  // reaches into one at REGISTRATION time would throw on undefined, and a
-  // short-arity call is a trap for whoever adds one.
-  registerIpcHandlers(
+  // succeeds. rebuildMenu and reviewEngine are passed for the reason
+  // verify-ipc-surface.cjs passes them: neither closure runs here today, but a
+  // handler that reaches into one at REGISTRATION time would throw on
+  // undefined.
+  registerIpcHandlers({
     ptyManager,
     layoutStore,
-    () => {
+    getBackendInfo: () => {
       const b = createDirectBackend('verify: direct')
       return { kind: b.kind, reason: b.reason }
     },
-    {
+    palette: {
       list: () => [],
       rename: () => false,
       remove: () => false,
@@ -199,15 +198,19 @@ app.whenReady().then(async () => {
       savePrompt: () => {},
       removePrompt: () => false
     },
-    () => {},
-    {
+    rebuildMenu: () => {},
+    reviewEngine: {
       resolveRepo: async () => null,
       captureBaseline: async () => null,
       review: async () => ({ kind: 'not-a-repo' })
     },
-    { read: () => ({ kind: 'no-cwd' }), size: () => 0, clear: () => {} },
-    join(tmpdir(), 'tc-verify-canvas-diagnostics')
-  )
+    // M769. These two sat in reviewCommit's and credentialStore's positions
+    // while the call was positional: the toolbox cache and the diagnostics
+    // directory had drifted two slots early, and nothing noticed because no
+    // check here drives either door. Named, they land where they mean.
+    toolboxCache: { read: () => ({ kind: 'no-cwd' }), size: () => 0, clear: () => {} },
+    diagnosticsDir: join(tmpdir(), 'tc-verify-canvas-diagnostics'),
+  })
 
   await loadRenderer(win)
   await sleep(800)
