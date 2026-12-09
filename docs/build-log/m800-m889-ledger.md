@@ -49,7 +49,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF8 | MCP setup for more clients | ∥ | none | 1 | todo |
 | WF9 | Editor handoff check | ∥ | none | 2 | todo |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
-| RL2 | Upgrade test | ∥ | none | 1 | todo |
+| RL2 | Upgrade test | ∥ | none | 1 | open #153 |
 | RL3 | Hostile setup suite | ∥ | none | 1 | todo |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
