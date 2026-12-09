@@ -13,10 +13,11 @@
     <meta property="og:url" content="https://alexnieves-cs.github.io/terminal-canvas/" />
     <meta property="og:image" content="https://alexnieves-cs.github.io/terminal-canvas/assets/social-preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <!-- No script on this page at all: it is words, pictures and links. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'" />
+    <!-- M825: one same-origin script (site/landing.js) picks the download and copies the brew line. Nothing inline, nothing remote; the page works without it. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'" />
     <link rel="icon" type="image/png" href="./assets/logo.png" />
     <link rel="stylesheet" href="./site.css" />
+    <script src="./landing.js" defer></script>
     <link rel="alternate" type="application/atom+xml" title="Terminal Canvas releases" href="./changelog/feed.xml" />
   </head>
   <body>
@@ -39,29 +40,44 @@
 
     <main id="main">
       <section class="hero">
-        <p class="eyebrow">Free and open source · macOS</p>
-        <h1>Run coding agents side by side. Review every&nbsp;change.</h1>
-        <p class="lede">
-          Claude Code, Codex and plain shells each get a real terminal on one canvas. See which one
-          needs you, review what each one changed, and keep control of the result.
-        </p>
-        <div class="cta">
-          <a class="btn btn--primary" href="./demo/">Try the live demo</a>
-          <a class="btn" href="https://github.com/alexnieves-cs/terminal-canvas/releases/latest">Download for macOS</a>
+        <div class="hero__text">
+          <p class="eyebrow">Free and open source · macOS · <!-- tc:version --></p>
+          <h1>Run coding agents side&nbsp;by&nbsp;side. <br class="hero__br" />Review every&nbsp;change.</h1>
+          <p class="lede">
+            Claude Code, Codex and plain shells each get a real terminal on one canvas. See which one
+            needs you, review what each one changed, and keep control of the result.
+          </p>
+          <div class="cta">
+            <!-- M825: site/landing.js points this at the right .dmg when it can tell the chip; without it, the release page has both. -->
+            <a class="btn btn--primary" id="download" href="https://github.com/alexnieves-cs/terminal-canvas/releases/latest">Download for macOS</a>
+            <a class="btn" href="./demo/">Try the live demo</a>
+          </div>
+          <p class="fine" id="download-note">
+            For Apple Silicon and Intel Macs. The build is not signed yet, so the first launch needs
+            <a href="#install">one extra step</a>.
+          </p>
         </div>
-        <p class="fine">
-          The demo runs in your browser with scripted agents and nothing to install.
-          The app is an unsigned build for Apple Silicon and Intel Macs; <a href="#install">install notes</a> below.
-        </p>
         <figure class="shot shot--hero">
           <img
             src="./assets/screens/canvas.png"
             width="1600"
             height="1000"
+            fetchpriority="high"
             alt="The Terminal Canvas window: one task's four panels on the canvas, Claude Code at work and Codex asking to edit a file, beside a test watcher and a diff, the panel list on the left with two agents that need you, and the inspector on the right."
           />
-          <figcaption>Captured from the current build in the dark theme, with made-up sample data. The canvas, Sessions and the palette are the live demo; Command and the kits are the desktop app.</figcaption>
+          <figcaption>The current build, with made-up sample data. Codex is asking to edit a file; the list on the left shows the two agents that need you.</figcaption>
         </figure>
+        <!-- After the picture in the markup, so a phone sees the proof before the command; the grid puts it under the buttons on a laptop. -->
+        <div class="brew">
+          <span class="brew__label">Or with Homebrew</span>
+          <div class="brew__box"><pre class="brew__line"><code>brew tap alexnieves-cs/terminal-canvas https://github.com/alexnieves-cs/terminal-canvas &amp;&amp; brew install --cask terminal-canvas</code></pre></div>
+        </div>
+      </section>
+
+      <section class="works" aria-labelledby="works-title">
+        <h2 id="works-title" class="works__title">Works with</h2>
+        <!-- tc:works-with -->
+        <p class="works__more"><a href="./docs/agents.html">What each agent can do here</a></p>
       </section>
 
       <section class="why" aria-labelledby="why-title">

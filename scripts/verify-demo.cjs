@@ -317,11 +317,43 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     ok('demo.site.2 the landing page links the demo, the latest release and the feedback form', pass)
   }
 
-  // demo.site.3. The landing page carries no script: it is words, pictures
-  //        and links, and its CSP says so.
+  // demo.site.3. The landing page carries one script and no more: site/landing.js
+  //        from its own origin (M825, ST1), which picks the download and adds
+  //        copy buttons. Nothing inline, nothing remote, no innerHTML, and the
+  //        page still works without it (the button's own href is the release page).
   {
     const html = read('site/index.html')
-    ok('demo.site.3 the landing page has no script and a CSP without script-src', html !== '' && !/<script/i.test(html) && /default-src 'none'/.test(html) && !/script-src/.test(html))
+    const csp = (/Content-Security-Policy" content="([^"]+)"/.exec(html) ?? [])[1] ?? ''
+    const scripts = html.match(/<script\b[^>]*>/gi) ?? []
+    const js = read('site/landing.js')
+    const pass = /default-src 'none'/.test(csp) && /script-src 'self'/.test(csp) && !/unsafe-inline|unsafe-eval|https?:/.test(csp) &&
+      scripts.length === 1 && scripts[0] === '<script src="./landing.js" defer>' && /<\/script>/.test(html) &&
+      js !== '' && !/innerHTML|eval\(|new Function/.test(js) &&
+      /id="download" href="https:\/\/github\.com\/alexnieves-cs\/terminal-canvas\/releases\/latest"/.test(html)
+    ok('demo.site.3 the landing page loads only its own landing.js (no inline, no remote, no innerHTML) and its download button works without it', pass, JSON.stringify({ csp, scripts }))
+  }
+
+  // M825 (ST1) — demo.landing.1. The landing page's "works with" strip is the
+  //        app's own agent table (src/shared/agent-support.ts, AG1) as text,
+  //        filled in at build time, never typed into the page; the version
+  //        comes from package.json; landing.js only ever points the button at
+  //        the two stable .dmg names release.yml uploads; and the brew line
+  //        is the one the install guide gives.
+  {
+    const html = read('site/index.html')
+    const js = read('site/landing.js')
+    const { agentNames } = require('./site-landing.cjs')
+    const names = agentNames(ROOT)
+    const typed = names.filter((n) => html.includes(`>${n}</li>`))
+    const dmgs = [...js.matchAll(/releases\/latest\/download\/([\w.-]+)/g)].map((m) => m[1]).sort()
+    const release = read('.github/workflows/release.yml')
+    const brew = (/<pre class="brew__line"><code>([^<]+)<\/code>/.exec(html) ?? [])[1]?.replace(/&amp;/g, '&') ?? ''
+    const pass = names.length >= 3 && names.includes('Claude Code') && typed.length === 0 &&
+      html.includes('<!-- tc:works-with -->') && html.includes('<!-- tc:version -->') && !/<img[^>]+works/i.test(html) &&
+      dmgs.join() === 'Terminal-Canvas-arm64.dmg,Terminal-Canvas-x64.dmg' && /cp "Terminal-Canvas-\$\{TAG#v\}-\$arch\.dmg" "Terminal-Canvas-\$arch\.dmg"/.test(release) && /for arch in arm64 x64/.test(release) &&
+      brew !== '' && read('docs/guide/install.md').includes(brew.split(' && ')[1])
+    ok('demo.landing.1 the works-with strip and version are filled from their sources at build time, and the download and brew lines name real assets', pass,
+      JSON.stringify({ names, typed, dmgs, brew }))
   }
 
   // M632 — demo.docs.1. The user guide is published. build-site.cjs renders
@@ -372,8 +404,8 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
 
   // M822 (GD5) — demo.guide.1. The guide's search and copy buttons are one
   //        script from the site's own origin: the frame allows `script-src
-  //        'self'` and nothing inline or remote, the landing page stays
-  //        script-free (demo.site.3), and pages.yml runs the browser smoke
+  //        'self'` and nothing inline or remote, the landing page loads only
+  //        its own landing.js (demo.site.3), and pages.yml runs the browser smoke
   //        (scripts/site-smoke.cjs) on the assembled site.
   {
     const build = read('scripts/build-site.cjs')
