@@ -40,8 +40,7 @@ the Mac runner paints the real scenes for the before/after gallery.
 
 ## Owed
 
-- Goldens for the `rd-world-*` scenes, re-taken on the Mac runner only after Alex has looked.
-- The Electron tier on CI.
+- Nothing. The goldens were paid (below) and the Electron tier ran green on CI.
 
 ## Follow-up: the opening move re-frames as it runs
 
