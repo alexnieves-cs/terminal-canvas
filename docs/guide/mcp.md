@@ -12,6 +12,84 @@ claude mcp add terminal-canvas -- "$HOME/Library/Application Support/Terminal Ca
 **Environment…** in the palette (`⌘K`) shows where `tc` is on your Mac, and the one line that puts
 it on your PATH.
 
+## Add it to another client
+
+Every client below starts the same program: `tc mcp`, from the app's data folder. Config files
+do not expand `$HOME`, so in the JSON and TOML examples replace `YOU` with your macOS user
+name (`whoami` prints it), unless the client has its own home variable. Restart the client or
+reload its servers after editing. The app must be running for the tools to answer.
+
+### Codex
+
+```sh
+codex mcp add terminal-canvas -- "$HOME/Library/Application Support/Terminal Canvas/bin/tc" mcp
+```
+
+That writes this table into `~/.codex/config.toml`, which you can also write by hand:
+
+```toml
+[mcp_servers.terminal-canvas]
+command = "/Users/YOU/Library/Application Support/Terminal Canvas/bin/tc"
+args = ["mcp"]
+```
+
+`codex mcp list` shows it.
+
+### Cursor
+
+In `~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "terminal-canvas": {
+      "command": "${userHome}/Library/Application Support/Terminal Canvas/bin/tc",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### VS Code
+
+In `.vscode/mcp.json` in your project, or with **MCP: Open User Configuration** from the command
+palette. VS Code uses `servers`, not `mcpServers`:
+
+```json
+{
+  "servers": {
+    "terminal-canvas": {
+      "type": "stdio",
+      "command": "${userHome}/Library/Application Support/Terminal Canvas/bin/tc",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### Gemini CLI
+
+In `~/.gemini/settings.json` (every project) or `.gemini/settings.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "terminal-canvas": {
+      "command": "/Users/YOU/Library/Application Support/Terminal Canvas/bin/tc",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Type `/mcp` inside Gemini CLI to see its tools.
+
+### Any other client
+
+A stdio server with the command `/Users/YOU/Library/Application Support/Terminal Canvas/bin/tc`
+and the one argument `mcp`. These snippets were checked against each client's own docs on
+9 December 2026.
+
 ## What it can do
 
 Reading, always on:

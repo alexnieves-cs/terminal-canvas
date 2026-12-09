@@ -25,6 +25,9 @@ Choose something else if you need:
 
 ## Tool by tool
 
+Moving over from one of these, or from tmux? [Coming from tmux, a terminal or another agent
+manager](coming-from.md) maps your habits to the app.
+
 | Tool | What it is | Its strength | Where Terminal Canvas differs |
 |---|---|---|---|
 | Conductor | Native Mac app. Parallel agents in git worktrees with diff review. | Native, simple, well known. | A free-form canvas, links that hand work from one agent to the next, and overnight batches. |

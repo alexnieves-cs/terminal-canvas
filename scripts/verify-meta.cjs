@@ -849,6 +849,23 @@ console.log('\n' + '='.repeat(60))
   ok('guide.keys.1 docs/guide/keyboard.md\'s shortcut tables are exactly what npm run guide:keys generates from the registry', pass, detail)
 }
 
+// M817 (GD7) — guide.truth.1. THE GUIDE NAMES ONLY WHAT EXISTS. Every ⌘ chord,
+// setting key, palette row and troubleshooting sentence a guide page names is
+// looked up in the code (scripts/guide-truth.cjs), so renaming a setting or
+// rewording a message turns this red until the guide follows. The count clause
+// is the non-vacuity guard: a reader that matched nothing would pass on an
+// empty list.
+{
+  let detail = ''
+  let pass = false
+  try {
+    const { checked, missing } = require('./guide-truth.cjs').findings()
+    pass = missing.length === 0 && checked.shortcuts > 20 && checked.settings > 3 && checked.rows > 10 && checked.sentences > 15
+    detail = JSON.stringify({ checked, missing: missing.slice(0, 8) })
+  } catch (e) { detail = String(e) }
+  ok('guide.truth.1 every shortcut, setting, palette row and quoted message the user guide names exists in the code', pass, detail)
+}
+
 // M103 — browser.1. THE GUEST'S FIVE PROPERTIES, AS TEXT. `webviewTag: true`
 // is the one setting Electron's own docs discourage, and the argument for it
 // is that every property the docs warn about is closed by name in
