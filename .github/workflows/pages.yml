@@ -54,6 +54,10 @@ jobs:
       # on a landing-page link to a file the site does not have.
       - name: Assemble the site
         run: npm run build:site
+      # M822: the guide's one script in the same browser, offline: its CSP lets
+      # it run, search finds a page by a word in its body, code gets copy buttons.
+      - name: Smoke-test the guide
+        run: node scripts/site-smoke.cjs
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

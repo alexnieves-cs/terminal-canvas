@@ -37,6 +37,8 @@ const OUT = join(ROOT, 'out/site')
 const WEB = join(ROOT, 'out/web')
 const GUIDE = join(ROOT, 'docs/guide')
 const REPO = 'https://github.com/alexnieves-cs/terminal-canvas'
+// M822 (GD5): heading links, previous and next, the search box and its index.
+const extras = require('./site-guide-extras.cjs')
 
 /** The guide's pages in reading order: [source file, page name, label in the side list]. */
 const PAGES = [
@@ -103,10 +105,11 @@ function frame({ title, description, name, body }) {
     <title>${esc(title)} · Terminal Canvas</title>
     <meta name="description" content="${esc(description)}" />
     <meta name="color-scheme" content="dark light" />
-    <!-- No script on this page at all: it is words, pictures and links. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'" />
+    <!-- M822: one script, from this origin (search and copy buttons; site-guide-extras.cjs says why). Nothing inline, nothing remote. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'" />
     <link rel="icon" type="image/png" href="../assets/logo.png" />
     <link rel="stylesheet" href="../site.css" />
+    <script src="../guide.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -125,12 +128,14 @@ function frame({ title, description, name, body }) {
     </header>
     <div class="docs">
       <nav class="docs__side" aria-label="Guide">
+        ${extras.searchBox()}
         <ul>
             ${side}
         </ul>
       </nav>
       <main id="main" class="docs__page">
 ${body}
+        ${extras.prevNext(PAGES, name)}
         <p class="docs__edit"><a href="${REPO}/blob/main/docs/guide/${PAGES.find((p) => p[1] === name)[0]}">Edit this page on GitHub</a></p>
       </main>
     </div>
@@ -189,6 +194,7 @@ function normalize(md) {
 }
 
 function renderGuide(parseMarkdown) {
+  const indexed = []
   const onDisk = readdirSync(GUIDE).filter((f) => f.endsWith('.md')).sort()
   const named = PAGES.map((p) => p[0]).sort()
   if (onDisk.join() !== named.join()) {
@@ -227,7 +233,7 @@ function renderGuide(parseMarkdown) {
     }
     const block = (b) => {
       switch (b.kind) {
-        case 'heading': return `<h${b.level} id="${slug(text(b.children))}">${inline(b.children)}</h${b.level}>`
+        case 'heading': return b.level === 1 ? `<h1 id="${slug(text(b.children))}">${inline(b.children)}</h1>` : extras.heading(b.level, slug(text(b.children)), inline(b.children), text(b.children))
         case 'paragraph': return `<p>${inline(b.children)}</p>`
         case 'list': { const tag = b.ordered ? 'ol' : 'ul'; return `<${tag}>\n${b.items.map((item) => `<li>${inline(item)}</li>`).join('\n')}\n</${tag}>` }
         case 'code': return `<pre><code>${esc(b.text)}</code></pre>`
@@ -254,7 +260,9 @@ function renderGuide(parseMarkdown) {
     const first = blocks.find((b) => b.kind === 'paragraph')
     const description = first === undefined ? title : text(first.children).replace(/\s+/g, ' ').trim().slice(0, 200)
     writeFileSync(join(OUT, 'docs', `${name}.html`), frame({ title, description, name, body }))
+    indexed.push({ name, title, sections: extras.sectionsOf(blocks, { text, slug }) })
   }
+  return extras.writeSearchIndex(OUT, indexed)
 }
 
 /** Every relative href and src in out/site's own pages (never the demo's) that resolves to no file. */
@@ -293,7 +301,7 @@ function build() {
   copyPicture('assets/logo.png')
 
   const { parseMarkdown } = loadGrammar()
-  renderGuide(parseMarkdown)
+  const sections = renderGuide(parseMarkdown)
   // M820: /changelog/ and its Atom feed, from docs/release-notes (scripts/site-changelog.cjs).
   let releases = 0
   try {
@@ -308,7 +316,7 @@ function build() {
     console.error(`the site links to files it does not have: ${missing.join(', ')}`)
     process.exit(1)
   }
-  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/, ${releases} releases under /changelog/, ${count} local links resolved, demo under /demo/`)
+  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/ (${sections} sections searchable), ${releases} releases under /changelog/, ${count} local links resolved, demo under /demo/`)
 }
 
 module.exports = { PAGES, normalize }
