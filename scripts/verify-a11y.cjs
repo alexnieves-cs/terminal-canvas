@@ -166,5 +166,24 @@ check('unslop.copy.main.1 no string in src/main or src/cli joins two clauses wit
   return { pass: found.length === 0, detail: { found: found.slice(0, 10), count: found.length } }
 })
 
+// glyph-name.1 (M747) A button whose only text is a symbol is named by
+// aria-label: a screen reader reads "⋯" as "midline horizontal ellipsis", and
+// a title does not replace text content in the accessible name.
+check('glyph-name.1 no renderer button has a lone symbol as its only text without an aria-label', () => {
+  const { readdirSync, statSync } = require('node:fs')
+  const { join } = require('node:path')
+  const root = join(__dirname, '..')
+  const walk = (dir) => readdirSync(join(root, dir)).flatMap((n) => statSync(join(root, dir, n)).isDirectory() ? walk(join(dir, n)) : n.endsWith('.tsx') ? [join(dir, n)] : [])
+  const found = []
+  for (const file of walk('src/renderer')) {
+    const text = read(file)
+    for (const m of text.matchAll(/>\s*([^\sA-Za-z0-9<>{}()'"`;]{1,2})\s*<\/button>/g)) {
+      const open = text.lastIndexOf('<button', m.index)
+      if (open >= 0 && !/aria-label=/.test(text.slice(open, m.index))) found.push(`${file}: ${m[1]}`)
+    }
+  }
+  return { pass: found.length === 0, detail: { found } }
+})
+
 console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
 if (results.some((r) => !r.pass)) process.exitCode = 1

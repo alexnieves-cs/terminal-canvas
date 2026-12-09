@@ -1378,8 +1378,8 @@ function OrchestrationViewImpl(props: OrchestrationViewProps): JSX.Element {
               <div key={isl.id} className="orch__island-row">
                 {islandCard(isl, false)}
                 <span className="orch__island-tools" aria-label={`Move ${isl.goal}`}>
-                  <button type="button" className="orch__mini" data-orch-island-move="up" data-orch-island-of={isl.id} disabled={orderedIds.indexOf(isl.id) === 0} title="Move up. This is presentation only, and, nothing is dispatched" {...shellControl(() => moveIsland(isl.id, -1))}>▲</button>
-                  <button type="button" className="orch__mini" data-orch-island-move="down" data-orch-island-of={isl.id} disabled={orderedIds.indexOf(isl.id) === orderedIds.length - 1} title="Move down. This is presentation only, and, nothing is dispatched" {...shellControl(() => moveIsland(isl.id, 1))}>▼</button>
+                  <button type="button" className="orch__mini" data-orch-island-move="up" aria-label="Move up" data-orch-island-of={isl.id} disabled={orderedIds.indexOf(isl.id) === 0} title="Move up. It only changes the view; nothing is dispatched" {...shellControl(() => moveIsland(isl.id, -1))}>▲</button>
+                  <button type="button" className="orch__mini" data-orch-island-move="down" aria-label="Move down" data-orch-island-of={isl.id} disabled={orderedIds.indexOf(isl.id) === orderedIds.length - 1} title="Move down. It only changes the view; nothing is dispatched" {...shellControl(() => moveIsland(isl.id, 1))}>▼</button>
                 </span>
               </div>
             ))}
