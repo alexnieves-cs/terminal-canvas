@@ -260,6 +260,11 @@ ok('rd-l-c.settings.1 Open Settings calls openSettingsPage and Manage settings s
     /\.task-clusters--region \.task-cluster__title,\s*\.task-clusters--region \.task-cluster__count \{ display: none; \}/.test(css))
 }
 
+// M743. A HUD click is not a canvas point: the tier anchor ignores a pointer
+// over any data-screen-control, or Plan/Map from the HUD zoomed about the HUD.
+ok('rd-l-c.flight.3 a pointer over the screen\'s own controls sets no tier anchor',
+  /closest\('\[data-screen-control\]'\) !== null/.test(viewportHook) && /overControl \|\|[^\n]*setTierPointer\(null\)/.test(viewportHook))
+
 const passed = results.filter((r) => r.pass).length
 console.log('\n' + passed + '/' + results.length + ' passed')
 if (results.some((r) => !r.pass)) process.exitCode = 1
