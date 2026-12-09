@@ -712,11 +712,12 @@ async function until(pred, ms = 3000) {
       own: R.workspaceRoomName({ ownerId: UA, workspaceId: 'w1' }),
       other: R.workspaceRoomName({ ownerId: UB, workspaceId: 'w1' }),
       shared: R.workspaceRoomName({ shareId: SHARE, ownerId: UA, workspaceId: 'w1' }),
-      sharedById: R.workspaceRoomName({ ownerId: UB, workspaceId: SHARE }),
+      sharedById: R.workspaceRoomName({ ownerId: UB, workspaceId: SHARE, observing: true }),
+      uuidLocal: R.workspaceRoomName({ ownerId: UA, workspaceId: SHARE }),
       signedOut: R.workspaceRoomName({ ownerId: null, workspaceId: 'w1' })
     }
-    ok('cs.room.1 two people\'s `w1` are two rooms; a share names its own room whoever asks; signed out, the name has no owner and does not parse',
-      names.own !== names.other && names.shared === `tc:workspace:${SHARE}` && names.sharedById === names.shared &&
+    ok('cs.room.1 two people\'s `w1` are two rooms; a share names its own room whoever asks, and only an observer reads a uuid-shaped id as a share; signed out, the name has no owner and does not parse',
+      names.own !== names.other && names.shared === `tc:workspace:${SHARE}` && names.sharedById === names.shared && names.uuidLocal === `tc:workspace:${UA}:${SHARE}` &&
       R.parseWorkspaceRoom(names.own)?.ownerId === UA && R.parseWorkspaceRoom(names.shared)?.kind === 'shared' && R.parseWorkspaceRoom(names.signedOut) === null,
       JSON.stringify(names))
   }

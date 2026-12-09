@@ -46,14 +46,16 @@ export type WorkspaceRoom =
   | { kind: 'own'; ownerId: string; workspaceId: string }
 
 /**
- * The room for a workspace. A share id wins; a workspace id that is itself a
- * share's uuid (what a teammate's Team row names for a shared workspace) is
- * that share's room. Signed out (`ownerId` null), the name has no owner and
- * the server refuses it, which is right: presence needs an account anyway.
+ * The room for a workspace. A share id wins. `observing` is for a teammate's
+ * Team row, which names a SHARED workspace by its share's uuid: only there is a
+ * uuid-shaped workspace id read as a share. Our own local ids are never read
+ * that way, so a local workspace whose id happens to look like a uuid keeps its
+ * own presence room. Signed out (`ownerId` null), the name has no owner and the
+ * server refuses it, which is right: presence needs an account anyway.
  */
-export function workspaceRoomName(o: { shareId?: string | null; ownerId: string | null; workspaceId: string }): string {
+export function workspaceRoomName(o: { shareId?: string | null; ownerId: string | null; workspaceId: string; observing?: boolean }): string {
   if (typeof o.shareId === 'string' && o.shareId !== '') return `${ROOM_PREFIX}${o.shareId}`
-  if (UUID.test(o.workspaceId)) return `${ROOM_PREFIX}${o.workspaceId}`
+  if (o.observing === true && UUID.test(o.workspaceId)) return `${ROOM_PREFIX}${o.workspaceId}`
   return o.ownerId === null ? `${ROOM_PREFIX}${o.workspaceId}` : `${ROOM_PREFIX}${o.ownerId}:${o.workspaceId}`
 }
 

@@ -52,7 +52,7 @@ export function createPresenceWiring(state: MainState, stores: Stores, account: 
     docName: (id) => workspaceRoomName({ shareId: stores.layoutStore.workspaceShare(id)?.id ?? null, ownerId: account.currentUserId(), workspaceId: id }),
     // Observing a teammate: THEIR room, by their id. A shared workspace's id
     // in their Team row is the share's uuid, which names the shared room.
-    observedDocName: (userId, id) => workspaceRoomName({ ownerId: userId, workspaceId: id }),
+    observedDocName: (userId, id) => workspaceRoomName({ ownerId: userId, workspaceId: id, observing: true }),
     // Read at use: built after the hub in index.ts, and null in a harness.
     bindCanvas: (id, doc) => state.canvasSync?.bind(id, doc) ?? (() => {}),
     emit: (roster) => { readyContents(state)?.send(IPC_EVENTS.PRESENCE_REMOTE, roster) },

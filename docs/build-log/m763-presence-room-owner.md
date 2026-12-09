@@ -26,6 +26,14 @@ and panel titles (scrubbed by `redactSecrets`, but a title is still private).
 - `verify:canvas-sync cs.auth.3` (owner in, org member in, stranger out, old name out) and
   `cs.room.1` (two people's `w1` are two rooms; a share's room is the same whoever names it).
 
+**Review.** A fresh-context security read found no way into a room the caller should not reach,
+and the migration safe. Its one fix is in: only the observer path reads a uuid-shaped workspace id
+as a share (`observing: true`), so our own local workspace with a uuid-like id keeps its room.
+Two older gaps it raised are left for the multiplayer launch, not this PR: awareness is
+client-asserted, so an org member in a room could post a presence entry claiming another user id
+(the Team snapshot is safe, its key is bound server-side); and org membership is checked only at
+connect, so a removed member keeps an open socket until it drops.
+
 **Owed when multiplayer is switched on:** apply the migration to the Supabase project and deploy
 the collab server together with the app build, since an old app's unowned room name is refused
 by the new server and a new app's owned name is refused by the old one. Nothing is deployed today.
