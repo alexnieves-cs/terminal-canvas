@@ -136,6 +136,7 @@ function frame({ title, description, name, body }) {
       </nav>
       <main id="main" class="docs__page">
 ${body}
+        ${extras.helpful(REPO, meta.SITE, { name, title, file: PAGES.find((p) => p[1] === name)[0] })}
         ${extras.prevNext(PAGES, name)}
         <p class="docs__edit"><a href="${REPO}/blob/main/docs/guide/${PAGES.find((p) => p[1] === name)[0]}">Edit this page on GitHub</a></p>
       </main>
