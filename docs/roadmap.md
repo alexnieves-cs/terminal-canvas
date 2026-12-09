@@ -30,7 +30,6 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | In progress ([#179](https://github.com/alexnieves-cs/terminal-canvas/pull/179)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Planned |
 | FB1 | Report a crash without a server | Crash reports and feedback | Planned |
 | FB2 | A crash fingerprint in the title | Crash reports and feedback | Planned |
@@ -46,6 +45,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | ST1 | Landing page pass | The website | Planned |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | The website | Planned |
 | FR1 | The first run as a test | The first run | Held ([#170](https://github.com/alexnieves-cs/terminal-canvas/pull/170)) |
+| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Held ([#179](https://github.com/alexnieves-cs/terminal-canvas/pull/179)) |
 | RL3 | Hostile setup suite | Reliability | Held ([#176](https://github.com/alexnieves-cs/terminal-canvas/pull/176)) |
 | WF8 | MCP setup for more clients | Fitting the workflow | Held ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
@@ -64,6 +64,7 @@ Ships as: 6.6.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
+| WF9 | Editor handoff check | Fitting the workflow | In progress ([#180](https://github.com/alexnieves-cs/terminal-canvas/pull/180)) |
 | AG4 | Chat panels for more agents | Agent CLIs | Planned |
 | AG5 | Codex closer to Claude | Agent CLIs | Planned |
 | AG6 | A recommended preset per agent | Agent CLIs | Planned |
@@ -83,7 +84,6 @@ Ships as: 6.6.0.
 | WF5 | Six starter workflows | Fitting the workflow | Planned |
 | WF6 | Pick up what is already running | Fitting the workflow | Planned |
 | WF7 | Alerts where they already look | Fitting the workflow | Planned |
-| WF9 | Editor handoff check | Fitting the workflow | Planned |
 | AG7 | State accuracy bench | Agent CLIs | Done ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
 
 ## Wave 3: Reach (February)
@@ -112,9 +112,9 @@ Ships as: 7.0.0.
 - **M862** RL3: the first run on a badly set-up machine. ([log](build-log/m862-hostile-setups.md))
 - **M861** An upgrade test: `verify:upgrade` loads a `layout.json` written by each 6.x release's own code (6.0.0 to 6.3.0, cut from the tags with every panel kind, every saved record and a changed value for... ([log](build-log/m861-upgrade-test.md))
 - **M860** A red night files itself: when the scheduled `verify-full` run fails, its last job opens or updates ONE issue labelled `nightly-red` naming the failing suites and check ids (a hang and a setup... ([log](build-log/m860-nightly-red.md))
+- **M850** WF9: every editor in `src/shared/editor-open.ts` is checked against its own documented file-and-line arguments (a file at a line and column, at a line, with none, and a folder) and its URL is decoded... ([log](build-log/m850-editor-args.md))
 - **M842** A weekly agent-CLI drift watch: every CLI in the support table that ships on npm is installed at its newest release, and the binary the preset runs, its `--help` and every flag the app passes it... ([log](build-log/m842-cli-drift.md))
 - **M840** One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend... ([log](build-log/m840-agent-support-table.md))
 - **M831** FR8: the first run with only a keyboard and as a screen reader reads it. ([log](build-log/m831-first-run-a11y.md))
-- **M830** FR1: the first run as a test. `verify:first-run:walk` (nightly, real app) walks a clean profile with a fake Claude Code from launch through setup, the new-task sheet and the first reply to a reviewed... ([log](build-log/m830-first-run-walk.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
