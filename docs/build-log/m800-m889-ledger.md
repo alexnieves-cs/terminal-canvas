@@ -20,9 +20,9 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | done #147 |
 | ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | todo |
 | ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
-| ST3 | A changelog page and a feed | ① SITE | none | 0 | todo |
+| ST3 | A changelog page and a feed | ① SITE | none | 0 | done #141 |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | todo |
-| ST5 | Link check | ∥ | none | 0 | todo |
+| ST5 | Link check | ∥ | none | 0 | done #152 |
 | ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
 | FR1 | The first run as a test | ∥ | none | 1 | todo |
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
@@ -34,7 +34,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | todo |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
-| AG3 | Weekly drift watch | ∥ | AG1 | 1 | todo |
+| AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
 | AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
 | AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | todo |
@@ -48,8 +48,8 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
 | WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
 | WF9 | Editor handoff check | ∥ | none | 2 | todo |
-| RL1 | A red night files itself | ∥ | none | 0 | todo |
-| RL2 | Upgrade test | ∥ | none | 1 | todo |
+| RL1 | A red night files itself | ∥ | none | 0 | done #150 |
+| RL2 | Upgrade test | ∥ | none | 1 | done #153 |
 | RL3 | Hostile setup suite | ∥ | none | 1 | todo |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
@@ -64,11 +64,11 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | todo |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | todo |
-| FB9 | A public roadmap page | ∥ | none | 1 | todo |
+| FB9 | A public roadmap page | ∥ | none | 1 | done #165 |
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | todo |
 | IN2 | Build provenance | ① REL | IN1 | 1 | todo |
 | IN3 | An update in two clicks | ① ONB | FR2 | 1 | todo |
-| IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | todo |
+| IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | done #140 |
 | IN5 | The release train | ① REL | #132 | ongoing | todo |
 | IN6 | A Linux preview build | → | RL3, FR1 | 3 | todo |
 

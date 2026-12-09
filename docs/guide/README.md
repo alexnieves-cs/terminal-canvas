@@ -31,6 +31,7 @@ a list of tasks while you sleep.
 - [The World view](world.md): the same work as a 3D room, in Full mode.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
 - [Privacy and security](privacy.md): what is stored, what leaves your Mac, what an agent can reach.
+- [Uninstall](uninstall.md): remove the app, and where its data lives.
 - [Comparison](compare.md): how it differs from similar tools.
 - [Getting started](../getting-started.md): a longer walk through workflows, previews, notes and
   sharing a canvas.

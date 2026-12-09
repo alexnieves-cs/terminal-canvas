@@ -83,4 +83,9 @@ The app checks GitHub for a newer release and tells you when there is one. It do
 itself. Download the new `.dmg` and drag it over the old app, or run
 `brew upgrade --cask terminal-canvas` if you installed with Homebrew.
 
+## Uninstall
+
+`brew uninstall --zap --cask terminal-canvas` removes the app and its data. [Uninstall](uninstall.md)
+has the steps for a download, and every place the app keeps something.
+
 Next: [your first task](first-task.md).

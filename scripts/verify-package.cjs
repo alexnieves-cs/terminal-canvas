@@ -219,6 +219,33 @@ console.log('\n' + '='.repeat(60))
         out.replace(/version "[^"]*"/, '').replace(/"[0-9a-f]{64}"/g, '') === cask.replace(/version "[^"]*"/, '').replace(/"[0-9a-f]{64}"/g, '') &&
         refused && /node scripts\/cask-bump\.cjs "\$\{TAG#v\}" dist\/SHA256SUMS\.txt/.test(workflow) && /git push origin HEAD:main/.test(workflow))
   }
+
+  // cask.4 (M880). `brew uninstall --zap` is the uninstall guide's step 3 in
+  // one command, so the cask's zap list and the guide's table must name the
+  // same paths, every one under the config's productName or appId (a rename
+  // of either would otherwise leave the zap trashing folders that no longer
+  // exist). And it has to survive a release: cask-bump runs on every publish,
+  // and a bump that dropped the stanza would ship a cask that zaps nothing.
+  {
+    const { bump } = require('./cask-bump.cjs')
+    const sums = 'c'.repeat(64) + '  Terminal-Canvas-9.8.7-arm64.dmg\n' + 'd'.repeat(64) + '  Terminal-Canvas-9.8.7-x64.dmg\n'
+    const zapOf = (text) => {
+      const m = /^  zap trash: \[\n((?:    "[^"]+",\n)+)  \]$/m.exec(text)
+      return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : []
+    }
+    const zap = zapOf(cask)
+    let bumped = []
+    try { bumped = zapOf(bump(cask, '9.8.7', sums)) } catch { /* reported below */ }
+    const guide = readFileSync(join(root, 'docs', 'guide', 'uninstall.md'), 'utf8')
+    const owned = (p) => p === `~/Library/Application Support/${config.productName}` || p.includes(config.appId)
+    const inGuide = (p) => guide.includes('`' + p + '`') || guide.includes(p.replace(/ /g, '\\ '))
+    ok('cask.4 the zap stanza names only the app\'s own paths, matches the uninstall guide, and survives cask-bump',
+      zap.length >= 3 && zap.every(owned) && zap.every(inGuide) &&
+        zap.includes(`~/Library/Application Support/${config.productName}`) &&
+        JSON.stringify(bumped) === JSON.stringify(zap) &&
+        guide.includes('brew uninstall --zap --cask terminal-canvas'),
+      JSON.stringify({ zap, bumped, missingFromGuide: zap.filter((p) => !inGuide(p)) }))
+  }
 }
 
 // sign.* (M630). Signing and notarization are a MODE, off by default. The

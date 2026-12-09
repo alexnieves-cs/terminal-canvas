@@ -1,0 +1,63 @@
+# The weekly agent-CLI drift watch (M842, AG3). Installs the newest npm
+# release of every agent CLI in src/shared/agent-support.ts, checks that the
+# binary the preset runs is still there and that every flag the app passes is
+# still in its --help, and opens (or updates) ONE issue labelled cli-drift
+# when something moved; a clean week closes it. See scripts/cli-drift.cjs.
+#
+# Like handcheck's runner group it needs no login and no secret: --help asks
+# for neither. Unlike handcheck it needs no Mac, because the CLIs are node
+# packages whose help text is the same on Linux. Mondays at 06:30 UTC, half an
+# hour before handcheck, so a drift is already filed when its arms run.
+name: cli-drift
+
+on:
+  schedule:
+    - cron: '30 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      file_issue:
+        description: 'Open, update or close the cli-drift issue (off: only the report)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-drift
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Only esbuild is needed (to read the app's argv builders); no Electron.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Self-test
+        run: node scripts/cli-drift.cjs --self-test
+      - name: Check the newest CLIs
+        run: npm run cli-drift
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cli-drift-report
+          path: out/cli-drift/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: File or close the cli-drift issue
+        if: ${{ github.event_name == 'schedule' || inputs.file_issue }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/cli-drift-issue.cjs --dir out/cli-drift
