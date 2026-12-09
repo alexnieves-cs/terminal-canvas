@@ -30,7 +30,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| RL3 | Hostile setup suite | Reliability | In progress ([#176](https://github.com/alexnieves-cs/terminal-canvas/pull/176)) |
+| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | In progress ([#179](https://github.com/alexnieves-cs/terminal-canvas/pull/179)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Planned |
 | FB1 | Report a crash without a server | Crash reports and feedback | Planned |
 | FB2 | A crash fingerprint in the title | Crash reports and feedback | Planned |
@@ -41,7 +41,6 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR3 | Nothing installed still works | The first run | Planned |
 | FR5 | A "what's new" card | The first run | Planned |
 | FR7 | Empty views audit | The first run | Planned |
-| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Planned |
 | GD5 | Search, previous and next, copy buttons and heading anchors | The guide | Planned |
 | IN1 | Every release is installed before it is published | Install and release | Planned |
 | IN2 | Build provenance | Install and release | Planned |
@@ -50,6 +49,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | ST1 | Landing page pass | The website | Planned |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | The website | Planned |
 | FR1 | The first run as a test | The first run | Held ([#170](https://github.com/alexnieves-cs/terminal-canvas/pull/170)) |
+| RL3 | Hostile setup suite | Reliability | Held ([#176](https://github.com/alexnieves-cs/terminal-canvas/pull/176)) |
 | WF8 | MCP setup for more clients | Fitting the workflow | Held ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
 | FB9 | A public roadmap page | Crash reports and feedback | Done ([#165](https://github.com/alexnieves-cs/terminal-canvas/pull/165)) |
@@ -112,9 +112,9 @@ Ships as: 7.0.0.
 - **M860** A red night files itself: when the scheduled `verify-full` run fails, its last job opens or updates ONE issue labelled `nightly-red` naming the failing suites and check ids (a hang and a setup... ([log](build-log/m860-nightly-red.md))
 - **M842** A weekly agent-CLI drift watch: every CLI in the support table that ships on npm is installed at its newest release, and the binary the preset runs, its `--help` and every flag the app passes it... ([log](build-log/m842-cli-drift.md))
 - **M840** One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend... ([log](build-log/m840-agent-support-table.md))
+- **M831** FR8: the first run with only a keyboard and as a screen reader reads it. ([log](build-log/m831-first-run-a11y.md))
 - **M830** FR1: the first run as a test. `verify:first-run:walk` (nightly, real app) walks a clean profile with a fake Claude Code from launch through setup, the new-task sheet and the first reply to a reviewed... ([log](build-log/m830-first-run-walk.md))
 - **M821** ST5: `verify:links` checks every internal link, picture and anchor in the README, the guide, the release notes and the site on every PR; `links.yml` checks outside links weekly and files one issue. ([log](build-log/m821-link-check.md))
 - **M820** ST3: the site's `/changelog/` page and an Atom feed, both built from docs/release-notes, with each release's date in `dates.json`. ([log](build-log/m820-changelog-page.md))
-- **M817** The guide truth check: every shortcut, setting, palette row and quoted message the guide names must exist in the code (`verify:meta guide.truth.1`). ([log](build-log/m817-guide-truth.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
