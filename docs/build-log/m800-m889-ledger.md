@@ -48,7 +48,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
 | WF8 | MCP setup for more clients | ∥ | none | 1 | todo |
 | WF9 | Editor handoff check | ∥ | none | 2 | todo |
-| RL1 | A red night files itself | ∥ | none | 0 | todo |
+| RL1 | A red night files itself | ∥ | none | 0 | open #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | todo |
 | RL3 | Hostile setup suite | ∥ | none | 1 | todo |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
