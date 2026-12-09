@@ -19,6 +19,12 @@
      top bar's left padding so the lights sit inside one continuous surface. */
   --titlebar-h: 38px;
   --titlebar-inset: 48px;
+  /* The shell's top bar. On :root, not .shell, because Settings is a page
+     whose host sits outside #root and has to start below the bar (M740). */
+  --shell-top-h: 56px;
+  /* The band the zoom HUD and the attention pill float in, at the canvas's
+     foot: what a canvas overlay keeps clear of (M740). */
+  --hud-clear: 60px;
 
   /* M11. One nav-grid cell. */
   --navgrid-cell: 150px;
@@ -617,7 +623,6 @@ body {
   --shell-dock-w: 48px;
   --shell-nav-w: 300px;
   --shell-ctx-w: 260px;
-  --shell-top-h: 56px;
   position: relative;
   /* M109. A stacking context of its own, so the aura at z-index -1 sits
      under every region and never under the body. */
@@ -4877,6 +4882,11 @@ body {
 .edge-indicators {
   position: absolute;
   inset: 0;
+  /* M740. Stop above the zoom HUD and the attention pill along the bottom:
+     with the layer to the canvas's edge, a pip for a panel below the view hung
+     its chip right under the HUD, where nobody could read or click it. The
+     layer measures itself, so edgeIndicator clips against this box. */
+  bottom: var(--hud-clear);
   /* Never a click target. A pip's mousedown would reach .canvas's background
      handler, which clears focus, hit-tests a world point and wakes whatever
      it finds — spawning a process from an arrow. */
@@ -12111,7 +12121,9 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
    is why the page sets its own face instead of inheriting a panel's. */
 .rd-settings {
   position: fixed;
-  top: var(--titlebar-h);
+  /* Below the whole top bar. --titlebar-h (38px) is only the traffic-light
+     clearance, and starting there cut the 56px bar in half (M740). */
+  top: var(--shell-top-h);
   right: 0;
   bottom: 0;
   left: 0;

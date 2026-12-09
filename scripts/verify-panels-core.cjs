@@ -4119,7 +4119,10 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
           const rect = window.__m5aSpecOf(${JSON.stringify(shellId)}).rect
           const host = document.querySelector('.canvas').getBoundingClientRect()
           const vp = window.__m4aViewport()
-          const size = { width: host.width, height: host.height }
+          // M740. The pip layer stops above the zoom HUD, so its OWN box is the
+          // size edgeIndicator clips against; its top-left is still the canvas's.
+          const layer = document.querySelector('.edge-indicators').getBoundingClientRect()
+          const size = { width: layer.width, height: layer.height }
           const M = 24
           const tl = { x: rect.x * vp.scale + vp.x, y: rect.y * vp.scale + vp.y }
           const br = { x: (rect.x + rect.w) * vp.scale + vp.x, y: (rect.y + rect.h) * vp.scale + vp.y }
