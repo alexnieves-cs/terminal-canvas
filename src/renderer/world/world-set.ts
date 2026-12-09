@@ -258,6 +258,87 @@ export interface CameraApi {
   apply(pose: CameraPose): void
 }
 
+/**
+ * M705. How far from `target`, along `dir` (a unit vector from the target to the eye), the
+ * camera stands so every point lands inside `margin` of the frame. Closed form: a point's depth
+ * grows by exactly the distance added along the view line, and its sideways offsets do not move,
+ * so each point asks for `|offset| / (margin · tan(half fov)) − its own depth along the line`.
+ * Pure arithmetic on the same perspective three draws with; no camera object needed.
+ *
+ * The opening shot framed the SLAB (`viewDistance`), so a room whose agents stood on a few
+ * terraces opened with the robots a few pixels tall and most of the frame empty floor
+ * (`rd-world-room` before M705). Framing the robots is what a person opens the room to see.
+ */
+export function frameDistance(points: readonly Vec3[], target: Vec3, dir: Vec3, fovDeg: number, aspect: number, margin = 0.8): number {
+  const len = Math.hypot(dir.x, dir.y, dir.z) || 1
+  // Forward is from the eye to the target: minus `dir`.
+  const f = { x: -dir.x / len, y: -dir.y / len, z: -dir.z / len }
+  // Right = forward × world up; up' = right × forward.
+  const rl = Math.hypot(f.z, f.x) || 1
+  const r = { x: -f.z / rl, y: 0, z: f.x / rl }
+  const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x }
+  const tanV = Math.tan((fovDeg * Math.PI) / 360) * margin
+  const tanH = tanV * (Number.isFinite(aspect) && aspect > 0 ? aspect : 1)
+  let need = 0
+  for (const p of points) {
+    const q = { x: p.x - target.x, y: p.y - target.y, z: p.z - target.z }
+    const along = q.x * f.x + q.y * f.y + q.z * f.z
+    const side = Math.abs(q.x * r.x + q.y * r.y + q.z * r.z)
+    const up = Math.abs(q.x * u.x + q.y * u.y + q.z * u.z)
+    need = Math.max(need, side / tanH - along, up / tanV - along)
+  }
+  return need
+}
+
+/** M705. The unit vector from the target to the opening camera: `VIEW`'s azimuth and polar. */
+export function viewDir(): Vec3 {
+  const s = Math.sin(VIEW.polar)
+  return { x: s * Math.sin(VIEW.azimuth), y: Math.cos(VIEW.polar), z: s * Math.cos(VIEW.azimuth) }
+}
+
+/** M705. The nearest an opening or a Fit stands from the room, so one agent is a robot at its desk and not a close-up. */
+export const FRAME_MIN_DISTANCE = 14
+
+/**
+ * M705. The opening and Fit pose, framed on the robots: `VIEW`'s angle, aimed at `target`, as
+ * near as `frameDistance` allows and never farther than the slab framing it replaces
+ * (`isoPose(arcRadius)`). With nothing to frame it IS `isoPose(arcRadius)`.
+ */
+export function framedPose(points: readonly Vec3[], arcRadius: number, aspect: number, target: Vec3 = ORBIT_TARGET): Vec3 {
+  const slab = viewDistance(arcRadius)
+  if (points.length === 0) return isoPose(arcRadius, target)
+  const dir = viewDir()
+  const d = Math.min(slab, Math.max(FRAME_MIN_DISTANCE, frameDistance(points, target, dir, VIEW.fov, aspect)))
+  return { x: target.x + dir.x * d, y: target.y + dir.y * d, z: target.z + dir.z * d }
+}
+
+/** M705. The close-up sheet's width on screen, its margin included (`.world-focus`: 400px at 12px). */
+export const FOCUS_SHEET_PX = 412
+/** M705. A shell prompt's card, which stands on the RIGHT: passed to `besideSheet` negative. */
+export const SHELL_CARD_PX = 372
+
+/**
+ * M705. A glide's end moved sideways so its look point sits in the part of the view the close-up
+ * sheet leaves open. The sheet covers the left 412px; the robot it is about was framed at the
+ * centre, under the sheet's right edge (`rd-world-focus` before M705). Both ends slide the same
+ * way, by half the sheet in world units at the glide's distance, so the angle is unchanged.
+ * A negative `sheetPx` is a sheet on the right, and the look point moves the other way.
+ */
+export function besideSheet(position: Vec3, target: Vec3, fovDeg: number, viewHeightPx: number, sheetPx = FOCUS_SHEET_PX): { position: Vec3; target: Vec3 } {
+  const dx = target.x - position.x, dy = target.y - position.y, dz = target.z - position.z
+  const dist = Math.hypot(dx, dy, dz)
+  if (dist === 0 || !(viewHeightPx > 0)) return { position, target }
+  const perUnit = viewHeightPx / (2 * dist * Math.tan((fovDeg * Math.PI) / 360))
+  const units = sheetPx / 2 / perUnit
+  const rl = Math.hypot(dx, dz) || 1
+  // Right of the view is forward × up; the look point moves LEFT, so the robot lands right of centre.
+  const rx = -dz / rl, rz = dx / rl
+  return {
+    position: { x: position.x - rx * units, y: position.y, z: position.z - rz * units },
+    target: { x: target.x - rx * units, y: target.y, z: target.z - rz * units }
+  }
+}
+
 /** How far a focus glide stands from its agent. */
 export const FOCUS_DISTANCE = 11
 

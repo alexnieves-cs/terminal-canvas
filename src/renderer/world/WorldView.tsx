@@ -14,12 +14,13 @@ import { NIGHT } from './world-palette'
 import { cardTiers, clampDpr, statsOn, type CardCandidate } from './world-perf'
 import { bloomRenders, createQualityGovernor, getWorldQuality, pinWorldQuality, qualityPlan, readQualityPin, sessionDpr, sessionQuality, SETTLE_WINDOWS, stepSessionDpr, stepWorldQuality, useBloomRendered, useWorldQuality, worldDpr, type QualityGovernor as Governor } from './world-quality'
 import { getAgent, getAgentIds } from './agent-world-store'
-import { engageFocus, FIELD_SELECTOR, hasArrival, selectAgent, selectedAgent, takeArrival, useFocusedAgent } from './world-select'
+import { engageFocus, FIELD_SELECTOR, focusedAgent, hasArrival, selectAgent, selectedAgent, takeArrival, useFocusedAgent } from './world-select'
 import { useRoster, useWaiting } from './world-roster'
-import { goalOf, stationPlan, type RosterEntry, type Station } from './world-scene'
+import { ROBOT_HEAD_Y, standsAt, stationPlan, type RosterEntry, type Station } from './world-scene'
 import type { CameraPose } from '@shared/redesign-contracts'
 import { FLOOR_SCALE } from '@shared/world-space'
-import { arcFraming, dollyBy, focusPose, glide, isoPose, ORBIT_TARGET, slabHalf, VIEW, ZOOM_STEP, type CameraApi } from './world-set'
+import { arcFraming, besideSheet, dollyBy, focusPose, FOCUS_SHEET_PX, framedPose, glide, ORBIT_TARGET, SHELL_CARD_PX, slabHalf, VIEW, ZOOM_STEP, type CameraApi } from './world-set'
+import { TagDeclutter } from './WorldCard'
 import { dollyAt, LEAVE_MS, motionOf, popDelaysFromTarget, settleLeavers, type Leaver, type Vec3, type WorldTransition } from './world-transition'
 import { paintPlanFloor } from './plan-floor'
 import { liveView } from './world-camera'
@@ -28,7 +29,7 @@ import { WorldCameraPanel } from './WorldCameraPanel'
 import { WorldQueueStrip } from './WorldQueueStrip'
 import { matchShortcut } from '@shared/shortcuts'
 import {
-  beginFlight, clearFlight, currentFlight, emitApproved, flightDots, flightQueue, holdFlight,
+  attentionSnapshot, beginFlight, clearFlight, currentFlight, emitApproved, flightDots, flightQueue, holdFlight,
   publishFlightQueue, setAttentionCursor, shellFromItem, showShell, subscribeFlight, subscribeWalk, walkAttention,
   type ApprovedEvent, type FloorPoint, type FlightItem, type ShellCard
 } from './world-flight'
@@ -285,6 +286,28 @@ function FlightDots(): JSX.Element | null {
 }
 
 /**
+ * M705. What an opening or a Fit frames: each robot from its feet to the top of its name pill,
+ * in SCENE coordinates (the stood-up canvas is shifted so its centre is the origin).
+ */
+function robotPoints(stations: Iterable<Station>, shift: readonly [number, number, number] | null): Vec3[] {
+  const sx = shift?.[0] ?? 0, sz = shift?.[2] ?? 0
+  const out: Vec3[] = []
+  for (const station of stations) {
+    const at = station.home ?? station.seat
+    out.push({ x: at.x + sx, y: 0, z: at.z + sz }, { x: at.x + sx, y: ROBOT_HEAD_Y + 0.9, z: at.z + sz })
+  }
+  return out
+}
+
+/** M705. The room's own width over height, from the layer it draws in; the window's while that is not laid out. */
+function roomAspect(): number {
+  const layer = typeof document === 'undefined' ? null : document.querySelector('[data-world-layer]')
+  const box = layer?.getBoundingClientRect()
+  if (box !== undefined && box.width > 0 && box.height > 0) return box.width / box.height
+  return typeof window === 'undefined' ? 16 / 10 : window.innerWidth / Math.max(1, window.innerHeight)
+}
+
+/**
  * The opening and closing shot: the camera dollies between a high, wide pose
  * and the resting orbit as the transition runs. See (5) in the header. The same
  * rig runs the overlay's camera buttons (`api`): a glide to the opening angle
@@ -292,6 +315,9 @@ function FlightDots(): JSX.Element | null {
  */
 function TransitionRig({ transition, start, controls, api, arcRadius, reduced, stations, terraces, shift }: { transition: WorldTransition; start: Vec3; controls: RefObject<OrbitControlsRef | null>; api: RefObject<CameraApi | null>; arcRadius: number; reduced: boolean; stations: RefObject<ReadonlyMap<string, Station>>; terraces: RefObject<THREE.Group | null>; shift: readonly [number, number, number] | null }): null {
   const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  const sizeRef = useRef(size)
+  sizeRef.current = size
   const rest = useRef<Vec3>(start)
   const gliding = useRef<Glide | null>(null)
   const path = useRef<PathGlide | null>(null)
@@ -309,10 +335,26 @@ function TransitionRig({ transition, start, controls, api, arcRadius, reduced, s
       // A fit or a zoom owns the camera. The attention path stops, or the two glides write the same frame.
       path.current = null
       clearFlight()
-      gliding.current = { from: copyOf(camera.position), to, fromTarget: copyOf(c.target), toTarget, at: performance.now(), span: snap.current ? 0 : span }
+      // M705. While the close-up sheet is open it covers the left of the view: land the look
+      // point in the part it leaves, so the robot it is about is not under it.
+      // A shell prompt's card stands on the right instead (`.world-focus[data-world-shell-card]`, 360px at 12px).
+      const focus = focusedAgent()
+      const shell = focus !== null && attentionSnapshot().shell?.agentId === focus
+      const end = focus === null ? { position: to, target: toTarget } : besideSheet(to, toTarget, VIEW.fov, sizeRef.current.height, shell ? -SHELL_CARD_PX : FOCUS_SHEET_PX)
+      gliding.current = { from: copyOf(camera.position), to: end.position, fromTarget: copyOf(c.target), toTarget: end.target, at: performance.now(), span: snap.current ? 0 : span }
     }
     api.current = {
-      fit: () => begin(isoPose(arc.current), ORBIT_TARGET, FIT_MS),
+      // M705: framed on the robots standing now, not on the slab.
+      // Aimed at the middle of the robots, so a room whose agents stand off to one side is centred.
+      fit: () => {
+        const points = robotPoints(stations.current?.values() ?? [], shift)
+        const centre = points.length === 0 ? ORBIT_TARGET : {
+          x: (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2,
+          y: ORBIT_TARGET.y,
+          z: (Math.min(...points.map((p) => p.z)) + Math.max(...points.map((p) => p.z))) / 2
+        }
+        begin(framedPose(points, arc.current, sizeRef.current.width / Math.max(1, sizeRef.current.height), centre), centre, FIT_MS)
+      },
       zoom: (direction) => {
         const c = controls.current
         if (!c) return
@@ -323,8 +365,8 @@ function TransitionRig({ transition, start, controls, api, arcRadius, reduced, s
         const c = controls.current
         const station = stations.current?.get(agentId)
         if (!c || station === undefined) return false
-        // Where the robot IS: at the table while it waits on a person, else behind its desk.
-        const slot = goalOf(getAgent(agentId)?.status ?? 'idle', station.conductor) === 'table' ? station.seat : (station.home ?? station.seat)
+        // Where the robot IS (`standsAt`): at its desk, waiting or not, since M448.
+        const slot = standsAt(station)
         const pose = focusPose(slot, copyOf(camera.position), copyOf(c.target))
         begin(pose.position, pose.target, FIT_MS)
         return true
@@ -334,7 +376,7 @@ function TransitionRig({ transition, start, controls, api, arcRadius, reduced, s
         if (!c) return null
         const agents = [...(stations.current?.values() ?? [])].map((station) => {
           const waiting = getAgent(station.agentId)?.status === 'waiting_approval'
-          const slot = goalOf(getAgent(station.agentId)?.status ?? 'idle', station.conductor) === 'table' ? station.seat : (station.home ?? station.seat)
+          const slot = standsAt(station)
           return { agentId: station.agentId, at: { x: slot.x, z: slot.z }, waiting }
         })
         return { half: slabHalf(arc.current), camera: { x: camera.position.x, z: camera.position.z }, target: { x: c.target.x, z: c.target.z }, agents }
@@ -466,6 +508,12 @@ function TransitionRig({ transition, start, controls, api, arcRadius, reduced, s
       return
     }
     if (c) c.enabled = false
+    // M705. The opening pose was framed at mount, on the robots placed then; the room can still
+    // re-flow while the move runs (a task's agents arriving, terraces regrouping), and the shot on
+    // the Mac runner landed with a front-row robot below the frame. Re-framed every frame of the
+    // move on the room as it is NOW, so the camera lands on what is there, with no second move after.
+    const points = robotPoints(stations.current?.values() ?? [], shift)
+    if (points.length > 0) rest.current = framedPose(points, arc.current, sizeRef.current.width / Math.max(1, sizeRef.current.height))
     const at = dollyAt(rest.current, ORBIT_TARGET, motion.dolly)
     camera.position.set(at.x, at.y, at.z)
     camera.lookAt(ORBIT_TARGET.x, ORBIT_TARGET.y, ORBIT_TARGET.z)
@@ -853,7 +901,8 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
   // The overlay's "Fit room" and zoom buttons call this; TransitionRig fills it in.
   const camera = useRef<CameraApi | null>(null)
   // Framed for the room as it is when the view opens; "Fit room" re-frames it for the room as it is then.
-  const start = useMemo((): Vec3 => isoPose(framingArc ?? plan.arcRadius), [])
+  // M705: on the robots, never farther than the slab framing it replaces.
+  const start = useMemo((): Vec3 => framedPose(robotPoints(placed.values(), shift), framingArc ?? plan.arcRadius, roomAspect()), [])
   // The ground is unlit, and the bloom's tone map would darken it; paint the value that comes out right.
   const ground = useMemo(() => {
     const c = new THREE.Color(NIGHT.ground)
@@ -872,7 +921,7 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
     const floorOf = (id: string): FloorPoint | null => {
       const station = stationsRef.current.get(id)
       if (station === undefined) return null
-      const slot = goalOf(getAgent(id)?.status ?? 'idle', station.conductor) === 'table' ? station.seat : (station.home ?? station.seat)
+      const slot = standsAt(station)
       return { x: slot.x, z: slot.z }
     }
     return subscribeWalk((step) => {
@@ -955,6 +1004,7 @@ export function WorldView({ transition, reduced, onLost }: { transition: WorldTr
         <StatsProbe target={stats} />
         <QualityGovernor onDpr={setDpr} bloom={bloom} />
         <CardBudget stations={live} max={tierPlan.cards} onChange={setFull} />
+        <TagDeclutter />
         <ContextWatch onLost={onLost} />
       </Canvas>
       <div className="world-view__cards" ref={cards} />

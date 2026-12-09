@@ -7,7 +7,7 @@ import { glowScale } from './world-bloom'
 import { useBloomRendered } from './world-quality'
 import { commitRegionMove, useWorldContext, type WorldTask } from './world-context-store'
 import { STUDIO } from './world-palette'
-import { agentTint, goalOf, isLiveStatus, ROBOT_HEAD_Y, type Station, type Zone } from './world-scene'
+import { agentTint, isLiveStatus, standsAt, ROBOT_HEAD_Y, type Station, type Zone } from './world-scene'
 import { roundedRectPath } from './world-set'
 import {
   fileTiles, handoffArcs, setTerraceOrbit, terraceDragCanvas, terraceLine, terraceOutline, terraceSignSpot, tileSpots, TERRACE, TILE_FRESH_MS,
@@ -187,11 +187,10 @@ function Tile({ tile, spot, reduced }: { tile: FileTile; spot: TileSpot; reduced
   )
 }
 
-/** Where a robot's head is — at its desk, or at the table while it waits there (`goalOf`). */
+/** Where a robot's head is: where it stands (`standsAt`, M705). */
 function headOf(station: Station | undefined): TileSpot | null {
   if (station === undefined) return null
-  const rec = getAgent(station.agentId)
-  const slot = goalOf(rec?.status ?? 'idle', station.conductor) === 'table' ? station.seat : (station.home ?? station.seat)
+  const slot = standsAt(station)
   return { x: slot.x, y: ROBOT_HEAD_Y, z: slot.z }
 }
 
@@ -231,23 +230,67 @@ function paintSign(canvas: HTMLCanvasElement, title: string, progress: string | 
   ctx.clearRect(0, 0, W, H)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.lineJoin = 'round'
   ctx.font = `700 64px ${uiFont()}`
   let t = title.toUpperCase()
   ctx.letterSpacing = '6px'
-  while (t.length > 4 && ctx.measureText(t).width > W - 40) t = `${t.slice(0, -2)}…`
-  ctx.lineWidth = 12
-  ctx.strokeStyle = 'rgba(244, 246, 249, 0.9)'
-  ctx.strokeText(t, W / 2, progress === null ? H / 2 : H * 0.38)
-  ctx.fillStyle = '#3a404d'
+  while (t.length > 4 && ctx.measureText(t).width > W - 120) t = `${t.slice(0, -2)}…`
+  // M705. On a plate of its own. Grey letters with a pale halo were drawn for the day studio's
+  // pale floor; on the night room's dark terraces they read at about 2:1 and blurred into the
+  // floor from the Plan tier. A near-white plate under ink reads on any floor, at any tier.
+  ctx.letterSpacing = '2px'
+  ctx.font = `600 44px ${uiFont()}`
+  const sub = progress === null ? 0 : ctx.measureText(progress).width
+  ctx.letterSpacing = '6px'
+  ctx.font = `700 64px ${uiFont()}`
+  const plateW = Math.min(W - 8, Math.max(ctx.measureText(t).width, sub) + 96)
+  const plateH = progress === null ? 112 : 184
+  ctx.fillStyle = 'rgba(244, 246, 249, 0.94)'
+  ctx.beginPath()
+  ctx.roundRect((W - plateW) / 2, (H - plateH) / 2, plateW, plateH, 28)
+  ctx.fill()
+  ctx.fillStyle = STUDIO.ink
   ctx.fillText(t, W / 2, progress === null ? H / 2 : H * 0.38)
   if (progress !== null) {
     ctx.letterSpacing = '2px'
     ctx.font = `600 44px ${uiFont()}`
-    ctx.strokeText(progress, W / 2, H * 0.74)
-    ctx.fillStyle = STUDIO.zoneInk
+    ctx.fillStyle = '#4b5261'
     ctx.fillText(progress, W / 2, H * 0.74)
   }
+}
+
+/** M705. The fewest pixels a sign stands tall on screen, and the most it may grow to keep them. */
+const SIGN_MIN_PX = 22
+const SIGN_MAX_GROW = 3
+
+/**
+ * M705. A terrace's sign that keeps a readable height. A sprite shrinks with distance like the
+ * floor under it, so from the Plan and Map tiers a task's name was a few pixels of grey
+ * (`rd-world-room` before M705). Past the distance where it would fall under `SIGN_MIN_PX`
+ * it grows to hold that height, up to `SIGN_MAX_GROW`; nearer, it is the size it always was.
+ */
+function Sign({ texture, position, scale }: { texture: THREE.Texture; position: readonly [number, number, number]; scale: readonly [number, number] }): JSX.Element {
+  const sprite = useRef<THREE.Sprite>(null)
+  const at = useRef(new THREE.Vector3())
+  const camera = useThree((s) => s.camera)
+  const height = useThree((s) => s.size.height)
+  const last = useRef(1)
+  useFrame(() => {
+    const node = sprite.current
+    if (!node) return
+    at.current.setFromMatrixPosition(node.matrixWorld)
+    const dist = Math.max(0.1, at.current.distanceTo(camera.position))
+    const fov = 'fov' in camera ? (camera.fov as number) : 34
+    const perUnit = height / (2 * dist * Math.tan((fov * Math.PI) / 360))
+    const k = Math.round(Math.min(SIGN_MAX_GROW, Math.max(1, SIGN_MIN_PX / (scale[1] * perUnit))) * 50) / 50
+    if (k === last.current) return
+    last.current = k
+    node.scale.set(scale[0] * k, scale[1] * k, 1)
+  })
+  return (
+    <sprite ref={sprite} position={position as [number, number, number]} scale={[scale[0], scale[1], 1]}>
+      <spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </sprite>
+  )
 }
 
 /** Each task's floor, a pale tint of its own: told apart from the slab and from the next task, never louder than a robot. */
@@ -303,9 +346,7 @@ function Terrace({ zone, task, arcRadius, index }: { zone: Zone; task: WorldTask
       <mesh geometry={edge} renderOrder={2}>
         <meshBasicMaterial color={edgeColor} toneMapped={false} />
       </mesh>
-      <sprite position={[sign.x, 0.72, sign.z]} scale={[3.6, 0.88, 1]}>
-        <spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
-      </sprite>
+      <Sign texture={texture} position={[sign.x, 0.72, sign.z]} scale={[3.6, 0.88]} />
     </group>
   )
 }
@@ -436,9 +477,7 @@ function FloorTerraceMesh({ terrace, index, onMoved }: {
       <mesh geometry={geometry} receiveShadow castShadow>
         <meshStandardMaterial color={color} roughness={0.72} metalness={0.04} />
       </mesh>
-      <sprite position={[terrace.center.x, 0.9, terrace.center.z + terrace.d / 2 - 0.35]} scale={[Math.min(terrace.w * 0.7, 4.2), 0.9, 1]}>
-        <spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
-      </sprite>
+      <Sign texture={texture} position={[terrace.center.x, 0.9, terrace.center.z + terrace.d / 2 - 0.35]} scale={[Math.min(terrace.w * 0.7, 4.2), 0.9]} />
     </group>
   )
 }

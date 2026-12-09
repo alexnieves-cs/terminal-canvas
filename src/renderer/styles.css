@@ -14122,3 +14122,45 @@ tr[data-session-row]:focus-within .sessions-world,
   .wire__line, .wire-port__dot { transition: none; }
 }
 /* ── /st:wires ── */
+
+/* ── M705: the World, easier to read ── */
+/* A pill that would land on one already standing folds to its dot (world-declutter.ts).
+   The dot keeps the state colour; the tag's aria-label keeps the name. */
+.world-tag[data-crowded] .world-pill {
+  gap: 0;
+  padding: var(--sp-2);
+}
+.world-tag[data-crowded] .world-pill > :not(.world-dot) { display: none; }
+.world-tag[data-crowded] .world-chip { display: none; }
+/* An ask, or a card's lead, on the solid pill colour with ink text. Amber text on the
+   frosted chip measured about 1.4:1 in the dark room; the tone moves to a bar on its edge. */
+.world-chip,
+.world-tag .world-chip[data-ask] {
+  --world-chip-tone: transparent;
+  background: var(--world-holo-solid);
+  color: var(--world-holo-ink);
+  box-shadow: inset 3px 0 0 var(--world-chip-tone), var(--world-holo-shade);
+  padding-left: calc(var(--sp-4) + var(--sp-2));
+}
+.world-chip[data-lead="wait"], .world-chip[data-lead="warn"], .world-tag .world-chip[data-ask] { --world-chip-tone: var(--state-needs); color: var(--world-holo-ink); }
+.world-chip[data-lead="stop"] { --world-chip-tone: var(--state-failed); color: var(--world-holo-ink); }
+.world-chip[data-lead="quiet"] { color: var(--world-holo-ink-2); }
+/* The camera panel folds to one row (WorldCameraPanel): open, it covered the left of the room. */
+.world-camera { padding: var(--sp-2); gap: 0; width: auto; min-width: 160px; }
+.world-camera[data-open] { width: 248px; }
+.world-camera__toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5);
+  min-height: 28px; margin: 0; padding: 0 var(--sp-3);
+  border: 0; border-radius: var(--r-sm);
+  background: transparent; color: inherit;
+  font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer;
+}
+.world-camera__toggle:hover { background: var(--s-3); }
+.world-camera__toggle:focus-visible { outline: 2px solid var(--iris); outline-offset: 1px; }
+.world-camera__rows { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-1); }
+.world-camera__rows[hidden] { display: none; }
+/* The close-up is about one robot: nothing else stands over the room's left while it is open. */
+.world-view[data-world-focus] .world-camera { display: none; }
+/* Clear of the 2D | World lens, which sits over the room's top-left corner. */
+.world-focus:not([data-world-shell-card]) { top: 48px; }
+/* ── /M705 ── */
