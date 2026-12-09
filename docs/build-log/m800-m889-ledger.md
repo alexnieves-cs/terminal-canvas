@@ -32,7 +32,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR6 | Help where you are | → | GD5 | 2 | todo |
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |
 | FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | todo |
-| AG1 | One support table as data | ①, first in the lane | M800 | 0 | open #145 |
+| AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | todo |
 | AG4 | Chat panels for more agents | → | AG1 | 2 | todo |

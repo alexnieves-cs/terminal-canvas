@@ -29,7 +29,10 @@ every probed or offered CLI has a row, and the card takes its lines from the row
 (`npm install -g @github/copilot`), OpenCode (the install script; the npm package is
 `opencode-ai`), Cursor (the install script) and Amp (the install script; its npm package was
 renamed to `@ampcode/cli`). Claude Code, Codex and Gemini keep the lines the card already used.
-Kimi's line is the one its README gave; the project says it is becoming Kimi Code CLI.
+Kimi's line was first the one the old `kimi-cli` README gave. The product is Kimi Code CLI now and
+installs by script (`curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash`, or
+`npm install -g @moonshot-ai/kimi-code`); the binary is still `kimi`, and signing in is `/login`
+inside it. The row was corrected the same day, in the pull request after this one.
 
 **Found while checking, for later items.** Cursor's newer docs call the binary `agent`, where the
 built-in preset runs `cursor-agent`. Changing a preset's command is app behaviour, so it waits for

@@ -48,7 +48,7 @@ export const AGENT_SUPPORT: readonly AgentSupportRow[] = [
   { id: 'opencode', label: 'OpenCode', command: 'opencode', install: 'curl -fsSL https://opencode.ai/install | bash', signIn: 'opencode auth login', docs: 'https://opencode.ai/docs/', subagents: false },
   { id: 'cursor-agent', label: 'Cursor Agent', command: 'cursor-agent', install: 'curl https://cursor.com/install -fsS | bash', signIn: 'cursor-agent login', docs: 'https://cursor.com/docs/cli/installation', subagents: false },
   { id: 'amp', label: 'Amp', command: 'amp', install: 'curl -fsSL https://ampcode.com/install.sh | bash', signIn: 'amp login', docs: 'https://ampcode.com/manual', subagents: false },
-  { id: 'kimi', label: 'Kimi CLI', command: 'kimi', install: 'uv tool install --python 3.13 kimi-cli', signIn: 'kimi', docs: 'https://github.com/MoonshotAI/kimi-cli', subagents: false }
+  { id: 'kimi', label: 'Kimi CLI', command: 'kimi', install: 'curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash', signIn: 'kimi', docs: 'https://www.kimi.com/code/docs/en/kimi-code-cli/getting-started', subagents: false }
 ]
 
 export function supportRow(id: string): AgentSupportRow | null {
