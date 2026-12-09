@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { PanelId } from '@shared/types'
 import type { MachineCostSnapshot, PanelMachineCost } from '@shared/machine-cost'
 import { appendMachineSample, type MachineSample } from './machine-series'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * Main's most recent slow process-table answer, partitioned by panel.
@@ -11,7 +12,7 @@ import { appendMachineSample, type MachineSample } from './machine-series'
  * let alone piggyback on the mousemove-heavy canvas render path.
  */
 const costs = new Map<PanelId, PanelMachineCost>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 const totalListeners = new Set<() => void>()
 let total: MachineCostSnapshot['total'] = { cpuPercent: 0, memoryBytes: 0 }
 /** Null until the first `applyMachineCosts` — a default 0% is not a sample. */
@@ -36,7 +37,7 @@ function sameCost(a: PanelMachineCost | undefined, b: PanelMachineCost | undefin
 }
 
 function notify(panelId: PanelId): void {
-  for (const listener of listeners.get(panelId) ?? []) listener()
+  listeners.notify(panelId)
 }
 
 function notifyTotal(): void {
@@ -113,13 +114,7 @@ export function useMachineSeries(panelId: PanelId): readonly MachineSample[] {
 }
 
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  const set = listeners.get(panelId) ?? new Set<() => void>()
-  set.add(listener)
-  listeners.set(panelId, set)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 export function useMachineCost(panelId: PanelId): PanelMachineCost | undefined {

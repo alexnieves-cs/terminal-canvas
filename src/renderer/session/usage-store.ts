@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { PanelId } from '@shared/types'
 import type { PanelUsage } from '@shared/cost'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * What each panel's agent has spent, as told by main.
@@ -19,12 +20,10 @@ import type { PanelUsage } from '@shared/cost'
  */
 
 const usage = new Map<PanelId, PanelUsage>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 
 function notify(panelId: PanelId): void {
-  const set = listeners.get(panelId)
-  if (!set) return
-  for (const listener of set) listener()
+  listeners.notify(panelId)
 }
 
 /**
@@ -59,16 +58,7 @@ export function getUsage(panelId: PanelId): PanelUsage | undefined {
 }
 
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  let set = listeners.get(panelId)
-  if (!set) {
-    set = new Set()
-    listeners.set(panelId, set)
-  }
-  set.add(listener)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 /**
