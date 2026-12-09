@@ -1,6 +1,7 @@
 import type { TokenTotals } from './cost'
 import type { ContentBlock, TranscriptEvent, OutgoingImage } from './transcript'
 import { isRecord } from './guards'
+import { appendText, flushText } from './text-stream'
 
 /**
  * M119. THE ACP CODEC — the Agent Client Protocol (JSON-RPC 2.0 over stdio,
@@ -327,15 +328,7 @@ function notification(raw: Record<string, unknown>, method: string, state: AcpSt
         // chunk, marked replay so the manager skips it.
         return { events: [{ type: 'assistant', messageId: nextMessageId(), blocks: [{ type: 'text', text }], replay: true }], state }
       }
-      const events: TranscriptEvent[] = []
-      let next = state
-      if (!next.open) {
-        const messageId = nextMessageId()
-        next = { ...next, open: true, messageId, text: '' }
-        events.push({ type: 'message-start', messageId }, { type: 'block-start', index: 0, block: { type: 'text', text: '' } })
-      }
-      events.push({ type: 'block-delta', index: 0, delta: 'text', text })
-      return { events, state: { ...next, text: next.text + text } }
+      return appendText(state, text, nextMessageId)
     }
     case 'user_message_chunk': {
       const content = isRecord(update.content) ? update.content : {}
@@ -384,19 +377,6 @@ function toolOutput(update: Record<string, unknown>): string {
   }
   const raw = isRecord(update.rawOutput) ? update.rawOutput : {}
   return str(raw.content) ?? ''
-}
-
-/** The accumulated text as one stored assistant turn; nothing when nothing accumulated. */
-function flushText(state: AcpState, stopReason: string | undefined): Out {
-  if (!state.open) return { events: [], state }
-  return {
-    events: [
-      { type: 'block-stop', index: 0 },
-      { type: 'message-end', ...(stopReason === undefined ? {} : { stopReason }) },
-      { type: 'assistant', messageId: state.messageId, blocks: [{ type: 'text', text: state.text }] }
-    ],
-    state: { ...state, open: false, text: '', messageId: '' }
-  }
 }
 
 /* ------------------------------------------------------------------------ */
