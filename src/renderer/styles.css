@@ -10984,6 +10984,8 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .world-inspect__actions button + button { background: var(--world-chrome-hover); color: var(--world-holo-ink); }
 .world-inspect button:focus-visible, .world-inspect__link:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
 .world-view[data-tv] .world-inspect { visibility: hidden; }
+/* The close-up sheet takes the top-left corner; the lens and Director bars under it would poke out past its edge. */
+.world-view[data-world-focus] .world-topbar { visibility: hidden; }
 /* M711. The Director's switches, the same glass, and its lower third at the foot of the room. */
 .world-director__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
 .world-director__bar button { height: 28px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink); font: inherit; font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 500; cursor: pointer; }

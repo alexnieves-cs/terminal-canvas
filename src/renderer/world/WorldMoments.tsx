@@ -16,8 +16,7 @@ import { HOLO_FRAGMENT, HOLO_VERTEX, holoUniforms } from './world-shaders'
  * instanced meshes and one texture atlas, so twenty robots cost the same few
  * draw calls as two:
  *
- * - the BEACON, an amber column into the sky over a robot that waits on a
- *   person — seen from anywhere in the room, and from the minimap;
+ * - (the waiting robot's amber column is the robot's own NeedsBeacon, M450, not drawn here);
  * - the HOLOGRAM over the desk, the verb and the file the hands are on, painted
  *   into one 2048×1024 atlas (16 slots of 512×256) at most 4 times a second and
  *   only when its words change;
@@ -43,7 +42,6 @@ const MAX = 32
 const HOLO_SLOTS = 16
 const SLOT_W = 512
 const SLOT_H = 256
-const BEACON_H = 14
 const TICK_R = 1.15
 const MOTES = 6
 const FUEL_SEGS = 24
@@ -100,11 +98,6 @@ function paintSlot(ctx: CanvasRenderingContext2D, slot: number, h: Hologram): vo
 export function WorldMoments({ stations, reduced, particles, visible }: Props): JSX.Element {
   const camera = useThree((s) => s.camera)
   const kit = useMemo(() => {
-    const beaconGeo = new THREE.CylinderGeometry(0.05, 0.16, BEACON_H, 16, 1, true)
-    beaconGeo.translate(0, BEACON_H / 2, 0)
-    const beaconMat = new THREE.MeshBasicMaterial({ color: WAIT, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false })
-    const beacons = new THREE.InstancedMesh(beaconGeo, beaconMat, MAX)
-    beacons.frustumCulled = false
 
     const canvas = document.createElement('canvas')
     canvas.width = SLOT_W * 4
@@ -171,12 +164,12 @@ export function WorldMoments({ stations, reduced, particles, visible }: Props): 
     // Each tinted mesh has its colour buffer before the first draw: one made later is never compiled in.
     const white = new THREE.Color('#ffffff')
     for (const [mesh, n] of [[ticks, MAX * (TEST_TICKS + 1)], [packs, MAX], [fuel, MAX * FUEL_SEGS]] as const) for (let i = 0; i < n; i++) mesh.setColorAt(i, white)
-    return { beacons, holos, slotAttr, atlas, canvas, drones, tethers, tetherPos, ticks, points, pointPos, pointCol, packs, columns, packets, fuel }
+    return { holos, slotAttr, atlas, canvas, drones, tethers, tetherPos, ticks, points, pointPos, pointCol, packs, columns, packets, fuel }
   }, [])
 
   // (2): everything above is ours to free.
   useEffect(() => () => {
-    for (const o of [kit.beacons, kit.holos, kit.drones, kit.ticks, kit.packs, kit.columns, kit.packets, kit.fuel]) {
+    for (const o of [kit.holos, kit.drones, kit.ticks, kit.packs, kit.columns, kit.packets, kit.fuel]) {
       o.geometry.dispose()
       ;(o.material as THREE.Material).dispose()
       o.dispose()
@@ -197,7 +190,7 @@ export function WorldMoments({ stations, reduced, particles, visible }: Props): 
 
   useFrame((state) => {
     const t = state.clock.elapsedTime
-    const all = [kit.beacons, kit.holos, kit.drones, kit.tethers, kit.ticks, kit.points, kit.packs, kit.columns, kit.packets, kit.fuel]
+    const all = [kit.holos, kit.drones, kit.tethers, kit.ticks, kit.points, kit.packs, kit.columns, kit.packets, kit.fuel]
     for (const o of all) o.visible = visible
     if (!visible) return
     const now = worldNow()
@@ -222,24 +215,10 @@ export function WorldMoments({ stations, reduced, particles, visible }: Props): 
       moments.current = next
     }
     const byId = new Map(list.map((s) => [s.agentId, s]))
-    const breath = reduced ? 1 : 0.75 + Math.sin(t * Math.PI) * 0.25
 
-    // Beacons.
-    let nb = 0
-    for (const m of moments.current) {
-      if (!m.beacon) continue
-      const s = byId.get(m.agentId)
-      if (s === undefined || nb >= MAX) continue
-      const at = standsAt(s)
-      dummy.position.set(at.x, ROBOT_HEAD_Y + 0.6, at.z)
-      dummy.rotation.set(0, 0, 0)
-      dummy.scale.set(1, 1, 1)
-      dummy.updateMatrix()
-      kit.beacons.setMatrixAt(nb++, dummy.matrix)
-    }
-    kit.beacons.count = nb
-    kit.beacons.instanceMatrix.needsUpdate = true
-    ;(kit.beacons.material as THREE.MeshBasicMaterial).opacity = 0.32 * breath
+    // No beacon here: the robot's own NeedsBeacon (WorldRobot.tsx, M450) is the room's ONLY vertical
+    // beacon, and a second, wider column drawn over it read as a pillar crossing the frame (the
+    // rd-world goldens re-taken for M714 showed it). The lenses draw theirs, where there is no robot.
 
     // Holograms: a stable slot per agent while it has one; repaint on change, at most 4 Hz.
     const want = new Map<string, Hologram>()
@@ -414,7 +393,6 @@ export function WorldMoments({ stations, reduced, particles, visible }: Props): 
 
   return (
     <group name="world-moments">
-      <primitive object={kit.beacons} />
       <primitive object={kit.holos} />
       <primitive object={kit.drones} />
       <primitive object={kit.tethers} />
