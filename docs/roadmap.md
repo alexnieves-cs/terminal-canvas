@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**21 of 62 planned items done.**
+**22 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -64,7 +64,6 @@ Ships as: 6.6.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| RL8 | A slow-Mac figure | Reliability | In progress ([#183](https://github.com/alexnieves-cs/terminal-canvas/pull/183)) |
 | AG4 | Chat panels for more agents | Agent CLIs | Planned |
 | AG5 | Codex closer to Claude | Agent CLIs | Planned |
 | AG6 | A recommended preset per agent | Agent CLIs | Planned |
@@ -85,6 +84,7 @@ Ships as: 6.6.0.
 | WF7 | Alerts where they already look | Fitting the workflow | Planned |
 | WF9 | Editor handoff check | Fitting the workflow | Held ([#180](https://github.com/alexnieves-cs/terminal-canvas/pull/180)) |
 | AG7 | State accuracy bench | Agent CLIs | Done ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
+| RL8 | A slow-Mac figure | Reliability | Done ([#183](https://github.com/alexnieves-cs/terminal-canvas/pull/183)) |
 
 ## Wave 3: Reach (February)
 
