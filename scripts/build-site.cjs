@@ -39,6 +39,8 @@ const GUIDE = join(ROOT, 'docs/guide')
 const REPO = 'https://github.com/alexnieves-cs/terminal-canvas'
 // M822 (GD5): heading links, previous and next, the search box and its index.
 const extras = require('./site-guide-extras.cjs')
+// M823 (ST4): per-page title, description, canonical URL and social card; the sitemap.
+const meta = require('./site-meta.cjs')
 
 /** The guide's pages in reading order: [source file, page name, label in the side list]. */
 const PAGES = [
@@ -97,7 +99,6 @@ function copyPicture(ref) {
 }
 
 function frame({ title, description, name, body }) {
-  const side = PAGES.map(([, page, label]) => `<li><a href="./${page === 'index' ? '' : `${page}.html`}"${page === name ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`).join('\n            ')
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -105,6 +106,7 @@ function frame({ title, description, name, body }) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${esc(title)} · Terminal Canvas</title>
     <meta name="description" content="${esc(description)}" />
+    ${meta.head({ title: `${title} · Terminal Canvas`, description, path: name === 'index' ? 'docs/' : `docs/${name}.html` })}
     <meta name="color-scheme" content="dark light" />
     <!-- M822: one script, from this origin (search and copy buttons; site-guide-extras.cjs says why). Nothing inline, nothing remote. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'" />
@@ -130,9 +132,7 @@ function frame({ title, description, name, body }) {
     <div class="docs">
       <nav class="docs__side" aria-label="Guide">
         ${extras.searchBox()}
-        <ul>
-            ${side}
-        </ul>
+        ${extras.sideNav(PAGES, name)}
       </nav>
       <main id="main" class="docs__page">
 ${body}
@@ -259,7 +259,7 @@ function renderGuide(parseMarkdown) {
     }
     const title = (md.match(/^# (.+)$/m) ?? ['', 'Terminal Canvas'])[1]
     const first = blocks.find((b) => b.kind === 'paragraph')
-    const description = first === undefined ? title : text(first.children).replace(/\s+/g, ' ').trim().slice(0, 200)
+    const description = meta.describe(first === undefined ? '' : text(first.children), `${title}, in the Terminal Canvas guide.`)
     writeFileSync(join(OUT, 'docs', `${name}.html`), frame({ title, description, name, body }))
     indexed.push({ name, title, sections: extras.sectionsOf(blocks, { text, slug }) })
   }
@@ -311,6 +311,8 @@ function build() {
     console.error(error.message)
     process.exit(1)
   }
+
+  meta.writeSitemap(OUT, ['', 'demo/', 'changelog/', ...PAGES.map(([, name]) => (name === 'index' ? 'docs/' : `docs/${name}.html`))])
 
   const { missing, count } = missingLinks()
   if (missing.length > 0) {

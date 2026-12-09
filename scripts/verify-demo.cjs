@@ -385,6 +385,35 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     ok('demo.guide.1 the guide loads one same-origin script (no inline, no remote, no innerHTML) and pages.yml smoke-tests it after assembling the site', pass, csp)
   }
 
+  // M823 (ST4) — demo.meta.1. Every page the site build writes names itself
+  //        to a crawler and a link preview (canonical URL, title, description,
+  //        social card) through site-meta.cjs, a sitemap lists them, and
+  //        pages.yml prints Lighthouse scores with a floor (site-lighthouse.cjs).
+  {
+    const build = read('scripts/build-site.cjs')
+    const wf = read('.github/workflows/pages.yml')
+    const landing = read('site/index.html')
+    const pass = /meta\.head\(/.test(build) && /meta\.writeSitemap\(/.test(build) && /site-meta\.cjs'\)\.head\(/.test(read('scripts/site-changelog.cjs')) &&
+      /rel="canonical"/.test(landing) && /og:image/.test(landing) &&
+      wf.indexOf('node scripts/site-lighthouse.cjs') > wf.indexOf('npm run build:site') && /const BUDGET = \{[^}]*accessibility: \d+/.test(read('scripts/site-lighthouse.cjs'))
+    ok('demo.meta.1 every site page carries its own canonical URL, description and social card, the build writes a sitemap, and pages.yml runs Lighthouse with a budget', pass)
+  }
+
+  // M823 (ST4) — demo.side.1. The side list is in groups, and a page no group
+  //        names lands in "More" rather than vanishing; previous and next walk
+  //        the same order, so every page is reachable from the first by Next.
+  {
+    const { PAGES } = require('./build-site.cjs')
+    const extras = require('./site-guide-extras.cjs')
+    const fake = [...PAGES, ['zz-new.md', 'zz-new', 'A page no group names']]
+    const nav = extras.sideNav(fake, 'index')
+    const listed = fake.filter(([, page]) => nav.includes(`href="./${page === 'index' ? '' : `${page}.html`}"`))
+    const order = extras.inSideOrder(fake)
+    const walk = order.every((p, i) => i === order.length - 1 || extras.prevNext(fake, p[1]).includes(`href="./${order[i + 1][1] === 'index' ? '' : `${order[i + 1][1]}.html`}" rel="next"`))
+    ok('demo.side.1 every guide page is in the grouped side list (an unnamed one under More) and Next walks them all in that order',
+      listed.length === fake.length && order.length === fake.length && walk && nav.includes('>More<'), JSON.stringify({ listed: listed.length, of: fake.length, walk }))
+  }
+
   // demo.feedback.1. The demo's strip links the feedback form too.
   ok('demo.feedback.1 the demo strip links the feedback form', /FEEDBACK_URL\}/.test(read('src/web/demo-chrome.ts')) && read('src/web/demo-chrome.ts').includes('template=feedback.yml'))
 

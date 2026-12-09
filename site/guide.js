@@ -27,6 +27,11 @@
     pre.append(button)
   }
 
+  // ── The side list on a phone ──────────────────────────────────────────────
+  // Folded, so a page starts with its own words; the summary says where the reader is.
+  const menu = document.querySelector('details.docs__menu')
+  if (menu !== null && window.matchMedia('(max-width: 760px)').matches) menu.open = false
+
   // ── Search ────────────────────────────────────────────────────────────────
   const form = document.querySelector('form.search')
   if (form === null) return

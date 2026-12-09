@@ -48,8 +48,47 @@ function sectionsOf(blocks, { text, slug }) {
     .filter((s) => s.heading !== '' || s.text !== '')
 }
 
+/**
+ * M823 (ST4). The side list in groups, so twenty-odd pages read as four short
+ * lists. A page lands in a group by its NAME (an `agent-*` page is an agent
+ * page with no row needed); one no rule names goes to "More", where it is
+ * still listed, so a new page is never hidden for want of a group. Inside a
+ * group the PAGES order holds. Previous and next follow this order too, so
+ * the side list and the foot of the page never disagree about what is next.
+ */
+// Under Agents, "Set up Codex" reads as "Codex": the group heading already says what the pages are.
+const GROUPS = [
+  ['Start here', (n) => ['index', 'install', 'first-task', 'concepts'].includes(n)],
+  ['Use it', (n) => ['review', 'overnight', 'recipes', 'kits-and-wires', 'mcp', 'full-mode', 'world', 'keyboard'].includes(n)],
+  ['Agents', (n) => n === 'agents' || n.startsWith('agent-')],
+  ['Help', (n) => ['troubleshooting', 'faq', 'privacy', 'coming-from', 'uninstall', 'compare'].includes(n)]
+]
+function grouped(pages) {
+  const groups = GROUPS.map(([label, test]) => ({ label, pages: pages.filter((p) => test(p[1])) }))
+  const placed = new Set(groups.flatMap((g) => g.pages.map((p) => p[1])))
+  groups.push({ label: 'More', pages: pages.filter((p) => !placed.has(p[1])) })
+  return groups.filter((g) => g.pages.length > 0)
+}
+/** PAGES in the side list's order. */
+const inSideOrder = (pages) => grouped(pages).flatMap((g) => g.pages)
+
+/** The side list's HTML: a heading and a list per group. */
+function sideNav(pages, name) {
+  // A <details> that is OPEN in the markup: on a phone guide.js folds it, so the page starts with
+  // the page and not with every page's name; without the script, or on a wide screen, it stays open.
+  const current = pages.find((p) => p[1] === name)
+  return `<details class="docs__menu" open>
+        <summary>All guide pages${current === undefined ? '' : ` <span>(on ${esc(current[2])})</span>`}</summary>
+        ${grouped(pages).map((g, i) => `<p class="docs__group" id="side-${i}">${esc(g.label)}</p>
+        <ul aria-labelledby="side-${i}">
+            ${g.pages.map(([, page, label]) => `<li><a href="./${page === 'index' ? '' : `${page}.html`}"${page === name ? ' aria-current="page"' : ''}>${esc(g.label === 'Agents' ? label.replace(/^Set up /, '') : label)}</a></li>`).join('\n            ')}
+        </ul>`).join('\n        ')}
+        </details>`
+}
+
 /** The previous and next pages in PAGES order, as a footer nav. Empty at either end. */
-function prevNext(pages, name) {
+function prevNext(all, name) {
+  const pages = inSideOrder(all)
   const at = pages.findIndex((p) => p[1] === name)
   const link = (p, rel, word) => p === undefined ? '<span></span>'
     : `<a class="pager__${rel}" href="./${p[1] === 'index' ? '' : `${p[1]}.html`}" rel="${rel}"><span>${word}</span>${esc(p[2])}</a>`
@@ -84,4 +123,4 @@ function writeSearchIndex(OUT, pages) {
   return entries.length
 }
 
-module.exports = { heading, sectionsOf, prevNext, searchBox, writeSearchIndex }
+module.exports = { sideNav, inSideOrder, heading, sectionsOf, prevNext, searchBox, writeSearchIndex }

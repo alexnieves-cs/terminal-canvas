@@ -58,6 +58,10 @@ jobs:
       # it run, search finds a page by a word in its body, code gets copy buttons.
       - name: Smoke-test the guide
         run: node scripts/site-smoke.cjs
+      # M823: Lighthouse on one page of each kind, scores in the job summary.
+      # Accessibility, best practices and SEO have a floor; performance is printed only.
+      - name: Lighthouse
+        run: node scripts/site-lighthouse.cjs
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

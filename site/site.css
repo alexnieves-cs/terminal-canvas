@@ -23,7 +23,7 @@
     --line: rgba(15, 20, 30, 0.12);
     --text: #12151c;
     --muted: #586073;
-    --accent: #0e8b95;
+    --accent: #0a777f; /* M823: 5.0:1 on the page and under white button text (was #0e8b95, 3.8:1, under AA) */
     --accent-ink: #ffffff;
     --shadow: 0 20px 50px rgba(20, 30, 50, 0.16);
   }
@@ -198,7 +198,10 @@ h2:hover > .anchor, h3:hover > .anchor, h4:hover > .anchor, .anchor:focus-visibl
 .search__results mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 3px; }
 .search__none { padding: 8px 10px; color: var(--muted); font-size: 14px; }
 .docs__side .search { position: sticky; top: 24px; z-index: 20; }
-.docs__side .search ~ ul { top: 96px; }
+/* M823: the list scrolls with the page (it outgrew one screen); the search box above it stays. */
+.docs__side .search ~ ul { position: static; }
+.docs__group { margin: 20px 12px 6px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.docs__side .search + .docs__group { margin-top: 8px; }
 
 pre.has-copy { position: relative; }
 .copy { position: absolute; top: 6px; right: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity 120ms; }
@@ -209,4 +212,10 @@ pre.has-copy:hover .copy, .copy:focus-visible { opacity: 1; }
 @media (max-width: 760px) {
   .docs__side .search { position: static; }
   .docs__side .search__hint { display: none; }
+}
+.docs__menu > summary { display: none; }
+@media (max-width: 760px) {
+  .docs__menu > summary { display: list-item; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 14px; cursor: pointer; }
+  .docs__menu > summary span { color: var(--muted); }
+  .docs__menu[open] > summary { margin-bottom: 4px; }
 }
