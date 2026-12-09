@@ -351,5 +351,35 @@ check(HUD, 'revamp.create.1 the canvas\'s one Create door sits inside the HUD be
     detail: { html: html.slice(0, 320), empty: empty.slice(0, 200) } }
 })
 
+// FR1 (M830). THE WALK'S OWN PARTS, in the plain tier. The walk itself
+// (verify:first-run:walk) needs the real app, so it runs nightly with the
+// Electron tier; what it stands on is checked here on every pull request, so
+// a broken fixture is red in minutes rather than a night later.
+{
+  const { spawnSync } = require('node:child_process')
+  const fake = join(ROOT, 'scripts/fixtures/first-run/bin/claude')
+  const run = (args, input) => spawnSync(process.execPath, [fake, ...args], { input, encoding: 'utf8', cwd: require('node:os').tmpdir(), timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+  const version = run(['--version'])
+  ok('fr-walk-fixture.1 the fake claude answers --version like the real CLI, so the doctor calls it installed', version.status === 0 && /^\d+\.\d+\.\d+ \(Claude Code\)$/.test(version.stdout.trim()), version.stdout + version.stderr)
+  const sid = '22222222-2222-4222-8222-222222222222'
+  const dir = require('node:fs').mkdtempSync(join(require('node:os').tmpdir(), 'fr-fake-'))
+  const turn = spawnSync(process.execPath, [fake, '-p', '--output-format', 'stream-json', '--session-id', sid], {
+    input: `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'hello' } })}\n`, encoding: 'utf8', cwd: dir, timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
+  })
+  const lines = turn.stdout.split('\n').filter((l) => l.trim() !== '')
+  const parsed = lines.map((l) => { try { return JSON.parse(l) } catch { return null } })
+  const edited = require('node:fs').existsSync(join(dir, 'README.md')) && require('node:fs').readFileSync(join(dir, 'README.md'), 'utf8').includes('turn 1')
+  ok('fr-walk-fixture.2 a user line on stdin gets the recorded turn back, every line JSON, under the session id the app pinned, and leaves an edit to review',
+    turn.status === 0 && lines.length > 3 && parsed.every((p) => p !== null) && parsed[0].type === 'system' && parsed[0].session_id === sid && !turn.stdout.includes('11111111-1111') && edited,
+    JSON.stringify({ status: turn.status, n: lines.length, err: turn.stderr.slice(0, 200), edited }))
+  const pkg = JSON.parse(require('node:fs').readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  const walkScript = pkg.scripts['verify:first-run:walk'] ?? ''
+  const walkSrc = require('node:fs').readFileSync(join(ROOT, 'scripts/verify-first-run-walk.cjs'), 'utf8')
+  ok('fr-walk-fixture.3 the walk is a suite of the nightly Electron tier, pins its step count with no headroom, and starts the app on a clean HOME with the fake CLI first on PATH',
+    /ELECTRON_RUN_AS_NODE=1/.test(walkScript) && /verify-first-run-walk\.cjs/.test(walkScript) &&
+    /steps: \{ measured: (\d+), budget: \1 \}/.test(walkSrc) && /HOME: home/.test(walkSrc) && /PATH: `\$\{FAKE_BIN\}:/.test(walkSrc) && /SHELL: LOGIN_SHELL/.test(walkSrc),
+    walkScript)
+}
+
 console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
 if (results.some((r) => !r.pass)) process.exitCode = 1

@@ -25,8 +25,6 @@ export const ARRIVE_MS = 800
 export const SPARK_MS = 1000
 /** How long a handoff packet takes to fly its arc. */
 export const PACKET_MS = 1200
-/** How long a finished task's ring of light runs across its terrace. */
-export const DONE_RING_MS = 2000
 /** A test run's result ticks are the runs that ENDED within this window. */
 export const TEST_WINDOW_MS = 10 * 60_000
 /** The most ticks a ring holds; older results fall off the front. */
@@ -229,5 +227,3 @@ export function momentSentence(name: string, m: Pick<AgentMoments, 'beacon' | 'p
   }
 }
 
-/** The fewest milliseconds between two announcements, unless the second is a wait. */
-export const ANNOUNCE_GAP_MS = 3000

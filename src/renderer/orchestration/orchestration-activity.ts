@@ -110,19 +110,3 @@ export function agentTransitionActivity(
   return { at, kind: 'agent', panelId, title, detail, tone }
 }
 
-export function poolActivity(
-  panelId: string,
-  title: string,
-  detail: string,
-  live: boolean,
-  at: number
-): Omit<OrchActivityEvent, 'id'> {
-  return {
-    at,
-    kind: 'pool',
-    panelId,
-    title,
-    detail,
-    tone: live ? TONE_WORKING : 'idle'
-  }
-}

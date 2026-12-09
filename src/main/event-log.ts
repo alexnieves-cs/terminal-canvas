@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync, statSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync, statSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { EVENT_LOG_VERSION, toolClass, type EventBody, type LoggedAgent, type LoggedTerminalState } from '../shared/event-log'
@@ -287,7 +287,3 @@ export function createEventLog(deps: EventLogDeps): EventLog {
   }
 }
 
-/** Whether a directory holds any log file, for a report script's first look. */
-export function hasEventLog(dir: string): boolean {
-  return existsSync(dir) && readdirSync(dir).some((n) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n))
-}

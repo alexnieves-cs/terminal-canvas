@@ -24,7 +24,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | todo |
 | ST5 | Link check | ∥ | none | 0 | done #152 |
 | ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
-| FR1 | The first run as a test | ∥ | none | 1 | todo |
+| FR1 | The first run as a test | ∥ | none | 1 | open #170 |
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
 | FR4 | A safe first target | → | FR3 | 2 | todo |
@@ -38,7 +38,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
 | AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | todo |
-| AG7 | State accuracy bench | ∥ | AG1 | 2 | todo |
+| AG7 | State accuracy bench | ∥ | AG1 | 2 | done #169 |
 | WF1 | `tc` on the PATH in one click | ∥ | none | 2 | todo |
 | WF2 | The loop ends at a pull request | → | FR1 | 2 | todo |
 | WF3 | Search across every panel's output | ① CSS | none | 2 | todo |

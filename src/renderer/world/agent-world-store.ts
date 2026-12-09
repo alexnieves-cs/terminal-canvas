@@ -236,10 +236,6 @@ export function useReplayAt(): number | null {
   return useSyncExternalStore((l) => subscribeIn(replayListeners, l), replayAt, replayAt)
 }
 
-export function getAgentWorldVersion(): number {
-  return version
-}
-
 function subscribeIn(set: Set<() => void>, listener: () => void): () => void {
   set.add(listener)
   return () => { set.delete(listener) }

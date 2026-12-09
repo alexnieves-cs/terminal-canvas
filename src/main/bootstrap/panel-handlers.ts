@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { spawn as spawnChild } from 'node:child_process'
 import { app, shell, webContents } from 'electron'
 import { createExporters } from '../export'
@@ -120,6 +120,11 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
   }
 }
 
+/** M764. A regular file anyone may execute: Terminal runs it when it is opened. */
+const isExecutableFile = (path: string): boolean => {
+  try { const st = statSync(path); return st.isFile() && (st.mode & 0o111) !== 0 } catch { return false }
+}
+
 /**
  * M51. The only place a Cmd-clicked link opens. The resolution is pure
  * (link-open.ts); this does the two shell calls and turns their outcomes into
@@ -129,8 +134,10 @@ export function createLinkHandlers(stores: Stores, editorOpen?: (t: EditorTarget
   return {
     open: async (req: { panelId: string; target: string }) => {
       const cwd = stores.ptyManager.list().find((s) => s.panelId === req.panelId)?.cwd ?? homedir()
-      const r = resolveLinkOpen({ target: req.target, cwd }, { home: homedir(), exists: existsSync })
+      const r = resolveLinkOpen({ target: req.target, cwd }, { home: homedir(), exists: existsSync, isExecutableFile })
       if (r.kind === 'url') { await shell.openExternal(r.url); return { kind: 'opened' as const } }
+      // M764. A program is shown, never run, by a click on its name.
+      if (r.kind === 'reveal') { shell.showItemInFolder(r.path); return { kind: 'opened' as const, reason: r.note } }
       // M313. A path WITH a line goes to the person's editor, at that line —
       // the default app is the fallback the opener itself names, not the rule.
       if (r.kind === 'path' && r.line !== undefined && editorOpen !== undefined) {

@@ -550,15 +550,6 @@ export function isoCubeFaces(cx: number, cy: number, size: number): { top: strin
   return { top, left, right }
 }
 
-/** Filter activity / performance to one roster id, or pass all through. */
-export function filterBySelection<T extends { id?: string; panelId?: string }>(
-  rows: readonly T[],
-  selectedId: string | null
-): T[] {
-  if (selectedId === null) return [...rows]
-  return rows.filter((r) => r.id === selectedId || r.panelId === selectedId)
-}
-
 /**
  * Arrow roster step. Clamps at the ends; an empty list stays unselected.
  * `delta` is +1 (down) or -1 (up). No selection yet lands on the first/last.

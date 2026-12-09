@@ -47,7 +47,6 @@ export type Graph = readonly Wire[]
 export type WireResult = { ok: true; wires: Wire[]; wire: Wire; replaced?: Wire } | { ok: false; reason: string }
 
 const same = (a: PortRef, b: PortRef): boolean => a.panel === b.panel && a.port === b.port
-export const portKey = (p: PortRef): string => `${p.panel}.${p.port}`
 
 /** Panels reachable from `start` by following wires forward. */
 export function downstream(wires: Graph, start: string): Set<string> {

@@ -84,11 +84,6 @@ export function forgetAllAgentLinks(): void {
   for (const agent of agents) notify(agent)
 }
 
-/** One agent's links; the snapshot object is cached, so identity is stable. */
-export function useAgentLinks(agent: string): readonly AgentLink[] {
-  return useSyncExternalStore((fn) => subscribeAgentLinks(agent, fn), () => agentLinksFor(agent), () => EMPTY)
-}
-
 /** A LAYER-wide subscription for the one component that draws every link. */
 export function useAgentLinksLayer(): readonly AgentLink[] {
   return useSyncExternalStore(
@@ -98,5 +93,3 @@ export function useAgentLinksLayer(): readonly AgentLink[] {
   )
 }
 
-/** For checks: how many times the layer has been told something changed. */
-export const agentLinksLayerVersion = (): number => layerVersion

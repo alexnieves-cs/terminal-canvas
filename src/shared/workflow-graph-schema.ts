@@ -139,8 +139,6 @@ export const workflowGraphSchema = z.object({ id: filled, ...graphShape }).super
  */
 export const incomingWorkflowGraphSchema = z.object({ id: filled.optional(), ...graphShape }).superRefine(coherent)
 
-export type IncomingWorkflowGraph = z.infer<typeof incomingWorkflowGraphSchema>
-
 /** One sentence per problem, each naming where it is. `a.b.0.c` reads as `a › b › 0 › c`. */
 export function graphProblems (error: z.ZodError): string[] {
   return error.issues.map((issue) => {

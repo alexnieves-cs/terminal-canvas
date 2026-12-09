@@ -1,4 +1,4 @@
-import { CONNECTORS_MAX, SHAPE_SIZE, type Connector, type FlowDirection, type FlowEdge, type FlowGraph, type FlowNode, type ShapeForm } from '@shared/flowchart'
+import { CONNECTORS_MAX, type Connector, type FlowDirection, type FlowEdge, type FlowGraph, type FlowNode, type ShapeForm } from '@shared/flowchart'
 import { layoutFlow } from '@shared/flowchart-layout'
 import { pickPorts, routeConnector } from '@shared/flowchart-geometry'
 import type { FlowchartSvgModel } from '@shared/flowchart-svg'
@@ -159,11 +159,6 @@ export function svgModelOf(panels: readonly Panel[], ids: ReadonlySet<string>, n
     connectors,
     panels: [...live.values()].map((p) => ({ box: box(p), title: nameOf(p) }))
   }
-}
-
-/** Mint sizes for a graph whose nodes came without them (a hand-built graph) — Mermaid import fills them already. */
-export function withMintSizes(graph: FlowGraph): FlowGraph {
-  return { ...graph, nodes: graph.nodes.map((n) => (n.w > 0 && n.h > 0 ? n : { ...n, w: SHAPE_SIZE[n.form].w, h: SHAPE_SIZE[n.form].h })) }
 }
 
 // ── M394. Sketch → plan ─────────────────────────────────────────────────────
