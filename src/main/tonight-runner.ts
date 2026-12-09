@@ -23,7 +23,7 @@ import {
  */
 
 export interface TonightDeps {
-  startAuto(panelId: string, opts: { mode: AutoModeId; task: string; limit?: number; check?: AutoCheck }): AutoStartResult
+  startAuto(panelId: string, opts: { mode: AutoModeId; task: string; limit?: number; check?: AutoCheck; sandboxed?: true }): AutoStartResult
   stopAuto(panelId: string): boolean
   hasSession(panelId: string): boolean
   /** The manager's events; only `auto` events are read. */
@@ -153,7 +153,9 @@ export function createTonightRunner(deps: TonightDeps): TonightRunner {
         mode: resuming ? 'custom' : task.mode ?? 'custom',
         task: resuming ? tonightResumeTask(task.task) : task.task,
         ...(task.limit === undefined ? {} : { limit: task.limit }),
-        ...(task.check === undefined ? {} : { check: task.check })
+        ...(task.check === undefined ? {} : { check: task.check }),
+        // Q-009. The run remembers it was sandboxed after the lane has gone.
+        ...(task.sandboxed === true ? { sandboxed: true as const } : {})
       })
     } finally {
       b.starting = false

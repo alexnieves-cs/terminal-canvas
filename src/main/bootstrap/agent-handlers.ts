@@ -238,7 +238,7 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
     autoStart: (req) => {
       const check = parseAutoCheck(req.check)
       if (check.kind === 'refused') return check
-      const start = (): AutoStartResult => state.agents?.startAuto(req.id, { mode: req.mode, task: req.task, limit: req.limit, ...(check.check === undefined ? {} : { check: check.check }) }) ?? { kind: 'refused', reason: 'the agent runtime is not available' }
+      const start = (): AutoStartResult => state.agents?.startAuto(req.id, { mode: req.mode, task: req.task, limit: req.limit, ...(check.check === undefined ? {} : { check: check.check }), ...(req.sandboxed === true ? { sandboxed: true as const } : {}) }) ?? { kind: 'refused', reason: 'the agent runtime is not available' }
       if (req.sandboxed !== true) return start()
       // M553. Sandboxed: into its VM first (the Mac process stopped, the lane
       // entered), then the ordinary start. A refusal names why; the run never

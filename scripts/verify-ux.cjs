@@ -413,6 +413,46 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
       /outward\(m\.text, 'return briefing'\)/.test(card) && /autoOfMembers\(membersOf\(t\.id\)\)/.test(card) && /getChat\(id\)\.snapshot\?\.auto/.test(card))
 }
 
+// ── A sandboxed run says so after its lane has left (Q-009) ───────────────
+
+{
+  const ready = { state: 'ready', standing: 'none', files: 2 }
+  const q = M.buildTaskQueue({
+    now: 1000, inbox: { items: [], snoozed: [] },
+    tasks: [
+      { itemId: 'vm', title: 'In a VM', members: ['p-vm'], handoff: ready, auto: { verdict: 'checked', check: 'npm test', sandboxed: true } },
+      { itemId: 'mac', title: 'On the Mac', members: ['p-mac'], handoff: ready, auto: { verdict: 'checked', check: 'npm test' } }
+    ]
+  })
+  const review = (id) => q.groups.find((g) => g.itemId === id).decisions.find((d) => d.kind === 'review').text
+  const b = M.buildReturnBriefing(1000, [
+    { itemId: 'vm', title: 'In a VM', panelIds: ['pvm'], timeline: [], labelOf: (x) => x, lastReply: { panelId: 'pvm', at: 5000, excerpt: 'done' }, handoff: { actionLabel: 'Review', detail: '', state: 'ready', files: 1 }, auto: { verdict: 'checked', check: 'npm test', sandboxed: true } },
+    { itemId: 'mac', title: 'On the Mac', panelIds: ['pmac'], timeline: [], labelOf: (x) => x, lastReply: { panelId: 'pmac', at: 5000, excerpt: 'done' }, handoff: { actionLabel: 'Review', detail: '', state: 'ready', files: 1 }, auto: { verdict: 'checked', check: 'npm test' } }
+  ], [])
+  const morning = (id) => b.queue.find((m) => m.itemId === id).text
+  const main = read('src/main/agent-session.ts')
+  const store = read('src/renderer/chat/chat-store.ts')
+  const hook = read('src/renderer/shell/useTaskQueue.ts')
+  const card = read('src/renderer/shell/ReturnBriefing.tsx')
+  ok('sandboxed.1 a run started in a sandboxed lane keeps saying so after the lane has left: the task queue\'s review line and the morning queue\'s item both name it, a Mac run does not, and the flag rides main\'s status, the chat store and both readers (Q-009)',
+    /\(sandboxed\)$/.test(review('vm')) && !/sandboxed/.test(review('mac')) &&
+      / · sandboxed$/.test(morning('vm')) && !/sandboxed/.test(morning('mac')) &&
+      /run\.sandboxed === true \? \{ sandboxed: true as const \}/.test(main) && /event\.sandboxed === true/.test(store) &&
+      /a\.sandboxed === true/.test(hook) && /a\.sandboxed === true/.test(card),
+    JSON.stringify({ q: review('vm'), m: morning('vm') }))
+}
+
+{
+  // Backlog #87. Canvas re-rendered on every mousemove to write a cursor the
+  // HUD stopped reading in M173. The Space cursor class now rides its own
+  // edge state, so it does not need that re-render to catch up.
+  const pointer = read('src/renderer/canvas/useCanvasPointer.ts')
+  const space = read('src/renderer/canvas/useSpaceHeld.ts')
+  ok('cursor.1 nothing writes a per-mousemove cursor state into Canvas (backlog #87), and the Space-armed class reads the hook\'s edge state, not the ref',
+    !/setCursor/.test(canvasOwn) && !/setCursor/.test(pointer) && !/const onMouseMove/.test(pointer) &&
+      /spaceHeld\.held \? ' canvas--space-armed'/.test(canvasOwn) && /setHeld\(next\)/.test(space))
+}
+
 const passed = results.filter((r) => r.pass).length
 console.log('\n' + passed + '/' + results.length + ' passed')
 if (results.some((r) => !r.pass)) process.exitCode = 1
