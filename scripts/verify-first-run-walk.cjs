@@ -40,12 +40,14 @@
    package.json command only so verify-all.cjs files it in the serial Electron
    tier (nightly, verify-full.yml), after the build it reads. */
 'use strict'
-const { mkdirSync, writeFileSync, readFileSync, realpathSync } = require('node:fs')
-const { execFileSync } = require('node:child_process')
+const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { verifySocket } = require('./verify-socket.cjs')
 const R = require('./lib/real-app.cjs')
+// The clean machine, the fake CLI, the dialog's answer and the walker are
+// shared with verify:hostile (RL3), which walks the same path on bad machines.
+const { FAKE_BIN, REPLY, SCOPE, EDIT_LINE, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine } = require('./lib/first-run-walk.cjs')
 
 /* ---- the budgets -------------------------------------------------------
    `steps` is the walk's own count when it was pinned, with NO headroom: a
@@ -59,11 +61,6 @@ const BUDGETS = {
 }
 const SCALE = (() => { const n = Number(process.env.TC_PERF_BUDGET_SCALE); return Number.isFinite(n) && n > 0 ? n : 1 })()
 
-const FIXTURES = join(R.ROOT, 'scripts', 'fixtures', 'first-run')
-const FAKE_BIN = join(FIXTURES, 'bin')
-const LOGIN_SHELL = join(FIXTURES, 'shell', 'login')
-// The words of the recorded turn the fake CLI replays: the agent's first reply.
-const REPLY = 'pong'
 const TASK = 'Add a line to the README'
 
 const SOCKET = verifySocket('tc-verify-first-run')
@@ -84,54 +81,10 @@ async function finish(code) {
 }
 const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished inside its four minutes', false, 'timed out; the last STEP line above says how far it got'); void finish(1) }, 4 * 60 * 1000)
 
-/* The page's topmost dialog, or the body: the setup card and the new-task
-   sheet are each a dialog, and the launcher behind them has its own Choose…. */
-const SCOPE = `(() => { const d = [...document.querySelectorAll('[role=dialog]')]; return d.length > 0 ? d[d.length - 1] : document.body })()`
-const findButton = (label) => `[...${SCOPE}.querySelectorAll('button')].find((b) => b.innerText.trim().startsWith(${JSON.stringify(label)}) && !b.disabled)`
-
-/* A walk records every act and every wait. `act` waits for its control (the
-   wait is the app's), then performs the act (the step is the person's). */
-function walker(page) {
-  const steps = []
-  let waitedMs = 0
-  const wait = async (what, fn, ms = 30000) => {
-    const t = Date.now()
-    const v = await R.waitUntil(fn, ms, 50)
-    waitedMs += Date.now() - t
-    if (!v) throw new Error(`waited ${ms} ms for ${what}`)
-    return v
-  }
-  const step = (act) => { steps.push(act); console.log(`STEP ${steps.length} ${act}`) }
-  return {
-    steps,
-    waited: () => waitedMs,
-    wait,
-    async press(label) {
-      await wait(`a "${label}" button`, () => page.js(`!!(${findButton(label)})`))
-      await page.js(`(${findButton(label)}).click()`)
-      step(`press ${label}`)
-    },
-    async type(selector, text) {
-      await wait(`the field ${selector}`, () => page.js(`!!${SCOPE}.querySelector(${JSON.stringify(selector)})`))
-      // The native setter, then an input event: what React reads from a keystroke.
-      await page.js(`(() => { const i = ${SCOPE}.querySelector(${JSON.stringify(selector)}); i.focus()
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(text)})
-        i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-      step(`type "${text}"`)
-    },
-    step
-  }
-}
-
 ;(async () => {
   // ---- the clean machine ----------------------------------------------
-  userData = R.scratchUserData('first-run')
-  const home = join(userData, 'home')
-  const repo = join(home, 'code', 'app')
-  mkdirSync(repo, { recursive: true })
-  writeFileSync(join(repo, 'README.md'), '# app\n')
-  const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'ignore', env: { ...process.env, HOME: home } })
-  git('init', '-q'); git('add', '.'); git('-c', 'user.email=walk@example.invalid', '-c', 'user.name=walk', 'commit', '-qm', 'first')
+  const machine = cleanMachine('first-run')
+  userData = machine.userData
 
   ok('fr-walk.fixture.1 the recorded turn the fake CLI replays carries the reply the walk waits for',
     readFileSync(join(R.ROOT, 'scripts/fixtures/agent-session/turn.jsonl'), 'utf8').includes(`"${REPLY}"`))
@@ -139,7 +92,8 @@ function walker(page) {
   const launchedAt = Date.now()
   app = R.launchApp({
     userData, socket: SOCKET, args: ['--inspect=0'],
-    env: { HOME: home, SHELL: LOGIN_SHELL, PATH: `${FAKE_BIN}:${process.env.PATH}`, TC_FULL: '', TC_FIXTURE: '' }
+    // A clean HOME, the plain login shell, the fake CLI first on PATH.
+    env: walkEnv(machine)
   })
   await app.ready()
   const page = app.page
@@ -147,8 +101,7 @@ function walker(page) {
   measure({ id: 'fr-walk.boot', ms: bootMs })
 
   // The one act outside the window (header): the folder dialog's answer.
-  const main = await R.attachMain(app)
-  await main.js(`(() => { require('electron').dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [${JSON.stringify(realpathSync(repo))}] }); return true })()`)
+  await answerFolderDialog(app, machine.repo)
 
   const w = walker(page)
   w.waitedMsAtBoot = bootMs
@@ -158,35 +111,25 @@ function walker(page) {
   ok('fr-walk.setup.1 a clean profile opens on the setup card', card === true)
   if (card !== true) { await finish(1); return }
 
-  let foundFake = false
-  for (let guard = 0; guard < 8; guard++) {
-    const stepId = await page.js(`document.querySelector('[data-rd-onboarding]')?.getAttribute('data-step') ?? null`)
-    if (stepId === 'agents') {
-      // The doctor runs at boot; the row says found once its report lands.
-      foundFake = await w.wait('the agents step to find Claude Code', () => page.js(`(document.querySelector('[data-rd-onboarding]')?.innerText ?? '').includes(${JSON.stringify(join(FAKE_BIN, 'claude'))})`), 20000).catch(() => false)
-    }
-    if (stepId === 'task') { await w.press('Start a task'); break }
-    await w.press('Continue')
-  }
+  const foundFake = await walkSetup(page, w, join(FAKE_BIN, 'claude'))
   ok('fr-walk.setup.2 the agents step finds the CLI on the login shell\'s PATH (the fake one) and names its path', foundFake === true)
 
   // ---- the new-task sheet ---------------------------------------------
-  await w.press('Choose…')
-  w.step('pick the repository in the folder dialog')
-  const picked = await w.wait('the chosen folder in the sheet', () => page.js(`${SCOPE}.innerText.includes('code/app')`), 10000).catch(() => false)
-  ok('fr-walk.sheet.1 the folder picked in the dialog is the sheet\'s repository', picked === true)
-  await w.type('input[placeholder="what do you want done?"]', TASK)
-  await w.press('Start task')
+  // Choose…, the dialog's pick, the sentence, Start task.
+  await walkSheet(page, w, TASK, async () => {
+    const picked = await w.wait('the chosen folder in the sheet', () => page.js(`${SCOPE}.innerText.includes('code/app')`), 10000).catch(() => false)
+    ok('fr-walk.sheet.1 the folder picked in the dialog is the sheet\'s repository', picked === true)
+  })
   const startedAt = Date.now()
 
   // ---- the first reply ------------------------------------------------
-  const replied = await w.wait('the agent\'s first reply', () => page.js(`document.body.innerText.split('\\n').some((line) => line.trim() === ${JSON.stringify(REPLY)})`), 60000).catch(() => false)
+  const replied = await w.wait('the agent\'s first reply', () => page.js(showsLine(REPLY)), 60000).catch(() => false)
   const replyMs = Date.now() - startedAt
   measure({ id: 'fr-walk.reply', ms: replyMs })
   ok('fr-walk.reply.1 Start task reaches the agent and its first reply is on screen', replied === true, `${replyMs} ms after Start task`)
 
   // ---- the review -----------------------------------------------------
-  const diff = await w.wait('the review with the agent\'s change', () => page.js(`document.body.innerText.includes('A line from the fake agent, turn 1.') && !!(${`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Mark reviewed' && !b.disabled)`})`), 30000).catch(() => false)
+  const diff = await w.wait('the review with the agent\'s change', () => page.js(`document.body.innerText.includes(${JSON.stringify(EDIT_LINE)}) && !!(${`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Mark reviewed' && !b.disabled)`})`), 30000).catch(() => false)
   ok('fr-walk.review.1 the review shows the agent\'s edit as a diff, with Mark reviewed', diff === true)
   if (diff === true) {
     await page.js(`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Mark reviewed' && !b.disabled).click()`)

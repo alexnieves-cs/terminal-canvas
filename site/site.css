@@ -23,7 +23,7 @@
     --line: rgba(15, 20, 30, 0.12);
     --text: #12151c;
     --muted: #586073;
-    --accent: #0e8b95;
+    --accent: #0a777f; /* M823: 5.0:1 on the page and under white button text (was #0e8b95, 3.8:1, under AA) */
     --accent-ink: #ffffff;
     --shadow: 0 20px 50px rgba(20, 30, 50, 0.16);
   }
@@ -167,3 +167,101 @@ pre { overflow-x: auto; margin: 10px 0 0; padding: 12px 14px; border: 1px solid 
 .release__meta { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
 .release__meta a { color: var(--muted); }
 .changelog__lede { color: var(--muted); }
+
+/* M822 (GD5). Heading links, previous and next, search and copy. */
+.anchor { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; transition: opacity 120ms; }
+h2:hover > .anchor, h3:hover > .anchor, h4:hover > .anchor, .anchor:focus-visible { opacity: 1; }
+@media (hover: none) { .anchor { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .anchor { transition: none; } }
+.docs__page :target { scroll-margin-top: 16px; }
+
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 56px; }
+.pager a { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); text-decoration: none; font-weight: 600; }
+.pager a:hover { border-color: var(--accent); }
+.pager a span { color: var(--muted); font-size: 13px; font-weight: 400; }
+.pager__next { grid-column: 2; text-align: right; }
+.pager + .docs__edit { margin-top: 24px; }
+
+.search { position: relative; margin: 0 0 16px; }
+.search__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.search__input { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-raised); color: var(--text); font: inherit; font-size: 14px; }
+.search__input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.search__hint { display: block; margin: 4px 2px 0; color: var(--muted); font-size: 12px; }
+.search__input:focus + .search__hint { visibility: hidden; }
+.search__results { position: absolute; z-index: 10; top: 40px; left: 0; width: min(440px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--shadow); }
+.search__results:not(:empty) { border: 1px solid var(--line); padding: 6px; }
+.search__results a { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14px; }
+.search__results a:hover, .search__results a:focus { background: var(--bg); outline: none; }
+.search__results a:focus-visible { outline: 2px solid var(--accent); }
+.search__results strong { font-weight: 600; }
+.search__results span { color: var(--muted); font-size: 13px; }
+.search__results mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 3px; }
+.search__none { padding: 8px 10px; color: var(--muted); font-size: 14px; }
+.docs__side .search { position: sticky; top: 24px; z-index: 20; }
+/* M823: the list scrolls with the page (it outgrew one screen); the search box above it stays. */
+.docs__side .search ~ ul { position: static; }
+.docs__group { margin: 20px 12px 6px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.docs__side .search + .docs__group { margin-top: 8px; }
+
+pre.has-copy { position: relative; }
+.copy { position: absolute; top: 6px; right: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity 120ms; }
+pre.has-copy:hover .copy, .copy:focus-visible { opacity: 1; }
+.copy:hover { color: var(--text); }
+@media (hover: none) { .copy { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .copy { transition: none; } }
+@media (max-width: 760px) {
+  .docs__side .search { position: static; }
+  .docs__side .search__hint { display: none; }
+}
+.docs__menu > summary { display: none; }
+@media (max-width: 760px) {
+  .docs__menu > summary { display: list-item; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 14px; cursor: pointer; }
+  .docs__menu > summary span { color: var(--muted); }
+  .docs__menu[open] > summary { margin-bottom: 4px; }
+}
+
+/* M824 (FB8). "Was this page helpful?" above previous and next. */
+.helpful { margin-top: 56px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-raised); }
+.helpful p { margin: 0; color: var(--muted); font-size: 15px; }
+.helpful strong { color: var(--text); font-weight: 600; }
+.helpful + .pager { margin-top: 16px; }
+
+/* M825 (ST1). The landing page's first screen: the words and the ways in on
+   the left, the real window on the right, so the proof is above the fold on a
+   laptop; one column below 1000px. Then the "works with" strip, names as text. */
+.hero { padding: 40px 0 8px; }
+@media (min-width: 1000px) {
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "text shot" "brew shot"; column-gap: 48px; align-items: start; text-align: left; padding-top: 32px; }
+  .hero__text { grid-area: text; }
+  .hero .shot--hero { grid-area: shot; margin-top: 12px; }
+  /* Both side margins 0: an auto margin makes a grid item shrink-to-fit, and a line that never wraps would push it past its column. */
+  .hero .brew { grid-area: brew; margin: 20px 0 0; min-width: 0; }
+  .hero h1, .hero .lede, .hero .fine { margin-left: 0; }
+  .hero h1 { font-size: clamp(36px, 3.2vw, 42px); }
+  .hero h1 { max-width: none; text-wrap: wrap; }
+  .hero .lede { font-size: 18px; }
+  .hero .cta { justify-content: flex-start; }
+}
+@media (max-width: 560px) {
+  .hero .cta .btn { flex: 1 1 100%; text-align: center; }
+}
+.hero .cta { margin-top: 28px; }
+/* The headline's break is for the two-column hero only; one column balances it instead. */
+@media (max-width: 999px) { .hero__br { display: none; } }
+.brew { margin: 20px auto 0; max-width: 36em; text-align: left; }
+.brew__label { display: block; margin-bottom: 8px; padding-right: 80px; color: var(--muted); font-size: 13px; }
+/* One line that scrolls, never wraps: a command broken mid-word looks broken before it is copied. */
+/* The box, not the scrolling line, holds the copy button, so the button stays put while the line scrolls. */
+.brew__box { position: relative; }
+.brew__line, .brew__line.has-copy { position: static; margin: 0; white-space: pre; overflow-x: auto; font-size: 13px; }
+.brew__line.has-copy .copy, .install pre.has-copy .copy { opacity: 1; }
+/* The brew line's button sits on the label's row, above the line, so it never covers the command. */
+.brew__box .copy { top: -30px; right: 0; }
+.shot--hero figcaption { font-size: 13px; }
+
+.works { padding: 32px 0 8px; text-align: center; }
+.works__title { margin: 0 0 14px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.works__list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin: 0; padding: 0; list-style: none; }
+.works__list li { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-raised); font-size: 15px; font-weight: 600; }
+.works__list .works__shell { background: none; color: var(--muted); font-weight: 400; }
+.works__more { margin: 14px 0 0; font-size: 14px; }

@@ -317,11 +317,43 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     ok('demo.site.2 the landing page links the demo, the latest release and the feedback form', pass)
   }
 
-  // demo.site.3. The landing page carries no script: it is words, pictures
-  //        and links, and its CSP says so.
+  // demo.site.3. The landing page carries one script and no more: site/landing.js
+  //        from its own origin (M825, ST1), which picks the download and adds
+  //        copy buttons. Nothing inline, nothing remote, no innerHTML, and the
+  //        page still works without it (the button's own href is the release page).
   {
     const html = read('site/index.html')
-    ok('demo.site.3 the landing page has no script and a CSP without script-src', html !== '' && !/<script/i.test(html) && /default-src 'none'/.test(html) && !/script-src/.test(html))
+    const csp = (/Content-Security-Policy" content="([^"]+)"/.exec(html) ?? [])[1] ?? ''
+    const scripts = html.match(/<script\b[^>]*>/gi) ?? []
+    const js = read('site/landing.js')
+    const pass = /default-src 'none'/.test(csp) && /script-src 'self'/.test(csp) && !/unsafe-inline|unsafe-eval|https?:/.test(csp) &&
+      scripts.length === 1 && scripts[0] === '<script src="./landing.js" defer>' && /<\/script>/.test(html) &&
+      js !== '' && !/innerHTML|eval\(|new Function/.test(js) &&
+      /id="download" href="https:\/\/github\.com\/alexnieves-cs\/terminal-canvas\/releases\/latest"/.test(html)
+    ok('demo.site.3 the landing page loads only its own landing.js (no inline, no remote, no innerHTML) and its download button works without it', pass, JSON.stringify({ csp, scripts }))
+  }
+
+  // M825 (ST1) — demo.landing.1. The landing page's "works with" strip is the
+  //        app's own agent table (src/shared/agent-support.ts, AG1) as text,
+  //        filled in at build time, never typed into the page; the version
+  //        comes from package.json; landing.js only ever points the button at
+  //        the two stable .dmg names release.yml uploads; and the brew line
+  //        is the one the install guide gives.
+  {
+    const html = read('site/index.html')
+    const js = read('site/landing.js')
+    const { agentNames } = require('./site-landing.cjs')
+    const names = agentNames(ROOT)
+    const typed = names.filter((n) => html.includes(`>${n}</li>`))
+    const dmgs = [...js.matchAll(/releases\/latest\/download\/([\w.-]+)/g)].map((m) => m[1]).sort()
+    const release = read('.github/workflows/release.yml')
+    const brew = (/<pre class="brew__line"><code>([^<]+)<\/code>/.exec(html) ?? [])[1]?.replace(/&amp;/g, '&') ?? ''
+    const pass = names.length >= 3 && names.includes('Claude Code') && typed.length === 0 &&
+      html.includes('<!-- tc:works-with -->') && html.includes('<!-- tc:version -->') && !/<img[^>]+works/i.test(html) &&
+      dmgs.join() === 'Terminal-Canvas-arm64.dmg,Terminal-Canvas-x64.dmg' && /cp "Terminal-Canvas-\$\{TAG#v\}-\$arch\.dmg" "Terminal-Canvas-\$arch\.dmg"/.test(release) && /for arch in arm64 x64/.test(release) &&
+      brew !== '' && read('docs/guide/install.md').includes(brew.split(' && ')[1])
+    ok('demo.landing.1 the works-with strip and version are filled from their sources at build time, and the download and brew lines name real assets', pass,
+      JSON.stringify({ names, typed, dmgs, brew }))
   }
 
   // M632 — demo.docs.1. The user guide is published. build-site.cjs renders
@@ -368,6 +400,50 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
       detail = JSON.stringify({ notes, count, entries, pageSections })
     } catch (error) { detail = error.message }
     ok('demo.changelog.1 every release note is a dated entry on /changelog/ and in its Atom feed, and the landing page links it', pass, detail)
+  }
+
+  // M822 (GD5) — demo.guide.1. The guide's search and copy buttons are one
+  //        script from the site's own origin: the frame allows `script-src
+  //        'self'` and nothing inline or remote, the landing page loads only
+  //        its own landing.js (demo.site.3), and pages.yml runs the browser smoke
+  //        (scripts/site-smoke.cjs) on the assembled site.
+  {
+    const build = read('scripts/build-site.cjs')
+    const wf = read('.github/workflows/pages.yml')
+    const csp = (/Content-Security-Policy" content="([^"]+)"/.exec(build) ?? [])[1] ?? ''
+    const pass = /script-src 'self'/.test(csp) && !/unsafe-inline|unsafe-eval|https?:/.test(csp) && /<script src="\.\.\/guide\.js" defer><\/script>/.test(build) &&
+      existsSync(join(ROOT, 'site/guide.js')) && !/innerHTML/.test(read('site/guide.js')) &&
+      wf.indexOf('node scripts/site-smoke.cjs') > wf.indexOf('npm run build:site')
+    ok('demo.guide.1 the guide loads one same-origin script (no inline, no remote, no innerHTML) and pages.yml smoke-tests it after assembling the site', pass, csp)
+  }
+
+  // M823 (ST4) — demo.meta.1. Every page the site build writes names itself
+  //        to a crawler and a link preview (canonical URL, title, description,
+  //        social card) through site-meta.cjs, a sitemap lists them, and
+  //        pages.yml prints Lighthouse scores with a floor (site-lighthouse.cjs).
+  {
+    const build = read('scripts/build-site.cjs')
+    const wf = read('.github/workflows/pages.yml')
+    const landing = read('site/index.html')
+    const pass = /meta\.head\(/.test(build) && /meta\.writeSitemap\(/.test(build) && /site-meta\.cjs'\)\.head\(/.test(read('scripts/site-changelog.cjs')) &&
+      /rel="canonical"/.test(landing) && /og:image/.test(landing) &&
+      wf.indexOf('node scripts/site-lighthouse.cjs') > wf.indexOf('npm run build:site') && /const BUDGET = \{[^}]*accessibility: \d+/.test(read('scripts/site-lighthouse.cjs'))
+    ok('demo.meta.1 every site page carries its own canonical URL, description and social card, the build writes a sitemap, and pages.yml runs Lighthouse with a budget', pass)
+  }
+
+  // M823 (ST4) — demo.side.1. The side list is in groups, and a page no group
+  //        names lands in "More" rather than vanishing; previous and next walk
+  //        the same order, so every page is reachable from the first by Next.
+  {
+    const { PAGES } = require('./build-site.cjs')
+    const extras = require('./site-guide-extras.cjs')
+    const fake = [...PAGES, ['zz-new.md', 'zz-new', 'A page no group names']]
+    const nav = extras.sideNav(fake, 'index')
+    const listed = fake.filter(([, page]) => nav.includes(`href="./${page === 'index' ? '' : `${page}.html`}"`))
+    const order = extras.inSideOrder(fake)
+    const walk = order.every((p, i) => i === order.length - 1 || extras.prevNext(fake, p[1]).includes(`href="./${order[i + 1][1] === 'index' ? '' : `${order[i + 1][1]}.html`}" rel="next"`))
+    ok('demo.side.1 every guide page is in the grouped side list (an unnamed one under More) and Next walks them all in that order',
+      listed.length === fake.length && order.length === fake.length && walk && nav.includes('>More<'), JSON.stringify({ listed: listed.length, of: fake.length, walk }))
   }
 
   // demo.feedback.1. The demo's strip links the feedback form too.

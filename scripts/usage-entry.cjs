@@ -12,5 +12,7 @@ module.exports = {
   /* M39: two pure text helpers — the ANSI stripper the scrollback tail and
      search share, and the secret scrubber export applies. Import-free. */
   ...require('../src/shared/ansi'),
-  ...require('../src/shared/redact')
+  ...require('../src/shared/redact'),
+  /* M767: the keyed listener set the renderer's session stores share. Pure, no React. */
+  ...require('../src/renderer/session/keyed-listeners')
 }

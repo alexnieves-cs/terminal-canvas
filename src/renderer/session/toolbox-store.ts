@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { PanelId } from '@shared/types'
 import type { ToolInventoryResult } from '@shared/toolbox'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * Another module-level store, subscribed per panel id, over a cached snapshot.
@@ -19,12 +20,10 @@ import type { ToolInventoryResult } from '@shared/toolbox'
  */
 
 const results = new Map<PanelId, ToolInventoryResult>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 
 function notify(panelId: PanelId): void {
-  const set = listeners.get(panelId)
-  if (set === undefined) return
-  for (const listener of set) listener()
+  listeners.notify(panelId)
 }
 
 export function applyToolbox(panelId: PanelId, result: ToolInventoryResult): void {
@@ -43,13 +42,7 @@ export function clearToolbox(panelId: PanelId): void {
 }
 
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  const set = listeners.get(panelId) ?? new Set<() => void>()
-  set.add(listener)
-  listeners.set(panelId, set)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 /**

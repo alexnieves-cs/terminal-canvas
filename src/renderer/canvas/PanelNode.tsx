@@ -156,6 +156,22 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
   const {
     activeWorkspaceId, addGithubToBoard, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, docFocusId, enteringPanelIds, firstTaskStrip, flipped, focusedId, glowEnabled, imageReloads, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, nameChat, noteVault, onBeginDrag, onBeginLink, onBrowserNavigated, onClosePanel, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, presetRows, previewSubjectReason, railRows, registry, reloadWorkflowDraft, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectOnly, selectedIds, setChecklistView, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setWatcherArmed, shared, skillSources, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, teammates, templateRows, terminalNameOf, vaultReady, version, wakingPanelIds, workItems, workItemsRef
   } = ctx
+  // M768. The eight props every sessionless arm passes the same way. onSelect
+  // is selectAndRaise and NOT onSelectPanel: the latter clears the dormant id
+  // and calls registry.wake, which is the app's spawn gesture and means nothing
+  // for a panel with no process (the rail draws the same line between
+  // navigating and starting). An arm that needs one of these differently
+  // spreads `common` FIRST and overrides after it (FileNode's onBeginDrag).
+  const common = {
+    selected: selectedIds.has(panel.rect.id),
+    onSelect: selectAndRaise,
+    onFocus: onFocusPanel,
+    onBeginDrag,
+    onClose: onClosePanel,
+    readOnly: merged,
+    onBeginLink,
+    linkTarget: linkDraw.state?.target === panel.rect.id,
+  }
   // The partition, at the last hop. onSelect is selectAndRaise and
   // NOT onSelectPanel: the latter clears the dormant id and calls
   // registry.wake, which is the app's spawn gesture and means
@@ -166,11 +182,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <ReviewNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
+        {...common}
         onCommitted={onReviewCommitted}
         // The commit input is the second surface in this app that
         // takes DOM focus off xterm, so it inherits usePalette's
@@ -178,9 +190,6 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
         // halves, and for why no check can observe it.
         restoreFocus={restoreFocus}
         focusedId={focusedId}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
                         // M86. A section's heading is the honest chain's label for its panel.
         sectionLabel={(panelId) => { const p = panelsRef.current.find((q) => q.rect.id === panelId); return p === undefined ? undefined : railLabel(p, isTerminalPanel(p) ? registry.get(panelId)?.status : undefined) }}
         // M202 (D07). The task, when this review was opened from a
@@ -201,9 +210,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
   // app's spawn gesture aimed at something that can never spawn.
   if (isFilePanel(panel)) {
     if (panel.source.checklist !== undefined) return <ChecklistNode key={panel.rect.id} panel={panel}
-      selected={selectedIds.has(panel.rect.id)} onSelect={selectAndRaise} onFocus={onFocusPanel} onBeginDrag={onBeginDrag}
-      onClose={onClosePanel} restoreFocus={restoreFocus} focusedId={focusedId} readOnly={merged}
-      onBeginLink={onBeginLink} linkTarget={linkDraw.state?.target === panel.rect.id} onView={setChecklistView}
+      {...common} restoreFocus={restoreFocus} focusedId={focusedId} onView={setChecklistView}
       agents={panels.filter(isChatPanel).map((p) => ({ id: p.rect.id, label: railLabel(p, undefined) }))} />
     return (
       <FileNode
@@ -212,22 +219,16 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
         // and a drag on it leaves focus instead of moving it, so the
         // widened size can never be committed to the layout.
         panel={docFocusId === panel.rect.id ? { ...panel, rect: docFocusRect(panel.rect) } : panel}
+        {...common}
         docFocused={docFocusId === panel.rect.id}
         onDocFocus={onDocFocus}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
         onBeginDrag={docFocusId === panel.rect.id ? () => onDocFocus(panel.rect.id, false) : onBeginDrag}
-        onClose={onClosePanel}
         // The editor textarea is a third surface that takes DOM
         // focus off xterm, so it inherits usePalette's rule 4 —
         // see FileNode's own prop comments for both halves, and
         // ReviewNode's restoreFocus prop for the precedent.
         restoreFocus={restoreFocus}
         focusedId={focusedId}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
         vaultReady={vaultReady}
         onImportReviewed={setImportReviewed}
         {...(noteVault !== null && panel.source.path.startsWith(`${noteVault.root}/`) ? { vault: noteVault } : {})}
@@ -244,14 +245,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <WatcherNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
+        {...common}
         onSetArmed={setWatcherArmed}
         {...(source === undefined ? {} : { sourceLabel: railLabel(source, undefined) })}
         workflowWord={panel.watch.templateId === undefined
@@ -267,6 +261,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <BrowserNode
         key={panel.rect.id}
         panel={panel}
+        {...common}
         onDiscover={discoverProject}
         onOpenPreview={(url) => { void openPreview(url) }}
         onSetDevice={(paneId, device) => { setPreviewWidth(device, paneId) }}
@@ -275,14 +270,6 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
         onBindSource={bindPreview}
         onMarkRead={markPreviewRead}
         {...(previewSubjectReason === undefined ? {} : { bindReason: previewSubjectReason })}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
         onNavigated={onBrowserNavigated}
       />
     )
@@ -295,14 +282,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <NoteNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
-        readOnly={merged}
+        {...common}
         onText={(panelId, text) => { setNoteText(panelId, text) }}
         onTint={(panelId, tint) => { setNoteTint(panelId, tint) }}
       />
@@ -315,14 +295,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <KitNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
+        {...common}
       />
     )
   }
@@ -332,14 +305,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <AgentsNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
+        {...common}
       />
     )
   }
@@ -348,16 +314,9 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <ImageNode
         key={panel.rect.id}
         panel={panel}
+        {...common}
         onReplace={replaceImage}
         reloadKey={imageReloads[panel.rect.id]}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
       />
     )
   }
@@ -367,14 +326,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <MemoryNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
+        {...common}
         // 5.2 (D12). A camera and focus move onto the decision's
         // source conversation — never a reopen: a closed chat is
         // said to be closed, and the entry keeps its ids regardless.
@@ -392,17 +344,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <ToolboxNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        // selectAndRaise, never onSelectPanel: the latter's
-        // clear-dormant and registry.wake are the SPAWN gesture, and
-        // a toolbox node can never spawn anything.
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
+        {...common}
         onOpenFile={openFileAtCentre}
       />
     )
@@ -416,14 +358,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       <ChatNode
         key={panel.rect.id}
         panel={panel}
-        selected={selectedIds.has(panel.rect.id)}
-        onSelect={selectAndRaise}
-        onFocus={onFocusPanel}
-        onBeginDrag={onBeginDrag}
-        onClose={onClosePanel}
-        readOnly={merged}
-        onBeginLink={onBeginLink}
-        linkTarget={linkDraw.state?.target === panel.rect.id}
+        {...common}
         claudeAvailable={backendAvailable(presetRows, backendOf(panel.chat))}
         onOpenInTerminal={openInTerminal}
         // M97. Focus first so the palette CAPTURES this chat (its rows act on
@@ -436,7 +371,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       />
     )
   }
-  if (isGithubPanel(panel)) return <GithubNode key={panel.rect.id} panel={panel} selected={selectedIds.has(panel.rect.id)} onSelect={selectAndRaise} onFocus={onFocusPanel} onBeginDrag={onBeginDrag} onClose={onClosePanel} onSpawn={spawnGithubItem} onAddToBoard={addGithubToBoard} boardKeys={boardKeys} readOnly={merged} onBeginLink={onBeginLink} linkTarget={linkDraw.state?.target === panel.rect.id} onConnect={openCredentials} />
+  if (isGithubPanel(panel)) return <GithubNode key={panel.rect.id} panel={panel} {...common} onSpawn={spawnGithubItem} onAddToBoard={addGithubToBoard} boardKeys={boardKeys} onConnect={openCredentials} />
   // M116. The work card: the record by id from the board's list, the
   // lane's rail label (the chat the item was dispatched to, when it
   // is still here), the roster for Assign. The verbs are Track A's
@@ -447,7 +382,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
     const execution = item?.panelId === undefined || liveRunFacts[item.panelId] === undefined ? undefined : projectSession(item.panelId, liveRunFacts[item.panelId])
     const retained = item === undefined ? undefined : retainedOutcomes.find((outcome) => outcome.itemId === item.id)
     return <WorkNode key={panel.rect.id} panel={panel} item={item} teammates={teammates ?? []} laneLabel={item?.panelId === undefined ? undefined : railRows.find((r) => r.id === item.panelId)?.label} execution={execution} onAnswer={paletteActions.answerApproval} retainedOutcome={retained}
-      selected={selectedIds.has(panel.rect.id)} onSelect={selectAndRaise} onFocus={onFocusPanel} onBeginDrag={onBeginDrag} onClose={onClosePanel} readOnly={merged} onBeginLink={onBeginLink} linkTarget={linkDraw.state?.target === panel.rect.id}
+      {...common}
       // M114/M115. The verbs, through the SAME palette members the rows call.
       onDispatch={(itemId, teammateId) => paletteActionsRef.current?.beginStartWork({ itemId, teammateId })}
       onFocusTask={openFocusTask}
@@ -493,7 +428,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
   // can see this skill. The record carries nothing else.
   if (isSkillPanel(panel)) {
     return <SkillNode key={panel.rect.id} panel={panel} sources={skillSources}
-      selected={selectedIds.has(panel.rect.id)} onSelect={selectAndRaise} onFocus={onFocusPanel} onBeginDrag={onBeginDrag} onClose={onClosePanel} readOnly={merged} onBeginLink={onBeginLink} linkTarget={linkDraw.state?.target === panel.rect.id}
+      {...common}
       // INSERTED into the composer, never sent — M80's rule for a
       // template's first message. `beginNewChat` is the one mint.
       onChat={(cwd, message) => { void beginNewChatRef.current({ ...(cwd === undefined ? {} : { cwd }), message }) }}
@@ -511,7 +446,7 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
   if (isWorkflowPanel(panel)) {
     const template = allTemplates(templateRows).find((t) => t.id === panel.workflow.templateId)
     return <WorkflowNode key={panel.rect.id} panel={panel} template={template} runs={runs} liveFacts={liveRunFacts} onAnswer={paletteActions.answerApproval}
-      selected={selectedIds.has(panel.rect.id)} onSelect={selectAndRaise} onFocus={onFocusPanel} onBeginDrag={onBeginDrag} onClose={onClosePanel} readOnly={merged} onBeginLink={onBeginLink} linkTarget={linkDraw.state?.target === panel.rect.id}
+      {...common}
       onRun={runWorkflow} onTrigger={beginWorkflowTrigger} onBuildWithAi={buildWorkflowWithAi} onMarkRead={(templateId) => { void markTemplateRead(templateId) }} onDelete={deleteWorkflowTemplate}
       onSave={saveWorkflowDraft} onSaveCopy={saveWorkflowCopy} onReload={reloadWorkflowDraft} onStopRun={stopWorkflowRun}
       deleteReason={isBuiltInTemplate(panel.workflow.templateId) ? 'a built-in workflow ships with the app and cannot be deleted' : null}

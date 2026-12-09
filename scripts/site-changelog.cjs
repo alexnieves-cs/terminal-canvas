@@ -106,6 +106,7 @@ ${bodies[i]}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Changelog · Terminal Canvas</title>
     <meta name="description" content="What changed in each release of Terminal Canvas, newest first, with an Atom feed to follow new releases." />
+    ${require('./site-meta.cjs').head({ title: 'Changelog · Terminal Canvas', description: 'What changed in each release of Terminal Canvas, newest first, with an Atom feed to follow new releases.', path: 'changelog/' })}
     <meta name="color-scheme" content="dark light" />
     <!-- No script on this page at all: it is words and links. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'" />
