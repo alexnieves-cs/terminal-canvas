@@ -9,14 +9,14 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | Item | What | Mode | Needs | Wave | Status |
 |---|---|---|---|---|---|
 | M800 | Run setup: lanes, ledger, plan in the repo | ① | the `dev` branch | 0 | open |
-| GD1 | A setup page per agent CLI | ∥ | none (refreshed after AG1) | 0 | todo |
-| GD2 | Troubleshooting by exact message | ∥ | none | 0 | todo |
+| GD1 | A setup page per agent CLI | ∥ | none (refreshed after AG1) | 0 | open #147 |
+| GD2 | Troubleshooting by exact message | ∥ | none | 0 | open #147 |
 | GD3 | Eight workflow recipes | ∥, then → WF | none for v1 | 1 | todo |
-| GD4 | Concepts in one picture | ∥ | none | 0 | todo |
+| GD4 | Concepts in one picture | ∥ | none | 0 | open #147 |
 | GD5 | Search, previous and next, copy buttons and heading anchors | ① SITE | ST3 | 1 | todo |
 | GD6 | Guide pictures regenerate on release | → | a quiet polish thread | 2 | todo |
 | GD7 | Guide truth check | → | GD1, GD2, GD4 | 1 | todo |
-| GD8 | Privacy and security page | ∥ | none | 0 | todo |
+| GD8 | Privacy and security page | ∥ | none | 0 | open #147 |
 | GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | todo |
 | ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | todo |
 | ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
