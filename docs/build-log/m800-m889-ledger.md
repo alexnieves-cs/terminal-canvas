@@ -47,7 +47,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF6 | Pick up what is already running | ① ONB | FR3 | 2 | todo |
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
 | WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
-| WF9 | Editor handoff check | ∥ | none | 2 | open #180 |
+| WF9 | Editor handoff check | ∥ | none | 2 | held #180: the checks are done; a path with # or ? breaks the editor URL door, see m850 log |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
 | RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; five setups fail today (old tmux, C locale, read-only data folder, full disk, no network), see m862 log |

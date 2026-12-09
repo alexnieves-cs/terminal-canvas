@@ -90,6 +90,12 @@ jobs:
         # Actions' bash runs with -o pipefail, so tee keeps the harness's exit
         # code. The log is what the report job reads the failing ids from.
         run: npm run verify 2>&1 | tee verify.log
+      # M863: the figures a person asks "has it got slower?" about (the
+      # slow-Mac run at 4x, the first-run walks) on the run's page, read from
+      # the MEASURE lines. It prints and never fails the night.
+      - name: Print the night's figures
+        if: always() && env.REAL == 'true'
+        run: node scripts/night-figures.cjs verify.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Keep the log for the report
         if: always()
         uses: actions/upload-artifact@v4
