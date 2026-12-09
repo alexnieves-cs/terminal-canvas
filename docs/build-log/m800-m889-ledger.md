@@ -20,7 +20,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | todo |
 | ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | todo |
 | ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
-| ST3 | A changelog page and a feed | ① SITE | none | 0 | open #141 |
+| ST3 | A changelog page and a feed | ① SITE | none | 0 | done #141 |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | todo |
 | ST5 | Link check | ∥ | none | 0 | todo |
 | ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
