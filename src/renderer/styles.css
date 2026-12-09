@@ -7968,6 +7968,24 @@ body {
 .rail-list--board { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; }
 .board-pane .board-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-3); cursor: grab; }
 .board-pane .board-row:hover { background: var(--s-3); border-color: var(--line-strong); }
+/* M749. The board's column list is a flex column in a scrolling pane, and a
+   rail row may shrink: with five cards in a column every card was squeezed to
+   ~85px, and `.board-row`'s `flex-wrap: wrap` (the old one-line row's rule)
+   then broke the stack into side-by-side columns, so the facts and the Focus /
+   Show on canvas verbs ran off the card's right edge. Same trap as M740's
+   strips: nothing in the list shrinks, and a board card never wraps sideways. */
+.rail-list--board > * { flex-shrink: 0; }
+.board-pane .board-row { flex-wrap: nowrap; }
+/* And inside the card: the facts and note lines carry the one-line row's
+   `flex: 1 0 100%`, which in a COLUMN is a basis of the card's full height, so
+   the facts line took the whole card and the title shrank to nothing. */
+.board-pane .board-row > * { flex-shrink: 0; }
+.board-pane .board-row__facts, .board-pane .board-row__note { flex: 0 0 auto; }
+/* The two verbs side by side under the facts, each its own width: a grid, so
+   every other line spans the card and the verbs share the last row. */
+.board-pane .board-row { display: grid; grid-template-columns: auto auto 1fr; justify-items: start; }
+.board-pane .board-row > :not(.rail-row__verb) { grid-column: 1 / -1; justify-self: stretch; }
+.board-pane .board-row .board-row__show { margin: 0; }
 .board-pane .board-row:active { cursor: grabbing; }
 .board-pane .board-row[data-dragging] { border-style: dashed; border-color: var(--iris); background: var(--s-2); }
 .board-row__top { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }

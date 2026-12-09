@@ -4342,6 +4342,16 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
     JSON.stringify(words))
 }
 
+{
+  // M749. A board card in the scrolling column keeps its height and stacks.
+  const css = require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const noShrink = /\.rail-list--board\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/.test(css)
+  const grid = /\.board-pane \.board-row\s*\{[^}]*display:\s*grid/.test(css)
+  const facts = /\.board-pane \.board-row__facts,\s*\.board-pane \.board-row__note\s*\{[^}]*flex:\s*0 0 auto/.test(css)
+  ok('board-card.1 a board card never shrinks in its column, its facts line does not take the card\'s height, and its verbs sit on one row under the facts',
+    noShrink && grid && facts, JSON.stringify({ noShrink, grid, facts }))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))
