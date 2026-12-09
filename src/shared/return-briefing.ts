@@ -1,5 +1,5 @@
 import type { TimelineEntry } from './run-ledger'
-import { AUTO_VERDICT_WORDS, type AutoVerdict } from './auto'
+import { AUTO_SANDBOXED_WORD, AUTO_VERDICT_WORDS, type AutoVerdict } from './auto'
 
 /**
  * M309. THE RETURN BRIEFING — on coming back, per task: what CHANGED, what
@@ -73,7 +73,7 @@ export interface BriefingTaskInput {
    * done with a verdict, or stuck because its check kept failing. Absent
    * when no auto run finished there.
    */
-  auto?: { verdict: AutoVerdict; check?: string } | { stuck: 'check'; check?: string }
+  auto?: { verdict: AutoVerdict; check?: string; sandboxed?: true } | { stuck: 'check'; check?: string }
 }
 
 export interface BriefingDecision {
@@ -141,7 +141,9 @@ export function morningQueue(tasks: readonly TaskBriefing[], inputs: readonly Br
     const what = hasWork ? `${plural(files as number, 'changed file')} to review` : 'finished — nothing changed in the lane'
     const how = kind === 'checked' ? ` · ${auto !== undefined && 'check' in auto && auto.check !== undefined ? `\`${auto.check}\` passed` : AUTO_VERDICT_WORDS.checked}`
       : kind === 'claimed' ? ` · ${AUTO_VERDICT_WORDS.claimed}, nothing checked it` : ''
-    out.push({ kind, itemId: t.itemId, title: t.title, text: `${what}${how}`, evidence: { kind: 'review', itemId: t.itemId }, ...(files === undefined ? {} : { files }) })
+    // Q-009. A run that ran in a VM says so after the lane has left.
+    const boxed = auto !== undefined && 'verdict' in auto && auto.sandboxed === true ? ` · ${AUTO_SANDBOXED_WORD}` : ''
+    out.push({ kind, itemId: t.itemId, title: t.title, text: `${what}${how}${boxed}`, evidence: { kind: 'review', itemId: t.itemId }, ...(files === undefined ? {} : { files }) })
   }
   // Stable within a rank (the briefing's own order), then cheapest first.
   return out

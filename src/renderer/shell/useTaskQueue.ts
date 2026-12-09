@@ -156,7 +156,7 @@ export function useTaskQueue(deps: TaskQueueDeps): TaskQueue {
     for (const id of panelIds) {
       const a = getChat(id).snapshot?.auto
       const v = a === undefined ? undefined : autoVerdictOf(a)
-      if (a !== undefined && v !== undefined) return { verdict: v, ...(a.check === undefined ? {} : { check: a.check }) }
+      if (a !== undefined && v !== undefined) return { verdict: v, ...(a.check === undefined ? {} : { check: a.check }), ...(a.sandboxed === true ? { sandboxed: true as const } : {}) }
     }
     return undefined
   }

@@ -360,6 +360,18 @@ check('borrow.view.1 tc view writes a plan line: a page is create-browser, a pic
     pic.line === 'image-add /Users/a/repo/shots/a.png' && file.line === 'file-open /Users/a/other/README.md' && abs.line === 'file-open /etc/hosts'
   return { pass, detail: { page, pic, file, abs } }
 })
+check('tonight.cli.1 tc tonight and tc tonight stop write the same plan line as tc plan tonight [stop], carrying the panel token; anything else after tonight is refused (Q-002)', tcMod, (T) => {
+  const env = { TC_PANEL_TOKEN: 'tok' }
+  const go = T.buildRequest(['tonight'], env)
+  const stop = T.buildRequest(['tonight', 'stop'], env)
+  const plan = T.buildRequest(['plan', 'tonight', 'stop'], env)
+  const bad = [T.buildRequest(['tonight', 'now'], env), T.buildRequest(['tonight', 'stop', 'x'], env)].map((r) => r.kind)
+  const a = go.kind === 'ok' ? JSON.parse(go.line) : go
+  const b = stop.kind === 'ok' ? JSON.parse(stop.line) : stop
+  const pass = a.verb === 'plan' && a.line === 'tonight' && a.token === 'tok' && b.line === 'tonight stop' &&
+    stop.kind === 'ok' && plan.kind === 'ok' && stop.line === plan.line && bad.every((k) => k === 'usage') && T.USAGE.includes('tc tonight [stop]')
+  return { pass, detail: { a, b, bad } }
+})
 check('borrow.view.2 tc view refuses what would break the plan line or reach past a page: a ;, a run of spaces, another scheme, no target, a relative path with no PWD', tcMod, (T) => {
   const env = { PWD: '/Users/a/repo' }
   const kinds = [

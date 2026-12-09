@@ -63,6 +63,7 @@ import { useViewport, prefersReducedMotion } from './useViewport'
 import { type StartupInput } from './splash'
 import { type TaskCluster } from './task-clusters'
 import { moveRegion} from './task-regions'
+import { isCorrectedEvent } from '@renderer/components/xterm-pointer'
 import { noteSpawnCursor, openConnectedSpawn, spawnCursor, spawnSize, takeArmedSpawn} from '@renderer/panels/spawn-cursor'
 import { useCanvasClipboard } from './useCanvasClipboard'
 import { useCanvasContextMenu } from './useCanvasContextMenu'
@@ -980,9 +981,6 @@ export function Canvas({
     })
   }, [])
   const [focusedId, setFocusedId] = useState<string | null>(initial.focusedId)
-  // M173: the HUD no longer prints the cursor; the state stays (the pointer hook
-  // sets it per mousemove — backlog #87 owns removing that re-render) and nothing reads it.
-  const [, setCursor] = useState<Point>({ x: 0, y: 0 })
   /**
    * The rubber band, in SCREEN pixels, or null when no marquee is in
    * progress. Screen rather than world because that is what the band is
@@ -1477,7 +1475,8 @@ export function Canvas({
   // Stable identity, reading a stable callback and a ref, because it sits in
   // useViewport's keydown effect dep array — a fresh arrow per render would
   // tear that listener down and reinstall it on every mousemove over the
-  // canvas (Canvas re-renders on setCursor).
+  // canvas (Canvas re-rendered on every mousemove until backlog #87, and any
+  // other state change still re-renders it).
   // The UX pass (ux-proposals 2.5, overriding D4 for two chords at the
   // owner's word): the same predicate WITHOUT the focus lock. ⌘J and ⌘Y are
   // the two chords a person needs most while a locked agent works — "who
@@ -1927,9 +1926,9 @@ export function Canvas({
     }
   })
   // Ruling P3: a STABLE identity, never an inline arrow at the TerminalPanel
-  // call site. Canvas re-renders on every mousemove over .canvas (setCursor),
-  // so a fresh arrow per render would be a changed prop on every memoized
-  // panel on every frame — the exact hazard resetViewport's own comment
+  // call site. Canvas re-renders on many state changes (and until backlog #87
+  // on every mousemove), so a fresh arrow per render would be a changed prop
+  // on every memoized panel on every one of them — the exact hazard resetViewport's own comment
   // records for the palette's dependency arrays. `linkDraw.begin` is itself
   // stable (a useCallback with an empty dep array inside useLinkDraw), so
   // depending on it alone keeps this callback's identity fixed too.
@@ -2119,13 +2118,13 @@ export function Canvas({
   // — see the hook's doc comment for why memoizing them would be a behaviour
   // change rather than a cleanup.
   const {
-    onCanvasMouseDownCapture, onMouseDown, onMouseDownCapture, onMouseMove
+    onCanvasMouseDownCapture, onMouseDown, onMouseDownCapture
   } = useCanvasPointer({
     hostRef, viewport, viewportRef, panelsRef, marqueeFromRef, marqueeEndRef,
     // M395. pickOrder, not hitOrder: a frame's middle is ground to a press.
     navGridIsOpenRef, hitOrder: pickOrder, palette, linkMode, merged, spaceHeld,
     beginPanDrag, commitHistory, selectAndRaise, selectOnly, onSelectPanel,
-    setPanels, setSelectedIds, setFocusedId, setMarquee, setCursor,
+    setPanels, setSelectedIds, setFocusedId, setMarquee,
     annotate: (world) => placeAnnotationRef.current(world),
     // M155. The draw tool, through refs: the hook is installed once.
     inkTool: () => inkToolRef.current(),
@@ -2564,9 +2563,9 @@ export function Canvas({
   const diagnostics = useDiagnostics({ paletteIsOpen: palette.isOpen })
   // Stable identity, for the same reason resetViewport/centreOn must stay
   // useCallbacks: the overlay's own poll effect depends on this, and Canvas
-  // re-renders on every mousemove over .canvas (setCursor) — an unstable
-  // identity would restart that effect's interval on every frame the mouse
-  // moves while the overlay is open.
+  // re-renders on many state changes (on every mousemove until backlog #87) —
+  // an unstable identity would restart that effect's interval on each one
+  // while the overlay is open.
   const getDiagnosticsInput = useCallback(
     () => ({
       panels: registry.all(),
@@ -3878,17 +3877,16 @@ export function Canvas({
         backendInfo={backendInfo} registry={registry} focusPanel={onFocusPanel}
       />
       <div
-        // `panning` is real React state (flips only at drag begin/end, so no
-        // 60Hz cost); spaceHeld.isHeld() reads a ref and is therefore
-        // best-effort here — Canvas already re-renders on nearly every
-        // mousemove (setCursor), so the class catches up within a frame or
-        // two of the keypress rather than exactly on it. Cursor feedback
-        // only; the gesture itself never consults this className.
+        // `panning` and `spaceHeld.held` are real React state, each flipping
+        // only at its edge (drag begin/end, Space down/up), so no 60Hz cost.
+        // Before backlog #87 this read the ref and relied on Canvas
+        // re-rendering on every mousemove to catch up. Cursor feedback only;
+        // the gesture itself reads `isHeld()`, never this className.
         // M121. The flip as a readable FACT on the host (verify:panels flip.1),
         // never inferred from which panels happen to render summaries.
         data-flipped={flipped ? '' : undefined}
         data-cluster-arrival={clusterArrival ? '' : undefined}
-        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.isHeld() ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${viewport.scale < PORT_MIN_SCALE ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}${worldOn ? ' canvas--behind-world' : ''}`}
+        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.held ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${viewport.scale < PORT_MIN_SCALE ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}${worldOn ? ' canvas--behind-world' : ''}`}
         ref={hostRef}
         aria-hidden={canvasCovered ? true : undefined}
         // M283. Covered means out of the tab order and deaf to clicks and keys, not only
@@ -3908,12 +3906,15 @@ export function Canvas({
         onMouseDown={onMouseDown}
         onContextMenu={contextMenu.onContextMenu}
         onMouseMove={(event) => {
+          // The corrected clones xterm-pointer dispatches during a selection
+          // drag carry slot-relative coordinates; converting one to world
+          // space would put the spawn cursor in the wrong place.
+          if (isCorrectedEvent(event.nativeEvent)) return
           const host = hostRef.current
           if (host !== null) {
             const box = host.getBoundingClientRect()
             noteSpawnCursor(screenToWorld({ x: event.clientX - box.left, y: event.clientY - box.top }, viewportRef.current))
           }
-          onMouseMove(event)
         }}
         onDoubleClick={onCanvasDoubleClick}
         onDragOver={onDragOver}
