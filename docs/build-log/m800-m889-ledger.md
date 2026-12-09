@@ -31,7 +31,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR5 | A "what's new" card | ∥ | none | 1 | todo |
 | FR6 | Help where you are | → | GD5 | 2 | todo |
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |
-| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | todo |
+| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | open #179 |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
