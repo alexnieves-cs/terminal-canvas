@@ -134,6 +134,7 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   // read (verify-xterm-detach.cjs says why), so the frame after the bytes
   // land is the closest honest stand-in for "on screen".
   let echoMs = null
+  let echoWhy = 'no terminal had a running session'
   // The line typed is `echo tc""123`, so the marker `tc123` only arrives in
   // the shell's answer: a line editor (zsh's, on the Mac runner) redraws
   // what is typed with escapes between the characters, so counting the
@@ -147,25 +148,29 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
     await R.waitUntil(async () => { live = ((await app.control({ verb: 'list' })).sessions || []).map((x) => x.panelId).filter((id) => ids.includes(id)); return live.length > 0 }, 15000, 100)
   }
   measure({ id: 'slow-mac.sessions', live: live.length })
+  // The Linux container's control door lists no sessions at all though its
+  // terminals answer, so an empty list falls back to the first terminal.
+  if (live.length === 0) live = ids.slice(0, 1)
   if (live.length > 0) {
     const marker = `tc${Date.now() % 100000}`
-    echoMs = await app.page.js(`new Promise((resolve) => {
-      const id = ${JSON.stringify(live[0])}; let seen = ''
-      const bail = setTimeout(() => { off(); resolve(null) }, 15000)
+    const echo = await app.page.js(`new Promise((resolve) => {
+      const id = ${JSON.stringify(live[0])}; let seen = ''; let others = 0
+      const bail = setTimeout(() => { off(); resolve({ ms: null, others, tail: seen.slice(-300) }) }, 15000)
       const t0 = performance.now()
       const off = window.canvas.pty.onData((chunk) => {
-        if (chunk.panelId !== id) return
+        if (chunk.panelId !== id) { others += 1; return }
         seen += chunk.data
         if (!seen.includes(${JSON.stringify(marker)})) return // the shell's answer, never the typed line
         off(); clearTimeout(bail)
-        requestAnimationFrame(() => resolve(Math.round(performance.now() - t0)))
+        requestAnimationFrame(() => resolve({ ms: Math.round(performance.now() - t0) }))
       })
-      window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker.slice(0, 2)}""${marker.slice(2)}
-`)} })
+      window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker.slice(0, 2)}""${marker.slice(2)}\r`)} })
     })`)
+    echoMs = echo === null || echo === undefined ? null : echo.ms
+    if (echoMs === null) echoWhy = JSON.stringify(echo)
   }
   measure({ id: 'slow-mac.echo', ms: echoMs })
-  ok(`slow-mac.echo.1 at ${RATE}x, a line typed into a terminal echoes back, a frame later, within ${budget('echoMs')} ms`, echoMs !== null && echoMs <= budget('echoMs'), `${echoMs} ms`)
+  ok(`slow-mac.echo.1 at ${RATE}x, a line typed into a terminal echoes back, a frame later, within ${budget('echoMs')} ms`, echoMs !== null && echoMs <= budget('echoMs'), echoMs === null ? echoWhy : `${echoMs} ms`)
 
   clearTimeout(watchdog)
   await finish()
