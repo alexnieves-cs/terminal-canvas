@@ -20,7 +20,7 @@ with the fix) and in the new gallery (chat-copilot, kinds, watcher, first-guide)
 Gallery: shots run 48223021674 on 524dea4f (branch `shots-gallery`), 101 scenes, 0 failed. Each
 scene was compared with its old golden side by side. Every difference traces to a restyle that
 landed on purpose; no scene lost content, and none shows an overlap or a clipped control beyond
-what the old golden had. The goldens were then written by shots run 48228375576 (`goldens=true`).
+what the old golden had. The goldens were then written by shots run 48228375576 (`goldens=true`); a scene still inside verify:visual's tolerance kept its old file, so the table's "keep" is the verdict on the picture, not a promise that its file changed.
 
 | Scene | What changed against the old golden | Verdict |
 |---|---|---|
