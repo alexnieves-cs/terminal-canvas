@@ -9,15 +9,15 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | Item | What | Mode | Needs | Wave | Status |
 |---|---|---|---|---|---|
 | M800 | Run setup: lanes, ledger, plan in the repo | ① | the `dev` branch | 0 | done #139 |
-| GD1 | A setup page per agent CLI | ∥ | none (refreshed after AG1) | 0 | todo |
-| GD2 | Troubleshooting by exact message | ∥ | none | 0 | todo |
-| GD3 | Eight workflow recipes | ∥, then → WF | none for v1 | 1 | todo |
-| GD4 | Concepts in one picture | ∥ | none | 0 | todo |
+| GD1 | A setup page per agent CLI | ∥ | none (refreshed after AG1) | 0 | done #147 |
+| GD2 | Troubleshooting by exact message | ∥ | none | 0 | done #147 |
+| GD3 | Eight workflow recipes | ∥, then → WF | none for v1 | 1 | done #147 |
+| GD4 | Concepts in one picture | ∥ | none | 0 | done #147 |
 | GD5 | Search, previous and next, copy buttons and heading anchors | ① SITE | ST3 | 1 | todo |
 | GD6 | Guide pictures regenerate on release | → | a quiet polish thread | 2 | todo |
-| GD7 | Guide truth check | → | GD1, GD2, GD4 | 1 | todo |
-| GD8 | Privacy and security page | ∥ | none | 0 | todo |
-| GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | todo |
+| GD7 | Guide truth check | → | GD1, GD2, GD4 | 1 | done #147 |
+| GD8 | Privacy and security page | ∥ | none | 0 | done #147 |
+| GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | done #147 |
 | ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | todo |
 | ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
 | ST3 | A changelog page and a feed | ① SITE | none | 0 | done #141 |
@@ -46,7 +46,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF5 | Six starter workflows | ∥ | none | 2 | todo |
 | WF6 | Pick up what is already running | ① ONB | FR3 | 2 | todo |
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
-| WF8 | MCP setup for more clients | ∥ | none | 1 | todo |
+| WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
 | WF9 | Editor handoff check | ∥ | none | 2 | todo |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |

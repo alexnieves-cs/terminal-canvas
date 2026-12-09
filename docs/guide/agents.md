@@ -35,6 +35,12 @@ What the columns mean:
 
 ## Before you start
 
+Each agent has a setup page with the install line, sign-in, a first check and its known limits:
+[Claude Code](agent-claude-code.md), [Codex](agent-codex.md),
+[GitHub Copilot CLI](agent-copilot.md), [Gemini CLI](agent-gemini.md),
+[OpenCode](agent-opencode.md), [Cursor Agent](agent-cursor.md), [Amp](agent-amp.md),
+[Kimi Code](agent-kimi.md) and [your own command](agent-your-own.md).
+
 - Install the CLI and sign in to it once in a normal terminal. The app never asks for a password.
 - **Environment…** in the palette (`⌘K`) shows which CLIs the app found, and the install
   command for one that is missing.
@@ -44,4 +50,6 @@ What the columns mean:
 ## Add your own
 
 Start any command in a shell panel, then choose **Save as preset** in the inspector. It appears
-in the spawn list from then on.
+in the spawn list from then on. See [Use your own command](agent-your-own.md).
+
+Something not working? [Troubleshooting](troubleshooting.md) lists every setup message with its fix.

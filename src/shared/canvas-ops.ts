@@ -23,6 +23,53 @@ export const WORKSPACE_ROLES: readonly WorkspaceRole[] = ['owner', 'editor', 'vi
 export const parseWorkspaceRole = (v: unknown): WorkspaceRole | undefined =>
   typeof v === 'string' && (WORKSPACE_ROLES as readonly string[]).includes(v) ? v as WorkspaceRole : undefined
 
+/**
+ * M763. A workspace's room name on the collab server, in one place for main
+ * (presence-wiring.ts) and the server (server/collab/auth.ts).
+ *
+ *   tc:workspace:<share uuid>             a SHARED workspace: members only.
+ *   tc:workspace:<owner uuid>:<local id>  an UNSHARED workspace's presence room.
+ *
+ * The owner is in the unshared name because local ids are NOT unique: every
+ * install's first workspace is `w1` (DEFAULT_WORKSPACE_ID). Before M763 the
+ * name was `tc:workspace:<local id>`, so two strangers with presence on met in
+ * one `w1` room and read each other's roster. The server now admits the owner
+ * and people who share an organization with them (observer mode), and refuses
+ * the old unowned name.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const LOCAL_ID = /^[A-Za-z0-9_-]{1,64}$/
+const ROOM_PREFIX = 'tc:workspace:'
+
+export type WorkspaceRoom =
+  | { kind: 'shared'; shareId: string }
+  | { kind: 'own'; ownerId: string; workspaceId: string }
+
+/**
+ * The room for a workspace. A share id wins. `observing` is for a teammate's
+ * Team row, which names a SHARED workspace by its share's uuid: only there is a
+ * uuid-shaped workspace id read as a share. Our own local ids are never read
+ * that way, so a local workspace whose id happens to look like a uuid keeps its
+ * own presence room. Signed out (`ownerId` null), the name has no owner and the
+ * server refuses it, which is right: presence needs an account anyway.
+ */
+export function workspaceRoomName(o: { shareId?: string | null; ownerId: string | null; workspaceId: string; observing?: boolean }): string {
+  if (typeof o.shareId === 'string' && o.shareId !== '') return `${ROOM_PREFIX}${o.shareId}`
+  if (o.observing === true && UUID.test(o.workspaceId)) return `${ROOM_PREFIX}${o.workspaceId}`
+  return o.ownerId === null ? `${ROOM_PREFIX}${o.workspaceId}` : `${ROOM_PREFIX}${o.ownerId}:${o.workspaceId}`
+}
+
+/** The server's read of a room name, or null for any name this app does not mint. */
+export function parseWorkspaceRoom(name: string): WorkspaceRoom | null {
+  if (!name.startsWith(ROOM_PREFIX)) return null
+  const rest = name.slice(ROOM_PREFIX.length)
+  if (UUID.test(rest)) return { kind: 'shared', shareId: rest }
+  const colon = rest.indexOf(':')
+  if (colon < 0) return null
+  const ownerId = rest.slice(0, colon), workspaceId = rest.slice(colon + 1)
+  return UUID.test(ownerId) && LOCAL_ID.test(workspaceId) ? { kind: 'own', ownerId, workspaceId } : null
+}
+
 /** The four geometry fields, each its own key so two people's concurrent move and resize both survive. */
 export const RECT_FIELDS = ['x', 'y', 'w', 'h'] as const
 export type RectField = (typeof RECT_FIELDS)[number]
@@ -265,7 +312,7 @@ const OK: Verdict = { ok: true }
 
 /**
  * The role table. `null` role is a doc with no share row — the legacy
- * `tc:workspace:<local id>` presence room — where only a person's OWN Team
+ * `tc:workspace:<owner>:<local id>` presence room — where only a person's OWN Team
  * view snapshot may be written and the canvas maps are nobody's.
  *
  *              rect  create  retitle  delete        groups  own snapshot
