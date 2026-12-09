@@ -98,6 +98,7 @@ function frame({ title, description, name, body }) {
       </a>
       <nav aria-label="Site">
         <a href="./">Docs</a>
+        <a href="../changelog/">Changelog</a>
         <a href="../demo/">Live demo</a>
         <a href="${REPO}/releases/latest">Download</a>
         <a href="${REPO}">GitHub</a>
@@ -168,8 +169,7 @@ function normalize(md) {
   return out.join('\n')
 }
 
-function renderGuide() {
-  const { parseMarkdown } = loadGrammar()
+function renderGuide(parseMarkdown) {
   const onDisk = readdirSync(GUIDE).filter((f) => f.endsWith('.md')).sort()
   const named = PAGES.map((p) => p[0]).sort()
   if (onDisk.join() !== named.join()) {
@@ -240,7 +240,7 @@ function renderGuide() {
 
 /** Every relative href and src in out/site's own pages (never the demo's) that resolves to no file. */
 function missingLinks() {
-  const pages = ['index.html', ...PAGES.map(([, name]) => `docs/${name}.html`)]
+  const pages = ['index.html', 'changelog/index.html', ...PAGES.map(([, name]) => `docs/${name}.html`)]
   const missing = []
   let count = 0
   for (const page of pages) {
@@ -273,16 +273,25 @@ function build() {
   copyPicture('assets/social-preview.png')
   copyPicture('assets/logo.png')
 
-  renderGuide()
+  const { parseMarkdown } = loadGrammar()
+  renderGuide(parseMarkdown)
+  // M820: /changelog/ and its Atom feed, from docs/release-notes (scripts/site-changelog.cjs).
+  let releases = 0
+  try {
+    releases = require('./site-changelog.cjs').buildChangelog({ ROOT, OUT, REPO, pages: PAGES, parseMarkdown, normalize })
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
 
   const { missing, count } = missingLinks()
   if (missing.length > 0) {
     console.error(`the site links to files it does not have: ${missing.join(', ')}`)
     process.exit(1)
   }
-  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/, ${count} local links resolved, demo under /demo/`)
+  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/, ${releases} releases under /changelog/, ${count} local links resolved, demo under /demo/`)
 }
 
-module.exports = { PAGES }
+module.exports = { PAGES, normalize }
 
 if (require.main === module) build()
