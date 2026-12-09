@@ -159,11 +159,6 @@ export function linesByFile(diff: string): Map<string, { added: string[]; remove
   return out
 }
 
-/** Per file, the lines the replay added. */
-export function addedByFile(diff: string): Map<string, string[]> {
-  return new Map([...linesByFile(diff)].map(([k, v]) => [k, v.added]))
-}
-
 /** The paths from `git diff-index --name-status -z --no-renames`: `M\0path\0…`. */
 export function changedFromNameStatus(z: string): string[] {
   const parts = z.split('\0')

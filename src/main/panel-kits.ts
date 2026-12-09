@@ -22,7 +22,7 @@ import { join, relative, sep, isAbsolute } from 'node:path'
 import { parseKitManifest } from '@shared/studio/kit-manifest'
 import { kitCsp } from '@shared/studio/kit-sandbox'
 import { NO_SWITCHES, turnOff, turnOn, type KitSwitches } from '@shared/studio/kit-supervisor'
-import { IPC, IPC_EVENTS } from '@shared/ipc-contract'
+import { IPC } from '@shared/ipc-contract'
 import { isKitName, type KitListResult, type KitRootKind, type KitRow, type KitSetResult } from '@shared/panel-kits'
 import { writeFileAtomic } from './atomic-file'
 
@@ -253,5 +253,3 @@ export function registerPanelKitIpc(handlers: PanelKitHandlers): void {
   })
 }
 
-/** The event main sends after a switch, so every kit panel re-reads its kit. */
-export const KITS_CHANGED_EVENT = IPC_EVENTS.KITS_CHANGED

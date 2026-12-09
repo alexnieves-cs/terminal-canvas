@@ -52,10 +52,6 @@ function subscribe(panelId: PanelId, listener: () => void): () => void {
   }
 }
 
-export function getToolbox(panelId: PanelId): ToolInventoryResult | undefined {
-  return results.get(panelId)
-}
-
 /**
  * The snapshot is the STORED object, never one built per call:
  * `useSyncExternalStore` compares by identity, so a fresh object on every read

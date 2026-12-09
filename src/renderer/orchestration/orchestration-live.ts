@@ -24,7 +24,7 @@
  */
 
 import type { ContentBlock } from '@shared/transcript'
-import { TONE_NEEDS_YOU, TONE_WORKING } from '@renderer/panels/panel-state'
+import { TONE_WORKING } from '@renderer/panels/panel-state'
 import { relativeToCheckout } from '@shared/combine'
 
 export type OrchLiveKind = 'read' | 'write' | 'run' | 'other'
@@ -43,7 +43,6 @@ export interface OrchLiveTool {
 
 /** The panel-state tones (state.2: the words live in panel-state.ts), narrowed to the four Watch draws. */
 export type OrchLiveState = typeof TONE_WORKING | 'needs-you' | 'idle' | 'exited'
-export const ORCH_LIVE_NEEDS_YOU = TONE_NEEDS_YOU as 'needs-you'
 
 export interface OrchLiveSessionInput {
   id: string

@@ -8,7 +8,6 @@
    browser (host.ci.* pins it). Every check reports even when its module
    fails to load. */
 'use strict'
-const { buildSync } = require('esbuild')
 const { readFileSync, existsSync, mkdtempSync, statSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
@@ -19,16 +18,7 @@ const { ok, results } = require('./lib/checks.cjs').createChecks()
 process.env.TC_HOST_DATA = mkdtempSync(join(tmpdir(), 'tc-verify-host-'))
 delete process.env.TC_HOST_SECRET
 
-const ALIAS = { '@shared': join(ROOT, 'src/shared') }
-function load(entry, name) {
-  try {
-    const outfile = join(ROOT, 'out/verify', `host-${name}.cjs`)
-    buildSync({ entryPoints: [join(ROOT, entry)], outfile, bundle: true, platform: 'node', format: 'cjs', alias: ALIAS, logLevel: 'silent', loader: { '.css': 'empty' } })
-    return { mod: require(outfile) }
-  } catch (error) {
-    return { error: error.message.split('\n')[0] }
-  }
-}
+const load = require('./lib/load-ts.cjs').createLoader('host', { alias: { '@shared': join(ROOT, 'src/shared') }, loader: { '.css': 'empty' } })
 const read = (rel) => (existsSync(join(ROOT, rel)) ? readFileSync(join(ROOT, rel), 'utf8') : '')
 const check = async (id, loaded, test) => {
   if (loaded.mod === undefined) { ok(id, false, loaded.error); return }

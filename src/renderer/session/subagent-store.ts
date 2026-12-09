@@ -75,11 +75,6 @@ export function clearSubagents(panelId: PanelId): void {
   notify(panelId)
 }
 
-/** A plain read, for callers that want the answer at call time. */
-export function getSubagents(panelId: PanelId): Subagents | undefined {
-  return subagents.get(panelId)
-}
-
 function subscribe(panelId: PanelId, listener: () => void): () => void {
   let set = listeners.get(panelId)
   if (!set) {

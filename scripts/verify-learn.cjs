@@ -4,23 +4,13 @@
    temp directory, so no Electron, git, CLI, agent or network is touched.
    Every check reports even when its module fails to load, so one missing
    export cannot hide the rest. */
-const { buildSync } = require('esbuild')
 const { mkdtempSync, readFileSync, writeFileSync, appendFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 
-const ALIAS = { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
-function load(entry, name) {
-  try {
-    const outfile = join(ROOT, 'out/verify', `learn-${name}.cjs`)
-    buildSync({ entryPoints: [join(ROOT, entry)], outfile, bundle: true, platform: 'node', format: 'cjs', alias: ALIAS, logLevel: 'silent' })
-    return { mod: require(outfile) }
-  } catch (error) {
-    return { error: error.message.split('\n')[0] }
-  }
-}
+const load = require('./lib/load-ts.cjs').createLoader('learn')
 // A check may be async; each is awaited in order so a temp directory one
 // check writes is the one the next reads.
 const pending = []

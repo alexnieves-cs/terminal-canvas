@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**16 of 62 planned items done.**
+**17 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -30,13 +30,13 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
+| FR1 | The first run as a test | The first run | In progress ([#170](https://github.com/alexnieves-cs/terminal-canvas/pull/170)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Planned |
 | FB1 | Report a crash without a server | Crash reports and feedback | Planned |
 | FB2 | A crash fingerprint in the title | Crash reports and feedback | Planned |
 | FB3 | Diagnostics export shows what is in it | Crash reports and feedback | Planned |
 | FB6 | One quiet ask | Crash reports and feedback | Planned |
 | FB8 | "Was this page helpful?" | Crash reports and feedback | Planned |
-| FR1 | The first run as a test | The first run | Planned |
 | FR2 | Setup that fixes | The first run | Planned |
 | FR3 | Nothing installed still works | The first run | Planned |
 | FR5 | A "what's new" card | The first run | Planned |
@@ -64,7 +64,6 @@ Ships as: 6.6.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| AG7 | State accuracy bench | Agent CLIs | In progress ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
 | AG4 | Chat panels for more agents | Agent CLIs | Planned |
 | AG5 | Codex closer to Claude | Agent CLIs | Planned |
 | AG6 | A recommended preset per agent | Agent CLIs | Planned |
@@ -85,6 +84,7 @@ Ships as: 6.6.0.
 | WF6 | Pick up what is already running | Fitting the workflow | Planned |
 | WF7 | Alerts where they already look | Fitting the workflow | Planned |
 | WF9 | Editor handoff check | Fitting the workflow | Planned |
+| AG7 | State accuracy bench | Agent CLIs | Done ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
 
 ## Wave 3: Reach (February)
 
@@ -111,10 +111,10 @@ Ships as: 7.0.0.
 - **M860** A red night files itself: when the scheduled `verify-full` run fails, its last job opens or updates ONE issue labelled `nightly-red` naming the failing suites and check ids (a hang and a setup... ([log](build-log/m860-nightly-red.md))
 - **M842** A weekly agent-CLI drift watch: every CLI in the support table that ships on npm is installed at its newest release, and the binary the preset runs, its `--help` and every flag the app passes it... ([log](build-log/m842-cli-drift.md))
 - **M840** One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend... ([log](build-log/m840-agent-support-table.md))
+- **M830** FR1: the first run as a test. `verify:first-run:walk` (nightly, real app) walks a clean profile with a fake Claude Code from launch through setup, the new-task sheet and the first reply to a reviewed... ([log](build-log/m830-first-run-walk.md))
 - **M821** ST5: `verify:links` checks every internal link, picture and anchor in the README, the guide, the release notes and the site on every PR; `links.yml` checks outside links weekly and files one issue. ([log](build-log/m821-link-check.md))
 - **M820** ST3: the site's `/changelog/` page and an Atom feed, both built from docs/release-notes, with each release's date in `dates.json`. ([log](build-log/m820-changelog-page.md))
 - **M817** The guide truth check: every shortcut, setting, palette row and quoted message the guide names must exist in the code (`verify:meta guide.truth.1`). ([log](build-log/m817-guide-truth.md))
 - **M816** MCP setup for more clients in the guide: copy-ready config for Codex, Cursor, VS Code and Gemini CLI beside Claude Code's line. ([log](build-log/m816-mcp-clients.md))
-- **M815** Coming from tmux, a plain terminal or another agent manager: what maps to what, linked from the comparison page. ([log](build-log/m815-coming-from.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
