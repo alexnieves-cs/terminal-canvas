@@ -38,3 +38,16 @@ three.js (`wl.door.1`). Neither spells a state colour or a state word: the card'
 - The first look found three bugs, all fixed before the commit. Escape with a pick left the whole
   room. The card covered the canvas map in the top-right corner. The City opened on empty
   dormant blocks with the work off-screen.
+
+## Goldens re-taken (run 48222281947, macOS runner)
+
+Alex asked for this thread to handle everything, including the merge (2026-12-09). The first run
+(48218875624) was looked at and thrown away: it showed the Studio drawing a second, wider amber
+column over each waiting robot's own beacon, and the bars poking out past the close-up sheet.
+Both were fixed in `fix(m707)` before the second run. What each re-taken scene shows now:
+
+- `rd-world-room`, `rd-world-night`, `rd-world-transition`, `rd-world-transition-rm`: the same
+  room, plus the lens and Director bars under 2D | World, and one thin beacon per waiting robot.
+- `rd-world-overview`: the same overview, with the bars.
+- `rd-world-attention`: the attention close-up, with the bars folded under it.
+- `rd-world-focus` and `rd-world-flat` were not re-taken, because they did not change.
