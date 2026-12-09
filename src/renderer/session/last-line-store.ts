@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * M105. THE LAST LINE SAID, and the UNREAD mark — per panel, in a module-level
@@ -17,13 +18,11 @@ export interface LastLine {
 }
 
 const lines = new Map<string, LastLine>()
-const listeners = new Map<string, Set<() => void>>()
+const listeners = createKeyedListeners<string>()
 const EMPTY: LastLine = Object.freeze({ line: '', unread: false, at: 0 }) as LastLine
 
 function notify(id: string): void {
-  const set = listeners.get(id)
-  if (!set) return
-  for (const cb of set) cb()
+  listeners.notify(id)
 }
 
 export function setLastLine(id: string, line: string, unread: boolean, at = Date.now()): void {
@@ -51,12 +50,7 @@ export function getLastLine(id: string): LastLine {
 
 export function useLastLine(id: string): LastLine {
   return useSyncExternalStore(
-    (cb) => {
-      let set = listeners.get(id)
-      if (!set) { set = new Set(); listeners.set(id, set) }
-      set.add(cb)
-      return () => { set?.delete(cb) }
-    },
+    (cb) => listeners.subscribe(id, cb),
     () => getLastLine(id),
     () => getLastLine(id)
   )
