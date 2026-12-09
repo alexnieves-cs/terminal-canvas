@@ -509,6 +509,15 @@ async function main() {
       capture && enter && next && peek && arrows, JSON.stringify({ capture, enter, next, peek, arrows }))
   }
 
+  // keys.3 (M746). The ⌘↵ hint is drawn on the one card the key answers.
+  {
+    const host = code('src/renderer/command/CommandHost.tsx')
+    const target = /const keyTarget = answerTarget\(lanes, focused\?\.id \?\? null\)/.test(host)
+    const gated = /i === primary && keyed && <kbd className="command-card__kbd">/.test(host)
+    ok('appcmd.keys.3 the ⌘↵ hint is drawn only on the card answerTarget names, never on every needs-you card',
+      target && gated, JSON.stringify({ target, gated }))
+  }
+
   // css.1. The page's styles sit in one st:command fence.
   {
     const css = read('src/renderer/styles.css')
