@@ -317,11 +317,43 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     ok('demo.site.2 the landing page links the demo, the latest release and the feedback form', pass)
   }
 
-  // demo.site.3. The landing page carries no script: it is words, pictures
-  //        and links, and its CSP says so.
+  // demo.site.3. The landing page carries one script and no more: site/landing.js
+  //        from its own origin (M825, ST1), which picks the download and adds
+  //        copy buttons. Nothing inline, nothing remote, no innerHTML, and the
+  //        page still works without it (the button's own href is the release page).
   {
     const html = read('site/index.html')
-    ok('demo.site.3 the landing page has no script and a CSP without script-src', html !== '' && !/<script/i.test(html) && /default-src 'none'/.test(html) && !/script-src/.test(html))
+    const csp = (/Content-Security-Policy" content="([^"]+)"/.exec(html) ?? [])[1] ?? ''
+    const scripts = html.match(/<script\b[^>]*>/gi) ?? []
+    const js = read('site/landing.js')
+    const pass = /default-src 'none'/.test(csp) && /script-src 'self'/.test(csp) && !/unsafe-inline|unsafe-eval|https?:/.test(csp) &&
+      scripts.length === 1 && scripts[0] === '<script src="./landing.js" defer>' && /<\/script>/.test(html) &&
+      js !== '' && !/innerHTML|eval\(|new Function/.test(js) &&
+      /id="download" href="https:\/\/github\.com\/alexnieves-cs\/terminal-canvas\/releases\/latest"/.test(html)
+    ok('demo.site.3 the landing page loads only its own landing.js (no inline, no remote, no innerHTML) and its download button works without it', pass, JSON.stringify({ csp, scripts }))
+  }
+
+  // M825 (ST1) — demo.landing.1. The landing page's "works with" strip is the
+  //        app's own agent table (src/shared/agent-support.ts, AG1) as text,
+  //        filled in at build time, never typed into the page; the version
+  //        comes from package.json; landing.js only ever points the button at
+  //        the two stable .dmg names release.yml uploads; and the brew line
+  //        is the one the install guide gives.
+  {
+    const html = read('site/index.html')
+    const js = read('site/landing.js')
+    const { agentNames } = require('./site-landing.cjs')
+    const names = agentNames(ROOT)
+    const typed = names.filter((n) => html.includes(`>${n}</li>`))
+    const dmgs = [...js.matchAll(/releases\/latest\/download\/([\w.-]+)/g)].map((m) => m[1]).sort()
+    const release = read('.github/workflows/release.yml')
+    const brew = (/<pre class="brew__line"><code>([^<]+)<\/code>/.exec(html) ?? [])[1]?.replace(/&amp;/g, '&') ?? ''
+    const pass = names.length >= 3 && names.includes('Claude Code') && typed.length === 0 &&
+      html.includes('<!-- tc:works-with -->') && html.includes('<!-- tc:version -->') && !/<img[^>]+works/i.test(html) &&
+      dmgs.join() === 'Terminal-Canvas-arm64.dmg,Terminal-Canvas-x64.dmg' && /cp "Terminal-Canvas-\$\{TAG#v\}-\$arch\.dmg" "Terminal-Canvas-\$arch\.dmg"/.test(release) && /for arch in arm64 x64/.test(release) &&
+      brew !== '' && read('docs/guide/install.md').includes(brew.split(' && ')[1])
+    ok('demo.landing.1 the works-with strip and version are filled from their sources at build time, and the download and brew lines name real assets', pass,
+      JSON.stringify({ names, typed, dmgs, brew }))
   }
 
   // M632 — demo.docs.1. The user guide is published. build-site.cjs renders
@@ -372,8 +404,8 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
 
   // M822 (GD5) — demo.guide.1. The guide's search and copy buttons are one
   //        script from the site's own origin: the frame allows `script-src
-  //        'self'` and nothing inline or remote, the landing page stays
-  //        script-free (demo.site.3), and pages.yml runs the browser smoke
+  //        'self'` and nothing inline or remote, the landing page loads only
+  //        its own landing.js (demo.site.3), and pages.yml runs the browser smoke
   //        (scripts/site-smoke.cjs) on the assembled site.
   {
     const build = read('scripts/build-site.cjs')
@@ -383,6 +415,22 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
       existsSync(join(ROOT, 'site/guide.js')) && !/innerHTML/.test(read('site/guide.js')) &&
       wf.indexOf('node scripts/site-smoke.cjs') > wf.indexOf('npm run build:site')
     ok('demo.guide.1 the guide loads one same-origin script (no inline, no remote, no innerHTML) and pages.yml smoke-tests it after assembling the site', pass, csp)
+  }
+
+  // M826 (ST6) — demo.for.1. The pages by use: Claude Code, Codex and
+  //        overnight runs, each pointing at a guide page that exists and at a
+  //        recipe that is a heading in docs/guide/recipes.md (the build checks
+  //        the same against the rendered guide), each linked from the landing
+  //        page, and no em dash in their copy.
+  {
+    const { USES } = require('./site-for.cjs')
+    const recipes = read('docs/guide/recipes.md')
+    const landing = read('site/index.html')
+    const bad = USES.filter((u) => !existsSync(join(ROOT, 'docs/guide', `${u.setup.page}.md`)) || !recipes.includes(`## ${u.recipe}\n`) || !landing.includes(`href="./for/${u.slug}/"`))
+    const dashed = USES.filter((u) => /\u2014/.test(JSON.stringify(u)))
+    ok('demo.for.1 each page by use links a real setup page and a real recipe, and the landing page links it',
+      USES.map((u) => u.slug).join() === 'claude-code,codex,overnight' && bad.length === 0 && dashed.length === 0 && /buildForPages\(/.test(read('scripts/build-site.cjs')),
+      JSON.stringify({ bad: bad.map((u) => u.slug), dashed: dashed.map((u) => u.slug) }))
   }
 
   // M823 (ST4) — demo.meta.1. Every page the site build writes names itself
@@ -412,6 +460,44 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     const walk = order.every((p, i) => i === order.length - 1 || extras.prevNext(fake, p[1]).includes(`href="./${order[i + 1][1] === 'index' ? '' : `${order[i + 1][1]}.html`}" rel="next"`))
     ok('demo.side.1 every guide page is in the grouped side list (an unnamed one under More) and Next walks them all in that order',
       listed.length === fake.length && order.length === fake.length && walk && nav.includes('>More<'), JSON.stringify({ listed: listed.length, of: fake.length, walk }))
+  }
+
+  // M827 (ST2) — demo.review.1. The demo has one reviewable change, and it
+  //        is the size the cast's own Changes panel prints, so the canvas and
+  //        the review a visitor (or the tour) opens agree. Every other panel
+  //        stays never-started, and a diff of a listed file has lines.
+  if (bridgeMod.mod !== undefined) {
+    try {
+      const { bridge } = demo()
+      const mine = await bridge.review.panel('claude-recipe')
+      const other = await bridge.review.panel('codex-recipe')
+      const base = await bridge.review.baseline('claude-recipe')
+      const diff = mine.kind === 'changes' ? await bridge.review.diff({ repoRoot: mine.root, baselineSha: base?.sha ?? '', path: mine.files[0].path, untracked: false }) : { kind: 'none' }
+      const printed = (/(\d+) files · \+(\d+) [-\u2212](\d+)/.exec(JSON.stringify(cast)) ?? []).slice(1).map(Number)
+      const pass = mine.kind === 'changes' && other.kind === 'never-started' && base !== null && diff.kind === 'diff' && diff.lines.some((l) => l.kind === 'add' && typeof l.newNo === 'number') &&
+        JSON.stringify([mine.files.length, mine.added, mine.removed]) === JSON.stringify(printed)
+      ok('demo.review.1 one panel has a reviewable change the size the Changes panel prints, with a diff, and the rest never started', pass,
+        JSON.stringify({ kind: mine.kind, files: mine.files?.length, added: mine.added, removed: mine.removed, printed, other: other.kind, diff: diff.kind }))
+    } catch (error) { ok('demo.review.1 one panel has a reviewable change the size the Changes panel prints, with a diff, and the rest never started', false, error.message) }
+  } else ok('demo.review.1 one panel has a reviewable change the size the Changes panel prints, with a diff, and the rest never started', false, bridgeMod.error)
+
+  // M827 (ST2) — demo.tour.1. The demo opens with a one-minute tour that
+  //        shows an agent asking, a jump (the app's own ⌘J) and a review (the
+  //        app's own Open review button), and ends at Install. It lives in
+  //        src/web ONLY: nothing under src/renderer names it, because that
+  //        code is the Mac app's too. Captions carry no em dash.
+  {
+    const tour = read('src/web/demo-tour.ts')
+    const install = read('src/web/install-bridge.ts')
+    const { readdirSync, statSync } = require('node:fs')
+    const walk = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p] })
+    const leaked = walk(join(ROOT, 'src/renderer')).filter((f) => /tc-tour|demo-tour|demo-review/.test(readFileSync(f, 'utf8')))
+    const captions = [...tour.matchAll(/text: '([^']*(?:\\'[^']*)*)'/g)].map((m) => m[1]).filter(Boolean)
+    const pass = /'KeyJ'/.test(tour) && /'Open review'/.test(tour) && /Needs you/.test(tour) && /RELEASES_URL/.test(tour) && /'\.\.\/#install'/.test(tour) &&
+      /isTrusted/.test(tour) && /tc-tour/.test(tour) && /createTour\(/.test(install) && /tourWanted\(\)/.test(install) && /Replay tour/.test(install) &&
+      leaked.length === 0 && captions.length >= 5 && captions.every((c) => !/\u2014/.test(c))
+    ok('demo.tour.1 the demo opens with a tour (an ask, a ⌘J jump, a review, then Install) that lives in src/web only', pass,
+      JSON.stringify({ captions: captions.length, leaked: leaked.map((f) => f.slice(ROOT.length + 1)) }))
   }
 
   // demo.feedback.1. The demo's strip links the feedback form too.

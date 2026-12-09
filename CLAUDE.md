@@ -177,8 +177,8 @@ The canvas is layered so the math is testable without a browser — the import-d
 hook-ordering rules live in `src/renderer/canvas/CLAUDE.md`, which loads when you work there.
 
 **`main/index.ts` is a COMPOSITION ROOT, and `main/bootstrap/` is the wiring it composes.** Its
-three silent-failure rules (mutable `MainState` read at use, `createStores` order, positional
-`registerIpcHandlers`) and the three checks that read main's window file as text live in
+three silent-failure rules (mutable `MainState` read at use, `createStores` order, the named
+`registerIpcHandlers` deps) and the three checks that read main's window file as text live in
 `src/main/CLAUDE.md`, which loads when you work there.
 
 ### The library layer (M276–M277, Rounds 1–8)

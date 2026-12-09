@@ -14,9 +14,10 @@ follow for `Deps`, for the same reason and in the opposite direction.
 **(2)** `createStores`'s declaration ORDER is the order those consts had at module scope, and
 three pairs in it close over each other FORWARDS; reordering to resolve a forward reference
 turns a working closure into a TDZ throw on the first review or the first spawn.
-**(3)** `registerIpcHandlers` is POSITIONAL, every parameter documented "appended last so no
-existing positional call site shifts" because `scripts/panels-entry.cjs` and the other Electron
-entries construct it the same way. Inserting or reordering an argument re-binds every later one
-to the wrong collaborator — a wrong answer on a channel, not a type error.
+**(3)** `registerIpcHandlers` takes ONE named object, `IpcDeps` (M769; it was ~50 positional
+parameters, where a skipped or swapped argument re-bound every later one to the wrong
+collaborator). A member with a `?` has an inert default, so a harness entry that leaves it out
+still has a handler on every channel and gets a named refusal. Add a collaborator as a new
+member, never as a second parameter.
 Three checks read main's window code AS TEXT and name its file: `verify:meta browser.1`,
 `verify:electron eneg.4`, and `eneg.3`'s ACCEPTED rows (electronegativity reports by path).

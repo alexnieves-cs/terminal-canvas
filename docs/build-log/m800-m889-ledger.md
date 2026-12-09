@@ -18,12 +18,12 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | GD7 | Guide truth check | → | GD1, GD2, GD4 | 1 | done #147 |
 | GD8 | Privacy and security page | ∥ | none | 0 | done #147 |
 | GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | done #147 |
-| ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | todo |
-| ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
+| ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | done #186 |
+| ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | done #189 |
 | ST3 | A changelog page and a feed | ① SITE | none | 0 | done #141 |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | done #182 |
 | ST5 | Link check | ∥ | none | 0 | done #152 |
-| ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
+| ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | done #187 |
 | FR1 | The first run as a test | ∥ | none | 1 | held #170: the walk is done; it found two app bugs ("version unknown", raw `start-work` text), see m830 log |
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
@@ -63,7 +63,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | todo |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
-| FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | todo |
+| FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | done #185 |
 | FB9 | A public roadmap page | ∥ | none | 1 | done #165 |
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | done #171 |
 | IN2 | Build provenance | ① REL | IN1 | 1 | done #171 |
