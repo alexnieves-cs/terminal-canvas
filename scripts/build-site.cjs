@@ -302,6 +302,14 @@ function build() {
   copyPicture('assets/social-preview.png')
   copyPicture('assets/logo.png')
 
+  // M825 (ST1): the landing page's agent names and version, filled in from their sources.
+  try {
+    require('./site-landing.cjs').fillLanding({ ROOT, OUT })
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
+
   const { parseMarkdown } = loadGrammar()
   const sections = renderGuide(parseMarkdown)
   // M820: /changelog/ and its Atom feed, from docs/release-notes (scripts/site-changelog.cjs).

@@ -103,6 +103,25 @@ const ok = (id, pass, detail) => {
       asked !== null && asked.pathname.endsWith('/issues/new') && asked.searchParams.get('title') === `Docs: ${h1}` && (asked.searchParams.get('body') ?? '').includes('docs/install.html'),
       ask?.slice(0, 120))
 
+    // M825 (ST1): the landing page's own script runs under its CSP. The
+    // brew line gets its copy button, and the download button either keeps
+    // the release page (no chip answer) or names one of the two stable .dmgs.
+    // Which one depends on the browser, so only the shape is checked.
+    await page.goto(url)
+    await page.waitForSelector('.brew__line .copy', { timeout: 5000 }).catch(() => {})
+    await page.waitForTimeout(300)
+    const landing = await page.evaluate(() => ({
+      copy: document.querySelectorAll('.brew__line .copy').length,
+      href: document.getElementById('download')?.getAttribute('href') ?? '',
+      text: document.getElementById('download')?.textContent ?? '',
+      works: [...document.querySelectorAll('.works__list li')].map((li) => li.textContent),
+    }))
+    const dmg = /releases\/latest\/download\/Terminal-Canvas-(arm64|x64)\.dmg$/.test(landing.href)
+    ok('site.landing.1 the landing page\'s script runs: the brew line has a copy button and the download button is the release page or a stable .dmg',
+      landing.copy === 1 && (landing.href.endsWith('/releases/latest') || (dmg && /Download for (Apple Silicon|Intel)/.test(landing.text))) &&
+        landing.works.length >= 4 && landing.works.includes('Claude Code'),
+      JSON.stringify(landing))
+
     ok('site.errors.1 no script error or CSP refusal on the way', errors.length === 0, errors.join(' | '))
   } finally {
     await browser.close()

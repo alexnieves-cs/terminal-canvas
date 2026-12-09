@@ -225,3 +225,43 @@ pre.has-copy:hover .copy, .copy:focus-visible { opacity: 1; }
 .helpful p { margin: 0; color: var(--muted); font-size: 15px; }
 .helpful strong { color: var(--text); font-weight: 600; }
 .helpful + .pager { margin-top: 16px; }
+
+/* M825 (ST1). The landing page's first screen: the words and the ways in on
+   the left, the real window on the right, so the proof is above the fold on a
+   laptop; one column below 1000px. Then the "works with" strip, names as text. */
+.hero { padding: 40px 0 8px; }
+@media (min-width: 1000px) {
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "text shot" "brew shot"; column-gap: 48px; align-items: start; text-align: left; padding-top: 32px; }
+  .hero__text { grid-area: text; }
+  .hero .shot--hero { grid-area: shot; margin-top: 12px; }
+  /* Both side margins 0: an auto margin makes a grid item shrink-to-fit, and a line that never wraps would push it past its column. */
+  .hero .brew { grid-area: brew; margin: 20px 0 0; min-width: 0; }
+  .hero h1, .hero .lede, .hero .fine { margin-left: 0; }
+  .hero h1 { font-size: clamp(36px, 3.2vw, 42px); }
+  .hero h1 { max-width: none; text-wrap: wrap; }
+  .hero .lede { font-size: 18px; }
+  .hero .cta { justify-content: flex-start; }
+}
+@media (max-width: 560px) {
+  .hero .cta .btn { flex: 1 1 100%; text-align: center; }
+}
+.hero .cta { margin-top: 28px; }
+/* The headline's break is for the two-column hero only; one column balances it instead. */
+@media (max-width: 999px) { .hero__br { display: none; } }
+.brew { margin: 20px auto 0; max-width: 36em; text-align: left; }
+.brew__label { display: block; margin-bottom: 8px; padding-right: 80px; color: var(--muted); font-size: 13px; }
+/* One line that scrolls, never wraps: a command broken mid-word looks broken before it is copied. */
+/* The box, not the scrolling line, holds the copy button, so the button stays put while the line scrolls. */
+.brew__box { position: relative; }
+.brew__line, .brew__line.has-copy { position: static; margin: 0; white-space: pre; overflow-x: auto; font-size: 13px; }
+.brew__line.has-copy .copy, .install pre.has-copy .copy { opacity: 1; }
+/* The brew line's button sits on the label's row, above the line, so it never covers the command. */
+.brew__box .copy { top: -30px; right: 0; }
+.shot--hero figcaption { font-size: 13px; }
+
+.works { padding: 32px 0 8px; text-align: center; }
+.works__title { margin: 0 0 14px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.works__list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin: 0; padding: 0; list-style: none; }
+.works__list li { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-raised); font-size: 15px; font-weight: 600; }
+.works__list .works__shell { background: none; color: var(--muted); font-weight: 400; }
+.works__more { margin: 14px 0 0; font-size: 14px; }
