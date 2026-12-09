@@ -114,7 +114,7 @@ Ships as: 7.0.0.
 - **M821** ST5: `verify:links` checks every internal link, picture and anchor in the README, the guide, the release notes and the site on every PR; `links.yml` checks outside links weekly and files one issue. ([log](build-log/m821-link-check.md))
 - **M820** ST3: the site's `/changelog/` page and an Atom feed, both built from docs/release-notes, with each release's date in `dates.json`. ([log](build-log/m820-changelog-page.md))
 - **M800** The user-ready run starts: eight lanes (guide, website, first run, agent CLIs, workflow, reliability, reports, install) registered for the edit hook, with their CSS fences, a ledger and the plan in `docs/user-ready/`. ([log](build-log/m800-user-ready-setup.md))
+- **M762** Refactor audit 1: the shipped advisories (`hono`, `@hono/node-server`, `cross-spawn` under the MCP SDK) fixed in the lockfile, and `@react-three/postprocessing` removed, since nothing imported it. ([log](build-log/m762-advisories-and-unused-dep.md))
 - **M761** Two long-lived branches: `dev` takes every pull request, `main` is what ships and moves only when dev is merged into it. ([log](build-log/m761-dev-branch.md))
-- **M760** 6.4.0: the World's lenses and legibility pass, copy as sentences and four polish batches reach a release; Dependabot opens grouped weekly npm and Actions updates. ([log](build-log/m760-release-6-4-and-dependabot.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
