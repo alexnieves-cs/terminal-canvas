@@ -52,8 +52,11 @@ is open. With no lane set the hook allows everything, which is the lead's mode.
 
 ## `scripts/build-site.cjs`
 
-It lists the guide's pages by hand, so a new page in `docs/guide/` needs a row there. The file is
-shared for that reason: GD adds its page rows, and everything else in it is ST's, under the SITE lock.
+A new page in `docs/guide/` is published without a row there: the script appends every guide file
+its list does not name, in file-name order, labelled by the page's first heading. So a lane that writes
+a guide page does not touch this file. A row in `PAGES` is only for where a page sits in the side list
+and for a shorter label, and ordering the list is ST's (ST4), under the SITE lock like the rest of the
+file.
 
 ## `styles.css`
 
