@@ -137,9 +137,7 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   let echoWhy = 'no terminal had a running session'
   // The line typed is `echo tc""123`, so the marker `tc123` only arrives in
   // the shell's answer, never in the redraw of what was typed. It ends in a
-  // carriage return, the byte the Return key sends: on the Mac runner a
-  // line ended in a bare newline never ran (echo null twice) and one ended
-  // in a carriage return answered in 223 ms.
+  // carriage return, the byte the Return key sends.
   // A terminal with its shell running: on macOS a panel's session starts
   // when the camera reaches it, so ask the control door, and send the camera
   // to the first panel if none has started yet.
@@ -155,17 +153,29 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   if (live.length > 0) {
     const marker = `tc${Date.now() % 100000}`
     const echo = await app.page.js(`new Promise((resolve) => {
-      const id = ${JSON.stringify(live[0])}; let seen = ''; let others = 0
-      const bail = setTimeout(() => { off(); resolve({ ms: null, others, tail: seen.slice(-300) }) }, 15000)
-      const t0 = performance.now()
+      const id = ${JSON.stringify(live[0])}; let seen = ''; let others = 0; let t0 = null; let last = performance.now()
+      const bail = setTimeout(() => { off(); clearInterval(quiet); resolve({ ms: null, typed: t0 !== null, others, tail: seen.slice(-300) }) }, 25000)
       const off = window.canvas.pty.onData((chunk) => {
         if (chunk.panelId !== id) { others += 1; return }
+        last = performance.now()
         seen += chunk.data
-        if (!seen.includes(${JSON.stringify(marker)})) return // the shell's answer, never the typed line
+        if (t0 === null || !seen.includes(${JSON.stringify(marker)})) return // the shell's answer, never the typed line
         off(); clearTimeout(bail)
         requestAnimationFrame(() => resolve({ ms: Math.round(performance.now() - t0) }))
       })
-      window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker.slice(0, 2)}""${marker.slice(2)}\r`)} })
+      // Typed once the terminal has been quiet for a second (or after ten):
+      // a shell still starting answers the terminal's own queries, and on the
+      // Mac runner those replies landed inside the typed line and ran as
+      // commands ("bash: 2c0: command not found").
+      const begun = performance.now()
+      const quiet = setInterval(() => {
+        const now = performance.now()
+        if (now - last < 1000 && now - begun < 10000) return
+        clearInterval(quiet)
+        seen = ''
+        t0 = performance.now()
+        window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker.slice(0, 2)}""${marker.slice(2)}\r`)} })
+      }, 100)
     })`)
     echoMs = echo === null || echo === undefined ? null : echo.ms
     if (echoMs === null) echoWhy = JSON.stringify(echo)
