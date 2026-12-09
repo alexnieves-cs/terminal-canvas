@@ -1646,6 +1646,18 @@ const isResult = (l) => l.includes('"type":"result"')
       first[first.indexOf('--sandbox') + 1] === 'workspace-write' && first[first.indexOf('--model') + 1] === 'o4' && first[first.length - 1] === 'hello there' &&
       later[0] === 'exec' && later[1] === 'resume' && later[2] === 'thread-1' && later[3] === 'again' && later.includes('--json'),
     JSON.stringify({ first, later }))
+
+  // M723 — codex.1.f. `--ask-for-approval` is a GLOBAL codex option: codex-cli
+  // 0.174.0 refuses it after `exec` ("unexpected argument") and exits, so a
+  // codex chat with an approval policy never started. handcheck 14 found it by
+  // reading the app's argv against `codex --help` and `codex exec --help`.
+  const ruled = C.codexArgs({ cwd: '/w', text: 'go', resume: false, sessionId: '', agentOptions: { approvalPolicy: 'never', sandbox: 'read-only' } })
+  const ruledLater = C.codexArgs({ cwd: '/w', text: 'go on', resume: true, sessionId: 'thread-1', agentOptions: { approvalPolicy: 'on-request' } })
+  ok('codex.1.f an approval policy goes in FRONT of `exec` (a global option), on the first turn and on a resume; the exec flags stay after it and the prompt stays last',
+    JSON.stringify(ruled.slice(0, 3)) === JSON.stringify(['--ask-for-approval', 'never', 'exec']) && ruled.indexOf('--ask-for-approval') === ruled.lastIndexOf('--ask-for-approval') &&
+      ruled[ruled.indexOf('--sandbox') + 1] === 'read-only' && ruled.indexOf('--sandbox') > ruled.indexOf('exec') && ruled[ruled.length - 1] === 'go' &&
+      JSON.stringify(ruledLater) === JSON.stringify(['--ask-for-approval', 'on-request', 'exec', 'resume', 'thread-1', 'go on', '--json']),
+    JSON.stringify({ ruled, ruledLater }))
 }
 
 {

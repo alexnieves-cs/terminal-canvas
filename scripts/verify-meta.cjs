@@ -1061,11 +1061,31 @@ console.log('\n' + '='.repeat(60))
   const auto = Array.isArray(steps) ? steps.filter((s) => s.arm === 'auto') : []
   const missing = hand.filter((s) => !manualBlock.includes(s.title)).map((s) => s.n)
   const chain = String(pkg.scripts.verify || '')
-  ok('handcheck.1 scripts/handcheck-steps.cjs holds the twelve owed checks, every HAND title is in the manual-only block, every step has an arm, and handcheck is a script outside the verify chain',
-    loadErr === null && Array.isArray(steps) && steps.length === 12 && hand.length + auto.length === 12 &&
+  // M723: every owed check now lives here, each in a group (runner, cli, person). The
+  // count is pinned HERE and nowhere in prose (verify:meta 23's rule).
+  const GROUPS = ['runner', 'cli', 'person']
+  const numbers = Array.isArray(steps) ? steps.map((s) => s.n) : []
+  ok('handcheck.1 scripts/handcheck-steps.cjs holds the twenty-three owed checks numbered 1 to 23, each in a group (runner, cli or person, and every hand step is a person\'s), every HAND title is in the manual-only block, every step has an arm, and handcheck is a script outside the verify chain',
+    loadErr === null && Array.isArray(steps) && steps.length === 23 && hand.length + auto.length === 23 &&
+      numbers.every((n, i) => n === i + 1) && steps.every((s) => GROUPS.includes(s.group)) && hand.every((s) => s.group === 'person') &&
       hand.every((s) => Array.isArray(s.steps) && s.steps.length >= 2) && auto.every((s) => typeof s.run === 'function') &&
       missing.length === 0 && typeof pkg.scripts.handcheck === 'string' && !chain.includes('handcheck'),
     JSON.stringify({ loadErr, count: Array.isArray(steps) ? steps.length : null, hand: hand.length, auto: auto.length, missing, script: pkg.scripts.handcheck ?? null }))
+}
+
+// handcheck.2 (M723). The person group's page is RENDERED from the steps file
+// (`npm run handcheck -- --write-page`), so the page a person ticks and the
+// list the script prints cannot drift. And the weekly workflow runs the two
+// groups a machine can pay, and never the person group.
+{
+  let page = null, rendered = null, err = null
+  try { rendered = require(join(ROOT, 'scripts', 'handcheck-steps.cjs')).renderPage() } catch (e) { err = String(e && e.message || e).split('\n')[0] }
+  page = read('docs/manual/owed-checks.md')
+  const wf = read('.github/workflows/handcheck.yml') || ''
+  ok('handcheck.2 docs/manual/owed-checks.md is exactly renderPage() of the steps file (run `npm run handcheck -- --write-page` after editing a step), and handcheck.yml runs the runner and cli groups weekly and on dispatch, never the person group',
+    err === null && typeof rendered === 'string' && page === rendered &&
+      /schedule:/.test(wf) && /workflow_dispatch:/.test(wf) && /--group runner,cli/.test(wf) && !/--group[^\n]*person/.test(wf),
+    JSON.stringify({ err, same: page === rendered, wf: wf.length }))
 }
 
 // visual.1 (M148). The visual-regression suite over the shot harness: the
