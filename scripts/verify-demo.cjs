@@ -355,6 +355,31 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
       JSON.stringify({ onDisk: onDisk.length, named: named.length, absent, scripted }))
   }
 
+  // M820 (ST3) — demo.changelog.1. /changelog/ and its Atom feed are built
+  //        from docs/release-notes, one entry per notes file, each dated in
+  //        dates.json. The Pages job is the only place build-site runs, so a
+  //        release whose notes have no date would first go red there; the same
+  //        build runs here into a scratch folder, where every suite runs.
+  {
+    const md = load('src/shared/markdown.ts', 'markdown')
+    let detail = md.error ?? ''
+    let pass = false
+    try {
+      const { mkdtempSync, readdirSync } = require('node:fs')
+      const OUT = mkdtempSync(join(require('node:os').tmpdir(), 'tc-changelog-'))
+      const { PAGES, normalize } = require('./build-site.cjs')
+      const count = require('./site-changelog.cjs').buildChangelog({ ROOT, OUT, REPO: 'https://github.com/alexnieves-cs/terminal-canvas', pages: PAGES, parseMarkdown: md.mod.parseMarkdown, normalize })
+      const notes = readdirSync(join(ROOT, 'docs/release-notes')).filter((f) => /^\d+\.\d+\.\d+\.md$/.test(f)).length
+      const feed = readFileSync(join(OUT, 'changelog/feed.xml'), 'utf8')
+      const entries = (feed.match(/<entry>/g) ?? []).length
+      const pageSections = (readFileSync(join(OUT, 'changelog/index.html'), 'utf8').match(/<section class="release"/g) ?? []).length
+      pass = count === notes && entries === notes && pageSections === notes && /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom">/.test(feed) &&
+        read('site/index.html').includes('href="./changelog/"')
+      detail = JSON.stringify({ notes, count, entries, pageSections })
+    } catch (error) { detail = error.message }
+    ok('demo.changelog.1 every release note is a dated entry on /changelog/ and in its Atom feed, and the landing page links it', pass, detail)
+  }
+
   // demo.feedback.1. The demo's strip links the feedback form too.
   ok('demo.feedback.1 the demo strip links the feedback form', /FEEDBACK_URL\}/.test(read('src/web/demo-chrome.ts')) && read('src/web/demo-chrome.ts').includes('template=feedback.yml'))
 
