@@ -2813,6 +2813,14 @@ body {
   white-space: nowrap;
 }
 
+/* M751. The row's controls (restart, handoff, label, remove) are wider than
+   the inspector leaves for a name, so the panel a link goes to shrank to
+   "C…" and "vi…" beside them. The name takes the first line and the controls
+   wrap under it, indented past the arrow. */
+.inspector__link { flex-wrap: wrap; row-gap: 0; }
+.inspector__link-title { flex: 1 1 calc(100% - 2 * var(--sp-5)); }
+.inspector__link-title + * { margin-left: calc(var(--sp-3) + 1em); }
+
 .inspector__link-label {
   flex: none;
   max-width: 40%;

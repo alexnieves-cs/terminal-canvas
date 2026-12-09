@@ -4352,6 +4352,15 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
     noShrink && grid && facts, JSON.stringify({ noShrink, grid, facts }))
 }
 
+{
+  // M751. An inspector link row wraps its controls under the name.
+  const css = require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const wrap = /\.inspector__link\s*\{[^}]*flex-wrap:\s*wrap/.test(css)
+  const line = /\.inspector__link-title\s*\{[^}]*flex:\s*1 1 calc\(100%/.test(css)
+  ok('inspector-link.1 an inspector link row gives the linked panel\'s name its own line and wraps the controls under it, so the name is never clipped to a letter',
+    wrap && line, JSON.stringify({ wrap, line }))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))
