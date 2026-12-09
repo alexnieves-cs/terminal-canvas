@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**19 of 62 planned items done.**
+**20 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -41,7 +41,6 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR3 | Nothing installed still works | The first run | Planned |
 | FR5 | A "what's new" card | The first run | Planned |
 | FR7 | Empty views audit | The first run | Planned |
-| GD5 | Search, previous and next, copy buttons and heading anchors | The guide | Planned |
 | IN3 | An update in two clicks | Install and release | Planned |
 | RL4 | The crash notice offers the previous canvas | Reliability | Planned |
 | ST1 | Landing page pass | The website | Planned |
@@ -52,6 +51,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
 | FB9 | A public roadmap page | Crash reports and feedback | Done ([#165](https://github.com/alexnieves-cs/terminal-canvas/pull/165)) |
 | GD3 | Eight workflow recipes | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
+| GD5 | Search, previous and next, copy buttons and heading anchors | The guide | Done ([#164](https://github.com/alexnieves-cs/terminal-canvas/pull/164)) |
 | GD7 | Guide truth check | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | GD9 | Coming from tmux, a plain terminal or another agent manager | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | IN1 | Every release is installed before it is published | Install and release | Done ([#171](https://github.com/alexnieves-cs/terminal-canvas/pull/171)) |
