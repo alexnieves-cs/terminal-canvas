@@ -1,6 +1,6 @@
 # Supported agents
 
-Every panel is a real terminal. Any command-line agent that runs in Terminal runs here, and you
+A terminal panel is a real terminal. Any command-line agent that runs in Terminal runs here, and you
 can add your own command as a preset.
 
 ## Built in

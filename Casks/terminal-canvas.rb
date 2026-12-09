@@ -3,20 +3,21 @@
 #   brew tap alexnieves-cs/terminal-canvas https://github.com/alexnieves-cs/terminal-canvas
 #   brew install --cask terminal-canvas
 #
-# `version :latest` and `sha256 :no_check` on purpose. The URLs are the
-# versionless copies release.yml's publish job uploads, so GitHub's
-# releases/latest/download/ always serves the newest release and this file
-# never needs an edit (or a bot with push rights to main) per release. The
-# cost is that Homebrew cannot check the download against a pinned hash; the
-# release's SHA256SUMS.txt is there for anyone who wants to.
-# verify:package cask.1-2 pin the names against the workflow that makes them.
+# Pinned to the newest release. release.yml's publish job rewrites the
+# version and both sha256 lines after each release (scripts/cask-bump.cjs)
+# and pushes the result to main. Until 6.2.0 this was an unversioned "latest"
+# cask with no hash, which plain `brew upgrade` skips, so nobody got
+# the next release without `--greedy`. Pinned, `brew outdated` sees a new
+# version, and `brew install` checks the download against its hash.
+# verify:package cask.1-3 pin the names against the workflow that makes them.
 cask "terminal-canvas" do
   arch arm: "arm64", intel: "x64"
 
-  version :latest
-  sha256 :no_check
+  version "6.2.0"
+  sha256 arm:   "76b348c7621e96c861fb374fea041c657ffbb174525d690d0b27f192fe2548bb",
+         intel: "955c959449569042e5acc6485d154b89f019655ef9da42cdf25dd914cc829f50"
 
-  url "https://github.com/alexnieves-cs/terminal-canvas/releases/latest/download/Terminal-Canvas-#{arch}.dmg"
+  url "https://github.com/alexnieves-cs/terminal-canvas/releases/download/v#{version}/Terminal-Canvas-#{version}-#{arch}.dmg"
   name "Terminal Canvas"
   desc "Infinite canvas for coding agents: real terminals, attention and review"
   homepage "https://github.com/alexnieves-cs/terminal-canvas"
