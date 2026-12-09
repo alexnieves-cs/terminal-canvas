@@ -105,9 +105,12 @@ async function cdpClient(url) {
   await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', () => rej(new Error('DevTools socket refused')), { once: true }) })
   let seq = 0
   const waiting = new Map()
+  // Protocol events (Debugger.paused and the like), for a caller that asks.
+  const listeners = new Set()
   ws.addEventListener('message', (m) => {
     let msg
     try { msg = JSON.parse(String(m.data)) } catch { return }
+    if (msg.method !== undefined) { for (const fn of listeners) { try { fn(msg) } catch { /* a listener's own fault */ } } return }
     const w = waiting.get(msg.id)
     if (!w) return
     waiting.delete(msg.id)
@@ -121,6 +124,8 @@ async function cdpClient(url) {
   })
   return {
     send,
+    /* Every protocol event; returns the unsubscribe. */
+    onEvent(fn) { listeners.add(fn); return () => listeners.delete(fn) },
     /* An expression, awaited in the page, returned by value. */
     async js(expression) {
       const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, includeCommandLineAPI: true })

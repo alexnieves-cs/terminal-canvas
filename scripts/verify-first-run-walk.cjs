@@ -47,7 +47,7 @@ const { verifySocket } = require('./verify-socket.cjs')
 const R = require('./lib/real-app.cjs')
 // The clean machine, the fake CLI, the dialog's answer and the walker are
 // shared with verify:hostile (RL3), which walks the same path on bad machines.
-const { FAKE_BIN, REPLY, SCOPE, EDIT_LINE, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine } = require('./lib/first-run-walk.cjs')
+const { stuckStack, armDebugger, FAKE_BIN, REPLY, SCOPE, EDIT_LINE, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine } = require('./lib/first-run-walk.cjs')
 
 /* ---- the budgets -------------------------------------------------------
    `steps` is the walk's own count when it was pinned, with NO headroom: a
@@ -93,7 +93,7 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   app = R.launchApp({
     userData, socket: SOCKET, args: ['--inspect=0'],
     // A clean HOME, the plain login shell, the fake CLI first on PATH.
-    env: walkEnv(machine)
+    env: walkEnv(machine, process.env.TC_WALK_FULL === '1' ? { TC_FULL: '1' } : {})
   })
   await app.ready()
   const page = app.page
@@ -102,6 +102,8 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
 
   // The one act outside the window (header): the folder dialog's answer.
   await answerFolderDialog(app, machine.repo)
+  // So a stuck page can say where it is stuck (stuckStack, below).
+  await armDebugger(page)
 
   const w = walker(page)
   w.waitedMsAtBoot = bootMs
@@ -127,10 +129,11 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   const replyMs = Date.now() - startedAt
   measure({ id: 'fr-walk.reply', ms: replyMs })
   ok('fr-walk.reply.1 Start task reaches the agent and its first reply is on screen', replied === true, `${replyMs} ms after Start task`)
-  if (replied !== true) {
+  if (replied !== true || process.env.TC_WALK_DUMP === '1') {
     // What the person was looking at, and what the app said, for the log.
     const seen = await Promise.race([page.js(`document.body.innerText.slice(-1500)`), R.sleep(5000).then(() => '(the page did not answer)')])
     console.log(`--- the page, no reply ---\n${seen}\n--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`)
+    if (seen === '(the page did not answer)') console.log(`--- where the page is stuck ---\n${await stuckStack(page)}`)
   }
 
   // ---- the review -----------------------------------------------------

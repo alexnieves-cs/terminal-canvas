@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ['verify:first-run:walk', 'verify:a11y:first-run', 'verify:slow-mac', 'verify:hostile']
+        full: ['0', '1']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,4 +24,7 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm run build
-      - run: npm run ${{ matrix.suite }}
+      - run: npm run verify:first-run:walk
+        env:
+          TC_WALK_FULL: ${{ matrix.full }}
+          TC_WALK_DUMP: '1'
