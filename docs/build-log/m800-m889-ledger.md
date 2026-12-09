@@ -24,7 +24,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | todo |
 | ST5 | Link check | ∥ | none | 0 | done #152 |
 | ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
-| FR1 | The first run as a test | ∥ | none | 1 | todo |
+| FR1 | The first run as a test | ∥ | none | 1 | open #PR |
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
 | FR4 | A safe first target | → | FR3 | 2 | todo |
