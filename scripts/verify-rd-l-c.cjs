@@ -247,6 +247,19 @@ ok('rd-l-c.settings.1 Open Settings calls openSettingsPage and Manage settings s
     `slot ${slot} mount ${mount}`)
 }
 
+{
+  // M742. A Plan card with no last line drew its state word twice (pill, then
+  // the sentence that falls back to the same word), and each task drew two
+  // labels (M303's hull title under M442's region chip).
+  const fs = require('node:fs')
+  const tier = fs.readFileSync(join(ROOT, 'src', 'renderer', 'palette', 'navigate-tier.tsx'), 'utf8')
+  ok('rd-l-c.sentence.2 a Plan card draws its sentence only when it is not the state word its pill already shows',
+    /sentence !== shown\.word && <span className="navigate-card__line">/.test(tier))
+  const css = fs.readFileSync(join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  ok('rd-l-c.region.1 at the near tiers the task hull paints no title or count of its own, so the region chip is the only label',
+    /\.task-clusters--region \.task-cluster__title,\s*\.task-clusters--region \.task-cluster__count \{ display: none; \}/.test(css))
+}
+
 const passed = results.filter((r) => r.pass).length
 console.log('\n' + passed + '/' + results.length + ' passed')
 if (results.some((r) => !r.pass)) process.exitCode = 1

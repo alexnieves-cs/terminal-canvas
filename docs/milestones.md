@@ -446,6 +446,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M725 | The copilot door takes images (one `--attachment` file per image, written owner-only for the turn and cleared at its exit), its model field is free text with reported suggestions instead of a pinned list, and two owed checks test its flags and one real image turn weekly. [Log](build-log/m725-copilot-door.md). | 🔨 built, one real copilot turn owed (needs COPILOT_GITHUB_TOKEN) |
 | M740 | Four layout bugs a new user sees in the first minute: the selected strip's sheet no longer paints over the next group's heading, Settings starts below the whole top bar (and the bar's pages close it), sessions outside a task get a "No task" heading, and edge pips stop above the zoom HUD. [Log](build-log/m740-layout-fixes.md). | ✅ done |
 | M741 | What main and the CLI say, as sentences: about 280 refusal reasons, notes and tray labels no longer join two clauses with an em dash (title separators kept), and `verify:a11y unslop.copy.main.1` keeps it that way. [Log](build-log/m741-unslop-main-cli.md). | ✅ done |
+| M742 | The zoomed-out canvas says each thing once: a Plan card no longer repeats its state word under the pill, and each task has one label (the region chip, readable at Plan) instead of two overlapping ones. [Log](build-log/m742-plan-zoom.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

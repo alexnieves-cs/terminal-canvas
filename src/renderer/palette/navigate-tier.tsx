@@ -137,6 +137,10 @@ function PlanCard({ id, name, rect, state, onSelect, approval, onAnswer, onOpen 
   const agent = useAgentState(id)
   const last = useLastLine(id)
   const shown = panelState(state, agent)
+  // M742. With no last line the sentence IS the state word, which the pill
+  // just said: drawn twice, one under the other, and the second copy was cut
+  // off at the card's foot. The line shows only when it is news.
+  const sentence = planStatusSentence(shown.word, last.line)
   const stop = (event: { preventDefault: () => void; stopPropagation: () => void }): void => { event.preventDefault(); event.stopPropagation() }
   return (
     <div
@@ -155,7 +159,7 @@ function PlanCard({ id, name, rect, state, onSelect, approval, onAnswer, onOpen 
     >
       <span className="navigate-card__name">{name}</span>
       <span className="navigate-card__pill" data-tone={shown.tone}>{shown.word}</span>
-      <span className="navigate-card__line">{planStatusSentence(shown.word, last.line)}</span>
+      {sentence !== shown.word && <span className="navigate-card__line">{sentence}</span>}
       {approval !== undefined && onAnswer !== undefined && (
         <span className="navigate-card__verbs" data-navigate-card-verbs="">
           <button type="button" data-navigate-allow="" onMouseDown={stop} onClick={() => onAnswer(id, approval.requestId, true)}>Allow once</button>
