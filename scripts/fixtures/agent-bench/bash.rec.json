@@ -122,7 +122,7 @@
   {
    "at": 15013,
    "label": "working",
-   "known": "A command that prints nothing reads idle after 1500 ms. The shell's start mark (OSC 133 C) says a command is running, and the detector does not listen to it."
+   "known": "A command that prints nothing reads idle after 1500 ms of silence. The shell's start mark (OSC 133 C) says a command is running, but a running command may itself be waiting for a person (an agent CLI started from this shell), so the mark alone cannot be read as working."
   },
   {
    "at": 16816,
