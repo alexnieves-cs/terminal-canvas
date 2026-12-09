@@ -370,6 +370,21 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     ok('demo.changelog.1 every release note is a dated entry on /changelog/ and in its Atom feed, and the landing page links it', pass, detail)
   }
 
+  // M822 (GD5) — demo.guide.1. The guide's search and copy buttons are one
+  //        script from the site's own origin: the frame allows `script-src
+  //        'self'` and nothing inline or remote, the landing page stays
+  //        script-free (demo.site.3), and pages.yml runs the browser smoke
+  //        (scripts/site-smoke.cjs) on the assembled site.
+  {
+    const build = read('scripts/build-site.cjs')
+    const wf = read('.github/workflows/pages.yml')
+    const csp = (/Content-Security-Policy" content="([^"]+)"/.exec(build) ?? [])[1] ?? ''
+    const pass = /script-src 'self'/.test(csp) && !/unsafe-inline|unsafe-eval|https?:/.test(csp) && /<script src="\.\.\/guide\.js" defer><\/script>/.test(build) &&
+      existsSync(join(ROOT, 'site/guide.js')) && !/innerHTML/.test(read('site/guide.js')) &&
+      wf.indexOf('node scripts/site-smoke.cjs') > wf.indexOf('npm run build:site')
+    ok('demo.guide.1 the guide loads one same-origin script (no inline, no remote, no innerHTML) and pages.yml smoke-tests it after assembling the site', pass, csp)
+  }
+
   // demo.feedback.1. The demo's strip links the feedback form too.
   ok('demo.feedback.1 the demo strip links the feedback form', /FEEDBACK_URL\}/.test(read('src/web/demo-chrome.ts')) && read('src/web/demo-chrome.ts').includes('template=feedback.yml'))
 
