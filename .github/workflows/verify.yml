@@ -28,11 +28,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # verify:meta panels-split.2 reads an old commit through `git show`.
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # 22: verify:canvas-sync uses the global WebSocket.
           node-version: 22

@@ -59,8 +59,8 @@ jobs:
     # ten; the script is capped at 330 below, which leaves the upload room.
     timeout-minutes: 355
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -104,7 +104,7 @@ jobs:
           caffeinate -dims npm run soak
       - name: Upload the samples
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: soak-${{ github.run_id }}
           path: out/soak/
