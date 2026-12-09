@@ -462,6 +462,44 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
       listed.length === fake.length && order.length === fake.length && walk && nav.includes('>More<'), JSON.stringify({ listed: listed.length, of: fake.length, walk }))
   }
 
+  // M827 (ST2) — demo.review.1. The demo has one reviewable change, and it
+  //        is the size the cast's own Changes panel prints, so the canvas and
+  //        the review a visitor (or the tour) opens agree. Every other panel
+  //        stays never-started, and a diff of a listed file has lines.
+  if (bridgeMod.mod !== undefined) {
+    try {
+      const { bridge } = demo()
+      const mine = await bridge.review.panel('claude-recipe')
+      const other = await bridge.review.panel('codex-recipe')
+      const base = await bridge.review.baseline('claude-recipe')
+      const diff = mine.kind === 'changes' ? await bridge.review.diff({ repoRoot: mine.root, baselineSha: base?.sha ?? '', path: mine.files[0].path, untracked: false }) : { kind: 'none' }
+      const printed = (/(\d+) files · \+(\d+) [-\u2212](\d+)/.exec(JSON.stringify(cast)) ?? []).slice(1).map(Number)
+      const pass = mine.kind === 'changes' && other.kind === 'never-started' && base !== null && diff.kind === 'diff' && diff.lines.some((l) => l.kind === 'add' && typeof l.newNo === 'number') &&
+        JSON.stringify([mine.files.length, mine.added, mine.removed]) === JSON.stringify(printed)
+      ok('demo.review.1 one panel has a reviewable change the size the Changes panel prints, with a diff, and the rest never started', pass,
+        JSON.stringify({ kind: mine.kind, files: mine.files?.length, added: mine.added, removed: mine.removed, printed, other: other.kind, diff: diff.kind }))
+    } catch (error) { ok('demo.review.1 one panel has a reviewable change the size the Changes panel prints, with a diff, and the rest never started', false, error.message) }
+  } else ok('demo.review.1 one panel has a reviewable change the size the Changes panel prints, with a diff, and the rest never started', false, bridgeMod.error)
+
+  // M827 (ST2) — demo.tour.1. The demo opens with a one-minute tour that
+  //        shows an agent asking, a jump (the app's own ⌘J) and a review (the
+  //        app's own Open review button), and ends at Install. It lives in
+  //        src/web ONLY: nothing under src/renderer names it, because that
+  //        code is the Mac app's too. Captions carry no em dash.
+  {
+    const tour = read('src/web/demo-tour.ts')
+    const install = read('src/web/install-bridge.ts')
+    const { readdirSync, statSync } = require('node:fs')
+    const walk = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p] })
+    const leaked = walk(join(ROOT, 'src/renderer')).filter((f) => /tc-tour|demo-tour|demo-review/.test(readFileSync(f, 'utf8')))
+    const captions = [...tour.matchAll(/text: '([^']*(?:\\'[^']*)*)'/g)].map((m) => m[1]).filter(Boolean)
+    const pass = /'KeyJ'/.test(tour) && /'Open review'/.test(tour) && /Needs you/.test(tour) && /RELEASES_URL/.test(tour) && /'\.\.\/#install'/.test(tour) &&
+      /isTrusted/.test(tour) && /tc-tour/.test(tour) && /createTour\(/.test(install) && /tourWanted\(\)/.test(install) && /Replay tour/.test(install) &&
+      leaked.length === 0 && captions.length >= 5 && captions.every((c) => !/\u2014/.test(c))
+    ok('demo.tour.1 the demo opens with a tour (an ask, a ⌘J jump, a review, then Install) that lives in src/web only', pass,
+      JSON.stringify({ captions: captions.length, leaked: leaked.map((f) => f.slice(ROOT.length + 1)) }))
+  }
+
   // demo.feedback.1. The demo's strip links the feedback form too.
   ok('demo.feedback.1 the demo strip links the feedback form', /FEEDBACK_URL\}/.test(read('src/web/demo-chrome.ts')) && read('src/web/demo-chrome.ts').includes('template=feedback.yml'))
 

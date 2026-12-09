@@ -55,3 +55,54 @@
 @media (prefers-reduced-motion: reduce) {
   .tc-demo-notice { transition: none; }
 }
+
+/* M827 (ST2). The tour's card and the ring round what a step points at.
+   Fixed, above the app and below the strip's notice; the card takes clicks,
+   the ring never does. */
+.tc-demo-strip__act { background: none; color: inherit; font: inherit; cursor: pointer; }
+.tc-tour {
+  position: fixed;
+  left: 16px;
+  bottom: 72px;
+  z-index: 2147483002;
+  width: min(380px, calc(100vw - 32px));
+  padding: 14px 16px 12px;
+  border-radius: 14px;
+  background: #111318;
+  color: #e8eaf0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+  animation: tc-tour-in 200ms ease both;
+}
+.tc-tour__text { margin: 0; }
+.tc-tour__title { margin: 0 0 6px; font-weight: 600; font-size: 15px; }
+.tc-tour.is-end .tc-tour__text { color: #b9bdc9; }
+.tc-tour__row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.tc-tour__dots { flex: 1; color: #9aa0ad; font-size: 12px; }
+.tc-tour__skip, .tc-tour__link {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: none; color: inherit; font: inherit; font-size: 13px; text-decoration: none; cursor: pointer;
+}
+.tc-tour__get { padding: 6px 14px; border-radius: 999px; background: #5ee1e6; color: #0b1215; font-weight: 600; text-decoration: none; }
+.tc-tour.is-end .tc-tour__row { flex-wrap: wrap; }
+.tc-tour a:focus-visible, .tc-tour button:focus-visible { outline: 2px solid #7aa2ff; outline-offset: 2px; }
+.tc-tour-ring {
+  position: fixed;
+  z-index: 2147482999;
+  border: 2px solid #5ee1e6;
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px rgba(94, 225, 230, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.tc-tour-ring.is-shown { opacity: 1; }
+@keyframes tc-tour-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tc-tour.is-still, .tc-tour-ring.is-still { animation: none; transition: none; }
+@media (max-width: 640px) { .tc-tour { bottom: 120px; } }
+/* While the tour runs: the off-screen "needs you" arrows would sit on the
+   very panel a step points at, and the strip would crowd a phone. Hidden from
+   the demo's own stylesheet; the app's markup is untouched. */
+html.tc-touring .edge-indicators { visibility: hidden; }
+@media (max-width: 760px) { html.tc-touring .tc-demo-strip { display: none; } }

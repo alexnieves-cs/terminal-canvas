@@ -6,6 +6,7 @@ import { SETTINGS, resolveSetting, type SettingValue } from '@shared/settings-sc
 import { startWorldSimulation, type WorldSim } from '../main/world-sim'
 import { demoCanvas, type Cast, type CastPanel } from './demo-layout'
 import { demoAgents, panelStateOf, recordingOpener, terminalLine } from './demo-script'
+import { demoReview } from './demo-review'
 import { stubNamespace, DEMO_REFUSAL, type DoorShapes, type Notice } from './stub-door'
 
 /**
@@ -328,9 +329,8 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
         return ''
       }
     },
-    review: {
-      async panel() { return { kind: 'never-started' } }
-    },
+    // M827 (ST2): one reviewable change, so a review in the demo shows a real diff (demo-review.ts).
+    review: demoReview((panelId) => ptyRow(panelId).cwd),
     dialog: {
       // A confirmation is asked before something destructive, which in the demo would do nothing.
       async confirm() {
