@@ -161,7 +161,7 @@ export const SETTINGS: readonly SettingDef[] = [
     id: 'canvas.agentLinks',
     planWritable: true,
     label: 'Show agent links',
-    description: 'draw a line from each agent to the files, notes, checklists and decks it read, wrote or drafted',
+    description: 'draw a line from each agent to the files, notes and checklists it read, wrote or drafted',
     keywords: ['links', 'edges', 'agent', 'files', 'touched', 'read', 'wrote', 'draft', 'lines'],
     type: 'boolean',
     default: true,
@@ -877,15 +877,6 @@ export const SETTINGS: readonly SettingDef[] = [
     label: 'Show accounts and sharing',
     description: 'show the account menu, the People page and the sign-in and share rows — they need a configured accounts server',
     keywords: ['account', 'sign in', 'login', 'share', 'team', 'people', 'presence', 'supabase', 'labs'],
-    type: 'boolean',
-    default: false,
-    category: LABS_CATEGORY
-  },
-  {
-    id: 'labs.decks',
-    label: 'Show decks',
-    description: 'offer New Deck; a deck already on a canvas still opens and exports',
-    keywords: ['deck', 'slides', 'presentation', 'pptx', 'powerpoint', 'labs'],
     type: 'boolean',
     default: false,
     category: LABS_CATEGORY

@@ -18,9 +18,7 @@ import { dirname } from 'node:path'
 import type { ScrollbackLog } from './scrollback-log'
 import { stripAnsi } from '../shared/ansi'
 import { outward } from '../shared/outward'
-import type { CanvasPngExportResult, DeckPdfExportRequest, DeckPdfExportResult, PanelTextExportRequest, PanelTextExportResult } from '../shared/export'
-import type { DeckExportRequest, DeckExportResult } from '../shared/deck-pptx'
-import type { DeckExporter } from './deck-export'
+import type { CanvasPngExportResult, PanelTextExportRequest, PanelTextExportResult } from '../shared/export'
 import type { FilmDoors } from './film-export'
 import { writeFileAtomic } from './atomic-file'
 
@@ -34,20 +32,11 @@ export interface ExporterDeps {
   /** Injected so the plain-node tier can count writes; the default is atomic. */
   write?: (path: string, data: string | Buffer) => void
   now?: () => Date
-  /**
-   * M251. The deck door, injected rather than imported: deck-export.ts loads
-   * pptxgenjs, and verify:file bundles THIS file — a type import keeps the
-   * library out of every suite that does not export a deck.
-   */
-  deck?: DeckExporter
 }
 
 export interface Exporters {
   panelText(req: PanelTextExportRequest): Promise<PanelTextExportResult>
   canvasPng(): Promise<CanvasPngExportResult>
-  deckPptx(req: DeckExportRequest): Promise<DeckExportResult>
-  /** M248. Built in deck-pdf.ts and joined onto this object in main/index.ts. */
-  deckPdf(req: DeckPdfExportRequest): Promise<DeckPdfExportResult>
   /** M562–M563. Built in film-export.ts and joined on in bootstrap/panel-handlers.ts. */
   filmNight?: FilmDoors['filmNight']
   nightFilm?: FilmDoors['nightFilm']
@@ -62,12 +51,10 @@ const stamp = (d: Date): string => d.toISOString().replace(/[:.]/g, '-').slice(0
 
 export const INERT_EXPORTERS: Exporters = {
   panelText: async () => ({ kind: 'failed', reason: 'export is not wired' }),
-  canvasPng: async () => ({ kind: 'failed', reason: 'export is not wired' }),
-  deckPptx: async () => ({ kind: 'failed', reason: 'export is not wired' }),
-  deckPdf: async () => ({ kind: 'failed', reason: 'export is not wired' })
+  canvasPng: async () => ({ kind: 'failed', reason: 'export is not wired' })
 }
 
-export function createExporters(deps: ExporterDeps): Omit<Exporters, 'deckPdf'> {
+export function createExporters(deps: ExporterDeps): Exporters {
   const write = deps.write ?? atomicWrite
   const now = deps.now ?? (() => new Date())
   return {
@@ -128,9 +115,6 @@ export function createExporters(deps: ExporterDeps): Omit<Exporters, 'deckPdf'> 
         return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
       }
       return { kind: 'written', path }
-    },
-    async deckPptx(req) {
-      return deps.deck ? deps.deck.exportDeck(req) : { kind: 'failed', reason: 'deck export is not wired' }
     }
   }
 }

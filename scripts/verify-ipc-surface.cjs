@@ -262,8 +262,7 @@ app.whenReady().then(() => {
   // M189 portable:export (132) / portable:import (133) — one portable canvas
   // file written and read by main; what to make of a parse is the renderer's.
   // M250 docx:import (134) — a .docx converted in main into a NEW note beside it.
-  // M248 export:deck-pdf (135) — a deck printed to PDF by a hidden, script-less window in main.
-  // M251 deck:export-pptx (137) — main reads the deck and writes the .pptx.
+  // (M248 export:deck-pdf and M251 deck:export-pptx were removed with decks in M724.)
   // M252 tool:generate (138) — one headless run with no tools; its answer is data.
   // M253 pack:read / pack:add / pack:export and preset:mark-reviewed (135-138)
   // — a pack is read and held by main, added by token, and a pack preset is

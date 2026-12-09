@@ -5,8 +5,7 @@
  * `execute` is the switch every door runs through, and the two verbs that
  * drive it — the agent's plan line and the palette's Run a verb.
  *
- * `verify:verbs executor.1` reads THIS file for a `case` per table entry, and
- * `verify:deck deck.origin.1` reads it for how origin is threaded.
+ * `verify:verbs executor.1` reads THIS file for a `case` per table entry.
  *
  * One slice of `usePaletteActions`. Every body here is the one that lived in
  * that file before the split, moved verbatim — see `./types.ts` for why `ctx.self`
@@ -67,7 +66,7 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
   // person's own run. Only verbs whose meaning depends on it read it.
   // M248. HOW it arrived: runAgentPlan (the agent door AND a workflow action
   // node) passes 'door' whatever the caller; the palette's runPlan is a person.
-  // A deck edit that arrives through a door stages a proposal instead of writing.
+  // A review comment or an agent cap that arrives through a door is judged as a door's.
   const execute = async (step: PlanStep, caller?: AgentPlanCaller, origin: 'person' | 'door' = 'person'): Promise<StepOutcome> => {
     const a = step.args
     const creation = CREATABLE_OBJECTS.find((entry) => entry.verb === step.verb)
@@ -76,11 +75,6 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
     switch (step.verb) {
       case 'checklist-edit': return self.editChecklist(a.panel!, a.operation!, a.value)
       case 'checklist-hand': return self.handChecklist(a.panel!, Number(a.line), a.agent!)
-      case 'deck-edit': return self.editDeck(a.panel!, Number(a.slide), a.value ?? '', origin)
-      case 'deck-write': return self.writeDeck(a.panel!, a.value ?? '', origin)
-      case 'deck-review': return self.reviewDeck(a.panel!, a.action ?? '', a.slides ?? '', origin)
-      case 'deck-present': return self.presentDeck(a.panel!, origin)
-      case 'deck-export-pdf': return self.exportDeckPdf(a.panel!)
       case 'agent-links': return self.setAgentLinks(a.state!)
       case 'starter': return applyStarter()
       case 'workflow-save': return self.saveWorkflow(a.template!)
@@ -99,7 +93,6 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
       case 'cap-agent': return self.capAgent(a.panel!, a.cap!, origin)
       case 'review-comment': return self.reviewComment(a.panel!, a.place!, a.comment ?? '', origin, caller)
       case 'export-canvas': return self.exportCanvas(a.path, a.pictures)
-      case 'deck-export-pptx': return self.exportDeck(step.args.panel as string)
       case 'import-canvas': return self.importCanvas(a.path)
       // A plan must NAME the document: with no path the import opens the
       // system's chooser, and a modal nobody asked for in front of the
@@ -115,7 +108,7 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
       case 'note-set': return self.setNoteText(a.panel!, a.text ?? '')
       case 'note-tint': return self.setNoteTint(a.panel!, a.tint!)
       // M388. A door cannot carry a newline (a plan line refuses control
-      // characters), so the agent writes \n — the deck verbs' own escape.
+      // characters), so the agent writes \n, and it is unescaped here.
       case 'shape-add': return self.addShape(a.form!, a.text === undefined ? undefined : a.text.replace(/\\n/g, '\n'))
       case 'shape-set': return self.setShapeText(a.panel!, (a.text ?? '').replace(/\\n/g, '\n'))
       case 'shape-style': return self.styleShape(a.panel!, a.field!, a.value!)
@@ -387,7 +380,7 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
     beginRunVerb: (verb) => {
       // M409 (C5). A row that names its verb opens the line on it, and the
       // grammar the row's subtitle used to carry is said HERE, where it is
-      // typed: `deck-edit <panel> <slide> <value> — replace one slide…`.
+      // typed: `shape-set <panel> <text> — …`.
       const def = verb === undefined ? undefined : verbById(verb)
       const grammar = def === undefined ? undefined
         : `${def.id} ${def.args.map((a) => (a.optional ? `[${a.name}]` : `<${a.name}>`)).join(' ')} — ${def.hint}`

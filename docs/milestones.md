@@ -439,6 +439,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M721 | The guide and the index catch up with the app: guide pages for kits, wires and the Command page, Full mode, and `tc mcp`; CLAUDE.md's version and live-run lines; three closed backlog entries moved. [Log](build-log/m721-docs-catch-up.md). | ✅ done |
 | M722 | Codex through its app server: a fifth, opt-in backend row (`codex-app`) on `codex app-server`'s JSON-RPC, with interrupts, approval questions answered accept / for the session / decline, an appended prompt and a read-only thread for a chat with no folder. `codex exec` stays the default. [Log](build-log/m722-codex-app-server.md). | 🔨 built, one real turn owed from a signed-in Mac |
 | M723 | One home for every owed check: each step in `scripts/handcheck-steps.cjs` has a group (runner, cli, person), the person group is `docs/manual/owed-checks.md`, and a weekly Mac workflow runs the rest against the newest claude and codex. Its first run found codex refusing `--ask-for-approval` after `exec` (fixed) and proved the fork's resume in claude. [Log](build-log/m723-owed-checks-home.md). | 🔨 built, the CLI token secret owed |
+| M724 | Decks removed (the slides view of a Markdown file, its present, PDF and PowerPoint doors, the `decks` lab and `pptxgenjs`); a saved deck reopens as a plain file panel. The toolbox stays hidden, since the Inspector's Tools section shows the same facts. [Log](build-log/m724-remove-decks.md). | ✅ built |
 
 ### What's next — the v10 run (D01–D20)
 

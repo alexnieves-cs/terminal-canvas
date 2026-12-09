@@ -237,10 +237,6 @@ export const TOOL_GLYPH: Record<string, (p: IconProps) => JSX.Element> = { Read:
 export const KindImage = (p: IconProps): JSX.Element => (
   <Svg {...p}><rect x="2.5" y="3.5" width="11" height="9" rx="1.5" /><circle cx="6" cy="7" r="1.2" /><path d="M2.5 11l3.5-3 2.5 2.5 2-1.5 3 2.5" /></Svg>
 )
-/** M248. A deck: a slide on its easel — a 16:9 frame over a short stand. */
-export const KindDeck = (p: IconProps): JSX.Element => (
-  <Svg {...p}><rect x="2" y="3" width="12" height="7.5" rx="1" /><path d="M8 10.5V13M5.5 14h5" /><path d="M4.5 6h5" strokeWidth="1" /></Svg>
-)
 /** M388. A flowchart shape: a box, an arrow, a diamond — the diagram's own mark. */
 export const KindShape = (p: IconProps): JSX.Element => (
   <Svg {...p}><rect x="1.5" y="2.5" width="6" height="4" rx="1" /><path d="M11.5 8.5l3 3-3 3-3-3z" /><path d="M4.5 6.5v5h4" strokeWidth="1" /></Svg>

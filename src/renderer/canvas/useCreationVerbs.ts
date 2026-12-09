@@ -15,7 +15,6 @@ import type { PreviewBinding } from '@shared/preview'
 import { makeFilePanel, makePanel, makeImagePanel, makeWorkflowPanel, makeWorkPanel, isBrowserPanel, isFilePanel, isChatPanel, nextZ, workCardItemId, type Panel, CHAT_W, CHAT_H, type ChatPanel } from '@renderer/panels/panels'
 import { CREATABLE_OBJECTS, creationReason, type CreationHost, type CreationResult } from '@shared/verb-table'
 import type { ChecklistView } from '@shared/checklist'
-import { DECK_SEED, type DeckView } from '@shared/deck'
 import type { ToolGenerateResult } from '@shared/tool-spec'
 import { markDraftRead } from '@renderer/workflow/template-draft-store'
 import { normaliseTypedUrl } from '@shared/browser-panel'
@@ -55,7 +54,7 @@ export interface UseCreationVerbsDeps {
   noteRootRef: RefObject<string | null>
   onSpawn: (centre: Point, template?: PresetTemplate, opening?: { title?: string; context?: string; focus?: true; exact?: true; atCursor?: true; }) => void
   openBrowserPanel: (url: string, preview?: PreviewBinding, at?: Point) => void
-  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; deck?: DeckView; exact?: true; }) => void
+  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; exact?: true; }) => void
   openWorkflowPanel: (templateId: string, at?: Point) => void
   palette: PaletteController
   paletteActionsRef: RefObject<PaletteActions | null>
@@ -169,11 +168,6 @@ export function useCreationVerbs(deps: UseCreationVerbsDeps) {
     return { kind: 'ran', note: `${keys.length} starter object${keys.length === 1 ? '' : 's'} laid out` }
   }, [beginNewChat, commitHistory, worldCentre, fitSelection])
 
-  // M248. The deck's view (slide on show, staged proposal) is a fact about the file, carried like the checklist's.
-  const setDeckView = useCallback((id: string, view: DeckView) => {
-    setPanels((current) => current.map((panel) => isFilePanel(panel) && panel.rect.id === id
-      ? { ...panel, source: { ...panel.source, deck: view } } : panel))
-  }, [])
   const setChecklistView = useCallback((id: string, view: ChecklistView) => {
     setPanels((current) => current.map((panel) => isFilePanel(panel) && panel.rect.id === id
       ? { ...panel, source: { ...panel.source, checklist: view } } : panel))
@@ -275,11 +269,11 @@ export function useCreationVerbs(deps: UseCreationVerbsDeps) {
         const checklist = view === 'checklist'
         const filename = name?.trim() || `notes/${view}-${Date.now()}.md`
         if (!/\.md$/i.test(filename)) return { kind: 'refused', reason: 'choose a Markdown filename ending in .md' }
-        const seed = view === 'deck' ? DECK_SEED : `# ${checklist ? 'Checklist' : 'Note'}\n\n`
+        const seed = `# ${checklist ? 'Checklist' : 'Note'}\n\n`
         const result = await window.canvas.file.create({ root, name: filename, seed })
         if (result.kind !== 'created') return { kind: 'refused', reason: result.kind === 'exists' ? 'that file already exists — choose another filename' : result.detail }
         if (!current()) return { kind: 'refused', reason: `created ${result.path}; the workspace changed, so open the file there explicitly` }
-        openFilePanel(result.path, worldCentre(), view === 'deck' ? { deck: {} } : { prose: true, ...(checklist ? { checklist: { accepted: seed } } : {}) })
+        openFilePanel(result.path, worldCentre(), { prose: true, ...(checklist ? { checklist: { accepted: seed } } : {}) })
         return { kind: 'ran' }
       },
       image: async (path) => {
@@ -477,5 +471,5 @@ export function useCreationVerbs(deps: UseCreationVerbsDeps) {
   }, [beginNewChat])
 
 
-  return { applyStarter, askWithoutFolder, chatInFolder, createObject, markPreviewRead, markTemplateRead, setChecklistView, setDeckView, setImportReviewed, startFirstWork }
+  return { applyStarter, askWithoutFolder, chatInFolder, createObject, markPreviewRead, markTemplateRead, setChecklistView, setImportReviewed, startFirstWork }
 }

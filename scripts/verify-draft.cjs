@@ -1,5 +1,5 @@
-// M246. Per-item draft review: the generic interface (draft-review.ts) that a
-// deck's staged proposal rides. The sheet adapter and its on-disk session went
+// M246. Per-item draft review: the generic interface (draft-review.ts). A
+// deck's staged proposal rode it until decks went in M724. The sheet adapter and its on-disk session went
 // with Sheets in M684; its checks (draft.sheet.*, draft.door.1–3, draft.disk.*,
 // draft.undo.1, draft.restart.1, draft.export.1, draft.record.1) went with it.
 const { buildSync } = require('esbuild')

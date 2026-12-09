@@ -13,7 +13,6 @@ import { SKILL_CARD_MIME } from '@renderer/shell/skills-pane-model'
 import { type Viewport, type WorldRect, screenToWorld, type Point, hitTest } from './viewport'
 
 import type { ChecklistView } from '@shared/checklist'
-import type { DeckView } from '@shared/deck'
 import type { ImportedNote } from '@shared/imported-note'
 import type { Registry } from '@renderer/session/session-registry'
 /**
@@ -28,7 +27,7 @@ export interface UseDropVerbsDeps {
   registry: Registry
   hitOrderRef: RefObject<WorldRect[]>
   navGridIsOpenRef: RefObject<() => boolean>
-  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; deck?: DeckView; exact?: true; }) => void
+  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; exact?: true; }) => void
   palette: PaletteController
   paletteActionsRef: RefObject<PaletteActions | null>
   panelsRef: RefObject<Panel[]>

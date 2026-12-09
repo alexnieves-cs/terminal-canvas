@@ -17,7 +17,6 @@ import type { WorkItem } from '@shared/work-item'
 import { BrowserNode } from '@renderer/browser/BrowserNode'
 import { ChatNode } from '@renderer/chat/ChatNode'
 import { ChecklistNode } from '@renderer/file/ChecklistNode'
-import { DeckNode } from '@renderer/file/DeckNode'
 import { FileNode } from '@renderer/file/FileNode'
 import { GithubNode } from '@renderer/github/GithubNode'
 import { ImageNode } from '@renderer/image/ImageNode'
@@ -36,7 +35,6 @@ import { backendOf } from '@shared/agent-backends'
 import { isBrowserPanel, isChatPanel, isFilePanel, isGithubPanel, isImagePanel, isKitPanel, isAgentsPanel, isMemoryPanel, isNotePanel, isReviewPanel, isShapePanel, isSkillPanel, isTerminalPanel, isToolboxPanel, isWatcherPanel, isWorkPanel, isWorkflowPanel, type Panel } from '@renderer/panels/panels'
 import { templateRefusal } from '@renderer/palette/template-model'
 import type { ChecklistView } from '@shared/checklist'
-import type { DeckView } from '@shared/deck'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { RailRow } from '@renderer/shell/rail-rows'
 import type { Registry } from '@renderer/session/session-registry'
@@ -129,7 +127,6 @@ export interface PanelNodeContext {
   selectOnly: (id: string | null) => void
   selectedIds: ReadonlySet<string>
   setChecklistView: (id: string, view: ChecklistView) => void
-  setDeckView: (id: string, view: DeckView) => void
   setImportReviewed: (id: string) => void
   setNoteText: (panelId: string, text: string) => { kind: "ran"; note?: string; } | { kind: "refused"; reason: string; }
   setNoteTint: (panelId: string, tint: string) => { kind: "ran"; note?: string; } | { kind: "refused"; reason: string; }
@@ -157,7 +154,7 @@ export interface PanelNodeContext {
 
 export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Element | null {
   const {
-    activeWorkspaceId, addGithubToBoard, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, docFocusId, enteringPanelIds, firstTaskStrip, flipped, focusedId, glowEnabled, imageReloads, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, nameChat, noteVault, onBeginDrag, onBeginLink, onBrowserNavigated, onClosePanel, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, presetRows, previewSubjectReason, railRows, registry, reloadWorkflowDraft, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectOnly, selectedIds, setChecklistView, setDeckView, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setWatcherArmed, shared, skillSources, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, teammates, templateRows, terminalNameOf, vaultReady, version, wakingPanelIds, workItems, workItemsRef
+    activeWorkspaceId, addGithubToBoard, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, docFocusId, enteringPanelIds, firstTaskStrip, flipped, focusedId, glowEnabled, imageReloads, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, nameChat, noteVault, onBeginDrag, onBeginLink, onBrowserNavigated, onClosePanel, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, presetRows, previewSubjectReason, railRows, registry, reloadWorkflowDraft, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectOnly, selectedIds, setChecklistView, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setWatcherArmed, shared, skillSources, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, teammates, templateRows, terminalNameOf, vaultReady, version, wakingPanelIds, workItems, workItemsRef
   } = ctx
   // The partition, at the last hop. onSelect is selectAndRaise and
   // NOT onSelectPanel: the latter clears the dormant id and calls
@@ -203,10 +200,6 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
   // onSelectPanel's clear-dormant and registry.wake would be the
   // app's spawn gesture aimed at something that can never spawn.
   if (isFilePanel(panel)) {
-    if (panel.source.deck !== undefined) return <DeckNode key={panel.rect.id} panel={panel}
-      selected={selectedIds.has(panel.rect.id)} onSelect={selectAndRaise} onFocus={onFocusPanel} onBeginDrag={onBeginDrag}
-      onClose={onClosePanel} restoreFocus={restoreFocus} focusedId={focusedId} readOnly={merged}
-      onBeginLink={onBeginLink} linkTarget={linkDraw.state?.target === panel.rect.id} onView={setDeckView} />
     if (panel.source.checklist !== undefined) return <ChecklistNode key={panel.rect.id} panel={panel}
       selected={selectedIds.has(panel.rect.id)} onSelect={selectAndRaise} onFocus={onFocusPanel} onBeginDrag={onBeginDrag}
       onClose={onClosePanel} restoreFocus={restoreFocus} focusedId={focusedId} readOnly={merged}

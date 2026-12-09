@@ -13,7 +13,6 @@ import { activityNow, freezeEdgeClock, noteEdgeArrived, noteEdgeFired, noteEdgeW
 import { viewCentre } from './safe-area'
 
 import type { ChecklistView } from '@shared/checklist'
-import type { DeckView } from '@shared/deck'
 import type { ImportedNote } from '@shared/imported-note'
 import type { History } from '@renderer/panels/history'
 /**
@@ -33,7 +32,7 @@ export interface UseTestDoorsDeps {
   nextIdRef: RefObject<number>
   onClosePanel: (id: string) => void
   openAsChatRef: RefObject<(id: string) => Promise<{ kind: string; reason?: string | undefined; }>>
-  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; deck?: DeckView; exact?: true; }) => void
+  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; exact?: true; }) => void
   openInTerminalRef: RefObject<(id: string) => { kind: string; reason?: string | undefined; }>
   openToolboxPanel: (cwd: string, label: string, centre: Point) => void
   paletteActionsRef: RefObject<PaletteActions | null>

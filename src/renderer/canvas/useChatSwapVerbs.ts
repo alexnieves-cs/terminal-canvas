@@ -1,7 +1,6 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { ChecklistView } from '@shared/checklist'
-import type { DeckView } from '@shared/deck'
 import type { ImportedNote } from '@shared/imported-note'
 import type { InputMode } from '@renderer/palette/Palette'
 import { type Panel, makeWatcherPanel, isWatcherPanel, isTerminalPanel, makeChatPanel, isChatPanel, makePanel, nextZ, removePanel } from '@renderer/panels/panels'
@@ -33,7 +32,7 @@ export interface UseChatSwapVerbsDeps {
   noteRootRef: RefObject<string | null>
   onClosePanel: (id: string) => void
   openAsChatRef: RefObject<(id: string) => Promise<{ kind: string; reason?: string | undefined; }>>
-  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; deck?: DeckView; exact?: true; }) => void
+  openFilePanel: (path: string, centre: Point, opts?: { prose?: true; checklist?: ChecklistView; imported?: ImportedNote; exact?: true; }) => void
   openInTerminalRef: RefObject<(id: string) => { kind: string; reason?: string | undefined; }>
   palette: PaletteController
   panelsRef: RefObject<Panel[]>

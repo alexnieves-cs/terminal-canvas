@@ -3167,16 +3167,17 @@ const FRESH = () => ctx({
   const c = ctx({ ...FRESH(), panels, selectedIds: panels.map((p) => p.id), capturedId: 'chat', noteRoot: '/w', workflowTemplateOf: () => 't1' })
   const all = P.buildCommands(c)
   const grammar = all.filter((r) => /<[a-z]/i.test(r.subtitle || '')).map((r) => r.id)
-  const GRAMMAR_ROWS = ['checklist.edit', 'deck.edit', 'deck.write', 'deck.review', 'deck.present', 'deck.export-pdf', 'checklist.hand']
+  // M724: the five deck rows went with decks; the two checklist rows remain.
+  const GRAMMAR_ROWS = ['checklist.edit', 'checklist.hand']
   const rest = new Set(P.filterCommands(all, '').map((r) => r.id))
   const atRest = GRAMMAR_ROWS.filter((id) => rest.has(id))
-  const deck = P.filterCommands(all, 'deck').map((r) => r.id)
+  const found = P.filterCommands(all, 'checklist').map((r) => r.id)
   c.actions.calls.length = 0
-  byId(all, 'deck.edit').run()
+  byId(all, 'checklist.edit').run()
   const call = c.actions.calls[0]
-  ok('palette.verbs.2 no row subtitle carries <arg> grammar; the seven grammar rows are hidden at rest, found by "deck", and open the verb line prefilled with their verb',
-    grammar.length === 0 && atRest.length === 0 && ['deck.edit', 'deck.write', 'deck.review', 'deck.present', 'deck.export-pdf'].every((id) => deck.includes(id)) &&
-      call !== undefined && call[0] === 'beginRunVerb' && call[1] === 'deck-edit' && rest.has('canvas.run-verb'),
+  ok('palette.verbs.2 no row subtitle carries <arg> grammar; the grammar rows are hidden at rest, found by "checklist", and open the verb line prefilled with their verb',
+    grammar.length === 0 && atRest.length === 0 && GRAMMAR_ROWS.every((id) => found.includes(id)) &&
+      call !== undefined && call[0] === 'beginRunVerb' && call[1] === 'checklist-edit' && rest.has('canvas.run-verb'),
     JSON.stringify({ grammar, atRest, call }))
 }
 
@@ -3251,7 +3252,7 @@ const FRESH = () => ctx({
   const sel = rows[P.bestMatchIndex(rows, 'add a')]
   ok('palette.rank.1 "add a" lists at most 40 rows and selects a row whose title starts "Add a"; wordStarts and initialsStart say yes to word starts and initials, no to a scatter',
     rows.length <= 40 && sel !== undefined && /^Add a/.test(sel.title) &&
-      P.wordStarts('add a', 'Add a sticky note') && !P.wordStarts('add a', 'Deck: keep or discard proposed slides') &&
+      P.wordStarts('add a', 'Add a sticky note') && !P.wordStarts('add a', 'Checklist: hand an item to an agent') &&
       P.initialsStart('np', 'New panel') && !P.initialsStart('np', 'Insert prompt'),
     JSON.stringify({ rows: rows.length, sel: sel && sel.title }))
 }
@@ -3375,10 +3376,9 @@ const FRESH = () => ctx({
   ok('labs.2 every row a lab hides is a row the palette builds', stale.length === 0, JSON.stringify(stale))
 
   // The no-dead-end rule: what acts on an object already on a canvas stays.
-  const kept = ['deck.edit', 'deck.export-pptx', 'credential.set.github', 'credential.verify.github', 'team.allow.w1.a1', 'spawn.sheet', 'object.create.note', 'capability.open']
+  const kept = ['checklist.edit', 'shape.label', 'credential.set.github', 'credential.verify.github', 'team.allow.w1.a1', 'spawn.sheet', 'object.create.note', 'capability.open']
   ok('labs.3 no lab hides a verb on an existing object, a credential row, a team ask or a near-namesake',
     kept.every((id) => P.labOfRow(id) === undefined) &&
-      P.labOfRow('object.create.deck') === 'decks' &&
       P.labOfRow('world.view') === 'world' && P.labOfRow('share.open') === 'accounts' && P.labOfRow('panel.memory') === 'toolbox',
     JSON.stringify(kept.map((id) => [id, P.labOfRow(id)])))
 
@@ -3391,8 +3391,8 @@ const FRESH = () => ctx({
   const off = P.withoutHiddenLabs(rows, allOff).map((r) => r.id)
   ok('labs.4 at the defaults only the hidden labs are off (World stays); switched off, a lab\'s rows leave; switched on, nothing leaves; a malformed value is off',
     allOff.size === P.LABS.length && allOn.size === 0 && P.labsOff(() => 'true').size === P.LABS.length &&
-      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown).map((l) => l.id).sort().join() && !atDefaults.has('world') && atDefaults.has('decks') &&
-      !off.includes('object.create.deck') && !off.includes('jira.open') && off.includes('object.create.note') && off.includes('spawn.sheet') &&
+      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown).map((l) => l.id).sort().join() && !atDefaults.has('world') && atDefaults.has('toolbox') &&
+      !off.includes('jira.open') && off.includes('object.create.note') && off.includes('spawn.sheet') &&
       P.withoutHiddenLabs(rows, allOn).length === rows.length && off.length === rows.length - rows.filter((r) => P.labOfRow(r.id) !== undefined).length,
     JSON.stringify({ off: allOff.size, kept: off.length, rows: rows.length }))
 

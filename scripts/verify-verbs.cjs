@@ -49,7 +49,7 @@ const FACTS = {
 
 ;(async () => {
   ok('creation.registry.1 one registry describes every creation pill and its executable four doors',
-    Array.isArray(V.CREATABLE_OBJECTS) && ['terminal', 'agent', 'note', 'image', 'workflow', 'browser', 'checklist', 'deck', 'tool'].every((id) =>
+    Array.isArray(V.CREATABLE_OBJECTS) && ['terminal', 'agent', 'note', 'image', 'workflow', 'browser', 'checklist', 'tool'].every((id) =>
       V.CREATABLE_OBJECTS.some((entry) => entry.id === id && typeof entry.create === 'function' && entry.icon && V.V9_DOORS[entry.verb])))
   // tool.door.1 (M252). "I've read this" is a PERSON'S act and has no door:
   // every verb, palette row, agent line and action node runs through these
@@ -300,6 +300,7 @@ const FACTS = {
     // does — the count is part of the file.
     // M255 (merge): M251's deck-export and M253's pack are BOTH the seventh on
     // their own branches; merged, the list is eight, each named for its reason.
+    // M724 removed decks, and `main/deck-export.ts` left the list with them.
     // The Team view adds `main/presence/presence-hub.ts` by name: it is where
     // a task title and a canvas snapshot's panel titles LEAVE the machine for
     // teammates, scrubbed field by field with the count on the snapshot (the
@@ -314,7 +315,7 @@ const FACTS = {
     // request (the command it would run) leaves for the team's server there,
     // scrubbed on the way with the count on the ask a teammate reads.
     ok('gate.2 redactSecrets has exactly its named callers (M376\'s team ask router, whose one-line summary of a permission request is scrubbed on its way to the team\'s server with the count on the ask, M372\'s run ledger, whose command lines and event words are scrubbed on their way to disk with the count on each row, M369\'s decision audit, whose rows are scrubbed on their way to disk with the count on each, the outward gate, the memory store\'s write scrub, M570\'s lesson store, whose lessons are scrubbed field by field on their way to disk (an agent reads them back) with the count on each, telemetry\'s event scrubber, M122\'s panel search — pane content leaving through main — M189\'s portable export, which scrubs field by field and reports its count, M190\'s feedback draft, whose count is stated in the draft itself, M251\'s deck export to .pptx, scrubbed field by field with its count in the export sentence, M253\'s pack export, scrubbed and counted like the portable file, D13\'s work search — task briefs and retained outcomes read into palette rows, scrubbed and counted like the panel search — and the presence hub, where a task title and an observed canvas snapshot leave for teammates, scrubbed field by field with the snapshot\'s count, and the shared canvas\'s binding, where a panel title is written into the workspace doc for teammates, scrubbed as it is written, and the world view\'s real feed, where an agent\'s thought, message and tool line are scrubbed on their way to a card before they are clipped), and every module that reads a panel\'s tail or a chat\'s last answer for another reader calls outward',
-      JSON.stringify(callers) === JSON.stringify(['main/decision-audit.ts', 'main/deck-export.ts', 'main/lesson-store.ts', 'main/memory-store.ts', 'main/panel-search.ts', 'main/presence/canvas-sync.ts', 'main/presence/presence-hub.ts', 'main/run-ledger.ts', 'main/team-ask-router.ts', 'main/telemetry.ts', 'shared/feedback.ts', 'shared/outward.ts', 'shared/pack.ts', 'shared/portable.ts', 'shared/redact.ts', 'shared/work-search.ts', 'shared/world-feed.ts']) && unguarded.length === 0 && boardVerbsReads === 1 && staleExemptions.length === 0,
+      JSON.stringify(callers) === JSON.stringify(['main/decision-audit.ts', 'main/lesson-store.ts', 'main/memory-store.ts', 'main/panel-search.ts', 'main/presence/canvas-sync.ts', 'main/presence/presence-hub.ts', 'main/run-ledger.ts', 'main/team-ask-router.ts', 'main/telemetry.ts', 'shared/feedback.ts', 'shared/outward.ts', 'shared/pack.ts', 'shared/portable.ts', 'shared/redact.ts', 'shared/work-search.ts', 'shared/world-feed.ts']) && unguarded.length === 0 && boardVerbsReads === 1 && staleExemptions.length === 0,
       JSON.stringify({ callers, readers, unguarded, boardVerbsReads, staleExemptions }))
   }
 

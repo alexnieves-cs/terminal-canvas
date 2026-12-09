@@ -2,15 +2,11 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawn as spawnChild } from 'node:child_process'
-import { BrowserWindow, app, shell, webContents } from 'electron'
+import { app, shell, webContents } from 'electron'
 import { createExporters } from '../export'
 import { createFilmDoors } from '../film-export'
-import { createDeckExporter } from '../deck-export'
-import { createDeckPdf, createPdfRenderer } from '../deck-pdf'
 import { createFlowchartFiles } from '../flowchart-files'
 import { FLOWCHART_OPEN_FILTERS, FLOWCHART_SAVE_FILTERS } from '../../shared/flowchart-files'
-import { readFile } from '../file-read'
-import { readImage } from '../image-read'
 import { searchPanels } from '../panel-search'
 import { SEARCH_MAX_HITS, SEARCH_MAX_PER_PANEL } from '../scrollback-log'
 import { resolveLinkOpen } from '../link-open'
@@ -165,14 +161,7 @@ export function createExportHandlers(state: MainState, stores: Stores) {
         const win = liveWindow(state)
         if (win === null) throw new Error('no window to capture')
         return (await win.webContents.capturePage()).toPNG()
-      },
-      // M251. The same dialog, filtered to .pptx; the arms, the scrub and the
-      // report live in deck-export.ts, plain-node tested by verify:deck.
-      deck: createDeckExporter({
-        askPath: async (suggested: string) => askSave(liveWindow(state), {
-          title: 'Export deck', defaultPath: inDownloads(suggested), filters: [{ name: 'PowerPoint', extensions: ['pptx'] }]
-        })
-      })
+      }
     }),
     // M562–M563 (lane L). The night film: the record it is drawn from, and the save.
     ...createFilmDoors({
@@ -180,15 +169,6 @@ export function createExportHandlers(state: MainState, stores: Stores) {
       tonight: () => state.tonight?.status() ?? null,
       askPath: async (suggested: string) => askSave(liveWindow(state), {
         title: 'Save last night\'s film', defaultPath: inDownloads(suggested), filters: [{ name: 'MP4 video', extensions: ['mp4'] }]
-      })
-    }),
-    // M248. A deck to PDF: main reads the file, a hidden sandboxed window prints it.
-    deckPdf: createDeckPdf({
-      readText: async (path: string) => readFile(path),
-      readImage: (path: string) => readImage(path),
-      render: createPdfRenderer(BrowserWindow, app.getPath('temp')),
-      askPath: async (suggested: string) => askSave(liveWindow(state), {
-        defaultPath: inDownloads(suggested), filters: [{ name: 'PDF', extensions: ['pdf'] }]
       })
     })
   }

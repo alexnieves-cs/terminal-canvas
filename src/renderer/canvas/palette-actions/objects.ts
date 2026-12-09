@@ -1,8 +1,8 @@
 /**
  * Authored objects, and what leaves.
  *
- * The objects a person authors — notes, pictures, previews, checklists,
- * decks and sheets — and every door that carries something OUT: the exports,
+ * The objects a person authors — notes, pictures, previews and checklists —
+ * and every door that carries something OUT: the exports,
  * the imports and the three publish verbs.
  *
  * Publishing is from a file a person can SEE (`selectedDraftPath`), and every
@@ -14,9 +14,7 @@
  */
 
 import { checklistController } from '@renderer/file/checklist-controllers'
-import { deckController } from '@renderer/file/deck-controllers'
 import { notify, notifyDone, notifyFailed } from '../../shell/toast'
-import { deckExportSentence } from '@shared/deck-pptx'
 import type { GithubPublishRequest } from '@shared/ipc-contract'
 import { isFilePanel } from '@renderer/panels/panels'
 import type { PaletteActions } from '@renderer/palette/commands'
@@ -27,17 +25,11 @@ export type ObjectsActions = Pick<PaletteActions,
   | 'createObject'
   | 'editChecklist'
   | 'handChecklist'
-  | 'editDeck'
-  | 'writeDeck'
-  | 'reviewDeck'
-  | 'presentDeck'
-  | 'exportDeckPdf'
   | 'exportPanelText'
   | 'exportCanvasPng'
   | 'exportCanvas'
   | 'importCanvas'
   | 'importDocx'
-  | 'exportDeck'
   | 'exportPack'
   | 'importPack'
   | 'importSamplePack'
@@ -95,17 +87,6 @@ export function objectsActions(ctx: ActionCtx): ObjectsActions {
     createObject: createObjectNow,
     editChecklist: async (panel, operation, value) => checklistController(panel)?.edit(operation, value) ?? { kind: 'refused', reason: 'open a checklist in this workspace first' },
     handChecklist: async (panel, line, agent) => checklistController(panel)?.hand(line, agent) ?? { kind: 'refused', reason: 'open a checklist in this workspace first' },
-    // M248. A plan line cannot hold a newline (runAgentPlan refuses control
-    // characters), so `\n` typed in the text is one.
-    editDeck: async (panel, slide, text, origin = 'person') => deckController(panel)?.edit(slide, text.replace(/\\n/g, '\n'), origin) ?? { kind: 'refused', reason: `${panel} is not an open deck in this workspace` },
-    writeDeck: async (panel, text, origin = 'person') => deckController(panel)?.write(text.replace(/\\n/g, '\n'), origin) ?? { kind: 'refused', reason: `${panel} is not an open deck in this workspace` },
-    reviewDeck: async (panel, action, slides, origin = 'person') => {
-      const words = slides.trim().split(/\s+/).filter(Boolean)
-      if (words.length === 0) return { kind: 'refused', reason: 'name the slides to keep or discard, or all' }
-      return deckController(panel)?.review(action, words.length === 1 && words[0] === 'all' ? 'all' : words, origin) ?? { kind: 'refused', reason: `${panel} is not an open deck in this workspace` }
-    },
-    presentDeck: async (panel, origin = 'person') => deckController(panel)?.present(origin) ?? { kind: 'refused', reason: `${panel} is not an open deck in this workspace` },
-    exportDeckPdf: async (panel) => deckController(panel)?.exportPdf() ?? { kind: 'refused', reason: `${panel} is not an open deck in this workspace` },
     // M58. Fire-and-forget into main, which owns the dialog, the write and
     // the reveal; a refusal is logged, since the palette has no toast.
     exportPanelText: (panelId) => {
@@ -149,17 +130,6 @@ export function objectsActions(ctx: ActionCtx): ObjectsActions {
     exportCanvas: (path, withPixels) => exportCanvasFile(path, withPixels === 'with-pictures'),
     importCanvas: (path) => importCanvasFile(path),
     importDocx: (path) => importDocxFile(path),
-    // M251. ONE action for the four doors. The renderer hands main a PATH and
-    // never the text: main reads the file itself, so what is exported is what
-    // is on disk, and the scrub runs where the bytes are.
-    exportDeck: async (panelId) => {
-      const panel = panelsRef.current.find((p) => p.rect.id === panelId)
-      if (panel === undefined) return { kind: 'refused', reason: `there is no panel ${panelId} on this canvas` }
-      if (panel.kind !== 'file') return { kind: 'refused', reason: `${panelId} is not a file panel — a deck is a Markdown file` }
-      if (!/\.(md|markdown)$/i.test(panel.source.path)) return { kind: 'refused', reason: `${panel.source.path} is not Markdown — a deck is a .md file with --- between slides` }
-      const r = await window.canvas.export.deckPptx({ path: panel.source.path })
-      return r.kind === 'written' || r.kind === 'cancelled' ? { kind: 'ran', note: deckExportSentence(r) } : { kind: 'refused', reason: deckExportSentence(r) }
-    },
     exportPack: (path) => exportPackFile(path),
     importPack: (path) => importPackFile(path),
     importSamplePack: () => importSamplePackFile(),
