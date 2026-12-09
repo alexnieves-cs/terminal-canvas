@@ -1,0 +1,23 @@
+# M760: weekly, grouped dependency updates. Electron ships security fixes often, and an app that
+# runs agents in real terminals should pick them up within a week, not at the next audit.
+# Grouped so a week's updates arrive as one PR per ecosystem instead of a dozen; majors stay
+# separate because they are the ones that break (node-pty, xterm and Electron ABI moves).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']

@@ -470,6 +470,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M753 | The Resume card takes no "not started" or "not recorded" from the lane or a retained run either, which the live demo's first card still showed after M752. [Log](build-log/m753-resume-no-lane.md). | ✅ done |
 | M754 | Command's Needs you cards drop an ask that only says "needs you", which repeated the column. [Log](build-log/m754-command-ask-restate.md). | ✅ done |
 | M755 | Review's empty page gives its New task button full size and ink. [Log](build-log/m755-review-empty-verb.md). | ✅ done |
+| M760 | 6.4.0: the World's lenses and legibility pass, copy as sentences and four polish batches reach a release; Dependabot opens grouped weekly npm and Actions updates. [Log](build-log/m760-release-6-4-and-dependabot.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

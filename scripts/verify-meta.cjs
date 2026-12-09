@@ -724,14 +724,16 @@ console.log('\n' + '='.repeat(60))
 // 6.1.0 after lanes G–V, the bold directions and the two audits; 6.1.1 for the Intel DMG,
 // the Homebrew cask and the first-ten-minutes lane; 6.2.0 for the wrap-up (bug review,
 // Relay cut, the flaky canvas check fixed, the Pages site live); 6.3.0 for kits, wires,
-// the Command page and the Strip bay shell, with the soak and Homebrew fixes.
+// the Command page and the Strip bay shell, with the soak and Homebrew fixes; 6.4.0 for the
+// World's lenses and legibility pass, the copy written as sentences, four polish batches and
+// the codex app-server door.
 // agrees — the one number that must not drift between the two files that
 // name it.
 {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8')
   const statusLine = (readme.match(/^> \*\*Status:[^\n]*/m) || [''])[0]
-  ok('version.1 package.json is 6.3.0 and the README status line names the same version',
-    pkg.version === '6.3.0' && statusLine.includes('v6.3.0') && !/beta/i.test(statusLine),
+  ok('version.1 package.json is 6.4.0 and the README status line names the same version',
+    pkg.version === '6.4.0' && statusLine.includes('v6.4.0') && !/beta/i.test(statusLine),
     JSON.stringify({ version: pkg.version, statusLine }))
 }
 

@@ -2,6 +2,14 @@
 
 Each release's full notes live in [docs/release-notes/](docs/release-notes/).
 
+## 6.4.0
+
+The World seen six ways (Studio, Web, City, River and Hall lenses, a Director and Replay hour) and
+made easier to read, with keyboard stepping and a guide page. The copy across the app is now
+plain sentences. Four polish batches fix what a new user sees first: layout overlaps, repeated
+words, Sessions grouping and the Resume card. Codex can run through its app server, opt in.
+[Notes](docs/release-notes/6.4.0.md).
+
 ## 6.3.0
 
 Kits, wires and the Command page. A kit is a folder that adds one kind of panel in a sandboxed
@@ -21,6 +29,7 @@ chart across a clock change, pricing and the hosted Open/Save dialog, and the fl
 
 ## Earlier
 
+- [6.3.0](docs/release-notes/6.3.0.md)
 - [6.2.0](docs/release-notes/6.2.0.md)
 - [6.1.1](docs/release-notes/6.1.1.md)
 - [6.1.0](docs/release-notes/6.1.0.md)
