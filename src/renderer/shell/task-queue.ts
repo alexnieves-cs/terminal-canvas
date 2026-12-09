@@ -3,7 +3,7 @@ import { PLAN_TOOL } from '@shared/transcript'
 import { downstreamOf } from './decision-inbox'
 import type { ReviewHandoffState, ReviewStanding } from '@shared/review-readiness'
 import type { Tone } from '@renderer/panels/panel-state'
-import { AUTO_VERDICT_WORDS, type AutoVerdict } from '@shared/auto'
+import { AUTO_SANDBOXED_WORD, AUTO_VERDICT_WORDS, type AutoVerdict } from '@shared/auto'
 
 /**
  * M318. THE TASK-CENTERED DECISION QUEUE — "What needs me, why, and what
@@ -163,7 +163,7 @@ export interface QueueTaskInput {
   /** The person's own rows from the task's durable record (`HistoryEvent`), any order. */
   events?: readonly HistoryEvent[]
   /** M476. The latest finished auto run on a member panel: its verdict and the check it ran. */
-  auto?: { verdict: AutoVerdict; check?: string }
+  auto?: { verdict: AutoVerdict; check?: string; sandboxed?: true }
 }
 
 /** The slice of a durable event row the history reads — `EventRow`'s own fields. */
@@ -359,9 +359,11 @@ export function buildTaskQueue(input: QueueInput): TaskQueue {
         ? `the agent finished with changes${files} and ${t.auto?.check === undefined ? 'its check' : `\`${clip(t.auto.check, 40)}\``} passed (${AUTO_VERDICT_WORDS.checked})`
         : v === 'claimed' ? `the agent finished with changes${files} — ${AUTO_VERDICT_WORDS.claimed}, nothing checked it`
           : `the agent finished with changes${files} and nothing is verified yet`
+      // Q-009. A run in a sandboxed lane says so after the lane has left.
+      const boxed = v !== undefined && t.auto?.sandboxed === true ? ` (${AUTO_SANDBOXED_WORD})` : ''
       push(t.itemId, {
         key: `review:${t.itemId}`, kind: 'review', since: 0, evidence: { kind: 'review', itemId: t.itemId },
-        text: h.standing === 'stale' ? `the changes moved since your review${files}` : finished,
+        text: h.standing === 'stale' ? `the changes moved since your review${files}` : `${finished}${boxed}`,
         affects: `Affects ${h.files === undefined ? 'the task\'s changes' : `${h.files} changed file${h.files === 1 ? '' : 's'}`}. Nothing lands on your branch until you accept.`,
         ...(v === undefined ? {} : { verdict: v })
       })

@@ -207,7 +207,16 @@ export interface AutoStatus {
   checkFailures?: number
   /** M475. On `done` only: `checked` when the check passed, `claimed` when there was no check. Absent on a pre-M475 record reads as claimed. */
   verdict?: AutoVerdict
+  /**
+   * Q-009 (lane J → C). The run was started in a sandboxed lane (a VM with
+   * prompts off, M553). Kept on the resolved status so a surface can still
+   * say so after the lane has left; absent is a run on the Mac.
+   */
+  sandboxed?: true
 }
+
+/** Q-009. The one word every surface puts beside a sandboxed run's verdict. */
+export const AUTO_SANDBOXED_WORD = 'sandboxed'
 
 /**
  * M475. A run record's outcome word for a done the agent only claimed. A

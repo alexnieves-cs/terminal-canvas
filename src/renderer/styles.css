@@ -9428,6 +9428,11 @@ th[aria-sort="descending"] .orch__list-sort::after { content: ' \25BC'; font-siz
 .orch__connector { stroke: color-mix(in srgb, var(--iris) 28%, transparent); stroke-width: 1.25; stroke-linecap: round; stroke-dasharray: 1 5; fill: none; pointer-events: none; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--iris) 40%, transparent)); }
 .orch__connector--platform { stroke: color-mix(in srgb, var(--iris) 42%, transparent); stroke-width: 1.5; stroke-dasharray: 2 4; }
 .orch__connector--lit { stroke: var(--iris); stroke-dasharray: 10 6; animation: edge-current var(--dur-packet) ease-out 1; }
+/* Q-007. The reduced-motion stand-down for this rule lives in the orchestration
+   block far above, at the same specificity, so this later base rule won and
+   the lit connector still animated. Restated AFTER the base rule, where the
+   cascade lets it win. */
+@media (prefers-reduced-motion: reduce) { .orch__connector--lit { animation: none; } }
 .orch__connector--lensed { stroke: color-mix(in srgb, var(--iris) 6%, transparent); filter: none; animation: none; }
 /* The compact name tier (M294): two short lines cut to the station pitch, no glyph tile. */
 .orch__plate--compact .orch__cube-label { font-size: var(--t-xs); font-family: var(--font-mono); }

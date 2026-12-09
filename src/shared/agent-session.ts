@@ -409,7 +409,7 @@ export type AgentSessionEvent = { id: string; owner?: string } & (
   | { type: 'permission-answered'; requestId: string; allow: boolean }
   | { type: 'permission-dropped'; requestId: string }
   /** M97. The bounded run's state, main's own count — the chip is a projection of this. */
-  | { type: 'auto'; mode: AutoModeId; turn: number; limit: number; state: AutoState; reason?: AutoStuckReason; check?: string; checking?: true; checkFailures?: number; verdict?: AutoVerdict }
+  | { type: 'auto'; mode: AutoModeId; turn: number; limit: number; state: AutoState; reason?: AutoStuckReason; check?: string; checking?: true; checkFailures?: number; verdict?: AutoVerdict; sandboxed?: true }
   /** M98. A request main answered `allow` itself, from a session grant: it was never pending, and attention never lit. */
   | { type: 'permission-auto-allowed'; requestId: string; toolName: string }
 )

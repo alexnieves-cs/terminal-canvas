@@ -10,20 +10,20 @@ Format:
 - From: <lane> · To: <lane>
 - File: <path>
 - Smallest change: <one or two sentences>
-- Status: done (M481, lane C): the merge and the ahead count take the checked sha; `verify:review` merge.4 lands a commit between the check and the merge and shows it stays unmerged.
+- Status: open | done (<milestone, lane>): <what landed and the check that pins it>
 ```
 
 ### Q-001 · Accept merges the commit it checked, not the branch name
 - From: D · To: C
 - File: src/main/lane-merge.ts
 - Smallest change: `createLaneMerger` compares `rev-parse HEAD` with `expectHead`, then runs `git merge <branch>`. A commit an agent lands between the two is merged unread. Merge the checked sha (`laneHead`), keeping the branch name in the message, or check `<merge>^2 == expectHead` after. Found by M488's critic; the MCP `accept_review` and the card's Accept share it.
-- Status: open
+- Status: done (M481, lane C): the merge and the ahead count take the checked sha; `verify:review` merge.4 lands a commit between the check and the merge and shows it stays unmerged.
 
 ### Q-002 · `tc tonight` as a short form of `tc plan tonight`
 - From: C · To: D
 - File: src/cli/** (the `tc` argument parser)
 - Smallest change: map `tc tonight [stop]` to the existing `tc plan tonight [stop]` line (M480's verb, already bound by `buildPlan` and refused to a teammate caller in plan.ts). No new channel; the agent door already works through `tc plan`.
-- Status: open
+- Status: done (M720): `tc tonight [stop]` writes the `tonight [stop]` plan line, refused on any other argument; `verify:borrow tonight.cli.1`.
 
 ### Q-003 · Shot scenes of a hidden surface switch its lab on first
 - From: E · To: B
@@ -53,7 +53,7 @@ Format:
 - From: A · To: F (or whichever lane owns orchestration CSS)
 - File: src/renderer/styles.css
 - Smallest change: the reduced-motion block near `.canvas--behind-orch` sets `.orch__connector--lit { animation: none; }`, but the base rule `.orch__connector--lit { … animation: edge-current … }` comes later at the same specificity, so it wins and the lit connector still animates under reduced motion (only the global block's `.01ms` keeps it invisible). Re-state `@media (prefers-reduced-motion: reduce) { .orch__connector--lit { animation: none; } }` from inside your `st:` block. Found by `verify:panels:orchestrate` orch-parity.app.3, which now counts only animations with a visible duration (M458).
-- Status: open
+- Status: done (M720): restated after the base rule; `verify:styles motion.order.1`.
 
 ### Q-008 · Handoffs and reviews on the collab compliance trail
 - From: P · To: D (finished — any lane may take it with Alex's go-ahead)
@@ -64,4 +64,4 @@ Format:
 - From: J · To: C (owner of `src/renderer/shell/task-queue.ts`)
 - File: src/renderer/shell/task-queue.ts
 - Smallest change: a task whose last auto run was sandboxed (lane J, M553) reads `sandboxed` beside its verdict in the queue's row — "checked · sandboxed". Main already knows: the Tonight status row carries `sandboxed: true`, and `vm:lanes` lists the lane while it runs; what is missing is a field the queue keeps after the lane has left (e.g. `auto.sandboxed` on the panel's resolved run). Until then the chat header shows `sandboxed` only while the run is live.
-- Status: open
+- Status: done (M720): `AutoStatus.sandboxed` rides main's status, the chat store and both queues; the task queue reads "(sandboxed)" and the morning queue " · sandboxed". `verify:ux sandboxed.1`.

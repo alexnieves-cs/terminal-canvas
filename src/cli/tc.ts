@@ -43,6 +43,7 @@ export const USAGE = [
   '       tc audit [--limit <n>]',
   '       tc toolbox <skill|command|agent|mcp-server>',
   '       tc plan "focus n3; read n3"',
+  '       tc tonight [stop]   (start tonight\'s batch of open tasks, or stop it; short for tc plan tonight)',
   '       tc memory list [--root <dir> | --teammate <id>] [--limit <n>]',
   '       tc memory add --kind <decided|tried|failed|note> --text <text> [--root <dir> | --teammate <id>]',
   '       tc api github <METHOD> </path> [body-json] [--panel <id>]',
@@ -146,6 +147,16 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
       if (line === '') return { kind: 'usage', error: 'plan needs a verb line' }
       // M180. The session's token rides when this shell is a panel's (M102's rule for `api`).
       const token = env['TC_PANEL_TOKEN']
+      return { kind: 'ok', line: JSON.stringify({ verb: 'plan', line, ...(token === undefined || token === '' ? {} : { token }) }) }
+    }
+    // Q-002 (lane C → D). A short form of `tc plan tonight [stop]`: the same
+    // plan line, so the same refusals (a teammate's plan may not start a night;
+    // plan.ts TEAMMATE_REFUSED_VERBS). Anything after `stop` is a typo, not an
+    // argument the verb takes, so it is refused rather than passed through.
+    case 'tonight': {
+      if (rest.length > 1 || (rest.length === 1 && rest[0] !== 'stop')) return { kind: 'usage', error: 'tc tonight takes nothing, or stop' }
+      const token = env['TC_PANEL_TOKEN']
+      const line = rest.length === 1 ? 'tonight stop' : 'tonight'
       return { kind: 'ok', line: JSON.stringify({ verb: 'plan', line, ...(token === undefined || token === '' ? {} : { token }) }) }
     }
     case 'open': {
