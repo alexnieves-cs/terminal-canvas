@@ -91,9 +91,6 @@ function pumpStarts(): void {
 /** Read-only, for the checks: how many frames are starting and waiting. */
 export function startSlots(): { starting: number; waiting: number } { return { starting: starting.size, waiting: startQueue.length } }
 
-/** Read-only, for the checks: the kits a stall moved to their own sites. */
-export function soloKitNames(): string[] { return [...soloKits].sort() }
-
 /**
  * Before the pings are judged: the running panels on the shared site that
  * have missed the ping window. Every one of them goes to its own site. When

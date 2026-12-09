@@ -44,11 +44,6 @@ export function publishKitOutput(panel: string, port: string, v: unknown): void 
   for (const l of [...listeners]) l(o)
 }
 
-/** The last value each output port of a panel sent. */
-export function kitOutputs(panel: string): readonly KitOutput[] {
-  return [...(last.get(panel)?.values() ?? [])]
-}
-
 export function onKitOutput(l: (o: KitOutput) => void): () => void {
   listeners.add(l)
   return () => { listeners.delete(l) }

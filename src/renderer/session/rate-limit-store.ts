@@ -27,17 +27,6 @@ export function applyRateLimit(event: RateLimitEvent): void {
   notify()
 }
 
-/** Tests and workspace resets — production only folds forward. */
-export function clearRateLimit(): void {
-  if (state.kind === 'none') return
-  state = RATE_LIMIT_NONE
-  notify()
-}
-
-export function getRateLimit(): RateLimitState {
-  return state
-}
-
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => { listeners.delete(listener) }

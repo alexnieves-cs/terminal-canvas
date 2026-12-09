@@ -38,10 +38,6 @@ export function rememberCloudLane(lane: CloudLaneView): void {
   emit([...lanes.filter((l) => l.id !== lane.id), lane])
 }
 
-export function forgetCloudLaneLocally(id: string): void {
-  emit(lanes.filter((l) => l.id !== id))
-}
-
 export function cloudLanesNow(): readonly CloudLaneView[] {
   start()
   return lanes

@@ -33,10 +33,6 @@ export function claimConversation(id: string): () => void {
   }
 }
 
-export function conversationClaimed(id: string): boolean {
-  return claims.has(id)
-}
-
 export function useConversationClaimed(id: string): boolean {
   useSyncExternalStore(
     (cb) => { listeners.add(cb); return () => { listeners.delete(cb) } },
