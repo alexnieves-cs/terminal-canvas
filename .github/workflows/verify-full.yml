@@ -4,6 +4,11 @@
 # `npm run check` (verify.yml). It still runs every night on main and on
 # demand, so a regression the Electron tier catches is found within a day. It
 # blocks nothing; a red night is fixed like any red build.
+#
+# M761: the night runs on `dev`, not the default branch. Day-to-day pull
+# requests merge into dev and main only moves when dev is merged into it, so
+# dev is where a regression first appears; a dispatch runs the branch it is
+# started on.
 name: verify-full
 
 on:
@@ -25,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:

@@ -12,7 +12,8 @@ name: host
 
 on:
   push:
-    branches: [main]
+    # dev is where day-to-day work lands (M761); main changes only when dev is merged into it.
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 

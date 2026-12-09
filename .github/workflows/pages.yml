@@ -13,6 +13,7 @@ name: pages
 
 on:
   push:
+    # main only (M761): Pages deploys what ships. A PR into dev still builds and smoke-tests the site.
     branches: [main]
   pull_request:
   workflow_dispatch:

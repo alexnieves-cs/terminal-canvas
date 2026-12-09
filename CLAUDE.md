@@ -91,9 +91,12 @@ Outside the chain, all real Electron: `npm run soak` (the built app with termina
 fresh-context critic), `verify:packaged` (a pre-release gate). There are no screenshot goldens
 since M727.
 
+**Branches (M761).** `dev` takes every pull request; `main` is what ships and moves only when
+`dev` is merged into it (releases, the cask and Pages build from `main`). Open PRs against `dev`.
+
 **CI (M727).** A pull request runs `npm run check` (`TC_VERIFY_FAST=1`: the plain tier and the
 build, about ten minutes, `.github/workflows/verify.yml`). The whole harness, Electron tier
-included, runs nightly on main and on demand (`verify-full.yml`); a red night is fixed like any
+included, runs nightly on `dev` and on demand (`verify-full.yml`); a red night is fixed like any
 red build. `verify:meta` 16 pins both.
 
 **Whether a bundle needs a `@shared`/`@renderer` esbuild alias is settled by deleting it and

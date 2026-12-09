@@ -5,7 +5,7 @@
 # often needed a re-run for a timing flake. Alex asked for a simpler CI so more
 # progress can be made (2026-12-09), so a pull request now runs `npm run check`:
 # every plain-node suite, the typecheck and the bundle, in about ten minutes.
-# The Electron tier did not go away. It runs every night on main, and on
+# The Electron tier did not go away. It runs every night on dev (M761), and on
 # demand, in verify-full.yml. A red night is fixed like any red build.
 #
 # macOS, not Linux: npm ci compiles node-pty against Electron's ABI, and
@@ -14,7 +14,8 @@ name: verify
 
 on:
   push:
-    branches: [main]
+    # dev is where day-to-day work lands (M761); main changes only when dev is merged into it.
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
