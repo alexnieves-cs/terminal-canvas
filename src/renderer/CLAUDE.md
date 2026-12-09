@@ -21,10 +21,10 @@ never imported ambiently. That is the rule; the modules are where to look:
 | `motion` | `primitives/MotionSurface.tsx`, `workflow/` | Motion still answers to the token rules in `styles.css` (`verify:styles`). |
 | `postprocessing` | `orchestration/orchestration-bloom.tsx` (reached only from the lazily-`import()`ed `OrchestrationCubes`) and, since M420, `world/WorldBloom.tsx` (reached only from `WorldView`, itself behind `WorldStage`'s `lazy()`) | The two blooms. Both ride three.js's deferred chunk, so the first chunk pays nothing — a THIRD importer undoes that silently, which is why `verify:orchestration orch.bloom-door.1/.2` and `verify:world world.bloom.door.1/.2` pin the importer set AND the `lazy()`s. The raw library, NOT `@react-three/postprocessing`, whose peer range forced a `@react-three/fiber` bump (9.4.0 → 9.8.1) under a working scene when it was installed. The two composers do NOT share an order or a tone map on purpose: the diorama ends on NEUTRAL with the bloom first; the world ends on the studio's ACES with the tone map first (`WorldBloom.tsx` header, (2)–(3)). |
 
-**`@react-three/postprocessing` has no door.** It is in `dependencies` with nothing importing
-it (both blooms use the raw `postprocessing` library, and `world.bloom.door.1` pins that nobody
-imports the wrapper), so it has no row and is reachable from no chunk. Whoever writes its first
-adopter adds the row in the same change — an ambient import is the drift this table exists to
+**`@react-three/postprocessing` is not installed** (removed in M762: it sat in `dependencies` with no
+importer). Both blooms use the raw `postprocessing` library, and `world.bloom.door.1` pins that nobody
+imports the wrapper. Whoever adopts it again adds a row to this table in the same change: an ambient
+import is the drift this table exists to
 stop. drei re-exports enough that a careless `import { ... } from '@react-three/drei'` can pull
 far more than the helper asked for: take named helpers (`Html`, `Grid`, `OrbitControls`,
 `ContactShadows`) and measure the chunk.
