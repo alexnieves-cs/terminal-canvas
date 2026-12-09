@@ -28,6 +28,10 @@ Stop hook. `label` is the truth at that moment, in the product's words: `working
 from what is known about the CLI, and the file's `basis` says what each part stands on. A scripted
 session is a placeholder for a recording, and is replaced by one, never dressed up as one.
 
+**What may be edited.** The captured chunks (`out`), their times and the keystrokes: never. The
+labels and their `known` notes are the author's statement of the truth, not part of the capture, and
+are corrected when they are wrong.
+
 **`known` is a miss, written down.** The label states the truth; `known` says the detector gets it
 wrong today and why. The bench prints these and stays green. Fixing the detector makes the label
 read right, the suite then asks for the `known` to be removed, and the list stays true.

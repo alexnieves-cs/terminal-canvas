@@ -38,9 +38,19 @@ fixture as `known`, with the reason, where the bench prints them on every run:
    says idle. The shell's start mark (OSC 133 C) says a command is still running.
 
 The scanner already reads both marks (they feed the Work ledger); the state machine does not take
-them as input. Making it do so changes what the app shows, so it waits for the launch freeze to
-lift. It is the follow-up this bench was built to make safe: when it lands, both labels read right
-and `bench.3` asks for the two `known` notes to be removed.
+them as input. The two are not equally fixable:
+
+- The END mark can simply be heard: a finished command settles idle at once, the way Claude Code's
+  Stop hook ends a turn. That changes what the app shows, so it waits for the launch freeze to lift.
+  The change is written and kept as a patch (M845); with it the first label reads right and
+  `bench.3` asks for its `known` note to come off, which is the bench doing its job.
+- The START mark cannot. A command that is running may itself be waiting for a person: an agent CLI
+  started from this shell runs from its start mark until it exits, and most of that time it is idle
+  or asking. "A command is running" is not "working", so the second miss stays a known miss until
+  there is a better signal than silence.
+
+*(Corrected the day it was written: the first version of this section said both misses would be
+fixed by listening to the marks.)*
 
 ## Watched failing
 
