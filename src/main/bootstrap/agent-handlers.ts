@@ -24,7 +24,7 @@ import type { Stores } from './stores'
 import type { MainState } from './context'
 
 /** M322. What a relaunch says about a message that was still waiting when the app closed. */
-const NOT_DELIVERED_CLOSED = 'not delivered — the app closed before this message was sent'
+const NOT_DELIVERED_CLOSED = 'not delivered: the app closed before this message was sent'
 
 /**
  * M73. The chat panel's verbs over the runtime and the transcript log.
@@ -62,10 +62,10 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       const windowPct = Number(layoutStore.getSetting('agents.budgetWindowPercent')) || 0
       const util = windowUtilization(state.agents?.rateLimit() ?? RATE_LIMIT_NONE)
       if (windowPct > 0 && util !== undefined && util >= windowPct / 100) {
-        return { refused: `over the ${windowPct}% usage-window budget for this canvas — raise agents.budgetWindowPercent in settings, or wait for a window to reset` }
+        return { refused: `over the ${windowPct}% usage-window budget for this canvas; raise agents.budgetWindowPercent in settings, or wait for a window to reset` }
       }
       const limit = Number(layoutStore.getSetting('agents.budgetUsd')) || 0
-      return { refused: `over the $${limit.toFixed(2)} budget for this canvas — raise it in settings, or start a new canvas` }
+      return { refused: `over the $${limit.toFixed(2)} budget for this canvas; raise it in settings, or start a new canvas` }
     }
     // M350. This agent's own cap, in the figures that crossed it.
     if (answer === 'refused-cap') {
@@ -279,8 +279,8 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
     forkBranch: (req) => stores.turnForks.fork(req),
     importSession: ({ fromPanelId, toPanelId }) => {
       const sessionId = layoutStore.session(fromPanelId)
-      if (sessionId === undefined) return { kind: 'refused', reason: 'that terminal was not started as a claude session — start one from the Claude preset' }
-      if (ptyManager.list().some((s) => s.panelId === fromPanelId)) return { kind: 'refused', reason: 'stop the terminal first — one front-end at a time' }
+      if (sessionId === undefined) return { kind: 'refused', reason: 'that terminal was not started as a claude session; start one from the Claude preset' }
+      if (ptyManager.list().some((s) => s.panelId === fromPanelId)) return { kind: 'refused', reason: 'stop the terminal first; one front-end at a time' }
       const path = resolveTranscript(sessionId)
       if (path === undefined) return { kind: 'refused', reason: 'claude has not written a transcript for that session yet' }
       let text: string

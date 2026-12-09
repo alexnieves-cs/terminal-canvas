@@ -184,7 +184,7 @@ export function createVmLanes(deps: VmLanesDeps): VmLanes {
       const existing = lanes.get(panelId)
       if (existing !== undefined) return { kind: 'ok', laneId: existing.spec.laneId, runtime: existing.spec.runtime }
       const runtime = deps.runtime()
-      if (runtime === null) return { kind: 'refused', reason: 'no VM runtime is usable on this Mac — see Environment… for why' }
+      if (runtime === null) return { kind: 'refused', reason: 'no VM runtime is usable on this Mac; see Environment… for why' }
       const proxy = deps.proxy(runtime)
       if (proxy === null) return { kind: 'refused', reason: 'the sandbox network proxy is not running, so a VM would have no allowlist' }
       const settings = deps.settings()

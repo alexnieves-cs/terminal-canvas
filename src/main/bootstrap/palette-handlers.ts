@@ -203,7 +203,7 @@ export function createPaletteWiring(
     snapshotRestore: (at, afterId) => {
       const path = join(app.getPath('userData'), 'layout-snapshots', `${at}.json`)
       let bytes: string
-      try { bytes = readFileSync(path, 'utf8') } catch { return { kind: 'refused', reason: 'that snapshot is gone — the ring keeps the newest twenty' } }
+      try { bytes = readFileSync(path, 'utf8') } catch { return { kind: 'refused', reason: 'that snapshot is gone; the ring keeps the newest twenty' } }
       const result = restoreFromSnapshot(layoutStore.current(), bytes, Date.now(), (n) => `n${n}`, afterId)
       if (result.kind === 'refused') return result
       const added = result.layout.workspaces[result.layout.workspaces.length - 1]!
@@ -261,12 +261,12 @@ export function createPaletteWiring(
       // (which would wipe its places and services silently — the verifier).
       const warnings: string[] = []
       const parsed = parseTeammates([teammate], warnings)[0]
-      if (parsed === undefined) throw new Error(`the teammate could not be kept — ${warnings.join('; ')}`)
+      if (parsed === undefined) throw new Error(`the teammate could not be kept; ${warnings.join('; ')}`)
       // M403 (the boundary critic). main, not the form, refuses home and `/`
       // as a NEW place, on the realpath (a link to home is home). A place the
       // stored record already holds is kept — see teammatePlaceRefusal.
       const whole = teammatePlaceRefusal(parsed, layoutStore.teammates().find((t) => t.id === parsed.id), homedir())
-      if (whole !== null) throw new Error(`the teammate could not be kept — ${whole}`)
+      if (whole !== null) throw new Error(`the teammate could not be kept; ${whole}`)
       layoutStore.saveTeammate(parsed)
       // M131 fix round 2. `cwd` arrives only from the assign door; its
       // REAL (symlink-resolved) verdict on every project-scoped key just
@@ -283,7 +283,7 @@ export function createPaletteWiring(
     listRoutines: () => layoutStore.routines(),
     saveRoutine: (routine) => {
       const parsed = parseRoutines([routine], [])[0]
-      if (parsed === undefined) return { kind: 'refused' as const, reason: `the routine could not be kept — the interval is at least ${ROUTINE_MIN_MS / 60_000} minute and it needs a name, a teammate and a prompt` }
+      if (parsed === undefined) return { kind: 'refused' as const, reason: `the routine could not be kept; the interval is at least ${ROUTINE_MIN_MS / 60_000} minute and it needs a name, a teammate and a prompt` }
       const mate = layoutStore.teammates().find((t) => t.id === parsed.teammateId)
       const refusal = routineRefusal(parsed, mate === undefined ? undefined : { name: mate.name, scheduling: mate.scheduling, places: mate.places })
       if (refusal !== null) return { kind: 'refused' as const, reason: refusal }

@@ -34,16 +34,16 @@ export interface NodeFetchDeps {
 export function httpNodeRefusal(url: string, method: string | undefined): string | null {
   const wanted = (method ?? 'GET').toUpperCase()
   if (wanted !== 'GET') {
-    return `${wanted} is a write, and a workflow node has no approval door yet — a write goes through tc api, where the teammate's own chat is asked first`
+    return `${wanted} is a write, and a workflow node has no approval door yet; a write goes through tc api, where the teammate's own chat is asked first`
   }
   let parsed: URL
   try { parsed = new URL(url.trim()) } catch { return `${url.trim() === '' ? 'that node' : url.trim()} is not a URL` }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return `a ${parsed.protocol} url is not one this node fetches — http(s) only`
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return `a ${parsed.protocol} url is not one this node fetches; http(s) only`
   // M190's critic (5). A url carrying a username or a password sends Basic
   // auth on the wire and shows only the HOST in the outward note, so the
   // credential is neither scrubbed nor visible. Refused by name; a header is
   // not a thing this node has, deliberately.
-  if (parsed.username !== '' || parsed.password !== '') return 'a url with a name and password in it would send them on the wire and show them nowhere — remove them'
+  if (parsed.username !== '' || parsed.password !== '') return 'a url with a name and password in it would send them on the wire and show them nowhere; remove them'
   return null
 }
 

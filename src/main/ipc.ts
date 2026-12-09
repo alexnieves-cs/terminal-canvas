@@ -1202,7 +1202,7 @@ export function registerIpcHandlers(
   // refusal is named here, while the person is still looking at the diagram.
   ipcMain.handle(IPC.TEMPLATE_SAVE, (_event, template: unknown, expectedRevision?: number): TemplateSaveResult => {
     const read = incomingWorkflowGraphSchema.safeParse(template)
-    if (!read.success) return { kind: 'refused', reason: `that is not a workflow this app can save — ${graphProblems(read.error)[0] ?? 'it has the wrong shape'}` }
+    if (!read.success) return { kind: 'refused', reason: `that is not a workflow this app can save; ${graphProblems(read.error)[0] ?? 'it has the wrong shape'}` }
     return palette.saveTemplate(read.data as Omit<PersistedTemplate, 'id'> & { id?: string }, typeof expectedRevision === 'number' ? expectedRevision : undefined)
   })
   ipcMain.handle(IPC.TEMPLATE_DELETE, (_event, id: string) => palette.removeTemplate(id))

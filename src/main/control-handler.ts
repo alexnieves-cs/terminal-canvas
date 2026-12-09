@@ -27,7 +27,7 @@ import type { LaneMergeRequest, LaneMergeResult } from '../shared/lane-merge'
 import type { EventRow } from '../shared/run-ledger'
 
 /** M488. Said by every refused MCP write, so the fix is in the refusal. */
-export const REMOTE_WRITES_OFF = 'MCP writes are off — a person turns on "Let MCP clients answer approvals and accept work" in Settings ▸ Privacy & export first'
+export const REMOTE_WRITES_OFF = 'MCP writes are off; a person turns on "Let MCP clients answer approvals and accept work" in Settings ▸ Privacy & export first'
 
 export interface ControlSessionRow {
   panelId: string
@@ -135,12 +135,12 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         let caller: AgentPlanCaller | undefined
         if (req.token !== undefined) {
           const owner = deps.panelOfToken?.(req.token)
-          if (owner === undefined) return { ok: false, error: 'the panel token is not one this window minted — run tc from inside a panel this app opened' }
+          if (owner === undefined) return { ok: false, error: 'the panel token is not one this window minted; run tc from inside a panel this app opened' }
           const teammateId = deps.teammateOf?.(owner)
           caller = { panelId: owner, ...(teammateId === undefined ? {} : { teammateId }) }
         }
         const reply = await deps.plan(req.line, caller).catch(() => null)
-        if (reply === null) return { ok: false, error: 'no canvas answered the plan — open the app first' }
+        if (reply === null) return { ok: false, error: 'no canvas answered the plan; open the app first' }
         return reply.kind === 'ran' ? { ok: true, summary: reply.summary } : { ok: false, error: reply.reason }
       }
       case 'ping':
@@ -158,7 +158,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         return {
           ok: true,
           sessions: deps.list(),
-          note: 'running sessions only — a dormant card has no session and is not listed'
+          note: 'running sessions only; a dormant card has no session and is not listed'
         }
       case 'focus':
         return deps.focus(req.id) ? { ok: true } : { ok: false, error: `no panel ${req.id}` }
@@ -166,13 +166,13 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         if (deps.memory === undefined) return { ok: false, error: 'this window has no memory store' }
         if (req.op === 'list') {
           const root = req.root ?? ''
-          if (root === '') return { ok: false, error: 'memory list needs a root — the repository whose memory to read' }
+          if (root === '') return { ok: false, error: 'memory list needs a root; the repository whose memory to read' }
           // A non-positive or absurd limit is refused BY NAME rather than
           // clamped quietly: `--limit 0` answers an empty list that reads
           // exactly like a repository nobody has written about, which is the
           // one wrong answer this store must never give (M83's verifier).
           const limit = req.limit ?? 50
-          if (!Number.isInteger(limit) || limit < 1) return { ok: false, error: `${JSON.stringify(req.limit)} is not a usable limit — ask for at least one memory` }
+          if (!Number.isInteger(limit) || limit < 1) return { ok: false, error: `${JSON.stringify(req.limit)} is not a usable limit; ask for at least one memory` }
           return { ok: true, memory: await deps.memory.list(root, limit) }
         }
         const written = await deps.memory.add({ root: req.root, kind: req.kind, text: req.text, ...(req.panelId === undefined ? {} : { panelId: req.panelId }) })
@@ -186,7 +186,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         let panelId = req.panelId
         if (req.token !== undefined) {
           const owner = deps.panelOfToken?.(req.token)
-          if (owner === undefined) return { ok: false, error: 'the panel token is not one this window minted — run tc from inside a panel this app opened' }
+          if (owner === undefined) return { ok: false, error: 'the panel token is not one this window minted; run tc from inside a panel this app opened' }
           panelId = owner
         }
         const teammateId = panelId === undefined ? undefined : deps.teammateOf?.(panelId)
@@ -202,7 +202,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         if (req.cwd !== undefined && !exists(req.cwd)) return { ok: false, error: `cwd ${req.cwd} does not exist` }
         const { verb: _verb, ...fields } = req
         const answer = await deps.board({ op: 'propose', ...fields }).catch(() => null)
-        if (answer === null) return { ok: false, error: 'no canvas is open to bring the task into — open the app first' }
+        if (answer === null) return { ok: false, error: 'no canvas is open to bring the task into; open the app first' }
         return answer.kind === 'ok' ? { ok: true, id: answer.id } : { ok: false, error: answer.reason }
       }
       case 'board': {
@@ -210,7 +210,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         // path and answers with the surviving id. No spawn, focus or kill.
         if (deps.board === undefined) return { ok: false, error: 'the board is not available here' }
         const answer = await deps.board(req.op === 'add' ? { op: 'add', title: req.title } : { op: 'done', id: req.id }).catch(() => null)
-        if (answer === null) return { ok: false, error: 'no canvas is open to add to — open the app first' }
+        if (answer === null) return { ok: false, error: 'no canvas is open to add to; open the app first' }
         return answer.kind === 'ok' ? { ok: true, id: answer.id } : { ok: false, error: answer.reason }
       }
       case 'wire': {
@@ -221,7 +221,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         let caller: string | undefined
         if (req.op !== 'list' && req.token !== undefined) {
           caller = deps.panelOfToken?.(req.token)
-          if (caller === undefined) return { ok: false, error: 'the panel token is not one this window minted — run tc from inside a panel this app opened' }
+          if (caller === undefined) return { ok: false, error: 'the panel token is not one this window minted; run tc from inside a panel this app opened' }
         }
         const ask: WireAsk = req.op === 'list'
           ? { op: 'list', ...(req.panel === undefined ? {} : { panel: req.panel }) }
@@ -321,7 +321,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
       case 'phone-test': {
         if (deps.phoneTest === undefined) return { ok: false, error: 'phone alerts are not available here' }
         const r = await deps.phoneTest()
-        return r.ok ? { ok: true, sent: 'a test push — your phone should show it within a few seconds' } : { ok: false, error: r.reason }
+        return r.ok ? { ok: true, sent: 'a test push; your phone should show it within a few seconds' } : { ok: false, error: r.reason }
       }
       case 'approvals': {
         // READ-ONLY: what each chat is waiting on, in the request's own words
@@ -340,12 +340,12 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         if (req.token !== undefined) return { ok: false, error: 'an agent inside a panel cannot answer a permission request' }
         if (!remote.writesAllowed()) return { ok: false, error: REMOTE_WRITES_OFF }
         const pending = remote.approvals().find((a) => a.panelId === req.panelId && a.requestId === req.requestId)
-        if (pending === undefined) return { ok: false, error: `no permission request ${req.requestId} is waiting on ${req.panelId} that an MCP client may answer — approvals lists them` }
+        if (pending === undefined) return { ok: false, error: `no permission request ${req.requestId} is waiting on ${req.panelId} that an MCP client may answer; approvals lists them` }
         const outcome = remote.answer(req.panelId, req.requestId, req.allow, pending.toolName)
         if (outcome === 'gone') return { ok: false, error: `${req.requestId} was answered before this reached it` }
         // Past the team's spend line one answer is one vote: nothing is
         // decided, so nothing is recorded as decided either.
-        if (outcome === 'waiting') return { ok: true, answered: 'counted', note: 'this request needs a second person on the team — it is still waiting' }
+        if (outcome === 'waiting') return { ok: true, answered: 'counted', note: 'this request needs a second person on the team; it is still waiting' }
         const recorded = await remote.record({
           kind: 'event', runId: `mcp-${req.requestId}`, at: Date.now(), event: 'permission', source: 'person', panelId: req.panelId,
           title: `${req.allow ? 'Allowed' : 'Denied'} ${pending.toolName}, through an MCP client`,
@@ -356,7 +356,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
       case 'accept': {
         const remote = deps.remote
         if (remote === undefined) return { ok: false, error: 'accepting is not available here' }
-        if (!remote.knownLane(req.lane)) return { ok: false, error: `${req.lane} is not a lane this canvas made — accept works on a task's own worktree` }
+        if (!remote.knownLane(req.lane)) return { ok: false, error: `${req.lane} is not a lane this canvas made; accept works on a task's own worktree` }
         const title = req.title ?? 'accepted through an MCP client'
         // No expected head: the dry run, which only reads — what WOULD merge,
         // and the head a real accept must name, so nothing unread is merged.
@@ -368,7 +368,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         if (!remote.writesAllowed()) return { ok: false, error: REMOTE_WRITES_OFF }
         const done = await remote.laneMerge({ lane: req.lane, title, expectHead: req.expectHead })
         if (done.kind !== 'merged') {
-          return { ok: false, error: done.kind === 'refused' ? done.reason : done.kind === 'failed' ? done.detail : done.kind === 'moved' ? 'the lane moved since the dry run — run it again and read what changed' : done.kind === 'conflict' ? `the merge stopped on conflicts in ${done.files.length} file(s) and was aborted; ${done.into} is as it was` : done.kind }
+          return { ok: false, error: done.kind === 'refused' ? done.reason : done.kind === 'failed' ? done.detail : done.kind === 'moved' ? 'the lane moved since the dry run; run it again and read what changed' : done.kind === 'conflict' ? `the merge stopped on conflicts in ${done.files.length} file(s) and was aborted; ${done.into} is as it was` : done.kind }
         }
         const recorded = await remote.record({
           kind: 'event', runId: `mcp-accept-${done.sha || req.expectHead}`, at: Date.now(), event: 'check', source: 'person',
@@ -390,7 +390,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         // answer is names, scopes and states — never an entry's contents.
         if (deps.toolbox === undefined) return { ok: false, error: 'this window cannot read toolboxes' }
         const model = deps.canvas === undefined ? null : await deps.canvas().catch(() => null)
-        if (model === null) return { ok: false, error: 'the canvas did not answer — no toolboxes were read' }
+        if (model === null) return { ok: false, error: 'the canvas did not answer; no toolboxes were read' }
         const asked = model.panels.flatMap((p) => p.toolsCwd === undefined ? [] : [{ panelId: p.id, label: p.title ?? p.id, cwd: p.toolsCwd }])
         const read = deps.toolbox
         const rows = await capabilityAcross(req.name, asked, (panelId, cwd) => read({ panelId, cwd }))
@@ -410,7 +410,7 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         // not answer. It must not escape into the socket's reply path.
         const model = deps.canvas === undefined ? null : await deps.canvas().catch(() => null)
         if (model === null) {
-          return { ok: true, canvas: { panels: [], edges: [], runs: [] }, note: 'the canvas did not answer in time — it may be starting, or no window is open' }
+          return { ok: true, canvas: { panels: [], edges: [], runs: [] }, note: 'the canvas did not answer in time; it may be starting, or no window is open' }
         }
         return { ok: true, canvas: model }
       }

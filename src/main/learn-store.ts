@@ -58,7 +58,7 @@ export function createLearnStore(deps: { dir: string; bootAt?: number }): LearnS
   const settle = (p: Proposal): Proposal => {
     if (p.state !== 'proving' || (p.provingAt ?? 0) >= bootAt) return p
     const { provingAt: _gone, ...rest } = p
-    return { ...rest, state: 'draft', proof: failedProof(p, '', 'the replay was interrupted when the app quit — prove it again', p.provingAt ?? p.at, 0) }
+    return { ...rest, state: 'draft', proof: failedProof(p, '', 'the replay was interrupted when the app quit; prove it again', p.provingAt ?? p.at, 0) }
   }
   const fileOf = (root: string): string => join(deps.dir, `${slugOf(root)}.json`)
 

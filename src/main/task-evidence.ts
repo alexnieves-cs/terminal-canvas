@@ -159,7 +159,7 @@ export function createTaskEvidence(deps: TaskEvidenceDeps) {
       for (const e of read.entries) {
         if (e.kind !== 'event' || e.row.itemId === undefined) continue
         const r = e.row
-        if (r.event === 'check') add({ itemId: r.itemId!, field: 'check', text: r.detail === undefined ? r.title : `${r.title} — ${r.detail.split('\n')[0]}` })
+        if (r.event === 'check') add({ itemId: r.itemId!, field: 'check', text: r.detail === undefined ? r.title : `${r.title}; ${r.detail.split('\n')[0]}` })
         if (r.event === 'artifact' && r.key?.startsWith('capture:') === true) add({ itemId: r.itemId!, field: 'capture', text: r.detail ?? r.title })
         else if (r.event === 'artifact') for (const p of r.paths ?? []) add({ itemId: r.itemId!, field: 'deliverable', text: p })
       }

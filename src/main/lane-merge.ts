@@ -41,29 +41,29 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     const lane = req.lane
     const laneBranch = await deps.run(buildBranchArgs(lane))
     if (laneBranch.notFound) return { kind: 'refused', reason: 'git was not found on this Mac' }
-    if (!laneBranch.ok) return { kind: 'refused', reason: `the lane could not be read — ${firstLine(laneBranch.stderr) || 'git gave no reason'}` }
+    if (!laneBranch.ok) return { kind: 'refused', reason: `the lane could not be read; ${firstLine(laneBranch.stderr) || 'git gave no reason'}` }
     const branch = laneBranch.stdout.trim()
     if (branch === '' || branch === 'HEAD') return { kind: 'refused', reason: 'the lane is not on a branch, so there is nothing to merge by name' }
 
     const root = await deps.commonRootOf(lane)
-    if (root === lane) return { kind: 'refused', reason: 'this is the main tree, not a lane — there is nothing to merge it into' }
+    if (root === lane) return { kind: 'refused', reason: 'this is the main tree, not a lane; there is nothing to merge it into' }
 
     const mainBranch = await deps.run(buildBranchArgs(root))
-    if (!mainBranch.ok) return { kind: 'refused', reason: `the main tree could not be read — ${firstLine(mainBranch.stderr) || 'git gave no reason'}` }
+    if (!mainBranch.ok) return { kind: 'refused', reason: `the main tree could not be read; ${firstLine(mainBranch.stderr) || 'git gave no reason'}` }
     const into = mainBranch.stdout.trim()
-    if (into === '' || into === 'HEAD') return { kind: 'refused', reason: 'the main tree is not on a branch (detached HEAD) — check out the branch to merge into, then accept again' }
+    if (into === '' || into === 'HEAD') return { kind: 'refused', reason: 'the main tree is not on a branch (detached HEAD); check out the branch to merge into, then accept again' }
     if (into === branch) return { kind: 'refused', reason: `the main tree already has ${branch} checked out` }
 
     const laneDirty = await deps.run(buildFullStatusArgs(lane))
-    if (!laneDirty.ok) return { kind: 'refused', reason: `the lane's status could not be read — ${firstLine(laneDirty.stderr)}` }
-    if (laneDirty.stdout.trim() !== '') return { kind: 'refused', reason: 'the lane has changes that are not committed — commit them in the review first, or they would be left behind' }
+    if (!laneDirty.ok) return { kind: 'refused', reason: `the lane's status could not be read; ${firstLine(laneDirty.stderr)}` }
+    if (laneDirty.stdout.trim() !== '') return { kind: 'refused', reason: 'the lane has changes that are not committed; commit them in the review first, or they would be left behind' }
 
     const mainDirty = await deps.run(buildTrackedStatusArgs(root))
-    if (!mainDirty.ok) return { kind: 'refused', reason: `the main tree's status could not be read — ${firstLine(mainDirty.stderr)}` }
-    if (mainDirty.stdout.trim() !== '') return { kind: 'refused', reason: `${into} has uncommitted edits in the main tree — commit or stash them first, so the task's changes are not mixed into yours` }
+    if (!mainDirty.ok) return { kind: 'refused', reason: `the main tree's status could not be read; ${firstLine(mainDirty.stderr)}` }
+    if (mainDirty.stdout.trim() !== '') return { kind: 'refused', reason: `${into} has uncommitted edits in the main tree; commit or stash them first, so the task's changes are not mixed into yours` }
 
     const head = await deps.run(buildHeadArgs(lane))
-    if (!head.ok) return { kind: 'refused', reason: `the lane's head could not be read — ${firstLine(head.stderr)}` }
+    if (!head.ok) return { kind: 'refused', reason: `the lane's head could not be read; ${firstLine(head.stderr)}` }
     const laneHead = head.stdout.trim()
     if (req.expectHead !== undefined && req.expectHead !== laneHead) return { kind: 'moved' }
 
@@ -72,8 +72,8 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     // between this read and the merge would otherwise have it merged unread.
     const ahead = await deps.run(buildCountAheadArgs(root, into, laneHead))
     const commits = ahead.ok ? Number(ahead.stdout.trim()) : NaN
-    if (!Number.isInteger(commits)) return { kind: 'refused', reason: `the commits to merge could not be counted — ${firstLine(ahead.stderr)}` }
-    if (commits === 0) return { kind: 'refused', reason: `nothing to merge — ${into} already has every commit on ${branch}` }
+    if (!Number.isInteger(commits)) return { kind: 'refused', reason: `the commits to merge could not be counted; ${firstLine(ahead.stderr)}` }
+    if (commits === 0) return { kind: 'refused', reason: `nothing to merge; ${into} already has every commit on ${branch}` }
 
     if (req.dryRun === true) return { kind: 'ready', branch, into, commits, head: laneHead, root }
 

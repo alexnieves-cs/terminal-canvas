@@ -47,7 +47,7 @@ export function readAccountConfig(...envs: Array<Record<string, string | undefin
   const url = pick('TC_SUPABASE_URL')
   const anonKey = pick('TC_SUPABASE_ANON_KEY')
   if (url === undefined || anonKey === undefined) {
-    return { kind: 'missing', reason: 'accounts are not configured — set TC_SUPABASE_URL and TC_SUPABASE_ANON_KEY' }
+    return { kind: 'missing', reason: 'accounts are not configured; set TC_SUPABASE_URL and TC_SUPABASE_ANON_KEY' }
   }
   let parsed: URL
   try { parsed = new URL(url) } catch { return { kind: 'missing', reason: 'TC_SUPABASE_URL is not a URL' } }

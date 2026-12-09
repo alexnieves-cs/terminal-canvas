@@ -154,7 +154,7 @@ export function createProofRunner(deps: ProofRunnerDeps): ProofRunner {
     const took = (): number => deps.now() - started
     const base = replayBaseline(req.lessons)
     if (base === null) return failedProof(req.rule, '', 'none of these lessons kept the commit its work was made on, so there is nothing to replay from', deps.now(), 0)
-    if (req.brief.trim() === '') return failedProof(req.rule, base.sha, 'the replay needs the task it repeats — write the brief first', deps.now(), 0)
+    if (req.brief.trim() === '') return failedProof(req.rule, base.sha, 'the replay needs the task it repeats; write the brief first', deps.now(), 0)
 
     const path = join(deps.worktreesDir, `proof-${started.toString(36)}`)
     const controller = new AbortController()
@@ -167,7 +167,7 @@ export function createProofRunner(deps: ProofRunnerDeps): ProofRunner {
     if (!added.ok) return failedProof(req.rule, base.sha, `the replay's worktree could not be made: ${(added.stderr || 'git refused').trim().split('\n')[0]}`, deps.now(), took())
     try {
       const linked = ruleFileSteps(req.rule).find((step) => deps.isLink(join(path, step)))
-      if (linked !== undefined) return failedProof(req.rule, base.sha, `${linked} is a link in this repository, so the trial rule would be written outside the scratch copy — the replay was not run`, deps.now(), took())
+      if (linked !== undefined) return failedProof(req.rule, base.sha, `${linked} is a link in this repository, so the trial rule would be written outside the scratch copy; the replay was not run`, deps.now(), took())
       const file = join(path, ruleFilePath(req.rule))
       deps.writeFile(file, applyRule(req.rule, deps.readFile(file)))
 
@@ -196,7 +196,7 @@ export function createProofRunner(deps: ProofRunnerDeps): ProofRunner {
 
       const ran = await replay(path, req.brief)
       if (!ran.ok) return failedProof(req.rule, base.sha, ran.reason, deps.now(), took())
-      if (deps.readFile(join(path, '.git')) !== gitLink) return failedProof(req.rule, base.sha, 'the replay changed the scratch copy\'s .git link, so its work was not read — prove it again', deps.now(), took())
+      if (deps.readFile(join(path, '.git')) !== gitLink) return failedProof(req.rule, base.sha, 'the replay changed the scratch copy\'s .git link, so its work was not read; prove it again', deps.now(), took())
 
       await stage()
       const names = await deps.run(pinned(path, ['diff-index', '--cached', '--name-status', '-z', '--no-renames', tree]))

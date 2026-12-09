@@ -30,7 +30,7 @@ export type SandboxCwd = { kind: 'cwd'; path: string } | { kind: 'refused'; reas
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 export function resolveSandboxCwd(userData: string, id: string, fs: SandboxFs): SandboxCwd {
-  if (!SEGMENT.test(id)) return { kind: 'refused', reason: `a sandbox id must be a plain name — ${JSON.stringify(id)} is not` }
+  if (!SEGMENT.test(id)) return { kind: 'refused', reason: `a sandbox id must be a plain name; ${JSON.stringify(id)} is not` }
   const path = join(userData, 'sandbox', id)
   try {
     fs.mkdir(path)

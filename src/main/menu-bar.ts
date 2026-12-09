@@ -48,10 +48,10 @@ function newTask(): void {
 function paint(): void {
   if (tray === null) return
   tray.setTitle(menuBarTitle(count))
-  tray.setToolTip(count > 0 ? `Terminal Canvas — ${needsYouCount(count)}` : 'Terminal Canvas')
+  tray.setToolTip(count > 0 ? `Terminal Canvas · ${needsYouCount(count)}` : 'Terminal Canvas')
   tray.setContextMenu(Menu.buildFromTemplate([
     {
-      label: count > 0 ? `${needsYouCount(count)} — show the next` : 'Nothing needs you',
+      label: count > 0 ? `${needsYouCount(count)}: show the next` : 'Nothing needs you',
       enabled: count > 0,
       // The ⌘J path with no id: the renderer walks to the first that waits.
       click: () => { bringForward()?.webContents.send(IPC_EVENTS.ATTENTION_JUMP, null) }

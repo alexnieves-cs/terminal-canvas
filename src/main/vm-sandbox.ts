@@ -43,12 +43,12 @@ function probeOne(id: VmRuntimeId, f: VmProbeFacts): VmRuntimeProbe {
   // same CLI is OrbStack's — never both rows usable for one engine.
   const orb = f.which('orb')
   if (id === 'orbstack' && orb === null) return { id, path: null, usable: false, why: 'OrbStack is not installed' }
-  if (id === 'docker' && orb !== null) return { id, path: f.which('docker'), usable: false, why: 'the docker CLI here is OrbStack\'s — listed under OrbStack' }
+  if (id === 'docker' && orb !== null) return { id, path: f.which('docker'), usable: false, why: 'the docker CLI here is OrbStack\'s; listed under OrbStack' }
   const path = f.which(VM_RUNTIME_BINARY[id])
   if (path === null) return { id, path: null, usable: false, why: `${VM_RUNTIME_BINARY[id]} is not on the login PATH` }
   const alive = f.alive?.(id)
   if (alive === undefined) return { id, path, usable: false, why: 'installed; its service was not asked' }
-  if (!alive) return { id, path, usable: false, why: id === 'apple' ? 'installed but not started — run `container system start`' : 'installed but its engine is not running' }
+  if (!alive) return { id, path, usable: false, why: id === 'apple' ? 'installed but not started; run `container system start`' : 'installed but its engine is not running' }
   return { id, path, usable: true, why: 'installed and answering' }
 }
 
@@ -146,7 +146,7 @@ export function vmStopArgs(runtime: VmRuntimeId, laneId: string, role: 'agent' |
  */
 export function vmAgentArgv(command: string, args: readonly string[], firstSpawn: boolean): { kind: 'ok'; command: string; args: string[] } | { kind: 'refused'; reason: string } {
   const base = command.split('/').pop() ?? command
-  if (base !== 'claude') return { kind: 'refused', reason: `a sandboxed lane runs Claude Code only — not ${base}` }
+  if (base !== 'claude') return { kind: 'refused', reason: `a sandboxed lane runs Claude Code only; not ${base}` }
   const out: string[] = []
   for (let i = 0; i < args.length; i++) {
     const a = args[i]

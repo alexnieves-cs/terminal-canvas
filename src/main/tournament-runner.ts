@@ -277,7 +277,7 @@ export function createTournamentRunner(deps: TournamentDeps): TournamentRunner {
   return {
     async start(spec) {
       if (disposed) return { kind: 'refused', reason: 'the app is quitting' }
-      if (live !== null || opening) return { kind: 'refused', reason: 'a tournament is already running — stop it first' }
+      if (live !== null || opening) return { kind: 'refused', reason: 'a tournament is already running; stop it first' }
       const unnamed = spec.entrants.find((e) => e.panelId === undefined)
       if (unnamed !== undefined) return { kind: 'refused', reason: `${unnamed.label} has no panel to run in` }
       const panels = spec.entrants.map((e) => e.panelId as string)

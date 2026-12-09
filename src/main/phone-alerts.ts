@@ -234,9 +234,9 @@ export function createPhoneAlerts(deps: {
     async test() {
       const at = now()
       if (at - lastTest < TEST_GAP_MS) return { ok: false, reason: 'a test push was sent less than a minute ago' }
-      if (hourly(at) >= HOURLY_MAX) return { ok: false, reason: `the hourly limit of ${HOURLY_MAX} pushes is reached — try again later` }
+      if (hourly(at) >= HOURLY_MAX) return { ok: false, reason: `the hourly limit of ${HOURLY_MAX} pushes is reached; try again later` }
       const s = deps.settings()
-      if (s.topic.trim() === '') return { ok: false, reason: 'no ntfy topic is set — Settings ▸ Privacy & export ▸ Phone alerts: ntfy topic' }
+      if (s.topic.trim() === '') return { ok: false, reason: 'no ntfy topic is set; Settings ▸ Privacy & export ▸ Phone alerts: ntfy topic' }
       if (!NTFY_TOPIC.test(s.topic)) return { ok: false, reason: 'the topic may use only letters, digits, - and _' }
       const server = validServer(s.server)
       if (server === null) return { ok: false, reason: 'the ntfy server must be an https:// address with no user, query or fragment' }
@@ -244,7 +244,7 @@ export function createPhoneAlerts(deps: {
       lastTest = at
       sent.push({ panelId: '*test', at })
       const ok = await send(root, { topic: s.topic, title: 'Terminal Canvas', message: 'Phone alerts work. You will hear from this topic when an agent is waiting on you and you are away from your Mac.', tags: ['white_check_mark'], priority: 3 })
-      return ok ? { ok: true } : { ok: false, reason: 'ntfy did not accept the push — check the server and your network' }
+      return ok ? { ok: true } : { ok: false, reason: 'ntfy did not accept the push; check the server and your network' }
     }
   }
 }

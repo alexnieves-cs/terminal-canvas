@@ -70,7 +70,7 @@ export function skillStub(name: string): string {
 function absoluteOrPlugin(candidate: string, deps: SkillWriteDeps): string | null {
   const norm = normalisePath(candidate)
   if (norm === null) {
-    return `${candidate} is not an absolute path — a skill is written by its own full path, never resolved against a root this app would have to guess`
+    return `${candidate} is not an absolute path; a skill is written by its own full path, never resolved against a root this app would have to guess`
   }
   for (const plugin of deps.pluginPaths) {
     if (insidePlace(norm, [plugin.installPath], deps.realpath)) {
@@ -85,7 +85,7 @@ function gate(candidate: string, deps: SkillWriteDeps): string | null {
   if (early !== null) return early
   const norm = normalisePath(candidate) as string
   if (!insidePlace(norm, deps.skillRoots, deps.realpath)) {
-    return `${norm} is outside every skills folder this app may write — only ~/.claude/skills and a repository's own .claude/skills are writable`
+    return `${norm} is outside every skills folder this app may write; only ~/.claude/skills and a repository's own .claude/skills are writable`
   }
   return null
 }
@@ -141,7 +141,7 @@ export async function writeSkill(
   if (basename(path) !== SKILL_FILE) {
     return {
       kind: 'refused',
-      why: `only a skill's ${SKILL_FILE} is writable — agents, commands, hooks, permissions and MCP servers are read here and written by the CLI`
+      why: `only a skill's ${SKILL_FILE} is writable; agents, commands, hooks, permissions and MCP servers are read here and written by the CLI`
     }
   }
   const refusal = gate(path, deps)
@@ -150,7 +150,7 @@ export async function writeSkill(
   try {
     current = stampOf(path)
   } catch (error) {
-    return { kind: 'failed', why: `the file could not be read before writing — ${String(error)}` }
+    return { kind: 'failed', why: `the file could not be read before writing; ${String(error)}` }
   }
   if (current.mtimeMs !== stamp.mtimeMs || current.size !== stamp.size) {
     // The refusal keeps the user's text on screen; the renderer never clears
@@ -164,7 +164,7 @@ export async function writeSkill(
     // against its own write — the one way this refusal could become a trap.
     return { kind: 'written', stamp: stampOf(path) }
   } catch (error) {
-    return { kind: 'failed', why: `the write landed but could not be re-stat'd — ${String(error)}` }
+    return { kind: 'failed', why: `the write landed but could not be re-stat'd; ${String(error)}` }
   }
 }
 
@@ -175,7 +175,7 @@ export async function createSkill(
   deps: SkillWriteDeps
 ): Promise<SkillWriteResult> {
   if (name === '' || name.includes('/') || name === '.' || name === '..') {
-    return { kind: 'refused', why: `${name === '' ? '(no name)' : name} is not a skill name — a skill is one folder, so its name carries no separator` }
+    return { kind: 'refused', why: `${name === '' ? '(no name)' : name} is not a skill name; a skill is one folder, so its name carries no separator` }
   }
   // A FIRST-EVER skill. `~/.claude/skills` does not exist on a machine that
   // has never had one, `realpath` throws for it, and `insidePlace` answers
@@ -196,7 +196,7 @@ export async function createSkill(
     try {
       mkdirSync(root, { recursive: true })
     } catch (error) {
-      return { kind: 'failed', why: `the skills folder could not be created — ${String(error)}` }
+      return { kind: 'failed', why: `the skills folder could not be created; ${String(error)}` }
     }
   }
   // The ROOT is what is gated, not the target: the target does not exist yet,
@@ -207,7 +207,7 @@ export async function createSkill(
   const dir = join(root, name)
   try {
     readdirSync(dir)
-    return { kind: 'refused', why: `a skill named ${name} already exists there — new refuses rather than overwriting it` }
+    return { kind: 'refused', why: `a skill named ${name} already exists there; new refuses rather than overwriting it` }
   } catch {
     // ENOENT is the ordinary case: the name is free.
   }
@@ -242,7 +242,7 @@ export async function renameSkill(
   }
   try {
     readdirSync(to)
-    return { kind: 'refused', why: `a skill named ${basename(to)} already exists in that folder — rename refuses rather than overwriting it` }
+    return { kind: 'refused', why: `a skill named ${basename(to)} already exists in that folder; rename refuses rather than overwriting it` }
   } catch {
     // Free.
   }
@@ -284,7 +284,7 @@ export async function deleteSkill(dir: string, deps: SkillWriteDeps): Promise<Sk
   if (!isRootChild) {
     return {
       kind: 'refused',
-      why: `${norm} is not a skill folder — a skill is one folder directly inside ~/.claude/skills or a repository's .claude/skills, and the root itself is never deleted`
+      why: `${norm} is not a skill folder; a skill is one folder directly inside ~/.claude/skills or a repository's .claude/skills, and the root itself is never deleted`
     }
   }
   try {
@@ -292,7 +292,7 @@ export async function deleteSkill(dir: string, deps: SkillWriteDeps): Promise<Sk
       return { kind: 'refused', why: `${norm} holds no ${SKILL_FILE}, so it is not a skill this app may trash` }
     }
   } catch (error) {
-    return { kind: 'failed', why: `the skill folder could not be read before deleting — ${String(error)}` }
+    return { kind: 'failed', why: `the skill folder could not be read before deleting; ${String(error)}` }
   }
   try {
     await deps.trash(dir)
@@ -386,7 +386,7 @@ export function skillWriteHandlers(deps: {
       // gates the DESTINATION's parent, which a `../` name would leave
       // looking perfectly contained.
       if (req.name === '' || req.name.includes('/') || req.name === '.' || req.name === '..') {
-        return { kind: 'refused', why: `${req.name === '' ? '(no name)' : req.name} is not a skill name — a skill is one folder, so its name carries no separator` }
+        return { kind: 'refused', why: `${req.name === '' ? '(no name)' : req.name} is not a skill name; a skill is one folder, so its name carries no separator` }
       }
       return renameSkill(req.dir, join(dirname(req.dir), req.name), await depsFor(req.cwd))
     },

@@ -58,7 +58,7 @@ export async function verifyCredential(deps: VerifyDeps, service: string): Promi
     // that is fine, and marking it would send the user to replace a working
     // token (M89's verifier).
     if (res.status === 401) deps.store.markRejected(service)
-    return { ok: false, reason: 'GitHub rejected the token — it may be revoked or lack scope' }
+    return { ok: false, reason: 'GitHub rejected the token; it may be revoked or lack scope' }
   }
   if (res.status !== 200) {
     return { ok: false, reason: `GitHub answered ${res.status}` }

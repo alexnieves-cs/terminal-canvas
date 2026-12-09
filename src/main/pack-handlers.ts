@@ -84,7 +84,7 @@ export function createPackHandlers(deps: PackHandlerDeps): PackHandlers {
     async add(req) {
       const token = typeof req?.token === 'string' ? req.token : ''
       const held = pending.get(token)
-      if (held === undefined) return { kind: 'refused', reason: 'that pack is no longer open — read it again' }
+      if (held === undefined) return { kind: 'refused', reason: 'that pack is no longer open; read it again' }
       pending.delete(token)
       if (held.kind !== 'pack') return { kind: 'refused', reason: held.reason }
       const fresh = (): string => randomUUID().replace(/-/g, '').slice(0, 12)
@@ -101,7 +101,7 @@ export function createPackHandlers(deps: PackHandlerDeps): PackHandlers {
 
     async write(req) {
       const name = typeof req?.name === 'string' ? req.name.trim() : ''
-      if (name === '') return { kind: 'refused', reason: 'a pack needs a name — it is the first thing the person you send it to reads' }
+      if (name === '') return { kind: 'refused', reason: 'a pack needs a name; it is the first thing the person you send it to reads' }
       // Built HERE from the store: the renderer's preset rows carry no args,
       // env or options, so a pack it assembled would be a lossy copy of a
       // record only main holds. Tools are the presets' own command words — a
@@ -117,7 +117,7 @@ export function createPackHandlers(deps: PackHandlerDeps): PackHandlers {
         now: Date.now(),
         ...(deps.store.routines().length > 0 ? { hasRoutines: true } : {})
       })
-      if (file.manifest.contents.length === 0) return { kind: 'refused', reason: 'there is nothing to put in a pack yet — save a workflow, a prompt or a preset first' }
+      if (file.manifest.contents.length === 0) return { kind: 'refused', reason: 'there is nothing to put in a pack yet; save a workflow, a prompt or a preset first' }
       let path = named(req)
       if (path === undefined) {
         const suggested = typeof req?.suggested === 'string' && req.suggested.trim() !== '' ? req.suggested : `${name.replace(/[^a-zA-Z0-9-_ ]/g, '') || 'pack'}.tcpack`

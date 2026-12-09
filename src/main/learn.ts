@@ -82,7 +82,7 @@ export interface LearnDoors {
 }
 
 /** Off, an agent step says how to turn it on — one sentence for the page and the door. */
-export const LEARN_AGENTS_OFF = 'drafting a rule runs an agent, which spends money — turn on "Lessons: let an agent draft and prove rules" in Settings first'
+export const LEARN_AGENTS_OFF = 'drafting a rule runs an agent, which spends money; turn on "Lessons: let an agent draft and prove rules" in Settings first'
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
@@ -98,7 +98,7 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
   const unstick = (p: Proposal): Proposal => {
     if (p.state !== 'proving' || p.id === replaying) return p
     const { provingAt: _gone, ...rest } = p
-    return { ...rest, state: 'draft', proof: failedProof(p, '', 'the replay ended without its verdict being kept — prove it again', p.provingAt ?? p.at, 0) }
+    return { ...rest, state: 'draft', proof: failedProof(p, '', 'the replay ended without its verdict being kept; prove it again', p.provingAt ?? p.at, 0) }
   }
 
   const mainRoots = async (raw: unknown): Promise<string[]> => {
@@ -118,7 +118,7 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
   /** Refused while the library holds records it cannot read: the block is rebuilt from the records. */
   const unread = (root: string): LearnDecideResult | null => {
     const n = deps.learn.unreadRules(root)
-    return n === 0 ? null : { ok: false, reason: `${n === 1 ? 'one stored rule' : `${n} stored rules`} could not be read, so CLAUDE.md is not rewritten — fix or remove ${n === 1 ? 'it' : 'them'} in ${deps.learn.fileOf(root)} first` }
+    return n === 0 ? null : { ok: false, reason: `${n === 1 ? 'one stored rule' : `${n} stored rules`} could not be read, so CLAUDE.md is not rewritten; fix or remove ${n === 1 ? 'it' : 'them'} in ${deps.learn.fileOf(root)} first` }
   }
 
   const accept = (root: string, p: Proposal): LearnDecideResult => {
@@ -131,10 +131,10 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
     // hand-edited proposals file is not a way past the structure guards.
     const again = checkDraft({ ...p })
     if (again.kind === 'refused') return { ok: false, reason: again.reason.replace(/^the agent's /, 'the ') }
-    if (again.draft.text !== p.text) return { ok: false, reason: 'the stored rule does not read as it was drafted — draft it again' }
+    if (again.draft.text !== p.text) return { ok: false, reason: 'the stored rule does not read as it was drafted; draft it again' }
     const rules = deps.learn.rules(root)
-    if (rules.filter((r) => r.state === 'active').length >= RULES_MAX) return { ok: false, reason: `the library already holds ${RULES_MAX} active rules — retire one first` }
-    if (p.kind === 'skill' && nameTaken(rules, p.name)) return { ok: false, reason: `a skill named ${p.name ?? ''} is already in the library — retire it first` }
+    if (rules.filter((r) => r.state === 'active').length >= RULES_MAX) return { ok: false, reason: `the library already holds ${RULES_MAX} active rules; retire one first` }
+    if (p.kind === 'skill' && nameTaken(rules, p.name)) return { ok: false, reason: `a skill named ${p.name ?? ''} is already in the library; retire it first` }
     const proof = p.proof as ProofRecord
     const at = deps.now()
     const rule: LearnedRule = {
@@ -147,18 +147,18 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
     try {
       if (p.kind === 'claude-md') {
         const file = join(root, 'CLAUDE.md')
-        if (deps.files.isLink(file)) return { ok: false, reason: 'CLAUDE.md is a link in this repository — add the line by hand where it points' }
+        if (deps.files.isLink(file)) return { ok: false, reason: 'CLAUDE.md is a link in this repository; add the line by hand where it points' }
         const existing = deps.files.read(file)
         const next = withLearnedBlock(existing, [...rules, rule])
-        if (next.kind === 'malformed') return { ok: false, reason: 'CLAUDE.md has the learned block\'s opening marker but not its close — fix the file by hand first' }
+        if (next.kind === 'malformed') return { ok: false, reason: 'CLAUDE.md has the learned block\'s opening marker but not its close; fix the file by hand first' }
         deps.files.write(file, next.text ?? '')
         undo = () => (existing === null ? deps.files.remove(file) : deps.files.write(file, existing))
       } else {
         const rel = skillPath(rule.name as string)
         const link = linked(root, rel)
-        if (link !== undefined) return { ok: false, reason: `${link} is a link in this repository — the skill was not written` }
+        if (link !== undefined) return { ok: false, reason: `${link} is a link in this repository; the skill was not written` }
         const file = join(root, rel)
-        if (deps.files.read(file) !== null) return { ok: false, reason: `${rel} already exists — a learned skill never replaces one` }
+        if (deps.files.read(file) !== null) return { ok: false, reason: `${rel} already exists; a learned skill never replaces one` }
         const text = applyRule(p, null)
         deps.files.create(file, text)
         rule.writtenHash = sha256(text)
@@ -189,14 +189,14 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
     try {
       if (rule.kind === 'claude-md') {
         const file = join(root, 'CLAUDE.md')
-        if (deps.files.isLink(file)) return { ok: false, reason: 'CLAUDE.md is a link in this repository — remove the line by hand where it points' }
+        if (deps.files.isLink(file)) return { ok: false, reason: 'CLAUDE.md is a link in this repository; remove the line by hand where it points' }
         const existing = deps.files.read(file)
         // A block someone removed by hand is not put back to retire one line of
         // it: with no markers, withLearnedBlock would APPEND a fresh block.
         if (existing === null || learnedBlockState(existing) === 'none') note = 'the learned block was no longer in CLAUDE.md, so the file was not touched'
         else {
           const out = withLearnedBlock(existing, rules.map((r) => (r.id === id ? next : r)))
-          if (out.kind === 'malformed') return { ok: false, reason: 'CLAUDE.md has the learned block\'s opening marker but not its close — fix the file by hand first' }
+          if (out.kind === 'malformed') return { ok: false, reason: 'CLAUDE.md has the learned block\'s opening marker but not its close; fix the file by hand first' }
           if (out.text === null) deps.files.remove(file)
           else deps.files.write(file, out.text)
           undo = () => deps.files.write(file, existing)
@@ -204,14 +204,14 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
       } else {
         const rel = skillPath(rule.name as string)
         const link = linked(root, rel)
-        if (link !== undefined) return { ok: false, reason: `${link} is a link in this repository — remove the skill by hand` }
+        if (link !== undefined) return { ok: false, reason: `${link} is a link in this repository; remove the skill by hand` }
         const file = join(root, rel)
         const text = deps.files.read(file)
         if (text === null) note = `${rel} was already gone`
         else if (rule.writtenHash !== undefined && sha256(text) === rule.writtenHash) {
           deps.files.remove(file)
           undo = () => deps.files.write(file, text)
-        } else note = `${rel} was edited since it was accepted, so it was left in place — remove it by hand if it should go`
+        } else note = `${rel} was edited since it was accepted, so it was left in place; remove it by hand if it should go`
       }
     } catch (error) {
       return { ok: false, reason: `the rule could not be retired: ${error instanceof Error ? error.message : String(error)}` }
@@ -266,7 +266,7 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
     async propose(raw) {
       if (!deps.agentsOn()) return { ok: false, reason: LEARN_AGENTS_OFF }
       if (!isRec(raw) || !isStr(raw.root) || !Array.isArray(raw.lessonIds)) return { ok: false, reason: 'a proposal names its repository and its lessons' }
-      if (busy !== null) return { ok: false, reason: busy === 'drafting' ? 'a rule is already being drafted — wait for it to finish' : 'a rule is being proved — wait for the replay to finish' }
+      if (busy !== null) return { ok: false, reason: busy === 'drafting' ? 'a rule is already being drafted; wait for it to finish' : 'a rule is being proved; wait for the replay to finish' }
       busy = 'drafting'
       try {
         const root = await deps.commonRootOf(raw.root)
@@ -297,7 +297,7 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
       if (raw.verdict === 'retire') return retire(root, raw.id, typeof raw.why === 'string' ? raw.why : '')
       const current = deps.learn.proposals(root).proposals.find((p) => p.id === raw.id)
       // A draft being replayed is not dismissed, or accepted, under the replay's feet.
-      if (current?.state === 'proving') return { ok: false, reason: 'this rule is being proved — wait for the replay to finish' }
+      if (current?.state === 'proving') return { ok: false, reason: 'this rule is being proved; wait for the replay to finish' }
       if (raw.verdict === 'accept') return current === undefined ? { ok: false, reason: 'that proposal is not kept for this repository' } : accept(root, current)
       const next = deps.learn.setState(root, raw.id, 'dismissed')
       return next === null ? { ok: false, reason: 'that proposal is not kept for this repository' } : { ok: true, proposal: next }
@@ -306,11 +306,11 @@ export function createLearnDoors(deps: LearnDeps): LearnDoors {
     async prove(raw) {
       if (!deps.agentsOn()) return { ok: false, reason: LEARN_AGENTS_OFF }
       if (!isRec(raw) || !isStr(raw.root) || !isStr(raw.id)) return { ok: false, reason: 'a proof names its repository and its proposal' }
-      if (busy !== null) return { ok: false, reason: busy === 'drafting' ? 'a rule is being drafted — wait for it to finish' : 'a rule is already being proved — wait for the replay to finish' }
+      if (busy !== null) return { ok: false, reason: busy === 'drafting' ? 'a rule is being drafted; wait for it to finish' : 'a rule is already being proved; wait for the replay to finish' }
       const brief = typeof raw.brief === 'string' ? raw.brief.trim() : ''
       const check = typeof raw.check === 'string' ? raw.check.trim() : ''
-      if (brief === '') return { ok: false, reason: 'the replay needs the task it repeats — write the brief first' }
-      if (brief.length > PROOF_BRIEF_MAX) return { ok: false, reason: `the brief is ${brief.length} characters — at most ${PROOF_BRIEF_MAX}` }
+      if (brief === '') return { ok: false, reason: 'the replay needs the task it repeats; write the brief first' }
+      if (brief.length > PROOF_BRIEF_MAX) return { ok: false, reason: `the brief is ${brief.length} characters; at most ${PROOF_BRIEF_MAX}` }
       if (/[\r\n]/.test(check)) return { ok: false, reason: 'the check is one command line' }
       busy = 'replaying'
       try {

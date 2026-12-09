@@ -129,7 +129,7 @@ export function installCloudLanes(state: MainState, deps: CloudWiringDeps): Clou
       const remote = await deps.originOf(r.cwd)
       repo = remote === null ? null : repoFromRemote(remote)
     }
-    if (repo === null) return { kind: 'refused', reason: 'this task has no GitHub repository — start it in a folder whose origin is on GitHub, or add it from a GitHub issue' }
+    if (repo === null) return { kind: 'refused', reason: 'this task has no GitHub repository; start it in a folder whose origin is on GitHub, or add it from a GitHub issue' }
     const id = `cl${Date.now().toString(36)}${randomBytes(3).toString('hex')}`
     const result = await dispatchCloudLane({
       broker: deps.broker,

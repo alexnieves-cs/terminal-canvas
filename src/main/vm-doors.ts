@@ -65,7 +65,7 @@ export interface VmDoors {
 }
 
 const LIVE = new Set(['starting', 'ready', 'streaming'])
-export const VM_OFF_REASON = 'sandboxed lanes are off — turn on Sandboxed lanes in settings first'
+export const VM_OFF_REASON = 'sandboxed lanes are off; turn on Sandboxed lanes in settings first'
 
 export function createVmDoors(deps: VmDoorsDeps): VmDoors {
   const autoHeld = new Set<string>()
@@ -114,7 +114,7 @@ export function createVmDoors(deps: VmDoorsDeps): VmDoors {
     if (deps.lanes.has(id)) return { kind: 'ok' }
     // A run already going on the Mac is not moved mid-turn: its next turn
     // would spawn in the VM with prompts off, a run nobody asked to sandbox.
-    if (snap.auto?.state === 'running') return { kind: 'refused', reason: `an auto run is already running here (${snap.auto.mode}) — stop it first` }
+    if (snap.auto?.state === 'running') return { kind: 'refused', reason: `an auto run is already running here (${snap.auto.mode}); stop it first` }
     const ready = await (deps.prepare?.() ?? Promise.resolve<VmDoorResult>({ kind: 'ok' }))
     if (ready.kind === 'refused') return ready
     const entered = deps.lanes.enter(id, snap.cwd)

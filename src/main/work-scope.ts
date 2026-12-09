@@ -129,7 +129,7 @@ export function createMemoryScope(resolver: ScopeResolver): (path: string) => Pr
   return async (path: string): Promise<MemoryScopeAnswer> => {
     if (path === '') return { ok: false, reason: 'a memory needs a repository' }
     const scope = await resolver.resolve(path)
-    if (scope.kind === 'unavailable') return { ok: false, reason: `the repository could not be resolved — ${scope.reason}` }
+    if (scope.kind === 'unavailable') return { ok: false, reason: `the repository could not be resolved; ${scope.reason}` }
     // A directory git does not own keeps its own path as the key rather than
     // being refused: the store's named refusals are for an ABSENT root, not for
     // a directory outside a repository (M83's rule, unchanged).

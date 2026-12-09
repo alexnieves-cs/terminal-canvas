@@ -86,9 +86,9 @@ export async function listAssignedWorkItems(deps: GithubDeps): Promise<GithubLis
   // and telling the user to fix their token would send them to the wrong
   // door (M88's verifier). Its own message names the real cause.
   if (issues.status === 401) return { kind: 'rejected', reason: 'GitHub rejected the credential.' }
-  if (issues.status === 403) return { kind: 'unavailable', reason: `GitHub refused the request — ${messageOf(issues.body) ?? 'a rate limit, or an organisation that needs SSO authorisation for this token'}.` }
+  if (issues.status === 403) return { kind: 'unavailable', reason: `GitHub refused the request; ${messageOf(issues.body) ?? 'a rate limit, or an organisation that needs SSO authorisation for this token'}.` }
   if (issues.status !== 200) return { kind: 'unavailable', reason: `GitHub answered ${issues.status}.` }
-  if (issues.truncated) return { kind: 'unavailable', reason: 'GitHub answered with more than this app reads at once — the list is too large to show.' }
+  if (issues.truncated) return { kind: 'unavailable', reason: 'GitHub answered with more than this app reads at once; the list is too large to show.' }
   let parsed: unknown
   try { parsed = JSON.parse(issues.body) } catch { return { kind: 'malformed', reason: 'GitHub returned a response this app could not read.' } }
   if (!Array.isArray(parsed)) return { kind: 'malformed', reason: 'GitHub returned no issue list.' }
@@ -104,12 +104,12 @@ export async function listAssignedWorkItems(deps: GithubDeps): Promise<GithubLis
   // note — half an answer that says which half is a better answer than
   // none, and than a whole one that quietly lacks the PRs.
   const notes: string[] = []
-  if (parsed.length >= PAGE) notes.push(`the first ${PAGE} issues — there may be more`)
+  if (parsed.length >= PAGE) notes.push(`the first ${PAGE} issues; there may be more`)
   let note: string | undefined
   const search = await deps.broker.call({ service: 'github', method: 'GET', path: REVIEW_PATH, ...(deps.panelId === undefined ? {} : { panelId: deps.panelId }) })
-  if (!search.ok) note = `the pull requests waiting on you could not be listed — ${search.reason}`
-  else if (search.status !== 200) note = `the pull requests waiting on you could not be listed — GitHub answered ${search.status}`
-  else if (search.truncated) note = 'the pull requests waiting on you could not be read — the answer was too large'
+  if (!search.ok) note = `the pull requests waiting on you could not be listed; ${search.reason}`
+  else if (search.status !== 200) note = `the pull requests waiting on you could not be listed; GitHub answered ${search.status}`
+  else if (search.truncated) note = 'the pull requests waiting on you could not be read; the answer was too large'
   else {
     let found: unknown
     let total: unknown
@@ -165,7 +165,7 @@ export async function openPullRequest(deps: GithubDeps, req: { repo: string; hea
     if (first === undefined || typeof first.number !== 'number' || typeof first.html_url !== 'string') return { kind: 'malformed', reason: 'GitHub says a pull request exists but did not list it.' }
     return { kind: 'exists', number: first.number, url: first.html_url }
   }
-  if (answer.status === 403) return { kind: 'unavailable', reason: `GitHub refused the request — ${messageOf(answer.body) ?? 'a rate limit, or an organisation that needs SSO authorisation for this token'}.` }
+  if (answer.status === 403) return { kind: 'unavailable', reason: `GitHub refused the request; ${messageOf(answer.body) ?? 'a rate limit, or an organisation that needs SSO authorisation for this token'}.` }
   if (answer.status !== 201) return { kind: 'unavailable', reason: `GitHub answered ${answer.status}${githubSuffix(answer.body)}.` }
   let parsed: { number?: unknown; html_url?: unknown }
   try { parsed = JSON.parse(answer.body) as { number?: unknown; html_url?: unknown } } catch { return { kind: 'malformed', reason: 'GitHub returned a response this app could not read.' } }

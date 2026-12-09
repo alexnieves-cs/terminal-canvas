@@ -83,17 +83,17 @@ export function createIntegrator(deps: IntegratorDeps): (req: IntegrateRequest) 
   const now = deps.now ?? Date.now
   return async (req) => {
     if (typeof req?.root !== 'string' || !Array.isArray(req.lanes) || req.lanes.length === 0) return { kind: 'refused', reason: 'an integration names a repository and its lanes' }
-    if (typeof req.tree !== 'string' || req.tree === '' || typeof req.base !== 'string') return { kind: 'refused', reason: 'the combined result carries no tree — combine again' }
+    if (typeof req.tree !== 'string' || req.tree === '' || typeof req.base !== 'string') return { kind: 'refused', reason: 'the combined result carries no tree; combine again' }
     const root = await deps.commonRootOf(req.root)
 
     const head = await git(buildHeadArgs(root))
     if (head.notFound) return { kind: 'refused', reason: 'git was not found on this Mac' }
-    if (!head.ok) return { kind: 'refused', reason: `the main tree could not be read — ${firstLine(head.stderr)}` }
+    if (!head.ok) return { kind: 'refused', reason: `the main tree could not be read; ${firstLine(head.stderr)}` }
     const before = head.stdout.trim()
 
     // The witness: its own record, re-read — exit 0, and run in THIS repository's scratch.
     const out = await deps.readOutput(req.check?.outputId ?? '')
-    if (out.kind !== 'ok') return { kind: 'refused', reason: 'the combined check\'s output record cannot be read — run the check on the combined tree again' }
+    if (out.kind !== 'ok') return { kind: 'refused', reason: 'the combined check\'s output record cannot be read; run the check on the combined tree again' }
     const scratch = combineScratchPath(deps.worktreesDir, root)
     if (out.record.cwd.replace(/\/+$/, '') !== scratch) return { kind: 'refused', reason: 'that check did not run on this repository\'s combined tree' }
     if (out.record.exitCode !== 0) return { kind: 'refused', reason: `the combined check did not pass (${out.record.exitCode === null ? 'no exit code' : `exit ${out.record.exitCode}`})` }
@@ -104,7 +104,7 @@ export function createIntegrator(deps: IntegratorDeps): (req: IntegrateRequest) 
     for (const l of req.lanes) {
       const read = await readLane(git, l.lane, req.base)
       if (!read.ok || read.fingerprint.digest !== l.digest) { changed.push(l.lane); continue }
-      if (read.fingerprint.dirty) return { kind: 'refused', reason: `${l.label} has uncommitted changes — commit them in its review (the content is the same, so the check still holds), then integrate` }
+      if (read.fingerprint.dirty) return { kind: 'refused', reason: `${l.label} has uncommitted changes; commit them in its review (the content is the same, so the check still holds), then integrate` }
       heads.set(l.lane, read.fingerprint.head)
     }
     if (changed.length > 0 || before !== req.base) return { kind: 'stale', changed, mainMoved: before !== req.base }
@@ -161,7 +161,7 @@ export function createIntegrator(deps: IntegratorDeps): (req: IntegrateRequest) 
       if (l.outcome !== 'merged' || l.itemId === undefined) continue
       await deps.record?.({
         kind: 'event', runId: `integration:${receipt.id}`, at: receipt.at, event: 'check', source: 'app', itemId: l.itemId, key: `integration:${receipt.id}`,
-        title: `Integrated into ${receipt.into} — ${l.commits} commit${l.commits === 1 ? '' : 's'} from ${l.branch}`,
+        title: `Integrated into ${receipt.into}: ${l.commits} commit${l.commits === 1 ? '' : 's'} from ${l.branch}`,
         detail: `witnessed by \`${witness?.command ?? 'a check'}\` on the combined tree; the landed tree ${receipt.tree.identical ? 'is' : 'is NOT'} the checked one`
       }).catch(() => undefined)
     }

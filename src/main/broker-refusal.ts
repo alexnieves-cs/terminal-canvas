@@ -40,5 +40,5 @@ export function githubMessage(body: string): string | null {
 /** ` — <GitHub's sentence>`, or nothing: the tail every "GitHub answered N" line takes. */
 export const githubSuffix = (body: string): string => {
   const m = githubMessage(body)
-  return m === null ? '' : ` — ${m}`
+  return m === null ? '' : `; ${m}`
 }

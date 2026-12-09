@@ -73,7 +73,7 @@ export function createLessonProposer(deps: LessonProposerDeps): (root: string, l
       let timedOut = false
       const timer = setTimeout(() => {
         timedOut = true
-        const refusal = { kind: 'refused' as const, reason: `the agent took longer than ${Math.round(timeoutMs / 1000)}s — it was stopped and nothing was drafted` }
+        const refusal = { kind: 'refused' as const, reason: `the agent took longer than ${Math.round(timeoutMs / 1000)}s; it was stopped and nothing was drafted` }
         const grace = setTimeout(() => finish(refusal), PROPOSE_KILL_GRACE_MS)
         proc.onExit(() => { clearTimeout(grace); finish(refusal) })
         proc.kill()

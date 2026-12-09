@@ -146,7 +146,7 @@ const optionalString = (v: unknown): string | undefined | null => {
 /** Builds the request from already-decoded fields; both doors end here. */
 function fromFields(fields: Record<string, unknown>): ParsedControl {
   if ('command' in fields || 'args' in fields) {
-    return { kind: 'bad', error: 'a command is never accepted here — pick a preset; presets decide what runs' }
+    return { kind: 'bad', error: 'a command is never accepted here; pick a preset; presets decide what runs' }
   }
   const verb = fields['verb']
   switch (verb) {
@@ -189,7 +189,7 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
       // The name a person would type: a skill, a command, an agent, an MCP
       // server. Bounded and single-line, because it is echoed in the answer.
       const name = optionalString(fields['name'])
-      if (name === null || name === undefined || normalizeCapability(name) === '') return { kind: 'bad', error: 'toolbox needs a capability name — a skill, command, agent or MCP server' }
+      if (name === null || name === undefined || normalizeCapability(name) === '') return { kind: 'bad', error: 'toolbox needs a capability name; a skill, command, agent or MCP server' }
       if (name.length > 200 || /[\x00-\x1f\x7f]/.test(name)) return { kind: 'bad', error: 'a capability name is one line of at most 200 characters' }
       return { kind: 'ok', req: { verb: 'toolbox', name } }
     }
@@ -211,14 +211,14 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
         const text = optionalString(fields['text'])
         const panelId = optionalString(fields['panelId'])
         if (root === null || root === undefined) return { kind: 'bad', error: 'memory add needs a root' }
-        if (kind === null || kind === undefined) return { kind: 'bad', error: 'memory add needs a kind — decided, tried, failed or note' }
+        if (kind === null || kind === undefined) return { kind: 'bad', error: 'memory add needs a kind; decided, tried, failed or note' }
         if (text === null || text === undefined) return { kind: 'bad', error: 'memory add needs text' }
         if (panelId === null) return { kind: 'bad', error: 'panelId must be a non-empty string' }
         const req: ControlRequest = { verb: 'memory', op: 'add', root, kind, text }
         if (panelId !== undefined) req.panelId = panelId
         return { kind: 'ok', req }
       }
-      return { kind: 'bad', error: `unknown memory op ${JSON.stringify(op)} — use list or add` }
+      return { kind: 'bad', error: `unknown memory op ${JSON.stringify(op)}; use list or add` }
     }
     case 'task': {
       const title = optionalString(fields['title'])
@@ -257,7 +257,7 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
     }
     case 'invite': {
       const role = fields['role']
-      if (role !== 'member' && role !== 'admin') return { kind: 'bad', error: 'invite needs a role — member or admin' }
+      if (role !== 'member' && role !== 'admin') return { kind: 'bad', error: 'invite needs a role; member or admin' }
       const orgId = optionalString(fields['orgId'])
       if (orgId === null || (orgId !== undefined && !/^[0-9a-f-]{36}$/i.test(orgId))) return { kind: 'bad', error: 'orgId must be an organization id (a uuid)' }
       return { kind: 'ok', req: orgId === undefined ? { verb: 'invite', role } : { verb: 'invite', role, orgId } }
@@ -290,7 +290,7 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
       const allow = fields['allow']
       const token = optionalString(fields['token'])
       if (panelId === null || panelId === undefined || panelId.length > 128) return { kind: 'bad', error: 'answer needs the panel id of the chat that asked' }
-      if (requestId === null || requestId === undefined || requestId.length > 128) return { kind: 'bad', error: 'answer needs the request id — approvals lists them' }
+      if (requestId === null || requestId === undefined || requestId.length > 128) return { kind: 'bad', error: 'answer needs the request id; approvals lists them' }
       // No default: allow or deny is said, never assumed from an absent field.
       if (typeof allow !== 'boolean') return { kind: 'bad', error: 'answer needs allow: true or false' }
       if (token === null) return { kind: 'bad', error: 'token must be a non-empty string' }
@@ -328,7 +328,7 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
     }
     case 'open-share': {
       const shareId = optionalString(fields['shareId'])
-      if (shareId === null || shareId === undefined || !UUID_RE.test(shareId)) return { kind: 'bad', error: 'open-share needs a shared workspace id (a uuid) — `tc shares` lists them' }
+      if (shareId === null || shareId === undefined || !UUID_RE.test(shareId)) return { kind: 'bad', error: 'open-share needs a shared workspace id (a uuid); `tc shares` lists them' }
       return { kind: 'ok', req: { verb: 'open-share', shareId } }
     }
     case 'share-role': {
@@ -352,7 +352,7 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
         if (id === null || id === undefined) return { kind: 'bad', error: 'board done needs the item id' }
         return { kind: 'ok', req: { verb: 'board', op: 'done', id } }
       }
-      return { kind: 'bad', error: `unknown board op ${JSON.stringify(op)} — use add or done` }
+      return { kind: 'bad', error: `unknown board op ${JSON.stringify(op)}; use add or done` }
     }
     case 'kit': {
       // M702. Shape only here; whether the kit exists and is on is the handler's.
@@ -378,7 +378,7 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
         if (panel === null) return { kind: 'bad', error: '--panel needs a panel id' }
         return { kind: 'ok', req: { verb: 'kit', op: 'verb', space, name, args: args as string[], ...(panel === undefined ? {} : { panel }) } }
       }
-      return { kind: 'bad', error: `unknown kit op ${JSON.stringify(op)} — use list, add or a kit command` }
+      return { kind: 'bad', error: `unknown kit op ${JSON.stringify(op)}; use list, add or a kit command` }
     }
     case 'wire': {
       // M703. Shape only here; whether the panels and ports exist, and the
@@ -410,7 +410,7 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
         if (typeof id !== 'string' || !WIRE_ID.test(id)) return { kind: 'bad', error: 'wire rm needs the wire id that tc wire list shows' }
         return { kind: 'ok', req: { verb: 'wire', op: 'rm', id, ...withToken } }
       }
-      return { kind: 'bad', error: `unknown wire op ${JSON.stringify(op)} — use list, add or rm` }
+      return { kind: 'bad', error: `unknown wire op ${JSON.stringify(op)}; use list, add or rm` }
     }
     case 'api': {
       const service = optionalString(fields['service'])
@@ -418,8 +418,8 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
       const path = optionalString(fields['path'])
       const body = fields['body']
       const panelId = optionalString(fields['panelId'])
-      if (service === null || service === undefined) return { kind: 'bad', error: 'api needs a service — github' }
-      if (method === null || method === undefined) return { kind: 'bad', error: 'api needs a method — GET, POST, PUT, PATCH or DELETE' }
+      if (service === null || service === undefined) return { kind: 'bad', error: 'api needs a service; github' }
+      if (method === null || method === undefined) return { kind: 'bad', error: 'api needs a method; GET, POST, PUT, PATCH or DELETE' }
       if (path === null || path === undefined) return { kind: 'bad', error: 'api needs a path, starting with /' }
       if (body !== undefined && typeof body !== 'string') return { kind: 'bad', error: 'body must be a string (JSON, already encoded)' }
       if (panelId === null) return { kind: 'bad', error: 'panelId must be a non-empty string' }
@@ -473,8 +473,8 @@ export function parseControlUrl(url: string): ParsedControl {
   }
   if (parsed.protocol !== `${CONTROL_SCHEME}:`) return { kind: 'bad', error: `not a ${CONTROL_SCHEME}:// URL` }
   // M313. `task` is the second host: it only PROPOSES (see the request type).
-  if (parsed.host !== 'open' && parsed.host !== 'task') return { kind: 'bad', error: `a URL can only open or propose a task — ${JSON.stringify(parsed.host)} is not accepted` }
-  if (parsed.searchParams.has('verb')) return { kind: 'bad', error: 'a URL can only open — its query cannot replace the verb' }
+  if (parsed.host !== 'open' && parsed.host !== 'task') return { kind: 'bad', error: `a URL can only open or propose a task; ${JSON.stringify(parsed.host)} is not accepted` }
+  if (parsed.searchParams.has('verb')) return { kind: 'bad', error: 'a URL can only open; its query cannot replace the verb' }
   const fields: Record<string, unknown> = { verb: parsed.host }
   for (const [k, v] of parsed.searchParams) fields[k] = v
   return fromFields(fields)

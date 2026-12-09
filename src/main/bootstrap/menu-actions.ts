@@ -47,7 +47,7 @@ export function createMenuActions(
         : `${panels} panel${panels === 1 ? '' : 's'} will be closed. This cannot be undone.`
     // M93. Reset stays final, and the dialog says where the past is kept.
     const kept = layoutSnapshots.list().length
-    const detailWithHistory = kept > 0 ? `${detail} ${kept} snapshot${kept === 1 ? '' : 's'} of earlier saves exist — restore one from the Workspaces pane.` : detail
+    const detailWithHistory = kept > 0 ? `${detail} ${kept} snapshot${kept === 1 ? '' : 's'} of earlier saves exist; restore one from the Workspaces pane.` : detail
 
     const { response } = await dialog.showMessageBox(window, {
       type: 'warning',

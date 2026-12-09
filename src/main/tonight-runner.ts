@@ -219,7 +219,7 @@ export function createTonightRunner(deps: TonightDeps): TonightRunner {
   return {
     start(batch) {
       if (disposed) return { kind: 'refused', reason: 'the app is quitting' }
-      if (live !== null) return { kind: 'refused', reason: 'a batch is already running — stop it first' }
+      if (live !== null) return { kind: 'refused', reason: 'a batch is already running; stop it first' }
       if (batch.tasks.length === 0) return { kind: 'refused', reason: 'the batch has no tasks' }
       const missing = batch.tasks.find((t) => !deps.hasSession(t.panelId))
       if (missing !== undefined) return { kind: 'refused', reason: `${missing.title} has no chat to run in` }

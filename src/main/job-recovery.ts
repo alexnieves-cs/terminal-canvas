@@ -67,15 +67,15 @@ export function createJobHandlers(deps: JobRecoveryDeps): JobHandlers {
       if (job === undefined) return { kind: 'refused', reason: 'that job is no longer recorded' }
       const live = liveSet().has(job.id)
       if (req.choice === 'reconnect') {
-        if (!live) return { kind: 'refused', reason: `${job.key} is not running any more — continue or retry it instead` }
+        if (!live) return { kind: 'refused', reason: `${job.key} is not running any more; continue or retry it instead` }
         return deps.pool()?.replay(job.id) === true
-          ? { kind: 'ok', sentence: `${job.key} reconnected — its rows show where it is` }
+          ? { kind: 'ok', sentence: `${job.key} reconnected; its rows show where it is` }
           : { kind: 'refused', reason: `${job.key} could not be reconnected` }
       }
       if (req.choice === 'abandon') {
         // Abandon touches no process and deletes no record: it is a person
         // saying "leave it", and the job's history stays readable.
-        if (live) return { kind: 'refused', reason: `${job.key} is still running — stop it first` }
+        if (live) return { kind: 'refused', reason: `${job.key} is still running; stop it first` }
         deps.store.update(job.id, (j) => abandonJob(j, now()))
         return { kind: 'ok', sentence: `${job.key} left as it is` }
       }

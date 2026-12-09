@@ -112,9 +112,9 @@ export function createReviewCommitter(
       // is not a moved one and gets its own arm: refusing with the reason,
       // rather than committing on the strength of a check that did not run.
       if (req.expect !== undefined) {
-        if (deps.identityOf === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before committing — this build cannot compute a content identity' }
+        if (deps.identityOf === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before committing; this build cannot compute a content identity' }
         const now = await deps.identityOf(req.root, req.expect.base)
-        if (now === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before committing — look again and retry' }
+        if (now === undefined) return { kind: 'refused', detail: 'the changes could not be re-read before committing; look again and retry' }
         if (!sameReviewIdentity(now, req.expect)) return { kind: 'subject-moved' }
       }
 

@@ -83,7 +83,7 @@ export function createCloudRadar(deps: CloudRadarDeps): (cloud: readonly CloudRa
         const fetched = await deps.run(['-C', root, 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', 'origin', `+refs/pull/${c.pr}/head:${ref}`], NO_PROMPT)
         // git's own words are not repeated: a remote URL with a token in it is
         // exactly what a fetch error prints.
-        if (!fetched.ok) { unread.push({ id: c.id, reason: `#${c.pr} could not be fetched from origin — check that this Mac can fetch from it` }); continue }
+        if (!fetched.ok) { unread.push({ id: c.id, reason: `#${c.pr} could not be fetched from origin; check that this Mac can fetch from it` }); continue }
         const main = (await rootInfo(root)).main as string
         const base = await deps.run(['-C', root, 'merge-base', main, ref])
         if (!base.ok) { unread.push({ id: c.id, reason: `#${c.pr} shares no history with ${main}` }); continue }

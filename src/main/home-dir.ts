@@ -104,8 +104,8 @@ export function teammatePlaceRefusal(
   for (const place of next.places) {
     if (held.has(place)) continue
     const whole = wholeMachinePlace(place, home, realpath)
-    if (whole === 'home') return `${place} is your home folder — a teammate would be granted everything in it; choose a project folder`
-    if (whole === 'root') return `${place} is the filesystem root — a teammate would be granted the whole disk; choose a project folder`
+    if (whole === 'home') return `${place} is your home folder; a teammate would be granted everything in it; choose a project folder`
+    if (whole === 'root') return `${place} is the filesystem root; a teammate would be granted the whole disk; choose a project folder`
   }
   return null
 }

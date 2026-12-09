@@ -208,7 +208,7 @@ export function createAccountService(deps: AccountDeps): AccountService {
     if (!r.ok) {
       if (r.status >= 400 && r.status < 500) {
         deps.store.delete(key)
-        return { kind: 'refused', reason: `the session for ${s.githubLogin} has ended — sign in again` }
+        return { kind: 'refused', reason: `the session for ${s.githubLogin} has ended; sign in again` }
       }
       return { kind: 'refused', reason: `could not refresh the session: ${r.reason}` }
     }
@@ -235,7 +235,7 @@ export function createAccountService(deps: AccountDeps): AccountService {
     try {
       server = await listen(cfg.config.callbackPort, loginTimeoutMs)
     } catch {
-      return { kind: 'refused', reason: `port ${cfg.config.callbackPort} is in use, so the sign-in has nowhere to return to — free it or set TC_AUTH_CALLBACK_PORT (and add http://127.0.0.1:<port>${CALLBACK_PATH} to the project's Redirect URLs)` }
+      return { kind: 'refused', reason: `port ${cfg.config.callbackPort} is in use, so the sign-in has nowhere to return to; free it or set TC_AUTH_CALLBACK_PORT (and add http://127.0.0.1:<port>${CALLBACK_PATH} to the project's Redirect URLs)` }
     }
     try {
       await deps.openExternal(authorizeUrl(cfg.config, pkce))
@@ -304,7 +304,7 @@ export function createAccountService(deps: AccountDeps): AccountService {
       const mine = await orgsOf(c.client, a.s)
       if (!mine.ok) return { kind: 'failed', reason: `could not read your organizations: ${mine.reason}` }
       const org = orgId === undefined ? mine.orgs[0] : mine.orgs.find((o) => o.id === orgId)
-      if (org === undefined) return { kind: 'refused', reason: orgId === undefined ? 'you are not in any organization yet — `tc join` one, or sign in again to make your own' : `you are not a member of organization ${orgId}` }
+      if (org === undefined) return { kind: 'refused', reason: orgId === undefined ? 'you are not in any organization yet; `tc join` one, or sign in again to make your own' : `you are not a member of organization ${orgId}` }
       const q = encodeURIComponent(org.id)
       const [members, presence, activity] = await Promise.all([
         c.client.rest(a.s.accessToken, 'GET', `organization_members?select=user_id,role,users(github_login)&org_id=eq.${q}`),
@@ -503,7 +503,7 @@ export function createAccountService(deps: AccountDeps): AccountService {
       if (target === undefined) {
         if (req.orgId !== undefined) return { kind: 'refused', reason: `you are not an owner or admin of organization ${req.orgId}` }
         if (orgs.length === 0) return { kind: 'refused', reason: 'you are not an owner or admin of any organization' }
-        return { kind: 'refused', reason: `you can invite into more than one organization — pass --org <id>: ${orgs.map((o) => `${o.id} (${o.name})`).join(', ')}` }
+        return { kind: 'refused', reason: `you can invite into more than one organization; pass --org <id>: ${orgs.map((o) => `${o.id} (${o.name})`).join(', ')}` }
       }
       if (req.role === 'admin' && target.role !== 'owner') return { kind: 'refused', reason: 'only an owner can invite an admin' }
       const { code, hash } = createInviteCode(random)
@@ -516,7 +516,7 @@ export function createAccountService(deps: AccountDeps): AccountService {
 
     async join(req) {
       const code = req.code.trim()
-      if (!INVITE_CODE.test(code)) return { kind: 'refused', reason: 'that is not an invite code — it starts with tcinv_' }
+      if (!INVITE_CODE.test(code)) return { kind: 'refused', reason: 'that is not an invite code; it starts with tcinv_' }
       const c = clientOr()
       if (c.kind === 'refused') return c
       const a = await active(c.client)

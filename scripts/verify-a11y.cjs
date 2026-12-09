@@ -142,5 +142,29 @@ check('unslop.copy.1 no empty-state sentence and no blank-canvas line joins its 
   return { pass: strings.length === 0, detail: { strings } }
 })
 
+// unslop.copy.main.1 (M741) The same rule for what main and the CLI say: a
+// refusal, a note, a tray label. Kept on purpose, as M647 kept them in the
+// renderer: TITLE separators, which name a thing rather than join two clauses
+// (presets.ts's panel names and preset labels, team-ask-router.ts's record
+// title in permissionRecordTitle's form), and world-sim.ts, the scripted demo
+// night, whose quoted page titles keep their own punctuation.
+check('unslop.copy.main.1 no string in src/main or src/cli joins two clauses with a spaced em dash', () => {
+  const { readdirSync, statSync } = require('node:fs')
+  const { join } = require('node:path')
+  const root = join(__dirname, '..')
+  const walk = (dir) => readdirSync(join(root, dir)).flatMap((n) => statSync(join(root, dir, n)).isDirectory() ? walk(join(dir, n)) : n.endsWith('.ts') ? [join(dir, n)] : [])
+  const found = []
+  for (const file of [...walk('src/main'), ...walk('src/cli')]) {
+    if (/(world-sim|presets|team-ask-router)\.ts$/.test(file)) continue
+    const lines = read(file).replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, '')).split('\n')
+    lines.forEach((line, i) => {
+      const code = line.replace(/^\s*\/\/.*$/, '')
+      if (/console\.(log|warn|error|info)/.test(code)) return
+      for (const m of code.matchAll(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g)) if (m[0].includes(' — ')) found.push(`${file}:${i + 1}`)
+    })
+  }
+  return { pass: found.length === 0, detail: { found: found.slice(0, 10), count: found.length } }
+})
+
 console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
 if (results.some((r) => !r.pass)) process.exitCode = 1
