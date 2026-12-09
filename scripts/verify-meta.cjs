@@ -1461,6 +1461,51 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ unregistered, badRanges, badFences, planItems: planItems.length, unledgered, badStatus }))
 }
 
+// M840 — agent-support.1 / .2. ONE SUPPORT TABLE (src/shared/agent-support.ts).
+// The guide's table said what each agent CLI gets, and the code that decides
+// each cell lived somewhere else, so the two agreed only while somebody
+// remembered. .1 pins the guide's block to the rows (and the rows' derived
+// cells to the backend registry, which is where they come from). .2 pins the
+// other copies of the LIST: a row with no built-in preset is an agent the
+// guide promises and the app cannot start, and a probed or offered CLI with
+// no row is one the guide never mentions.
+{
+  let err = null
+  let same = false
+  let rows = []
+  let unbacked = []
+  let noPreset = []
+  let noRow = []
+  let cardKeys = []
+  try {
+    const T = require('./agent-table.cjs')
+    const support = T.loadSupport()
+    same = T.currentBlock(read('docs/guide/agents.md') || '') === T.renderBlock(support)
+    rows = support.AGENT_SUPPORT
+    // A derived cell is only as good as its source: Claude Code is the row every
+    // column is Yes for, and a CLI with no chat door must not claim cost or permissions.
+    const facts = Object.fromEntries(rows.map((row) => [row.id, support.supportFacts(row)]))
+    unbacked = rows.filter((row) => !facts[row.id].chat && (facts[row.id].cost || facts[row.id].permissions !== 'no')).map((row) => row.id)
+    if (!(facts.claude && facts.claude.chat && facts.claude.cost && facts.claude.permissions === 'yes' && facts.claude.subagents)) unbacked.push('claude is not all-yes')
+    const presets = read('src/main/presets.ts') || ''
+    noPreset = rows.filter((row) => !presets.includes(`command: '${row.command}'`)).map((row) => row.id)
+    const env = read('src/shared/env-report.ts') || ''
+    const probed = (/AGENT_CLIS: readonly AgentCli\[\] = \[([^\]]*)\]/.exec(env) || ['', ''])[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean)
+    const onboarding = read('src/shared/onboarding.ts') || ''
+    const offered = [...(/ONBOARDING_AGENTS = \[([\s\S]*?)\] as const/.exec(onboarding) || ['', ''])[1].matchAll(/id: '([^']+)'/g)].map((m) => m[1])
+    const ids = new Set(rows.map((row) => row.id))
+    noRow = [...new Set([...probed, ...offered])].filter((id) => !ids.has(id))
+    if (probed.length === 0) noRow.push('AGENT_CLIS not found')
+    if (offered.length === 0) noRow.push('ONBOARDING_AGENTS not found')
+    // The card's lines are the rows' lines: no second literal table in onboarding.ts.
+    cardKeys = [/INSTALL_COMMANDS[^=]*= installCommandsFor\(/.test(onboarding), /SIGN_IN_COMMANDS[^=]*= signInCommandsFor\(/.test(onboarding)]
+  } catch (e) { err = e.message }
+  ok('agent-support.1 the table in docs/guide/agents.md is exactly what npm run agents:table generates, and no row claims cost or permission requests without a chat door in the backend registry',
+    err === null && same && rows.length >= 8 && unbacked.length === 0, JSON.stringify({ err, same, rows: rows.length, unbacked }))
+  ok('agent-support.2 every support row has a built-in preset, every probed or offered agent CLI has a row, and the first-run card takes its install and sign-in lines from the rows',
+    err === null && noPreset.length === 0 && noRow.length === 0 && cardKeys.every(Boolean), JSON.stringify({ err, noPreset, noRow, cardKeys }))
+}
+
 // lb.1 / lb.2. `npm run lb` (scripts/lb.cjs) is how CLAUDE.md now says to
 // search the load-bearing files. A parse that silently orphans text shrinks
 // every search with no error — an unmatched ``` did that to all of
