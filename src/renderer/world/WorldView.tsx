@@ -508,6 +508,12 @@ function TransitionRig({ transition, start, controls, api, arcRadius, reduced, s
       return
     }
     if (c) c.enabled = false
+    // M705. The opening pose was framed at mount, on the robots placed then; the room can still
+    // re-flow while the move runs (a task's agents arriving, terraces regrouping), and the shot on
+    // the Mac runner landed with a front-row robot below the frame. Re-framed every frame of the
+    // move on the room as it is NOW, so the camera lands on what is there, with no second move after.
+    const points = robotPoints(stations.current?.values() ?? [], shift)
+    if (points.length > 0) rest.current = framedPose(points, arc.current, sizeRef.current.width / Math.max(1, sizeRef.current.height))
     const at = dollyAt(rest.current, ORBIT_TARGET, motion.dolly)
     camera.position.set(at.x, at.y, at.z)
     camera.lookAt(ORBIT_TARGET.x, ORBIT_TARGET.y, ORBIT_TARGET.z)

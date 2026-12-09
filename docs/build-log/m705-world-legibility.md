@@ -42,3 +42,10 @@ the Mac runner paints the real scenes for the before/after gallery.
 
 - Goldens for the `rd-world-*` scenes, re-taken on the Mac runner only after Alex has looked.
 - The Electron tier on CI.
+
+## Follow-up: the opening move re-frames as it runs
+
+The first Mac shots of `rd-world-room` landed with a front-row robot below the frame, though the
+same room in the browser build framed every robot. The opening pose was computed once at mount;
+it is now re-taken from the live stations on every frame of the opening move (`world.frame.2`),
+so the camera lands on the room as it is when the move ends, with no second move after it.
