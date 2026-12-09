@@ -49,6 +49,10 @@ function pages() {
 
 // Names written into the guide that are not the app's, so not checked: file
 // names and config keys of other programs.
+// macOS's own chords, which every app answers and the registry does not list:
+// a page may tell a person to quit (⌘Q) or copy (⌘C) without the app owning it.
+const SYSTEM_CHORDS = new Set(['⌘Q', '⌘W', '⌘C', '⌘V', '⌘X', '⌘A', '⌘Z', '⌘⇧Z', '⌘,', '⌘H', '⌘M', '⌘⌥Esc', '⌘Space', '⌘Tab'])
+
 const NOT_A_SETTING = /\.(md|json|jsonl|ts|cjs|js|toml|sh|png|svg|gif|app|dmg|yml|zshrc|zprofile|db)$/
 
 function findings() {
@@ -64,7 +68,7 @@ function findings() {
       const code = m[1]
       if (code.startsWith('⌘') && code !== '⌘') {
         checked.shortcuts++
-        if (!chords.has(code)) missing.push(`${file}: shortcut ${code}`)
+        if (!chords.has(code) && !SYSTEM_CHORDS.has(code)) missing.push(`${file}: shortcut ${code}`)
       } else if (/^[a-z][a-zA-Z]*\.[a-z][a-zA-Z]+$/.test(code) && !NOT_A_SETTING.test(code)) {
         checked.settings++
         if (!SETTINGS.includes(`'${code}'`)) missing.push(`${file}: setting ${code}`)
