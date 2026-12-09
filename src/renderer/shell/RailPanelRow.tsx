@@ -1,6 +1,6 @@
 import { useAgentState } from '@renderer/session/agent-state-store'
 import { useLastLine } from '@renderer/session/last-line-store'
-import { memo, useEffect, type JSX } from 'react'
+import { memo, useEffect, useRef, type JSX } from 'react'
 import type { RailGroupId, RailRoleId, RailRow } from './rail-rows'
 import { shellControl } from './shell-control'
 import { Close, KIND_GLYPH, Lock, Pin, KindTerminal } from '@renderer/icons'
@@ -100,8 +100,28 @@ function RailPanelRowImpl({
   const mark = stripMark(row)
   const doing = row.outcome ?? (last.line === '' ? undefined : last.line)
   const highRisk = ask?.risk === 'high'
+  // M744. A strip selected from anywhere (the canvas, ⌘J, the palette) is
+  // brought into the list's view with its sheet, after the sheet has laid
+  // out: a strip selected below the fold unfolded off screen, its verbs cut
+  // by the list's foot. `nearest` moves nothing when it is already in view.
+  const liRef = useRef<HTMLLIElement>(null)
+  // The list settles over the next moments (the sheet unfolds, rows above
+  // regroup or gain a last line), so for one second any strip in the list
+  // that changes size shows this one again; after that it is left alone, and
+  // a person who scrolls away keeps their place.
+  useEffect(() => {
+    const li = liRef.current
+    if (!selected || hidden || li === null) return
+    const show = (): void => { li.scrollIntoView?.({ block: 'nearest' }) }
+    const frame = requestAnimationFrame(show)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(show)
+    if (observer !== null && li.parentElement !== null) for (const child of li.parentElement.children) observer.observe(child)
+    const settled = setTimeout(() => { show(); observer?.disconnect() }, 1000)
+    return () => { cancelAnimationFrame(frame); clearTimeout(settled); observer?.disconnect() }
+  }, [selected, hidden])
   return (
     <li
+      ref={liRef}
       className={`rail-row${selected ? ' rail-row--selected' : ''}`}
       data-rail-row={row.id}
       data-rail-group-row={groupId}

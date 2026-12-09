@@ -8,6 +8,7 @@ import { getChat } from '@renderer/chat/chat-store'
 import { getAgentState, onAgentTransition } from '@renderer/session/agent-state-store'
 import { getLastLine } from '@renderer/session/last-line-store'
 import { subscribeLiveSessions } from '@renderer/session/live-session-store'
+import { taskMembership, type MemberPanel } from '@renderer/canvas/task-members'
 import { getUsage } from '@renderer/session/usage-store'
 import {
   factsFromSources, parseFeed, SESSIONS_FEED_EVENT,
@@ -57,12 +58,32 @@ function panelRecord(panel: PersistedPanel): SessionSourcePanel | null {
   return null
 }
 
+/**
+ * M745. A task's sessions are its MEMBERS, the same set the canvas frames as
+ * the task's region (`canvas/task-members.ts`), not only the one panel the
+ * work item names. Reading `panelId` alone put every other agent and shell of
+ * a task under "No task" while the canvas drew them inside it. The worktree
+ * lane and recorded runs are left out: the page reads the saved layout, which
+ * holds neither, and a guessed lane is worse than none.
+ */
 function taskRecords(state: CanvasState): SessionSourceTask[] {
+  const shown: MemberPanel[] = state.panels.map((panel) => ({
+    ...(panel as unknown as Record<string, unknown>),
+    kind: panel.kind ?? 'terminal',
+    rect: { id: panel.id, x: panel.x, y: panel.y, w: panel.w, h: panel.h },
+    ...(panel.links !== undefined ? { links: panel.links } : {})
+  } as MemberPanel))
+  const cwdOf = (id: string): string | undefined => {
+    const record = state.panels.find((panel) => panel.id === id)
+    const found = record === undefined ? null : panelRecord(record)
+    return found === null ? undefined : found.cwd
+  }
   return (state.workItems ?? []).map((item) => ({
     id: item.id,
     title: item.title,
     ticket: item.key ?? null,
-    ...(item.panelId !== undefined ? { panelId: item.panelId } : {})
+    ...(item.panelId !== undefined ? { panelId: item.panelId } : {}),
+    members: taskMembership({ item, panels: shown, cwdOf, runs: [] }).members.map((m) => m.panelId)
   }))
 }
 

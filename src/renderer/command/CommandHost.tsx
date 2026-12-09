@@ -148,6 +148,7 @@ export function CommandHost(p: CommandHostProps): JSX.Element {
   const lanes = useMemo(() => commandLanes(cards), [cards])
   const order = deckOrder(lanes) as CommandCard[]
   const focused = order.find((c) => c.id === focus) ?? (lanes.needs[0] as CommandCard | undefined) ?? order[0] ?? null
+  const keyTarget = answerTarget(lanes, focused?.id ?? null)?.id ?? null
   const now = Date.now()
 
   const run = (action: CommandAction | null | undefined): void => {
@@ -237,6 +238,9 @@ export function CommandHost(p: CommandHostProps): JSX.Element {
 
   return (
     <section ref={rootRef} className="command-host" data-command-host aria-label={COMMAND_WORDS.title} tabIndex={-1}>
+      {/* M746. The ⌘↵ hint rides ONE card, the one the key would answer
+          (the focused ask, else the oldest). On every card it promised three
+          different answers from one key. */}
       <header className="command-host__bar">
         <h2 className="command-host__title">{COMMAND_WORDS.title}</h2>
         <p className="command-host__lead">{COMMAND_WORDS.lead}</p>
@@ -253,7 +257,7 @@ export function CommandHost(p: CommandHostProps): JSX.Element {
                   </h3>
                   {lanes[lane].length === 0 && <p className="command-lane__none">{COMMAND_WORDS.emptyLane}</p>}
                   {(lanes[lane] as CommandCard[]).map((card) => (
-                    <Card key={card.id} card={card} lane={lane} focus={focused?.id === card.id} now={now}
+                    <Card key={card.id} card={card} lane={lane} focus={focused?.id === card.id} keyed={keyTarget === card.id} now={now}
                       onPick={() => setFocus(card.id)} onChoose={(choice) => choose(card, choice)} />
                   ))}
                 </section>
@@ -269,7 +273,7 @@ export function CommandHost(p: CommandHostProps): JSX.Element {
   )
 }
 
-function Card({ card, lane, focus, now, onPick, onChoose }: { card: CommandCard; lane: Lane; focus: boolean; now: number; onPick: () => void; onChoose: (choice: string) => void }): JSX.Element {
+function Card({ card, lane, focus, keyed, now, onPick, onChoose }: { card: CommandCard; lane: Lane; focus: boolean; keyed: boolean; now: number; onPick: () => void; onChoose: (choice: string) => void }): JSX.Element {
   const w = deckWords(card, now)
   const primary = defaultIndex(card)
   return (
@@ -301,7 +305,7 @@ function Card({ card, lane, focus, now, onPick, onChoose }: { card: CommandCard;
               aria-label={choice}
               data-command-choice={choice}
               onClick={(event) => { event.stopPropagation(); onChoose(choice) }}
-            >{choice}{i === primary && <kbd className="command-card__kbd">{COMMAND_KEYS[0].key}</kbd>}</button>
+            >{choice}{i === primary && keyed && <kbd className="command-card__kbd">{COMMAND_KEYS[0].key}</kbd>}</button>
           ))}
         </div>
       )}

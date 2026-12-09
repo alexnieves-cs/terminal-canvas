@@ -7474,6 +7474,14 @@ body {
 .canvas-context__heading { padding: var(--sp-2) var(--sp-4) var(--sp-1); color: var(--fg-3); font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .canvas-context__item { width: 100%; justify-content: flex-start; text-align: left; }
 .canvas-context__item { position: relative; }
+/* M744. A menu row, not a button: the verb-word class drew a bordered box
+   around every row, so the menu read as a stack of fields. Rows are plain,
+   with the hover fill the View menu's rows use; the section rule stays. */
+.canvas-context__item.pf__verb--word { min-height: 28px; padding: 0 var(--sp-3); border-color: transparent; color: var(--fg); font-size: var(--t-sm); }
+.canvas-context__item.pf__verb--word:hover:not(:disabled),
+.canvas-context__item.pf__verb--word[data-highlighted] { background: var(--s-4); }
+.canvas-context__item.pf__verb--word:disabled,
+.canvas-context__item.pf__verb--word[data-disabled] { color: var(--fg-3); }
 .canvas-context__item--section { margin-top: var(--sp-2); }
 .canvas-context__item--section::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--sp-2) + var(--sp-1)); height: 1px; background: var(--line); pointer-events: none; }
 /* The rest pill IS the "shared container": it never unmounts, so it reads as

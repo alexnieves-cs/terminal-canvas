@@ -1231,7 +1231,7 @@ function ReviewNodeImpl({
             className="review-node__mark-reviewed"
             data-review-node-mark-reviewed={f.path}
             aria-pressed={reviewedHere}
-            title={reviewedHere ? 'Unmark. This is this session only, and, nothing is recorded' : 'Mark seen for this session only. Nothing is recorded, unlike Mark reviewed'}
+            title={reviewedHere ? 'Unmark. This is for this session only; nothing is recorded' : 'Mark seen for this session only. Nothing is recorded, unlike Mark reviewed'}
             onMouseDown={(event) => {
               event.stopPropagation()
               event.preventDefault()

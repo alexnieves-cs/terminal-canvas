@@ -248,6 +248,24 @@ const fact = (over) => ({
 }
 
 {
+  // M745. A task's sessions are its members, not only the panel it names.
+  const panels = [
+    { id: 'lead', kind: 'terminal', title: 'Claude — a', cwd: '/w/a', engine: 'claude-code', shell: false },
+    { id: 'side', kind: 'terminal', title: 'Codex — a', cwd: '/w/a', engine: 'codex', shell: false },
+    { id: 'both', kind: 'terminal', title: 'shared', cwd: '/w/a', shell: true },
+    { id: 'loose', kind: 'terminal', title: 'loose', cwd: '/w/b', shell: true }
+  ]
+  const tasks = [
+    { id: 'a', title: 'A', ticket: null, panelId: 'lead', members: ['lead', 'side', 'both'] },
+    { id: 'b', title: 'B', ticket: null, members: ['both'] }
+  ]
+  const read = { word: () => ({ word: 'idle', tone: 'idle' }), lastLine: () => '', costUsd: () => null, startedAt: () => null, survives: () => null, tokens: () => null, changes: () => null, branch: () => '', activity: () => [] }
+  const by = Object.fromEntries(M.factsFromSources(panels, tasks, 10, read).map((f) => [f.id, f.taskId]))
+  ok('rd-sessions.members.1 a session the task holds but does not name files under that task; one held by two tasks, or by none, files under no task',
+    by.lead === 'a' && by.side === 'a' && by.both === null && by.loose === null, JSON.stringify(by))
+}
+
+{
   const good = M.parseFeed([{ id: 'a', name: 'A', tone: 'idle', word: 'idle', shell: false }])
   const badTone = M.parseFeed([{ id: 'a', name: 'A', tone: 'nope', word: 'idle', shell: false }])
   const notArray = M.parseFeed({ id: 'a' })

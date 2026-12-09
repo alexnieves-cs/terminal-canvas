@@ -4316,6 +4316,18 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
     /\.rail-list--panels\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/.test(tokens))
 }
 
+{
+  // M744. Selecting a strip unfolds its sheet; a strip near the list's bottom
+  // unfolded below the fold, so the verbs it just offered were out of sight.
+  const fs = require('node:fs')
+  const row = fs.readFileSync(join(__dirname, '..', 'src', 'renderer', 'shell', 'RailPanelRow.tsx'), 'utf8')
+  ok('strip-scroll.1 a selected strip scrolls itself into view (nearest, so a visible strip does not jump) and follows the list while it settles',
+    /scrollIntoView\?\.\(\{\s*block:\s*'nearest'\s*\}\)/.test(row) && /new ResizeObserver\(show\)/.test(row))
+  const css = fs.readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8')
+  ok('menu-row.1 a worded verb in the canvas context menu is a plain row, not a bordered pill',
+    /\.canvas-context__item\.pf__verb--word\s*\{[^}]*border-color:\s*transparent/.test(css))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))
