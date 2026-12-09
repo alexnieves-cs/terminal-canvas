@@ -17,6 +17,9 @@ a list of tasks while you sleep.
 - [Keyboard](keyboard.md): every shortcut.
 - [Supported agents](agents.md): which CLIs work, and what each one gets.
 - [Overnight](overnight.md): hand over a list of tasks and wake up to a queue.
+- [Kits, wires and Command](kits-and-wires.md): panels from a folder, live data between panels, and every agent on one page.
+- [Full mode](full-mode.md): the World, tournaments, flowcharts, the night film and fork.
+- [Use it from another agent](mcp.md): `tc mcp`, an MCP server for Claude Code or any MCP client.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
 - [Comparison](compare.md): how it differs from similar tools.
 - [Getting started](../getting-started.md): a longer walk through workflows, previews, notes and

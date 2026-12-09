@@ -436,6 +436,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M703 | Wires: typed data from one panel's output to another's input, saved on the input panel so undo and paste come free, with note, terminal and Agents sources and `tc wire`. [Log](build-log/m702-m704-stage1-app.md). | 🔨 built, frame times owed from a Mac |
 | M704 | Command: every agent on one page by what it needs from you, ⌘↵ to answer the oldest ask, and OSC 9, 99 and 777 read into agent state so agents other than Claude can say they need you. [Log](build-log/m702-m704-stage1-app.md). | 🔨 built, a week of data owed |
 | M720 | Small finishes from the unfinished-features sweep: Canvas stops re-rendering on every mouse move (backlog #87), `tc tonight [stop]` (Q-002), the lit orchestration connector stands down under reduced motion (Q-007), and a sandboxed auto run says so in the task and morning queues after its lane has left (Q-009). [Log](build-log/m720-small-finishes.md). | ✅ done |
+| M721 | The guide and the index catch up with the app: guide pages for kits, wires and the Command page, Full mode, and `tc mcp`; CLAUDE.md's version and live-run lines; three closed backlog entries moved. [Log](build-log/m721-docs-catch-up.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
