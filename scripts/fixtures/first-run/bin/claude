@@ -25,6 +25,13 @@ process.stdin.on('data', (chunk) => {
     try { msg = JSON.parse(line) } catch { continue }
     if (msg.type !== 'user') continue
     turns++
+    // RL3 (M862): no network. What the real CLI prints when it cannot reach
+    // the API: its init line, then a failed turn whose result is the error.
+    if (process.env.TC_FAKE_OFFLINE === '1') {
+      process.stdout.write(`${turn[0]}\n`)
+      process.stdout.write(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: true, duration_ms: 3012, duration_api_ms: 0, num_turns: 1, result: 'API Error: Connection error.', session_id: pinned, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 } })}\n`)
+      continue
+    }
     try { appendFileSync(join(process.cwd(), 'README.md'), `\nA line from the fake agent, turn ${turns}.\n`) } catch { /* a read-only folder still gets a reply */ }
     for (const out of turn) process.stdout.write(`${out}\n`)
   }
