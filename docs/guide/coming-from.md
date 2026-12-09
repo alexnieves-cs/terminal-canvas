@@ -1,4 +1,4 @@
-# Coming from tmux, a terminal or another agent manager
+# Coming from tmux or another tool
 
 What you already do has a place here. This page maps the habits you bring to what the app calls
 them.

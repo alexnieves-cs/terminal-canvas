@@ -481,6 +481,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M815 | Coming from tmux, a plain terminal or another agent manager: what maps to what, linked from the comparison page. [Log](build-log/m815-coming-from.md). | ✅ done |
 | M816 | MCP setup for more clients in the guide: copy-ready config for Codex, Cursor, VS Code and Gemini CLI beside Claude Code's line. [Log](build-log/m816-mcp-clients.md). | ✅ done |
 | M817 | The guide truth check: every shortcut, setting, palette row and quoted message the guide names must exist in the code (`verify:meta guide.truth.1`). [Log](build-log/m817-guide-truth.md). | ✅ done |
+| M840 | One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend registry, and the first-run card takes its install and sign-in lines from the same rows. [Log](build-log/m840-agent-support-table.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
