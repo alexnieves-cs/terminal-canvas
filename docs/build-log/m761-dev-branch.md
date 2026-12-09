@@ -6,7 +6,7 @@ only changes when he merges dev into it, which is what updates the real thing.
 - **`dev`** takes every pull request (Claude threads and Dependabot alike).
 - **`main`** moves only by a `dev` → `main` pull request. Releases (`release.yml`), the Homebrew
   cask and Pages all build from `main`, as before.
-- `verify.yml`, `host.yml` and `pages.yml` run on pushes to `dev` too. Pages deploys only from main.
+- `verify.yml` and `host.yml` run on pushes to `dev` too. `pages.yml` keeps its push trigger on main only (it deploys what ships), and still builds on every PR.
 - `verify-full.yml`'s nightly run checks out `dev`: a schedule always starts on the default branch,
   and if that is main, which moves only on a dev merge, the night would test yesterday's release.
 - After a release, `release.yml` merges `main` back into `dev`, so the cask commit it pushes to

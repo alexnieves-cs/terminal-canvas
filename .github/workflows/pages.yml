@@ -13,8 +13,8 @@ name: pages
 
 on:
   push:
-    # dev is where day-to-day work lands (M761); main changes only when dev is merged into it.
-    branches: [main, dev]
+    # main only (M761): Pages deploys what ships. A PR into dev still builds and smoke-tests the site.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
