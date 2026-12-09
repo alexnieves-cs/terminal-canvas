@@ -467,6 +467,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M751 | The inspector's Links rows give the linked panel's name its own line, instead of clipping it to a letter beside four controls. [Log](build-log/m751-inspector-links.md). | ✅ done |
 | M752 | The Resume card no longer reads "Last outcome: not started" for a lane that never ran; the line is left out until something happened. [Log](build-log/m752-resume-outcome.md). | ✅ done |
 | M753 | The Resume card takes no "not started" or "not recorded" from the lane or a retained run either, which the live demo's first card still showed after M752. [Log](build-log/m753-resume-no-lane.md). | ✅ done |
+| M754 | Command's Needs you cards drop an ask that only says "needs you", which repeated the column. [Log](build-log/m754-command-ask-restate.md). | ✅ done |
+| M755 | Review's empty page gives its New task button full size and ink. [Log](build-log/m755-review-empty-verb.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

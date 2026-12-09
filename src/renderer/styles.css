@@ -13829,6 +13829,9 @@ tr[data-session-row]:focus-within .sessions-world,
 .review-host__bar > .tabs > .tab { flex: none; padding-inline: var(--sp-5); }
 .review-host__empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-5); max-width: 56ch; margin: var(--sp-8) var(--sp-7); }
 .review-host__empty > p { margin: 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.5; }
+/* M755. The empty page's one way forward was the canvas's 11px chip, smaller than
+   the sentence above it. On a page with nothing else, it is the page's verb. */
+.review-host__empty > .pf__verb--word { min-height: 28px; padding: 0 var(--sp-3); font-size: var(--t-sm); color: var(--fg); }
 .review-host__list { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7); display: flex; flex-direction: column; gap: var(--sp-3); overflow: auto; }
 .review-host__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name go" "why go" "affects go"; column-gap: var(--sp-6); row-gap: var(--sp-1); align-items: center; padding: var(--sp-5) var(--sp-6); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); max-width: 880px; }
 .review-host__name { grid-area: name; font-weight: 600; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

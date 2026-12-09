@@ -236,4 +236,14 @@ const scan = (chunk, pos = S.START) => S.scanSignals(pos, chunk)
     S.age(30_000) === 'now' && S.age(180_000) === '3m' && S.age(7_200_000) === '2h' && S.age(2 * 86_400_000) === '2d', '')
 }
 
+// restate.1 (M754). A needs-you card whose ask is only its state word shows no line; a real question still does.
+{
+  const bare = S.deckWords(agent('b', { state: 'wants-you', ask: { text: 'needs you', choices: ['Open'] } }), 1000)
+  const named = S.deckWords(agent('n', { state: 'wants-you', ask: { text: 'shell — infra wants you', choices: ['Open'] } }), 1000)
+  const real = S.deckWords(agent('r', { state: 'wants-you', ask: { text: 'Overwrite tests/api.test.ts?', choices: ['Open'] } }), 1000)
+  ok('restate.1 an ask that only repeats the Needs you column is left off the card; a real question is kept, and the Open button stays',
+    bare.line === '' && named.line === '' && real.line === 'Overwrite tests/api.test.ts?' && bare.buttons.join() === 'Open',
+    JSON.stringify({ bare, named, real }))
+}
+
 summary(results)
