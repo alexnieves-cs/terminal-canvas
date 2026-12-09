@@ -64,10 +64,10 @@ Ships as: 6.6.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
+| AG7 | State accuracy bench | Agent CLIs | In progress ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
 | AG4 | Chat panels for more agents | Agent CLIs | Planned |
 | AG5 | Codex closer to Claude | Agent CLIs | Planned |
 | AG6 | A recommended preset per agent | Agent CLIs | Planned |
-| AG7 | State accuracy bench | Agent CLIs | Planned |
 | FB7 | An opt-in usage summary | Crash reports and feedback | Planned |
 | FR4 | A safe first target | The first run | Planned |
 | FR6 | Help where you are | The first run | Planned |
