@@ -215,6 +215,8 @@ const spyActions = () => {
     deletePreset: record('deletePreset'),
     setDefaultPreset: record('setDefaultPreset'),
     goToPanel: record('goToPanel'),
+    // M853 (WF3). A terminal hit also reveals its line in the panel's own scrollback.
+    revealLine: record('revealLine'),
     insertPrompt: record('insertPrompt'),
     answerApproval: record('answerApproval'),
     beginSavePrompt: record('beginSavePrompt'),
@@ -1869,6 +1871,28 @@ const WS = [
       c.actions.calls.filter((x) => x[0] === 'goToPanel').length === 1 &&
       c.actions.calls.filter((x) => x[0] === 'goToPanel')[0][1] === 'n1',
     JSON.stringify({ n: rows.length, r1, calls: c.actions.calls }))
+}
+
+// M853 (WF3). wf3.reveal.1: a TERMINAL hit frames its panel and then asks the
+//      panel to show the matched line (revealLine with that panel and that
+//      line); a CHAT hit keeps its own turn scroll and never asks for a line.
+{
+  const c = ctx({ searchQuery: 'boom', searchResults: { hits: [
+    { panelId: 't1', kind: 'scrollback', line: 'Error: boom at line 4', lineIndex: 40 },
+    { panelId: 'c1', kind: 'transcript', line: 'the boom was in the writer', turnIndex: 2 }
+  ], capped: false, cap: 50, redacted: 0 } })
+  const rows = P.buildCommands(c).filter((r) => r.scope === 'search')
+  const term = byId(rows, 'search.hit.t1.40')
+  const chat = byId(rows, 'search.hit.c1.t2')
+  if (term) term.run()
+  if (chat) chat.run()
+  const names = c.actions.calls.map((x) => x[0])
+  const reveal = c.actions.calls.filter((x) => x[0] === 'revealLine')
+  ok('wf3.reveal.1 a terminal hit frames its panel, then reveals that line; a chat hit does not',
+    term !== undefined && chat !== undefined && reveal.length === 1 &&
+      reveal[0][1] === 't1' && reveal[0][2] === 'Error: boom at line 4' &&
+      names.indexOf('goToPanel') < names.indexOf('revealLine'),
+    JSON.stringify({ calls: c.actions.calls }))
 }
 
 // search.2. Three empty states, three distinct renderings: scrollback off is
