@@ -3593,6 +3593,41 @@ if (GIT) {
     } finally { rmSync(d, { recursive: true, force: true }) }
   }
 
+  // m807.size.* — the start sheet's large-repository sentence. The count is
+  // real git against a real index, and the preflight carries it whatever the
+  // saved setup says (a big tree is slow to copy either way).
+  {
+    const d = mkdtempSync(join(tmpdir(), 'tc size '))
+    try {
+      const repo = join(d, 'repo'); mkdirSync(repo)
+      const g = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'ignore' })
+      g('init', '-q')
+      for (let i = 0; i < 7; i += 1) writeFileSync(join(repo, `f ${i}.txt`), String(i))
+      writeFileSync(join(repo, 'untracked.txt'), 'x')
+      g('add', 'f 0.txt', 'f 1.txt', 'f 2.txt', 'f 3.txt', 'f 4.txt', 'f 5.txt', 'f 6.txt')
+      const counted = await R.countTrackedFiles(repo)
+      const nowhere = await R.countTrackedFiles(join(d, 'not-a-repo'))
+      const st = R.createRepoSetupStore({
+        dir: join(d, 'store'), mainRootOf: async (cwd) => (cwd.startsWith(repo) ? repo : null), lanesOf: () => [], loginEnv: () => ({}),
+        trackedFiles: (root) => R.countTrackedFiles(root)
+      })
+      const pf = await st.preflight({ root: repo, tools: [] })
+      const out = await st.preflight({ root: '/nowhere', tools: [] })
+      const bare = await R.createRepoSetupStore({ dir: join(d, 'store2'), mainRootOf: async () => repo, lanesOf: () => [], loginEnv: () => ({}) }).preflight({ root: repo, tools: [] })
+      ok('m807.size.1 main\'s preflight counts the files the repository TRACKS (an untracked file is not one), with or without a saved setup; a path in no repository, a failed git and an absent probe all answer null',
+        counted === 7 && nowhere === null && pf.files === 7 && out.files === null && bare.files === null,
+        JSON.stringify({ counted, nowhere, pf, out, bare }))
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  }
+  {
+    const at = R.LARGE_REPO_FILES
+    const big = R.largeRepoLine(104_213)
+    ok('m807.size.2 the sheet\'s sentence appears from LARGE_REPO_FILES tracked files up, says the rounded count and that the copy is written before the agent starts, and is absent below it or when the count is unknown',
+      R.largeRepoLine(at - 1) === null && R.largeRepoLine(at) !== null && R.largeRepoLine(null) === null && R.largeRepoLine(undefined) === null && R.largeRepoLine(Number.NaN) === null &&
+        /about 104,000 files/.test(big) && /before the agent starts/.test(big),
+      big)
+  }
+
   // portable.5 — a reuse beside the last success of the same recipe.
   const v1 = { ...portable, id: 'mine-auth', version: 1 }
   const v2 = { ...v1, version: 2, checks: [...v1.checks, 'npm run lint'] }

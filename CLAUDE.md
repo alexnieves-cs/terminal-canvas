@@ -96,7 +96,8 @@ since M727.
 `dev` is merged into it (releases, the cask and Pages build from `main`). Open PRs against `dev`.
 
 **CI (M727).** A pull request runs `npm run check` (`TC_VERIFY_FAST=1`: the plain tier and the
-build, about ten minutes, `.github/workflows/verify.yml`). The whole harness, Electron tier
+build, `.github/workflows/verify.yml`; on a Linux runner since M806, about two minutes, and the same job
+runs on macOS for every push to `dev` and `main`). The whole harness, Electron tier
 included, runs nightly on `dev` and on demand (`verify-full.yml`); a red night is fixed like any
 red build. `verify:meta` 16 pins both.
 
