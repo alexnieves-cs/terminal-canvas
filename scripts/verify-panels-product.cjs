@@ -291,6 +291,8 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       let sent = false
       let reply = false
       let noTerminal = false
+      let spawnedLine = false
+      let afterSend = null
       if (typeof openedId === 'string') {
         const panelSelector = `.panel[data-panel-id="${openedId}"]`
         const inputSelector = `${panelSelector} [data-chat-input]`
@@ -309,10 +311,25 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
           journeyLog.push(await wc.executeJavaScript(`(() => { const b = document.querySelector(${JSON.stringify(panelSelector + ' [data-chat-send]')}); if (!b) return 'no send'; const r = b.getBoundingClientRect(); const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2); const e = document.elementFromPoint(x, y); const i = document.querySelector(${JSON.stringify(inputSelector)}); return 'send ' + JSON.stringify({ disabled: b.disabled, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], under: e ? e.tagName + '.' + String(e.className).slice(0, 60) : null, value: i ? String(i.value).slice(0, 40) : null, active: document.activeElement ? document.activeElement.tagName + '.' + String(document.activeElement.className).slice(0, 40) : null }) })()`))
           sent = await clickVisible(panelSelector + ' [data-chat-send]')
         }
+        // M866. The reply is the END of a chain: the click reaches the
+        // composer, main spawns the conversation's runner, the runner reads
+        // the user line, and only then does the recorded reply stream back.
+        // A flat 5 s for the whole chain ran out on a loaded runner
+        // (verify-full 48475482069: sent, but no spawn yet and so no reply),
+        // so each link is waited for in turn: first the runner holding the
+        // typed line, then the reply on screen. A click that never reached
+        // the composer still fails, with the composer's state in the detail.
+        if (sent) {
+          spawnedLine = await waitUntil(() => {
+            const spawn = chatSpawns[before.spawns]
+            return spawn && spawn.proc.stdin.some((line) => line.includes('Reply with exactly the word: pong')) ? true : false
+          }, 20000)
+          afterSend = await wc.executeJavaScript(`(() => { const i = document.querySelector(${JSON.stringify(inputSelector)}); const b = document.querySelector(${JSON.stringify(panelSelector + ' [data-chat-send]')}); return { value: i ? String(i.value).slice(0, 40) : null, sendDisabled: b ? b.disabled : null } })()`).catch((e) => String(e && e.message || e).slice(0, 120))
+        }
         if (sent) reply = await waitUntil(() => wc.executeJavaScript(`(() => {
           const text = [...document.querySelectorAll(${JSON.stringify(panelSelector + ' [data-chat-assistant-text]')})].map((n) => n.textContent).join(' ')
           return text.includes('pong') ? text : false
-        })()`), 5000)
+        })()`), spawnedLine ? 10000 : 1000)
         // M181. The first run lays the starter out too, and its terminal EXAMPLE is a
         // dormant card: the property is that no LIVE terminal was needed to converse.
         noTerminal = await wc.executeJavaScript(`document.querySelectorAll('.xterm').length === 0 && document.querySelectorAll('.panel[data-panel-kind="terminal"] .xterm').length === 0`)
@@ -323,7 +340,7 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       }) === true
       ok(id, primary === true && started && typed && sent && typeof reply === 'string' && userLine &&
         noTerminal && ptyManager.list().length === before.ptys && chatSpawns.length === before.spawns + 1,
-      JSON.stringify({ primary, started, openedId, typed, sent, reply, userLine, noTerminal, spawns: [before.spawns, chatSpawns.length], renderer: journeyLog.slice(-6) }))
+      JSON.stringify({ primary, started, openedId, typed, sent, spawnedLine, afterSend, reply, userLine, noTerminal, spawns: [before.spawns, chatSpawns.length], renderer: journeyLog.slice(-6) }))
       const agentId = 'onboarding.agent.1 the agent plan bridge returns readiness through main, preload and the renderer, and refuses a close needing human confirmation with the conversation kept'
       try {
         // The envelope main sends: the line and the resolved caller (absent here — a person's own shell).
@@ -1153,8 +1170,22 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       flushLayoutStore(); await reload()
       // M183. The library is a disclosure: open it the way a person does.
       await waitUntil(() => wc.executeJavaScript(`document.querySelector('[data-workflow-library-toggle]') !== null && document.querySelector('[data-workflow-block="n1"]') !== null`), 4000)
+      // M866. The flow's own camera, read before the drawer opens, so the
+      // refit the drawer causes can be waited for by name (below).
+      const flowCamera = () => { wc.invalidate(); return wc.executeJavaScript(`(() => { const v = document.querySelector('.panel[data-panel-id="wfl"] .react-flow__viewport'); return v ? v.style.transform : null })()`) }
+      await blocksSettled()
+      const cameraBeforeDrawer = await flowCamera()
       await wc.executeJavaScript(`(() => { const t = document.querySelector('[data-workflow-library-toggle]'); if (t && t.getAttribute('aria-pressed') !== 'true') t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); return true })()`)
       await waitUntil(() => wc.executeJavaScript(`document.querySelector('[data-workflow-library-kind="chat"]') !== null`), 3000)
+      // M866. blocksSettled alone was not enough on a loaded runner
+      // (verify-full 48475482069): three equal reads all came BEFORE the
+      // refit, n1 still at the wide flow's zoom (316 px wide, not 168), so
+      // the drop point fell past the narrowed flow and nothing was added.
+      // The drawer narrows the flow and WorkflowFlow's ResizeObserver refits
+      // it, which moves the flow's camera: wait for THAT move, then for the
+      // blocks to hold. A flow whose fit did not change simply times out
+      // here and is measured as it stands (refit: false in the detail).
+      const refit = await waitUntil(async () => { const now = await flowCamera(); return now !== null && cameraBeforeDrawer !== null && now !== cameraBeforeDrawer }, 5000)
       // The drawer narrows the flow and the flow refits to it on a queued
       // animation frame (WorkflowFlow's FIT). A bare settle() is not enough:
       // the hidden CI window makes no frames between gestures, so the drop
@@ -1191,7 +1222,7 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       const onDisk = layoutStore.current().templates.find((t) => t.id === TPL)
       const collapsedAgain = await wc.executeJavaScript(`document.querySelector('[data-workflow-library]') === null`)
       ok(ids[0], afterDrop && afterDrop.kind === 'chat' && n1Box && afterDrop.x > n1Box.x + 100 && added && added.ax >= added.rightmost && dirty === 'true' && onDisk && onDisk.nodes.length === 2 && collapsed === true && collapsedAgain === true,
-        JSON.stringify({ steadyBeforeDrop, entry, svgBox, afterDrop, n1Box, addFound, added, dirty, diskNodes: onDisk && onDisk.nodes.length, collapsed, collapsedAgain }))
+        JSON.stringify({ refit, steadyBeforeDrop, entry, svgBox, afterDrop, n1Box, addFound, added, dirty, diskNodes: onDisk && onDisk.nodes.length, collapsed, collapsedAgain }))
       // wire.1: port of n1 → block n2 wires n1 → n2; then n2's port → n1 would close a cycle.
       const steadyBeforeWire = await blocksSettled()
       const port1 = await centreOf('[data-workflow-block="n1"] [data-workflow-port]')
@@ -5082,6 +5113,35 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
               : r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1 ? 'inside' : 'partial'
           }
           return out })()`)
+        // M866. The camera's number lands before the PAINT does: on a busy Mac
+        // runner the viewport read the target while the card read `partial`
+        // and the member at y 1600 `outside`, though at that scale both sit
+        // inside the window (verify-full 48475482069 attempt 2, and the 6.4.0
+        // run). So the framing is read only once the world layer's computed
+        // transform IS the landed viewport and two reads a frame apart agree,
+        // and it is the layout a person would then see that is graded. A
+        // framing that settles wrong still fails: this waits for the DOM to
+        // stop moving, it does not wait for the answer it wants.
+        // Each read forces a frame (wc.invalidate), because the hidden CI
+        // window makes none of its own and a flight is frame-driven.
+        const worldAt = () => { wc.invalidate(); return wc.executeJavaScript(`(() => {
+          const w = document.querySelector('.world'); if (!w) return null
+          const m = new DOMMatrixReadOnly(getComputedStyle(w).transform)
+          return { x: m.e, y: m.f, scale: m.a, W: window.innerWidth, H: window.innerHeight } })()`) }
+        const framedSettled = async (target) => {
+          let last = null
+          const steady = await waitUntil(async () => {
+            const w = await worldAt()
+            if (!target || !w || !same(w, target)) { last = { world: w }; return false }
+            const a = await framing(); await new Promise((r) => setTimeout(r, 120)); const b = await framing()
+            last = { world: w, framed: b }
+            return JSON.stringify(a) === JSON.stringify(b) ? b : false
+          }, 6000)
+          if (steady) return steady
+          // Never steady: grade what is on screen now, and say what the world layer was.
+          const now = await framing()
+          return { ...now, unsettled: last }
+        }
         const ptysBefore = ptyManager.list().map((p) => p.id).sort().join(',')
         const vp0 = await vp()
 
@@ -5092,7 +5152,7 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
         await settle()
         await pressShow('click')
         const vp1 = await landed(vp0)
-        const framed = await framing()
+        const framed = await framedSettled(vp1)
         // The WHOLE task was framed, so the card says nothing: no palette sits over what was just shown.
         const paletteAfterShow = await paletteOpen()
 
