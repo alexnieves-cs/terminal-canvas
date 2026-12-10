@@ -148,6 +148,10 @@ The app was killed, crashed or the Mac lost power, so it did not get to quit cle
 layout is back. With tmux, terminals that were running are reconnected and named in the same
 sentence.
 
+**Open the previous canvas**, when it is there, opens the canvas as it was before the run that
+crashed, as a new workspace beside this one. Use it if the canvas that came back is the one that
+keeps crashing.
+
 **Report this** under that line prepares a GitHub issue from the errors the app recorded. It
 first shows how many secrets were replaced and what the issue says; **open the draft** opens it
 in your browser, where you read it and submit it yourself. Nothing is sent until you do.
