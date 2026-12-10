@@ -9,7 +9,8 @@ button or a merge. Nothing has to be done by hand on a branch.
    README status line. If people asked for something this release answers, add a "You asked"
    section to the notes: `node .github/scripts/feedback-digest.cjs --you-asked <last release date>`
    prints those lines from the weekly digests in `docs/feedback/`. Merge it. Its merge commit is
-   the **candidate**.
+   the **candidate**. `guide-shots.yml` re-takes the guide pictures on this PR and pushes them
+   to its branch, so they are part of the candidate.
 2. **Test the candidate.** Dispatch `verify-full.yml` and `soak.yml` on `dev` while the candidate
    is dev's head (or note its sha). Both must go green. One re-run of a failed job at most, and
    the failure is understood first.
@@ -21,5 +22,9 @@ button or a merge. Nothing has to be done by hand on a branch.
 4. **Merge it with a merge commit** (never a squash), then dispatch `release.yml` on `main` with
    `release: true`. It builds both DMGs, installs each on a fresh runner, attests them, publishes
    the release, points the Homebrew cask at it and merges `main` back into `dev`.
+
+Guide-shots skips the release pull request into `main` (M895), so nothing lands on
+`release/<version>` after the train makes it. If a commit does appear there, don't merge: the
+release would no longer be the sha the runs passed.
 
 Later commits on `dev` don't come along: only the candidate the runs passed is released.
