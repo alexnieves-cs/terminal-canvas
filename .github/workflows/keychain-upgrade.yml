@@ -1,0 +1,87 @@
+# M893. M805's keychain move, on a Mac runner's REAL login keychain: an old
+# release writes a credential and sealed transcript lines with Electron 43's
+# sync safeStorage, this tree's built app boots over the same data folder and
+# moves them, and its modules read them back (scripts/keychain-upgrade.cjs says
+# how and what each step is). No mock-keychain switch anywhere: the runner's
+# own HOME and its unlocked login keychain. Dispatch it by hand, after an
+# Electron major or a change to data-key.ts, credential-store.ts or
+# agent-transcript-log.ts; about fifteen minutes on one macOS runner.
+name: keychain-upgrade
+
+on:
+  # TEMPORARY (removed before merge): a new workflow cannot be dispatched until it is on main.
+  push:
+    branches: [claude/project-thread-blkjdg]
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: 'The release to upgrade FROM (a tag or sha that still seals with the sync call)'
+        default: 'v6.5.0'
+        type: string
+      precreate:
+        description: 'Pre-create the Safe Storage item readable by any app (security add-generic-password -A), for a keychain that prompts the second binary'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: new
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.old_ref || '2395c359ce64b9211fe0bb766797634a531db926' }}
+          path: old
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install tmux
+        run: brew install tmux
+      - name: Install the old release
+        working-directory: old
+        run: |
+          npm ci
+          node node_modules/electron/install.js
+      - name: Install and build this tree
+        working-directory: new
+        run: |
+          npm ci
+          node node_modules/electron/install.js
+          npm run build
+      - name: The keychain the run uses
+        run: |
+          sw_vers || true
+          security list-keychains || true
+          security default-keychain || true
+          security show-keychain-info "$(security default-keychain | tr -d ' "')" 2>&1 || true
+      # The item's service and account are Electron's: "<app name> Safe Storage"
+      # and "<app name> Key". -A lets any binary read it, which a person grants
+      # by choosing Always Allow; the run says when it was used.
+      - name: Pre-create the Safe Storage item
+        if: inputs.precreate
+        run: |
+          security add-generic-password -A -s 'terminal-canvas Safe Storage' -a 'terminal-canvas Key' -w "$(openssl rand -base64 16)"
+          echo "PRECREATED: the Safe Storage item was made readable by any app before the run"
+      - name: Old release writes, this build moves and reads
+        working-directory: new
+        # An explicit bash runs with -o pipefail, so tee keeps the script's exit code.
+        shell: bash
+        run: node scripts/keychain-upgrade.cjs --old "$GITHUB_WORKSPACE/old" 2>&1 | tee "$RUNNER_TEMP/keychain-upgrade.log"
+      - name: Summary
+        if: always()
+        env:
+          OLD_REF: ${{ inputs.old_ref }}
+          PRECREATE: ${{ inputs.precreate }}
+        run: |
+          {
+            echo "### keychain-upgrade (old: $OLD_REF, precreate: $PRECREATE)"
+            echo '```'
+            grep -E '^(PASS|FAIL)|^\[(launch|keychain|ku)' "$RUNNER_TEMP/keychain-upgrade.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
