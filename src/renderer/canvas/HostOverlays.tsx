@@ -15,9 +15,13 @@ import { FirstCanvasGuide } from '@renderer/onboarding/FirstCanvasGuide'
 import { ConnectedSpawnMenu } from '@renderer/palette/SpawnSheet'
 import { NavGrid } from '@renderer/navgrid/NavGrid'
 import { Onboarding } from '@renderer/onboarding/Onboarding'
+import { SampleStrip } from '@renderer/onboarding/SampleStrip'
+import { SAMPLE_OBJECTS, isSampleTitle, sampleSpawn } from '@shared/sample-canvas'
 import { REASON_NO_CODEX } from '@shared/agent-session'
 import { STARTER_LAYOUTS } from '@shared/lineups'
 import { adoptCommand, adoptSentence } from '@shared/tmux-adopt'
+import { pickUpOffer } from '@shared/pickup'
+import { PRACTICE } from '@shared/practice'
 import { armConnectedSpawn, clearArmedSpawn } from '@renderer/panels/spawn-cursor'
 import { connectedSpawnMenu } from '@renderer/panels/connected-spawn'
 import { dismissReturn } from '@renderer/shell/presence'
@@ -34,6 +38,8 @@ import { EdgeIndicators } from './EdgeIndicators'
 import { FIT_TASK_NO_CONTEXT, missingSentence } from './task-members'
 import { JobRecoveryNotice } from '../shell/JobRecoveryNotice'
 import { Launcher } from './Launcher'
+import { UpdateNoticeHost } from '../session/UpdateNotice'
+import { FeedbackAskHost } from '../shell/FeedbackAsk'
 import { Minimap } from './MinimapOverlay'
 import { PackPreview } from '../pack/PackPreview'
 import { PresenceLayer } from '../presence/PresenceLayer'
@@ -118,7 +124,7 @@ export interface RenderHostOverlaysContext {
   chatInFolder: (req: FirstWorkRequest) => void
   chrome: ShellChrome
   commitHistory: (next: Panel[]) => void
-  completeOnboarding: (answers: OnboardingAnswers) => void
+  completeOnboarding: (answers: OnboardingAnswers, start?: Parameters<PaletteActions['beginStartWork']>[0]) => void
   connectedSpawn: ConnectedRequest | null
   createObject: (kind: string, value?: string) => Promise<CreationResult>
   credentialRows: CredentialMeta[]
@@ -229,8 +235,23 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
     activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, restoreSnapshot, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy
     , history
   } = ctx
+  // M833 (FR3). Nothing installed still works: setup closes and the sample
+  // canvas is laid out around the view's centre, each panel through the one
+  // spawn door, titled as a sample (sample-canvas.ts says why the title is
+  // the mark). The first is focused so the canvas opens on an agent at work.
+  const openSample = (): void => {
+    finishOnboarding()
+    const centre = worldCentre()
+    SAMPLE_OBJECTS.forEach((object, i) => {
+      onSpawn({ x: centre.x + object.dx, y: centre.y + object.dy }, sampleSpawn(object), { title: object.title, exact: true, ...(i === 0 ? { focus: true as const } : {}) })
+    })
+  }
   return (
     <>
+    {/* M833. A sample canvas wears its label while any sample panel is open. */}
+    {!merged && panels.some((panel) => isSampleTitle(panel.title)) && (
+      <SampleStrip onClear={() => { for (const panel of panels) if (isSampleTitle(panel.title)) paletteActions.closePanel(panel.rect.id) }} />
+    )}
     {pipsEnabled && (
       <EdgeIndicators rects={rects} viewport={viewport} ids={waitingIds} onFly={goToPanelStable} labelOf={(id) => { const p = panels.find((x) => x.rect.id === id); return p === undefined ? id : panelName(p, undefined, { defaultName: terminalNameOf.get(id) }) }} />
     )}
@@ -402,9 +423,28 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         onHandoff={(_handoff, answers) => completeOnboarding(answers)}
         onSkip={finishOnboarding}
         onCheckAgain={() => paletteActions.checkReadiness()}
+        // M832 (FR2). A signed-out row's Sign in: a terminal panel on the
+        // CLI's own sign-in, through the one spawn door, in the home folder
+        // (a sign-in belongs to no repository). The card steps aside for it.
+        onSample={openSample}
+        onSignIn={(open) => onSpawn(worldCentre(), { cwd: '~', command: open.command, args: open.args }, { title: open.title, focus: true })}
         onCustom={() => { finishOnboarding(); paletteActionsRef.current?.beginSpawnSheet() }}
+        // M883 (IN3). The card asks once whether to check for a new version
+        // at launch; the answer IS the setting, written as it is toggled.
+        checkUpdates={settingRows.find((row) => row.id === 'update.checkOnLaunch')?.value !== false}
+        onCheckUpdates={(on) => { void window.canvas.settings.set('update.checkOnLaunch', on) }}
+        // M856 (WF6). What is already running, offered once on the Sessions
+        // step, from the tmux read and the recent folders the app already has.
+        pickUp={pickUpOffer({ tmux: adoptable, recentDirs: launcherRecents, claudePath: onboardingProbes.find((p) => p.id === 'claude')?.path ?? null })}
+        // M836 (FR4). The practice repository is made only on this press, in
+        // main; setup then closes into the new-task sheet filled in with it.
+        onPractice={(answers) => { void window.canvas.practice.prepare().then((r) => { if (r.kind === 'ready') completeOnboarding(answers, { title: PRACTICE.title, brief: PRACTICE.brief, criteria: [...PRACTICE.criteria], preferRoot: r.dir }); else console.warn('[practice]', r.reason) }).catch(() => {}) }}
+        onPickUp={(spawns, tmux) => { for (const s of spawns) onSpawn(worldCentre(), { cwd: s.cwd, command: s.command, args: s.args }, { title: s.title }); if (tmux) setAdoptable(null) }}
       />
     )}
+    <UpdateNoticeHost ready={onboardingDone && !showOnboarding} state={updateState} />
+    {/* M875 (FB6). One quiet ask after the first task reviewed in this app. */}
+    <FeedbackAskHost items={workItems} hidden={showOnboarding || merged} onPrepare={() => { void paletteActions.prepareFeedback() }} />
     {/* One empty state at a time. The launcher holds an empty canvas
         until the person puts it away ("Blank canvas"); only then does the
         quieter blank card show, and every button on it does something:
@@ -498,8 +538,6 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         chatReason={claudeAvailable(presetRows) ? null : REASON_NO_CLAUDE}
         onNewCodexChat={() => paletteActions.newChat('codex')}
         codexReason={codexAvailable(presetRows) ? null : REASON_NO_CODEX}
-        update={updateState}
-        onOpenRelease={(url) => { void window.canvas.links.open({ panelId: '', target: url }) }}
       />
       )
     })()}
@@ -578,7 +616,8 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       )
     })()}
     <CanvasHud
-      updateNewer={updateState.result?.kind === 'newer' ? { version: updateState.result.version, url: updateState.result.url } : null}
+      // M883: the one update notice is UpdateNoticeHost below; the zoom bar no longer repeats it.
+      updateNewer={null}
       viewport={viewport}
       onZoomBy={zoomBy}
       onFit={fitAll}

@@ -152,9 +152,9 @@ shelf:save plugin:details skill:write skill:create skill:rename skill:delete ski
 browser:read preview:discover preview:capture asset:put asset:choose node:fetch portable:export
 portable:import pack:read pack:add pack:export preset:mark-reviewed github:publish pack:sample
 board:lane board:lane-status board:open-pr board:comment-pr board:repositories update:check
-image:read starter:prepare docx:import flowchart:read world:status world:retry kits:list
-kits:set pty:data pty:exit edit:copy edit:paste edit:undo edit:redo canvas:counts canvas:model
-canvas:reset preset:spawn preset:default preset:capture agent:state attention:jump
+image:read starter:prepare practice:prepare docx:import flowchart:read world:status world:retry
+kits:list kits:set pty:data pty:exit edit:copy edit:paste edit:undo edit:redo canvas:counts
+canvas:model canvas:reset preset:spawn preset:default preset:capture agent:state attention:jump
 settings:changed spawn:open-sheet agent:event presence:remote team:observed team:asks-changed
 team:flow-changed canvas:shared auth:changed text:remote world:events world:connection
 vm:lanes-changed watcher:state vault:changed session:live session:host session:recover

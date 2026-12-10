@@ -49,9 +49,24 @@ Then run `opencode` in a folder and ask it a question.
   palette.
 - Review of what it changed since it started, and a place in the Needs you list.
 
+## Chat panel (preview)
+
+A chat panel for OpenCode is in preview. Turn on **Show more agents in chat (preview)** in
+Settings, under Labs, and it appears when you start a chat in a folder. It has been tested
+against recordings of the real CLI, and has not yet been seen through a real signed-in turn, so
+it stays off until you turn it on. It shows no cost.
+
+OpenCode asks before a tool only when its own config says to. Out of the box it runs them. To be
+asked on the canvas before every shell command, put this in `~/.config/opencode/opencode.json`:
+
+```json
+{ "permission": { "bash": "ask" } }
+```
+
 ## Known limits and fixes
 
-- **No chat panel, no permission requests on the canvas, no cost.**
+- **In a terminal panel: no permission requests on the canvas, no cost.** The chat panel
+  (preview) asks on the canvas.
 - **The preset is missing.** The install script puts `opencode` in a folder in your home
   folder. Make sure that folder is on the PATH in `~/.zprofile`, then reopen the app.
 

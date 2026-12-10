@@ -22,6 +22,17 @@ receive at that moment (Claude Code's Stop hook: "stop"). The recorder stamps
 each with the time it happened. `{rc}` is replaced with the app's own bash
 startup file when the scenario asks for one (see --rc).
 
+Three optional keys, for an agent CLI (M849). `env` adds variables to the
+bare environment (`{home}` is the session's empty home), for a CLI pointed
+at a scripted local model server instead of a vendor; `{path}` is the
+recorder's own PATH, so the CLI is found where the person running it has it
+and no folder of their machine is written into the scenario. `home_files` writes
+files under that home first (a settings file, the CLI's "already set up"
+record), so the session opens where a person's would. `stop_hook` names a
+file the CLI's own Stop hook appends a line to: the recorder watches it and
+stamps a `hook: "stop"` at the moment the CLI really fired it, instead of a
+`hook` step written by hand.
+
 The output is the bench's fixture: every chunk the PTY produced, as the string
 node-pty would hand the app, with its time; every keystroke; every label.
 Nothing is edited afterwards. A recording is evidence only while that is true.
@@ -41,6 +52,16 @@ def main():
     open(os.path.join(home, '.bashrc'), 'w').write("PS1='$ '\n")
     command = [part.replace('{rc}', rc) for part in scenario['command']]
     env = {'HOME': home, 'PATH': '/usr/bin:/bin', 'TERM': 'xterm-256color', 'LANG': 'C.UTF-8'}
+    for key, value in scenario.get('env', {}).items():
+        env[key] = value.replace('{home}', home).replace('{path}', os.environ.get('PATH', ''))
+    for rel, content in scenario.get('home_files', {}).items():
+        path = os.path.join(home, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not isinstance(content, str):
+            content = json.dumps(content)
+        open(path, 'w').write(content.replace('{home}', home))
+    stop_file = os.path.join(home, scenario['stop_hook']) if 'stop_hook' in scenario else None
+    stops_seen = 0
     pid, fd = pty.fork()
     if pid == 0:
         os.chdir(home)
@@ -51,16 +72,28 @@ def main():
     now = lambda: int((time.monotonic() - started) * 1000)
     alive = True
 
+    def stops():
+        # The hook appends one line per firing; each new line is one Stop.
+        nonlocal stops_seen
+        if stop_file is None or not os.path.exists(stop_file):
+            return
+        count = sum(1 for _ in open(stop_file))
+        while stops_seen < count:
+            stops_seen += 1
+            events.append({'at': now(), 'hook': 'stop'})
+
     def collect(ms):
         nonlocal alive
         until = time.monotonic() + ms / 1000
         while alive:
+            stops()
             left = until - time.monotonic()
             if left <= 0:
                 return
-            ready, _, _ = select.select([fd], [], [], left)
+            # A short select, so a Stop is stamped within 20 ms of firing.
+            ready, _, _ = select.select([fd], [], [], min(left, 0.02))
             if not ready:
-                return
+                continue
             try:
                 data = os.read(fd, 65536)
             except OSError:
@@ -93,6 +126,7 @@ def main():
         'how': 'scripts/agent-bench-record.py, a real PTY; nothing edited after capture',
         'what': scenario.get('what', ''),
         'command': scenario['command'],
+        **({'model': scenario['model']} if 'model' in scenario else {}),
         'events': events,
     }
     json.dump(out, open(args[1], 'w'), indent=1, ensure_ascii=True)

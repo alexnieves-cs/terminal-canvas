@@ -283,6 +283,8 @@ export function createUpdateHandlers() {
       if (repo === null) return Promise.resolve({ kind: 'could-not-check' as const, reason: 'this build names no GitHub repository in its package.json' })
       return checkForUpdate(app.getVersion(), {
         repo,
+        // M883: the notice offers the DMG for this chip, read here because only main knows it.
+        arch: process.arch,
         fetch: (url: string) => new Promise((resolve, reject) => {
           const deadline = setTimeout(() => { r.destroy(new Error('GitHub did not answer within 10 seconds')) }, 10_000)
           const r = httpsGet(url, { headers: { 'User-Agent': 'terminal-canvas', Accept: 'application/vnd.github+json' } }, (res) => {

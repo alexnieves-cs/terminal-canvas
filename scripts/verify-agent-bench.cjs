@@ -74,14 +74,38 @@ const brief = (labels) => labels.map((l) => `${l.at}ms was ${l.truth}, read ${l.
   ok('bench.4 a scanner that rings on every BEL turns the Claude Code and the bash session red', red('claude') && red('bash'), JSON.stringify({ claude: broken.filter((r) => r.cli === 'claude').flatMap((r) => brief(r.wrong)).slice(0, 2), bash: broken.filter((r) => r.cli === 'bash').flatMap((r) => brief(r.wrong)).slice(0, 2) }))
 }
 
-// bench.5. The idle default is held up by a label. Inside a turn Claude Code
-//          was measured going quiet for as long as 1226 ms; the scripted
-//          session has that gap with a `working` label inside it, so a default
-//          lowered under the gap is red in bench.2. Proven here by lowering it.
+// bench.5. The idle default sits above every quiet stretch measured inside a
+//          turn. Two measurements: Claude Code's headless stream went quiet for
+//          as long as 1226 ms (settings-schema.ts, beside the default), and the
+//          recorded TUI, whose spinner repaints between those, is quieter for
+//          less: the longest silence inside a working span of the recordings is
+//          read here from the fixtures (M849: under 500 ms, with a model that
+//          paused 3 s). A working span runs from the prompt a person sent (the
+//          last keystroke ending in Enter before the first working label) to
+//          the Stop hook, less any gap a needs-you label sits in. And
+//          the bench can see a default that is too low: at 100 ms, under the
+//          spinner's own beat, a working Claude Code reads idle.
 {
-  const low = B.bench(A, { idleAfterMs: 1000 }).filter((r) => r.cli === 'claude')
+  const spans = []
+  for (const f of fixtures.filter((x) => x.cli === 'claude')) {
+    const outs = f.events.filter((e) => e.out !== undefined).map((e) => e.at)
+    const asks = f.events.filter((e) => e.label === 'needs-you').map((e) => e.at)
+    const stops = f.events.filter((e) => e.hook === 'stop').map((e) => e.at)
+    const firstWorking = f.events.find((e) => e.label === 'working')?.at
+    const end = stops.find((t) => firstWorking !== undefined && t > firstWorking)
+    const sent = f.events.filter((e) => typeof e.input === 'string' && e.input.endsWith('\r') && firstWorking !== undefined && e.at <= firstWorking).pop()?.at
+    if (firstWorking === undefined || end === undefined || sent === undefined) continue
+    for (let i = 1; i < outs.length; i++) {
+      const [a, b] = [outs[i - 1], outs[i]]
+      if (a < sent || b > end) continue
+      if (asks.some((t) => t > a && t < b)) continue
+      spans.push({ file: f.file, at: a, quiet: b - a })
+    }
+  }
+  const longest = spans.reduce((m, s) => (s.quiet > m.quiet ? s : m), { quiet: -1 })
+  const low = B.bench(A, { idleAfterMs: 100 }).filter((r) => r.cli === 'claude')
   const flickers = low.flatMap((r) => r.wrong).filter((l) => l.truth === 'working' && l.heard.includes('idle'))
-  ok('bench.5 an idle default below the longest gap measured inside a turn reads a working Claude Code as idle, and the bench says so', idleAfterMs > 1226 && flickers.length > 0, JSON.stringify({ idleAfterMs, at1000: brief(flickers) }))
+  ok('bench.5 the idle default is above the longest quiet stretch inside a turn, headless and in the recorded TUI, and a default under the spinner\'s beat reads a working Claude Code as idle', idleAfterMs > 1226 && longest.quiet > 0 && idleAfterMs > longest.quiet && flickers.length > 0, JSON.stringify({ idleAfterMs, longestInTurn: longest, at100: brief(flickers) }))
 }
 
 // bench.6. The replay is pty-manager's enqueue re-stated (it cannot be

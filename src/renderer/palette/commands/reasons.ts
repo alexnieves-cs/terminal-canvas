@@ -10,6 +10,8 @@ import { notConnectedReason } from '@shared/credential-schema'
 import { REASON_CHAT_NO_CLAUDE } from '@renderer/chat/chat-model'
 import type { AgentBackend } from '@shared/agent-session'
 import type { PresetRow } from './row-types'
+import { backendOffered } from '@shared/agent-backends'
+import { optInAgents } from '@renderer/labs/useLabs'
 
 export const REASON_NO_FOCUS = 'click into a panel first'
 /**
@@ -143,8 +145,29 @@ export function copilotAvailable(presets: readonly PresetRow[]): boolean {
   return presets.some((p) => p.agent === 'copilot' && p.available)
 }
 
-/** M99. The fact by ROW: a panel asks for its own backend's availability without naming one. */
-export function backendAvailable(presets: readonly PresetRow[], backend: AgentBackend): boolean {
-  const probes: Record<AgentBackend, (rows: readonly PresetRow[]) => boolean> = { claude: claudeAvailable, codex: codexAvailable, copilot: copilotAvailable, acp: copilotAvailable, 'codex-app': codexAvailable }
+/** M847. A built-in terminal preset's probe for a CLI that has no agent kind (gemini, opencode): the command found on the login PATH. */
+function commandAvailable(command: string): (presets: readonly PresetRow[]) => boolean {
+  return (presets) => presets.some((p) => p.builtIn && p.command === command && p.available)
+}
+
+/**
+ * M99. The fact by ROW: a panel asks for its own backend's availability without naming one.
+ * M847. An opt-in row (`owed`) is available only with `labs.agents` on, so
+ * every surface built on this (the spawn sheet, Start work, the hand-off, the
+ * sandbox rows) offers it only then. `optIn` is injectable for the harness.
+ */
+export function backendAvailable(presets: readonly PresetRow[], backend: AgentBackend, optIn: { on: boolean; customCommand: boolean } = optInAgents()): boolean {
+  const probes: Record<AgentBackend, (rows: readonly PresetRow[]) => boolean> = {
+    claude: claudeAvailable,
+    codex: codexAvailable,
+    copilot: copilotAvailable,
+    acp: copilotAvailable,
+    'codex-app': codexAvailable,
+    gemini: commandAvailable('gemini'),
+    opencode: commandAvailable('opencode'),
+    // The command is resolved by main at create; the renderer knows only that one is set.
+    'acp-custom': () => optIn.customCommand
+  }
+  if (!backendOffered(backend, optIn.on)) return false
   return probes[backend](presets)
 }

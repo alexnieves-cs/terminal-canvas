@@ -1,7 +1,7 @@
 # Set up Gemini CLI
 
-Google's Gemini CLI runs in a terminal panel, with its state on the panel's edge. It has no
-chat panel in the app yet.
+Google's Gemini CLI runs in a terminal panel, with its state on the panel's edge. A chat panel
+for it is in preview (below).
 
 Checked on 9 December 2026 against the Gemini CLI install page.
 
@@ -42,10 +42,21 @@ Then run `gemini` once and ask it a question.
   palette.
 - Review of what it changed since it started, and a place in the Needs you list.
 
+## Chat panel (preview)
+
+A chat panel for Gemini CLI is in preview. Turn on **Show more agents in chat (preview)** in
+Settings, under Labs, and it appears when you start a chat in a folder. It has been tested
+against recordings of the real CLI, and has not yet been seen through a real signed-in turn, so
+it stays off until you turn it on. It asks before running a tool, the way Copilot's chat does. It
+shows no cost.
+
+If the chat says the agent is not signed in, open Gemini CLI once in a terminal panel, sign in there,
+then send again.
+
 ## Known limits and fixes
 
-- **No chat panel, no permission requests on the canvas, no cost.** Gemini asks in its own
-  terminal, as it does anywhere else.
+- **In a terminal panel: no permission requests on the canvas, no cost.** Gemini asks in its
+  own terminal, as it does anywhere else. The chat panel (preview) asks on the canvas.
 - **The preset is missing.** The app looks for CLIs once, at launch. Reopen the app after
   installing.
 

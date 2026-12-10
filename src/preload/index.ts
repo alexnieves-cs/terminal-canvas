@@ -576,6 +576,9 @@ const bridge: CanvasBridge = {
   starter: {
     prepare: () => ipcRenderer.invoke(IPC.STARTER_PREPARE)
   },
+  practice: {
+    prepare: () => ipcRenderer.invoke(IPC.PRACTICE_PREPARE)
+  },
   platform: process.platform,
   telemetry: { enabled: telemetryEnabled },
   // The startup splash needs the version BEFORE first paint; the update

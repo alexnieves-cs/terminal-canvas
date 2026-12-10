@@ -2453,13 +2453,15 @@ const WS = [
 
 // M99 — backends.1. The sheet's conversation rows come from the registry:
 // one per backend, disabled by name when its CLI is absent, never hidden.
+// M847: except an opt-in row (`owed`), listed only when available
+// (verify:agents-acp ag4.optin.3 owns that half).
 {
   // Guarded: a throw here would abort every check below it (verify-suites.md rule 1).
   const has = typeof P.backendOptions === 'function' && Array.isArray(P.BACKEND_IDS)
   const rows = has ? P.backendOptions({ claude: true, codex: false }) : []
   const all = has ? P.backendOptions({ claude: true, codex: true, copilot: true, acp: true, 'codex-app': true }) : []
   ok('backends.1 backendOptions lists every registered backend in registry order with its id and label; an absent CLI disables its row naming PATH; a present one is enabled with no suffix',
-    has && rows.length === P.BACKEND_IDS.length && rows[0].id === 'claude' && rows[0].disabled === false && rows[0].label === 'chat with claude' &&
+    has && rows.length === all.length && P.backendOptions(Object.fromEntries(P.BACKEND_IDS.map((id) => [id, true]))).length === P.BACKEND_IDS.length && rows[0].id === 'claude' && rows[0].disabled === false && rows[0].label === 'chat with claude' &&
       rows[1].id === 'codex' && rows[1].disabled === true && /PATH/.test(rows[1].label) &&
       all.every((r) => r.disabled === false && !/PATH/.test(r.label)),
     JSON.stringify({ rows, all }))
