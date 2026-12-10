@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { PanelId, SubagentRecord, SubagentUpdate } from '@shared/types'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * Which subagents each panel's agent is running, as told by main.
@@ -25,12 +26,10 @@ export interface Subagents {
 }
 
 const subagents = new Map<PanelId, Subagents>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 
 function notify(panelId: PanelId): void {
-  const set = listeners.get(panelId)
-  if (!set) return
-  for (const listener of set) listener()
+  listeners.notify(panelId)
 }
 
 /**
@@ -75,22 +74,8 @@ export function clearSubagents(panelId: PanelId): void {
   notify(panelId)
 }
 
-/** A plain read, for callers that want the answer at call time. */
-export function getSubagents(panelId: PanelId): Subagents | undefined {
-  return subagents.get(panelId)
-}
-
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  let set = listeners.get(panelId)
-  if (!set) {
-    set = new Set()
-    listeners.set(panelId, set)
-  }
-  set.add(listener)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 /**

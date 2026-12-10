@@ -744,14 +744,14 @@ console.log('\n' + '='.repeat(60))
 // Relay cut, the flaky canvas check fixed, the Pages site live); 6.3.0 for kits, wires,
 // the Command page and the Strip bay shell, with the soak and Homebrew fixes; 6.4.0 for the
 // World's lenses and legibility pass, the copy written as sentences, four polish batches and
-// the codex app-server door.
+// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch.
 // agrees — the one number that must not drift between the two files that
 // name it.
 {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8')
   const statusLine = (readme.match(/^> \*\*Status:[^\n]*/m) || [''])[0]
-  ok('version.1 package.json is 6.4.0 and the README status line names the same version',
-    pkg.version === '6.4.0' && statusLine.includes('v6.4.0') && !/beta/i.test(statusLine),
+  ok('version.1 package.json is 6.4.1 and the README status line names the same version',
+    pkg.version === '6.4.1' && statusLine.includes('v6.4.1') && !/beta/i.test(statusLine),
     JSON.stringify({ version: pkg.version, statusLine }))
 }
 
@@ -847,6 +847,23 @@ console.log('\n' + '='.repeat(60))
     detail = have === null ? 'docs/guide/keyboard.md lost its guide:keys markers' : read_ !== declared ? `${read_} rows read, ${declared} declared` : pass ? `${read_} shortcuts, block matches` : 'the block and the registry disagree — run npm run guide:keys'
   } catch (e) { detail = String(e) }
   ok('guide.keys.1 docs/guide/keyboard.md\'s shortcut tables are exactly what npm run guide:keys generates from the registry', pass, detail)
+}
+
+// M817 (GD7) — guide.truth.1. THE GUIDE NAMES ONLY WHAT EXISTS. Every ⌘ chord,
+// setting key, palette row and troubleshooting sentence a guide page names is
+// looked up in the code (scripts/guide-truth.cjs), so renaming a setting or
+// rewording a message turns this red until the guide follows. The count clause
+// is the non-vacuity guard: a reader that matched nothing would pass on an
+// empty list.
+{
+  let detail = ''
+  let pass = false
+  try {
+    const { checked, missing } = require('./guide-truth.cjs').findings()
+    pass = missing.length === 0 && checked.shortcuts > 20 && checked.settings > 3 && checked.rows > 10 && checked.sentences > 15
+    detail = JSON.stringify({ checked, missing: missing.slice(0, 8) })
+  } catch (e) { detail = String(e) }
+  ok('guide.truth.1 every shortcut, setting, palette row and quoted message the user guide names exists in the code', pass, detail)
 }
 
 // M103 — browser.1. THE GUEST'S FIVE PROPERTIES, AS TEXT. `webviewTag: true`
@@ -1426,6 +1443,86 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ newest: newest && newest.file, linked, broken }))
 }
 
+// M800 — user-ready.1. The user-ready run (docs/user-ready/) has eight lanes
+// on `dev` at once. Three things go wrong with nothing red: a lane that is
+// not in the hook's map is treated as a REDESIGN lane and refused everywhere,
+// a registered lane with no CSS fence cannot edit styles.css at all, and an
+// item that is in the plan but not in the ledger is an item no thread ever
+// marks done. So the map, the fences and the ledger are read against the plan.
+{
+  let own = null
+  try { own = JSON.parse(read('docs/streams/ownership.json') || '') } catch { own = null }
+  const lanes = (own && own.lanes) || {}
+  const ranges = (own && own.milestones) || {}
+  const ids = ['GD', 'ST', 'FR', 'AG', 'WF', 'RL', 'FB', 'IN']
+  const unregistered = ids.filter((id) => !Array.isArray(lanes[id]) || lanes[id].length === 0)
+  const badRanges = ids.filter((id) => {
+    const m = /^M(\d+)-M(\d+)$/.exec(ranges[id] || '')
+    return !m || Number(m[1]) < 810 || Number(m[2]) > 889 || Number(m[2]) - Number(m[1]) !== 9
+  })
+  const css = read('src/renderer/styles.css') || ''
+  const badFences = ['FR', 'AG', 'WF', 'RL', 'FB', 'IN'].filter((id) => {
+    const a = css.indexOf(`/* ── st:${id} ── */`)
+    const b = css.indexOf(`/* ── /st:${id} ── */`)
+    return a < 0 || b < a
+  })
+  const plan = read('docs/user-ready/PLAN.md') || ''
+  const ledger = read('docs/build-log/m800-m889-ledger.md') || ''
+  const planItems = [...new Set([...plan.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d) \|/gm)].map((m) => m[1]))]
+  const ledgerItems = new Set([...ledger.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d|M800) \|/gm)].map((m) => m[1]))
+  const unledgered = planItems.filter((id) => !ledgerItems.has(id))
+  const badStatus = [...ledger.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d|M800) \|.*\| ([^|]+) \|$/gm)]
+    .filter((m) => !/^(todo|open( #\d+)?|done( #\d+)?|held\b.*)$/.test(m[2].trim())).map((m) => `${m[1]}: ${m[2].trim()}`)
+  ok('user-ready.1 lanes GD–IN are in the hook\'s map with a ten inside M810–M889, the six fenced lanes have st: fences, and the ledger has a row with a known status for every item in the plan',
+    unregistered.length === 0 && badRanges.length === 0 && badFences.length === 0 && planItems.length >= 60 && unledgered.length === 0 && ledgerItems.has('M800') && badStatus.length === 0,
+    JSON.stringify({ unregistered, badRanges, badFences, planItems: planItems.length, unledgered, badStatus }))
+}
+
+// M840 — agent-support.1 / .2. ONE SUPPORT TABLE (src/shared/agent-support.ts).
+// The guide's table said what each agent CLI gets, and the code that decides
+// each cell lived somewhere else, so the two agreed only while somebody
+// remembered. .1 pins the guide's block to the rows (and the rows' derived
+// cells to the backend registry, which is where they come from). .2 pins the
+// other copies of the LIST: a row with no built-in preset is an agent the
+// guide promises and the app cannot start, and a probed or offered CLI with
+// no row is one the guide never mentions.
+{
+  let err = null
+  let same = false
+  let rows = []
+  let unbacked = []
+  let noPreset = []
+  let noRow = []
+  let cardKeys = []
+  try {
+    const T = require('./agent-table.cjs')
+    const support = T.loadSupport()
+    same = T.currentBlock(read('docs/guide/agents.md') || '') === T.renderBlock(support)
+    rows = support.AGENT_SUPPORT
+    // A derived cell is only as good as its source: Claude Code is the row every
+    // column is Yes for, and a CLI with no chat door must not claim cost or permissions.
+    const facts = Object.fromEntries(rows.map((row) => [row.id, support.supportFacts(row)]))
+    unbacked = rows.filter((row) => !facts[row.id].chat && (facts[row.id].cost || facts[row.id].permissions !== 'no')).map((row) => row.id)
+    if (!(facts.claude && facts.claude.chat && facts.claude.cost && facts.claude.permissions === 'yes' && facts.claude.subagents)) unbacked.push('claude is not all-yes')
+    const presets = read('src/main/presets.ts') || ''
+    noPreset = rows.filter((row) => !presets.includes(`command: '${row.command}'`)).map((row) => row.id)
+    const env = read('src/shared/env-report.ts') || ''
+    const probed = (/AGENT_CLIS: readonly AgentCli\[\] = \[([^\]]*)\]/.exec(env) || ['', ''])[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean)
+    const onboarding = read('src/shared/onboarding.ts') || ''
+    const offered = [...(/ONBOARDING_AGENTS = \[([\s\S]*?)\] as const/.exec(onboarding) || ['', ''])[1].matchAll(/id: '([^']+)'/g)].map((m) => m[1])
+    const ids = new Set(rows.map((row) => row.id))
+    noRow = [...new Set([...probed, ...offered])].filter((id) => !ids.has(id))
+    if (probed.length === 0) noRow.push('AGENT_CLIS not found')
+    if (offered.length === 0) noRow.push('ONBOARDING_AGENTS not found')
+    // The card's lines are the rows' lines: no second literal table in onboarding.ts.
+    cardKeys = [/INSTALL_COMMANDS[^=]*= installCommandsFor\(/.test(onboarding), /SIGN_IN_COMMANDS[^=]*= signInCommandsFor\(/.test(onboarding)]
+  } catch (e) { err = e.message }
+  ok('agent-support.1 the table in docs/guide/agents.md is exactly what npm run agents:table generates, and no row claims cost or permission requests without a chat door in the backend registry',
+    err === null && same && rows.length >= 8 && unbacked.length === 0, JSON.stringify({ err, same, rows: rows.length, unbacked }))
+  ok('agent-support.2 every support row has a built-in preset, every probed or offered agent CLI has a row, and the first-run card takes its install and sign-in lines from the rows',
+    err === null && noPreset.length === 0 && noRow.length === 0 && cardKeys.every(Boolean), JSON.stringify({ err, noPreset, noRow, cardKeys }))
+}
+
 // lb.1 / lb.2. `npm run lb` (scripts/lb.cjs) is how CLAUDE.md now says to
 // search the load-bearing files. A parse that silently orphans text shrinks
 // every search with no error — an unmatched ``` did that to all of
@@ -1489,6 +1586,44 @@ console.log('\n' + '='.repeat(60))
   ok('affected.glb.1 a changed .glb selects no suite and is UNMAPPED, while a changed stylesheet in the same tree still selects the suites that walk it',
     glb.picked.length === 0 && glb.unmapped.length === 1 && css.picked.some((p) => p.suite.name === 'verify:styles'),
     JSON.stringify({ glb: glb.picked.map((p) => p.suite.name), unmapped: glb.unmapped }))
+}
+
+// M769 — ipc-deps.1. registerIpcHandlers takes ONE named object (IpcDeps). The
+// harness entries are plain JS, so a misspelled or stale key there compiles
+// and leaves that door on its inert default without a word: the Electron tier
+// then proves a different app. Every key every caller passes must be a member
+// of IpcDeps, and every caller must pass exactly one object.
+{
+  const ts = require('typescript')
+  const ipcSrc = read('src/main/ipc.ts') ?? ''
+  const ipcSf = ts.createSourceFile('ipc.ts', ipcSrc, ts.ScriptTarget.Latest, true)
+  const members = new Set()
+  ipcSf.forEachChild((n) => {
+    if (ts.isInterfaceDeclaration(n) && n.name.text === 'IpcDeps') for (const m of n.members) if (m.name) members.add(m.name.getText(ipcSf))
+  })
+  const callers = ['src/main/index.ts', 'scripts/panels-harness.cjs', 'scripts/shot.cjs', 'scripts/verify-canvas.cjs', 'scripts/verify-ipc-surface.cjs']
+  const bad = []
+  let calls = 0
+  for (const rel of callers) {
+    const text = read(rel) ?? ''
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS)
+    const walk = (n) => {
+      if (ts.isCallExpression(n) && n.expression.getText(sf) === 'registerIpcHandlers') {
+        calls++
+        const [arg, ...rest] = n.arguments
+        if (arg === undefined || rest.length > 0 || !ts.isObjectLiteralExpression(arg)) { bad.push(`${rel}: not one object literal`); return }
+        for (const p of arg.properties) {
+          const key = p.name === undefined ? '(spread)' : p.name.getText(sf)
+          if (!members.has(key)) bad.push(`${rel}: ${key}`)
+        }
+      }
+      ts.forEachChild(n, walk)
+    }
+    walk(sf)
+  }
+  ok('ipc-deps.1 every registerIpcHandlers call (main and the harness entries) passes one object whose keys are all IpcDeps members',
+    members.size > 40 && calls === callers.length && bad.length === 0,
+    bad.length ? bad.join('; ') : `${calls} calls, ${members.size} members`)
 }
 
 const failed = results.filter((r) => !r.pass)

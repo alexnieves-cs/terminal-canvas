@@ -77,6 +77,9 @@ const ok = (id, pass, detail) => {
     ok('smoke.recording.1 a terminal plays its recording', joined.includes('Claude Code') || joined.includes('OpenAI Codex'), joined.slice(0, 160).replace(/\s+/g, ' '))
     ok('smoke.world.1 the scripted agents reach a terminal past the opening frame', /[●⎿]/.test(joined))
     ok('smoke.strip.1 the demo strip names what this page is', (await page.locator('.tc-demo-strip').textContent() ?? '').includes('Live demo'))
+    // M827 (ST2): a first visit opens with the tour, and it has been
+    // driving the app for these 12 s without one "in the app" notice (doors.0).
+    ok('smoke.tour.0 a first visit opens with the tour', await page.locator('.tc-tour').count() === 1)
 
     // Nothing the visitor did yet, so no door may have said "in the app":
     // a notice here means a door the canvas calls on its own is classed a write.
@@ -90,6 +93,7 @@ const ok = (id, pass, detail) => {
     await page.keyboard.type('recipe')
     await page.waitForTimeout(800)
     await page.keyboard.press('Escape')
+    ok('smoke.tour.2 a real click ends the tour at once', await page.locator('.tc-tour').count() === 0)
     // By its name span, not by exact text: the tab's label holds the "needs
     // you" badge inside the same element, so an exact-text match exists only
     // while the scripted cast shows no badge. The click then waited for the
@@ -106,8 +110,34 @@ const ok = (id, pass, detail) => {
     const notice = (await page.locator('.tc-demo-notice').textContent()) ?? ''
     ok('smoke.doors.1 typing into a terminal says it runs in the app', notice.includes('runs in the app'), notice)
 
-    ok('smoke.errors.1 no uncaught error while the demo ran', errors.length === 0, errors.slice(0, 3).join(' | '))
     if (process.env.DEMO_SHOT) await page.screenshot({ path: process.env.DEMO_SHOT })
+
+    // M827 (ST2). The whole tour, untouched, in a fresh browser context: it
+    // shows an ask, jumps with ⌘J, opens a real review with a diff, and ends
+    // on the Install card, all without a notice. About a minute.
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const watch = await ctx.newPage()
+    watch.on('pageerror', (e) => errors.push(e.message))
+    await watch.goto(`${url}?tc-splash=off`)
+    await watch.waitForSelector('.tc-tour', { timeout: 30000 })
+    await watch.waitForSelector('.tc-tour.is-end', { timeout: 90000 })
+    const seen = await watch.evaluate(() => ({
+      review: document.querySelectorAll('.review-node').length,
+      diff: [...document.querySelectorAll('.review-node')].some((n) => /export function streamCsv/.test(n.textContent ?? '')),
+      get: document.querySelector('.tc-tour .tc-tour__get')?.getAttribute('href') ?? '',
+      install: document.querySelector('.tc-tour .tc-tour__link')?.getAttribute('href') ?? '',
+      notice: document.querySelectorAll('.tc-demo-notice.is-shown').length,
+      done: localStorage.getItem('tc-demo-tour'),
+    }))
+    ok('smoke.tour.1 left alone, the tour opens a review with a diff and ends at Install, with no notice',
+      seen.review > 0 && seen.diff && seen.get.endsWith('/releases/latest') && seen.install === '../#install' && seen.notice === 0 && seen.done === 'done', JSON.stringify(seen))
+    await watch.reload()
+    await watch.waitForSelector('.xterm-screen', { timeout: 30000 })
+    await watch.waitForTimeout(4000)
+    ok('smoke.tour.3 the tour plays once: a second visit opens without it', await watch.locator('.tc-tour').count() === 0)
+    await ctx.close()
+
+    ok('smoke.errors.1 no uncaught error while the demo ran', errors.length === 0, errors.slice(0, 3).join(' | '))
   } catch (error) {
     ok('smoke.run.1 the demo loads', false, error.message.split('\n')[0])
   } finally {

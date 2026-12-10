@@ -21,8 +21,6 @@ export type WatchTrigger =
   | { kind: 'timer'; everyMs: number }
   | { kind: 'panel'; sourceId: string; on: HandoffTrigger }
 
-export const WATCH_TRIGGER_KINDS: readonly WatchTrigger['kind'][] = ['path', 'git-ref', 'timer', 'panel']
-
 /** The shortest honest interval: below this a watcher is a busy loop with a UI. */
 export const WATCH_TIMER_MIN_MS = 10_000
 

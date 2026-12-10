@@ -480,6 +480,27 @@ const grow = (st, id, text) => U.applyChunk(st, id, text, U.offsetFor(st, id) + 
     JSON.stringify({ reuse, waste, dated }))
 }
 
+// M767 — keyed.1. The listener set ten session stores share: a key's listeners
+//      all fire, another key's do not, the last unsubscribe drops the key (the
+//      half last-line-store forgot), and a stale unsubscribe cannot drop a
+//      fresh subscriber's set for the same key.
+{
+  const L = U.createKeyedListeners()
+  const hits = []
+  const offA = L.subscribe('a', () => hits.push('a1'))
+  const offA2 = L.subscribe('a', () => hits.push('a2'))
+  const offB = L.subscribe('b', () => hits.push('b'))
+  L.notify('a'); L.notify('zzz')
+  const fired = hits.join(',')
+  offA(); offA2(); const afterA = L.keys()
+  const offA3 = L.subscribe('a', () => hits.push('a3'))
+  offA() // a stale unsubscribe, called again
+  L.notify('a')
+  offB(); offA3()
+  ok('keyed.1 a key\'s listeners all fire and no other key\'s; the last unsubscribe drops the key; a stale unsubscribe leaves a fresh subscriber in place',
+    fired === 'a1,a2' && afterA === 1 && hits[hits.length - 1] === 'a3' && L.keys() === 0, JSON.stringify({ fired, afterA, hits, keys: L.keys() }))
+}
+
 console.log('\n' + '='.repeat(60))
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)

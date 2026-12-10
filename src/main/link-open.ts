@@ -28,18 +28,42 @@ export type LinkOpenResolution =
    * opener falls back to the default app and the line is dropped.
    */
   | { kind: 'path'; path: string; line?: number; col?: number; note?: string }
+  /**
+   * M764. A path that macOS would RUN rather than show when opened: shown in
+   * Finder instead, with `note` saying why. See `runsWhenOpened`.
+   */
+  | { kind: 'reveal'; path: string; note: string }
   | { kind: 'refused'; reason: string }
 
 export interface LinkOpenDeps {
   home: string
   exists: (path: string) => boolean
+  /** M764. A regular file with an execute bit; Terminal runs one that is opened. Absent: treated as false. */
+  isExecutableFile?: (path: string) => boolean
+}
+
+/**
+ * M764. Bundles and files that `shell.openPath` would RUN, not show: an app,
+ * a Terminal script, an Automator workflow, an installer, a link file that
+ * opens its own target. The text Cmd-clicked comes from terminal output,
+ * which an agent or a remote command writes, so opening one of these is a
+ * one-click launch of something nobody chose. Revealing it in Finder keeps the
+ * click useful and leaves running it to the person.
+ */
+const RUNS_WHEN_OPENED = /\.(app|command|tool|workflow|action|terminal|pkg|mpkg|webloc|inetloc|fileloc|prefpane|saver|scpt|scptd|applescript|osascript|jar)\/?$/i
+
+export function runsWhenOpened(path: string, isExecutableFile?: (path: string) => boolean): boolean {
+  return RUNS_WHEN_OPENED.test(path) || (isExecutableFile?.(path) ?? false)
 }
 
 const SUFFIX = /:(\d+)(?::(\d+))?$/
 
 export function resolveLinkOpen(req: LinkOpenRequest, deps: LinkOpenDeps): LinkOpenResolution {
   const target = req.target.trim()
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) || /^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('~') && !/^\.{0,2}\//.test(target) && !/\//.test(target.split(':')[0] ?? '')) {
+  // `name.ext:12` is a file and a line, not a scheme (M764: a bare `run.command:3`
+  // was refused as an unknown scheme), so a target whose colon part is all
+  // digits skips the scheme branch.
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target) || /^[a-z][a-z0-9+.-]*:/i.test(target) && !SUFFIX.test(target) && !target.startsWith('~') && !/^\.{0,2}\//.test(target) && !/\//.test(target.split(':')[0] ?? '')) {
     // A scheme. Only the web opens.
     let url: URL
     try { url = new URL(target) } catch { return { kind: 'refused', reason: `not a URL this app opens: ${target}` } }
@@ -51,6 +75,7 @@ export function resolveLinkOpen(req: LinkOpenRequest, deps: LinkOpenDeps): LinkO
   const expanded = bare === '~' ? deps.home : bare.startsWith('~/') ? join(deps.home, bare.slice(2)) : bare
   const path = isAbsolute(expanded) ? expanded : join(req.cwd, expanded)
   if (!deps.exists(path)) return { kind: 'refused', reason: `${path} does not exist` }
+  if (runsWhenOpened(path, deps.isExecutableFile)) return { kind: 'reveal', path, note: `shown in Finder, not opened: ${path} is a program, and opening it would run it` }
   return m
     ? { kind: 'path', path, line: Number(m[1]), ...(m[2] !== undefined ? { col: Number(m[2]) } : {}), note: `opened in its default app; going to line ${m[1]} needs an editor; set “Open files in”` }
     : { kind: 'path', path }

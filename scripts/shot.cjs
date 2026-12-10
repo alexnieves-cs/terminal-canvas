@@ -2034,10 +2034,11 @@ app.whenReady().then(async () => {
       : { kind: 'refused', reason: 'this share is not in the harness' }),
     setShareMember: async () => ({ kind: 'refused', reason: 'the screenshot harness does not change roles' })
   }
-  registerIpcHandlers(
-    ptyManager, layoutStore,
-    () => { const b = backend(); return { kind: b.kind, reason: b.reason } },
-    {
+  registerIpcHandlers({
+    ptyManager,
+    layoutStore,
+    getBackendInfo: () => { const b = backend(); return { kind: b.kind, reason: b.reason } },
+    palette: {
       list: () => [{ id: 'shell', name: 'Login shell', available: true, builtIn: true, isDefault: true, subtitle: '~', cwd: '~' }, { id: 'claude', name: 'Claude', available: true, builtIn: true, isDefault: false, subtitle: '~', cwd: '~', agent: 'claude-code' }],
       rename: () => false, remove: () => false, setDefault: () => {},
       spawn: () => null, markPresetReviewed: () => false, savePanel: () => {}, requestReset: () => {}, listPrompts: () => [], savePrompt: () => {}, removePrompt: () => false,
@@ -2082,33 +2083,33 @@ app.whenReady().then(async () => {
       shelf: () => layoutStore.shelf(),
       saveShelf: (shelf) => layoutStore.saveShelf(parseShelf(shelf, []))
     },
-    () => {},
+    rebuildMenu: () => {},
     reviewEngine,
-    async () => ({ kind: 'refused', reason: 'the screenshot harness does not commit' }),
-    credentialStore, new FileWatchers(), () => win,
-    new ToolboxCache(),
-    join(mkdtempSync(join(tmpdir(), 'tc-shot-diagnostics-')), 'diagnostics'),
-    { list: () => [], remove: async () => ({ kind: 'refused', reason: 'no worktrees here' }), reveal: () => true },
-    {
+    reviewCommit: async () => ({ kind: 'refused', reason: 'the screenshot harness does not commit' }),
+    credentialStore,
+    fileWatchers: new FileWatchers(),
+    getWindow: () => win,
+    toolboxCache: new ToolboxCache(),
+    diagnosticsDir: join(mkdtempSync(join(tmpdir(), 'tc-shot-diagnostics-')), 'diagnostics'),
+    worktrees: { list: () => [], remove: async () => ({ kind: 'refused', reason: 'no worktrees here' }), reveal: () => true },
+    scrollback: {
       tail: (panelId, lines) => scrollbackLog.tail(panelId, lines),
       clear: () => scrollbackLog.clearAll(),
       search: async (panelIds, query) => ({ hits: (await scrollbackLog.search(panelIds, query, { maxHits: 50, maxPerPanel: 5 })).map((h) => ({ ...h, kind: 'scrollback' })), capped: false, cap: 50, redacted: 0 })
     },
-    () => ({
+    envReport: () => ({
       probedAt: Date.now(), shell: { path: '/bin/zsh', ok: true }, pathEntries: ['/usr/bin', '/bin'],
       clis: [{ name: 'claude', path: '/usr/local/bin/claude' }, { name: 'codex', path: null }, { name: 'git', path: gitPath }],
       tmux: { kind: 'direct', reason: 'shot: direct', path: null }, layout: { path: layoutPath, backupWritten: false }, envKeys: ['HOME', 'PATH']
     }),
-    { open: () => ({ kind: 'opened' }) },
-    () => [],
-    undefined,
-    undefined,
-    agentHandlers,
-    watcherHandlers,
+    links: { open: () => ({ kind: 'opened' }) },
+    ledgerList: () => [],
+    agents: agentHandlers,
+    watchers: watcherHandlers,
     // M103. The real read over the real guest.
-    createBrowserHandlers({ guestOf: (id) => webContents.fromId(id) ?? null }),
+    browser: createBrowserHandlers({ guestOf: (id) => webContents.fromId(id) ?? null }),
     // M114. No scene dispatches; a lane asked for is a named refusal.
-    { lane: async () => ({ kind: 'refused', reason: 'no lane in the shot harness' }), laneStatus: async () => ({ kind: 'lane', base: 'main', ahead: 2, behind: 0 }), openPr: async () => ({ kind: 'refused', reason: 'no PR door in the shot harness' }), commentPr: async () => ({ kind: 'refused', reason: 'no PR door in the shot harness' }),
+    board: { lane: async () => ({ kind: 'refused', reason: 'no lane in the shot harness' }), laneStatus: async () => ({ kind: 'lane', base: 'main', ahead: 2, behind: 0 }), openPr: async () => ({ kind: 'refused', reason: 'no PR door in the shot harness' }), commentPr: async () => ({ kind: 'refused', reason: 'no PR door in the shot harness' }),
       // M197. The start sheet's repository field, answered from the fixture
       // roster: ada's one place is the fixture repository, and bo has none —
       // the two arms the sheet's agent field renders. No walk happens here;
@@ -2121,12 +2122,12 @@ app.whenReady().then(async () => {
     // would have given for the fixture plugin planted under the fenced home —
     // the shape `listPlugins` returns, never the walk itself, which is still
     // `toolbox-read.ts`'s over the real `installPath`.
-    async () => ({ kind: 'ok', plugins: [{ id: PLUGIN_ID, installPath: PLUGIN_ROOT, enabled: true }] }),
+    listPlugins: async () => ({ kind: 'ok', plugins: [{ id: PLUGIN_ID, installPath: PLUGIN_ROOT, enabled: true }] }),
     // M129. The details TEXT is a second call the skill panel makes and no
     // scene opens, so it stays the `unknown` an uninstalled `claude` produces.
-    async (id) => ({ kind: 'unknown', why: `no plugin details for ${id} in the shot harness` }),
+    pluginDetails: async (id) => ({ kind: 'unknown', why: `no plugin details for ${id} in the shot harness` }),
     // M129. Inert writers: a screenshot harness must never edit a skill file.
-    {
+    skillWriters: {
       write: async () => ({ kind: 'refused', reason: 'the screenshot harness does not write' }),
       create: async () => ({ kind: 'refused', reason: 'the screenshot harness does not write' }),
       rename: async () => ({ kind: 'refused', reason: 'the screenshot harness does not write' }),
@@ -2134,7 +2135,7 @@ app.whenReady().then(async () => {
     },
     // M130. The REAL trail read over the fixture transcript above, so the
     // `trail` scene paints what the app paints.
-    async (panelId) => (panelId === 'trail'
+    skillTrail: async (panelId) => (panelId === 'trail'
       ? trailFor({
         backend: 'claude',
         panelId,
@@ -2154,33 +2155,19 @@ app.whenReady().then(async () => {
       })
       : { kind: 'unreadable', why: 'only the trail scene has a transcript here' }),
     // M123. No harness reaches the network: the third state, by name.
-    { check: async () => ({ kind: 'could-not-check', reason: 'no network in the harness' }) },
-    // Positions 28–35 (preview … publisher) take their defaults. The counts
-    // in this tail matter: the parameter list is POSITIONAL (src/main/CLAUDE.md
-    // rule 3). Until M340 the two ledger functions below sat HERE, at 28/29,
-    // so `preview` and `assets` received functions and the ledger doors kept
-    // their empty defaults — every Artifacts and Timeline shot from M300 to
-    // M338 photographed an unwired record.
-    ...Array(8).fill(undefined),
+    update: { check: async () => ({ kind: 'could-not-check', reason: 'no network in the harness' }) },
     // M300. The durable record, so the Artifacts and Timeline tabs photograph
     // what they actually show rather than "the record could not be read". The
     // rows are the SCENE's own, written by the scene that needs them; an
     // unwired door here would have made every shot of those two tabs a
-    // picture of an unwired build. Positions 36/37: ledgerTimeline, ledgerEvent.
-    (filter, limit) => shotLedger.timeline(filter, limit),
-    async (row) => { try { await shotLedger.append(row); return true } catch { return false } },
-    // Position 38 (checkOutput) takes its default; 39 is the kit (M341, the
-    // real setup read above); 40–42 (lastExit, jobs, tasks) take their
-    // defaults, so the three below land at 43–45.
-    undefined,
-    shotKit,
-    ...Array(3).fill(undefined),
+    // picture of an unwired build.
+    ledgerTimeline: (filter, limit) => shotLedger.timeline(filter, limit),
+    ledgerEvent: async (row) => { try { await shotLedger.append(row); return true } catch { return false } },
+    kit: shotKit,
     // M336–M338. See shotAccount above.
-    shotAccountDoors,
-    shotPresence,
-    // M685. The relay's slot, kept empty: the list is positional.
-    undefined
-  )
+    account: shotAccountDoors,
+    presence: shotPresence,
+  })
   wc.on('did-finish-load', () => { ptyManager.resendStates() })
   // M463. Both 3D views pick their quality tier from MEASURED frame time and
   // step down on a busy runner (Orchestrate's pools and bloom, the world's

@@ -86,13 +86,31 @@ async function attachPage(port, timeoutMs = 30000) {
     return list.find((t) => t.type === 'page' && typeof t.webSocketDebuggerUrl === 'string' && /index\.html/.test(t.url)) || false
   }, timeoutMs, 150)
   if (!target) throw new Error('no page target answered on the DevTools port')
-  const ws = new WebSocket(target.webSocketDebuggerUrl)
+  return { url: target.url, ...(await cdpClient(target.webSocketDebuggerUrl)) }
+}
+
+/* FR1 (M830). Main's own Node inspector (`--inspect=0` in `opts.args`), for
+   the one act a harness cannot perform through the window: answering a
+   native dialog. An expression is evaluated in main with the command-line
+   API, so `require('electron')` reaches the same module main uses. */
+async function attachMain(app, timeoutMs = 30000) {
+  const seen = await app.waitForOutput(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[\w-]+)/, timeoutMs)
+  if (!seen) throw new Error('main never announced an inspector (launch with args: [\'--inspect=0\'])')
+  const client = await cdpClient(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[\w-]+)/.exec(app.out())[1])
+  return client
+}
+
+async function cdpClient(url) {
+  const ws = new WebSocket(url)
   await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', () => rej(new Error('DevTools socket refused')), { once: true }) })
   let seq = 0
   const waiting = new Map()
+  // Protocol events (Debugger.paused and the like), for a caller that asks.
+  const listeners = new Set()
   ws.addEventListener('message', (m) => {
     let msg
     try { msg = JSON.parse(String(m.data)) } catch { return }
+    if (msg.method !== undefined) { for (const fn of listeners) { try { fn(msg) } catch { /* a listener's own fault */ } } return }
     const w = waiting.get(msg.id)
     if (!w) return
     waiting.delete(msg.id)
@@ -105,11 +123,12 @@ async function attachPage(port, timeoutMs = 30000) {
     try { ws.send(JSON.stringify({ id, method, params })) } catch (e) { waiting.delete(id); rej(e) }
   })
   return {
-    url: target.url,
     send,
+    /* Every protocol event; returns the unsubscribe. */
+    onEvent(fn) { listeners.add(fn); return () => listeners.delete(fn) },
     /* An expression, awaited in the page, returned by value. */
     async js(expression) {
-      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, includeCommandLineAPI: true })
       if (r.exceptionDetails) throw new Error(`page threw: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`)
       return r.result.value
     },
@@ -136,6 +155,15 @@ function launchApp(opts) {
   const args = [root, `--user-data-dir=${userData}`, '--remote-debugging-port=0', '--remote-allow-origins=*', '--enable-precise-memory-info']
   // A container has no user namespace for Chromium's sandbox. Never on darwin.
   if (process.platform === 'linux') args.push('--no-sandbox')
+  // FR1 (M830): a caller's own switches, such as `--inspect=0` for main's
+  // Node inspector, which the first-run walk uses to answer the folder dialog.
+  if (Array.isArray(opts.args)) args.push(...opts.args)
+  // A walk on its own HOME (scripts/lib/first-run-walk.cjs) has no login
+  // keychain there, so on macOS the first safeStorage call (an agent turn's
+  // sealed transcript) waits on a Keychain prompt nobody can answer, and main
+  // stops: found on the Mac runner as a silent stall after Start task.
+  // Chromium's own test keychain stands in.
+  if (process.platform === 'darwin' && opts.env && opts.env.HOME !== undefined && opts.env.HOME !== process.env.HOME) args.push('--use-mock-keychain')
   const startedAt = Date.now()
   const child = spawn(electronBinary(), args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
@@ -336,4 +364,4 @@ function sampleCost(app) {
 
 const cleanup = (userData, socket) => { killTmux(socket); try { rmSync(userData, { recursive: true, force: true }) } catch { /* best effort */ } }
 
-module.exports = { openPanels, chatter, wheelFrames, frameStats, sampleCost, ROOT, launchApp, scratchUserData, control, processTree, cpuSeconds, openFiles, tmuxSessions, killTmux, cleanup, waitUntil, sleep }
+module.exports = { attachMain, openPanels, chatter, wheelFrames, frameStats, sampleCost, ROOT, launchApp, scratchUserData, control, processTree, cpuSeconds, openFiles, tmuxSessions, killTmux, cleanup, waitUntil, sleep }

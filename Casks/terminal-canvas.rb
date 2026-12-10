@@ -24,8 +24,17 @@ cask "terminal-canvas" do
 
   app "Terminal Canvas.app"
 
+  # M880. `brew uninstall --zap` removes what docs/guide/uninstall.md lists
+  # in its step 3, and the two lists are meant to stay the same. The app's
+  # whole store, the `tc` command and its control socket live under the first
+  # path; the rest are what macOS keeps per bundle id. Not here, on purpose:
+  # the Keychain key and the app's tmux server, which the guide covers by
+  # hand. scripts/cask-bump.cjs rewrites only the version and sha256 lines,
+  # so this stanza rides through every release (verify:package cask.4).
   zap trash: [
     "~/Library/Application Support/Terminal Canvas",
+    "~/Library/Caches/com.alexnieves.terminal-canvas",
+    "~/Library/HTTPStorages/com.alexnieves.terminal-canvas",
     "~/Library/Preferences/com.alexnieves.terminal-canvas.plist",
     "~/Library/Saved Application State/com.alexnieves.terminal-canvas.savedState",
   ]

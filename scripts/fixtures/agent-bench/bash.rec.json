@@ -1,0 +1,204 @@
+{
+ "cli": "bash",
+ "source": "recorded",
+ "how": "scripts/agent-bench-record.py, a real PTY; nothing edited after capture",
+ "what": "An interactive bash started the way the app starts a login shell (its own OSC 133 startup file): a quick command, a chatty loop, a quiet sleep, a bell, an answer, exit.",
+ "command": [
+  "bash",
+  "--rcfile",
+  "{rc}",
+  "-i"
+ ],
+ "events": [
+  {
+   "at": 10,
+   "out": "\u001b]133;A\u0007"
+  },
+  {
+   "at": 12,
+   "out": "\u001b[?2004h\u001b]133;B\u0007$ "
+  },
+  {
+   "at": 2602,
+   "label": "idle"
+  },
+  {
+   "at": 2602,
+   "input": "echo hello\r"
+  },
+  {
+   "at": 2603,
+   "out": "echo hello\r\n\u001b[?2004l\r"
+  },
+  {
+   "at": 2607,
+   "out": "\u001b]133;C;%65%63%68%6f%20%68%65%6c%6c%6f\u0007hello\r\n"
+  },
+  {
+   "at": 2607,
+   "out": "\u001b]133;D;0\u0007\u001b]133;A\u0007"
+  },
+  {
+   "at": 2607,
+   "out": "\u001b[?2004h\u001b]133;B\u0007$ "
+  },
+  {
+   "at": 3003,
+   "label": "idle",
+   "known": "A finished command reads working until 1500 ms of silence has passed. The shell's own end mark (OSC 133 D) says it ended at once, and the detector does not listen to it."
+  },
+  {
+   "at": 5606,
+   "label": "idle"
+  },
+  {
+   "at": 5606,
+   "input": "for i in 1 2 3 4 5 6 7 8; do echo line $i; sleep 0.4; done\r"
+  },
+  {
+   "at": 5606,
+   "out": "for i in 1 2 3 4 5 6 7 8; do echo line $i; sleep 0.4; done\r\n\u001b[?2004l\r"
+  },
+  {
+   "at": 5610,
+   "out": "\u001b]133;C;%66%6f%72%20%69%20%69%6e%20%31%20%32%20%33%20%34%20%35%20%36%20%37%20%38\u0007line 1\r\n"
+  },
+  {
+   "at": 6012,
+   "out": "line 2\r\n"
+  },
+  {
+   "at": 6414,
+   "out": "line 3\r\n"
+  },
+  {
+   "at": 6816,
+   "out": "line 4\r\n"
+  },
+  {
+   "at": 7206,
+   "label": "working"
+  },
+  {
+   "at": 7218,
+   "out": "line 5\r\n"
+  },
+  {
+   "at": 7620,
+   "out": "line 6\r\n"
+  },
+  {
+   "at": 8024,
+   "out": "line 7\r\n"
+  },
+  {
+   "at": 8207,
+   "label": "working"
+  },
+  {
+   "at": 8426,
+   "out": "line 8\r\n"
+  },
+  {
+   "at": 8828,
+   "out": "\u001b]133;D;0\u0007\u001b]133;A\u0007\u001b[?2004h\u001b]133;B\u0007$ "
+  },
+  {
+   "at": 11810,
+   "label": "idle"
+  },
+  {
+   "at": 11810,
+   "input": "sleep 5\r"
+  },
+  {
+   "at": 11810,
+   "out": "sleep 5\r\n\u001b[?2004l\r"
+  },
+  {
+   "at": 11814,
+   "out": "\u001b]133;C;%73%6c%65%65%70%20%35\u0007"
+  },
+  {
+   "at": 15013,
+   "label": "working",
+   "known": "A command that prints nothing reads idle after 1500 ms of silence. The shell's start mark (OSC 133 C) says a command is running, but a running command may itself be waiting for a person (an agent CLI started from this shell), so the mark alone cannot be read as working."
+  },
+  {
+   "at": 16816,
+   "out": "\u001b]133;D;0\u0007\u001b]133;A\u0007\u001b[?2004h\u001b]133;B\u0007$ "
+  },
+  {
+   "at": 19416,
+   "label": "idle"
+  },
+  {
+   "at": 19416,
+   "input": "printf '\\a'\r"
+  },
+  {
+   "at": 19416,
+   "out": "printf '\\a'\r\n\u001b[?2004l\r"
+  },
+  {
+   "at": 19420,
+   "out": "\u001b]133;C;%70%72%69%6e%74%66%20%27%5c%61%27\u0007\u0007\u001b]133;D;0\u0007\u001b]133;A\u0007"
+  },
+  {
+   "at": 19420,
+   "out": "\u001b[?2004h\u001b]133;B\u0007$ "
+  },
+  {
+   "at": 20117,
+   "label": "needs-you"
+  },
+  {
+   "at": 22719,
+   "label": "needs-you"
+  },
+  {
+   "at": 22719,
+   "input": "\r"
+  },
+  {
+   "at": 22720,
+   "out": "\r\n\u001b[?2004l\r"
+  },
+  {
+   "at": 22720,
+   "out": "\u001b]133;A\u0007"
+  },
+  {
+   "at": 22720,
+   "out": "\u001b[?2004h"
+  },
+  {
+   "at": 22720,
+   "out": "\u001b]133;B\u0007$ "
+  },
+  {
+   "at": 25322,
+   "label": "idle"
+  },
+  {
+   "at": 25322,
+   "input": "exit\r"
+  },
+  {
+   "at": 25323,
+   "out": "exit\r\n\u001b[?2004l\r"
+  },
+  {
+   "at": 25326,
+   "out": "\u001b]133;C;%65%78%69%74\u0007exit\r\n"
+  },
+  {
+   "at": 25326,
+   "exit": true
+  },
+  {
+   "at": 25326,
+   "label": "exited"
+  }
+ ]
+}

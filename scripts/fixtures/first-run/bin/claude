@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+/* FR1 (M830). A fake `claude` for the first-run walk: never the network,
+   never an account. `--version` answers like the real CLI; anything else is
+   the headless stream-json door (agent-session-args.ts). Each user line is
+   answered with the recorded turn in scripts/fixtures/agent-session/turn.jsonl,
+   its session id swapped for the one the app pinned, and first a one-line
+   edit in the working folder so the review has a change to show. */
+'use strict'
+const { readFileSync, appendFileSync } = require('node:fs')
+const { join } = require('node:path')
+const argv = process.argv.slice(2)
+if (argv.includes('--version') || argv.includes('-v')) { process.stdout.write('2.1.259 (Claude Code)\n'); process.exit(0) }
+// `claude plugin list --json` (the toolbox asks at boot): no plugins. Any
+// other call that is not the headless door ends at once rather than waiting
+// on a stdin that never closes.
+if (argv[0] === 'plugin') { process.stdout.write(argv[1] === 'list' ? '[]\n' : ''); process.exit(0) }
+if (!argv.includes('-p') && !argv.includes('--print')) process.exit(0)
+const pinned = argv[argv.indexOf('--session-id') + 1] || argv[argv.indexOf('--resume') + 1] || '11111111-1111-4111-8111-111111111111'
+const turn = readFileSync(join(__dirname, '..', '..', 'agent-session', 'turn.jsonl'), 'utf8')
+  .split('\n').filter((l) => l.trim() !== '').map((l) => l.split('11111111-1111-4111-8111-111111111111').join(pinned).split('/tmp/tc-fixture').join(process.cwd()))
+let buf = ''
+let turns = 0
+process.stdin.setEncoding('utf8')
+process.stdin.on('data', (chunk) => {
+  buf += chunk
+  let nl
+  while ((nl = buf.indexOf('\n')) >= 0) {
+    const line = buf.slice(0, nl); buf = buf.slice(nl + 1)
+    let msg
+    try { msg = JSON.parse(line) } catch { continue }
+    if (msg.type !== 'user') continue
+    turns++
+    // RL3 (M862): no network. What the real CLI prints when it cannot reach
+    // the API: its init line, then a failed turn whose result is the error.
+    if (process.env.TC_FAKE_OFFLINE === '1') {
+      process.stdout.write(`${turn[0]}\n`)
+      process.stdout.write(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: true, duration_ms: 3012, duration_api_ms: 0, num_turns: 1, result: 'API Error: Connection error.', session_id: pinned, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 } })}\n`)
+      continue
+    }
+    try { appendFileSync(join(process.cwd(), 'README.md'), `\nA line from the fake agent, turn ${turns}.\n`) } catch { /* a read-only folder still gets a reply */ }
+    for (const out of turn) process.stdout.write(`${out}\n`)
+  }
+})
+process.stdin.on('end', () => process.exit(0))

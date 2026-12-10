@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { AgentState, PanelId } from '@shared/types'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * What each panel's agent is doing, as told by main.
@@ -18,12 +19,10 @@ import type { AgentState, PanelId } from '@shared/types'
  */
 
 const states = new Map<PanelId, AgentState>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 
 function notify(panelId: PanelId): void {
-  const set = listeners.get(panelId)
-  if (!set) return
-  for (const listener of set) listener()
+  listeners.notify(panelId)
 }
 
 /**
@@ -151,16 +150,7 @@ function syncAttention(panelId: PanelId, state: AgentState | undefined): void {
 }
 
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  let set = listeners.get(panelId)
-  if (!set) {
-    set = new Set()
-    listeners.set(panelId, set)
-  }
-  set.add(listener)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 /**

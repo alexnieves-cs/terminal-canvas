@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * M258. WHEN A PANEL LAST CHANGED STATE — the time behind a dormant card's
@@ -17,12 +18,10 @@ import { useSyncExternalStore } from 'react'
 interface Entry { word: string; at?: number }
 
 const entries = new Map<string, Entry>()
-const listeners = new Map<string, Set<() => void>>()
+const listeners = createKeyedListeners<string>()
 
 function notify(id: string): void {
-  const set = listeners.get(id)
-  if (!set) return
-  for (const cb of set) cb()
+  listeners.notify(id)
 }
 
 /** Called with a panel's current state word; a CHANGE from a known word stamps the time. */
@@ -46,12 +45,7 @@ export function getLastActive(id: string): number | undefined {
 
 export function useLastActive(id: string): number | undefined {
   return useSyncExternalStore(
-    (cb) => {
-      let set = listeners.get(id)
-      if (!set) { set = new Set(); listeners.set(id, set) }
-      set.add(cb)
-      return () => { set?.delete(cb); if (set?.size === 0) listeners.delete(id) }
-    },
+    (cb) => listeners.subscribe(id, cb),
     () => getLastActive(id),
     () => getLastActive(id)
   )

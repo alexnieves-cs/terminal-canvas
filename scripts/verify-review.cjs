@@ -2943,6 +2943,89 @@ if (GIT) {
     JSON.stringify({ launched, missing, relative }))
 }
 
+// WF9 (M850) — editor-args.*. EVERY EDITOR IN THE TABLE, AT A FILE AND LINE.
+//      editor.1 pins the ORDER of the doors with two editors as examples;
+//      nothing pinned what each of the others is handed. Here each editor in
+//      `EDITORS` has its row, written from that editor's own documentation, and
+//      is asked four things: a file at a line and column, at a line, with no
+//      line, and a folder (a worktree). Its URL, where it has one, must decode
+//      back to the same path, line and column. A new editor added to the table
+//      without a row here is red (editor-args.table.1).
+//
+//      Sources, read 2026-12-09: VS Code `code --goto file:line[:character]`
+//      and `vscode://file/{full path}:line:column` (code.visualstudio.com/docs
+//      /editor/command-line); Cursor and Windsurf ship the same CLI and the
+//      same handler under their own names; Zed `zed path:row:column` and
+//      `zed://file/{path}:row:column`; Sublime Text `subl file:line:column`
+//      (its subl:// scheme is a third-party handler's `open?url=…&line=`);
+//      JetBrains `idea --line <n> --column <n> <path>`, the same for webstorm,
+//      and no URL door here.
+{
+  const which = (bin) => (b) => (b === bin ? `/usr/local/bin/${b}` : null)
+  const P = '/Users/a/My Project/src/é.ts'
+  const ROWS = {
+    cursor: { bin: 'cursor', at: ['-g', `${P}:118:4`], line: ['-g', `${P}:118`], plain: [P], dir: ['/w t'], scheme: 'cursor' },
+    vscode: { bin: 'code', at: ['-g', `${P}:118:4`], line: ['-g', `${P}:118`], plain: [P], dir: ['/w t'], scheme: 'vscode' },
+    windsurf: { bin: 'windsurf', at: ['-g', `${P}:118:4`], line: ['-g', `${P}:118`], plain: [P], dir: ['/w t'], scheme: 'windsurf' },
+    zed: { bin: 'zed', at: [`${P}:118:4`], line: [`${P}:118`], plain: [P], dir: ['/w t'], scheme: 'zed' },
+    sublime: { bin: 'subl', at: [`${P}:118:4`], line: [`${P}:118`], plain: [P], dir: ['/w t'], scheme: 'subl' },
+    idea: { bin: 'idea', at: ['--line', '118', '--column', '4', P], line: ['--line', '118', P], plain: [P], dir: ['/w t'] },
+    webstorm: { bin: 'webstorm', at: ['--line', '118', '--column', '4', P], line: ['--line', '118', P], plain: [P], dir: ['/w t'] }
+  }
+  const ids = R.EDITORS.map((e) => e.id)
+  ok('editor-args.table.1 every editor in EDITORS has a row of its documented arguments here, and no row names an editor the table dropped',
+    ids.length > 0 && ids.every((id) => ROWS[id] !== undefined) && Object.keys(ROWS).every((id) => ids.includes(id)),
+    JSON.stringify({ table: ids, rows: Object.keys(ROWS) }))
+  /* Where a URL lands, read the way its handler reads it: VS Code-like and
+     Zed take the path from the URL's path; the subl handler from its `url`
+     and `line` parameters. */
+  const landing = (scheme, url) => {
+    const u = new URL(url)
+    if (u.protocol !== `${scheme}:`) return { scheme: u.protocol }
+    if (scheme === 'subl') {
+      const file = new URL(u.searchParams.get('url'))
+      return { path: decodeURIComponent(file.pathname), line: u.searchParams.has('line') ? Number(u.searchParams.get('line')) : undefined }
+    }
+    const rest = decodeURIComponent(u.host === 'file' ? u.pathname : `/${u.host}${u.pathname}`)
+    const m = /:(\d+)(?::(\d+))?$/.exec(rest)
+    return m === null ? { path: rest } : { path: rest.slice(0, m.index), line: Number(m[1]), ...(m[2] === undefined ? {} : { col: Number(m[2]) }) }
+  }
+  for (const e of R.EDITORS) {
+    const row = ROWS[e.id]
+    if (row === undefined) continue
+    const plan = (t) => R.planEditorOpen(t, e.id, which(row.bin), () => false)
+    const got = {
+      at: plan({ path: P, line: 118, col: 4 }), line: plan({ path: P, line: 118 }), plain: plan({ path: P }), dir: plan({ path: '/w t', dir: true })
+    }
+    const argvOk = ['at', 'line', 'plain', 'dir'].every((k) => got[k].kind === 'cli' && got[k].bin === `/usr/local/bin/${row.bin}` && JSON.stringify(got[k].args) === JSON.stringify(row[k]))
+    let urlOk = row.scheme === undefined
+    let urlDetail = null
+    if (row.scheme !== undefined) {
+      const viaUrl = R.planEditorOpen({ path: P, line: 118, col: 4 }, e.id, () => null, (id) => id === e.id)
+      urlDetail = viaUrl.kind === 'url' ? { url: viaUrl.url, lands: landing(row.scheme, viaUrl.url) } : viaUrl
+      // subl's handler takes a line and no column; every other one takes both.
+      urlOk = viaUrl.kind === 'url' && urlDetail.lands.path === P && urlDetail.lands.line === 118 && (row.scheme === 'subl' || urlDetail.lands.col === 4)
+    }
+    ok(`editor-args.${e.id}.1 ${e.label} is handed its own documented arguments for a file at a line and column, at a line, with no line, and a folder${row.scheme === undefined ? ' (it has no URL door)' : `, and its ${row.scheme}:// URL lands on the same path, line${row.scheme === 'subl' ? '' : ' and column'}`}; the path has a space and an accent`,
+      argvOk && urlOk, JSON.stringify({ args: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.args ?? v])), url: urlDetail }))
+  }
+  /* HELD (docs/build-log/m850-editor-args.md): a path with `#`, `?` or `%` in
+     it. encodeURI leaves `#` and `?` as they are, so the URL's fragment or
+     query eats the rest of the path and the line; a `%` is passed through as
+     `%25` correctly, so it is the control. Reported as held while the bug
+     stands, and red the day the URL lands on the file, so this line is
+     removed in the change that fixes it. */
+  const odd = ['/r/issue #12/a.ts', '/r/what?/a.ts']
+  const broken = odd.filter((p) => {
+    const viaUrl = R.planEditorOpen({ path: p, line: 3 }, 'vscode', () => null, (id) => id === 'vscode')
+    const lands = viaUrl.kind === 'url' ? landing('vscode', viaUrl.url) : {}
+    return !(lands.path === p && lands.line === 3)
+  })
+  const control = (() => { const v = R.planEditorOpen({ path: '/r/100%/a.ts', line: 3 }, 'vscode', () => null, (id) => id === 'vscode'); const l = landing('vscode', v.url); return l.path === '/r/100%/a.ts' && l.line === 3 })()
+  ok('editor-args.held.1 HELD: a URL for a path with # or ? in it loses the path after that character and the line (encodeURI leaves both); a path with % is the control and lands',
+    broken.length === odd.length && control, broken.length === odd.length ? `still broken: ${JSON.stringify(broken)}` : `now lands: ${JSON.stringify(odd.filter((p) => !broken.includes(p)))}; take this off HELD`)
+}
+
 // ── M315. ACCEPT: the lane's branch merged into the main tree ─────────────
 // Against REAL git, in a spaced temp directory with a real worktree, because
 // every refusal here is about repository state no fake runner can model

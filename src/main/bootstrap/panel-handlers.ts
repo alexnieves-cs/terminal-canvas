@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { spawn as spawnChild } from 'node:child_process'
 import { app, shell, webContents } from 'electron'
 import { createExporters } from '../export'
@@ -10,9 +10,9 @@ import { FLOWCHART_OPEN_FILTERS, FLOWCHART_SAVE_FILTERS } from '../../shared/flo
 import { searchPanels } from '../panel-search'
 import { SEARCH_MAX_HITS, SEARCH_MAX_PER_PANEL } from '../scrollback-log'
 import { resolveLinkOpen } from '../link-open'
-import { buildEnvReport, type CliName } from '../env-report'
+import { buildEnvReport, discoverBinary, REPORTED_CLIS, type CliName } from '../env-report'
 import { signInEvidence } from '../sign-in-evidence'
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { probeVmRuntimesLive } from '../vm-runtime'
 import { shellProbeOutcome, shellProbeFacts, reprobeShellEnv, whichFromEnv } from '../shell-env'
 import { discoverPreview } from '../preview-discover'
@@ -94,10 +94,34 @@ function keychainHas(service: string): boolean | undefined {
   }
 }
 
+/**
+ * FR1. What a CLI prints for `--version`, run from the login environment with
+ * no shell between. Null on any failure: a CLI that will not say is "version
+ * unknown", never an error. Its stdout only, and cut short, because the card
+ * shows one line of it.
+ */
+const versionOfBinary = (path: string, env: Record<string, string>): Promise<string | null> => new Promise((resolve) => {
+  execFile(path, ['--version'], { env, timeout: 4000, maxBuffer: 64 * 1024, windowsHide: true }, (error, stdout) => {
+    resolve(error === null && typeof stdout === 'string' && stdout.trim() !== '' ? stdout.slice(0, 200) : null)
+  })
+})
+
 export function createEnvReporter(state: MainState, stores: Stores, which: (command: string) => string | null) {
+  // Asked once per binary path: the report is rebuilt on every request, and a
+  // version changes only when the binary does. Check again (`again`) asks afresh.
+  const versions = new Map<string, string | null>()
   return async (again: boolean) => {
     const env2 = again ? await reprobeShellEnv() : state.loginEnv
     const which2 = again ? (name: CliName) => whichFromEnv(name, env2) : which
+    if (again) versions.clear()
+    const asked = await Promise.all(REPORTED_CLIS.map(async (name) => {
+      const found = await discoverBinary(name, () => which2(name), async (path) => {
+        if (!versions.has(path)) versions.set(path, await versionOfBinary(path, env2))
+        return versions.get(path) ?? null
+      })
+      return [name, found.version] as const
+    }))
+    const versionByName = new Map<string, string | null>(asked)
     // M550. Asked on every report, not cached: `container system start` is a
     // thing a person does mid-session, and Check again must see it.
     const vm = await probeVmRuntimesLive((name) => again ? whichFromEnv(name, env2) : which(name), env2)
@@ -115,9 +139,16 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
       probe: shellProbeFacts(),
       vm,
       // M643. Existence only (sign-in-evidence.ts): a file, a keychain item, a variable's name.
-      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, keychainHas })
+      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, keychainHas }),
+      // FR1. The setup card said "version unknown" for every CLI before this.
+      versionOf: (name) => versionByName.get(name)
     })
   }
+}
+
+/** M764. A regular file anyone may execute: Terminal runs it when it is opened. */
+const isExecutableFile = (path: string): boolean => {
+  try { const st = statSync(path); return st.isFile() && (st.mode & 0o111) !== 0 } catch { return false }
 }
 
 /**
@@ -129,8 +160,10 @@ export function createLinkHandlers(stores: Stores, editorOpen?: (t: EditorTarget
   return {
     open: async (req: { panelId: string; target: string }) => {
       const cwd = stores.ptyManager.list().find((s) => s.panelId === req.panelId)?.cwd ?? homedir()
-      const r = resolveLinkOpen({ target: req.target, cwd }, { home: homedir(), exists: existsSync })
+      const r = resolveLinkOpen({ target: req.target, cwd }, { home: homedir(), exists: existsSync, isExecutableFile })
       if (r.kind === 'url') { await shell.openExternal(r.url); return { kind: 'opened' as const } }
+      // M764. A program is shown, never run, by a click on its name.
+      if (r.kind === 'reveal') { shell.showItemInFolder(r.path); return { kind: 'opened' as const, reason: r.note } }
       // M313. A path WITH a line goes to the person's editor, at that line —
       // the default app is the fallback the opener itself names, not the rule.
       if (r.kind === 'path' && r.line !== undefined && editorOpen !== undefined) {

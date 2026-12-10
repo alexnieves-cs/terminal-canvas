@@ -5,22 +5,12 @@
    browser's canvas and WebCodecs, so they are checked by reading the source
    here and by the real render in scripts/film-sample.cjs, which is hand-run.
    Every check reports even when its module fails to load. */
-const { buildSync } = require('esbuild')
 const { readFileSync } = require('node:fs')
 const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 
-const ALIAS = { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
-function load(entry, name) {
-  try {
-    const outfile = join(ROOT, 'out/verify', `film-${name}.cjs`)
-    buildSync({ entryPoints: [join(ROOT, entry)], outfile, bundle: true, platform: 'node', format: 'cjs', alias: ALIAS, logLevel: 'silent' })
-    return { mod: require(outfile) }
-  } catch (error) {
-    return { error: error.message.split('\n')[0] }
-  }
-}
+const load = require('./lib/load-ts.cjs').createLoader('film')
 const check = (id, loaded, test) => {
   if (loaded.mod === undefined) { ok(id, false, loaded.error); return }
   try {

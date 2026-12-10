@@ -219,6 +219,64 @@ console.log('\n' + '='.repeat(60))
         out.replace(/version "[^"]*"/, '').replace(/"[0-9a-f]{64}"/g, '') === cask.replace(/version "[^"]*"/, '').replace(/"[0-9a-f]{64}"/g, '') &&
         refused && /node scripts\/cask-bump\.cjs "\$\{TAG#v\}" dist\/SHA256SUMS\.txt/.test(workflow) && /git push origin HEAD:main/.test(workflow))
   }
+
+  // cask.4 (M880). `brew uninstall --zap` is the uninstall guide's step 3 in
+  // one command, so the cask's zap list and the guide's table must name the
+  // same paths, every one under the config's productName or appId (a rename
+  // of either would otherwise leave the zap trashing folders that no longer
+  // exist). And it has to survive a release: cask-bump runs on every publish,
+  // and a bump that dropped the stanza would ship a cask that zaps nothing.
+  {
+    const { bump } = require('./cask-bump.cjs')
+    const sums = 'c'.repeat(64) + '  Terminal-Canvas-9.8.7-arm64.dmg\n' + 'd'.repeat(64) + '  Terminal-Canvas-9.8.7-x64.dmg\n'
+    const zapOf = (text) => {
+      const m = /^  zap trash: \[\n((?:    "[^"]+",\n)+)  \]$/m.exec(text)
+      return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : []
+    }
+    const zap = zapOf(cask)
+    let bumped = []
+    try { bumped = zapOf(bump(cask, '9.8.7', sums)) } catch { /* reported below */ }
+    const guide = readFileSync(join(root, 'docs', 'guide', 'uninstall.md'), 'utf8')
+    const owned = (p) => p === `~/Library/Application Support/${config.productName}` || p.includes(config.appId)
+    const inGuide = (p) => guide.includes('`' + p + '`') || guide.includes(p.replace(/ /g, '\\ '))
+    ok('cask.4 the zap stanza names only the app\'s own paths, matches the uninstall guide, and survives cask-bump',
+      zap.length >= 3 && zap.every(owned) && zap.every(inGuide) &&
+        zap.includes(`~/Library/Application Support/${config.productName}`) &&
+        JSON.stringify(bumped) === JSON.stringify(zap) &&
+        guide.includes('brew uninstall --zap --cask terminal-canvas'),
+      JSON.stringify({ zap, bumped, missingFromGuide: zap.filter((p) => !inGuide(p)) }))
+  }
+}
+
+// install.* (M881) and attest.1 (M882). The release is installed before it is
+// published, and its DMGs carry build provenance. Both are things release.yml
+// does only on a tag, so the first sign of their loss would be a release that
+// shipped without them. Read as text: the order and the needs edge are the
+// rule, and a YAML parser here would be a dependency for two lookups.
+{
+  const { readFileSync } = require('node:fs')
+  const { join } = require('node:path')
+  const root = join(__dirname, '..')
+  const wf = readFileSync(join(root, '.github', 'workflows', 'release.yml'), 'utf8')
+  const job = (name) => { const m = new RegExp(`^  ${name}:\\n([\\s\\S]*?)(?=^  [a-z][a-z-]*:\\n|(?![\\s\\S]))`, 'm').exec(wf); return m ? m[1] : '' }
+  const check = job('install-check')
+  const publish = job('publish')
+  const smoke = readFileSync(join(root, 'scripts', 'install-smoke.cjs'), 'utf8')
+  ok('install.1 publish needs install-check, which mounts each DMG on a fresh runner of its chip, launches the copy, then brew-installs, launches and zaps it',
+    /^    needs: \[build, install-check\]$/m.test(publish) && /^    needs: build$/m.test(check) &&
+      check.includes('runner: macos-latest') && check.includes('runner: macos-15-intel') &&
+      check.includes('hdiutil attach') && check.includes('ditto ') &&
+      (check.match(/node scripts\/install-smoke\.cjs/g) || []).length === 2 &&
+      check.includes('node scripts/cask-bump.cjs') && check.includes('brew install --cask') &&
+      check.includes('brew uninstall --zap --cask') && !check.includes('continue-on-error'))
+  ok('install.2 the smoke waits for packaged=true, the app\'s own tc launcher answering, and a quit',
+    smoke.includes('[startup\\] packaged=true') && smoke.includes("'ping'") && smoke.includes("'SIGTERM'") && smoke.includes('process.exit(failed.length === 0 ? 0 : 1)'))
+  const attestAt = publish.indexOf('actions/attest-build-provenance@')
+  const guide = readFileSync(join(root, 'docs', 'guide', 'install.md'), 'utf8')
+  ok('attest.1 publish attests both DMGs before the release exists, with its own id-token and attestations permissions, and the install page says how to verify',
+    attestAt > 0 && attestAt < publish.indexOf('gh release create') && publish.includes('subject-path: dist/Terminal-Canvas-*.dmg') &&
+      /^      id-token: write$/m.test(publish) && /^      attestations: write$/m.test(publish) && /^      contents: write$/m.test(publish) &&
+      guide.includes('gh attestation verify') && guide.includes('--repo alexnieves-cs/terminal-canvas'))
 }
 
 // sign.* (M630). Signing and notarization are a MODE, off by default. The

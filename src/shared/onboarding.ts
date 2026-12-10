@@ -2,6 +2,7 @@ import type { EnvReport, SignInEvidence } from './env-report'
 import type { AgentBackend } from './agent-session'
 import type { RepoStatus } from './review'
 import { shortPath } from './display-path'
+import { installCommandsFor, signInCommandsFor } from './agent-support'
 
 /**
  * M180. The first-launch engines as a TABLE keyed by backend (M99's rule:
@@ -319,18 +320,21 @@ export const ONBOARDING_FOOTER = 'You can change all of this later in Settings. 
 export const STATE_PREVIEW_CAPTION = 'One colour per state, everywhere. The same words a panel uses.'
 export const CUSTOM_COMMAND = { label: 'Add a custom command…', opens: 'preset-editor' } as const
 
-/** Copied onto the clipboard. Nothing in this module runs it. */
-export const INSTALL_COMMANDS: Readonly<Record<string, string>> = {
-  claude: 'npm install -g @anthropic-ai/claude-code',
-  codex: 'npm install -g @openai/codex',
-  gemini: 'npm install -g @google/gemini-cli'
-}
-
 export const ONBOARDING_AGENTS = [
   { id: 'claude', label: 'Claude Code' },
   { id: 'codex', label: 'Codex CLI' },
   { id: 'gemini', label: 'Gemini CLI' }
 ] as const
+
+const ONBOARDING_AGENT_IDS = ONBOARDING_AGENTS.map((agent) => agent.id)
+
+/**
+ * Copied onto the clipboard. Nothing in this module runs it.
+ * M840. The lines come from the one support table (agent-support.ts), for the
+ * agents this card offers: the guide reads the same rows, so the card and the
+ * guide cannot name two different install lines.
+ */
+export const INSTALL_COMMANDS: Readonly<Record<string, string>> = installCommandsFor(ONBOARDING_AGENT_IDS)
 
 export const PLAIN_SHELL = { id: 'shell', label: 'Plain shell', locked: true as const }
 
@@ -340,11 +344,7 @@ export const PLAIN_SHELL = { id: 'shell', label: 'Plain shell', locked: true as 
  * Claude Code and Gemini sign in on their first interactive launch; Codex has
  * a verb for it.
  */
-export const SIGN_IN_COMMANDS: Readonly<Record<string, string>> = {
-  claude: 'claude',
-  codex: 'codex login',
-  gemini: 'gemini'
-}
+export const SIGN_IN_COMMANDS: Readonly<Record<string, string>> = signInCommandsFor(ONBOARDING_AGENT_IDS)
 
 export function signInCommand(id: string): string | null {
   return Object.prototype.hasOwnProperty.call(SIGN_IN_COMMANDS, id) ? SIGN_IN_COMMANDS[id] : null
@@ -452,7 +452,7 @@ export function probesFromReport(report: EnvReport | null): AgentProbe[] {
   return ONBOARDING_AGENTS.flatMap((agent): AgentProbe[] => {
     const cli = report?.clis.find((entry) => entry.name === agent.id)
     if (cli === undefined) return []
-    return [answered ? { id: agent.id, path: cli.path, ...(cli.signIn === undefined ? {} : { signIn: cli.signIn }) } : { id: agent.id, path: null, timedOut: true }]
+    return [answered ? { id: agent.id, path: cli.path, ...(cli.version === undefined ? {} : { version: cli.version }), ...(cli.signIn === undefined ? {} : { signIn: cli.signIn }) } : { id: agent.id, path: null, timedOut: true }]
   })
 }
 

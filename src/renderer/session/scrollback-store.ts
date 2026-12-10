@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { PanelId } from '@shared/types'
+import { createKeyedListeners } from './keyed-listeners'
 
 /**
  * M39. The durable log's tail for a DORMANT panel's card, fetched from main
@@ -20,15 +21,13 @@ import type { PanelId } from '@shared/types'
  */
 const tails = new Map<PanelId, string[]>()
 const inflight = new Set<PanelId>()
-const listeners = new Map<PanelId, Set<() => void>>()
+const listeners = createKeyedListeners<PanelId>()
 
 /** How many lines a card shows. Mirrors TerminalPanel's CARD_LINES. */
 export const TAIL_LINES = 6
 
 function notify(panelId: PanelId): void {
-  const set = listeners.get(panelId)
-  if (!set) return
-  for (const listener of set) listener()
+  listeners.notify(panelId)
 }
 
 export function clearScrollbackTail(panelId: PanelId): void {
@@ -39,16 +38,7 @@ export function clearScrollbackTail(panelId: PanelId): void {
 }
 
 function subscribe(panelId: PanelId, listener: () => void): () => void {
-  let set = listeners.get(panelId)
-  if (!set) {
-    set = new Set()
-    listeners.set(panelId, set)
-  }
-  set.add(listener)
-  return () => {
-    set.delete(listener)
-    if (set.size === 0) listeners.delete(panelId)
-  }
+  return listeners.subscribe(panelId, listener)
 }
 
 /**

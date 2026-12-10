@@ -5,7 +5,6 @@
    repository — git's own answers are the point of a snapshot check — with a
    fake claude folder and fake transcripts. No Electron, no CLI, no network.
    Every check reports even when its module fails to load. */
-const { buildSync } = require('esbuild')
 const { execFile, execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -13,16 +12,7 @@ const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 
-const ALIAS = { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
-function load(entry, name) {
-  try {
-    const outfile = join(ROOT, 'out/verify', `fork-${name}.cjs`)
-    buildSync({ entryPoints: [join(ROOT, entry)], outfile, bundle: true, platform: 'node', format: 'cjs', alias: ALIAS, logLevel: 'silent' })
-    return { mod: require(outfile) }
-  } catch (error) {
-    return { error: error.message.split('\n')[0] }
-  }
-}
+const load = require('./lib/load-ts.cjs').createLoader('fork')
 const check = (id, loaded, test) => {
   if (loaded.mod === undefined) { ok(id, false, loaded.error); return }
   try {

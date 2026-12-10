@@ -185,5 +185,93 @@ check('glyph-name.1 no renderer button has a lone symbol as its only text withou
   return { pass: found.length === 0, detail: { found } }
 })
 
+// FR8 (M831). THE FIRST RUN, READ BY A SCREEN READER. The setup card,
+// rendered at each of its four steps (static markup, so this reads what a
+// screen reader is handed, not what it does with focus; the keyboard half is
+// verify:a11y:first-run, nightly on the real app). A machine with Claude Code
+// found and two CLIs missing, so the agents step shows a toggle and two fixes.
+//
+// HELD. What the walk found wrong is pinned as it is today and reports HELD:
+// app fixes wait for the launch freeze to lift (docs/build-log/
+// m831-first-run-a11y.md). A held check that starts passing is RED with
+// "take it off HELD", so the list cannot outlive the bug.
+{
+  const { buildSync } = require('esbuild')
+  const card = (() => {
+    try {
+      const out = join(ROOT, 'out/verify/a11y-first-run.cjs')
+      buildSync({
+        entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: out, bundle: true, platform: 'node', format: 'cjs',
+        jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+        alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+      })
+      const { Onboarding } = require(out)
+      const { createElement } = require('react')
+      const { renderToStaticMarkup } = require('react-dom/server')
+      const probes = [{ id: 'claude', path: '/usr/local/bin/claude' }, { id: 'codex', path: null }, { id: 'gemini', path: null }]
+      const steps = {}
+      for (const step of ['workspace', 'agents', 'sessions', 'task']) {
+        steps[step] = renderToStaticMarkup(createElement(Onboarding, { initialStep: step, workspaceName: 'Work', probes, enabled: ['claude'], onSkip() {}, onCheckAgain() {} }))
+      }
+      return { steps }
+    } catch (error) { return { error: error.message } }
+  })()
+  const onCard = (id, test) => check(id, () => { if (card.error !== undefined) throw new Error(card.error); return test(card.steps) })
+  const text = (html) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  // Every <button> with the name a screen reader reads: aria-label, else its text.
+  const buttons = (html) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => {
+    const label = /aria-label="([^"]*)"/.exec(m[1])
+    return { name: (label ? label[1] : text(m[2])).trim(), attrs: m[1] }
+  })
+  const held = (bug, stands, detail) => ({ pass: stands, detail: stands ? { held: bug, ...detail } : { fixed: `${bug}: it passes now, take it off HELD in the change that fixed it`, ...detail } })
+
+  onCard('fr8.dialog.1 every step of the setup card is one modal dialog with a name', (steps) => {
+    const bad = Object.entries(steps).filter(([, h]) => !/^<div[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Set up Terminal Canvas"/.test(h)).map(([s]) => s)
+    return { pass: bad.length === 0, detail: { bad } }
+  })
+  onCard('fr8.heading.1 every step has exactly one h1, and it is the step\'s title', (steps) => {
+    const counts = Object.fromEntries(Object.entries(steps).map(([s, h]) => [s, (h.match(/<h1\b/g) ?? []).length]))
+    return { pass: Object.values(counts).every((n) => n === 1), detail: counts }
+  })
+  onCard('fr8.name.1 every button on every step has a name a screen reader can read', (steps) => {
+    const nameless = Object.entries(steps).flatMap(([s, h]) => buttons(h).filter((b) => b.name === '').map((b) => `${s}: ${b.attrs.trim()}`))
+    return { pass: nameless.length === 0, detail: { nameless } }
+  })
+  onCard('fr8.name.2 the workspace field is named by its label', (steps) => {
+    const m = /<label[^>]*>\s*<span>([^<]+)<\/span>\s*<input\b/.exec(steps.workspace)
+    return { pass: m !== null && m[1].trim() === 'Workspace' && (steps.workspace.match(/<input\b/g) ?? []).length === 1, detail: m?.[1] ?? null }
+  })
+  onCard('fr8.toggle.1 an agent\'s on/off is a pressed button named for the agent and its state', (steps) => {
+    const t = buttons(steps.agents).filter((b) => /aria-pressed=/.test(b.attrs))
+    return { pass: t.length === 1 && /aria-pressed="true"/.test(t[0].attrs) && t[0].name === 'Claude Code, on', detail: t }
+  })
+  onCard('fr8.status.1 the doctor\'s sentence is a status region, so a new report is read out', (steps) =>
+    ({ pass: /<p[^>]*data-doctor="[^"]*"[^>]*role="status"/.test(steps.agents), detail: null }))
+
+  // HELD: the two install lines each end in a button named only "Copy"; a
+  // screen reader's button list reads "Copy, Copy" with nothing to tell them apart.
+  onCard('fr8.name.3 HELD: buttons that do different things share a name (each install line\'s "Copy")', (steps) => {
+    const names = buttons(steps.agents).map((b) => b.name)
+    const dupes = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))]
+    return held('two install lines each have a button named only "Copy"', dupes.includes('Copy'), { dupes })
+  })
+  // HELD: the rail marks the current step only with data-current, which a
+  // screen reader does not read; aria-current="step" is the attribute for it.
+  onCard('fr8.rail.1 HELD: the step rail does not tell a screen reader which step is current', (steps) =>
+    held('the rail\'s current step has no aria-current="step"', !Object.values(steps).some((h) => /aria-current="step"/.test(h)), null))
+  // HELD: Continue swaps the step under the focused button. Focus stays on
+  // Continue and no region is live, so nothing is read when the step changes.
+  check('fr8.kbd-suite.1 the keyboard half is a nightly Electron-tier suite that walks with key events only (no click, no focus())', () => {
+    const script = JSON.parse(read('package.json')).scripts['verify:a11y:first-run'] ?? ''
+    const src = read('scripts/verify-a11y-first-run.cjs')
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+    return { pass: /ELECTRON_RUN_AS_NODE=1/.test(script) && /verify-a11y-first-run\.cjs/.test(script) && /Input\.dispatchKeyEvent/.test(code) && !/\.click\(\)|\.focus\(/.test(code), detail: script }
+  })
+  check('fr8.step.1 HELD: moving to the next step is not announced (no live region, focus stays on Continue)', () => {
+    const src = read('src/renderer/onboarding/Onboarding.tsx')
+    return held('a step change is silent to a screen reader', !/aria-live=|role="status"[^>]*rd-onboard__count|titleRef|\.focus\(/.test(src), null)
+  })
+}
+
 console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
 if (results.some((r) => !r.pass)) process.exitCode = 1

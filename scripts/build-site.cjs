@@ -27,8 +27,8 @@
 
    Two things fail the build rather than ship quietly: a relative link that
    resolves to nothing in out/site (GitHub Pages answers a missing file with a
-   404 and no error), and a guide page this script does not name (a page
-   written and never published). */
+   404 and no error), and a row in PAGES whose file is not in docs/guide. A
+   guide file with no row is published all the same (see below PAGES). */
 const { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } = require('fs')
 const { dirname, join, posix, resolve } = require('path')
 
@@ -37,6 +37,10 @@ const OUT = join(ROOT, 'out/site')
 const WEB = join(ROOT, 'out/web')
 const GUIDE = join(ROOT, 'docs/guide')
 const REPO = 'https://github.com/alexnieves-cs/terminal-canvas'
+// M822 (GD5): heading links, previous and next, the search box and its index.
+const extras = require('./site-guide-extras.cjs')
+// M823 (ST4): per-page title, description, canonical URL and social card; the sitemap.
+const meta = require('./site-meta.cjs')
 
 /** The guide's pages in reading order: [source file, page name, label in the side list]. */
 const PAGES = [
@@ -52,8 +56,28 @@ const PAGES = [
   ['keyboard.md', 'keyboard', 'Keyboard'],
   ['agents.md', 'agents', 'Supported agents'],
   ['faq.md', 'faq', 'FAQ'],
+  ['uninstall.md', 'uninstall', 'Uninstall'],
   ['compare.md', 'compare', 'Comparison']
 ]
+
+/* M800. A guide page with no row above is still published. It is appended in
+   file-name order, its page named for its file and its label its first
+   heading. A row is for ORDER and a shorter label, not for being published:
+   when it was the only way in, every lane that wrote a guide page had to edit
+   this list, and two open pull requests that each added a row collided here. */
+{
+  const listed = new Set(PAGES.map((p) => p[0]))
+  const taken = new Set(PAGES.map((p) => p[1]))
+  for (const file of readdirSync(GUIDE).filter((f) => f.endsWith('.md') && !listed.has(f)).sort()) {
+    const page = file.replace(/\.md$/, '')
+    if (taken.has(page)) {
+      console.error(`docs/guide/${file} would be published as ${page}.html, which a listed page already is`)
+      process.exit(1)
+    }
+    const heading = /^#\s+(.+)$/m.exec(readFileSync(join(GUIDE, file), 'utf8'))
+    PAGES.push([file, page, heading ? heading[1].trim() : page])
+  }
+}
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** GitHub's heading anchor: lower case, punctuation dropped, spaces to hyphens. */
@@ -75,7 +99,6 @@ function copyPicture(ref) {
 }
 
 function frame({ title, description, name, body }) {
-  const side = PAGES.map(([, page, label]) => `<li><a href="./${page === 'index' ? '' : `${page}.html`}"${page === name ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`).join('\n            ')
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -83,11 +106,13 @@ function frame({ title, description, name, body }) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${esc(title)} · Terminal Canvas</title>
     <meta name="description" content="${esc(description)}" />
+    ${meta.head({ title: `${title} · Terminal Canvas`, description, path: name === 'index' ? 'docs/' : `docs/${name}.html` })}
     <meta name="color-scheme" content="dark light" />
-    <!-- No script on this page at all: it is words, pictures and links. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'" />
+    <!-- M822: one script, from this origin (search and copy buttons; site-guide-extras.cjs says why). Nothing inline, nothing remote. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'" />
     <link rel="icon" type="image/png" href="../assets/logo.png" />
     <link rel="stylesheet" href="../site.css" />
+    <script src="../guide.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -98,6 +123,7 @@ function frame({ title, description, name, body }) {
       </a>
       <nav aria-label="Site">
         <a href="./">Docs</a>
+        <a href="../changelog/">Changelog</a>
         <a href="../demo/">Live demo</a>
         <a href="${REPO}/releases/latest">Download</a>
         <a href="${REPO}">GitHub</a>
@@ -105,12 +131,13 @@ function frame({ title, description, name, body }) {
     </header>
     <div class="docs">
       <nav class="docs__side" aria-label="Guide">
-        <ul>
-            ${side}
-        </ul>
+        ${extras.searchBox()}
+        ${extras.sideNav(PAGES, name)}
       </nav>
       <main id="main" class="docs__page">
 ${body}
+        ${extras.helpful(REPO, meta.SITE, { name, title, file: PAGES.find((p) => p[1] === name)[0] })}
+        ${extras.prevNext(PAGES, name)}
         <p class="docs__edit"><a href="${REPO}/blob/main/docs/guide/${PAGES.find((p) => p[1] === name)[0]}">Edit this page on GitHub</a></p>
       </main>
     </div>
@@ -168,8 +195,8 @@ function normalize(md) {
   return out.join('\n')
 }
 
-function renderGuide() {
-  const { parseMarkdown } = loadGrammar()
+function renderGuide(parseMarkdown) {
+  const indexed = []
   const onDisk = readdirSync(GUIDE).filter((f) => f.endsWith('.md')).sort()
   const named = PAGES.map((p) => p[0]).sort()
   if (onDisk.join() !== named.join()) {
@@ -208,7 +235,7 @@ function renderGuide() {
     }
     const block = (b) => {
       switch (b.kind) {
-        case 'heading': return `<h${b.level} id="${slug(text(b.children))}">${inline(b.children)}</h${b.level}>`
+        case 'heading': return b.level === 1 ? `<h1 id="${slug(text(b.children))}">${inline(b.children)}</h1>` : extras.heading(b.level, slug(text(b.children)), inline(b.children), text(b.children))
         case 'paragraph': return `<p>${inline(b.children)}</p>`
         case 'list': { const tag = b.ordered ? 'ol' : 'ul'; return `<${tag}>\n${b.items.map((item) => `<li>${inline(item)}</li>`).join('\n')}\n</${tag}>` }
         case 'code': return `<pre><code>${esc(b.text)}</code></pre>`
@@ -233,14 +260,16 @@ function renderGuide() {
     }
     const title = (md.match(/^# (.+)$/m) ?? ['', 'Terminal Canvas'])[1]
     const first = blocks.find((b) => b.kind === 'paragraph')
-    const description = first === undefined ? title : text(first.children).replace(/\s+/g, ' ').trim().slice(0, 200)
+    const description = meta.describe(first === undefined ? '' : text(first.children), `${title}, in the Terminal Canvas guide.`)
     writeFileSync(join(OUT, 'docs', `${name}.html`), frame({ title, description, name, body }))
+    indexed.push({ name, title, sections: extras.sectionsOf(blocks, { text, slug }) })
   }
+  return extras.writeSearchIndex(OUT, indexed)
 }
 
 /** Every relative href and src in out/site's own pages (never the demo's) that resolves to no file. */
 function missingLinks() {
-  const pages = ['index.html', ...PAGES.map(([, name]) => `docs/${name}.html`)]
+  const pages = ['index.html', 'changelog/index.html', ...require('./site-for.cjs').USES.map((u) => `for/${u.slug}/index.html`), ...PAGES.map(([, name]) => `docs/${name}.html`)]
   const missing = []
   let count = 0
   for (const page of pages) {
@@ -273,16 +302,43 @@ function build() {
   copyPicture('assets/social-preview.png')
   copyPicture('assets/logo.png')
 
-  renderGuide()
+  // M825 (ST1): the landing page's agent names and version, filled in from their sources.
+  try {
+    require('./site-landing.cjs').fillLanding({ ROOT, OUT })
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
+
+  const { parseMarkdown } = loadGrammar()
+  const sections = renderGuide(parseMarkdown)
+  // M820: /changelog/ and its Atom feed, from docs/release-notes (scripts/site-changelog.cjs).
+  let releases = 0
+  try {
+    releases = require('./site-changelog.cjs').buildChangelog({ ROOT, OUT, REPO, pages: PAGES, parseMarkdown, normalize })
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
+  // M826 (ST6): pages by use under /for/, after the guide so their links can be checked against it (scripts/site-for.cjs).
+  let forPages = []
+  try {
+    forPages = require('./site-for.cjs').buildForPages({ OUT, REPO })
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
+
+  meta.writeSitemap(OUT, ['', 'demo/', 'changelog/', ...forPages, ...PAGES.map(([, name]) => (name === 'index' ? 'docs/' : `docs/${name}.html`))])
 
   const { missing, count } = missingLinks()
   if (missing.length > 0) {
     console.error(`the site links to files it does not have: ${missing.join(', ')}`)
     process.exit(1)
   }
-  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/, ${count} local links resolved, demo under /demo/`)
+  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/ (${sections} sections searchable), ${releases} releases under /changelog/, ${forPages.length} pages under /for/, ${count} local links resolved, demo under /demo/`)
 }
 
-module.exports = { PAGES }
+module.exports = { PAGES, normalize }
 
 if (require.main === module) build()
