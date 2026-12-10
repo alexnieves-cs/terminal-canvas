@@ -60,7 +60,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |
 | FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | done #199 |
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
-| FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | open |
+| FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | done #220 |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | done #196 |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | done #185 |
@@ -69,7 +69,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | IN2 | Build provenance | ① REL | IN1 | 1 | done #171 |
 | IN3 | An update in two clicks | ① ONB | FR2 | 1 | done #196 |
 | IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | done #140 |
-| IN5 | The release train | ① REL | #132 | ongoing | open |
+| IN5 | The release train | ① REL | #132 | ongoing | done #220 |
 | IN6 | A Linux preview build | → | RL3, FR1 | 3 | todo |
 
 ## Notes
