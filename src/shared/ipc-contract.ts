@@ -2226,7 +2226,7 @@ export interface CanvasBridge {
     save(setup: RepoSetup): Promise<{ ok: true; setup: RepoSetup } | { ok: false; reason: string }>
     prepare(req: { lane: string }): Promise<PrepareResult>
     /** M321. See SETUP_PREFLIGHT. */
-    preflight(req: { root: string; tools: readonly string[] }): Promise<{ tools: Record<string, boolean>; ports: Record<string, number | null> | null }>
+    preflight(req: { root: string; tools: readonly string[] }): Promise<{ tools: Record<string, boolean>; ports: Record<string, number | null> | null; files?: number | null }>
   }
   /** M313. See EDITOR_OPEN. */
   editor: {

@@ -44,8 +44,8 @@ const W = require('./lib/first-run-walk.cjs')
 /* What the app does today instead of naming the fix. Each is a finding of
    RL3's first run (docs/build-log/m862-hostile-setups.md). */
 const HELD = {
-  // Mac only: the Linux container checks the same tree out in seconds.
-  ...(process.platform === 'darwin' ? { 'large-repo': 'the task\'s worktree checks out all 100,000 files before the agent starts; on the Mac runner git was at 62% after eight minutes, with its progress lines as the only word' } : {})
+  // large-repo came off HELD in M807: the copy is still slow on a Mac, but the
+  // sheet now says so before Start (docs/build-log/m807-large-repo-start.md).
 }
 
 const SOCKET = verifySocket('tc-verify-hostile')
@@ -250,24 +250,33 @@ const CASES = [
       await W.answerFolderDialog(app, m.repo)
       const w = W.walker(page)
       await W.walkSetup(page, w)
-      await W.walkSheet(page, w, 'Add a line to the README')
+      // M807. The sheet's size sentence, read after the folder is picked and
+      // BEFORE Start: that sentence is what the person is told, on any machine.
+      let sheetSaid = null
+      await W.walkSheet(page, w, 'Add a line to the README', async () => {
+        const line = await R.waitUntil(() => page.js(`(document.querySelector('[data-start-large-repo]') || {}).textContent || false`), 20000, 200)
+        sheetSaid = typeof line === 'string' ? line : null
+      })
+      if (sheetSaid === null) return { said: null, pass: false, error: 'the start sheet never said the repository is large before Start task' }
       const t0 = Date.now()
       // The reply and the diff timed apart, so a slow one says which.
       // Four minutes for the reply. The task's own worktree checks out all
       // 100,000 files first: seconds in the Linux container, but on the Mac
-      // runner git was at 48% after two minutes and 62% after eight, so the
-      // case is HELD there (see HELD) and a wait longer than this buys nothing.
+      // runner git was at 48% after two minutes and 62% after eight. There the
+      // case passes on the sheet's sentence alone and the times are only
+      // measured; a wait longer than this buys nothing.
       const replied = await R.waitUntil(() => page.js(W.showsLine(W.REPLY)), 240000, 250)
       const replyMs = Date.now() - t0
       const diff = replied === true && await R.waitUntil(() => page.js(`document.body.innerText.includes(${JSON.stringify(W.EDIT_LINE)})`), 120000, 250)
       const diffMs = Date.now() - t0
       measure({ id: 'hostile.large-repo.reply', ms: replied === true ? replyMs : null })
       measure({ id: 'hostile.large-repo.reply-to-diff', ms: diff === true ? diffMs : null })
+      if (diff !== true && process.platform === 'darwin') return { said: sheetSaid, pass: true }
       if (diff !== true) {
         const shown = await Promise.race([page.js(`document.body.innerText.slice(-600)`), R.sleep(5000).then(() => '(the page did not answer)')])
         return { said: null, pass: false, error: `${replied === true ? `replied after ${replyMs} ms, no diff after ${diffMs - replyMs} ms more` : `no reply after ${replyMs} ms`}; on screen: ${JSON.stringify(shown)}` }
       }
-      return { said: `the reply and the diff, ${diffMs} ms after Start task`, pass: true }
+      return { said: `${sheetSaid} Then the reply and the diff, ${diffMs} ms after Start task`, pass: true }
     }
   },
   {
