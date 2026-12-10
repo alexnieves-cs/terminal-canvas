@@ -245,14 +245,12 @@ check('glyph-name.1 no renderer button has a lone symbol as its only text withou
   onCard('fr8.status.1 the doctor\'s sentence is a status region, so a new report is read out', (steps) =>
     ({ pass: /<p[^>]*data-doctor="[^"]*"[^>]*role="status"/.test(steps.agents), detail: null }))
 
-  // HELD, and fixed elsewhere: the two install lines each end in a button
-  // named only "Copy". Draft #196 (AG2/FR2) names each row's button for its
-  // agent and takes this off HELD; this branch leaves the button to it.
-  const held = (bug, stands, detail) => ({ pass: stands, detail: stands ? { held: bug, ...detail } : { fixed: `${bug}: it passes now, take it off HELD in the change that fixed it`, ...detail } })
-  onCard('fr8.name.3 HELD: buttons that do different things share a name (each install line\'s "Copy")', (steps) => {
+  // Fixed in M832 (#196): each fix button is named for its agent
+  // ("Copy the Codex install line", "Sign in to Claude Code in a terminal panel").
+  onCard('fr8.name.3 no two buttons on the agents step share a name (each fix button names its agent)', (steps) => {
     const names = buttons(steps.agents).map((b) => b.name)
     const dupes = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))]
-    return held('two install lines each have a button named only "Copy"', dupes.includes('Copy'), { dupes })
+    return { pass: dupes.length === 0, detail: { dupes } }
   })
   // FR8's other findings, fixed after the launch: they were HELD (m831's log).
   // The rail says which step is current the way a screen reader reads it.

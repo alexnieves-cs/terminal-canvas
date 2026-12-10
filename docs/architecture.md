@@ -10,7 +10,7 @@ The main process owns every PTY; the renderer never spawns a process.
 renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list   -->  main
                        machine:sample
                        layout:load / layout:save
-                       session:backend / session:last-exit
+                       session:backend / session:last-exit / crash:report-draft
                        preset:list / preset:rename / preset:delete
                        preset:set-default / preset:spawn-by-id / preset:save-panel
                        preset:set-worktree
@@ -97,7 +97,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        skill:trail
                        agent:pool-start / agent:pool-stop
                        update:check
-                       image:read / starter:prepare
+                       image:read / starter:prepare / practice:prepare
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
 renderer  <--send---   pty:data (batched ~16ms) / pty:exit                         <--  main

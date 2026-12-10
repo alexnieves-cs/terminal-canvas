@@ -2184,7 +2184,7 @@ const isResult = (l) => l.includes('"type":"result"')
     const ids = B.BACKEND_IDS
     const rows = ids.map((id) => B.BACKENDS[id])
     ok('registry.2 BACKENDS has a row per member of the union with a label, a binary, every capability the manager reads and every named reason; AGENT_CAPABILITIES.headless is DERIVED from it; codex is one process per turn with stdin closed and adopts its thread id, claude is neither',
-      ids.join(',') === 'claude,codex,copilot,acp,codex-app' && rows.every((r) => typeof r.label === 'string' && typeof r.binary === 'string' &&
+      ids.join(',') === 'claude,codex,copilot,acp,codex-app,gemini,opencode,acp-custom' && rows.every((r) => typeof r.label === 'string' && typeof r.binary === 'string' &&
         ['resumes', 'interrupts', 'images', 'reportsCost', 'asksPermission', 'terminalDoor', 'oneProcessPerTurn', 'closeStdin', 'adoptsThreadId', 'appendsPrompt', 'handshake'].every((k) => typeof r[k] === 'boolean') &&
         // M722: an EMPTY tail only on a handshake row, whose read-only sandbox is a request parameter (codex-app's thread/start), not argv.
         (r.sandboxArgs === undefined || (Array.isArray(r.sandboxArgs) && (r.sandboxArgs.length > 0 || r.handshake))) && (r.models === undefined || Array.isArray(r.models)) &&

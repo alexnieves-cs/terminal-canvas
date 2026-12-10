@@ -93,6 +93,8 @@
     "verify:agent-state": "node scripts/verify-agent-state.cjs",
     "verify:agent-bench": "node scripts/verify-agent-bench.cjs",
     "verify:agent-session": "node scripts/verify-agent-session.cjs",
+    "verify:agents-acp": "node scripts/verify-agents-acp.cjs",
+    "verify:codex-usage": "node scripts/verify-codex-usage.cjs",
     "verify:control": "node scripts/verify-control.cjs",
     "verify:mcp": "node scripts/verify-mcp.cjs",
     "verify:styles": "node scripts/verify-styles.cjs",

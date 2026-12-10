@@ -391,6 +391,7 @@ const bridge: CanvasBridge = {
   session: {
     info: () => ipcRenderer.invoke(IPC.SESSION_BACKEND),
     lastExit: () => ipcRenderer.invoke(IPC.SESSION_LAST_EXIT),
+    crashReport: () => ipcRenderer.invoke(IPC.CRASH_REPORT_DRAFT),
     jobs: () => ipcRenderer.invoke(IPC.JOB_LIST),
     recoverJob: (req) => ipcRenderer.invoke(IPC.JOB_RECOVER, req),
     onLive: (listener) => subscribe<LiveSessionUpdate>(IPC_EVENTS.SESSION_LIVE, listener),
@@ -573,6 +574,9 @@ const bridge: CanvasBridge = {
   },
   starter: {
     prepare: () => ipcRenderer.invoke(IPC.STARTER_PREPARE)
+  },
+  practice: {
+    prepare: () => ipcRenderer.invoke(IPC.PRACTICE_PREPARE)
   },
   platform: process.platform,
   telemetry: { enabled: telemetryEnabled },

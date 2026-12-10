@@ -476,6 +476,14 @@ check(RL3_CHAT, 'rl3.net.1 a turn that ended in an error leaves its words on the
   ok('fr-walk-fixture.2 a user line on stdin gets the recorded turn back, every line JSON, under the session id the app pinned, and leaves an edit to review',
     turn.status === 0 && lines.length > 3 && parsed.every((p) => p !== null) && parsed[0].type === 'system' && parsed[0].session_id === sid && !turn.stdout.includes('11111111-1111') && edited,
     JSON.stringify({ status: turn.status, n: lines.length, err: turn.stderr.slice(0, 200), edited }))
+  // M832 (FR2). The walk starts signed out and signs in from the card: the
+  // fake run bare (what Sign in opens) leaves a credentials file where the
+  // doctor looks, and says so, the way the real CLI's own sign-in does.
+  const signHome = require('node:fs').mkdtempSync(join(require('node:os').tmpdir(), 'fr-fake-home-'))
+  const signIn = spawnSync(process.execPath, [fake], { encoding: 'utf8', cwd: signHome, timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', HOME: signHome, CLAUDE_CONFIG_DIR: '' } })
+  ok('fr-walk-fixture.4 the fake claude run bare signs in: it writes the credentials file the doctor looks for and prints that it is signed in',
+    signIn.status === 0 && /Signed in/.test(signIn.stdout) && require('node:fs').existsSync(join(signHome, '.claude', '.credentials.json')),
+    signIn.stdout + signIn.stderr)
   // RL3 (M862) walks the same fake with no network: the turn must end in the
   // error a real CLI prints when it cannot reach its API, and edit nothing.
   const offDir = require('node:fs').mkdtempSync(join(require('node:os').tmpdir(), 'fr-fake-off-'))

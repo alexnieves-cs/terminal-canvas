@@ -14,10 +14,12 @@ export type RequiredCli = 'claude' | 'codex' | 'git'
  * never folded into probeOutcome's "not found — install it" sentence, which
  * would tell every user to install five tools they never asked for.
  */
-export type AgentCli = 'gemini' | 'opencode' | 'cursor-agent' | 'amp' | 'kimi'
+export type AgentCli = 'gemini' | 'copilot' | 'opencode' | 'cursor-agent' | 'amp' | 'kimi'
 export type CliName = RequiredCli | AgentCli
 export const REQUIRED_CLIS: readonly RequiredCli[] = ['claude', 'codex', 'git']
-export const AGENT_CLIS: readonly AgentCli[] = ['gemini', 'opencode', 'cursor-agent', 'amp', 'kimi']
+// M841. copilot joined: its preset shipped (M119) before it was probed, so its
+// row could say neither installed nor signed in.
+export const AGENT_CLIS: readonly AgentCli[] = ['gemini', 'copilot', 'opencode', 'cursor-agent', 'amp', 'kimi']
 export const REPORTED_CLIS: readonly CliName[] = [...REQUIRED_CLIS, ...AGENT_CLIS]
 
 export function isRequiredCli(name: string): name is RequiredCli {

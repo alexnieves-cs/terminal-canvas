@@ -4,7 +4,6 @@ import { REASON_NOT_ON_PATH } from '@renderer/palette/commands'
 import type { EnvReport } from '@shared/env-report'
 import { shellControl } from '@renderer/shell/shell-control'
 import { localeSentence, probeOutcome } from '@shared/env-report'
-import type { UpdateState } from '@renderer/session/update-store'
 import { displayPath } from '@shared/display-path'
 import { tmuxNoticeText } from './hints'
 import { agentStepNeeded, recentFolderRows, repositoryExamples } from '@shared/first-run'
@@ -64,10 +63,6 @@ export interface LauncherProps {
   /** M91. The codex door: its reason when the CLI is absent. */
   onNewCodexChat: () => void
   codexReason: string | null
-  /** M123. The last update check (update-store.ts); the footer gains a line only on `newer`. Absent in a fixture. */
-  update?: UpdateState | null
-  /** M123. Open the release page through main's link door; absent hides the verb. */
-  onOpenRelease?: (url: string) => void
 }
 
 /**
@@ -132,7 +127,7 @@ export function startVerbHint(refusedField: string | undefined, opensChat: boole
 /** M395. What the launcher's Create… says it adds — exactly what its sheet offers (verify:first-run revamp.launcher.2). */
 export const CREATE_SHEET_OFFERS = 'Add an agent, a terminal, a conversation or a workflow.'
 
-export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux, starterHint, onDismissStarterHint, recents, recentUsed, now, onCreateObject, onBlankCanvas, onSpawnPreset, onOpenSheet, onOpenFile, onNewNote, noteReason, onNewChat, chatReason, onNewCodexChat, codexReason, onCheckAgain, onOpenSetup, onStartWork, onAsk, onChatHere, onChooseFolder, teammates, onOpenStarter, starterReason, update, onOpenRelease }: LauncherProps): JSX.Element {
+export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux, starterHint, onDismissStarterHint, recents, recentUsed, now, onCreateObject, onBlankCanvas, onSpawnPreset, onOpenSheet, onOpenFile, onNewNote, noteReason, onNewChat, chatReason, onNewCodexChat, codexReason, onCheckAgain, onOpenSetup, onStartWork, onAsk, onChatHere, onChooseFolder, teammates, onOpenStarter, starterReason }: LauncherProps): JSX.Element {
   const readiness = onboardingReadiness(report)
   const unanswered = readiness.rows.some((row) => row.discovery === 'unknown')
   const [intention, setIntention] = useState('')
@@ -611,21 +606,6 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
               </details>
             )}
           </div>
-        )
-      })()}
-      {/* M123. A second footer line ONLY when the last check said `newer`. A
-          NOTICE — the verb opens the release page through main's link door;
-          nothing is downloaded or installed. */}
-      {update !== undefined && update !== null && update.result !== null && update.result.kind === 'newer' && (() => {
-        const url = update.result.url
-        return (
-          <p className="launcher__env" data-launcher-update data-launcher-update-version={update.result.version}>
-            <span data-tone="needs-you">{update.result.version} is out</span>
-            {' · '}<span className="launcher__env-hint">download it from the release page; the app does not install updates itself</span>
-            {onOpenRelease !== undefined && (
-              <button type="button" className="pf__verb pf__verb--word launcher__check" data-launcher-open-release title={url} {...shellControl(() => onOpenRelease(url))}>Open release</button>
-            )}
-          </p>
         )
       })()}
       </div>
