@@ -78,8 +78,12 @@ A few things live elsewhere because you, or an agent, put them there. Nothing ab
 
 ## Start fresh without uninstalling
 
-Quit the app and move `~/Library/Application Support/Terminal Canvas` to the Trash (or rename it).
-The next launch starts like a first run, with an empty canvas. Put the folder back to return to
-where you were.
+In the palette (`⌘K`), type **Reset app data…**. After you confirm, the app quits, removes
+everything step 3 lists, and opens again like a first run, with an empty canvas. It cannot be
+undone. What step 4 lists stays where it is.
+
+To keep a way back, do it by hand instead: quit the app and move
+`~/Library/Application Support/Terminal Canvas` to the Trash (or rename it). The next launch starts
+like a first run. Put the folder back to return to where you were.
 
 Back to [Install](install.md).

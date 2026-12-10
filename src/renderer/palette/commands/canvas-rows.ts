@@ -172,6 +172,24 @@ export function canvasRows(ctx: PaletteContext): Command[] {
     group: 'canvas',
     run: () => actions.resetCanvas()
   })
+  // M884 (IN4). The other reset, of everything the app keeps, behind MAIN's
+  // dialog for canvas.reset's reason: only main owns the confirmation and the
+  // relaunch. It reuses canvas:request-reset with an argument rather than a
+  // new channel. Fire-and-forget like Reset canvas: the promise says nothing
+  // about whether the person said yes. Not a verb on purpose: an agent line
+  // or a workflow node that could wipe the app is a door nobody should have.
+  out.push({
+    id: 'manage.reset-app-data',
+    title: 'Reset app data…',
+    subtitle: 'remove every workspace, setting and saved credential, and restart as if newly installed',
+    searchText: 'reset app data clear wipe erase start fresh factory uninstall settings credentials',
+    group: 'manage',
+    // Found by typing, never offered at rest: a row this final does not
+    // belong in the list a person scrolls on the way to something else
+    // (and the rest list's budget, palette.rest.1, agrees).
+    hiddenAtRest: true,
+    run: () => { void window.canvas.canvas.requestReset({ what: 'app-data' }) }
+  })
   // M113. The typed door onto the board. A canvas-group row (a panel-group
   // row competes with Go-to rows by fuzzy score) and never disabled: a typed
   // item needs no service, no place and no CLI — it is a title on a board.

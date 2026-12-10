@@ -28,3 +28,5 @@ row runs exactly that row's command. Watched red by pointing the preset at `agen
 
 If Cursor stops shipping `cursor-agent`, the fix is one row in `agent-support.ts` and the preset
 beside it, and this check says when the two disagree.
+
+The brief asked for a rename of the preset's binary. That was wrong: the preset and the support table already agreed, so this milestone pins them instead of renaming anything.

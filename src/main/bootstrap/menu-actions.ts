@@ -1,4 +1,5 @@
-import { dialog } from 'electron'
+import { app, dialog } from 'electron'
+import { relaunchArgs, resetDataDialog } from '../../shared/reset-data'
 import { buildAppMenu } from '../menu'
 import { requestCanvasCounts, requestFromRenderer } from '../ipc'
 import { allPresets, presetFromCapture, pushDefaultPreset, resolveAvailability, templateOf, unreviewedPresetReason } from '../presets'
@@ -21,6 +22,8 @@ export interface MenuActions {
   afterPresetChange(): void
   onSpawnPreset(id: string): string | null
   confirmReset(): Promise<void>
+  /** M884. Reset app data: main's dialog, then a relaunch that starts clean. */
+  confirmResetData(): Promise<void>
 }
 
 export function createMenuActions(
@@ -63,6 +66,29 @@ export function createMenuActions(
     layoutStore.reset()
     layoutStore.flushSync()
     window.webContents.send(IPC_EVENTS.CANVAS_RESET)
+  }
+
+  /**
+   * M884 (IN4). Reset app data. The dialog names what goes and what stays
+   * (shared/reset-data.ts, the same list the uninstall guide and the cask's
+   * zap give). NOTHING IS REMOVED HERE: every store holds its file and flushes
+   * it on quit, so a folder removed under a running app comes back half
+   * written. A yes relaunches with RESET_DATA_FLAG and quits through the
+   * ordinary sequence; the next process removes the paths before createStores
+   * opens a file (main/index.ts, wipeAppDataIfAsked).
+   */
+  const confirmResetData = async (): Promise<void> => {
+    const window = state.window
+    if (!window) return
+    const where = { userData: app.getPath('userData'), home: app.getPath('home'), packaged: app.isPackaged }
+    const { response } = await dialog.showMessageBox(window, resetDataDialog(where))
+    if (response !== 1) return
+    // Agents end with the app here even when they would be kept on a quit:
+    // the records that would reattach them are about to be removed, so a kept
+    // session would run on with nothing that knows it is there.
+    layoutStore.setPreference('session.keepOnQuit', false)
+    app.relaunch({ args: relaunchArgs(process.argv.slice(1)) })
+    app.quit()
   }
 
   /**
@@ -156,5 +182,5 @@ export function createMenuActions(
     if (state.window) pushDefaultPreset(state.window.webContents, layoutStore)
   }
 
-  return { rebuildMenu, afterPresetChange, onSpawnPreset, confirmReset }
+  return { rebuildMenu, afterPresetChange, onSpawnPreset, confirmReset, confirmResetData }
 }
