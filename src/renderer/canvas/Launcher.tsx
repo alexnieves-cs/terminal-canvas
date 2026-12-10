@@ -3,7 +3,7 @@ import type { PresetRow } from '@renderer/palette/commands'
 import { REASON_NOT_ON_PATH } from '@renderer/palette/commands'
 import type { EnvReport } from '@shared/env-report'
 import { shellControl } from '@renderer/shell/shell-control'
-import { probeOutcome } from '@shared/env-report'
+import { localeSentence, probeOutcome } from '@shared/env-report'
 import type { UpdateState } from '@renderer/session/update-store'
 import { displayPath } from '@shared/display-path'
 import { tmuxNoticeText } from './hints'
@@ -597,6 +597,11 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
                 <button type="button" className="pf__verb pf__verb--word launcher__check" data-launcher-try-again title="Ask the login shell again and report what it finds" {...shellControl(checkAgain)}>Try again</button>
               )}
             </p>
+            {/* RL3. A locale set to something other than UTF-8 garbles every
+                agent's accented output and was never mentioned. */}
+            {report !== null && localeSentence(report) !== null && (
+              <p className="launcher__env-line" data-launcher-locale><span data-tone="needs-you">{localeSentence(report)}</span></p>
+            )}
             {trouble && (
               <details className="launcher__trouble" data-launcher-troubleshooting>
                 <summary>Troubleshooting</summary>

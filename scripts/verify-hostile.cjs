@@ -44,7 +44,6 @@ const W = require('./lib/first-run-walk.cjs')
 /* What the app does today instead of naming the fix. Each is a finding of
    RL3's first run (docs/build-log/m862-hostile-setups.md). */
 const HELD = {
-  locale: 'nothing is said; agents run with LANG=C',
   'readonly-home': 'the app stops at boot (EACCES on the data folder) with an error box that names no fix',
   'full-disk': 'the app stops at boot (ENOSPC) with an error box that names no fix',
   'no-network': 'the agent\'s "API Error: Connection error." is not shown; the task sits idle with nothing said',
