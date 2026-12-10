@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**61 of 62 planned items done.**
+**62 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -98,7 +98,7 @@ Ships as: 7.0.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| RL7 | Dependabot triage | Reliability | Planned |
+| RL7 | Dependabot triage | Reliability | Done |
 | FB5 | A weekly feedback digest in the repo | Crash reports and feedback | Done |
 | IN5 | The release train | Install and release | Done |
 
