@@ -30,10 +30,10 @@
  */
 
 /** M90. Which headless CLI answers. Absent on a record is claude — every pre-M90 file. */
-export type AgentBackend = 'claude' | 'codex' | 'copilot' | 'acp' | 'codex-app'
+export type AgentBackend = 'claude' | 'codex' | 'copilot' | 'acp' | 'codex-app' | 'gemini' | 'opencode' | 'acp-custom'
 
 /** Registry order — the spawn sheet's row order, and the union's, so a new backend is one row here. */
-export const BACKEND_IDS: readonly AgentBackend[] = ['claude', 'codex', 'copilot', 'acp', 'codex-app']
+export const BACKEND_IDS: readonly AgentBackend[] = ['claude', 'codex', 'copilot', 'acp', 'codex-app', 'gemini', 'opencode', 'acp-custom']
 
 /** What an absent `backend` means, named once: every pre-M90 record. */
 export const DEFAULT_BACKEND: AgentBackend = 'claude'
@@ -91,6 +91,20 @@ export interface BackendDef {
    * fork says so.
    */
   forksTurns: boolean
+  /**
+   * M847 (AG4). The one real turn this row still owes against the real CLI,
+   * as a sentence; absent once someone has watched it. A row with one is
+   * OPT-IN: offered only with the `labs.agents` switch on (`backendOffered`),
+   * and the guide's support table does not count it as a chat panel
+   * (`agent-support.ts`), so nothing promises a door nobody has seen open.
+   */
+  owed?: string
+  /**
+   * M847. The binary is not a fixed name: it is the `agents.acpCommand`
+   * setting, read when the chat spawns (`main/bootstrap/agent-runtime.ts`).
+   * `binary` is then only the words a sentence uses for it.
+   */
+  commandFromSetting?: true
   /** M120. The tool-denying argv for a chat with no folder. Absent means the row DECLINES chat mode by name (`reasons.noSandbox`). */
   sandboxArgs?: readonly string[]
   /** M120. A closed list of model names where the CLI has one; absent means free text. */
@@ -296,12 +310,127 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
       noPrompt: 'codex (app server) takes an appended prompt as developer instructions',
       noSandbox: 'codex (app server) has a read-only sandbox'
     }
+  },
+  // M847 (AG4). Three more ACP agents on M119's codec. Each was RECORDED in the
+  // cloud on 2026-12-10 against the real CLI with only the model scripted
+  // (`scripts/fixtures/agent-session/acp-more/`): initialize, session/new,
+  // a prompt, a permission request, session/load. What that proves and what
+  // it does not is the `owed` sentence: a real model turn, signed in.
+  // `gemini --acp` (Gemini CLI 0.73.0): loadSession and images in its
+  // initialize answer, permission options `proceed_always` / `proceed_once` /
+  // `cancel` (so options are chosen by KIND, acp-transcript.ts), and
+  // session/new answering -32000 when no sign-in exists. Its plan mode is a
+  // session MODE (session/set_mode), not argv, so no chat without a folder.
+  gemini: {
+    id: 'gemini',
+    label: 'gemini',
+    binary: 'gemini',
+    resumes: true,
+    interrupts: true,
+    images: true,
+    reportsCost: false,
+    asksPermission: true,
+    pastesImagePath: 'unmeasured: the ACP door has no image-path measurement yet',
+    terminalDoor: false,
+    oneProcessPerTurn: false,
+    closeStdin: false,
+    adoptsThreadId: true,
+    appendsPrompt: false,
+    handshake: true,
+    batchesReads: false,
+    forksTurns: false,
+    owed: 'one real turn with a signed-in Gemini CLI (the recordings scripted the model)',
+    reasons: {
+      noCli: 'gemini was not found on the login PATH; install it, or check the environment report',
+      noInterrupt: 'nothing is answering, so there is no turn to cancel',
+      noImages: 'gemini takes images, but this message could not be decoded',
+      noTerminal: 'a gemini chat continues only here; open Gemini CLI in a terminal panel for its own screen',
+      noPermissions: 'gemini asks before a command runs, and a grant answers allow for this session',
+      noPrompt: 'gemini takes no appended prompt here, so a supervisor, a routine or a dispatched lane would silently not be one',
+      noSandbox: 'gemini has no read-only argv here (its plan mode is a session setting), so a chat needs a folder'
+    }
+  },
+  // `opencode acp` (OpenCode 1.19.6): loadSession and images, options `once` /
+  // `always` / `reject`, and session ids of its own shape (`ses_…`). With its
+  // default config OpenCode asks nothing and runs every tool; a person who
+  // sets `permission` to ask in opencode.json gets the requests here.
+  opencode: {
+    id: 'opencode',
+    label: 'opencode',
+    binary: 'opencode',
+    resumes: true,
+    interrupts: true,
+    images: true,
+    reportsCost: false,
+    asksPermission: true,
+    pastesImagePath: 'unmeasured: the ACP door has no image-path measurement yet',
+    terminalDoor: false,
+    oneProcessPerTurn: false,
+    closeStdin: false,
+    adoptsThreadId: true,
+    appendsPrompt: false,
+    handshake: true,
+    batchesReads: false,
+    forksTurns: false,
+    owed: 'one real turn with a signed-in OpenCode (the recordings scripted the model)',
+    reasons: {
+      noCli: 'opencode was not found on the login PATH; install it, or check the environment report',
+      noInterrupt: 'nothing is answering, so there is no turn to cancel',
+      noImages: 'opencode takes images, but this message could not be decoded',
+      noTerminal: 'an opencode chat continues only here; open OpenCode in a terminal panel for its own screen',
+      noPermissions: 'opencode asks only for the tools its own config sets to ask (permission in opencode.json); a grant answers always',
+      noPrompt: 'opencode takes no appended prompt here, so a supervisor, a routine or a dispatched lane would silently not be one',
+      noSandbox: 'opencode has no read-only argv, so a chat needs a folder'
+    }
+  },
+  // Any other ACP agent: the person names the command (`agents.acpCommand`,
+  // e.g. `my-agent --acp`) and the same codec speaks to it. Every fact below
+  // is the PROTOCOL's promise, and the handshake's answer outranks it
+  // (`negotiated`), exactly as for the measured rows.
+  'acp-custom': {
+    id: 'acp-custom',
+    label: 'custom ACP agent',
+    binary: 'the custom ACP command',
+    resumes: true,
+    interrupts: true,
+    images: true,
+    reportsCost: false,
+    asksPermission: true,
+    pastesImagePath: 'unmeasured: it is whatever agent the command starts',
+    terminalDoor: false,
+    oneProcessPerTurn: false,
+    closeStdin: false,
+    adoptsThreadId: true,
+    appendsPrompt: false,
+    handshake: true,
+    batchesReads: false,
+    forksTurns: false,
+    commandFromSetting: true,
+    owed: 'a turn against the agent the person names; nothing about it can be recorded ahead',
+    reasons: {
+      noCli: 'no custom ACP command is set, or its program was not found on the login PATH; set one in Settings (Custom ACP agent command)',
+      noInterrupt: 'nothing is answering, so there is no turn to cancel',
+      noImages: 'this agent said in its handshake that it takes no images',
+      noTerminal: 'a custom ACP chat continues only here',
+      noPermissions: 'the agent asks before a tool runs when it chooses to; a grant answers its allow-always option',
+      noPrompt: 'a custom ACP agent takes no appended prompt, so a supervisor, a routine or a dispatched lane would silently not be one',
+      noSandbox: 'a custom ACP agent has no read-only mode the app knows, so a chat needs a folder'
+    }
   }
 }
 
 /** The backend a spec or record names; absent is claude (every pre-M90 record). */
 export function backendOf(spec: { backend?: AgentBackend }): AgentBackend {
   return spec.backend ?? DEFAULT_BACKEND
+}
+
+/**
+ * M847. Whether a row is OFFERED: an opt-in row (one with `owed`) only when
+ * the `labs.agents` switch is on. Not whether it is installed: that is the
+ * caller's probe. Pure, so every surface that lists rows reads one rule.
+ */
+export function backendOffered(backend: AgentBackend, optInOn: boolean): boolean {
+  return BACKENDS[backend].owed === undefined || optInOn
 }
 
 /**

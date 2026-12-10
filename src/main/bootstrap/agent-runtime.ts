@@ -15,6 +15,7 @@ import { probeVmRuntimesLive, vmProxyPlace } from '../vm-runtime'
 import { createEgressLog, createVmProxy } from '../vm-proxy'
 import { createVmDoors } from '../vm-doors'
 import { whichFromEnv } from '../shell-env'
+import { customAcpCommand, setCustomAcpCommand, splitAcpCommand } from '../backend-adapters'
 import { VM_DEFAULT_CPUS, VM_DEFAULT_IMAGE, VM_DEFAULT_MEMORY_MIB } from '../../shared/vm-lane'
 import { createPoolCaller } from '../pool-caller'
 import { createJobHandlers, type JobHandlers } from '../job-recovery'
@@ -95,6 +96,18 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
   state.vmLanes = vmLanes
   const vmProxy = createVmProxy({ lanes: vmLanes, dial: (host, port) => netConnect(port, host), log: (e) => egress.add(e), now: Date.now })
 
+  // M847. The custom ACP row's program and arguments, read from the setting
+  // at SPAWN time (a command typed in Settings applies to the next chat). An
+  // absolute path is taken as written; a bare name is resolved on the login
+  // PATH like every other CLI, and one not found is no command at all, so the
+  // send is refused by the row's own sentence instead of an ENOENT.
+  setCustomAcpCommand(() => {
+    const words = splitAcpCommand(layoutStore.getSetting('agents.acpCommand'))
+    if (words === undefined) return undefined
+    const command = words.program.startsWith('/') ? words.program : whichFromEnv(words.program, env)
+    return command === null ? undefined : { command, args: words.args }
+  })
+
   // The bare name is kept when the probe found nothing: the spawn then fails
   // with ENOENT and the session reads `exited` with the reason in its stderr
   // tail, which is a named failure. M72 disables the chat verb by name before
@@ -109,7 +122,13 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     // M722. The codex binary likewise serves its app-server row.
     binaries: {
       ...(state.copilotPath === null ? {} : { copilot: { command: state.copilotPath }, acp: { command: state.copilotPath } }),
-      ...(state.codexPath === null ? {} : { 'codex-app': { command: state.codexPath } })
+      ...(state.codexPath === null ? {} : { 'codex-app': { command: state.codexPath } }),
+      // M847. The opt-in ACP rows. Present only when found, like the rest.
+      ...(state.geminiPath === null ? {} : { gemini: { command: state.geminiPath } }),
+      ...(state.opencodePath === null ? {} : { opencode: { command: state.opencodePath } }),
+      // A GETTER, so the manager's lookup reads the setting at spawn time
+      // (agent-session.ts reads `binaries[backend]?.command` per send).
+      get 'acp-custom'() { const c = customAcpCommand(); return c === undefined ? undefined : { command: c.command } }
     },
     hasTurns: (id) => agentTranscripts.read(id).turns.length > 0,
     // M725. Where copilot's images become `--attachment` files, owner-only, for one turn.
