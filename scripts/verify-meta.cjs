@@ -980,6 +980,31 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ importsNamespacedHookup, hookupInsideGate, noDeadRendererImport, rendererHasGlobalHandlers }))
 }
 
+// Top-10 #10 (audit #18) — sandbox.1. THE MAIN WINDOW IS SANDBOXED, AND ITS
+// PRELOAD CAN STILL LOAD. A sandboxed preload may `require` only `electron`;
+// any other package import that is left as a require fails at load, the
+// bridge never appears, and the app opens on a blank canvas. Three facts:
+// (a) window.ts says `sandbox: true` and nowhere `sandbox: false`; (b) every
+// VALUE import in the preload is `electron`, the bundled
+// `@sentry/electron/preload-namespaced`, or a relative/@shared module (also
+// bundled); no `require(`; (c) the preload build excludes `@sentry/electron`
+// from externalizeDepsPlugin, so it is bundled rather than required.
+// verify:canvas sandbox.run.1 loads the BUILT preload in a sandboxed window.
+{
+  const win = stripComments(read('src/main/bootstrap/window.ts') ?? '')
+  const pre = stripComments(read('src/preload/index.ts') ?? '')
+  const cfg = stripComments(read('electron.vite.config.ts') ?? '')
+  const sandboxOn = /\bsandbox:\s*true\b/.test(win) && !/\bsandbox:\s*false\b/.test(win)
+  const valueImports = [...pre.matchAll(/^import\s+(?!type\b)[^;]*?from\s+['"]([^'"]+)['"]/gm)].map((m) => m[1])
+  const allowed = (n) => n === 'electron' || n === '@sentry/electron/preload-namespaced' || n.startsWith('.') || n.startsWith('@shared')
+  const strays = valueImports.filter((n) => !allowed(n))
+  const noRequire = !/\brequire\(/.test(pre)
+  const bundled = /preload:\s*\{[\s\S]*?externalizeDepsPlugin\(\{\s*exclude:\s*\[\s*'@sentry\/electron'\s*\]\s*\}\)/.test(cfg)
+  ok('sandbox.1 the main window is sandboxed, and its preload imports nothing a sandbox cannot load',
+    sandboxOn && valueImports.length >= 1 && strays.length === 0 && noRequire && bundled,
+    JSON.stringify({ sandboxOn, valueImports, strays, noRequire, bundled }))
+}
+
 // M123 — update.1. THE UPDATE CHECK NEVER REACHES THE NETWORK FROM A SUITE,
 // AND NO PLAN MAY SWITCH IT ON. Three facts pinned as text, each with a
 // silent failure behind it. (a) The setting `update.checkOnLaunch` exists,
