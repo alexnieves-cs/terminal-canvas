@@ -373,7 +373,9 @@ app.whenReady().then(() => {
   // the person reads and opens themselves; main sends nothing.
   // +1: diagnostics:preview (M874), the export's files shown before they are
   // written; diagnostics:export then writes exactly that preview.
-  const EXPECTED_CHANNELS = 226
+  // +1: lane:publish (M858), a task's lane committed, pushed and opened as a
+  // pull request with gh, with a dry-run plan first, like lane:merge.
+  const EXPECTED_CHANNELS = 227
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
