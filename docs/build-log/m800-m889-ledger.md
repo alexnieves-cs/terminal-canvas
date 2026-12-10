@@ -62,7 +62,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | todo |
-| FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
+| FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | open #205 |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | done #185 |
 | FB9 | A public roadmap page | ∥ | none | 1 | done #165 |
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | done #171 |
@@ -76,5 +76,5 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 
 - 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
 - **Held for the launch freeze (changes what the app shows; picked up after 15 Dec):** M845, a shell's end mark settles a panel idle at once (found by AG7; written, kept as a patch by the plan thread); WF8's Environment-report half; IN4's "Reset app data" palette row; the Cursor preset's command (`cursor-agent`, where Cursor's newer docs say `agent`).
-- **Lane FB's OUT items (FB1 M872, FB2 M873, FB3 M874) and RL4 M865** are draft pull requests stacked in that order, each held until after the launch; the orchestrator says when to mark them ready.
+- **Lane FB's OUT items (FB1 M872, FB2 M873, FB3 M874), RL4 M865, FB7 M876 and WF7 M857** are draft pull requests stacked in that order, each held until after the launch; the orchestrator says when to mark them ready.
 - The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.
