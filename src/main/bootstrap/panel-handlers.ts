@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { spawn as spawnChild } from 'node:child_process'
 import { app, shell, webContents } from 'electron'
 import { createExporters } from '../export'
@@ -95,6 +95,17 @@ function keychainHas(service: string): boolean | undefined {
 }
 
 /**
+ * M841. The NAMES in a credentials folder (Kimi keeps one file per account).
+ * Names only: nothing inside a file is opened. Undefined when the folder does
+ * not exist or cannot be listed, which sign-in-evidence.ts reads as "not
+ * looked" for a folder it expected, so a missing folder is checked first.
+ */
+function listNames(dir: string): string[] | undefined {
+  if (!existsSync(dir)) return []
+  try { return readdirSync(dir) } catch { return undefined }
+}
+
+/**
  * FR1. What a CLI prints for `--version`, run from the login environment with
  * no shell between. Null on any failure: a CLI that will not say is "version
  * unknown", never an error. Its stdout only, and cut short, because the card
@@ -139,7 +150,7 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
       probe: shellProbeFacts(),
       vm,
       // M643. Existence only (sign-in-evidence.ts): a file, a keychain item, a variable's name.
-      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, keychainHas }),
+      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, keychainHas, list: listNames }),
       // FR1. The setup card said "version unknown" for every CLI before this.
       versionOf: (name) => versionByName.get(name)
     })

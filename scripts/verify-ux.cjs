@@ -91,7 +91,8 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
   ok('ux.onboard.3 finishing saves the answers: the workspace is renamed, the first agent turned on becomes the default, and the new-task sheet opens',
     /workspace\.rename\(active\.id, answers\.workspaceName\)/.test(complete) &&
       /preset\.setDefault\(first\)/.test(complete) && /p\.builtIn/.test(complete) &&
-      /beginStartWork\(\)/.test(complete),
+      // M836: the sheet may open filled in (the practice repository), never started.
+      /beginStartWork\((start)?\)/.test(complete),
     complete.length + ' chars')
 }
 
