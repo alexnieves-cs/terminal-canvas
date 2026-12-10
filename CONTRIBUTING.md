@@ -40,7 +40,7 @@ npm run verify
 ```
 
 A pull request's CI runs the fast part, `npm run check` (the plain-node suites and the build),
-in about ten minutes; the real-Electron suites run on `dev` every night.
+in about two minutes on a Linux runner; the real-Electron suites run on `dev` every night.
 
 ## Branches
 
