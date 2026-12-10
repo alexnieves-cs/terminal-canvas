@@ -36,7 +36,9 @@ import { createTaskDoors } from './bootstrap/task-handlers'
 import { withDigests } from './task-evidence'
 import { recordDecision } from './decision-audit'
 import { initTelemetry } from './bootstrap/telemetry-init'
-import { createCrashLog, installCrashGuard } from './crash-guard'
+import { bootFixSentence, createCrashLog, installCrashGuard } from './crash-guard'
+import { crashReportDraft } from './crash-report'
+import { readUsageSummary } from './usage-summary'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
@@ -92,6 +94,9 @@ const panelKits = createPanelKits({
 // `everHadWindow` rather than `state.window !== null`: macOS keeps the app up
 // with its window closed, and that is not boot.
 let everHadWindow = false
+// M872 (FB1). Crash records from before this are the previous runs'; the
+// report drafts from the crashed run's window alone (main/crash-report.ts).
+const LAUNCHED_AT = Date.now()
 const crashGuard = installCrashGuard({
   proc: process,
   log: createCrashLog({ file: () => join(app.getPath('userData'), 'crash-log.jsonl') }),
@@ -102,7 +107,12 @@ const crashGuard = installCrashGuard({
   fatal: (record) => {
     // showErrorBox is the one dialog that is safe before `ready`. The words
     // are the scrubbed record's: this box gets screenshotted into bug reports.
-    dialog.showErrorBox('Terminal Canvas could not start', `${record.name}: ${record.message}\n\nThe details are in crash-log.jsonl in the app's data folder.`)
+    // RL3: a cause a person can fix by hand (a read-only data folder, a full
+    // disk) leads the box with the fix; the raw line stays under it. The same
+    // sentence goes to stdout, which is where verify:hostile reads it.
+    const fix = bootFixSentence(record)
+    if (fix !== null) console.log(`[crash] fix: ${fix}`)
+    dialog.showErrorBox('Terminal Canvas could not start', `${fix === null ? '' : `${fix}\n\n`}${record.name}: ${record.message}\n\nThe details are in crash-log.jsonl in the app's data folder.`)
     app.exit(1)
   }
 })
@@ -253,7 +263,7 @@ app.whenReady().then(async () => {
   const env = await resolveShellEnv()
   state.loginEnv = env
   state.probedAt = Date.now()
-  for (const binary of ['claude', 'codex', 'copilot', 'git']) {
+  for (const binary of ['claude', 'codex', 'copilot', 'gemini', 'opencode', 'git']) {
     const found = whichFromEnv(binary, env)
     // The diagnostic and the review engine's git are ONE resolution, not two.
     // This loop already computed the right answer before M9a's fix round and
@@ -263,6 +273,8 @@ app.whenReady().then(async () => {
     if (binary === 'claude') state.claudePath = found
     if (binary === 'codex') state.codexPath = found
     if (binary === 'copilot') state.copilotPath = found
+    if (binary === 'gemini') state.geminiPath = found
+    if (binary === 'opencode') state.opencodePath = found
     console.log(`[startup] ${binary}: ${found ?? 'NOT FOUND on resolved PATH'}`)
   }
 
@@ -366,6 +378,9 @@ app.whenReady().then(async () => {
     getWindow: () => state.window,
     toolboxCache: stores.toolboxCache,
     diagnosticsDir: join(app.getPath('userData'), 'diagnostics'),
+    // M874 (FB3). The export now carries the crash log, scrubbed again.
+    crashLogFile: join(app.getPath('userData'), 'crash-log.jsonl'),
+    scrubPaths: () => ({ userData: app.getPath('userData'), home: app.getPath('home') }),
     worktrees: createWorktreeHandlers(stores),
     scrollback: createScrollbackHandlers(stores),
     envReport: createEnvReporter(state, stores, which),
@@ -419,6 +434,22 @@ app.whenReady().then(async () => {
     kit,
     // Brief #20. What was running when the window last went away, once.
     lastExit: () => stores.lastExit.take(),
+    // M872 (FB1). The reopen notice's "report this": the previous run's crash
+    // records, read fresh at each ask and drafted, never sent.
+    crashReport: () => crashReportDraft({
+      file: join(app.getPath('userData'), 'crash-log.jsonl'),
+      crashedRun: stores.lastExit.crashedRun(),
+      launchedAt: LAUNCHED_AT,
+      version: app.getVersion(),
+      platform: `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.arch}`,
+      paths: { userData: app.getPath('userData'), home: app.getPath('home') }
+    }),
+    // M876 (FB7). The feedback sheet's usage summary, read fresh at each ask
+    // from the opt-in usage log; `off` whenever the log is off.
+    usageSummary: () => readUsageSummary({
+      dir: join(app.getPath('userData'), 'event-log'),
+      enabled: () => stores.layoutStore.getSetting('telemetry.localEventLog') === true
+    }),
     // M316. The job journal's doors: what an interrupted pool left, and the choices.
     jobs: createJobDoors(state, stores),
     // M320–M321. The task doors: deliverables, their search index, the gated

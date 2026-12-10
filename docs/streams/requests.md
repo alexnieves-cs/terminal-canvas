@@ -66,6 +66,29 @@ Format:
 - Smallest change: a task whose last auto run was sandboxed (lane J, M553) reads `sandboxed` beside its verdict in the queue's row — "checked · sandboxed". Main already knows: the Tonight status row carries `sandboxed: true`, and `vm:lanes` lists the lane while it runs; what is missing is a field the queue keeps after the lane has left (e.g. `auto.sandboxed` on the panel's resolved run). Until then the chat header shows `sandboxed` only while the run is live.
 - Status: done (M720): `AutoStatus.sandboxed` rides main's status, the chat store and both queues; the task queue reads "(sandboxed)" and the morning queue " · sandboxed". `verify:ux sandboxed.1`.
 
+### Q-010 · Take `fr8.name.3` off HELD
+- From: FR (M832, PR #196) · To: the run's lead (no lane), since `scripts/verify-a11y.cjs` is still listed under the finished lane W
+- File: scripts/verify-a11y.cjs
+- Smallest change: M832 names each setup row's button for its agent ("Copy the Gemini CLI install line", "Check Codex CLI again"), so `fr8.name.3 HELD` now reports "it passes now, take it off HELD". Turn it into a plain check that no two buttons on the agents step share a name (`pass: dupes.length === 0`), and drop the fault from the FR8 ledger row's list. Until then `verify:a11y` is red on PR #196, which is a held draft.
+- Status: done (M832, lane FR, after #202 moved the file to shared_writable): `verify:a11y fr8.name.3` is a plain check; the FR8 ledger row says the Copy fault is fixed.
+
+### Q-011 · The guide's "No sign-in found" entry can name the Sign in button
+- From: FR (M832, PR #196) · To: GD (finished; the lead or any lane with the go-ahead)
+- File: docs/guide/troubleshooting.md
+- Smallest change: the entry says to paste the line into Terminal. Since M832 the row's **Sign in** opens that line in a terminal panel on the canvas, and **Back to setup** checks again. The sentence the entry quotes is unchanged, so `guide.truth.1` stays green either way.
+- Status: done after #196 merged: the entry names **Sign in** and **Back to setup**, and keeps the paste-it-yourself route.
+
+### Q-012 · The zoom bar's update link can go
+- From: IN (M883, PR #196) · To: E (finished; the lead or any lane with the go-ahead)
+- File: src/renderer/canvas/CanvasHud.tsx
+- Smallest change: M883 makes one update notice (`session/UpdateNotice.tsx`) and passes `updateNewer={null}` to the HUD, so its `updateNewer` prop and the `canvas-hud__notice` span are dead. Remove both (and the prop in `HostOverlays`).
+
+### Q-013 · A guide page for a repository's own setup (WF4, M854)
+- From: WF · To: GD (owner of `docs/guide/**`)
+- File: a new `docs/guide/repo-setup.md` (build-site lists it without a row)
+- Smallest change: a short page, after #204 merges. `tc init` (from any folder in a repository; needs no running app) writes the detected install, services and checks to `.terminal-canvas/setup.json`; edit it and commit it. A clone OFFERS it: New task's Setup line reads "the repository carries a setup …, not in use until you read and save it", and **Read the repository's setup…** opens the sheet naming the file. Nothing in it runs until Save. Presets travel as `.terminal-canvas/pack.json` (Export pack…), opened from the same sheet through the pack preview, which adds each preset unreviewed. A symlinked or oversized file is not offered, and the sheet says why. Source of truth: `docs/build-log/m854-repo-carries-setup.md`.
+- Status: done: `docs/guide/repo-setup.md`, written by WF after #204 merged, linked from the guide's index.
+
 ### Q-014 · The flaky panels checks, taken by RL (ownership exception)
 - From: RL · To: A (finished)
 - File: scripts/verify-panels-product.cjs, scripts/verify-panels-agents.cjs

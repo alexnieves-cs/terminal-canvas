@@ -118,6 +118,66 @@ function acpRequest(session: AdapterSession, method: AcpMethod, line: (id: numbe
   return line(id)
 }
 
+/**
+ * M847. ONE ACP adapter, four rows: copilot's, Gemini CLI's, OpenCode's and
+ * the person's own command. Only the argv differs; the codec, the handshake,
+ * the load, the cancel and the permission answer are the protocol's.
+ * The permission answer is chosen by each option's KIND (`__optionKinds`),
+ * because the ids are each agent's own (acp-transcript.ts, acpOptionFor).
+ */
+function acpAdapter(args: () => string[]): BackendAdapter {
+  return {
+    args,
+    parseChunk: parseAcpChunk,
+    handshake: (session) => acpRequest(session, 'initialize', (id) => acpInitialize(id)),
+    openSession: (session, resume) => resume
+      ? acpRequest(session, 'session/load', (id) => acpSessionLoad(id, session.sessionId, session.cwd), session.sessionId)
+      : acpRequest(session, 'session/new', (id) => acpSessionNew(id, session.cwd)),
+    encodeUser: (session, text, images) => acpRequest(session, 'session/prompt', (id) => acpPrompt(id, session.sessionId, text, images)),
+    // A notification: no id, so nothing pending. The agent answers by ending
+    // the prompt with stopReason `cancelled`; the manager's own `interrupting`
+    // flag is what marks that result interrupted.
+    encodeInterrupt: (session) => acpCancel(session.sessionId),
+    encodePermission: (_session, requestId, input, answer, grant) => {
+      const options = Array.isArray(input.__options) ? input.__options.filter((o): o is string => typeof o === 'string') : []
+      const kinds = Array.isArray(input.__optionKinds) ? input.__optionKinds.map((k) => (typeof k === 'string' && k !== '' ? k : undefined)) : undefined
+      return acpPermissionAnswer(requestId, acpOptionFor(options, answer, grant, kinds))
+    }
+  }
+}
+
+/**
+ * M847. The person's own ACP command, split into a program and its
+ * arguments. Main installs the reader at startup (agent-runtime.ts), so the
+ * setting is read at SPAWN time, not when the app started: a command typed in
+ * Settings applies to the next chat. Unset is `undefined`, and the manager then
+ * refuses the send by the row's own `noCli`.
+ */
+export interface CustomAcpCommand {
+  command: string
+  args: string[]
+}
+let customAcp: () => CustomAcpCommand | undefined = () => undefined
+export function setCustomAcpCommand(read: () => CustomAcpCommand | undefined): void {
+  customAcp = read
+}
+export function customAcpCommand(): CustomAcpCommand | undefined {
+  return customAcp()
+}
+
+/**
+ * M847. The setting's words to a program and its arguments: split on
+ * whitespace, no quoting (said in the setting's description), so a value is
+ * never handed to a shell. Empty or blank is no command.
+ */
+export function splitAcpCommand(value: unknown): { program: string; args: string[] } | undefined {
+  if (typeof value !== 'string') return undefined
+  const words = value.trim().split(/\s+/).filter((w) => w !== '')
+  const program = words[0]
+  if (program === undefined) return undefined
+  return { program, args: words.slice(1) }
+}
+
 /** M722. The app-server's twin of `acpRequest`: every request goes through the carry's pending map. */
 function codexAppRequest(session: AdapterSession, method: CodexAppMethod, line: (id: number) => string, threadId?: string): string {
   const { rest, state } = readCodexAppCarry(session.carry)
@@ -169,23 +229,7 @@ export const BACKEND_ADAPTERS: Readonly<Record<AgentBackend, BackendAdapter>> = 
   // — and `resume` here is read by `openSession`, which the manager asks once
   // `initialize` has answered (the handshake is sequential, as measured; a
   // pipelined session/new was never recorded and is not assumed to work).
-  acp: {
-    args: () => ['--acp'],
-    parseChunk: parseAcpChunk,
-    handshake: (session) => acpRequest(session, 'initialize', (id) => acpInitialize(id)),
-    openSession: (session, resume) => resume
-      ? acpRequest(session, 'session/load', (id) => acpSessionLoad(id, session.sessionId, session.cwd), session.sessionId)
-      : acpRequest(session, 'session/new', (id) => acpSessionNew(id, session.cwd)),
-    encodeUser: (session, text, images) => acpRequest(session, 'session/prompt', (id) => acpPrompt(id, session.sessionId, text, images)),
-    // A notification: no id, so nothing pending. The agent answers by ending
-    // the prompt with stopReason `cancelled`; the manager's own `interrupting`
-    // flag is what marks that result interrupted.
-    encodeInterrupt: (session) => acpCancel(session.sessionId),
-    encodePermission: (_session, requestId, input, answer, grant) => {
-      const options = Array.isArray(input.__options) ? input.__options.filter((o): o is string => typeof o === 'string') : []
-      return acpPermissionAnswer(requestId, acpOptionFor(options, answer, grant))
-    }
-  },
+  acp: acpAdapter(() => ['--acp']),
   // M722. `codex app-server`: the same shape as ACP — a resident process, a
   // sequential handshake, an adopted id — with codex's own methods. The
   // server waits for the `initialized` NOTIFICATION after initialize's
@@ -207,5 +251,12 @@ export const BACKEND_ADAPTERS: Readonly<Record<AgentBackend, BackendAdapter>> = 
       return codexAppRequest(session, 'turn/interrupt', (id) => codexAppTurnInterrupt(id, session.sessionId, state.turnId))
     },
     encodePermission: (_session, requestId, _input, answer, grant) => codexAppApprovalAnswer(requestId, codexAppDecision(answer, grant))
-  }
+  },
+  // M847. Gemini CLI 0.73.0 documents `--acp` (`--experimental-acp` is the
+  // older spelling its reference still lists); OpenCode's door is a
+  // subcommand. The custom row's argv is the setting's words after the first;
+  // the first is the program, which the runtime resolves on the login PATH.
+  gemini: acpAdapter(() => ['--acp']),
+  opencode: acpAdapter(() => ['acp']),
+  'acp-custom': acpAdapter(() => [...(customAcpCommand()?.args ?? [])])
 }

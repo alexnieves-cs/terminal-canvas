@@ -2314,10 +2314,12 @@ real Electron version and launched under a stripped `PATH` and a scratch `--user
 double-open. The size trade itself stays accepted and unmeasured further here; what changed is
 that the packaging path is no longer an owed pre-release gate.
 
+**A sandboxed preload can `require` only `electron`, so every Node fact the bridge needs crosses on argv and every package it imports is BUNDLED (`main/bootstrap/window.ts`, `preload/index.ts`, `electron.vite.config.ts`, M891).** The main window has run with `sandbox: true` since M891. In a sandboxed preload, `require('os')` or a `require('@sentry/electron/...')` left in by `externalizeDepsPlugin` throws at load, and nothing reports it: the preload stops, `window.canvas` never appears, and the app opens on a blank canvas. So the home folder is `--tc-home=` on `additionalArguments` (the hosted tab stamps the same flag), the preload build excludes `@sentry/electron` from `externalizeDepsPlugin`, and the built `out/preload/index.js` requires `electron` alone. `verify:meta sandbox.1` pins the source shape. `verify:canvas sandbox.run.1` and every harness window (panels-harness, shot) load the BUILT preload sandboxed, so a regression shows as a missing bridge there and not first on a user's Mac. A new preload import of any package is a bundling decision, not a free line.
+
 **Telemetry reaches the renderer as an argv flag and a bridge FIELD, not a channel
 (`main/bootstrap/telemetry-init.ts`, `main/bootstrap/window.ts`, `preload/index.ts`).** Main decides once, after the store loads and before the
 window exists, and stamps `--tc-telemetry=1` on `additionalArguments`; the preload reads
-`process.argv` (sandbox is false) and exposes `canvas.telemetry.enabled`. A channel would have
+`process.argv` (readable in a sandboxed preload too) and exposes `canvas.telemetry.enabled`. A channel would have
 added a handler to pin, a diagram row, and a renderer that loads the SDK before it knows the
 answer; the flag means a process that will never send never loads a byte of it. `IPCMode.Classic`
 is named, not defaulted: Protocol mode fetches `sentry-ipc://`, which the renderer CSP refuses
@@ -3229,6 +3231,31 @@ are scrubbed by `telemetry.ts`'s `scrubText`, exported from there so `redactSecr
 caller list (`verify:verbs gate.2`). A storm past 20 records a minute is counted, not written; a
 renderer is reloaded at most three times a minute, and only the app's own window, never a `webview`.
 `verify:file crash.1`–`crash.3`; `verify:reliability recover.5`.
+
+**A crash report is a DRAFT built from records written before this launch, scrubbed AGAIN, and its count is shown BEFORE anything opens (`main/crash-report.ts`, `shared/feedback.ts`'s `buildCrashReport`, `shell/ReopenNotice.tsx`, `crash:report-draft`).**
+M872 (FB1). There is no maintainers' crash address, so the reopen notice's "report this" opens a
+GitHub `issues/new` draft through `link:open`, the same door as M190's feedback, and posts nothing.
+Each rule fails silently: **(1)** the records were scrubbed when written, but by THAT build's
+scrubber, and a file on disk is something anything could append to, so the body is scrubbed again
+as one string inside `buildCrashReport` (which keeps `redactSecrets`'s caller list unchanged:
+`feedback.ts` is already on it) and the paths again as each record is read; **(2)** the count the
+person sees is the records' own `redactions` PLUS this pass's, because either half alone
+under-reports; **(3)** only records from the CRASHED run are the crash being reported: from when it began (the run
+marker's `since`, handed out by `last-exit.ts`'s `crashedRun()`) to `LAUNCHED_AT` (taken first
+thing in `index.ts`), because the log holds a hundred records from many runs and a force quit
+records nothing, so a reader with no lower bound files last month's error as tonight's crash; **(4)** the count is shown in a step of its own, because a count shown after the
+browser opened is a receipt, not a choice. `verify:file crash-report.1`–`.3`;
+`verify:reliability report.1`.
+
+**The usage log reaches a feedback draft only through the sheet a PERSON opens, as lines shown in full beside a box that starts unticked (`canvas/FeedbackSheet.tsx`, `shared/feedback.ts`'s `usageSummaryLines`, `main/usage-summary.ts`, `feedback:usage`).**
+M876 (FB7). Each rule fails silently: **(1)** the `feedback` verb keeps `says` as its only
+argument and `openFeedback` stays on `EXCLUDED_ACTIONS`, because a verb is a door an agent line
+and a workflow node reach, and one that could name the summary would be an agent attaching a
+person's habits to a public issue; **(2)** the lines are built by TYPE (counts, durations, tool
+classes, panel kinds) and keys are checked again, because the log keeps hashed panel ids and a
+summary that printed one would be a fingerprint; **(3)** main answers `off` while the log is off
+even with files on disk, because off means off; **(4)** the draft carries the lines the person
+was shown, not a fresh read. `verify:file usage-summary.1`–`.4`.
 
 **The maintainers' crash-report toggle sends nothing while `PROJECT_DSN` is empty, and a person's own DSN is final (`main/telemetry.ts`, `shared/settings-schema.ts`).**
 M652. `telemetry.crashReports` is off by default and never `planWritable`. The arms are ordered: a

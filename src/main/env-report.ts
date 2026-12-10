@@ -13,8 +13,8 @@
  * report that did not say when it looked would turn that limit into a lie.
  */
 import type { VmProbe } from '../shared/vm-lane'
-import { BINARY_PROBE_TIMEOUT_MS, REPORTED_CLIS, probeWithin, type CliName, type EnvReport, type SignInEvidence } from '../shared/env-report'
-export { BINARY_PROBE_TIMEOUT_MS, INERT_ENV_REPORT, REPORTED_CLIS, classifyBinaryProbe, probeOutcome, probeWithin, versionWords, type BinaryProbeClass, type CliName, type EnvReport, type ProbeOutcome } from '../shared/env-report'
+import { BINARY_PROBE_TIMEOUT_MS, REPORTED_CLIS, localeOf, probeWithin, type CliName, type EnvReport, type SignInEvidence } from '../shared/env-report'
+export { BINARY_PROBE_TIMEOUT_MS, INERT_ENV_REPORT, REPORTED_CLIS, classifyBinaryProbe, localeOf, localeSentence, probeOutcome, probeWithin, versionWords, type BinaryProbeClass, type CliName, type EnvReport, type ProbeOutcome } from '../shared/env-report'
 
 export interface EnvReportFacts {
   env: Record<string, string>
@@ -57,6 +57,7 @@ export function buildEnvReport(f: EnvReportFacts): EnvReport {
     tmux: { kind: f.backend.kind, reason: f.backend.reason, path: f.backend.tmuxPath },
     layout: { path: f.layoutPath, backupWritten: f.backupWritten },
     envKeys: Object.keys(f.env).sort(),
+    locale: localeOf(f.env),
     control: f.control,
     ...(f.probe === undefined ? {} : { probe: { shells: [...f.probe.shells], folders: path === '' ? [] : path.split(':').filter((p) => p !== ''), timedOut: f.probe.timedOut } }),
     ...(f.vm === undefined ? {} : { vm: { chosen: f.vm.chosen, runtimes: f.vm.runtimes.map((r) => ({ ...r })) } })

@@ -215,6 +215,8 @@ export interface PaletteActions {
   jumpPrompt(id: string, direction: -1 | 1): void
   /** M52. Copy the lines between the last command's start and end marks. */
   copyLastOutput(id: string): void
+  /** M853 (WF3). Scroll a terminal to a search hit's line and select it; a view change only. */
+  revealLine(id: string, line: string): void
   /**
    * M509 (backlog #55). Run a typed command in a new, focused panel — the
    * spawn sheet's one-off task without the sheet (command-panel.ts). The
@@ -430,6 +432,8 @@ export interface PaletteActions {
   saveWorkflowCopy(templateId: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
   /** M185. The preview's four verbs, plus the discovery the pane's own control renders. */
   prepareFeedback(says?: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
+  /** M876 (FB7). The palette row's door: the sheet, where a person may tick the usage summary. Not a verb: no agent line or workflow node reaches it. */
+  openFeedback(): void
   /** M337. Open the share dialog to share the active workspace (an org prefilled). The dialog's click shares; this never does. */
   shareWorkspace(org?: string): Promise<CreationResult>
   /** M337. Open the share dialog's list of shared workspaces (one prefilled). Opening is the person's click. */

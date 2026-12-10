@@ -2184,7 +2184,7 @@ const isResult = (l) => l.includes('"type":"result"')
     const ids = B.BACKEND_IDS
     const rows = ids.map((id) => B.BACKENDS[id])
     ok('registry.2 BACKENDS has a row per member of the union with a label, a binary, every capability the manager reads and every named reason; AGENT_CAPABILITIES.headless is DERIVED from it; codex is one process per turn with stdin closed and adopts its thread id, claude is neither',
-      ids.join(',') === 'claude,codex,copilot,acp,codex-app' && rows.every((r) => typeof r.label === 'string' && typeof r.binary === 'string' &&
+      ids.join(',') === 'claude,codex,copilot,acp,codex-app,gemini,opencode,acp-custom' && rows.every((r) => typeof r.label === 'string' && typeof r.binary === 'string' &&
         ['resumes', 'interrupts', 'images', 'reportsCost', 'asksPermission', 'terminalDoor', 'oneProcessPerTurn', 'closeStdin', 'adoptsThreadId', 'appendsPrompt', 'handshake'].every((k) => typeof r[k] === 'boolean') &&
         // M722: an EMPTY tail only on a handshake row, whose read-only sandbox is a request parameter (codex-app's thread/start), not argv.
         (r.sandboxArgs === undefined || (Array.isArray(r.sandboxArgs) && (r.sandboxArgs.length > 0 || r.handshake))) && (r.models === undefined || Array.isArray(r.models)) &&
@@ -3391,7 +3391,12 @@ const isResult = (l) => l.includes('"type":"result"')
 
       // codex-app.3 — the whole wire through the manager.
       try {
-        const { manager, spawns, events } = makeManager({ binaries: { 'codex-app': { command: '/fake/bin/codex' } } })
+        // codex-app.3.c asserts an interrupt answered by turn/completed never
+        // kills the process; the harness's 30 ms grace raced the fixture's ticks
+        // on a loaded Mac runner (red on PR #201), so this wire gets a grace no
+        // tick here can outlast. TC_CX_GRACE lets the race be shown on purpose.
+        const GRACE_CX = Number(process.env.TC_CX_GRACE || 5000)
+        const { manager, spawns, events } = makeManager({ binaries: { 'codex-app': { command: '/fake/bin/codex' } }, interruptGraceMs: GRACE_CX })
         manager.create({ id: 'cx', cwd: '/w', backend: 'codex-app', appendSystemPrompt: 'You supervise.' })
         const r1 = manager.send('cx', 'list the files')
         const s1 = spawns[0]

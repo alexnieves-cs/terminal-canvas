@@ -2979,7 +2979,8 @@ if (GIT) {
   /* Where a URL lands, read the way its handler reads it: VS Code-like and
      Zed take the path from the URL's path; the subl handler from its `url`
      and `line` parameters. */
-  const landing = (scheme, url) => {
+  const landing = (scheme, url) => { try { return landingOf(scheme, url) } catch (error) { return { error: error.message } } }
+  const landingOf = (scheme, url) => {
     const u = new URL(url)
     if (u.protocol !== `${scheme}:`) return { scheme: u.protocol }
     if (scheme === 'subl') {
@@ -3009,21 +3010,24 @@ if (GIT) {
     ok(`editor-args.${e.id}.1 ${e.label} is handed its own documented arguments for a file at a line and column, at a line, with no line, and a folder${row.scheme === undefined ? ' (it has no URL door)' : `, and its ${row.scheme}:// URL lands on the same path, line${row.scheme === 'subl' ? '' : ' and column'}`}; the path has a space and an accent`,
       argvOk && urlOk, JSON.stringify({ args: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.args ?? v])), url: urlDetail }))
   }
-  /* HELD (docs/build-log/m850-editor-args.md): a path with `#`, `?` or `%` in
-     it. encodeURI leaves `#` and `?` as they are, so the URL's fragment or
-     query eats the rest of the path and the line; a `%` is passed through as
-     `%25` correctly, so it is the control. Reported as held while the bug
-     stands, and red the day the URL lands on the file, so this line is
-     removed in the change that fixes it. */
-  const odd = ['/r/issue #12/a.ts', '/r/what?/a.ts']
-  const broken = odd.filter((p) => {
-    const viaUrl = R.planEditorOpen({ path: p, line: 3 }, 'vscode', () => null, (id) => id === 'vscode')
-    const lands = viaUrl.kind === 'url' ? landing('vscode', viaUrl.url) : {}
-    return !(lands.path === p && lands.line === 3)
-  })
-  const control = (() => { const v = R.planEditorOpen({ path: '/r/100%/a.ts', line: 3 }, 'vscode', () => null, (id) => id === 'vscode'); const l = landing('vscode', v.url); return l.path === '/r/100%/a.ts' && l.line === 3 })()
-  ok('editor-args.held.1 HELD: a URL for a path with # or ? in it loses the path after that character and the line (encodeURI leaves both); a path with % is the control and lands',
-    broken.length === odd.length && control, broken.length === odd.length ? `still broken: ${JSON.stringify(broken)}` : `now lands: ${JSON.stringify(odd.filter((p) => !broken.includes(p)))}; take this off HELD`)
+  /* WF9's finding (docs/build-log/m850-editor-args.md): a path with `#` or
+     `?` in it. encodeURI leaves both as they are, so the URL's fragment or
+     query ate the rest of the path and the line. Each URL door now escapes
+     them, for every scheme that takes a path, and `%` stays the control. */
+  const odd = ['/r/issue #12/a.ts', '/r/what?/a.ts', '/r/100%/a.ts']
+  const landed = []
+  const missed = []
+  for (const e of R.EDITORS) {
+    const row = ROWS[e.id]
+    if (row === undefined || row.scheme === undefined) continue
+    for (const p of odd) {
+      const viaUrl = R.planEditorOpen({ path: p, line: 3 }, e.id, () => null, (id) => id === e.id)
+      const lands = viaUrl.kind === 'url' ? landing(row.scheme, viaUrl.url) : {}
+      ;(lands.path === p && lands.line === 3 ? landed : missed).push(`${e.id} ${p}${viaUrl.kind === 'url' ? ` ${viaUrl.url}` : ''}`)
+    }
+  }
+  ok('editor-args.odd.1 a URL door lands on a path with #, ? or % in it, at its line, for every editor that has one (encodeURI alone left # and ? to eat the path)',
+    missed.length === 0 && landed.length > 0, JSON.stringify({ missed, landed: landed.length }))
 }
 
 // ── M315. ACCEPT: the lane's branch merged into the main tree ─────────────

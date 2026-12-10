@@ -1628,7 +1628,9 @@ app.whenReady().then(async () => {
       preload: join(__dirname, '..', 'out', 'preload', 'index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      // As production has it (main/bootstrap/window.ts), home folder on argv included.
+      sandbox: true,
+      additionalArguments: [`--tc-home=${require('node:os').homedir()}`],
       backgroundThrottling: false,
       // M103. The browser pane is a <webview>; the tag on, as production has it.
       webviewTag: true,

@@ -39,9 +39,15 @@ interface EditorDef {
   url?: (t: EditorTarget) => string
 }
 
+/**
+ * WF9. A path as a URL's path: encodeURI, then `#` and `?` too, which
+ * encodeURI leaves alone because in a URL they mean fragment and query. A
+ * path with either in it otherwise lost everything after it, line included.
+ */
+const urlPath = (p: string): string => encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F')
 const at = (t: EditorTarget): string => `${t.path}${t.line !== undefined ? `:${t.line}${t.col !== undefined ? `:${t.col}` : ''}` : ''}`
 const vsLike = (scheme: string) => (t: EditorTarget): string =>
-  t.dir === true ? `${scheme}://file${encodeURI(t.path)}?windowId=_blank` : `${scheme}://file${encodeURI(at(t))}`
+  t.dir === true ? `${scheme}://file${urlPath(t.path)}?windowId=_blank` : `${scheme}://file${urlPath(at(t))}`
 const vsArgs = (t: EditorTarget): string[] => (t.dir === true ? [t.path] : t.line !== undefined ? ['-g', at(t)] : [t.path])
 const jbArgs = (t: EditorTarget): string[] => (t.dir === true || t.line === undefined ? [t.path] : ['--line', String(t.line), ...(t.col !== undefined ? ['--column', String(t.col)] : []), t.path])
 
@@ -50,8 +56,8 @@ export const EDITORS: readonly EditorDef[] = [
   { id: 'cursor', label: 'Cursor', bins: ['cursor'], args: vsArgs, url: vsLike('cursor') },
   { id: 'vscode', label: 'VS Code', bins: ['code', 'code-insiders'], args: vsArgs, url: vsLike('vscode') },
   { id: 'windsurf', label: 'Windsurf', bins: ['windsurf'], args: vsArgs, url: vsLike('windsurf') },
-  { id: 'zed', label: 'Zed', bins: ['zed'], args: (t) => [t.dir === true ? t.path : at(t)], url: (t) => `zed://file${encodeURI(t.dir === true ? t.path : at(t))}` },
-  { id: 'sublime', label: 'Sublime Text', bins: ['subl'], args: (t) => [t.dir === true ? t.path : at(t)], url: (t) => `subl://open?url=file://${encodeURIComponent(t.path)}${t.line !== undefined ? `&line=${t.line}` : ''}` },
+  { id: 'zed', label: 'Zed', bins: ['zed'], args: (t) => [t.dir === true ? t.path : at(t)], url: (t) => `zed://file${urlPath(t.dir === true ? t.path : at(t))}` },
+  { id: 'sublime', label: 'Sublime Text', bins: ['subl'], args: (t) => [t.dir === true ? t.path : at(t)], url: (t) => `subl://open?url=${encodeURIComponent(`file://${urlPath(t.path)}`)}${t.line !== undefined ? `&line=${t.line}` : ''}` },
   { id: 'idea', label: 'IntelliJ IDEA', bins: ['idea'], args: jbArgs },
   { id: 'webstorm', label: 'WebStorm', bins: ['webstorm'], args: jbArgs }
 ]

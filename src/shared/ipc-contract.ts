@@ -3,6 +3,7 @@ import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
 import type { LastExit } from './persistence'
+import type { CrashReportDraft, UsageSummaryResult } from './feedback'
 import type { CheckOutputRead } from './check-output'
 import type { CombineRunResult } from './combine'
 import type { CombineInputsResult, IntegrateRequest, IntegrateResult, IntegrationReceipt } from './integration'
@@ -189,6 +190,19 @@ export const IPC = {
   SESSION_BACKEND: 'session:backend',
   /** Brief #20. Which panels had a session when the window last went away — once. */
   SESSION_LAST_EXIT: 'session:last-exit',
+  /**
+   * M872 (FB1). The draft issue for the crash the reopen notice reports, built
+   * by MAIN from the crash log it keeps (main/crash-report.ts), scrubbed and
+   * counted. Nothing is sent: the renderer shows the count, then opens the
+   * draft's url through `link:open` only when the person says so.
+   */
+  CRASH_REPORT_DRAFT: 'crash:report-draft',
+  /**
+   * M876 (FB7). The usage log's summary for the feedback sheet to SHOW beside
+   * an unticked box (main/usage-summary.ts). Read only; nothing is attached to
+   * a draft unless the person ticks the box, and nothing is sent.
+   */
+  FEEDBACK_USAGE: 'feedback:usage',
   /**
    * M316. The pool's jobs a person should hear about — interrupted,
    * incomplete, refused, or live in this process after the window came back —
@@ -677,6 +691,13 @@ export const IPC = {
    * decides what's safe" and "who writes the file".
    */
   DIAGNOSTICS_EXPORT: 'diagnostics:export',
+  /**
+   * M874 (FB3). The bundle diagnostics:export would write, built in main and
+   * held there: every file, its size, its scrub count and its text, shown to
+   * the person first. diagnostics:export then takes this preview's id, so
+   * what is written is exactly what was shown.
+   */
+  DIAGNOSTICS_PREVIEW: 'diagnostics:preview',
   /** M58. A panel's durable log as text, stripped and scrubbed, through a save dialog. */
   EXPORT_PANEL_TEXT: 'export:panel-text',
   /** M58. The composited frame as PNG, through a save dialog. */
@@ -1076,6 +1097,12 @@ export const IPC = {
   /** M181. The starter's two files under userData/starter, written once; answers both paths. */
   STARTER_PREPARE: 'starter:prepare',
   /**
+   * M836 (FR4). A NEW practice repository in a temp folder (one failing test),
+   * made in main only when the person presses for it; answers its folder or a
+   * refusal in words. Nothing is started: the renderer opens the new-task sheet.
+   */
+  PRACTICE_PREPARE: 'practice:prepare',
+  /**
    * M250. A .docx becomes a NEW Markdown note beside it, converted in main
    * (mammoth + jszip are main-only dependencies). With no path, main opens the
    * system's own chooser filtered to .docx. The docx is only read; the note is
@@ -1113,7 +1140,7 @@ export const IPC = {
  */
 export type UpdateResult =
   | { kind: 'current'; version: string }
-  | { kind: 'newer'; version: string; url: string; publishedAt?: string }
+  | { kind: 'newer'; version: string; url: string; publishedAt?: string; notes?: string[]; download?: { url: string; chip: 'arm64' | 'x64' } }
   | { kind: 'could-not-check'; reason: string }
 
 /** Main -> renderer, fire-and-forget via webContents.send. */
@@ -1608,6 +1635,11 @@ export type DiagnosticsExportResult =
   | { ok: true; path: string }
   | { ok: false; reason: string }
 
+/** M874 (FB3). Every file the export would write, shown before it is written. */
+export type DiagnosticsPreviewResult =
+  | { ok: true; id: string; files: { name: string; text: string; bytes: number; redacted: number; note: string }[] }
+  | { ok: false; reason: string }
+
 /**
  * A preset as the renderer needs it. NO panelId: the renderer mints that from
  * nextIdRef, and a main-minted id would collide with the `n` sequence Cmd+N
@@ -1766,8 +1798,10 @@ export interface MergedWorkspace {
 
 /** M312. What `setup:read` answers: the saved record, a detected draft nothing has run, or no repository. */
 export type SetupReadResult =
-  | { kind: 'saved'; setup: RepoSetup }
-  | { kind: 'draft'; setup: RepoSetup }
+  | { kind: 'saved'; setup: RepoSetup; pack?: string | null }
+  | { kind: 'draft'; setup: RepoSetup; problem?: string; pack?: string | null }
+  /** M854. The repository's own `.terminal-canvas/setup.json`: shown, never run until a person saves it. `pack` is its presets file beside it. */
+  | { kind: 'offered'; setup: RepoSetup; file: string; pack: string | null }
   | { kind: 'not-a-repo' }
 
 /** Mirrors CredentialStore's SetResult / credential-verify's VerifyResult — never a cipher, never a token. */
@@ -2331,7 +2365,10 @@ export interface CanvasBridge {
      * overlay's snapshot is assembled renderer-side from the registry. */
     sample(): Promise<{ ipcMessagesPerSecond: number }>
     /** Write the renderer's already-scrubbed bundle to disk. */
-    export(snapshot: DiagnosticsSnapshot): Promise<DiagnosticsExportResult>
+    /** M874 (FB3). Build the bundle and show it; nothing is written. */
+    prepare(snapshot: DiagnosticsSnapshot): Promise<DiagnosticsPreviewResult>
+    /** M874 (FB3). Write exactly the preview with this id, once. */
+    export(previewId: string): Promise<DiagnosticsExportResult>
   }
   session: {
     info(): Promise<SessionBackendInfo>
@@ -2341,6 +2378,10 @@ export interface CanvasBridge {
      * ask, after a crash, or on a first launch — and null makes no claim.
      */
     lastExit(): Promise<LastExit | null>
+    /** M872 (FB1). See CRASH_REPORT_DRAFT. */
+    crashReport(): Promise<CrashReportDraft>
+    /** M876 (FB7). See FEEDBACK_USAGE. */
+    usageSummary(): Promise<UsageSummaryResult>
     /** M316. See JOB_LIST. */
     jobs(): Promise<JobAccount[]>
     /** M316. See JOB_RECOVER. */
@@ -2650,6 +2691,10 @@ export interface CanvasBridge {
   /** M181. See STARTER_PREPARE. */
   starter: {
     prepare(): Promise<StarterFiles>
+  }
+  /** M836. See PRACTICE_PREPARE. Never rejects. */
+  practice: {
+    prepare(): Promise<import('./practice').PracticeResult>
   }
   platform: NodeJS.Platform
   /** M112. A FIELD, not a channel: main decided at launch and stamped an argv flag. */

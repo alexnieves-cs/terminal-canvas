@@ -3,6 +3,7 @@ import type { AgentEvent, WorldConnection } from '@shared/world-events'
 import type { AgentStateUpdate, PtyCreateResult, PtyDataChunk, PtyExitInfo } from '@shared/types'
 import { EMPTY_MACHINE_COST } from '@shared/machine-cost'
 import { SETTINGS, resolveSetting, type SettingValue } from '@shared/settings-schema'
+import { buildCrashReport, FEEDBACK_REPO } from '@shared/feedback'
 import { startWorldSimulation, type WorldSim } from '../main/world-sim'
 import { demoCanvas, type Cast, type CastPanel } from './demo-layout'
 import { demoAgents, panelStateOf, recordingOpener, terminalLine } from './demo-script'
@@ -221,7 +222,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     },
     session: {
       async info() { return { kind: 'direct', reason: 'The browser demo has no tmux.' } },
-      async lastExit() { return null }
+      async lastExit() { return null },
+      // M872. The demo never crashed: a draft of no records, honest about it.
+      async crashReport() { return buildCrashReport(FEEDBACK_REPO, { version: 'demo', platform: 'web', records: [] }) },
+      async usageSummary() { return { kind: 'off' as const } },
     },
     skill: {
       async trail() { return { kind: 'none' } }

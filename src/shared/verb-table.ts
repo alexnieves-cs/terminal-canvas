@@ -298,6 +298,11 @@ export const VERBS: readonly VerbDef[] = [
  * list, so adding an action means choosing.
  */
 export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
+  // M876 (FB7). The feedback sheet is where a PERSON may tick the usage
+  // summary onto a draft; a verb that opened it would let an agent line put
+  // the box in front of them unasked. The `feedback` verb stays a draft with
+  // no way to name the summary.
+  openFeedback: 'the feedback sheet, where only a person may add the usage summary; the feedback verb drafts without it',
   // M336. WHO the app acts as is the person's: `tc login` asks in a dialog,
   // and no plan line, workflow node or palette verb may sign in for them.
   signIn: 'signing in is the person\'s — the account menu, the palette row, or `tc login` behind a confirm dialog',
@@ -376,6 +381,7 @@ export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   beginAnnotate: 'enters a pointer mode — a plan has no pointer',
   setPanelFontSize: 'typography is the user\'s eyes, not a plan\'s',
   jumpPrompt: 'navigates the terminal\'s own scrollback marks — a view gesture',
+  revealLine: 'scrolls a terminal to a search hit\'s line — a view gesture, like jumpPrompt',
   copyLastOutput: 'writes the clipboard, which is the user\'s; `read` is the plan\'s door',
   restartPanelWithMode: 'changes a permission mode — a permission boundary a plan may not move',
   openToolbox: 'a view of a directory\'s toolbox — opened by the user',
