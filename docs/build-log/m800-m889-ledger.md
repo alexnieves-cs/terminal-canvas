@@ -60,7 +60,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |
 | FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | done #199 |
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
-| FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
+| FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | done #220 |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | done #196 |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | done #185 |
@@ -69,12 +69,12 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | IN2 | Build provenance | ① REL | IN1 | 1 | done #171 |
 | IN3 | An update in two clicks | ① ONB | FR2 | 1 | done #196 |
 | IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | done #140 |
-| IN5 | The release train | ① REL | #132 | ongoing | todo |
+| IN5 | The release train | ① REL | #132 | ongoing | done #220 |
 | IN6 | A Linux preview build | → | RL3, FR1 | 3 | todo |
 
 ## Notes
 
 - 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
 - 2026-12-10: **the launch freeze is over.** Alex dropped the 15 Dec launch date, so nothing is held for it any more. What was written during the freeze and kept as drafts merges now, each row moving to `done #N` in its own pull request: the setup chain (#196), the first-run and keyboard findings (#200), the crash-report chain (#197, #198, #199, #201, #205, #206), the what's-new card and small fixes (#203), search, repository setup and starter workflows (#204), more agent chat panels (#207), and M845, a shell's end mark settles a panel idle at once (found by AG7; it was draft #195, closed and kept as a patch, and lands as its own pull request). The Cursor preset needed no rename: `cursor-agent` is what every Cursor installer makes (M844).
-- **Landed after the freeze was lifted (10 Dec):** WF3 (M853), WF4 (M854) and WF5 (M855), one commit each, merged in #204. WF4's guide page (Q-013) follows in its own PR.
+- **Landed after the freeze was lifted (10 Dec):** WF3 (M853), WF4 (M854) and WF5 (M855), one commit each, merged in #204. WF4's guide page (Q-013) is `docs/guide/repo-setup.md`.
 - The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.

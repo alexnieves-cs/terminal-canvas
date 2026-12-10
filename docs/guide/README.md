@@ -24,6 +24,8 @@ a list of tasks while you sleep.
   [OpenCode](agent-opencode.md), [Cursor Agent](agent-cursor.md), [Amp](agent-amp.md),
   [Kimi Code](agent-kimi.md) and [your own command](agent-your-own.md).
 - [Troubleshooting](troubleshooting.md): every setup and crash message, with its cause and fix.
+- [A repository's own setup](repo-setup.md): commit the install, services and checks, so a clone
+  is offered them. Nothing runs until you read and save it.
 - [Overnight](overnight.md): hand over a list of tasks and wake up to a queue.
 - [Kits, wires and Command](kits-and-wires.md): panels from a folder, live data between panels, and every agent on one page.
 - [Full mode](full-mode.md): the World, tournaments, flowcharts, the night film and fork.

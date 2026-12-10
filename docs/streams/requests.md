@@ -87,3 +87,4 @@ Format:
 - From: WF · To: GD (owner of `docs/guide/**`)
 - File: a new `docs/guide/repo-setup.md` (build-site lists it without a row)
 - Smallest change: a short page, after #204 merges. `tc init` (from any folder in a repository; needs no running app) writes the detected install, services and checks to `.terminal-canvas/setup.json`; edit it and commit it. A clone OFFERS it: New task's Setup line reads "the repository carries a setup …, not in use until you read and save it", and **Read the repository's setup…** opens the sheet naming the file. Nothing in it runs until Save. Presets travel as `.terminal-canvas/pack.json` (Export pack…), opened from the same sheet through the pack preview, which adds each preset unreviewed. A symlinked or oversized file is not offered, and the sheet says why. Source of truth: `docs/build-log/m854-repo-carries-setup.md`.
+- Status: done: `docs/guide/repo-setup.md`, written by WF after #204 merged, linked from the guide's index.
