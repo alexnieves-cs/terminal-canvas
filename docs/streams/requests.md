@@ -65,3 +65,8 @@ Format:
 - File: src/renderer/shell/task-queue.ts
 - Smallest change: a task whose last auto run was sandboxed (lane J, M553) reads `sandboxed` beside its verdict in the queue's row — "checked · sandboxed". Main already knows: the Tonight status row carries `sandboxed: true`, and `vm:lanes` lists the lane while it runs; what is missing is a field the queue keeps after the lane has left (e.g. `auto.sandboxed` on the panel's resolved run). Until then the chat header shows `sandboxed` only while the run is live.
 - Status: done (M720): `AutoStatus.sandboxed` rides main's status, the chat store and both queues; the task queue reads "(sandboxed)" and the morning queue " · sandboxed". `verify:ux sandboxed.1`.
+
+### Q-013 · FR6's `?` key needs a row in the frozen shortcut registry
+- From: FR (M837, draft #203) · To: the lead (`src/shared/shortcuts.ts` is frozen at rd-foundations)
+- File: src/shared/shortcuts.ts, then src/renderer/canvas/useShellTail.ts
+- Smallest change: one row `{ id: 'help', chord: '?', scope: 'canvas', group: 'navigate', label: 'Help for this view' }` beside `shortcuts` (⌘/). The handler goes beside ⌘/'s in useShellTail.ts: ignored in an input, an editor or `.xterm` (a terminal must keep its `?`), then `window.canvas.links.open({ panelId: '', target: helpFor(view).url })` with `helpFor` from `src/shared/guide-help.ts`, which M837 already pins against docs/guide. Until then the same page is the palette's "Help for this view".

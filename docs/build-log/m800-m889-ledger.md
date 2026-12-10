@@ -29,7 +29,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
 | FR4 | A safe first target | → | FR3 | 2 | todo |
 | FR5 | A "what's new" card | ∥ | none | 1 | open #203 |
-| FR6 | Help where you are | → | GD5 | 2 | todo |
+| FR6 | Help where you are | → | GD5 | 2 | open #203 |
 | FR7 | Empty views audit | ① CSS | none | 1 | open #203 |
 | FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | held #179: the walk is done and the whole run works by keyboard; five faults found (focus behind the card, Tab misses Start task, two Copy buttons, no current step, silent step change), see m831 log |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |

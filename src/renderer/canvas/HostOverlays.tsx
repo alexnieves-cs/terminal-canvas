@@ -619,6 +619,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         canUndo={history.past.length > 0 || (captionUndoRef.current.at(-1) !== undefined && (captionUndoRef.current.at(-1)?.present ?? history.present) === history.present)}
         canRedo={history.future.length > 0 || captionRedoRef.current.at(-1)?.present === history.present}
         canvasCovered={canvasCoveredRef.current}
+        helpView={chrome.centerView}
         globalFontSize={globalFontSize}
         // The renderer's own attention set (agent-state-store.ts), not a
         // second derivation: main never learns "which panels are
