@@ -57,7 +57,25 @@ HOME with the fake first on PATH).
 - **The setup card says "version unknown" for every CLI it finds**, even one that answers
   `--version`. `buildEnvReport` (`src/main/env-report.ts`) never carries a version, and
   `discoverBinary` in the same file, which would, has no caller. Seen with the real Claude Code too.
+  **Fixed** (Alex lifted the freeze for this one, 9 Dec): main's reporter asks each CLI it finds for
+  `--version` through `discoverBinary` (no shell, 4 s, once per binary until Check again), the report
+  carries the first line, and the card's row shows it. `verify:first-run fr1-card.version.1/.2` and
+  the walk's `fr-walk.setup.3` (the fake's `2.1.259 (Claude Code)` on the card) pin it.
 - **Step 4 of the card shows the raw id `start-work`** under its sentence (`Onboarding.tsx`, the
-  `data-handoff` line). A person reads it as stray text.
+  `data-handoff` line). A person reads it as stray text. **Fixed** (the same freeze exception): the
+  handoff's `data-handoff`/`data-spawns` ride the sentence itself and the id line is gone.
+  `verify:first-run fr1-card.words.1` renders every step and fails on any code id in its text.
 
-Neither turns the walk red; both are for the FR lane after the freeze.
+Neither turned the walk red. Both were fixed before the launch, by Alex's exception to the freeze.
+
+## First nights on the Mac runner
+
+The walk, the keyboard walk and the hostile suite all stalled on the Mac runner right after Start
+task: the page stopped answering and so did main. The cause was a **Keychain prompt**. Each walk runs
+on a scratch HOME, so the first use of `safeStorage` (sealing the agent's transcript) asked macOS for a
+login keychain that does not exist there, and the dialog nobody can see held main. `launchApp` now
+passes Chromium's `--use-mock-keychain` when a suite gives the app a HOME of its own on macOS. A
+person never meets this: their HOME has its keychain. The fake `claude` also answers `plugin list`
+with an empty list and exits on any call that is not a headless turn, so no fake lingers after a run.
+A watchdog in each suite now prints the app's last lines, and the walk prints the page, main's windows
+and the processes left when the reply never comes.

@@ -265,3 +265,17 @@ pre.has-copy:hover .copy, .copy:focus-visible { opacity: 1; }
 .works__list li { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-raised); font-size: 15px; font-weight: 600; }
 .works__list .works__shell { background: none; color: var(--muted); font-weight: 400; }
 .works__more { margin: 14px 0 0; font-size: 14px; }
+
+/* M826 (ST6). Pages by use, /for/<slug>/: one column, the landing page's
+   type, a short list of what the app does for that person, then cards to the
+   guide's setup page, one recipe and the demo. */
+.use { width: min(760px, calc(100% - 32px)); margin-inline: auto; padding: 56px 0 48px; }
+.use h1 { margin: 0; max-width: none; text-align: left; }
+.use .lede { margin: 16px 0 0; }
+.use h2 { margin-top: 40px; font-size: 22px; }
+.use__points { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.use__points li { padding-left: 16px; border-left: 2px solid var(--accent); }
+.use__points strong { display: block; }
+.use .cards { margin-top: 12px; }
+.use__more { margin-top: 28px; color: var(--muted); font-size: 15px; }
+.works__for { margin: 8px 0 0; color: var(--muted); font-size: 14px; }

@@ -32,6 +32,8 @@ export interface EnvReportFacts {
   vm?: VmProbe
   /** M643. Sign-in evidence for an INSTALLED agent CLI; absent for a caller that did not look. */
   signIn?: (name: CliName) => SignInEvidence | undefined
+  /** FR1. What a found CLI printed for `--version` (discoverBinary); absent for a caller that did not ask. */
+  versionOf?: (name: CliName) => string | null | undefined
 }
 
 export function buildEnvReport(f: EnvReportFacts): EnvReport {
@@ -46,7 +48,11 @@ export function buildEnvReport(f: EnvReportFacts): EnvReport {
       const path = f.which(name)
       // Only for a CLI that is there: "no sign-in found" under "not installed" is noise.
       const signIn = path === null ? undefined : f.signIn?.(name)
-      return signIn === undefined ? { name, path } : { name, path, signIn }
+      // The first line only: a version banner is one line, and a CLI that
+      // prints more (an update notice) must not fill the card's row.
+      const printed = path === null ? undefined : f.versionOf?.(name)
+      const version = typeof printed === 'string' ? printed.split('\n')[0]!.trim() : ''
+      return { name, path, ...(version === '' ? {} : { version }), ...(signIn === undefined ? {} : { signIn }) }
     }),
     tmux: { kind: f.backend.kind, reason: f.backend.reason, path: f.backend.tmuxPath },
     layout: { path: f.layoutPath, backupWritten: f.backupWritten },

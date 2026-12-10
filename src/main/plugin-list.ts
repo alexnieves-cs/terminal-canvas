@@ -30,21 +30,24 @@ export type PluginRunner = () => Promise<{ stdout: string; code: number }>
 
 export const PLUGIN_LIST_TIMEOUT_MS = 5_000
 
-export async function listPlugins(
+/**
+ * Runs the CLI with a ceiling, for both plugin readers (M771: this was a
+ * 14-line copy in each).
+ *
+ * The timer is NOT unref'd. An unref'd timer is defeated the instant it is the
+ * last handle left on the loop — exactly the shape of `verify-file.cjs`'s own
+ * IIFE, which exits the moment its event loop empties. A suite hitting this arm
+ * read as green with `plugins.1e`, the final tally and the cleanup all silently
+ * never having run — a fix round's whole finding. Cleared on whichever side
+ * settles first, so the ordinary fast path still leaves no pending handle.
+ */
+export async function runWithin(
   run: PluginRunner,
-  timeoutMs: number = PLUGIN_LIST_TIMEOUT_MS
-): Promise<PluginListResult> {
-  let res: { stdout: string; code: number }
-  // NOT unref'd. An unref'd timer is defeated the instant it is the last
-  // handle left on the loop — exactly the shape of `verify-file.cjs`'s own
-  // IIFE, which exits the moment its event loop empties. A suite hitting
-  // this arm read as green with `plugins.1e`, the final tally and the
-  // cleanup all silently never having run — a fix round's whole finding.
-  // Cleared on whichever side settles first, so the ordinary fast path
-  // still leaves no pending handle behind it.
+  timeoutMs: number
+): Promise<{ kind: 'ran'; res: { stdout: string; code: number } } | { kind: 'unknown'; why: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    res = await Promise.race([
+    const res = await Promise.race([
       run().finally(() => {
         if (timer !== undefined) clearTimeout(timer)
       }),
@@ -52,9 +55,19 @@ export async function listPlugins(
         timer = setTimeout(() => reject(new Error('timed out')), timeoutMs)
       })
     ])
+    return { kind: 'ran', res }
   } catch (e) {
     return { kind: 'unknown', why: String(e instanceof Error ? e.message : e) }
   }
+}
+
+export async function listPlugins(
+  run: PluginRunner,
+  timeoutMs: number = PLUGIN_LIST_TIMEOUT_MS
+): Promise<PluginListResult> {
+  const ran = await runWithin(run, timeoutMs)
+  if (ran.kind === 'unknown') return ran
+  const res = ran.res
   if (res.code !== 0) return { kind: 'unknown', why: `claude plugin list exited ${res.code}` }
   let parsed: unknown
   try {

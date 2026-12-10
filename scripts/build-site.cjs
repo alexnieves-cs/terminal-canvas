@@ -269,7 +269,7 @@ function renderGuide(parseMarkdown) {
 
 /** Every relative href and src in out/site's own pages (never the demo's) that resolves to no file. */
 function missingLinks() {
-  const pages = ['index.html', 'changelog/index.html', ...PAGES.map(([, name]) => `docs/${name}.html`)]
+  const pages = ['index.html', 'changelog/index.html', ...require('./site-for.cjs').USES.map((u) => `for/${u.slug}/index.html`), ...PAGES.map(([, name]) => `docs/${name}.html`)]
   const missing = []
   let count = 0
   for (const page of pages) {
@@ -320,15 +320,23 @@ function build() {
     console.error(error.message)
     process.exit(1)
   }
+  // M826 (ST6): pages by use under /for/, after the guide so their links can be checked against it (scripts/site-for.cjs).
+  let forPages = []
+  try {
+    forPages = require('./site-for.cjs').buildForPages({ OUT, REPO })
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
 
-  meta.writeSitemap(OUT, ['', 'demo/', 'changelog/', ...PAGES.map(([, name]) => (name === 'index' ? 'docs/' : `docs/${name}.html`))])
+  meta.writeSitemap(OUT, ['', 'demo/', 'changelog/', ...forPages, ...PAGES.map(([, name]) => (name === 'index' ? 'docs/' : `docs/${name}.html`))])
 
   const { missing, count } = missingLinks()
   if (missing.length > 0) {
     console.error(`the site links to files it does not have: ${missing.join(', ')}`)
     process.exit(1)
   }
-  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/ (${sections} sections searchable), ${releases} releases under /changelog/, ${count} local links resolved, demo under /demo/`)
+  console.log(`out/site: landing page, ${PAGES.length} guide pages under /docs/ (${sections} sections searchable), ${releases} releases under /changelog/, ${forPages.length} pages under /for/, ${count} local links resolved, demo under /demo/`)
 }
 
 module.exports = { PAGES, normalize }

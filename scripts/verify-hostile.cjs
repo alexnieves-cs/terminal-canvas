@@ -48,7 +48,9 @@ const HELD = {
   locale: 'nothing is said; agents run with LANG=C',
   'readonly-home': 'the app stops at boot (EACCES on the data folder) with an error box that names no fix',
   'full-disk': 'the app stops at boot (ENOSPC) with an error box that names no fix',
-  'no-network': 'the agent\'s "API Error: Connection error." is not shown; the task sits idle with nothing said'
+  'no-network': 'the agent\'s "API Error: Connection error." is not shown; the task sits idle with nothing said',
+  // Mac only: the Linux container checks the same tree out in seconds.
+  ...(process.platform === 'darwin' ? { 'large-repo': 'the task\'s worktree checks out all 100,000 files before the agent starts; on the Mac runner git was at 62% after eight minutes, with its progress lines as the only word' } : {})
 }
 
 const SOCKET = verifySocket('tc-verify-hostile')
@@ -72,7 +74,7 @@ async function finish(code) {
   console.log(`${results.length - failed.length}/${results.length} passed`)
   process.exit(code ?? (failed.length === 0 ? 0 : 1))
 }
-const watchdog = setTimeout(() => { ok('hostile.watchdog the suite finished inside its fifteen minutes', false, 'timed out; the last CASE line above says how far it got'); void finish(1) }, 15 * 60 * 1000)
+const watchdog = setTimeout(() => { ok('hostile.watchdog the suite finished inside its twenty minutes', false, 'timed out; the last CASE line above says how far it got'); for (const a of live) console.log(`--- app output (last 60 lines) ---\n${a.out().split('\n').slice(-60).join('\n')}`); void finish(1) }, 20 * 60 * 1000)
 
 function chmodTree(dir, writable) {
   chmodSync(dir, writable ? 0o755 : 0o555)
@@ -248,9 +250,22 @@ const CASES = [
       await W.walkSetup(page, w)
       await W.walkSheet(page, w, 'Add a line to the README')
       const t0 = Date.now()
-      const done = await R.waitUntil(async () => (await page.js(W.showsLine(W.REPLY))) && (await page.js(`document.body.innerText.includes(${JSON.stringify(W.EDIT_LINE)})`)), 120000, 250)
-      measure({ id: 'hostile.large-repo.reply-to-diff', ms: Date.now() - t0 })
-      return { said: done ? `the reply and the diff, ${Date.now() - t0} ms after Start task` : null, pass: done === true }
+      // The reply and the diff timed apart, so a slow one says which.
+      // Four minutes for the reply. The task's own worktree checks out all
+      // 100,000 files first: seconds in the Linux container, but on the Mac
+      // runner git was at 48% after two minutes and 62% after eight, so the
+      // case is HELD there (see HELD) and a wait longer than this buys nothing.
+      const replied = await R.waitUntil(() => page.js(W.showsLine(W.REPLY)), 240000, 250)
+      const replyMs = Date.now() - t0
+      const diff = replied === true && await R.waitUntil(() => page.js(`document.body.innerText.includes(${JSON.stringify(W.EDIT_LINE)})`), 120000, 250)
+      const diffMs = Date.now() - t0
+      measure({ id: 'hostile.large-repo.reply', ms: replied === true ? replyMs : null })
+      measure({ id: 'hostile.large-repo.reply-to-diff', ms: diff === true ? diffMs : null })
+      if (diff !== true) {
+        const shown = await Promise.race([page.js(`document.body.innerText.slice(-600)`), R.sleep(5000).then(() => '(the page did not answer)')])
+        return { said: null, pass: false, error: `${replied === true ? `replied after ${replyMs} ms, no diff after ${diffMs - replyMs} ms more` : `no reply after ${replyMs} ms`}; on screen: ${JSON.stringify(shown)}` }
+      }
+      return { said: `the reply and the diff, ${diffMs} ms after Start task`, pass: true }
     }
   },
   {

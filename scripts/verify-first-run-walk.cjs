@@ -79,7 +79,7 @@ async function finish(code) {
   console.log(`${results.length - failed.length}/${results.length} passed`)
   process.exit(code ?? (failed.length === 0 ? 0 : 1))
 }
-const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished inside its four minutes', false, 'timed out; the last STEP line above says how far it got'); void finish(1) }, 4 * 60 * 1000)
+const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished inside its four minutes', false, 'timed out; the last STEP line above says how far it got'); if (app !== null) console.log(`--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`); void finish(1) }, 4 * 60 * 1000)
 
 ;(async () => {
   // ---- the clean machine ----------------------------------------------
@@ -101,7 +101,7 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   measure({ id: 'fr-walk.boot', ms: bootMs })
 
   // The one act outside the window (header): the folder dialog's answer.
-  await answerFolderDialog(app, machine.repo)
+  const main = await answerFolderDialog(app, machine.repo)
 
   const w = walker(page)
   w.waitedMsAtBoot = bootMs
@@ -111,8 +111,14 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   ok('fr-walk.setup.1 a clean profile opens on the setup card', card === true)
   if (card !== true) { await finish(1); return }
 
-  const foundFake = await walkSetup(page, w, join(FAKE_BIN, 'claude'))
+  // FR1's first fix: the row shows what the CLI printed for --version.
+  let agentsText = ''
+  const foundFake = await walkSetup(page, w, join(FAKE_BIN, 'claude'), async () => {
+    await w.wait('the agents step to show the CLI\'s version', () => page.js(`(document.querySelector('[data-rd-onboarding]')?.innerText ?? '').includes('2.1.259 (Claude Code)')`), 10000).catch(() => false)
+    agentsText = await page.js(`document.querySelector('[data-rd-onboarding]')?.innerText ?? ''`)
+  })
   ok('fr-walk.setup.2 the agents step finds the CLI on the login shell\'s PATH (the fake one) and names its path', foundFake === true)
+  ok('fr-walk.setup.3 the agents step shows the version the CLI printed, never "version unknown" for it', agentsText.includes('2.1.259 (Claude Code)') && !agentsText.includes('version unknown'), JSON.stringify(agentsText.slice(0, 400)))
 
   // ---- the new-task sheet ---------------------------------------------
   // Choose…, the dialog's pick, the sentence, Start task.
@@ -127,6 +133,14 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   const replyMs = Date.now() - startedAt
   measure({ id: 'fr-walk.reply', ms: replyMs })
   ok('fr-walk.reply.1 Start task reaches the agent and its first reply is on screen', replied === true, `${replyMs} ms after Start task`)
+  if (replied !== true || process.env.TC_WALK_DUMP === '1') {
+    // What the person was looking at, and what the app said, for the log.
+    const seen = await Promise.race([page.js(`document.body.innerText.slice(-1500)`), R.sleep(5000).then(() => '(the page did not answer)')])
+    console.log(`--- the page, no reply ---\n${seen}\n--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`)
+    const mainSays = await Promise.race([main.js(`(() => { const { BrowserWindow, webContents } = require('electron'); return JSON.stringify({ windows: BrowserWindow.getAllWindows().map((w) => ({ url: w.webContents.getURL(), visible: w.isVisible(), crashed: w.webContents.isCrashed(), loading: w.webContents.isLoading(), pid: w.webContents.getOSProcessId() })), contents: webContents.getAllWebContents().map((c) => ({ type: c.getType(), url: c.getURL().slice(0, 120), pid: c.getOSProcessId() })) }) })()`), R.sleep(5000).then(() => '(main did not answer)')])
+    console.log(`--- main ---\n${mainSays}`)
+    try { console.log(`--- processes ---\n${require('node:child_process').execFileSync('ps', ['-axo', 'pid,ppid,pcpu,rss,state,command'], { encoding: 'utf8' }).split('\n').filter((l) => /Electron|claude|node |tmux|git/.test(l)).map((l) => l.slice(0, 220)).join('\n')}`) } catch (e) { console.log(String(e)) }
+  }
 
   // ---- the review -----------------------------------------------------
   const diff = await w.wait('the review with the agent\'s change', () => page.js(`document.body.innerText.includes(${JSON.stringify(EDIT_LINE)}) && !!(${`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Mark reviewed' && !b.disabled)`})`), 30000).catch(() => false)

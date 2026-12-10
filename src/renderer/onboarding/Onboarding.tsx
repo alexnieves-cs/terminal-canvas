@@ -182,8 +182,9 @@ export function Onboarding({
               {step === 'task' && (
                 <>
                   <h1 className="rd-onboard__title">First task</h1>
-                  <p className="rd-onboard__lead">Start a task opens the new-task sheet. Describe the work there. Nothing starts until you send it.</p>
-                  <p className="rd-onboard__mono" data-handoff={FIRST_TASK_HANDOFF.sheet} data-spawns={FIRST_TASK_HANDOFF.spawns ? 'true' : 'false'}>{FIRST_TASK_HANDOFF.sheet}</p>
+                  {/* The handoff rides the sentence as data, never as visible text: the
+                      sheet's id under the sentence read as stray text (FR1's walk). */}
+                  <p className="rd-onboard__lead" data-handoff={FIRST_TASK_HANDOFF.sheet} data-spawns={FIRST_TASK_HANDOFF.spawns ? 'true' : 'false'}>Start a task opens the new-task sheet. Describe the work there. Nothing starts until you send it.</p>
                 </>
               )}
             </div>

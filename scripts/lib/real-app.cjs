@@ -105,9 +105,12 @@ async function cdpClient(url) {
   await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', () => rej(new Error('DevTools socket refused')), { once: true }) })
   let seq = 0
   const waiting = new Map()
+  // Protocol events (Debugger.paused and the like), for a caller that asks.
+  const listeners = new Set()
   ws.addEventListener('message', (m) => {
     let msg
     try { msg = JSON.parse(String(m.data)) } catch { return }
+    if (msg.method !== undefined) { for (const fn of listeners) { try { fn(msg) } catch { /* a listener's own fault */ } } return }
     const w = waiting.get(msg.id)
     if (!w) return
     waiting.delete(msg.id)
@@ -121,6 +124,8 @@ async function cdpClient(url) {
   })
   return {
     send,
+    /* Every protocol event; returns the unsubscribe. */
+    onEvent(fn) { listeners.add(fn); return () => listeners.delete(fn) },
     /* An expression, awaited in the page, returned by value. */
     async js(expression) {
       const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, includeCommandLineAPI: true })
@@ -153,6 +158,12 @@ function launchApp(opts) {
   // FR1 (M830): a caller's own switches, such as `--inspect=0` for main's
   // Node inspector, which the first-run walk uses to answer the folder dialog.
   if (Array.isArray(opts.args)) args.push(...opts.args)
+  // A walk on its own HOME (scripts/lib/first-run-walk.cjs) has no login
+  // keychain there, so on macOS the first safeStorage call (an agent turn's
+  // sealed transcript) waits on a Keychain prompt nobody can answer, and main
+  // stops: found on the Mac runner as a silent stall after Start task.
+  // Chromium's own test keychain stands in.
+  if (process.platform === 'darwin' && opts.env && opts.env.HOME !== undefined && opts.env.HOME !== process.env.HOME) args.push('--use-mock-keychain')
   const startedAt = Date.now()
   const child = spawn(electronBinary(), args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''

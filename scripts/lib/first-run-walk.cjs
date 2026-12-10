@@ -70,7 +70,10 @@ function walker(page) {
   let waitedMs = 0
   const wait = async (what, fn, ms = 30000) => {
     const t = Date.now()
-    const v = await R.waitUntil(fn, ms, 50)
+    // One probe that never answers (a renderer stuck in a long task) must
+    // not hold the walk past its own limit: it reads as "not yet".
+    const probe = () => Promise.race([fn(), R.sleep(5000).then(() => false)])
+    const v = await R.waitUntil(probe, ms, 50)
     waitedMs += Date.now() - t
     if (!v) throw new Error(`waited ${ms} ms for ${what}`)
     return v
@@ -101,13 +104,14 @@ function walker(page) {
    named `agentPath` (the CLI the doctor found), or null when the card never
    reached that step. The walk does not know how many steps the card has, so
    a card that grows one makes the count grow. */
-async function walkSetup(page, w, agentPath) {
+async function walkSetup(page, w, agentPath, onAgents = async () => {}) {
   let found = null
   for (let guard = 0; guard < 8; guard++) {
     const stepId = await page.js(`document.querySelector('[data-rd-onboarding]')?.getAttribute('data-step') ?? null`)
     if (stepId === 'agents' && agentPath !== undefined) {
       // The doctor runs at boot; the row names the path once its report lands.
       found = await w.wait('the agents step to find the CLI', () => page.js(`(document.querySelector('[data-rd-onboarding]')?.innerText ?? '').includes(${JSON.stringify(agentPath)})`), 20000).catch(() => false)
+      await onAgents()
     }
     if (stepId === 'task') { await w.press('Start a task'); break }
     await w.press('Continue')
@@ -127,5 +131,6 @@ async function walkSheet(page, w, task, afterPick = async () => {}) {
 
 /* Whether the page shows `text` as a line of its own (the agent's reply). */
 const showsLine = (text) => `document.body.innerText.split('\\n').some((line) => line.trim() === ${JSON.stringify(text)})`
+
 
 module.exports = { FIXTURES, FAKE_BIN, LOGIN_SHELL, REPLY, EDIT_LINE, SCOPE, findButton, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine }

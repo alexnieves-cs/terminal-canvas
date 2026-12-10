@@ -19,12 +19,12 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | GD8 | Privacy and security page | ∥ | none | 0 | done #147 |
 | GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | done #147 |
 | ST1 | Landing page pass | ① SITE | AG1, ST4 | 1 | done #186 |
-| ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | todo |
+| ST2 | The demo opens with a one-minute tour | → | FR1 | 2 | done #189 |
 | ST3 | A changelog page and a feed | ① SITE | none | 0 | done #141 |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | ① SITE | GD5 | 1 | done #182 |
 | ST5 | Link check | ∥ | none | 0 | done #152 |
-| ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | todo |
-| FR1 | The first run as a test | ∥ | none | 1 | held #170: the walk is done; it found two app bugs ("version unknown", raw `start-work` text), see m830 log |
+| ST6 | Pages by use | ① SITE | GD1, GD3, ST1 | 2 | done #187 |
+| FR1 | The first run as a test | ∥ | none | 1 | done #192 |
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
 | FR4 | A safe first target | → | FR3 | 2 | todo |
@@ -50,7 +50,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF9 | Editor handoff check | ∥ | none | 2 | held #180: the checks are done; a path with # or ? breaks the editor URL door, see m850 log |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
-| RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; five setups fail today (old tmux, C locale, read-only data folder, full disk, no network), see m862 log |
+| RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; six setups fail today (old tmux, C locale, read-only data folder, full disk, no network, and on a Mac a 100,000-file repository), see m862 log |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |

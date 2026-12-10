@@ -452,7 +452,7 @@ export function probesFromReport(report: EnvReport | null): AgentProbe[] {
   return ONBOARDING_AGENTS.flatMap((agent): AgentProbe[] => {
     const cli = report?.clis.find((entry) => entry.name === agent.id)
     if (cli === undefined) return []
-    return [answered ? { id: agent.id, path: cli.path, ...(cli.signIn === undefined ? {} : { signIn: cli.signIn }) } : { id: agent.id, path: null, timedOut: true }]
+    return [answered ? { id: agent.id, path: cli.path, ...(cli.version === undefined ? {} : { version: cli.version }), ...(cli.signIn === undefined ? {} : { signIn: cli.signIn }) } : { id: agent.id, path: null, timedOut: true }]
   })
 }
 

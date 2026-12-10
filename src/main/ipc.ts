@@ -290,7 +290,7 @@ const INERT_WATCHERS: WatcherHandlers = {
   list: () => []
 }
 
-/** M103. The harnesses that construct positionally keep a handler; it refuses by name. */
+/** M103. A harness that does not wire the browser keeps a handler; it refuses by name. */
 const INERT_BROWSER: BrowserHandlers = {
   read: async () => ({ kind: 'refused', reason: 'the browser pane is not available here' })
 }
@@ -329,7 +329,7 @@ const INERT_DOCX: DocxHandlers = {
 /**
  * The flowchart's two file doors — a diagram's text out through the outward
  * gate, a Mermaid file in; see main/flowchart-files.ts. One collaborator, one
- * positional parameter, appended last.
+ * member of IpcDeps.
  */
 export interface FlowchartHandlers {
   export(req: unknown): Promise<import('../shared/flowchart-files').FlowchartExportResult>
@@ -343,7 +343,7 @@ const INERT_FLOWCHARTS: FlowchartHandlers = {
 
 /**
  * The world feed's two doors: its connection as of now, and a retry that
- * rebuilds it (main/bootstrap/world-feed-wiring.ts). Appended last; an unwired
+ * rebuilds it (main/bootstrap/world-feed-wiring.ts). An unwired
  * harness answers `live`, which is true of a feed that is not there to fail.
  */
 export interface WorldHandlers {
@@ -480,8 +480,8 @@ export interface PresenceHandlers {
   local(report: LocalPresence): void
   rosters(): PresenceRoster[]
   /**
-   * The Team view's two doors ride presence's collaborator rather than a new
-   * positional parameter (src/main/CLAUDE.md rule 3): they are presence's
+   * The Team view's two doors ride presence's collaborator rather than a member of
+   * their own: they are presence's
    * facts — the org's rows through the account, and one read-only room.
    */
   team(orgId?: string): Promise<TeamListResult>
@@ -497,8 +497,7 @@ export interface PresenceHandlers {
   /**
    * M701. After layout:save too, with the saved panels, for the local event
    * log's panel counts (it reads each panel's kind and nothing else).
-   * Optional so a harness that builds its own presence still registers, and
-   * here rather than a new positional parameter, which would shift every one.
+   * Optional so a harness that builds its own presence still registers.
    */
   layoutSaved?(panels: readonly { kind?: unknown }[]): void
   /** After a workspace switch. */
@@ -573,21 +572,29 @@ function parseLocalPresence(raw: unknown): LocalPresence | undefined {
   }
 }
 
-export function registerIpcHandlers(
-  ptyManager: PtyManager,
-  layoutStore: LayoutStore,
-  getBackendInfo: () => SessionBackendInfo,
-  palette: PaletteHandlers,
+/**
+ * M769. Everything registerIpcHandlers is handed, by NAME. It was a positional
+ * list of ~50 parameters (each new collaborator "appended last so no call site
+ * shifts", one retired slot passed as a bare `undefined`), where a caller that
+ * skipped or swapped one compiled whenever the two types happened to agree.
+ * A member with a `?` has an inert default, so a harness that does not wire it
+ * still gets a handler on every channel (verify:ipc), and a NAMED refusal
+ * rather than a process.
+ */
+export interface IpcDeps {
+  ptyManager: PtyManager;
+  layoutStore: LayoutStore;
+  getBackendInfo: () => SessionBackendInfo;
+  palette: PaletteHandlers;
   // Its own parameter, not a PaletteHandlers member: SETTINGS_SET needs it to
   // redraw the Restore submenu's checkbox state, the same collaborator
   // getBackendInfo already is rather than something routed through palette.
-  rebuildMenu: () => void,
-  // Appended last so no existing positional call site shifts. Its own
-  // parameter rather than a PaletteHandlers member for the same reason
+  rebuildMenu: () => void;
+  // Its own member rather than a PaletteHandlers member for the same reason
   // getBackendInfo and rebuildMenu already are: it is main/index.ts's own
   // collaborator, constructed once at module scope, not something the
   // palette surface owns.
-  reviewEngine: ReviewEngine,
+  reviewEngine: ReviewEngine;
   /**
    * The write half. A separate parameter from reviewEngine rather than a
    * member of it, because the engine is the read side: a five-call
@@ -595,183 +602,212 @@ export function registerIpcHandlers(
    * a different failure model, and folding it in would make every engine
    * fixture carry a filesystem dependency it has no use for.
    */
-  reviewCommit: (req: ReviewCommitRequest) => Promise<ReviewCommitResult>,
-  // Appended last, for the identical reason reviewEngine and rebuildMenu are:
-  // a collaborator main/index.ts constructs once at module scope, not
-  // something any existing surface (palette, review) owns, and appending it
-  // rather than inserting it keeps every existing positional call site
-  // (scripts/panels-entry.cjs included) from having to shift.
-  credentialStore: CredentialStore,
-  /**
-   * Appended last, like reviewEngine and reviewCommit before them, so no
-   * existing positional call site shifts.
-   */
-  fileWatchers: FileWatchers,
+  reviewCommit: (req: ReviewCommitRequest) => Promise<ReviewCommitResult>;
+  // Its own member for the reason reviewEngine and rebuildMenu are: a
+  // collaborator main/index.ts constructs once at module scope, not something
+  // any existing surface (palette, review) owns.
+  credentialStore: CredentialStore;
+  fileWatchers: FileWatchers;
   /**
    * Its own parameter rather than reaching for `palette.window`: the dialog
    * needs a parent window, and main/index.ts is the only thing that has one.
    */
-  getWindow: () => BrowserWindow | null,
-  /**
-   * Appended last, like every collaborator before it, so no existing
-   * positional call site shifts — scripts/panels-entry.cjs included.
-   */
-  toolboxCache: ToolboxCache,
+  getWindow: () => BrowserWindow | null;
+  toolboxCache: ToolboxCache;
   /**
    * Backlog #75's export directory, resolved once by main/index.ts the same
-   * way layoutStore's and credentialStore's own file paths are — appended
-   * last, like every collaborator above it.
+   * way layoutStore's and credentialStore's own file paths are
    */
-  diagnosticsDir: string,
+  diagnosticsDir: string;
   /**
-   * M37. The worktree verbs. Optional with an inert default, so the harnesses
-   * that construct this positionally keep compiling and every channel still
-   * has a handler (verify:ipc): the default lists nothing and answers
+   * M37. The worktree verbs. Optional with an inert default, so a harness
+   * that does not wire it still has a handler on every channel (verify:ipc): the default lists nothing and answers
    * `unknown`, which is what an install with no worktrees looks like.
    */
-  worktrees: WorktreeHandlers = INERT_WORKTREES,
+  worktrees?: WorktreeHandlers;
   /**
    * M39. The durable log's two read/clear verbs. Optional with an inert
-   * default for WorktreeHandlers' reason: the positional harnesses keep
-   * compiling and every channel still has a handler.
+   * default for WorktreeHandlers' reason.
    */
-  scrollback: ScrollbackHandlers = INERT_SCROLLBACK,
-  /** M48. Appended last with an inert default, like every collaborator before it. */
-  envReport: (again: boolean) => EnvReport | Promise<EnvReport> = () => INERT_ENV_REPORT,
-  /** M51. Appended last with an inert default; the harness passes a recorder. */
-  links: LinkHandlers = INERT_LINKS,
+  scrollback?: ScrollbackHandlers;
+  /** M48. Inert by default. */
+  envReport?: (again: boolean) => EnvReport | Promise<EnvReport>;
+  /** M51. Inert by default; the harness passes a recorder. */
+  links?: LinkHandlers;
   /** M52. The run ledger's read half, inert by default. */
-  ledgerList: (panelId: string, limit: number) => Promise<RunRow[]> = async () => [],
+  ledgerList?: (panelId: string, limit: number) => Promise<RunRow[]>;
   /** M53. Inert by default: a harness that does not wire discard gets a refusal, never a write. */
-  reviewDiscard: (req: ReviewDiscardRequest) => Promise<ReviewDiscardResult> = async () => ({ kind: 'refused', detail: 'discard is not wired' }),
+  reviewDiscard?: (req: ReviewDiscardRequest) => Promise<ReviewDiscardResult>;
   /** M58. Inert by default: a harness that does not wire export gets `failed`, never a dialog. */
-  exporters: Exporters = INERT_EXPORTERS,
+  exporters?: Exporters;
   /**
    * M73. The agent-session runtime's verbs. Inert by default for the same
    * reason as every collaborator before it: every channel keeps a handler
    * (verify:ipc) and a harness that did not wire the runtime gets a NAMED
    * refusal, never a process.
    */
-  agents: AgentHandlers = INERT_AGENTS,
+  agents?: AgentHandlers;
   /** M84. The watcher runtime; see WatcherHandlers. */
-  watchers: WatcherHandlers = INERT_WATCHERS,
-  /** M103. Appended last, like every collaborator before it. */
-  browser: BrowserHandlers = INERT_BROWSER,
-  /** M114. Appended last, like every collaborator before it. */
-  board: BoardHandlers = INERT_BOARD,
+  watchers?: WatcherHandlers;
+  /** M103. */
+  browser?: BrowserHandlers;
+  /** M114. */
+  board?: BoardHandlers;
   /**
    * M126. The enabled plugins, asked fresh on every toolbox read. Inert by
    * default (`unknown`, never spawning anything) for the same reason as every
    * collaborator before it: a harness that does not wire it keeps compiling
    * and TOOLBOX_READ still answers, just with no plugin skills.
    */
-  listPlugins: () => Promise<PluginListResult> = async () => ({
-    kind: 'unknown',
-    why: 'plugin list is not wired'
-  }),
+  listPlugins?: () => Promise<PluginListResult>;
   /**
    * M128. One plugin's `claude plugin details` text. Inert by default for
    * every collaborator's reason: a harness that does not wire it keeps
    * compiling, and the panel's plugin section shows its `unknown` arm rather
    * than nothing at all.
    */
-  pluginDetails: (id: string) => Promise<PluginDetailsResult> = async (id) => ({
-    kind: 'unknown',
-    why: `plugin details for ${id} is not wired`
-  }),
+  pluginDetails?: (id: string) => Promise<PluginDetailsResult>;
   /**
    * M129. The four writers. Inert by default for every collaborator's
    * reason, and here the default matters more than most: a harness that did
    * not wire the writers gets a NAMED REFUSAL rather than a write, so no
    * suite can reach the real `~/.claude` through a channel it forgot about.
    */
-  skillWriters: SkillWriteHandlers = INERT_SKILL_WRITERS,
+  skillWriters?: SkillWriteHandlers;
   /**
    * M130. A terminal panel's live skill trail. Inert by default for every
    * collaborator's reason: a harness that does not wire it gets a named
    * `unreadable` rather than a read against nothing.
    */
-  skillTrail: (panelId: string) => Promise<Trail> = async () => ({
-    kind: 'unreadable',
-    why: 'the skill trail is not wired'
-  }),
-  /** M123. Appended last, like every collaborator before it. */
-  update: UpdateHandlers = INERT_UPDATE,
-  /** M185. Appended last, like every collaborator before it. */
-  preview: PreviewHandlers = INERT_PREVIEW,
-  /** M186. Appended last, like every collaborator before it. */
-  assets: AssetHandlers = INERT_ASSETS,
-  /** M188. Appended last, like every collaborator before it. */
-  nodes: NodeHandlers = INERT_NODES,
-  /** M189. Appended last, like every collaborator before it. */
-  portable: PortableHandlers = INERT_PORTABLE,
-  /** M250. Appended last, like every collaborator before it. */
-  docx: DocxHandlers = INERT_DOCX,
-  /** M252. Appended last, like every collaborator before it — a harness that does not wire it gets a named refusal, never a process. */
-  tools: ToolHandlers = INERT_TOOLS,
-  /** M253. Appended last, like every collaborator before it. */
-  pack: PackHandlers = INERT_PACK,
-  /** M255. Appended last, like every collaborator before it. */
-  publisher: PublishHandlers = INERT_PUBLISH,
+  skillTrail?: (panelId: string) => Promise<Trail>;
+  /** M123. */
+  update?: UpdateHandlers;
+  /** M185. */
+  preview?: PreviewHandlers;
+  /** M186. */
+  assets?: AssetHandlers;
+  /** M188. */
+  nodes?: NodeHandlers;
+  /** M189. */
+  portable?: PortableHandlers;
+  /** M250. */
+  docx?: DocxHandlers;
+  /** M252. a harness that does not wire it gets a named refusal, never a process. */
+  tools?: ToolHandlers;
+  /** M253. */
+  pack?: PackHandlers;
+  /** M255. */
+  publisher?: PublishHandlers;
   /**
-   * M300. The durable record's two doors, appended last so no existing
-   * positional call site shifts. Inert by default like every collaborator
-   * before them, and the defaults are the HONEST ones: an unwired read
+   * M300. The durable record's two doors. Inert by default, and the defaults are the HONEST ones: an unwired read
    * answers "no entries, and the scan did not reach the start", never an
    * empty record that reads as "nothing happened"; an unwired write answers
    * false, so a caller reports that its row did not land.
    */
-  ledgerTimeline: (filter: TimelineFilter, limit: number) => Promise<TimelineRead> = async () => ({ entries: [], reachedStart: false }),
-  ledgerEvent: (row: EventRow) => Promise<boolean> = async () => false,
+  ledgerTimeline?: (filter: TimelineFilter, limit: number) => Promise<TimelineRead>;
+  ledgerEvent?: (row: EventRow) => Promise<boolean>;
   /**
-   * M306. One check run's exact output, appended last so no positional call
-   * site shifts. The inert default is the HONEST one: `unreadable` with a
+   * M306. One check run's exact output. The inert default is the HONEST one: `unreadable` with a
    * reason, never `missing` — an unwired store is not a pruned record.
    */
-  checkOutput: (runId: string) => Promise<CheckOutputRead> = async () => ({ kind: 'unreadable', why: 'check output is not wired' }),
+  checkOutput?: (runId: string) => Promise<CheckOutputRead>;
   /**
    * M311–M314. The workflow kit — combine, repository setup, the editor,
-   * recipes — as ONE collaborator appended last (kit.ts's header): eight
-   * channels, one positional parameter, one harness mirror.
+   * recipes — as ONE collaborator (kit.ts's header): eight
+   * channels, one member, one harness mirror.
    */
-  kit: KitHandlers = INERT_KIT,
+  kit?: KitHandlers;
   /**
    * Brief #20. What had a session when the window last went away, handed out
-   * once (main/last-exit.ts). Appended last so no positional call site
-   * shifts; the inert default is the honest one — no record, no claim.
+   * once (main/last-exit.ts). The inert default is the honest one — no record, no claim.
    */
-  lastExit: () => LastExit | null = () => null,
+  lastExit?: () => LastExit | null;
   /**
-   * M316. The job journal's two doors (main/job-recovery.ts), appended last
-   * so no positional call site shifts; inert by default — no jobs, and every
+   * M316. The job journal's two doors (main/job-recovery.ts), inert by default — no jobs, and every
    * recovery refused by name.
    */
-  jobs: JobHandlers = INERT_JOBS,
+  jobs?: JobHandlers;
   /**
    * M320–M321. The task doors — a task's deliverables and their evidence,
    * the search index over them, the gated hand-off export, and the recipe
-   * preflight — as ONE collaborator appended last (the kit's rule: one
-   * positional parameter, one harness mirror). Inert by default: nothing
+   * preflight — as ONE collaborator (the kit's rule: one
+   * member, one harness mirror). Inert by default: nothing
    * recorded, every export refused by name.
    */
-  tasks: TaskHandlers = INERT_TASKS,
-  /** The account: sign in through GitHub. Appended last, like every collaborator before it. */
-  account: AccountHandlers = INERT_ACCOUNT,
-  /** Presence. Appended last, like every collaborator before it. */
-  presence: PresenceHandlers = INERT_PRESENCE,
-  /**
-   * M685. The pty relay's slot, kept EMPTY rather than removed: the list is
-   * positional (src/main/CLAUDE.md rule 3), so deleting it would re-bind the
-   * flowchart and world doors below in every harness that builds this call.
-   */
-  _retiredRelay: undefined = undefined,
-  /** The flowchart's file doors. Appended last, like every collaborator before it — an unwired harness gets a named refusal, never a dialog. */
-  flowcharts: FlowchartHandlers = INERT_FLOWCHARTS,
-  /** The world feed's status and retry. Appended last, like every collaborator before it. */
-  world: WorldHandlers = INERT_WORLD,
-  /** M702. Kit panels: the list and the review sheet's switch. Appended last, like every collaborator before it. */
-  panelKits: PanelKitHandlers = INERT_PANEL_KITS
+  tasks?: TaskHandlers;
+  /** The account: sign in through GitHub. */
+  account?: AccountHandlers;
+  /** Presence. */
+  presence?: PresenceHandlers;
+  /** The flowchart's file doors. an unwired harness gets a named refusal, never a dialog. */
+  flowcharts?: FlowchartHandlers;
+  /** The world feed's status and retry. */
+  world?: WorldHandlers;
+  /** M702. Kit panels: the list and the review sheet's switch. */
+  panelKits?: PanelKitHandlers;
+}
+
+export function registerIpcHandlers(deps: IpcDeps
 ): void {
+  const {
+    ptyManager,
+    layoutStore,
+    getBackendInfo,
+    palette,
+    rebuildMenu,
+    reviewEngine,
+    reviewCommit,
+    credentialStore,
+    fileWatchers,
+    getWindow,
+    toolboxCache,
+    diagnosticsDir,
+    worktrees = INERT_WORKTREES,
+    scrollback = INERT_SCROLLBACK,
+    envReport = () => INERT_ENV_REPORT,
+    links = INERT_LINKS,
+    ledgerList = async () => [],
+    reviewDiscard = async () => ({ kind: 'refused', detail: 'discard is not wired' }),
+    exporters = INERT_EXPORTERS,
+    agents = INERT_AGENTS,
+    watchers = INERT_WATCHERS,
+    browser = INERT_BROWSER,
+    board = INERT_BOARD,
+    listPlugins = async () => ({
+    kind: 'unknown',
+    why: 'plugin list is not wired'
+  }),
+    pluginDetails = async (id) => ({
+    kind: 'unknown',
+    why: `plugin details for ${id} is not wired`
+  }),
+    skillWriters = INERT_SKILL_WRITERS,
+    skillTrail = async () => ({
+    kind: 'unreadable',
+    why: 'the skill trail is not wired'
+  }),
+    update = INERT_UPDATE,
+    preview = INERT_PREVIEW,
+    assets = INERT_ASSETS,
+    nodes = INERT_NODES,
+    portable = INERT_PORTABLE,
+    docx = INERT_DOCX,
+    tools = INERT_TOOLS,
+    pack = INERT_PACK,
+    publisher = INERT_PUBLISH,
+    ledgerTimeline = async () => ({ entries: [], reachedStart: false }),
+    ledgerEvent = async () => false,
+    checkOutput = async () => ({ kind: 'unreadable', why: 'check output is not wired' }),
+    kit = INERT_KIT,
+    lastExit = () => null,
+    jobs = INERT_JOBS,
+    tasks = INERT_TASKS,
+    account = INERT_ACCOUNT,
+    presence = INERT_PRESENCE,
+    flowcharts = INERT_FLOWCHARTS,
+    world = INERT_WORLD,
+    panelKits = INERT_PANEL_KITS,
+  } = deps
   registerPanelKitIpc(panelKits)
   ipcMain.handle(IPC.PRESENCE_LOCAL, (_event, raw: unknown) => {
     const report = parseLocalPresence(raw)
