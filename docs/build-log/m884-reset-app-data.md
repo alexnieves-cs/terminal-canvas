@@ -26,6 +26,16 @@ the IPC lock for this one change; in the end it needed no new channel.
   `--tc-reset-data` and quits through the ordinary sequence. The next process removes the paths in
   `main/index.ts` after the instance lock and before `createStores` opens a file, then starts as a
   first run.
+- **The flag alone never wipes** (asked by the plan thread's review). A script, an alias, a launcher
+  or a later relaunch that copies argv can carry `--tc-reset-data` with nobody having said yes. So
+  the yes also writes `.tc-reset-requested` (the time) into userData before the relaunch, and the
+  launch wipes only when the flag AND a marker under two minutes old are both there
+  (`resetDecision`, pure). The marker is one-shot: it goes with the wipe, and a missing, stale,
+  future or unreadable one logs one line and removes nothing. If the marker cannot be written, the
+  app does not restart at all.
+- **The dialog says uncommitted work goes.** Task lanes are git worktrees under userData, so
+  uncommitted changes in one are lost while its branch stays; the dialog's first paragraph and the
+  guide both say so.
 - **What it removes is the guide's step 3 and the cask's `zap`, exactly**
   (`src/shared/reset-data.ts`; `reset-data.paths.1` compares all three). An unpackaged build removes
   only its own userData: it runs as Electron's bundle, so the per-bundle-id folders would belong to the
@@ -36,8 +46,11 @@ the IPC lock for this one change; in the end it needed no new channel.
 `paths.1` (the list equals the cask's zap and the guide names each), `paths.2` (the bundle id is
 the build config's appId), `paths.3` (unpackaged: userData only), `paths.4` (nothing outside
 `~/Library/`), `dialog.1` (the words, Cancel default, no dash), `wipe.1` (run for real in a
-throwaway home: nothing without the flag; with it, the five paths go and a neighbouring file stays),
-`wire.1` to `wire.3` (main's dialog then relaunch and quit with no removal in that file; the wipe
+throwaway home: nothing without the flag; with it and a fresh marker, the five paths go and a neighbouring file stays),
+`dialog.2` (uncommitted lane changes named, in the dialog and the guide), `marker.1` (only a fresh
+marker with the flag wipes; missing, stale, future and garbled do not), `wipe.2` (run for real: the
+flag with no marker, then with a stale one, removes nothing and spends the stale marker; both watched
+red before the marker existed), `wire.1` to `wire.3` (main's dialog, then the marker, then relaunch and quit with no removal in that file; the wipe
 before `createStores`; the row on the existing channel).
 
 `docs/guide/uninstall.md`'s "Start fresh without uninstalling" now names the row first and keeps the

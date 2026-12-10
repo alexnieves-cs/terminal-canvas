@@ -57,6 +57,29 @@ check('reset-data.dialog.1 the dialog names what goes and what stays, Cancel is 
   return { pass, detail: d }
 })
 
+check('reset-data.dialog.2 the dialog says uncommitted work in a task lane goes, while branches stay', () => {
+  const d = m.resetDataDialog({ userData: USERDATA, home: HOME, packaged: true })
+  const first = d.detail.split('\n\n')[0]
+  const guide = read('docs/guide/uninstall.md')
+  const fresh = guide.slice(guide.indexOf('## Start fresh'))
+  return { pass: /uncommitted/i.test(first) && /branches/.test(d.detail) && !/[—–]/.test(d.detail) && /uncommitted/i.test(fresh), detail: first }
+})
+check('reset-data.marker.1 the flag alone never wipes: only a fresh marker from the confirmed dialog does, and a missing, stale, future or garbled one does not', () => {
+  const now = 1_800_000_000_000
+  const F = [m.RESET_DATA_FLAG]
+  const got = {
+    noFlag: m.resetDecision([], m.resetMarkerText(now), now),
+    noMarker: m.resetDecision(F, null, now),
+    fresh: m.resetDecision(F, m.resetMarkerText(now - 30_000), now),
+    stale: m.resetDecision(F, m.resetMarkerText(now - m.RESET_MARKER_MAX_AGE_MS - 1), now),
+    future: m.resetDecision(F, m.resetMarkerText(now + 10 * 60_000), now),
+    garbled: m.resetDecision(F, 'yes please', now)
+  }
+  const pass = got.noFlag === 'none' && got.noMarker === 'no-marker' && got.fresh === 'wipe' && got.stale === 'stale' && got.future === 'stale' && got.garbled === 'stale' &&
+    m.RESET_MARKER_MAX_AGE_MS <= 5 * 60_000
+  return { pass, detail: got }
+})
+
 // The wipe itself, run for real against a throwaway home: only with the flag,
 // and then every listed path is gone while a sibling the list does not name stays.
 {
@@ -77,12 +100,37 @@ check('reset-data.dialog.1 the dialog names what goes and what stays, Cancel is 
     const where = { userData, home, packaged: true }
     const none = W.wipeAppDataIfAsked(['--x'], where)
     const stillThere = has(join(userData, 'layout.json'))
+    writeFileSync(join(userData, m.RESET_MARKER), m.resetMarkerText(Date.now()))
     const removed = W.wipeAppDataIfAsked(['--x', '--tc-reset-data'], where)
     pass = none.length === 0 && stillThere && !has(userData) && !has(join(home, 'Library/Preferences/com.alexnieves.terminal-canvas.plist')) &&
       has(join(home, 'Library/Preferences/com.other.app.plist')) && removed.length === 5
     detail = JSON.stringify({ none: none.length, stillThere, removed: removed.length })
   } catch (e) { detail = e.message }
-  ok('reset-data.wipe.1 the wipe does nothing without the flag; with it, every listed path is removed (missing ones too) and nothing beside them', pass, detail)
+  ok('reset-data.wipe.1 the wipe does nothing without the flag; with it and a fresh marker, every listed path is removed (missing ones too) and nothing beside them', pass, detail)
+}
+
+// The flag without the dialog's proof, run for real: no marker, then a stale
+// one. Nothing goes either time, and the stale marker is spent.
+{
+  let detail = ''
+  let pass = false
+  try {
+    const { mkdtempSync, mkdirSync, writeFileSync, existsSync: has } = require('node:fs')
+    const { tmpdir } = require('node:os')
+    const W = require(join(ROOT, 'out/verify/reset-data-wipe.cjs'))
+    const home = mkdtempSync(join(tmpdir(), 'tc-reset-'))
+    const userData = join(home, 'Library/Application Support/Terminal Canvas')
+    mkdirSync(userData, { recursive: true })
+    writeFileSync(join(userData, 'layout.json'), '{}')
+    const where = { userData, home, packaged: true }
+    const bare = W.wipeAppDataIfAsked(['--tc-reset-data'], where)
+    const afterBare = has(join(userData, 'layout.json'))
+    writeFileSync(join(userData, m.RESET_MARKER), m.resetMarkerText(Date.now() - m.RESET_MARKER_MAX_AGE_MS - 60_000))
+    const stale = W.wipeAppDataIfAsked(['--tc-reset-data'], where)
+    pass = bare.length === 0 && afterBare && stale.length === 0 && has(join(userData, 'layout.json')) && !has(join(userData, m.RESET_MARKER))
+    detail = JSON.stringify({ bare: bare.length, afterBare, stale: stale.length, markerLeft: has(join(userData, m.RESET_MARKER)) })
+  } catch (e) { detail = e.message }
+  ok('reset-data.wipe.2 the flag with no marker, or with a stale one, removes nothing; the stale marker is spent', pass, detail)
 }
 
 const menu = read('src/main/bootstrap/menu-actions.ts')
@@ -90,7 +138,7 @@ const index = read('src/main/index.ts')
 const rows = read('src/renderer/palette/commands/canvas-rows.ts')
 const contract = read('src/shared/ipc-contract.ts')
 ok('reset-data.wire.1 main asks with its own dialog, and only a yes relaunches with the flag and quits; nothing is removed while the app runs',
-  /confirmResetData = async/.test(menu) && /dialog\.showMessageBox\(window, resetDataDialog\(/.test(menu) && /if \(response !== 1\) return[\s\S]{0,600}app\.relaunch\(\{ args: relaunchArgs\(process\.argv\.slice\(1\)\) \}\)[\s\S]{0,200}app\.quit\(\)/.test(menu) && !/rmSync/.test(menu), '')
+  /confirmResetData = async/.test(menu) && /dialog\.showMessageBox\(window, resetDataDialog\(/.test(menu) && /if \(response !== 1\) return[\s\S]{0,800}writeFileSync\(join\(where\.userData, RESET_MARKER\), resetMarkerText\(Date\.now\(\)\)\)[\s\S]{0,700}app\.relaunch\(\{ args: relaunchArgs\(process\.argv\.slice\(1\)\) \}\)[\s\S]{0,200}app\.quit\(\)/.test(menu) && !/rmSync/.test(menu), '')
 ok('reset-data.wire.2 the wipe runs at launch, before createStores opens a single file, and only with the flag',
   (() => { const a = index.indexOf('wipeAppDataIfAsked('); const b = index.indexOf('const stores = createStores(state)'); return a > 0 && b > a })(), '')
 ok('reset-data.wire.3 the palette row reuses canvas:request-reset with { what: \'app-data\' }, so there is no new channel',

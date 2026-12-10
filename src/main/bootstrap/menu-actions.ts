@@ -1,5 +1,7 @@
 import { app, dialog } from 'electron'
-import { relaunchArgs, resetDataDialog } from '../../shared/reset-data'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { RESET_MARKER, relaunchArgs, resetDataDialog, resetMarkerText } from '../../shared/reset-data'
 import { buildAppMenu } from '../menu'
 import { requestCanvasCounts, requestFromRenderer } from '../ipc'
 import { allPresets, presetFromCapture, pushDefaultPreset, resolveAvailability, templateOf, unreviewedPresetReason } from '../presets'
@@ -83,6 +85,15 @@ export function createMenuActions(
     const where = { userData: app.getPath('userData'), home: app.getPath('home'), packaged: app.isPackaged }
     const { response } = await dialog.showMessageBox(window, resetDataDialog(where))
     if (response !== 1) return
+    // The proof of this yes. The relaunch's flag alone never wipes (a script
+    // or a copied argv can carry it); the next launch needs this fresh marker too.
+    // If it cannot be written, nothing would be removed, so do not restart into that.
+    try {
+      writeFileSync(join(where.userData, RESET_MARKER), resetMarkerText(Date.now()))
+    } catch (error) {
+      console.warn('[reset] could not write the confirmation marker; app data left as it is', error)
+      return
+    }
     // Agents end with the app here even when they would be kept on a quit:
     // the records that would reattach them are about to be removed, so a kept
     // session would run on with nothing that knows it is there.
