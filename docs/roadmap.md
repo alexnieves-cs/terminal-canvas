@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**27 of 62 planned items done.**
+**29 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -64,8 +64,6 @@ Ships as: 6.6.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| AG4 | Chat panels for more agents | Agent CLIs | Planned |
-| AG5 | Codex closer to Claude | Agent CLIs | Planned |
 | AG6 | A recommended preset per agent | Agent CLIs | Planned |
 | FB7 | An opt-in usage summary | Crash reports and feedback | Planned |
 | FR4 | A safe first target | The first run | Planned |
@@ -81,6 +79,8 @@ Ships as: 6.6.0.
 | WF6 | Pick up what is already running | Fitting the workflow | Planned |
 | WF7 | Alerts where they already look | Fitting the workflow | Planned |
 | WF9 | Editor handoff check | Fitting the workflow | Held ([#180](https://github.com/alexnieves-cs/terminal-canvas/pull/180)) |
+| AG4 | Chat panels for more agents | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
+| AG5 | Codex closer to Claude | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG7 | State accuracy bench | Agent CLIs | Done ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
 | RL8 | A slow-Mac figure | Reliability | Done ([#183](https://github.com/alexnieves-cs/terminal-canvas/pull/183)) |
 | ST2 | The demo opens with a one-minute tour | The website | Done ([#189](https://github.com/alexnieves-cs/terminal-canvas/pull/189)) |
@@ -115,6 +115,6 @@ Ships as: 7.0.0.
 - **M861** An upgrade test: `verify:upgrade` loads a `layout.json` written by each 6.x release's own code (6.0.0 to 6.3.0, cut from the tags with every panel kind, every saved record and a changed value for... ([log](build-log/m861-upgrade-test.md))
 - **M860** A red night files itself: when the scheduled `verify-full` run fails, its last job opens or updates ONE issue labelled `nightly-red` naming the failing suites and check ids (a hang and a setup... ([log](build-log/m860-nightly-red.md))
 - **M850** WF9: every editor in `src/shared/editor-open.ts` is checked against its own documented file-and-line arguments (a file at a line and column, at a line, with none, and a folder) and its URL is decoded... ([log](build-log/m850-editor-args.md))
-- **M842** A weekly agent-CLI drift watch: every CLI in the support table that ships on npm is installed at its newest release, and the binary the preset runs, its `--help` and every flag the app passes it... ([log](build-log/m842-cli-drift.md))
+- **M848** A codex chat's tokens and cost, read from codex's own session file after each turn and priced (gpt-5.5 added to the price table), so the Sessions table's columns fill for codex. ([log](build-log/m848-codex-tokens-and-cost.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

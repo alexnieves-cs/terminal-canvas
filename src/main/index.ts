@@ -253,7 +253,7 @@ app.whenReady().then(async () => {
   const env = await resolveShellEnv()
   state.loginEnv = env
   state.probedAt = Date.now()
-  for (const binary of ['claude', 'codex', 'copilot', 'git']) {
+  for (const binary of ['claude', 'codex', 'copilot', 'gemini', 'opencode', 'git']) {
     const found = whichFromEnv(binary, env)
     // The diagnostic and the review engine's git are ONE resolution, not two.
     // This loop already computed the right answer before M9a's fix round and
@@ -263,6 +263,8 @@ app.whenReady().then(async () => {
     if (binary === 'claude') state.claudePath = found
     if (binary === 'codex') state.codexPath = found
     if (binary === 'copilot') state.copilotPath = found
+    if (binary === 'gemini') state.geminiPath = found
+    if (binary === 'opencode') state.opencodePath = found
     console.log(`[startup] ${binary}: ${found ?? 'NOT FOUND on resolved PATH'}`)
   }
 

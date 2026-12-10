@@ -17,9 +17,14 @@ let full = false
 const listeners = new Set<() => void>()
 let started = false
 
+/** M847. The custom ACP command is set: the one non-lab fact the opt-in rows need, read on the same subscription. */
+let acpCommandSet = false
+
 function read(): void {
   void window.canvas.settings.list().then((rows) => {
     const valueOf = (id: string): unknown => rows.find((row) => row.id === id)?.value
+    const command = valueOf('agents.acpCommand')
+    acpCommandSet = typeof command === 'string' && command.trim() !== ''
     const next = labsOff(valueOf)
     const nextFull = isFullMode(valueOf)
     if (nextFull === full && next.size === off.size && [...next].every((id) => off.has(id))) return
@@ -70,4 +75,18 @@ export function useFullMode(): boolean {
 /** M642. The one write: the View menu's item and nothing else calls it. Settings and the palette write the row themselves. */
 export function setFullMode(next: boolean): void {
   void window.canvas.settings.set(FULL_SETTING, next)
+}
+
+/**
+ * M847. The opt-in chat rows' two facts, for a PLAIN read (the palette's
+ * row builders and `backendAvailable` are not hooks). Starts the
+ * subscription when there is a bridge to start it on; with none, or one
+ * without a settings door (a harness), the answer is each fact's default:
+ * off, unset.
+ */
+export function optInAgents(): { on: boolean; customCommand: boolean } {
+  // A harness's bridge can be partial (no settings door): read only from a whole one.
+  const settings = typeof window !== 'undefined' ? (window as { canvas?: { settings?: { list?: unknown; onChanged?: unknown } } }).canvas?.settings : undefined
+  if (typeof settings?.list === 'function' && typeof settings.onChanged === 'function') start()
+  return { on: !off.has('agents'), customCommand: acpCommandSet }
 }
