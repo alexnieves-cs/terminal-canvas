@@ -65,3 +65,20 @@ Format:
 - File: src/renderer/shell/task-queue.ts
 - Smallest change: a task whose last auto run was sandboxed (lane J, M553) reads `sandboxed` beside its verdict in the queue's row — "checked · sandboxed". Main already knows: the Tonight status row carries `sandboxed: true`, and `vm:lanes` lists the lane while it runs; what is missing is a field the queue keeps after the lane has left (e.g. `auto.sandboxed` on the panel's resolved run). Until then the chat header shows `sandboxed` only while the run is live.
 - Status: done (M720): `AutoStatus.sandboxed` rides main's status, the chat store and both queues; the task queue reads "(sandboxed)" and the morning queue " · sandboxed". `verify:ux sandboxed.1`.
+
+### Q-010 · Take `fr8.name.3` off HELD
+- From: FR (M832, PR #196) · To: the run's lead (no lane), since `scripts/verify-a11y.cjs` is still listed under the finished lane W
+- File: scripts/verify-a11y.cjs
+- Smallest change: M832 names each setup row's button for its agent ("Copy the Gemini CLI install line", "Check Codex CLI again"), so `fr8.name.3 HELD` now reports "it passes now, take it off HELD". Turn it into a plain check that no two buttons on the agents step share a name (`pass: dupes.length === 0`), and drop the fault from the FR8 ledger row's list. Until then `verify:a11y` is red on PR #196, which is a held draft.
+- Status: done (M832, lane FR, after #202 moved the file to shared_writable): `verify:a11y fr8.name.3` is a plain check; the FR8 ledger row says the Copy fault is fixed.
+
+### Q-011 · The guide's "No sign-in found" entry can name the Sign in button
+- From: FR (M832, PR #196) · To: GD (finished; the lead or any lane with the go-ahead)
+- File: docs/guide/troubleshooting.md
+- Smallest change: the entry says to paste the line into Terminal. Since M832 the row's **Sign in** opens that line in a terminal panel on the canvas, and **Back to setup** checks again. The sentence the entry quotes is unchanged, so `guide.truth.1` stays green either way.
+- Status: done after #196 merged: the entry names **Sign in** and **Back to setup**, and keeps the paste-it-yourself route.
+
+### Q-012 · The zoom bar's update link can go
+- From: IN (M883, PR #196) · To: E (finished; the lead or any lane with the go-ahead)
+- File: src/renderer/canvas/CanvasHud.tsx
+- Smallest change: M883 makes one update notice (`session/UpdateNotice.tsx`) and passes `updateNewer={null}` to the HUD, so its `updateNewer` prop and the `canvas-hud__notice` span are dead. Remove both (and the prop in `HostOverlays`).

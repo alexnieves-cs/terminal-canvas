@@ -1,0 +1,60 @@
+# Crash duplicates (M873, FB2): a crash report the app drafted carries a
+# fingerprint (`[crash xxxxxxxx]` in the title, a marker in the body); a
+# second report of the same crash is closed onto the first, and the first
+# hears of it. A crash that was fixed and comes back stays open as a regression.
+#
+# The logic is .github/scripts/crash-duplicates.cjs (with a --self-test). Issue
+# text is untrusted, so it reaches only that script, through the event file:
+# never a `${{ }}` expansion in a run line. The token is the workflow's own,
+# allowed to write issues and nothing else. Like every `issues` trigger, this
+# runs from the copy of the file on the DEFAULT branch.
+name: crash-duplicates
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Issue number to look at'
+        required: true
+        type: string
+      dry_run:
+        description: 'Print the writes instead of making them'
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: crash-duplicates-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  link:
+    # Only an issue that looks like an app-drafted crash report does any work;
+    # the script checks again, this only saves a runner.
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.issue.title, '[crash ') || contains(github.event.issue.body, 'crash-fingerprint:') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Self-test
+        run: node .github/scripts/crash-duplicates.cjs --self-test
+      - name: Link duplicates
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -n "$ISSUE" ]; then
+            node .github/scripts/crash-duplicates.cjs --issue "$ISSUE" $DRY_RUN
+          else
+            node .github/scripts/crash-duplicates.cjs
+          fi

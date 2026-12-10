@@ -31,7 +31,8 @@ Everything is in `~/Library/Application Support/Terminal Canvas/` and nothing sy
 - settings, presets, prompts and templates,
 - the scrollback of your terminals,
 - `crash-log.jsonl`: the newest 100 errors, with secrets, your home folder and the data folder
-  replaced before they are written.
+  replaced before they are written. After a crash, *report this* turns the newest three into a
+  GitHub issue draft you read and submit yourself; the app sends nothing.
 
 Notes are Markdown files wherever you put them. Agent CLIs keep their own sign-ins and
 conversation files in their own folders (for example `~/.claude` or `~/.codex`), not in the app.

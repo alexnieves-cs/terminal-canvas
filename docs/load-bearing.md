@@ -3230,6 +3230,21 @@ caller list (`verify:verbs gate.2`). A storm past 20 records a minute is counted
 renderer is reloaded at most three times a minute, and only the app's own window, never a `webview`.
 `verify:file crash.1`–`crash.3`; `verify:reliability recover.5`.
 
+**A crash report is a DRAFT built from records written before this launch, scrubbed AGAIN, and its count is shown BEFORE anything opens (`main/crash-report.ts`, `shared/feedback.ts`'s `buildCrashReport`, `shell/ReopenNotice.tsx`, `crash:report-draft`).**
+M872 (FB1). There is no maintainers' crash address, so the reopen notice's "report this" opens a
+GitHub `issues/new` draft through `link:open`, the same door as M190's feedback, and posts nothing.
+Each rule fails silently: **(1)** the records were scrubbed when written, but by THAT build's
+scrubber, and a file on disk is something anything could append to, so the body is scrubbed again
+as one string inside `buildCrashReport` (which keeps `redactSecrets`'s caller list unchanged:
+`feedback.ts` is already on it) and the paths again as each record is read; **(2)** the count the
+person sees is the records' own `redactions` PLUS this pass's, because either half alone
+under-reports; **(3)** only records from the CRASHED run are the crash being reported: from when it began (the run
+marker's `since`, handed out by `last-exit.ts`'s `crashedRun()`) to `LAUNCHED_AT` (taken first
+thing in `index.ts`), because the log holds a hundred records from many runs and a force quit
+records nothing, so a reader with no lower bound files last month's error as tonight's crash; **(4)** the count is shown in a step of its own, because a count shown after the
+browser opened is a receipt, not a choice. `verify:file crash-report.1`–`.3`;
+`verify:reliability report.1`.
+
 **The maintainers' crash-report toggle sends nothing while `PROJECT_DSN` is empty, and a person's own DSN is final (`main/telemetry.ts`, `shared/settings-schema.ts`).**
 M652. `telemetry.crashReports` is off by default and never `planWritable`. The arms are ordered: a
 person's own DSN is asked about first and a MALFORMED one answers `malformed-dsn` rather than falling

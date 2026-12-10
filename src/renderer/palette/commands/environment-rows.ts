@@ -62,6 +62,7 @@ export function buildEnvironmentRows(report: EnvReport | null, update: UpdateSta
     git: 'install git (Xcode command line tools, or Homebrew)',
     // M531. Optional agents: the subtitle says what installing one gives, not that it is needed.
     gemini: 'optional; install Gemini CLI to get its preset',
+    copilot: 'optional; install GitHub Copilot CLI to get its preset',
     opencode: 'optional; install OpenCode to get its preset',
     'cursor-agent': 'optional; install Cursor Agent to get its preset',
     amp: 'optional; install Amp to get its preset',
@@ -69,9 +70,14 @@ export function buildEnvironmentRows(report: EnvReport | null, update: UpdateSta
   }
   for (const cli of report.clis) {
     rows.push(info(`env.cli.${cli.name}`,
-      cli.path === null ? `${cli.name}: not found` : `${cli.name}: found`,
+      // M841. The sign-in evidence main gathered (existence only). No word
+      // for "did not look": plain `found` is what main could not tell.
+      cli.path === null ? `${cli.name}: not found`
+        : cli.signIn === 'found' ? `${cli.name}: installed and signed in`
+          : cli.signIn === 'none' ? `${cli.name}: installed, no sign-in found`
+            : `${cli.name}: found`,
       cli.path ?? INSTALL[cli.name] ?? 'not on PATH',
-      `${cli.name} cli found missing install path`))
+      `${cli.name} cli found missing install path sign in signed login`))
   }
   // M550 (lane J). One row for the VM runtimes, optional like the agents:
   // "none" is a plain fact, never a fault, and it says what would give one.

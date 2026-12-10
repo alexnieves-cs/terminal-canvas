@@ -34,6 +34,14 @@ export interface LastExitStore {
    * behind the single-instance gate and before the window exists.
    */
   alive(kept: boolean, running: readonly string[]): void
+  /**
+   * M872 (FB1). When the previous run was a crash: when it began (`since`,
+   * absent in a marker an older build wrote) and when its marker was last
+   * written. Not consumed by asking, unlike `take`. The crash report reads its
+   * records from this window only, so an error from weeks ago is never filed
+   * as the crash that just happened.
+   */
+  crashedRun(): { since: number | null; at: number } | null
 }
 
 export function createLastExitStore(opts: { file: string; marker?: string; now?: () => number }): LastExitStore {
@@ -41,6 +49,8 @@ export function createLastExitStore(opts: { file: string; marker?: string; now?:
   const marker = opts.marker
   let began = false
   let lastMarker = ''
+  let since = 0
+  let crashed: { since: number | null; at: number } | null = null
   let pending: LastExit | null = null
   try {
     pending = parseLastExit(JSON.parse(readFileSync(opts.file, 'utf8')))
@@ -67,13 +77,20 @@ export function createLastExitStore(opts: { file: string; marker?: string; now?:
       // and the next launch reads a quit (the record outranks the marker).
       if (marker !== undefined) try { unlinkSync(marker) } catch { /* never written */ }
     },
+    crashedRun: () => crashed,
     alive(kept, running) {
       if (marker === undefined || sealed) return
       if (!began) {
         began = true
+        since = now()
+        let raw: unknown = null
         let left: ReturnType<typeof parseRunMarker> = null
-        try { left = parseRunMarker(JSON.parse(readFileSync(marker, 'utf8'))) } catch { /* absent or unreadable: no evidence, no claim */ }
-        if (left !== null && pending === null) pending = { ...left, how: 'crash' }
+        try { raw = JSON.parse(readFileSync(marker, 'utf8')); left = parseRunMarker(raw) } catch { /* absent or unreadable: no evidence, no claim */ }
+        if (left !== null && pending === null) {
+          pending = { ...left, how: 'crash' }
+          const s = (raw as { since?: unknown }).since
+          crashed = { since: typeof s === 'number' && Number.isFinite(s) ? s : null, at: left.at }
+        }
       }
       // `at` is left out of the comparison and refreshed only on a change: a
       // marker rewritten every tick for a new timestamp would be a disk write
@@ -81,7 +98,8 @@ export function createLastExitStore(opts: { file: string; marker?: string; now?:
       const body = JSON.stringify({ kept, running: [...running].sort() })
       if (body === lastMarker) return
       try {
-        writeFileSync(marker, JSON.stringify({ at: now(), kept, running: [...running].sort() }))
+        // `since` (M872) is constant for the run, so it never makes a rewrite.
+        writeFileSync(marker, JSON.stringify({ at: now(), since, kept, running: [...running].sort() }))
         lastMarker = body
       } catch (error) {
         console.warn('[last-exit] could not write the run marker', error)

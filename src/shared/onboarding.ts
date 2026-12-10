@@ -355,6 +355,18 @@ export interface AgentFix {
   kind: 'install' | 'sign-in'
   sentence: string
   command: string
+  /** M832 (FR2). The row's button: its words, short because the row says whose it is. */
+  button: string
+  /** M832. The button's name for a screen reader, which hears every row's button in one list. */
+  name: string
+  /**
+   * M832. A sign-in opens a terminal panel on the CLI's own sign-in: the
+   * binary and its words as argv, never a string for a shell, so nothing the
+   * row says can grow into a second command. Main resolves the binary on the
+   * login PATH like any preset's. Absent for an install line, which is copied
+   * and never run: an install is the person's to run (M640).
+   */
+  open?: { command: string; args: string[]; title: string }
 }
 
 /**
@@ -364,13 +376,23 @@ export interface AgentFix {
  * works, never a refusal (main/sign-in-evidence.ts).
  */
 export function agentFix(row: Pick<CanvasAgentRow, 'id' | 'phase' | 'signIn'>): AgentFix | undefined {
+  const label = ONBOARDING_AGENTS.find((agent) => agent.id === row.id)?.label ?? row.id
   if (row.phase === 'missing') {
     const command = installCommand(row.id)
-    return command === null ? undefined : { kind: 'install', sentence: 'Paste this in a terminal to install it, then Check again.', command }
+    return command === null ? undefined : { kind: 'install', sentence: 'Paste this in a terminal to install it, then Check again.', command, button: 'Copy install line', name: `Copy the ${label} install line` }
   }
   if (row.phase === 'found' && row.signIn === 'none') {
     const command = signInCommand(row.id)
-    return command === null ? undefined : { kind: 'sign-in', sentence: 'No sign-in found. Run this once in a terminal and follow its sign-in, then Check again.', command }
+    if (command === null) return undefined
+    // The support table's sign-in lines are a binary and plain words
+    // (`codex login`), so splitting on spaces is the whole parse.
+    const [binary, ...args] = command.split(/\s+/).filter((word) => word !== '')
+    return {
+      // The sentence is the M643 one, which the guide quotes (troubleshooting.md, guide.truth.1).
+      kind: 'sign-in', sentence: 'No sign-in found. Run this once in a terminal and follow its sign-in, then Check again.', command,
+      button: 'Sign in', name: `Sign in to ${label} in a terminal panel`,
+      open: { command: binary, args, title: `${label} · sign in` }
+    }
   }
   return undefined
 }
@@ -494,12 +516,16 @@ export function agentRows(probes: readonly AgentProbe[], enabled: readonly strin
     }
   })
   const ready = rows.filter((row) => row.phase === 'found' && row.enabled).length
+  // M833. With every agent answered "not installed" there is nothing to turn
+  // on, and the doctor already says "continue with a plain shell": Continue
+  // must then work (the critic found it greyed out under that sentence).
+  const nothing = rows.length > 0 && rows.every((row) => row.phase === 'missing')
   return {
     rows,
     shell: { id: PLAIN_SHELL.id, label: PLAIN_SHELL.label, phase: 'found', status: 'always on', enabled: true, locked: true },
     ready,
-    label: readyLabel(ready),
-    canContinue: ready > 0
+    label: nothing ? 'Continue with the plain shell' : readyLabel(ready),
+    canContinue: ready > 0 || nothing
   }
 }
 

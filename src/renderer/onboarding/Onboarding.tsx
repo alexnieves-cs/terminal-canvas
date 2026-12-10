@@ -1,3 +1,6 @@
+import { UPDATE_ASK } from '@shared/update-notice'
+import { PICKUP_WORDS, type PickUp, type PickUpSpawn } from '@shared/pickup'
+import { PRACTICE } from '@shared/practice'
 import { useRef, useState } from 'react'
 import { useModalFocus } from '@renderer/primitives'
 import type { JSX } from 'react'
@@ -6,8 +9,9 @@ import type { AgentState } from '@shared/types'
 import {
   AGENTS_STEP_LEAD, AGENTS_STEP_TITLE, CUSTOM_COMMAND, FIRST_TASK_HANDOFF, ONBOARDING_FOOTER, ONBOARDING_RAIL,
   STATE_PREVIEW_CAPTION, agentRows, doctorSummary, sessionsPersistence, stepWords,
-  type AgentProbe, type OnboardingAnswers, type OnboardingStepId
+  type AgentFix, type AgentProbe, type OnboardingAnswers, type OnboardingStepId
 } from '@shared/onboarding'
+import { SAMPLE_OFFER } from '@shared/sample-canvas'
 
 /**
  * M440. The first-run card. Toggles record which agents become presets.
@@ -29,6 +33,36 @@ export interface OnboardingProps {
    * report arrives through `probes`.
    */
   onCheckAgain?: () => Promise<unknown> | void
+  /**
+   * M832 (FR2). Open a terminal panel on a CLI's own sign-in. The caller
+   * spawns it through the canvas's one spawn door; the card spawns nothing.
+   */
+  onSignIn?: (open: NonNullable<AgentFix['open']>) => void
+  /**
+   * M833 (FR3). Close setup and open the sample canvas. Offered only when
+   * every agent row answered "not installed".
+   */
+  onSample?: () => void
+  /**
+   * M883 (IN3). Whether the app checks for a new version when it opens (the
+   * `update.checkOnLaunch` setting), asked once here; the caller writes the
+   * setting on each toggle. Without `onCheckUpdates` the question is not shown.
+   */
+  checkUpdates?: boolean
+  onCheckUpdates?: (on: boolean) => void
+  /**
+   * M856 (WF6). What is already running (pickup.ts), offered once on the
+   * Sessions step. `onPickUp` spawns through the caller's one spawn door;
+   * `tmux` says the tmux sessions were placed, so their offer is spent.
+   */
+  pickUp?: PickUp | null
+  /**
+   * M836 (FR4). Use a practice repository instead: the caller makes it (main,
+   * a temp folder) and closes setup into the new-task sheet filled in. The
+   * card makes nothing. Same answers as the last Continue.
+   */
+  onPractice?: (answers: OnboardingAnswers) => void
+  onPickUp?: (spawns: PickUpSpawn[], tmux: boolean) => void
   /** The last Continue. `answers` is what the person typed and toggled; the caller saves it. */
   onHandoff?: (handoff: typeof FIRST_TASK_HANDOFF, answers: OnboardingAnswers) => void
   /**
@@ -49,12 +83,20 @@ const PREVIEW: ReadonlyArray<{ agent: AgentState; title: string }> = [
 const RUNNING = { kind: 'running' as const, pid: 1, command: 'preview', cwd: '', reattached: false }
 
 export function Onboarding({
-  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onHandoff, onSkip
+  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, checkUpdates = true, onCheckUpdates, pickUp = null, onPickUp, onPractice, onHandoff, onSkip
 }: OnboardingProps): JSX.Element {
   const [step, setStep] = useState<OnboardingStepId>(initialStep)
+  const [updates, setUpdates] = useState(checkUpdates)
+  // M856. What was picked up already, so each offer is pressed once.
+  const [placed, setPlaced] = useState<ReadonlySet<string>>(() => new Set())
+  // M832. Which agent is signing in, in a panel the card stepped aside for.
+  // The card stays MOUNTED as a slim bar so its step, name and toggles are
+  // still there when the person comes back.
+  const [away, setAway] = useState<string | null>(null)
   // M600. The card owns the window on first run: Tab stays inside it.
+  // Not while it is away: the sign-in panel needs the keyboard.
   const rootRef = useRef<HTMLDivElement>(null)
-  useModalFocus(rootRef)
+  useModalFocus(rootRef, away === null)
   // Untouched, the name follows `workspaceName` — the card mounts before the
   // workspace list has loaded, so a value captured at mount was always '' and
   // the field sat empty (Continue disabled) beside a top bar naming the workspace.
@@ -85,6 +127,16 @@ export function Onboarding({
     void Promise.resolve(onCheckAgain()).catch(() => {}).finally(() => setChecking(false))
   }
   const doctor = doctorSummary(view.rows)
+  const fixIt = (row: { id: string; label: string; fix?: AgentFix }): void => {
+    const fix = row.fix
+    if (fix === undefined) return
+    if (fix.open !== undefined && onSignIn !== undefined) {
+      onSignIn(fix.open)
+      setAway(row.label)
+      return
+    }
+    copy(row.id, fix.command)
+  }
 
   const advance = (): void => {
     if (step === 'task') {
@@ -96,6 +148,15 @@ export function Onboarding({
   }
 
   const canAdvance = step === 'workspace' ? name.trim() !== '' : step === 'agents' ? view.canContinue : true
+
+  if (away !== null) {
+    return (
+      <div ref={rootRef} className="rd-onboard-away" data-rd-onboarding="" data-step={step} data-onboard-away="" role="region" aria-label="Setup is waiting for a sign-in">
+        <p>Signing in to {away} in the panel on the canvas. Finish there, then come back to setup.</p>
+        <button type="button" className="rd-onboard__custom" data-onboard-back="" onClick={() => { setAway(null); checkAgain() }}>Back to setup</button>
+      </div>
+    )
+  }
 
   return (
     <div ref={rootRef} className="rd-onboard" data-rd-onboarding="" data-step={step} role="dialog" aria-modal="true" aria-label="Set up Terminal Canvas">
@@ -152,7 +213,16 @@ export function Onboarding({
                             <span className="rd-onboard__fix-words">{row.fix.sentence}</span>
                             <span className="rd-onboard__fix-line">
                               <code>{row.fix.command}</code>
-                              <button type="button" {...(row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })} onClick={() => copy(row.id, row.fix?.command ?? '')}>{copied === row.id ? 'Copied' : 'Copy'}</button>
+                              {/* M832. The next step as a button named for its agent:
+                                  Sign in opens the CLI's own sign-in in a panel
+                                  (when the caller can spawn one), anything else
+                                  copies the line. One Check again, under the
+                                  list: one per row read as noise (the critic). */}
+                              <button type="button" aria-label={row.fix.open !== undefined && onSignIn === undefined ? `Copy the ${row.label} sign-in line` : row.fix.name}
+                                {...(row.fix.open !== undefined && onSignIn !== undefined ? { 'data-sign-in-open': row.id } : row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })}
+                                onClick={() => fixIt(row)}>
+                                {copied === row.id ? 'Copied' : row.fix.open !== undefined && onSignIn === undefined ? 'Copy sign-in line' : row.fix.button}
+                              </button>
                             </span>
                           </div>
                         )}
@@ -170,6 +240,14 @@ export function Onboarding({
                     {onCheckAgain !== undefined && <button type="button" className="rd-onboard__custom" data-doctor-check-again disabled={checking} title="Ask your login shell again, after installing or signing in" onClick={checkAgain}>{checking ? 'Checking…' : 'Check again'}</button>}
                     <button type="button" className="rd-onboard__custom" onClick={() => onCustom?.()}>{CUSTOM_COMMAND.label}</button>
                   </div>
+                  {/* M833. Nothing installed still works: never beside a found
+                      agent, and never while discovery has not answered. */}
+                  {onSample !== undefined && view.rows.length > 0 && view.rows.every((row) => row.phase === 'missing') && (
+                    <div className="rd-onboard__sample">
+                      <p>{SAMPLE_OFFER.sentence}</p>
+                      <button type="button" className="rd-onboard__custom" data-onboard-sample="" title="Two scripted agents and a real shell, labelled as a sample" onClick={onSample}>{SAMPLE_OFFER.button}</button>
+                    </div>
+                  )}
                   <p className="rd-onboard__ready" data-ready={view.ready}>{view.label}</p>
                 </>
               )}
@@ -177,6 +255,32 @@ export function Onboarding({
                 <>
                   <h1 className="rd-onboard__title">Sessions</h1>
                   <p className="rd-onboard__lead" data-persist={sessions.persist ? 'true' : 'false'} data-known={sessions.known ? 'true' : 'false'}>{sessions.sentence}</p>
+                  {pickUp !== null && onPickUp !== undefined && (
+                    <section className="rd-onboard__pickup" data-pickup="" aria-label={PICKUP_WORDS.title}>
+                      <p className="rd-onboard__pickup-title">{PICKUP_WORDS.title}</p>
+                      {pickUp.tmux !== null && !placed.has('tmux') && (
+                        <p className="rd-onboard__pickup-row">
+                          <span>{pickUp.tmux.sentence}</span>
+                          <button type="button" className="rd-onboard__custom" data-pickup-tmux="" title="Attach each one in a panel; closing a panel detaches and the session keeps running"
+                            onClick={() => { onPickUp(pickUp.tmux!.spawns, true); setPlaced((p) => new Set(p).add('tmux')) }}>{PICKUP_WORDS.tmuxButton}</button>
+                        </p>
+                      )}
+                      {pickUp.claude.filter((row) => !placed.has(row.spawn.cwd)).map((row) => (
+                        <p key={row.spawn.cwd} className="rd-onboard__pickup-row">
+                          <span>{row.spawn.cwd}</span>
+                          <button type="button" className="rd-onboard__custom" data-pickup-resume={row.spawn.cwd} aria-label={row.label} title="Opens Claude Code's own list of this folder's conversations in a terminal panel"
+                            onClick={() => { onPickUp([row.spawn], false); setPlaced((p) => new Set(p).add(row.spawn.cwd)) }}>{PICKUP_WORDS.resumeButton} {row.spawn.cwd.split('/').filter(Boolean).pop() ?? row.spawn.cwd}</button>
+                        </p>
+                      ))}
+                      <small>{PICKUP_WORDS.after}</small>
+                    </section>
+                  )}
+                  {onCheckUpdates !== undefined && (
+                    <label className="rd-onboard__update-ask">
+                      <input type="checkbox" data-onboard-update-check="" checked={updates} onChange={(e) => { setUpdates(e.target.checked); onCheckUpdates(e.target.checked) }} />
+                      <span>{UPDATE_ASK.label}<small>{UPDATE_ASK.hint}</small></span>
+                    </label>
+                  )}
                 </>
               )}
               {step === 'task' && (
@@ -185,6 +289,13 @@ export function Onboarding({
                   {/* The handoff rides the sentence as data, never as visible text: the
                       sheet's id under the sentence read as stray text (FR1's walk). */}
                   <p className="rd-onboard__lead" data-handoff={FIRST_TASK_HANDOFF.sheet} data-spawns={FIRST_TASK_HANDOFF.spawns ? 'true' : 'false'}>Start a task opens the new-task sheet. Describe the work there. Nothing starts until you send it.</p>
+                  {onPractice !== undefined && (
+                    <p className="rd-onboard__practice">
+                      <span>{PRACTICE.sentence}</span>
+                      <button type="button" className="rd-onboard__custom" data-onboard-practice="" title="Makes the practice repository and opens the new-task sheet on it; nothing starts until you send it"
+                        onClick={() => onPractice({ workspaceName: name.trim(), enabled: view.rows.filter((row) => row.enabled).map((row) => row.id) })}>{PRACTICE.button}</button>
+                    </p>
+                  )}
                 </>
               )}
             </div>

@@ -2631,6 +2631,126 @@ await (async () => {
   }
 }
 
+// M872 (FB1) — crash-report.1–.3. A CRASH IS REPORTED WITHOUT A SERVER. The
+//      reopen notice's "report this" builds a GitHub issue draft from the
+//      crash records this Mac already keeps, and the person reads the count of
+//      replaced secrets BEFORE anything opens. Each half fails silently: a
+//      record written before a scrubber rule existed would carry its token
+//      straight into a public issue; a count that leaves out what was scrubbed
+//      when the record was written under-reports; a reader that trusts every
+//      line of the log hands a half-written record to the body; a record from
+//      THIS run (written after launch) is not the crash being reported.
+{
+  const has = typeof F.buildCrashReport === 'function' && typeof F.crashReportSentence === 'function'
+  const N1 = 'crash-report.1 buildCrashReport re-scrubs every record (a token planted in a raw record never reaches the body or the url), counts what was replaced then AND now, carries kind, error and stack, says nothing has been sent, and the sentence shown before opening names that count'
+  const N2 = 'crash-report.2 a crash with no recorded error still makes an honest draft: it says no error was recorded and the sentence says nothing looked like a secret'
+  if (!has) { ok(N1, false, 'feedback.ts does not export buildCrashReport and crashReportSentence'); ok(N2, false, 'missing') }
+  else {
+    const token = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    const rec = (over) => ({ at: Date.UTC(2026, 11, 10, 2, 0, 0), kind: 'uncaught-exception', phase: 'running', name: 'TypeError', message: 'boom', stack: 'TypeError: boom\n    at x (app.js:1:2)', version: '6.4.1', redactions: 0, ...over })
+    const records = [rec({ message: `fetch failed for https://x.test/?t=${token}` }), rec({ kind: 'renderer-gone', name: 'RendererGone', message: 'crashed', redactions: 2, at: Date.UTC(2026, 11, 10, 1, 0, 0) })]
+    const d = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records })
+    const said = F.crashReportSentence(d)
+    ok(N1,
+      !d.body.includes(token) && !d.url.includes(token) && d.redacted >= 3 && d.records === 2 &&
+        /Nothing has been sent/.test(d.body) && d.body.includes('6.4.1') && d.body.includes('uncaught-exception') && d.body.includes('renderer-gone') &&
+        d.body.includes('at x (app.js:1:2)') && /^Crash: /.test(d.title) &&
+        d.url.startsWith('https://github.com/acme/canvas/issues/new?title=') && d.url.length <= F.FEEDBACK_URL_MAX &&
+        said.includes(String(d.redacted)) && /secrets? (was|were) replaced/.test(said) && /Nothing is sent/.test(said),
+      JSON.stringify({ redacted: d.redacted, records: d.records, title: d.title, said, head: d.body.slice(0, 200) }))
+    const e = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: [] })
+    const eSaid = F.crashReportSentence(e)
+    ok(N2,
+      e.records === 0 && /No error was recorded/.test(e.body) && e.redacted === 0 && /Nothing looked like a secret/.test(eSaid) && /Nothing is sent/.test(eSaid),
+      JSON.stringify({ body: e.body.slice(0, 300), eSaid }))
+  }
+}
+{
+  const N3 = 'crash-report.3 main reads the crash log for the report: a malformed line, a record from THIS run and one from BEFORE the crashed run began are skipped, the newest come first, at most three, and a home path left in a record is replaced as it is read'
+  if (typeof F.readCrashRecords !== 'function') ok(N3, false, 'main/crash-report.ts does not export readCrashRecords')
+  else {
+    const dir = mkdtempSync(join(tmpdir(), 'tc crash report '))
+    const file = join(dir, 'crash-log.jsonl')
+    const line = (at, message) => JSON.stringify({ at, kind: 'uncaught-exception', phase: 'running', name: 'Error', message, stack: '', version: '6.4.1', redactions: 0 })
+    writeFileSync(file, [line(50, 'an older run'), line(100, 'one'), '{"at": 2, "kind": "half', line(200, 'two at /Users/someone/project'), line(300, 'three'), line(400, 'four'), line(900, 'after launch'), 'not json'].join('\n') + '\n')
+    const got = F.readCrashRecords(file, { after: 60, before: 500, paths: { userData: '', home: '/Users/someone' } })
+    const all = F.readCrashRecords(file, { after: 0, before: 500, paths: { userData: '', home: '' } })
+    const none = F.readCrashRecords(join(dir, 'absent.jsonl'), { before: 500, paths: { userData: '', home: '' } })
+    ok(N3,
+      Array.isArray(got) && got.length === 3 && got.map((r) => r.at).join(',') === '400,300,200' && got[2].message === 'two at <home>/project' && Array.isArray(none) && none.length === 0 &&
+        all.length === 3 && !all.some((r) => r.message === 'an older run') && F.readCrashRecords(file, { after: 0, before: 99, paths: { userData: '', home: '' } })[0]?.message === 'an older run',
+      JSON.stringify({ got, none }))
+
+    // .4 the critic's three: half an emoji (the guard cuts by UTF-16 unit, and
+    // encodeURIComponent throws on it), a finite number that is no date, and
+    // fields outside the fence that are not what the guard writes.
+    const N4 = 'crash-report.4 a record cut through an emoji still drafts (the url encodes), a record whose time is no date or whose kind, phase or version is not the guard\'s is dropped or neutralised, and an implausible count is capped'
+    const odd = (over) => JSON.stringify({ at: 300, kind: 'uncaught-exception', phase: 'running', name: 'Error', message: 'ok', stack: '', version: '6.4.1', redactions: 0, ...over })
+    writeFileSync(file, [odd({ message: 'cut here \ud83d' }), odd({ at: -1e20 }), odd({ kind: '**[click](https://evil.test)**' }), odd({ phase: '@everyone' }), odd({ at: 250, version: '[x](https://evil.test)', redactions: 1e9 })].join('\n') + '\n')
+    const rs = F.readCrashRecords(file, { after: 0, before: 500, paths: { userData: '', home: '' } })
+    let draft = null; let threw = ''
+    try { draft = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: rs }) } catch (e) { threw = String(e) }
+    ok(N4,
+      threw === '' && rs.length === 2 && rs[1].version === 'unknown' && rs[1].redactions === 999 && draft !== null && !draft.body.includes('evil.test') && !draft.body.includes('@everyone') && decodeURIComponent(draft.url).includes('cut here \ufffd'),
+      JSON.stringify({ threw, n: rs.length, rs: rs.map((r) => ({ v: r.version, c: r.redactions, m: r.message })) }))
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+{
+  // .5 the window the report reads: when the crashed run BEGAN, kept in its marker.
+  const N5 = 'crash-report.5 the run marker keeps when its run began, and the next launch hands that window out (not consumed by take) only when the run before was a crash'
+  if (typeof F.createLastExitStore !== 'function') ok(N5, false, 'main/last-exit.ts is not in the bundle')
+  else {
+    const dir = mkdtempSync(join(tmpdir(), 'tc crash window '))
+    let t = 1000
+    const store = () => F.createLastExitStore({ file: join(dir, 'last-exit.json'), marker: join(dir, 'running.json'), now: () => t })
+    const a = store(); a.alive(false, ['p1']); t = 5000; a.alive(false, ['p1', 'p2'])
+    const markerSince = JSON.parse(readFileSync(join(dir, 'running.json'), 'utf8')).since
+    t = 9000
+    const b = store(); const before = b.crashedRun(); b.alive(false, []); b.take()
+    const w = b.crashedRun()
+    b.record('quit', false, [])
+    const c = store(); c.alive(false, [])
+    ok(N5, markerSince === 1000 && before === null && w !== null && w.since === 1000 && w.at === 5000 && c.crashedRun() === null,
+      JSON.stringify({ markerSince, before, w, after: c.crashedRun() }))
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// M873 (FB2) — crash-fingerprint.1–.2. ONE CRASH, ONE ISSUE. The draft's
+//      title ends in `[crash xxxxxxxx]`, a fingerprint of WHAT broke (the
+//      error's name and its top frames, by function and file name), never of
+//      where this Mac keeps things or which line number this build put it on.
+//      A fingerprint that took the message or a path would differ for every
+//      person, and the duplicate workflow could never link two reports.
+{
+  const N1 = 'crash-fingerprint.1 the same crash on two Macs (different home folders, line numbers and message ids) gets the same fingerprint, a different error gets another, and the title and body both carry it'
+  const N2 = 'crash-fingerprint.2 a crash with no record has no fingerprint, so unrelated force quits are never merged'
+  if (typeof F.crashFingerprint !== 'function') { ok(N1, false, 'feedback.ts does not export crashFingerprint'); ok(N2, false, 'missing') }
+  else {
+    const rec = (over) => ({ at: 1, kind: 'uncaught-exception', phase: 'running', name: 'TypeError', message: 'Cannot read id 4821 of undefined', stack: 'TypeError: x\n    at readPanel (/Users/ann/Applications/Terminal Canvas.app/Contents/Resources/app.asar/out/main/index.js:120:7)\n    at Timeout._onTimeout (node:internal/timers:5:1)\n    at listOnTimeout (node:internal/timers:9:2)', version: '6.4.1', redactions: 0, ...over })
+    const a = rec({})
+    const b = rec({ message: 'Cannot read id 77 of undefined', stack: a.stack.replace(/\/Users\/ann/g, '<home>').replace(':120:7', ':133:9') })
+    const c = rec({ name: 'RangeError', stack: 'RangeError: y\n    at layoutAll (/x/out/renderer/index.js:1:1)' })
+    const fa = F.crashFingerprint(a), fb = F.crashFingerprint(b), fc = F.crashFingerprint(c)
+    const d = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: [a] })
+    ok(N1,
+      /^[0-9a-f]{8}$/.test(fa) && fa === fb && fa !== fc &&
+        d.title.endsWith(`[crash ${fa}]`) && d.body.includes(`crash-fingerprint: ${fa}`) && d.fingerprint === fa,
+      JSON.stringify({ fa, fb, fc, title: d.title }))
+    // .3 the two halves agree: what the app writes is what the workflow reads,
+    // from the title and, when a person retitled it, from the body alone.
+    const D = require(join(__dirname, '..', '.github', 'scripts', 'crash-duplicates.cjs'))
+    const long = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: [rec({ message: 'y'.repeat(20000) })] })
+    ok('crash-fingerprint.3 the duplicate workflow reads the fingerprint the app writes, from the title, from the body alone after a retitle, and from a body cut to fit a link',
+      D.fingerprintOf({ title: d.title, body: '' }) === fa && D.fingerprintOf({ title: 'it crashed', body: d.body }) === fa &&
+        long.truncated === true && D.fingerprintOf({ title: 'x', body: long.body }) === long.fingerprint,
+      JSON.stringify({ fromTitle: D.fingerprintOf({ title: d.title, body: '' }), fromBody: D.fingerprintOf({ title: 'it crashed', body: d.body }), long: long.truncated }))
+    const e = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: [] })
+    ok(N2, e.fingerprint === null && !/\[crash /.test(e.title) && !e.body.includes('crash-fingerprint'), JSON.stringify({ title: e.title, fp: e.fingerprint }))
+  }
+}
+
 // M306 — check-output.1–.5. A CHECK RUN KEEPS ITS OWN EXACT OUTPUT. Each
 //      property fails silently in production: a capture that keeps only the
 //      head throws away the failure; a store read that trusts the id reads

@@ -5,6 +5,7 @@ import {
 } from '@shared/persistence'
 import { bootIssues } from '@renderer/session/boot-issues'
 import { shellControl } from './shell-control'
+import { crashReportSentence, type CrashReportDraft } from '@shared/feedback'
 
 /**
  * Brief #20. "REOPENED" — what came back running, what came back stopped,
@@ -129,6 +130,7 @@ export function ReopenNotice({ model, onStart, onGo }: {
   onGo: (id: string) => void
 }): JSX.Element {
   const { lines, facts } = model
+  const report = useCrashReport()
   return (
     <aside className="reopen-notice" data-reopen-notice role="status" aria-label="Reopened">
       <span className="reopen-notice__kicker">Reopened</span>
@@ -163,6 +165,14 @@ export function ReopenNotice({ model, onStart, onGo }: {
                 ))}
               </span>
             )}
+            {l.group === 'crash' && report.state.kind !== 'opened' && (
+              <span className="reopen-notice__verbs">
+                <button type="button" className="rail-row__verb" data-reopen-report title="Prepare a GitHub issue about this crash; you see what is in it before anything opens" disabled={report.state.kind === 'asking'} {...shellControl(report.ask)}>
+                  report this
+                </button>
+              </span>
+            )}
+            {l.group === 'crash' && <CrashReportPreview report={report} />}
             {l.group === 'reconnected' && l.panels.length === 1 && (
               <button type="button" className="rail-row__verb" title={`Go to ${l.panels[0]!.label}`} {...shellControl(() => onGo(l.panels[0]!.id))}>go</button>
             )}
@@ -178,5 +188,71 @@ export function ReopenNotice({ model, onStart, onGo }: {
         </button>
       )}
     </aside>
+  )
+}
+
+/**
+ * M872 (FB1). "REPORT THIS": the crash, as a draft issue the person sends
+ * themselves. Two steps on purpose: the first asks main for the draft and
+ * SHOWS how many records go and how many secrets were replaced, with the body
+ * one click away; only the second opens anything, through the one `link:open`
+ * door. A count shown after the browser opened would be a receipt, not a
+ * choice.
+ */
+type CrashReportState =
+  | { kind: 'idle' }
+  | { kind: 'asking' }
+  | { kind: 'ready'; draft: CrashReportDraft }
+  | { kind: 'opened'; note: string }
+  | { kind: 'failed'; reason: string }
+
+interface CrashReportModel {
+  state: CrashReportState
+  ask: () => void
+  open: () => void
+  cancel: () => void
+}
+
+function useCrashReport(): CrashReportModel {
+  const [state, setState] = useState<CrashReportState>({ kind: 'idle' })
+  const ask = (): void => {
+    const door = window.canvas?.session?.crashReport
+    if (typeof door !== 'function') { setState({ kind: 'failed', reason: 'this build cannot prepare a crash report' }); return }
+    setState({ kind: 'asking' })
+    door().then(
+      (draft) => setState({ kind: 'ready', draft }),
+      () => setState({ kind: 'failed', reason: 'the crash records could not be read' })
+    )
+  }
+  const open = (): void => {
+    if (state.kind !== 'ready') return
+    const { url } = state.draft
+    void window.canvas.links.open({ panelId: 'canvas', target: url }).then(
+      (r) => setState(r.kind === 'refused'
+        ? { kind: 'failed', reason: r.reason ?? 'that link could not be opened' }
+        : { kind: 'opened', note: 'The draft is open in your browser. Nothing was sent; submit it there, or close the tab.' }),
+      () => setState({ kind: 'failed', reason: 'that link could not be opened' })
+    )
+  }
+  return { state, ask, open, cancel: () => setState({ kind: 'idle' }) }
+}
+
+function CrashReportPreview({ report }: { report: CrashReportModel }): JSX.Element | null {
+  const { state } = report
+  if (state.kind === 'idle' || state.kind === 'asking') return null
+  if (state.kind === 'opened') return <p className="reopen-notice__report-note" data-reopen-report-opened>{state.note}</p>
+  if (state.kind === 'failed') return <p className="reopen-notice__report-note" data-reopen-report-failed>Could not prepare the report: {state.reason}.</p>
+  return (
+    <div className="reopen-notice__report" data-reopen-report-preview>
+      <p className="reopen-notice__report-count" data-reopen-report-count data-redacted={state.draft.redacted}>{crashReportSentence(state.draft)}</p>
+      <details className="reopen-notice__report-body">
+        <summary>What is in it</summary>
+        <pre data-reopen-report-body>{state.draft.body}</pre>
+      </details>
+      <span className="reopen-notice__verbs">
+        <button type="button" className="rail-row__verb" data-reopen-report-open title="Open the draft on GitHub in your browser" {...shellControl(report.open)}>open the draft</button>
+        <button type="button" className="rail-row__verb" data-reopen-report-cancel title="Close this without opening anything" {...shellControl(report.cancel)}>not now</button>
+      </span>
+    </div>
   )
 }
