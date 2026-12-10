@@ -1,0 +1,140 @@
+{
+ "cli": "claude",
+ "what": "The Claude Code TUI started by hand in a terminal panel: notifications on auto and none of the app's hooks, so the screen is all the app sees. The same turn and the same scripted model as claude-code.json.",
+ "model": "scripted: fake-models.cjs SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000 on port 8790",
+ "command": [
+  "claude",
+  "--permission-mode",
+  "default"
+ ],
+ "env": {
+  "PATH": "{path}",
+  "ANTHROPIC_BASE_URL": "http://127.0.0.1:8790",
+  "ANTHROPIC_AUTH_TOKEN": "scripted-local-model-holds-no-key",
+  "NO_PROXY": "127.0.0.1,localhost",
+  "DISABLE_TELEMETRY": "1",
+  "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+  "DISABLE_AUTOUPDATER": "1"
+ },
+ "home_files": {
+  ".claude.json": {
+   "hasCompletedOnboarding": true,
+   "theme": "dark",
+   "projects": {
+    "{home}": {
+     "hasTrustDialogAccepted": true
+    }
+   }
+  }
+ },
+ "steps": [
+  {
+   "wait": 4000
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "type": "run the probe command\r"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "\u001b[O"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "needs-you"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "needs-you"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "label": "needs-you"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "label": "needs-you"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "\u001b[I"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "\r"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "type": "/exit\r"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "exited"
+  }
+ ]
+}
