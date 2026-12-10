@@ -57,7 +57,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | RL7 | Dependabot triage | ① EL | #132 | ongoing | todo |
 | RL8 | A slow-Mac figure | ∥ | none | 2 | done #183 |
 | FB1 | Report a crash without a server | ① OUT | none | 1 | done #197 |
-| FB2 | A crash fingerprint in the title | → | FB1 | 1 | todo |
+| FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |
 | FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | todo |
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
