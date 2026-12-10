@@ -42,7 +42,8 @@ const literal = (file, re) => { const m = re.exec(read(file)); return m === null
   const host = read('src/renderer/command/CommandHost.tsx')
   const pages = read('src/renderer/canvas/CenterPages.tsx')
   ok('empty-views.verb.1 the empty Command page offers New task, the same door as Review\'s empty page (beginStartWork)',
-    /data-command-empty[\s\S]{0,400}<button[^>]*data-command-new[^>]*onClick=\{p\.onNewTask\}[^>]*>New task<\/button>/.test(host) &&
+    /data-command-empty[\s\S]{0,400}<button[^>]*data-command-new[^>]*onClick=\{p\.onNewTask\}[^>]*>\{COMMAND_WORDS\.newTask\}<\/button>/.test(host) &&
+      /newTask: 'New task'/.test(read('src/renderer/command/command-model.ts')) &&
       /<CommandHost[\s\S]*?onNewTask=\{\(\) => paletteActions\.beginStartWork\(\)\}/.test(pages), '')
 }
 {

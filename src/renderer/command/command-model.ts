@@ -103,6 +103,7 @@ export const COMMAND_WORDS = {
   title: 'Command',
   lead: 'Every agent, by what it needs from you. A terminal agent’s state comes from what its terminal says, whatever the agent.',
   empty: 'No agents yet. Each one you start shows up here, sorted by what it needs from you.',
+  newTask: 'New task',
   emptyLane: 'None',
   peekEmpty: 'Pick a card to peek at it.',
   showOnCanvas: 'Show on canvas',
