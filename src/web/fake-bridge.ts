@@ -225,6 +225,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
       async lastExit() { return null },
       // M872. The demo never crashed: a draft of no records, honest about it.
       async crashReport() { return buildCrashReport(FEEDBACK_REPO, { version: 'demo', platform: 'web', records: [] }) },
+      async usageSummary() { return { kind: 'off' as const } },
     },
     skill: {
       async trail() { return { kind: 'none' } }

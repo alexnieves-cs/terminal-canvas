@@ -191,10 +191,8 @@ check('glyph-name.1 no renderer button has a lone symbol as its only text withou
 // verify:a11y:first-run, nightly on the real app). A machine with Claude Code
 // found and two CLIs missing, so the agents step shows a toggle and two fixes.
 //
-// HELD. What the walk found wrong is pinned as it is today and reports HELD:
-// app fixes wait for the launch freeze to lift (docs/build-log/
-// m831-first-run-a11y.md). A held check that starts passing is RED with
-// "take it off HELD", so the list cannot outlive the bug.
+// What the walk found wrong (docs/build-log/m831-first-run-a11y.md) was
+// held through the launch freeze and is asserted since its fix.
 {
   const { buildSync } = require('esbuild')
   const card = (() => {
@@ -223,7 +221,6 @@ check('glyph-name.1 no renderer button has a lone symbol as its only text withou
     const label = /aria-label="([^"]*)"/.exec(m[1])
     return { name: (label ? label[1] : text(m[2])).trim(), attrs: m[1] }
   })
-  const held = (bug, stands, detail) => ({ pass: stands, detail: stands ? { held: bug, ...detail } : { fixed: `${bug}: it passes now, take it off HELD in the change that fixed it`, ...detail } })
 
   onCard('fr8.dialog.1 every step of the setup card is one modal dialog with a name', (steps) => {
     const bad = Object.entries(steps).filter(([, h]) => !/^<div[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Set up Terminal Canvas"/.test(h)).map(([s]) => s)
@@ -255,21 +252,27 @@ check('glyph-name.1 no renderer button has a lone symbol as its only text withou
     const dupes = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))]
     return { pass: dupes.length === 0, detail: { dupes } }
   })
-  // HELD: the rail marks the current step only with data-current, which a
-  // screen reader does not read; aria-current="step" is the attribute for it.
-  onCard('fr8.rail.1 HELD: the step rail does not tell a screen reader which step is current', (steps) =>
-    held('the rail\'s current step has no aria-current="step"', !Object.values(steps).some((h) => /aria-current="step"/.test(h)), null))
-  // HELD: Continue swaps the step under the focused button. Focus stays on
-  // Continue and no region is live, so nothing is read when the step changes.
+  // FR8's other findings, fixed after the launch: they were HELD (m831's log).
+  // The rail says which step is current the way a screen reader reads it.
+  onCard('fr8.rail.1 the step rail marks the current step, and only it, with aria-current="step"', (steps) => {
+    const bad = Object.entries(steps).filter(([s, h]) => {
+      const marked = [...h.matchAll(/<li\b[^>]*data-rail="([^"]+)"[^>]*>/g)].filter((m) => /aria-current="step"/.test(m[0])).map((m) => m[1])
+      return !(marked.length === 1 && marked[0] === s)
+    }).map(([s]) => s)
+    return { pass: bad.length === 0, detail: { bad } }
+  })
   check('fr8.kbd-suite.1 the keyboard half is a nightly Electron-tier suite that walks with key events only (no click, no focus())', () => {
     const script = JSON.parse(read('package.json')).scripts['verify:a11y:first-run'] ?? ''
     const src = read('scripts/verify-a11y-first-run.cjs')
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
     return { pass: /ELECTRON_RUN_AS_NODE=1/.test(script) && /verify-a11y-first-run\.cjs/.test(script) && /Input\.dispatchKeyEvent/.test(code) && !/\.click\(\)|\.focus\(/.test(code), detail: script }
   })
-  check('fr8.step.1 HELD: moving to the next step is not announced (no live region, focus stays on Continue)', () => {
+  // A step change moves focus to the new step's heading, so it is read out;
+  // the heading takes focus without joining the Tab order.
+  onCard('fr8.step.1 every step\'s heading can take focus (tabindex="-1") and the card moves focus to it when the step changes', (steps) => {
     const src = read('src/renderer/onboarding/Onboarding.tsx')
-    return held('a step change is silent to a screen reader', !/aria-live=|role="status"[^>]*rd-onboard__count|titleRef|\.focus\(/.test(src), null)
+    const headings = Object.entries(steps).filter(([, h]) => !/<h1\b[^>]*tabindex="-1"/.test(h)).map(([s]) => s)
+    return { pass: headings.length === 0 && /titleRef\.current\?\.focus\(/.test(src) && /\[step\]\)/.test(src), detail: { without: headings } }
   })
 }
 

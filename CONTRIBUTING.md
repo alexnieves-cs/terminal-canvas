@@ -52,6 +52,10 @@ cask and the website are built from `main`, so merging `dev` into `main` is what
 After a release, the release workflow merges `main` back into `dev`, so the cask commit it makes
 on `main` doesn't show up as a difference later.
 
+A release is four steps, written out in [docs/releasing.md](docs/releasing.md): the version bump
+and notes land on `dev`, the full harness and the soak pass on that commit, the **release-train**
+workflow opens the pull request into `main`, and after it merges, the release workflow cuts it.
+
 Between full runs, `npm run affected` runs only the suites your branch's changes reach.
 [docs/development.md](docs/development.md) explains how the suites are organised, and
 [docs/verify-suites.md](docs/verify-suites.md) lists the rules for adding a check.

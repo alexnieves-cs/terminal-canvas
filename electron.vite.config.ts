@@ -20,7 +20,11 @@ export default defineConfig({
     }
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
+    // The window is sandboxed, and a sandboxed preload can require only
+    // `electron`: every other package is bundled in, never left as a require.
+    // @sentry/electron is the one it imports (preload-namespaced, which itself
+    // imports only electron). verify:meta sandbox.1 pins this list.
+    plugins: [externalizeDepsPlugin({ exclude: ['@sentry/electron'] })],
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/preload/index.ts') }

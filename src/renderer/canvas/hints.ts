@@ -191,3 +191,15 @@ export function flagshipGuide(f: FlagshipGuideFacts): FlagshipGuide | null {
     ...(action === undefined ? {} : { action })
   }
 }
+
+/**
+ * RL3. The notice's sentence for the backend's reason. A tmux that is
+ * installed but older than 3.0 is not "missing": telling that person to
+ * install tmux sends them to a step they already took. Any other reason
+ * (not found, an unreadable version) keeps the install sentence.
+ */
+export function tmuxNoticeText(reason: string): string {
+  const old = /^tmux (\d+\.\d+) is older than the required 3\.0/.exec(reason)
+  if (old === null) return TMUX_HINT.text
+  return `Your tmux is ${old[1]}, older than the 3.0 this app needs, so each session ends with the app. Upgrade it (for example, brew upgrade tmux), then relaunch.`
+}

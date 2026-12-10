@@ -15,11 +15,11 @@ was told:
 | `slow-shell` | the login shell takes 9 s to answer (the probe gives up at 5) | passes: the agents step says to move PATH edits into `~/.zprofile`, then Try again |
 | `no-git` | git is not on PATH; walked as far as Start task | passes: "git was not found on this machine … install git, or Ask without a folder" |
 | `no-tmux` | tmux is not on PATH | passes: "Install tmux (for example, brew install tmux), then relaunch." |
-| `old-tmux` | tmux 2.6 is first on PATH | **held** |
-| `locale` | `LANG`, `LC_ALL` and `LC_CTYPE` are `C` | **held** |
-| `readonly-home` | HOME and the data folder in it are read-only | **held** (skipped when run as root) |
-| `full-disk` | the data folder is on a volume with no space left | **held** (an `hdiutil` image on macOS, a tmpfs as root on Linux; skipped otherwise) |
-| `no-network` | the agent cannot reach its API; walked to its first turn | **held** |
+| `old-tmux` | tmux 2.6 is first on PATH | passes since the fix below: "Your tmux is 2.6, older than the 3.0 this app needs …" |
+| `locale` | `LANG`, `LC_ALL` and `LC_CTYPE` are `C` | passes since the fix below: the setup block names `LANG=en_US.UTF-8` in `~/.zprofile` |
+| `readonly-home` | HOME and the data folder in it are read-only | stops at boot, and since the fix below the box names the permission to give (skipped when run as root) |
+| `full-disk` | the data folder is on a volume with no space left | stops at boot, and since the fix below the box says the disk is full (an `hdiutil` image on macOS, a tmpfs as root on Linux; skipped otherwise) |
+| `no-network` | the agent cannot reach its API; walked to its first turn | passes since the fix below: the status line names the connection, with the agent's own words |
 | `large-repo` | the repository holds 100,000 files; walked to the diff | passes in the Linux container (reply and diff 5.6 s after Start task); **held** on the Mac runner |
 | `odd-paths` | the repository is at `My Projects/Café Ünïcode app`; walked to the diff | passes |
 
@@ -67,6 +67,43 @@ lift. A held case that starts passing is RED, so the list cannot outlive the bug
 
 Found by the FR1 walk (M830), recorded there: the setup card says "version unknown" for every CLI it
 finds, and step 4 shows the raw id `start-work`.
+
+## Fixed after the launch (one draft pull request, held until after 15 Dec)
+
+Each fix was written with its check watched red first, and the case came off `HELD` in the same
+commit. The plain-tier halves run on every pull request in `verify:first-run` (`rl3.*`).
+
+1. **Old tmux.** `tmuxNoticeText` (`canvas/hints.ts`) reads main's reason; "tmux X is older than the
+   required 3.0" becomes "Your tmux is X, older than the 3.0 this app needs … brew upgrade tmux".
+   Check `rl3.tmux.1`.
+2. **Locale.** The env report carries `locale` as a WORD (`utf8`, `other`, `unset`; never the value),
+   read as POSIX does (`LC_ALL`, then `LC_CTYPE`, then `LANG`); `other` adds a line to the setup block
+   naming `LANG=en_US.UTF-8` in `~/.zprofile`. `unset` says nothing: a GUI app's login shell on a Mac
+   often has no `LANG`, and that is not a fault. Check `rl3.locale.1`.
+3. and 4. **Read-only data folder, full disk.** Still a boot failure (there is no data folder to run
+   on), but `bootFixSentence` (`main/crash-guard.ts`) leads the fatal box with the fix, chosen from the
+   node error code alone (`EACCES`/`EPERM`/`EROFS`, `ENOSPC`) so no path reaches a box people
+   screenshot. The same sentence goes to stdout as `[crash] fix:`, which is what the suite reads.
+   Check `rl3.boot.1`.
+5. **No network.** Two faults. The composer's status line never said a turn had failed; it now has a
+   `failed` state worded by `turnFailedSentence` (a reach failure names the connection, proxy or VPN;
+   anything else is quoted). And `seedChat` dropped `lastTurn`: the fake agent's failed first turn
+   ended before `agent:create` answered, and the seed erased it, so even the "Stopped, last turn
+   failed" word never showed. Check `rl3.net.1`.
+
+**6, the 100,000-file repository on a Mac, is NOT fixed: the options, written down.** The cause is
+still not measured; the Linux container checks the same tree out in about 3 s. In the order to try:
+
+- **Measure first, on the Mac runner**: `git worktree add` alone on the fixture tree, timed, with
+  and without `-c checkout.workers=0` (parallel checkout, git 2.32+). If parallel checkout brings it
+  to seconds, that one flag in `buildWorktreeAddArgs` is the whole fix, and the case comes off HELD.
+- **If git itself is slow there**, the runner's disk is the likely cause (a hosted runner's APFS
+  volume, Spotlight indexing a fresh tree). Then the fix is what the person is told, not the speed:
+  count the tracked files first (`git ls-files | wc -l` is fast) and, past a threshold, say "this
+  repository has N files; its own copy will take a while" on the sheet, with "Work in the folder
+  itself" as the other button (the no-worktree path the sheet already has for Ask).
+- **A sparse or no-checkout worktree** is the last resort: agents need the files they read, and a
+  sparse cone has to be guessed before the agent says what it needs.
 
 ## Measured
 
