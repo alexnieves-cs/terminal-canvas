@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { buildDiagnosticsSnapshot, type DiagnosticsInput } from './diagnostics-model'
-import type { DiagnosticsSnapshot } from '@shared/ipc-contract'
+import type { DiagnosticsPreviewResult, DiagnosticsSnapshot } from '@shared/ipc-contract'
 import { Close } from '@renderer/icons'
 
 const DIAGNOSTICS_SAMPLE_MS = 2000
@@ -29,6 +29,8 @@ export function DiagnosticsOverlay({ open, onClose, getRendererInput }: Diagnost
   const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null)
   const [exportResult, setExportResult] = useState<string | null>(null)
   const exportingRef = useRef(false)
+  // M874 (FB3). What the export would write, shown first; null until asked.
+  const [preview, setPreview] = useState<Extract<DiagnosticsPreviewResult, { ok: true }> | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -49,14 +51,28 @@ export function DiagnosticsOverlay({ open, onClose, getRendererInput }: Diagnost
 
   if (!open) return null
 
-  const onExport = (): void => {
+  // M874 (FB3). Two steps: the preview lists every file, its size and how
+  // many secrets were replaced, and only "Write these files" writes, exactly
+  // what was listed (main holds the preview; a fresh build could differ).
+  const onReview = (): void => {
     if (!snapshot || exportingRef.current) return
     exportingRef.current = true
-    setExportResult('writing…')
-    void window.canvas.diagnostics.export(snapshot).then((result) => {
+    setExportResult(null)
+    void window.canvas.diagnostics.prepare(snapshot).then((result) => {
       exportingRef.current = false
+      if (result.ok) setPreview(result)
+      else setExportResult(`refused: ${result.reason}`)
+    }, () => { exportingRef.current = false; setExportResult('refused: the export could not be prepared') })
+  }
+  const onWrite = (): void => {
+    if (!preview || exportingRef.current) return
+    exportingRef.current = true
+    setExportResult('writing…')
+    void window.canvas.diagnostics.export(preview.id).then((result) => {
+      exportingRef.current = false
+      setPreview(null)
       setExportResult(result.ok ? result.path : `refused: ${result.reason}`)
-    })
+    }, () => { exportingRef.current = false; setExportResult('refused: the files could not be written') })
   }
 
   return (
@@ -110,14 +126,53 @@ export function DiagnosticsOverlay({ open, onClose, getRendererInput }: Diagnost
               ))}
             </tbody>
           </table>
+          {preview && (
+            <div className="diagnostics-overlay__preview" data-diagnostics-preview>
+              <div className="diagnostics-overlay__note">These files would be written, and nothing else. Nothing is sent anywhere.</div>
+              <ul className="diagnostics-overlay__files">
+                {preview.files.map((f) => (
+                  <li key={f.name} data-diagnostics-file={f.name} data-redacted={f.redacted}>
+                    <details>
+                      <summary>
+                        <span className="diagnostics-overlay__file-name">{f.name}</span>
+                        <span className="diagnostics-overlay__file-facts">
+                          {formatBytes(f.bytes)} · {f.redacted === 0 ? 'nothing replaced' : `${f.redacted} ${f.redacted === 1 ? 'secret' : 'secrets'} replaced`}
+                        </span>
+                      </summary>
+                      <div className="diagnostics-overlay__note">{f.note}</div>
+                      <pre className="diagnostics-overlay__file-text">{f.text}</pre>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="diagnostics-overlay__footer">
-            <button type="button" onClick={onExport}>
-              Export diagnostics
-            </button>
+            {preview ? (
+              <>
+                <button type="button" onClick={onWrite} data-diagnostics-write>
+                  Write these files
+                </button>
+                <button type="button" onClick={() => setPreview(null)} data-diagnostics-cancel>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={onReview} data-diagnostics-review>
+                Export diagnostics
+              </button>
+            )}
             {exportResult && <span className="diagnostics-overlay__export-result">{exportResult}</span>}
           </div>
         </>
       )}
     </div>
   )
+}
+
+/** A size a person reads: bytes under a kilobyte, then one decimal. */
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }

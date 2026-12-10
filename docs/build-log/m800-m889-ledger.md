@@ -58,7 +58,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | RL8 | A slow-Mac figure | ∥ | none | 2 | done #183 |
 | FB1 | Report a crash without a server | ① OUT | none | 1 | done #197 |
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |
-| FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | todo |
+| FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | done #199 |
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | done #196 |

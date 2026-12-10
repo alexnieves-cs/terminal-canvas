@@ -36,6 +36,10 @@ any scrubber rule added since, and a file on disk is something anything could
 have appended to. `verify:reliability report.1` plants a raw token in the log
 of a killed app and finds it gone, and counted, in the preview.
 
+The diagnostics export (⌘⌥D, M874) carries the crash log too, scrubbed again,
+and lists every file with its size and scrub count before anything is written;
+it writes exactly that preview.
+
 The title ends in `[crash xxxxxxxx]` (M873), a fingerprint of what broke that is
 the same on every Mac, and the body starts with it as a comment.
 `.github/workflows/crash-duplicates.yml` closes a second report of an open crash
