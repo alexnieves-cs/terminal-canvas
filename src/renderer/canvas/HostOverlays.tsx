@@ -30,6 +30,7 @@ import { type MarqueeScreenRect, Marquee } from './MarqueeLayer'
 import { type Point, type Viewport, type WorldRect, worldToScreen } from './viewport'
 import { CanvasHud } from './CanvasHud'
 import { DiagnosticsOverlay } from './DiagnosticsOverlay'
+import { FeedbackSheet, type FeedbackSheetModel } from './FeedbackSheet'
 import { EdgeIndicators } from './EdgeIndicators'
 import { FIT_TASK_NO_CONTEXT, missingSentence } from './task-members'
 import { JobRecoveryNotice } from '../shell/JobRecoveryNotice'
@@ -123,6 +124,8 @@ export interface RenderHostOverlaysContext {
   createObject: (kind: string, value?: string) => Promise<CreationResult>
   credentialRows: CredentialMeta[]
   diagnostics: Diagnostics
+  /** M876 (FB7). The feedback sheet (FeedbackSheet.tsx). */
+  feedbackSheet: FeedbackSheetModel
   endAnnotate: () => void
   envBannerDismissed: boolean
   envReport: EnvReport | null
@@ -226,7 +229,7 @@ export interface RenderHostOverlaysContext {
 
 export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element {
   const {
-    activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, restoreSnapshot, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy
+    activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, feedbackSheet, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, restoreSnapshot, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy
     , history
   } = ctx
   return (
@@ -378,6 +381,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       onClose={diagnostics.close}
       getRendererInput={getDiagnosticsInput}
     />
+    <FeedbackSheet model={feedbackSheet} />
     {splash !== 'none' && !merged && (
       <StartupSplash mode={splash} rects={rects} viewport={viewport} onDone={() => setSplash('none')} />
     )}

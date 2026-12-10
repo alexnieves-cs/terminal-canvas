@@ -38,6 +38,7 @@ import { recordDecision } from './decision-audit'
 import { initTelemetry } from './bootstrap/telemetry-init'
 import { createCrashLog, installCrashGuard } from './crash-guard'
 import { crashReportDraft } from './crash-report'
+import { readUsageSummary } from './usage-summary'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
@@ -435,6 +436,12 @@ app.whenReady().then(async () => {
       version: app.getVersion(),
       platform: `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.arch}`,
       paths: { userData: app.getPath('userData'), home: app.getPath('home') }
+    }),
+    // M876 (FB7). The feedback sheet's usage summary, read fresh at each ask
+    // from the opt-in usage log; `off` whenever the log is off.
+    usageSummary: () => readUsageSummary({
+      dir: join(app.getPath('userData'), 'event-log'),
+      enabled: () => stores.layoutStore.getSetting('telemetry.localEventLog') === true
     }),
     // M316. The job journal's doors: what an interrupted pool left, and the choices.
     jobs: createJobDoors(state, stores),

@@ -1,4 +1,5 @@
 import { redactSecrets } from './redact'
+import { formatDuration, type EventSummary } from './event-log'
 
 /**
  * M190. FEEDBACK IS A DRAFT, NEVER A SUBMISSION.
@@ -38,6 +39,13 @@ export interface FeedbackFacts {
   kinds: { kind: string; count: number }[]
   /** What the person typed. */
   says: string
+  /**
+   * M876 (FB7). The usage summary's lines (`usageSummaryLines`), present ONLY
+   * when the person ticked the box on the feedback sheet, after reading them
+   * there in full. No verb door passes this: an agent line or a workflow node
+   * reaches `prepareFeedback(says)`, which has no way to name it.
+   */
+  usage?: string[]
 }
 
 export interface FeedbackDraft {
@@ -63,6 +71,9 @@ export function buildFeedback(repo: string, facts: FeedbackFacts): FeedbackDraft
     engines,
     '',
     `**On the canvas** ${kinds}`,
+    ...(facts.usage !== undefined && facts.usage.length > 0
+      ? ['', '**Usage summary** (from the usage log on this Mac, added because the box was ticked)', ...facts.usage.map((line) => `- ${line}`)]
+      : []),
     '',
     '_This draft was prepared by the app and scrubbed of anything that looked like a secret. Nothing has been sent: read it, change it, and submit it yourself, or close this tab._'
   ].join('\n')
@@ -99,6 +110,48 @@ function fitDraft(repo: string, rawTitle: string, rawBody: string, redacted: num
     url = `${base}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(cutBody)}`
   }
   return { title, body: cutBody, url, redacted, truncated: true }
+}
+
+/**
+ * M876 (FB7). THE USAGE SUMMARY A FEEDBACK DRAFT CAN CARRY.
+ *
+ * The usage log (M701, `telemetry.localEventLog`) is the person's own record
+ * on their own Mac. A feedback draft may carry a SUMMARY of it, and only when
+ * the person ticks a box beside these exact lines. What is here is chosen by
+ * TYPE, like the rest of the draft: counts, durations, the log's own tool
+ * classes (`toolClass`: a built-in tool's name, `mcp` or `other`) and panel
+ * kinds. A panel id, a day's date and a time of day never appear: the log
+ * keeps panel ids to pair records, and they stay on the Mac with it.
+ *
+ * Keys are filtered again here, though the log's reader already validates
+ * them: a summary is a door, and a door checks what it carries itself.
+ */
+export function usageSummaryLines(s: EventSummary): string[] {
+  const n = s.needsYou
+  const word = /^[A-Za-z][A-Za-z0-9-]{0,31}$/
+  const counted = (rec: Record<string, number>): string =>
+    Object.entries(rec).filter(([k, v]) => word.test(k) && Number.isSafeInteger(v) && v > 0)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12)
+      .map(([k, v]) => `${k} ${v}`).join(', ')
+  const wait = (w: { count: number; medianMs: number | null; p90Ms: number | null }): string =>
+    w.count === 0 ? 'none' : `${w.count}, median ${formatDuration(w.medianMs)}, slowest tenth ${formatDuration(w.p90Ms)}`
+  const pct = (x: number | null): string => (x === null ? 'n/a' : `${Math.round(x * 100)}%`)
+  const lines = [
+    `Days logged: ${s.days}, app sessions: ${s.sessions}`,
+    `Time in the app: ${formatDuration(s.runningMs)}, of it in front: ${formatDuration(s.focusedMs)}`,
+    `Switches to another app: ${s.switches}${s.switchesPerFocusedHour === null ? '' : ` (${s.switchesPerFocusedHour.toFixed(1)} an hour in front)`}`,
+    `Times an agent needed you: ${n.total}; answered: ${wait(n.answered)}`,
+    `Answered while in the app: ${wait(n.answeredWhileIn)}; while away: ${wait(n.answeredWhileAway)}`,
+    `Share of waiting spent away from the app: ${pct(n.awayShareOfWait)}; the panel closed first: ${n.ended}; the ask was withdrawn: ${n.dropped}; still waiting at quit: ${n.open}; allowed automatically: ${n.autoAllowed}`,
+    `A chat's turn ending to your next message: ${wait(s.nextInstruction)}`
+  ]
+  const tools = counted(n.byTool)
+  if (tools !== '') lines.push(`Asks by tool: ${tools}`)
+  const peak = counted(s.panels.peak)
+  if (peak !== '') lines.push(`Most panels open at once: ${s.panels.peakTotal} (${peak})`)
+  if (s.capped > 0) lines.push(`Days the log hit its size cap: ${s.capped}`)
+  return lines
 }
 
 /** Lone surrogates become U+FFFD, so the string can be encoded into a URL. */
@@ -267,3 +320,14 @@ export function crashReportSentence(d: CrashReportDraft): string {
     : `${d.redacted} ${d.redacted === 1 ? 'secret was' : 'secrets were'} replaced with ${d.redacted === 1 ? 'a placeholder' : 'placeholders'}${split}.`
   return `${what} ${secrets}${d.truncated ? ' It was cut to fit in a link.' : ''} Nothing is sent: GitHub opens a draft you read and submit yourself.`
 }
+
+/**
+ * M876 (FB7). What main answers when the feedback sheet asks for the usage
+ * summary: `off` while the usage log is off (files from before it was turned
+ * off are not read: off means off), `empty` when it is on and holds nothing
+ * this version can read, else the lines, exactly as they would be attached.
+ */
+export type UsageSummaryResult =
+  | { kind: 'off' }
+  | { kind: 'empty' }
+  | { kind: 'ready'; lines: string[] }

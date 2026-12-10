@@ -3,7 +3,7 @@ import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
 import type { LastExit } from './persistence'
-import type { CrashReportDraft } from './feedback'
+import type { CrashReportDraft, UsageSummaryResult } from './feedback'
 import type { CheckOutputRead } from './check-output'
 import type { CombineRunResult } from './combine'
 import type { CombineInputsResult, IntegrateRequest, IntegrateResult, IntegrationReceipt } from './integration'
@@ -197,6 +197,12 @@ export const IPC = {
    * draft's url through `link:open` only when the person says so.
    */
   CRASH_REPORT_DRAFT: 'crash:report-draft',
+  /**
+   * M876 (FB7). The usage log's summary for the feedback sheet to SHOW beside
+   * an unticked box (main/usage-summary.ts). Read only; nothing is attached to
+   * a draft unless the person ticks the box, and nothing is sent.
+   */
+  FEEDBACK_USAGE: 'feedback:usage',
   /**
    * M316. The pool's jobs a person should hear about — interrupted,
    * incomplete, refused, or live in this process after the window came back —
@@ -2366,6 +2372,8 @@ export interface CanvasBridge {
     lastExit(): Promise<LastExit | null>
     /** M872 (FB1). See CRASH_REPORT_DRAFT. */
     crashReport(): Promise<CrashReportDraft>
+    /** M876 (FB7). See FEEDBACK_USAGE. */
+    usageSummary(): Promise<UsageSummaryResult>
     /** M316. See JOB_LIST. */
     jobs(): Promise<JobAccount[]>
     /** M316. See JOB_RECOVER. */

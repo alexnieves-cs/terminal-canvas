@@ -3245,6 +3245,16 @@ records nothing, so a reader with no lower bound files last month's error as ton
 browser opened is a receipt, not a choice. `verify:file crash-report.1`–`.3`;
 `verify:reliability report.1`.
 
+**The usage log reaches a feedback draft only through the sheet a PERSON opens, as lines shown in full beside a box that starts unticked (`canvas/FeedbackSheet.tsx`, `shared/feedback.ts`'s `usageSummaryLines`, `main/usage-summary.ts`, `feedback:usage`).**
+M876 (FB7). Each rule fails silently: **(1)** the `feedback` verb keeps `says` as its only
+argument and `openFeedback` stays on `EXCLUDED_ACTIONS`, because a verb is a door an agent line
+and a workflow node reach, and one that could name the summary would be an agent attaching a
+person's habits to a public issue; **(2)** the lines are built by TYPE (counts, durations, tool
+classes, panel kinds) and keys are checked again, because the log keeps hashed panel ids and a
+summary that printed one would be a fingerprint; **(3)** main answers `off` while the log is off
+even with files on disk, because off means off; **(4)** the draft carries the lines the person
+was shown, not a fresh read. `verify:file usage-summary.1`–`.4`.
+
 **The maintainers' crash-report toggle sends nothing while `PROJECT_DSN` is empty, and a person's own DSN is final (`main/telemetry.ts`, `shared/settings-schema.ts`).**
 M652. `telemetry.crashReports` is off by default and never `planWritable`. The arms are ordered: a
 person's own DSN is asked about first and a MALFORMED one answers `malformed-dsn` rather than falling

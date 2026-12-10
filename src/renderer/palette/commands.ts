@@ -430,6 +430,8 @@ export interface PaletteActions {
   saveWorkflowCopy(templateId: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
   /** M185. The preview's four verbs, plus the discovery the pane's own control renders. */
   prepareFeedback(says?: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
+  /** M876 (FB7). The palette row's door: the sheet, where a person may tick the usage summary. Not a verb: no agent line or workflow node reaches it. */
+  openFeedback(): void
   /** M337. Open the share dialog to share the active workspace (an org prefilled). The dialog's click shares; this never does. */
   shareWorkspace(org?: string): Promise<CreationResult>
   /** M337. Open the share dialog's list of shared workspaces (one prefilled). Opening is the person's click. */

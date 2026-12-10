@@ -14274,6 +14274,15 @@ tr[data-session-row]:focus-within .sessions-world,
 .diagnostics-overlay__files summary { display: flex; justify-content: space-between; gap: var(--sp-2); cursor: pointer; }
 .diagnostics-overlay__file-facts { color: var(--fg-3); }
 .diagnostics-overlay__file-text { max-height: 160px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* M876 (FB7). The feedback sheet: what the person types, then the usage
+   summary shown in full under its unticked box, then the two buttons. */
+.feedback-sheet { position: absolute; top: var(--sp-7); left: 50%; transform: translateX(-50%); z-index: 1100; display: flex; flex-direction: column; gap: var(--sp-2); width: min(520px, 92%); max-height: 76vh; overflow: auto; padding: var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-3); box-shadow: var(--e-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); }
+.feedback-sheet__header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.feedback-sheet__says { resize: vertical; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font: inherit; }
+.feedback-sheet__usage { display: flex; align-items: center; gap: var(--sp-2); }
+.feedback-sheet__note { margin: 0; color: var(--fg-3); font-size: var(--t-xs); }
+.feedback-sheet__summary ul { max-height: 200px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg-2); font-size: var(--t-xs); }
+.feedback-sheet__actions { display: flex; gap: var(--sp-2); justify-content: flex-end; }
 /* ── /st:FB ── */
 /* ── st:IN ── */
 /* ── /st:IN ── */

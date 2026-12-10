@@ -750,7 +750,7 @@ export const SETTINGS: readonly SettingDef[] = [
     // is, and `verify:event-log setting.1` holds it to that.
     id: 'telemetry.localEventLog',
     label: 'Keep a usage log on this Mac',
-    description: 'write a private log of when agents need you, when you answer, when the app loses or regains focus and which panel kinds are open, so you can measure how you work; it never leaves this Mac, and commands, output, prompts, paths and titles are never written; files are kept 30 days in the app’s data folder under event-log',
+    description: 'write a private log of when agents need you, when you answer, when the app loses or regains focus and which panel kinds are open, so you can measure how you work; it never leaves this Mac, unless you tick the box that adds a summary of its counts to a feedback draft you then read and submit yourself; commands, output, prompts, paths and titles are never written; files are kept 30 days in the app’s data folder under event-log',
     keywords: ['usage', 'log', 'event', 'measure', 'metrics', 'focus', 'attention', 'local', 'privacy', 'opt in'],
     type: 'boolean',
     default: false,

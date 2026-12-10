@@ -2801,6 +2801,76 @@ await (async () => {
   }
 }
 
+// M876 (FB7) — usage-summary.*. AN OPT-IN USAGE SUMMARY ON A FEEDBACK DRAFT.
+//   The usage log is the person's record on their own Mac. A draft may carry
+//   a summary of it only when a person ticks a box beside the exact lines, so
+//   three things are checked, each of which fails silently: the lines carry
+//   counts and times and never a panel id, a path, a service name or a date;
+//   a draft built without the tick has no trace of the log; and no verb door
+//   (an agent line, a workflow node) has a way to name the summary at all.
+{
+  const has = typeof F.usageSummaryLines === 'function' && typeof F.readUsageSummary === 'function'
+  const N1 = 'usage-summary.1 the summary lines are counts and times only: a panel id that is a path, an MCP server name and the records\' dates never appear, and the asks, answers and panel kinds are counted'
+  const N2 = 'usage-summary.2 a draft carries the summary only when it is passed (the tick): without it the body has no usage section; with it every line is in the body, and a token in a line is still scrubbed and counted'
+  const N3 = 'usage-summary.3 main reads the summary only while the usage log is on (files left from before count for nothing when it is off), says empty for no records, and reads the last 30 days only'
+  const N4 = 'usage-summary.4 only the person\'s sheet can attach it: the feedback verb takes `says` alone, the executor passes one argument, the palette row and the Help menu open the sheet, and the sheet starts unticked on every opening and sends the lines it showed'
+  if (!has) { for (const n of [N1, N2, N3, N4]) ok(n, false, 'feedback.ts or main/usage-summary.ts does not export the summary') }
+  else {
+    const day = Date.UTC(2026, 11, 9, 15, 0, 0)
+    const panel = '/Users/jane/clients/acme-secret'
+    const rec = [
+      { v: 1, t: day, e: 'app', what: 'start', focused: true },
+      { v: 1, t: day + 1000, e: 'panels', counts: { terminal: 2, chat: 1 } },
+      { v: 1, t: day + 2000, e: 'chat', panel, what: 'ask', req: 'r1', tool: 'Bash' },
+      { v: 1, t: day + 62000, e: 'chat', panel, what: 'answer', req: 'r1', allow: true },
+      { v: 1, t: day + 70000, e: 'chat', panel, what: 'ask', req: 'r2', tool: 'mcp__acmecorp_crm__lookup' },
+      { v: 1, t: day + 80000, e: 'chat', panel, what: 'answer', req: 'r2', allow: false },
+      { v: 1, t: day + 90000, e: 'focus', on: false },
+      { v: 1, t: day + 120000, e: 'focus', on: true },
+      { v: 1, t: day + 3600000, e: 'app', what: 'quit' }
+    ]
+    const dir = mkdtempSync(join(tmpdir(), 'tc file usage '))
+    try {
+      const lines = F.usageSummaryLines(F.summarizeEvents(rec))
+      const all = lines.join('\n')
+      ok(N1, !all.includes('/Users') && !all.includes('acme') && !all.includes('jane') && !/20\d\d-/.test(all) && !all.includes('r1') &&
+        /Times an agent needed you: 2/.test(all) && /Asks by tool: Bash 1/.test(all) && /terminal 2/.test(all), all)
+      const token = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+      const facts = { version: '6.4.1', platform: 'macOS', engines: [], kinds: [], says: 'it froze' }
+      const without = F.buildFeedback('o/r', facts)
+      const withIt = F.buildFeedback('o/r', { ...facts, usage: [...lines, `odd ${token}`] })
+      ok(N2, !/Usage summary/.test(without.body) && !/Times an agent/.test(without.body) &&
+        /Usage summary/.test(withIt.body) && lines.every((l) => withIt.body.includes(l)) &&
+        !withIt.body.includes(token) && !withIt.url.includes(token) && withIt.redacted === without.redacted + 1,
+        `${without.redacted} ${withIt.redacted}`)
+      const now = day + 4 * 3600000
+      const offWith = (() => {
+        writeFileSync(join(dir, '2026-12-09.jsonl'), rec.map((r) => JSON.stringify(r)).join('\n') + '\n')
+        writeFileSync(join(dir, '2026-10-01.jsonl'), JSON.stringify({ v: 1, t: Date.UTC(2026, 9, 1), e: 'chat', panel: 'p', what: 'ask', req: 'old', tool: 'Edit' }) + '\n')
+        return F.readUsageSummary({ dir, enabled: () => false, now: () => now })
+      })()
+      const on = F.readUsageSummary({ dir, enabled: () => true, now: () => now })
+      const missing = F.readUsageSummary({ dir: join(dir, 'nope'), enabled: () => true, now: () => now })
+      ok(N3, offWith.kind === 'off' && missing.kind === 'empty' && on.kind === 'ready' &&
+        on.lines.join('\n') === all && !on.lines.join('\n').includes('Edit'),
+        JSON.stringify({ offWith, missing, on }))
+      const src = (p) => readFileSync(join(__dirname, '..', 'src', p), 'utf8')
+      const verb = src('shared/verb-table.ts').split('\n').find((l) => l.includes("id: 'feedback'")) ?? ''
+      const exec = src('renderer/canvas/palette-actions/executor.ts')
+      const sheet = src('renderer/canvas/FeedbackSheet.tsx')
+      const rows = src('renderer/palette/commands/manage-rows.ts')
+      const nav = src('renderer/canvas/useNavigatorModels.ts')
+      const verbs = src('renderer/canvas/useObjectVerbs.ts')
+      const prep = /const prepareFeedback = useCallback\(\(says\?: string\) => draftFeedback\(says\)/.test(verbs)
+      ok(N4, /args: \[\{ name: 'says', kind: 'text', optional: true \}\]/.test(verb) && !/usage/.test(verb) &&
+        /case 'feedback': return self\.prepareFeedback\(a\.says\)/.test(exec) && prep &&
+        /id: 'feedback\.open'[^\n]*actions\.openFeedback\(\)/.test(rows) && /onFeedback\(\(\) => \{ paletteActions\.openFeedback\(\) \}\)/.test(nav) &&
+        /useState\(false\)/.test(sheet) && /if \(!open\) return\s*\n[^]*?setTicked\(false\)/.test(sheet) && /ticked && lines !== null \? lines : undefined/.test(sheet),
+        JSON.stringify({ verb, prep }))
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+}
+
 // M306 — check-output.1–.5. A CHECK RUN KEEPS ITS OWN EXACT OUTPUT. Each
 //      property fails silently in production: a capture that keeps only the
 //      head throws away the failure; a store read that trusts the id reads

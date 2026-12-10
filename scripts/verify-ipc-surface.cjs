@@ -371,7 +371,9 @@ app.whenReady().then(() => {
   // the person reads and opens themselves; main sends nothing.
   // +1: diagnostics:preview (M874), the export's files shown before they are
   // written; diagnostics:export then writes exactly that preview.
-  const EXPECTED_CHANNELS = 225
+  // +1: feedback:usage (M876), the usage log's summary shown on the feedback
+  // sheet beside an unticked box; read only, nothing is sent.
+  const EXPECTED_CHANNELS = 226
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
