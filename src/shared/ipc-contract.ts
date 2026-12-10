@@ -3,6 +3,7 @@ import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
 import type { LastExit } from './persistence'
+import type { CrashReportDraft } from './feedback'
 import type { CheckOutputRead } from './check-output'
 import type { CombineRunResult } from './combine'
 import type { CombineInputsResult, IntegrateRequest, IntegrateResult, IntegrationReceipt } from './integration'
@@ -189,6 +190,13 @@ export const IPC = {
   SESSION_BACKEND: 'session:backend',
   /** Brief #20. Which panels had a session when the window last went away — once. */
   SESSION_LAST_EXIT: 'session:last-exit',
+  /**
+   * M872 (FB1). The draft issue for the crash the reopen notice reports, built
+   * by MAIN from the crash log it keeps (main/crash-report.ts), scrubbed and
+   * counted. Nothing is sent: the renderer shows the count, then opens the
+   * draft's url through `link:open` only when the person says so.
+   */
+  CRASH_REPORT_DRAFT: 'crash:report-draft',
   /**
    * M316. The pool's jobs a person should hear about — interrupted,
    * incomplete, refused, or live in this process after the window came back —
@@ -2341,6 +2349,8 @@ export interface CanvasBridge {
      * ask, after a crash, or on a first launch — and null makes no claim.
      */
     lastExit(): Promise<LastExit | null>
+    /** M872 (FB1). See CRASH_REPORT_DRAFT. */
+    crashReport(): Promise<CrashReportDraft>
     /** M316. See JOB_LIST. */
     jobs(): Promise<JobAccount[]>
     /** M316. See JOB_RECOVER. */

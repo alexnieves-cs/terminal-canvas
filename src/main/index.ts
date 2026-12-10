@@ -37,6 +37,7 @@ import { withDigests } from './task-evidence'
 import { recordDecision } from './decision-audit'
 import { initTelemetry } from './bootstrap/telemetry-init'
 import { createCrashLog, installCrashGuard } from './crash-guard'
+import { crashReportDraft } from './crash-report'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
@@ -92,6 +93,9 @@ const panelKits = createPanelKits({
 // `everHadWindow` rather than `state.window !== null`: macOS keeps the app up
 // with its window closed, and that is not boot.
 let everHadWindow = false
+// M872 (FB1). Crash records older than this are the previous runs'; the
+// report drafts from those alone (main/crash-report.ts).
+const LAUNCHED_AT = Date.now()
 const crashGuard = installCrashGuard({
   proc: process,
   log: createCrashLog({ file: () => join(app.getPath('userData'), 'crash-log.jsonl') }),
@@ -419,6 +423,15 @@ app.whenReady().then(async () => {
     kit,
     // Brief #20. What was running when the window last went away, once.
     lastExit: () => stores.lastExit.take(),
+    // M872 (FB1). The reopen notice's "report this": the previous run's crash
+    // records, read fresh at each ask and drafted, never sent.
+    crashReport: () => crashReportDraft({
+      file: join(app.getPath('userData'), 'crash-log.jsonl'),
+      launchedAt: LAUNCHED_AT,
+      version: app.getVersion(),
+      platform: `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.arch}`,
+      paths: { userData: app.getPath('userData'), home: app.getPath('home') }
+    }),
     // M316. The job journal's doors: what an interrupted pool left, and the choices.
     jobs: createJobDoors(state, stores),
     // M320–M321. The task doors: deliverables, their search index, the gated

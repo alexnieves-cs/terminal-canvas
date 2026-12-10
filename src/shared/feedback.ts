@@ -68,12 +68,18 @@ export function buildFeedback(repo: string, facts: FeedbackFacts): FeedbackDraft
   ].join('\n')
   const { text: body, count } = redactSecrets(rawBody)
   const title = saidClean === '' ? 'Feedback' : `Feedback: ${saidClean.split('\n')[0]?.slice(0, 60) ?? ''}`
+  return fitDraft(repo, title, body, count + saidCount)
+}
+
+/**
+ * The issue link, cut to fit when it must. A cut that is SAID: a body silently
+ * truncated at a byte boundary is a report missing the half the person cared
+ * about, with nothing on screen to say so.
+ */
+function fitDraft(repo: string, title: string, body: string, redacted: number): FeedbackDraft {
   const base = `https://github.com/${repo}/issues/new`
   const full = `${base}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
-  if (full.length <= FEEDBACK_URL_MAX) return { title, body, url: full, redacted: count + saidCount, truncated: false }
-  // A cut that is SAID: a body silently truncated at a byte boundary is a
-  // report missing the half the person cared about, with nothing on screen to
-  // say so.
+  if (full.length <= FEEDBACK_URL_MAX) return { title, body, url: full, redacted, truncated: false }
   // M190's critic (10). The cut is MEASURED against the built url, not
   // guessed from the unencoded length: one CJK or emoji character encodes to
   // nine or twelve, so an arithmetic estimate can report `truncated` for a
@@ -87,5 +93,108 @@ export function buildFeedback(repo: string, facts: FeedbackFacts): FeedbackDraft
     cutBody = `${body.slice(0, room)}${tail}`
     url = `${base}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(cutBody)}`
   }
-  return { title, body: cutBody, url, redacted: count + saidCount, truncated: true }
+  return { title, body: cutBody, url, redacted, truncated: true }
+}
+
+/**
+ * M872 (FB1). A CRASH REPORT WITHOUT A SERVER.
+ *
+ * The maintainers have no crash address (`telemetry.ts`'s `PROJECT_DSN` is
+ * empty), so a crash is reported the way feedback is: a DRAFT issue in the
+ * person's own browser, opened through `link:open`, which they read and
+ * submit themselves. What it holds is the newest records `crash-guard.ts`
+ * wrote on this Mac, each already scrubbed when it was written.
+ *
+ * Scrubbed AGAIN here, as one body, for two reasons that each fail silently:
+ * a record written by an older version predates any scrubber rule added
+ * since, and a record on disk is a file anything could have appended to. The
+ * count the person is shown is both halves: what was replaced when the
+ * records were written (`redactions`, kept on each) and what is replaced now.
+ *
+ * What travels is chosen by TYPE, like `buildFeedback`: the version, the
+ * platform, and each record's kind, phase, time, error name, message and
+ * stack. Never a layout, a panel title, a command or a transcript.
+ */
+export interface CrashReportRecord {
+  at: number
+  kind: string
+  phase: string
+  name: string
+  message: string
+  stack: string
+  version: string
+  /** Secrets the scrubber replaced when the record was written. */
+  redactions: number
+}
+
+export interface CrashReportInput {
+  version: string
+  platform: string
+  /** Newest first. Past `CRASH_REPORT_RECORDS` the rest are left out. */
+  records: readonly CrashReportRecord[]
+}
+
+export interface CrashReportDraft extends FeedbackDraft {
+  /** How many crash records the body holds. */
+  records: number
+}
+
+/** A report is evidence for one crash, not the log: the newest few records. */
+export const CRASH_REPORT_RECORDS = 3
+/** Frames kept per stack; the top of a stack is where the line is found. */
+const CRASH_STACK_LINES = 12
+
+/** A fence inside a record would end the code block early and turn the rest into markdown. */
+const unfenced = (s: string): string => s.replace(/```/g, "'''")
+
+export function buildCrashReport(repo: string, input: CrashReportInput): CrashReportDraft {
+  const records = input.records.slice(0, CRASH_REPORT_RECORDS)
+  const kept = records.reduce((n, r) => n + (Number.isFinite(r.redactions) && r.redactions > 0 ? r.redactions : 0), 0)
+  const blocks = records.map((r) => {
+    const when = Number.isFinite(r.at) ? new Date(r.at).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : 'at an unknown time'
+    const stack = r.stack.split('\n').slice(0, CRASH_STACK_LINES).join('\n')
+    return [
+      `**${r.kind}** (${r.phase}) · ${when}${r.version !== input.version ? ` · version ${r.version}` : ''}`,
+      '',
+      '```',
+      unfenced(`${r.name}: ${r.message}`),
+      ...(stack === '' ? [] : [unfenced(stack)]),
+      '```'
+    ].join('\n')
+  })
+  const rawBody = [
+    '_Say what you were doing when it closed, if you remember._',
+    '',
+    '---',
+    `**Version** ${input.version} · **Platform** ${input.platform}`,
+    '',
+    '**What the app recorded** (newest first, on this Mac)',
+    '',
+    blocks.length === 0
+      ? '_No error was recorded. The app stopped without throwing one: it was force-quit, ran out of memory, or the Mac lost power or restarted._'
+      : blocks.join('\n\n'),
+    '',
+    '_This draft was prepared by the app and scrubbed of anything that looked like a secret. Nothing has been sent: read it, change it, and submit it yourself, or close this tab._'
+  ].join('\n')
+  const { text: body, count } = redactSecrets(rawBody)
+  const first = records[0]
+  const title = first === undefined
+    ? 'Crash: the app closed unexpectedly'
+    : `Crash: ${redactSecrets(`${first.name}: ${first.message.split('\n')[0] ?? ''}`).text.slice(0, 80)}`
+  return { ...fitDraft(repo, title, body, kept + count), records: records.length }
+}
+
+/**
+ * What the person reads BEFORE the draft opens: how many records go, and how
+ * many secrets were replaced. Said even when the count is zero, because "no
+ * count shown" and "nothing found" look the same otherwise.
+ */
+export function crashReportSentence(d: CrashReportDraft): string {
+  const what = d.records === 0
+    ? 'No error was recorded for that crash, so the draft holds only the version and platform.'
+    : `The draft holds the ${d.records === 1 ? 'one crash record' : `${d.records} newest crash records`} this Mac kept.`
+  const secrets = d.redacted === 0
+    ? 'Nothing looked like a secret.'
+    : `${d.redacted} ${d.redacted === 1 ? 'secret was' : 'secrets were'} replaced with ${d.redacted === 1 ? 'a placeholder' : 'placeholders'}.`
+  return `${what} ${secrets}${d.truncated ? ' It was cut to fit in a link.' : ''} Nothing is sent: GitHub opens a draft you read and submit yourself.`
 }
