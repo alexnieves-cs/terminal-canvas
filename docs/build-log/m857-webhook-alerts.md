@@ -56,3 +56,27 @@ text door already uses. The new setting is on no list an agent, workflow, kit or
 3. the address rule, off when empty, the throttle and the idle rule;
 4. no default, not plan-writable, the executor's refusal, and no canvas, pack or kit door to
    settings.
+
+## The critic
+
+A fresh-context critic read FB7 and WF7 together. On WF7 it found, and this change fixes:
+
+1. **A secret in a query string or a `key=value` survived** (`items?access=…`, `token=…`),
+   because the path cut keeps a URL's last segment. `phoneText` now keeps only the key. This
+   reaches phone alerts too, which had the same gap.
+2. **A host survived a `user@host`, and dotted host names and IP addresses rode** (`acme-corp.com`,
+   `db-07.acme.internal`, `10.0.0.5`). Those words now go whole. A file's or a folder's last name
+   still rides, by design.
+3. **An agent could use up the hourly budget with `tc webhook-test`** (the socket is in every
+   panel's environment), silencing the real alerts. A test no longer counts toward the budget;
+   its one-a-minute gap is its only limit. Phone tests have the same hole and are left as they
+   were: their counting is M489's stated choice, and changing it belongs to that door. Held as a
+   follow-up.
+4. **A mistyped address failed silently.** It is now said once in main's log (without the address).
+5. `tick` now prunes its record like `entered`.
+6. The phone's two settings joined `OUTWARD_DESTINATIONS`, as the rule says.
+
+`hook.1` and `hook.3` gained the critic's strings and the budget case, watched red before the fix.
+What the critic confirmed holds: no agent, workflow, import, pack or kit can set the address; the
+loopback rule fails closed (`localhost.`, `127.0.0.2`, `127.0.0.1.nip.io` are refused); redirects
+are refused; the URL is never logged; the wiring is right.

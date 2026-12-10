@@ -470,17 +470,21 @@ const PANELS = [
     const has = typeof M.createWebhookAlerts === 'function' && typeof M.webhookPayload === 'function' && typeof M.validWebhook === 'function'
     const N1 = 'hook.1 the payload is the label and the question after outward and the path cut: a token is replaced and counted, a path leaves as its basename, a terminal\'s command line sends only its program, and the sentence rides as both text and content'
     const N2 = 'hook.2 a needs-you alert reaches a real local endpoint as one JSON POST, scrubbed (no token in the bytes that arrived) and counted (redacted in the payload), with redirects refused; the test alert is reachable as tc webhook-test'
-    const N3 = 'hook.3 the address must be https (or http to this Mac) with no user, password or fragment; empty is off; the same panel again is throttled and an in-use Mac holds it, as on the phone'
+    const N3 = 'hook.3 the address must be https (or http to this Mac) with no user, password or fragment, and a bad one is said once in the log; empty is off; the same panel again is throttled and an in-use Mac holds it, as on the phone; test alerts never use up the hourly budget the real ones need'
     const N4 = 'hook.4 the address is the person\'s: no default, not plan-writable, refused by name by the verb executor whoever calls it, and no canvas file, pack or kit has a door to settings'
     if (!has) { for (const n of [N1, N2, N3, N4]) ok(n, false, 'main/webhook-alerts.ts is not in the bundle') }
     else {
       const token = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
       const chat = M.webhookPayload('/Users/jane/clients/acme', `May I run curl -H "Authorization: token ${token}" ?`)
       const term = M.webhookPayload(`psql postgres://admin:${token}@db.internal/prod`)
+      // The critic's strings: a query-string secret, a key=value, a user@host, an IP and a dotted host.
+      const leaks = ['Zx9fK2mQ7pLw3nR8tY1u', 's3cr3tvalue12345', 'abcd1234efgh5678', 'prod-db-07', 'acme-corp', '10.0.0.5', 'acme.internal']
+      const crit = M.webhookPayload('reviewer', 'May I fetch https://api.example.com/v1/items?access=Zx9fK2mQ7pLw3nR8tY1u and curl http://10.0.0.5:8080?key=s3cr3tvalue12345 with token=abcd1234efgh5678, ssh deploy@prod-db-07.acme.internal, mail john.smith@acme-corp.com, then ping db-07.acme.internal?')
       ok(N1, !JSON.stringify(chat).includes(token) && !chat.text.includes('/Users') && !chat.text.includes('jane') && /^acme needs you: /.test(chat.text) &&
         chat.redacted >= 1 && chat.content === chat.text && chat.event === 'needs-you' &&
-        term.text === 'psql needs you' && !JSON.stringify(term).includes(token),
-        JSON.stringify({ chat, term }))
+        term.text === 'psql needs you' && !JSON.stringify(term).includes(token) &&
+        leaks.every((l) => !crit.text.includes(l)) && /token=…/.test(crit.text) && /\?$/.test(chat.text),
+        JSON.stringify({ chat, term, crit }))
 
       const got = []
       const server = require('node:http').createServer((req, res) => {
@@ -523,11 +527,21 @@ const PANELS = [
       idle = 5
       const busy = await a.entered('p2', 'codex', 'May I?')
       const off = await M.createWebhookAlerts({ settings: () => ({ url: '  ', idleMinutes: 0 }), idleSeconds: () => 600, post: async () => ({ ok: true, status: 200 }) }).entered('p1', 'x')
-      const bad = await M.createWebhookAlerts({ settings: () => ({ url: 'http://example.com/h', idleMinutes: 0 }), idleSeconds: () => 600, post: async () => ({ ok: true, status: 200 }) }).entered('p1', 'x')
+      const badLog = []
+      const badSender = M.createWebhookAlerts({ settings: () => ({ url: 'http://example.com/h', idleMinutes: 0 }), idleSeconds: () => 600, post: async () => ({ ok: true, status: 200 }), log: (l) => badLog.push(l) })
+      const bad = await badSender.entered('p1', 'x')
+      await badSender.entered('p2', 'x')
+      // An agent with the socket asking for a test every minute for 20 minutes:
+      // the next real alert still goes.
+      let t = 5_000_000
+      const spam = M.createWebhookAlerts({ settings: () => ({ url: 'https://hooks.example.com/x', idleMinutes: 0 }), idleSeconds: () => 600, now: () => t, post: async () => ({ ok: true, status: 200 }) })
+      for (let i = 0; i < 20; i++) { await spam.test(); t += 61_000 }
+      const real = await spam.entered('p1', 'claude', 'May I?')
       ok(N3, !v('') && !v('http://example.com/h') && !v('https://u:p@hooks.example.com/h') && !v('https://hooks.example.com/h#frag') && !v('ftp://x/y') &&
         v('https://hooks.slack.com/services/T/B/X') && v('https://discord.com/api/webhooks/1/abc?wait=true') && v('http://127.0.0.1:9000/h') && v('http://localhost/h') &&
-        once === 'send' && twice === 'throttled' && busy === 'not-idle' && posts.length === 1 && off === 'off' && bad === 'bad-url',
-        JSON.stringify({ once, twice, busy, off, bad }))
+        once === 'send' && twice === 'throttled' && busy === 'not-idle' && posts.length === 1 && off === 'off' && bad === 'bad-url' &&
+        badLog.length === 1 && !badLog[0].includes('example.com') && real === 'send',
+        JSON.stringify({ once, twice, busy, off, bad, badLog, real }))
 
       const { readFileSync } = require('node:fs')
       const src = (p) => readFileSync(join(ROOT, 'src', p), 'utf8')
@@ -537,7 +551,7 @@ const PANELS = [
       const guarded = /case 'set-setting': \{\s*\n[^\n]*\n\s*if \(OUTWARD_DESTINATIONS\.has\(a\.setting \?\? ''\)\) return \{ kind: 'refused'/.test(exec)
       const doors = ['shared/portable.ts', 'shared/pack.ts', 'renderer/kits/kit-host.ts'].map((p) => /settings\.set|alertWebhook|setPreference/.test(src(p)))
       ok(N4, def !== undefined && def.default === '' && def.type === 'text' && def.planWritable === undefined && plan.kind === 'refused' &&
-        /OUTWARD_DESTINATIONS: ReadonlySet<string> = new Set\(\['remote\.alertWebhook'\]\)/.test(src('shared/verb-table.ts')) && guarded && doors.every((d) => d === false),
+        /OUTWARD_DESTINATIONS: ReadonlySet<string> = new Set\(\['remote\.alertWebhook', 'remote\.ntfyTopic', 'remote\.ntfyServer'\]\)/.test(src('shared/verb-table.ts')) && guarded && doors.every((d) => d === false),
         JSON.stringify({ def, plan: plan.kind, guarded, doors }))
     }
   }

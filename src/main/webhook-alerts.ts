@@ -113,6 +113,7 @@ export function createWebhookAlerts(deps: {
   let waitingCount = 0
   let spellSent = false
   let lastTest = -Infinity
+  let badLogged: string | null = null
   const hourly = (at: number): number => sent.filter((x) => at - x.at < 60 * 60 * 1000).length
   const send = async (url: URL, payload: WebhookPayload): Promise<boolean> => {
     try {
@@ -133,7 +134,11 @@ export function createWebhookAlerts(deps: {
       const s = deps.settings()
       if (s.url.trim() === '') return 'off'
       const url = validWebhook(s.url)
-      if (url === null) return 'bad-url'
+      if (url === null) {
+        // Once per address: a mistyped address would otherwise read as "no alerts" with nothing anywhere.
+        if (badLogged !== s.url) { badLogged = s.url; deps.log?.('[webhook] the address in Settings is not one this app posts to (https://, or http:// to this Mac, with no user, password or fragment); tc webhook-test says why') }
+        return 'bad-url'
+      }
       if (!isAway(deps.idleSeconds(), s.idleMinutes)) return 'not-idle'
       const at = now()
       if (sent.some((x) => x.panelId === panelId && at - x.at < PER_PANEL_MS) || hourly(at) >= HOURLY_MAX) return 'throttled'
@@ -155,19 +160,22 @@ export function createWebhookAlerts(deps: {
       if (url === null || !isAway(deps.idleSeconds(), s.idleMinutes) || hourly(at) >= HOURLY_MAX) return 'skip'
       spellSent = true
       sent.push({ panelId: '*summary', at })
+      while (sent.length > 0 && at - sent[0]!.at > 60 * 60 * 1000) sent.shift()
       const text = needsYouCount(waitingCount)
       return (await send(url, { text, content: text, event: 'waiting', app: 'Terminal Canvas', redacted: 0 })) ? 'send' : 'failed'
     },
     async test() {
       const at = now()
+      // The critic's finding: any process with the socket can ask for a test,
+      // so a test never counts toward the hourly budget (an agent asking every
+      // minute would otherwise use it up and silence the real alerts). Its own
+      // gap of a minute is its only limit.
       if (at - lastTest < WEBHOOK_TEST_GAP_MS) return { ok: false, reason: 'a test alert was sent less than a minute ago' }
-      if (hourly(at) >= HOURLY_MAX) return { ok: false, reason: `the hourly limit of ${HOURLY_MAX} alerts is reached; try again later` }
       const s = deps.settings()
       if (s.url.trim() === '') return { ok: false, reason: 'no webhook is set; Settings ▸ Privacy & export ▸ Alerts: webhook address' }
       const url = validWebhook(s.url)
       if (url === null) return { ok: false, reason: 'the webhook must be an https:// address (or http:// to this Mac) with no user, password or fragment' }
       lastTest = at
-      sent.push({ panelId: '*test', at })
       const text = 'Terminal Canvas alerts work. You will hear here when an agent is waiting on you and you are away from your Mac.'
       return (await send(url, { text, content: text, event: 'test', app: 'Terminal Canvas', redacted: 0 }))
         ? { ok: true }

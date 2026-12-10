@@ -305,7 +305,7 @@ export const VERBS: readonly VerbDef[] = [
  * setting that is not planWritable; this holds for the doors that do not pass
  * through a plan.
  */
-export const OUTWARD_DESTINATIONS: ReadonlySet<string> = new Set(['remote.alertWebhook'])
+export const OUTWARD_DESTINATIONS: ReadonlySet<string> = new Set(['remote.alertWebhook', 'remote.ntfyTopic', 'remote.ntfyServer'])
 
 export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   // M876 (FB7). The feedback sheet is where a PERSON may tick the usage

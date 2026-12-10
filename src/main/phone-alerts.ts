@@ -65,9 +65,33 @@ const PATH_START = /(?:^|(?<=[\s"'(\[<]))(?:~|\.{1,2}|[A-Za-z]:)?[/\\]/
  * The cut: from the first place a path starts to the LAST separator in the
  * text goes, so a path with spaces in it (`/Users/John Smith/acme/repo`)
  * leaves only `repo`; then any word still holding a separator, a URL's
- * `://` or a `user@host` keeps only what follows its last one, so a
- * relative path, a URL and a credential in a connection string all go.
+ * `://` keeps only what follows its last one, so a relative path and a URL
+ * go. M857's critic found what that left, and `outWord` takes it too: a
+ * query string or a `key=value` keeps only its key (a token in one is not
+ * always a shape the scrubber knows), a `user@host` goes whole (the host
+ * names the organisation), and so does an IP address or a host name with
+ * two or more dots (`db-07.acme.internal`). A file's or a folder's own last
+ * name still rides: it is how a person knows which agent is asking.
  */
+const IP_WORD = /^\[?(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]*:[0-9a-f:]+)\]?(?::\d+)?$/i
+const HOST_WORD = /^[a-z0-9-]+(?:\.[a-z0-9-]+){2,}(?::\d+)?$/i
+
+/** One word as it may leave: see phoneText's comment. Trailing punctuation is kept, so a question still ends in `?`. */
+function outWord(word: string): string {
+  const m = /^(.*?)([?!.,;:)\]'"]*)$/.exec(word)
+  let core = m?.[1] ?? word
+  const tail = m?.[2] ?? ''
+  const q = core.search(/[?&]/)
+  if (q !== -1 && core.slice(q).includes('=')) core = core.slice(0, q)
+  const eq = core.indexOf('=')
+  if (eq > 0) core = `${core.slice(0, eq)}=…`
+  if (/^[^@\s]+@[^@\s]+$/.test(core)) core = ''
+  if (IP_WORD.test(core) || (HOST_WORD.test(core) && /[a-z]/i.test(core.slice(core.lastIndexOf('.') + 1)) && !/^\d+(?:\.\d+)+$/.test(core))) core = ''
+  // A word that was only punctuation (a lone `?`) stays; one emptied here goes whole.
+  if (core === '') return (m?.[1] ?? word) === '' ? tail : ''
+  return `${core}${tail}`
+}
+
 export function phoneText(text: string, source = 'phone alert'): { text: string; redacted: number } {
   const clean = text
     .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')
@@ -86,7 +110,7 @@ export function phoneText(text: string, source = 'phone alert'): { text: string;
     .split(' ')
     .map((w) => {
       const afterSep = /[/\\]/.test(w) ? (w.split(/[/\\]+/).filter((p) => p !== '' && p !== '~' && p !== '.' && p !== '..').pop() ?? '') : w
-      return afterSep.includes('@') ? afterSep.slice(afterSep.lastIndexOf('@') + 1) : afterSep
+      return outWord(afterSep)
     })
     .join(' ')
     .replace(/\s+/g, ' ')
