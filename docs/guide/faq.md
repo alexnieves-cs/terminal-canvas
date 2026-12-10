@@ -8,7 +8,7 @@ the other agents. A worktree per agent keeps their file changes apart, but it is
 What the app adds:
 
 - An agent's permission request is shown to you before it runs.
-- Anything exported as text (a panel's output, a canvas, feedback, a phone alert) passes a secret
+- Anything exported as text (a panel's output, a canvas, feedback, a phone or webhook alert) passes a secret
   scrubber first and reports how many secrets it replaced.
 - A canvas you import starts nothing until you have looked at it.
 - The app stores credentials in one process and never sends them to the window.

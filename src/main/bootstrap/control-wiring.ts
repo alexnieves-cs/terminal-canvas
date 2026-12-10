@@ -173,6 +173,7 @@ export function createControlWiring(state: MainState, stores: Stores, places: Pl
       }
     },
     phoneTest: () => stores.phoneAlerts.test(),
+    webhookTest: () => stores.webhookAlerts.test(),
     hook: (panel, secret, state) => ptyManager.hook(panel, secret, state),
     // M369. The decision audit, read from main's own file.
     audit: (limit) => stores.decisionAudit.list(limit),
