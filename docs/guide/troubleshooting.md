@@ -148,6 +148,10 @@ The app was killed, crashed or the Mac lost power, so it did not get to quit cle
 layout is back. With tmux, terminals that were running are reconnected and named in the same
 sentence.
 
+**Report this** under that line prepares a GitHub issue from the errors the app recorded. It
+first shows how many secrets were replaced and what the issue says; **open the draft** opens it
+in your browser, where you read it and submit it yourself. Nothing is sent until you do.
+
 ### "… when the app closed unexpectedly. Start again or leave stopped"
 
 For example "Shell ended when the app closed unexpectedly". These panels were running and did

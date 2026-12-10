@@ -98,6 +98,9 @@ module.exports = {
   ...((() => { try { return require('../src/shared/portable.ts') } catch { return {} } })()),
   // M190. The feedback draft this app never submits.
   ...((() => { try { return require('../src/shared/feedback.ts') } catch { return {} } })()),
+  // M872 (FB1). The crash records a report is drafted from.
+  ...((() => { try { return require('../src/main/crash-report.ts') } catch { return {} } })()),
+  ...((() => { try { return require('../src/main/last-exit.ts') } catch { return {} } })()),
   // M253. The pack file: a discipline's library objects, read before added.
   ...((() => { try { return require('../src/shared/pack.ts') } catch { return {} } })()),
   // M255. The sample dev-relations pack, built from its one source.

@@ -3,6 +3,7 @@ import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
 import type { LastExit } from './persistence'
+import type { CrashReportDraft } from './feedback'
 import type { CheckOutputRead } from './check-output'
 import type { CombineRunResult } from './combine'
 import type { CombineInputsResult, IntegrateRequest, IntegrateResult, IntegrationReceipt } from './integration'
@@ -189,6 +190,13 @@ export const IPC = {
   SESSION_BACKEND: 'session:backend',
   /** Brief #20. Which panels had a session when the window last went away — once. */
   SESSION_LAST_EXIT: 'session:last-exit',
+  /**
+   * M872 (FB1). The draft issue for the crash the reopen notice reports, built
+   * by MAIN from the crash log it keeps (main/crash-report.ts), scrubbed and
+   * counted. Nothing is sent: the renderer shows the count, then opens the
+   * draft's url through `link:open` only when the person says so.
+   */
+  CRASH_REPORT_DRAFT: 'crash:report-draft',
   /**
    * M316. The pool's jobs a person should hear about — interrupted,
    * incomplete, refused, or live in this process after the window came back —
@@ -1076,6 +1084,12 @@ export const IPC = {
   /** M181. The starter's two files under userData/starter, written once; answers both paths. */
   STARTER_PREPARE: 'starter:prepare',
   /**
+   * M836 (FR4). A NEW practice repository in a temp folder (one failing test),
+   * made in main only when the person presses for it; answers its folder or a
+   * refusal in words. Nothing is started: the renderer opens the new-task sheet.
+   */
+  PRACTICE_PREPARE: 'practice:prepare',
+  /**
    * M250. A .docx becomes a NEW Markdown note beside it, converted in main
    * (mammoth + jszip are main-only dependencies). With no path, main opens the
    * system's own chooser filtered to .docx. The docx is only read; the note is
@@ -1113,7 +1127,7 @@ export const IPC = {
  */
 export type UpdateResult =
   | { kind: 'current'; version: string }
-  | { kind: 'newer'; version: string; url: string; publishedAt?: string }
+  | { kind: 'newer'; version: string; url: string; publishedAt?: string; notes?: string[]; download?: { url: string; chip: 'arm64' | 'x64' } }
   | { kind: 'could-not-check'; reason: string }
 
 /** Main -> renderer, fire-and-forget via webContents.send. */
@@ -2345,6 +2359,8 @@ export interface CanvasBridge {
      * ask, after a crash, or on a first launch — and null makes no claim.
      */
     lastExit(): Promise<LastExit | null>
+    /** M872 (FB1). See CRASH_REPORT_DRAFT. */
+    crashReport(): Promise<CrashReportDraft>
     /** M316. See JOB_LIST. */
     jobs(): Promise<JobAccount[]>
     /** M316. See JOB_RECOVER. */
@@ -2654,6 +2670,10 @@ export interface CanvasBridge {
   /** M181. See STARTER_PREPARE. */
   starter: {
     prepare(): Promise<StarterFiles>
+  }
+  /** M836. See PRACTICE_PREPARE. Never rejects. */
+  practice: {
+    prepare(): Promise<import('./practice').PracticeResult>
   }
   platform: NodeJS.Platform
   /** M112. A FIELD, not a channel: main decided at launch and stamped an argv flag. */

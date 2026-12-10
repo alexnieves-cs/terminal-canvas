@@ -38,6 +38,7 @@ import { withDigests } from './task-evidence'
 import { recordDecision } from './decision-audit'
 import { initTelemetry } from './bootstrap/telemetry-init'
 import { createCrashLog, installCrashGuard } from './crash-guard'
+import { crashReportDraft } from './crash-report'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
@@ -93,6 +94,9 @@ const panelKits = createPanelKits({
 // `everHadWindow` rather than `state.window !== null`: macOS keeps the app up
 // with its window closed, and that is not boot.
 let everHadWindow = false
+// M872 (FB1). Crash records from before this are the previous runs'; the
+// report drafts from the crashed run's window alone (main/crash-report.ts).
+const LAUNCHED_AT = Date.now()
 const crashGuard = installCrashGuard({
   proc: process,
   log: createCrashLog({ file: () => join(app.getPath('userData'), 'crash-log.jsonl') }),
@@ -262,7 +266,7 @@ app.whenReady().then(async () => {
   const env = await resolveShellEnv()
   state.loginEnv = env
   state.probedAt = Date.now()
-  for (const binary of ['claude', 'codex', 'copilot', 'git']) {
+  for (const binary of ['claude', 'codex', 'copilot', 'gemini', 'opencode', 'git']) {
     const found = whichFromEnv(binary, env)
     // The diagnostic and the review engine's git are ONE resolution, not two.
     // This loop already computed the right answer before M9a's fix round and
@@ -272,6 +276,8 @@ app.whenReady().then(async () => {
     if (binary === 'claude') state.claudePath = found
     if (binary === 'codex') state.codexPath = found
     if (binary === 'copilot') state.copilotPath = found
+    if (binary === 'gemini') state.geminiPath = found
+    if (binary === 'opencode') state.opencodePath = found
     console.log(`[startup] ${binary}: ${found ?? 'NOT FOUND on resolved PATH'}`)
   }
 
@@ -428,6 +434,16 @@ app.whenReady().then(async () => {
     kit,
     // Brief #20. What was running when the window last went away, once.
     lastExit: () => stores.lastExit.take(),
+    // M872 (FB1). The reopen notice's "report this": the previous run's crash
+    // records, read fresh at each ask and drafted, never sent.
+    crashReport: () => crashReportDraft({
+      file: join(app.getPath('userData'), 'crash-log.jsonl'),
+      crashedRun: stores.lastExit.crashedRun(),
+      launchedAt: LAUNCHED_AT,
+      version: app.getVersion(),
+      platform: `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.arch}`,
+      paths: { userData: app.getPath('userData'), home: app.getPath('home') }
+    }),
     // M316. The job journal's doors: what an interrupted pool left, and the choices.
     jobs: createJobDoors(state, stores),
     // M320–M321. The task doors: deliverables, their search index, the gated

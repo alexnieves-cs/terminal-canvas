@@ -33,8 +33,9 @@ What the columns mean:
 - **Permission requests.** The agent's request to run a command or edit a file appears on the
   canvas with Allow and Deny. A chat with Codex follows the approval policy you start it with
   instead. In a terminal panel, every CLI asks in its own way, as it does in Terminal.
-- **Tokens and cost.** Read from Claude Code's own session files. Other CLIs do not write files
-  the app can read, so the figures are missing for them.
+- **Tokens and cost.** Read from Claude Code's own session files. A Codex chat's are read from
+  Codex's own session files and show in the Sessions table. Other CLIs do not write files the
+  app can read, so the figures are missing for them.
 - **Subagent nodes.** A small node beside the panel for each subagent Claude Code starts.
 
 ## Before you start

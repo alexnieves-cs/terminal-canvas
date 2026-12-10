@@ -18,5 +18,9 @@ module.exports = {
   /* M723. The fork's own cut and folder rule, for arms 15 and 16. */
   ...require('../src/shared/turn-fork.ts'),
   /* M723. The app-server codec, for the recorded real turn (17). */
-  codexApp: require('../src/shared/codex-app-transcript.ts')
+  codexApp: require('../src/shared/codex-app-transcript.ts'),
+  /* M848. codex's session file and the app's reader of it, for arm 28. */
+  readCodexSession: require('../src/shared/codex-session-file.ts').readCodexSession,
+  codexSessionReader: require('../src/main/codex-session-reader.ts'),
+  costOf: require('../src/shared/pricing.ts').costOf
 }

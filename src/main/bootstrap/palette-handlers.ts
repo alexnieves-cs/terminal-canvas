@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { statSync, readFileSync, realpathSync, watch as fsWatch, type FSWatcher } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { app } from 'electron'
 import { expandTilde, resolveCwd } from '../pty-manager'
 import { allPresets, mintPromptId, presetFromCapture, presetRows, resolveAvailability, templateOf, unreviewedPresetReason } from '../presets'
@@ -10,6 +10,8 @@ import { restoreFromSnapshot } from '../layout-snapshots'
 import { readVault } from '../vault-read'
 import { readImage } from '../image-read'
 import { prepareStarter } from '../starter-prepare'
+import { preparePractice } from '../practice-repo'
+import { whichFromEnv } from '../shell-env'
 import { createRoutineRunner } from '../routine-runner'
 import { routineRefusal, ROUTINE_MIN_MS } from '../../shared/routines'
 import { parseTeammates, parseRoutines } from '../../shared/layout-schema'
@@ -200,6 +202,9 @@ export function createPaletteWiring(
     // M181. Both under userData: the picture bytes never cross as a file path the renderer could open.
     imageRead: (path) => readImage(path),
     starterPrepare: () => prepareStarter(join(app.getPath('userData'), 'starter')),
+    // M836 (FR4). git from the login PATH main resolved, never /usr/bin/git:
+    // on a Mac without the Command Line Tools that stub opens an install dialog.
+    practicePrepare: () => preparePractice(tmpdir(), whichFromEnv('git', state.loginEnv)),
     snapshotRestore: (at, afterId) => {
       const path = join(app.getPath('userData'), 'layout-snapshots', `${at}.json`)
       let bytes: string

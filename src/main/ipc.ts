@@ -4,6 +4,7 @@ import { statusPlaceFacts } from './home-dir'
 import { readRepoShape } from './repo-shape'
 import type { CheckOutputRead } from '../shared/check-output'
 import type { LastExit } from '../shared/persistence'
+import { buildCrashReport, FEEDBACK_REPO, type CrashReportDraft } from '../shared/feedback'
 import { INERT_JOBS, type JobHandlers } from './job-recovery'
 import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
@@ -150,6 +151,8 @@ export interface PaletteHandlers {
   imageRead(path: string): ImageResult
   /** M181. The starter's two files, written once under userData/starter. */
   starterPrepare(): StarterFiles
+  /** M836. See PRACTICE_PREPARE. */
+  practicePrepare(): import('../shared/practice').PracticeResult
   snapshotRestore(at: number, afterId?: number): { kind: 'restored'; workspaceId: string } | { kind: 'refused'; reason: string }
   memoryList(root: string, limit: number): Promise<{ root: string; entries: unknown[]; skipped: number }>
   memoryAdd(req: { root: string; kind: string; text: string; panelId?: string; source?: { conversationId: string; turnId: string; taskId?: string } }): Promise<{ ok: true } | { ok: false; reason: string }>
@@ -724,6 +727,11 @@ export interface IpcDeps {
    */
   lastExit?: () => LastExit | null;
   /**
+   * M872 (FB1). The draft issue for the last crash (main/crash-report.ts). The
+   * inert default is a draft of no records, which says no error was recorded.
+   */
+  crashReport?: () => CrashReportDraft;
+  /**
    * M316. The job journal's two doors (main/job-recovery.ts), inert by default — no jobs, and every
    * recovery refused by name.
    */
@@ -801,6 +809,7 @@ export function registerIpcHandlers(deps: IpcDeps
     checkOutput = async () => ({ kind: 'unreadable', why: 'check output is not wired' }),
     kit = INERT_KIT,
     lastExit = () => null,
+    crashReport = () => buildCrashReport(FEEDBACK_REPO, { version: 'unknown', platform: 'macOS', records: [] }),
     jobs = INERT_JOBS,
     tasks = INERT_TASKS,
     account = INERT_ACCOUNT,
@@ -970,6 +979,7 @@ export function registerIpcHandlers(deps: IpcDeps
   // name a file nobody meant.
   ipcMain.handle(IPC.IMAGE_READ, (_event, path: string) => (typeof path === 'string' && path.startsWith('/') ? palette.imageRead(path) : { kind: 'missing' as const }))
   ipcMain.handle(IPC.STARTER_PREPARE, () => palette.starterPrepare())
+  ipcMain.handle(IPC.PRACTICE_PREPARE, () => palette.practicePrepare())
   ipcMain.handle(IPC.AGENT_CREATE, (_event, spec: AgentSessionSpec) => agents.create(spec))
   ipcMain.handle(IPC.AGENT_SEND, (_event, id: string, text: string, attachments: ChatAttachment[] = []) => agents.send(id, text, Array.isArray(attachments) ? attachments : []))
   ipcMain.handle(IPC.AGENT_CLIPBOARD_IMAGE, () => agents.clipboardImage())
@@ -1177,6 +1187,7 @@ export function registerIpcHandlers(deps: IpcDeps
 
   ipcMain.handle(IPC.SESSION_BACKEND, () => getBackendInfo())
   ipcMain.handle(IPC.SESSION_LAST_EXIT, () => lastExit())
+  ipcMain.handle(IPC.CRASH_REPORT_DRAFT, () => crashReport())
 
   ipcMain.handle(IPC.ENV_REPORT, (_event, again?: boolean) => envReport(again === true))
   ipcMain.handle(IPC.EXPORT_PANEL_TEXT, (_event, req: PanelTextExportRequest) => exporters.panelText(req))
