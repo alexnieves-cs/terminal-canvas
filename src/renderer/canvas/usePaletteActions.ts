@@ -50,7 +50,7 @@ export type { PaletteActionsDeps }
 export function usePaletteActions(deps: PaletteActionsDeps): PaletteActions {
   const {
     createObjectNow, recheckEnvironment, applyStarter, saveWorkflowDraft, saveWorkflowCopyDraft,
-    prepareFeedbackNow, exportCanvasFile, importCanvasFile, importDocxFile, exportPackFile,
+    prepareFeedbackNow, openFeedbackSheetNow, exportCanvasFile, importCanvasFile, importDocxFile, exportPackFile,
     importPackFile, importSamplePackFile, markPresetReadNow, testNodeNow, addNote, setNoteText,
     setNoteTint, addImageFromPath, replaceImagePanel, openPreviewNow, bindPreviewNow,
     setPreviewWidthNow, capturePreviewNow, startDevServerNow, discoverProject, stopWorkflowRun,
@@ -127,7 +127,7 @@ export function usePaletteActions(deps: PaletteActionsDeps): PaletteActions {
       flowchartActions(ctx)
     )
     return self
-  }, [recheckEnvironment, applyStarter, saveWorkflowDraft, saveWorkflowCopyDraft, prepareFeedbackNow, exportCanvasFile, importCanvasFile, importDocxFile, exportPackFile, importPackFile, importSamplePackFile, markPresetReadNow, testNodeNow, addNote, setNoteText, setNoteTint, addImageFromPath, replaceImagePanel, openPreviewNow, bindPreviewNow, setPreviewWidthNow, capturePreviewNow, startDevServerNow, discoverProject, stopWorkflowRun, runWorkflowNow, resetViewport, fitAll, fitSelection, selectedIdsRef, centreOn, selectAndRaise, presetRows, promptRows,
+  }, [recheckEnvironment, applyStarter, saveWorkflowDraft, saveWorkflowCopyDraft, prepareFeedbackNow, openFeedbackSheetNow, exportCanvasFile, importCanvasFile, importDocxFile, exportPackFile, importPackFile, importSamplePackFile, markPresetReadNow, testNodeNow, addNote, setNoteText, setNoteTint, addImageFromPath, replaceImagePanel, openPreviewNow, bindPreviewNow, setPreviewWidthNow, capturePreviewNow, startDevServerNow, discoverProject, stopWorkflowRun, runWorkflowNow, resetViewport, fitAll, fitSelection, selectedIdsRef, centreOn, selectAndRaise, presetRows, promptRows,
        reloadPresets, palette.openPalette, palette.closePalette,
        palette.capturedId, reloadPrompts, commitHistory, reloadSettings,
        settingRows, switchWorkspace, reloadWorkspaces, onClosePanel,

@@ -373,9 +373,11 @@ app.whenReady().then(() => {
   // the person reads and opens themselves; main sends nothing.
   // +1: diagnostics:preview (M874), the export's files shown before they are
   // written; diagnostics:export then writes exactly that preview.
+  // +1: feedback:usage (M876), the usage log's summary shown on the feedback
+  // sheet beside an unticked box; read only, nothing is sent.
   // +1: lane:publish (M858), a task's lane committed, pushed and opened as a
   // pull request with gh, with a dry-run plan first, like lane:merge.
-  const EXPECTED_CHANNELS = 227
+  const EXPECTED_CHANNELS = 228
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

@@ -5460,6 +5460,38 @@ try {
   } catch (e) { ok('persist.6 (threw)', false, String(e)) }
 }
 
+// M865 (RL4) — prev-canvas.1–.2. AFTER A CRASH, THE PREVIOUS CANVAS IS ONE
+//      CLICK AWAY. The canvas that comes back is the last SAVE, which may be
+//      the very state that crashed; the snapshot to offer is the newest one
+//      taken BEFORE the crashed run began, the canvas as the last run that did
+//      not crash left it. Offering the newest snapshot instead would offer the
+//      same canvas back.
+{
+  const N1 = 'prev-canvas.1 the offered snapshot is the newest one taken before the crashed run began and holding a panel; none before it, none with panels, or no start on record offers nothing'
+  const N2 = 'prev-canvas.2 the crash record a launch hands out carries when the crashed run began'
+  const P = L
+  const { mkdtempSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  if (typeof P.previousCanvas !== 'function') { ok(N1, false, 'persistence.ts does not export previousCanvas'); ok(N2, false, 'missing') }
+  else {
+    const snaps = [{ at: 900, panels: 4 }, { at: 700, panels: 0 }, { at: 600, panels: 3 }, { at: 400, panels: 2 }]
+    const pick = P.previousCanvas(snaps, 800)
+    ok(N1,
+      pick !== null && pick.at === 600 && P.previousCanvas(snaps, 300) === null && P.previousCanvas([{ at: 100, panels: 0 }], 800) === null &&
+        P.previousCanvas(snaps, undefined) === null && P.previousCanvas([], 800) === null,
+      JSON.stringify({ pick }))
+    const dir = mkdtempSync(join(tmpdir(), 'tc-prev-canvas-'))
+    let t = 1000
+    const open = () => P.createLastExitStore({ file: join(dir, 'last-exit.json'), marker: join(dir, 'running.json'), now: () => t })
+    const a = open(); a.alive(true, ['t1']); t = 5000; a.alive(true, ['t1', 't2'])
+    t = 9000
+    const b = open(); b.alive(true, [])
+    const crash = b.take()
+    ok(N2, crash !== null && crash.how === 'crash' && crash.since === 1000 && crash.at === 5000, JSON.stringify(crash))
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // M685 — relay.retired.1. Relay terminals were removed. A layout saved before
 // then still holds `kind: 'relay'` panels; each must drop BY ID through the
 // unrecognised-kind arm — never fall through to a terminal, which would spawn

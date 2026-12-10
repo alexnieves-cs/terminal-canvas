@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**46 of 62 planned items done.**
+**48 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -32,7 +32,6 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 |---|---|---|---|
 | FR5 | A "what's new" card | The first run | Planned |
 | FR7 | Empty views audit | The first run | Planned |
-| RL4 | The crash notice offers the previous canvas | Reliability | Planned |
 | RL3 | Hostile setup suite | Reliability | Held ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 | WF8 | MCP setup for more clients | Fitting the workflow | Held ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
@@ -55,6 +54,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | IN2 | Build provenance | Install and release | Done ([#171](https://github.com/alexnieves-cs/terminal-canvas/pull/171)) |
 | IN3 | An update in two clicks | Install and release | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | RL2 | Upgrade test | Reliability | Done ([#153](https://github.com/alexnieves-cs/terminal-canvas/pull/153)) |
+| RL4 | The crash notice offers the previous canvas | Reliability | Done ([#201](https://github.com/alexnieves-cs/terminal-canvas/pull/201)) |
 | ST1 | Landing page pass | The website | Done ([#186](https://github.com/alexnieves-cs/terminal-canvas/pull/186)) |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | The website | Done ([#182](https://github.com/alexnieves-cs/terminal-canvas/pull/182)) |
 
@@ -65,7 +65,6 @@ Ships as: 6.6.0.
 | | Item | Area | Status |
 |---|---|---|---|
 | AG6 | A recommended preset per agent | Agent CLIs | Planned |
-| FB7 | An opt-in usage summary | Crash reports and feedback | Planned |
 | FR6 | Help where you are | The first run | Planned |
 | GD6 | Guide pictures regenerate on release | The guide | Planned |
 | RL5 | A memory cap for terminals | Reliability | Planned |
@@ -76,6 +75,7 @@ Ships as: 6.6.0.
 | AG4 | Chat panels for more agents | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG5 | Codex closer to Claude | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG7 | State accuracy bench | Agent CLIs | Done ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
+| FB7 | An opt-in usage summary | Crash reports and feedback | Done ([#205](https://github.com/alexnieves-cs/terminal-canvas/pull/205)) |
 | FR4 | A safe first target | The first run | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | RL8 | A slow-Mac figure | Reliability | Done ([#183](https://github.com/alexnieves-cs/terminal-canvas/pull/183)) |
 | ST2 | The demo opens with a one-minute tour | The website | Done ([#189](https://github.com/alexnieves-cs/terminal-canvas/pull/189)) |
@@ -113,8 +113,8 @@ Ships as: 7.0.0.
 - **M880** An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. ([log](build-log/m880-uninstall.md))
 - **M877** A weekly feedback digest: every Monday `feedback-digest.yml` writes `docs/feedback/<year>-W<week>.md` from the issues people opened through the forms (counts, themes, what shipped in answer) and... ([log](build-log/m877-feedback-digest.md))
 - **M877** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m877-test-push-budget.md))
+- **M876** FB7: an opt-in usage summary on a feedback draft. ([log](build-log/m876-usage-summary.md))
 - **M875** FB6: one quiet ask for feedback. The first time a person marks a task reviewed in this app, a small corner card asks whether anything is in the way, with Prepare feedback (the same scrubbed draft as... ([log](build-log/m875-one-quiet-ask.md))
 - **M874** FB3: the diagnostics export shows what is in it. ([log](build-log/m874-diagnostics-preview.md))
-- **M873** FB2: one crash, one issue. A crash report's title ends in a fingerprint of what broke (the error and its top frames, never a path, a line number or the message), also kept first in the body; a... ([log](build-log/m873-crash-fingerprint.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

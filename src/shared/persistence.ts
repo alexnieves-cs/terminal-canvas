@@ -47,6 +47,30 @@ export interface LastExit {
   kept: boolean
   /** Panel ids that had a live session at that moment. */
   running: string[]
+  /**
+   * M865 (RL4). A `crash` only: when the crashed run began, from its run
+   * marker (absent in a marker written before M872). The reopen notice offers
+   * the newest canvas snapshot from before it (`previousCanvas`).
+   */
+  since?: number
+}
+
+/**
+ * M865 (RL4). The canvas to offer after a crash: the newest snapshot taken
+ * BEFORE the crashed run began, holding at least one panel. The canvas that
+ * came back is the last save, which may be the very state that crashed, and
+ * every save of the crashed run is a snapshot too, so the newest snapshot
+ * overall is the same canvas again. Before the run began is the canvas as the
+ * last run that did not crash left it. With no start on record, nothing is
+ * offered rather than a guess.
+ */
+export function previousCanvas<S extends { at: number; panels: number }>(snapshots: readonly S[], since: number | undefined): S | null {
+  if (since === undefined || !Number.isFinite(since)) return null
+  let best: S | null = null
+  for (const s of snapshots) {
+    if (s.at < since && s.panels > 0 && (best === null || s.at > best.at)) best = s
+  }
+  return best
 }
 
 /**

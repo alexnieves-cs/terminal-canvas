@@ -69,7 +69,6 @@ export interface UseNavigatorModelsDeps {
   panels: Panel[]
   panelsRef: RefObject<Panel[]>
   pendingApprovals: PendingApproval[]
-  prepareFeedback: (says?: string) => Promise<{ kind: "ran"; note?: string; } | { kind: "refused"; reason: string; }>
   reloadCredentials: () => void
   selectedId: string | null
   selectedIdRef: RefObject<string | null>
@@ -97,7 +96,7 @@ export interface UseNavigatorModelsDeps {
 
 export function useNavigatorModels(deps: UseNavigatorModelsDeps) {
   const {
-    beginCreateVaultNote, beginNewChatRef, centreOn, chrome, credentialRows, deleteWorkspaceRef, displayPanels, displayPanelsRef, dormantIds, focusedIdRef, frameRects, globalFontSize, hostRef, lastFocusedAtRef, liveRunFacts, markDone, noteRootRef, onFocusPanel, openFocusTask, openPill, openVaultNote, palette, paletteActions, paletteActionsRef, panels, panelsRef, pendingApprovals, prepareFeedback, reloadCredentials, selectedId, selectedIdRef, setFocusedId, setRelatedItemId, setWorkItems, settingRows, shouldIgnoreKeys, spawnWorkCard, taskHandoffOf, taskMemberships, teammateNameOf, teammates, templateRows, terminalNameOf, terminalRectsRef, vault, viewportRef, waitingIds, workItems, workItemsRef, workspaceRows, worktreeRows, registry
+    beginCreateVaultNote, beginNewChatRef, centreOn, chrome, credentialRows, deleteWorkspaceRef, displayPanels, displayPanelsRef, dormantIds, focusedIdRef, frameRects, globalFontSize, hostRef, lastFocusedAtRef, liveRunFacts, markDone, noteRootRef, onFocusPanel, openFocusTask, openPill, openVaultNote, palette, paletteActions, paletteActionsRef, panels, panelsRef, pendingApprovals, reloadCredentials, selectedId, selectedIdRef, setFocusedId, setRelatedItemId, setWorkItems, settingRows, shouldIgnoreKeys, spawnWorkCard, taskHandoffOf, taskMemberships, teammateNameOf, teammates, templateRows, terminalNameOf, terminalRectsRef, vault, viewportRef, waitingIds, workItems, workItemsRef, workspaceRows, worktreeRows, registry
   } = deps
   // M40. The banner's Stop and the Cmd+Shift+I chord both run the palette
   // row's own verb through the same ref, so the three exits cannot drift:
@@ -241,7 +240,9 @@ export function useNavigatorModels(deps: UseNavigatorModelsDeps) {
   // verb line runs, with the caller main resolved riding beside the line.
   useEffect(() => window.canvas.canvas.onPlan((req) => paletteActions.runAgentPlan(req.line, req.caller)), [paletteActions])
   // M190. Help ▸ Prepare feedback… — main's menu item, the renderer's draft.
-  useEffect(() => window.canvas.canvas.onFeedback(() => { void prepareFeedback() }), [prepareFeedback])
+  // M876 (FB7): a person's click, so it opens the sheet (the usage summary's
+  // only door), like the palette row; the verb stays a straight draft.
+  useEffect(() => window.canvas.canvas.onFeedback(() => { paletteActions.openFeedback() }), [paletteActions])
 
   // The file tree column, lifted into useFileTree.ts. Roots on the SELECTED
   // panel while insertPath pastes into the FOCUSED one — see the hook's doc
