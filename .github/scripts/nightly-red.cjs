@@ -37,7 +37,7 @@ const KINDS = {
     what: 'The macOS `npm run check` for a push to `dev` failed',
     again: 'on each red push and closed on the next green one',
     rerun: 'A pull request runs this check on Linux, so a failure here is usually Mac-only (paths under /private, BSD tools, the case-insensitive disk). Re-run one suite with `npm run verify:<suite>`; to prove a branch on macOS before merging, dispatch `verify.yml` on it.',
-    testNote: 'a `--test` run), not a real red push',
+    testNote: 'a `report_test` dispatch), not a real red push',
   },
 }
 
