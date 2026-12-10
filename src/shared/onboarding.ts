@@ -516,12 +516,16 @@ export function agentRows(probes: readonly AgentProbe[], enabled: readonly strin
     }
   })
   const ready = rows.filter((row) => row.phase === 'found' && row.enabled).length
+  // M833. With every agent answered "not installed" there is nothing to turn
+  // on, and the doctor already says "continue with a plain shell": Continue
+  // must then work (the critic found it greyed out under that sentence).
+  const nothing = rows.length > 0 && rows.every((row) => row.phase === 'missing')
   return {
     rows,
     shell: { id: PLAIN_SHELL.id, label: PLAIN_SHELL.label, phase: 'found', status: 'always on', enabled: true, locked: true },
     ready,
-    label: readyLabel(ready),
-    canContinue: ready > 0
+    label: nothing ? 'Continue with the plain shell' : readyLabel(ready),
+    canContinue: ready > 0 || nothing
   }
 }
 

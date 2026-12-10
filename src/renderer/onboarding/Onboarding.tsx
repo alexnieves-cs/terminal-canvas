@@ -127,7 +127,7 @@ export function Onboarding({
     return (
       <div ref={rootRef} className="rd-onboard-away" data-rd-onboarding="" data-step={step} data-onboard-away="" role="region" aria-label="Setup is waiting for a sign-in">
         <p>Signing in to {away} in the panel on the canvas. Finish there, then come back to setup.</p>
-        <button type="button" data-onboard-back="" onClick={() => { setAway(null); checkAgain() }}>Back to setup</button>
+        <button type="button" className="rd-onboard__custom" data-onboard-back="" onClick={() => { setAway(null); checkAgain() }}>Back to setup</button>
       </div>
     )
   }
@@ -190,13 +190,13 @@ export function Onboarding({
                               {/* M832. The next step as a button named for its agent:
                                   Sign in opens the CLI's own sign-in in a panel
                                   (when the caller can spawn one), anything else
-                                  copies the line. Then this row's own Check again. */}
+                                  copies the line. One Check again, under the
+                                  list: one per row read as noise (the critic). */}
                               <button type="button" aria-label={row.fix.open !== undefined && onSignIn === undefined ? `Copy the ${row.label} sign-in line` : row.fix.name}
                                 {...(row.fix.open !== undefined && onSignIn !== undefined ? { 'data-sign-in-open': row.id } : row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })}
                                 onClick={() => fixIt(row)}>
                                 {copied === row.id ? 'Copied' : row.fix.open !== undefined && onSignIn === undefined ? 'Copy sign-in line' : row.fix.button}
                               </button>
-                              {onCheckAgain !== undefined && <button type="button" className="rd-onboard__fix-again" data-fix-check-again={row.id} aria-label={`Check ${row.label} again`} disabled={checking} onClick={checkAgain}>{checking ? 'Checking…' : 'Check again'}</button>}
                             </span>
                           </div>
                         )}
@@ -219,7 +219,7 @@ export function Onboarding({
                   {onSample !== undefined && view.rows.length > 0 && view.rows.every((row) => row.phase === 'missing') && (
                     <div className="rd-onboard__sample">
                       <p>{SAMPLE_OFFER.sentence}</p>
-                      <button type="button" data-onboard-sample="" title="Two scripted agents and a real shell, labelled as a sample" onClick={onSample}>{SAMPLE_OFFER.button}</button>
+                      <button type="button" className="rd-onboard__custom" data-onboard-sample="" title="Two scripted agents and a real shell, labelled as a sample" onClick={onSample}>{SAMPLE_OFFER.button}</button>
                     </div>
                   )}
                   <p className="rd-onboard__ready" data-ready={view.ready}>{view.label}</p>

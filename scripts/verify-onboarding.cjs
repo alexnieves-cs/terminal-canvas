@@ -507,9 +507,9 @@ try {
   const { renderToStaticMarkup } = require('react-dom/server')
   const html = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'agents', workspaceName: 'Work', probes: [{ id: 'claude', path: '/c', signIn: 'none' }, { id: 'codex', path: null }, { id: 'gemini', path: null }], enabled: ['claude'], onSkip() {}, onCheckAgain() {}, onSignIn() {} }))
   const names = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => (/aria-label="([^"]*)"/.exec(m[1])?.[1] ?? m[2].replace(/<[^>]+>/g, '')).trim())
-  ok('fix.2 the card draws each row\'s button and its own Check again, and no two buttons share a name',
+  ok('fix.2 the card draws each row\'s one button, one Check again under the list, and no two buttons share a name',
     /data-sign-in-open="claude"/.test(html) && /data-copy-install="codex"/.test(html) && /data-copy-install="gemini"/.test(html) &&
-      (html.match(/data-fix-check-again=/g) ?? []).length === 3 && names.includes('Check Claude Code again') &&
+      names.filter((n) => n === 'Check again').length === 1 &&
       new Set(names).size === names.length,
     JSON.stringify(names))
   const card = require('node:fs').readFileSync(join(ROOT, 'src/renderer/onboarding/Onboarding.tsx'), 'utf8')
@@ -559,8 +559,10 @@ try {
   const none = draw([{ id: 'claude', path: null }, { id: 'codex', path: null }, { id: 'gemini', path: null }])
   const one = draw([{ id: 'claude', path: '/c' }, { id: 'codex', path: null }, { id: 'gemini', path: null }])
   const unknown = draw([])
-  ok('sample.3 the setup card offers the sample canvas only when every agent row answered "not installed", never beside a found agent or an unanswered discovery',
-    /data-onboard-sample=""/.test(none) && none.includes(S.SAMPLE_OFFER.button) && !/data-onboard-sample/.test(one) && !/data-onboard-sample/.test(unknown),
+  const noneView = model.agentRows([{ id: 'claude', path: null }, { id: 'codex', path: null }, { id: 'gemini', path: null }], [])
+  ok('sample.3 the setup card offers the sample canvas only when every agent row answered "not installed", never beside a found agent or an unanswered discovery; with nothing installed Continue works and says it carries on with the plain shell',
+    /data-onboard-sample=""/.test(none) && none.includes(S.SAMPLE_OFFER.button) && !/data-onboard-sample/.test(one) && !/data-onboard-sample/.test(unknown) &&
+      noneView.canContinue === true && noneView.label === 'Continue with the plain shell' && model.agentRows([], []).canContinue === false,
     '')
   const overlays = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
   const strip = require('node:fs').readFileSync(join(ROOT, 'src/renderer/onboarding/SampleStrip.tsx'), 'utf8')

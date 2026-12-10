@@ -11,7 +11,7 @@ export function SampleStrip({ onClear }: { onClear: () => void }): JSX.Element {
   return (
     <div className="sample-strip" data-sample-strip="" role="region" aria-label="Sample canvas">
       <p>{SAMPLE_STRIP.sentence}</p>
-      <button type="button" data-sample-clear="" title="Close every sample panel" onClick={onClear}>{SAMPLE_STRIP.clear}</button>
+      <button type="button" className="rd-onboard__custom" data-sample-clear="" title="Close every sample panel" onClick={onClear}>{SAMPLE_STRIP.clear}</button>
     </div>
   )
 }

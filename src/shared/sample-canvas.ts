@@ -81,6 +81,6 @@ export const SAMPLE_OFFER = {
 
 /** The strip on the canvas while a sample panel is open. */
 export const SAMPLE_STRIP = {
-  sentence: 'Sample canvas. The agents here are scripted; the shell is real.',
+  sentence: 'Sample canvas: two scripted agents and a real shell. Clear sample closes all three.',
   clear: 'Clear sample'
 } as const

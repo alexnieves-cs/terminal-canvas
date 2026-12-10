@@ -14270,7 +14270,12 @@ tr[data-session-row]:focus-within .sessions-world,
 }
 .rd-onboard-away p { margin: 0; color: var(--fg-2); }
 .rd-onboard-away button { flex: none; }
-.rd-onboard__rows .rd-onboard__fix-line .rd-onboard__fix-again { min-width: 0; }
+/* The install line wraps rather than ending in an ellipsis: a person should
+   read the whole command before they copy it (the critic). */
+.rd-onboard__fix-line { flex-wrap: wrap; }
+.rd-onboard__fix-line code { white-space: normal; overflow-wrap: anywhere; flex-basis: 24ch; }
+.rd-onboard-away .rd-onboard__custom, .sample-strip .rd-onboard__custom { margin-top: 0; }
+.sample-strip p { font-size: var(--t-sm); }
 /* M833 (FR3). The sample canvas: the card's offer when nothing is installed,
    and the strip the canvas wears while a sample panel is open. */
 .rd-onboard__sample {
@@ -14280,8 +14285,11 @@ tr[data-session-row]:focus-within .sessions-world,
   border: 1px dashed var(--line);
   border-radius: var(--r-lg);
 }
-.rd-onboard__sample p { margin: 0; color: var(--fg-2); }
-.rd-onboard__sample button { flex: none; }
+/* The step's grid column is 1fr, whose minimum is its content: a long line
+   (the sample sentence, a fix line with two buttons) widened it past the card. */
+.rd-onboard__step { min-width: 0; }
+.rd-onboard__sample p { flex: 1; min-width: 0; margin: 0; color: var(--fg-2); font-size: var(--t-sm); }
+.rd-onboard__sample .rd-onboard__custom { flex: none; margin-top: 0; }
 .sample-strip {
   position: absolute; left: 50%; top: var(--sp-4); z-index: 40;
   transform: translateX(-50%);
