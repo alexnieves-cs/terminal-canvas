@@ -392,6 +392,7 @@ const bridge: CanvasBridge = {
     info: () => ipcRenderer.invoke(IPC.SESSION_BACKEND),
     lastExit: () => ipcRenderer.invoke(IPC.SESSION_LAST_EXIT),
     crashReport: () => ipcRenderer.invoke(IPC.CRASH_REPORT_DRAFT),
+    usageSummary: () => ipcRenderer.invoke(IPC.FEEDBACK_USAGE),
     jobs: () => ipcRenderer.invoke(IPC.JOB_LIST),
     recoverJob: (req) => ipcRenderer.invoke(IPC.JOB_RECOVER, req),
     onLive: (listener) => subscribe<LiveSessionUpdate>(IPC_EVENTS.SESSION_LIVE, listener),

@@ -62,7 +62,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | done #220 |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | done #196 |
-| FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
+| FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | done #205 |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | done #185 |
 | FB9 | A public roadmap page | ∥ | none | 1 | done #165 |
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | done #171 |
