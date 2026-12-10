@@ -33,7 +33,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |
 | FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | held #179: the walk is done and the whole run works by keyboard; five faults found (focus behind the card, Tab misses Start task, two Copy buttons, no current step, silent step change), see m831 log |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
-| AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
+| AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | open #196 |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
 | AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
 | AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
