@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M896** The palette's project prompts follow a `cd` made while it is open: they were read once per open, so ⌘K pressed just after a `cd` kept the old project's prompts until the next open. ([log](build-log/m896-prompts-follow-the-cwd.md))
 - **M895** 6.6.0: Electron 45 (macOS 13 or later), credentials and chats sealed under a keychain-wrapped key with a way out when it goes missing, cut through the release train. ([log](build-log/m895-release-6-6-0.md))
 - **M894** A way out when the sealed-data key goes missing: a notice that says to restore the data folder backup, or start over with a new key behind main's confirm (Cancel is the default). ([log](build-log/m894-missing-key-notice.md))
 - **M893** M805's keychain move proved on a Mac runner: 6.5.0 seals with Electron 43's sync call, this build's first launch moves everything with Electron 45's async call, and the token and chat lines read back... ([log](build-log/m893-keychain-upgrade.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M884** IN4's held row: Reset app data… in the palette asks through main's dialog, then relaunches and removes exactly what the Uninstall page's step 3 and the cask's `zap` name, before any store opens. ([log](build-log/m884-reset-app-data.md))
 - **M883** IN3: an update in two clicks. One corner notice says a newer version is out, lists its first notes, and has one action: the DMG for this Mac's chip (main picks it from `process.arch`), or the release... ([log](build-log/m883-update-in-two-clicks.md))
 - **M882** Build provenance: `publish` attests both DMGs before the release exists, and the install guide gives the `gh attestation verify` line. ([log](build-log/m882-attestations.md))
-- **M881** Every release is installed before it is published: each DMG is mounted, copied and launched on a fresh runner of its chip, then installed, launched and zapped with `brew install --cask` from the tap file. ([log](build-log/m881-install-before-publish.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
