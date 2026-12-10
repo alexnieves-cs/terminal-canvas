@@ -1766,8 +1766,10 @@ export interface MergedWorkspace {
 
 /** M312. What `setup:read` answers: the saved record, a detected draft nothing has run, or no repository. */
 export type SetupReadResult =
-  | { kind: 'saved'; setup: RepoSetup }
-  | { kind: 'draft'; setup: RepoSetup }
+  | { kind: 'saved'; setup: RepoSetup; pack?: string | null }
+  | { kind: 'draft'; setup: RepoSetup; problem?: string; pack?: string | null }
+  /** M854. The repository's own `.terminal-canvas/setup.json`: shown, never run until a person saves it. `pack` is its presets file beside it. */
+  | { kind: 'offered'; setup: RepoSetup; file: string; pack: string | null }
   | { kind: 'not-a-repo' }
 
 /** Mirrors CredentialStore's SetResult / credential-verify's VerifyResult — never a cipher, never a token. */

@@ -65,3 +65,8 @@ Format:
 - File: src/renderer/shell/task-queue.ts
 - Smallest change: a task whose last auto run was sandboxed (lane J, M553) reads `sandboxed` beside its verdict in the queue's row — "checked · sandboxed". Main already knows: the Tonight status row carries `sandboxed: true`, and `vm:lanes` lists the lane while it runs; what is missing is a field the queue keeps after the lane has left (e.g. `auto.sandboxed` on the panel's resolved run). Until then the chat header shows `sandboxed` only while the run is live.
 - Status: done (M720): `AutoStatus.sandboxed` rides main's status, the chat store and both queues; the task queue reads "(sandboxed)" and the morning queue " · sandboxed". `verify:ux sandboxed.1`.
+
+### Q-013 · A guide page for a repository's own setup (WF4, M854)
+- From: WF · To: GD (owner of `docs/guide/**`)
+- File: a new `docs/guide/repo-setup.md` (build-site lists it without a row)
+- Smallest change: a short page, after #204 merges. `tc init` (from any folder in a repository; needs no running app) writes the detected install, services and checks to `.terminal-canvas/setup.json`; edit it and commit it. A clone OFFERS it: New task's Setup line reads "the repository carries a setup …, not in use until you read and save it", and **Read the repository's setup…** opens the sheet naming the file. Nothing in it runs until Save. Presets travel as `.terminal-canvas/pack.json` (Export pack…), opened from the same sheet through the pack preview, which adds each preset unreviewed. A symlinked or oversized file is not offered, and the sheet says why. Source of truth: `docs/build-log/m854-repo-carries-setup.md`.

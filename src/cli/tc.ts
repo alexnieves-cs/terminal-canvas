@@ -54,6 +54,7 @@ export const USAGE = [
   '       tc share-role <share-id> <login|user-id> <editor|viewer|none>',
   '       tc view <file|url>   (open it on the canvas: a page as a browser panel, a picture as an image, anything else as a file panel)',
   '       tc mcp   (an MCP server on stdio, for Claude Code or any MCP client)',
+  '       tc init [--force]   (write this repository\'s setup to .terminal-canvas/setup.json; runs nothing, needs no app)',
   '       tc phone-test   (one test push to the ntfy topic in Settings)',
   '       tc hook waiting|done|busy   (run by a claude panel\'s own hooks; needs TC_PANEL_ID and TC_HOOK_SECRET)',
   '       tc kit list | tc kit add <name>   (a kit panel; the kit must be on)',
