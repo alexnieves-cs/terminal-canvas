@@ -111,8 +111,14 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   ok('fr-walk.setup.1 a clean profile opens on the setup card', card === true)
   if (card !== true) { await finish(1); return }
 
-  const foundFake = await walkSetup(page, w, join(FAKE_BIN, 'claude'))
+  // FR1's first fix: the row shows what the CLI printed for --version.
+  let agentsText = ''
+  const foundFake = await walkSetup(page, w, join(FAKE_BIN, 'claude'), async () => {
+    await w.wait('the agents step to show the CLI\'s version', () => page.js(`(document.querySelector('[data-rd-onboarding]')?.innerText ?? '').includes('2.1.259 (Claude Code)')`), 10000).catch(() => false)
+    agentsText = await page.js(`document.querySelector('[data-rd-onboarding]')?.innerText ?? ''`)
+  })
   ok('fr-walk.setup.2 the agents step finds the CLI on the login shell\'s PATH (the fake one) and names its path', foundFake === true)
+  ok('fr-walk.setup.3 the agents step shows the version the CLI printed, never "version unknown" for it', agentsText.includes('2.1.259 (Claude Code)') && !agentsText.includes('version unknown'), JSON.stringify(agentsText.slice(0, 400)))
 
   // ---- the new-task sheet ---------------------------------------------
   // Choose…, the dialog's pick, the sentence, Start task.
