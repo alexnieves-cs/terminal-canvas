@@ -49,13 +49,14 @@ export type ObjectsActions = Pick<PaletteActions,
   | 'capturePreview'
   | 'startDevServer'
   | 'prepareFeedback'
+  | 'openFeedback'
   | 'say'
   | 'viewInWorld'
 >
 
 export function objectsActions(ctx: ActionCtx): ObjectsActions {
   const {
-    createObjectNow, prepareFeedbackNow, exportCanvasFile, importCanvasFile, importDocxFile,
+    createObjectNow, prepareFeedbackNow, openFeedbackSheetNow, exportCanvasFile, importCanvasFile, importDocxFile,
     exportPackFile, importPackFile, importSamplePackFile, addNote, setNoteText, setNoteTint,
     addImageFromPath, replaceImagePanel, openPreviewNow, bindPreviewNow, setPreviewWidthNow,
     capturePreviewNow, startDevServerNow, registry, panelsRef, selectedIdsRef, setInputMode,
@@ -173,6 +174,7 @@ export function objectsActions(ctx: ActionCtx): ObjectsActions {
     capturePreview: () => capturePreviewNow(),
     startDevServer: (script) => startDevServerNow(script),
     prepareFeedback: (says) => prepareFeedbackNow(says),
+    openFeedback: () => openFeedbackSheetNow(),
     // M149. The feedback line as a door of its own: the shape every refusal
     // reopen already uses (a text mode with `feedback`), for a refusal that
     // arrives on a keystroke and would otherwise be swallowed. Enter or

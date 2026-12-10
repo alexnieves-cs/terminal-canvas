@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import {
-  lifecycleFacts, reopenLines, reopenSummary, reopenTaskLines, reopenTaskNews,
+  lifecycleFacts, previousCanvas, reopenLines, reopenSummary, reopenTaskLines, reopenTaskNews,
   type LastExit, type LifecycleFacts, type ReopenLine, type ReopenPanel, type ReopenTask
 } from '@shared/persistence'
 import { bootIssues } from '@renderer/session/boot-issues'
 import { shellControl } from './shell-control'
 import { crashReportSentence, type CrashReportDraft } from '@shared/feedback'
+import type { SnapshotMeta } from '@shared/ipc-contract'
 
 /**
  * Brief #20. "REOPENED" — what came back running, what came back stopped,
@@ -60,6 +61,11 @@ export interface ReopenModel {
   acknowledge: () => void
   /** Resolve an ended line without starting it: the person chose to leave it stopped. */
   leave: (ids: readonly string[]) => void
+  /**
+   * M865 (RL4). After a crash: the newest canvas snapshot from before the
+   * crashed run began (`previousCanvas`), or null when there is none.
+   */
+  previous: SnapshotMeta | null
 }
 
 export function useReopenNotice(deps: ReopenDeps): ReopenModel | null {
@@ -85,6 +91,18 @@ export function useReopenNotice(deps: ReopenDeps): ReopenModel | null {
     read()
     return settings.onChanged(read)
   }, [])
+  // M865 (RL4). Asked only after a crash with a start on record: the time
+  // machine's list, read once, for the canvas from before the crashed run.
+  const [previous, setPrevious] = useState<SnapshotMeta | null>(null)
+  const crashSince = lastExit?.how === 'crash' ? lastExit.since : undefined
+  useEffect(() => {
+    if (crashSince === undefined) return
+    const list = window.canvas?.snapshot?.list
+    if (typeof list !== 'function') return
+    let live = true
+    list().then((rows) => { if (live) setPrevious(previousCanvas(rows, crashSince)) }, () => { /* no offer */ })
+    return () => { live = false }
+  }, [crashSince])
   const [acknowledged, setAcknowledged] = useState(false)
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set())
   const issues = bootIssues()
@@ -115,22 +133,26 @@ export function useReopenNotice(deps: ReopenDeps): ReopenModel | null {
       facts: lifecycleFacts({ backend, keepOnQuit }),
       acknowledgeable: lines.some((l) => l.group !== 'ended'),
       acknowledge: () => setAcknowledged(true),
-      leave: (ids) => setLeft((cur) => { const next = new Set(cur); for (const id of ids) next.add(id); return next })
+      leave: (ids) => setLeft((cur) => { const next = new Set(cur); for (const id of ids) next.add(id); return next }),
+      previous
     }
-  }, [summary, present, dormant, left, acknowledged, backend, keepOnQuit, tasks, openedAt])
+  }, [summary, present, dormant, left, acknowledged, backend, keepOnQuit, tasks, openedAt, previous])
 }
 
 /** Past this many panels a line offers one "Start all" instead of a button each. */
 const START_EACH_MAX = 3
 
-export function ReopenNotice({ model, onStart, onGo }: {
+export function ReopenNotice({ model, onStart, onGo, onRestore }: {
   model: ReopenModel
   /** Frame the panel and start it — the same wake a click on its card does. */
   onStart: (id: string) => void
   onGo: (id: string) => void
+  /** M865 (RL4). Restore a snapshot as a NEW workspace; the current one is never touched. */
+  onRestore?: (at: number) => void
 }): JSX.Element {
   const { lines, facts } = model
   const report = useCrashReport()
+  const [restored, setRestored] = useState(false)
   return (
     <aside className="reopen-notice" data-reopen-notice role="status" aria-label="Reopened">
       <span className="reopen-notice__kicker">Reopened</span>
@@ -165,13 +187,21 @@ export function ReopenNotice({ model, onStart, onGo }: {
                 ))}
               </span>
             )}
-            {l.group === 'crash' && report.state.kind !== 'opened' && (
+            {l.group === 'crash' && (report.state.kind !== 'opened' || (model.previous !== null && onRestore !== undefined && !restored)) && (
               <span className="reopen-notice__verbs">
-                <button type="button" className="rail-row__verb" data-reopen-report title="Prepare a GitHub issue about this crash; you see what is in it before anything opens" disabled={report.state.kind === 'asking'} {...shellControl(report.ask)}>
-                  report this
-                </button>
+                {model.previous !== null && onRestore !== undefined && !restored && (
+                  <button type="button" className="rail-row__verb" data-reopen-previous={model.previous.at} title={`Open the canvas as it was before the run that crashed (${model.previous.panels} panel${model.previous.panels === 1 ? '' : 's'}, saved ${new Date(model.previous.at).toLocaleString()}), as a new workspace beside this one. Nothing here changes`} {...shellControl(() => { onRestore(model.previous!.at); setRestored(true) })}>
+                    open the previous canvas
+                  </button>
+                )}
+                {report.state.kind !== 'opened' && (
+                  <button type="button" className="rail-row__verb" data-reopen-report title="Prepare a GitHub issue about this crash; you see what is in it before anything opens" disabled={report.state.kind === 'asking'} {...shellControl(report.ask)}>
+                    report this
+                  </button>
+                )}
               </span>
             )}
+            {l.group === 'crash' && restored && <p className="reopen-notice__report-note" data-reopen-previous-opened>The previous canvas opened as a new workspace. The one that came back is still in the list.</p>}
             {l.group === 'crash' && <CrashReportPreview report={report} />}
             {l.group === 'reconnected' && l.panels.length === 1 && (
               <button type="button" className="rail-row__verb" title={`Go to ${l.panels[0]!.label}`} {...shellControl(() => onGo(l.panels[0]!.id))}>go</button>
