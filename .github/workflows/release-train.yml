@@ -43,7 +43,7 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       # The candidate must be ON dev: a sha from some other branch is not a
       # release. Whole history, so the ancestry test below can see it.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.sha.outputs.sha }}
           fetch-depth: 0
@@ -51,7 +51,7 @@ jobs:
         run: |
           git fetch --no-tags origin +refs/heads/dev:refs/remotes/origin/dev
           git merge-base --is-ancestor "${{ steps.sha.outputs.sha }}" origin/dev || { echo "::error::${{ steps.sha.outputs.sha }} is not on dev"; exit 1; }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Prepare the release pull request

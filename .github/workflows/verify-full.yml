@@ -49,7 +49,7 @@ jobs:
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
           fetch-depth: 0
@@ -65,7 +65,7 @@ jobs:
             printf '=== verify:report-test \u2014 FAILED (1.0s)\nFAIL  report-test.1 a canned failure for the reporter test\n' >> verify.log
             exit 1
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: env.REAL == 'true'
         with:
           node-version: 22
@@ -98,7 +98,7 @@ jobs:
         run: node scripts/night-figures.cjs verify.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Keep the log for the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verify-log
           path: verify.log
@@ -116,7 +116,7 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Not cone mode: the self-test reads one file outside .github.
           sparse-checkout-cone-mode: false
@@ -126,7 +126,7 @@ jobs:
           persist-credentials: false
       - name: Self-test
         run: node .github/scripts/nightly-red.cjs --self-test
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: verify-log
