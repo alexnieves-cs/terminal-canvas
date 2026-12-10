@@ -494,8 +494,14 @@ export function manageRows(ctx: PaletteContext): Command[] {
           group: 'panel',
           scope: 'search',
           hiddenAtRest: true,
-          // A transcript hit flies to the chat AND to the turn; a scrollback hit keeps M42's door.
-          run: () => { actions.goToPanel(hit.panelId); if (isTurn) actions.scrollChatTurn(hit.panelId, hit.turnIndex ?? 0) }
+          // A transcript hit flies to the chat AND to the turn. M853 (WF3): a
+          // scrollback hit keeps M42's flight and then shows its line in the
+          // panel's own scrollback, so the eye lands on the match, not the panel.
+          run: () => {
+            actions.goToPanel(hit.panelId)
+            if (isTurn) actions.scrollChatTurn(hit.panelId, hit.turnIndex ?? 0)
+            else actions.revealLine(hit.panelId, hit.line)
+          }
         })
       }
     }

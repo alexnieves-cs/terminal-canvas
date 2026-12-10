@@ -1,6 +1,7 @@
 /** M54 — the real entry for `tc`: a socket connect and the process's own io. */
 import { createConnection } from 'node:net'
 import { runCli, type Connect } from './tc'
+import { runInit } from './tc-init'
 
 const connect: Connect = (path, line) => new Promise((resolve, reject) => {
   const sock = createConnection(path)
@@ -24,6 +25,13 @@ if (process.argv[2] === 'mcp') {
     process.stderr.write(`tc mcp: ${String(error)}\n`)
     process.exitCode = 2
   })
+} else if (process.argv[2] === 'init') {
+  // M854 (WF4). `tc init` writes a file in the repository and talks to no app,
+  // so it never reaches runCli (which would ask the socket and exit 2 with no app).
+  void runInit(process.argv.slice(3), process.env, {
+    stdout: (s) => process.stdout.write(s),
+    stderr: (s) => process.stderr.write(s)
+  }).then((code) => { process.exitCode = code })
 } else {
   // M534 (G4). `tc hook` runs inside claude's Stop and Notification hooks,
   // which wait for it: an app that stops answering must not hold claude's

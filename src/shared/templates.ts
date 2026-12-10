@@ -1,5 +1,6 @@
 import type { HandoffTrigger } from './handoff'
 import type { WorkflowNode } from './workflow-nodes'
+import { STARTER_WORKFLOWS } from './starter-workflows'
 
 /**
  * M80. A TEMPLATE: a shape of work — panels, their directories, their first
@@ -112,7 +113,10 @@ export const BUILT_IN_TEMPLATES: PersistedTemplate[] = [
       { key: 'diff', kind: 'terminal', cwd: '{{repository}}', command: '/bin/sh', args: ['-lc', 'git diff --stat'], title: 'diff', dx: 260, dy: 0 }
     ],
     edges: [{ from: 'review', to: 'diff', trigger: 'idle' }]
-  }
+  },
+  // M855 (WF5). The six starters, after the review template (the canvas's
+  // default workflow object takes this list's FIRST entry).
+  ...STARTER_WORKFLOWS
 ]
 
 /** Built-ins first, then the user's — `allPresets`' own rule. */

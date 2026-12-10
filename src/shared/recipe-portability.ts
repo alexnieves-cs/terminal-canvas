@@ -294,7 +294,7 @@ export interface PreflightInput {
   texts?: readonly { field: string; text: string }[]
   renderContext?: RenderContext
   /** The repository's setup: saved, a draft, or none (not a repository / not read). */
-  setup: { kind: 'saved' | 'draft'; setup: RepoSetup } | null
+  setup: { kind: 'saved' | 'draft' | 'offered'; setup: RepoSetup } | null
   /** Main's probe of the login PATH, per tool; null = not probed yet. */
   tools: Readonly<Record<string, boolean>> | null
   /** The ports a lane of this repository would get, per service; null = not probed. */
