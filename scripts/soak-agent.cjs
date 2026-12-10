@@ -15,12 +15,14 @@
    stdin is raw so the terminal's own replies to the recording's queries are
    not echoed back as noise; Ctrl-C (the soak's idle phase sends one) ends it. */
 'use strict'
-const { readFileSync, appendFileSync } = require('node:fs')
+const { readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { execFileSync } = require('node:child_process')
 
 const [recording, repo] = process.argv.slice(2)
 const events = JSON.parse(readFileSync(recording, 'utf8')).events
+/* How many lines work.md keeps: enough for a diff with some body to it. */
+const WINDOW = 24
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 if (process.stdin.isTTY) process.stdin.setRawMode(true)
@@ -40,7 +42,12 @@ process.stdin.on('data', (d) => { if (d.includes(3)) { process.stdout.write('\x1
     // turn's work lands in the scrollback like a real session's would.
     process.stdout.write('\x1b[?1049l\x1b[?25h\r\n')
     try {
-      appendFileSync(join(repo, 'work.md'), `turn ${turn} at ${new Date().toISOString()}\n`)
+      // A rolling window, never an ever-longer file: the review node diffs
+      // against the start, and a diff that grew all run would be growth the
+      // soak put there itself, which its DOM and heap limits would then
+      // (rightly) call a leak. The diff changes every turn and stays one size.
+      const lines = readFileSync(join(repo, 'work.md'), 'utf8').split('\n').filter(Boolean).slice(-WINDOW + 1)
+      writeFileSync(join(repo, 'work.md'), `${[...lines, `turn ${turn} at ${new Date().toISOString()}`].join('\n')}\n`)
       execFileSync('git', ['add', '-A'], { cwd: repo })
       execFileSync('git', ['-c', 'user.name=soak', '-c', 'user.email=soak@localhost', 'commit', '-qm', `turn ${turn}`], { cwd: repo })
       process.stdout.write(execFileSync('git', ['diff', '--stat', 'HEAD~1'], { cwd: repo, encoding: 'utf8' }).replace(/\n/g, '\r\n'))
