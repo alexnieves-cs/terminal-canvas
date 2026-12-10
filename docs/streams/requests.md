@@ -65,3 +65,9 @@ Format:
 - File: src/renderer/shell/task-queue.ts
 - Smallest change: a task whose last auto run was sandboxed (lane J, M553) reads `sandboxed` beside its verdict in the queue's row — "checked · sandboxed". Main already knows: the Tonight status row carries `sandboxed: true`, and `vm:lanes` lists the lane while it runs; what is missing is a field the queue keeps after the lane has left (e.g. `auto.sandboxed` on the panel's resolved run). Until then the chat header shows `sandboxed` only while the run is live.
 - Status: done (M720): `AutoStatus.sandboxed` rides main's status, the chat store and both queues; the task queue reads "(sandboxed)" and the morning queue " · sandboxed". `verify:ux sandboxed.1`.
+
+### Q-011 · The flaky panels checks, taken by RL (ownership exception)
+- From: RL · To: A (finished)
+- File: scripts/verify-panels-product.cjs, scripts/verify-panels-agents.cjs
+- Smallest change: `task.show.1`, `workflow.lib.1`, `onboarding.start.1` and `composer.2` fail about one full run in three on the Mac runner. Each now waits for the condition it measures (the painted camera, the flow's refit, the runner's spawn, a forced frame). Test code only; no check is skipped or loosened.
+- Status: done (M866, lane RL, on the user-ready run's brief since A is finished).

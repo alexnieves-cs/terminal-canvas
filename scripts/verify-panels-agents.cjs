@@ -1154,14 +1154,26 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
         // that point: a freshly minted chat can still be gliding to its place
         // (or under the camera's fly), and a centre read mid-move dropped
         // "opened" on the runner once in three, onto bare canvas.
+        // M866. "Holds still" was read on a window that makes no frames of its
+        // own: the camera's flight to the new chat is requestAnimationFrame-
+        // driven, so on the hidden CI window it can PAUSE between frames, two
+        // reads agree, and the flight resumes before the drop, which hit-tests
+        // against the camera of THAT moment (verify-full 48476477380: dropped
+        // "opened", onto bare canvas). Each read now forces a frame first and
+        // waits two of them, as workflow.lib.1's blocksSettled does, and the
+        // camera itself must agree between reads, not only the panel's box.
         let lastCentre = null
         const centre = await waitUntil(async () => {
-          const c = await wc.executeJavaScript(`(() => { const p = document.querySelector('.panel[data-panel-id="${chatId}"]'); if (!p) return null; const r = p.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2
-            const hit = document.elementFromPoint(x, y)?.closest('.panel'); return { x, y, hit: hit ? hit.getAttribute('data-panel-id') : null } })()`)
-          const still = c && lastCentre && Math.abs(c.x - lastCentre.x) < 0.5 && Math.abs(c.y - lastCentre.y) < 0.5
+          wc.invalidate()
+          const c = await wc.executeJavaScript(`new Promise((resolve) => { let done = false; const fin = () => { if (done) return; done = true
+            const p = document.querySelector('.panel[data-panel-id="${chatId}"]'); if (!p) { resolve(null); return } const r = p.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2
+            const hit = document.elementFromPoint(x, y)?.closest('.panel'); resolve({ x, y, hit: hit ? hit.getAttribute('data-panel-id') : null, vp: window.__m4aViewport() }) }
+            requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 1000) })`)
+          const still = c && lastCentre && Math.abs(c.x - lastCentre.x) < 0.5 && Math.abs(c.y - lastCentre.y) < 0.5 &&
+            Math.abs(c.vp.x - lastCentre.vp.x) < 0.5 && Math.abs(c.vp.y - lastCentre.vp.y) < 0.5 && Math.abs(c.vp.scale - lastCentre.vp.scale) < 0.0005
           lastCentre = c
           return still && c.hit === chatId ? c : false
-        }, 6000, 250) || lastCentre
+        }, 8000, 250) || lastCentre
         const dropped = await wc.executeJavaScript(`window.__m59Drop(${JSON.stringify(join(kDir, 'pic.png'))}, ${centre.x}, ${centre.y})`)
         const chip = await waitUntil(() => wc.executeJavaScript(`${sel('[data-chat-attachment="pic.png"]')} !== null`), 4000)
         const droppedText = await wc.executeJavaScript(`window.__m59Drop(${JSON.stringify(join(kDir, 'notes.txt'))}, ${centre.x}, ${centre.y})`)
@@ -1179,7 +1191,7 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
             sentWithImage === true && imageBlock && imageBlock.source.type === 'base64' && imageBlock.source.media_type === 'image/png' && imageBlock.source.data === pngBytes.toString('base64') &&
             stored && stored.blocks.some((b) => b.type === 'image' && b.mediaType === 'image/png' && b.size === pngBytes.length) && !JSON.stringify(agentTranscripts.read(chatId)).includes(pngBytes.toString('base64')) &&
             chipGone === true,
-          JSON.stringify({ dropped, chip, droppedText, refText, sentWithImage, imageBlock: imageBlock && imageBlock.source.media_type, stored: stored && stored.blocks.map((b) => b.type), chipGone, log: cLog2.slice(-3) }))
+          JSON.stringify({ centre, dropped, chip, droppedText, refText, sentWithImage, imageBlock: imageBlock && imageBlock.source.media_type, stored: stored && stored.blocks.map((b) => b.type), chipGone, log: cLog2.slice(-3) }))
 
         // composer.3 — wait for the turn to end so the composer is enabled again.
         await waitUntil(() => wc.executeJavaScript(`${sel('[data-chat-state]')}?.textContent === 'idle' || false`), 8000)

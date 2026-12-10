@@ -76,4 +76,5 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 
 - 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
 - **Held for the launch freeze (changes what the app shows; picked up after 15 Dec):** M845, a shell's end mark settles a panel idle at once (found by AG7; written, kept as a patch by the plan thread); WF8's Environment-report half; IN4's "Reset app data" palette row; the Cursor preset's command (`cursor-agent`, where Cursor's newer docs say `agent`).
+- M866 (lane RL, not a plan item): the flaky full-verify checks wait for what they measure, test code only, so it merges during the freeze. M867 is its app half (the run marker and the kit stall), held for the freeze. See the m866 and m867 logs.
 - The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.
