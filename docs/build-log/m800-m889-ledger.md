@@ -55,9 +55,10 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | done #219 |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | done #219 |
 | RL7 | Dependabot triage | ① EL | #132 | ongoing | todo |
-| M802 | Electron 43 to 45 (Dependabot #135) | ① EL | RL7 | ongoing | todo |
-| M803 | @xyflow/react 12 to 13 (Dependabot #136) | ① EL | RL7 | ongoing | todo |
+| M802 | Electron 43 to 45 (Dependabot #135) | ① EL | RL7 | ongoing | done #228 (ships in 6.6.0; needs macOS 13) |
+| M803 | @xyflow/react 12 to 13 (Dependabot #136) | ① EL | RL7 | ongoing | done #228 (ships in 6.6.0) |
 | M804 | @sentry/electron 7 to 8 (Dependabot #137) | ① EL | RL7 | ongoing | done #218 |
+| M805 | Credential and transcript sealing off safeStorage's sync calls (removed in Electron 46) | ① EL | M802 | ongoing | done #228 (ships in 6.6.0; fresh-context review done twice; real-keychain upgrade look owed) |
 | RL8 | A slow-Mac figure | ∥ | none | 2 | done #183 |
 | FB1 | Report a crash without a server | ① OUT | none | 1 | done #197 |
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |

@@ -106,6 +106,86 @@ for (const file of fixtures) {
   ok(`upgrade.${tag}.4 a second save writes the same bytes`, save(S.parseLayout(again).snapshot) === again)
 }
 
-const failed = results.filter((r) => !r.pass)
-console.log(`\n${results.length - failed.length}/${results.length} passed`)
-if (failed.length) { console.log('FAILED: ' + failed.map((r) => String(r.n).split(' ')[0]).join(', ')); process.exitCode = 1 }
+/* M805 — upgrade.sealed.1. THE SEALED FILES, AS 6.4 LEFT THEM. Beside
+   layout.json, a person's data folder holds two files sealed by the
+   keychain's old sync call: credentials.json (M14: a bare base64 cipher per
+   service) and agent-transcripts/*.jsonl (M382: `enc1:` lines among older
+   plaintext ones). Electron 46 removes that call, so the first launch of this
+   build moves both under the data key. The layout below is that folder in 6.4's
+   exact shapes; the keychain is a stand-in (the real one cannot run in the
+   plain tier), so what is proven is the MOVE: every value reads back, the one
+   value no keychain can open is kept byte for byte, and a second launch moves
+   nothing and loses nothing. */
+async function sealedUpgrade() {
+  const { buildSync: build } = require('esbuild')
+  const fs = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const out = join(ROOT, 'out', 'verify', 'upgrade-sealed-entry.cjs')
+  build({
+    stdin: {
+      contents: "module.exports = { ...require('./src/main/data-key.ts'), ...require('./src/main/credential-store.ts'), ...require('./src/main/agent-transcript-log.ts'), ...require('./src/main/bootstrap/sealing.ts') }",
+      resolveDir: ROOT,
+      loader: 'js'
+    },
+    outfile: out, bundle: true, platform: 'node', format: 'cjs',
+    alias: { '@shared': join(ROOT, 'src', 'shared') }, logLevel: 'silent'
+  })
+  const M = require(out)
+  const rev = (t) => [...t].reverse().join('')
+  const wrapper = { available: async () => true, wrap: async (t) => Buffer.from('W:' + rev(t)), unwrap: async (b) => { const t = b.toString(); if (!t.startsWith('W:')) throw new Error('x'); return rev(t.slice(2)) } }
+  const legacySeal = (t) => Buffer.from('L:' + t).toString('base64')
+  const openLegacy = async (b) => { const t = b.toString(); if (!t.startsWith('L:')) throw new Error('not this keychain'); return t.slice(2) }
+
+  const user = fs.mkdtempSync(join(tmpdir(), 'tc upgrade sealed '))
+  const td = join(user, 'agent-transcripts')
+  fs.mkdirSync(td)
+  const foreignCred = Buffer.from('X:another-mac').toString('base64')
+  fs.writeFileSync(join(user, 'credentials.json'), JSON.stringify({ version: 1, credentials: {
+    github: { label: 'octocat', cipher: legacySeal('ghp_from_6_4'), addedAt: '2026-11-01T00:00:00.000Z', verifiedAt: '2026-11-02T00:00:00.000Z' },
+    'supabase:github:5': { label: 'Account', cipher: foreignCred, addedAt: '2026-11-03T00:00:00.000Z', rejectedAt: '2026-11-04T00:00:00.000Z' }
+  } }, null, 2))
+  const turn = (id, text) => JSON.stringify({ t: 'turn', turn: { id, role: id.startsWith('u') ? 'user' : 'assistant', blocks: [{ type: 'text', text }], at: 1 } })
+  const meta = JSON.stringify({ t: 'meta', meta: { usage: { input: 10, output: 5, cacheWrite: 0, cacheRead: 0 }, spentUsd: 0.25, turns: 2 } })
+  const foreignLine = 'enc1:' + Buffer.from('X:elsewhere').toString('base64')
+  // One chat written before M382 (plain), one after (enc1), one with a line from another Mac.
+  fs.writeFileSync(join(td, 'old.jsonl'), [turn('u1', 'plain before M382'), turn('a1', 'reply')].join('\n') + '\n')
+  fs.writeFileSync(join(td, 'new.jsonl'), ['enc1:' + legacySeal(turn('u2', 'sealed in 6.4')), 'enc1:' + legacySeal(turn('a2', 'answer')), 'enc1:' + legacySeal(meta), 'enc1:' + legacySeal(JSON.stringify({ t: 'drop', id: 'a2' }))].join('\n') + '\n')
+  fs.writeFileSync(join(td, 'mixed.jsonl'), ['enc1:' + legacySeal(turn('u3', 'mine')), foreignLine].join('\n') + '\n')
+
+  const launch = () => {
+    const keyring = M.createKeyring({ file: join(user, 'data-key.json'), wrapper })
+    const credentialStore = M.createCredentialStore({ filePath: join(user, 'credentials.json'), crypto: keyring, onWarning: () => {} })
+    const agentTranscripts = M.createAgentTranscriptLog({ dir: td, crypto: keyring })
+    return { credentialStore, agentTranscripts, sealing: M.createSealing({ keyring, credentialStore, agentTranscripts, openLegacy }) }
+  }
+  const first = launch()
+  const r1 = await first.sealing.ready()
+  const second = launch()
+  const r2 = await second.sealing.ready()
+  const creds = JSON.parse(fs.readFileSync(join(user, 'credentials.json'), 'utf8')).credentials
+  const list = second.credentialStore.list()
+  const read = (id) => second.agentTranscripts.read(id)
+  const oldR = read('old'), newR = read('new'), mixedR = read('mixed')
+  const disk = fs.readdirSync(td).map((n) => fs.readFileSync(join(td, n), 'utf8')).join('\n')
+  const lines = disk.split('\n').filter(Boolean)
+  ok('upgrade.sealed.1 a 6.4 data folder (M14 credentials, enc1 and pre-M382 plaintext transcripts) opens in this build after one move: every value reads back with its dates and marks, the drop and the meter survive, a value no keychain here can open is kept byte for byte and still counted, no plaintext is left on disk, and a second launch moves and loses nothing',
+    (r1.state === 'created') && r1.credentials.migrated.join(',') === 'github' && r1.credentials.kept.join(',') === 'supabase:github:5' &&
+      r1.transcripts.files === 3 && r1.transcripts.kept === 1 && r1.transcripts.deferred === 0 &&
+      r2.state === 'unlocked' && r2.credentials.migrated.length === 0 && r2.transcripts.files === 0 && r2.transcripts.lines === 0 &&
+      second.credentialStore.read('github') === 'ghp_from_6_4' && creds['supabase:github:5'].cipher === foreignCred &&
+      JSON.stringify(list.map((m) => [m.service, m.label, m.addedAt, m.verifiedAt ?? null, m.rejectedAt ?? null])) === JSON.stringify([
+        ['github', 'octocat', '2026-11-01T00:00:00.000Z', '2026-11-02T00:00:00.000Z', null],
+        ['supabase:github:5', 'Account', '2026-11-03T00:00:00.000Z', null, '2026-11-04T00:00:00.000Z']]) &&
+      oldR.turns.map((t) => t.id).join(',') === 'u1,a1' && oldR.unreadable === undefined &&
+      newR.turns.map((t) => t.id).join(',') === 'u2' && newR.meta?.spentUsd === 0.25 && newR.unreadable === undefined &&
+      mixedR.turns.map((t) => t.id).join(',') === 'u3' && mixedR.unreadable === 1 &&
+      lines.filter((l) => l.startsWith('enc1:')).length === 1 && lines.includes(foreignLine) && !/plain before|sealed in 6.4|"t":"turn"/.test(disk),
+    JSON.stringify({ r1, r2, old: oldR.turns.length, new: newR.turns.length, mixed: [mixedR.turns.length, mixedR.unreadable] }))
+  fs.rmSync(user, { recursive: true, force: true })
+}
+
+void sealedUpgrade().catch((error) => ok('upgrade.sealed.1 ran', false, String(error && error.stack))).finally(() => {
+  const failed = results.filter((r) => !r.pass)
+  console.log(`\n${results.length - failed.length}/${results.length} passed`)
+  if (failed.length) { console.log('FAILED: ' + failed.map((r) => String(r.n).split(' ')[0]).join(', ')); process.exitCode = 1 }
+})

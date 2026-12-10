@@ -185,7 +185,8 @@ void (async () => {
     ok('account.login.2 the verifier redeemed is the one whose challenge was in the opened URL',
       exBody.auth_code === 'the-code' && createHash('sha256').update(exBody.code_verifier).digest('base64url') === opened.searchParams.get('code_challenge'))
     ok('account.login.3 the result carries no token, and the file on disk holds no plaintext token',
-      !JSON.stringify(r).includes('SECRET') && !JSON.stringify(h.svc.sessions()).includes('SECRET') && !h.file().includes('SECRET') && /"cipher": "[A-Za-z0-9+/=]{40,}"/.test(h.file()))
+      !JSON.stringify(r).includes('SECRET') && !JSON.stringify(h.svc.sessions()).includes('SECRET') && !h.file().includes('SECRET') && /"cipher": "enc2:[A-Za-z0-9+/=]{40,}"/.test(h.file()))
+    // M805: a cipher under the data key carries the `enc2:` prefix (credential-store.ts CIPHER_PREFIX).
     ok('account.login.4 a first sign-in ensures the personal org and reports it', r.org?.id === 'org-a')
     ok('account.login.5 a click in the app asks nothing (askFirst false)', h.asked.length === 0)
     rmSync(h.dir, { recursive: true, force: true })

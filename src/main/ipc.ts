@@ -209,9 +209,9 @@ export interface AgentHandlers {
   create(spec: AgentSessionSpec): AgentCreateResult
   send(id: string, text: string, attachments: ChatAttachment[]): SendAnswer
   /** M75. */
-  clipboardImage(): ClipboardImage
+  clipboardImage(): ClipboardImage | Promise<ClipboardImage>
   /** M145. See ATTACHMENT_CLIPBOARD_FILE. */
-  clipboardFile(): ClipboardFile
+  clipboardFile(): ClipboardFile | Promise<ClipboardFile>
   interrupt(id: string): boolean
   /** M319. Optional so every harness that builds these handlers by hand still does; absent answers 0 / false. */
   cancelQueued?(id: string): number

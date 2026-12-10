@@ -1,6 +1,7 @@
 # Install
 
-Terminal Canvas runs on macOS, on Apple Silicon (M1 and later) and on Intel Macs.
+Terminal Canvas runs on macOS 13 (Ventura) or later, on Apple Silicon (M1 and later) and on Intel
+Macs. Releases before 6.6 also ran on macOS 12.
 
 ## Homebrew
 

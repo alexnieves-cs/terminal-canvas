@@ -2886,7 +2886,7 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
       // never a raw write: the text reaches the shell's line.
       const { clipboard } = require('electron')
       const MARK = 'm408ctxpaste'
-      clipboard.writeText(MARK)
+      await clipboard.writeText(MARK)
       // A renderer reads the clipboard only while its document has focus — as
       // it does whenever a person right-clicks it; the harness window has to
       // be given it.
@@ -2915,7 +2915,7 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
         try {
           await wc.executeJavaScript(`window.__m4aWrite('\x1b[?2004l')`); await sleep(100)
           wc.send('edit:paste', 'm407offcmdv'); await sleep(300)
-          clipboard.writeText('m407offmenu')
+          await clipboard.writeText('m407offmenu')
           win.focus(); wc.focus()
           if (body !== null) await click(body.x, body.y, 'right')
           await sleep(200)
@@ -4619,7 +4619,7 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
     // pastes the shell-quoted path (bracketed, check 40's rule); a text paste
     // is unchanged. The terminal is `/bin/cat -v`, which echoes what it gets.
     {
-      const { clipboard, nativeImage } = require('electron')
+      const { clipboard, nativeImage, ClipboardItem } = require('electron')
       const panelsBefore = await wc.executeJavaScript(`[...document.querySelectorAll('.panel')].map((p) => p.getAttribute('data-panel-id'))`)
       // The ECHO preset's shape, not Cmd+N's default: xterm brackets a paste
       // only for an application that ENABLED mode 2004, and a bare `cat -v`
@@ -4638,9 +4638,10 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
       }
       // A 2x2 red PNG on the clipboard, and NO text (a text paste wins when both are there).
       const png = nativeImage.createFromBitmap(Buffer.from([0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255]), { width: 2, height: 2 })
+      // M802: Electron 44+ clipboard is the W3C one: an image is a ClipboardItem, every read and write a Promise.
       clipboard.clear()
-      clipboard.writeImage(png)
-      const textOnClipboard = clipboard.readText()
+      await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png.toPNG()], { type: 'image/png' }) })])
+      const textOnClipboard = await clipboard.readText()
       const imagesBefore = new Set(readdirSync(harnessAttachmentsDir))
       wc.send(IPC_EVENTS.EDIT_PASTE, textOnClipboard)
       // M180. A visible-row search can split "attachments" at the terminal's
@@ -4657,14 +4658,15 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
         return (await scrollbackLog.readAll(piId)).includes(`^[[200~${quotedPath}^[[201~`)
       }, 6000)
       const bracketed = await wc.executeJavaScript(`window.__m4aCellToScreen('200~') !== null`)
+      const clipboardHadImage = (await clipboard.read()).some((item) => item.types.includes('image/png'))
       clipboard.clear()
-      clipboard.writeText('PLAIN-TEXT-PASTE-4471')
-      wc.send(IPC_EVENTS.EDIT_PASTE, clipboard.readText())
+      await clipboard.writeText('PLAIN-TEXT-PASTE-4471')
+      wc.send(IPC_EVENTS.EDIT_PASTE, await clipboard.readText())
       const echoedText = await waitUntil(async () => typeof piId === 'string' &&
         (await scrollbackLog.readAll(piId)).includes('^[[200~PLAIN-TEXT-PASTE-4471^[[201~'), 4000)
       ok('paste.image.1 a clipboard image pasted into a spawned terminal lands as a bracketed shell-quoted path to a .png main wrote under attachments/, and a text paste is unchanged',
         typeof piId === 'string' && textOnClipboard === '' && echoedPath !== false && bracketed === true && written.length === 1 && echoedText !== false,
-        JSON.stringify({ piId, textOnClipboard, echoedPath, bracketed, written: written.length, writtenPath, echoedText, clipboardHadImage: !clipboard.readImage().isEmpty(), pngEmpty: png.isEmpty() }))
+        JSON.stringify({ piId, textOnClipboard, echoedPath, bracketed, written: written.length, writtenPath, echoedText, clipboardHadImage, pngEmpty: png.isEmpty() }))
       if (typeof piId === 'string') await clickPanelClose(wc, piId)
     }
 

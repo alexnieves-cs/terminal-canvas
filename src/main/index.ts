@@ -267,6 +267,17 @@ app.whenReady().then(async () => {
   // store, no socket and no PTY.
   if (!hasInstanceLock) return
 
+  // M805. Unlock the data key and move older sealed values, started FIRST so
+  // the keychain works while the env probe runs. Awaited below, before the
+  // agent runtime (its first transcript line is sealed) and before any window
+  // (the renderer's first reads include transcripts and credentials).
+  const sealingReady = stores.sealing.ready()
+    .then(() => true)
+    .catch((error: unknown) => {
+      console.warn('[sealing] could not unlock the data key', error)
+      return true
+    })
+
   // Resolve the login-shell environment before the first PTY can be requested,
   // so no panel ever spawns with the bare launchd PATH.
   const env = await resolveShellEnv()
@@ -286,6 +297,19 @@ app.whenReady().then(async () => {
     if (binary === 'opencode') state.opencodePath = found
     console.log(`[startup] ${binary}: ${found ?? 'NOT FOUND on resolved PATH'}`)
   }
+
+  // M805. Waited for, because until it settles a locked keyring reads as
+  // EMPTY to everything after this line: a relaunched chat's spend cap would
+  // start from zero, an adopted thread would not resume, and chats would
+  // restore as unreadable lines. A Keychain prompt is a system dialog the
+  // person can answer with no window of ours up; Deny settles it (locked,
+  // refusal path). The sync calls this replaces blocked main outright on the
+  // same prompt. The bound is only for a prompt nobody will ever answer
+  // (a headless run on a real keychain): past it the app runs degraded as
+  // described, says so, and the move finishes in the background behind each
+  // store's compare-before-replace.
+  const settled = await Promise.race([sealingReady, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 60_000))])
+  if (!settled) console.warn('[sealing] the keychain has not answered in 60 s; starting with sealed chats and credentials unread until it does')
 
   // M71/M76/M138. The agent runtime, its approval tracker and the pool caller
   // — all three onto `state`, all three needing the env probe above.
