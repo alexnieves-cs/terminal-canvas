@@ -52,3 +52,18 @@ had the same hole.
 symlink: publish.1 fails before the fix and passes after. `lane-merge.ts` had the same string
 compare and takes the same fix (its own check realpaths its folders, so it never showed).
 
+
+## `verify:slow-mac slow-mac.echo.1`: the line was typed into a shell that was not up yet
+
+Red once on this branch's run 48518416460 (green on the five runs before it): the typed
+`echo` came back as `bash: 276: command not found` and `bash: 0c2026: command not found`.
+Those are xterm's answers to the shell's startup queries (device attributes, a mode report)
+landing in the typed line. At 4x with twenty terminals the shell can take more than the ten
+seconds the old wait allowed, and a quiet gap in its output does not mean it is reading.
+
+**Fix (test only).** Once the terminal is quiet, the check sends an empty Enter, which asks the
+shell for a fresh prompt and runs any stray reply on a line of its own. It types when that
+prompt's OSC 133 B mark has arrived, xterm has drained what it was given (an idle callback),
+and nothing has come for half a second, with Ctrl-U ahead of the line. A shell with no marks
+falls back to the old quiet wait after twelve seconds. The echo is still timed from the moment
+the line is typed, against the same 3000 ms budget.
