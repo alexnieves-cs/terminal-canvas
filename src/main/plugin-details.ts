@@ -19,7 +19,7 @@
  * non-zero exit and a timeout alike — an empty string here would read as a
  * plugin that ships nothing, which is `SkillResources`' own refusal.
  */
-import { PLUGIN_LIST_TIMEOUT_MS, type PluginRunner } from './plugin-list'
+import { PLUGIN_LIST_TIMEOUT_MS, runWithin, type PluginRunner } from './plugin-list'
 import type { PluginDetailsResult } from '@shared/skills'
 
 export type { PluginDetailsResult }
@@ -32,24 +32,9 @@ export async function describePlugin(
   id: string,
   timeoutMs: number = PLUGIN_LIST_TIMEOUT_MS
 ): Promise<PluginDetailsResult> {
-  let res: { stdout: string; code: number }
-  // NOT unref'd — `plugin-list.ts`'s own note, and the fix round that wrote
-  // it: an unref'd timer is defeated the instant it is the last handle on the
-  // loop, and a plain-node suite waiting on this arm exits 0 with its tally
-  // never printed.
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    res = await Promise.race([
-      run().finally(() => {
-        if (timer !== undefined) clearTimeout(timer)
-      }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('timed out')), timeoutMs)
-      })
-    ])
-  } catch (e) {
-    return { kind: 'unknown', why: String(e instanceof Error ? e.message : e) }
-  }
+  const ran = await runWithin(run, timeoutMs)
+  if (ran.kind === 'unknown') return ran
+  const res = ran.res
   if (res.code !== 0) return { kind: 'unknown', why: `claude plugin details ${id} exited ${res.code}` }
   if (res.stdout.trim() === '') return { kind: 'unknown', why: `claude plugin details ${id} printed nothing` }
   return { kind: 'ok', text: res.stdout }

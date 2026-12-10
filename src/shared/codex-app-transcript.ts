@@ -1,6 +1,7 @@
 import type { AgentOptions, TokenTotals } from './cost'
 import type { ContentBlock, TranscriptEvent, OutgoingImage } from './transcript'
 import { isRecord } from './guards'
+import { appendText, flushText } from './text-stream'
 
 /**
  * M722. THE CODEX APP-SERVER CODEC — `codex app-server` (JSON-RPC over
@@ -304,15 +305,7 @@ function notification(raw: Record<string, unknown>, method: string, state: Codex
     case 'item/agentMessage/delta': {
       const text = str(params.delta) ?? ''
       if (state.loading) return { events: [{ type: 'ignored', kind: `${method}/replay` }], state }
-      const events: TranscriptEvent[] = []
-      let next = state
-      if (!next.open) {
-        const messageId = nextMessageId()
-        next = { ...next, open: true, messageId, text: '' }
-        events.push({ type: 'message-start', messageId }, { type: 'block-start', index: 0, block: { type: 'text', text: '' } })
-      }
-      events.push({ type: 'block-delta', index: 0, delta: 'text', text })
-      return { events, state: { ...next, text: next.text + text } }
+      return appendText(state, text, nextMessageId)
     }
     case 'item/started':
     case 'item/completed':
@@ -408,18 +401,6 @@ function toolOutput(kind: string, it: Record<string, unknown>): string {
     out = it.contentItems.filter(isRecord).map((p) => str(p.text) ?? '').join('\n')
   }
   return out.length > OUTPUT_MAX ? `${out.slice(0, OUTPUT_MAX)}\n… (cut at ${OUTPUT_MAX} characters)` : out
-}
-
-function flushText(state: CodexAppState, stopReason: string | undefined): Out {
-  if (!state.open) return { events: [], state }
-  return {
-    events: [
-      { type: 'block-stop', index: 0 },
-      { type: 'message-end', ...(stopReason === undefined ? {} : { stopReason }) },
-      { type: 'assistant', messageId: state.messageId, blocks: [{ type: 'text', text: state.text }] }
-    ],
-    state: { ...state, open: false, text: '', messageId: '' }
-  }
 }
 
 /* ------------------------------------------------------------------------ */
