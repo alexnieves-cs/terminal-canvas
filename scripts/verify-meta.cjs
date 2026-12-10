@@ -313,6 +313,28 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     piped && gated && scoped && kind && nightAlone, JSON.stringify({ piped, gated, scoped, kind, nightAlone }))
 }
 
+// M801 — conflict.1. NO TRACKED FILE CARRIES A MERGE-CONFLICT MARKER. A lane
+// that merges dev into its branch by hand can commit a file with the markers
+// still in it, and in Markdown that is silent: nothing parses the ledger, so
+// `<<<<<<< HEAD` shipped inside the 6.5.0 tree (#209) and was found by eye a
+// day later. In code the same slip is a syntax error someone sees; in a doc it
+// is two copies of a paragraph and a row of angle brackets. `git grep -I`
+// skips binaries; the opening and closing markers are matched (seven of the
+// character then a space or the line's end), never the `=======` middle,
+// which is also a Markdown heading underline.
+{
+  const { execFileSync } = require('node:child_process')
+  let hits = null
+  try {
+    hits = execFileSync('git', ['grep', '-nIE', '^(<<<<<<<|>>>>>>>)( |$)', '--', '.'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).split('\n').filter(Boolean)
+  } catch (e) {
+    // git grep exits 1 when nothing matches, which is the green case.
+    hits = e.status === 1 ? [] : null
+  }
+  ok('conflict.1 no tracked text file carries a merge-conflict marker', hits !== null && hits.length === 0,
+    hits === null ? 'git grep could not run' : hits.slice(0, 5).map((h) => h.slice(0, 80)).join(' | '))
+}
+
 // M885 (IN5) — train.1. THE RELEASE TRAIN'S SHAPE. release-train.yml is the one
 // door from dev to main: dispatch only (a push trigger would open release
 // pull requests on its own), the candidate sha checked as a full sha before
