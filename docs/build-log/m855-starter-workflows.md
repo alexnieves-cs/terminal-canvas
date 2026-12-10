@@ -47,4 +47,4 @@ Watched failing first: all three were red before the data was joined.
 What this does not prove: the handoff from author to reviewer in a live canvas. That is M41's
 handoff, checked in the Electron tier (`verify:panels` handoff.*), and the nightly run covers it.
 
-Held for the launch freeze with the lane's other items.
+Built during the launch freeze and held in draft #204; merged on 10 Dec when the freeze was lifted.

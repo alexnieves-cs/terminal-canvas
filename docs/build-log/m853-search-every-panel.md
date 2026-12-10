@@ -49,7 +49,6 @@ hit row called only `goToPanel`).
 The camera move to an off-screen panel is M42's and is checked in the Electron tier
 (`verify:panels`), which the nightly run covers.
 
-## Held
+## Landed
 
-Held for the launch freeze with the lane's other items: it changes what the app does. Draft PR,
-merged after 15 Dec by the plan thread.
+Built during the launch freeze and held in draft #204; merged on 10 Dec when the freeze was lifted.

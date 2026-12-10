@@ -73,4 +73,4 @@ A guide page (asked of lane GD as Q-013 in `docs/streams/requests.md`). Not buil
 record and the repository's file later differ (a teammate changed the file), the app does not yet
 offer the update. That is a follow-up, written down here rather than guessed at.
 
-Held for the launch freeze with the lane's other items.
+Built during the launch freeze and held in draft #204; merged on 10 Dec when the freeze was lifted.
