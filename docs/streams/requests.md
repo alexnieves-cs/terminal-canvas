@@ -82,6 +82,7 @@ Format:
 - From: IN (M883, PR #196) · To: E (finished; the lead or any lane with the go-ahead)
 - File: src/renderer/canvas/CanvasHud.tsx
 - Smallest change: M883 makes one update notice (`session/UpdateNotice.tsx`) and passes `updateNewer={null}` to the HUD, so its `updateNewer` prop and the `canvas-hud__notice` span are dead. Remove both (and the prop in `HostOverlays`).
+- Status: done as M838, landed by the lead with FR's patch: the prop, the span, the `HostOverlays` pass-through and the `.canvas-hud__notice` rule are gone; `verify:onboarding` `hud.update.1` pins it.
 
 ### Q-013 · A guide page for a repository's own setup (WF4, M854)
 - From: WF · To: GD (owner of `docs/guide/**`)
