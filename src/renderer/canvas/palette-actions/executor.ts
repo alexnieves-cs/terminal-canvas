@@ -13,7 +13,7 @@
  */
 
 import { onboardingReadiness, isFirstLaunchBackend, FIRST_LAUNCH_ENGINES } from '@shared/onboarding'
-import { CREATABLE_OBJECTS, verbById } from '@shared/verb-table'
+import { CREATABLE_OBJECTS, OUTWARD_DESTINATIONS, verbById } from '@shared/verb-table'
 import { getDraft } from '@renderer/workflow/template-draft-store'
 import { LIBRARY, defaultNodeOf, placementFor } from '@shared/template-library'
 import { HANDOFF_TRIGGERS } from '@shared/handoff'
@@ -246,6 +246,8 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
         return { kind: 'ran', note: `${gate.note}: ${gate.text.slice(-160).replace(/\s+/g, ' ')}` }
       }
       case 'set-setting': {
+        // M857 (WF7). Where this app sends words is the person's to set, in Settings.
+        if (OUTWARD_DESTINATIONS.has(a.setting ?? '')) return { kind: 'refused', reason: `${a.setting} says where this app sends words, so only you can set it, in ⌘K › Settings` }
         const row = settingRows.find((r) => r.id === a.setting)
         if (!row) return { kind: 'refused', reason: `no setting is called ${a.setting}` }
         const v = a.value ?? ''

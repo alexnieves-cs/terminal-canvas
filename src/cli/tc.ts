@@ -58,6 +58,7 @@ export const USAGE = [
   '       tc mcp   (an MCP server on stdio, for Claude Code or any MCP client)',
   '       tc init [--force]   (write this repository\'s setup to .terminal-canvas/setup.json; runs nothing, needs no app)',
   '       tc phone-test   (one test push to the ntfy topic in Settings)',
+  '       tc webhook-test (one test alert to the webhook in Settings)',
   '       tc hook waiting|done|busy   (run by a claude panel\'s own hooks; needs TC_PANEL_ID and TC_HOOK_SECRET)',
   '       tc kit list | tc kit add <name>   (a kit panel; the kit must be on)',
   '       tc kit on <name>   (opens its review in the app; Turn on is yours to press there)',
@@ -367,6 +368,7 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
     case 'status':
     case 'ping':
     case 'phone-test':
+    case 'webhook-test':
       return rest.length === 0 ? { kind: 'ok', line: JSON.stringify({ verb }) } : { kind: 'usage', error: `${verb} takes no arguments` }
     case 'view': {
       if (rest.length !== 1 || rest[0] === '') return { kind: 'usage', error: 'view takes one file path or URL' }
