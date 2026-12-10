@@ -161,7 +161,7 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
     const marker = `tc${Date.now() % 100000}`
     const echo = await app.page.js(`new Promise((resolve) => {
       const id = ${JSON.stringify(live[0])}; let seen = ''; let others = 0; let t0 = null; let last = performance.now()
-      const bail = setTimeout(() => { off(); clearInterval(quiet); resolve({ ms: null, typed: t0 !== null, others, tail: seen.slice(-300) }) }, 25000)
+      const bail = setTimeout(() => { off(); clearInterval(quiet); resolve({ ms: null, typed: t0 !== null, others, tail: seen.slice(-300) }) }, 30000)
       const off = window.canvas.pty.onData((chunk) => {
         if (chunk.panelId !== id) { others += 1; return }
         last = performance.now()
@@ -170,18 +170,37 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
         off(); clearTimeout(bail)
         requestAnimationFrame(() => resolve({ ms: Math.round(performance.now() - t0) }))
       })
-      // Typed once the terminal has been quiet for a second (or after ten):
-      // a shell still starting answers the terminal's own queries, and on the
-      // Mac runner those replies landed inside the typed line and ran as
-      // commands ("bash: 2c0: command not found").
+      // Typed only at a prompt the shell is reading. A shell still starting
+      // answers the terminal's own queries (device attributes, mode reports),
+      // and on the Mac runner those replies landed inside the typed line and
+      // ran as commands ("bash: 276: command not found", night of 10 Dec):
+      // the old wait, a quiet second capped at ten, typed into a shell that
+      // was not up yet. Now: once quiet, an empty Enter asks for a fresh
+      // prompt (and runs any stray reply on its own line); the line is typed
+      // when that prompt's OSC 133 B mark has arrived, xterm has drained what
+      // it was given (an idle callback), and nothing came for half a second.
+      // A shell with no marks falls back to the quiet wait after twelve.
+      const B = '\x1b]133;B'
       const begun = performance.now()
+      let enterAt = null; let promptAt = null; let idle = false
       const quiet = setInterval(() => {
         const now = performance.now()
-        if (now - last < 1000 && now - begun < 10000) return
+        if (enterAt === null) {
+          if (now - last < 1000 && now - begun < 10000) return
+          seen = ''; enterAt = now
+          window.canvas.pty.write({ panelId: id, data: '\\r' })
+          return
+        }
+        if (promptAt === null && seen.includes(B)) {
+          promptAt = now
+          requestIdleCallback(() => { idle = true }, { timeout: 2000 })
+        }
+        const ready = promptAt !== null ? idle && now - last >= 500 : now - enterAt >= 12000 && now - last >= 1000
+        if (!ready) return
         clearInterval(quiet)
         seen = ''
         t0 = performance.now()
-        window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker.slice(0, 2)}""${marker.slice(2)}\r`)} })
+        window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`\x15echo ${marker.slice(0, 2)}""${marker.slice(2)}\r`)} })
       }, 100)
     })`)
     echoMs = echo === null || echo === undefined ? null : echo.ms

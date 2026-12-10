@@ -102,16 +102,28 @@ function judgeSharedStall(): void {
   const now = Date.now()
   const limit = SUPERVISION.pingMs * SUPERVISION.missedPings
   const runs = kitsStore.get().runs
-  const stale = [...hosts.values()].filter((h) => {
-    if (siteOf(h) !== KIT_SHARED_HOST || startQueue.includes(h)) return false
+  const silentFor = (h: KitHost): number | null => {
+    if (siteOf(h) !== KIT_SHARED_HOST || startQueue.includes(h)) return null
     const run = runs[h.panel]
-    return run?.state === 'running' && run.lastPong !== undefined && now - Math.max(run.lastPong, graceFrom(h) ?? 0) >= limit
-  })
-  if (stale.length === 0) return
-  const names = new Set(stale.map((h) => h.kit.name))
+    return run?.state === 'running' && run.lastPong !== undefined ? now - Math.max(run.lastPong, graceFrom(h) ?? 0) : null
+  }
+  const shared = [...hosts.values()].map((h) => ({ h, quiet: silentFor(h) })).filter((x): x is { h: KitHost; quiet: number } => x.quiet !== null)
+  if (!shared.some((x) => x.quiet >= limit)) return
+  // M866. Everyone one ping short of the limit is in the same stall. The
+  // frames on the shared site answer from ONE process, so when it blocks
+  // they all fall silent at once; but their last answers land a few ms
+  // apart, and a tick that falls between them (the clock drifts under load)
+  // saw only the first kit past the limit. It alone was moved, crashed by
+  // its own tick, and every other kit then crossed the line alone on the
+  // next tick and crashed too: the stall was counted against all three
+  // (verify:app-kits:electron appkit.e2e.8 on a loaded runner, and .9 red
+  // after it with crash-test out of restarts). A healthy frame answers
+  // every tick, so two missed pings cannot be one that is still working.
+  const caught = shared.filter((x) => x.quiet >= limit - SUPERVISION.pingMs).map((x) => x.h)
+  const names = new Set(caught.map((h) => h.kit.name))
   for (const n of names) soloKits.add(n)
   if (names.size < 2) return
-  for (const h of stale) h.step({ e: 'move', reason: 'restarted on its own after a stall in the shared process' })
+  for (const h of caught) h.step({ e: 'move', reason: 'restarted on its own after a stall in the shared process' })
 }
 
 export class KitHost {

@@ -2,6 +2,13 @@
 
 Each release's full notes live in [docs/release-notes/](docs/release-notes/).
 
+## 6.5.0
+
+The first run fixes what's missing (Sign in and install lines per agent, a sample canvas, a
+practice repository) and offers what's already running. A crash can be reported as a GitHub draft
+you read first, with no server. New workflow works again, chat panels come to Gemini CLI, OpenCode
+and any ACP command, and the app window runs sandboxed. [Notes](docs/release-notes/6.5.0.md).
+
 ## 6.4.1
 
 The setup card shows each agent CLI's version and no raw step id, a Cmd-clicked program is shown in
