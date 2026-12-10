@@ -33,6 +33,9 @@ Everything is in `~/Library/Application Support/Terminal Canvas/` and nothing sy
 - `crash-log.jsonl`: the newest 100 errors, with secrets, your home folder and the data folder
   replaced before they are written. After a crash, *report this* turns the newest three into a
   GitHub issue draft you read and submit yourself; the app sends nothing.
+- `event-log/`: the usage log, only if you turn on *Keep a usage log on this Mac*. It keeps
+  counts and times (when an agent needed you, when you answered, focus, panel kinds), never
+  commands, output, prompts, paths or titles, and deletes days older than 30.
 
 Notes are Markdown files wherever you put them. Agent CLIs keep their own sign-ins and
 conversation files in their own folders (for example `~/.claude` or `~/.codex`), not in the app.
@@ -57,7 +60,9 @@ process only. There is no way for the window to ask for them in plain text, by d
   address is not set up yet, so it sends nothing. Every report passes an allowlist and the
   secret scrubber.
 - **Things you send on purpose.** Exports, **Prepare feedback…** (a draft you read and send
-  yourself), phone alerts and the `tc mcp` server.
+  yourself), phone alerts and the `tc mcp` server. **Prepare feedback…** can add a summary of
+  your usage log, but only if you tick its box, and it shows you every line first. The lines
+  are counts and times, with no names, paths, commands or dates.
 
 ## The secret scrubber
 

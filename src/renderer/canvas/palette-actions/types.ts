@@ -72,6 +72,8 @@ export interface PaletteActionsDeps {
   saveWorkflowCopyDraft: (templateId: string) => Promise<{ kind: 'saved'; name?: string } | { kind: 'refused'; reason: string }>
   /** M190. A feedback draft in the person's own browser; this app submits nothing. */
   prepareFeedbackNow: (says?: string) => Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
+  /** M876 (FB7). Open the feedback sheet, the person's door (FeedbackSheet.tsx). */
+  openFeedbackSheetNow: () => void
   /** M189. The portable file's two verbs — the renderer builds it and decides what to make of one. */
   exportCanvasFile: (path?: string, withPixels?: boolean) => Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>
   importCanvasFile: (path?: string) => Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }>

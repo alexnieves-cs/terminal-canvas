@@ -51,7 +51,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
 | RL3 | Hostile setup suite | ∥ | none | 1 | held #200: five of six setups fixed; on a Mac a 100,000-file repository still takes minutes to start a task, options in the m862 log |
-| RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
+| RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | done #201 |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |
 | RL7 | Dependabot triage | ① EL | #132 | ongoing | todo |
@@ -62,7 +62,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | done #220 |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | done #196 |
-| FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
+| FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | done #205 |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | done #185 |
 | FB9 | A public roadmap page | ∥ | none | 1 | done #165 |
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | done #171 |
