@@ -152,7 +152,11 @@ function launchApp(opts) {
   delete env.ELECTRON_RUN_AS_NODE
   // --enable-precise-memory-info: without it `performance.memory` is rounded
   // into coarse buckets, and a soak's heap series is a flat line that lies.
-  const args = [root, `--user-data-dir=${userData}`, '--remote-debugging-port=0', '--remote-allow-origins=*', '--enable-precise-memory-info']
+  // M886. TC_APP_BINARY launches an INSTALLED app (linux-preview.yml walks
+  // the .deb and the AppImage's payload): a packaged binary carries its own
+  // app.asar, so there is no app path to hand it.
+  const installed = (process.env.TC_APP_BINARY ?? '') !== '' && opts.root === undefined
+  const args = [...(installed ? [] : [root]), `--user-data-dir=${userData}`, '--remote-debugging-port=0', '--remote-allow-origins=*', '--enable-precise-memory-info']
   // A container has no user namespace for Chromium's sandbox. Never on darwin.
   if (process.platform === 'linux') args.push('--no-sandbox')
   // FR1 (M830): a caller's own switches, such as `--inspect=0` for main's
@@ -165,7 +169,7 @@ function launchApp(opts) {
   // Chromium's own test keychain stands in.
   if (process.platform === 'darwin' && opts.env && opts.env.HOME !== undefined && opts.env.HOME !== process.env.HOME) args.push('--use-mock-keychain')
   const startedAt = Date.now()
-  const child = spawn(electronBinary(), args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(installed ? process.env.TC_APP_BINARY : electronBinary(), args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   const stamps = []
   const onData = (b) => {

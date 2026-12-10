@@ -54,6 +54,7 @@
     "verify:demo": "node scripts/verify-demo.cjs",
     "verify:links": "node scripts/verify-links.cjs",
     "verify:package": "node scripts/verify-package.cjs",
+    "verify:linux": "node scripts/verify-linux.cjs",
     "verify:packaged": "unset ELECTRON_RUN_AS_NODE && node scripts/verify-packaged.cjs",
     "handcheck": "node scripts/handcheck.cjs",
     "cli-drift": "node scripts/cli-drift.cjs",
