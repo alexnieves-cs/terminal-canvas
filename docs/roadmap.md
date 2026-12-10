@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**42 of 62 planned items done.**
+**44 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -33,8 +33,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR5 | A "what's new" card | The first run | Planned |
 | FR7 | Empty views audit | The first run | Planned |
 | RL4 | The crash notice offers the previous canvas | Reliability | Planned |
-| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Held ([#179](https://github.com/alexnieves-cs/terminal-canvas/pull/179)) |
-| RL3 | Hostile setup suite | Reliability | Held ([#176](https://github.com/alexnieves-cs/terminal-canvas/pull/176)) |
+| RL3 | Hostile setup suite | Reliability | Held ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 | WF8 | MCP setup for more clients | Fitting the workflow | Held ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
@@ -47,6 +46,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR1 | The first run as a test | The first run | Done ([#192](https://github.com/alexnieves-cs/terminal-canvas/pull/192)) |
 | FR2 | Setup that fixes | The first run | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | FR3 | Nothing installed still works | The first run | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
+| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Done ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 | GD3 | Eight workflow recipes | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | GD5 | Search, previous and next, copy buttons and heading anchors | The guide | Done ([#164](https://github.com/alexnieves-cs/terminal-canvas/pull/164)) |
 | GD7 | Guide truth check | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
@@ -73,7 +73,6 @@ Ships as: 6.6.0.
 | WF1 | `tc` on the PATH in one click | Fitting the workflow | Planned |
 | WF2 | The loop ends at a pull request | Fitting the workflow | Planned |
 | WF7 | Alerts where they already look | Fitting the workflow | Planned |
-| WF9 | Editor handoff check | Fitting the workflow | Held ([#180](https://github.com/alexnieves-cs/terminal-canvas/pull/180)) |
 | AG4 | Chat panels for more agents | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG5 | Codex closer to Claude | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG7 | State accuracy bench | Agent CLIs | Done ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
@@ -85,6 +84,7 @@ Ships as: 6.6.0.
 | WF4 | A repository carries its own setup | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF5 | Six starter workflows | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF6 | Pick up what is already running | Fitting the workflow | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
+| WF9 | Editor handoff check | Fitting the workflow | Done ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 
 ## Wave 3: Reach (February)
 
