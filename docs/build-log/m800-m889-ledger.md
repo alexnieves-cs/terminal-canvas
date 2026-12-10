@@ -35,8 +35,8 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
-| AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
-| AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
+| AG4 | Chat panels for more agents | → | AG1 | 2 | done #207 |
+| AG5 | Codex closer to Claude | → | AG1 | 2 | done #207 |
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | todo |
 | AG7 | State accuracy bench | ∥ | AG1 | 2 | done #169 |
 | WF1 | `tc` on the PATH in one click | ∥ | none | 2 | todo |
@@ -56,8 +56,8 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |
 | RL7 | Dependabot triage | ① EL | #132 | ongoing | todo |
 | RL8 | A slow-Mac figure | ∥ | none | 2 | done #183 |
-| FB1 | Report a crash without a server | ① OUT | none | 1 | open #197 |
-| FB2 | A crash fingerprint in the title | → | FB1 | 1 | open #198 |
+| FB1 | Report a crash without a server | ① OUT | none | 1 | done #197 |
+| FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |
 | FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | todo |
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
 | FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |

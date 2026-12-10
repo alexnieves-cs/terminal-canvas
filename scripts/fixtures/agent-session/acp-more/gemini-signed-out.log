@@ -1,0 +1,10 @@
+## M847. RECORDED in the cloud on 2026-12-10 against the REAL Gemini CLI 0.73.0 (gemini --acp) with an empty HOME: the signed-out path, no model involved.
+## Paths rewritten to /tmp/probe.
+-> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"terminal-canvas","version":"3"}}}
+<- {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"authMethods":[{"id":"oauth-personal","name":"Log in with Google","description":"Log in with your Google account"},{"id":"gemini-api-key","name":"Gemini API key","description":"Use an API key with Gemini Developer API","_meta":{"api-key":{"provider":"google"}}},{"id":"vertex-ai","name":"Vertex AI","description":"Use an API key with Vertex AI GenAI API"},{"id":"gateway","name":"AI API Gateway","description":"Use a custom AI API Gateway","_meta":{"gateway":{"protocol":"google","restartRequired":"false"}}}],"agentInfo":{"name":"gemini-cli","title":"Gemini CLI","version":"0.73.0"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}},"promptCapabilities":{"image":true,"audio":true,"embeddedContext":true},"mcpCapabilities":{"http":true,"sse":true}}}}
+-> {"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/tmp/probe/ws","mcpServers":[]}}
+<- {"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Gemini API key is missing or not configured."}}
+## error {"code":-32000,"message":"Gemini API key is missing or not configured."}
+## stderr "Skipping project agents due to untrusted folder. To enable, ensure that the project root is trusted.\n"
+## stderr "Project hooks disabled because the folder is not trusted.\nError handling request {\n  jsonrpc: '2.0',\n  id: 2,\n  method: 'session/new',\n  params: {\n    cwd: '/tmp/probe/ws',\n    mcpServers: []\n  }\n} {\n  code: -32000,\n  message: 'Gemini API key is missing or not configured.',\n  data: undefined\n}\n"
+## exit 0 null

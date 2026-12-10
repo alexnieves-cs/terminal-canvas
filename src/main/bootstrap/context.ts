@@ -68,6 +68,9 @@ export interface MainState {
   claudePath: string | null
   codexPath: string | null
   copilotPath: string | null
+  /** M847. The two opt-in ACP rows' binaries, from the same probe. */
+  geminiPath: string | null
+  opencodePath: string | null
   /**
    * M71. The agent-session runtime — a conversation with the installed
    * `claude` in headless mode, not a PTY. Built after the env probe, for the
@@ -122,6 +125,8 @@ export function createMainState(): MainState {
     claudePath: null,
     codexPath: null,
     copilotPath: null,
+    geminiPath: null,
+    opencodePath: null,
     agents: null,
     approvals: null,
     pool: null,
