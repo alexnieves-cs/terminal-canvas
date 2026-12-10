@@ -23,10 +23,10 @@
    `npm run build`. Exits non-zero on any failed check. Plain node. */
 'use strict'
 const { execFileSync, spawnSync } = require('node:child_process')
-const { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } = require('node:fs')
+const { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } = require('node:fs')
 const { join, resolve } = require('node:path')
 const { createHash, randomBytes } = require('node:crypto')
-const { launchApp, scratchUserData, killTmux } = require('./lib/real-app.cjs')
+const { launchApp, scratchUserData, killTmux, waitUntil } = require('./lib/real-app.cjs')
 
 const ROOT = resolve(__dirname, '..')
 const argOld = process.argv.indexOf('--old')
@@ -152,6 +152,31 @@ async function launchOnce(userData, socket, label) {
   ok('ku.again.1 a second launch unlocks the same key, moves nothing and leaves every sealed file byte for byte as it was',
     /keyring unlocked; credentials moved 0, kept 0; transcripts moved 0 lines in 0 files, kept 0, deferred 0/.test(second.line) && JSON.stringify(after) === JSON.stringify(moved),
     { line: second.line, same: JSON.stringify(after) === JSON.stringify(moved) })
+
+  // 5. M894: the key file goes missing (a restore that skipped it). The app
+  //    must refuse, keep every sealed byte, and SHOW the person the way out.
+  //    The button is not pressed: it opens main's native confirm, which this
+  //    harness cannot answer (verify:credentials sealing.over.* drive that path).
+  rmSync(join(data, 'data-key.json'))
+  const lost = digest(data)
+  const app = launchApp({ userData: data, socket })
+  await app.waitForOutput(/\[sealing\] keyring \w+;[^\n]*/, 180000)
+  const lostLine = (/\[sealing\] keyring \w+;[^\n]*/.exec(app.out()) || [''])[0]
+  console.log(`[launch 3] ${lostLine || '(no [sealing] line)'}`)
+  let seen = null
+  try {
+    await app.attach(60000)
+    await waitUntil(async () => (seen = await app.js(`(() => { const n = document.querySelector('[data-sealing-notice="missing"]'); return n ? { text: n.textContent, button: !!n.querySelector('[data-sealing-start-over]') } : null })()`)) !== null, 60000, 200)
+  } catch (error) {
+    console.log(`[launch 3] attach failed: ${String(error).slice(0, 300)}`)
+  }
+  await app.quit()
+  killTmux(socket)
+  ok('ku.missing.1 with the key file gone, the launch refuses (keyring missing), moves nothing and changes no sealed byte',
+    /keyring missing; credentials moved 0, kept 0; transcripts moved 0 lines in 0 files, kept 0, deferred 0/.test(lostLine) && JSON.stringify(digest(data)) === JSON.stringify(lost),
+    lostLine || 'no [sealing] line within 180 s')
+  ok('ku.missing.2 the window shows the locked-sign-ins notice with its start-over button',
+    seen !== null && seen.button === true && /restore/i.test(seen.text), seen)
 
   console.log(failed === 0 ? 'keychain-upgrade: every check passed' : `keychain-upgrade: ${failed} check(s) failed`)
   process.exit(failed === 0 ? 0 : 1)

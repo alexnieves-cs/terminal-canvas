@@ -515,9 +515,9 @@ rmSync(dir, { recursive: true, force: true })
       onDisk.includes(raw.toString('base64url')) && 'base64url', fileBytes.includes(raw) && 'raw'
     ].filter(Boolean)
     const onlyFunctions = Object.values(a).every((v) => typeof v === 'function')
-    ok('sealing.key.1 the data key is minted once, kept on disk only wrapped (0600; not in hex, base64 or raw bytes), opened by the next launch from the same file, and the keyring exposes only its four functions',
+    ok('sealing.key.1 the data key is minted once, kept on disk only wrapped (0600; not in hex, base64 or raw bytes), opened by the next launch from the same file, and the keyring exposes only its five functions (M894 added startOver)',
       lockedBefore === false && s1 === 'created' && s2 === 'unlocked' && mode === 0o600 && leaks.length === 0 &&
-        opened === 'ghp_value' && members === 'available,decrypt,encrypt,unlock' && onlyFunctions,
+        opened === 'ghp_value' && members === 'available,decrypt,encrypt,startOver,unlock' && onlyFunctions,
       JSON.stringify({ lockedBefore, s1, s2, mode: mode.toString(8), leaks, members }))
   }
 
@@ -597,6 +597,88 @@ rmSync(dir, { recursive: true, force: true })
       st5 === 'missing' && k5.available() === false && !existsSync(kf) && cipherKept && warnings.some((w) => /missing/.test(w)) &&
         st6 === 'missing' && !existsSync(join(p5, 'other-key.json')) && st7 === 'created',
       JSON.stringify({ st5, st6, st7, cipherKept, warnings }))
+  }
+
+  // M894 — sealing.over.*. THE WAY OUT OF `missing`. A person's "start over"
+  //      mints a new key over values sealed under a lost one, and only that:
+  //      the old values stay byte for byte (and stay unopenable), a key file
+  //      that exists is never replaced, and the sealing step refuses to start
+  //      over from any state but `missing`.
+  {
+    const p8 = join(sdir, 'over-missing')
+    fs.mkdirSync(p8)
+    const kf = join(p8, 'data-key.json')
+    const cf = join(p8, 'credentials.json')
+    const first = mod.createKeyring({ file: kf, wrapper: wrapper() })
+    await first.unlock()
+    mod.createCredentialStore({ filePath: cf, crypto: first }).set('github', TOKEN)
+    fs.rmSync(kf)
+    const oldBytes = fs.readFileSync(cf)
+    let store
+    const k8 = mod.createKeyring({ file: kf, wrapper: wrapper(), sealedExists: () => store.hasSealed(), onWarning: () => {} })
+    store = mod.createCredentialStore({ filePath: cf, crypto: k8, onWarning: () => {} })
+    const before = await k8.unlock()
+    const unlockAgain = await k8.unlock()
+    const over = await k8.startOver()
+    const oldKept = Buffer.compare(oldBytes, fs.readFileSync(cf)) === 0
+    const oldRead = store.read('github')
+    // Signing in again is the way back: the same id, sealed under the new key.
+    const fresh = store.set('github', 'ghp_signed_in_again')
+    const freshRead = store.read('github')
+    // A NEXT launch opens the new key, and the old value still reads as nothing.
+    let store2
+    const k9 = mod.createKeyring({ file: kf, wrapper: wrapper(), sealedExists: () => store2.hasSealed() })
+    store2 = mod.createCredentialStore({ filePath: cf, crypto: k9, onWarning: () => {} })
+    const next = await k9.unlock()
+    ok('sealing.over.1 start over from `missing` mints a new key (an unlock alone still does not), the values sealed under the lost key stay byte for byte and still open to nothing, signing in again seals under the new key, and the next launch opens it',
+      before === 'missing' && unlockAgain === 'missing' && over === 'created' && k8.available() === true && oldKept && oldRead === undefined &&
+        fresh.ok === true && freshRead === 'ghp_signed_in_again' && next === 'unlocked' && store2.read('github') === 'ghp_signed_in_again',
+      JSON.stringify({ before, unlockAgain, over, oldKept, oldRead: oldRead === undefined ? 'refused' : 'OPENED', fresh: fresh.ok, next }))
+  }
+  {
+    // A key file the keychain cannot open is never replaced by start over.
+    const p10 = join(sdir, 'over-unreadable')
+    fs.mkdirSync(p10)
+    const kf = join(p10, 'data-key.json')
+    fs.copyFileSync(keyFile, kf)
+    const before = fs.readFileSync(kf)
+    const k10 = mod.createKeyring({ file: kf, wrapper: wrapper({ unwrapThrows: true }) })
+    const st = await k10.unlock()
+    const over = await k10.startOver()
+    const kept = existsSync(kf) && Buffer.compare(before, fs.readFileSync(kf)) === 0
+    ok('sealing.over.2 start over never replaces a key file that exists: a key the keychain cannot open stays byte for byte, and start over answers as an unlock would (still unreadable, still locked)',
+      st === 'unreadable' && over === 'unreadable' && kept && k10.available() === false,
+      JSON.stringify({ st, over, kept }))
+  }
+  {
+    // The sealing step: start over only from `missing`, and the moves run again after it.
+    const calls = []
+    const fakeKeyring = (state) => ({ unlock: async () => { calls.push('unlock'); return state }, startOver: async () => { calls.push('startOver'); return 'created' } })
+    const stores = { credentialStore: { migrateLegacy: async () => { calls.push('creds'); return { migrated: [], kept: [] } } }, agentTranscripts: { migrateLegacy: async () => { calls.push('lines'); return { files: 0, lines: 0, kept: 0, deferred: 0 } } } }
+    const fine = mod.createSealing({ keyring: fakeKeyring('unlocked'), ...stores, openLegacy: legacyOpen })
+    const fineOver = await fine.startOver()
+    const fineCalls = calls.splice(0)
+    const lost = mod.createSealing({ keyring: fakeKeyring('missing'), ...stores, openLegacy: legacyOpen })
+    const s0 = await lost.state()
+    const lostOver = await lost.startOver()
+    const s1 = await lost.state()
+    const lostCalls = calls.splice(0)
+    ok('sealing.over.3 the sealing step starts over only from `missing` (from any other state it answers that state and never asks the keyring), and after a new key it runs both moves again and reports the new state',
+      fineOver === 'unlocked' && !fineCalls.includes('startOver') &&
+        s0 === 'missing' && lostOver === 'created' && s1 === 'created' && JSON.stringify(lostCalls) === JSON.stringify(['unlock', 'creds', 'lines', 'startOver', 'creds', 'lines']),
+      JSON.stringify({ fineOver, fineCalls, s0, lostOver, s1, lostCalls }))
+  }
+  {
+    // The words, and the dialog's safe default.
+    const missing = mod.sealingNotice('missing')
+    const others = ['unlocked', 'created', 'unavailable', 'unreadable', 'malformed', null].map((s) => mod.sealingNotice(s))
+    const d = mod.startOverDialog()
+    const words = [missing && missing.kicker, missing && missing.line, missing && missing.action, d.message, d.detail, ...d.buttons].join(' ')
+    ok('sealing.over.4 only `missing` has a notice, it names the restore and the start over; main\'s dialog defaults to Cancel; parseSealingState takes the six words and nothing else; no em dash in any of it',
+      missing !== null && /backup/.test(missing.line) && !/data-key/.test(words) && /start over/i.test(missing.action) && others.every((n) => n === null) &&
+        d.defaultId === 0 && d.cancelId === 0 && d.buttons[0] === 'Cancel' && !/—/.test(words) &&
+        mod.parseSealingState('missing') === 'missing' && mod.parseSealingState('MISSING') === null && mod.parseSealingState(3) === null,
+      JSON.stringify({ missing: missing && missing.kicker, buttons: d.buttons }))
   }
 
   // sealing.ordinal.1 — a transcript read that fails for any reason but "no file" writes nothing.
