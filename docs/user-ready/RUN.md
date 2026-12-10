@@ -58,6 +58,13 @@ a guide page does not touch this file. A row in `PAGES` is only for where a page
 and for a shorter label, and ordering the list is ST's (ST4), under the SITE lock like the rest of the
 file.
 
+## `scripts/verify-a11y.cjs`
+
+Shared since M800's second addendum: every lane that changes a surface adds its own checks here, and
+a lane that fixes a fault another lane's check holds turns that check from held to asserted in the
+same pull request (FR2 fixing FR8's two "Copy" buttons was the first). Keep each touch to your own
+scoped ids, or to the one held check your change makes true.
+
 ## `styles.css`
 
 FR, AG, WF, RL, FB and IN have a fence at the end of the file, `/* ── st:<lane> ── */`. Write only
