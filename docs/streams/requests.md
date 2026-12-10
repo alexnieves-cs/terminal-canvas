@@ -82,6 +82,7 @@ Format:
 - From: IN (M883, PR #196) · To: E (finished; the lead or any lane with the go-ahead)
 - File: src/renderer/canvas/CanvasHud.tsx
 - Smallest change: M883 makes one update notice (`session/UpdateNotice.tsx`) and passes `updateNewer={null}` to the HUD, so its `updateNewer` prop and the `canvas-hud__notice` span are dead. Remove both (and the prop in `HostOverlays`).
+- Status: done as M838, landed by the lead with FR's patch: the prop, the span, the `HostOverlays` pass-through and the `.canvas-hud__notice` rule are gone; `verify:onboarding` `hud.update.1` pins it.
 
 ### Q-013 · A guide page for a repository's own setup (WF4, M854)
 - From: WF · To: GD (owner of `docs/guide/**`)
@@ -89,7 +90,12 @@ Format:
 - Smallest change: a short page, after #204 merges. `tc init` (from any folder in a repository; needs no running app) writes the detected install, services and checks to `.terminal-canvas/setup.json`; edit it and commit it. A clone OFFERS it: New task's Setup line reads "the repository carries a setup …, not in use until you read and save it", and **Read the repository's setup…** opens the sheet naming the file. Nothing in it runs until Save. Presets travel as `.terminal-canvas/pack.json` (Export pack…), opened from the same sheet through the pack preview, which adds each preset unreviewed. A symlinked or oversized file is not offered, and the sheet says why. Source of truth: `docs/build-log/m854-repo-carries-setup.md`.
 - Status: done: `docs/guide/repo-setup.md`, written by WF after #204 merged, linked from the guide's index.
 
-### Q-014 · The flaky panels checks, taken by RL (ownership exception)
+### Q-014 · FR6's `?` key needs a row in the frozen shortcut registry
+- From: FR (M837, PR #203) · To: the lead (`src/shared/shortcuts.ts` is frozen at rd-foundations)
+- File: src/shared/shortcuts.ts, then src/renderer/canvas/useShellTail.ts
+- Smallest change: one row `{ id: 'help', chord: '?', scope: 'canvas', group: 'navigate', label: 'Help for this view' }` beside `shortcuts` (⌘/). The handler goes beside ⌘/'s in useShellTail.ts: ignored in an input, an editor or `.xterm` (a terminal must keep its `?`), then `window.canvas.links.open({ panelId: '', target: helpFor(view).url })` with `helpFor` from `src/shared/guide-help.ts`, which M837 already pins against docs/guide. Until then the same page is the palette's "Help for this view".
+
+### Q-015 · The flaky panels checks, taken by RL (ownership exception)
 - From: RL · To: A (finished)
 - File: scripts/verify-panels-product.cjs, scripts/verify-panels-agents.cjs
 - Smallest change: `task.show.1`, `workflow.lib.1`, `onboarding.start.1` and `composer.2` fail about one full run in three on the Mac runner. Each now waits for the condition it measures (the painted camera, the flow's refit, the runner's spawn, a forced frame). Test code only; no check is skipped or loosened.

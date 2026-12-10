@@ -863,6 +863,29 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ links: local.length, stills: shots.length, undocumented, gone }))
 }
 
+// M818 (GD6) — gd6.shots.1. The guide's pictures are re-taken on a release
+// pull request (.github/workflows/guide-shots.yml runs scripts/guide-shots.cjs
+// and commits them back), so a restyle cannot leave old pictures behind. Two
+// ways that fails with nothing red: a new picture the script does not make
+// (the guide shows it forever as first taken), and a workflow that stops
+// running on a version change or stops committing. Both lists in the script
+// and the workflow are read as text.
+{
+  const shotsSrc = existsSync(join(ROOT, 'scripts/guide-shots.cjs')) ? readFileSync(join(ROOT, 'scripts/guide-shots.cjs'), 'utf8') : ''
+  const flow = existsSync(join(ROOT, '.github/workflows/guide-shots.yml')) ? readFileSync(join(ROOT, '.github/workflows/guide-shots.yml'), 'utf8') : ''
+  const listed = (name) => [...(shotsSrc.match(new RegExp(`const ${name} = \\[([^\\]]*)\\]`)) || [, ''])[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+  const made = listed('MADE'), kept = listed('KEPT')
+  const { readdirSync } = require('node:fs')
+  const guideDir = join(ROOT, 'docs/guide')
+  const pages = [README, ...readdirSync(guideDir).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(guideDir, f), 'utf8'))]
+  const shown = [...new Set(pages.flatMap((t) => [...t.matchAll(/assets\/screens\/([\w-]+\.png)/g)].map((m) => m[1])))]
+  const outside = shown.filter((f) => !made.includes(f) && !kept.includes(f))
+  const wired = /pull_request:\s*\n\s*paths:\s*\[package\.json\]/.test(flow) && /node scripts\/guide-shots\.cjs/.test(flow) && /git add docs\/assets\/screens/.test(flow) && /git push/.test(flow)
+  ok('gd6.shots.1 every picture the guide and README show is re-taken by scripts/guide-shots.cjs or kept on purpose, and a release pull request (package.json changed) runs it and commits the pictures back',
+    made.length >= 6 && shown.length >= 6 && outside.length === 0 && wired,
+    JSON.stringify({ made: made.length, kept, shown: shown.length, outside, wired }))
+}
+
 // M632 — guide.keys.1. The user guide's shortcut tables are GENERATED from
 // src/shared/shortcuts.ts (scripts/guide-keys.cjs), between two markers. The
 // README's hand-written keyboard table said ⌘N was "New panel" long after the
@@ -1015,6 +1038,30 @@ console.log('\n' + '='.repeat(60))
   ok('telemetry.5 the preload exposes window.__SENTRY_IPC__ via the non-side-effecting hookupIpc(), gated and never paired with the dead renderer-SDK import; the renderer\'s own init() names globalHandlersIntegration rather than relying on defaultIntegrations',
     importsNamespacedHookup && hookupInsideGate && noDeadRendererImport && rendererHasGlobalHandlers,
     JSON.stringify({ importsNamespacedHookup, hookupInsideGate, noDeadRendererImport, rendererHasGlobalHandlers }))
+}
+
+// M804 — telemetry.collect.1. NOTHING IS COLLECTED BY DEFAULT, ACROSS SDK
+// UPGRADES. `@sentry/electron` 8 removed `sendDefaultPii` and replaced it
+// with `dataCollection`, whose every category defaults to ON. So (a) both
+// init() calls pass `dataCollection: NO_DATA_COLLECTION` and neither passes
+// the old option, and (b) the constant names every key of the INSTALLED
+// SDK's `DataCollection` interface, each set off: a later SDK that adds a
+// category (default on) turns this red instead of widening a crash report
+// with no symptom. Read as text, the shape of telemetry.5; it cannot prove
+// the SDK honours the object, only that nothing is left at a default.
+{
+  const mainSrc = stripComments(read('src/main/bootstrap/telemetry-init.ts') ?? '')
+  const rendererSrc = stripComments(read('src/renderer/main.tsx') ?? '')
+  const passes = (s) => /dataCollection:\s*NO_DATA_COLLECTION/.test(s) && !/sendDefaultPii/.test(s)
+  const typeSrc = read('node_modules/@sentry/core/build/types/types/datacollection.d.ts') ?? ''
+  const body = (typeSrc.match(/export interface DataCollection \{([\s\S]*?)\n\}/) ?? [])[1] ?? ''
+  const sdkKeys = [...stripComments(body).matchAll(/^\s{4}(\w+)\?:/gm)].map((m) => m[1])
+  const ours = stripComments(read('src/shared/telemetry-collection.ts') ?? '')
+  const missing = sdkKeys.filter((k) => !new RegExp(`\\b${k}:`).test(ours))
+  const onValues = /:\s*true\b/.test(ours) || /frameContextLines:\s*[1-9]/.test(ours) || /httpBodies:\s*\[\s*'/.test(ours)
+  ok('telemetry.collect.1 main and renderer init() both pass dataCollection: NO_DATA_COLLECTION and never sendDefaultPii; the constant names every key of the installed SDK\'s DataCollection type and switches each one off',
+    passes(mainSrc) && passes(rendererSrc) && sdkKeys.length > 0 && missing.length === 0 && !onValues,
+    JSON.stringify({ main: passes(mainSrc), renderer: passes(rendererSrc), sdkKeys, missing, onValues }))
 }
 
 // Top-10 #10 (audit #18) — sandbox.1. THE MAIN WINDOW IS SANDBOXED, AND ITS
@@ -1583,6 +1630,21 @@ console.log('\n' + '='.repeat(60))
     err === null && same && rows.length >= 8 && unbacked.length === 0, JSON.stringify({ err, same, rows: rows.length, unbacked }))
   ok('agent-support.2 every support row has a built-in preset, every probed or offered agent CLI has a row, and the first-run card takes its install and sign-in lines from the rows',
     err === null && noPreset.length === 0 && noRow.length === 0 && cardKeys.every(Boolean), JSON.stringify({ err, noPreset, noRow, cardKeys }))
+  // M844. .2 asks only that a row's command appears in SOME preset, so the
+  // Cursor Agent preset could run any binary while another preset happened to
+  // carry the row's name. The pin that matters is per id: the built-in preset
+  // named for a row runs that row's command, the binary the guide tells a
+  // person to install and the probe looks for.
+  let wrongCommand = []
+  try {
+    const presets = read('src/main/presets.ts') || ''
+    wrongCommand = rows.map((row) => {
+      const m = new RegExp(`id: '${row.id.replace(/[-]/g, '\\-')}',[^}]*?command: '([^']+)'`).exec(presets)
+      return m === null ? `${row.id}: no preset with this id` : m[1] === row.command ? null : `${row.id}: runs ${m[1]}, the row says ${row.command}`
+    }).filter(Boolean)
+  } catch (e) { wrongCommand = [e.message] }
+  ok('agent-support.3 the built-in preset with each support row\'s id runs exactly that row\'s command',
+    err === null && rows.length >= 8 && wrongCommand.length === 0, JSON.stringify({ err, wrongCommand }))
 }
 
 // lb.1 / lb.2. `npm run lb` (scripts/lb.cjs) is how CLAUDE.md now says to

@@ -36,13 +36,16 @@ export function explainExit(code: number | null | undefined): string {
 
 /**
  * Did `list-panes` answer? Exit 0 did, even with no panes. A timeout did not.
- * "no server" / "error connecting" did not. Any other non-zero is a tmux
- * complaint we still heard, so the host is not treated as gone.
+ * "no server" / "error connecting" did not, and neither did "server exited
+ * unexpectedly": that is what a client reads when it reaches a server that is
+ * already going down (tmux 3.4 on Linux says it straight after `kill-server`,
+ * found when M806 moved the pull-request check there). Any other non-zero is
+ * a tmux complaint we still heard, so the host is not treated as gone.
  */
 export function listAnswered(exitCode: number | null, stderr: string): boolean {
   if (exitCode === 0) return true
   if (exitCode === null) return false
-  return !/no server running|error connecting|lost server|no such file or directory/i.test(stderr)
+  return !/no server running|error connecting|lost server|server exited unexpectedly|no such file or directory/i.test(stderr)
 }
 
 export function hostBanner(pausedCount: number): string {

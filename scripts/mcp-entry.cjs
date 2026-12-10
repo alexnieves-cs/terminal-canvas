@@ -14,5 +14,7 @@ module.exports = {
   ...require('../src/renderer/panels/panel-state'),
   /* M489. The phone alerts: pure decision and an injected sender. */
   ...require('../src/main/phone-alerts'),
+  /* M857 (WF7). The person's webhook: its payload, address rule and sender. */
+  ...((() => { try { return require('../src/main/webhook-alerts') } catch { return {} } })()),
   ...require('../src/shared/redact')
 }

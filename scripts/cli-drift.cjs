@@ -12,7 +12,18 @@
         builders handcheck's flag arms read), so a flag added to them later
         is covered without editing this file.
 
-   No secret and no sign-in: `--help` needs neither. A CLI installed by a
+   4. (M808) for Claude Code, the permission dialog is still read off the
+      screen. The newest release is recorded through a real PTY against the
+      scripted local model (the bench's own recorder and scenario,
+      scripts/fixtures/agent-bench/scenarios/claude-code.json), and the
+      recording is scanned with the app's own `scanChunk`. A reworded dialog
+      stops M809's pattern matching and a panel reads idle until the
+      Notification hook, about 6 s later; this is where that is noticed. The
+      recording is kept in the report folder, so the new wording is there to
+      read.
+
+   No secret and no sign-in: `--help` needs neither, and the recording's
+   model is a local script, so no vendor is reached and no key exists. A CLI installed by a
    vendor script (curl | bash, uv) is listed as "not watched" rather than
    fetched and run, because running a remote script weekly on a schedule is
    a bigger door than this check is worth.
@@ -25,7 +36,8 @@
 const { buildSync } = require('esbuild')
 const { join } = require('node:path')
 const { existsSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } = require('node:fs')
-const { execFile } = require('node:child_process')
+const { execFile, spawn } = require('node:child_process')
+const net = require('node:net')
 const { tmpdir } = require('node:os')
 
 const ROOT = join(__dirname, '..')
@@ -135,10 +147,77 @@ const checkRow = async (row, plan) => {
       r.checked += step.flags.length
       if (missing.length) r.problems.push(`\`${row.command} ${step.help.join(' ')}\` no longer lists ${missing.map((f) => '`' + f + '`').join(', ')}`)
     }
+    if (row.id === 'claude' && !process.argv.includes('--no-dialog')) {
+      const d = await checkDialog(join(prefix, 'node_modules', '.bin'))
+      r.dialog = d.problems.length === 0 ? 'read' : 'drifted'
+      r.problems.push(...d.problems)
+    }
   } finally {
     rmSync(prefix, { recursive: true, force: true })
   }
   return r
+}
+
+/* M808. What a recording of Claude Code's permission turn says about the
+   app's reading of it. Pure, so the self-test runs it on the committed
+   recording and on a reworded copy. `A` is the detector bundle. */
+const dialogVerdict = (A, events) => {
+  let pos = A.INITIAL_POS
+  let asks = 0
+  let text = ''
+  for (const e of events) {
+    if (e.out === undefined) continue
+    const r = A.scanChunk(pos, e.out)
+    pos = r.pos
+    asks += r.signals.filter((x) => x.source === 'output' && x.state === 'wants-you').length
+    text += e.out
+  }
+  // eslint-disable-next-line no-control-regex
+  const plain = text.replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()*+#%]./g, ' ').replace(/\s+/g, ' ')
+  const version = (plain.match(/Claude Code ?v?(\d+\.\d+\.\d+)/) || [])[1] || null
+  const hook = events.some((e) => e.hook === 'waiting')
+  const reached = /\b1\. ?Yes\b/.test(plain)
+  const problems = []
+  if (!reached) problems.push('the scripted turn never drew a permission dialog, so the screen read could not be checked (see claude-code.rec.json in the report)')
+  else if (asks === 0) {
+    const at = plain.search(/1\. ?Yes/)
+    problems.push(`the permission dialog is no longer read off the screen (M809's pattern, src/main/agent-state.ts SCREEN_ASK, was written from Claude Code 2.1.337). The dialog now reads: "${plain.slice(Math.max(0, at - 160), at + 20).trim()}"`)
+  }
+  if (reached && !hook) problems.push("the app's Notification hook (permission_prompt, src/main/agent-args.ts) did not fire for the permission dialog")
+  return { version, asks, hook, problems }
+}
+
+const freePort = () => new Promise((resolve) => { const srv = net.createServer(); srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)) }) })
+const waitPort = async (port, ms) => {
+  const until = Date.now() + ms
+  while (Date.now() < until) {
+    const up = await new Promise((resolve) => { const c = net.connect(port, '127.0.0.1', () => { c.end(); resolve(true) }); c.on('error', () => resolve(false)) })
+    if (up) return true
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  return false
+}
+
+/* M808. Record the newest Claude Code's permission turn and judge it. The
+   scenario is the bench's, with the model's port swapped for a free one. */
+const checkDialog = async (binDir) => {
+  const A = require('./agent-bench.cjs').loadDetector()
+  const scenario = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'agent-bench', 'scenarios', 'claude-code.json'), 'utf8'))
+  const port = await freePort()
+  scenario.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`
+  mkdirSync(OUT, { recursive: true })
+  const scenarioFile = join(OUT, 'claude-code.scenario.json')
+  const recording = join(OUT, 'claude-code.rec.json')
+  writeFileSync(scenarioFile, JSON.stringify(scenario))
+  const server = spawn(process.execPath, [join(__dirname, 'fixtures', 'agent-session', 'acp-more', 'fake-models.cjs'), String(port)], { env: { ...process.env, SCRIPT: 'shell', CMD: 'touch probe.txt', SLOW_MS: '3000' }, stdio: 'ignore' })
+  try {
+    if (!(await waitPort(port, 10000))) return { problems: ['the scripted model server did not start'] }
+    const rec = await run('python3', [join(__dirname, 'agent-bench-record.py'), scenarioFile, recording], { timeoutMs: 180000, env: { PATH: `${binDir}:${process.env.PATH}` } })
+    if (!existsSync(recording)) return { problems: [`the recording did not finish: ${rec.out.trim().split('\n').slice(-2).join(' ').slice(0, 300)}`] }
+    return dialogVerdict(A, JSON.parse(readFileSync(recording, 'utf8')).events)
+  } finally {
+    server.kill()
+  }
 }
 
 const report = (rows, when) => {
@@ -149,7 +228,7 @@ const report = (rows, when) => {
     '| CLI | Newest | Flags checked | Result |',
     '|---|---|---|---|',
     ...rows.map((r) => r.watched
-      ? `| ${r.label} (\`${r.pkg}\`) | ${r.version || '?'} | ${r.checked} | ${r.problems.length ? r.problems.join('<br>') : 'OK'} |`
+      ? `| ${r.label} (\`${r.pkg}\`) | ${r.version || '?'} | ${r.checked} | ${r.problems.length ? r.problems.join('<br>') : r.dialog === 'read' ? 'OK, and its permission dialog is read off the screen' : 'OK'} |`
       : `| ${r.label} | | | not watched: ${r.why} |`),
     '',
     'The flags are the ones the app builds for each CLI (`scripts/cli-drift.cjs`). The rows are `AGENT_SUPPORT` in `src/shared/agent-support.ts`; a fix there updates the guide, the doctor and the presets together.'
@@ -173,6 +252,17 @@ const selfTest = () => {
   const t = report([{ id: 'a', label: 'A', watched: true, pkg: 'a', version: '1.0.0', checked: 3, problems: ['`a --help` no longer lists `--x`'] }, { id: 'b', label: 'B', watched: false, why: 'x' }], 'd')
   ok('drift.9 the report counts drift and names the flag', t.drift === 1 && t.text.includes('no longer lists `--x`'))
   ok('drift.10 no em dash in the report', !/—/.test(t.text))
+  // M808. The dialog verdict on the committed recording, and on a copy whose
+  // dialog is reworded the way a release might: the first reads, the second
+  // is drift that quotes the new words.
+  const A = require('./agent-bench.cjs').loadDetector()
+  const fixture = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'agent-bench', 'claude-code.rec.json'), 'utf8')).events
+  const good = dialogVerdict(A, fixture)
+  ok('drift.11 the committed Claude Code recording reads its permission dialog, fires the hook, and names its version', good.problems.length === 0 && good.asks === 1 && good.hook && good.version === '2.1.337')
+  const reworded = dialogVerdict(A, fixture.map((e) => e.out === undefined ? e : { ...e, out: e.out.replace('Do', 'Shall').replace(/want(\x1b\[\d+G)to/, 'we$1go') }))
+  ok('drift.12 a reworded dialog is drift that quotes the new words', reworded.asks === 0 && reworded.problems.length === 1 && /no longer read off the screen/.test(reworded.problems[0]) && /proceed\?/.test(reworded.problems[0]))
+  const noHook = dialogVerdict(A, fixture.filter((e) => e.hook !== 'waiting'))
+  ok('drift.13 a dialog without the Notification hook is drift too', noHook.problems.length === 1 && /Notification hook/.test(noHook.problems[0]))
   if (bad) { console.log(`FAILED: ${bad}`); process.exit(1) }
   console.log('cli-drift self-test passed')
 }
