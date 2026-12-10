@@ -38,5 +38,17 @@ moves only by a release pull request, whose own checks are watched.
 
 ## Testing
 
-See the pull request for the dispatches. `node .github/scripts/nightly-red.cjs --self-test` covers
-both kinds (`red.11` to `red.13`).
+Three dispatches of the branch (each under a minute):
+
+1. `red`: the report job opened #237 with `verify:report-test` and `report-test.1` listed, under a
+   banner saying it is a test.
+2. `red` again: #237 got a "Still red" comment; no second issue.
+3. `green`: #237 got "Green again" and was closed as completed. No `nightly-red` issue was touched.
+
+The pull request's own check ran `verify` green on Linux through the new pipe, with `report`
+skipped. `node .github/scripts/nightly-red.cjs --self-test` covers both kinds (`red.11` to
+`red.13`).
+
+## Owed
+
+A real push to `dev`. The first one after this merged is that proof.
