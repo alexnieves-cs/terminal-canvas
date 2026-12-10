@@ -70,6 +70,7 @@ Format:
 - From: FR (M832, PR #196) · To: the run's lead (no lane), since `scripts/verify-a11y.cjs` is still listed under the finished lane W
 - File: scripts/verify-a11y.cjs
 - Smallest change: M832 names each setup row's button for its agent ("Copy the Gemini CLI install line", "Check Codex CLI again"), so `fr8.name.3 HELD` now reports "it passes now, take it off HELD". Turn it into a plain check that no two buttons on the agents step share a name (`pass: dupes.length === 0`), and drop the fault from the FR8 ledger row's list. Until then `verify:a11y` is red on PR #196, which is a held draft.
+- Status: done (M832, lane FR, after #202 moved the file to shared_writable): `verify:a11y fr8.name.3` is a plain check; the FR8 ledger row says the Copy fault is fixed.
 
 ### Q-011 · The guide's "No sign-in found" entry can name the Sign in button
 - From: FR (M832, PR #196) · To: GD (finished; the lead or any lane with the go-ahead)
