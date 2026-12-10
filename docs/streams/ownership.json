@@ -48,7 +48,8 @@
     "docs/streams/bold.md",
     "docs/build-log/m800-m889-ledger.md",
     "docs/milestones.md",
-    "scripts/build-site.cjs"
+    "scripts/build-site.cjs",
+    "scripts/verify-a11y.cjs"
   ],
   "lanes": {
     "A": [
@@ -185,8 +186,7 @@
       "src/main/atomic-file.ts"
     ],
     "W": [
-      "src/renderer/primitives/focus-guard-stops.ts",
-      "scripts/verify-a11y.cjs"
+      "src/renderer/primitives/focus-guard-stops.ts"
     ],
     "GD": [
       "docs/guide/**",

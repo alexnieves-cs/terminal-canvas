@@ -9,4 +9,13 @@ harness (`verify-full.yml`) and the soak, and only that sha is merged into main 
 dev commits don't come along. `package.json`, the README status line and `verify:meta version.1`
 move together. `dates.json` gives the release date the changelog page and feed read.
 
+## The carry-back (after the cut)
+
+The release itself went through: both DMGs, both install checks, the first real build-provenance
+attestation (Sigstore, attestation 79083071) and the cask bump on main. The last step, "Carry main
+back into dev", warned "refusing to merge unrelated histories". The publish job's checkout is
+shallow, and a later `--depth=500` fetch does not deepen the commit the checkout started from, so
+main's history ended at a parentless commit. The step now unshallows instead. main was carried
+into dev by hand in the same pull request.
+
 Nothing owed.

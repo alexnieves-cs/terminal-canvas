@@ -42,7 +42,10 @@ read right, the suite then asks for the `known` to be removed, and the list stay
    wherever you know what the session is really doing. Put labels where a person would agree with
    them, a second or more clear of a change.
 2. `npm run agents:record -- scripts/fixtures/agent-bench/scenarios/<name>.json scripts/fixtures/agent-bench/<name>.rec.json`
-   on a machine where the CLI is installed and signed in. The session runs with an empty home and
+   on a machine where the CLI is installed and signed in, or, with no account at all, pointed at
+   the scripted model server (`scripts/fixtures/agent-session/acp-more/fake-models.cjs`) through
+   the scenario's `env`, as `scenarios/claude-code.json` does (M849). Start the server first, with
+   the settings the scenario's `model` names. The session runs with an empty home and
    a bare environment, so read the file before committing it all the same: an agent prints what it
    was asked and what it read.
 3. `npm run agents:bench`. A label that reads wrong is either a bug to fix or a `known` to write.

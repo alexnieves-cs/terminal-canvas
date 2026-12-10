@@ -1091,6 +1091,12 @@ export const IPC = {
   /** M181. The starter's two files under userData/starter, written once; answers both paths. */
   STARTER_PREPARE: 'starter:prepare',
   /**
+   * M836 (FR4). A NEW practice repository in a temp folder (one failing test),
+   * made in main only when the person presses for it; answers its folder or a
+   * refusal in words. Nothing is started: the renderer opens the new-task sheet.
+   */
+  PRACTICE_PREPARE: 'practice:prepare',
+  /**
    * M250. A .docx becomes a NEW Markdown note beside it, converted in main
    * (mammoth + jszip are main-only dependencies). With no path, main opens the
    * system's own chooser filtered to .docx. The docx is only read; the note is
@@ -1128,7 +1134,7 @@ export const IPC = {
  */
 export type UpdateResult =
   | { kind: 'current'; version: string }
-  | { kind: 'newer'; version: string; url: string; publishedAt?: string }
+  | { kind: 'newer'; version: string; url: string; publishedAt?: string; notes?: string[]; download?: { url: string; chip: 'arm64' | 'x64' } }
   | { kind: 'could-not-check'; reason: string }
 
 /** Main -> renderer, fire-and-forget via webContents.send. */
@@ -2675,6 +2681,10 @@ export interface CanvasBridge {
   /** M181. See STARTER_PREPARE. */
   starter: {
     prepare(): Promise<StarterFiles>
+  }
+  /** M836. See PRACTICE_PREPARE. Never rejects. */
+  practice: {
+    prepare(): Promise<import('./practice').PracticeResult>
   }
   platform: NodeJS.Platform
   /** M112. A FIELD, not a channel: main decided at launch and stamped an argv flag. */
