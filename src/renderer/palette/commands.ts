@@ -35,6 +35,7 @@ import { withReason, hiddenAtRestIf } from './commands/with-reason'
 import { creationCommands } from './commands/creation-rows'
 import { buildCredentialRows } from './commands/credential-rows'
 import { buildEnvironmentRows } from './commands/environment-rows'
+import { guideRows } from './commands/guide-rows'
 import { isHosted } from '@renderer/hosted'
 import { hostedWords } from '@shared/hosted-keys'
 
@@ -1000,6 +1001,8 @@ export function buildCommands(ctx: PaletteContext): Command[] {
   )
 
   out.push(...buildEnvironmentRows(ctx.envReport ?? null, ctx.update ?? null))
+  // M837 (FR6). Help for the view on screen, and the guide's pages by title.
+  out.push(...guideRows(ctx.helpView, (url) => { void window.canvas.links.open({ panelId: '', target: url }) }))
 
   // --- Credentials -----------------------------------------------------------
   //

@@ -16,6 +16,7 @@ import { IPC_EVENTS, type BootProgressEvent } from '../shared/ipc-contract'
 import { publishBootProgress, skipRemaining } from './bootstrap/boot-progress'
 import { createMainState, createPanelTokens } from './bootstrap/context'
 import { createStores } from './bootstrap/stores'
+import { wipeAppDataIfAsked } from './reset-data-wipe'
 import { createPlaces } from './bootstrap/places'
 import { createMenuActions } from './bootstrap/menu-actions'
 import { installMenuBar } from './menu-bar'
@@ -172,6 +173,14 @@ if (process.env.TC_FIXTURE === 'rd-sample' && !app.isPackaged) {
   const dir = mkdtempSync(join(tmpdir(), 'tc-rd-sample-'))
   app.setPath('userData', dir)
   console.log(`[fixture] TC_FIXTURE=rd-sample userData=${dir}`)
+}
+
+// M884. Reset app data's second half: the confirmed relaunch removes the
+// app's data HERE, after the instance lock and any fixture userData, and
+// before createStores opens a single file. Without the flag it does nothing.
+// A losing instance must not run it: the winner's files are open.
+if (hasInstanceLock) {
+  wipeAppDataIfAsked(process.argv, { userData: app.getPath('userData'), home: app.getPath('home'), packaged: app.isPackaged })
 }
 
 const stores = createStores(state)

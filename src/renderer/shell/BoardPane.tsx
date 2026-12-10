@@ -25,7 +25,7 @@ import { panelState, providerState } from '@renderer/panels/panel-state'
  * instead, disabled by nothing, because a board row that did nothing on
  * click would read as a broken row.
  */
-export const BOARD_EMPTY = 'Nothing on the board. Add a GitHub item, or ⌘K, then Add a task to the board…'
+export const BOARD_EMPTY = 'Nothing on the board yet. A task added here is a card you can start when you are ready.'
 
 export interface BoardPaneProps {
   onToggle: () => void
@@ -40,6 +40,8 @@ export interface BoardPaneProps {
   onShowOnCanvas: (itemId: string) => void
   /** M324. Open the task's focus view — conversation beside its evidence. Optional: an older caller draws no button. */
   onFocusTask?: (itemId: string) => void
+  /** M835. The empty board's one verb: the palette's Add a task to the board… door, so the sentence no longer points at ⌘K. */
+  onAddTask?: () => void
 }
 
 /**
@@ -124,7 +126,12 @@ function BoardPaneImpl(props: BoardPaneProps): JSX.Element {
         </div>
       )}
       {props.items.length === 0 ? (
-        <p className="pf__note board-pane__empty" data-board-empty>{BOARD_EMPTY}</p>
+        <div className="board-pane__none">
+          <p className="pf__note board-pane__empty" data-board-empty>{BOARD_EMPTY}</p>
+          {props.onAddTask !== undefined && (
+            <button type="button" className="pf__verb pf__verb--word" data-board-add {...shellControl(props.onAddTask)}>Add a task…</button>
+          )}
+        </div>
       ) : (
         <div className="board-pane__columns" data-board-columns>
           {WORK_ITEM_STATES.map((state) => {

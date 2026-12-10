@@ -125,6 +125,12 @@ export interface Command {
    */
   waiting?: number
   group: SectionId
+  /**
+   * M837. Found only when every typed word starts one of its words, never by
+   * a scattered subsequence, even inside the title. The guide's page rows:
+   * "Kits, wires and the Command page" lit up for "undo".
+   */
+  wordsOnly?: true
   /** Rendered as a <kbd> chip. Only set where a shortcut genuinely exists. */
   shortcut?: string
   /** Present means this row destroys something: red, and gated by a confirm. */
@@ -264,6 +270,7 @@ export function filterCommands(
     // typed for. A setting still answers its own words (word starts,
     // initials, a lead).
     if (match !== null && weak && scope === null && command.group === 'setting') return
+    if (match !== null && command.wordsOnly === true && !wordsMatch(query, command)) return
     if (match !== null) scored.push({ command: lifted ? { ...command, group: 'task' } : command, score: match, order, weak })
   })
   // M409 (C5). At most WEAK_CAP rows that only a scattered subsequence found,
@@ -348,6 +355,12 @@ function tierBonus(query: string, command: Command): number {
  * it is never capped; only scatter across searchText/subtitle, which paints
  * nothing and was where "undo" found 123 rows, is.
  */
+/** M837. Every typed word starts a word of the row's title or searchText. */
+export function wordsMatch(query: string, command: Command): boolean {
+  const words = `${command.title} ${command.searchText ?? ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '')
+  return query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '').every((q) => words.some((w) => w.startsWith(q)))
+}
+
 export function isWeakMatch(query: string, command: Command): boolean {
   if (query.trim() === '' || tierBonus(query, command) > 0 || leadsQuery(query, command)) return false
   if (fuzzyMatch(query, command.title) !== null) return false
