@@ -157,7 +157,7 @@ values once and logs one `[sealing]` line with counts only. On a Mac
 whose keychain is locked or reset, the same refusal as today.
 
 **Owed.**
-- **A way out of `missing`.** It is a console warning today. Meanwhile credentials are refused and
+- **A way out of `missing`.** Done in M894 (a notice and a start-over behind main's confirm). Before it, this was a console warning. Meanwhile credentials are refused and
   new transcript lines are written plain: the same refusal path as an unavailable keychain. A
   notice the person sees and a "start over with a new key" action they choose would end it; that
   is new UI and a new channel, so it is its own milestone.

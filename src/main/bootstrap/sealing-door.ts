@@ -17,16 +17,23 @@ export interface SealingDoor {
 }
 
 export function createSealingDoor(state: MainState, sealing: Sealing): SealingDoor {
+  // One ask at a time: a second press (or a second message) while the dialog
+  // is open shares the first one's answer instead of opening another dialog.
+  let asking: Promise<StartOverResult> | null = null
   return {
     status: () => sealing.state(),
-    async startOver() {
-      const now = await sealing.state()
-      if (now !== 'missing') return { outcome: 'not-needed', state: now }
-      const ask = startOverDialog()
-      const window = state.window
-      const { response } = window ? await dialog.showMessageBox(window, ask) : await dialog.showMessageBox(ask)
-      if (response !== 1) return { outcome: 'cancelled', state: now }
-      return { outcome: 'started-over', state: await sealing.startOver() }
+    startOver() {
+      asking ??= ask().finally(() => { asking = null })
+      return asking
     }
+  }
+  async function ask(): Promise<StartOverResult> {
+    const now = await sealing.state()
+    if (now !== 'missing') return { outcome: 'not-needed', state: now }
+    const options = startOverDialog()
+    const window = state.window
+    const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options)
+    if (response !== 1) return { outcome: 'cancelled', state: now }
+    return { outcome: 'started-over', state: await sealing.startOver() }
   }
 }

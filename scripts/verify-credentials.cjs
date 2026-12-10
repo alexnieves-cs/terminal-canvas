@@ -663,10 +663,19 @@ rmSync(dir, { recursive: true, force: true })
     const lostOver = await lost.startOver()
     const s1 = await lost.state()
     const lostCalls = calls.splice(0)
-    ok('sealing.over.3 the sealing step starts over only from `missing` (from any other state it answers that state and never asks the keyring), and after a new key it runs both moves again and reports the new state',
+    // A start-over the keychain refuses leaves the key missing, so the notice
+    // and a second try stay this session.
+    const refusing = { unlock: async () => 'missing', startOver: async () => { calls.push('startOver'); return 'unavailable' } }
+    const stuck = mod.createSealing({ keyring: refusing, ...stores, openLegacy: legacyOpen })
+    const stuckOver = await stuck.startOver()
+    const stuckState = await stuck.state()
+    const stuckAgain = (await stuck.startOver(), calls.filter((c) => c === 'startOver').length)
+    calls.splice(0)
+    ok('sealing.over.3 the sealing step starts over only from `missing` (from any other state it answers that state and never asks the keyring), after a new key it runs both moves again and reports the new state, and a start-over the keychain refuses leaves it `missing` so it can be tried again',
       fineOver === 'unlocked' && !fineCalls.includes('startOver') &&
-        s0 === 'missing' && lostOver === 'created' && s1 === 'created' && JSON.stringify(lostCalls) === JSON.stringify(['unlock', 'creds', 'lines', 'startOver', 'creds', 'lines']),
-      JSON.stringify({ fineOver, fineCalls, s0, lostOver, s1, lostCalls }))
+        s0 === 'missing' && lostOver === 'created' && s1 === 'created' && JSON.stringify(lostCalls) === JSON.stringify(['unlock', 'creds', 'lines', 'startOver', 'creds', 'lines']) &&
+        stuckOver === 'missing' && stuckState === 'missing' && stuckAgain === 2,
+      JSON.stringify({ fineOver, fineCalls, s0, lostOver, s1, lostCalls, stuckOver, stuckState, stuckAgain }))
   }
   {
     // The words, and the dialog's safe default.

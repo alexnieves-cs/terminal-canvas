@@ -59,7 +59,7 @@ export function startOverDialog(): SealingDialog {
     message: 'Start over with a new key?',
     detail: [
       'A new key is made and new sign-ins and chats are saved under it. Sign in again to each service afterwards.',
-      'The sign-ins and chat histories saved under the missing key stay in the data folder as they are, and this key will never open them. If you can still restore the data folder from a backup, cancel and do that first.'
+      'Chat histories saved under the missing key stay in the data folder as they are, and this key will never open them. Signing in again to a service replaces its old saved sign-in for good. If you can still restore the data folder from a backup, cancel and do that first.'
     ].join('\n\n'),
     buttons: ['Cancel', 'Start Over'],
     defaultId: 0,

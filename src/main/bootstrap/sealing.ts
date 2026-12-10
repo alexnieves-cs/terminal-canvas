@@ -71,7 +71,11 @@ export function createSealing(deps: {
       const before = current ?? (await ready()).state
       if (before !== 'missing') return before
       const report = await run(() => deps.keyring.startOver())
-      return report.state
+      // A start-over that could not finish (the keychain refused the wrap, or
+      // the read-back failed) put the disk back as it was: the key is still
+      // missing, so the notice and a second try stay available this session.
+      if (report.state !== 'unlocked' && report.state !== 'created') current = 'missing'
+      return current ?? report.state
     },
     ready
   }
