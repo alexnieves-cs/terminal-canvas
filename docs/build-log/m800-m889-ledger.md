@@ -28,9 +28,9 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | todo |
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | todo |
 | FR4 | A safe first target | → | FR3 | 2 | todo |
-| FR5 | A "what's new" card | ∥ | none | 1 | todo |
+| FR5 | A "what's new" card | ∥ | none | 1 | open #203 |
 | FR6 | Help where you are | → | GD5 | 2 | todo |
-| FR7 | Empty views audit | ① CSS | none | 1 | todo |
+| FR7 | Empty views audit | ① CSS | none | 1 | open #203 |
 | FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | held #179: the walk is done and the whole run works by keyboard; five faults found (focus behind the card, Tab misses Start task, two Copy buttons, no current step, silent step change), see m831 log |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
@@ -46,7 +46,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF5 | Six starter workflows | ∥ | none | 2 | todo |
 | WF6 | Pick up what is already running | ① ONB | FR3 | 2 | todo |
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
-| WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
+| WF8 | MCP setup for more clients | ∥ | none | 1 | open #203 |
 | WF9 | Editor handoff check | ∥ | none | 2 | held #180: the checks are done; a path with # or ? breaks the editor URL door, see m850 log |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
@@ -75,5 +75,5 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 ## Notes
 
 - 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
-- **Held for the launch freeze (changes what the app shows; picked up after 15 Dec):** M845, a shell's end mark settles a panel idle at once (found by AG7; written, kept as a patch by the plan thread); WF8's Environment-report half; IN4's "Reset app data" palette row; the Cursor preset's command (`cursor-agent`, where Cursor's newer docs say `agent`).
+- **Held for the launch freeze (changes what the app shows; picked up after 15 Dec):** M845, a shell's end mark settles a panel idle at once (found by AG7; written, kept as a patch by the plan thread); WF8's Environment-report half (M851), FR5 (M834), FR7 (M835) and the Cursor preset pin (M844), all in draft #203; IN4's "Reset app data" palette row (M884), which also waits for the IPC lock the crash-report stack (#197 to #199) holds. The Cursor preset keeps `cursor-agent`: every Cursor installer makes it, `agent` only the newer ones (m844 log).
 - The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.
