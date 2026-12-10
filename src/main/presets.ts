@@ -7,6 +7,7 @@ import {
   type PresetListRow
 } from '../shared/ipc-contract'
 import type { AgentKind, AgentOptions } from '../shared/cost'
+import { WORKTREE_PRESETS } from '../shared/recommended-presets'
 
 /**
  * The preset helpers, and deliberately NOTHING that touches the disk, the
@@ -79,7 +80,10 @@ export const BUILT_IN_PRESETS: Preset[] = [
     args: [],
     agent: 'claude-code',
     worktree: true
-  }
+  },
+  // M846 (AG6). The same for every other agent CLI: each is that CLI's
+  // recommended preset (shared/recommended-presets.ts), marked in the sheet.
+  ...WORKTREE_PRESETS
 ]
 
 /** Built-ins first, so the menu order is stable as the user adds their own. */

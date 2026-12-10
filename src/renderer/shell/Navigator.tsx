@@ -38,6 +38,10 @@ export interface NavigatorProps {
   /** Decision queue. A workspace's waiting count lands on its longest-waiting request. */
   onJumpWaitingWorkspace?: (id: string) => void
   onCreateWorkspace: () => void
+  /** M835. The empty Panels list's verb: New task, what ⌘N in its sentence does. Optional: an older caller draws the sentence alone. */
+  onNewTask?: () => void
+  /** M835. The empty Board's verb, the palette's Add a task to the board… door. */
+  onAddBoardTask?: () => void
   onRenameWorkspace: (id: string, currentName: string) => void
   onDeleteWorkspace: (id: string, name: string, panelCount: number) => void
   // Panels
@@ -167,7 +171,7 @@ function NavigatorImpl(props: NavigatorProps): JSX.Element {
       {navigator === 'skills' ? (
         <SkillsPane {...props.skills} onToggle={onToggle} />
       ) : navigator === 'board' ? (
-        <BoardPane {...props.board} onToggle={onToggle} />
+        <BoardPane {...props.board} onAddTask={props.onAddBoardTask} onToggle={onToggle} />
       ) : navigator === 'teammates' ? (
         <TeammatesPane {...props.teammates} onToggle={onToggle} />
       ) : navigator === 'integrations' ? (
@@ -306,8 +310,8 @@ function NavigatorImpl(props: NavigatorProps): JSX.Element {
                 // state, and this one names the way out.
                 <li className="rail-empty">
                   {(props.shapeCount ?? 0) > 0
-                    ? <EmptyState id="panels-shapes" glyph={<Grid />} />
-                    : <EmptyState id="panels" glyph={<Grid />} />}
+                    ? <EmptyState id="panels-shapes" glyph={<Grid />} onVerb={props.onNewTask} />
+                    : <EmptyState id="panels" glyph={<Grid />} onVerb={props.onNewTask} />}
                   {/* M173. The hints live here now, one sentence each, each gone for good once its gesture was used (`hints.seen`). */}
                   {(props.hints ?? []).length > 0 && (
                     <ul className="rail-hints" data-rail-hints>

@@ -14253,6 +14253,36 @@ tr[data-session-row]:focus-within .sessions-world,
 
 /* M800. The user-ready run's fences (docs/user-ready/RUN.md). A lane writes only inside its own. */
 /* ── st:FR ── */
+/* M834. What's new: a quiet card in the bottom-left corner, out of the way
+   of the toaster (bottom-right) and the welcome-back card (top centre). */
+.whats-new {
+  position: fixed;
+  left: var(--sp-4);
+  bottom: var(--sp-4);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(360px, calc(100vw - 2 * var(--sp-4)));
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-2);
+  color: var(--fg);
+  font-size: var(--t-sm);
+}
+.whats-new__kicker { color: var(--fg-3); font-size: var(--t-xs); letter-spacing: var(--track-caps); }
+.whats-new__summary { margin: 0; color: var(--fg-2); }
+.whats-new__items { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding-left: var(--sp-4); }
+.whats-new__more { color: var(--fg-3); list-style: none; margin-left: calc(-1 * var(--sp-4)); }
+.whats-new__ack { align-self: flex-end; }
+/* M835. The empty views audit: Command's and the Board's empty states gained
+   their one verb, so the sentence and the button sit together, centred on the
+   page and stacked in the pane. */
+.command-host__none { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); }
+.command-host__none .command-host__empty { margin: 0; }
+.board-pane__none { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); margin: var(--sp-3); }
+.board-pane__none .board-pane__empty { margin: 0; }
 /* M832 (FR2). The setup card stepped aside while a CLI signs in, in a
    terminal panel on the canvas: a slim bar at the bottom, no scrim, so the
    panel can be seen and typed into. Back to setup brings the card back. */
