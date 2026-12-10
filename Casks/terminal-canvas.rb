@@ -13,9 +13,9 @@
 cask "terminal-canvas" do
   arch arm: "arm64", intel: "x64"
 
-  version "6.4.0"
-  sha256 arm:   "6436a944e7eca572f9374e2e7344b3b7dc51aa1ba666f093df77927c917fcf5d",
-         intel: "597247f1a509c9fe80a56991fd8da0a6bbeabacdea264e5770deb17137440e99"
+  version "6.4.1"
+  sha256 arm:   "735a5ca544cf3bea6a4baeabf6f6a3f19aec87cf8c4402ba1cc0d46e1654710c",
+         intel: "a8cfb689ff9722184ddc6a893d84a581b69510867f838b027a6fd30112a5a63a"
 
   url "https://github.com/alexnieves-cs/terminal-canvas/releases/download/v#{version}/Terminal-Canvas-#{version}-#{arch}.dmg"
   name "Terminal Canvas"
