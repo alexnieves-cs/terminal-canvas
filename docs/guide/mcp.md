@@ -14,6 +14,10 @@ it on your PATH.
 
 ## Add it to another client
 
+The quickest way: open **Environment…** in the palette (`⌘K`) and choose **Set up MCP in** your
+client. It copies that client's setup with the real path on your Mac already in it, so there is
+nothing to edit. The sections below are the same setup by hand.
+
 Every client below starts the same program: `tc mcp`, from the app's data folder. Config files
 do not expand `$HOME`, so in the JSON and TOML examples replace `YOU` with your macOS user
 name (`whoami` prints it), unless the client has its own home variable. Restart the client or
