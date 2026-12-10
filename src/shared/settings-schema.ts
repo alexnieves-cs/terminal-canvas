@@ -794,6 +794,21 @@ export const SETTINGS: readonly SettingDef[] = [
     category: TELEMETRY_CATEGORY
   },
   {
+    // M857 (WF7). Off while empty, and never a default: the address is the
+    // person's own (a Slack or Discord incoming webhook, a relay of theirs).
+    // The alert carries what the phone's does, scrubbed and counted
+    // (main/webhook-alerts.ts). Not planWritable, and on the verb executor's
+    // OUTWARD_DESTINATIONS (verb-table.ts): no agent line, workflow node or
+    // imported canvas chooses where this app sends words.
+    id: 'remote.alertWebhook',
+    label: 'Alerts: webhook address',
+    description: 'when an agent is waiting on you and you are away from your Mac, post its name and question to this address, such as a Slack or Discord incoming webhook; secrets are replaced and counted and paths are cut to a name first; https only, or http to this Mac; only you can set it; empty is off; tc webhook-test sends a test',
+    keywords: ['webhook', 'slack', 'discord', 'alert', 'notification', 'away', 'remote', 'post', 'chat'],
+    type: 'text',
+    default: '',
+    category: TELEMETRY_CATEGORY
+  },
+  {
     // M532 (G2). Inbound, so its own switch and off by default: a phone
     // button answers a waiting agent. Allow ONCE only, never for a plan or a
     // credential ask, one code per request that expires (main/phone-answers.ts).

@@ -68,14 +68,14 @@ const PATH_START = /(?:^|(?<=[\s"'(\[<]))(?:~|\.{1,2}|[A-Za-z]:)?[/\\]/
  * `://` or a `user@host` keeps only what follows its last one, so a
  * relative path, a URL and a credential in a connection string all go.
  */
-export function phoneText(text: string): { text: string; redacted: number } {
+export function phoneText(text: string, source = 'phone alert'): { text: string; redacted: number } {
   const clean = text
     .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')
     .replace(/\p{Cf}/gu, '')
     .replace(SLASH_LOOKALIKES, '/')
     .replace(/\s+/g, ' ')
     .trim()
-  const first = outward(clean, 'phone alert')
+  const first = outward(clean, source)
   let cut = first.text
   const start = cut.search(PATH_START)
   if (start !== -1) {
@@ -91,7 +91,7 @@ export function phoneText(text: string): { text: string; redacted: number } {
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
-  const second = outward(cut, 'phone alert')
+  const second = outward(cut, source)
   const clipped = second.text.length > TEXT_MAX ? `${second.text.slice(0, TEXT_MAX - 1)}…` : second.text
   return { text: clipped, redacted: first.redacted + second.redacted }
 }

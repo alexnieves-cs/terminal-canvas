@@ -297,6 +297,16 @@ export const VERBS: readonly VerbDef[] = [
  * a decision, not an omission: `closure.1` fails for a member on neither
  * list, so adding an action means choosing.
  */
+/**
+ * M857 (WF7). Settings that name WHERE this app sends words off the Mac. The
+ * verb executor's `set-setting` refuses them by name, whoever the caller is
+ * (an agent line, a workflow node, an imported canvas's workflow), so only
+ * the person's own Settings row can set one. `plan.ts` already refuses every
+ * setting that is not planWritable; this holds for the doors that do not pass
+ * through a plan.
+ */
+export const OUTWARD_DESTINATIONS: ReadonlySet<string> = new Set(['remote.alertWebhook'])
+
 export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   // M876 (FB7). The feedback sheet is where a PERSON may tick the usage
   // summary onto a draft; a verb that opened it would let an agent line put

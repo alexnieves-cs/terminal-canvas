@@ -3255,6 +3255,16 @@ summary that printed one would be a fingerprint; **(3)** main answers `off` whil
 even with files on disk, because off means off; **(4)** the draft carries the lines the person
 was shown, not a fresh read. `verify:file usage-summary.1`–`.4`.
 
+**A webhook alert's address is the person's own setting, and nothing else can name it; its words pass `outward` with the count in the message (`main/webhook-alerts.ts`, `shared/verb-table.ts`'s `OUTWARD_DESTINATIONS`, `remote.alertWebhook`).**
+M857 (WF7). Each rule fails silently: **(1)** the setting is not plan-writable AND on
+`OUTWARD_DESTINATIONS`, which the verb executor's `set-setting` refuses by name, because the
+executor serves doors that never pass `plan.ts` (a workflow node, a palette verb line), and a
+verb that could set it is an agent choosing where this app sends words; **(2)** the payload is
+built in ONE function over `phoneText` (`outward`, paths cut, `outward` again), because a second
+builder that forgets the gate sends a token to a chat channel with no error; **(3)** `redirect:
+'error'`, because a 30x resends the body wherever it points; **(4)** the log line names the host
+only, because the path of a Slack or Discord webhook is its credential. `verify:mcp hook.1`–`.4`.
+
 **The maintainers' crash-report toggle sends nothing while `PROJECT_DSN` is empty, and a person's own DSN is final (`main/telemetry.ts`, `shared/settings-schema.ts`).**
 M652. `telemetry.crashReports` is off by default and never `planWritable`. The arms are ordered: a
 person's own DSN is asked about first and a MALFORMED one answers `malformed-dsn` rather than falling

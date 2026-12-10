@@ -98,6 +98,8 @@ export interface ControlHandlerDeps {
   }
   /** M489. The phone's test push. Absent: refused by name. */
   phoneTest?: () => Promise<{ ok: true } | { ok: false; reason: string }>
+  /** M857 (WF7). The webhook's test alert. Absent: refused by name. */
+  webhookTest?: () => Promise<{ ok: true } | { ok: false; reason: string }>
   /** M534 (G4). A claude panel's hook; false when the panel or its secret does not match. */
   hook?: (panel: string, secret: string, state: 'waiting' | 'done' | 'busy') => boolean
   /**
@@ -322,6 +324,11 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         if (deps.phoneTest === undefined) return { ok: false, error: 'phone alerts are not available here' }
         const r = await deps.phoneTest()
         return r.ok ? { ok: true, sent: 'a test push; your phone should show it within a few seconds' } : { ok: false, error: r.reason }
+      }
+      case 'webhook-test': {
+        if (deps.webhookTest === undefined) return { ok: false, error: 'webhook alerts are not available here' }
+        const r = await deps.webhookTest()
+        return r.ok ? { ok: true, sent: 'a test alert; it should show where your webhook posts within a few seconds' } : { ok: false, error: r.reason }
       }
       case 'approvals': {
         // READ-ONLY: what each chat is waiting on, in the request's own words
