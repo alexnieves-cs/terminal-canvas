@@ -297,10 +297,12 @@ const killTmux = (socket) => { try { execFileSync('tmux', ['-L', socket, 'kill-s
    spawns). So each is visited, by the same `focus` verb an agent's plan line
    would use, and counted only once main lists a session for it. Returns the
    panel ids in creation order. */
-async function openPanels(app, n, perPanelMs = 15000) {
+async function openPanels(app, n, perPanelMs = 15000, cwds = []) {
   const before = await app.js(`document.querySelectorAll('.panel[data-panel-kind="terminal"]').length`)
   for (let i = 0; i < n; i++) {
-    const r = await app.control({ verb: 'open' })
+    // M869: an optional folder per panel (the soak's work profile opens its
+    // agents in git repositories, so a review node has a baseline to diff).
+    const r = await app.control(cwds[i] === undefined ? { verb: 'open' } : { verb: 'open', cwd: cwds[i] })
     if (!r.ok) throw new Error(`open refused: ${r.error}`)
   }
   const mounted = await waitUntil(async () => (await app.js(`document.querySelectorAll('.panel[data-panel-kind="terminal"]').length`)) >= before + n, 30000, 100)

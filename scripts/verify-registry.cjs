@@ -918,6 +918,52 @@ console.log('\n' + '='.repeat(60))
     const term = require('node:fs').readFileSync(join(__dirname, '..', 'src/renderer/terminal/create-terminal.ts'), 'utf8')
     ok('mem.5 the ration body names no dispose or kill, and every terminal starts at the full depth the restore returns to',
       body.length > 0 && !/dispose|kill/.test(body) && /scrollback: FULL_SCROLLBACK/.test(term) && !/scrollback: \d/.test(term))
+
+    // mem.cap.* — M868 (RL5). The half-hour clock alone is not a cap: a
+    // canvas visited every few minutes resets every clock and keeps every
+    // buffer full. Twenty off-screen sessions, all seen a minute ago, and
+    // two on screen: only the FULL_BUFFERS_OFFSCREEN most recently seen keep
+    // their depth, the on-screen two are untouched, and the answer is the
+    // same twice over (the registry calls it every minute).
+    const capAt = 50_000_000
+    const many = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, tier: 'card', seenAt: capAt - 60_000 - i * 1000, rationed: false }))
+      .concat([{ id: 'on1', tier: 'live', seenAt: 0, rationed: false }, { id: 'on2', tier: 'live', seenAt: 0, rationed: false }])
+    const capped = typeof R.FULL_BUFFERS_OFFSCREEN === 'number' ? R.rationPlan(many, capAt) : []
+    const keptIds = many.filter((s) => s.tier !== 'live' && !capped.includes(s.id)).map((s) => s.id)
+    ok('mem.cap.1 with every clock fresh, only the FULL_BUFFERS_OFFSCREEN most recently seen off-screen sessions keep the full buffer, and no live one is trimmed',
+      R.FULL_BUFFERS_OFFSCREEN > 0 && R.FULL_BUFFERS_OFFSCREEN < 20 && keptIds.length === R.FULL_BUFFERS_OFFSCREEN &&
+        keptIds.every((id, i) => id === `c${i}`) && !capped.includes('on1') && !capped.includes('on2') &&
+        JSON.stringify(R.rationPlan(many, capAt)) === JSON.stringify(capped),
+      JSON.stringify({ cap: R.FULL_BUFFERS_OFFSCREEN, kept: keptIds, trimmed: capped.length }))
+    // Already-rationed sessions do not count against the cap, and one past
+    // the clock is trimmed whether or not the cap has room for it.
+    const mixed = [
+      { id: 'r1', tier: 'card', seenAt: capAt, rationed: true },
+      { id: 'f1', tier: 'card', seenAt: capAt - 1000, rationed: false },
+      { id: 'old', tier: 'card', seenAt: capAt - R.RATION_AFTER_MS, rationed: false }
+    ]
+    ok('mem.cap.2 a rationed session takes no place under the cap, and the clock still trims what it trimmed before',
+      JSON.stringify(R.rationPlan(mixed, capAt)) === '["old"]', JSON.stringify(R.rationPlan(mixed, capAt)))
+    // Through the registry: twelve sessions that went live once and are all
+    // off screen a moment later are trimmed down to the cap on the first tick,
+    // by configure, with no kill.
+    {
+      const b2 = fakeBridge(); const f2 = fakeFactory(); let c2 = 1000
+      const reg = createRegistry({ bridge: b2, factory: f2, now: () => c2 })
+      const ids12 = Array.from({ length: 12 }, (_, i) => `k${i}`)
+      for (const id of ids12) reg.ensure(id, { ...SPEC, panelId: id })
+      for (const id of ids12) { reg.applyTiers({ [id]: 'live' }); reg.attachSlot(id); c2 += 1000 }
+      await tick()
+      reg.applyTiers({})
+      for (const id of ids12) reg.detachSlot(id)
+      c2 += 60_000
+      const cut = reg.rationMemory()
+      const depths = ids12.map((id) => f2.made.get(id).options.scrollback)
+      ok('mem.cap.3 the registry trims twelve fresh off-screen sessions down to the cap on one tick, oldest-seen first, and kills nothing',
+        cut.length === ids12.length - R.FULL_BUFFERS_OFFSCREEN && cut.every((id) => f2.made.get(id).options.scrollback === R.RATIONED_SCROLLBACK) &&
+          b2.calls.kill.length === 0 && ids12.slice(-R.FULL_BUFFERS_OFFSCREEN).every((id) => !cut.includes(id)),
+        JSON.stringify({ cut, depths, kills: b2.calls.kill.length }))
+    }
   }
 
   const failed = results.filter((r) => !r.pass)

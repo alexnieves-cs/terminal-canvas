@@ -9,12 +9,15 @@
 #
 #   schedule           weekly, five hours, twenty panels. A leak that landed
 #                      during the week is a red run on Sunday rather than a
-#                      slow canvas at someone's hour five.
+#                      slow canvas at someone's hour five. Sundays run the
+#                      `terminals` profile, Wednesdays the `work` profile
+#                      (M869: agents, review nodes and workflows; see the
+#                      header of scripts/soak.cjs).
 #   workflow_dispatch  any length up to the hosted runner's six-hour job
 #                      ceiling (the plan's eight hours does not fit in one
 #                      hosted job; five and a half is what does).
 #   pull_request       ONLY when the soak's own files change, and only ten
-#                      minutes: it proves the harness still launches the app,
+#                      minutes, once per profile: it proves the harness still launches the app,
 #                      starts every terminal and holds its invariants. Ten
 #                      minutes cannot judge growth and the script does not
 #                      pretend to — it says "smoke" in its own summary.
@@ -27,6 +30,8 @@ on:
   schedule:
     # Sundays 08:00 UTC — the runners' quiet end of the week.
     - cron: '0 8 * * 0'
+    # Wednesdays 08:00 UTC: the work profile (M869).
+    - cron: '0 8 * * 3'
   workflow_dispatch:
     inputs:
       minutes:
@@ -37,9 +42,14 @@ on:
         description: 'How many terminals to keep printing'
         required: false
         default: '20'
+      profile:
+        description: 'terminals (every panel a shell printing) or work (agents, review nodes and workflows)'
+        required: false
+        default: 'terminals'
   pull_request:
     paths:
       - 'scripts/soak.cjs'
+      - 'scripts/soak-agent.cjs'
       - 'scripts/lib/real-app.cjs'
       - '.github/workflows/soak.yml'
 
@@ -57,8 +67,14 @@ permissions:
 
 jobs:
   soak:
-    name: soak
+    name: soak (${{ matrix.profile }})
     runs-on: macos-latest
+    # A pull request smokes both profiles side by side; anything else runs the
+    # one profile it asked for (a dispatch's input, or the schedule's day).
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(github.event_name == 'pull_request' && '["terminals","work"]' || (github.event_name == 'schedule' && (github.event.schedule == '0 8 * * 3' && '["work"]' || '["terminals"]')) || (github.event.inputs.profile == 'work' && '["work"]' || '["terminals"]')) }}
     # The job ceiling on a hosted runner is 360. Install and build take about
     # ten; the script is capped at 330 below, which leaves the upload room.
     timeout-minutes: 355
@@ -85,6 +101,7 @@ jobs:
           SOAK_EVENT: ${{ github.event_name }}
           SOAK_MINUTES_INPUT: ${{ github.event.inputs.minutes }}
           SOAK_PANELS_INPUT: ${{ github.event.inputs.panels }}
+          TC_SOAK_PROFILE: ${{ matrix.profile }}
           TC_SOAK_OUT: ${{ github.workspace }}/out/soak
         run: |
           if [ "$SOAK_EVENT" = "pull_request" ]; then
@@ -110,7 +127,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: soak-${{ github.run_id }}
+          name: soak-${{ github.run_id }}-${{ matrix.profile }}
           path: out/soak/
           if-no-files-found: warn
           retention-days: 30
