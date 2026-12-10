@@ -47,8 +47,8 @@ answers, against the lane path it was given. git resolves symlinks, so on a Mac 
 `/var` comes back as `/private/var` and the two never match. Any lane reached through a symlink
 had the same hole.
 
-**Fix.** The two are compared as real folders (`realpathSync.native`), falling back to the
-string compare when a folder cannot be read. Reproduced on Linux by pointing `TMPDIR` at a
+**Fix.** The two are compared as real folders. The plan thread landed the same fix for
+`lane-publish.ts` first as #232 (with `publish.link.1`), and this branch takes that version. Reproduced on Linux by pointing `TMPDIR` at a
 symlink: publish.1 fails before the fix and passes after. `lane-merge.ts` had the same string
 compare and takes the same fix (its own check realpaths its folders, so it never showed).
 

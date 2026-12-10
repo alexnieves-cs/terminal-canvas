@@ -16,13 +16,15 @@ import {
 const DETAIL_MAX = 2000
 const detailOf = (r: { stdout: string; stderr: string }): string => `${r.stderr}${r.stderr && r.stdout ? '\n' : ''}${r.stdout}`.trim().slice(0, DETAIL_MAX)
 const firstLine = (s: string): string => s.split('\n').find((l) => l.trim() !== '')?.trim() ?? ''
-// git answers the common dir with symlinks resolved (on a Mac /var is
-// /private/var), while the lane is the path the panel was given; comparing the
-// strings let the main tree through as a lane there. Compare the real folders.
-const sameFolder = (a: string, b: string): boolean => {
-  if (a === b) return true
-  try { return realpathSync.native(a) === realpathSync.native(b) } catch { return false }
-}
+/**
+ * Two spellings of one folder are the same folder. git answers with the
+ * PHYSICAL path, and on macOS a folder under /var or /tmp is asked for by its
+ * link (/var is /private/var), so a string compare called the main tree a
+ * lane there and went on to "nothing to push" (red on the Mac runner only,
+ * `verify:review` publish.1). A path that cannot be resolved compares as written.
+ */
+const real = (p: string): string => { try { return realpathSync(p) } catch { return p } }
+const sameFolder = (a: string, b: string): boolean => a === b || real(a) === real(b)
 
 /** One run of the GitHub CLI: argv, in a folder. Never a shell. */
 export type GhRunner = (args: string[], cwd: string) => Promise<{ ok: boolean; stdout: string; stderr: string; notFound: boolean }>

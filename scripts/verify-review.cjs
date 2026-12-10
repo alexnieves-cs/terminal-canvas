@@ -3180,6 +3180,17 @@ if (GIT) {
         /Commit the 1 reviewed file under the task's title, then push tc\/lane to origin\? gh is not signed in, so the request itself is yours to open\./.test(R.lanePublishPlanSentence(plan)),
       JSON.stringify({ noRemote, fromMain, plan }))
 
+    // The main tree asked for through a link is still the main tree. git
+    // answers with the physical path, so a string compare missed it wherever
+    // the folder is reached by a link, which is every temp folder on macOS
+    // (/var is /private/var): publish.1 went red on the Mac runner alone. A
+    // link made here says the same thing on any machine.
+    const linked = join(base, 'linked repo')
+    require('node:fs').symlinkSync(root, linked, 'dir')
+    const viaLink = await publish({ lane: linked, title: 't', body: '', dryRun: true })
+    ok('publish.link.1 the main tree reached through a symlink is refused as the main tree, not read as a lane with nothing to push',
+      viaLink.kind === 'refused' && /main tree/.test(viaLink.reason), JSON.stringify(viaLink))
+
     // Moved: a file the agent wrote after the plan, or a commit it landed.
     wf(join(lane, 'late.txt'), 'unread\n')
     const movedFile = await ask({ expectHead: plan.head, expectDirty: plan.dirty })
