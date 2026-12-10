@@ -191,6 +191,94 @@ const asyncChecks = []
     line)
 }
 
+// ── WF5 (M855) ──────────────────────────────────────────────────────────────
+// Six starter workflows shipped as DATA (src/shared/starter-workflows/
+// starters.json), read through the layout file's own template reader, built
+// in beside M80's review template, each a pair of palette rows, and each run
+// against the first-run walk's fake Claude Code: every chat node's first
+// message (holes filled) is answered, every terminal node exits 0 in a fresh
+// repository.
+const STARTER_IDS = ['starter-bug-fix', 'starter-second-review', 'starter-overnight-list', 'starter-dependency-update', 'starter-docs-sweep', 'starter-pr-review']
+{
+  const T = bundle('src/shared/templates.ts', 'templates')
+  const L = bundle('src/shared/layout-schema.ts', 'layout-schema')
+  const M = bundle('src/renderer/palette/template-model.ts', 'template-model')
+  const P = bundle('src/renderer/palette/commands.ts', 'commands')
+  const raw = (() => { try { return JSON.parse(read('src/shared/starter-workflows/starters.json')) } catch { return null } })()
+  const warnings = []
+  const parsed = Array.isArray(raw) && typeof L.parseTemplates === 'function' ? L.parseTemplates(raw, warnings) : []
+  const built = Array.isArray(T.BUILT_IN_TEMPLATES) ? T.BUILT_IN_TEMPLATES : []
+  const ids = built.map((t) => t.id)
+  const copy = JSON.stringify(raw ?? '')
+  ok('wf5.data.1 the six starters are data the layout reader keeps whole, built in after the review template, every one unique and free of em dashes',
+    Array.isArray(raw) && raw.length === 6 && warnings.length === 0 && parsed.length === 6 &&
+      JSON.stringify(parsed.map((t) => t.id)) === JSON.stringify(STARTER_IDS) &&
+      ids[0] === 'builtin-review-repo' && STARTER_IDS.every((id) => ids.includes(id)) && new Set(ids).size === ids.length &&
+      STARTER_IDS.every((id) => typeof T.isBuiltInTemplate === 'function' && T.isBuiltInTemplate(id)) &&
+      !copy.includes('—'),
+    JSON.stringify({ n: Array.isArray(raw) ? raw.length : null, warnings, ids }))
+
+  const starters = built.filter((t) => STARTER_IDS.includes(t.id))
+  const rows = starters.map((t) => ({ id: t.id, name: t.name, nodes: t.nodes.length, edges: t.edges.length, refusal: typeof M.templateRefusal === 'function' ? M.templateRefusal(t, [], true) : 'missing' }))
+  const spy = { calls: [] }
+  const actions = new Proxy({}, { get: (_t, k) => (...a) => spy.calls.push([k, ...a]) })
+  const ctx = { presets: [], prompts: [], panels: [], settings: [], workspaces: [], attentionIds: [], capturedId: null, hasSelection: false, selectedIds: [], groups: [], broadcastReady: false, broadcastActive: false, actions, credentials: [], worktrees: [], searchQuery: '', searchResults: null, scrollbackEnabled: true, templates: rows }
+  let cmds = []
+  try { cmds = typeof P.buildCommands === 'function' ? P.buildCommands(ctx) : [] } catch (e) { console.log('buildCommands threw', e && e.message) }
+  const missing = []
+  for (const id of STARTER_IDS) {
+    const make = cmds.find((r) => r.id === `template.new.${id}`)
+    const open = cmds.find((r) => r.id === `workflow.open.${id}`)
+    if (!make || !open || make.disabledReason !== undefined || open.disabledReason !== undefined) { missing.push(id); continue }
+    make.run(); open.run()
+  }
+  ok('wf5.palette.1 each starter is two enabled palette rows, New from (the spawn sheet, which asks for its blanks) and Open as a workflow',
+    rows.every((r) => r.refusal === undefined) && missing.length === 0 &&
+      STARTER_IDS.every((id) => spy.calls.some((c) => c[0] === 'beginSpawnSheet' && c[1] === id) && spy.calls.some((c) => c[0] === 'openWorkflow' && c[1] === id)),
+    JSON.stringify({ missing, refusals: rows.filter((r) => r.refusal !== undefined) }))
+
+  asyncChecks.push(async () => {
+    const { spawnSync } = require('node:child_process')
+    const fake = join(ROOT, 'scripts/fixtures/first-run/bin/claude')
+    const dir = require('node:fs').realpathSync(mkdtempSync(join(os.tmpdir(), 'tc wf5 ')))
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    // `gh` is not on a CI runner's PATH under every user; the PR starter's terminal falls back to git log, so a missing gh is fine.
+    const failures = []
+    let turns = 0
+    for (const t of starters) {
+      const repo = join(dir, t.id)
+      mkdirSync(repo)
+      const git = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' })
+      git('init', '-q'); git('config', 'user.email', 'wf5@example.invalid'); git('config', 'user.name', 'wf5')
+      writeFileSync(join(repo, 'README.md'), '# fixture\n'); writeFileSync(join(repo, 'TONIGHT.md'), '- one task\n')
+      git('add', '.'); git('commit', '-qm', 'fixture')
+      const holes = typeof M.templateHoles === 'function' ? M.templateHoles(t) : []
+      const values = Object.fromEntries(holes.map((h) => [h, h === 'repository' ? repo : `sample ${h}`]))
+      const filled = typeof M.fillTemplate === 'function' ? M.fillTemplate(t, values) : t
+      for (const n of filled.nodes) {
+        if (/\{\{/.test(JSON.stringify(n))) { failures.push(`${t.id}.${n.key}: a blank left unfilled`); continue }
+        if (n.kind === 'chat') {
+          const sid = '33333333-3333-4333-8333-333333333333'
+          const r = spawnSync(process.execPath, [fake, '-p', '--output-format', 'stream-json', '--input-format', 'stream-json', '--session-id', sid], {
+            input: `${JSON.stringify({ type: 'user', message: { role: 'user', content: n.message } })}\n`, encoding: 'utf8', cwd: n.cwd, timeout: 15000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
+          })
+          const last = (() => { try { return JSON.parse(r.stdout.trim().split('\n').pop()) } catch { return null } })()
+          if (r.status !== 0 || last?.type !== 'result' || last.is_error === true) failures.push(`${t.id}.${n.key}: the fake agent did not answer (${r.status}) ${r.stderr.slice(0, 120)}`)
+          else turns += 1
+        } else if (n.kind === 'terminal') {
+          const r = spawnSync(n.command, n.args ?? [], { cwd: n.cwd, encoding: 'utf8', timeout: 15000, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
+          if (r.status !== 0) failures.push(`${t.id}.${n.key}: exited ${r.status} ${(r.stderr || '').slice(0, 120)}`)
+        } else failures.push(`${t.id}.${n.key}: a ${n.kind} node, which this check does not run`)
+      }
+    }
+    ok('wf5.fake.1 every starter runs against the fake Claude Code: each chat node\'s first message, blanks filled, gets a turn, and each terminal node exits 0 in a fresh repository',
+      starters.length === 6 && failures.length === 0 && turns >= 7,
+      JSON.stringify({ failures, turns }))
+    rmSync(dir, { recursive: true, force: true })
+  })
+}
+
 void (async () => {
   for (const c of asyncChecks) await c()
   const passed = results.filter((r) => r.pass).length
