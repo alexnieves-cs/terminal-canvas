@@ -42,7 +42,8 @@ export interface WhatsNewDecision {
  * - The harness and an unknown version change nothing, not even storage: an
  *   empty version written down would make the next real launch look new.
  * - The same version again: nothing to say.
- * - An older `seen`: an update. Show, and write, so it is shown once; the write
+ * - An older `seen`: an update. Show, and write, so it is shown once (a newer
+ *   `seen` is a downgrade: written, not shown); the write
  *   happens when the card is DECIDED, like the splash's, so a crash while it is
  *   up cannot bring it back on every launch.
  * - No `seen`: a first install, unless something an earlier install leaves
@@ -52,9 +53,22 @@ export interface WhatsNewDecision {
 export function whatsNewDecision(i: WhatsNewInput): WhatsNewDecision {
   if (i.harnessOff || i.version === '') return { show: false, write: null }
   if (i.seen === i.version) return { show: false, write: null }
-  if (i.seen !== null) return { show: true, write: i.version }
+  // A downgrade (going back to an older build after a bad update) is not
+  // news: that version's notes describe what the person just left behind.
+  // Written, so the next real update is measured from where they are now.
+  if (i.seen !== null) return { show: newer(i.version, i.seen), write: i.version }
   const earlier = (i.splashLast !== null && i.splashLast !== i.version) || i.onboardingDone
   return { show: earlier, write: i.version }
+}
+
+/** `a` is a later release than `b`. A version that does not parse counts as later, so an odd build string still gets its card. */
+export function newer(a: string, b: string): boolean {
+  const parse = (v: string): number[] | null => { const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v.trim()); return m === null ? null : [Number(m[1]), Number(m[2]), Number(m[3])] }
+  const x = parse(a)
+  const y = parse(b)
+  if (x === null || y === null) return true
+  for (let k = 0; k < 3; k++) if (x[k] !== y[k]) return x[k]! > y[k]!
+  return false
 }
 
 export interface WhatsNewCard {

@@ -52,6 +52,11 @@ check('whats-new.update.3 the update that brings the card: no seen key, but an o
   const b = decide({ onboardingDone: true })
   return { pass: a.show && b.show && a.write === '6.5.0' && b.write === '6.5.0', detail: { a, b } }
 })
+check('whats-new.update.4 a downgrade is written but not shown: the older notes describe what the person just left', () => {
+  const d = decide({ seen: '6.10.0', version: '6.9.2' })
+  const up = decide({ seen: '6.9.2', version: '6.10.0' })
+  return { pass: d.show === false && d.write === '6.9.2' && up.show === true, detail: { d, up } }
+})
 check('whats-new.still.1 the harness and an unknown version change nothing, not even storage', () => {
   const a = decide({ seen: '6.4.1', harnessOff: true })
   const b = decide({ seen: '6.4.1', version: '' })

@@ -17,6 +17,8 @@ kept whole before any other rule runs.
     with the startup animation off or reduced motion on would read as a first install on every
     launch. The splash key and `tc.onboarding.done` are read only as evidence of an earlier
     install, for the one launch that has no `seen` key yet (the update that brings this card).
+  - A downgrade (a `seen` newer than this version) is written but not shown: those notes describe
+    what the person just left.
   - The harness (`?tc-splash=off`) and an unknown version change nothing, not even storage.
 - **The notes ship inside the app.** `renderer/shell/WhatsNewCard.tsx` bundles
   `docs/release-notes/*.md` with an eager raw `import.meta.glob`, the same files the changelog page
