@@ -48,23 +48,57 @@
    growth, none of it is a leak, and a soak that starts measuring at minute
    five reports all of it.
 
-   THE THRESHOLDS ARE A FIRST PIN, NOT A MEASUREMENT. They were set before
-   this had a full-length run on the hosted runner to be set from, loose
-   enough that only a real leak crosses them (tens of megabytes an hour,
-   sustained). docs/reliability.md says how to tighten them from the first
-   few runs' own numbers; every run uploads its samples for exactly that.
+   THE THRESHOLDS ARE MEASURED (M869). Each is about three times the largest
+   figure three full-length runs of the `terminals` profile showed on the
+   hosted runner (6, 8 and 10 Dec), and never under a floor of one step that
+   would matter; docs/reliability.md keeps the figures and says how to
+   re-pin. Every run prints its samples to the log and uploads them.
+
+   TWO MORE RULES, BOTH M868 (RL5), BOTH ON A JUDGED RUN ONLY:
+
+   - A CEILING. Flat is not small: a tree that settles at three gigabytes
+     and stays there passes every growth test. So where the whole tree ENDED
+     (its last quarter's median) must also be under CEILING, a base plus a
+     figure per terminal, pinned from measured runs. This is the line the
+     terminal memory cap (memory-ration.ts, FULL_BUFFERS_OFFSCREEN) is held
+     to: fifty terminals stay under it however long they print.
+   - AN IDLE ENERGY BUDGET. After the last sample every terminal is stopped
+     (Ctrl-C, its shell left at a prompt), nobody touches the canvas, and
+     the tree's CPU is averaged over IDLE_WINDOW_S. An app that does work
+     when there is nothing to do drains a laptop for no one; CPU is the part
+     of "energy impact" that can be read from outside on any machine. On
+     macOS `top` also reports the tree's energy-impact score and idle
+     wake-ups for the same window; those are REPORTED, not judged, until
+     enough runs exist to pin them.
+
+   TWO PROFILES (M869, RL6). `terminals`, the default and the original:
+   every panel a shell printing a line every half second. `work`: what a
+   person's canvas holds while agents work — most terminals run an agent's
+   turn on a loop (scripts/soak-agent.cjs replays a real Claude Code TUI
+   recording, then edits and commits in its own git repo), the rest print,
+   and on top of them sit review nodes over four of the agents (their diffs
+   change every turn) and three workflow panels. The camera visits all of
+   them. PANELS still counts terminals, which is what the session invariant
+   counts; the review and workflow panels are extra.
 
    Knobs (environment): TC_SOAK_MINUTES (default 300), TC_SOAK_PANELS (20),
-   TC_SOAK_SAMPLE_S (60), TC_SOAK_OUT (out/soak). */
+   TC_SOAK_PROFILE (terminals | work), TC_SOAK_SAMPLE_S (60),
+   TC_SOAK_OUT (out/soak). */
 'use strict'
-const { existsSync, mkdirSync, writeFileSync, appendFileSync, readdirSync, statSync } = require('node:fs')
+const { existsSync, mkdirSync, mkdtempSync, writeFileSync, appendFileSync, readdirSync, statSync, rmSync, realpathSync } = require('node:fs')
 const { join } = require('node:path')
+const { tmpdir } = require('node:os')
+const { execFileSync } = require('node:child_process')
 const R = require('./lib/real-app.cjs')
 
 const num = (name, fallback, min) => { const n = Number(process.env[name]); return Number.isFinite(n) && n >= min ? n : fallback }
 const MINUTES = num('TC_SOAK_MINUTES', 300, 1)
 const PANELS = Math.round(num('TC_SOAK_PANELS', 20, 1))
 const SAMPLE_S = num('TC_SOAK_SAMPLE_S', 60, 5)
+const PROFILE = process.env.TC_SOAK_PROFILE === 'work' ? 'work' : 'terminals'
+/* The work profile's mix: a share of the terminals are agents, and on top of
+   them this many review nodes and workflow panels. */
+const WORK = { agentShare: 0.6, reviews: 4, workflows: 3 }
 const OUT = process.env.TC_SOAK_OUT || join(R.ROOT, 'out', 'soak')
 
 /* Under this, a run is a SMOKE: it proves the harness and the invariants and
@@ -74,15 +108,33 @@ const GROWTH_MIN_MINUTES = 90
 const warmupMinutes = () => (MINUTES < GROWTH_MIN_MINUTES ? Math.min(2, MINUTES / 4) : Math.max(30, MINUTES * 0.2))
 
 /* The growth limits. `perHour` is the slope; `total` is the quarter-median
-   difference over the whole post-warm-up window. BOTH must be exceeded. */
+   difference over the whole post-warm-up window. BOTH must be exceeded.
+   M869: re-pinned from the 6, 8 and 10 Dec runs (`measured` is the largest
+   slope and difference among them). Where three times measured is below a
+   step that means anything (a series that did not move at all), `floor`
+   sets it. The tree's own measured figure comes from the 10 Dec run only:
+   the other two dipped and returned (see `reclaimable`), which the third
+   test judges, and their slope measures the OS and not the app. Its
+   absolute size is the CEILING's job. */
 const LIMITS = {
-  treeRssMb: { perHour: 40, total: 150, label: 'memory, whole process tree (MB)', reclaimable: true },
-  mainRssMb: { perHour: 15, total: 60, label: 'memory, main process (MB)', reclaimable: true },
-  openFiles: { perHour: 5, total: 20, label: 'open file descriptors, main' },
-  processes: { perHour: 1, total: 3, label: 'processes in the tree' },
-  heapMb: { perHour: 20, total: 80, label: 'renderer JS heap (MB)' },
-  domNodes: { perHour: 1500, total: 6000, label: 'DOM nodes' }
+  treeRssMb: { perHour: 75, total: 330, measured: '25.7/h, 109', label: 'memory, whole process tree (MB)', reclaimable: true },
+  mainRssMb: { perHour: 5, total: 20, measured: '0.5/h, 3', floor: true, label: 'memory, main process (MB)', reclaimable: true },
+  openFiles: { perHour: 2, total: 8, measured: '0/h, 0', floor: true, label: 'open file descriptors, main' },
+  processes: { perHour: 1, total: 3, measured: '0/h, 0', floor: true, label: 'processes in the tree' },
+  heapMb: { perHour: 5, total: 20, measured: '0.8/h, 3', floor: true, label: 'renderer JS heap (MB)' },
+  domNodes: { perHour: 300, total: 1200, measured: '0.1/h, 0', floor: true, label: 'DOM nodes' }
 }
+/* M868. The ceiling on where the whole tree's memory ENDS, in MB: `base`
+   plus `perPanel` for every terminal. FIRST PIN, see `pinnedFrom`. */
+const CEILING = { base: 800, perPanel: 25, pinnedFrom: 'three 20-terminal runs ending at 988-1,098 MB (6, 8, 10 Dec) and a 49-minute 50-terminal run before the cap peaking at 1,548 MB; a full fifty-terminal run with the cap re-pins it' }
+const ceilingMb = () => CEILING.base + CEILING.perPanel * PANELS
+/* M868. The idle energy budget: the whole tree's average CPU, percent of one
+   core, with every terminal stopped and nobody touching the canvas.
+   perf.idle.1 holds fifty idle shells to the same figure for 20 s; this holds
+   it after hours of use, which is when a timer that was never cleared or a
+   cache that keeps re-rendering shows. */
+const IDLE = { settleS: 60, windowS: 120, budgetPct: 30, pinnedFrom: 'perf.idle.1\'s budget, until soak runs measure their own' }
+
 /* scrollback.persist's own promise: "up to 2 MB per panel". A little slack
    for a write in flight. */
 const SCROLLBACK_CAP_MB_PER_PANEL = 2.5
@@ -135,6 +187,77 @@ const endLevel = (rows, key) => {
   return median(v.slice(v.length - Math.max(1, Math.floor(v.length / 4))))
 }
 
+/* The original fixture: every panel a shell printing. */
+async function terminalsFixture(app) {
+  const ids = await R.openPanels(app, PANELS)
+  for (const id of ids) await R.chatter(app, id, 0.5)
+  log(`fixture up: ${ids.length} terminals printing`)
+  return { ids, visits: ids }
+}
+
+/* M869. The work fixture (see the header). Each agent gets its own repo so
+   its review node's diff is its own; the repos live outside userData and
+   are removed at the end with it. A review or workflow that does not appear
+   breaks the soak outright: a profile that quietly lost half its fixture
+   would pass while measuring something smaller than it says. */
+async function workFixture(app, repos) {
+  const agents = Math.max(1, Math.min(PANELS, Math.round(PANELS * WORK.agentShare)))
+  const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=soak', '-c', 'user.email=soak@localhost', ...args], { cwd, stdio: 'ignore' })
+  for (let i = 0; i < agents; i++) {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'tcr-soak-repo-')))
+    repos.push(dir)
+    git(dir, 'init', '-q')
+    writeFileSync(join(dir, 'work.md'), `# agent ${i + 1}\n`)
+    git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'start')
+  }
+  const ids = await R.openPanels(app, PANELS, 15000, repos)
+  const q = (p) => `'${p}'`
+  const recording = join(R.ROOT, 'scripts', 'fixtures', 'agent-bench', 'claude-code.rec.json')
+  const agentScript = join(R.ROOT, 'scripts', 'soak-agent.cjs')
+  for (let i = 0; i < ids.length; i++) {
+    if (i < agents) await app.js(`window.canvas.pty.write({ panelId: ${JSON.stringify(ids[i])}, data: ${JSON.stringify(`${q(process.execPath)} ${q(agentScript)} ${q(recording)} ${q(repos[i])}\n`)} }).then(() => true)`)
+    else await R.chatter(app, ids[i], 0.5)
+  }
+  const panelIds = () => app.js(`[...document.querySelectorAll('.panel[data-panel-id]')].map((e) => e.getAttribute('data-panel-id'))`)
+  const known = new Set(await panelIds())
+  const extra = async (line, what) => {
+    const before = (await panelIds()).length
+    const r = await app.control({ verb: 'plan', line }, 15000)
+    if (!r.ok) throw new Error(`${what}: the plan line "${line}" was refused: ${r.error}`)
+    if (!(await R.waitUntil(async () => (await panelIds()).length > before, 15000, 100))) throw new Error(`${what}: "${line}" ran but no panel appeared`)
+  }
+  // Give each agent's first turn time to start, so a review has a session
+  // and a baseline to read; then the reviews and workflows.
+  await R.sleep(5000)
+  for (let i = 0; i < Math.min(WORK.reviews, agents); i++) await extra(`review ${ids[i]}`, 'a review node')
+  for (let i = 0; i < WORK.workflows; i++) await extra('create-workflow', 'a workflow panel')
+  const extras = (await panelIds()).filter((id) => !known.has(id))
+  log(`fixture up: ${agents} agent turns on a loop and ${ids.length - agents} terminals printing, ${extras.length} review and workflow panels (${extras.join(' ')})`)
+  return { ids, visits: [...ids, ...extras] }
+}
+
+/* macOS only: the tree's energy-impact score and idle wake-ups over a
+   window, from `top` in logging mode (two samples; the second is the window).
+   Blocks for the window, which is the point: nothing else runs meanwhile.
+   Null anywhere else, or if top's columns are not what this reads. */
+function energyOver(pids, windowS) {
+  if (process.platform !== 'darwin' || pids.length === 0) return null
+  try {
+    const args = ['-l', '2', '-s', String(windowS), '-stats', 'pid,power,idlew']
+    for (const p of pids.slice(0, 60)) args.push('-pid', String(p))
+    const text = require('node:child_process').execFileSync('top', args, { encoding: 'utf8', timeout: (windowS + 30) * 1000, maxBuffer: 8 * 1024 * 1024 })
+    const blocks = text.split(/\n(?=Processes:)/)
+    const last = blocks[blocks.length - 1].split('\n')
+    let power = 0; let wakeups = 0; let seen = 0
+    for (const line of last) {
+      const m = /^\s*(\d+)\s+([\d.]+)\s+(\d+)\s*$/.exec(line)
+      if (!m || !pids.includes(Number(m[1]))) continue
+      power += Number(m[2]); wakeups += Number(m[3]); seen += 1
+    }
+    return seen === 0 ? null : { powerScore: Math.round(power * 10) / 10, idleWakeups: wakeups, topProcesses: seen }
+  } catch { return null }
+}
+
 /* One chart per series, hand-drawn SVG: nothing to install on the runner, and
    it renders in the job summary and in the artifact alike. */
 function chart(rows, warmup) {
@@ -165,9 +288,10 @@ function chart(rows, warmup) {
   mkdirSync(OUT, { recursive: true })
   const judged = MINUTES >= GROWTH_MIN_MINUTES
   const warmup = warmupMinutes()
-  log(`${PANELS} panels for ${MINUTES} min, a sample every ${SAMPLE_S}s, warm-up ${Math.round(warmup)} min — ${judged ? 'growth is JUDGED' : `a SMOKE run (under ${GROWTH_MIN_MINUTES} min): invariants only, growth reported and not judged`}`)
+  log(`profile ${PROFILE}: ${PANELS} panels for ${MINUTES} min, a sample every ${SAMPLE_S}s, warm-up ${Math.round(warmup)} min — ${judged ? 'growth is JUDGED' : `a SMOKE run (under ${GROWTH_MIN_MINUTES} min): invariants only, growth reported and not judged`}`)
 
   const userData = R.scratchUserData('soak')
+  const repos = []
   R.killTmux(SOCKET)
   const app = R.launchApp({ userData, socket: SOCKET })
   const failures = []
@@ -178,6 +302,7 @@ function chart(rows, warmup) {
     stopping = true
     try { await app.kill() } catch { /* gone */ }
     R.cleanup(userData, SOCKET)
+    for (const dir of repos) { try { rmSync(dir, { recursive: true, force: true }) } catch { /* best effort */ } }
     process.exit(code)
   }
   process.on('SIGINT', () => void stop(130))
@@ -191,9 +316,7 @@ function chart(rows, warmup) {
   try {
     await app.ready()
     const tmux = /backend=tmux/.test(app.out())
-    const ids = await R.openPanels(app, PANELS)
-    for (const id of ids) await R.chatter(app, id, 0.5)
-    log(`fixture up: ${ids.length} terminals printing, backend ${tmux ? 'tmux' : 'direct'}`)
+    const { ids, visits } = PROFILE === 'work' ? await workFixture(app, repos) : await terminalsFixture(app)
 
     const t0 = Date.now()
     const end = t0 + MINUTES * 60_000
@@ -207,7 +330,7 @@ function chart(rows, warmup) {
       while (Date.now() < until) {
         if (app.exit() !== null) break
         try {
-          await app.control({ verb: 'plan', line: `focus ${ids[visit % ids.length]}` }, 10000)
+          await app.control({ verb: 'plan', line: `focus ${visits[visit % visits.length]}` }, 10000)
           visit += 1
           await R.wheelFrames(app, { frames: 30, pinch: visit % 3 === 0, timeoutMs: 8000 })
         } catch { /* the sample below says whether the app is still there */ }
@@ -240,6 +363,24 @@ function chart(rows, warmup) {
       if (failures.length > 0 && rows.length > 1 && failures.length > 5) break
     }
 
+    // ---- idle: the energy budget (M868) -------------------------------
+    let idle = null
+    if (app.exit() === null && failures.length === 0) {
+      for (const id of ids) { try { await app.js(`window.canvas.pty.write({ panelId: ${JSON.stringify(id)}, data: '\\u0003' }).then(() => true)`) } catch { /* the sample says */ } }
+      log(`idle: every terminal stopped; settling ${IDLE.settleS}s, then measuring ${IDLE.windowS}s with nobody touching it`)
+      await R.sleep(IDLE.settleS * 1000)
+      const a = R.sampleCost(app)
+      const energy = energyOver(R.processTree(app.pid).map((t) => t.pid), IDLE.windowS)
+      if (energy === null) await R.sleep(Math.max(0, IDLE.windowS * 1000 - (Date.now() - a.at)))
+      const b = R.sampleCost(app)
+      idle = {
+        cpuPct: Math.round(((b.cpuSeconds - a.cpuSeconds) / ((b.at - a.at) / 1000)) * 1000) / 10,
+        treeRssMb: b.rssMb, ...(energy ?? {})
+      }
+      log(`MEASURE ${JSON.stringify({ what: 'idle after the soak', panels: PANELS, windowS: IDLE.windowS, ...idle })}`)
+      if (judged && idle.cpuPct > IDLE.budgetPct) fail(`idle: with every terminal stopped, the tree averaged ${idle.cpuPct}% of one core over ${IDLE.windowS}s (budget ${IDLE.budgetPct}%)`)
+    }
+
     // ---- the end: a clean quit leaves nothing behind -----------------
     if (app.exit() === null) {
       const quit = await app.quit(30000)
@@ -269,11 +410,13 @@ function chart(rows, warmup) {
       if (judged && grew) fail(`${lim.label} grew: ${slope.toFixed(1)}/hour (limit ${lim.perHour}) and ${delta.toFixed(1)} across the run (limit ${lim.total}), ending at ${ended} against a warm-up high of ${settled}`)
       if (returned) log(`${lim.label}: slope and difference are over their limits, but it ended at ${ended}, under its warm-up high of ${settled} — the OS took pages back and they returned, not a leak`)
     }
+    const treeEnded = endLevel(post, 'treeRssMb')
+    if (judged && Number.isFinite(treeEnded) && treeEnded > ceilingMb()) fail(`memory, whole process tree ended at ${treeEnded} MB, over the ceiling of ${ceilingMb()} MB for ${PANELS} terminals (${CEILING.base} + ${CEILING.perPanel} each)`)
     if (judged && post.length < 10) fail(`only ${post.length} samples after the warm-up — not enough to judge growth`)
 
     const fmt = (v) => (typeof v === 'number' && Number.isFinite(v) ? (Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1)) : '—')
     const summary = [
-      `# Soak: ${PANELS} panels, ${MINUTES} minutes`,
+      `# Soak: ${PANELS} terminals, ${MINUTES} minutes, profile ${PROFILE}`,
       '',
       failures.length === 0 ? '**Passed.**' : `**Failed** (${failures.length}):`,
       ...failures.map((f) => `- ${f}`),
@@ -285,6 +428,10 @@ function chart(rows, warmup) {
       '| Series | After warm-up | At the end | Per hour | Limit | Across the run | Limit | |',
       '|---|---:|---:|---:|---:|---:|---:|---|',
       ...table.map((t) => `| ${t.label} | ${fmt(t.first)} | ${fmt(t.last)} | ${fmt(t.slope)} | ${t.lim.perHour} | ${fmt(t.delta)} | ${t.lim.total} | ${t.grew ? (judged ? 'GREW' : 'grew (not judged)') : t.returned ? 'returned to its warm-up level' : 'flat'} |`),
+      '',
+      `Ceiling (M868): the whole tree ended at ${fmt(treeEnded)} MB against ${ceilingMb()} MB for ${PANELS} terminals${judged ? '' : ' (not judged on a smoke)'}.`,
+      idle === null ? 'Idle: not measured (the app was gone or the run had already failed).'
+        : `Idle (M868): every terminal stopped, ${IDLE.windowS}s untouched, the tree averaged ${fmt(idle.cpuPct)}% of one core (budget ${IDLE.budgetPct}%)${idle.powerScore === undefined ? '' : `; macOS energy impact ${fmt(idle.powerScore)}, idle wake-ups ${fmt(idle.idleWakeups)} in the window (reported, not judged)`}.`,
       '',
       `Sessions alive at every sample: ${rows.every((r) => r.sessions === PANELS) ? 'yes' : 'NO'}. Peak scrollback on disk: ${fmt(Math.max(0, ...rows.map((r) => r.scrollbackMb)))} MB. Mean CPU: ${fmt(rows.reduce((a, r) => a + r.cpuPct, 0) / Math.max(1, rows.length))}% of one core.`,
       '',
