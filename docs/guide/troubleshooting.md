@@ -17,7 +17,10 @@ Your first message will say so in the CLI's own words.
 ### "No sign-in found. Run this once in a terminal and follow its sign-in, then Check again."
 
 The CLI is installed, but the app found no sign of a sign-in in the places that CLI is known to
-keep one. Paste the line shown under the row into Terminal, sign in, and choose **Check again**.
+keep one. Choose **Sign in** on that row: it opens the CLI's sign-in line in a terminal panel on
+the canvas, and setup steps aside while you finish there. Then choose **Back to setup**, which
+checks again. You can also paste the line shown under the row into Terminal yourself and choose
+**Check again**.
 The switch still works: this is advice, because a CLI can keep its sign-in somewhere the app does
 not look. The setup page for each agent says where: [Claude Code](agent-claude-code.md),
 [Codex](agent-codex.md), [Gemini CLI](agent-gemini.md).

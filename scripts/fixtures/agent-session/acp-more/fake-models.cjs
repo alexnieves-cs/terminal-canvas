@@ -6,8 +6,11 @@
      Gemini   POST /v1beta/models/<m>:streamGenerateContent | :generateContent | :countTokens
      OpenAI   POST /v1/chat/completions (stream)            (opencode's custom provider)
      OpenAI   POST /v1/responses (stream)                   (codex's custom provider)
+     Anthropic POST /v1/messages (stream)                   (Claude Code with ANTHROPIC_BASE_URL)
    SCRIPT=pong answers "pong". SCRIPT=shell first asks for one shell command
    (CMD, default echo probe-ok), then answers with its output. Usage: node fake-models.cjs <port>
+   SLOW_MS (Anthropic only) spreads a reply over time: a pause before the first
+   token and between words, so a recorded terminal has a working stretch to see.
    Run by hand; nothing in verify runs it. */
 const http = require('node:http')
 const port = Number(process.argv[2] || 8787)
@@ -71,6 +74,40 @@ function responses(req, res, body) {
   res.end()
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// Claude Code's own side calls (a title, a topic check) carry no tools; they get a short JSON-free text.
+async function anthropic(req, res, body) {
+  if (req.url.startsWith('/v1/messages/count_tokens')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ input_tokens: 42 })); return }
+  const slow = Number(process.env.SLOW_MS || 0)
+  const tools = Array.isArray(body.tools) ? body.tools.map((t) => t.name) : []
+  const last = Array.isArray(body.messages) ? body.messages[body.messages.length - 1] : undefined
+  const answered = last !== undefined && JSON.stringify(last.content || '').includes('"tool_result"')
+  const main = tools.includes('Bash')
+  const wantTool = script === 'shell' && main && !answered
+  const text = !main ? 'Probe' : script === 'shell' ? 'The command ran, and printed probe-ok.' : 'pong'
+  const id = 'msg_probe_' + (++calls)
+  sse(res)
+  const ev = (type, data) => res.write('event: ' + type + '\ndata: ' + JSON.stringify({ type, ...data }) + '\n\n')
+  ev('message_start', { message: { id, type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: usage.input - usage.cached, cache_read_input_tokens: usage.cached, cache_creation_input_tokens: 0, output_tokens: 1 } } })
+  if (main && slow) await sleep(slow)
+  if (wantTool) {
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
+    ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'I will run the probe command.' } })
+    ev('content_block_stop', { index: 0 })
+    ev('content_block_start', { index: 1, content_block: { type: 'tool_use', id: 'toolu_probe_' + calls, name: 'Bash', input: {} } })
+    ev('content_block_delta', { index: 1, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ command, description: 'Run the probe command' }) } })
+    ev('content_block_stop', { index: 1 })
+    ev('message_delta', { delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: usage.output } })
+  } else {
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
+    for (const word of text.split(/(?<= )/)) { ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: word } }); if (main && slow) await sleep(Math.round(slow / 4)) }
+    ev('content_block_stop', { index: 0 })
+    ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: usage.output } })
+  }
+  ev('message_stop', {})
+  res.end()
+}
+
 http.createServer((req, res) => {
   let raw = ''
   req.on('data', (d) => { raw += d })
@@ -82,6 +119,7 @@ http.createServer((req, res) => {
     if (req.url.startsWith('/v1beta/models/')) return gemini(req, res, body)
     if (req.url.startsWith('/v1/chat/completions')) return chat(req, res, body)
     if (req.url.startsWith('/v1/responses')) return responses(req, res, body)
+    if (req.url.startsWith('/v1/messages')) return void anthropic(req, res, body)
     if (req.url.startsWith('/v1/models')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ object: 'list', data: [{ id: 'probe-model', object: 'model' }] })); return }
     res.writeHead(404); res.end('{}')
   })

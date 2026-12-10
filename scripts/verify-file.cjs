@@ -2717,6 +2717,40 @@ await (async () => {
   }
 }
 
+// M873 (FB2) — crash-fingerprint.1–.2. ONE CRASH, ONE ISSUE. The draft's
+//      title ends in `[crash xxxxxxxx]`, a fingerprint of WHAT broke (the
+//      error's name and its top frames, by function and file name), never of
+//      where this Mac keeps things or which line number this build put it on.
+//      A fingerprint that took the message or a path would differ for every
+//      person, and the duplicate workflow could never link two reports.
+{
+  const N1 = 'crash-fingerprint.1 the same crash on two Macs (different home folders, line numbers and message ids) gets the same fingerprint, a different error gets another, and the title and body both carry it'
+  const N2 = 'crash-fingerprint.2 a crash with no record has no fingerprint, so unrelated force quits are never merged'
+  if (typeof F.crashFingerprint !== 'function') { ok(N1, false, 'feedback.ts does not export crashFingerprint'); ok(N2, false, 'missing') }
+  else {
+    const rec = (over) => ({ at: 1, kind: 'uncaught-exception', phase: 'running', name: 'TypeError', message: 'Cannot read id 4821 of undefined', stack: 'TypeError: x\n    at readPanel (/Users/ann/Applications/Terminal Canvas.app/Contents/Resources/app.asar/out/main/index.js:120:7)\n    at Timeout._onTimeout (node:internal/timers:5:1)\n    at listOnTimeout (node:internal/timers:9:2)', version: '6.4.1', redactions: 0, ...over })
+    const a = rec({})
+    const b = rec({ message: 'Cannot read id 77 of undefined', stack: a.stack.replace(/\/Users\/ann/g, '<home>').replace(':120:7', ':133:9') })
+    const c = rec({ name: 'RangeError', stack: 'RangeError: y\n    at layoutAll (/x/out/renderer/index.js:1:1)' })
+    const fa = F.crashFingerprint(a), fb = F.crashFingerprint(b), fc = F.crashFingerprint(c)
+    const d = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: [a] })
+    ok(N1,
+      /^[0-9a-f]{8}$/.test(fa) && fa === fb && fa !== fc &&
+        d.title.endsWith(`[crash ${fa}]`) && d.body.includes(`crash-fingerprint: ${fa}`) && d.fingerprint === fa,
+      JSON.stringify({ fa, fb, fc, title: d.title }))
+    // .3 the two halves agree: what the app writes is what the workflow reads,
+    // from the title and, when a person retitled it, from the body alone.
+    const D = require(join(__dirname, '..', '.github', 'scripts', 'crash-duplicates.cjs'))
+    const long = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: [rec({ message: 'y'.repeat(20000) })] })
+    ok('crash-fingerprint.3 the duplicate workflow reads the fingerprint the app writes, from the title, from the body alone after a retitle, and from a body cut to fit a link',
+      D.fingerprintOf({ title: d.title, body: '' }) === fa && D.fingerprintOf({ title: 'it crashed', body: d.body }) === fa &&
+        long.truncated === true && D.fingerprintOf({ title: 'x', body: long.body }) === long.fingerprint,
+      JSON.stringify({ fromTitle: D.fingerprintOf({ title: d.title, body: '' }), fromBody: D.fingerprintOf({ title: 'it crashed', body: d.body }), long: long.truncated }))
+    const e = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: [] })
+    ok(N2, e.fingerprint === null && !/\[crash /.test(e.title) && !e.body.includes('crash-fingerprint'), JSON.stringify({ title: e.title, fp: e.fingerprint }))
+  }
+}
+
 // M306 — check-output.1–.5. A CHECK RUN KEEPS ITS OWN EXACT OUTPUT. Each
 //      property fails silently in production: a capture that keeps only the
 //      head throws away the failure; a store read that trusts the id reads
