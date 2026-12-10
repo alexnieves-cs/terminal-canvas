@@ -290,7 +290,10 @@ if (tmux === '') {
       again.status === 0
     detail = JSON.stringify({
       socket, made: [started.status, madeA.status, madeB.status], rows, killed: killed.status, answered, paused: paused.phase,
-      ended: recovered.ended, rows2, again: again.status
+      ended: recovered.ended, rows2, again: again.status,
+      // What the socket said after the kill, so a red run names who answered.
+      after: { status: after.status, out: String(after.stdout || '').slice(0, 200), err: String(after.stderr || '').slice(0, 200) },
+      killOut: String(killed.stdout || '').slice(0, 200), killErr: String(killed.stderr || '').slice(0, 200)
     })
   } finally {
     locked(['kill-server'])
