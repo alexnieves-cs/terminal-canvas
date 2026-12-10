@@ -1551,11 +1551,31 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
         await settle()
         const seeded = await waitUntil(() => wc.executeJavaScript(`['gA', 'gB', 'gC', 'gD', 'gT', 'gS', 'gH', 'gK'].every((id) => document.querySelector('.panel[data-panel-id="' + id + '"]') !== null)`), 10000)
         // M258. The first point of the panel that is actually ITS topmost pixel — the centre, else a quarter point: on a wide window the navigation cluster (minimap over the zoom pill) owns the bottom-right corner, and a real click there lands on the map.
-        const cardPoint = (id) => wc.executeJavaScript(`(() => { const p = document.querySelector('.panel[data-panel-id="${id}"]'); if (!p) return null; const r = p.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.25, .5], [.5, .25], [.25, .25], [.75, .5]]) { const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy); const top = document.elementFromPoint(x, y); if (top && p.contains(top)) return { x, y } } return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } })()`)
+        // The point a real click would land on the panel: the first probe whose
+        // top element is inside it. When none is (the inspector or a sheet over
+        // it, or a frame not painted yet), covered names what is on top, and
+        // the click is not sent at all: graph.3 once clicked a gS centre that
+        // was not gS, and the terminal never woke (sUp false, run 48524720461).
+        const cardPoint = (id) => wc.executeJavaScript(`(() => { const p = document.querySelector('.panel[data-panel-id="${id}"]'); if (!p) return null; const r = p.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.25, .5], [.5, .25], [.25, .25], [.75, .5]]) { const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy); const top = document.elementFromPoint(x, y); if (top && p.contains(top)) return { x, y } } const top = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)); return { covered: top ? (top.className && typeof top.className === 'string' ? top.className.split(' ')[0] : top.tagName) : 'nothing', rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] } })()`)
+        const wakeWhy = {}
         const wakeG = async (id) => {
-          const pt = await cardPoint(id); if (!pt) return false
+          let pt = null
+          const at = await waitUntil(async () => { wc.invalidate(); pt = await cardPoint(id); return pt && pt.x !== undefined }, 6000)
+          if (!at) {
+            // Covered for six seconds: the inspector is the one thing this
+            // block opens over the canvas, so close it and look once more.
+            wakeWhy[id] = pt
+            await wc.executeJavaScript(`window.canvas.settings.set('shell.inspectorOpen', false)`)
+            await settle()
+            const again = await waitUntil(async () => { wc.invalidate(); pt = await cardPoint(id); return pt && pt.x !== undefined }, 4000)
+            if (!again) return false
+          }
           wc.sendInputEvent({ type: 'mouseDown', x: pt.x, y: pt.y, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
-          return waitUntil(async () => (await sessionMap(wc)).has(id), 10000)
+          const up = await waitUntil(async () => (await sessionMap(wc)).has(id), 10000)
+          // Put the inspector back if it was closed for the click: the result
+          // rows the checks read afterwards live in it.
+          if (!at) await wc.executeJavaScript(`window.canvas.settings.set('shell.inspectorOpen', true)`)
+          return up
         }
         const logHas = async (id, token) => (await scrollbackLog.tail(id, 120)).some((l) => l.includes(token))
         const resultOf = (key) => wc.executeJavaScript(`(() => { const el = document.querySelector('[data-automation-result="${key}"]'); return el ? el.textContent : null })()`)
@@ -1645,7 +1665,7 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
         ok(IDS[2],
           tUp && sent === true && chatToTerminal === true && headerT === true && typeof rowH === 'string' &&
             sUp && chatGotSend === true && typeof rowS === 'string',
-          JSON.stringify({ tUp, sent, chatToTerminal, headerT, rowH, sUp, chatGotSend, rowS, log: gLog.slice(-3) }))
+          JSON.stringify({ tUp, sent, chatToTerminal, headerT, rowH, sUp, chatGotSend, rowS, wakeWhy, log: gLog.slice(-3) }))
         try { rmSync(gDir, { recursive: true, force: true }) } catch { /* best effort */ }
       } catch (gErr) {
         for (const id of IDS) ok(id, false, 'threw: ' + String(gErr && gErr.message || gErr) + ' | renderer: ' + (gLog.slice(-4).join(' || ') || '(none)'))

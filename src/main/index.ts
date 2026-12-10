@@ -516,7 +516,17 @@ app.whenReady().then(async () => {
   // M702. Kit files, before the window can ask for one.
   installKitProtocol(panelKits)
   let markTimer: ReturnType<typeof setTimeout> | null = null
+  // M866. ...and once more after the burst has gone quiet. On tmux the
+  // spawn event fires when the CLIENT starts, and `list()` asks the tmux
+  // server, which on a loaded machine (or while it is starting its first
+  // session) may not have the new session yet: the 250 ms mark wrote five of
+  // six, no later event came, and the marker stayed one short for the life
+  // of the run (verify:reliability recover.0 on the Mac runner). Two
+  // trailing marks, re-armed by every change, so they cost nothing at idle.
+  const trailing: ReturnType<typeof setTimeout>[] = []
   stores.ptyManager.onSessionsChanged = () => {
+    for (const t of trailing.splice(0)) clearTimeout(t)
+    for (const ms of [1500, 5000]) trailing.push(setTimeout(markAlive, ms))
     if (markTimer !== null) return
     markTimer = setTimeout(() => { markTimer = null; markAlive() }, 250)
   }

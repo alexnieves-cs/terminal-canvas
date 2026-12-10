@@ -50,7 +50,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF9 | Editor handoff check | ∥ | none | 2 | done #200 |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
-| RL3 | Hostile setup suite | ∥ | none | 1 | held #200: five of six setups fixed; on a Mac a 100,000-file repository still takes minutes to start a task, options in the m862 log |
+| RL3 | Hostile setup suite | ∥ | none | 1 | done #234 |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | done #201 |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | done #219 |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | done #219 |
@@ -73,7 +73,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | IN3 | An update in two clicks | ① ONB | FR2 | 1 | done #196 |
 | IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | done #140 |
 | IN5 | The release train | ① REL | #132 | ongoing | done #220 |
-| IN6 | A Linux preview build | → | RL3, FR1 | 3 | todo |
+| IN6 | A Linux preview build | → | RL3, FR1 | 3 | done #221 |
 
 ## Notes
 

@@ -133,6 +133,9 @@ console.log('\n' + '='.repeat(60))
 {
   const unpack = [].concat(config.asarUnpack ?? [])
   ok('cli.1 the tc CLI is unpacked from the asar', unpack.some((p) => /tc\.js$/.test(p)), JSON.stringify(unpack))
+  // M886. tc.js requires the bundler's shared chunks beside itself, so they
+  // must be unpacked with it, or a packaged `tc` dies on MODULE_NOT_FOUND.
+  ok('cli.2 the shared chunks tc.js requires are unpacked with it', unpack.includes('**/out/main/chunks/**'), JSON.stringify(unpack))
 }
 
 // icon.1 (M60). The config names an icon, and the file is on disk: an
