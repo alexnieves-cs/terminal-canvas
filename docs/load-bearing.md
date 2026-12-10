@@ -3238,9 +3238,10 @@ scrubber, and a file on disk is something anything could append to, so the body 
 as one string inside `buildCrashReport` (which keeps `redactSecrets`'s caller list unchanged:
 `feedback.ts` is already on it) and the paths again as each record is read; **(2)** the count the
 person sees is the records' own `redactions` PLUS this pass's, because either half alone
-under-reports; **(3)** only records with `at` before `LAUNCHED_AT` (taken first thing in
-`index.ts`) are the crash being reported, since this run may already have recorded a renderer
-reload of its own; **(4)** the count is shown in a step of its own, because a count shown after the
+under-reports; **(3)** only records from the CRASHED run are the crash being reported: from when it began (the run
+marker's `since`, handed out by `last-exit.ts`'s `crashedRun()`) to `LAUNCHED_AT` (taken first
+thing in `index.ts`), because the log holds a hundred records from many runs and a force quit
+records nothing, so a reader with no lower bound files last month's error as tonight's crash; **(4)** the count is shown in a step of its own, because a count shown after the
 browser opened is a receipt, not a choice. `verify:file crash-report.1`–`.3`;
 `verify:reliability report.1`.
 

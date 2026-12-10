@@ -93,8 +93,8 @@ const panelKits = createPanelKits({
 // `everHadWindow` rather than `state.window !== null`: macOS keeps the app up
 // with its window closed, and that is not boot.
 let everHadWindow = false
-// M872 (FB1). Crash records older than this are the previous runs'; the
-// report drafts from those alone (main/crash-report.ts).
+// M872 (FB1). Crash records from before this are the previous runs'; the
+// report drafts from the crashed run's window alone (main/crash-report.ts).
 const LAUNCHED_AT = Date.now()
 const crashGuard = installCrashGuard({
   proc: process,
@@ -427,6 +427,7 @@ app.whenReady().then(async () => {
     // records, read fresh at each ask and drafted, never sent.
     crashReport: () => crashReportDraft({
       file: join(app.getPath('userData'), 'crash-log.jsonl'),
+      crashedRun: stores.lastExit.crashedRun(),
       launchedAt: LAUNCHED_AT,
       version: app.getVersion(),
       platform: `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.arch}`,

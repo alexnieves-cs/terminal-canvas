@@ -2666,18 +2666,53 @@ await (async () => {
   }
 }
 {
-  const N3 = 'crash-report.3 main reads the crash log for the report: a malformed line and a record from THIS run are skipped, the newest come first, at most three, and a home path left in a record is replaced as it is read'
+  const N3 = 'crash-report.3 main reads the crash log for the report: a malformed line, a record from THIS run and one from BEFORE the crashed run began are skipped, the newest come first, at most three, and a home path left in a record is replaced as it is read'
   if (typeof F.readCrashRecords !== 'function') ok(N3, false, 'main/crash-report.ts does not export readCrashRecords')
   else {
     const dir = mkdtempSync(join(tmpdir(), 'tc crash report '))
     const file = join(dir, 'crash-log.jsonl')
     const line = (at, message) => JSON.stringify({ at, kind: 'uncaught-exception', phase: 'running', name: 'Error', message, stack: '', version: '6.4.1', redactions: 0 })
-    writeFileSync(file, [line(100, 'one'), '{"at": 2, "kind": "half', line(200, 'two at /Users/someone/project'), line(300, 'three'), line(400, 'four'), line(900, 'after launch'), 'not json'].join('\n') + '\n')
-    const got = F.readCrashRecords(file, { before: 500, paths: { userData: '', home: '/Users/someone' } })
+    writeFileSync(file, [line(50, 'an older run'), line(100, 'one'), '{"at": 2, "kind": "half', line(200, 'two at /Users/someone/project'), line(300, 'three'), line(400, 'four'), line(900, 'after launch'), 'not json'].join('\n') + '\n')
+    const got = F.readCrashRecords(file, { after: 60, before: 500, paths: { userData: '', home: '/Users/someone' } })
+    const all = F.readCrashRecords(file, { after: 0, before: 500, paths: { userData: '', home: '' } })
     const none = F.readCrashRecords(join(dir, 'absent.jsonl'), { before: 500, paths: { userData: '', home: '' } })
     ok(N3,
-      Array.isArray(got) && got.length === 3 && got.map((r) => r.at).join(',') === '400,300,200' && got[2].message === 'two at <home>/project' && Array.isArray(none) && none.length === 0,
+      Array.isArray(got) && got.length === 3 && got.map((r) => r.at).join(',') === '400,300,200' && got[2].message === 'two at <home>/project' && Array.isArray(none) && none.length === 0 &&
+        all.length === 3 && !all.some((r) => r.message === 'an older run') && F.readCrashRecords(file, { after: 0, before: 99, paths: { userData: '', home: '' } })[0]?.message === 'an older run',
       JSON.stringify({ got, none }))
+
+    // .4 the critic's three: half an emoji (the guard cuts by UTF-16 unit, and
+    // encodeURIComponent throws on it), a finite number that is no date, and
+    // fields outside the fence that are not what the guard writes.
+    const N4 = 'crash-report.4 a record cut through an emoji still drafts (the url encodes), a record whose time is no date or whose kind, phase or version is not the guard\'s is dropped or neutralised, and an implausible count is capped'
+    const odd = (over) => JSON.stringify({ at: 300, kind: 'uncaught-exception', phase: 'running', name: 'Error', message: 'ok', stack: '', version: '6.4.1', redactions: 0, ...over })
+    writeFileSync(file, [odd({ message: 'cut here \ud83d' }), odd({ at: -1e20 }), odd({ kind: '**[click](https://evil.test)**' }), odd({ phase: '@everyone' }), odd({ at: 250, version: '[x](https://evil.test)', redactions: 1e9 })].join('\n') + '\n')
+    const rs = F.readCrashRecords(file, { after: 0, before: 500, paths: { userData: '', home: '' } })
+    let draft = null; let threw = ''
+    try { draft = F.buildCrashReport('acme/canvas', { version: '6.4.1', platform: 'macOS', records: rs }) } catch (e) { threw = String(e) }
+    ok(N4,
+      threw === '' && rs.length === 2 && rs[1].version === 'unknown' && rs[1].redactions === 999 && draft !== null && !draft.body.includes('evil.test') && !draft.body.includes('@everyone') && decodeURIComponent(draft.url).includes('cut here \ufffd'),
+      JSON.stringify({ threw, n: rs.length, rs: rs.map((r) => ({ v: r.version, c: r.redactions, m: r.message })) }))
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+{
+  // .5 the window the report reads: when the crashed run BEGAN, kept in its marker.
+  const N5 = 'crash-report.5 the run marker keeps when its run began, and the next launch hands that window out (not consumed by take) only when the run before was a crash'
+  if (typeof F.createLastExitStore !== 'function') ok(N5, false, 'main/last-exit.ts is not in the bundle')
+  else {
+    const dir = mkdtempSync(join(tmpdir(), 'tc crash window '))
+    let t = 1000
+    const store = () => F.createLastExitStore({ file: join(dir, 'last-exit.json'), marker: join(dir, 'running.json'), now: () => t })
+    const a = store(); a.alive(false, ['p1']); t = 5000; a.alive(false, ['p1', 'p2'])
+    const markerSince = JSON.parse(readFileSync(join(dir, 'running.json'), 'utf8')).since
+    t = 9000
+    const b = store(); const before = b.crashedRun(); b.alive(false, []); b.take()
+    const w = b.crashedRun()
+    b.record('quit', false, [])
+    const c = store(); c.alive(false, [])
+    ok(N5, markerSince === 1000 && before === null && w !== null && w.since === 1000 && w.at === 5000 && c.crashedRun() === null,
+      JSON.stringify({ markerSince, before, w, after: c.crashedRun() }))
     rmSync(dir, { recursive: true, force: true })
   }
 }

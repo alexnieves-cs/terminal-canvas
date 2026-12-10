@@ -22,7 +22,8 @@ replaced.
 
 After a crash the reopen notice's crash line has **report this**. It asks main
 for a draft (`crash:report-draft`, `main/crash-report.ts`): the newest three
-records written BEFORE this launch, each path-scrubbed again as it is read,
+records the CRASHED run wrote (from its start, kept as `since` in the run
+marker, to this launch), each path-scrubbed again as it is read,
 then the whole body scrubbed again by `buildCrashReport` (`shared/feedback.ts`).
 The notice shows how many records go and how many secrets were replaced (when
 written and now, added together) and the body itself, and only **open the
@@ -65,7 +66,7 @@ built app as a child process and drives it from outside
 - `perf.*`: the budgets below.
 
 Plain-node halves: `verify:file crash.1`–`crash.3` (the guard's policy),
-`crash-report.1`–`.3` (the draft, its count, and which records it reads),
+`crash-report.1`–`.5` (the draft, its count, which records it reads, and the run's window),
 `telemetry.6` (the toggle), `verify:layout persist.6` (the run marker and the words).
 
 ## The budgets

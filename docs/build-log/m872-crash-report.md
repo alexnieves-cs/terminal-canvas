@@ -22,9 +22,15 @@ thinking about the crash, so the report starts there.
   M190's feedback draft uses. Nothing is posted; the person reads, edits and submits it, or closes
   the tab.
 - **`main/crash-report.ts`** reads the crash log for the report: whole records only (a line cut
-  off by the crash is skipped), only records written before this launch (`LAUNCHED_AT`, taken
-  first thing in `main/index.ts`), newest first, at most three. Each record's paths are scrubbed
-  again with this run's data and home folders.
+  off by the crash is skipped), only records from the crashed run (from when it began, now kept
+  as `since` in the run marker, to `LAUNCHED_AT`, taken first thing in `main/index.ts`), newest
+  first, at most three. Each record's paths are scrubbed again with this run's data and home
+  folders. The fields outside the body's code fence (kind, phase, version) must be what the guard
+  writes, or the record is dropped or the version reads `unknown`.
+- **`main/last-exit.ts`** writes `since` (when this run began) into the run marker, and hands the
+  crashed run's window out through `crashedRun()`. A marker from an older build has no `since`;
+  its last write is then the lower bound, which may miss an earlier error of that run but never
+  takes one from another run.
 - **`shared/feedback.ts`** gained `buildCrashReport` and `crashReportSentence`. The body holds the
   version, the platform, and for each record its kind, phase, time, error and the top twelve lines
   of its stack. It is scrubbed again as one string. The count is the records' own `redactions`
@@ -59,7 +65,34 @@ thinking about the crash, so the report starts there.
   crash log relaunches; "report this" on the crash line shows the count (at least one) and a body
   without the token, before anything opens.
 
-The three plain-node checks failed first (`0/3 passed`: neither function existed) and pass now.
+- `verify:file crash-report.4`: a record cut through an emoji still drafts (the URL encodes), a
+  record whose time is no date or whose kind or phase is not the guard's is dropped, a version that
+  is markdown reads `unknown`, and an implausible count is capped at 999.
+- `verify:file crash-report.5`: the run marker keeps `since`, and the next launch hands out the
+  crashed run's window only after a crash.
+
+The first three plain-node checks failed first (`0/3 passed`: neither function existed); `.4`
+failed against the first version, before the critic's fixes. All pass now.
+
+## The critic
+
+A fresh-context read of the diff found nothing private getting out, and five things fixed here:
+
+1. Half an emoji left by the guard's cut made `encodeURIComponent` throw, so "report this" failed
+   every time for that record. Every string is made well formed before it is encoded (`wellFormed`).
+2. "Before this launch" was not "the crashed run": after a force quit, which records nothing, the
+   draft would have been titled with an older error from another run. The run marker now keeps
+   `since`.
+3. A finite `at` that is no date (`-1e20`) made `toISOString` throw. Such a record is dropped.
+4. The count could overstate: a record's write-time count covers its whole stack, and the draft
+   keeps the top twelve lines. The sentence now names the two halves apart ("3 secrets were
+   replaced (2 when the errors were recorded, 1 now)"), and a record's own count is capped.
+5. Kind, phase and version sit outside the code fence, so a tampered log could put markdown or a
+   mention in a public issue. They are checked against what the guard writes.
+
+It also confirmed: the cut cannot re-expose a secret, fences cannot be closed early, the renderer
+opens only main's url and only after the count is on screen, and `redactSecrets`' caller list is
+unchanged.
 
 ## Left for later
 

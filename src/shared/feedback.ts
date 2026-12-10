@@ -76,7 +76,12 @@ export function buildFeedback(repo: string, facts: FeedbackFacts): FeedbackDraft
  * truncated at a byte boundary is a report missing the half the person cared
  * about, with nothing on screen to say so.
  */
-function fitDraft(repo: string, title: string, body: string, redacted: number): FeedbackDraft {
+function fitDraft(repo: string, rawTitle: string, rawBody: string, redacted: number): FeedbackDraft {
+  // `encodeURIComponent` THROWS on half a surrogate pair, which any cut by
+  // UTF-16 unit can leave (the title's slice, the loop's slice below, a
+  // record the crash guard cut): made well formed here, every cut included.
+  const title = wellFormed(rawTitle)
+  const body = wellFormed(rawBody)
   const base = `https://github.com/${repo}/issues/new`
   const full = `${base}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
   if (full.length <= FEEDBACK_URL_MAX) return { title, body, url: full, redacted, truncated: false }
@@ -90,10 +95,15 @@ function fitDraft(repo: string, title: string, body: string, redacted: number): 
   let url = full
   while (url.length > FEEDBACK_URL_MAX && room > 100) {
     room = Math.floor(room * 0.8)
-    cutBody = `${body.slice(0, room)}${tail}`
+    cutBody = wellFormed(`${body.slice(0, room)}${tail}`)
     url = `${base}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(cutBody)}`
   }
   return { title, body: cutBody, url, redacted, truncated: true }
+}
+
+/** Lone surrogates become U+FFFD, so the string can be encoded into a URL. */
+export function wellFormed(s: string): string {
+  return s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD')
 }
 
 /**
@@ -137,6 +147,8 @@ export interface CrashReportInput {
 export interface CrashReportDraft extends FeedbackDraft {
   /** How many crash records the body holds. */
   records: number
+  /** Of `redacted`, how many were replaced when the records were written. */
+  recordedRedacted: number
 }
 
 /** A report is evidence for one crash, not the log: the newest few records. */
@@ -181,7 +193,7 @@ export function buildCrashReport(repo: string, input: CrashReportInput): CrashRe
   const title = first === undefined
     ? 'Crash: the app closed unexpectedly'
     : `Crash: ${redactSecrets(`${first.name}: ${first.message.split('\n')[0] ?? ''}`).text.slice(0, 80)}`
-  return { ...fitDraft(repo, title, body, kept + count), records: records.length }
+  return { ...fitDraft(repo, title, body, kept + count), records: records.length, recordedRedacted: kept }
 }
 
 /**
@@ -193,8 +205,15 @@ export function crashReportSentence(d: CrashReportDraft): string {
   const what = d.records === 0
     ? 'No error was recorded for that crash, so the draft holds only the version and platform.'
     : `The draft holds the ${d.records === 1 ? 'one crash record' : `${d.records} newest crash records`} this Mac kept.`
+  // The two halves are named apart: the recorded count covers each whole
+  // record, and the draft keeps only the top of each stack, so a person told
+  // one number would be told about lines the draft does not hold.
+  const now = d.redacted - d.recordedRedacted
+  const split = d.recordedRedacted > 0 && now > 0
+    ? ` (${d.recordedRedacted} when the errors were recorded, ${now} now)`
+    : d.recordedRedacted > 0 ? ' when the errors were recorded' : ''
   const secrets = d.redacted === 0
     ? 'Nothing looked like a secret.'
-    : `${d.redacted} ${d.redacted === 1 ? 'secret was' : 'secrets were'} replaced with ${d.redacted === 1 ? 'a placeholder' : 'placeholders'}.`
+    : `${d.redacted} ${d.redacted === 1 ? 'secret was' : 'secrets were'} replaced with ${d.redacted === 1 ? 'a placeholder' : 'placeholders'}${split}.`
   return `${what} ${secrets}${d.truncated ? ' It was cut to fit in a link.' : ''} Nothing is sent: GitHub opens a draft you read and submit yourself.`
 }
