@@ -76,6 +76,6 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 
 - 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
 - **Held for the launch freeze (changes what the app shows; picked up after 15 Dec):** M845, a shell's end mark settles a panel idle at once (found by AG7; written, kept as a patch by the plan thread); WF8's Environment-report half; IN4's "Reset app data" palette row; the Cursor preset's command (`cursor-agent`, where Cursor's newer docs say `agent`).
-- **Landed after the freeze was lifted (10 Dec):** WF3 (M853), WF4 (M854) and WF5 (M855), one commit each, merged in #204. WF4's guide page (Q-013) follows in its own PR.
+- **Landed after the freeze was lifted (10 Dec):** WF3 (M853), WF4 (M854) and WF5 (M855), one commit each, merged in #204. WF4's guide page (Q-013) is `docs/guide/repo-setup.md`.
 - **Lane FB's OUT items (FB1 M872, FB2 M873, FB3 M874) and RL4 M865** are draft pull requests stacked in that order, each held until after the launch; the orchestrator says when to mark them ready.
 - The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.
