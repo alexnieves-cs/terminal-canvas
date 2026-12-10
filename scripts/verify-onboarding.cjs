@@ -366,7 +366,8 @@ try {
       E.signInEvidence('codex', facts({ exists: (p) => p === '/Users/u/.codex/auth.json' })) === 'found' &&
       E.signInEvidence('codex', facts({ env: { CODEX_HOME: '/x/' }, exists: (p) => p === '/x/auth.json' })) === 'found' &&
       E.signInEvidence('gemini', facts({ exists: (p) => p === '/Users/u/.gemini/oauth_creds.json' })) === 'found' &&
-      E.signInEvidence('git', facts({})) === undefined && E.signInEvidence('amp', facts({})) === undefined &&
+      // M841: amp has a row now (sign-in.*), so the unknown CLI is git alone.
+      E.signInEvidence('git', facts({})) === undefined &&
       asked.includes('/Users/u/.claude/.credentials.json'),
     JSON.stringify({ none, asked }))
   const evidenceSrc = require('node:fs').readFileSync(join(ROOT, 'src/main/sign-in-evidence.ts'), 'utf8')
@@ -408,6 +409,77 @@ try {
     '')
 } catch (error) {
   for (const id of ['doctor.1', 'doctor.2', 'doctor.3', 'doctor.4', 'doctor.5']) ok(`${id} the setup doctor`, false, error.message)
+}
+
+// sign-in.*: M841 (AG2). Sign-in evidence for EVERY built-in CLI, not only
+// the three the first-run card offers. Each row of the support table has a
+// place to look, the Environment scope says what was found, and an answer
+// main cannot give without opening a file (OpenCode's database, Kimi's
+// config) stays silence rather than turning into `none`.
+try {
+  const DOC_OUT = join(ROOT, 'out/verify/sign-in-evidence.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/main/sign-in-evidence.ts')], outfile: DOC_OUT, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared') } })
+  delete require.cache[require.resolve(DOC_OUT)]
+  const E = require(DOC_OUT)
+  const S_OUT = join(ROOT, 'out/verify/agent-support.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/agent-support.ts')], outfile: S_OUT, bundle: true, platform: 'node', format: 'cjs' })
+  const S = require(S_OUT)
+  const R_OUT = join(ROOT, 'out/verify/env-report-shared.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/env-report.ts')], outfile: R_OUT, bundle: true, platform: 'node', format: 'cjs' })
+  const R = require(R_OUT)
+  const H = '/Users/u'
+  const facts = (over = {}) => ({ env: {}, home: H, exists: () => false, keychainHas: () => false, list: () => [], ...over })
+  const ids = S.AGENT_SUPPORT.map((row) => row.id)
+  const unlisted = ids.filter((id) => E.SIGN_IN_SOURCES[id] === undefined)
+  const unprobed = ids.filter((id) => !R.REPORTED_CLIS.includes(id))
+  const nothing = Object.fromEntries(ids.map((id) => [id, E.signInEvidence(id, facts())]))
+  ok('sign-in.1 every support-table CLI is probed and has a place to look, so each one can read "no sign-in found" on a Mac where nothing is there',
+    unlisted.length === 0 && unprobed.length === 0 && ids.every((id) => nothing[id] === 'none'),
+    JSON.stringify({ unlisted, unprobed, nothing }))
+  const found = (id, over) => E.signInEvidence(id, facts(over))
+  const at = (path) => ({ exists: (p) => p === path })
+  const cases = {
+    copilotEnv: found('copilot', { env: { COPILOT_GITHUB_TOKEN: 'x' } }),
+    copilotKeychain: found('copilot', { keychainHas: (s) => s === 'copilot-cli' }),
+    copilotGh: found('copilot', at(`${H}/.config/gh/hosts.yml`)),
+    opencodeFile: found('opencode', at(`${H}/.local/share/opencode/auth.json`)),
+    opencodeXdg: found('opencode', { env: { XDG_DATA_HOME: '/d' }, exists: (p) => p === '/d/opencode/auth.json' }),
+    opencodeDb: found('opencode', at(`${H}/.local/share/opencode/opencode.db`)),
+    cursorEnv: found('cursor-agent', { env: { CURSOR_API_KEY: 'x' } }),
+    cursorKeychain: found('cursor-agent', { keychainHas: (s) => s === 'cursor-access-token' }),
+    cursorFile: found('cursor-agent', at(`${H}/.cursor/auth.json`)),
+    ampEnv: found('amp', { env: { AMP_API_KEY: 'x' } }),
+    ampFile: found('amp', at(`${H}/.local/share/amp/secrets.json`)),
+    kimiCreds: found('kimi', { list: (dir) => dir === `${H}/.kimi-code/credentials` ? ['kimi-code.json'] : [] }),
+    kimiHome: found('kimi', { env: { KIMI_CODE_HOME: '/k' }, list: (dir) => dir === '/k/credentials' ? ['a.json'] : [] }),
+    kimiConfig: found('kimi', at(`${H}/.kimi-code/config.toml`)),
+    kimiUnlisted: found('kimi', { list: undefined })
+  }
+  ok('sign-in.2 each new CLI is found from its own variable name, credentials file, keychain item or credentials folder; a file that may or may not hold a key (OpenCode\'s database, Kimi\'s config) or a folder that could not be listed is silence, never `none`',
+    ['copilotEnv', 'copilotKeychain', 'copilotGh', 'opencodeFile', 'opencodeXdg', 'cursorEnv', 'cursorKeychain', 'cursorFile', 'ampEnv', 'ampFile', 'kimiCreds', 'kimiHome'].every((k) => cases[k] === 'found') &&
+      cases.opencodeDb === undefined && cases.kimiConfig === undefined && cases.kimiUnlisted === undefined,
+    JSON.stringify(cases))
+  const evidenceSrc = require('node:fs').readFileSync(join(ROOT, 'src/main/sign-in-evidence.ts'), 'utf8')
+  const handlers = require('node:fs').readFileSync(join(ROOT, 'src/main/bootstrap/panel-handlers.ts'), 'utf8')
+  ok('sign-in.3 the folder fact lists names only: main hands it a readdir, never a read of a file inside',
+    /list: listNames/.test(handlers) && /readdirSync\(dir\)/.test(handlers) && !/readFile/.test(handlers.match(/function listNames[\s\S]*?\n\}/)?.[0] ?? 'readFile') &&
+      !/readFile|require\(|from 'node:/.test(evidenceSrc),
+    '')
+  const P_OUT = join(ROOT, 'out/verify/environment-rows.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/renderer/palette/commands/environment-rows.ts')], outfile: P_OUT, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') } })
+  const P = require(P_OUT)
+  const rep = report({ claude: '/bin/claude' })
+  rep.clis = rep.clis.map((c) => c.name === 'claude' ? { ...c, signIn: 'none' } : c).concat([
+    { name: 'amp', path: '/bin/amp', signIn: 'found' }, { name: 'kimi', path: '/bin/kimi' }, { name: 'copilot', path: null }])
+  const rows = P.buildEnvironmentRows(rep)
+  const title = (name) => rows.find((r) => r.id === `env.cli.${name}`)?.title
+  ok('sign-in.4 the Environment scope says what was found for each CLI: installed and signed in, installed with no sign-in found, plain found when main could not tell, and not found',
+    title('claude') === 'claude: installed, no sign-in found' && title('amp') === 'amp: installed and signed in' &&
+      title('kimi') === 'kimi: found' && title('copilot') === 'copilot: not found' &&
+      /optional; install GitHub Copilot CLI/.test(rows.find((r) => r.id === 'env.cli.copilot')?.subtitle ?? ''),
+    JSON.stringify(['claude', 'amp', 'kimi', 'copilot'].map(title)))
+} catch (error) {
+  for (const id of ['sign-in.1', 'sign-in.2', 'sign-in.3', 'sign-in.4']) ok(`${id} sign-in evidence for every CLI`, false, error.message)
 }
 
 // guide.* — M644 (lane W). The guided first canvas: three moves, watched
