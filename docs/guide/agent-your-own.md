@@ -27,6 +27,15 @@ Run the command in Terminal first. If it works there, it works in a panel. Then 
 A chat panel, permission requests on the canvas and cost need the app to understand the CLI's
 own output, so they are only for the agents named in [Supported agents](agents.md).
 
+## An agent that speaks ACP (preview)
+
+If your agent speaks the Agent Client Protocol (its docs will say so, often as an `--acp` flag),
+it can have a chat panel. Turn on **Show more agents in chat (preview)** in Settings, under Labs,
+then put the command in **Custom ACP agent command**, for example `my-agent --acp`. The words are
+split on spaces, with no quoting. A program that is not a full path is looked up on your login
+PATH. Start a chat in a folder and choose **custom ACP agent**. It asks before a tool when the
+agent asks, and shows no cost.
+
 ## Known limits and fixes
 
 - **"the command was not found".** The program is not on the PATH the app read from your login
