@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useModalFocus } from '@renderer/primitives'
 import type { JSX } from 'react'
 import { panelState } from '../panels/panel-state'
@@ -68,6 +68,12 @@ export function Onboarding({
   const view = agentRows(probes, chosen)
   const sessions = sessionsPersistence(tmux)
   const index = ONBOARDING_RAIL.findIndex((row) => row.id === step)
+  // FR8. Focus goes to the step's heading when the card opens and on every
+  // step change: focus left behind the card (39 Tabs to reach it), and a
+  // step swapped under Continue was never read out. The heading takes focus
+  // without joining the Tab order (tabIndex -1), so Tab goes on from there.
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { titleRef.current?.focus({ preventScroll: true }) }, [step])
 
   // M643. Which line was just copied, so its button can say so for a moment.
   const [copied, setCopied] = useState<string | null>(null)
@@ -108,7 +114,7 @@ export function Onboarding({
           <div className="rd-onboard__body">
             <ol className="rd-onboard__rail">
               {ONBOARDING_RAIL.map((row, i) => (
-                <li key={row.id} data-rail={row.id} data-current={row.id === step ? 'true' : 'false'} data-done={i < index ? 'true' : 'false'}>
+                <li key={row.id} data-rail={row.id} data-current={row.id === step ? 'true' : 'false'} aria-current={row.id === step ? 'step' : undefined} data-done={i < index ? 'true' : 'false'}>
                   <span className="rd-onboard__rail-index">{i + 1}</span>
                   {row.label}
                 </li>
@@ -118,7 +124,7 @@ export function Onboarding({
               <p className="rd-onboard__count">{stepWords(step)}</p>
               {step === 'workspace' && (
                 <>
-                  <h1 className="rd-onboard__title">Name the workspace</h1>
+                  <h1 ref={titleRef} tabIndex={-1} className="rd-onboard__title">Name the workspace</h1>
                   <label className="rd-onboard__field">
                     <span>Workspace</span>
                     <input data-edit-owner="" value={name} onChange={(e) => setName(e.target.value)} />
@@ -127,7 +133,7 @@ export function Onboarding({
               )}
               {step === 'agents' && (
                 <>
-                  <h1 className="rd-onboard__title">{AGENTS_STEP_TITLE}</h1>
+                  <h1 ref={titleRef} tabIndex={-1} className="rd-onboard__title">{AGENTS_STEP_TITLE}</h1>
                   <p className="rd-onboard__lead">{AGENTS_STEP_LEAD}</p>
                   <ul className="rd-onboard__rows">
                     {view.rows.map((row) => (
@@ -152,7 +158,7 @@ export function Onboarding({
                             <span className="rd-onboard__fix-words">{row.fix.sentence}</span>
                             <span className="rd-onboard__fix-line">
                               <code>{row.fix.command}</code>
-                              <button type="button" {...(row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })} onClick={() => copy(row.id, row.fix?.command ?? '')}>{copied === row.id ? 'Copied' : 'Copy'}</button>
+                              <button type="button" {...(row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })} aria-label={`${copied === row.id ? 'Copied' : 'Copy'} the ${row.label} ${row.fix.kind === 'install' ? 'install' : 'sign-in'} line`} onClick={() => copy(row.id, row.fix?.command ?? '')}>{copied === row.id ? 'Copied' : 'Copy'}</button>
                             </span>
                           </div>
                         )}
@@ -175,13 +181,13 @@ export function Onboarding({
               )}
               {step === 'sessions' && (
                 <>
-                  <h1 className="rd-onboard__title">Sessions</h1>
+                  <h1 ref={titleRef} tabIndex={-1} className="rd-onboard__title">Sessions</h1>
                   <p className="rd-onboard__lead" data-persist={sessions.persist ? 'true' : 'false'} data-known={sessions.known ? 'true' : 'false'}>{sessions.sentence}</p>
                 </>
               )}
               {step === 'task' && (
                 <>
-                  <h1 className="rd-onboard__title">First task</h1>
+                  <h1 ref={titleRef} tabIndex={-1} className="rd-onboard__title">First task</h1>
                   {/* The handoff rides the sentence as data, never as visible text: the
                       sheet's id under the sentence read as stray text (FR1's walk). */}
                   <p className="rd-onboard__lead" data-handoff={FIRST_TASK_HANDOFF.sheet} data-spawns={FIRST_TASK_HANDOFF.spawns ? 'true' : 'false'}>Start a task opens the new-task sheet. Describe the work there. Nothing starts until you send it.</p>

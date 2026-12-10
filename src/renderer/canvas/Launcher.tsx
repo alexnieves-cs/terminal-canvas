@@ -177,7 +177,12 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
 
   // preventScroll: the launcher sits inside `.canvas`, the clipping host, and
   // a plain focus() may scroll it — offsetting the camera's geometry.
-  useEffect(() => { intentRef.current?.focus({ preventScroll: true }) }, [])
+  // FR8: never from under a modal. On a first run the setup card opens over
+  // the launcher; taking focus here left it behind the card (39 Tabs away).
+  useEffect(() => {
+    if (document.activeElement?.closest('[aria-modal="true"]') != null) return
+    intentRef.current?.focus({ preventScroll: true })
+  }, [])
 
   // Cmd+V / Cmd+C are the app menu's accelerators (main/menu.ts): the page is
   // never handed a native paste, and on an empty canvas no panel has the
