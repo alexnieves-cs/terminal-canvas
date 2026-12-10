@@ -77,6 +77,10 @@ jobs:
         run: |
           sudo apt-get install -y ./release/*.deb
           dpkg -L terminal-canvas | grep -E 'terminal-canvas$|\.desktop$'
+      # tc runs as node over the app binary, from the unpacked folder: the
+      # packaged CLI must start (it once needed chunks left in the asar).
+      - name: Run the installed tc
+        run: ELECTRON_RUN_AS_NODE=1 "/opt/Terminal Canvas/terminal-canvas" "/opt/Terminal Canvas/resources/app.asar.unpacked/out/main/tc.js" --help | head -3
       - name: Walk the first run on the installed deb
         env:
           TC_APP_BINARY: /opt/Terminal Canvas/terminal-canvas

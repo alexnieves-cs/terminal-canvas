@@ -62,6 +62,15 @@ handles natively (Ctrl+Z, Ctrl+Shift+V) does not reach the menu either. So:
   menu outside a field. It skips a hosted tab and untrusted events.
 - Settings, Keyboard prints every chord in Ctrl words on Linux, with the rule in one sentence.
 
+## Found on the way: a packaged `tc` that could not start
+
+`release.yml` runs on this PR (it touches the builder entry), and its Mac build went red on
+`verify:packaged tc.1` and `kits.2`: `tc.js` requires `./chunks/repo-setup-*.js`, a chunk the
+bundler split out after WF4 (M854) made main and the CLI share `repo-setup`, and only `tc.js`
+itself was unpacked from the asar. So on `dev` every packaged `tc` died on MODULE_NOT_FOUND.
+`asarUnpack` now takes `out/main/chunks/**` too (`verify:package cli.2`); reproduced and fixed on
+the Linux package here, and `linux-preview.yml` runs the installed `tc` after the .deb installs.
+
 ## Known gaps (the guide page lists them)
 
 Labels outside Settings, Keyboard still print ⌘; a ⌘-click still reads `metaKey`; an override of
