@@ -1,0 +1,77 @@
+# M807 (RL3 finding 6). How long `git worktree add` takes on a Mac for the
+# hostile suite's 100,000-file repository, and where the time goes.
+#
+# verify:hostile's large-repo case is HELD on darwin: the task's worktree
+# checked out at 62% after eight minutes on the Mac runner, while the Linux
+# container does the same tree in about 3 s. This times git alone, with no
+# app build, so the fix can be chosen from a number rather than a guess:
+# parallel checkout (`checkout.workers`), the folder the tree lives in
+# (the runner's TMPDIR, as the suite uses, against $HOME), and git's own
+# region timings for the default run. A few minutes on one macOS runner.
+name: worktree-timing
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-fg3uvd]
+    paths: [.github/workflows/worktree-timing.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - name: git worktree add on a 100,000-file tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git --version
+          sw_vers || true
+          echo "TMPDIR=$TMPDIR"
+          df -h "$TMPDIR" "$HOME" || true
+          # The fixture is scripts/lib/first-run-walk.cjs's cleanMachine:
+          # 100,000 files in 1,000 folders, one commit.
+          make_tree() {
+            local repo="$1"
+            mkdir -p "$repo"
+            cd "$repo"
+            git init -q
+            echo '# app' > README.md
+            for d in $(seq 0 999); do mkdir -p "src/$d"; done
+            for i in $(seq 0 99999); do echo "$i" > "src/$((i % 1000))/$i.txt"; done
+            git add .
+            git -c user.email=t@t -c user.name=t commit -qm first
+            cd - > /dev/null
+          }
+          # One worktree add, timed in whole milliseconds, then removed.
+          timed() {
+            local label="$1"; shift
+            local repo="$1"; shift
+            local start end
+            start=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')
+            git "$@" -C "$repo" worktree add -q -b "t/$label" "$repo-$label" HEAD
+            end=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')
+            echo "TIMING {\"case\":\"$label\",\"ms\":$((end - start))}"
+            git -C "$repo" worktree remove --force "$repo-$label"
+          }
+          for where in "$TMPDIR" "$HOME"; do
+            base="$where/tc-wt-$(basename "$where")"
+            rm -rf "$base"
+            t0=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')
+            make_tree "$base/app"
+            t1=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')
+            echo "TIMING {\"case\":\"make-tree $(basename "$where")\",\"ms\":$((t1 - t0))}"
+            tag=$(basename "$where" | tr -c 'a-zA-Z0-9' '-')
+            timed "default-$tag" "$base/app"
+            timed "workers0-$tag" "$base/app" -c checkout.workers=0
+            timed "workers8-$tag" "$base/app" -c checkout.workers=8
+            timed "nopreload-$tag" "$base/app" -c core.preloadIndex=false
+          done
+          # Where the time goes, for the default run in TMPDIR.
+          base="$TMPDIR/tc-wt-$(basename "$TMPDIR")/app"
+          GIT_TRACE2_PERF="$RUNNER_TEMP/perf.txt" git -C "$base" worktree add -q -b t/perf "$base-perf" HEAD
+          echo "--- trace2 region_leave lines (elapsed per region) ---"
+          grep 'region_leave' "$RUNNER_TEMP/perf.txt" | head -60
