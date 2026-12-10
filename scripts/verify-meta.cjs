@@ -894,14 +894,14 @@ console.log('\n' + '='.repeat(60))
 // Relay cut, the flaky canvas check fixed, the Pages site live); 6.3.0 for kits, wires,
 // the Command page and the Strip bay shell, with the soak and Homebrew fixes; 6.4.0 for the
 // World's lenses and legibility pass, the copy written as sentences, four polish batches and
-// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch; 6.5.0 for the first run that fixes what is missing and crash reports without a server.
+// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch; 6.5.0 for the first run that fixes what is missing and crash reports without a server; 6.6.0 for Electron 45 (macOS 13 or later) and credentials sealed under a keychain-wrapped key.
 // agrees — the one number that must not drift between the two files that
 // name it.
 {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8')
   const statusLine = (readme.match(/^> \*\*Status:[^\n]*/m) || [''])[0]
-  ok('version.1 package.json is 6.5.0 and the README status line names the same version',
-    pkg.version === '6.5.0' && statusLine.includes('v6.5.0') && !/beta/i.test(statusLine),
+  ok('version.1 package.json is 6.6.0 and the README status line names the same version',
+    pkg.version === '6.6.0' && statusLine.includes('v6.6.0') && !/beta/i.test(statusLine),
     JSON.stringify({ version: pkg.version, statusLine }))
 }
 
@@ -997,6 +997,10 @@ console.log('\n' + '='.repeat(60))
   ok('gd6.shots.1 every picture the guide and README show is re-taken by scripts/guide-shots.cjs or kept on purpose, and a release pull request (package.json changed) runs it and commits the pictures back',
     made.length >= 6 && shown.length >= 6 && outside.length === 0 && wired,
     JSON.stringify({ made: made.length, kept, shown: shown.length, outside, wired }))
+  // M895: the release PR into main must not get a second pictures commit, or
+  // main is the proven candidate plus a commit no full run or soak saw (6.5.0).
+  ok('shots.main.1 guide-shots skips a pull request into main, so main gets exactly the candidate sha',
+    /github\.base_ref \}\}" = "main"[^\n]*yes=false/.test(flow), '')
 }
 
 // M632 — guide.keys.1. The user guide's shortcut tables are GENERATED from
