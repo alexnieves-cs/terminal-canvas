@@ -8,7 +8,7 @@ import { createLaneMerger } from '../lane-merge'
 import { createLanePublisher } from '../lane-publish'
 import { createCollisionRadar } from '../collision-radar'
 import { createIntegrator, createReceiptStore } from '../integrator'
-import { createRepoSetupStore } from '../repo-setup-store'
+import { countTrackedFiles, createRepoSetupStore } from '../repo-setup-store'
 import { createRecipeStore } from '../recipe-store'
 import { createEditorOpener, type KitHandlers } from '../kit'
 import { createLearnDoors } from '../learn'
@@ -45,7 +45,9 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     loginEnv: () => state.loginEnv,
     outputs: checkOutputs,
     // M321. The preflight's PATH probe, on the login env read at the point of use.
-    which: (bin) => whichFromEnv(bin, state.loginEnv) !== null
+    which: (bin) => whichFromEnv(bin, state.loginEnv) !== null,
+    // M807. The size probe behind the start sheet's large-repository sentence.
+    trackedFiles: (root) => countTrackedFiles(root)
   })
   const recipes = createRecipeStore({ dir: userData })
   const merger = createLaneMerger({ run: gitRunner, commonRootOf: (p) => reviewEngine.commonRootOf(p) })

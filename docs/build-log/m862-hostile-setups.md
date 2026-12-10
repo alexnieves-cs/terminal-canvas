@@ -20,7 +20,7 @@ was told:
 | `readonly-home` | HOME and the data folder in it are read-only | stops at boot, and since the fix below the box names the permission to give (skipped when run as root) |
 | `full-disk` | the data folder is on a volume with no space left | on Linux it stops at boot and the box says the disk is full; on a Mac the app OPENS, and since the second fix below the launcher says the disk is full (an `hdiutil` image on macOS, a tmpfs as root on Linux; skipped otherwise) |
 | `no-network` | the agent cannot reach its API; walked to its first turn | passes since the fix below: the status line names the connection, with the agent's own words |
-| `large-repo` | the repository holds 100,000 files; walked to the diff | passes in the Linux container (reply and diff 5.6 s after Start task); **held** on the Mac runner |
+| `large-repo` | the repository holds 100,000 files; walked to the diff | passes in the Linux container (reply and diff 5.6 s after Start task); on the Mac runner the copy takes minutes, said on the start sheet since M807 |
 | `odd-paths` | the repository is at `My Projects/Café Ünïcode app`; walked to the diff | passes |
 
 The walk's parts (the clean machine, the env, the folder dialog's answer through main's inspector, the
@@ -101,7 +101,7 @@ commit. The plain-tier halves run on every pull request in `verify:first-run` (`
    (`DATA_DISK_FLOOR`). It adds the boot box's own sentence to the launcher's status block
    (`data-launcher-disk`). Check `rl3.disk.1` (watched red with the statfs read taken out).
 
-**6, the 100,000-file repository on a Mac, is NOT fixed: the options, written down.** The cause is
+**6, the 100,000-file repository on a Mac: said, not sped up, in [M807](m807-large-repo-start.md).** Measured on a Mac runner, `git worktree add` alone took 17 to 61 s, all in writing the files, and parallel checkout did not bring it to seconds; so the start sheet counts the tracked files and, from 20,000, says the copy takes minutes, with Work in the folder itself beside it. The case is off HELD. The options as first written down: The cause is
 still not measured; the Linux container checks the same tree out in about 3 s. In the order to try:
 
 - **Measure first, on the Mac runner**: `git worktree add` alone on the fixture tree, timed, with

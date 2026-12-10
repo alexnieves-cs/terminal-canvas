@@ -48,6 +48,8 @@ export interface RepoSetupStoreDeps {
   isPortFree?: (port: number) => Promise<boolean>
   /** M321. Whether a tool is on the login PATH — the preflight's probe. Absent answers nothing (every tool unprobed). */
   which?: (bin: string) => boolean
+  /** M807. How many files the repository tracks — the preflight's size probe. Absent answers null. */
+  trackedFiles?: (root: string) => Promise<number | null>
 }
 
 /** M321. What a start would meet, probed before a worker exists: tools on the login PATH, and the next lane's ports. */
@@ -55,6 +57,8 @@ export interface SetupPreflight {
   tools: Record<string, boolean>
   /** Null when there is no saved setup (nothing is allocated) or the path is in no repository. */
   ports: Record<string, number | null> | null
+  /** M807. Files the repository tracks; null when unknown or the path is in no repository. */
+  files: number | null
 }
 
 export interface RepoSetupStore {
@@ -66,6 +70,26 @@ export interface RepoSetupStore {
 }
 
 const STEP_TIMEOUT_MS = 15 * 60_000
+
+/**
+ * M807. `git ls-files -z`, counted as it streams: it reads the index only (no
+ * work-tree walk), so 100,000 files answer in well under a second, and the
+ * NULs are counted rather than buffered so a huge index needs no maxBuffer.
+ * Any failure, or ten seconds without an answer, is null: the count only
+ * decides whether a sentence is shown, never whether a task may start.
+ */
+export function countTrackedFiles(root: string, timeoutMs = 10_000): Promise<number | null> {
+  return new Promise((resolve) => {
+    let count = 0
+    let done = false
+    const finish = (v: number | null): void => { if (!done) { done = true; clearTimeout(timer); resolve(v) } }
+    const child = spawn('git', ['-C', root, 'ls-files', '-z'], { stdio: ['ignore', 'pipe', 'ignore'] })
+    const timer = setTimeout(() => { child.kill(); finish(null) }, timeoutMs)
+    child.stdout.on('data', (chunk: Buffer) => { for (const b of chunk) if (b === 0) count += 1 })
+    child.on('error', () => finish(null))
+    child.on('close', (code) => finish(code === 0 ? count : null))
+  })
+}
 
 const slug = (root: string): string => createHash('sha256').update(root).digest('hex').slice(0, 16)
 
@@ -208,7 +232,9 @@ export function createRepoSetupStore(deps: RepoSetupStoreDeps): RepoSetupStore {
       }
       const root = typeof req?.root === 'string' && req.root.startsWith('/') ? await deps.mainRootOf(req.root) : null
       const setup = root === null ? null : await readSaved(root)
-      if (root === null || setup === null) return { tools, ports: null }
+      // M807. Counted whatever the setup says: a big tree is slow to copy with or without one.
+      const files = root === null || deps.trackedFiles === undefined ? null : await deps.trackedFiles(root).catch(() => null)
+      if (root === null || setup === null) return { tools, ports: null, files }
       // The slot the NEXT lane would take — the one prepare() would allocate.
       const slot = 1 + deps.lanesOf(root).length
       const free = deps.isPortFree ?? portFree
@@ -217,7 +243,7 @@ export function createRepoSetupStore(deps: RepoSetupStoreDeps): RepoSetupStore {
         const p = setup.ports.base + slot * setup.ports.span + i
         if (!(await free(p))) taken.add(p)
       }
-      return { tools, ports: allocatePorts(setup, slot, taken) }
+      return { tools, ports: allocatePorts(setup, slot, taken), files }
     },
     async prepare(req) {
       const lane = req?.lane

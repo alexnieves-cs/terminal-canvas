@@ -63,7 +63,7 @@ export const INERT_KIT: KitHandlers = {
   combineInputs: async () => ({ kind: 'unreadable', detail: `reading lanes is ${off}` }),
   combineIntegrate: async () => ({ kind: 'refused', reason: `integrating is ${off}` }),
   combineReceipts: async () => [],
-  setupPreflight: async () => ({ tools: {}, ports: null }),
+  setupPreflight: async () => ({ tools: {}, ports: null, files: null }),
   recipeHistory: async () => [],
   laneRadar: async (lanes) => ({ at: 0, collisions: [], unread: lanes.map((l) => ({ id: l.id, reason: `the radar is ${off}` })) }),
   learn: {

@@ -1,20 +1,19 @@
 # M807 (RL3 finding 6). How long `git worktree add` takes on a Mac for the
 # hostile suite's 100,000-file repository, and where the time goes.
 #
-# verify:hostile's large-repo case is HELD on darwin: the task's worktree
+# verify:hostile's large-repo case was HELD on darwin: the task's worktree
 # checked out at 62% after eight minutes on the Mac runner, while the Linux
 # container does the same tree in about 3 s. This times git alone, with no
-# app build, so the fix can be chosen from a number rather than a guess:
+# app build, so the fix was chosen from a number rather than a guess
+# (docs/build-log/m807-large-repo-start.md has the first run's figures):
 # parallel checkout (`checkout.workers`), the folder the tree lives in
 # (the runner's TMPDIR, as the suite uses, against $HOME), and git's own
-# region timings for the default run. A few minutes on one macOS runner.
+# region timings for the default run. About ten minutes on one macOS
+# runner; dispatch it by hand to re-measure after a git or macOS change.
 name: worktree-timing
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-fg3uvd]
-    paths: [.github/workflows/worktree-timing.yml]
 
 permissions:
   contents: read
