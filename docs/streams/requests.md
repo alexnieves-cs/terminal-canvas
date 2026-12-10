@@ -76,6 +76,7 @@ Format:
 - From: FR (M832, PR #196) · To: GD (finished; the lead or any lane with the go-ahead)
 - File: docs/guide/troubleshooting.md
 - Smallest change: the entry says to paste the line into Terminal. Since M832 the row's **Sign in** opens that line in a terminal panel on the canvas, and **Back to setup** checks again. The sentence the entry quotes is unchanged, so `guide.truth.1` stays green either way.
+- Status: done after #196 merged: the entry names **Sign in** and **Back to setup**, and keeps the paste-it-yourself route.
 
 ### Q-012 · The zoom bar's update link can go
 - From: IN (M883, PR #196) · To: E (finished; the lead or any lane with the go-ahead)
