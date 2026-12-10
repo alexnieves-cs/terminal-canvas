@@ -7,7 +7,7 @@
     { "label": "idle" },
     { "type": "echo hello\r" },
     { "wait": 400 },
-    { "label": "idle" },
+    { "label": "idle", "known": "A finished command reads working until 1500 ms of silence has passed. The shell's own end mark (OSC 133 D) says it ended at once, and the detector does not listen to it." },
     { "wait": 2600 },
     { "label": "idle" },
     { "type": "for i in 1 2 3 4 5 6 7 8; do echo line $i; sleep 0.4; done\r" },

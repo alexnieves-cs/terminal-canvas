@@ -1629,16 +1629,6 @@ export class PtyManager {
     // the exit — are not dropped. An early return here would silently delete
     // that, which is a load-bearing property this file documents above.
     this.applyEvent(session, { kind: 'output' }, session.killed)
-    // M845. A shell's own end mark (OSC 133 D) says the command is over, the
-    // way claude's Stop hook says a turn is: exact, where idleness is a guess
-    // that needs idleAfterMs of silence first. After output, so the mark's own
-    // chunk (it carries the next prompt) lands inside DONE_SETTLE_MS and the
-    // panel settles idle instead of flickering busy. wants-you stays sticky,
-    // as it does for `done`. The START mark is deliberately not an input: a
-    // command that is running may itself be waiting for a person (an agent
-    // CLI started from this shell), so "a command is running" cannot mean
-    // "working" (the agent-state bench's known miss says the same).
-    if (scanned.marks.some((mark) => mark.kind === 'D')) this.applyEvent(session, { kind: 'done' }, session.killed)
     // Bells are counted, not merely detected, but the machine treats any
     // positive count as one event: two bells in one chunk are one request for
     // attention.
