@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**26 of 62 planned items done.**
+**27 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -41,13 +41,13 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR7 | Empty views audit | The first run | Planned |
 | IN3 | An update in two clicks | Install and release | Planned |
 | RL4 | The crash notice offers the previous canvas | Reliability | Planned |
-| FR1 | The first run as a test | The first run | Held ([#170](https://github.com/alexnieves-cs/terminal-canvas/pull/170)) |
 | FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Held ([#179](https://github.com/alexnieves-cs/terminal-canvas/pull/179)) |
 | RL3 | Hostile setup suite | Reliability | Held ([#176](https://github.com/alexnieves-cs/terminal-canvas/pull/176)) |
 | WF8 | MCP setup for more clients | Fitting the workflow | Held ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
 | FB8 | "Was this page helpful?" | Crash reports and feedback | Done ([#185](https://github.com/alexnieves-cs/terminal-canvas/pull/185)) |
 | FB9 | A public roadmap page | Crash reports and feedback | Done ([#165](https://github.com/alexnieves-cs/terminal-canvas/pull/165)) |
+| FR1 | The first run as a test | The first run | Done ([#192](https://github.com/alexnieves-cs/terminal-canvas/pull/192)) |
 | GD3 | Eight workflow recipes | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | GD5 | Search, previous and next, copy buttons and heading anchors | The guide | Done ([#164](https://github.com/alexnieves-cs/terminal-canvas/pull/164)) |
 | GD7 | Guide truth check | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
