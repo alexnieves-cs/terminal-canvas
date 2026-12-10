@@ -20,6 +20,17 @@ export interface SealingReport {
 
 export interface Sealing {
   ready(): Promise<SealingReport>
+  /**
+   * M894. The keyring's state now: what `ready()` found, or what the last
+   * start-over left. Waits for `ready()` the first time.
+   */
+  state(): Promise<KeyringState>
+  /**
+   * M894. The person chose "start over with a new key" in main's dialog.
+   * Only from `missing`; any other state answers itself unchanged. After a new
+   * key, the moves run again (an enc1 value left beside the lost key's moves now).
+   */
+  startOver(): Promise<KeyringState>
 }
 
 export function createSealing(deps: {
@@ -30,8 +41,10 @@ export function createSealing(deps: {
   log?: (message: string) => void
 }): Sealing {
   let once: Promise<SealingReport> | null = null
-  const run = async (): Promise<SealingReport> => {
-    const state = await deps.keyring.unlock()
+  let current: KeyringState | null = null
+  const run = async (unlock: () => Promise<KeyringState> = () => deps.keyring.unlock()): Promise<SealingReport> => {
+    const state = await unlock()
+    current = state
     // Each move on its own: a store that throws costs its own move this
     // launch (the next one tries again), never the other store's.
     let credentials: CredentialMigration = { migrated: [], kept: [] }
@@ -45,13 +58,25 @@ export function createSealing(deps: {
     )
     return { state, credentials, transcripts }
   }
+  const ready = (): Promise<SealingReport> => {
+    once ??= run().catch((error: unknown) => {
+      once = null
+      throw error
+    })
+    return once
+  }
   return {
-    ready() {
-      once ??= run().catch((error: unknown) => {
-        once = null
-        throw error
-      })
-      return once
-    }
+    state: async () => current ?? (await ready()).state,
+    async startOver() {
+      const before = current ?? (await ready()).state
+      if (before !== 'missing') return before
+      const report = await run(() => deps.keyring.startOver())
+      // A start-over that could not finish (the keychain refused the wrap, or
+      // the read-back failed) put the disk back as it was: the key is still
+      // missing, so the notice and a second try stay available this session.
+      if (report.state !== 'unlocked' && report.state !== 'created') current = 'missing'
+      return current ?? report.state
+    },
+    ready
   }
 }

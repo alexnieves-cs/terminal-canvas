@@ -70,6 +70,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        task:evidence / task:evidence-index / task:export-handoff
                        setup:preflight / recipe:history
                        setup:read / setup:save / setup:prepare
+                       sealing:status / sealing:start-over
                        editor:open / recipe:list / recipe:save / recipe:delete
                        spawn:sheet / spawn:recent / spawn:recent-used
                        agent:create / agent:send / agent:interrupt / agent:dispose

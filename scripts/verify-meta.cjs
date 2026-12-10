@@ -613,6 +613,31 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     JSON.stringify({ importers, namesFile, holdsKeyring, returnedFound: returned !== '', ifaceFound: iface !== '', outward }))
 }
 
+// M894 — sealing.door.1. "Start over with a new key" mints a key over values
+//      sealed under a lost one, so the yes must be the person's, in MAIN's
+//      dialog: the renderer's door carries no argument that could stand for
+//      it, the one caller of the sealing step's startOver is the door, and the
+//      door asks (showMessageBox, Cancel by default) before it calls.
+{
+  const { readdirSync, statSync } = require('node:fs')
+  const walk = (dir) => readdirSync(dir).flatMap((n) => {
+    const p = `${dir}/${n}`
+    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) ? [p] : []
+  })
+  const code = (f) => stripComments(read(f) ?? '')
+  const door = code('src/main/bootstrap/sealing-door.ts')
+  const ask = door.indexOf('dialog.showMessageBox')
+  const call = door.indexOf('sealing.startOver(')
+  const callers = walk('src/main').filter((f) => /\bsealing\.startOver\(|\bstores\.sealing\.startOver\(/.test(code(f))).sort()
+  const ipcSrc = code('src/main/ipc.ts')
+  const handler = /ipcMain\.handle\(IPC\.SEALING_START_OVER,\s*\(\)\s*=>/.test(ipcSrc)
+  const keyringCallers = walk('src').filter((f) => f !== 'src/main/data-key.ts' && f !== 'src/main/bootstrap/sealing.ts' && /\.startOver\(\)/.test(code(f)) && /keyring/i.test(code(f))).sort()
+  ok('sealing.door.1 the start-over yes is main\'s: the door asks in its own dialog before it calls, it is the only caller of the sealing step\'s startOver, the IPC handler takes no argument, and only the sealing step asks the keyring',
+    ask !== -1 && call !== -1 && ask < call && /startOverDialog\(\)/.test(door) &&
+      JSON.stringify(callers) === JSON.stringify(['src/main/bootstrap/sealing-door.ts']) && handler && keyringCallers.length === 0,
+    JSON.stringify({ ask, call, callers, handler, keyringCallers }))
+}
+
 {
   const offenders = ['src/main/shell-env.ts', 'src/main/pty-manager.ts', 'src/main/session-backend.ts']
     .filter((f) => /credential-(store|verify|crypto)/.test(stripComments(read(f) ?? '')))

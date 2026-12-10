@@ -58,6 +58,14 @@ export type KeyringState = 'unlocked' | 'created' | 'unavailable' | 'unreadable'
 export interface Keyring extends SealCrypto {
   /** Idempotent while it succeeds; a failed unlock may be tried again. */
   unlock(): Promise<KeyringState>
+  /**
+   * M894. The one way out of `missing`, and only a person's choice reaches it
+   * (main asks first, in its own dialog). Mints a new key although sealed
+   * values remain: those stay on disk exactly as they are and keep failing to
+   * open, which is what they already did. It never replaces a key file that
+   * exists; then it is an ordinary unlock.
+   */
+  startOver(): Promise<KeyringState>
 }
 
 const FILE_VERSION = 1
@@ -98,7 +106,7 @@ export function createKeyring(deps: {
   // that could reach a log, and the input is key material.
   const keyOf = (hex: string): Buffer | null => (KEY_HEX.test(hex) ? Buffer.from(hex, 'hex') : null)
 
-  const attempt = async (): Promise<KeyringState> => {
+  const attempt = async (overOrphans = false): Promise<KeyringState> => {
     let usable = false
     try { usable = await wrapper.available() } catch { usable = false }
     if (!usable) {
@@ -122,8 +130,9 @@ export function createKeyring(deps: {
     }
     // The key file is gone but values sealed under it are not: stay locked
     // and say so, rather than mint a key that opens none of them.
+    // M894. `overOrphans` is the person's "start over", and nothing else sets it.
     let orphans = false
-    try { orphans = deps.sealedExists?.() === true } catch { orphans = true }
+    if (!overOrphans) try { orphans = deps.sealedExists?.() === true } catch { orphans = true }
     if (orphans) {
       warn('the data key file is missing but sealed values remain; nothing will be sealed this session, and no new key is made over them')
       return 'missing'
@@ -172,6 +181,20 @@ export function createKeyring(deps: {
         return state
       })
       return pending
+    },
+    startOver() {
+      if (key !== null) return Promise.resolve('unlocked')
+      // An unlock in flight answers first, and a key file that exists is
+      // never replaced: then this is an ordinary unlock.
+      return (pending ?? Promise.resolve(null)).then(() => {
+        if (key !== null) return 'unlocked'
+        const overOrphans = !existsSync(file)
+        pending ??= attempt(overOrphans).then((next) => {
+          if (key === null) pending = null
+          return next
+        })
+        return pending
+      })
     },
     available: () => key !== null,
     // nonce ‖ tag ‖ ciphertext. A fresh random 96-bit nonce per seal: with

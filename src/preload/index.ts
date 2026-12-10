@@ -291,6 +291,10 @@ const bridge: CanvasBridge = {
     stop: () => ipcRenderer.invoke(IPC.TOURNAMENT_STOP),
     status: () => ipcRenderer.invoke(IPC.TOURNAMENT_STATUS)
   },
+  sealing: {
+    status: () => ipcRenderer.invoke(IPC.SEALING_STATUS),
+    startOver: () => ipcRenderer.invoke(IPC.SEALING_START_OVER)
+  },
   setup: {
     read: (cwd: string) => ipcRenderer.invoke(IPC.SETUP_READ, cwd),
     save: (setup: unknown) => ipcRenderer.invoke(IPC.SETUP_SAVE, setup),

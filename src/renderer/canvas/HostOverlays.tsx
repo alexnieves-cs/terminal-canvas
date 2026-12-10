@@ -38,6 +38,7 @@ import { FeedbackSheet, type FeedbackSheetModel } from './FeedbackSheet'
 import { EdgeIndicators } from './EdgeIndicators'
 import { FIT_TASK_NO_CONTEXT, missingSentence } from './task-members'
 import { JobRecoveryNotice } from '../shell/JobRecoveryNotice'
+import { SealingNotice } from '../shell/SealingNotice'
 import { Launcher } from './Launcher'
 import { UpdateNoticeHost } from '../session/UpdateNotice'
 import { FeedbackAskHost } from '../shell/FeedbackAsk'
@@ -556,6 +557,8 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       const sections = [floatBriefing, reopen !== null, jobRecovery !== null, envProblem].filter(Boolean).length
       return (
         <div className="recovery-slot" data-recovery-slot="" data-screen-control="">
+          {/* M894. Its own section, read from main: a lost data key. */}
+          <SealingNotice />
           {sections > 0 && (
             <WelcomeBack
               count={sections}
