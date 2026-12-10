@@ -36,6 +36,11 @@ any scrubber rule added since, and a file on disk is something anything could
 have appended to. `verify:reliability report.1` plants a raw token in the log
 of a killed app and finds it gone, and counted, in the preview.
 
+The same line offers **open the previous canvas** (M865) when the layout time
+machine has a snapshot from before the crashed run began: one click restores it
+as a new workspace beside the current one, in case the last save is the state
+that crashed.
+
 The diagnostics export (⌘⌥D, M874) carries the crash log too, scrubbed again,
 and lists every file with its size and scrub count before anything is written;
 it writes exactly that preview.
