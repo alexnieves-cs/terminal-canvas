@@ -1,0 +1,60 @@
+# M885 (IN5). The release train: one dispatch prepares the pull request that
+# moves main. It takes a dev sha (dev's head when left empty), refuses it
+# unless verify-full AND a real soak both passed on exactly that sha, makes
+# `release/<version>` there and opens "release: <version>" into main with the
+# user-facing notes and an upgrade note. Merge that with a merge commit, then
+# dispatch release.yml on main. scripts/release-train.cjs says why each step.
+# verify:meta train.1 pins this file's shape.
+name: release-train
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'The dev commit to release (full sha). Empty means the head of dev.'
+        required: false
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: release-train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Resolve the candidate
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          sha="$INPUT_SHA"
+          if [ -z "$sha" ]; then sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha); fi
+          # Checked before it is used anywhere else: later steps put it on a command line.
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::give a full 40-character sha"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      # The candidate must be ON dev: a sha from some other branch is not a
+      # release. Whole history, so the ancestry test below can see it.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.sha.outputs.sha }}
+          fetch-depth: 0
+      - name: Check the candidate is on dev
+        run: |
+          git fetch --no-tags origin +refs/heads/dev:refs/remotes/origin/dev
+          git merge-base --is-ancestor "${{ steps.sha.outputs.sha }}" origin/dev || { echo "::error::${{ steps.sha.outputs.sha }} is not on dev"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare the release pull request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-train.cjs "${{ steps.sha.outputs.sha }}"

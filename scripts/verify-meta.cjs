@@ -290,6 +290,43 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     onDev && nightDev && botDev, JSON.stringify({ onDev, nightDev, botDev }))
 }
 
+// M885 (IN5) — train.1. THE RELEASE TRAIN'S SHAPE. release-train.yml is the one
+// door from dev to main: dispatch only (a push trigger would open release
+// pull requests on its own), the candidate sha checked as a full sha before
+// any step uses it and checked to be ON dev, and the script that holds the
+// gate (verify-full and a real soak green on exactly that sha) run against it.
+// The job may write contents and pull requests and read actions, nothing more.
+// verify:release-train tests the gate and the body.
+{
+  const strip = (t) => (t ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const wf = strip(read('.github/workflows/release-train.yml'))
+  const dispatchOnly = /^on:\s*\n\s+workflow_dispatch:/m.test(wf) && !/^\s+(push|pull_request|schedule):/m.test(wf)
+  const shaChecked = /\^\[0-9a-f\]\{40\}\$/.test(wf)
+  const onDev = /merge-base --is-ancestor[^\n]*origin\/dev/.test(wf)
+  const runsScript = /node scripts\/release-train\.cjs "\$\{\{ steps\.sha\.outputs\.sha \}\}"/.test(wf)
+  const perms = /^permissions: \{\}/m.test(wf) && /contents: write/.test(wf) && /pull-requests: write/.test(wf) && /actions: read/.test(wf)
+  ok('train.1 the release train is dispatch-only, checks its sha is a full sha on dev, runs the gate script on it, and holds only the permissions it needs',
+    dispatchOnly && shaChecked && onDev && runsScript && perms, JSON.stringify({ dispatchOnly, shaChecked, onDev, runsScript, perms }))
+}
+
+// M877 (FB5) — feedback.1. THE FEEDBACK DIGEST'S SHAPE. Weekly and by hand,
+// never on an issue event (issue text is anyone's, and this job can push);
+// it checks out dev, runs the script's self-test before writing, validates a
+// dispatched week before it reaches a command line, and pushes only its own
+// feedback/<week> branch, never dev.
+{
+  const strip = (t) => (t ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const wf = strip(read('.github/workflows/feedback-digest.yml'))
+  const onBlock = (wf.match(/^on:\s*\n((?:[ \t]+.*\n|\s*\n)*)/m) || ['', ''])[1]
+  const triggers = /^\s+schedule:/m.test(onBlock) && /workflow_dispatch:/.test(onBlock) && !/^\s+(issues|issue_comment|push|pull_request(_target)?):/m.test(onBlock)
+  const selfTest = /feedback-digest\.cjs --self-test/.test(wf)
+  const weekChecked = /\^\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}\$/.test(wf)
+  const ownBranch = /branch="feedback\/\$WEEK_ID"/.test(wf) && !/push[^\n]*\bdev\b/.test(wf)
+  const perms = /^permissions: \{\}/m.test(wf) && /contents: write/.test(wf) && /issues: read/.test(wf) && /pull-requests: write/.test(wf)
+  ok('feedback.1 the feedback digest runs weekly or by hand, never on issue events, self-tests first, checks a dispatched week, and pushes only its own branch',
+    triggers && selfTest && weekChecked && ownBranch && perms, JSON.stringify({ triggers, selfTest, weekChecked, ownBranch, perms }))
+}
+
 // 17. CONTRIBUTING exists and names the one thing a contributor must do, as a
 // COMMAND rather than a passing mention. A substring test anywhere in the file
 // is satisfied by a sentence that merely talks about verification; requiring
