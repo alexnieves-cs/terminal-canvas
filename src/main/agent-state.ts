@@ -25,7 +25,7 @@ import { oscSignal, type Signal } from '../shared/studio/agent-signal'
  * as ordinary text and ring a bell on a title change — intermittently, and
  * only under load, which is the worst shape a bug can have.
  */
-export type ScanState = 'text' | 'esc' | 'osc' | 'osc-esc' | 'dcs' | 'dcs-esc'
+export type ScanState = 'text' | 'esc' | 'osc' | 'osc-esc' | 'dcs' | 'dcs-esc' | 'csi' | 'esc-1'
 
 export const INITIAL_SCAN: ScanState = 'text'
 
@@ -67,7 +67,7 @@ export function scanForBell(
  * hyperlink (OSC 8) is still poisoned on its first bytes. `kitty` is OSC 99's
  * chunked-notification text, carried between bodies until the last chunk.
  */
-export interface ScanPos { state: ScanState; osc: string; kitty?: string }
+export interface ScanPos { state: ScanState; osc: string; kitty?: string; screen?: string }
 export const INITIAL_POS: ScanPos = { state: 'text', osc: '' }
 
 /** An OSC 133 mark: prompt start, prompt end, command start (with the command), command end (with the exit code). */
@@ -112,6 +112,24 @@ function markOf(body: string): OscMark | null {
 }
 
 /**
+ * M809. Claude Code's permission ask, read off the screen. The CLI draws
+ * "Do you want to proceed?" (or "...make this edit to x?", "...create x?")
+ * with a selector on "1. Yes" beneath it, and only rings, or runs its
+ * Notification hook, about 6 s later (measured on 2.1.337, M849's
+ * recordings). On `auto` in a terminal it does not recognise it never rings
+ * at all. So the screen is the first and sometimes the only signal.
+ *
+ * The match needs the question AND the selector on its first answer, in that
+ * order and close together, so an agent's prose that merely asks "do you want
+ * to ...?" is not a request. The words arrive separated by cursor moves (CSI
+ * ...G) rather than spaces, which is why CSI and charset escapes are skipped
+ * as a gap and not read as text.
+ */
+const SCREEN_ASK = /Do you want to ([^?]{1,160})\?\s{0,40}❯\s{0,8}1\.\s{0,8}Yes/
+/** Enough of the screen's recent text to hold the question and the selector. */
+const SCREEN_TAIL = 320
+
+/**
  * scanForBell with a position and the OSC 133 marks it saw. A mark's own BEL
  * terminator is NOT a bell — the trap scanForBell exists for holds for the
  * marks too. Runs on every chunk at the choke point and must never bump
@@ -126,6 +144,10 @@ export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: n
   let s = pos.state
   let osc = pos.osc
   let kitty = pos.kitty ?? ''
+  // M809. Printable text only, a cursor move or a line break read as a gap.
+  let screen = pos.screen ?? ''
+  const screenFrom = screen.length
+  const gap = (): void => { if (screen !== '' && !screen.endsWith(' ')) screen += ' ' }
   const marks: OscMark[] = []
   const signals: Signal[] = []
   // M306. Where each mark's terminator ENDS in this chunk, parallel to
@@ -160,6 +182,18 @@ export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: n
       case 'text':
         if (c === ESC) s = 'esc'
         else if (c === BEL) bells += 1
+        else if (c >= 0x20 && c !== 0x7f) screen += chunk[i]
+        else gap()
+        break
+      case 'csi':
+        // M809. A CSI's parameters are not text; its final byte ends it. A
+        // cursor move between two words is read as the space it stands for.
+        if (c >= 0x40 && c <= 0x7e) { s = 'text'; gap() }
+        else if (c === ESC) s = 'esc'
+        break
+      case 'esc-1':
+        // M809. ESC ( B and friends: one designator byte, not text.
+        s = 'text'
         break
       case 'esc':
         // ESC ] opens an OSC string; ESC P (DCS), ESC X (SOS), ESC ^ (PM) and
@@ -169,7 +203,11 @@ export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: n
         if (c === 0x5d) { s = 'osc'; osc = '' }
         else if (c === 0x50 || c === 0x58 || c === 0x5e || c === 0x5f) s = 'dcs'
         else if (c === ESC) s = 'esc'
-        else s = 'text'
+        // M809. CSI and the charset designators carry no BEL either; they
+        // get their own states only so their bytes are kept out of `screen`.
+        else if (c === 0x5b) s = 'csi'
+        else if (c === 0x28 || c === 0x29 || c === 0x2a || c === 0x2b || c === 0x23 || c === 0x25) s = 'esc-1'
+        else { s = 'text'; gap() }
         break
       case 'osc':
         // An OSC string is terminated by BEL *or* by ST. This BEL is the
@@ -196,7 +234,20 @@ export function scanChunk(pos: ScanPos, chunk: string): { pos: ScanPos; bells: n
         break
     }
   }
-  return { pos: kitty === '' ? { state: s, osc } : { state: s, osc, kitty }, bells, marks, ends, signals }
+  // M809. One ask per drawing: the text that made the match is dropped, so a
+  // repaint of the same dialog asks again (harmless, wants-you is sticky) but
+  // the tail never matches twice on the same bytes.
+  if (screen.length > screenFrom) {
+    const found = SCREEN_ASK.exec(screen)
+    if (found !== null) {
+      signals.push({ source: 'output', state: 'wants-you', ask: `Do you want to ${found[1].replace(/\s+/g, ' ').trim()}?` })
+      screen = screen.slice(found.index + found[0].length)
+    }
+  }
+  if (screen.length > SCREEN_TAIL) screen = screen.slice(screen.length - SCREEN_TAIL)
+  const next: ScanPos = kitty === '' ? { state: s, osc } : { state: s, osc, kitty }
+  if (screen !== '') next.screen = screen
+  return { pos: next, bells, marks, ends, signals }
 }
 
 /**
