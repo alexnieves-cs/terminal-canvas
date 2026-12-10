@@ -52,7 +52,7 @@ export function SealingNotice(): JSX.Element | null {
           <li className="reopen-notice__line" data-reopen-problem="true">
             <span className="reopen-notice__text">{notice.line}</span>
             <span className="reopen-notice__verbs">
-              <button type="button" className="rail-row__verb" data-sealing-start-over disabled={busy} {...shellControl(startOver)}>{notice.action}</button>
+              <button type="button" className="rail-row__verb" data-sealing-start-over aria-label={notice.action} disabled={busy} {...shellControl(startOver)}>{notice.action}</button>
             </span>
           </li>
         </ul>
