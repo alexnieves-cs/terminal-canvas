@@ -18,4 +18,6 @@ module.exports = {
   ...require('../src/main/data-key'),
   ...require('../src/main/agent-transcript-log'),
   ...require('../src/main/bootstrap/sealing'),
+  /* M894. The missing-key notice's words and its dialog. */
+  ...require('../src/shared/sealing-notice'),
 }

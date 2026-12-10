@@ -613,6 +613,31 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     JSON.stringify({ importers, namesFile, holdsKeyring, returnedFound: returned !== '', ifaceFound: iface !== '', outward }))
 }
 
+// M894 — sealing.door.1. "Start over with a new key" mints a key over values
+//      sealed under a lost one, so the yes must be the person's, in MAIN's
+//      dialog: the renderer's door carries no argument that could stand for
+//      it, the one caller of the sealing step's startOver is the door, and the
+//      door asks (showMessageBox, Cancel by default) before it calls.
+{
+  const { readdirSync, statSync } = require('node:fs')
+  const walk = (dir) => readdirSync(dir).flatMap((n) => {
+    const p = `${dir}/${n}`
+    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) ? [p] : []
+  })
+  const code = (f) => stripComments(read(f) ?? '')
+  const door = code('src/main/bootstrap/sealing-door.ts')
+  const ask = door.indexOf('dialog.showMessageBox')
+  const call = door.indexOf('sealing.startOver(')
+  const callers = walk('src/main').filter((f) => /\bsealing\.startOver\(|\bstores\.sealing\.startOver\(/.test(code(f))).sort()
+  const ipcSrc = code('src/main/ipc.ts')
+  const handler = /ipcMain\.handle\(IPC\.SEALING_START_OVER,\s*\(\)\s*=>/.test(ipcSrc)
+  const keyringCallers = walk('src').filter((f) => f !== 'src/main/data-key.ts' && f !== 'src/main/bootstrap/sealing.ts' && /\.startOver\(\)/.test(code(f)) && /keyring/i.test(code(f))).sort()
+  ok('sealing.door.1 the start-over yes is main\'s: the door asks in its own dialog before it calls, it is the only caller of the sealing step\'s startOver, the IPC handler takes no argument, and only the sealing step asks the keyring',
+    ask !== -1 && call !== -1 && ask < call && /startOverDialog\(\)/.test(door) &&
+      JSON.stringify(callers) === JSON.stringify(['src/main/bootstrap/sealing-door.ts']) && handler && keyringCallers.length === 0,
+    JSON.stringify({ ask, call, callers, handler, keyringCallers }))
+}
+
 {
   const offenders = ['src/main/shell-env.ts', 'src/main/pty-manager.ts', 'src/main/session-backend.ts']
     .filter((f) => /credential-(store|verify|crypto)/.test(stripComments(read(f) ?? '')))
@@ -869,14 +894,14 @@ console.log('\n' + '='.repeat(60))
 // Relay cut, the flaky canvas check fixed, the Pages site live); 6.3.0 for kits, wires,
 // the Command page and the Strip bay shell, with the soak and Homebrew fixes; 6.4.0 for the
 // World's lenses and legibility pass, the copy written as sentences, four polish batches and
-// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch; 6.5.0 for the first run that fixes what is missing and crash reports without a server.
+// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch; 6.5.0 for the first run that fixes what is missing and crash reports without a server; 6.6.0 for Electron 45 (macOS 13 or later) and credentials sealed under a keychain-wrapped key.
 // agrees — the one number that must not drift between the two files that
 // name it.
 {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8')
   const statusLine = (readme.match(/^> \*\*Status:[^\n]*/m) || [''])[0]
-  ok('version.1 package.json is 6.5.0 and the README status line names the same version',
-    pkg.version === '6.5.0' && statusLine.includes('v6.5.0') && !/beta/i.test(statusLine),
+  ok('version.1 package.json is 6.6.0 and the README status line names the same version',
+    pkg.version === '6.6.0' && statusLine.includes('v6.6.0') && !/beta/i.test(statusLine),
     JSON.stringify({ version: pkg.version, statusLine }))
 }
 
@@ -972,6 +997,10 @@ console.log('\n' + '='.repeat(60))
   ok('gd6.shots.1 every picture the guide and README show is re-taken by scripts/guide-shots.cjs or kept on purpose, and a release pull request (package.json changed) runs it and commits the pictures back',
     made.length >= 6 && shown.length >= 6 && outside.length === 0 && wired,
     JSON.stringify({ made: made.length, kept, shown: shown.length, outside, wired }))
+  // M895: the release PR into main must not get a second pictures commit, or
+  // main is the proven candidate plus a commit no full run or soak saw (6.5.0).
+  ok('shots.main.1 guide-shots skips a pull request into main, so main gets exactly the candidate sha',
+    /github\.base_ref \}\}" = "main"[^\n]*yes=false/.test(flow), '')
 }
 
 // M632 — guide.keys.1. The user guide's shortcut tables are GENERATED from

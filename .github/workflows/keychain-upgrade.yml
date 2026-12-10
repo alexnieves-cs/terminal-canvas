@@ -1,0 +1,110 @@
+# M893. M805's keychain move, on a Mac runner's REAL login keychain: an old
+# release writes a credential and sealed transcript lines with Electron 43's
+# sync safeStorage, this tree's built app boots over the same data folder and
+# moves them, and its modules read them back (scripts/keychain-upgrade.cjs says
+# how and what each step is). No mock-keychain switch anywhere: the runner's
+# own HOME and its unlocked login keychain (see the two legs below). Dispatch it by hand, after an
+# Electron major or a change to data-key.ts, credential-store.ts or
+# agent-transcript-log.ts; about fifteen minutes on one macOS runner.
+name: keychain-upgrade
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: 'The release to upgrade FROM (a tag or sha that still seals with the sync call)'
+        default: 'v6.5.0'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    # Two legs. `precreate: true` makes the Safe Storage item readable by any
+    # binary first (what a person's "Always Allow" grants; the step below says
+    # how, and that it is a keychain the run makes), so the leg proves
+    # the one fact M893 is for: the new build's async decrypt opens what the
+    # old build's sync encrypt wrote. `precreate: false` is the keychain as it
+    # comes: the old and new Electron are different unsigned binaries, so the
+    # item's access list trusts only the first, and the second one's request
+    # waits on a prompt no runner can answer. That leg is an OBSERVATION of
+    # that wait, so it may fail without failing the run.
+    strategy:
+      fail-fast: false
+      matrix:
+        precreate: [false, true]
+    continue-on-error: ${{ !matrix.precreate }}
+    name: upgrade (precreate ${{ matrix.precreate }})
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: new
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.old_ref }}
+          path: old
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install tmux
+        run: brew install tmux
+      - name: Install the old release
+        working-directory: old
+        run: |
+          npm ci
+          node node_modules/electron/install.js
+      - name: Install and build this tree
+        working-directory: new
+        run: |
+          npm ci
+          node node_modules/electron/install.js
+          npm run build
+      - name: The keychain the run uses
+        run: |
+          sw_vers || true
+          security list-keychains || true
+          security default-keychain || true
+          security show-keychain-info "$(security default-keychain | tr -d ' "')" 2>&1 || true
+      # The item's service and account are Electron's: "<app name> Safe Storage"
+      # and "<app name> Key". Two things guard an item, and a person's
+      # "Always Allow" clears both: its access list (-A: any app) and, since
+      # Sierra, its partition list, which an item made by `security` sets to
+      # apple-tool: only. Changing the partition list needs the keychain's
+      # password, which the runner's login keychain does not give out, so this
+      # leg makes its own keychain (a real one, the same Security framework)
+      # and puts it first in the search list and as the default. The first run
+      # with -A alone saw the OLD build wait too: that was the partition list.
+      - name: Pre-create the Safe Storage item, readable by any app
+        if: matrix.precreate
+        run: |
+          KC="$RUNNER_TEMP/ku.keychain-db"
+          PW="ku-$(openssl rand -hex 8)"
+          security create-keychain -p "$PW" "$KC"
+          security set-keychain-settings "$KC"
+          security unlock-keychain -p "$PW" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$KC"
+          security add-generic-password -A -s 'terminal-canvas Safe Storage' -a 'terminal-canvas Key' -w "$(openssl rand -base64 16)" "$KC"
+          security set-generic-password-partition-list -S apple-tool:,apple:,unsigned: -s 'terminal-canvas Safe Storage' -k "$PW" "$KC" >/dev/null
+          security list-keychains -d user
+          echo "PRECREATED: a run-made keychain, first in the search list, holds the Safe Storage item with any-app access and the unsigned: partition"
+      - name: Old release writes, this build moves and reads
+        working-directory: new
+        # An explicit bash runs with -o pipefail, so tee keeps the script's exit code.
+        shell: bash
+        run: node scripts/keychain-upgrade.cjs --old "$GITHUB_WORKSPACE/old" 2>&1 | tee "$RUNNER_TEMP/keychain-upgrade.log"
+      - name: Summary
+        if: always()
+        env:
+          OLD_REF: ${{ inputs.old_ref }}
+          PRECREATE: ${{ matrix.precreate }}
+        run: |
+          {
+            echo "### keychain-upgrade (old: $OLD_REF, precreate: $PRECREATE)"
+            echo '```'
+            grep -E '^(PASS|FAIL)|^\[(launch|keychain|ku)' "$RUNNER_TEMP/keychain-upgrade.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

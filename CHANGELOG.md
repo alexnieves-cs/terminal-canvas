@@ -2,6 +2,12 @@
 
 Each release's full notes live in [docs/release-notes/](docs/release-notes/).
 
+## 6.6.0
+
+Electron 45, so macOS 13 or later (6.5 is the last release for macOS 12). Saved credentials and
+chats are sealed under one keychain-wrapped key, moved over on the first launch after the keychain
+prompt, and a missing key file now gets a notice with a way out. [Notes](docs/release-notes/6.6.0.md).
+
 ## 6.5.0
 
 The first run fixes what's missing (Sign in and install lines per agent, a sample canvas, a

@@ -157,13 +157,13 @@ values once and logs one `[sealing]` line with counts only. On a Mac
 whose keychain is locked or reset, the same refusal as today.
 
 **Owed.**
-- **A way out of `missing`.** It is a console warning today. Meanwhile credentials are refused and
+- **A way out of `missing`.** Done in M894 (a notice and a start-over behind main's confirm). Before it, this was a console warning. Meanwhile credentials are refused and
   new transcript lines are written plain: the same refusal path as an unavailable keychain. A
   notice the person sees and a "start over with a new key" action they choose would end it; that
   is new UI and a new channel, so it is its own milestone.
 - **Past the 60 second bound,** the app runs degraded until the unlock lands: the spend cap starts
   from zero, adopted threads do not resume, and chats restore as unreadable without a refresh. This
   happens only with a prompt nobody answers.
-- A real-Mac launch over a 6.5 data folder (credentials and a chat), to see the move with
+- Done in M893 for the move itself (`keychain-upgrade.yml`, a Mac runner, both real Electrons). What stays is a person at the update's keychain prompt. The original note: a real-Mac launch over a 6.5 data folder (credentials and a chat), to see the move with
 the real keychain: the cloud runners have no login keychain, and the Mac runner's Electron suites
 use Chromium's mock keychain. It is a step of hand check 12 (`npm run handcheck`), beside M382's keychain step.

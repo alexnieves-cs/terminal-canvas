@@ -48,6 +48,7 @@ import { installKitProtocol, registerKitScheme } from './kit-protocol'
 import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
+import { createSealingDoor } from './bootstrap/sealing-door'
 import {
   createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
   createScrollbackHandlers, createTrailReader, createWorktreeHandlers
@@ -521,6 +522,8 @@ app.whenReady().then(async () => {
     },
     // M702. Kit panels: the list and the review sheet's one switch.
     panelKits: { list: () => ({ kits: panelKits.list() }), set: (name, on) => panelKits.set(name, on) },
+    // M894. The missing-key notice's two doors; the yes is main's own dialog.
+    sealingDoor: createSealingDoor(state, stores.sealing),
   })
   // M651. The run marker, behind the gate and BEFORE the window: its first
   // call reads what the previous run left, and the renderer's `lastExit` ask
