@@ -694,7 +694,42 @@ try {
           /if \(!ready\) return/.test(host) && /if \(row === undefined \|\| row\.value !== true\) return/.test(host),
         sessions.slice(sessions.indexOf('Sessions'), sessions.indexOf('Sessions') + 500))
     })
-    .catch((error) => { for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1']) ok(`${id} the update notice`, false, error.message) })
+    .then(() => {
+      // ask.* — M875 (FB6). One quiet ask after the first task the person
+      // reviews in this app: never modal, never twice, and it opens the same
+      // draft as Help, Prepare feedback.
+      const A_OUT = join(ROOT, 'out/verify/onboarding-feedback-ask.cjs')
+      buildSync({ entryPoints: [join(ROOT, 'src/shared/feedback-ask.ts')], outfile: A_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+      const FA = require(A_OUT)
+      const mark = (at) => ({ id: 'i' + at, reviewed: { at, signature: 's', files: 1 } })
+      ok('ask.1 the ask shows only for a review recorded after the app opened (an old mark, a workspace switch or an unreviewed item never asks), and never once it has been asked',
+        FA.shouldAsk([mark(50)], 100, false) === false && FA.shouldAsk([{ id: 'x' }], 100, false) === false &&
+          FA.shouldAsk([mark(50), mark(150)], 100, false) === true && FA.shouldAsk([mark(150)], 100, true) === false &&
+          FA.shouldAsk([], 100, false) === false && !/—/.test(JSON.stringify(FA.FEEDBACK_ASK)),
+        JSON.stringify(FA.FEEDBACK_ASK))
+      const V_OUT = join(ROOT, 'out/verify/onboarding-feedback-ask-view.cjs')
+      buildSync({
+        entryPoints: [join(ROOT, 'src/renderer/shell/FeedbackAsk.tsx')], outfile: V_OUT, bundle: true, platform: 'node', format: 'cjs',
+        jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+        alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
+      })
+      const { FeedbackAsk } = require(V_OUT)
+      const { createElement } = require('react')
+      const { renderToStaticMarkup } = require('react-dom/server')
+      const html = renderToStaticMarkup(createElement(FeedbackAsk, { onPrepare() {}, onClose() {} }))
+      ok('ask.2 the ask is a quiet region, never a dialog: one sentence, Prepare feedback and No thanks, and nothing that takes focus',
+        /role="region"/.test(html) && !/role="dialog"|aria-modal|autofocus/i.test(html) && html.includes(FA.FEEDBACK_ASK.sentence) &&
+          /data-feedback-ask-go[^>]*>Prepare feedback</.test(html) && /data-feedback-ask-no[^>]*>No thanks</.test(html),
+        html)
+      const fs4 = require('node:fs')
+      const host = fs4.readFileSync(join(ROOT, 'src/renderer/shell/FeedbackAsk.tsx'), 'utf8')
+      const overlays = fs4.readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+      ok('ask.3 the host records the ask the moment it shows (so it never comes twice, even if ignored), and Prepare feedback runs the palette\'s own prepareFeedback, the draft Help, Prepare feedback opens',
+        /setItem\(FEEDBACK_ASK_KEY, '1'\)/.test(host) && /shouldAsk\(items, openedAt\.current, asked\)/.test(host) &&
+          /<FeedbackAskHost items=\{workItems\} hidden=\{showOnboarding \|\| merged\} onPrepare=\{\(\) => \{ void paletteActions\.prepareFeedback\(\) \}\} \/>/.test(overlays),
+        '')
+    })
+    .catch((error) => { for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1', 'ask.1', 'ask.2', 'ask.3']) ok(`${id} the update notice or the feedback ask`, false, error.message) })
     .then(() => {
       console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
       if (results.some((r) => !r.pass)) process.exitCode = 1

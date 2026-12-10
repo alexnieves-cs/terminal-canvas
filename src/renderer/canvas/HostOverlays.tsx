@@ -37,6 +37,7 @@ import { FIT_TASK_NO_CONTEXT, missingSentence } from './task-members'
 import { JobRecoveryNotice } from '../shell/JobRecoveryNotice'
 import { Launcher } from './Launcher'
 import { UpdateNoticeHost } from '../session/UpdateNotice'
+import { FeedbackAskHost } from '../shell/FeedbackAsk'
 import { Minimap } from './MinimapOverlay'
 import { PackPreview } from '../pack/PackPreview'
 import { PresenceLayer } from '../presence/PresenceLayer'
@@ -431,6 +432,8 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       />
     )}
     <UpdateNoticeHost ready={onboardingDone && !showOnboarding} state={updateState} />
+    {/* M875 (FB6). One quiet ask after the first task reviewed in this app. */}
+    <FeedbackAskHost items={workItems} hidden={showOnboarding || merged} onPrepare={() => { void paletteActions.prepareFeedback() }} />
     {/* One empty state at a time. The launcher holds an empty canvas
         until the person puts it away ("Blank canvas"); only then does the
         quieter blank card show, and every button on it does something:

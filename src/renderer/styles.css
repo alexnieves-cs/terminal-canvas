@@ -14316,6 +14316,23 @@ tr[data-session-row]:focus-within .sessions-world,
 /* ── st:RL ── */
 /* ── /st:RL ── */
 /* ── st:FB ── */
+/* M875 (FB6). The one feedback ask: a corner card on the left, so it never
+   sits on the update notice. Never a dialog, no scrim, no focus taken. */
+.feedback-ask {
+  position: fixed; left: var(--sp-5); bottom: calc(var(--sp-8) + var(--sp-6)); z-index: 60;
+  width: min(340px, calc(100% - var(--sp-8)));
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+}
+.feedback-ask__sentence { margin: 0; }
+.feedback-ask__sentence small { display: block; margin-top: var(--sp-1); color: var(--fg-3); }
+.feedback-ask__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+.feedback-ask__actions .rd-onboard__custom { margin-top: 0; }
 /* ── /st:FB ── */
 /* ── st:IN ── */
 /* M883 (IN3). The one update notice: a corner card, never a dialog. It sits
