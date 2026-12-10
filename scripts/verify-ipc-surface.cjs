@@ -367,7 +367,9 @@ app.whenReady().then(() => {
   // -2: export:deck-pdf / deck:export-pptx (M724) — decks were removed.
   // +1: git:shape (M708) — the City lens's repo shape: paths and lines
   // changed since HEAD, read-only, never a file's contents.
-  const EXPECTED_CHANNELS = 223
+  // +1: crash:report-draft (M872), the reopen notice's crash report: a draft
+  // the person reads and opens themselves; main sends nothing.
+  const EXPECTED_CHANNELS = 224
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
