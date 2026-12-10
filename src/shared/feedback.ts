@@ -149,6 +149,49 @@ export interface CrashReportDraft extends FeedbackDraft {
   records: number
   /** Of `redacted`, how many were replaced when the records were written. */
   recordedRedacted: number
+  /** M873. `crashFingerprint` of the newest record; null with no record. */
+  fingerprint: string | null
+}
+
+/** Frames a fingerprint is taken from: the top of the stack is what broke. */
+const FINGERPRINT_FRAMES = 3
+
+/**
+ * M873 (FB2). WHAT broke, as eight hex characters, so two reports of one crash
+ * can be found as one (`.github/scripts/crash-duplicates.cjs` matches the
+ * `[crash xxxxxxxx]` the title ends in).
+ *
+ * Taken from the record's kind, the error's name, and the top frames reduced
+ * to a function name and a file NAME. Everything that differs between two
+ * people hitting the same bug is left out on purpose, because any one of them
+ * would make every report unique and the duplicate link would never fire:
+ * the message (it quotes ids, counts and paths), the folders a file sits in
+ * (a home folder, an install location), and line and column numbers (they
+ * move with every build). With no frame at all, the message stands in with its
+ * digits blanked, so a stackless rejection still groups by its words.
+ *
+ * FNV-1a, 32 bits, rather than a crypto hash: this module also runs in the
+ * renderer, where `node:crypto` does not exist, and the fingerprint only has to
+ * tell crashes apart, not resist anyone.
+ */
+export function crashFingerprint(r: Pick<CrashReportRecord, 'kind' | 'name' | 'message' | 'stack'>): string {
+  const frames: string[] = []
+  for (const line of r.stack.split('\n')) {
+    const m = /^\s*at\s+(?:(.+?)\s+\()?(.*?)\)?\s*$/.exec(line)
+    if (m === null) continue
+    const fn = (m[1] ?? '').trim()
+    const where = (m[2] ?? '').replace(/:\d+(?::\d+)?$/, '')
+    const file = where.split(/[\\/]/).pop() ?? ''
+    frames.push(`${fn}@${file}`)
+    if (frames.length === FINGERPRINT_FRAMES) break
+  }
+  const what = frames.length > 0 ? frames.join('|') : r.message.replace(/\d+/g, '#').trim().slice(0, 200)
+  let h = 0x811c9dc5
+  for (const ch of `${r.kind}|${r.name}|${what}`) {
+    h ^= ch.codePointAt(0) ?? 0
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h.toString(16).padStart(8, '0')
 }
 
 /** A report is evidence for one crash, not the log: the newest few records. */
@@ -190,10 +233,17 @@ export function buildCrashReport(repo: string, input: CrashReportInput): CrashRe
   ].join('\n')
   const { text: body, count } = redactSecrets(rawBody)
   const first = records[0]
+  const fingerprint = first === undefined ? null : crashFingerprint(first)
+  // The fingerprint goes on the END of the title, after the cut: a title cut
+  // to length must never lose the one part the duplicate workflow reads.
   const title = first === undefined
     ? 'Crash: the app closed unexpectedly'
-    : `Crash: ${redactSecrets(`${first.name}: ${first.message.split('\n')[0] ?? ''}`).text.slice(0, 80)}`
-  return { ...fitDraft(repo, title, body, kept + count), records: records.length, recordedRedacted: kept }
+    : `Crash: ${redactSecrets(`${first.name}: ${first.message.split('\n')[0] ?? ''}`).text.slice(0, 80)} [crash ${fingerprint}]`
+  // And in the body as a comment, which survives a person retitling the issue.
+  // FIRST in the body, so the cut that fits a long body into a link (which
+  // takes from the end) can never take it.
+  const marked = fingerprint === null ? body : `<!-- crash-fingerprint: ${fingerprint} -->\n${body}`
+  return { ...fitDraft(repo, title, marked, kept + count), records: records.length, recordedRedacted: kept, fingerprint }
 }
 
 /**
