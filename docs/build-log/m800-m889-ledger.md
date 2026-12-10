@@ -27,7 +27,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR1 | The first run as a test | ∥ | none | 1 | done #192 |
 | FR2 | Setup that fixes | ① ONB | AG2, FR1 | 1 | open #196 |
 | FR3 | Nothing installed still works | ① ONB | FR2 | 1 | open #196 |
-| FR4 | A safe first target | → | FR3 | 2 | todo |
+| FR4 | A safe first target | → | FR3 | 2 | open #196 |
 | FR5 | A "what's new" card | ∥ | none | 1 | todo |
 | FR6 | Help where you are | → | GD5 | 2 | todo |
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |

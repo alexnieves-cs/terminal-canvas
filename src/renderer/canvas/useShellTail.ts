@@ -234,7 +234,9 @@ export function useShellTail(deps: UseShellTailDeps) {
   // built-in presets already, so "turned on" is choosing the default — no
   // preset is minted. None turned on leaves ⌘N where it was. Then the last
   // step does what its copy says and opens the new-task sheet.
-  const completeOnboarding = (answers: OnboardingAnswers): void => {
+  // M836 (FR4). `start` fills the new-task sheet (the practice repository's
+  // task and folder); it is still the person who starts it.
+  const completeOnboarding = (answers: OnboardingAnswers, start?: Parameters<NonNullable<typeof paletteActionsRef.current>['beginStartWork']>[0]): void => {
     finishOnboarding()
     const active = workspaceRows.find((w) => w.active)
     if (active !== undefined && answers.workspaceName !== '' && answers.workspaceName !== active.name) {
@@ -246,7 +248,7 @@ export function useShellTail(deps: UseShellTailDeps) {
     if (first !== undefined) {
       void window.canvas.preset.setDefault(first).then(reloadPresets, (error: unknown) => { console.warn('[onboarding] could not set the default agent', error) })
     }
-    paletteActionsRef.current?.beginStartWork()
+    paletteActionsRef.current?.beginStartWork(start)
   }
   const onboardingProbes = probesFromReport(envReport)
 

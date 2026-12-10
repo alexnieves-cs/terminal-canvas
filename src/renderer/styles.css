@@ -14315,6 +14315,10 @@ tr[data-session-row]:focus-within .sessions-world,
 .rd-onboard__pickup-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rd-onboard__pickup-row .rd-onboard__custom { margin-top: 0; }
 .rd-onboard__pickup small { display: block; margin-top: var(--sp-2); color: var(--fg-3); }
+/* M836 (FR4). The practice repository's offer on the First task step. */
+.rd-onboard__practice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-5) 0 0; color: var(--fg-2); font-size: var(--t-sm); }
+.rd-onboard__practice span { flex: 1; min-width: 0; }
+.rd-onboard__practice .rd-onboard__custom { margin-top: 0; }
 /* ── /st:FR ── */
 /* ── st:AG ── */
 /* ── /st:AG ── */

@@ -21,6 +21,7 @@ import { REASON_NO_CODEX } from '@shared/agent-session'
 import { STARTER_LAYOUTS } from '@shared/lineups'
 import { adoptCommand, adoptSentence } from '@shared/tmux-adopt'
 import { pickUpOffer } from '@shared/pickup'
+import { PRACTICE } from '@shared/practice'
 import { armConnectedSpawn, clearArmedSpawn } from '@renderer/panels/spawn-cursor'
 import { connectedSpawnMenu } from '@renderer/panels/connected-spawn'
 import { dismissReturn } from '@renderer/shell/presence'
@@ -123,7 +124,7 @@ export interface RenderHostOverlaysContext {
   chatInFolder: (req: FirstWorkRequest) => void
   chrome: ShellChrome
   commitHistory: (next: Panel[]) => void
-  completeOnboarding: (answers: OnboardingAnswers) => void
+  completeOnboarding: (answers: OnboardingAnswers, start?: Parameters<PaletteActions['beginStartWork']>[0]) => void
   connectedSpawn: ConnectedRequest | null
   createObject: (kind: string, value?: string) => Promise<CreationResult>
   credentialRows: CredentialMeta[]
@@ -433,6 +434,9 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         // M856 (WF6). What is already running, offered once on the Sessions
         // step, from the tmux read and the recent folders the app already has.
         pickUp={pickUpOffer({ tmux: adoptable, recentDirs: launcherRecents, claudePath: onboardingProbes.find((p) => p.id === 'claude')?.path ?? null })}
+        // M836 (FR4). The practice repository is made only on this press, in
+        // main; setup then closes into the new-task sheet filled in with it.
+        onPractice={(answers) => { void window.canvas.practice.prepare().then((r) => { if (r.kind === 'ready') completeOnboarding(answers, { title: PRACTICE.title, brief: PRACTICE.brief, criteria: [...PRACTICE.criteria], preferRoot: r.dir }); else console.warn('[practice]', r.reason) }).catch(() => {}) }}
         onPickUp={(spawns, tmux) => { for (const s of spawns) onSpawn(worldCentre(), { cwd: s.cwd, command: s.command, args: s.args }, { title: s.title }); if (tmux) setAdoptable(null) }}
       />
     )}

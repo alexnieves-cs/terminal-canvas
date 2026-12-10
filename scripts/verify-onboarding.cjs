@@ -780,6 +780,73 @@ try {
         for (const id of ['pickup.1', 'pickup.2', 'pickup.3']) ok(`${id} pick up what is already running`, false, error.message)
       }
     })
+    .then(() => {
+      // practice.* — M836 (FR4). A safe first target: a practice repository
+      // with one failing test, made in a temp folder only when the person
+      // picks it, handed to the new-task sheet filled in and never started.
+      try {
+        const os = require('node:os')
+        const fs5 = require('node:fs')
+        const { spawnSync, execFileSync } = require('node:child_process')
+        const PR_OUT = join(ROOT, 'out/verify/onboarding-practice.cjs')
+        buildSync({ entryPoints: [join(ROOT, 'src/main/practice-repo.ts')], outfile: PR_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+        const PRm = require(PR_OUT)
+        const tmp = fs5.mkdtempSync(join(os.tmpdir(), 'tc-verify-practice-'))
+        let git = null
+        try { git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim() || null } catch { git = null }
+        const made = PRm.preparePractice(tmp, git)
+        const again = PRm.preparePractice(tmp, git)
+        const noGit = PRm.preparePractice(tmp, null)
+        const refused = PRm.preparePractice(join(tmp, 'missing', 'deeper', '\u0000bad'), git)
+        const fails = made.kind === 'ready' ? spawnSync('/bin/sh', ['test.sh'], { cwd: made.dir, encoding: 'utf8' }) : null
+        let fixed = null
+        if (made.kind === 'ready') {
+          const src = fs5.readFileSync(join(made.dir, 'slugify.sh'), 'utf8')
+          fs5.writeFileSync(join(made.dir, 'slugify.sh'), src.replace("tr ' ' '-'", "tr ' ' '-' | tr '[:upper:]' '[:lower:]'"))
+          fixed = spawnSync('/bin/sh', ['test.sh'], { cwd: made.dir, encoding: 'utf8' })
+        }
+        const log = made.kind === 'ready' && made.git ? spawnSync(git, ['log', '--oneline'], { cwd: made.dir, encoding: 'utf8' }).stdout.trim().split('\n') : []
+        ok('practice.1 the practice repository is a NEW temp folder each time (never reused), holding a README that says it is practice, a script and a test that fails with its own words, which passes once the script is fixed; with git it is one commit, without git it is still the folder; a folder that cannot be made is refused in words',
+          made.kind === 'ready' && again.kind === 'ready' && made.dir !== again.dir && made.dir.startsWith(tmp) &&
+            /practice/i.test(fs5.readFileSync(join(made.dir, 'README.md'), 'utf8')) &&
+            fails.status === 1 && /FAIL slugify: expected hello-world, got Hello-World/.test(fails.stdout) &&
+            fixed.status === 0 && /PASS slugify/.test(fixed.stdout) &&
+            (git === null || (made.git === true && log.length === 1)) &&
+            noGit.kind === 'ready' && noGit.git === false && fs5.existsSync(join(noGit.dir, 'test.sh')) && !fs5.existsSync(join(noGit.dir, '.git')) &&
+            refused.kind === 'refused' && typeof refused.reason === 'string' && refused.reason !== '',
+          JSON.stringify({ made, git, fails: fails && fails.stdout, fixed: fixed && fixed.stdout, log, refused }))
+        try { fs5.rmSync(tmp, { recursive: true, force: true }) } catch { /* the OS clears tmp */ }
+        const PW_OUT = join(ROOT, 'out/verify/onboarding-practice-words.cjs')
+        buildSync({ entryPoints: [join(ROOT, 'src/shared/practice.ts')], outfile: PW_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+        const PW = require(PW_OUT)
+        const CARD_OUT = join(ROOT, 'out/verify/onboarding-practice-card.cjs')
+        buildSync({
+          entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: CARD_OUT, bundle: true, platform: 'node', format: 'cjs',
+          jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+          alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+        })
+        const { Onboarding } = require(CARD_OUT)
+        const { createElement } = require('react')
+        const { renderToStaticMarkup } = require('react-dom/server')
+        const task = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'task', workspaceName: 'Work', probes: [], enabled: [], onPractice() {} }))
+        const bare = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'task', workspaceName: 'Work', probes: [], enabled: [] }))
+        ok('practice.2 the First task step offers the practice repository beside Start a task, saying it is practice in a temp folder; the task it hands over is titled, briefed and checked by sh test.sh, and no words carry an em dash',
+          /data-onboard-practice=""[^>]*>Use a practice repository</.test(task) && task.includes(PW.PRACTICE.sentence) && !/data-onboard-practice/.test(bare) &&
+            PW.PRACTICE.title === 'Make the practice test pass' && /sh test\.sh/.test(PW.PRACTICE.brief) && PW.PRACTICE.criteria.includes('sh test.sh passes') &&
+            /temporary folder|temp folder/.test(PW.PRACTICE.sentence) && !/—/.test(JSON.stringify(PW.PRACTICE)),
+          task.slice(task.indexOf('First task'), task.indexOf('First task') + 600))
+        const overlays = fs5.readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+        const tail = fs5.readFileSync(join(ROOT, 'src/renderer/canvas/useShellTail.ts'), 'utf8')
+        const contract = fs5.readFileSync(join(ROOT, 'src/shared/ipc-contract.ts'), 'utf8')
+        ok('practice.3 nothing starts by itself: the folder is made only on the press (practice:prepare, main), then setup closes into the new-task sheet filled in with the practice folder, which the person still starts',
+          /PRACTICE_PREPARE: 'practice:prepare'/.test(contract) &&
+            /onPractice=\{\(answers\) => \{ void window\.canvas\.practice\.prepare\(\)\.then\(\(r\) => \{ if \(r\.kind === 'ready'\) completeOnboarding\(answers, \{ title: PRACTICE\.title, brief: PRACTICE\.brief, criteria: \[\.\.\.PRACTICE\.criteria\], preferRoot: r\.dir \}\)/.test(overlays) &&
+            /paletteActionsRef\.current\?\.beginStartWork\(start\)/.test(tail),
+          '')
+      } catch (error) {
+        for (const id of ['practice.1', 'practice.2', 'practice.3']) ok(`${id} a safe first target`, false, error.message)
+      }
+    })
     .catch((error) => { for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1', 'ask.1', 'ask.2', 'ask.3']) ok(`${id} the update notice or the feedback ask`, false, error.message) })
     .then(() => {
       console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)

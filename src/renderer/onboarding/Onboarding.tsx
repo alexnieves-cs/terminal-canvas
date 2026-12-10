@@ -1,5 +1,6 @@
 import { UPDATE_ASK } from '@shared/update-notice'
 import { PICKUP_WORDS, type PickUp, type PickUpSpawn } from '@shared/pickup'
+import { PRACTICE } from '@shared/practice'
 import { useRef, useState } from 'react'
 import { useModalFocus } from '@renderer/primitives'
 import type { JSX } from 'react'
@@ -55,6 +56,12 @@ export interface OnboardingProps {
    * `tmux` says the tmux sessions were placed, so their offer is spent.
    */
   pickUp?: PickUp | null
+  /**
+   * M836 (FR4). Use a practice repository instead: the caller makes it (main,
+   * a temp folder) and closes setup into the new-task sheet filled in. The
+   * card makes nothing. Same answers as the last Continue.
+   */
+  onPractice?: (answers: OnboardingAnswers) => void
   onPickUp?: (spawns: PickUpSpawn[], tmux: boolean) => void
   /** The last Continue. `answers` is what the person typed and toggled; the caller saves it. */
   onHandoff?: (handoff: typeof FIRST_TASK_HANDOFF, answers: OnboardingAnswers) => void
@@ -76,7 +83,7 @@ const PREVIEW: ReadonlyArray<{ agent: AgentState; title: string }> = [
 const RUNNING = { kind: 'running' as const, pid: 1, command: 'preview', cwd: '', reattached: false }
 
 export function Onboarding({
-  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, checkUpdates = true, onCheckUpdates, pickUp = null, onPickUp, onHandoff, onSkip
+  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, checkUpdates = true, onCheckUpdates, pickUp = null, onPickUp, onPractice, onHandoff, onSkip
 }: OnboardingProps): JSX.Element {
   const [step, setStep] = useState<OnboardingStepId>(initialStep)
   const [updates, setUpdates] = useState(checkUpdates)
@@ -282,6 +289,13 @@ export function Onboarding({
                   {/* The handoff rides the sentence as data, never as visible text: the
                       sheet's id under the sentence read as stray text (FR1's walk). */}
                   <p className="rd-onboard__lead" data-handoff={FIRST_TASK_HANDOFF.sheet} data-spawns={FIRST_TASK_HANDOFF.spawns ? 'true' : 'false'}>Start a task opens the new-task sheet. Describe the work there. Nothing starts until you send it.</p>
+                  {onPractice !== undefined && (
+                    <p className="rd-onboard__practice">
+                      <span>{PRACTICE.sentence}</span>
+                      <button type="button" className="rd-onboard__custom" data-onboard-practice="" title="Makes the practice repository and opens the new-task sheet on it; nothing starts until you send it"
+                        onClick={() => onPractice({ workspaceName: name.trim(), enabled: view.rows.filter((row) => row.enabled).map((row) => row.id) })}>{PRACTICE.button}</button>
+                    </p>
+                  )}
                 </>
               )}
             </div>
