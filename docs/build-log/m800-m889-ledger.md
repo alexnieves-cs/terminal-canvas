@@ -52,8 +52,8 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
 | RL3 | Hostile setup suite | ∥ | none | 1 | held #200: five of six setups fixed; on a Mac a 100,000-file repository still takes minutes to start a task, options in the m862 log |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | done #201 |
-| RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
-| RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |
+| RL5 | A memory cap for terminals | → | refactor M770 | 2 | done #219 |
+| RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | done #219 |
 | RL7 | Dependabot triage | ① EL | #132 | ongoing | todo |
 | RL8 | A slow-Mac figure | ∥ | none | 2 | done #183 |
 | FB1 | Report a crash without a server | ① OUT | none | 1 | done #197 |

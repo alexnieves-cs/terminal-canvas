@@ -48,11 +48,11 @@
    growth, none of it is a leak, and a soak that starts measuring at minute
    five reports all of it.
 
-   THE THRESHOLDS ARE A FIRST PIN, NOT A MEASUREMENT. They were set before
-   this had a full-length run on the hosted runner to be set from, loose
-   enough that only a real leak crosses them (tens of megabytes an hour,
-   sustained). docs/reliability.md says how to tighten them from the first
-   few runs' own numbers; every run uploads its samples for exactly that.
+   THE THRESHOLDS ARE MEASURED (M869). Each is about three times the largest
+   figure three full-length runs of the `terminals` profile showed on the
+   hosted runner (6, 8 and 10 Dec), and never under a floor of one step that
+   would matter; docs/reliability.md keeps the figures and says how to
+   re-pin. Every run prints its samples to the log and uploads them.
 
    TWO MORE RULES, BOTH M868 (RL5), BOTH ON A JUDGED RUN ONLY:
 
@@ -108,18 +108,25 @@ const GROWTH_MIN_MINUTES = 90
 const warmupMinutes = () => (MINUTES < GROWTH_MIN_MINUTES ? Math.min(2, MINUTES / 4) : Math.max(30, MINUTES * 0.2))
 
 /* The growth limits. `perHour` is the slope; `total` is the quarter-median
-   difference over the whole post-warm-up window. BOTH must be exceeded. */
+   difference over the whole post-warm-up window. BOTH must be exceeded.
+   M869: re-pinned from the 6, 8 and 10 Dec runs (`measured` is the largest
+   slope and difference among them). Where three times measured is below a
+   step that means anything (a series that did not move at all), `floor`
+   sets it. The tree's own measured figure comes from the 10 Dec run only:
+   the other two dipped and returned (see `reclaimable`), which the third
+   test judges, and their slope measures the OS and not the app. Its
+   absolute size is the CEILING's job. */
 const LIMITS = {
-  treeRssMb: { perHour: 40, total: 150, label: 'memory, whole process tree (MB)', reclaimable: true },
-  mainRssMb: { perHour: 15, total: 60, label: 'memory, main process (MB)', reclaimable: true },
-  openFiles: { perHour: 5, total: 20, label: 'open file descriptors, main' },
-  processes: { perHour: 1, total: 3, label: 'processes in the tree' },
-  heapMb: { perHour: 20, total: 80, label: 'renderer JS heap (MB)' },
-  domNodes: { perHour: 1500, total: 6000, label: 'DOM nodes' }
+  treeRssMb: { perHour: 75, total: 330, measured: '25.7/h, 109', label: 'memory, whole process tree (MB)', reclaimable: true },
+  mainRssMb: { perHour: 5, total: 20, measured: '0.5/h, 3', floor: true, label: 'memory, main process (MB)', reclaimable: true },
+  openFiles: { perHour: 2, total: 8, measured: '0/h, 0', floor: true, label: 'open file descriptors, main' },
+  processes: { perHour: 1, total: 3, measured: '0/h, 0', floor: true, label: 'processes in the tree' },
+  heapMb: { perHour: 5, total: 20, measured: '0.8/h, 3', floor: true, label: 'renderer JS heap (MB)' },
+  domNodes: { perHour: 300, total: 1200, measured: '0.1/h, 0', floor: true, label: 'DOM nodes' }
 }
 /* M868. The ceiling on where the whole tree's memory ENDS, in MB: `base`
    plus `perPanel` for every terminal. FIRST PIN, see `pinnedFrom`. */
-const CEILING = { base: 600, perPanel: 30, pinnedFrom: 'provisional, before a fifty-terminal run with the cap existed' }
+const CEILING = { base: 800, perPanel: 25, pinnedFrom: 'three 20-terminal runs ending at 988-1,098 MB (6, 8, 10 Dec) and a 49-minute 50-terminal run before the cap peaking at 1,548 MB; a full fifty-terminal run with the cap re-pins it' }
 const ceilingMb = () => CEILING.base + CEILING.perPanel * PANELS
 /* M868. The idle energy budget: the whole tree's average CPU, percent of one
    core, with every terminal stopped and nobody touching the canvas.
