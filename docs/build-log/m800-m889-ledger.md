@@ -40,7 +40,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | done #203 |
 | AG7 | State accuracy bench | ∥ | AG1 | 2 | done #169 |
 | WF1 | `tc` on the PATH in one click | ∥ | none | 2 | done #203 |
-| WF2 | The loop ends at a pull request | → | FR1 | 2 | todo |
+| WF2 | The loop ends at a pull request | → | FR1 | 2 | done #222 |
 | WF3 | Search across every panel's output | ① CSS | none | 2 | done #204 |
 | WF4 | A repository carries its own setup | → | audit of `repo-setup` | 2 | done #204 |
 | WF5 | Six starter workflows | ∥ | none | 2 | done #204 |
@@ -55,6 +55,9 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |
 | RL7 | Dependabot triage | ① EL | #132 | ongoing | todo |
+| M802 | Electron 43 to 45 (Dependabot #135) | ① EL | RL7 | ongoing | todo |
+| M803 | @xyflow/react 12 to 13 (Dependabot #136) | ① EL | RL7 | ongoing | todo |
+| M804 | @sentry/electron 7 to 8 (Dependabot #137) | ① EL | RL7 | ongoing | done #218 |
 | RL8 | A slow-Mac figure | ∥ | none | 2 | done #183 |
 | FB1 | Report a crash without a server | ① OUT | none | 1 | done #197 |
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |

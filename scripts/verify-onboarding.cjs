@@ -676,9 +676,17 @@ try {
       const launcher = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/Launcher.tsx'), 'utf8')
       const reads = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/useShellReads.ts'), 'utf8')
       ok('update.notice.3 ONE notice: the overlays draw UpdateNotice, the zoom bar no longer gets the version, the launcher draws no second line, and the action opens through main\'s link door',
-        /<UpdateNoticeHost ready=\{onboardingDone && !showOnboarding\} state=\{updateState\} \/>/.test(overlays) && /updateNewer=\{null\}/.test(overlays) && !/data-launcher-update/.test(launcher) &&
+        /<UpdateNoticeHost ready=\{onboardingDone && !showOnboarding\} state=\{updateState\} \/>/.test(overlays) && !/data-launcher-update/.test(launcher) &&
           /links\.open\(\{ panelId: '', target: notice\.action\.url \}\)/.test(host) && /noticeFor\(state\.result, dismissed\)/.test(host) && !/update\.check\(\)/.test(reads),
         '')
+      // M838 (Q-012). M883 left the zoom bar's own update link reachable only through a prop
+      // every caller passed as null. Gone now, so a second update line cannot come back by a
+      // caller passing a version: the HUD has no prop to take one, no span and no rule to draw it.
+      const hud = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/CanvasHud.tsx'), 'utf8')
+      const css = fs3.readFileSync(join(ROOT, 'src/renderer/styles.css'), 'utf8')
+      ok('hud.update.1 the zoom bar has no update link: no updateNewer prop in CanvasHud or HostOverlays, no canvas-hud__notice span or rule',
+        !/updateNewer/.test(hud) && !/updateNewer/.test(overlays) && !/canvas-hud__notice|data-hud-update/.test(hud) && !/\.canvas-hud__notice/.test(css),
+        [/updateNewer/.test(hud) && 'CanvasHud', /updateNewer/.test(overlays) && 'HostOverlays', /canvas-hud__notice/.test(hud) && 'span', /\.canvas-hud__notice/.test(css) && 'css'].filter(Boolean).join(', '))
       const card = fs3.readFileSync(join(ROOT, 'src/renderer/onboarding/Onboarding.tsx'), 'utf8')
       const OUT2 = join(ROOT, 'out/verify/onboarding-card-update.cjs')
       buildSync({

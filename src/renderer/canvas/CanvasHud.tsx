@@ -14,8 +14,6 @@ export interface CanvasHudProps {
   viewport: Viewport
   onZoomBy: (factor: number) => void
   onFit: () => void
-  /** M123. The last update check's `newer` result, or absent. */
-  updateNewer?: { version: string; url: string } | null
   /** M247. The agent-links toggle — the canvas door of `canvas.agentLinks` (the palette row, the agent line and an action node are the other three). */
   agentLinks?: { on: boolean; onToggle: () => void }
   /** M258. Fit task — the canvas door of `fit-task`. Disabled with the named reason when there is no task context; never removed. */
@@ -63,7 +61,7 @@ const ZOOM_STEP = 1.2
  * in one organised settings surface" rule does not claim it. It renders
  * nothing at all on the tmux path, so the common case costs a null check.
  */
-export function CanvasHud({ viewport, onZoomBy, onFit, updateNewer, agentLinks, fitTask, create, empty }: CanvasHudProps): JSX.Element {
+export function CanvasHud({ viewport, onZoomBy, onFit, agentLinks, fitTask, create, empty }: CanvasHudProps): JSX.Element {
   // M258. The readout is news, not furniture: on while the scale is moving,
   // then only when it differs materially from 100% (zoomReadoutShown). The
   // element stays in the DOM and fades — the rest rule's opacity, never
@@ -165,12 +163,7 @@ export function CanvasHud({ viewport, onZoomBy, onFit, updateNewer, agentLinks, 
           coordinates, the selected panel's name, the CPU · RAM total and the tmux
           sentence left this pill — the inspector holds the machine figure, the
           launcher's banner and the environment report the tmux fact. */}
-      {/* M123. The launcher's notice reaches only an empty canvas; a user with panels sees it HERE. */}
-      {updateNewer !== undefined && updateNewer !== null && (
-        <span className="canvas-hud__notice" data-hud-update={updateNewer.version} title="Open the release page. The app does not install it for you">
-          <a href={updateNewer.url} onMouseDown={(e) => e.stopPropagation()} onAuxClick={(e) => e.preventDefault()} onClick={(e) => { e.preventDefault(); void window.canvas.links.open({ panelId: '', target: updateNewer.url }) }}>{updateNewer.version} is out</a>
-        </span>
-      )}
+      {/* M838 (Q-012). The update notice is UpdateNoticeHost's alone since M883; the zoom bar draws none. */}
     </div>
   )
 }

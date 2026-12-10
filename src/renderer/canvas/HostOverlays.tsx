@@ -620,8 +620,6 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       )
     })()}
     <CanvasHud
-      // M883: the one update notice is UpdateNoticeHost below; the zoom bar no longer repeats it.
-      updateNewer={null}
       viewport={viewport}
       onZoomBy={zoomBy}
       onFit={fitAll}
