@@ -87,9 +87,10 @@ export function createLastExitStore(opts: { file: string; marker?: string; now?:
         let left: ReturnType<typeof parseRunMarker> = null
         try { raw = JSON.parse(readFileSync(marker, 'utf8')); left = parseRunMarker(raw) } catch { /* absent or unreadable: no evidence, no claim */ }
         if (left !== null && pending === null) {
-          pending = { ...left, how: 'crash' }
           const s = (raw as { since?: unknown }).since
-          crashed = { since: typeof s === 'number' && Number.isFinite(s) ? s : null, at: left.at }
+          const began = typeof s === 'number' && Number.isFinite(s) ? s : null
+          pending = { ...left, how: 'crash', ...(began === null ? {} : { since: began }) }
+          crashed = { since: began, at: left.at }
         }
       }
       // `at` is left out of the comparison and refreshed only on a change: a
