@@ -69,7 +69,7 @@ added after the critic and were red against the pre-critic code.
 
 ## Owed
 
-A guide page (asked of lane GD as Q-013 in `docs/streams/requests.md`). Not built: when a saved
+The guide page is [docs/guide/repo-setup.md](../guide/repo-setup.md) (Q-013, written after #204 merged). Not built: when a saved
 record and the repository's file later differ (a teammate changed the file), the app does not yet
 offer the update. That is a follow-up, written down here rather than guessed at.
 

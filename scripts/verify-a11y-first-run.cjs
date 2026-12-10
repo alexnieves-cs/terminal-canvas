@@ -15,10 +15,8 @@
    reviewed. Every count prints as a MEASURE line. The one act outside the
    window is the system folder dialog, answered by main as in FR1.
 
-   HELD. What the walk found wrong is pinned as it is today and reports HELD
-   (docs/build-log/m831-first-run-a11y.md); app fixes wait for the launch
-   freeze. A held check that starts passing is RED: take it off HELD in the
-   change that fixed it.
+   What the walk found wrong (docs/build-log/m831-first-run-a11y.md) was held
+   through the launch freeze and is asserted since its fix.
 
    Plain node driving a child Electron; ELECTRON_RUN_AS_NODE in its
    package.json command only files it in the serial Electron tier (nightly). */
@@ -63,8 +61,6 @@ const FOCUSED = `(() => {
   return { tag: e.tagName, name, placeholder: e.getAttribute('placeholder') || '', inCard: !!e.closest('[data-rd-onboarding]'), inDialog: top !== null && top.contains(e), visible: r.width > 0 && r.height > 0 }
 })()`
 
-const held = (id, bug, stands, detail) => ok(`${id} HELD: ${bug}`, stands, stands ? detail : 'it passes now: take it off HELD in the change that fixed it')
-
 ;(async () => {
   const machine = cleanMachine('a11y-first-run')
   userData = machine.userData
@@ -100,12 +96,12 @@ const held = (id, bug, stands, detail) => ok(`${id} HELD: ${bug}`, stands, stand
   await R.sleep(800) // let mount-time focus (if any) land before reading it
   const start = await focused()
   measure({ id: 'fr8.kbd.start', focused: start })
-  held('fr8.kbd.focus.1', 'when the setup card opens, focus is behind it (on the launcher), not in the card', start.inCard !== true, JSON.stringify(start))
+  ok('fr8.kbd.focus.1 when the setup card opens, focus is in the card (its heading), not behind it', start.inCard === true, JSON.stringify(start))
 
   const toCard = await tabTo((f) => f.inCard)
   measure({ id: 'fr8.kbd.tabs-to-card', tabs: toCard })
   ok('fr8.kbd.reach.1 Tab reaches the setup card', toCard !== null, `${toCard} Tabs`)
-  held('fr8.kbd.reach.2', 'it takes more than 3 Tabs to reach the card from where focus starts', toCard === null || toCard > 3, `${toCard} Tabs`)
+  ok('fr8.kbd.reach.2 the card is reached in at most 3 Tabs from where focus starts', toCard !== null && toCard <= 3, `${toCard} Tabs`)
 
   // ---- focus stays in the card -----------------------------------------
   const seen = []
@@ -158,8 +154,8 @@ const held = (id, bug, stands, detail) => ok(`${id} HELD: ${bug}`, stands, stand
   measure({ id: 'fr8.kbd.sheet-tab-order', cycle: [...new Set(sheetCycle)] })
   // Forward Tab wraps back to Choose… after the repository field; only
   // Shift+Tab (wrapping backwards from the top) lands on Start task.
-  held('fr8.kbd.sheet.4', 'Tab in the new-task sheet never reaches Start task, Cancel or Run tonight (forward Tab wraps after the repository field; only Shift+Tab gets there)',
-    toStart === null, JSON.stringify({ cycle: [...new Set(sheetCycle)], shiftTabs: backToStart }))
+  ok('fr8.kbd.sheet.4 forward Tab in the new-task sheet reaches Start task (it wrapped at the Who summary, which the modal\'s focus list left out)',
+    toStart !== null, JSON.stringify({ cycle: [...new Set(sheetCycle)], shiftTabs: backToStart }))
   if (toStart !== null || backToStart !== null) await key('Enter')
   else if (toField !== null) {
     await tabTo((f) => f.inDialog && f.tag === 'INPUT' && /what do you want done/i.test(f.placeholder), 40)

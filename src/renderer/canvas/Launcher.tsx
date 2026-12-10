@@ -3,9 +3,9 @@ import type { PresetRow } from '@renderer/palette/commands'
 import { REASON_NOT_ON_PATH } from '@renderer/palette/commands'
 import type { EnvReport } from '@shared/env-report'
 import { shellControl } from '@renderer/shell/shell-control'
-import { probeOutcome } from '@shared/env-report'
+import { localeSentence, probeOutcome } from '@shared/env-report'
 import { displayPath } from '@shared/display-path'
-import { TMUX_HINT } from './hints'
+import { tmuxNoticeText } from './hints'
 import { agentStepNeeded, recentFolderRows, repositoryExamples } from '@shared/first-run'
 import { DESCRIBE_FIRST, firstWorkPlan, onboardingReadiness, LANE_ENGINE, type FirstWorkContext, type FirstWorkOutcome, type FirstWorkRequest } from '@shared/onboarding'
 
@@ -172,7 +172,12 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
 
   // preventScroll: the launcher sits inside `.canvas`, the clipping host, and
   // a plain focus() may scroll it — offsetting the camera's geometry.
-  useEffect(() => { intentRef.current?.focus({ preventScroll: true }) }, [])
+  // FR8: never from under a modal. On a first run the setup card opens over
+  // the launcher; taking focus here left it behind the card (39 Tabs away).
+  useEffect(() => {
+    if (document.activeElement?.closest('[aria-modal="true"]') != null) return
+    intentRef.current?.focus({ preventScroll: true })
+  }, [])
 
   // Cmd+V / Cmd+C are the app menu's accelerators (main/menu.ts): the page is
   // never handed a native paste, and on an empty canvas no panel has the
@@ -448,7 +453,7 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
                 <span className="launcher__improve-hint">Right now an agent stops when the app reloads or quits.</span>
                 <details className="launcher__improve-details" data-launcher-tmux-details>
                   <summary>How</summary>
-                  <p>{TMUX_HINT.text}</p>
+                  <p>{tmuxNoticeText(tmux)}</p>
                 </details>
               </div>
               <button type="button" className="pf__verb pf__verb--word launcher__banner-dismiss" data-launcher-tmux-dismiss title="Hide this suggestion" {...shellControl(() => onDismissTmux?.())}>Got it</button>
@@ -587,6 +592,11 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
                 <button type="button" className="pf__verb pf__verb--word launcher__check" data-launcher-try-again title="Ask the login shell again and report what it finds" {...shellControl(checkAgain)}>Try again</button>
               )}
             </p>
+            {/* RL3. A locale set to something other than UTF-8 garbles every
+                agent's accented output and was never mentioned. */}
+            {report !== null && localeSentence(report) !== null && (
+              <p className="launcher__env-line" data-launcher-locale><span data-tone="needs-you">{localeSentence(report)}</span></p>
+            )}
             {trouble && (
               <details className="launcher__trouble" data-launcher-troubleshooting>
                 <summary>Troubleshooting</summary>

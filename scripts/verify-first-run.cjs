@@ -395,6 +395,66 @@ check(CARD, 'fr1-card.words.1 no step of the setup card shows the person a raw i
   return { pass: leaks.length === 0, detail: { leaks } }
 })
 
+// RL3's findings (M862), fixed after the launch. Each was HELD in
+// verify:hostile; the pure half of each fix is pinned here on every PR.
+const RL3_HINTS = load('src/renderer/canvas/hints.ts', 'first-run-rl3-hints.cjs')
+check(RL3_HINTS, 'rl3.tmux.1 an installed tmux that is too old is named as too old, with the upgrade, never "install tmux"', (m) => {
+  const old = m.tmuxNoticeText('tmux 2.6 is older than the required 3.0')
+  const missing = m.tmuxNoticeText('tmux not found on the login shell PATH')
+  return { pass: /2\.6/.test(old) && /older than the 3\.0/.test(old) && /brew upgrade tmux/.test(old) && !/Install tmux/.test(old) && missing === m.TMUX_HINT.text, detail: { old, missing } }
+})
+
+const RL3_ENV = load('src/main/env-report.ts', 'first-run-rl3-env.cjs')
+check(RL3_ENV, 'rl3.locale.1 a login locale set to something other than UTF-8 is reported and given a sentence with its fix; UTF-8 and unset say nothing; no value crosses', (m) => {
+  const base = { shell: { path: '/bin/zsh', ok: true }, which: () => null, backend: { kind: 'direct', reason: 'x', tmuxPath: null }, layoutPath: '/l', backupWritten: false, now: 0, control: null }
+  const r = (env) => m.buildEnvReport({ ...base, env })
+  const c = r({ PATH: '/bin', LANG: 'C', LC_ALL: 'C' })
+  const utf = r({ PATH: '/bin', LANG: 'en_US.UTF-8' })
+  const ctypeWins = r({ PATH: '/bin', LANG: 'C', LC_CTYPE: 'en_US.UTF-8' })
+  const unset = r({ PATH: '/bin' })
+  const said = m.localeSentence(c)
+  return {
+    pass: c.locale === 'other' && utf.locale === 'utf8' && ctypeWins.locale === 'utf8' && unset.locale === 'unset' &&
+      typeof said === 'string' && /UTF-8/.test(said) && /~\/\.zprofile/.test(said) && m.localeSentence(utf) === null && m.localeSentence(unset) === null && !JSON.stringify(c).includes('"C"'),
+    detail: { c: c.locale, utf: utf.locale, ctypeWins: ctypeWins.locale, unset: unset.locale, said }
+  }
+})
+
+const RL3_CRASH = load('src/main/crash-guard.ts', 'first-run-rl3-crash.cjs')
+check(RL3_CRASH, 'rl3.boot.1 a boot that fails on a read-only data folder or a full disk names the fix; any other failure adds nothing; no path is written; the fatal box and stdout carry it', (m) => {
+  const rec = (message) => m.crashRecord('boot-failure', Object.assign(new Error(message), {}), { now: 0, version: 't', phase: 'boot', paths: { userData: '/Users/a/Library/Application Support/Terminal Canvas', home: '/Users/a' } })
+  const ro = m.bootFixSentence(rec("EACCES: permission denied, mkdir '/Users/a/Library/Application Support/Terminal Canvas/tmux-exits'"))
+  const rofs = m.bootFixSentence(rec("EROFS: read-only file system, open '/Volumes/x/a'"))
+  const full = m.bootFixSentence(rec('ENOSPC: no space left on device, write'))
+  const other = m.bootFixSentence(rec('TypeError: x is not a function'))
+  const index = require('node:fs').readFileSync(join(ROOT, 'src/main/index.ts'), 'utf8')
+  const fatal = index.slice(index.indexOf('fatal: (record) =>'), index.indexOf('app.exit(1)'))
+  return {
+    pass: typeof ro === 'string' && /read-only/.test(ro) && /permission/i.test(ro) && rofs === ro && typeof full === 'string' && /disk is full/.test(full) && /Free up space/.test(full) && other === null &&
+      !/\/Users\//.test(ro + full) && /bootFixSentence\(record\)/.test(fatal) && /\[crash\] fix: /.test(fatal) && /showErrorBox\([^\n]*fix/.test(fatal),
+    detail: { ro, full, other }
+  }
+})
+
+const RL3_CHAT = load('src/renderer/chat/chat-model.ts', 'first-run-rl3-chat.cjs')
+check(RL3_CHAT, 'rl3.net.1 a turn that ended in an error leaves its words on the status line: a connection error names the fix, any other error is quoted, a bare subtype is not; a live turn still wins; the store keeps the words, and a seed that lands after the result does not erase them', (m) => {
+  const base = { live: false, sending: false, sendEnabled: true, interruptEnabled: true, attachments: 0 }
+  const net = m.composerStatus({ ...base, failed: 'API Error: Connection error.' })
+  const other = m.composerStatus({ ...base, failed: 'Credit balance is too low' })
+  const bare = m.composerStatus({ ...base, failed: 'error_during_execution' })
+  const live = m.composerStatus({ ...base, live: true, failed: 'API Error: Connection error.' })
+  const ok = m.composerStatus(base)
+  const store = require('node:fs').readFileSync(join(ROOT, 'src/renderer/chat/chat-store.ts'), 'utf8')
+  const view = require('node:fs').readFileSync(join(ROOT, 'src/renderer/chat/ChatConversation.tsx'), 'utf8')
+  return {
+    pass: net.kind === 'failed' && /internet connection/.test(net.text) && /Connection error/.test(net.text) &&
+      other.kind === 'failed' && /Credit balance is too low/.test(other.text) && !/internet/.test(other.text) &&
+      bare.kind === 'failed' && !/error_during_execution/.test(bare.text) && live.kind === 'answering' && ok.kind === 'ready' &&
+      /reason: \(event\.text \?\? event\.error/.test(store) && /prev\.lastTurn === undefined \? \{\} : \{ lastTurn: prev\.lastTurn \}/.test(store.slice(store.indexOf('export function seedChat'))) && /lastTurn\?\.kind === 'error' \? \{ failed:/.test(view),
+    detail: { net: net.text, other: other.text, bare: bare.text }
+  }
+})
+
 // FR1 (M830). THE WALK'S OWN PARTS, in the plain tier. The walk itself
 // (verify:first-run:walk) needs the real app, so it runs nightly with the
 // Electron tier; what it stands on is checked here on every pull request, so
@@ -437,10 +497,10 @@ check(CARD, 'fr1-card.words.1 no step of the setup card shows the person a raw i
   const hostileScript = JSON.parse(require('node:fs').readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts['verify:hostile'] ?? ''
   const hostileSrc = require('node:fs').readFileSync(join(ROOT, 'scripts/verify-hostile.cjs'), 'utf8')
   const caseIds = [...hostileSrc.matchAll(/^\s+id: '([a-z-]+)', what:/gm)].map((m) => m[1])
-  const heldIds = [...(hostileSrc.match(/const HELD = \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/^\s+'?([a-z-]+)'?:/gm)].map((m) => m[1])
-  ok('hostile-fixture.2 verify:hostile is a nightly Electron-tier suite, and every case it holds is a case it runs',
+  const heldIds = [...(hostileSrc.match(/const HELD = \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/(?:^\s+|\{ )'?([a-z-]+)'?:/gm)].map((m) => m[1])
+  ok('hostile-fixture.2 verify:hostile is a nightly Electron-tier suite, and every case it holds (none, once each finding is fixed) is a case it runs',
     /ELECTRON_RUN_AS_NODE=1/.test(hostileScript) && /verify-hostile\.cjs/.test(hostileScript) && caseIds.length >= 10 &&
-    heldIds.length > 0 && heldIds.every((id) => caseIds.includes(id)), JSON.stringify({ caseIds, heldIds }))
+    heldIds.every((id) => caseIds.includes(id)), JSON.stringify({ caseIds, heldIds }))
   const pkg = JSON.parse(require('node:fs').readFileSync(join(ROOT, 'package.json'), 'utf8'))
   const walkScript = pkg.scripts['verify:first-run:walk'] ?? ''
   const walkSrc = require('node:fs').readFileSync(join(ROOT, 'scripts/verify-first-run-walk.cjs'), 'utf8')
