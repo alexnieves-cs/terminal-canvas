@@ -112,8 +112,8 @@ Ships as: 7.0.0.
 - **M882** Build provenance: `publish` attests both DMGs before the release exists, and the install guide gives the `gh attestation verify` line. ([log](build-log/m882-attestations.md))
 - **M881** Every release is installed before it is published: each DMG is mounted, copied and launched on a fresh runner of its chip, then installed, launched and zapped with `brew install --cask` from the tap file. ([log](build-log/m881-install-before-publish.md))
 - **M880** An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. ([log](build-log/m880-uninstall.md))
+- **M878** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m878-test-push-budget.md))
 - **M877** A weekly feedback digest: every Monday `feedback-digest.yml` writes `docs/feedback/<year>-W<week>.md` from the issues people opened through the forms (counts, themes, what shipped in answer) and... ([log](build-log/m877-feedback-digest.md))
-- **M877** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m877-test-push-budget.md))
 - **M876** FB7: an opt-in usage summary on a feedback draft. ([log](build-log/m876-usage-summary.md))
 - **M875** FB6: one quiet ask for feedback. The first time a person marks a task reviewed in this app, a small corner card asks whether anything is in the way, with Prepare feedback (the same scrubbed draft as... ([log](build-log/m875-one-quiet-ask.md))
 

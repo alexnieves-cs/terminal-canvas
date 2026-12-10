@@ -1,4 +1,4 @@
-# M877: a test alert never spends the alert budget
+# M878: a test alert never spends the alert budget
 
 Part of the user-ready run ([RUN.md](../user-ready/RUN.md), lane FB). A follow-up the critic
 found while reviewing WF7 (M857, webhook alerts), plus one runner race found on the way.
