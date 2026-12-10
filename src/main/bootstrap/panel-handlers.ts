@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, statfsSync, writeFileSync } from 'node:fs'
 import { spawn as spawnChild } from 'node:child_process'
 import { app, shell, webContents } from 'electron'
 import { createExporters } from '../export'
@@ -152,9 +152,16 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
       // M643. Existence only (sign-in-evidence.ts): a file, a keychain item, a variable's name.
       signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, keychainHas, list: listNames }),
       // FR1. The setup card said "version unknown" for every CLI before this.
-      versionOf: (name) => versionByName.get(name)
+      versionOf: (name) => versionByName.get(name),
+      // RL3. Read on every report, so Check again sees space a person freed.
+      dataFreeBytes: dataFreeBytes(app.getPath('userData'))
     })
   }
+}
+
+/** RL3. Free bytes for this user on the volume holding `dir`; null when statfs cannot say. */
+function dataFreeBytes(dir: string): number | null {
+  try { const s = statfsSync(dir); return s.bavail * s.bsize } catch { return null }
 }
 
 /** M764. A regular file anyone may execute: Terminal runs it when it is opened. */

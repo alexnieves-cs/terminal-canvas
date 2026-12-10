@@ -45,7 +45,7 @@ export function runAutoCheck(spec: { command: string; cwd: string; env: Record<s
       if (child.pid === undefined) return
       try { process.kill(-child.pid, 'SIGKILL') } catch { try { child.kill('SIGKILL') } catch { /* already gone */ } }
     }
-    // M877. An abort fails by the runner's own word, never by the exit code:
+    // M878. An abort fails by the runner's own word, never by the exit code:
     // on a Mac runner the group kill once reached `sleep` but not the shell,
     // which ran on to `exit 0`, and the stopped check read as a pass.
     let aborted = false

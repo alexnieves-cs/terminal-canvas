@@ -341,7 +341,7 @@ function makeManager(overrides = {}) {
       JSON.stringify({ pass, fail, slow, slowMs, aborted, abortMs, noDir }))
   }
   {
-    // M877. An abort is a failure by the runner's own word, never by the
+    // M878. An abort is a failure by the runner's own word, never by the
     // shell's exit code: on the Mac runner the group kill once reached
     // `sleep` but not the shell, which printed "Killed: 9" and ran on to
     // `exit 0`, and the aborted check read as a pass (auto.check.14, red

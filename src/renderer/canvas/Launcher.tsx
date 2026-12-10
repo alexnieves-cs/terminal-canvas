@@ -3,7 +3,7 @@ import type { PresetRow } from '@renderer/palette/commands'
 import { REASON_NOT_ON_PATH } from '@renderer/palette/commands'
 import type { EnvReport } from '@shared/env-report'
 import { shellControl } from '@renderer/shell/shell-control'
-import { localeSentence, probeOutcome } from '@shared/env-report'
+import { diskSentence, localeSentence, probeOutcome } from '@shared/env-report'
 import { displayPath } from '@shared/display-path'
 import { tmuxNoticeText } from './hints'
 import { agentStepNeeded, recentFolderRows, repositoryExamples } from '@shared/first-run'
@@ -596,6 +596,11 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
                 agent's accented output and was never mentioned. */}
             {report !== null && localeSentence(report) !== null && (
               <p className="launcher__env-line" data-launcher-locale><span data-tone="needs-you">{localeSentence(report)}</span></p>
+            )}
+            {/* RL3. A full disk: on a Mac the app opens anyway, and every save
+                after that fails where nobody hears it. */}
+            {report !== null && diskSentence(report) !== null && (
+              <p className="launcher__env-line" data-launcher-disk><span data-tone="needs-you">{diskSentence(report)}</span></p>
             )}
             {trouble && (
               <details className="launcher__trouble" data-launcher-troubleshooting>

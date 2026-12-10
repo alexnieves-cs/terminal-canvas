@@ -28,6 +28,20 @@ export const RATIONED_SCROLLBACK = 1_000
 export const RATION_AFTER_MS = 30 * 60 * 1000
 /** How often the canvas asks the registry to ration. Low frequency: the threshold is half an hour. */
 export const RATION_CHECK_MS = 60 * 1000
+/**
+ * M868 (RL5). THE CAP: at most this many sessions OFF screen keep the full
+ * buffer, whatever their clock says. The half-hour rule alone is not a cap:
+ * a person who sweeps the canvas every few minutes (the soak does exactly
+ * that) resets every clock, and fifty terminals then hold fifty full buffers
+ * for good. xterm keeps a buffer as typed arrays of about 12 bytes a cell, so
+ * one full buffer at 120 columns is ~14 MB and fifty are ~700 MB that no
+ * timer ever gave back. With this cap, the renderer's terminal memory is
+ * bounded by (LIVE_BUDGET + this) full buffers plus a tenth of one for every
+ * other session, however many there are and however often they are visited.
+ * The ones kept are the most recently seen: those are the ones a person goes
+ * back to, and going back to any of the others restores its buffer anyway.
+ */
+export const FULL_BUFFERS_OFFSCREEN = 8
 
 export interface RationInput {
   id: string
@@ -42,9 +56,16 @@ export interface RationInput {
  * screen, and someone may be scrolling it — and one already rationed is not
  * trimmed twice. Restoring is not decided here: the registry restores on the
  * way back to live, at the moment it happens, not on the next tick.
+ *
+ * Two rules, and a session meeting either is trimmed: unseen for
+ * RATION_AFTER_MS, or (M868) past the FULL_BUFFERS_OFFSCREEN most recently
+ * seen of the off-screen sessions still at full depth. Ties keep input order,
+ * so the plan is the same on every call with the same input.
  */
-export function rationPlan(sessions: readonly RationInput[], now: number): string[] {
-  return sessions
-    .filter((s) => s.tier !== 'live' && !s.rationed && now - s.seenAt >= RATION_AFTER_MS)
-    .map((s) => s.id)
+export function rationPlan(sessions: readonly RationInput[], now: number, keepFull = FULL_BUFFERS_OFFSCREEN): string[] {
+  const full = sessions.filter((s) => s.tier !== 'live' && !s.rationed)
+  const stale = new Set(full.filter((s) => now - s.seenAt >= RATION_AFTER_MS).map((s) => s.id))
+  const fresh = full.filter((s) => !stale.has(s.id))
+  const over = new Set([...fresh].sort((a, b) => b.seenAt - a.seenAt).slice(Math.max(0, keepFull)).map((s) => s.id))
+  return full.filter((s) => stale.has(s.id) || over.has(s.id)).map((s) => s.id)
 }
