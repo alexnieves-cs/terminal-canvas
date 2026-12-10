@@ -45,7 +45,11 @@ export function runAutoCheck(spec: { command: string; cwd: string; env: Record<s
       if (child.pid === undefined) return
       try { process.kill(-child.pid, 'SIGKILL') } catch { try { child.kill('SIGKILL') } catch { /* already gone */ } }
     }
-    onAbort = (): void => { killGroup() }
+    // M877. An abort fails by the runner's own word, never by the exit code:
+    // on a Mac runner the group kill once reached `sleep` but not the shell,
+    // which ran on to `exit 0`, and the stopped check read as a pass.
+    let aborted = false
+    onAbort = (): void => { aborted = true; killGroup() }
     spec.signal.addEventListener('abort', onAbort)
     timer = setTimeout(() => { timedOut = true; killGroup() }, spec.timeoutMs)
     child.stdout?.setEncoding('utf8')
@@ -53,6 +57,9 @@ export function runAutoCheck(spec: { command: string; cwd: string; env: Record<s
     child.stdout?.on('data', (chunk: string) => capture.push(chunk))
     child.stderr?.on('data', (chunk: string) => capture.push(chunk))
     child.on('error', (err) => done({ exitCode: null, output: output(), error: err.message }))
-    child.on('close', (code) => done({ exitCode: timedOut ? null : code, output: output(), ...(timedOut ? { timedOut: true } : {}) }))
+    child.on('close', (code) => {
+      if (aborted && !timedOut) { done({ exitCode: null, output: output(), error: 'the run stopped the check before it finished' }); return }
+      done({ exitCode: timedOut ? null : code, output: output(), ...(timedOut ? { timedOut: true } : {}) })
+    })
   })
 }

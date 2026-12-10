@@ -386,7 +386,8 @@ const bridge: CanvasBridge = {
   },
   diagnostics: {
     sample: () => ipcRenderer.invoke(IPC.DIAGNOSTICS_SAMPLE),
-    export: (snapshot: DiagnosticsSnapshot) => ipcRenderer.invoke(IPC.DIAGNOSTICS_EXPORT, snapshot)
+    prepare: (snapshot: DiagnosticsSnapshot) => ipcRenderer.invoke(IPC.DIAGNOSTICS_PREVIEW, snapshot),
+    export: (previewId: string) => ipcRenderer.invoke(IPC.DIAGNOSTICS_EXPORT, previewId)
   },
   session: {
     info: () => ipcRenderer.invoke(IPC.SESSION_BACKEND),
