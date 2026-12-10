@@ -99,7 +99,8 @@ since M727.
 build, `.github/workflows/verify.yml`; on a Linux runner since M806, about two minutes, and the same job
 runs on macOS for every push to `dev` and `main`). The whole harness, Electron tier
 included, runs nightly on `dev` and on demand (`verify-full.yml`); a red night is fixed like any
-red build. `verify:meta` 16 pins both.
+red build. A red night opens an issue labelled `nightly-red`, a red Mac check on a push to `dev` one
+labelled `dev-red` (M801); each closes itself on the next green run. `verify:meta` 16 pins both.
 
 **Whether a bundle needs a `@shared`/`@renderer` esbuild alias is settled by deleting it and
 building** — reading the imports and reasoning about which are `import type` has been wrong

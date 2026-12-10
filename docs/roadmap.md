@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M892** 6.5.0: the first run that fixes what's missing, crash reports without a server, more agents in chat panels, and the sandboxed window, cut through the release train from one candidate that the full... ([log](build-log/m892-release-6-5-0.md))
 - **M891** The main window runs sandboxed. Its preload takes the home folder from argv and bundles its one package, so it needs nothing a sandbox can't load. The harness windows run the same way. ([log](build-log/m891-sandbox-main-window.md))
 - **M890** 6.4.1, the launch build: the setup card's two fixes, safer program links, the guide site and the install-checked release, cut from one candidate sha that the full harness and the soak both passed. ([log](build-log/m890-release-6-4-1.md))
 - **M886** IN6: a Linux preview. An AppImage and a .deb built on Ubuntu for every change to `dev` (kept as run artifacts, not published), each installed and walked through FR1's first run. ([log](build-log/m886-linux-preview.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M880** An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. ([log](build-log/m880-uninstall.md))
 - **M878** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m878-test-push-budget.md))
 - **M877** A weekly feedback digest: every Monday `feedback-digest.yml` writes `docs/feedback/<year>-W<week>.md` from the issues people opened through the forms (counts, themes, what shipped in answer) and... ([log](build-log/m877-feedback-digest.md))
-- **M876** FB7: an opt-in usage summary on a feedback draft. ([log](build-log/m876-usage-summary.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

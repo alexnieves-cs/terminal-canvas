@@ -290,6 +290,29 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     onDev && nightDev && botDev, JSON.stringify({ onDev, nightDev, botDev }))
 }
 
+// M801 — push-red.1. A RED MAC CHECK ON DEV FILES ITSELF. Since M806 a pull
+// request's check runs on Linux, so the push to dev is the first time the
+// plain tier meets macOS, and nobody is waiting on that run. Three things keep
+// the report honest and each one fails silently if it goes: the suites' step
+// runs under `shell: bash` (the default shell has no pipefail, so `| tee`
+// would turn every red run green), the report job is gated to a push to dev
+// (on a pull request it would open issues from a fork's failures), and it
+// calls the reporter with `--kind push` (without it a red push rewrites, and
+// a green push closes, the NIGHT's issue).
+{
+  const flow = (read('.github/workflows/verify.yml') ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const step = flow.match(/- name: Plain-node suites and the build\n([\s\S]*?)\n      - /)?.[1] ?? ''
+  const piped = /shell: bash/.test(step) && /npm run check 2>&1 \| tee verify\.log/.test(step)
+  const report = flow.split(/\n  report:\n/)[1] ?? ''
+  const gated = /github\.event_name == 'push' && github\.ref == 'refs\/heads\/dev'/.test(report.split('steps:')[0])
+  const scoped = /issues: write/.test(report) && !/issues: write/.test(flow.split(/\n  report:\n/)[0])
+  const kind = /nightly-red\.cjs --kind push /.test(report)
+  const night = (read('.github/workflows/verify-full.yml') ?? '')
+  const nightAlone = /nightly-red\.cjs --log/.test(night) && !/--kind/.test(night)
+  ok('push-red.1 a red Mac check on a push to dev opens its own issue: the log is piped under pipefail, the report is gated to dev pushes with issues:write on that job alone, and it never touches the night\'s issue',
+    piped && gated && scoped && kind && nightAlone, JSON.stringify({ piped, gated, scoped, kind, nightAlone }))
+}
+
 // M885 (IN5) — train.1. THE RELEASE TRAIN'S SHAPE. release-train.yml is the one
 // door from dev to main: dispatch only (a push trigger would open release
 // pull requests on its own), the candidate sha checked as a full sha before
@@ -824,14 +847,14 @@ console.log('\n' + '='.repeat(60))
 // Relay cut, the flaky canvas check fixed, the Pages site live); 6.3.0 for kits, wires,
 // the Command page and the Strip bay shell, with the soak and Homebrew fixes; 6.4.0 for the
 // World's lenses and legibility pass, the copy written as sentences, four polish batches and
-// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch.
+// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch; 6.5.0 for the first run that fixes what is missing and crash reports without a server.
 // agrees — the one number that must not drift between the two files that
 // name it.
 {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8')
   const statusLine = (readme.match(/^> \*\*Status:[^\n]*/m) || [''])[0]
-  ok('version.1 package.json is 6.4.1 and the README status line names the same version',
-    pkg.version === '6.4.1' && statusLine.includes('v6.4.1') && !/beta/i.test(statusLine),
+  ok('version.1 package.json is 6.5.0 and the README status line names the same version',
+    pkg.version === '6.5.0' && statusLine.includes('v6.5.0') && !/beta/i.test(statusLine),
     JSON.stringify({ version: pkg.version, statusLine }))
 }
 
