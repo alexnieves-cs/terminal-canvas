@@ -49,3 +49,11 @@ Re-pin from the Mac runner's MEASURE lines once a few nights have run.
 Found on the way: `R.openPanels` waits for each panel's session to show in the control door's `list`
 after walking the camera to it, and in the Linux container a started shell never showed there, so this
 suite opens its terminals with the control door and waits for them on the canvas instead.
+
+On the Mac runner the echo needed three changes before it read true: the terminal typed into is one
+the control door lists as running (on a Mac a session starts when the camera reaches it); the line
+is typed only once the terminal has been quiet for a second, because a shell still starting answers
+the terminal's own queries and those replies landed inside the typed line and ran as commands; and
+the line is `echo tc""123`, so the marker only arrives in the shell's answer. The throttle's own
+check takes the best of three readings each way, since one reading caught the page busy after the
+walk.

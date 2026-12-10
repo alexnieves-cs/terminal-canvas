@@ -46,7 +46,7 @@ async function finish(code) {
   console.log(`${results.length - failed.length}/${results.length} passed`)
   process.exit(code ?? (failed.length === 0 ? 0 : 1))
 }
-const watchdog = setTimeout(() => { ok('fr8.kbd.watchdog the keyboard walk finished inside its five minutes', false, 'timed out'); void finish(1) }, 5 * 60 * 1000)
+const watchdog = setTimeout(() => { ok('fr8.kbd.watchdog the keyboard walk finished inside its five minutes', false, 'timed out'); if (app !== null) console.log(`--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`); void finish(1) }, 5 * 60 * 1000)
 
 const KEYS = { Tab: [9, 'Tab'], Enter: [13, 'Enter'] }
 const SHIFT = 8

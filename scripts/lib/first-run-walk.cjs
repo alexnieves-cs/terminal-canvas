@@ -70,7 +70,10 @@ function walker(page) {
   let waitedMs = 0
   const wait = async (what, fn, ms = 30000) => {
     const t = Date.now()
-    const v = await R.waitUntil(fn, ms, 50)
+    // One probe that never answers (a renderer stuck in a long task) must
+    // not hold the walk past its own limit: it reads as "not yet".
+    const probe = () => Promise.race([fn(), R.sleep(5000).then(() => false)])
+    const v = await R.waitUntil(probe, ms, 50)
     waitedMs += Date.now() - t
     if (!v) throw new Error(`waited ${ms} ms for ${what}`)
     return v
@@ -127,5 +130,6 @@ async function walkSheet(page, w, task, afterPick = async () => {}) {
 
 /* Whether the page shows `text` as a line of its own (the agent's reply). */
 const showsLine = (text) => `document.body.innerText.split('\\n').some((line) => line.trim() === ${JSON.stringify(text)})`
+
 
 module.exports = { FIXTURES, FAKE_BIN, LOGIN_SHELL, REPLY, EDIT_LINE, SCOPE, findButton, cleanMachine, walkEnv, answerFolderDialog, walker, walkSetup, walkSheet, showsLine }

@@ -63,7 +63,7 @@ async function finish(code) {
   console.log(`${results.length - failed.length}/${results.length} passed`)
   process.exit(code ?? (failed.length === 0 ? 0 : 1))
 }
-const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished inside its eight minutes', false, 'timed out; the last MEASURE line says how far it got'); void finish(1) }, 8 * 60 * 1000)
+const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished inside its eight minutes', false, 'timed out; the last MEASURE line says how far it got'); if (app !== null) console.log(`--- app output (last 60 lines) ---\n${app.out().split('\n').slice(-60).join('\n')}`); void finish(1) }, 8 * 60 * 1000)
 
 ;(async () => {
   const machine = cleanMachine('slow-mac')
@@ -75,10 +75,17 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   await answerFolderDialog(app, machine.repo)
 
   // The throttle, then a read of it: a rate the page did not take is no figure.
-  await page.send('Emulation.setCPUThrottlingRate', { rate: RATE })
-  const spin = await page.js(`(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i; return performance.now() - t })()`)
-  await page.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-  const fast = await page.js(`(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i; return performance.now() - t })()`)
+  // Best of three each way, taken in turn: one reading caught the page busy
+  // after the walk and read 1.8x on the Mac runner.
+  const LOOP = `(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x += i; return performance.now() - t })()`
+  let spin = Infinity
+  let fast = Infinity
+  for (let i = 0; i < 3; i++) {
+    await page.send('Emulation.setCPUThrottlingRate', { rate: RATE })
+    spin = Math.min(spin, await page.js(LOOP))
+    await page.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    fast = Math.min(fast, await page.js(LOOP))
+  }
   await page.send('Emulation.setCPUThrottlingRate', { rate: RATE })
   measure({ id: 'slow-mac.throttle', slowMs: Math.round(spin), fastMs: Math.round(fast), ratio: Math.round((spin / fast) * 10) / 10 })
   ok(`slow-mac.throttle.1 the renderer took the ${RATE}x throttle (the same loop runs at least 2x slower)`, spin >= fast * 2, JSON.stringify({ spin, fast }))
@@ -134,25 +141,54 @@ const watchdog = setTimeout(() => { ok('slow-mac.watchdog the run finished insid
   // read (verify-xterm-detach.cjs says why), so the frame after the bytes
   // land is the closest honest stand-in for "on screen".
   let echoMs = null
-  if (ids.length > 0) {
+  let echoWhy = 'no terminal had a running session'
+  // The line typed is `echo tc""123`, so the marker `tc123` only arrives in
+  // the shell's answer, never in the redraw of what was typed. It ends in a
+  // carriage return, the byte the Return key sends.
+  // A terminal with its shell running: on macOS a panel's session starts
+  // when the camera reaches it, so ask the control door, and send the camera
+  // to the first panel if none has started yet.
+  let live = ((await app.control({ verb: 'list' })).sessions || []).map((x) => x.panelId).filter((id) => ids.includes(id))
+  if (live.length === 0 && ids.length > 0) {
+    await app.control({ verb: 'focus', id: ids[0] })
+    await R.waitUntil(async () => { live = ((await app.control({ verb: 'list' })).sessions || []).map((x) => x.panelId).filter((id) => ids.includes(id)); return live.length > 0 }, 15000, 100)
+  }
+  measure({ id: 'slow-mac.sessions', live: live.length })
+  // The Linux container's control door lists no sessions at all though its
+  // terminals answer, so an empty list falls back to the first terminal.
+  if (live.length === 0) live = ids.slice(0, 1)
+  if (live.length > 0) {
     const marker = `tc${Date.now() % 100000}`
-    echoMs = await app.page.js(`new Promise((resolve) => {
-      const id = ${JSON.stringify(ids[0])}; let seen = ''
-      const bail = setTimeout(() => { off(); resolve(null) }, 15000)
-      const t0 = performance.now()
+    const echo = await app.page.js(`new Promise((resolve) => {
+      const id = ${JSON.stringify(live[0])}; let seen = ''; let others = 0; let t0 = null; let last = performance.now()
+      const bail = setTimeout(() => { off(); clearInterval(quiet); resolve({ ms: null, typed: t0 !== null, others, tail: seen.slice(-300) }) }, 25000)
       const off = window.canvas.pty.onData((chunk) => {
-        if (chunk.panelId !== id) return
+        if (chunk.panelId !== id) { others += 1; return }
+        last = performance.now()
         seen += chunk.data
-        if (seen.split(${JSON.stringify(marker)}).length < 3) return // the typed line, then the echo
+        if (t0 === null || !seen.includes(${JSON.stringify(marker)})) return // the shell's answer, never the typed line
         off(); clearTimeout(bail)
-        requestAnimationFrame(() => resolve(Math.round(performance.now() - t0)))
+        requestAnimationFrame(() => resolve({ ms: Math.round(performance.now() - t0) }))
       })
-      window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker}
-`)} })
+      // Typed once the terminal has been quiet for a second (or after ten):
+      // a shell still starting answers the terminal's own queries, and on the
+      // Mac runner those replies landed inside the typed line and ran as
+      // commands ("bash: 2c0: command not found").
+      const begun = performance.now()
+      const quiet = setInterval(() => {
+        const now = performance.now()
+        if (now - last < 1000 && now - begun < 10000) return
+        clearInterval(quiet)
+        seen = ''
+        t0 = performance.now()
+        window.canvas.pty.write({ panelId: id, data: ${JSON.stringify(`echo ${marker.slice(0, 2)}""${marker.slice(2)}\r`)} })
+      }, 100)
     })`)
+    echoMs = echo === null || echo === undefined ? null : echo.ms
+    if (echoMs === null) echoWhy = JSON.stringify(echo)
   }
   measure({ id: 'slow-mac.echo', ms: echoMs })
-  ok(`slow-mac.echo.1 at ${RATE}x, a line typed into a terminal echoes back, a frame later, within ${budget('echoMs')} ms`, echoMs !== null && echoMs <= budget('echoMs'), `${echoMs} ms`)
+  ok(`slow-mac.echo.1 at ${RATE}x, a line typed into a terminal echoes back, a frame later, within ${budget('echoMs')} ms`, echoMs !== null && echoMs <= budget('echoMs'), echoMs === null ? echoWhy : `${echoMs} ms`)
 
   clearTimeout(watchdog)
   await finish()
