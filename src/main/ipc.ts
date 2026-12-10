@@ -4,7 +4,7 @@ import { statusPlaceFacts } from './home-dir'
 import { readRepoShape } from './repo-shape'
 import type { CheckOutputRead } from '../shared/check-output'
 import type { LastExit } from '../shared/persistence'
-import { buildCrashReport, FEEDBACK_REPO, type CrashReportDraft } from '../shared/feedback'
+import { buildCrashReport, FEEDBACK_REPO, type CrashReportDraft, type UsageSummaryResult } from '../shared/feedback'
 import { INERT_JOBS, type JobHandlers } from './job-recovery'
 import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
@@ -739,6 +739,8 @@ export interface IpcDeps {
    * inert default is a draft of no records, which says no error was recorded.
    */
   crashReport?: () => CrashReportDraft;
+  /** M876 (FB7). The usage log's summary for the feedback sheet; inert default: the log is off. */
+  usageSummary?: () => UsageSummaryResult;
   /**
    * M316. The job journal's two doors (main/job-recovery.ts), inert by default — no jobs, and every
    * recovery refused by name.
@@ -820,6 +822,7 @@ export function registerIpcHandlers(deps: IpcDeps
     kit = INERT_KIT,
     lastExit = () => null,
     crashReport = () => buildCrashReport(FEEDBACK_REPO, { version: 'unknown', platform: 'macOS', records: [] }),
+    usageSummary = () => ({ kind: 'off' }),
     jobs = INERT_JOBS,
     tasks = INERT_TASKS,
     account = INERT_ACCOUNT,
@@ -1198,6 +1201,7 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.SESSION_BACKEND, () => getBackendInfo())
   ipcMain.handle(IPC.SESSION_LAST_EXIT, () => lastExit())
   ipcMain.handle(IPC.CRASH_REPORT_DRAFT, () => crashReport())
+  ipcMain.handle(IPC.FEEDBACK_USAGE, () => usageSummary())
 
   ipcMain.handle(IPC.ENV_REPORT, (_event, again?: boolean) => envReport(again === true))
   ipcMain.handle(IPC.EXPORT_PANEL_TEXT, (_event, req: PanelTextExportRequest) => exporters.panelText(req))

@@ -11,6 +11,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        machine:sample
                        layout:load / layout:save
                        session:backend / session:last-exit / crash:report-draft
+                       feedback:usage
                        preset:list / preset:rename / preset:delete
                        preset:set-default / preset:spawn-by-id / preset:save-panel
                        preset:set-worktree
