@@ -36,7 +36,7 @@ import { createTaskDoors } from './bootstrap/task-handlers'
 import { withDigests } from './task-evidence'
 import { recordDecision } from './decision-audit'
 import { initTelemetry } from './bootstrap/telemetry-init'
-import { createCrashLog, installCrashGuard } from './crash-guard'
+import { bootFixSentence, createCrashLog, installCrashGuard } from './crash-guard'
 import { crashReportDraft } from './crash-report'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
@@ -106,7 +106,12 @@ const crashGuard = installCrashGuard({
   fatal: (record) => {
     // showErrorBox is the one dialog that is safe before `ready`. The words
     // are the scrubbed record's: this box gets screenshotted into bug reports.
-    dialog.showErrorBox('Terminal Canvas could not start', `${record.name}: ${record.message}\n\nThe details are in crash-log.jsonl in the app's data folder.`)
+    // RL3: a cause a person can fix by hand (a read-only data folder, a full
+    // disk) leads the box with the fix; the raw line stays under it. The same
+    // sentence goes to stdout, which is where verify:hostile reads it.
+    const fix = bootFixSentence(record)
+    if (fix !== null) console.log(`[crash] fix: ${fix}`)
+    dialog.showErrorBox('Terminal Canvas could not start', `${fix === null ? '' : `${fix}\n\n`}${record.name}: ${record.message}\n\nThe details are in crash-log.jsonl in the app's data folder.`)
     app.exit(1)
   }
 })

@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**42 of 62 planned items done.**
+**46 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -33,8 +33,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR5 | A "what's new" card | The first run | Planned |
 | FR7 | Empty views audit | The first run | Planned |
 | RL4 | The crash notice offers the previous canvas | Reliability | Planned |
-| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Held ([#179](https://github.com/alexnieves-cs/terminal-canvas/pull/179)) |
-| RL3 | Hostile setup suite | Reliability | Held ([#176](https://github.com/alexnieves-cs/terminal-canvas/pull/176)) |
+| RL3 | Hostile setup suite | Reliability | Held ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 | WF8 | MCP setup for more clients | Fitting the workflow | Held ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
@@ -47,6 +46,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | FR1 | The first run as a test | The first run | Done ([#192](https://github.com/alexnieves-cs/terminal-canvas/pull/192)) |
 | FR2 | Setup that fixes | The first run | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | FR3 | Nothing installed still works | The first run | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
+| FR8 | Keyboard-only and screen-reader walk of the first run | The first run | Done ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 | GD3 | Eight workflow recipes | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
 | GD5 | Search, previous and next, copy buttons and heading anchors | The guide | Done ([#164](https://github.com/alexnieves-cs/terminal-canvas/pull/164)) |
 | GD7 | Guide truth check | The guide | Done ([#147](https://github.com/alexnieves-cs/terminal-canvas/pull/147)) |
@@ -73,7 +73,6 @@ Ships as: 6.6.0.
 | WF1 | `tc` on the PATH in one click | Fitting the workflow | Planned |
 | WF2 | The loop ends at a pull request | Fitting the workflow | Planned |
 | WF7 | Alerts where they already look | Fitting the workflow | Planned |
-| WF9 | Editor handoff check | Fitting the workflow | Held ([#180](https://github.com/alexnieves-cs/terminal-canvas/pull/180)) |
 | AG4 | Chat panels for more agents | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG5 | Codex closer to Claude | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG7 | State accuracy bench | Agent CLIs | Done ([#169](https://github.com/alexnieves-cs/terminal-canvas/pull/169)) |
@@ -85,6 +84,7 @@ Ships as: 6.6.0.
 | WF4 | A repository carries its own setup | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF5 | Six starter workflows | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF6 | Pick up what is already running | Fitting the workflow | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
+| WF9 | Editor handoff check | Fitting the workflow | Done ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 
 ## Wave 3: Reach (February)
 
@@ -99,22 +99,22 @@ Ships as: 7.0.0.
 | | Item | Area | Status |
 |---|---|---|---|
 | RL7 | Dependabot triage | Reliability | Planned |
-| FB5 | A weekly feedback digest in the repo | Crash reports and feedback | Planned |
-| IN5 | The release train | Install and release | Planned |
+| FB5 | A weekly feedback digest in the repo | Crash reports and feedback | Done |
+| IN5 | The release train | Install and release | Done |
 
 ## Recently shipped
 
+- **M891** The main window runs sandboxed. Its preload takes the home folder from argv and bundles its one package, so it needs nothing a sandbox can't load. The harness windows run the same way. ([log](build-log/m891-sandbox-main-window.md))
 - **M890** 6.4.1, the launch build: the setup card's two fixes, safer program links, the guide site and the install-checked release, cut from one candidate sha that the full harness and the soak both passed. ([log](build-log/m890-release-6-4-1.md))
+- **M885** The release train: `release-train.yml` takes a dev sha, refuses it unless the full harness and a real soak both passed on exactly that sha, and opens `release: <version>` into main from... ([log](build-log/m885-release-train.md))
 - **M883** IN3: an update in two clicks. One corner notice says a newer version is out, lists its first notes, and has one action: the DMG for this Mac's chip (main picks it from `process.arch`), or the release... ([log](build-log/m883-update-in-two-clicks.md))
 - **M882** Build provenance: `publish` attests both DMGs before the release exists, and the install guide gives the `gh attestation verify` line. ([log](build-log/m882-attestations.md))
 - **M881** Every release is installed before it is published: each DMG is mounted, copied and launched on a fresh runner of its chip, then installed, launched and zapped with `brew install --cask` from the tap file. ([log](build-log/m881-install-before-publish.md))
 - **M880** An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. ([log](build-log/m880-uninstall.md))
+- **M877** A weekly feedback digest: every Monday `feedback-digest.yml` writes `docs/feedback/<year>-W<week>.md` from the issues people opened through the forms (counts, themes, what shipped in answer) and... ([log](build-log/m877-feedback-digest.md))
 - **M877** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m877-test-push-budget.md))
 - **M875** FB6: one quiet ask for feedback. The first time a person marks a task reviewed in this app, a small corner card asks whether anything is in the way, with Prepare feedback (the same scrubbed draft as... ([log](build-log/m875-one-quiet-ask.md))
 - **M874** FB3: the diagnostics export shows what is in it. ([log](build-log/m874-diagnostics-preview.md))
 - **M873** FB2: one crash, one issue. A crash report's title ends in a fingerprint of what broke (the error and its top frames, never a path, a line number or the message), also kept first in the body; a... ([log](build-log/m873-crash-fingerprint.md))
-- **M872** FB1: report a crash without a server. After a crash the reopen notice's crash line has "report this": it shows how many crash records go and how many secrets were replaced, with the draft itself, and... ([log](build-log/m872-crash-report.md))
-- **M871** A public roadmap: `docs/roadmap.md`, generated by `npm run roadmap` from the plan's waves, the user-ready ledger and the newest milestones, rewritten by a workflow whenever one of them changes on... ([log](build-log/m871-roadmap.md))
-- **M870** Issue intake: a new issue is labelled by the form it came from (bug, enhancement, feedback), a bug report without the app or macOS version gets one automatic reply asking for them and a `needs-info`... ([log](build-log/m870-issue-intake.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

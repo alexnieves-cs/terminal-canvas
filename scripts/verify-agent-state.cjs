@@ -245,6 +245,29 @@ ok(11, A.initialDetector(0).state === 'starting', 'fresh detector starts at star
     JSON.stringify({ ends: r && r.ends, between }))
 }
 
+// M809. Claude Code's permission ask, read off the screen. The dialog as the
+// real 2.1.337 draws it (M849's recordings): words placed with cursor moves,
+// the question, then the selector on "1. Yes".
+{
+  const dialog = `${ESC}[1C${ESC}[1B${ESC}[39mDo${ESC}[5Gyou${ESC}[9Gwant${ESC}[14Gto${ESC}[17Gproceed?\r${ESC}[1C${ESC}[1B${ESC}[38;5;153m❯${ESC}[4G${ESC}[38;5;246m1. ${ESC}[38;5;153mYes\r${ESC}[1B 2. No`
+  const asks = (chunks) => { let pos = A.INITIAL_POS; const out = []; for (const c of chunks) { const r = A.scanChunk(pos, c); pos = r.pos; out.push(...r.signals.filter((x) => x.source === 'output')) } return out }
+  const whole = asks([dialog])
+  ok('screen-ask.1 a permission dialog drawn with cursor moves between its words is one ask, worded as the CLI asked it',
+    whole.length === 1 && whole[0].state === 'wants-you' && whole[0].ask === 'Do you want to proceed?' && A.signalEvent(whole[0])?.kind === 'notify', JSON.stringify(whole))
+  // Split at every byte: the flush can land anywhere, inside a CSI included.
+  const splitAll = [...Array(dialog.length).keys()].filter((k) => k > 0).every((k) => asks([dialog.slice(0, k), dialog.slice(k)]).length === 1)
+  ok('screen-ask.2 the same dialog split across two flushes at any byte is still exactly one ask', splitAll)
+  const prose = asks(['I can do that. Do you want to proceed? Tell me and I will start.\r\n', '1. Yes, the first step is...\r\n'])
+  const noSelector = asks([`Do you want to proceed?\r\n${ESC}[1B  1. Yes\r\n`])
+  const charsetJunk = asks([`Do you want to make this edit to a.ts?${ESC}(B\r${ESC}[1B❯ 1. Yes`])
+  ok('screen-ask.3 prose that asks a question, or a list without the selector on "1. Yes", is not an ask; a charset escape between them is not text',
+    prose.length === 0 && noSelector.length === 0 && charsetJunk.length === 1 && charsetJunk[0].ask === 'Do you want to make this edit to a.ts?', JSON.stringify({ prose, noSelector, charsetJunk }))
+  const twice = asks([dialog, 'output in between\r\n'])
+  const bel = A.scanChunk(A.INITIAL_POS, `${ESC}[3Gx${BEL}`)
+  ok('screen-ask.4 the bytes that made an ask never make a second one, and a BEL after a CSI still rings',
+    twice.length === 1 && bel.bells === 1, JSON.stringify({ twice: twice.length, bells: bel.bells }))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length === 0 ? 0 : 1)
