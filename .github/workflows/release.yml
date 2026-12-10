@@ -516,8 +516,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
         run: |
           git ls-remote --exit-code --heads origin dev >/dev/null || { echo "no dev branch"; exit 0; }
-          # The checkout is shallow; 500 commits reaches the two branches' merge base.
-          git fetch --no-tags --depth=500 origin +refs/heads/main:refs/remotes/origin/main +refs/heads/dev:refs/remotes/origin/dev
+          # The checkout is shallow, and a later --depth fetch does NOT deepen
+          # the commit it started from: that commit stays parentless, so main's
+          # history ends there and the merge fails as "unrelated histories"
+          # (6.4.1's carry-back). Fetch whole history instead.
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main +refs/heads/dev:refs/remotes/origin/dev
+          else
+            git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main +refs/heads/dev:refs/remotes/origin/dev
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B dev-sync origin/dev
