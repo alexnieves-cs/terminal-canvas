@@ -43,8 +43,12 @@ on:
       - 'scripts/lib/real-app.cjs'
       - '.github/workflows/soak.yml'
 
+# A pull request's smoke replaces the one before it on the same branch. A
+# dispatched or scheduled run never cancels another: limits are re-pinned
+# from several full runs side by side (M869), and a second dispatch on the
+# same branch used to cancel the first one hours in.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
   cancel-in-progress: true
 
 # It reads the repository and uploads an artifact; nothing else.
