@@ -22,8 +22,9 @@ It reads nothing, writes nothing and reaches no network. Its lines hold no singl
 so single-quoting each is the whole escape.
 
 **Labelled as a sample.** Every title begins `Sample · `, each scripted agent's first line says it
-is scripted, and while any sample panel is open the canvas wears a strip, "Sample canvas. The
-agents here are scripted; the shell is real.", with **Clear sample**, which closes every sample
+is scripted, and while any sample panel is open the canvas wears a strip, "Sample canvas: two
+scripted agents and a real shell. Clear sample closes all three.", with **Clear sample**, which
+closes every sample
 panel in one click and nothing else. The title prefix is the mark (`src/shared/sample-canvas.ts`):
 no new record in the layout file, and a sample panel the person renamed has become theirs.
 

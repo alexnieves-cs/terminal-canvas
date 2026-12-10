@@ -1,3 +1,4 @@
+import { UPDATE_ASK } from '@shared/update-notice'
 import { useRef, useState } from 'react'
 import { useModalFocus } from '@renderer/primitives'
 import type { JSX } from 'react'
@@ -40,6 +41,13 @@ export interface OnboardingProps {
    * every agent row answered "not installed".
    */
   onSample?: () => void
+  /**
+   * M883 (IN3). Whether the app checks for a new version when it opens (the
+   * `update.checkOnLaunch` setting), asked once here; the caller writes the
+   * setting on each toggle. Without `onCheckUpdates` the question is not shown.
+   */
+  checkUpdates?: boolean
+  onCheckUpdates?: (on: boolean) => void
   /** The last Continue. `answers` is what the person typed and toggled; the caller saves it. */
   onHandoff?: (handoff: typeof FIRST_TASK_HANDOFF, answers: OnboardingAnswers) => void
   /**
@@ -60,9 +68,10 @@ const PREVIEW: ReadonlyArray<{ agent: AgentState; title: string }> = [
 const RUNNING = { kind: 'running' as const, pid: 1, command: 'preview', cwd: '', reattached: false }
 
 export function Onboarding({
-  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, onHandoff, onSkip
+  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, checkUpdates = true, onCheckUpdates, onHandoff, onSkip
 }: OnboardingProps): JSX.Element {
   const [step, setStep] = useState<OnboardingStepId>(initialStep)
+  const [updates, setUpdates] = useState(checkUpdates)
   // M832. Which agent is signing in, in a panel the card stepped aside for.
   // The card stays MOUNTED as a slim bar so its step, name and toggles are
   // still there when the person comes back.
@@ -229,6 +238,12 @@ export function Onboarding({
                 <>
                   <h1 className="rd-onboard__title">Sessions</h1>
                   <p className="rd-onboard__lead" data-persist={sessions.persist ? 'true' : 'false'} data-known={sessions.known ? 'true' : 'false'}>{sessions.sentence}</p>
+                  {onCheckUpdates !== undefined && (
+                    <label className="rd-onboard__update-ask">
+                      <input type="checkbox" data-onboard-update-check="" checked={updates} onChange={(e) => { setUpdates(e.target.checked); onCheckUpdates(e.target.checked) }} />
+                      <span>{UPDATE_ASK.label}<small>{UPDATE_ASK.hint}</small></span>
+                    </label>
+                  )}
                 </>
               )}
               {step === 'task' && (

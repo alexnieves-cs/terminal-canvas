@@ -617,5 +617,90 @@ try {
   for (const id of ['guide.1', 'guide.2', 'guide.3', 'guide.4']) ok(`${id} the guided first canvas`, false, error.message)
 }
 
-console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
-if (results.some((r) => !r.pass)) process.exitCode = 1
+// update.* — M883 (IN3). An update in two clicks: the check carries what is new
+// and the DMG for this Mac's chip, ONE notice offers it as one action (plus the
+// brew line), and the first run asks once whether to check at launch.
+try {
+  const fs3 = require('node:fs')
+  const U_OUT = join(ROOT, 'out/verify/onboarding-update-check.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/main/update-check.ts')], outfile: U_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+  const UC = require(U_OUT)
+  const N_OUT = join(ROOT, 'out/verify/onboarding-update-notice.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/update-notice.ts')], outfile: N_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+  const UN = require(N_OUT)
+  const dl = (v, chip) => ({ name: `Terminal-Canvas-${v}-${chip}.dmg`, browser_download_url: `https://github.com/acme/canvas/releases/download/v${v}/Terminal-Canvas-${v}-${chip}.dmg` })
+  const feed = [{
+    tag_name: 'v6.5.0', prerelease: false, html_url: 'https://github.com/acme/canvas/releases/tag/v6.5.0',
+    body: '## What changed\n\n- **Setup** fixes what is missing ([#196](https://github.com/acme/canvas/pull/196))\n* A sample canvas when nothing is installed\n- One quiet ask for feedback\n- A fourth line that is not shown',
+    assets: [dl('6.5.0', 'arm64'), dl('6.5.0', 'x64'), { name: 'Terminal-Canvas-6.5.0-arm64.dmg.blockmap', browser_download_url: 'https://github.com/x' }]
+  }]
+  const ask = (arch, rows = feed) => UC.checkForUpdate('6.4.1', { repo: 'acme/canvas', arch, fetch: async () => ({ status: 200, body: JSON.stringify(rows) }) })
+  Promise.all([ask('arm64'), ask('x64'), ask('ia32'), ask('arm64', [{ ...feed[0], assets: [dl('6.5.0', 'x64')] }]),
+    ask('arm64', [{ ...feed[0], assets: [{ name: 'Terminal-Canvas-6.5.0-arm64.dmg', browser_download_url: 'https://evil.example/x.dmg' }] }])])
+    .then(([arm, intel, odd, noArm, offsite]) => {
+      ok('update.check.1 a newer answer carries the release\'s first three notes as plain words and the DMG for THIS chip (arm64 or x64); an unknown chip, a release without this chip\'s DMG or a url off github.com gives no download',
+        arm.kind === 'newer' && arm.download?.chip === 'arm64' && /-arm64\.dmg$/.test(arm.download.url) &&
+          intel.download?.chip === 'x64' && /-x64\.dmg$/.test(intel.download.url) &&
+          odd.kind === 'newer' && odd.download === undefined && noArm.download === undefined && offsite.download === undefined &&
+          JSON.stringify(arm.notes) === JSON.stringify(['Setup fixes what is missing (#196)', 'A sample canvas when nothing is installed', 'One quiet ask for feedback']),
+        JSON.stringify({ arm, odd: odd.download ?? null }))
+      const n = UN.noticeFor(arm, null)
+      const page = UN.noticeFor(odd, null)
+      ok('update.notice.1 the notice\'s one action names the chip ("Download for Apple silicon"), falls back to the release page when there is no DMG, carries the brew line, and is absent for current, could-not-check, no answer, or a version the person set aside',
+        n !== null && n.action.label === 'Download for Apple silicon' && n.action.url === arm.download.url && n.brew === 'brew upgrade --cask terminal-canvas' &&
+          UN.noticeFor(intel, null).action.label === 'Download for Intel' &&
+          page.action.label === 'Open the release page' && page.action.url === odd.url &&
+          UN.noticeFor({ kind: 'current', version: '6.4.1' }, null) === null && UN.noticeFor({ kind: 'could-not-check', reason: 'x' }, null) === null &&
+          UN.noticeFor(null, null) === null && UN.noticeFor(arm, '6.5.0') === null && UN.noticeFor(arm, '6.4.9') !== null &&
+          !/—/.test(JSON.stringify([n, UN.UPDATE_ASK])),
+        JSON.stringify(n))
+      const NOTICE_OUT = join(ROOT, 'out/verify/onboarding-update-notice-view.cjs')
+      buildSync({
+        entryPoints: [join(ROOT, 'src/renderer/session/UpdateNotice.tsx')], outfile: NOTICE_OUT, bundle: true, platform: 'node', format: 'cjs',
+        jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+        alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
+      })
+      const { UpdateNotice } = require(NOTICE_OUT)
+      const { createElement } = require('react')
+      const { renderToStaticMarkup } = require('react-dom/server')
+      const html = renderToStaticMarkup(createElement(UpdateNotice, { notice: n, onAction() {}, onCopyBrew() {}, onDismiss() {} }))
+      const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[0])
+      ok('update.notice.2 the notice is a region, never a dialog: its title, the notes as a list, ONE primary button naming the chip, the brew line as text with a named copy button, and Not now',
+        /role="region"/.test(html) && !/role="dialog"|aria-modal/.test(html) && html.includes('Terminal Canvas 6.5.0 is out') &&
+          (html.match(/<li>/g) ?? []).length === 3 && buttons.filter((b) => /data-update-action/.test(b)).length === 1 &&
+          /data-update-action[^>]*>Download for Apple silicon</.test(html) && html.includes('<code>brew upgrade --cask terminal-canvas</code>') &&
+          /aria-label="Copy the Homebrew upgrade line"/.test(html) && /data-update-dismiss[^>]*>Not now</.test(html),
+        html.slice(0, 600))
+      const overlays = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+      const host = fs3.readFileSync(join(ROOT, 'src/renderer/session/UpdateNotice.tsx'), 'utf8')
+      const launcher = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/Launcher.tsx'), 'utf8')
+      const reads = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/useShellReads.ts'), 'utf8')
+      ok('update.notice.3 ONE notice: the overlays draw UpdateNotice, the zoom bar no longer gets the version, the launcher draws no second line, and the action opens through main\'s link door',
+        /<UpdateNoticeHost ready=\{onboardingDone && !showOnboarding\} state=\{updateState\} \/>/.test(overlays) && /updateNewer=\{null\}/.test(overlays) && !/data-launcher-update/.test(launcher) &&
+          /links\.open\(\{ panelId: '', target: notice\.action\.url \}\)/.test(host) && /noticeFor\(state\.result, dismissed\)/.test(host) && !/update\.check\(\)/.test(reads),
+        '')
+      const card = fs3.readFileSync(join(ROOT, 'src/renderer/onboarding/Onboarding.tsx'), 'utf8')
+      const OUT2 = join(ROOT, 'out/verify/onboarding-card-update.cjs')
+      buildSync({
+        entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: OUT2, bundle: true, platform: 'node', format: 'cjs',
+        jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+        alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+      })
+      const { Onboarding } = require(OUT2)
+      const sessions = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'sessions', workspaceName: 'Work', probes: [], enabled: [], checkUpdates: true, onCheckUpdates() {} }))
+      ok('update.ask.1 the first run asks once, on the Sessions step, whether to check at launch (a checkbox showing the setting); the overlays write update.checkOnLaunch, and the launch check waits until setup is done',
+        /<input type="checkbox"[^>]*data-onboard-update-check=""[^>]*checked=""/.test(sessions) && sessions.includes(UN.UPDATE_ASK.label) &&
+          /onCheckUpdates/.test(card) && /settings\.set\('update\.checkOnLaunch', on\)/.test(overlays) &&
+          /if \(!ready\) return/.test(host) && /if \(row === undefined \|\| row\.value !== true\) return/.test(host),
+        sessions.slice(sessions.indexOf('Sessions'), sessions.indexOf('Sessions') + 500))
+    })
+    .catch((error) => { for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1']) ok(`${id} the update notice`, false, error.message) })
+    .then(() => {
+      console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
+      if (results.some((r) => !r.pass)) process.exitCode = 1
+    })
+} catch (error) {
+  for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1']) ok(`${id} the update notice`, false, error.message)
+  console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
+  if (results.some((r) => !r.pass)) process.exitCode = 1
+}

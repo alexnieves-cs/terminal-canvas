@@ -67,7 +67,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB9 | A public roadmap page | ∥ | none | 1 | done #165 |
 | IN1 | Every release is installed before it is published | ① REL | none | 1 | done #171 |
 | IN2 | Build provenance | ① REL | IN1 | 1 | done #171 |
-| IN3 | An update in two clicks | ① ONB | FR2 | 1 | todo |
+| IN3 | An update in two clicks | ① ONB | FR2 | 1 | open #196 |
 | IN4 | Uninstall and reset | ∥ (docs), ① REL (cask) | none | 0 | done #140 |
 | IN5 | The release train | ① REL | #132 | ongoing | todo |
 | IN6 | A Linux preview build | → | RL3, FR1 | 3 | todo |

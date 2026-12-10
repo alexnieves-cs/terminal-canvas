@@ -1113,7 +1113,7 @@ export const IPC = {
  */
 export type UpdateResult =
   | { kind: 'current'; version: string }
-  | { kind: 'newer'; version: string; url: string; publishedAt?: string }
+  | { kind: 'newer'; version: string; url: string; publishedAt?: string; notes?: string[]; download?: { url: string; chip: 'arm64' | 'x64' } }
   | { kind: 'could-not-check'; reason: string }
 
 /** Main -> renderer, fire-and-forget via webContents.send. */

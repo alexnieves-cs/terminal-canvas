@@ -1,4 +1,5 @@
 import type { UpdateResult } from '../shared/ipc-contract'
+import { dmgFor, releaseNotes, type UpdateDownload } from '../shared/update-notice'
 
 /**
  * M123 — THE UPDATE CHECK, pure over an injected fetcher.
@@ -25,6 +26,8 @@ export interface UpdateCheckDeps {
   fetch: (url: string) => Promise<{ status: number; body: string }>
   /** `owner/repo`, from `repoOf(package.json)`. */
   repo: string
+  /** M883. `process.arch`, so the notice offers this Mac's DMG; absent means no download is picked. */
+  arch?: string
 }
 
 /**
@@ -67,7 +70,7 @@ export function releasesUrl(repo: string): string {
   return `https://api.github.com/repos/${repo}/releases`
 }
 
-interface Release { tag_name: string; prerelease: boolean; html_url: string; publishedAt?: string }
+interface Release { tag_name: string; prerelease: boolean; html_url: string; publishedAt?: string; body?: unknown; assets: ReadonlyArray<{ name?: unknown; browser_download_url?: unknown }> }
 
 /** The feed's rows that are releases, by name; a malformed row costs that row, never the feed. */
 function parseFeed(body: string): Release[] | null {
@@ -77,12 +80,13 @@ function parseFeed(body: string): Release[] | null {
   const out: Release[] = []
   for (const row of parsed) {
     if (typeof row !== 'object' || row === null) continue
-    const r = row as { tag_name?: unknown; prerelease?: unknown; html_url?: unknown; draft?: unknown; published_at?: unknown }
+    const r = row as { tag_name?: unknown; prerelease?: unknown; html_url?: unknown; draft?: unknown; published_at?: unknown; body?: unknown; assets?: unknown }
     if (typeof r.tag_name !== 'string' || typeof r.html_url !== 'string') continue
     // A draft is not published; GitHub only lists one to a token that can
     // see it, but the arm costs nothing and a draft's tag is a promise.
     if (r.draft === true) continue
-    out.push({ tag_name: r.tag_name, prerelease: r.prerelease === true, html_url: r.html_url, ...(typeof r.published_at === 'string' ? { publishedAt: r.published_at } : {}) })
+    const assets = Array.isArray(r.assets) ? r.assets.filter((a): a is { name?: unknown; browser_download_url?: unknown } => typeof a === 'object' && a !== null) : []
+    out.push({ tag_name: r.tag_name, prerelease: r.prerelease === true, html_url: r.html_url, body: r.body, assets, ...(typeof r.published_at === 'string' ? { publishedAt: r.published_at } : {}) })
   }
   return out
 }
@@ -113,5 +117,15 @@ export async function checkForUpdate(current: string, deps: UpdateCheckDeps): Pr
   // empty one would read current forever. The third state, with the fact.
   if (newest === null) return { kind: 'could-not-check', reason: `no releases are published for ${deps.repo}` }
   if (compareVersions(newest.tag_name, current) <= 0) return { kind: 'current', version: shown }
-  return { kind: 'newer', version: newest.tag_name.replace(/^v/i, ''), url: newest.html_url, ...(newest.publishedAt === undefined ? {} : { publishedAt: newest.publishedAt }) }
+  // M883. What is new and this Mac's DMG ride the answer, so the notice can
+  // act in one press. Both are optional: a release with no notes or no DMG
+  // for the chip still says it is out, and its page is the action.
+  const notes = releaseNotes(newest.body)
+  const download: UpdateDownload | undefined = dmgFor(newest.assets, deps.arch)
+  return {
+    kind: 'newer', version: newest.tag_name.replace(/^v/i, ''), url: newest.html_url,
+    ...(newest.publishedAt === undefined ? {} : { publishedAt: newest.publishedAt }),
+    ...(notes.length === 0 ? {} : { notes }),
+    ...(download === undefined ? {} : { download })
+  }
 }

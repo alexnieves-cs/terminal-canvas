@@ -14303,6 +14303,31 @@ tr[data-session-row]:focus-within .sessions-world,
 }
 .sample-strip p { margin: 0; }
 .sample-strip button { flex: none; }
+/* M883 (IN3). The setup card's one question about updates, under the
+   Sessions sentence. */
+.rd-onboard__update-ask { display: flex; align-items: flex-start; gap: var(--sp-3); margin-top: var(--sp-5); color: var(--fg); font-size: var(--t-sm); cursor: pointer; }
+.rd-onboard__update-ask input { margin-top: var(--sp-1); }
+.rd-onboard__update-ask small { display: block; color: var(--fg-3); }
+/* M883 (IN3). The one update notice: a corner card, never a dialog. It sits
+   above the zoom bar and takes no focus. */
+.update-notice {
+  position: fixed; right: var(--sp-5); bottom: calc(var(--sp-8) + var(--sp-6)); z-index: 60;
+  width: min(360px, calc(100% - var(--sp-8)));
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+}
+.update-notice__title { margin: 0; font-weight: 600; }
+.update-notice__notes { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); color: var(--fg-2); }
+.update-notice__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-4); }
+.update-notice__actions .rd-onboard__continue { margin-left: 0; }
+.update-notice__brew { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0 0; color: var(--fg-3); }
+.update-notice__brew code { overflow-wrap: anywhere; color: var(--fg-2); }
+.update-notice__brew .rd-onboard__custom { margin-top: 0; }
 /* ── /st:FR ── */
 /* ── st:AG ── */
 /* ── /st:AG ── */

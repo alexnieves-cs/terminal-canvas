@@ -36,6 +36,7 @@ import { EdgeIndicators } from './EdgeIndicators'
 import { FIT_TASK_NO_CONTEXT, missingSentence } from './task-members'
 import { JobRecoveryNotice } from '../shell/JobRecoveryNotice'
 import { Launcher } from './Launcher'
+import { UpdateNoticeHost } from '../session/UpdateNotice'
 import { Minimap } from './MinimapOverlay'
 import { PackPreview } from '../pack/PackPreview'
 import { PresenceLayer } from '../presence/PresenceLayer'
@@ -423,8 +424,13 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         onSample={openSample}
         onSignIn={(open) => onSpawn(worldCentre(), { cwd: '~', command: open.command, args: open.args }, { title: open.title, focus: true })}
         onCustom={() => { finishOnboarding(); paletteActionsRef.current?.beginSpawnSheet() }}
+        // M883 (IN3). The card asks once whether to check for a new version
+        // at launch; the answer IS the setting, written as it is toggled.
+        checkUpdates={settingRows.find((row) => row.id === 'update.checkOnLaunch')?.value !== false}
+        onCheckUpdates={(on) => { void window.canvas.settings.set('update.checkOnLaunch', on) }}
       />
     )}
+    <UpdateNoticeHost ready={onboardingDone && !showOnboarding} state={updateState} />
     {/* One empty state at a time. The launcher holds an empty canvas
         until the person puts it away ("Blank canvas"); only then does the
         quieter blank card show, and every button on it does something:
@@ -518,8 +524,6 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         chatReason={claudeAvailable(presetRows) ? null : REASON_NO_CLAUDE}
         onNewCodexChat={() => paletteActions.newChat('codex')}
         codexReason={codexAvailable(presetRows) ? null : REASON_NO_CODEX}
-        update={updateState}
-        onOpenRelease={(url) => { void window.canvas.links.open({ panelId: '', target: url }) }}
       />
       )
     })()}
@@ -597,7 +601,8 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       )
     })()}
     <CanvasHud
-      updateNewer={updateState.result?.kind === 'newer' ? { version: updateState.result.version, url: updateState.result.url } : null}
+      // M883: the one update notice is UpdateNoticeHost below; the zoom bar no longer repeats it.
+      updateNewer={null}
       viewport={viewport}
       onZoomBy={zoomBy}
       onFit={fitAll}

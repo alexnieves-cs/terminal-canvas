@@ -76,3 +76,8 @@ Format:
 - From: FR (M832, PR #196) · To: GD (finished; the lead or any lane with the go-ahead)
 - File: docs/guide/troubleshooting.md
 - Smallest change: the entry says to paste the line into Terminal. Since M832 the row's **Sign in** opens that line in a terminal panel on the canvas, and **Back to setup** checks again. The sentence the entry quotes is unchanged, so `guide.truth.1` stays green either way.
+
+### Q-012 · The zoom bar's update link can go
+- From: IN (M883, PR #196) · To: E (finished; the lead or any lane with the go-ahead)
+- File: src/renderer/canvas/CanvasHud.tsx
+- Smallest change: M883 makes one update notice (`session/UpdateNotice.tsx`) and passes `updateNewer={null}` to the HUD, so its `updateNewer` prop and the `canvas-hud__notice` span are dead. Remove both (and the prop in `HostOverlays`).
