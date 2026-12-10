@@ -44,8 +44,8 @@ is open. With no lane set the hook allows everything, which is the lead's mode.
 6. **A critic for a visible surface or a boundary** (CLAUDE.md): pictures from `npm run shot` for the
    first, a fresh-context read of the diff for `outward`, `redactSecrets`, import inertness and
    credentials.
-7. **Wave 0 changes nothing the app does.** Docs, the site and repo automation only, until the launch
-   on 15 Dec has passed.
+7. **There is no launch freeze.** Wave 0 was docs, the site and repo automation only, ahead of a
+   15 Dec launch date. Alex dropped that date on 10 Dec, so an app change merges like any other.
 8. **Nothing that needs Alex.** No secret, no signing, no repo setting, no deploy, no post in his name.
    If an item turns out to need one, mark its row `held` with the reason and take the next.
 9. **A check before the work.** A new check takes a scoped id and is watched failing first.

@@ -62,6 +62,27 @@ export interface EnvReport {
    * the agent CLIs: none is ever a fault, and absent is an older main.
    */
   vm?: VmProbe
+  /**
+   * RL3. Whether the login environment's character locale is UTF-8, read the
+   * way POSIX does (LC_ALL, then LC_CTYPE, then LANG). A word, never the
+   * value: the report carries names only. `unset` is common on a Mac (a GUI
+   * app's login shell often has no LANG) and is not a fault; `other` is a
+   * locale set on purpose to something else, such as C.
+   */
+  locale?: 'utf8' | 'other' | 'unset'
+}
+
+/** RL3. The character locale a process started from `env` would use. */
+export function localeOf(env: Record<string, string | undefined>): 'utf8' | 'other' | 'unset' {
+  const value = [env['LC_ALL'], env['LC_CTYPE'], env['LANG']].find((v) => v !== undefined && v !== '')
+  if (value === undefined) return 'unset'
+  return /utf-?8/i.test(value) ? 'utf8' : 'other'
+}
+
+/** RL3. What to tell a person whose locale is set to something other than UTF-8; null when there is nothing to say. */
+export function localeSentence(report: Pick<EnvReport, 'locale'>): string | null {
+  if (report.locale !== 'other') return null
+  return 'Your login shell sets a locale that is not UTF-8, so agents may print accented letters and symbols as "?". Set LANG=en_US.UTF-8 (and no LC_ALL) in ~/.zprofile, then Check again.'
 }
 
 export type ProbeOutcome =

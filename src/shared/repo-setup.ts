@@ -59,7 +59,11 @@ export const SETUP_COMMAND_CHARS = 400
 const clipCommand = (v: unknown): string | null => {
   if (typeof v !== 'string') return null
   const t = v.trim()
-  return t === '' || t.length > SETUP_COMMAND_CHARS || /[\n\r\0]/.test(t) ? null : t
+  // M854. Every control and format character, not only line breaks: a
+  // repository's file can carry a bidi override or a zero-width character
+  // that makes a command READ as `npm test` in the sheet while the shell runs
+  // something else, and a person reading it is the whole safety of that file.
+  return t === '' || t.length > SETUP_COMMAND_CHARS || /[\p{Cc}\p{Cf}]/u.test(t) ? null : t
 }
 const commands = (v: unknown): string[] =>
   Array.isArray(v) ? v.map(clipCommand).filter((c): c is string => c !== null).slice(0, SETUP_COMMANDS_MAX) : []
@@ -266,10 +270,12 @@ export function servicesText(services: readonly SetupService[]): string {
 }
 
 /** One line for Start work: what a new lane of this repository will get before its agent starts. */
-export function setupLine(read: { kind: 'saved' | 'draft'; setup: RepoSetup } | { kind: 'not-a-repo' } | null): string {
+export function setupLine(read: { kind: 'saved' | 'draft' | 'offered'; setup: RepoSetup } | { kind: 'not-a-repo' } | null): string {
   if (read === null) return 'reading the repository setup…'
   if (read.kind === 'not-a-repo') return 'not a repository, so no setup applies'
   const s = read.setup
+  // M854. The repository's own file, shown and not used: the agent still starts bare until a person saves it.
+  if (read.kind === 'offered') return `the repository carries a setup (${[...s.install, ...s.checks].slice(0, 2).map((c) => `\`${c}\``).join(', ')}), not in use until you read and save it`
   if (read.kind === 'draft') return isEmptySetup(s) ? 'no setup saved, so the agent starts in a bare worktree' : `no setup saved; detected ${[...s.install, ...s.checks].slice(0, 2).map((c) => `\`${c}\``).join(', ')}; save it to prepare every lane`
   if (isEmptySetup(s)) return 'the saved setup is empty, so the agent starts in a bare worktree'
   const parts: string[] = []
@@ -277,4 +283,57 @@ export function setupLine(read: { kind: 'saved' | 'draft'; setup: RepoSetup } | 
   if (s.services.length > 0) parts.push(`${s.services.length} ${s.services.length === 1 ? 'service' : 'services'} with their own ports`)
   if (s.checks.length > 0) parts.push(`checks ${s.checks.map((c) => `\`${c}\``).join(', ')}`)
   return parts.join(' · ')
+}
+
+/**
+ * M854 (WF4). A SETUP THE REPOSITORY CARRIES. `tc init` writes the detected
+ * setup into the repository as `.terminal-canvas/setup.json`, so the team
+ * commits it once and every clone has it. The file is the repository's, which
+ * makes it something that ARRIVES FROM OUTSIDE (a clone of someone else's
+ * repository is a stranger's file), so it holds to the product's third rule:
+ *
+ *  - **Offered, never applied.** `setup:read` answers it as `offered`; the
+ *    sheet shows it with the file named and "nothing in it has run", and only
+ *    the person's Save makes it the saved record that `prepare` runs. Nothing
+ *    reads this file except to show it.
+ *  - **The root is where it was found.** No root, no time: a file that names
+ *    `/etc` as its root is the clone's setup all the same.
+ *  - **The same field-level parse as a saved record** (`parseRepoSetup`), plus
+ *    its own envelope (`kind`, `v`) and a size cap, so another tool's JSON at
+ *    that path is refused by name rather than half-read.
+ *
+ * Presets travel beside it as an ordinary pack (`.terminal-canvas/pack.json`,
+ * written by Export pack): the pack door already adds every preset unreviewed,
+ * so a repository's presets meet the same "read before it runs" rule with no
+ * second reader for them.
+ */
+export const REPO_SETUP_FILE = '.terminal-canvas/setup.json'
+export const REPO_PACK_FILE = '.terminal-canvas/pack.json'
+export const REPO_SETUP_KIND = 'terminal-canvas-setup'
+export const REPO_SETUP_MAX_BYTES = 64 * 1024
+
+/** The file `tc init` writes: the setup without its root or time, readable in a diff. */
+export function repoSetupFileText(s: Pick<RepoSetup, 'install' | 'services' | 'checks' | 'previewAt' | 'ports'>): string {
+  const body = {
+    kind: REPO_SETUP_KIND,
+    v: 1,
+    install: s.install,
+    services: s.services,
+    checks: s.checks,
+    ...(s.previewAt === undefined ? {} : { previewAt: s.previewAt }),
+    ports: s.ports
+  }
+  return `${JSON.stringify(body, null, 2)}\n`
+}
+
+/** The repository's file, read for showing. Null for anything that is not a usable setup of ours. */
+export function parseRepoSetupFile(text: string, root: string): RepoSetup | null {
+  if (typeof text !== 'string' || text.length > REPO_SETUP_MAX_BYTES || !root.startsWith('/')) return null
+  let raw: unknown
+  try { raw = JSON.parse(text) } catch { return null }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  if (r.kind !== REPO_SETUP_KIND || r.v !== 1) return null
+  const parsed = parseRepoSetup({ ...r, root, updatedAt: 0 })
+  return parsed === null || isEmptySetup(parsed) ? null : parsed
 }

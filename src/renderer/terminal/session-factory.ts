@@ -1,4 +1,5 @@
 import { findLinks } from '@shared/link-scan'
+import { findLineRow } from '@shared/find-line'
 import type { PanelId } from '@shared/types'
 import type { SessionFactory, SessionHandle, TerminalOptions } from '@renderer/session/panel-session'
 import {
@@ -296,6 +297,23 @@ function createHandle(id: PanelId): SessionHandle {
         : live.find((l) => l > top)
       if (target === undefined) return false
       term.scrollToLine(target)
+      return true
+    },
+    revealLine(text) {
+      // M853 (WF3). A search hit names a LINE, so the panel finds its own row
+      // (findLineRow), scrolls it to the middle of the view and selects it, so
+      // the eye lands on it. A view change only: nothing reaches the PTY. A
+      // terminal never opened this run (dormant, carded) has no buffer, and
+      // answers false; the camera move is then the whole answer.
+      if (!handles) return false
+      const { term } = handles
+      const buf = term.buffer.active
+      const rows: string[] = []
+      for (let y = 0; y < buf.length; y += 1) rows.push(buf.getLine(y)?.translateToString(true) ?? '')
+      const row = findLineRow(rows, text)
+      if (row === null) return false
+      term.scrollToLine(Math.max(0, row - Math.floor(term.rows / 2)))
+      term.select(0, row, term.cols)
       return true
     },
     lastCommandOutput() {

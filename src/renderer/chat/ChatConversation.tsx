@@ -913,6 +913,7 @@ export function ChatConversation(props: ChatConversationProps): JSX.Element {
                 attachments: attachments.length,
                 ...(memoryBlock !== null && turnCount === 0 && memoryBlock.unresolved !== undefined ? { memoryUnresolved: memoryBlock.unresolved } : {}),
                 ...(memoryBlock !== null && turnCount === 0 && memoryBlock.unresolved === undefined ? { memory: `${memoryBlock.count} memor${memoryBlock.count === 1 ? 'y' : 'ies'} from ${memoryBlock.repository === undefined ? 'this repository' : displayPath(memoryBlock.repository, memoryBlock.repository).short} will go with your first message` } : {}),
+                ...(chat.lastTurn?.kind === 'error' ? { failed: chat.lastTurn.reason ?? '' } : {}),
                 ...(chat.granted !== undefined && chat.granted.length > 0 ? { grant: `${chat.granted[chat.granted.length - 1]} ran under a session grant${chat.granted.length > 1 ? ` · ${chat.granted.length} calls this session` : ''}. Revoke them in the pane's Detail` } : {})
               })
               return (

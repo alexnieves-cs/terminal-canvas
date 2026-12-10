@@ -261,7 +261,11 @@ export function seedChat(
     refusal: input.refusal === undefined ? prev.refusal : input.refusal,
     ...(input.meta === undefined ? (prev.meta === undefined ? {} : { meta: prev.meta }) : { meta: input.meta }),
     // M98. Carried, never re-seeded: a seed is main's snapshot, and grants are asked for separately.
-    ...(prev.grants === undefined ? {} : { grants: prev.grants })
+    ...(prev.grants === undefined ? {} : { grants: prev.grants }),
+    // RL3. Carried too: a fast agent's failed first turn can end BEFORE
+    // agent:create's answer seeds the panel, and the seed erased the failure,
+    // so the status line said Ready over a turn that had failed.
+    ...(prev.lastTurn === undefined ? {} : { lastTurn: prev.lastTurn })
   })
   if (input.turns !== undefined && input.turns.length > 0) for (const l of seededListeners) l(id)
 }
@@ -493,7 +497,7 @@ export function applyChatEvent(event: AgentSessionEvent): void {
         usage: event.usage ? addTotals(snap.usage, event.usage) : snap.usage,
         costUsd: event.costUsd ?? snap.costUsd
       }
-      update(event.id, { ...prev, snapshot: nextSnap, live: null, lastTurn: { kind: event.interrupted ? 'interrupted' : event.ok === false ? 'error' : 'ok', at: Date.now() } })
+      update(event.id, { ...prev, snapshot: nextSnap, live: null, lastTurn: { kind: event.interrupted ? 'interrupted' : event.ok === false ? 'error' : 'ok', at: Date.now(), ...(!event.interrupted && event.ok === false ? { reason: (event.text ?? event.error ?? '').slice(0, 300) } : {}) } })
       // An interrupted turn is not a turn's end: its answer is partial.
       // …and an error result is not a completed turn either: a handoff
       // after a failed turn would carry an answer that is not one.

@@ -44,11 +44,6 @@ const W = require('./lib/first-run-walk.cjs')
 /* What the app does today instead of naming the fix. Each is a finding of
    RL3's first run (docs/build-log/m862-hostile-setups.md). */
 const HELD = {
-  'old-tmux': 'the notice says tmux is missing and to install it; it never says the installed tmux is too old',
-  locale: 'nothing is said; agents run with LANG=C',
-  'readonly-home': 'the app stops at boot (EACCES on the data folder) with an error box that names no fix',
-  'full-disk': 'the app stops at boot (ENOSPC) with an error box that names no fix',
-  'no-network': 'the agent\'s "API Error: Connection error." is not shown; the task sits idle with nothing said',
   // Mac only: the Linux container checks the same tree out in seconds.
   ...(process.platform === 'darwin' ? { 'large-repo': 'the task\'s worktree checks out all 100,000 files before the agent starts; on the Mac runner git was at 62% after eight minutes, with its progress lines as the only word' } : {})
 }
@@ -105,7 +100,13 @@ async function launch(machine, env, opts = {}) {
   live.push(app)
   const settled = await app.waitForOutput(/\[startup\] packaged=|\[crash\] boot-failure/, 60000)
   const bootFailure = /\[crash\] boot-failure[^\n]*/.exec(app.out())
-  if (!settled || bootFailure) return { app, page: null, bootFailure: bootFailure ? bootFailure[0] : 'no startup line in 60 s' }
+  // A boot that cannot go on has no window to speak in: its fix goes in the
+  // error box and, the same sentence, on stdout as "[crash] fix:" (main/index.ts).
+  if (!settled || bootFailure) {
+    if (bootFailure) await app.waitForOutput(/\[crash\] fix: [^\n]*/, 3000)
+    const fix = /\[crash\] fix: ([^\n]*)/.exec(app.out())
+    return { app, page: null, bootFailure: bootFailure ? bootFailure[0] : 'no startup line in 60 s', fix: fix ? fix[1] : null }
+  }
   await app.attach(60000)
   const canvas = await R.waitUntil(() => app.js(`!!document.querySelector('.canvas')`), 30000, 100)
   return { app, page: canvas ? app.page : null, bootFailure: canvas ? null : 'the window never mounted a canvas' }
@@ -194,8 +195,9 @@ const CASES = [
       const data = join(m.home, 'Library', 'Application Support', 'Terminal Canvas')
       mkdirSync(data, { recursive: true })
       chmodTree(m.home, false)
-      const { page, bootFailure } = await launch(m, W.walkEnv(m), { userData: data })
-      if (page === null) return { said: bootFailure, pass: false }
+      const { page, bootFailure, fix } = await launch(m, W.walkEnv(m), { userData: data })
+      // Stopping at boot is fine when the box names the fix: there is no data folder to run on.
+      if (page === null) return fix ? { said: fix, pass: /read-only|permission/i.test(fix) } : { said: bootFailure, pass: false }
       const all = await R.waitUntil(async () => { const t = await text(page); return /read-only|permission/i.test(t) ? t : false }, 10000, 200)
       return { said: all ? sentenceOf(all, /(read-only|permission)/i) : null, pass: all !== false }
     }
@@ -219,8 +221,8 @@ const CASES = [
       const data = join(mount, 'Terminal Canvas')
       mkdirSync(data)
       try { execFileSync('dd', ['if=/dev/zero', `of=${join(mount, 'filler')}`, 'bs=65536'], { stdio: 'ignore' }) } catch { /* dd stops at ENOSPC, which is the point */ }
-      const { page, bootFailure } = await launch(m, W.walkEnv(m), { userData: data })
-      if (page === null) return { said: bootFailure, pass: false }
+      const { page, bootFailure, fix } = await launch(m, W.walkEnv(m), { userData: data })
+      if (page === null) return fix ? { said: fix, pass: /disk is full|no space|free up/i.test(fix) } : { said: bootFailure, pass: false }
       const all = await R.waitUntil(async () => { const t = await text(page); return /disk is full|no space|free up/i.test(t) ? t : false }, 10000, 200)
       return { said: all ? sentenceOf(all, /(disk is full|no space|free up)/i) : null, pass: all !== false }
     }
