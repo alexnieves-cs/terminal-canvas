@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M890** 6.4.1, the launch build: the setup card's two fixes, safer program links, the guide site and the install-checked release, cut from one candidate sha that the full harness and the soak both passed. ([log](build-log/m890-release-6-4-1.md))
 - **M882** Build provenance: `publish` attests both DMGs before the release exists, and the install guide gives the `gh attestation verify` line. ([log](build-log/m882-attestations.md))
 - **M881** Every release is installed before it is published: each DMG is mounted, copied and launched on a fresh runner of its chip, then installed, launched and zapped with `brew install --cask` from the tap file. ([log](build-log/m881-install-before-publish.md))
 - **M880** An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. ([log](build-log/m880-uninstall.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M860** A red night files itself: when the scheduled `verify-full` run fails, its last job opens or updates ONE issue labelled `nightly-red` naming the failing suites and check ids (a hang and a setup... ([log](build-log/m860-nightly-red.md))
 - **M850** WF9: every editor in `src/shared/editor-open.ts` is checked against its own documented file-and-line arguments (a file at a line and column, at a line, with none, and a folder) and its URL is decoded... ([log](build-log/m850-editor-args.md))
 - **M842** A weekly agent-CLI drift watch: every CLI in the support table that ships on npm is installed at its newest release, and the binary the preset runs, its `--help` and every flag the app passes it... ([log](build-log/m842-cli-drift.md))
-- **M840** One support table for agent CLIs (`src/shared/agent-support.ts`): the guide's table is generated from it (`npm run agents:table`), its chat, permission and cost cells are derived from the backend... ([log](build-log/m840-agent-support-table.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
