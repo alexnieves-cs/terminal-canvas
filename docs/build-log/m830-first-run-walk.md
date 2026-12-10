@@ -62,9 +62,11 @@ HOME with the fake first on PATH).
   carries the first line, and the card's row shows it. `verify:first-run fr1-card.version.1/.2` and
   the walk's `fr-walk.setup.3` (the fake's `2.1.259 (Claude Code)` on the card) pin it.
 - **Step 4 of the card shows the raw id `start-work`** under its sentence (`Onboarding.tsx`, the
-  `data-handoff` line). A person reads it as stray text.
+  `data-handoff` line). A person reads it as stray text. **Fixed** (the same freeze exception): the
+  handoff's `data-handoff`/`data-spawns` ride the sentence itself and the id line is gone.
+  `verify:first-run fr1-card.words.1` renders every step and fails on any code id in its text.
 
-Neither turns the walk red; both are for the FR lane after the freeze.
+Neither turned the walk red. Both were fixed before the launch, by Alex's exception to the freeze.
 
 ## First nights on the Mac runner
 
