@@ -251,7 +251,15 @@ if (tmux === '') {
     const liveA = rows.find((r) => r.panelId === 'lf-a')
     const liveB = rows.find((r) => r.panelId === 'lf-b')
     const killed = locked(['kill-server'])
-    const after = run(['list-panes', '-a', '-F', '#{session_name}\t#{pane_pid}'])
+    // kill-server can return before the server has gone: on the Linux runner a
+    // list-panes straight after it was still answered (red on PR #206, no tmux
+    // change). The check is about what the app does once the server is gone,
+    // so wait (up to 2 s) for the socket to stop answering before reading it.
+    let after = run(['list-panes', '-a', '-F', '#{session_name}\t#{pane_pid}'])
+    for (let i = 0; i < 20 && after.status === 0; i++) {
+      spawnSync('sleep', ['0.1'])
+      after = run(['list-panes', '-a', '-F', '#{session_name}\t#{pane_pid}'])
+    }
     const answered = M.listAnswered(after.status === 0 ? 0 : (after.status ?? null), `${after.stderr || ''}\n${after.stdout || ''}`)
     // kill-server destroys every pane, so a restarted session has a new pid.
     // The same-pid arm is rd-l-f.host.2. Here both original pids have ended.
