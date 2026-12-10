@@ -32,3 +32,13 @@ The job name is still `verify`, so nothing that reads the check by name changes.
   tier and the build pass there.
 - `verify:meta` 16 and `branches.1` still pin that pull requests run `npm run check` and
   that pushes to dev run it too.
+
+## Found on the first Linux runs
+
+`verify:rd-l-f` `rd-l-f.kill.1` failed on several pull requests' first Linux checks with
+`answered: true` straight after `kill-server`, and passed on others in the same minute. tmux
+3.4 on Linux answers a client that reaches a server already going down with `server exited
+unexpectedly` and status 1. `listAnswered` (`src/shared/exit-explain.ts`) read that as "a tmux
+complaint we still heard", so the host counted as answering for that one sample. It is the
+app's rule that was incomplete, not the test: a server that exited did not answer. The phrase
+joins "no server running" and "error connecting", and `rd-l-f.answer.1` pins it.
