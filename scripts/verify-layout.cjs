@@ -5500,6 +5500,24 @@ try {
     JSON.stringify({ fresh, storeName, stored, absent, other, repaired }))
 }
 
+// library.new.1 — M868. "New workflow" (the Create sheet, the palette row,
+// `tc plan create-workflow`, an action node) saves its first graph through
+// template:save, which main judges by incomingWorkflowGraphSchema, and that
+// schema refuses a graph with no node (a template that instantiates nothing).
+// The verb used to save `nodes: []`, so every door to it was refused with
+// "nodes: Too small" and no workflow appeared; found by the soak's work
+// profile. The first graph comes from one pure function, held to main's own
+// reader here, and the verb must use it.
+{
+  const graph = typeof L.newWorkflowGraph === 'function' ? L.newWorkflowGraph() : null
+  const read = graph === null ? null : L.incomingWorkflowGraphSchema.safeParse(graph)
+  const verbSrc = readFileSync(join(__dirname, '..', 'src', 'renderer', 'canvas', 'useCreationVerbs.ts'), 'utf8')
+  const body = verbSrc.slice(verbSrc.indexOf('      workflow: async () => {'), verbSrc.indexOf('      browser: async'))
+  ok('library.new.1 "New workflow" saves a first graph that main\'s schema accepts (one step), and the creation verb saves exactly that graph',
+    read !== null && read.success === true && graph.nodes.length === 1 && /template\.save\(newWorkflowGraph\(\)\)/.test(body),
+    JSON.stringify({ graph, issues: read && !read.success ? read.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) : undefined }))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) {
