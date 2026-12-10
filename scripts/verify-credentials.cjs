@@ -480,9 +480,11 @@ rmSync(dir, { recursive: true, force: true })
   const fs = require('node:fs')
   const rev = (s) => [...s].reverse().join('')
   // A fake keychain: reversible, and the wrapped text is NOT the key's hex.
+  // Every plaintext the keychain was handed: the key, in hex.
+  const handed = []
   const wrapper = (opts = {}) => ({
     available: async () => opts.available !== false,
-    wrap: async (s) => { if (opts.wrapThrows) throw new Error('refused'); return Buffer.from('W:' + rev(s), 'utf8') },
+    wrap: async (s) => { if (opts.wrapThrows) throw new Error('refused'); handed.push(s); return Buffer.from('W:' + rev(s), 'utf8') },
     unwrap: async (b) => { if (opts.unwrapThrows) throw new Error('locked'); const t = b.toString('utf8'); if (!t.startsWith('W:')) throw new Error('foreign'); return rev(t.slice(2)) }
   })
   // The old sync keychain seal (M14 credentials, M382 enc1 lines), and its async opener.
@@ -503,11 +505,20 @@ rmSync(dir, { recursive: true, force: true })
     const s2 = await b.unlock()
     const opened = b.decrypt(sealed, 'credential:github')
     const members = Object.keys(a).sort().join(',')
-    const hexInFile = /[0-9a-f]{64}/.test(onDisk)
-    ok('sealing.key.1 the data key is minted once, kept on disk only wrapped (0600, no key hex in the file), opened by the next launch from the same file, and no keyring member or serialisation holds it',
-      lockedBefore === false && s1 === 'created' && s2 === 'unlocked' && mode === 0o600 && !hexInFile &&
-        opened === 'ghp_value' && members === 'available,decrypt,encrypt,unlock' && !/[0-9a-f]{64}/.test(JSON.stringify(a)),
-      JSON.stringify({ lockedBefore, s1, s2, mode: mode.toString(8), hexInFile, members }))
+    // The key as the keychain was handed it, then in every encoding a careless
+    // write could use: hex, base64, base64url and the raw bytes.
+    const keyHex = handed[handed.length - 1] ?? ''
+    const raw = Buffer.from(keyHex, 'hex')
+    const fileBytes = fs.readFileSync(keyFile)
+    const leaks = keyHex.length !== 64 ? ['no key was handed to the keychain'] : [
+      onDisk.includes(keyHex) && 'hex', onDisk.includes(raw.toString('base64')) && 'base64',
+      onDisk.includes(raw.toString('base64url')) && 'base64url', fileBytes.includes(raw) && 'raw'
+    ].filter(Boolean)
+    const onlyFunctions = Object.values(a).every((v) => typeof v === 'function')
+    ok('sealing.key.1 the data key is minted once, kept on disk only wrapped (0600; not in hex, base64 or raw bytes), opened by the next launch from the same file, and the keyring exposes only its four functions',
+      lockedBefore === false && s1 === 'created' && s2 === 'unlocked' && mode === 0o600 && leaks.length === 0 &&
+        opened === 'ghp_value' && members === 'available,decrypt,encrypt,unlock' && onlyFunctions,
+      JSON.stringify({ lockedBefore, s1, s2, mode: mode.toString(8), leaks, members }))
   }
 
   // sealing.refuse.1 — locked means today's refusal path, never an unwrapped key.
@@ -549,6 +560,71 @@ rmSync(dir, { recursive: true, force: true })
         st3 === 'malformed' && k3.available() === false && kept3 &&
         st4 === 'unavailable' && !existsSync(join(p4, 'data-key.json')),
       JSON.stringify({ st1, set1, threw1, st2, set2: set2.ok, kept, st3, kept3, st4 }))
+  }
+
+  // sealing.refuse.2 — a lost key file is never replaced over values sealed under it.
+  {
+    const p5 = join(sdir, 'refuse-missing')
+    fs.mkdirSync(p5)
+    const kf = join(p5, 'data-key.json')
+    const cf = join(p5, 'credentials.json')
+    const first = mod.createKeyring({ file: kf, wrapper: wrapper() })
+    await first.unlock()
+    mod.createCredentialStore({ filePath: cf, crypto: first }).set('github', TOKEN)
+    fs.rmSync(kf)
+    const warnings = []
+    let store
+    const k5 = mod.createKeyring({ file: kf, wrapper: wrapper(), sealedExists: () => store.hasSealed(), onWarning: (m) => warnings.push(m) })
+    store = mod.createCredentialStore({ filePath: cf, crypto: k5, onWarning: () => {} })
+    const st5 = await k5.unlock()
+    const cipherKept = JSON.parse(fs.readFileSync(cf, 'utf8')).credentials.github.cipher.startsWith(mod.CIPHER_PREFIX)
+    // A transcript line sealed under the lost key counts the same.
+    const td = join(p5, 't')
+    const tk = mod.createKeyring({ file: join(p5, 'other-key.json'), wrapper: wrapper() })
+    await tk.unlock()
+    const tlog = mod.createAgentTranscriptLog({ dir: td, crypto: tk })
+    tlog.appendTurn('x', { id: 'a', role: 'user', blocks: [{ type: 'text', text: 'hi' }], at: 1 })
+    fs.rmSync(join(p5, 'other-key.json'))
+    const k6 = mod.createKeyring({ file: join(p5, 'other-key.json'), wrapper: wrapper(), sealedExists: () => tlog.hasSealed() })
+    const st6 = await k6.unlock()
+    // Nothing sealed anywhere: a missing file is a first launch, and a key is made.
+    const p7 = join(sdir, 'refuse-first')
+    fs.mkdirSync(p7)
+    const empty = mod.createCredentialStore({ filePath: join(p7, 'credentials.json'), crypto: { available: () => false } })
+    const k7 = mod.createKeyring({ file: join(p7, 'data-key.json'), wrapper: wrapper(), sealedExists: () => empty.hasSealed() })
+    const st7 = await k7.unlock()
+    ok('sealing.refuse.2 a data key file that is gone while credentials or transcript lines sealed under it remain leaves the keyring locked (`missing`), mints nothing over them and says so; with nothing sealed, a missing file is a first launch',
+      st5 === 'missing' && k5.available() === false && !existsSync(kf) && cipherKept && warnings.some((w) => /missing/.test(w)) &&
+        st6 === 'missing' && !existsSync(join(p5, 'other-key.json')) && st7 === 'created',
+      JSON.stringify({ st5, st6, st7, cipherKept, warnings }))
+  }
+
+  // sealing.ordinal.1 — a transcript read that fails for any reason but "no file" writes nothing.
+  {
+    const td = join(sdir, 'ordinal')
+    const k = mod.createKeyring({ file: keyFile, wrapper: wrapper() })
+    await k.unlock()
+    const T = (id) => ({ id, role: 'assistant', blocks: [{ type: 'text', text: id }], at: 1 })
+    mod.createAgentTranscriptLog({ dir: td, crypto: k }).appendTurn('o', T('a1'))
+    mod.createAgentTranscriptLog({ dir: td, crypto: k }).appendTurn('o', T('a2'))
+    // A new session whose first read of the file fails while its writes
+    // would still land: the file made write-only (EACCES on read). As root
+    // (a container) permissions are not enforced and this cannot fail, so
+    // the detail says so; the PR check runs on a Mac as a normal user.
+    const f = join(td, 'o.jsonl')
+    const root = typeof process.getuid === 'function' && process.getuid() === 0
+    fs.chmodSync(f, 0o200)
+    const log = mod.createAgentTranscriptLog({ dir: td, crypto: k })
+    const origWarn = console.warn
+    console.warn = () => {}
+    log.appendTurn('o', T('lost'))
+    console.warn = origWarn
+    fs.chmodSync(f, 0o600)
+    log.appendTurn('o', T('a3'))
+    const back = mod.createAgentTranscriptLog({ dir: td, crypto: k }).read('o')
+    ok('sealing.ordinal.1 when a transcript cannot be read for a reason other than not existing, the append writes nothing and the next one learns its position again, so every later line still opens',
+      root ? back.unreadable === undefined && back.turns.length >= 3 : back.turns.map((t) => t.id).join(',') === 'a1,a2,a3' && back.unreadable === undefined,
+      JSON.stringify({ root, turns: back.turns.map((t) => t.id), unreadable: back.unreadable }))
   }
 
   // sealing.aead.1 — a fresh nonce per seal, and each value bound to its slot.

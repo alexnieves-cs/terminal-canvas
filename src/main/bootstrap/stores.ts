@@ -146,6 +146,9 @@ export function createStores(state: MainState): Stores {
   const keyring = createKeyring({
     file: join(userData, 'data-key.json'),
     wrapper: createSafeStorageWrapper(),
+    // Both stores are declared BELOW and read only inside unlock(), long
+    // after this function returns: the forward-closure rule in this file's header.
+    sealedExists: () => credentialStore.hasSealed() || agentTranscripts.hasSealed(),
     onWarning: (m) => console.warn('[sealing]', m)
   })
   const credentialStore = createCredentialStore({

@@ -1,10 +1,10 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { contextTokens } from '@shared/agent-session'
 import type { TokenTotals } from '@shared/cost'
 import type { TranscriptTurn } from '@shared/transcript'
 import { isRecord } from '../shared/guards'
-import { writeFileAtomic } from './atomic-file'
+import { fsyncPath, writeFileAtomic } from './atomic-file'
 import type { SealCrypto } from './data-key'
 
 /**
@@ -80,7 +80,10 @@ export const LEGACY_PREFIX = 'enc1:'
 /**
  * A line's associated data: its file's NAME (so a moved data folder still
  * opens) and its position among the file's non-blank lines, which is the
- * numbering `read` walks.
+ * numbering `read` walks. LOAD-BEARING for any future rewriter (a trim, a
+ * compaction, a hand-edit tool): removing or inserting a line shifts every
+ * later position, so a rewrite must open each line at its old position and
+ * seal it again at its new one, as `migrateFile` does.
  */
 export const transcriptAad = (file: string, ordinal: number): string => `transcript:${basename(file)}:${ordinal}`
 
@@ -114,6 +117,8 @@ export interface AgentTranscriptLog {
    * being opened; a line the keychain cannot open stays as it is.
    */
   migrateLegacy(open: (blob: Buffer) => Promise<string>): Promise<TranscriptMigration>
+  /** M805. Whether any transcript holds a line under a data key (`enc2:`): a lost key file must not be replaced over it. */
+  hasSealed(): boolean
 }
 
 /**
@@ -202,8 +207,16 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       nextOrdinal.set(file, known + 1)
       return { ordinal: known, lead: '' }
     }
+    // Only a file that does not exist starts at 0. Any other failed read
+    // (EMFILE, EACCES, EIO) throws, so append's catch writes nothing and
+    // forgets the position, rather than number every later line from 0.
     let text = ''
-    try { text = readFileSync(file, 'utf8') } catch { text = '' }
+    try {
+      text = readFileSync(file, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error
+      text = ''
+    }
     const ordinal = nonBlank(text).length
     nextOrdinal.set(file, ordinal + 1)
     return { ordinal, lead: text !== '' && !text.endsWith('\n') ? '\n' : '' }
@@ -256,13 +269,21 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       } else {
         plain = l
       }
-      next.push(seal(file, i, plain)); expect.push(plain); moved++
+      try {
+        next.push(seal(file, i, plain)); expect.push(plain); moved++
+      } catch {
+        // The keyring locked under us: this file waits for the next launch.
+        out.deferred++
+        out.kept += kept
+        return
+      }
     }
     if (moved === 0) { out.kept += kept; return }
     // Beside the old file first; the old file is untouched until the very end.
     const tmp = `${file}.enc2.tmp`
     try {
       writeFileSync(tmp, next.join('\n') + '\n', { mode: 0o600 })
+      fsyncPath(tmp)
       const back = nonBlank(readFileSync(tmp, 'utf8'))
       const proven = back.length === next.length && back.every((l, i) => {
         const want = expect[i]
@@ -281,6 +302,7 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
         return
       }
       renameSync(tmp, file)
+      fsyncPath(dirname(file))
     } catch (error) {
       try { rmSync(tmp, { force: true }) } catch { /* nothing was created */ }
       out.deferred++
@@ -370,9 +392,24 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       sealedThisSession.delete(file)
       try {
         rmSync(file, { force: true })
+        // A move cut off by a crash can leave its sealed copy beside the file.
+        rmSync(`${file}.enc2.tmp`, { force: true })
       } catch (error) {
         console.warn(`[agent-transcript] could not drop ${panelId}`, error)
       }
+    },
+    hasSealed() {
+      let names: string[] = []
+      try { names = readdirSync(deps.dir).filter((n) => n.endsWith('.jsonl')) } catch { return false }
+      return names.some((n) => {
+        try {
+          const text = readFileSync(join(deps.dir, n), 'utf8')
+          return text.startsWith(SEALED_PREFIX) || text.includes(`\n${SEALED_PREFIX}`)
+        } catch {
+          // A file that cannot be read may hold sealed lines: assume it does.
+          return true
+        }
+      })
     },
     async migrateLegacy(openLegacy) {
       const out: TranscriptMigration = { files: 0, lines: 0, kept: 0, deferred: 0 }
@@ -380,6 +417,13 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       let names: string[] = []
       try { names = readdirSync(deps.dir).filter((n) => n.endsWith('.jsonl')) } catch { return out }
       for (const name of names) await migrateFile(join(deps.dir, name), openLegacy, out)
+      // A move cut off by a crash whose chat was then dropped leaves a sealed
+      // copy with no file to move into: nothing will ever read it.
+      try {
+        for (const n of readdirSync(deps.dir)) {
+          if (n.endsWith('.jsonl.enc2.tmp') && !existsSync(join(deps.dir, n.slice(0, -'.enc2.tmp'.length)))) rmSync(join(deps.dir, n), { force: true })
+        }
+      } catch { /* the next launch looks again */ }
       return out
     }
   }

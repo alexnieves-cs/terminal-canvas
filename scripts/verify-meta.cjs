@@ -542,7 +542,11 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
   })
   const files = walk('src')
   const code = (f) => stripComments(read(f) ?? '')
-  const importers = files.filter((f) => /from\s+['"][./]+(?:main\/)?data-key['"]/.test(code(f))).sort()
+  // Every way a module can be reached: a static import or re-export, a
+  // require(), a dynamic import(), with or without `.ts`, by relative path or
+  // by any alias.
+  const reaches = /(?:from\s*|require\s*\(\s*|import\s*\(\s*)['"][^'"]*\bdata-key(?:\.ts)?['"]/
+  const importers = files.filter((f) => reaches.test(code(f))).sort()
   const expected = ['src/main/agent-transcript-log.ts', 'src/main/bootstrap/sealing.ts', 'src/main/bootstrap/stores.ts', 'src/main/credential-crypto.ts', 'src/main/credential-store.ts']
   const namesFile = files.filter((f) => /data-key\.json/.test(code(f))).sort()
   const holdsKeyring = files.filter((f) => f !== 'src/main/data-key.ts' && /\bcreateKeyring\b/.test(code(f))).sort()
@@ -557,7 +561,9 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     JSON.stringify(importers) === JSON.stringify(expected) &&
       JSON.stringify(namesFile) === JSON.stringify(['src/main/bootstrap/stores.ts']) &&
       JSON.stringify(holdsKeyring) === JSON.stringify(['src/main/bootstrap/stores.ts']) &&
-      returned !== '' && !/\bkeyring\b/.test(returned) && iface !== '' && !/\bkeyring\s*:/.test(iface) &&
+      // By name AND by type: a member called anything that holds a Keyring
+      // or a SealCrypto would hand the sealer to every handler.
+      returned !== '' && !/\bkeyring\b/.test(returned) && iface !== '' && !/\bkeyring\s*:|\bKeyring\b|\bSealCrypto\b/.test(iface) &&
       outward.length === 0,
     JSON.stringify({ importers, namesFile, holdsKeyring, returnedFound: returned !== '', ifaceFound: iface !== '', outward }))
 }

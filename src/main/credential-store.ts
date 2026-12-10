@@ -1,4 +1,6 @@
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { fsyncPath } from './atomic-file'
 import { describeCredentialKey, type CredentialMeta } from '../shared/credential-schema'
 import type { SealCrypto } from './data-key'
 
@@ -57,6 +59,8 @@ export interface CredentialStore {
    * does not open. One the keychain cannot open stays as it is, reported.
    */
   migrateLegacy(open: (blob: Buffer) => Promise<string>): Promise<CredentialMigration>
+  /** M805. Whether any stored cipher is under a data key (`enc2:`): a lost key file must not be replaced over it. */
+  hasSealed(): boolean
 }
 
 interface Entry {
@@ -126,7 +130,7 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
   // Written whole, immediately, and atomically. Not debounced like the layout
   // store: a credential write is rare and user-caused, and coalescing it would
   // mean a token's arrival on disk depended on a timer.
-  const flush = (): void => {
+  const flush = (durable = false): void => {
     const tmp = `${filePath}.tmp`
     if (Object.keys(entries).length === 0) {
       if (existsSync(filePath)) unlinkSync(filePath)
@@ -143,7 +147,12 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
       encoding: 'utf8',
       mode: 0o600
     })
+    // M805. The migration's swap is DURABLE: its bytes reach the disk before
+    // the rename and the rename after, so a power cut leaves the old file or
+    // the whole new one, never an empty one under the final name.
+    if (durable) fsyncPath(tmp)
     renameSync(tmp, filePath)
+    if (durable) fsyncPath(dirname(filePath))
   }
 
   const metaOf = (service: string, e: Entry): CredentialMeta => ({
@@ -236,6 +245,8 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
       flush()
     },
 
+    hasSealed: () => Object.values(entries).some((e) => e.cipher.startsWith(CIPHER_PREFIX)),
+
     async migrateLegacy(open) {
       const out: CredentialMigration = { migrated: [], kept: [] }
       if (!crypto.available()) return out
@@ -269,7 +280,16 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
       }
       if (applied.length === 0) return out
       entries = next
-      flush()
+      try {
+        flush(true)
+      } catch {
+        // Nothing was replaced on disk (the rename is the only replacing
+        // step); memory goes back to match it.
+        entries = before
+        out.kept.push(...applied)
+        warn('the moved credentials could not be written; the file is kept as it was')
+        return out
+      }
       // Read the swap back from DISK, through the same parser a launch uses;
       // a file that does not open every moved cipher is put back as it was.
       const onDisk = load()
@@ -280,7 +300,7 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
       })
       if (!proven) {
         entries = before
-        flush()
+        try { flush(true) } catch { /* the next launch reads what is on disk and moves again */ }
         out.kept.push(...applied)
         warn('the moved credentials did not read back; the file is kept as it was')
         return out

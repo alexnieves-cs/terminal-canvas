@@ -32,11 +32,15 @@ export function createSealing(deps: {
   let once: Promise<SealingReport> | null = null
   const run = async (): Promise<SealingReport> => {
     const state = await deps.keyring.unlock()
-    const credentials = await deps.credentialStore.migrateLegacy(deps.openLegacy)
-    const transcripts = await deps.agentTranscripts.migrateLegacy(deps.openLegacy)
+    // Each move on its own: a store that throws costs its own move this
+    // launch (the next one tries again), never the other store's.
+    let credentials: CredentialMigration = { migrated: [], kept: [] }
+    let transcripts: TranscriptMigration = { files: 0, lines: 0, kept: 0, deferred: 0 }
+    try { credentials = await deps.credentialStore.migrateLegacy(deps.openLegacy) } catch { deps.log?.('the credential move stopped; it runs again next launch') }
+    try { transcripts = await deps.agentTranscripts.migrateLegacy(deps.openLegacy) } catch { deps.log?.('the transcript move stopped; it runs again next launch') }
+    // Counts only: an id here can be an account identifier.
     deps.log?.(
       `keyring ${state}; credentials moved ${credentials.migrated.length}, kept ${credentials.kept.length}` +
-        (credentials.kept.length > 0 ? ` (${credentials.kept.join(', ')})` : '') +
         `; transcripts moved ${transcripts.lines} lines in ${transcripts.files} files, kept ${transcripts.kept}, deferred ${transcripts.deferred}`
     )
     return { state, credentials, transcripts }

@@ -298,11 +298,18 @@ app.whenReady().then(async () => {
     console.log(`[startup] ${binary}: ${found ?? 'NOT FOUND on resolved PATH'}`)
   }
 
-  // M805. Bounded: a keychain prompt nobody answers (an unsigned build's first
-  // launch, a locked keychain) must not hold the window. Past the bound the
-  // stores stay on their refusal path until the unlock lands, and the move
-  // finishes in the background behind each store's compare-before-replace.
-  await Promise.race([sealingReady, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000))])
+  // M805. Waited for, because until it settles a locked keyring reads as
+  // EMPTY to everything after this line: a relaunched chat's spend cap would
+  // start from zero, an adopted thread would not resume, and chats would
+  // restore as unreadable lines. A Keychain prompt is a system dialog the
+  // person can answer with no window of ours up; Deny settles it (locked,
+  // refusal path). The sync calls this replaces blocked main outright on the
+  // same prompt. The bound is only for a prompt nobody will ever answer
+  // (a headless run on a real keychain): past it the app runs degraded as
+  // described, says so, and the move finishes in the background behind each
+  // store's compare-before-replace.
+  const settled = await Promise.race([sealingReady, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 60_000))])
+  if (!settled) console.warn('[sealing] the keychain has not answered in 60 s; starting with sealed chats and credentials unread until it does')
 
   // M71/M76/M138. The agent runtime, its approval tracker and the pool caller
   // — all three onto `state`, all three needing the env probe above.
