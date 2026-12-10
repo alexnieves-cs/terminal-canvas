@@ -223,11 +223,29 @@ async function main() {
     const host = code('src/renderer/kits/kit-host.ts')
     const clock = host.slice(host.indexOf('clock = window.setInterval('), host.indexOf('judgeSharedStall()', host.indexOf('clock = window.setInterval(')))
     const wired = /if \(clockResumed\(clockAt, now\)\) clockResumedAt = now/.test(clock) && /clockAt = now/.test(clock) &&
-      /now - Math\.max\(run\.lastPong, graceFrom\(h\) \?\? 0\) >= limit/.test(host) && /e: 'tick', sharedAt: graceFrom\(this\)/.test(host) &&
+      /now - Math\.max\(run\.lastPong, graceFrom\(h\) \?\? 0\)/.test(host) && /x\.quiet >= limit\)/.test(host) && /e: 'tick', sharedAt: graceFrom\(this\)/.test(host) &&
       /return clockResumedAt === 0 \? s : Math\.max\(s \?\? 0, clockResumedAt\)/.test(host)
     ok('appkit.move.2 a kit is judged only on pings it was sent: when the window\'s clock comes back 2 pings late, every kit gets a full window from then, for the shared stall and the crash alike',
       JSON.stringify(late) === '[false,false,false,true,true]' && spared.action === null && spared.run.state === 'running' && judged.action === 'unmount' && wired,
       JSON.stringify({ late, spared: spared.run.state, judged: judged.run.state, wired }))
+  }
+
+  /* ── move: one stall, caught whole (M866) ─────────────────────────── */
+  {
+    // The shared site's frames answer from one process, so a stall silences
+    // them together; their last answers land a few ms apart, and a tick
+    // between those saw only the first past the limit, which crashed alone
+    // while the others crossed on the next tick and crashed too. The judge
+    // takes everyone a ping short of the limit into the same stall.
+    const host = code('src/renderer/kits/kit-host.ts')
+    const judge = host.slice(host.indexOf('function judgeSharedStall()'), host.indexOf('export class KitHost'))
+    const trigger = /if \(!shared\.some\(\(x\) => x\.quiet >= limit\)\) return/.test(judge)
+    const caught = /const caught = shared\.filter\(\(x\) => x\.quiet >= limit - SUPERVISION\.pingMs\)/.test(judge)
+    const movesCaught = /for \(const h of caught\) h\.step\(\{ e: 'move'/.test(judge) && /new Set\(caught\.map\(\(h\) => h\.kit\.name\)\)/.test(judge)
+    // The margin must stay inside what a healthy frame can be: one that answers every ping is never two pings quiet.
+    const margin = K.SUPERVISION.missedPings >= 3
+    ok('appkit.move.3 a shared-site stall is judged whole: once one kit is past the limit, every kit there a ping short of it is caught in the same stall and moved, so kits whose last answers straddled a tick are not crashed one by one',
+      trigger && caught && movesCaught && margin, JSON.stringify({ trigger, caught, movesCaught, margin }))
   }
 
   /* ── csp ────────────────────────────────────────────────────────────── */
