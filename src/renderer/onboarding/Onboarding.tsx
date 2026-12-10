@@ -158,7 +158,7 @@ export function Onboarding({
                             <span className="rd-onboard__fix-words">{row.fix.sentence}</span>
                             <span className="rd-onboard__fix-line">
                               <code>{row.fix.command}</code>
-                              <button type="button" {...(row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })} aria-label={`${copied === row.id ? 'Copied' : 'Copy'} the ${row.label} ${row.fix.kind === 'install' ? 'install' : 'sign-in'} line`} onClick={() => copy(row.id, row.fix?.command ?? '')}>{copied === row.id ? 'Copied' : 'Copy'}</button>
+                              <button type="button" {...(row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })} onClick={() => copy(row.id, row.fix?.command ?? '')}>{copied === row.id ? 'Copied' : 'Copy'}</button>
                             </span>
                           </div>
                         )}

@@ -71,8 +71,8 @@ All five findings are fixed, and every held check is now asserted:
    It left out `details > summary`. The sheet's Who and Options toggles are summaries, so a Tab from
    one found no place in the list and wrapped to the top. The list now includes them, which also helps
    the palette and Settings. `fr8.kbd.sheet.4` asserts it.
-3. **Each copy button is named for its line**: "Copy the Codex install line" (`fr8.name.3`, which now
-   checks every step for duplicate names).
+3. **The two "Copy" buttons are left to draft #196** (AG2/FR2 names each setup row's button for its
+   agent and takes `fr8.name.3` off HELD), so this change does not touch that button.
 4. **The rail sets `aria-current="step"`** on the current step only (`fr8.rail.1`).
 5. **A step change is read out** because focus moves to the new heading (`fr8.step.1`).
 
