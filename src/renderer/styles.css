@@ -14276,6 +14276,13 @@ tr[data-session-row]:focus-within .sessions-world,
 .whats-new__items { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding-left: var(--sp-4); }
 .whats-new__more { color: var(--fg-3); list-style: none; margin-left: calc(-1 * var(--sp-4)); }
 .whats-new__ack { align-self: flex-end; }
+/* M835. The empty views audit: Command's and the Board's empty states gained
+   their one verb, so the sentence and the button sit together, centred on the
+   page and stacked in the pane. */
+.command-host__none { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); }
+.command-host__none .command-host__empty { margin: 0; }
+.board-pane__none { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); margin: var(--sp-3); }
+.board-pane__none .board-pane__empty { margin: 0; }
 /* ── /st:FR ── */
 /* ── st:AG ── */
 /* ── /st:AG ── */
