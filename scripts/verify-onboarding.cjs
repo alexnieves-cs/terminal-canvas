@@ -482,6 +482,47 @@ try {
   for (const id of ['sign-in.1', 'sign-in.2', 'sign-in.3', 'sign-in.4']) ok(`${id} sign-in evidence for every CLI`, false, error.message)
 }
 
+// fix.*: M832 (FR2). Setup that fixes. Each missing or signed-out row has its
+// next step as a button named for that agent: a missing CLI's copies its
+// install line, a signed-out one's opens a terminal panel on the CLI's own
+// sign-in (and the card steps aside so the panel can be used), and each row
+// has its own Check again.
+try {
+  const rows = model.agentRows([{ id: 'claude', path: '/c', signIn: 'none' }, { id: 'codex', path: '/x', signIn: 'none' }, { id: 'gemini', path: null }], ['claude', 'codex']).rows
+  const by = (id) => rows.find((r) => r.id === id)
+  ok('fix.1 a missing CLI\'s button copies its install line and a signed-out one\'s opens its sign-in as a command and arguments (never a shell string), each named for its agent',
+    by('gemini').fix?.button === 'Copy install line' && by('gemini').fix.name === 'Copy the Gemini CLI install line' && by('gemini').fix.open === undefined &&
+      by('claude').fix?.button === 'Sign in' && by('claude').fix.name === 'Sign in to Claude Code in a terminal panel' &&
+      JSON.stringify(by('claude').fix.open) === JSON.stringify({ command: 'claude', args: [], title: 'Claude Code · sign in' }) &&
+      JSON.stringify(by('codex').fix.open) === JSON.stringify({ command: 'codex', args: ['login'], title: 'Codex CLI · sign in' }),
+    JSON.stringify(rows.map((r) => [r.id, r.fix])))
+  const out = join(ROOT, 'out/verify/onboarding-card.cjs')
+  buildSync({
+    entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: out, bundle: true, platform: 'node', format: 'cjs',
+    jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+    alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+  })
+  const { Onboarding } = require(out)
+  const { createElement } = require('react')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const html = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'agents', workspaceName: 'Work', probes: [{ id: 'claude', path: '/c', signIn: 'none' }, { id: 'codex', path: null }, { id: 'gemini', path: null }], enabled: ['claude'], onSkip() {}, onCheckAgain() {}, onSignIn() {} }))
+  const names = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => (/aria-label="([^"]*)"/.exec(m[1])?.[1] ?? m[2].replace(/<[^>]+>/g, '')).trim())
+  ok('fix.2 the card draws each row\'s button and its own Check again, and no two buttons share a name',
+    /data-sign-in-open="claude"/.test(html) && /data-copy-install="codex"/.test(html) && /data-copy-install="gemini"/.test(html) &&
+      (html.match(/data-fix-check-again=/g) ?? []).length === 3 && names.includes('Check Claude Code again') &&
+      new Set(names).size === names.length,
+    JSON.stringify(names))
+  const card = require('node:fs').readFileSync(join(ROOT, 'src/renderer/onboarding/Onboarding.tsx'), 'utf8')
+  const overlays = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+  ok('fix.3 Sign in opens a terminal panel through the canvas\'s own spawn (the card spawns nothing itself), the card steps aside without trapping focus, and Back to setup checks again',
+    /<Onboarding[\s\S]*?onSignIn=\{\(open\) => onSpawn\(worldCentre\(\), \{ cwd: '~', command: open\.command, args: open\.args \}, \{ title: open\.title, focus: true \}\)\}/.test(overlays) &&
+      /useModalFocus\(rootRef, away === null\)/.test(card) && /data-onboard-away/.test(card) && /data-onboard-back[\s\S]{0,200}checkAgain\(\)/.test(card) &&
+      !/child_process|\bspawn\s*\(|\bexec(?:File|Sync)?\s*\(|pty:create|window\.canvas\.pty/.test(card),
+    '')
+} catch (error) {
+  for (const id of ['fix.1', 'fix.2', 'fix.3']) ok(`${id} setup that fixes`, false, error.message)
+}
+
 // guide.* — M644 (lane W). The guided first canvas: three moves, watched
 // rather than enforced, skippable from every step.
 try {

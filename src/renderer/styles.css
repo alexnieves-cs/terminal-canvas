@@ -14253,6 +14253,24 @@ tr[data-session-row]:focus-within .sessions-world,
 
 /* M800. The user-ready run's fences (docs/user-ready/RUN.md). A lane writes only inside its own. */
 /* ── st:FR ── */
+/* M832 (FR2). The setup card stepped aside while a CLI signs in, in a
+   terminal panel on the canvas: a slim bar at the bottom, no scrim, so the
+   panel can be seen and typed into. Back to setup brings the card back. */
+.rd-onboard-away {
+  position: fixed; left: 50%; bottom: var(--sp-6); z-index: 70;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--sp-4);
+  max-width: min(720px, calc(100% - var(--sp-8)));
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5);
+  background: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+}
+.rd-onboard-away p { margin: 0; color: var(--fg-2); }
+.rd-onboard-away button { flex: none; }
+.rd-onboard__rows .rd-onboard__fix-line .rd-onboard__fix-again { min-width: 0; }
 /* ── /st:FR ── */
 /* ── st:AG ── */
 /* ── /st:AG ── */

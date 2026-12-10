@@ -6,7 +6,7 @@ import type { AgentState } from '@shared/types'
 import {
   AGENTS_STEP_LEAD, AGENTS_STEP_TITLE, CUSTOM_COMMAND, FIRST_TASK_HANDOFF, ONBOARDING_FOOTER, ONBOARDING_RAIL,
   STATE_PREVIEW_CAPTION, agentRows, doctorSummary, sessionsPersistence, stepWords,
-  type AgentProbe, type OnboardingAnswers, type OnboardingStepId
+  type AgentFix, type AgentProbe, type OnboardingAnswers, type OnboardingStepId
 } from '@shared/onboarding'
 
 /**
@@ -29,6 +29,11 @@ export interface OnboardingProps {
    * report arrives through `probes`.
    */
   onCheckAgain?: () => Promise<unknown> | void
+  /**
+   * M832 (FR2). Open a terminal panel on a CLI's own sign-in. The caller
+   * spawns it through the canvas's one spawn door; the card spawns nothing.
+   */
+  onSignIn?: (open: NonNullable<AgentFix['open']>) => void
   /** The last Continue. `answers` is what the person typed and toggled; the caller saves it. */
   onHandoff?: (handoff: typeof FIRST_TASK_HANDOFF, answers: OnboardingAnswers) => void
   /**
@@ -49,12 +54,17 @@ const PREVIEW: ReadonlyArray<{ agent: AgentState; title: string }> = [
 const RUNNING = { kind: 'running' as const, pid: 1, command: 'preview', cwd: '', reattached: false }
 
 export function Onboarding({
-  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onHandoff, onSkip
+  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onHandoff, onSkip
 }: OnboardingProps): JSX.Element {
   const [step, setStep] = useState<OnboardingStepId>(initialStep)
+  // M832. Which agent is signing in, in a panel the card stepped aside for.
+  // The card stays MOUNTED as a slim bar so its step, name and toggles are
+  // still there when the person comes back.
+  const [away, setAway] = useState<string | null>(null)
   // M600. The card owns the window on first run: Tab stays inside it.
+  // Not while it is away: the sign-in panel needs the keyboard.
   const rootRef = useRef<HTMLDivElement>(null)
-  useModalFocus(rootRef)
+  useModalFocus(rootRef, away === null)
   // Untouched, the name follows `workspaceName` — the card mounts before the
   // workspace list has loaded, so a value captured at mount was always '' and
   // the field sat empty (Continue disabled) beside a top bar naming the workspace.
@@ -85,6 +95,16 @@ export function Onboarding({
     void Promise.resolve(onCheckAgain()).catch(() => {}).finally(() => setChecking(false))
   }
   const doctor = doctorSummary(view.rows)
+  const fixIt = (row: { id: string; label: string; fix?: AgentFix }): void => {
+    const fix = row.fix
+    if (fix === undefined) return
+    if (fix.open !== undefined && onSignIn !== undefined) {
+      onSignIn(fix.open)
+      setAway(row.label)
+      return
+    }
+    copy(row.id, fix.command)
+  }
 
   const advance = (): void => {
     if (step === 'task') {
@@ -96,6 +116,15 @@ export function Onboarding({
   }
 
   const canAdvance = step === 'workspace' ? name.trim() !== '' : step === 'agents' ? view.canContinue : true
+
+  if (away !== null) {
+    return (
+      <div ref={rootRef} className="rd-onboard-away" data-rd-onboarding="" data-step={step} data-onboard-away="" role="region" aria-label="Setup is waiting for a sign-in">
+        <p>Signing in to {away} in the panel on the canvas. Finish there, then come back to setup.</p>
+        <button type="button" data-onboard-back="" onClick={() => { setAway(null); checkAgain() }}>Back to setup</button>
+      </div>
+    )
+  }
 
   return (
     <div ref={rootRef} className="rd-onboard" data-rd-onboarding="" data-step={step} role="dialog" aria-modal="true" aria-label="Set up Terminal Canvas">
@@ -152,7 +181,16 @@ export function Onboarding({
                             <span className="rd-onboard__fix-words">{row.fix.sentence}</span>
                             <span className="rd-onboard__fix-line">
                               <code>{row.fix.command}</code>
-                              <button type="button" {...(row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })} onClick={() => copy(row.id, row.fix?.command ?? '')}>{copied === row.id ? 'Copied' : 'Copy'}</button>
+                              {/* M832. The next step as a button named for its agent:
+                                  Sign in opens the CLI's own sign-in in a panel
+                                  (when the caller can spawn one), anything else
+                                  copies the line. Then this row's own Check again. */}
+                              <button type="button" aria-label={row.fix.open !== undefined && onSignIn === undefined ? `Copy the ${row.label} sign-in line` : row.fix.name}
+                                {...(row.fix.open !== undefined && onSignIn !== undefined ? { 'data-sign-in-open': row.id } : row.fix.kind === 'install' ? { 'data-copy-install': row.id } : { 'data-copy-sign-in': row.id })}
+                                onClick={() => fixIt(row)}>
+                                {copied === row.id ? 'Copied' : row.fix.open !== undefined && onSignIn === undefined ? 'Copy sign-in line' : row.fix.button}
+                              </button>
+                              {onCheckAgain !== undefined && <button type="button" className="rd-onboard__fix-again" data-fix-check-again={row.id} aria-label={`Check ${row.label} again`} disabled={checking} onClick={checkAgain}>{checking ? 'Checking…' : 'Check again'}</button>}
                             </span>
                           </div>
                         )}

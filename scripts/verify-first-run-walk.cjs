@@ -40,7 +40,7 @@
    package.json command only so verify-all.cjs files it in the serial Electron
    tier (nightly, verify-full.yml), after the build it reads. */
 'use strict'
-const { readFileSync } = require('node:fs')
+const { existsSync, readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { verifySocket } = require('./verify-socket.cjs')
@@ -56,7 +56,9 @@ const { FAKE_BIN, REPLY, SCOPE, EDIT_LINE, cleanMachine, walkEnv, answerFolderDi
    `waitMs` is the person's total wait, launch to reviewed, about 3x the
    measured figure, as verify:reliability's budgets are. */
 const BUDGETS = {
-  steps: { measured: 9, budget: 9 },
+  // 11 since M832: the walk starts signed out, as a new person does, and
+  // signs in from the card (Sign in, then Back to setup).
+  steps: { measured: 11, budget: 11 },
   waitMs: { measured: 2186, budget: 30000 }
 }
 const SCALE = (() => { const n = Number(process.env.TC_PERF_BUDGET_SCALE); return Number.isFinite(n) && n > 0 ? n : 1 })()
@@ -112,11 +114,24 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
   if (card !== true) { await finish(1); return }
 
   // FR1's first fix: the row shows what the CLI printed for --version.
+  // M832 (FR2): the clean HOME has no sign-in, so the row says so and its
+  // Sign in opens the CLI's own sign-in in a panel; Back to setup checks again.
   let agentsText = ''
+  let signedOut = false
+  let signedIn = false
+  const row = `document.querySelector('[data-rd-onboarding] [data-agent="claude"]')`
   const foundFake = await walkSetup(page, w, join(FAKE_BIN, 'claude'), async () => {
     await w.wait('the agents step to show the CLI\'s version', () => page.js(`(document.querySelector('[data-rd-onboarding]')?.innerText ?? '').includes('2.1.259 (Claude Code)')`), 10000).catch(() => false)
     agentsText = await page.js(`document.querySelector('[data-rd-onboarding]')?.innerText ?? ''`)
+    signedOut = await w.wait('the row to say no sign-in was found', () => page.js(`${row}?.getAttribute('data-sign-in') === 'none'`), 10000).catch(() => false)
+    if (signedOut !== true) return
+    await w.press('Sign in')
+    // The fake's sign-in writes its credentials file; that is the panel finishing.
+    await w.wait('the sign-in panel to finish', async () => existsSync(join(machine.home, '.claude', '.credentials.json')), 20000).catch(() => false)
+    await w.press('Back to setup')
+    signedIn = await w.wait('the row to say signed in after Check again', () => page.js(`${row}?.getAttribute('data-sign-in') === 'found'`), 20000).catch(() => false)
   })
+  ok('fr-walk.signin.1 a clean profile reads as installed with no sign-in found, and the row\'s Sign in plus Back to setup turns it signed in (FR2)', signedOut === true && signedIn === true, JSON.stringify({ signedOut, signedIn }))
   ok('fr-walk.setup.2 the agents step finds the CLI on the login shell\'s PATH (the fake one) and names its path', foundFake === true)
   ok('fr-walk.setup.3 the agents step shows the version the CLI printed, never "version unknown" for it', agentsText.includes('2.1.259 (Claude Code)') && !agentsText.includes('version unknown'), JSON.stringify(agentsText.slice(0, 400)))
 

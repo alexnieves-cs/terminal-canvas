@@ -400,6 +400,10 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         onHandoff={(_handoff, answers) => completeOnboarding(answers)}
         onSkip={finishOnboarding}
         onCheckAgain={() => paletteActions.checkReadiness()}
+        // M832 (FR2). A signed-out row's Sign in: a terminal panel on the
+        // CLI's own sign-in, through the one spawn door, in the home folder
+        // (a sign-in belongs to no repository). The card steps aside for it.
+        onSignIn={(open) => onSpawn(worldCentre(), { cwd: '~', command: open.command, args: open.args }, { title: open.title, focus: true })}
         onCustom={() => { finishOnboarding(); paletteActionsRef.current?.beginSpawnSheet() }}
       />
     )}
