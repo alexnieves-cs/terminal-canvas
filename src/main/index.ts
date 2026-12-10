@@ -370,6 +370,9 @@ app.whenReady().then(async () => {
     getWindow: () => state.window,
     toolboxCache: stores.toolboxCache,
     diagnosticsDir: join(app.getPath('userData'), 'diagnostics'),
+    // M874 (FB3). The export now carries the crash log, scrubbed again.
+    crashLogFile: join(app.getPath('userData'), 'crash-log.jsonl'),
+    scrubPaths: () => ({ userData: app.getPath('userData'), home: app.getPath('home') }),
     worktrees: createWorktreeHandlers(stores),
     scrollback: createScrollbackHandlers(stores),
     envReport: createEnvReporter(state, stores, which),

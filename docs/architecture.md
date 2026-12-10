@@ -47,7 +47,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        file:create
                        fs:list
                        toolbox:read / toolbox:permissions
-                       diagnostics:sample / diagnostics:export
+                       diagnostics:sample / diagnostics:preview / diagnostics:export
                        export:panel-text / export:canvas-png
                        export:deck-pdf / deck:export-pptx / tool:generate
                        export:flowchart / export:night-film / film:night
