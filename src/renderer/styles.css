@@ -14308,6 +14308,16 @@ tr[data-session-row]:focus-within .sessions-world,
 .rd-onboard__update-ask { display: flex; align-items: flex-start; gap: var(--sp-3); margin-top: var(--sp-5); color: var(--fg); font-size: var(--t-sm); cursor: pointer; }
 .rd-onboard__update-ask input { margin-top: var(--sp-1); }
 .rd-onboard__update-ask small { display: block; color: var(--fg-3); }
+/* ── /st:FR ── */
+/* ── st:AG ── */
+/* ── /st:AG ── */
+/* ── st:WF ── */
+/* ── /st:WF ── */
+/* ── st:RL ── */
+/* ── /st:RL ── */
+/* ── st:FB ── */
+/* ── /st:FB ── */
+/* ── st:IN ── */
 /* M883 (IN3). The one update notice: a corner card, never a dialog. It sits
    above the zoom bar and takes no focus. */
 .update-notice {
@@ -14328,14 +14338,4 @@ tr[data-session-row]:focus-within .sessions-world,
 .update-notice__brew { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0 0; color: var(--fg-3); }
 .update-notice__brew code { overflow-wrap: anywhere; color: var(--fg-2); }
 .update-notice__brew .rd-onboard__custom { margin-top: 0; }
-/* ── /st:FR ── */
-/* ── st:AG ── */
-/* ── /st:AG ── */
-/* ── st:WF ── */
-/* ── /st:WF ── */
-/* ── st:RL ── */
-/* ── /st:RL ── */
-/* ── st:FB ── */
-/* ── /st:FB ── */
-/* ── st:IN ── */
 /* ── /st:IN ── */
