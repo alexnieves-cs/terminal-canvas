@@ -190,7 +190,7 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
     "@sentry/electron": "8.5.0",
-    "@xyflow/react": "^12.11.6",
+    "@xyflow/react": "^13.0.3",
     "jszip": "3.10.2",
     "mammoth": "1.12.2",
     "monaco-editor": "0.52.2",
