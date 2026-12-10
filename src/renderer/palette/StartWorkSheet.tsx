@@ -15,6 +15,7 @@ import { DEFAULT_BACKEND, type AgentBackend } from '@shared/agent-backends'
 import { fitSummary } from '@shared/backend-fit'
 import { effectivePermissionMode, fitPermissionMode, permissionModeLine, type EffectiveMode, type ToolInventoryResult } from '@shared/toolbox'
 import { preflightTools, recipePreflight, recipeTexts, type Preflight } from '@shared/recipe-portability'
+import { largeRepoLine } from '@shared/repo-size'
 import { installedFirstBackend, optionsOpenAtRest, preselectBackend, preselectRoot, preselectTeammate, startDraftStore } from './start-work-first'
 
 /**
@@ -101,6 +102,12 @@ export interface StartWorkSheetModel {
   /** M262. The expert route: close this sheet and open New panel. Absent hides the switch. */
   openPanel?(): void
   /**
+   * M807. The other way past a large repository's slow copy: close this sheet
+   * and open New panel in that folder, where an agent works in the checkout
+   * itself (the panel sheet's worktree box starts unticked). Absent hides it.
+   */
+  openInFolder?(root: string): void
+  /**
    * M480. The Tonight door, offered only on the TYPED door, like openPanel:
    * hand the board's open tasks to main for the night. Answers the line the
    * sheet says, so a refusal is read where it was pressed.
@@ -135,7 +142,7 @@ export interface StartWorkSheetModel {
   /** M319. The card's own backend (a re-start keeps its vendor); absent is claude. */
   backend?: AgentBackend
   /** M321. Probe the tools a start would invoke and the next lane's ports — nothing runs. Absent skips the probe (every tool unprobed). */
-  preflightOf?(req: { root: string; tools: readonly string[] }): Promise<{ tools: Record<string, boolean>; ports: Record<string, number | null> | null }>
+  preflightOf?(req: { root: string; tools: readonly string[] }): Promise<{ tools: Record<string, boolean>; ports: Record<string, number | null> | null; files?: number | null }>
   /**
    * M403 (B5). The existing `toolbox:read` for a folder — the sheet reads the
    * person's Claude settings through it to say the effective permission mode.
@@ -406,7 +413,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
   const setupForPreflight = setupRead !== null && setupRead.kind !== 'not-a-repo' ? setupRead : null
   const wantedTools = preflightTools({ checks: checkLines, ...(recipe === undefined ? {} : { recipe }), setup: setupForPreflight })
   const toolsKey = `${chosenRoot ?? ''}|${wantedTools.map((t) => t.tool).join(' ')}|${setupRead?.kind ?? ''}`
-  const [probe, setProbe] = useState<{ key: string; tools: Record<string, boolean>; ports: Record<string, number | null> | null } | null>(null)
+  const [probe, setProbe] = useState<{ key: string; tools: Record<string, boolean>; ports: Record<string, number | null> | null; files?: number | null } | null>(null)
   useEffect(() => {
     if (chosenRoot === null || model.preflightOf === undefined) return
     let live = true
@@ -425,6 +432,8 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
     tools: model.preflightOf === undefined ? {} : probed?.tools ?? null,
     ports: probed?.ports ?? null
   })
+  // M807. A big tree is slow to copy into the task's worktree: said before the start, never a refusal.
+  const largeRepo = chosenRoot === null ? null : largeRepoLine(probed?.files)
   // M321. What must hold before a worker exists — a fifth refusal, same rule.
   const preflightBlocked = preflight?.blocked ?? null
   useEffect(() => {
@@ -657,6 +666,20 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
       {modeLine !== null && (
         <p className="sheet__mode" data-start-permission-mode={modeRead?.found?.mode ?? 'none'} title={modeRead?.found?.path}>{modeLine}</p>
       )}
+      {/* M807. Outside the details, so it is read before Start rather than found after. */}
+      {largeRepo !== null && (
+        <p className="sheet__mode" data-start-large-repo={probed?.files ?? ''}>
+          {largeRepo}
+          {model.openInFolder !== undefined && chosenRoot !== null && (
+            <>
+              {' '}
+              <button type="button" className="pf__verb pf__verb--word" data-start-in-folder
+                onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
+                onClick={(e) => { e.preventDefault(); model.openInFolder?.(chosenRoot) }}>Work in the folder itself</button>
+            </>
+          )}
+        </p>
+      )}
 
       {/* M323. OPTIONS — recipe, outcome, criteria, checks, deliverables and
           the arrangement. Closed at rest for "fix this bug"; open by itself
@@ -777,7 +800,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
             {model.openSetup !== undefined && setupRead !== null && setupRead.kind !== 'not-a-repo' && (
               <button type="button" className="pf__verb pf__verb--word" data-start-edit-setup
                 onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
-                onClick={(e) => { e.preventDefault(); model.openSetup?.(chosenRoot) }}>{setupRead.kind === 'saved' ? 'Edit setup' : 'Set up this repository…'}</button>
+                onClick={(e) => { e.preventDefault(); model.openSetup?.(chosenRoot) }}>{setupRead.kind === 'saved' ? 'Edit setup' : setupRead.kind === 'offered' ? 'Read the repository’s setup…' : 'Set up this repository…'}</button>
             )}
           </span>
         </div>

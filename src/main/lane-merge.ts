@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import {
   buildBranchArgs,
   buildCountAheadArgs,
@@ -11,6 +12,14 @@ import {
 } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
 import type { LaneMergeRequest, LaneMergeResult } from '@shared/lane-merge'
+
+// git answers the common root with symlinks resolved (/var is /private/var on a
+// Mac); the lane is the path it was given. Compare real folders (M867, as in
+// lane-publish.ts).
+const sameFolder = (a: string, b: string): boolean => {
+  if (a === b) return true
+  try { return realpathSync.native(a) === realpathSync.native(b) } catch { return false }
+}
 
 const DETAIL_MAX = 2000
 const detailOf = (r: GitResult): string => `${r.stderr}${r.stderr && r.stdout ? '\n' : ''}${r.stdout}`.trim().slice(0, DETAIL_MAX)
@@ -46,7 +55,7 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     if (branch === '' || branch === 'HEAD') return { kind: 'refused', reason: 'the lane is not on a branch, so there is nothing to merge by name' }
 
     const root = await deps.commonRootOf(lane)
-    if (root === lane) return { kind: 'refused', reason: 'this is the main tree, not a lane; there is nothing to merge it into' }
+    if (sameFolder(root, lane)) return { kind: 'refused', reason: 'this is the main tree, not a lane; there is nothing to merge it into' }
 
     const mainBranch = await deps.run(buildBranchArgs(root))
     if (!mainBranch.ok) return { kind: 'refused', reason: `the main tree could not be read; ${firstLine(mainBranch.stderr) || 'git gave no reason'}` }

@@ -18,6 +18,7 @@ import type { ChecklistView } from '@shared/checklist'
 import type { ToolGenerateResult } from '@shared/tool-spec'
 import { markDraftRead } from '@renderer/workflow/template-draft-store'
 import { normaliseTypedUrl } from '@shared/browser-panel'
+import { newWorkflowGraph } from '@shared/template-library'
 import { onboardingReadiness, firstWorkPlan, firstWorkRepoAnswer, folderTeammatePlan, LANE_ENGINE, type FirstWorkOutcome, type FirstWorkRequest } from '@shared/onboarding'
 import { deliverToComposer } from '@renderer/chat/chat-store'
 import { ANNOTATIONS_MAX, type Annotation } from '@shared/annotations'
@@ -283,7 +284,8 @@ export function useCreationVerbs(deps: UseCreationVerbsDeps) {
         return addImageFromPath(chosen)
       },
       workflow: async () => {
-        const result = await window.canvas.template.save({ name: 'New workflow', nodes: [], edges: [] })
+        // M868: one step to start from (template-library.ts says why never none).
+        const result = await window.canvas.template.save(newWorkflowGraph())
         if (result.kind !== 'saved') return { kind: 'refused', reason: result.reason }
         if (!current()) return refused()
         const rows = await window.canvas.template.list()

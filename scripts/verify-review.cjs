@@ -2979,7 +2979,8 @@ if (GIT) {
   /* Where a URL lands, read the way its handler reads it: VS Code-like and
      Zed take the path from the URL's path; the subl handler from its `url`
      and `line` parameters. */
-  const landing = (scheme, url) => {
+  const landing = (scheme, url) => { try { return landingOf(scheme, url) } catch (error) { return { error: error.message } } }
+  const landingOf = (scheme, url) => {
     const u = new URL(url)
     if (u.protocol !== `${scheme}:`) return { scheme: u.protocol }
     if (scheme === 'subl') {
@@ -3009,21 +3010,24 @@ if (GIT) {
     ok(`editor-args.${e.id}.1 ${e.label} is handed its own documented arguments for a file at a line and column, at a line, with no line, and a folder${row.scheme === undefined ? ' (it has no URL door)' : `, and its ${row.scheme}:// URL lands on the same path, line${row.scheme === 'subl' ? '' : ' and column'}`}; the path has a space and an accent`,
       argvOk && urlOk, JSON.stringify({ args: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.args ?? v])), url: urlDetail }))
   }
-  /* HELD (docs/build-log/m850-editor-args.md): a path with `#`, `?` or `%` in
-     it. encodeURI leaves `#` and `?` as they are, so the URL's fragment or
-     query eats the rest of the path and the line; a `%` is passed through as
-     `%25` correctly, so it is the control. Reported as held while the bug
-     stands, and red the day the URL lands on the file, so this line is
-     removed in the change that fixes it. */
-  const odd = ['/r/issue #12/a.ts', '/r/what?/a.ts']
-  const broken = odd.filter((p) => {
-    const viaUrl = R.planEditorOpen({ path: p, line: 3 }, 'vscode', () => null, (id) => id === 'vscode')
-    const lands = viaUrl.kind === 'url' ? landing('vscode', viaUrl.url) : {}
-    return !(lands.path === p && lands.line === 3)
-  })
-  const control = (() => { const v = R.planEditorOpen({ path: '/r/100%/a.ts', line: 3 }, 'vscode', () => null, (id) => id === 'vscode'); const l = landing('vscode', v.url); return l.path === '/r/100%/a.ts' && l.line === 3 })()
-  ok('editor-args.held.1 HELD: a URL for a path with # or ? in it loses the path after that character and the line (encodeURI leaves both); a path with % is the control and lands',
-    broken.length === odd.length && control, broken.length === odd.length ? `still broken: ${JSON.stringify(broken)}` : `now lands: ${JSON.stringify(odd.filter((p) => !broken.includes(p)))}; take this off HELD`)
+  /* WF9's finding (docs/build-log/m850-editor-args.md): a path with `#` or
+     `?` in it. encodeURI leaves both as they are, so the URL's fragment or
+     query ate the rest of the path and the line. Each URL door now escapes
+     them, for every scheme that takes a path, and `%` stays the control. */
+  const odd = ['/r/issue #12/a.ts', '/r/what?/a.ts', '/r/100%/a.ts']
+  const landed = []
+  const missed = []
+  for (const e of R.EDITORS) {
+    const row = ROWS[e.id]
+    if (row === undefined || row.scheme === undefined) continue
+    for (const p of odd) {
+      const viaUrl = R.planEditorOpen({ path: p, line: 3 }, e.id, () => null, (id) => id === e.id)
+      const lands = viaUrl.kind === 'url' ? landing(row.scheme, viaUrl.url) : {}
+      ;(lands.path === p && lands.line === 3 ? landed : missed).push(`${e.id} ${p}${viaUrl.kind === 'url' ? ` ${viaUrl.url}` : ''}`)
+    }
+  }
+  ok('editor-args.odd.1 a URL door lands on a path with #, ? or % in it, at its line, for every editor that has one (encodeURI alone left # and ? to eat the path)',
+    missed.length === 0 && landed.length > 0, JSON.stringify({ missed, landed: landed.length }))
 }
 
 // ── M315. ACCEPT: the lane's branch merged into the main tree ─────────────
@@ -3112,6 +3116,152 @@ if (GIT) {
       JSON.stringify({ racePlan, raced, parent2, lateMerged }))
   } catch (e) {
     ok('merge.1 accept against real git', false, 'threw: ' + String(e && e.stack || e))
+  } finally {
+    try { rm(base, { recursive: true, force: true }) } catch { /* best effort */ }
+  }
+}
+
+// ── M858 (WF2). OPEN PULL REQUEST: commit, push and `gh pr create` ─────────
+// Against REAL git with a real bare remote, like Accept above: every refusal
+// is about repository state (no remote, nothing ahead, a lane that moved, no
+// identity) and the push has to actually land somewhere. gh is a fake runner
+// with a signed-in bit, because the CLI's answers are what is being read.
+{
+  const { execFileSync } = require('node:child_process')
+  const { mkdtempSync, writeFileSync: wf, rmSync: rm } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const base = mkdtempSync(join(tmpdir(), 'tc publish '))
+  const root = join(base, 'repo')
+  const bare = join(base, 'remote.git')
+  const lane = join(base, 'lane one')
+  const ID = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+  const g = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...ID } })
+  try {
+    mkdirSync(root)
+    g(root, 'init', '-q', '-b', 'main')
+    wf(join(root, 'a.txt'), 'one\n'); g(root, 'add', '-A'); g(root, 'commit', '-qm', 'init')
+    g(root, 'worktree', 'add', '-q', '-b', 'tc/lane', lane)
+    // The publisher's runner has NO identity in its env, as on a fresh Mac:
+    // the repository's config is the only place one can come from.
+    const runner = R.createGitRunner({ gitPath: () => 'git', env: () => ({ ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }), timeoutMs: () => 20000 })
+    const engine = R.createReviewEngine({ run: runner, baselineOf: () => undefined })
+    const gh = { installed: true, signedIn: false, created: [], open: new Set() }
+    const runGh = async (args, cwd) => {
+      if (!gh.installed) return { ok: false, stdout: '', stderr: '', notFound: true }
+      if (args[0] === 'auth' && args[1] === 'status') return gh.signedIn ? { ok: true, stdout: '', stderr: 'Logged in to github.com', notFound: false } : { ok: false, stdout: '', stderr: 'You are not logged into any GitHub hosts. To log in, run: gh auth login', notFound: false }
+      if (args[0] === 'pr' && args[1] === 'create') {
+        const at = (f) => args[args.indexOf(f) + 1]
+        if (gh.open.has(at('--head'))) return { ok: false, stdout: '', stderr: `a pull request for branch "${at('--head')}" into branch "${at('--base')}" already exists:\nhttps://github.com/walk/app/pull/1\n`, notFound: false }
+        gh.open.add(at('--head'))
+        gh.created.push({ head: at('--head'), base: at('--base'), title: at('--title'), body: at('--body'), cwd })
+        return { ok: true, stdout: 'Creating pull request for tc/lane into main\n\nhttps://github.com/walk/app/pull/1\n', stderr: '', notFound: false }
+      }
+      return { ok: false, stdout: '', stderr: 'unknown', notFound: false }
+    }
+    const publish = R.createLanePublisher({ run: runner, commonRootOf: (p) => engine.commonRootOf(p), ghPath: () => (gh.installed ? 'gh' : null), runGh })
+    const ask = (over) => publish({ lane, title: 'Add two', body: 'Reviewed 1 file.', ...over })
+
+    wf(join(lane, 'a.txt'), 'one\ntwo\n')
+    const noRemote = await ask({ dryRun: true })
+    execFileSync('git', ['init', '-q', '--bare', bare])
+    // The fetch URL names GitHub; the push URL is the bare folder. That is how
+    // the compare link is read off a GitHub remote without a network.
+    g(root, 'remote', 'add', 'origin', 'https://someone:ghp_secret0123456789@github.com/walk/app.git')
+    g(root, 'config', 'remote.origin.pushurl', bare)
+    g(root, 'push', '-q', 'origin', 'main')
+    const fromMain = await publish({ lane: root, title: 't', body: '', dryRun: true })
+    const plan = await ask({ dryRun: true })
+    ok('publish.1 open pull request refuses BY NAME before any write — no remote (naming git remote add and gh repo create), the main tree itself — and plans with the branch, base, remote, the dirty files and gh\'s standing, showing the remote without its token',
+      noRemote.kind === 'refused' && /no remote/.test(noRemote.reason) && /git remote add origin/.test(noRemote.reason) && /gh repo create/.test(noRemote.reason) &&
+        fromMain.kind === 'refused' && /main tree/.test(fromMain.reason) &&
+        plan.kind === 'ready' && plan.branch === 'tc/lane' && plan.base === 'main' && plan.remote === 'origin' && plan.commits === 0 &&
+        JSON.stringify(plan.dirty) === '["a.txt"]' && plan.gh === 'signed-out' &&
+        plan.remoteUrl === 'https://github.com/walk/app.git' && !JSON.stringify(plan).includes('ghp_secret') &&
+        /Commit the 1 reviewed file under the task's title, then push tc\/lane to origin\? gh is not signed in, so the request itself is yours to open\./.test(R.lanePublishPlanSentence(plan)),
+      JSON.stringify({ noRemote, fromMain, plan }))
+
+    // The main tree asked for through a link is still the main tree. git
+    // answers with the physical path, so a string compare missed it wherever
+    // the folder is reached by a link, which is every temp folder on macOS
+    // (/var is /private/var): publish.1 went red on the Mac runner alone. A
+    // link made here says the same thing on any machine.
+    const linked = join(base, 'linked repo')
+    require('node:fs').symlinkSync(root, linked, 'dir')
+    const viaLink = await publish({ lane: linked, title: 't', body: '', dryRun: true })
+    ok('publish.link.1 the main tree reached through a symlink is refused as the main tree, not read as a lane with nothing to push',
+      viaLink.kind === 'refused' && /main tree/.test(viaLink.reason), JSON.stringify(viaLink))
+
+    // Moved: a file the agent wrote after the plan, or a commit it landed.
+    wf(join(lane, 'late.txt'), 'unread\n')
+    const movedFile = await ask({ expectHead: plan.head, expectDirty: plan.dirty })
+    rm(join(lane, 'late.txt'))
+    const movedHead = await ask({ expectHead: '0'.repeat(40), expectDirty: plan.dirty })
+    const untouched = g(lane, 'rev-parse', 'HEAD').trim() === plan.head && g(bare, 'branch', '--list', 'tc/lane').trim() === ''
+    ok('publish.2 a lane that moved after the plan is refused without a commit or a push: a new file nobody read, or a head that is not the one planned',
+      movedFile.kind === 'moved' && movedHead.kind === 'moved' && untouched,
+      JSON.stringify({ movedFile, movedHead, untouched }))
+
+    // A fresh Mac: git has no name to commit under. The refusal names the fix.
+    g(root, 'config', 'user.useConfigOnly', 'true')
+    const noIdentity = await ask({ expectHead: plan.head, expectDirty: plan.dirty })
+    const stillNothing = g(bare, 'branch', '--list', 'tc/lane').trim() === ''
+    ok('publish.3 with no git identity the commit is refused in words that fix it (git config --global user.name and user.email), and nothing is pushed',
+      noIdentity.kind === 'refused' && /git config --global user\.name/.test(noIdentity.reason) && /user\.email/.test(noIdentity.reason) && stillNothing,
+      JSON.stringify({ noIdentity, stillNothing }))
+    g(root, 'config', 'user.name', 'Person'); g(root, 'config', 'user.email', 'person@example.com')
+
+    // gh signed out: the push lands, and the answer says what finishes it.
+    const signedOut = await ask({ expectHead: plan.head, expectDirty: plan.dirty })
+    const onRemote = g(bare, 'show', 'tc/lane:a.txt') === 'one\ntwo\n' && g(bare, 'log', '-1', '--format=%s', 'tc/lane').trim() === 'Add two'
+    const upstream = g(lane, 'rev-parse', '--abbrev-ref', '@{u}').trim()
+    ok('publish.4 with gh signed out the reviewed file is committed under the task\'s title and pushed to the remote with an upstream, and the answer names gh auth login and the GitHub compare page, opening nothing',
+      signedOut.kind === 'pushed' && signedOut.committed === 1 && onRemote && upstream === 'origin/tc/lane' &&
+        /gh auth login/.test(signedOut.how) && signedOut.compareUrl === 'https://github.com/walk/app/compare/main...tc%2Flane?expand=1' &&
+        gh.created.length === 0 && /no pull request was opened/.test(R.lanePublishOutcome(signedOut)),
+      JSON.stringify({ signedOut, onRemote, upstream }))
+
+    // gh signed in: the request opens, with the body the task's evidence wrote.
+    gh.signedIn = true
+    const plan2 = await ask({ dryRun: true })
+    const opened = await ask({ body: 'Reviewed 1 file.\n\nNo check was witnessed.', expectHead: plan2.kind === 'ready' ? plan2.head : '', expectDirty: [] })
+    const again = await ask({ expectDirty: [] })
+    ok('publish.5 with gh signed in, a lane already pushed and clean still plans (commits ahead), opens the request with the branch, base, title and body as single arguments, and a second press finds the one already open',
+      plan2.kind === 'ready' && plan2.commits === 1 && plan2.dirty.length === 0 && plan2.gh === 'signed-in' &&
+        /open a pull request into main with gh/.test(R.lanePublishPlanSentence(plan2)) &&
+        opened.kind === 'opened' && opened.url === 'https://github.com/walk/app/pull/1' && !opened.existing &&
+        gh.created.length === 1 && gh.created[0].head === 'tc/lane' && gh.created[0].base === 'main' && gh.created[0].title === 'Add two' &&
+        gh.created[0].body === 'Reviewed 1 file.\n\nNo check was witnessed.' && gh.created[0].cwd === lane &&
+        again.kind === 'opened' && again.existing === true && gh.created.length === 1,
+      JSON.stringify({ plan2, opened, again, created: gh.created }))
+
+    // gh not installed: the plan says so, and the push still finishes.
+    gh.installed = false
+    wf(join(lane, 'c.txt'), 'three\n')
+    const plan3 = await ask({ dryRun: true })
+    const noGh = await ask({ expectHead: plan3.kind === 'ready' ? plan3.head : '', expectDirty: ['c.txt'] })
+    ok('publish.6 with gh not installed the plan says so, and the push answers with brew install gh as the way to finish',
+      plan3.kind === 'ready' && plan3.gh === 'missing' && /gh is not installed/.test(R.lanePublishPlanSentence(plan3)) &&
+        noGh.kind === 'pushed' && /brew install gh/.test(noGh.how) && g(bare, 'show', 'tc/lane:c.txt') === 'three\n',
+      JSON.stringify({ plan3, noGh }))
+
+    // Pure halves: the readers of gh's output and the remote shapes.
+    ok('publish.7 the pure readers: GitHub remotes in three spellings give owner/repo and anything else none, a token is cut from a shown URL, gh\'s URL is its last https line, and an "already exists" refusal yields the open one',
+      R.githubRepoOf('git@github.com:o/r.git') === 'o/r' && R.githubRepoOf('ssh://git@github.com/o/r') === 'o/r' &&
+        R.githubRepoOf('https://x:y@github.com/o/r.git') === 'o/r' && R.githubRepoOf('/tmp/remote.git') === null &&
+        R.githubRepoOf('https://gitlab.com/o/r.git') === null &&
+        R.shownRemote('https://u:tok@host/o/r') === 'https://host/o/r' && R.shownRemote('git@github.com:o/r.git') === 'git@github.com:o/r.git' &&
+        R.ghPrUrl('Creating…\nhttps://github.com/o/r/pull/9\n') === 'https://github.com/o/r/pull/9' && R.ghPrUrl('nothing') === null &&
+        R.ghExistingPrUrl('a pull request for branch "b" into branch "m" already exists:\nhttps://github.com/o/r/pull/3') === 'https://github.com/o/r/pull/3' &&
+        R.ghExistingPrUrl('HTTP 403') === null &&
+        JSON.stringify(R.dirtyPaths(' M a.txt\0R  new.txt\0old.txt\0?? b c.txt\0')) === '["a.txt","new.txt","b c.txt"]',
+      '')
+
+    // Nothing left: the lane has no change main lacks.
+    g(root, 'merge', '-q', '--ff-only', 'tc/lane')
+    const nothing = await ask({ dryRun: true })
+    ok('publish.8 a lane with nothing its base lacks is refused by name', nothing.kind === 'refused' && /nothing to push/.test(nothing.reason), JSON.stringify(nothing))
+  } catch (e) {
+    ok('publish.1 open pull request against real git', false, 'threw: ' + String(e && e.stack || e))
   } finally {
     try { rm(base, { recursive: true, force: true }) } catch { /* best effort */ }
   }
@@ -3441,6 +3591,41 @@ if (GIT) {
           after.ports.web === 4121 && after.ports.api === 4122 && !existsSync(join(repo, 'ran.txt')) && outside.ports === null,
         JSON.stringify({ looked, before, after }))
     } finally { rmSync(d, { recursive: true, force: true }) }
+  }
+
+  // m807.size.* — the start sheet's large-repository sentence. The count is
+  // real git against a real index, and the preflight carries it whatever the
+  // saved setup says (a big tree is slow to copy either way).
+  {
+    const d = mkdtempSync(join(tmpdir(), 'tc size '))
+    try {
+      const repo = join(d, 'repo'); mkdirSync(repo)
+      const g = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'ignore' })
+      g('init', '-q')
+      for (let i = 0; i < 7; i += 1) writeFileSync(join(repo, `f ${i}.txt`), String(i))
+      writeFileSync(join(repo, 'untracked.txt'), 'x')
+      g('add', 'f 0.txt', 'f 1.txt', 'f 2.txt', 'f 3.txt', 'f 4.txt', 'f 5.txt', 'f 6.txt')
+      const counted = await R.countTrackedFiles(repo)
+      const nowhere = await R.countTrackedFiles(join(d, 'not-a-repo'))
+      const st = R.createRepoSetupStore({
+        dir: join(d, 'store'), mainRootOf: async (cwd) => (cwd.startsWith(repo) ? repo : null), lanesOf: () => [], loginEnv: () => ({}),
+        trackedFiles: (root) => R.countTrackedFiles(root)
+      })
+      const pf = await st.preflight({ root: repo, tools: [] })
+      const out = await st.preflight({ root: '/nowhere', tools: [] })
+      const bare = await R.createRepoSetupStore({ dir: join(d, 'store2'), mainRootOf: async () => repo, lanesOf: () => [], loginEnv: () => ({}) }).preflight({ root: repo, tools: [] })
+      ok('m807.size.1 main\'s preflight counts the files the repository TRACKS (an untracked file is not one), with or without a saved setup; a path in no repository, a failed git and an absent probe all answer null',
+        counted === 7 && nowhere === null && pf.files === 7 && out.files === null && bare.files === null,
+        JSON.stringify({ counted, nowhere, pf, out, bare }))
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  }
+  {
+    const at = R.LARGE_REPO_FILES
+    const big = R.largeRepoLine(104_213)
+    ok('m807.size.2 the sheet\'s sentence appears from LARGE_REPO_FILES tracked files up, says the rounded count and that the copy is written before the agent starts, and is absent below it or when the count is unknown',
+      R.largeRepoLine(at - 1) === null && R.largeRepoLine(at) !== null && R.largeRepoLine(null) === null && R.largeRepoLine(undefined) === null && R.largeRepoLine(Number.NaN) === null &&
+        /about 104,000 files/.test(big) && /before the agent starts/.test(big),
+      big)
   }
 
   // portable.5 — a reuse beside the last success of the same recipe.

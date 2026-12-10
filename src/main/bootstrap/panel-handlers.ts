@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, statfsSync, writeFileSync } from 'node:fs'
 import { spawn as spawnChild } from 'node:child_process'
 import { app, shell, webContents } from 'electron'
 import { createExporters } from '../export'
@@ -95,6 +95,17 @@ function keychainHas(service: string): boolean | undefined {
 }
 
 /**
+ * M841. The NAMES in a credentials folder (Kimi keeps one file per account).
+ * Names only: nothing inside a file is opened. Undefined when the folder does
+ * not exist or cannot be listed, which sign-in-evidence.ts reads as "not
+ * looked" for a folder it expected, so a missing folder is checked first.
+ */
+function listNames(dir: string): string[] | undefined {
+  if (!existsSync(dir)) return []
+  try { return readdirSync(dir) } catch { return undefined }
+}
+
+/**
  * FR1. What a CLI prints for `--version`, run from the login environment with
  * no shell between. Null on any failure: a CLI that will not say is "version
  * unknown", never an error. Its stdout only, and cut short, because the card
@@ -139,11 +150,23 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
       probe: shellProbeFacts(),
       vm,
       // M643. Existence only (sign-in-evidence.ts): a file, a keychain item, a variable's name.
-      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, keychainHas }),
+      // M886. Only a Mac has a keychain to ask. Off a Mac the CLIs keep their
+      // sign-in in the files the table names (Claude Code's .credentials.json),
+      // so the keychain is not one of the places; handing over a keychainHas
+      // that never answers made every keychain CLI read "not looked" on Linux,
+      // and a signed-out person was never told to sign in (FR1's walk, Linux).
+      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, ...(process.platform === 'darwin' ? { keychainHas } : {}), list: listNames }),
       // FR1. The setup card said "version unknown" for every CLI before this.
-      versionOf: (name) => versionByName.get(name)
+      versionOf: (name) => versionByName.get(name),
+      // RL3. Read on every report, so Check again sees space a person freed.
+      dataFreeBytes: dataFreeBytes(app.getPath('userData'))
     })
   }
+}
+
+/** RL3. Free bytes for this user on the volume holding `dir`; null when statfs cannot say. */
+function dataFreeBytes(dir: string): number | null {
+  try { const s = statfsSync(dir); return s.bavail * s.bsize } catch { return null }
 }
 
 /** M764. A regular file anyone may execute: Terminal runs it when it is opened. */

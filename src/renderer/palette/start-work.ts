@@ -305,7 +305,8 @@ export function startWorkBackendFit(choice: StartWorkChoice, ctx: StartWorkConte
 
 /** M319. Every backend's fit for the picker, in registry order — a row that cannot do the task is offered disabled with why, never dropped. */
 export function startWorkBackendRows(choice: StartWorkChoice, ctx: StartWorkContext, text = ''): { backend: AgentBackend; label: string; fit: BackendFit }[] {
-  return BACKEND_IDS.map((backend) => {
+  // M847. An opt-in row joins the picker only when it is available (the switch on and the CLI found).
+  return BACKEND_IDS.filter((backend) => BACKENDS[backend].owed === undefined || ctx.available?.[backend] === true).map((backend) => {
     const fit = startWorkBackendFit({ ...choice, backend }, ctx, text)
     return { backend, label: BACKENDS[backend].label, fit }
   })

@@ -3,6 +3,10 @@
 # binary the preset runs is still there and that every flag the app passes is
 # still in its --help, and opens (or updates) ONE issue labelled cli-drift
 # when something moved; a clean week closes it. See scripts/cli-drift.cjs.
+# M808: for Claude Code it also records one permission turn through a real
+# PTY against a scripted local model (python3, already on the runner) and
+# checks the app still reads the dialog off the screen; the recording is in
+# the report artifact.
 #
 # Like handcheck's runner group it needs no login and no secret: --help asks
 # for neither. Unlike handcheck it needs no Mac, because the CLIs are node

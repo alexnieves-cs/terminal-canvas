@@ -23,7 +23,7 @@
  * and the plain-node suites all read the same list.
  */
 
-export type LabId = 'world' | 'accounts' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork'
+export type LabId = 'world' | 'accounts' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork' | 'agents'
 
 /**
  * M642 (lane W). SIMPLE AND FULL. One boolean, off by default, that the
@@ -84,7 +84,14 @@ export const LABS: readonly LabDef[] = [
   // person does not meet it: the chat's "fork from here" is its only door
   // outside Replay, and Replay's Branch already needs per-turn snapshots on.
   // No palette row mints a fork, so the lab hides no rows, only that button.
-  { id: 'fork', setting: 'labs.fork', shown: true, full: true, rows: [] }
+  { id: 'fork', setting: 'labs.fork', shown: true, full: true, rows: [] },
+  // M847 (AG4). The opt-in chat rows (agent-backends.ts, `owed`): Gemini CLI,
+  // OpenCode and a custom ACP command. Off until a person turns it on, because
+  // each still owes one real signed-in turn. The spawn sheet, Start work and the
+  // hand-off read it through `backendAvailable`. No palette row names an owed
+  // row (none has a read-only mode, so new-panel-rows skips them), so like
+  // `fork` the lab hides no rows.
+  { id: 'agents', setting: 'labs.agents', shown: false, rows: [] }
 ]
 
 /** The lab whose doors include this palette row, or undefined for a row no lab hides. */

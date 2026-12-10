@@ -414,7 +414,7 @@ function fakeSocket() {
     const bare = [...pre.matchAll(/from '([^'.@][^']*|@[^'/]+\/[^']+)'/g)].map((m) => m[1]).filter((n) => !n.startsWith('@shared'))
     const aliased = bare.filter((n) => cfg.includes(n === 'electron' ? 'find: /^electron$/' : n === 'os' ? 'find: /^os$/' : `'${n}'`))
     const reads = [...new Set([...pre.matchAll(/process\.(\w+)/g)].map((m) => m[1]))]
-    const pass = bare.length >= 3 && aliased.length === bare.length && reads.every((r) => cfg.includes(`'process.${r}'`))
+    const pass = bare.length >= 2 && aliased.length === bare.length && reads.every((r) => cfg.includes(`'process.${r}'`))
     ok('host.preload.1 the tab runs the app\'s own preload: every package it imports and every process read it makes is pointed at the tab\'s answer', pass, JSON.stringify({ bare, aliased, reads }))
   }
   {

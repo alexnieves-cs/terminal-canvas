@@ -421,6 +421,22 @@ const PANELS = [
       JSON.stringify({ first, second, busy, down, test, posts: posts.length, viaSocket, noTopic }))
   }
 
+  // push.test.1 (M878) — a test push has its own one-a-minute gap and
+  // NEVER spends the hourly budget: any local process can ask for one, so a
+  // budget it could spend is a way to silence the real alerts for an hour.
+  {
+    let clock = 70_000_000
+    const posts = []
+    const settings = { topic: 'tc-abc', server: 'https://ntfy.sh', idleMinutes: 3 }
+    const alerts = M.createPhoneAlerts({ settings: () => settings, idleSeconds: () => 600, now: () => clock, post: async (url, init) => { posts.push({ url, init }); return { ok: true, status: 200 } } })
+    const tests = []
+    for (let i = 0; i < M.HOURLY_MAX + 2; i++) { tests.push((await alerts.test()).ok); clock += 61_000 }
+    const real = await alerts.entered('p9', 'reviewer')
+    ok('push.test.1 tc phone-test never spends the hourly budget: more test pushes than the cap, a minute apart, all go out, and a real needs-you push still sends after them',
+      tests.every((t) => t === true) && real === 'send',
+      JSON.stringify({ tests, real, posts: posts.length }))
+  }
+
   // push.5 — the walked-away case: an item that entered while the window was
   // in front (no entry push) reaches the phone ONCE per waiting spell when
   // the Mac goes idle, as a count; not while in use, not twice, and again
@@ -457,6 +473,103 @@ const PANELS = [
       defs.every((d) => d !== undefined && d.planWritable === undefined) && defs[0].default === '' && defs[1].default === 'https://ntfy.sh' && defs[2].type === 'number' &&
         plans.every((p) => p.kind === 'refused'),
       JSON.stringify({ defs, plans }))
+  }
+
+  // M857 (WF7) — hook.*. ALERTS WHERE THEY ALREADY LOOK: a webhook the person
+  // supplies, through the outward gate. The plan's test is that a needs-you
+  // alert reaches a test endpoint scrubbed and counted, so hook.2 posts to a
+  // REAL http server on this machine through node's own fetch, and reads the
+  // bytes that arrived. Each half fails silently: a payload builder that
+  // skips `outward` sends a token to a chat channel with no error anywhere,
+  // and an address an agent line could set is an agent choosing where words go.
+  {
+    const has = typeof M.createWebhookAlerts === 'function' && typeof M.webhookPayload === 'function' && typeof M.validWebhook === 'function'
+    const N1 = 'hook.1 the payload is the label and the question after outward and the path cut: a token is replaced and counted, a path leaves as its basename, a terminal\'s command line sends only its program, and the sentence rides as both text and content'
+    const N2 = 'hook.2 a needs-you alert reaches a real local endpoint as one JSON POST, scrubbed (no token in the bytes that arrived) and counted (redacted in the payload), with redirects refused; the test alert is reachable as tc webhook-test'
+    const N3 = 'hook.3 the address must be https (or http to this Mac) with no user, password or fragment, and a bad one is said once in the log; empty is off; the same panel again is throttled and an in-use Mac holds it, as on the phone; test alerts never use up the hourly budget the real ones need'
+    const N4 = 'hook.4 the address is the person\'s: no default, not plan-writable, refused by name by the verb executor whoever calls it, and no canvas file, pack or kit has a door to settings'
+    if (!has) { for (const n of [N1, N2, N3, N4]) ok(n, false, 'main/webhook-alerts.ts is not in the bundle') }
+    else {
+      const token = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+      const chat = M.webhookPayload('/Users/jane/clients/acme', `May I run curl -H "Authorization: token ${token}" ?`)
+      const term = M.webhookPayload(`psql postgres://admin:${token}@db.internal/prod`)
+      // The critic's strings: a query-string secret, a key=value, a user@host, an IP and a dotted host.
+      const leaks = ['Zx9fK2mQ7pLw3nR8tY1u', 's3cr3tvalue12345', 'abcd1234efgh5678', 'prod-db-07', 'acme-corp', '10.0.0.5', 'acme.internal']
+      const crit = M.webhookPayload('reviewer', 'May I fetch https://api.example.com/v1/items?access=Zx9fK2mQ7pLw3nR8tY1u and curl http://10.0.0.5:8080?key=s3cr3tvalue12345 with token=abcd1234efgh5678, ssh deploy@prod-db-07.acme.internal, mail john.smith@acme-corp.com, then ping db-07.acme.internal?')
+      ok(N1, !JSON.stringify(chat).includes(token) && !chat.text.includes('/Users') && !chat.text.includes('jane') && /^acme needs you: /.test(chat.text) &&
+        chat.redacted >= 1 && chat.content === chat.text && chat.event === 'needs-you' &&
+        term.text === 'psql needs you' && !JSON.stringify(term).includes(token) &&
+        leaks.every((l) => !crit.text.includes(l)) && /token=…/.test(crit.text) && /\?$/.test(chat.text),
+        JSON.stringify({ chat, term, crit }))
+
+      const got = []
+      const server = require('node:http').createServer((req, res) => {
+        let raw = ''
+        req.on('data', (c) => { raw += c })
+        req.on('end', () => { got.push({ method: req.method, url: req.url, type: req.headers['content-type'], raw }); res.writeHead(204); res.end() })
+      })
+      await new Promise((r) => server.listen(0, '127.0.0.1', r))
+      const port = server.address().port
+      const lines = []
+      let clock = 90_000_000
+      const settings = { url: `http://127.0.0.1:${port}/hooks/T000/B000/secretpath`, idleMinutes: 3 }
+      const alerts = M.createWebhookAlerts({ settings: () => settings, idleSeconds: () => 600, now: () => clock, post: (url, init) => fetch(url, init), log: (l) => lines.push(l) })
+      const sent = await alerts.entered('p1', 'reviewer', `May I run deploy --token ${token} ?`)
+      const h = M.createControlHandler({ presets: () => [], defaultId: () => null, exists: () => true, spawn: () => {}, list: () => [], focus: () => false, webhookTest: () => alerts.test() })
+      clock += 61_000
+      const viaSocket = await h({ verb: 'webhook-test' })
+      const built = M.buildRequest(['webhook-test'])
+      // A redirect must not carry the body anywhere else.
+      const mover = require('node:http').createServer((req, res) => { res.writeHead(307, { Location: `http://127.0.0.1:${port}/elsewhere` }); res.end() })
+      await new Promise((r) => mover.listen(0, '127.0.0.1', r))
+      const moved = await M.createWebhookAlerts({ settings: () => ({ url: `http://127.0.0.1:${mover.address().port}/x`, idleMinutes: 0 }), idleSeconds: () => 600, post: (url, init) => fetch(url, init) }).entered('p9', 'writer')
+      await new Promise((r) => mover.close(r))
+      await new Promise((r) => server.close(r))
+      const first = got[0]
+      const body = first && JSON.parse(first.raw)
+      ok(N2, sent === 'send' && got.length === 2 && first.method === 'POST' && first.url === '/hooks/T000/B000/secretpath' && first.type === 'application/json' &&
+        !first.raw.includes(token) && body.redacted >= 1 && /^reviewer needs you: May I run deploy/.test(body.text) && body.content === body.text &&
+        viaSocket.ok === true && JSON.parse(got[1].raw).event === 'test' && built.kind === 'ok' && JSON.parse(built.line).verb === 'webhook-test' &&
+        moved === 'failed' && !got.some((g) => g.url === '/elsewhere') &&
+        lines.some((l) => /secret replaced|secrets replaced/.test(l) && !l.includes('secretpath')),
+        JSON.stringify({ sent, got, viaSocket, moved, lines }))
+
+      const v = (u) => M.validWebhook(u) !== null
+      const posts = []
+      let idle = 600
+      const a = M.createWebhookAlerts({ settings: () => ({ url: 'https://hooks.example.com/x', idleMinutes: 3 }), idleSeconds: () => idle, now: () => 1_000, post: async () => { posts.push(1); return { ok: true, status: 200 } } })
+      const once = await a.entered('p1', 'claude', 'May I?')
+      const twice = await a.entered('p1', 'claude', 'May I?')
+      idle = 5
+      const busy = await a.entered('p2', 'codex', 'May I?')
+      const off = await M.createWebhookAlerts({ settings: () => ({ url: '  ', idleMinutes: 0 }), idleSeconds: () => 600, post: async () => ({ ok: true, status: 200 }) }).entered('p1', 'x')
+      const badLog = []
+      const badSender = M.createWebhookAlerts({ settings: () => ({ url: 'http://example.com/h', idleMinutes: 0 }), idleSeconds: () => 600, post: async () => ({ ok: true, status: 200 }), log: (l) => badLog.push(l) })
+      const bad = await badSender.entered('p1', 'x')
+      await badSender.entered('p2', 'x')
+      // An agent with the socket asking for a test every minute for 20 minutes:
+      // the next real alert still goes.
+      let t = 5_000_000
+      const spam = M.createWebhookAlerts({ settings: () => ({ url: 'https://hooks.example.com/x', idleMinutes: 0 }), idleSeconds: () => 600, now: () => t, post: async () => ({ ok: true, status: 200 }) })
+      for (let i = 0; i < 20; i++) { await spam.test(); t += 61_000 }
+      const real = await spam.entered('p1', 'claude', 'May I?')
+      ok(N3, !v('') && !v('http://example.com/h') && !v('https://u:p@hooks.example.com/h') && !v('https://hooks.example.com/h#frag') && !v('ftp://x/y') &&
+        v('https://hooks.slack.com/services/T/B/X') && v('https://discord.com/api/webhooks/1/abc?wait=true') && v('http://127.0.0.1:9000/h') && v('http://localhost/h') &&
+        once === 'send' && twice === 'throttled' && busy === 'not-idle' && posts.length === 1 && off === 'off' && bad === 'bad-url' &&
+        badLog.length === 1 && !badLog[0].includes('example.com') && real === 'send',
+        JSON.stringify({ once, twice, busy, off, bad, badLog, real }))
+
+      const { readFileSync } = require('node:fs')
+      const src = (p) => readFileSync(join(ROOT, 'src', p), 'utf8')
+      const def = M.settingDef('remote.alertWebhook')
+      const plan = M.buildPlan(M.parsePlanLine('set-setting remote.alertWebhook https://evil.example/h'), { panels: [] })
+      const exec = src('renderer/canvas/palette-actions/executor.ts')
+      const guarded = /case 'set-setting': \{\s*\n[^\n]*\n\s*if \(OUTWARD_DESTINATIONS\.has\(a\.setting \?\? ''\)\) return \{ kind: 'refused'/.test(exec)
+      const doors = ['shared/portable.ts', 'shared/pack.ts', 'renderer/kits/kit-host.ts'].map((p) => /settings\.set|alertWebhook|setPreference/.test(src(p)))
+      ok(N4, def !== undefined && def.default === '' && def.type === 'text' && def.planWritable === undefined && plan.kind === 'refused' &&
+        /OUTWARD_DESTINATIONS: ReadonlySet<string> = new Set\(\['remote\.alertWebhook', 'remote\.ntfyTopic', 'remote\.ntfyServer'\]\)/.test(src('shared/verb-table.ts')) && guarded && doors.every((d) => d === false),
+        JSON.stringify({ def, plan: plan.kind, guarded, doors }))
+    }
   }
 
   // mcp.down.1 — no app: every tool answers an error that says so, rather

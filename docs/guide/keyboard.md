@@ -63,6 +63,7 @@ Every shortcut that could reach a terminal uses `⌘`. An agent's terminal uses 
 | `⌘⇧T` | Tidy |
 | `⌘⇧W` | World |
 | `⌘F` | Search |
+| `⌘⇧F` | Search every panel |
 | `F` | Follow picked |
 | `]` | Next agent in the World |
 | `[` | Previous agent in the World |

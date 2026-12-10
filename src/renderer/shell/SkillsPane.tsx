@@ -40,7 +40,7 @@ import {
  * drop on the canvas is read by the canvas host alone.
  */
 
-export const SKILLS_NO_CWD = 'no directory; select a panel with one to read what it can do'
+export const SKILLS_NO_CWD = 'No folder to read yet. Select a panel that has one to see what it can do.'
 export const SKILLS_PENDING = 'reading…'
 
 /**

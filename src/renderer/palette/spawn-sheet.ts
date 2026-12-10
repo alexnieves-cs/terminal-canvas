@@ -5,6 +5,7 @@ import { teammateWord, type PersistedTeammate } from '@shared/teammates'
 import { LINEUP_IDS, type Lineup } from '@shared/lineups'
 type LineupId = Lineup['id']
 import { BACKENDS, BACKEND_IDS, type AgentBackend } from '@shared/agent-backends'
+import { isRecommended } from '@shared/recommended-presets'
 
 /** M99. The registry's order is the sheet's row order. */
 export { BACKEND_IDS }
@@ -63,7 +64,7 @@ export function teammateOptions(teammates: readonly PersistedTeammate[], claudeA
 }
 
 /** M99. Each backend's value in the `what` select — the two M73/M90 ids, by row. */
-export const WHAT_ID_BY_BACKEND: Readonly<Record<AgentBackend, string>> = { claude: CHAT_WHAT_ID, codex: CODEX_WHAT_ID, copilot: '__copilot__', acp: '__acp__', 'codex-app': '__codex-app__' }
+export const WHAT_ID_BY_BACKEND: Readonly<Record<AgentBackend, string>> = { claude: CHAT_WHAT_ID, codex: CODEX_WHAT_ID, copilot: '__copilot__', acp: '__acp__', 'codex-app': '__codex-app__', gemini: '__gemini__', opencode: '__opencode__', 'acp-custom': '__acp-custom__' }
 
 /** The inverse: which backend a `what` id names, or undefined for every non-chat id. */
 export function backendOfWhatId(whatId: string): AgentBackend | undefined {
@@ -94,7 +95,8 @@ export function supervisorRowReason(backend: AgentBackend): string | null {
 
 /** M120. The row's closed model list where the CLI has one, null for free text — what the sheet's model field renders as a select or an input. */
 /** M118. The preset KIND a backend's headless row shares its flags with — the sheet's how row reads the kind's flag table; acp shares copilot's binary and flags. */
-export const PRESET_KIND_BY_BACKEND: Readonly<Record<AgentBackend, AgentKind>> = { claude: 'claude-code', codex: 'codex', copilot: 'copilot', acp: 'copilot', 'codex-app': 'codex' }
+// M847. The three opt-in ACP rows read copilot's table like the acp row does: no mode and no effort flag, which is true of every ACP door (a mode is a session setting there, never argv).
+export const PRESET_KIND_BY_BACKEND: Readonly<Record<AgentBackend, AgentKind>> = { claude: 'claude-code', codex: 'codex', copilot: 'copilot', acp: 'copilot', 'codex-app': 'codex', gemini: 'copilot', opencode: 'copilot', 'acp-custom': 'copilot' }
 
 /** M119. What a user chooses between two rows on: the row's facts as one sentence, derived — never a second table. */
 export function rowCapabilitySentence(backend: AgentBackend): string {
@@ -115,7 +117,10 @@ export function modelChoices(backend: AgentBackend): readonly string[] | null {
 }
 
 export function backendOptions(available: Partial<Record<AgentBackend, boolean>>): BackendOption[] {
-  return BACKEND_IDS.map((id) => {
+  // M847. An opt-in row (one that still owes its real turn) is listed only
+  // when it is available, and `backendAvailable` already says no while the
+  // switch is off: an opt-in door the person did not open is not a door.
+  return BACKEND_IDS.filter((id) => BACKENDS[id].owed === undefined || available[id] === true).map((id) => {
     const ok = available[id] === true
     return { id, label: ok ? `chat with ${BACKENDS[id].label}` : `chat with ${BACKENDS[id].label} (not on PATH)`, disabled: !ok }
   })
@@ -160,6 +165,16 @@ export interface SheetPreset {
   available?: boolean
   /** The preset's own agent options — the resolved defaults the sheet shows. */
   agentOptions?: AgentOptions
+}
+
+/**
+ * M846 (AG6). A preset's line in the sheet's list: its name, then "(not on
+ * PATH)" when the CLI is missing, else "(recommended)" for the one preset per
+ * CLI that recommended-presets.ts marks.
+ */
+export function presetOptionLabel(p: Pick<SheetPreset, 'id' | 'name' | 'available'>): string {
+  if (p.available === false) return `${p.name} (not on PATH)`
+  return isRecommended(p.id) ? `${p.name} (recommended)` : p.name
 }
 
 /** A directory and where it came from — every suggestion says what it is. */

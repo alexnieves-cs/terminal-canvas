@@ -1154,14 +1154,26 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
         // that point: a freshly minted chat can still be gliding to its place
         // (or under the camera's fly), and a centre read mid-move dropped
         // "opened" on the runner once in three, onto bare canvas.
+        // M866. "Holds still" was read on a window that makes no frames of its
+        // own: the camera's flight to the new chat is requestAnimationFrame-
+        // driven, so on the hidden CI window it can PAUSE between frames, two
+        // reads agree, and the flight resumes before the drop, which hit-tests
+        // against the camera of THAT moment (verify-full 48476477380: dropped
+        // "opened", onto bare canvas). Each read now forces a frame first and
+        // waits two of them, as workflow.lib.1's blocksSettled does, and the
+        // camera itself must agree between reads, not only the panel's box.
         let lastCentre = null
         const centre = await waitUntil(async () => {
-          const c = await wc.executeJavaScript(`(() => { const p = document.querySelector('.panel[data-panel-id="${chatId}"]'); if (!p) return null; const r = p.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2
-            const hit = document.elementFromPoint(x, y)?.closest('.panel'); return { x, y, hit: hit ? hit.getAttribute('data-panel-id') : null } })()`)
-          const still = c && lastCentre && Math.abs(c.x - lastCentre.x) < 0.5 && Math.abs(c.y - lastCentre.y) < 0.5
+          wc.invalidate()
+          const c = await wc.executeJavaScript(`new Promise((resolve) => { let done = false; const fin = () => { if (done) return; done = true
+            const p = document.querySelector('.panel[data-panel-id="${chatId}"]'); if (!p) { resolve(null); return } const r = p.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2
+            const hit = document.elementFromPoint(x, y)?.closest('.panel'); resolve({ x, y, hit: hit ? hit.getAttribute('data-panel-id') : null, vp: window.__m4aViewport() }) }
+            requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 1000) })`)
+          const still = c && lastCentre && Math.abs(c.x - lastCentre.x) < 0.5 && Math.abs(c.y - lastCentre.y) < 0.5 &&
+            Math.abs(c.vp.x - lastCentre.vp.x) < 0.5 && Math.abs(c.vp.y - lastCentre.vp.y) < 0.5 && Math.abs(c.vp.scale - lastCentre.vp.scale) < 0.0005
           lastCentre = c
           return still && c.hit === chatId ? c : false
-        }, 6000, 250) || lastCentre
+        }, 8000, 250) || lastCentre
         const dropped = await wc.executeJavaScript(`window.__m59Drop(${JSON.stringify(join(kDir, 'pic.png'))}, ${centre.x}, ${centre.y})`)
         const chip = await waitUntil(() => wc.executeJavaScript(`${sel('[data-chat-attachment="pic.png"]')} !== null`), 4000)
         const droppedText = await wc.executeJavaScript(`window.__m59Drop(${JSON.stringify(join(kDir, 'notes.txt'))}, ${centre.x}, ${centre.y})`)
@@ -1179,7 +1191,7 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
             sentWithImage === true && imageBlock && imageBlock.source.type === 'base64' && imageBlock.source.media_type === 'image/png' && imageBlock.source.data === pngBytes.toString('base64') &&
             stored && stored.blocks.some((b) => b.type === 'image' && b.mediaType === 'image/png' && b.size === pngBytes.length) && !JSON.stringify(agentTranscripts.read(chatId)).includes(pngBytes.toString('base64')) &&
             chipGone === true,
-          JSON.stringify({ dropped, chip, droppedText, refText, sentWithImage, imageBlock: imageBlock && imageBlock.source.media_type, stored: stored && stored.blocks.map((b) => b.type), chipGone, log: cLog2.slice(-3) }))
+          JSON.stringify({ centre, dropped, chip, droppedText, refText, sentWithImage, imageBlock: imageBlock && imageBlock.source.media_type, stored: stored && stored.blocks.map((b) => b.type), chipGone, log: cLog2.slice(-3) }))
 
         // composer.3 — wait for the turn to end so the composer is enabled again.
         await waitUntil(() => wc.executeJavaScript(`${sel('[data-chat-state]')}?.textContent === 'idle' || false`), 8000)
@@ -1539,11 +1551,31 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
         await settle()
         const seeded = await waitUntil(() => wc.executeJavaScript(`['gA', 'gB', 'gC', 'gD', 'gT', 'gS', 'gH', 'gK'].every((id) => document.querySelector('.panel[data-panel-id="' + id + '"]') !== null)`), 10000)
         // M258. The first point of the panel that is actually ITS topmost pixel — the centre, else a quarter point: on a wide window the navigation cluster (minimap over the zoom pill) owns the bottom-right corner, and a real click there lands on the map.
-        const cardPoint = (id) => wc.executeJavaScript(`(() => { const p = document.querySelector('.panel[data-panel-id="${id}"]'); if (!p) return null; const r = p.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.25, .5], [.5, .25], [.25, .25], [.75, .5]]) { const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy); const top = document.elementFromPoint(x, y); if (top && p.contains(top)) return { x, y } } return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } })()`)
+        // The point a real click would land on the panel: the first probe whose
+        // top element is inside it. When none is (the inspector or a sheet over
+        // it, or a frame not painted yet), covered names what is on top, and
+        // the click is not sent at all: graph.3 once clicked a gS centre that
+        // was not gS, and the terminal never woke (sUp false, run 48524720461).
+        const cardPoint = (id) => wc.executeJavaScript(`(() => { const p = document.querySelector('.panel[data-panel-id="${id}"]'); if (!p) return null; const r = p.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.25, .5], [.5, .25], [.25, .25], [.75, .5]]) { const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy); const top = document.elementFromPoint(x, y); if (top && p.contains(top)) return { x, y } } const top = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)); return { covered: top ? (top.className && typeof top.className === 'string' ? top.className.split(' ')[0] : top.tagName) : 'nothing', rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] } })()`)
+        const wakeWhy = {}
         const wakeG = async (id) => {
-          const pt = await cardPoint(id); if (!pt) return false
+          let pt = null
+          const at = await waitUntil(async () => { wc.invalidate(); pt = await cardPoint(id); return pt && pt.x !== undefined }, 6000)
+          if (!at) {
+            // Covered for six seconds: the inspector is the one thing this
+            // block opens over the canvas, so close it and look once more.
+            wakeWhy[id] = pt
+            await wc.executeJavaScript(`window.canvas.settings.set('shell.inspectorOpen', false)`)
+            await settle()
+            const again = await waitUntil(async () => { wc.invalidate(); pt = await cardPoint(id); return pt && pt.x !== undefined }, 4000)
+            if (!again) return false
+          }
           wc.sendInputEvent({ type: 'mouseDown', x: pt.x, y: pt.y, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
-          return waitUntil(async () => (await sessionMap(wc)).has(id), 10000)
+          const up = await waitUntil(async () => (await sessionMap(wc)).has(id), 10000)
+          // Put the inspector back if it was closed for the click: the result
+          // rows the checks read afterwards live in it.
+          if (!at) await wc.executeJavaScript(`window.canvas.settings.set('shell.inspectorOpen', true)`)
+          return up
         }
         const logHas = async (id, token) => (await scrollbackLog.tail(id, 120)).some((l) => l.includes(token))
         const resultOf = (key) => wc.executeJavaScript(`(() => { const el = document.querySelector('[data-automation-result="${key}"]'); return el ? el.textContent : null })()`)
@@ -1633,7 +1665,7 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
         ok(IDS[2],
           tUp && sent === true && chatToTerminal === true && headerT === true && typeof rowH === 'string' &&
             sUp && chatGotSend === true && typeof rowS === 'string',
-          JSON.stringify({ tUp, sent, chatToTerminal, headerT, rowH, sUp, chatGotSend, rowS, log: gLog.slice(-3) }))
+          JSON.stringify({ tUp, sent, chatToTerminal, headerT, rowH, sUp, chatGotSend, rowS, wakeWhy, log: gLog.slice(-3) }))
         try { rmSync(gDir, { recursive: true, force: true }) } catch { /* best effort */ }
       } catch (gErr) {
         for (const id of IDS) ok(id, false, 'threw: ' + String(gErr && gErr.message || gErr) + ' | renderer: ' + (gLog.slice(-4).join(' || ') || '(none)'))

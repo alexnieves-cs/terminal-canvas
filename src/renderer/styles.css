@@ -7044,7 +7044,6 @@ body {
 /* M399 (A5). The starter tip's own door sits at the end with its dismiss. */
 .launcher__banner-open { flex: 0 0 auto; margin-left: auto; }
 .launcher__banner-open + .launcher__banner-dismiss { margin-left: 0; }
-.canvas-hud__notice { color: var(--amber); font-family: var(--font-ui); font-size: var(--t-xs); pointer-events: auto; }
 
 /* M174. THE LAUNCHER AS A WELCOME (the brief, finding 9): the wordmark in the
    UI face; three large soft doors as cards; a recents row of folder chips; the
@@ -14253,6 +14252,102 @@ tr[data-session-row]:focus-within .sessions-world,
 
 /* M800. The user-ready run's fences (docs/user-ready/RUN.md). A lane writes only inside its own. */
 /* ── st:FR ── */
+/* M834. What's new: a quiet card in the bottom-left corner, out of the way
+   of the toaster (bottom-right) and the welcome-back card (top centre). */
+.whats-new {
+  position: fixed;
+  left: var(--sp-4);
+  bottom: var(--sp-4);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(360px, calc(100vw - 2 * var(--sp-4)));
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-2);
+  color: var(--fg);
+  font-size: var(--t-sm);
+}
+.whats-new__kicker { color: var(--fg-3); font-size: var(--t-xs); letter-spacing: var(--track-caps); }
+.whats-new__summary { margin: 0; color: var(--fg-2); }
+.whats-new__items { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding-left: var(--sp-4); }
+.whats-new__more { color: var(--fg-3); list-style: none; margin-left: calc(-1 * var(--sp-4)); }
+.whats-new__ack { align-self: flex-end; }
+/* M835. The empty views audit: Command's and the Board's empty states gained
+   their one verb, so the sentence and the button sit together, centred on the
+   page and stacked in the pane. */
+.command-host__none { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); }
+.command-host__none .command-host__empty { margin: 0; }
+.board-pane__none { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); margin: var(--sp-3); }
+.board-pane__none .board-pane__empty { margin: 0; }
+/* M832 (FR2). The setup card stepped aside while a CLI signs in, in a
+   terminal panel on the canvas: a slim bar at the bottom, no scrim, so the
+   panel can be seen and typed into. Back to setup brings the card back. */
+.rd-onboard-away {
+  position: fixed; left: 50%; bottom: var(--sp-6); z-index: 70;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--sp-4);
+  max-width: min(720px, calc(100% - var(--sp-8)));
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5);
+  background: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+}
+.rd-onboard-away p { margin: 0; color: var(--fg-2); }
+.rd-onboard-away button { flex: none; }
+/* The install line wraps rather than ending in an ellipsis: a person should
+   read the whole command before they copy it (the critic). */
+.rd-onboard__fix-line { flex-wrap: wrap; }
+.rd-onboard__fix-line code { white-space: normal; overflow-wrap: anywhere; flex-basis: 24ch; }
+.rd-onboard-away .rd-onboard__custom, .sample-strip .rd-onboard__custom { margin-top: 0; }
+.sample-strip p { font-size: var(--t-sm); }
+/* M833 (FR3). The sample canvas: the card's offer when nothing is installed,
+   and the strip the canvas wears while a sample panel is open. */
+.rd-onboard__sample {
+  display: flex; align-items: center; gap: var(--sp-4);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+}
+/* The step's grid column is 1fr, whose minimum is its content: a long line
+   (the sample sentence, a fix line with two buttons) widened it past the card. */
+.rd-onboard__step { min-width: 0; }
+.rd-onboard__sample p { flex: 1; min-width: 0; margin: 0; color: var(--fg-2); font-size: var(--t-sm); }
+.rd-onboard__sample .rd-onboard__custom { flex: none; margin-top: 0; }
+.sample-strip {
+  position: absolute; left: 50%; top: var(--sp-4); z-index: 40;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  background: var(--s-1);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+}
+.sample-strip p { margin: 0; }
+.sample-strip button { flex: none; }
+/* M883 (IN3). The setup card's one question about updates, under the
+   Sessions sentence. */
+.rd-onboard__update-ask { display: flex; align-items: flex-start; gap: var(--sp-3); margin-top: var(--sp-5); color: var(--fg); font-size: var(--t-sm); cursor: pointer; }
+.rd-onboard__update-ask input { margin-top: var(--sp-1); }
+.rd-onboard__update-ask small { display: block; color: var(--fg-3); }
+/* M856 (WF6). What is already running, offered once on the Sessions step. */
+.rd-onboard__pickup { margin-top: var(--sp-5); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--t-sm); }
+.rd-onboard__pickup-title { margin: 0; font-weight: 600; }
+.rd-onboard__pickup-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-2) 0 0; color: var(--fg-2); }
+.rd-onboard__pickup-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rd-onboard__pickup-row .rd-onboard__custom { margin-top: 0; }
+.rd-onboard__pickup small { display: block; margin-top: var(--sp-2); color: var(--fg-3); }
+/* M836 (FR4). The practice repository's offer on the First task step. */
+.rd-onboard__practice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-5) 0 0; color: var(--fg-2); font-size: var(--t-sm); }
+.rd-onboard__practice span { flex: 1; min-width: 0; }
+.rd-onboard__practice .rd-onboard__custom { margin-top: 0; }
 /* ── /st:FR ── */
 /* ── st:AG ── */
 /* ── /st:AG ── */
@@ -14261,6 +14356,65 @@ tr[data-session-row]:focus-within .sessions-world,
 /* ── st:RL ── */
 /* ── /st:RL ── */
 /* ── st:FB ── */
+/* M875 (FB6). The one feedback ask: a corner card on the left, so it never
+   sits on the update notice. Never a dialog, no scrim, no focus taken. */
+.feedback-ask {
+  position: fixed; left: var(--sp-5); bottom: calc(var(--sp-8) + var(--sp-6)); z-index: 60;
+  width: min(340px, calc(100% - var(--sp-8)));
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+}
+.feedback-ask__sentence { margin: 0; }
+.feedback-ask__sentence small { display: block; margin-top: var(--sp-1); color: var(--fg-3); }
+.feedback-ask__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+.feedback-ask__actions .rd-onboard__custom { margin-top: 0; }
+/* M872 (FB1). The crash report's preview inside the reopen notice: the count
+   first, the body one click away and scrollable, so a long stack never pushes
+   the notice's own buttons off the screen. */
+.reopen-notice__report { display: flex; flex-direction: column; gap: var(--sp-1); }
+.reopen-notice__report-count, .reopen-notice__report-note { margin: 0; color: var(--fg-2); font-size: var(--t-xs); }
+.reopen-notice__report-body summary { color: var(--fg-3); font-size: var(--t-xs); cursor: pointer; }
+.reopen-notice__report-body pre { max-height: 180px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg-2); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* M874 (FB3). The diagnostics export's preview: one row per file, its text a
+   click away and scrollable, so a long crash log never hides the buttons. */
+.diagnostics-overlay__files { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-1) 0; padding: 0; list-style: none; }
+.diagnostics-overlay__files summary { display: flex; justify-content: space-between; gap: var(--sp-2); cursor: pointer; }
+.diagnostics-overlay__file-facts { color: var(--fg-3); }
+.diagnostics-overlay__file-text { max-height: 160px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* M876 (FB7). The feedback sheet: what the person types, then the usage
+   summary shown in full under its unticked box, then the two buttons. */
+.feedback-sheet { position: absolute; top: var(--sp-7); left: 50%; transform: translateX(-50%); z-index: 1100; display: flex; flex-direction: column; gap: var(--sp-2); width: min(520px, 92%); max-height: 76vh; overflow: auto; padding: var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-3); box-shadow: var(--e-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); }
+.feedback-sheet__header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.feedback-sheet__says { resize: vertical; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font: inherit; }
+.feedback-sheet__usage { display: flex; align-items: center; gap: var(--sp-2); }
+.feedback-sheet__note { margin: 0; color: var(--fg-3); font-size: var(--t-xs); }
+.feedback-sheet__summary ul { max-height: 200px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg-2); font-size: var(--t-xs); }
+.feedback-sheet__actions { display: flex; gap: var(--sp-2); justify-content: flex-end; }
 /* ── /st:FB ── */
 /* ── st:IN ── */
+/* M883 (IN3). The one update notice: a corner card, never a dialog. It sits
+   above the zoom bar and takes no focus. */
+.update-notice {
+  position: fixed; right: var(--sp-5); bottom: calc(var(--sp-8) + var(--sp-6)); z-index: 60;
+  width: min(360px, calc(100% - var(--sp-8)));
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+}
+.update-notice__title { margin: 0; font-weight: 600; }
+.update-notice__notes { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); color: var(--fg-2); }
+.update-notice__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-4); }
+.update-notice__actions .rd-onboard__continue { margin-left: 0; }
+.update-notice__brew { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0 0; color: var(--fg-3); }
+.update-notice__brew code { overflow-wrap: anywhere; color: var(--fg-2); }
+.update-notice__brew .rd-onboard__custom { margin-top: 0; }
 /* ── /st:IN ── */

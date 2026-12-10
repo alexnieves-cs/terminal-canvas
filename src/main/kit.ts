@@ -1,4 +1,5 @@
 import type { LaneMergeRequest, LaneMergeResult } from '../shared/lane-merge'
+import type { LanePublishRequest, LanePublishResult } from '../shared/lane-publish'
 import type { RadarLane, RadarReport } from '../shared/collision-radar'
 import type { CombineRunResult } from '../shared/combine'
 import type { CombineInputsResult, IntegrateRequest, IntegrateResult, IntegrationReceipt } from '../shared/integration'
@@ -42,6 +43,8 @@ export interface KitHandlers {
   laneRadar?: (lanes: RadarLane[]) => Promise<RadarReport>
   /** M570 (lane O). The lessons the review taught (main/learn.ts). Optional, like the M321 doors. */
   learn?: LearnDoors
+  /** M858 (WF2). Commit, push and open the pull request (main/lane-publish.ts). Optional, like the M321 doors. */
+  lanePublish?: (req: LanePublishRequest) => Promise<LanePublishResult>
 }
 
 const off = 'not wired in this process'
@@ -56,10 +59,11 @@ export const INERT_KIT: KitHandlers = {
   recipeSave: async () => ({ ok: false, reason: `recipes are ${off}` }),
   recipeDelete: async () => false,
   laneMerge: async () => ({ kind: 'refused', reason: `accepting is ${off}` }),
+  lanePublish: async () => ({ kind: 'refused', reason: `opening a pull request is ${off}` }),
   combineInputs: async () => ({ kind: 'unreadable', detail: `reading lanes is ${off}` }),
   combineIntegrate: async () => ({ kind: 'refused', reason: `integrating is ${off}` }),
   combineReceipts: async () => [],
-  setupPreflight: async () => ({ tools: {}, ports: null }),
+  setupPreflight: async () => ({ tools: {}, ports: null, files: null }),
   recipeHistory: async () => [],
   laneRadar: async (lanes) => ({ at: 0, collisions: [], unread: lanes.map((l) => ({ id: l.id, reason: `the radar is ${off}` })) }),
   learn: {

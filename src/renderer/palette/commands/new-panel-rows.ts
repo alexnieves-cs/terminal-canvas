@@ -184,6 +184,11 @@ export function newPanelRows(ctx: PaletteContext): Command[] {
   const hinted = new Set<string>()
   for (const backend of BACKEND_IDS) {
     const row = BACKENDS[backend]
+    // M847. An opt-in row (`owed`: Gemini CLI, OpenCode, a custom ACP command)
+    // has no read-only mode, so its row here could only ever be refused; the
+    // preview adds no refused rows to search. It is offered where a chat with
+    // a folder is started (the spawn sheet, Start work), with labs.agents on.
+    if (row.owed !== undefined) continue
     const available = backendAvailable(ctx.presets, backend)
     const hint = row.sandboxArgs !== undefined && !available && !hinted.has(row.binary)
     if (hint) hinted.add(row.binary)

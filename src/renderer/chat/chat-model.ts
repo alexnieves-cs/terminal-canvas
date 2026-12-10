@@ -284,7 +284,20 @@ export function composerLive(snapshot: AgentSessionSnapshot | null): boolean {
  * is attached, what the first message will carry, a grant in use, then ready.
  * `kind` is the DOM hook; `text` is what a person reads.
  */
-export type ComposerStatusKind = 'answering' | 'sending' | 'attached' | 'memory' | 'memory-unresolved' | 'grant' | 'unavailable' | 'ready'
+export type ComposerStatusKind = 'answering' | 'sending' | 'attached' | 'memory' | 'memory-unresolved' | 'grant' | 'unavailable' | 'failed' | 'ready'
+
+/* RL3. What the agent said when its last turn ended in an error. A CLI that
+   cannot reach its API ends the turn with is_error and "API Error: Connection
+   error." as its result; that line was dropped and the task sat at Ready with
+   nothing said. A reach failure names the fix; any other error is quoted. */
+const UNREACHABLE = /connection error|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|getaddrinfo|network|fetch failed/i
+export function turnFailedSentence(reason: string | undefined): string {
+  const said = (reason ?? '').trim()
+  // A bare subtype ("success", "error_during_execution") is a code, not words.
+  const quoted = said === '' || /^[a-z_]+$/.test(said) ? '' : ` It said: "${said}"`
+  if (UNREACHABLE.test(said)) return `The agent could not reach its service, so the last turn failed. Check your internet connection (or proxy or VPN), then send again.${quoted}`
+  return `The last turn ended in an error.${quoted === '' ? ' Send again to retry.' : `${quoted}. Send again to retry.`}`
+}
 export function composerStatus(input: {
   live: boolean
   sending: boolean
@@ -298,6 +311,8 @@ export function composerStatus(input: {
   memory?: string
   memoryUnresolved?: string
   grant?: string
+  /** RL3. The last turn ended in an error; what it said (turnFailedSentence words it). */
+  failed?: string
 }): { kind: ComposerStatusKind; text: string } {
   const attached = input.attachments === 0 ? '' : `${input.attachments} attachment${input.attachments === 1 ? '' : 's'} ready`
   if (input.live) {
@@ -309,6 +324,7 @@ export function composerStatus(input: {
   }
   if (input.sending) return { kind: 'sending', text: 'Sending…' }
   if (!input.sendEnabled) return { kind: 'unavailable', text: input.sendReason ?? 'this chat cannot send right now' }
+  if (input.failed !== undefined) return { kind: 'failed', text: turnFailedSentence(input.failed) + (attached === '' ? '' : ` · ${attached} ready`) }
   if (attached !== '') return { kind: 'attached', text: `${attached} goes with your next message` }
   if (input.memoryUnresolved !== undefined) return { kind: 'memory-unresolved', text: `no memories can go with this message: ${input.memoryUnresolved}` }
   if (input.memory !== undefined) return { kind: 'memory', text: input.memory }

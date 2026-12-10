@@ -97,12 +97,13 @@ const RECORDING = 'Recording. Press the new shortcut, or Esc to cancel.'
 }
 
 {
+  // M853 took ⌘⇧F for Search every panel, so the free chord this round-trips is ⌘⇧Y (one the key table knows).
   const round = typeof O.encodeOverrideList === 'function' && typeof O.parseOverrideList === 'function'
-    ? O.parseOverrideList(O.encodeOverrideList([{ id: 'palette', chord: '⌘⇧F' }, { id: 'nope', chord: '⌘N' }, { id: 'tidy', chord: 'not a chord' }]))
+    ? O.parseOverrideList(O.encodeOverrideList([{ id: 'palette', chord: '⌘⇧Y' }, { id: 'nope', chord: '⌘N' }, { id: 'tidy', chord: 'not a chord' }]))
     : null
-  const back = typeof O.proposeOverride === 'function' ? O.proposeOverride('palette', '⌘K', [{ id: 'palette', chord: '⌘⇧F' }]) : null
+  const back = typeof O.proposeOverride === 'function' ? O.proposeOverride('palette', '⌘K', [{ id: 'palette', chord: '⌘⇧Y' }]) : null
   ok('rd-keys.persist.1 a stored override round-trips, an unknown id is dropped, and restoring the registry chord clears it',
-    Array.isArray(round) && round.length === 1 && round[0].id === 'palette' && round[0].chord === '⌘⇧F' &&
+    Array.isArray(round) && round.length === 1 && round[0].id === 'palette' && round[0].chord === '⌘⇧Y' &&
     back?.ok === true && Array.isArray(back.overrides) && back.overrides.length === 0,
     JSON.stringify({ round, back }))
 }

@@ -10,9 +10,12 @@ Eight common jobs, start to finish. Each uses only what is in Simple mode unless
 3. Answer its questions as they come. `⌘J` takes you to it when it needs you.
 4. When it is done, open the task's review. Read each file's diff, discard what you do not want,
    and send a comment back if it needs another turn.
-5. Choose **Open pull request** in the review. It pushes the branch and opens a pull request
-   whose body carries the outcome and the checks that ran. If GitHub is not connected, the
-   button says so.
+5. Press **Mark reviewed**, then **Open pull request…** in the task's view. It shows the plan
+   first, then commits the files you reviewed under the task's sentence, pushes the branch and
+   opens a pull request with the GitHub CLI (`gh`). The body says what you reviewed and which
+   checks the canvas saw run. If `gh` is not signed in, the branch is still pushed and the app
+   tells you to run `gh auth login`; if git does not know your name yet, it names the
+   `git config --global` lines to run first.
 
 ## 2. Two agents on one repository
 

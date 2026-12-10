@@ -3465,12 +3465,13 @@ console.log('\n' + '='.repeat(60))
 {
   // M90. The backend on a chat record: codex round-trips, absent stays ABSENT
   // (never `backend: undefined`, which survives IPC and reads as present), an
-  // unknown value warns and drops to claude, the panel kept.
+  // unknown value warns and drops to claude, the panel kept. (M847: the unknown
+  // name was `gemini` until gemini became a row; `aider` is not one.)
   const out = L.parseLayout(JSON.stringify({
     version: 1, activeWorkspaceId: 'w', workspaces: [{ id: 'w', name: 'w', camera: { x: 0, y: 0, scale: 1 }, panels: [
       { id: 'c1', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 1, chat: { cwd: '/r', sessionId: 'thread-1', backend: 'codex' } },
       { id: 'c2', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 2, chat: { cwd: '/r', sessionId: 'u-2' } },
-      { id: 'c3', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 3, chat: { cwd: '/r', sessionId: 'u-3', backend: 'gemini' } },
+      { id: 'c3', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 3, chat: { cwd: '/r', sessionId: 'u-3', backend: 'aider' } },
       { id: 'c4', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 4, chat: { cwd: '/r', sessionId: 'u-4', backend: 'claude' } }
     ] }]
   }))
@@ -3480,7 +3481,7 @@ console.log('\n' + '='.repeat(60))
     ws !== undefined && ws.panels.length === 4 &&
       by('c1').chat && by('c1').chat.backend === 'codex' &&
       by('c2').chat && !('backend' in by('c2').chat) &&
-      by('c3').chat && !('backend' in by('c3').chat) && out.warnings.some((w) => /c3/.test(w) && /gemini/.test(w)) &&
+      by('c3').chat && !('backend' in by('c3').chat) && out.warnings.some((w) => /c3/.test(w) && /aider/.test(w)) &&
       by('c4').chat && !('backend' in by('c4').chat) && !out.warnings.some((w) => /c1|c2|c4/.test(w)),
     JSON.stringify({ warnings: out.warnings, c1: by('c1').chat, c2: by('c2').chat, c3: by('c3').chat, c4: by('c4').chat }))
 }
@@ -5459,6 +5460,38 @@ try {
   } catch (e) { ok('persist.6 (threw)', false, String(e)) }
 }
 
+// M865 (RL4) — prev-canvas.1–.2. AFTER A CRASH, THE PREVIOUS CANVAS IS ONE
+//      CLICK AWAY. The canvas that comes back is the last SAVE, which may be
+//      the very state that crashed; the snapshot to offer is the newest one
+//      taken BEFORE the crashed run began, the canvas as the last run that did
+//      not crash left it. Offering the newest snapshot instead would offer the
+//      same canvas back.
+{
+  const N1 = 'prev-canvas.1 the offered snapshot is the newest one taken before the crashed run began and holding a panel; none before it, none with panels, or no start on record offers nothing'
+  const N2 = 'prev-canvas.2 the crash record a launch hands out carries when the crashed run began'
+  const P = L
+  const { mkdtempSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  if (typeof P.previousCanvas !== 'function') { ok(N1, false, 'persistence.ts does not export previousCanvas'); ok(N2, false, 'missing') }
+  else {
+    const snaps = [{ at: 900, panels: 4 }, { at: 700, panels: 0 }, { at: 600, panels: 3 }, { at: 400, panels: 2 }]
+    const pick = P.previousCanvas(snaps, 800)
+    ok(N1,
+      pick !== null && pick.at === 600 && P.previousCanvas(snaps, 300) === null && P.previousCanvas([{ at: 100, panels: 0 }], 800) === null &&
+        P.previousCanvas(snaps, undefined) === null && P.previousCanvas([], 800) === null,
+      JSON.stringify({ pick }))
+    const dir = mkdtempSync(join(tmpdir(), 'tc-prev-canvas-'))
+    let t = 1000
+    const open = () => P.createLastExitStore({ file: join(dir, 'last-exit.json'), marker: join(dir, 'running.json'), now: () => t })
+    const a = open(); a.alive(true, ['t1']); t = 5000; a.alive(true, ['t1', 't2'])
+    t = 9000
+    const b = open(); b.alive(true, [])
+    const crash = b.take()
+    ok(N2, crash !== null && crash.how === 'crash' && crash.since === 1000 && crash.at === 5000, JSON.stringify(crash))
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // M685 — relay.retired.1. Relay terminals were removed. A layout saved before
 // then still holds `kind: 'relay'` panels; each must drop BY ID through the
 // unrecognised-kind arm — never fall through to a terminal, which would spawn
@@ -5497,6 +5530,24 @@ try {
     fresh === 'Workspace' && L.FRESH_WORKSPACE_NAME === 'Workspace' && storeName === 'Workspace' &&
       stored === 'Canvas' && absent === 'Canvas' && other === 'auth refactor' && repaired === 'Canvas',
     JSON.stringify({ fresh, storeName, stored, absent, other, repaired }))
+}
+
+// library.new.1 — M868. "New workflow" (the Create sheet, the palette row,
+// `tc plan create-workflow`, an action node) saves its first graph through
+// template:save, which main judges by incomingWorkflowGraphSchema, and that
+// schema refuses a graph with no node (a template that instantiates nothing).
+// The verb used to save `nodes: []`, so every door to it was refused with
+// "nodes: Too small" and no workflow appeared; found by the soak's work
+// profile. The first graph comes from one pure function, held to main's own
+// reader here, and the verb must use it.
+{
+  const graph = typeof L.newWorkflowGraph === 'function' ? L.newWorkflowGraph() : null
+  const read = graph === null ? null : L.incomingWorkflowGraphSchema.safeParse(graph)
+  const verbSrc = readFileSync(join(__dirname, '..', 'src', 'renderer', 'canvas', 'useCreationVerbs.ts'), 'utf8')
+  const body = verbSrc.slice(verbSrc.indexOf('      workflow: async () => {'), verbSrc.indexOf('      browser: async'))
+  ok('library.new.1 "New workflow" saves a first graph that main\'s schema accepts (one step), and the creation verb saves exactly that graph',
+    read !== null && read.success === true && graph.nodes.length === 1 && /template\.save\(newWorkflowGraph\(\)\)/.test(body),
+    JSON.stringify({ graph, issues: read && !read.success ? read.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) : undefined }))
 }
 
 const failed = results.filter((r) => !r.pass)

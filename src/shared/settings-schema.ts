@@ -258,6 +258,18 @@ export const SETTINGS: readonly SettingDef[] = [
     category: AGENT_CATEGORY
   },
   {
+    // M847 (AG4). The custom ACP row's command. Words split on whitespace, no
+    // quoting, never through a shell (backend-adapters.ts splitAcpCommand).
+    // Not planWritable: a plan must not choose which program the app starts.
+    id: 'agents.acpCommand',
+    label: 'Custom ACP agent command',
+    description: 'the command for a chat with any agent that speaks the Agent Client Protocol, such as my-agent --acp; split on spaces with no quoting; offered only with Show more agents in chat (preview) on, in Labs',
+    keywords: ['acp', 'agent client protocol', 'custom', 'agent', 'command', 'chat', 'gemini', 'opencode'],
+    type: 'text',
+    default: '',
+    category: AGENT_CATEGORY
+  },
+  {
     // Comma-separated, beyond the model's own hosts, which are always allowed.
     id: 'vm.allowHosts',
     label: 'Sandboxed lane network allowlist',
@@ -750,7 +762,7 @@ export const SETTINGS: readonly SettingDef[] = [
     // is, and `verify:event-log setting.1` holds it to that.
     id: 'telemetry.localEventLog',
     label: 'Keep a usage log on this Mac',
-    description: 'write a private log of when agents need you, when you answer, when the app loses or regains focus and which panel kinds are open, so you can measure how you work; it never leaves this Mac, and commands, output, prompts, paths and titles are never written; files are kept 30 days in the app’s data folder under event-log',
+    description: 'write a private log of when agents need you, when you answer, when the app loses or regains focus and which panel kinds are open, so you can measure how you work; it never leaves this Mac, unless you tick the box that adds a summary of its counts to a feedback draft you then read and submit yourself; commands, output, prompts, paths and titles are never written; files are kept 30 days in the app’s data folder under event-log',
     keywords: ['usage', 'log', 'event', 'measure', 'metrics', 'focus', 'attention', 'local', 'privacy', 'opt in'],
     type: 'boolean',
     default: false,
@@ -791,6 +803,21 @@ export const SETTINGS: readonly SettingDef[] = [
     keywords: ['phone', 'ntfy', 'server', 'self-hosted', 'push', 'alert'],
     type: 'text',
     default: 'https://ntfy.sh',
+    category: TELEMETRY_CATEGORY
+  },
+  {
+    // M857 (WF7). Off while empty, and never a default: the address is the
+    // person's own (a Slack or Discord incoming webhook, a relay of theirs).
+    // The alert carries what the phone's does, scrubbed and counted
+    // (main/webhook-alerts.ts). Not planWritable, and on the verb executor's
+    // OUTWARD_DESTINATIONS (verb-table.ts): no agent line, workflow node or
+    // imported canvas chooses where this app sends words.
+    id: 'remote.alertWebhook',
+    label: 'Alerts: webhook address',
+    description: 'when an agent is waiting on you and you are away from your Mac, post its name and question to this address, such as a Slack or Discord incoming webhook; secrets are replaced and counted and paths are cut to a name first; https only, or http to this Mac; only you can set it; empty is off; tc webhook-test sends a test',
+    keywords: ['webhook', 'slack', 'discord', 'alert', 'notification', 'away', 'remote', 'post', 'chat'],
+    type: 'text',
+    default: '',
     category: TELEMETRY_CATEGORY
   },
   {
@@ -927,6 +954,18 @@ export const SETTINGS: readonly SettingDef[] = [
     keywords: ['fork', 'branch', 'turn', 'worktree', 'resume', 'labs', 'full'],
     type: 'boolean',
     default: true,
+    category: LABS_CATEGORY
+  },
+  {
+    // M847 (AG4). Off by default: these chat rows were proven against the real
+    // CLIs with a scripted model, and each still owes one real signed-in turn
+    // (docs/manual/owed-checks.md). Not `full`: it is a preview, not a surface.
+    id: 'labs.agents',
+    label: 'Show more agents in chat (preview)',
+    description: 'offer chat panels for Gemini CLI, OpenCode and a custom ACP agent command when they are installed; each has been tested against recordings and still needs one real signed-in turn',
+    keywords: ['agents', 'gemini', 'opencode', 'acp', 'agent client protocol', 'chat', 'preview', 'labs'],
+    type: 'boolean',
+    default: false,
     category: LABS_CATEGORY
   },
   {

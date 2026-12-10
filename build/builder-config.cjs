@@ -113,7 +113,13 @@ function buildConfig(opts) {
     asarUnpack: ['**/node_modules/node-pty/**',
       // M54. The tc CLI is run as node OUTSIDE the app process, where asar is
       // not readable; see verify:package cli.1.
-      '**/out/main/tc.js'],
+      '**/out/main/tc.js',
+      // M886. ...and the shared chunks tc.js requires. Since WF4 (M854) the
+      // bundler splits a module tc and main both import (repo-setup) into
+      // out/main/chunks/, and tc.js requires it beside itself: left in the
+      // asar, every packaged `tc` died on MODULE_NOT_FOUND (verify:packaged
+      // tc.1 and kits.2 on release.yml's Mac build).
+      '**/out/main/chunks/**'],
 
     mac: {
       category: 'public.app-category.developer-tools',

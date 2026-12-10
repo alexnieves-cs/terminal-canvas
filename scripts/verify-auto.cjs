@@ -340,6 +340,22 @@ function makeManager(overrides = {}) {
         !A.autoCheckPassed(noDir),
       JSON.stringify({ pass, fail, slow, slowMs, aborted, abortMs, noDir }))
   }
+  {
+    // M878. An abort is a failure by the runner's own word, never by the
+    // shell's exit code: on the Mac runner the group kill once reached
+    // `sleep` but not the shell, which printed "Killed: 9" and ran on to
+    // `exit 0`, and the aborted check read as a pass (auto.check.14, red
+    // on PR #198 with no app change). The verdict must not depend on who
+    // the signal reached first.
+    const env = { PATH: process.env.PATH || '/usr/bin:/bin', SHELL: '/bin/sh' }
+    const ac = new AbortController()
+    const p = R.runAutoCheck({ command: 'sleep 5; exit 0', cwd: ROOT, env, timeoutMs: 5000, signal: ac.signal })
+    setTimeout(() => ac.abort(), 100)
+    const r = await p
+    ok('auto.abort.1 an aborted check fails by name: exitCode null and an error that says the run stopped it, whatever the shell exits with',
+      !A.autoCheckPassed(r) && r.exitCode === null && typeof r.error === 'string' && /stopped/.test(r.error),
+      JSON.stringify(r))
+  }
 
 
   /* ---------------------------------------------------------------------- */

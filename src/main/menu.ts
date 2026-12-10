@@ -18,6 +18,8 @@ export interface AppMenuOptions {
   settingValue(id: string): SettingValue
   onToggleSetting(id: string, value: SettingValue): void
   onReset(): void
+  /** M852 (WF1). Put tc on the PATH…: main's dialog names the file and the line. */
+  onTcOnPath(): void
   /** Built-ins and user presets together, each already resolved for availability. */
   presets: PresetAvailability[]
   onSpawnPreset(id: string): void
@@ -39,6 +41,8 @@ export interface AppMenuOptions {
  * Ctrl+C is deliberately untouched and flows through to the PTY as SIGINT -
  * which is what you want when an agent is mid-run.
  */
+const LINUX_EDIT_ACCEL = { copy: 'Ctrl+Shift+C', paste: 'Ctrl+Shift+V' } as const
+
 function stringList(value: SettingValue): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
@@ -48,7 +52,12 @@ export function buildAppMenu(options: AppMenuOptions): void {
   // R-025. An empty override list is today's historical accelerator:
   // acceleratorFor(id, []) is electronAccelerator(id). Listeners still match
   // the frozen registry; this only changes what the menu shows.
-  const accel = (id: string): string => acceleratorFor(id, parseOverrideList(stringList(options.settingValue('keyboard.overrides'))))
+  const overridden = (id: string): string => acceleratorFor(id, parseOverrideList(stringList(options.settingValue('keyboard.overrides'))))
+  // M886. On Linux copy and paste are Ctrl+Shift+C and Ctrl+Shift+V, as in
+  // every Linux terminal: CmdOrCtrl+C would make Copy the menu's in every
+  // place xterm does not take the key first. The rest of the rule is in
+  // shared/linux-keys.ts (the page sees a key before this menu does there).
+  const accel = (id: string): string => (process.platform === 'linux' && (id === 'copy' || id === 'paste') ? LINUX_EDIT_ACCEL[id] : overridden(id))
 
   const template: MenuItemConstructorOptions[] = [
     {
@@ -88,6 +97,12 @@ export function buildAppMenu(options: AppMenuOptions): void {
         {
           label: 'Reset canvas…',
           click: () => options.onReset()
+        },
+        { type: 'separator' },
+        {
+          // M852 (WF1). One button; what it writes and where is in main's dialog.
+          label: 'Put tc on the PATH…',
+          click: () => options.onTcOnPath()
         },
         { type: 'separator' },
         { role: 'hide' },

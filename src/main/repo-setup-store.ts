@@ -2,9 +2,10 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { createServer } from 'node:net'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
-  allocatePorts, detectSetup, parseRepoSetup, setupEnv,
+  allocatePorts, detectSetup, parseRepoSetup, parseRepoSetupFile, setupEnv,
+  REPO_PACK_FILE, REPO_SETUP_FILE, REPO_SETUP_MAX_BYTES,
   type PrepareResult, type PrepareStep, type RepoSetup
 } from '../shared/repo-setup'
 import { createOutputCapture, mintCheckRunId, checkOutputDisplay, type CheckOutputRecord } from '../shared/check-output'
@@ -25,8 +26,11 @@ import { createOutputCapture, mintCheckRunId, checkOutputDisplay, type CheckOutp
  * check does rather than a second reader existing for it.
  */
 export type SetupRead =
-  | { kind: 'saved'; setup: RepoSetup }
-  | { kind: 'draft'; setup: RepoSetup }
+  | { kind: 'saved'; setup: RepoSetup; pack?: string | null }
+  /** `problem`: why the repository's own setup file was not offered (M854), when it has one. */
+  | { kind: 'draft'; setup: RepoSetup; problem?: string; pack?: string | null }
+  /** M854. The repository's `.terminal-canvas/setup.json`, shown and never run until a person saves it. */
+  | { kind: 'offered'; setup: RepoSetup; file: string; pack: string | null }
   | { kind: 'not-a-repo' }
 
 export interface RepoSetupStoreDeps {
@@ -44,6 +48,8 @@ export interface RepoSetupStoreDeps {
   isPortFree?: (port: number) => Promise<boolean>
   /** M321. Whether a tool is on the login PATH — the preflight's probe. Absent answers nothing (every tool unprobed). */
   which?: (bin: string) => boolean
+  /** M807. How many files the repository tracks — the preflight's size probe. Absent answers null. */
+  trackedFiles?: (root: string) => Promise<number | null>
 }
 
 /** M321. What a start would meet, probed before a worker exists: tools on the login PATH, and the next lane's ports. */
@@ -51,6 +57,8 @@ export interface SetupPreflight {
   tools: Record<string, boolean>
   /** Null when there is no saved setup (nothing is allocated) or the path is in no repository. */
   ports: Record<string, number | null> | null
+  /** M807. Files the repository tracks; null when unknown or the path is in no repository. */
+  files: number | null
 }
 
 export interface RepoSetupStore {
@@ -62,6 +70,26 @@ export interface RepoSetupStore {
 }
 
 const STEP_TIMEOUT_MS = 15 * 60_000
+
+/**
+ * M807. `git ls-files -z`, counted as it streams: it reads the index only (no
+ * work-tree walk), so 100,000 files answer in well under a second, and the
+ * NULs are counted rather than buffered so a huge index needs no maxBuffer.
+ * Any failure, or ten seconds without an answer, is null: the count only
+ * decides whether a sentence is shown, never whether a task may start.
+ */
+export function countTrackedFiles(root: string, timeoutMs = 10_000): Promise<number | null> {
+  return new Promise((resolve) => {
+    let count = 0
+    let done = false
+    const finish = (v: number | null): void => { if (!done) { done = true; clearTimeout(timer); resolve(v) } }
+    const child = spawn('git', ['-C', root, 'ls-files', '-z'], { stdio: ['ignore', 'pipe', 'ignore'] })
+    const timer = setTimeout(() => { child.kill(); finish(null) }, timeoutMs)
+    child.stdout.on('data', (chunk: Buffer) => { for (const b of chunk) if (b === 0) count += 1 })
+    child.on('error', () => finish(null))
+    child.on('close', (code) => finish(code === 0 ? count : null))
+  })
+}
 
 const slug = (root: string): string => createHash('sha256').update(root).digest('hex').slice(0, 16)
 
@@ -84,6 +112,47 @@ export function createRepoSetupStore(deps: RepoSetupStoreDeps): RepoSetupStore {
     } catch {
       return null
     }
+  }
+
+  // M854 (WF4). The repository's own file, READ ONLY TO SHOW IT. lstat, not
+  // stat: a clone's symlink could point the sheet at any file on the machine,
+  // so a link is refused by name. A regular file over the cap is refused
+  // before it is read. Nothing here runs; `prepare` reads only `readSaved`.
+  const regularFile = async (path: string, max: number): Promise<{ ok: true; size: number } | { ok: false; why: string } | null> => {
+    try {
+      const st = await fs.lstat(path)
+      if (st.isSymbolicLink()) return { ok: false, why: 'is a symbolic link, which is not followed' }
+      if (!st.isFile()) return { ok: false, why: 'is not a file' }
+      if (st.size > max) return { ok: false, why: `is larger than ${Math.round(max / 1024)} KB` }
+      return { ok: true, size: st.size }
+    } catch {
+      return null
+    }
+  }
+  // The folder too: a clone's `.terminal-canvas` that is a link would make a
+  // file from anywhere on the machine read as "the repository's".
+  const dirIsReal = async (root: string): Promise<boolean | null> => {
+    try { return !(await fs.lstat(join(root, dirname(REPO_SETUP_FILE)))).isSymbolicLink() } catch { return null }
+  }
+  const packOf = async (root: string): Promise<string | null> => {
+    if ((await dirIsReal(root)) !== true) return null
+    const path = join(root, REPO_PACK_FILE)
+    // The pack door reads and caps the pack itself; here only whether one is there to offer.
+    const st = await regularFile(path, 16 * 1024 * 1024)
+    return st !== null && st.ok ? path : null
+  }
+  const readRepoFile = async (root: string): Promise<{ setup: RepoSetup } | { problem: string } | null> => {
+    const real = await dirIsReal(root)
+    if (real === null) return null
+    if (!real) return { problem: `${dirname(REPO_SETUP_FILE)} is a symbolic link, which is not followed` }
+    const path = join(root, REPO_SETUP_FILE)
+    const st = await regularFile(path, REPO_SETUP_MAX_BYTES)
+    if (st === null) return null
+    if (!st.ok) return { problem: `${REPO_SETUP_FILE} ${st.why}` }
+    let text: string
+    try { text = await fs.readFile(path, 'utf8') } catch { return { problem: `${REPO_SETUP_FILE} could not be read` } }
+    const setup = parseRepoSetupFile(text, root)
+    return setup === null ? { problem: `${REPO_SETUP_FILE} is not a Terminal Canvas setup this version reads` } : { setup }
   }
 
   const detect = async (root: string): Promise<RepoSetup> => {
@@ -133,7 +202,12 @@ export function createRepoSetupStore(deps: RepoSetupStoreDeps): RepoSetupStore {
       const root = await deps.mainRootOf(cwd)
       if (root === null) return { kind: 'not-a-repo' }
       const saved = await readSaved(root)
-      return saved !== null ? { kind: 'saved', setup: saved } : { kind: 'draft', setup: await detect(root) }
+      const pack = await packOf(root)
+      // A person's saved record wins over the repository's file: they already decided.
+      if (saved !== null) return { kind: 'saved', setup: saved, pack }
+      const file = await readRepoFile(root)
+      if (file !== null && 'setup' in file) return { kind: 'offered', setup: file.setup, file: REPO_SETUP_FILE, pack }
+      return { kind: 'draft', setup: await detect(root), pack, ...(file === null ? {} : { problem: file.problem }) }
     },
     async save(raw) {
       const parsed = parseRepoSetup(raw)
@@ -158,7 +232,9 @@ export function createRepoSetupStore(deps: RepoSetupStoreDeps): RepoSetupStore {
       }
       const root = typeof req?.root === 'string' && req.root.startsWith('/') ? await deps.mainRootOf(req.root) : null
       const setup = root === null ? null : await readSaved(root)
-      if (root === null || setup === null) return { tools, ports: null }
+      // M807. Counted whatever the setup says: a big tree is slow to copy with or without one.
+      const files = root === null || deps.trackedFiles === undefined ? null : await deps.trackedFiles(root).catch(() => null)
+      if (root === null || setup === null) return { tools, ports: null, files }
       // The slot the NEXT lane would take — the one prepare() would allocate.
       const slot = 1 + deps.lanesOf(root).length
       const free = deps.isPortFree ?? portFree
@@ -167,7 +243,7 @@ export function createRepoSetupStore(deps: RepoSetupStoreDeps): RepoSetupStore {
         const p = setup.ports.base + slot * setup.ports.span + i
         if (!(await free(p))) taken.add(p)
       }
-      return { tools, ports: allocatePorts(setup, slot, taken) }
+      return { tools, ports: allocatePorts(setup, slot, taken), files }
     },
     async prepare(req) {
       const lane = req?.lane

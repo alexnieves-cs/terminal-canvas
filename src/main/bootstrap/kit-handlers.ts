@@ -1,13 +1,14 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { app, shell } from 'electron'
 import { whichFromEnv } from '../shell-env'
 import { createCombineRunner } from '../combine-runner'
 import { createLaneMerger } from '../lane-merge'
+import { createLanePublisher } from '../lane-publish'
 import { createCollisionRadar } from '../collision-radar'
 import { createIntegrator, createReceiptStore } from '../integrator'
-import { createRepoSetupStore } from '../repo-setup-store'
+import { countTrackedFiles, createRepoSetupStore } from '../repo-setup-store'
 import { createRecipeStore } from '../recipe-store'
 import { createEditorOpener, type KitHandlers } from '../kit'
 import { createLearnDoors } from '../learn'
@@ -44,7 +45,9 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     loginEnv: () => state.loginEnv,
     outputs: checkOutputs,
     // M321. The preflight's PATH probe, on the login env read at the point of use.
-    which: (bin) => whichFromEnv(bin, state.loginEnv) !== null
+    which: (bin) => whichFromEnv(bin, state.loginEnv) !== null,
+    // M807. The size probe behind the start sheet's large-repository sentence.
+    trackedFiles: (root) => countTrackedFiles(root)
   })
   const recipes = createRecipeStore({ dir: userData })
   const merger = createLaneMerger({ run: gitRunner, commonRootOf: (p) => reviewEngine.commonRootOf(p) })
@@ -57,6 +60,22 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     mergeQueue = run.catch(() => undefined)
     return run
   }
+  // M858 (WF2). The same runner and root resolver as Accept; gh is found on
+  // the login PATH at the point of use, and run without a shell, its prompts
+  // off (GH_PROMPT_DISABLED), so a question it would ask fails with its words.
+  const lanePublish = createLanePublisher({
+    run: gitRunner,
+    commonRootOf: (p) => reviewEngine.commonRootOf(p),
+    ghPath: () => whichFromEnv('gh', state.loginEnv),
+    runGh: (args, cwd) => new Promise((resolve) => {
+      const bin = whichFromEnv('gh', state.loginEnv)
+      if (bin === null) { resolve({ ok: false, stdout: '', stderr: 'gh is not installed', notFound: true }); return }
+      execFile(bin, args, { cwd, env: { ...state.loginEnv, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' }, timeout: 60_000, maxBuffer: 1 << 20 }, (error, stdout, stderr) => {
+        const code = (error as (Error & { code?: unknown }) | null)?.code
+        resolve({ ok: error === null, stdout: String(stdout), stderr: String(stderr), notFound: code === 'ENOENT' })
+      })
+    })
+  })
   // M479. The same runner and root resolver as Accept, so a lane the radar reads is the lane Accept would merge.
   const laneRadar = createCollisionRadar({ run: gitRunner, commonRootOf: (p) => reviewEngine.commonRootOf(p) })
   // M317. Integrate lands lanes through the SAME merger Accept uses.
@@ -119,6 +138,7 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     recipeSave: (raw) => recipes.save(raw),
     recipeDelete: (id) => recipes.remove(id),
     laneMerge,
+    lanePublish,
     combineInputs: (req) => combine.inputs(req),
     combineIntegrate: integrate,
     combineReceipts: async (root) => receipts.list(typeof root === 'string' ? await reviewEngine.commonRootOf(root) : undefined),

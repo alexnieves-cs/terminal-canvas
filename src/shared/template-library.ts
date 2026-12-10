@@ -51,6 +51,18 @@ export function defaultNodeOf(kind: TemplateNode['kind']): Omit<TemplateNode, 'k
   return rest
 }
 
+/**
+ * M868. The graph "New workflow" saves first, from every door (the Create
+ * sheet, the palette, `tc plan create-workflow`, an action node). One
+ * terminal step, never an empty graph: main's schema refuses a template with
+ * no node, because it instantiates nothing and the layout reader drops it, so
+ * an empty first save was refused and the door opened nothing.
+ * `verify:layout library.new.1` holds this to main's own reader.
+ */
+export function newWorkflowGraph(): Omit<PersistedTemplate, 'id'> {
+  return { name: 'New workflow', nodes: [{ key: 'n1', ...defaultNodeOf('terminal') } as TemplateNode], edges: [] }
+}
+
 /** To the right of the rightmost block, one gap over, on the topmost row; never over an existing block. */
 export function placementFor(t: PersistedTemplate): { dx: number; dy: number } {
   if (t.nodes.length === 0) return { dx: 0, dy: 0 }

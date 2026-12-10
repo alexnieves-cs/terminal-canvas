@@ -20,7 +20,11 @@ export default defineConfig({
     }
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
+    // The window is sandboxed, and a sandboxed preload can require only
+    // `electron`: every other package is bundled in, never left as a require.
+    // @sentry/electron is the one it imports (preload-namespaced, which itself
+    // imports only electron). verify:meta sandbox.1 pins this list.
+    plugins: [externalizeDepsPlugin({ exclude: ['@sentry/electron'] })],
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/preload/index.ts') }
@@ -34,10 +38,21 @@ export default defineConfig({
     root: resolve(__dirname, 'src/renderer'),
     plugins: [react()],
     build: {
+      // M770. electron-vite leaves the renderer unminified, and the first chunk
+      // the window parses before anything paints was 6.9MB of it. Whitespace
+      // and syntax are minified; IDENTIFIERS are kept (esbuild option below),
+      // because checks read the built entry as text (orch-zoom.3 looks for
+      // three's class names in the first chunk; a mangled name would pass it
+      // vacuously) and a crash report that names a component is worth the bytes.
+      minify: 'esbuild',
+      // CSS stays as written: the styles are judged by eye, and no measurement
+      // here says its 0.9MB costs the first paint anything.
+      cssMinify: false,
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/renderer/index.html') }
       }
     },
+    esbuild: { minifyIdentifiers: false },
     resolve: {
       alias: {
         '@shared': resolve(__dirname, 'src/shared'),

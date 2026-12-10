@@ -22,6 +22,10 @@ module.exports = {
   // M315. Accept: the lane merged into the main tree. Pure over an injected runner.
   ...require('../src/main/lane-merge'),
   ...require('../src/shared/lane-merge'),
+  // M858. Open pull request: commit, push and `gh pr create` for a lane.
+  // Pure over an injected runner and gh, so it runs against real git here.
+  ...require('../src/main/lane-publish'),
+  ...require('../src/shared/lane-publish'),
   // Task 6's fix round: the once-only capture guard main/index.ts wires up.
   // Pure — no electron, no node-pty — so the epoch race that let a killed
   // panel's in-flight capture write a stale baseline can be driven here
@@ -91,6 +95,7 @@ module.exports = {
   ...require('../src/shared/work-search'),
   // M321. Portable, versioned recipes and the preflight.
   ...require('../src/shared/recipe-portability'),
+  ...require('../src/shared/repo-size'),
   ...require('../src/shared/backend-fit'),
   // M479. The collision radar: the pure parse and words, and the scan over an injected runner.
   ...require('../src/shared/collision-radar'),

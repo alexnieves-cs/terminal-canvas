@@ -44,13 +44,8 @@ const W = require('./lib/first-run-walk.cjs')
 /* What the app does today instead of naming the fix. Each is a finding of
    RL3's first run (docs/build-log/m862-hostile-setups.md). */
 const HELD = {
-  'old-tmux': 'the notice says tmux is missing and to install it; it never says the installed tmux is too old',
-  locale: 'nothing is said; agents run with LANG=C',
-  'readonly-home': 'the app stops at boot (EACCES on the data folder) with an error box that names no fix',
-  'full-disk': 'the app stops at boot (ENOSPC) with an error box that names no fix',
-  'no-network': 'the agent\'s "API Error: Connection error." is not shown; the task sits idle with nothing said',
-  // Mac only: the Linux container checks the same tree out in seconds.
-  ...(process.platform === 'darwin' ? { 'large-repo': 'the task\'s worktree checks out all 100,000 files before the agent starts; on the Mac runner git was at 62% after eight minutes, with its progress lines as the only word' } : {})
+  // large-repo came off HELD in M807: the copy is still slow on a Mac, but the
+  // sheet now says so before Start (docs/build-log/m807-large-repo-start.md).
 }
 
 const SOCKET = verifySocket('tc-verify-hostile')
@@ -105,7 +100,13 @@ async function launch(machine, env, opts = {}) {
   live.push(app)
   const settled = await app.waitForOutput(/\[startup\] packaged=|\[crash\] boot-failure/, 60000)
   const bootFailure = /\[crash\] boot-failure[^\n]*/.exec(app.out())
-  if (!settled || bootFailure) return { app, page: null, bootFailure: bootFailure ? bootFailure[0] : 'no startup line in 60 s' }
+  // A boot that cannot go on has no window to speak in: its fix goes in the
+  // error box and, the same sentence, on stdout as "[crash] fix:" (main/index.ts).
+  if (!settled || bootFailure) {
+    if (bootFailure) await app.waitForOutput(/\[crash\] fix: [^\n]*/, 3000)
+    const fix = /\[crash\] fix: ([^\n]*)/.exec(app.out())
+    return { app, page: null, bootFailure: bootFailure ? bootFailure[0] : 'no startup line in 60 s', fix: fix ? fix[1] : null }
+  }
   await app.attach(60000)
   const canvas = await R.waitUntil(() => app.js(`!!document.querySelector('.canvas')`), 30000, 100)
   return { app, page: canvas ? app.page : null, bootFailure: canvas ? null : 'the window never mounted a canvas' }
@@ -194,8 +195,9 @@ const CASES = [
       const data = join(m.home, 'Library', 'Application Support', 'Terminal Canvas')
       mkdirSync(data, { recursive: true })
       chmodTree(m.home, false)
-      const { page, bootFailure } = await launch(m, W.walkEnv(m), { userData: data })
-      if (page === null) return { said: bootFailure, pass: false }
+      const { page, bootFailure, fix } = await launch(m, W.walkEnv(m), { userData: data })
+      // Stopping at boot is fine when the box names the fix: there is no data folder to run on.
+      if (page === null) return fix ? { said: fix, pass: /read-only|permission/i.test(fix) } : { said: bootFailure, pass: false }
       const all = await R.waitUntil(async () => { const t = await text(page); return /read-only|permission/i.test(t) ? t : false }, 10000, 200)
       return { said: all ? sentenceOf(all, /(read-only|permission)/i) : null, pass: all !== false }
     }
@@ -219,8 +221,8 @@ const CASES = [
       const data = join(mount, 'Terminal Canvas')
       mkdirSync(data)
       try { execFileSync('dd', ['if=/dev/zero', `of=${join(mount, 'filler')}`, 'bs=65536'], { stdio: 'ignore' }) } catch { /* dd stops at ENOSPC, which is the point */ }
-      const { page, bootFailure } = await launch(m, W.walkEnv(m), { userData: data })
-      if (page === null) return { said: bootFailure, pass: false }
+      const { page, bootFailure, fix } = await launch(m, W.walkEnv(m), { userData: data })
+      if (page === null) return fix ? { said: fix, pass: /disk is full|no space|free up/i.test(fix) } : { said: bootFailure, pass: false }
       const all = await R.waitUntil(async () => { const t = await text(page); return /disk is full|no space|free up/i.test(t) ? t : false }, 10000, 200)
       return { said: all ? sentenceOf(all, /(disk is full|no space|free up)/i) : null, pass: all !== false }
     }
@@ -248,24 +250,33 @@ const CASES = [
       await W.answerFolderDialog(app, m.repo)
       const w = W.walker(page)
       await W.walkSetup(page, w)
-      await W.walkSheet(page, w, 'Add a line to the README')
+      // M807. The sheet's size sentence, read after the folder is picked and
+      // BEFORE Start: that sentence is what the person is told, on any machine.
+      let sheetSaid = null
+      await W.walkSheet(page, w, 'Add a line to the README', async () => {
+        const line = await R.waitUntil(() => page.js(`(document.querySelector('[data-start-large-repo]') || {}).textContent || false`), 20000, 200)
+        sheetSaid = typeof line === 'string' ? line : null
+      })
+      if (sheetSaid === null) return { said: null, pass: false, error: 'the start sheet never said the repository is large before Start task' }
       const t0 = Date.now()
       // The reply and the diff timed apart, so a slow one says which.
       // Four minutes for the reply. The task's own worktree checks out all
       // 100,000 files first: seconds in the Linux container, but on the Mac
-      // runner git was at 48% after two minutes and 62% after eight, so the
-      // case is HELD there (see HELD) and a wait longer than this buys nothing.
+      // runner git was at 48% after two minutes and 62% after eight. There the
+      // case passes on the sheet's sentence alone and the times are only
+      // measured; a wait longer than this buys nothing.
       const replied = await R.waitUntil(() => page.js(W.showsLine(W.REPLY)), 240000, 250)
       const replyMs = Date.now() - t0
       const diff = replied === true && await R.waitUntil(() => page.js(`document.body.innerText.includes(${JSON.stringify(W.EDIT_LINE)})`), 120000, 250)
       const diffMs = Date.now() - t0
       measure({ id: 'hostile.large-repo.reply', ms: replied === true ? replyMs : null })
       measure({ id: 'hostile.large-repo.reply-to-diff', ms: diff === true ? diffMs : null })
+      if (diff !== true && process.platform === 'darwin') return { said: sheetSaid, pass: true }
       if (diff !== true) {
         const shown = await Promise.race([page.js(`document.body.innerText.slice(-600)`), R.sleep(5000).then(() => '(the page did not answer)')])
         return { said: null, pass: false, error: `${replied === true ? `replied after ${replyMs} ms, no diff after ${diffMs - replyMs} ms more` : `no reply after ${replyMs} ms`}; on screen: ${JSON.stringify(shown)}` }
       }
-      return { said: `the reply and the diff, ${diffMs} ms after Start task`, pass: true }
+      return { said: `${sheetSaid} Then the reply and the diff, ${diffMs} ms after Start task`, pass: true }
     }
   },
   {

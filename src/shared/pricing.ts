@@ -56,7 +56,16 @@ export const MODEL_RATES: Record<string, ModelRates> = {
   'claude-fable-5': { input: 10, output: 50, cacheWrite: 12.5, cacheRead: 1 },
   'claude-opus-5': { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
   'claude-sonnet-5': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2 },
-  'claude-haiku-4-5': { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 }
+  'claude-haiku-4-5': { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 },
+  // M848 (AG5). Codex's default model, so a codex chat's tokens (read from
+  // codex's own session file, shared/codex-session-file.ts) have a price.
+  // CHECKED 2026-12-10: input $5 and output $30 per million from OpenAI's
+  // GPT-5.5 launch post; cached input $0.50 (90% off) from price trackers,
+  // because OpenAI's pricing page is not reachable from where this was
+  // written. OpenAI bills no cache WRITE above input, so a write is input.
+  // Standard tier only: Batch/Flex (half) and Priority (2.5x) are not read
+  // from the file, and a prompt over 272K input tokens is billed higher.
+  'gpt-5.5': { input: 5, output: 30, cacheWrite: 5, cacheRead: 0.5 }
 }
 
 /**

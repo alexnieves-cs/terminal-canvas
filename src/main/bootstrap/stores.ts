@@ -25,6 +25,7 @@ import { createLastExitStore, type LastExitStore } from '../last-exit'
 import { createJobStore, type JobStore } from '../job-store'
 import { createAttentionUnion } from '../approvals'
 import { createPhoneAlerts, type PhoneAlerts } from '../phone-alerts'
+import { createWebhookAlerts, type WebhookAlerts } from '../webhook-alerts'
 import { createPhoneAnswers, POLL_MAX_CHARS } from '../phone-answers'
 import { recordDecision } from '../decision-audit'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -87,6 +88,8 @@ export interface Stores {
   attention: ReturnType<typeof createAttentionUnion>
   /** M489. The ntfy sender; `tc phone-test` reaches its test push. */
   phoneAlerts: PhoneAlerts
+  /** M857 (WF7). The person's webhook; `tc webhook-test` reaches its test alert. */
+  webhookAlerts: WebhookAlerts
   /** M54. Declared ABOVE the manager, which carries them into every spawn's env. */
   controlSocketPath: string
   launcherDir: string
@@ -324,9 +327,24 @@ export function createStores(state: MainState): Stores {
   // agent asked) gets one summary push per waiting spell once the Mac is idle.
   setInterval(() => { if (phoneOn()) void phoneAlerts.tick() }, 30_000).unref()
   const phoneOn = (): boolean => String(layoutStore.getSetting('remote.ntfyTopic' as never) ?? '').trim() !== ''
+  // M857 (WF7). The person's own webhook (a Slack or Discord incoming
+  // webhook, a relay): the phone's twin, on the same call, the same idle
+  // rule and the same scrub (webhook-alerts.ts). Read at each call.
+  const webhookAlerts = createWebhookAlerts({
+    settings: () => ({
+      url: String(layoutStore.getSetting('remote.alertWebhook' as never) ?? ''),
+      idleMinutes: Number(layoutStore.getSetting('remote.alertIdleMinutes' as never))
+    }),
+    idleSeconds: () => powerMonitor.getSystemIdleTime(),
+    post: (url, init) => net.fetch(url, init),
+    log: (line) => console.warn(line)
+  })
+  const webhookOn = (): boolean => String(layoutStore.getSetting('remote.alertWebhook' as never) ?? '').trim() !== ''
+  setInterval(() => { if (webhookOn()) void webhookAlerts.tick() }, 30_000).unref()
   const osAttention: AttentionSink = {
     notify: (panelId, label, count, body) => {
       if (phoneOn()) void phoneAlerts.entered(panelId, label, body)
+      if (webhookOn()) void webhookAlerts.entered(panelId, label, body)
       // The trackers ask when EITHER surface is on (notifyEnabled below); the
       // Mac's own banner still needs its own setting.
       if (layoutStore.getSetting('attention.notify') !== true) return
@@ -351,7 +369,7 @@ export function createStores(state: MainState): Stores {
     badge: (count) => { app.dock?.setBadge(count > 0 ? String(count) : ''); menuBarCount(count) },
     beep: () => { shell.beep() },
     windowFocused: () => state.window?.isFocused() ?? false,
-    notifyEnabled: () => layoutStore.getSetting('attention.notify') === true || phoneOn(),
+    notifyEnabled: () => layoutStore.getSetting('attention.notify') === true || phoneOn() || webhookOn(),
     soundEnabled: () => layoutStore.getSetting('attention.sound') === true
   }
   // M76. One badge, two authors, one writer: PtyManager's waiting set and
@@ -360,7 +378,7 @@ export function createStores(state: MainState): Stores {
   // M489. The phone hears the same sum, so a push waits for the count it
   // reports. Wrapped here rather than in the badge line above: that line is
   // the dock and menu bar's one writer, and verify:ux reach.2 reads it as text.
-  const attention = createAttentionUnion({ ...osAttention, badge: (count) => { osAttention.badge(count); phoneAlerts.waiting(count) } })
+  const attention = createAttentionUnion({ ...osAttention, badge: (count) => { osAttention.badge(count); phoneAlerts.waiting(count); webhookAlerts.waiting(count) } })
 
   const ptyManager = new PtyManager(
     () => state.window?.webContents ?? null,
@@ -497,6 +515,6 @@ export function createStores(state: MainState): Stores {
     reviewDiscard, reviewCommit, baselineCapture, captureBaseline, dropBaseline,
     runLedger, checkOutputs, agentTranscripts, scrollbackLog, worktreeManager, ptyManager,
     fileWatchers, toolboxCache, memoryStore, lessonStore, teammateMemory, brokerAudit, decisionAudit,
-    attention, phoneAlerts, controlSocketPath, launcherDir, lastExit, jobs, turnForks
+    attention, phoneAlerts, webhookAlerts, controlSocketPath, launcherDir, lastExit, jobs, turnForks
   }
 }

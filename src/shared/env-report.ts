@@ -14,10 +14,12 @@ export type RequiredCli = 'claude' | 'codex' | 'git'
  * never folded into probeOutcome's "not found — install it" sentence, which
  * would tell every user to install five tools they never asked for.
  */
-export type AgentCli = 'gemini' | 'opencode' | 'cursor-agent' | 'amp' | 'kimi'
+export type AgentCli = 'gemini' | 'copilot' | 'opencode' | 'cursor-agent' | 'amp' | 'kimi'
 export type CliName = RequiredCli | AgentCli
 export const REQUIRED_CLIS: readonly RequiredCli[] = ['claude', 'codex', 'git']
-export const AGENT_CLIS: readonly AgentCli[] = ['gemini', 'opencode', 'cursor-agent', 'amp', 'kimi']
+// M841. copilot joined: its preset shipped (M119) before it was probed, so its
+// row could say neither installed nor signed in.
+export const AGENT_CLIS: readonly AgentCli[] = ['gemini', 'copilot', 'opencode', 'cursor-agent', 'amp', 'kimi']
 export const REPORTED_CLIS: readonly CliName[] = [...REQUIRED_CLIS, ...AGENT_CLIS]
 
 export function isRequiredCli(name: string): name is RequiredCli {
@@ -60,6 +62,50 @@ export interface EnvReport {
    * the agent CLIs: none is ever a fault, and absent is an older main.
    */
   vm?: VmProbe
+  /**
+   * RL3. Whether the login environment's character locale is UTF-8, read the
+   * way POSIX does (LC_ALL, then LC_CTYPE, then LANG). A word, never the
+   * value: the report carries names only. `unset` is common on a Mac (a GUI
+   * app's login shell often has no LANG) and is not a fault; `other` is a
+   * locale set on purpose to something else, such as C.
+   */
+  locale?: 'utf8' | 'other' | 'unset'
+  /**
+   * RL3. Whether the volume holding the app's data folder has room to save
+   * to. A word, never a size or a path. `full` is under DATA_DISK_FLOOR free:
+   * on a Mac the app still opens on a full disk (its first writes fit, or
+   * fail where nothing reads the error), and then every save is lost with
+   * nothing said. Absent when it was not read.
+   */
+  disk?: 'ok' | 'full'
+}
+
+/** RL3. Below this much free space on the data folder's volume, saves cannot be trusted. */
+export const DATA_DISK_FLOOR = 20 * 1024 * 1024
+
+/** RL3. The volume's standing from its free bytes; undefined when they could not be read. */
+export function diskOf(freeBytes: number | null | undefined): 'ok' | 'full' | undefined {
+  if (typeof freeBytes !== 'number' || !Number.isFinite(freeBytes) || freeBytes < 0) return undefined
+  return freeBytes < DATA_DISK_FLOOR ? 'full' : 'ok'
+}
+
+/** RL3. What to tell a person whose disk is full; the boot box's sentence (crash-guard.ts), so the two never disagree. */
+export function diskSentence(report: Pick<EnvReport, 'disk'>): string | null {
+  if (report.disk !== 'full') return null
+  return 'Your disk is full, so Terminal Canvas cannot save its data. Free up space, then open the app again.'
+}
+
+/** RL3. The character locale a process started from `env` would use. */
+export function localeOf(env: Record<string, string | undefined>): 'utf8' | 'other' | 'unset' {
+  const value = [env['LC_ALL'], env['LC_CTYPE'], env['LANG']].find((v) => v !== undefined && v !== '')
+  if (value === undefined) return 'unset'
+  return /utf-?8/i.test(value) ? 'utf8' : 'other'
+}
+
+/** RL3. What to tell a person whose locale is set to something other than UTF-8; null when there is nothing to say. */
+export function localeSentence(report: Pick<EnvReport, 'locale'>): string | null {
+  if (report.locale !== 'other') return null
+  return 'Your login shell sets a locale that is not UTF-8, so agents may print accented letters and symbols as "?". Set LANG=en_US.UTF-8 (and no LC_ALL) in ~/.zprofile, then Check again.'
 }
 
 export type ProbeOutcome =

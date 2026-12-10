@@ -1,6 +1,7 @@
 import type { TokenTotals } from './cost'
 import type { ContentBlock, TranscriptEvent, OutgoingImage } from './transcript'
 import { isRecord } from './guards'
+import { appendText, flushText } from './text-stream'
 
 /**
  * M119. THE ACP CODEC — the Agent Client Protocol (JSON-RPC 2.0 over stdio,
@@ -113,6 +114,12 @@ export const ACP_CLIENT_CAPABILITIES = Object.freeze({
 
 export const ACP_PROTOCOL_VERSION = 1
 
+/** M847. The JSON-RPC error code ACP gives "authentication required" (the SDK's `RequestError.authRequired`). */
+export const ACP_AUTH_REQUIRED = -32000
+
+/** M847. What a failed session open says when the agent asked for a sign-in. No vendor in it: the custom row has none. */
+export const ACP_SIGN_IN_STEP = 'The agent is not signed in: open it once in a terminal panel and sign in, then send again'
+
 const rpc = (id: number, method: string, params: Record<string, unknown>): string =>
   JSON.stringify({ jsonrpc: '2.0', id, method, params })
 
@@ -155,29 +162,41 @@ export function acpCancel(sessionId: string): string {
  * JSON-RPC id as the event carried it (a string, like every requestId in the
  * union); it goes back as the number it was, or the agent will not match it.
  */
-export function acpPermissionAnswer(requestId: string, optionId: string): string {
+export function acpPermissionAnswer(requestId: string, optionId: string | null): string {
   const n = Number(requestId)
   const id: number | string = requestId !== '' && Number.isFinite(n) && String(n) === requestId ? n : requestId
-  return JSON.stringify({ jsonrpc: '2.0', id, result: { outcome: { outcome: 'selected', optionId } } })
+  // M847. No option fits (a deny where the agent offered no reject): ACP's
+  // own `cancelled` outcome, which every agent must read as "not allowed".
+  const outcome = optionId === null ? { outcome: 'cancelled' } : { outcome: 'selected', optionId }
+  return JSON.stringify({ jsonrpc: '2.0', id, result: { outcome } })
 }
 
 /**
- * The option id for an answer, from the ids the request carried
- * (`input.__options`). A grant picks `allow_always` when the agent offered
- * it — the first vendor with M98's own word — and falls back to `allow_once`
- * (a grant still answers THIS request). Deny is `reject_once`. When the
- * agent's option ids are not the measured three, the first id whose name
- * starts with the same word is taken; with none, the first option at all,
- * so an answer is always an answer the agent listed.
+ * The option id for an answer. M847: chosen by the option's KIND, which is
+ * the protocol's word (`allow_once`, `allow_always`, `reject_once`,
+ * `reject_always`); the ids are each agent's own. Copilot's ids happened to
+ * be the kinds (M119), so matching ids worked for one agent and was wrong
+ * for the next two: Gemini CLI 0.73.0 offers `proceed_always`,
+ * `proceed_once`, `cancel` and OpenCode 1.19.6 `once`, `always`, `reject`
+ * (both recorded, `scripts/fixtures/agent-session/acp-more/`). The old rule
+ * fell back to the FIRST option, so a deny on Gemini answered
+ * `proceed_always`: a "no" that granted the tool for the whole session.
+ *
+ * A grant picks `allow_always` when offered, else `allow_once` (a grant
+ * still answers THIS request). A deny picks `reject_once`, else
+ * `reject_always`, and when the agent offered neither it is `null`: the
+ * caller answers `cancelled`. A deny NEVER falls back to an allow option.
+ * Without kinds (an older caller, or an agent that sent none), the ids are
+ * read as kinds, which is copilot's shape and nothing more is guessed.
  */
-export function acpOptionFor(options: readonly string[], answer: { allow: boolean }, grant: boolean): string {
-  const pick = (...wanted: string[]): string | undefined => {
-    for (const w of wanted) { const hit = options.find((o) => o === w); if (hit !== undefined) return hit }
-    for (const w of wanted) { const hit = options.find((o) => o.startsWith(w.split('_')[0] ?? w)); if (hit !== undefined) return hit }
-    return undefined
+export function acpOptionFor(options: readonly string[], answer: { allow: boolean }, grant: boolean, kinds?: readonly (string | undefined)[]): string | null {
+  const kindOf = (i: number): string | undefined => (kinds !== undefined ? kinds[i] : undefined) ?? options[i]
+  const pick = (...wanted: string[]): string | null => {
+    for (const w of wanted) { const i = options.findIndex((_, j) => kindOf(j) === w); if (i >= 0) return options[i] ?? null }
+    return null
   }
-  const chosen = answer.allow ? (grant ? pick('allow_always', 'allow_once') : pick('allow_once', 'allow_always')) : pick('reject_once', 'reject_always')
-  return chosen ?? options[0] ?? (answer.allow ? 'allow_once' : 'reject_once')
+  if (!answer.allow) return pick('reject_once', 'reject_always')
+  return grant ? pick('allow_always', 'allow_once') : pick('allow_once', 'allow_always')
 }
 
 /* ------------------------------------------------------------------------ */
@@ -228,7 +247,12 @@ function response(raw: Record<string, unknown>, state: AcpState): Out {
     // An error on ANY request is a failed result: on the prompt it is the
     // turn's; on the handshake it is the turn the manager was holding, which
     // ends the same way (the manager clears its hold on a result).
-    const message = str(raw.error.message) ?? `${asked} failed`
+    const said = str(raw.error.message) ?? `${asked} failed`
+    // M847. -32000 is ACP's "authentication required". Recorded from Gemini
+    // CLI with no sign-in: session/new answers it with the CLI's own sentence
+    // and nothing says what to do, so the failed turn adds the next step.
+    const signIn = raw.error.code === ACP_AUTH_REQUIRED && (asked === 'session/new' || asked === 'session/load')
+    const message = signIn ? `${said.replace(/[.\s]+$/, '')}. ${ACP_SIGN_IN_STEP}` : said
     const flushed = flushText(next, undefined)
     next = { ...flushed.state, loading: asked === 'session/load' ? false : next.loading }
     return { events: [...flushed.events, { type: 'result', ok: false, subtype: 'error', error: message }], state: next }
@@ -285,9 +309,11 @@ function request(raw: Record<string, unknown>, method: string, state: AcpState):
   const params = isRecord(raw.params) ? raw.params : {}
   if (method === 'session/request_permission') {
     const call = isRecord(params.toolCall) ? params.toolCall : {}
-    const options = Array.isArray(params.options)
-      ? params.options.map((o) => (isRecord(o) ? str(o.optionId) : undefined)).filter((o): o is string => o !== undefined)
-      : []
+    const listed = Array.isArray(params.options) ? params.options.filter(isRecord).filter((o) => str(o.optionId) !== undefined) : []
+    const options = listed.map((o) => str(o.optionId) as string)
+    // M847. The kinds ride beside the ids, index for index: the kind is what
+    // an answer is chosen by (acpOptionFor), the id is what goes back.
+    const kinds = listed.map((o) => str(o.kind) ?? '')
     const input = isRecord(call.rawInput) ? call.rawInput : {}
     return {
       events: [{
@@ -296,7 +322,7 @@ function request(raw: Record<string, unknown>, method: string, state: AcpState):
         toolName: str(call.kind) ?? 'tool',
         // The option ids ride the input under a name no tool input uses, so
         // the one answer door can map allow/deny/grant to what was offered.
-        input: { ...input, __options: options },
+        input: { ...input, __options: options, __optionKinds: kinds },
         description: str(call.title),
         toolUseId: str(call.toolCallId)
       }],
@@ -327,15 +353,7 @@ function notification(raw: Record<string, unknown>, method: string, state: AcpSt
         // chunk, marked replay so the manager skips it.
         return { events: [{ type: 'assistant', messageId: nextMessageId(), blocks: [{ type: 'text', text }], replay: true }], state }
       }
-      const events: TranscriptEvent[] = []
-      let next = state
-      if (!next.open) {
-        const messageId = nextMessageId()
-        next = { ...next, open: true, messageId, text: '' }
-        events.push({ type: 'message-start', messageId }, { type: 'block-start', index: 0, block: { type: 'text', text: '' } })
-      }
-      events.push({ type: 'block-delta', index: 0, delta: 'text', text })
-      return { events, state: { ...next, text: next.text + text } }
+      return appendText(state, text, nextMessageId)
     }
     case 'user_message_chunk': {
       const content = isRecord(update.content) ? update.content : {}
@@ -384,19 +402,6 @@ function toolOutput(update: Record<string, unknown>): string {
   }
   const raw = isRecord(update.rawOutput) ? update.rawOutput : {}
   return str(raw.content) ?? ''
-}
-
-/** The accumulated text as one stored assistant turn; nothing when nothing accumulated. */
-function flushText(state: AcpState, stopReason: string | undefined): Out {
-  if (!state.open) return { events: [], state }
-  return {
-    events: [
-      { type: 'block-stop', index: 0 },
-      { type: 'message-end', ...(stopReason === undefined ? {} : { stopReason }) },
-      { type: 'assistant', messageId: state.messageId, blocks: [{ type: 'text', text: state.text }] }
-    ],
-    state: { ...state, open: false, text: '', messageId: '' }
-  }
 }
 
 /* ------------------------------------------------------------------------ */

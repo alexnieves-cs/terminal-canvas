@@ -350,7 +350,9 @@ export function boardActions(ctx: ActionCtx): BoardActions {
             openTeammates: () => chooseNavigator('teammates'),
             // M262. The expert route, offered only on the TYPED door: a start
             // from a card is about that card, and a raw panel would drop it.
-            ...(itemId === undefined ? { openPanel: () => self.beginSpawnSheet(), runTonight: () => self.runTonight() } : {})
+            ...(itemId === undefined ? { openPanel: () => self.beginSpawnSheet(), runTonight: () => self.runTonight() } : {}),
+            // M807. A large repository's other way: an agent in the checkout itself, no task copy.
+            ...(itemId === undefined ? { openInFolder: (root: string) => self.beginSpawnSheet(undefined, undefined, { cwd: root }) } : {})
           }
         })
         palette.openPalette()
@@ -424,7 +426,9 @@ export function boardActions(ctx: ActionCtx): BoardActions {
             save: async (setup) => {
               const r = await window.canvas.setup.save(setup)
               return r.ok ? { ok: true } : { ok: false, reason: r.reason }
-            }
+            },
+            // M854. The repository's presets file opens in the pack preview, the door that adds every preset unreviewed.
+            openPack: (path) => { palette.closePalette(); void self.importPack(path).then((r) => { if (r.kind === 'refused') self.say(r.reason) }) }
           }
         })
         palette.openPalette()

@@ -13,10 +13,42 @@ and re-pin the numbers. Landed as M650–M654 (ledger: `docs/build-log/m457-m509
 | The renderer crashes | Recorded, and the window loads again by itself, at most three times a minute. On tmux the terminals reattach | `main/index.ts` (`render-process-gone`) |
 | The whole app is killed, force quit, or loses power | The next launch finds the run marker (`running.json`) nobody cleared, puts the saved canvas back, and says in one sentence what came back | `main/last-exit.ts`, `shared/persistence.ts` |
 
-`crash-log.jsonl` never leaves the machine. It keeps the newest 100 records;
-each has the error's name, message and stack with the data folder, the home
-folder and anything shaped like a token replaced, and a count of what was
+`crash-log.jsonl` never leaves the machine by itself. It keeps the newest 100
+records; each has the error's name, message and stack with the data folder, the
+home folder and anything shaped like a token replaced, and a count of what was
 replaced.
+
+## Reporting a crash without a server (M872)
+
+After a crash the reopen notice's crash line has **report this**. It asks main
+for a draft (`crash:report-draft`, `main/crash-report.ts`): the newest three
+records the CRASHED run wrote (from its start, kept as `since` in the run
+marker, to this launch), each path-scrubbed again as it is read,
+then the whole body scrubbed again by `buildCrashReport` (`shared/feedback.ts`).
+The notice shows how many records go and how many secrets were replaced (when
+written and now, added together) and the body itself, and only **open the
+draft** opens anything: a GitHub `issues/new` link in the person's browser
+through `link:open`. Nothing is posted. A crash with no record (a force quit, a
+power loss) still gets a draft that says no error was recorded.
+
+The second scrub is not redundant: a record written by an older build predates
+any scrubber rule added since, and a file on disk is something anything could
+have appended to. `verify:reliability report.1` plants a raw token in the log
+of a killed app and finds it gone, and counted, in the preview.
+
+The same line offers **open the previous canvas** (M865) when the layout time
+machine has a snapshot from before the crashed run began: one click restores it
+as a new workspace beside the current one, in case the last save is the state
+that crashed.
+
+The diagnostics export (⌘⌥D, M874) carries the crash log too, scrubbed again,
+and lists every file with its size and scrub count before anything is written;
+it writes exactly that preview.
+
+The title ends in `[crash xxxxxxxx]` (M873), a fingerprint of what broke that is
+the same on every Mac, and the body starts with it as a comment.
+`.github/workflows/crash-duplicates.yml` closes a second report of an open crash
+onto the first and keeps a fixed crash that comes back open as a regression.
 
 ## Crash reports that leave the machine
 
@@ -48,6 +80,7 @@ built app as a child process and drives it from outside
 - `perf.*`: the budgets below.
 
 Plain-node halves: `verify:file crash.1`–`crash.3` (the guard's policy),
+`crash-report.1`–`.5` (the draft, its count, which records it reads, and the run's window),
 `telemetry.6` (the toggle), `verify:layout persist.6` (the run marker and the words).
 
 ## The budgets
@@ -75,17 +108,23 @@ flakes gets fixed, never moved out of the gate.
 `TC_PERF_BUDGET_SCALE=<n>` multiplies every budget for a machine that is not
 the runner. CI never sets it.
 
-Energy impact has no budget yet. Idle CPU is the part of it this suite can
-measure from outside.
+Idle CPU is the part of energy impact this suite can measure from outside.
+The soak holds the same figure after hours of use (its idle phase, below).
 
 ## The soak
 
 `npm run soak` (`scripts/soak.cjs`), and `.github/workflows/soak.yml` on the Mac runner:
 
-- **Weekly**, Sundays 08:00 UTC: 20 terminals printing for 5 hours.
+- **Weekly**, 08:00 UTC, 20 terminals for 5 hours: Sundays the `terminals`
+  profile (every panel a shell printing), Wednesdays the `work` profile (M869:
+  most terminals replay a real Claude Code turn on a loop and commit in their
+  own git repo, with four review nodes over them and three workflow panels).
 - **On demand** (Actions, soak, Run workflow): up to 330 minutes, which is what
-  one hosted job allows.
-- **On a pull request that touches the soak's own files**: a 10-minute smoke.
+  one hosted job allows, with `panels` and `profile` inputs. **One run at a
+  time:** a soak holds a Mac runner for hours, and the project's other checks
+  queue behind it.
+- **On a pull request that touches the soak's own files**: a 10-minute smoke
+  of each profile.
 
 It samples once a minute from outside the app: memory (whole tree and main),
 main's open file descriptors, process count, the renderer's JS heap and DOM
@@ -103,13 +142,45 @@ flat app can dip and return. The 2026-12-06 run did exactly that (1,204 → 871 
 1,085 MB, flat after) and read as 58 MB/hour until this rule. The summary marks
 such a series "returned to its warm-up level".
 
-Each run uploads `samples.csv`, `summary.md` and `chart.svg` and writes the
-summary to the job page.
+Two more rules on a judged run (M868):
 
-**The growth limits are a first pin**, set before a full-length run existed to
-set them from. After the first three weekly runs, set each `perHour` to about
-three times the largest slope seen and each `total` to about three times the
-largest difference.
+- **A ceiling.** Flat is not small. Where the whole tree's memory ENDED (the
+  last quarter's median) must be under `CEILING`, a base plus a figure per
+  terminal. It is the line the terminal memory cap is held to: at most
+  `FULL_BUFFERS_OFFSCREEN` off-screen terminals keep their full 10,000-line
+  buffer (`memory-ration.ts`), so fifty terminals cost a bounded amount however
+  often a person sweeps across them.
+- **An idle energy budget.** After the last sample every terminal gets a
+  Ctrl-C, nobody touches the canvas for a minute, and the tree's CPU is
+  averaged over the next two minutes against `IDLE.budgetPct`. On macOS, `top`'s
+  energy-impact score and idle wake-ups for the same window are printed beside
+  it, reported and not yet judged.
+
+Each run prints a line per sample to its log and uploads `samples.csv`,
+`summary.md` and `chart.svg`, and writes the summary to the job page.
+
+**How the limits were pinned (M869).** From three full-length runs of the
+`terminals` profile on the hosted runner, read from their logs:
+
+| Run | Tree, slope / difference | Main | Files | Heap | DOM | Tree at the end |
+|---|---|---|---|---|---|---|
+| 6 Dec, weekly | 58.1/h, 189 (dipped and returned) | -0.3/h, 2 | 0, 0 | 0.8/h, 3 | 0, 0 | 1,091 MB |
+| 8 Dec, dispatched | 59.6/h, 207 (dipped and returned) | 0.5/h, 2 | -0.1/h, 0 | 0.6/h, 2 | 0.1/h, 0 | 1,098 MB |
+| 10 Dec, dispatched on dev | 25.7/h, 109 | -0.2/h, 3 | 0, 0 | -3.2/h, -9 | 0.1/h, 0 | 988 MB |
+
+Each limit is about three times the largest figure, and never under a floor
+of one step that would matter (a series that did not move at all would
+otherwise get a limit of zero). The tree's figure comes from the 10 Dec run
+only: the other two dipped and returned, which the reclaim test judges, so
+their slope measures the OS. The idle phase and the ceiling are newer than
+those runs; the ceiling was pinned from where they ended plus a 49-minute
+fifty-terminal run made before the cap, and the next full fifty-terminal run
+re-pins it.
+
+**To re-pin:** run the soak (one at a time), read the per-minute lines from the
+job logs, write the largest slope and difference into `measured`, and set the
+limits to about three times them. Tighten only with a reason; a limit that
+flakes gets fixed, never moved out of the soak.
 
 ## Running these off a Mac
 

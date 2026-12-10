@@ -22,6 +22,12 @@ import { NO_RECENT_EVENTS } from './session-standing'
  * are the fix), the vault's `no notes` / `no note matches`, the Integrations
  * audit's per-service `tc api` line, the teammates note, the work card's
  * menu, the workflow's `RUNS_UNATTRIBUTED`.
+ *
+ * M835 (FR7, the empty views audit): every sentence here is a sentence, a
+ * capital first and a full stop last (`verify:empty-views copy.1`), except the
+ * minimap's, which is a caption under a picture and is pinned by its words
+ * (`rd-empty.verb.1`). The Panels list gained its verb: ⌘N in its sentence
+ * is New task, so the button is that.
  */
 export interface EmptyState {
   id: string
@@ -32,21 +38,21 @@ export interface EmptyState {
 }
 
 export const EMPTY_STATES: ReadonlyArray<EmptyState> = [
-  { id: 'panels', sentence: 'No panels yet. ⌘N starts one.' },
+  { id: 'panels', sentence: 'No panels yet. ⌘N starts one.', verb: 'New task' },
   /** M396. The Panels list is empty but the canvas is not: shapes are never rows (D8), and `no panels` beside a chart read as an empty canvas. */
-  { id: 'panels-shapes', sentence: 'No panels yet. A chart\'s shapes stay on the canvas and are not listed here; ⌘N starts a panel.' },
+  { id: 'panels-shapes', sentence: 'No panels yet. A chart\'s shapes stay on the canvas and are not listed here; ⌘N starts a panel.', verb: 'New task' },
   { id: 'workspaces', sentence: 'No workspaces yet. A workspace holds one canvas of panels.', verb: 'New workspace…' },
   { id: 'runs', sentence: 'No runs yet. A handoff records one each time it fires.' },
   { id: 'snapshots', sentence: 'No snapshots yet. One is kept a minute after each save.' },
   { id: 'vault-unset', sentence: 'No notes folder yet. Choose a folder of Markdown notes that link to each other.', verb: 'Choose a folder…' },
   { id: 'vault-missing', sentence: 'The notes folder could not be read. It may have moved.' },
-  { id: 'skills-column', sentence: 'drop a card here' },
-  { id: 'palette', sentence: 'No matching command' },
+  { id: 'skills-column', sentence: 'Nothing in this column yet. Drop a card here.' },
+  { id: 'palette', sentence: 'No matching command.' },
   /** M399 (A9). ⌘F opens the search scope before anything is typed; `No matching command` there answered a question nobody asked. */
-  { id: 'palette-search', sentence: 'Type to search terminal output, chat turns and tasks in this workspace' },
+  { id: 'palette-search', sentence: 'Type to search terminal output, chat turns and tasks in this workspace.' },
   /** `{backend}` is filled by the node — the sentence names the engine, as codex.1 reads it. */
   { id: 'chat', sentence: 'No turns yet. Send a message to start {backend} here.' },
-  { id: 'attention', sentence: 'nothing waiting' },
+  { id: 'attention', sentence: 'Nothing is waiting. An agent that needs you is listed here.' },
   /** M279. The inspector's Activity tab, per object and canvas-wide. */
   { id: 'activity', sentence: 'No activity yet. State changes and finished turns are listed here as they happen.' },
   /** M514. The Sessions detail's tail before a session has printed anything this visit — it was a blank black well. */
@@ -54,7 +60,7 @@ export const EMPTY_STATES: ReadonlyArray<EmptyState> = [
   { id: 'orch-roster', sentence: 'No agents match this filter. Start a chat or terminal on the canvas.', verb: 'Show Canvas' },
   { id: 'orch-pipeline', sentence: 'No tasks in this stage. Start work from the board or the palette.', verb: 'Show Canvas' },
   { id: 'orch-task', sentence: 'No task is in progress or in review. Start work from the board.', verb: 'Show Canvas' },
-  { id: 'orch-activity', sentence: `${NO_RECENT_EVENTS} \u2014 this feed is this run\u2019s; the durable record is the workbench\u2019s Timeline tab. Live is working panels plus the recent window; Historical is this session` },
+  { id: 'orch-activity', sentence: `${NO_RECENT_EVENTS}. This feed is this run\u2019s; the durable record is the workbench\u2019s Timeline tab. Live is working panels plus the recent window; Historical is this session.` },
   { id: 'orch-terminal', sentence: 'No recorded logs yet. Select a panel to read its scrollback or last chat turn.', verb: 'Show Canvas' },
   { id: 'orch-files', sentence: 'No file panels on this canvas. Drop a file here or open one from the palette.', verb: 'Show Canvas' },
   /** M441. The minimap when the canvas has nothing on it. L-B's overlay reads the same sentence (R-022). */

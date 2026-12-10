@@ -44,8 +44,8 @@ is open. With no lane set the hook allows everything, which is the lead's mode.
 6. **A critic for a visible surface or a boundary** (CLAUDE.md): pictures from `npm run shot` for the
    first, a fresh-context read of the diff for `outward`, `redactSecrets`, import inertness and
    credentials.
-7. **Wave 0 changes nothing the app does.** Docs, the site and repo automation only, until the launch
-   on 15 Dec has passed.
+7. **There is no launch freeze.** Wave 0 was docs, the site and repo automation only, ahead of a
+   15 Dec launch date. Alex dropped that date on 10 Dec, so an app change merges like any other.
 8. **Nothing that needs Alex.** No secret, no signing, no repo setting, no deploy, no post in his name.
    If an item turns out to need one, mark its row `held` with the reason and take the next.
 9. **A check before the work.** A new check takes a scoped id and is watched failing first.
@@ -57,6 +57,13 @@ its list does not name, in file-name order, labelled by the page's first heading
 a guide page does not touch this file. A row in `PAGES` is only for where a page sits in the side list
 and for a shorter label, and ordering the list is ST's (ST4), under the SITE lock like the rest of the
 file.
+
+## `scripts/verify-a11y.cjs`
+
+Shared since M800's second addendum: every lane that changes a surface adds its own checks here, and
+a lane that fixes a fault another lane's check holds turns that check from held to asserted in the
+same pull request (FR2 fixing FR8's two "Copy" buttons was the first). Keep each touch to your own
+scoped ids, or to the one held check your change makes true.
 
 ## `styles.css`
 

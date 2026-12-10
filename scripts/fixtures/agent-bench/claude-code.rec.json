@@ -1,0 +1,574 @@
+{
+ "cli": "claude",
+ "source": "recorded",
+ "how": "scripts/agent-bench-record.py, a real PTY; nothing edited after capture",
+ "what": "The Claude Code TUI as the app's own Claude preset starts it: notifications on auto, and the app's per-panel hooks (Notification on a permission ask, Stop, UserPromptSubmit; the shape of CLAUDE_STATE_HOOKS in src/main/agent-args.ts), each writing to a file the recorder watches instead of calling `tc hook`. One turn that asks to run a shell command, is allowed, and ends. The model is scripts/fixtures/agent-session/acp-more/fake-models.cjs (SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000), so no vendor and no key; every byte of the terminal is the CLI's own.",
+ "command": [
+  "claude",
+  "--permission-mode",
+  "default"
+ ],
+ "model": "scripted: fake-models.cjs SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000 on port 8790",
+ "events": [
+  {
+   "at": 174,
+   "out": "\u001b7\u001b[r\u001b8\u001b[?25h"
+  },
+  {
+   "at": 284,
+   "out": "\u001b[?2004h\u001b[?2031h\u001b[?1004h"
+  },
+  {
+   "at": 286,
+   "out": "\u001b]0;Claude Code\u0007"
+  },
+  {
+   "at": 327,
+   "out": "\u001b[?1049h\u001b[2J\u001b[H\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h\u001b[?25l\u001b[?25l\u001b[H\r\u001b[1B\u001b[38;5;174m \u2590\u001b[48;5;16m\u259b\u2588\u2588\u2588\u259b\u2588\u001b[12G\u001b[39m\u001b[49m\u001b[1mClaude Code\u001b[24G\u001b[22m\u001b[38;5;246mv2.1.337\r\u001b[1B\u001b[38;5;174m\u259d\u259c\u001b[48;5;16m\u2588\u2588\u2588\u2588\u2588\u001b[49m\u2588\u2580\u001b[12G\u001b[38;5;246mOpus 5.5 \u00b7 API Usage Billing\r\u001b[1B\u001b[38;5;174m \u259d\u259d   \u259d\u259d \u001b[12G\u001b[38;5;246m/tmp/bench-home-0w25cc9q\r\u001b[60C\u001b[16B\u25d0 medium \u00b7 /effort\r\u001b[1B\u001b[38;5;244m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\u001b[1B\u001b[39m\u276f\u00a0\u001b[7m \r\u001b[1B\u001b[27m\u001b[38;5;244m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\u001b[2C\u001b[1B\u001b[38;5;246m\u23f8 manual mode on\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 375,
+   "out": "\u001b]0;\u2733 Claude Code\u0007"
+  },
+  {
+   "at": 379,
+   "out": "\u001b[H\r\u001b[18C\u001b[23B\u001b[38;5;246m \u00b7 ? for shortcuts \u00b7 \u2190 for agents\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 379,
+   "out": "\u001b[>0q\u001b[?u\u001b]7501;?\u0007"
+  },
+  {
+   "at": 383,
+   "out": "\u001b[c"
+  },
+  {
+   "at": 456,
+   "out": "\u001b[H\r\u001b[2C\u001b[1B\u001b[48;5;16m\u001b[38;5;174m\u259f\u001b[7G\u259f\u001b[39m\u001b[49m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 573,
+   "out": "\u001b[H\r\u001b[2C\u001b[1B\u001b[48;5;16m\u001b[38;5;174m\u2588\u259f\u001b[7G\u2588\u259f\u001b[39m\u001b[49m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 696,
+   "out": "\u001b[H\r\u001b[2C\u001b[1B\u001b[48;5;16m\u001b[38;5;174m\u259f\u2588\u001b[7G\u259f\u2588\u001b[39m\u001b[49m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 818,
+   "out": "\u001b[H\r\u001b[1B\u001b[38;5;174m\u2597\u259f\u001b[48;5;16m\u259b\u001b[7G\u259b\u001b[9G\u001b[49m\u2584\r\u001b[1B \u001b[9G\u2598\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 1001,
+   "out": "\u001b[H\r\u001b[1B\u001b[38;5;174m \u2590\u001b[9G\u001b[39m \r\u001b[1B\u001b[38;5;174m\u259d\u001b[9G\u2580\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 4000,
+   "label": "idle"
+  },
+  {
+   "at": 5000,
+   "label": "idle"
+  },
+  {
+   "at": 5000,
+   "input": "run the probe command\r"
+  },
+  {
+   "at": 5038,
+   "out": "\u001b[H\r\u001b[6B\u001b[48;5;237m\u001b[38;5;246m\u276f \u001b[38;5;231mrun the probe command\u001b[39m                                                         \r\u001b[12B\u001b[49m\u001b[38;5;174m\u273b\u001b[3GFi\u001b[38;5;216mddl\u001b[38;5;174me-faddling\u2026 \r\u001b[3B\u001b[38;5;246m\u276f\u00a0\r\u001b[21C\u001b[2Besc to interrupt \u00b7 \u2190 for agents\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5076,
+   "out": "\u001b]0;\u25d0 Claude Code\u0007"
+  },
+  {
+   "at": 5077,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273d\u001b[4G\u001b[38;5;216mi\u001b[7G\u001b[38;5;174ml\u001b[20G\u001b[38;5;246m(running UserPromptSubmit hook \u00b7 0s)\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5097,
+   "hook": "busy"
+  },
+  {
+   "at": 5142,
+   "out": "\u001b[H\r\u001b[19C\u001b[18B\u001b[K\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5272,
+   "out": "\u001b[H\r\u001b[2C\u001b[18B\u001b[38;5;216mF\u001b[6G\u001b[38;5;174md\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5498,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[5Gd\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5500,
+   "input": "\u001b[O"
+  },
+  {
+   "at": 5514,
+   "out": "\u001b[H\r\u001b[2C\u001b[21B\u001b[K\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5634,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5730,
+   "out": "\u001b[H\r\u001b[3C\u001b[18B\u001b[38;5;174mi\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5859,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[3GF\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 5955,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 6000,
+   "label": "working"
+  },
+  {
+   "at": 6099,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u00b7\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 6502,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 6630,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 6855,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 6952,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 7000,
+   "label": "working"
+  },
+  {
+   "at": 7083,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273d\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 7522,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 7650,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 7746,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 7972,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 8073,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u00b7\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 8203,
+   "out": "\u001b[H\u001b[38;5;174m \u259d\u259d   \u259d\u259d \u001b[12G\u001b[38;5;246m/tmp/bench-home-0w25cc9q\r\u001b[1B\u001b[39m\u001b[K\r\u001b[1B\u001b[K\r\u001b[1B\u001b[48;5;237m\u001b[38;5;246m\u276f \u001b[38;5;231mrun the probe command\u001b[39m                                                         \r\u001b[2B\u001b[49m\u001b[38;5;231m\u25cf\u001b[3G\u001b[39mI\u001b[5Gwill\u001b[10Grun\u001b[14Gthe\u001b[18Gprobe\u001b[24Gcommand.\r\u001b[1B\u001b[K\r\u001b[1B\u001b[38;5;246m\u25cf\u001b[3G\u001b[39mRunning\u001b[11Gthe\u001b[15Gprobe\u001b[21Gcommand\r\u001b[1B\u001b[38;5;246m  \u23bf  $ touch probe.txt\r\u001b[2B\u001b[38;5;153m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\u001b[1C\u001b[1B\u001b[1mBash command\r\u001b[1C\u001b[1B\u001b[22m\u001b[38;5;246mRun the probe command\r\u001b[1B\u001b[38;5;239m\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\r\u001b[1C\u001b[1B\u001b[39mtouch\u001b[8Gprobe.txt\r\u001b[1B\u001b[38;5;239m\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\r\u001b[1C\u001b[1B\u001b[39mDo\u001b[5Gyou\u001b[9Gwant\u001b[14Gto\u001b[17Gproceed?\r\u001b[1C\u001b[1B\u001b[38;5;153m\u276f\u001b[4G\u001b[38;5;246m1. \u001b[38;5;153mYes\r\u001b[1B\u001b[39m \u001b[3G \u001b[38;5;246m2. \u001b[39mYes, and always\u001b[23Gallow\u001b[29Gaccess\u001b[36Gto\u001b[39G\u001b[1m/tmp/bench-home-0w25cc9q\u001b[64G\u001b[22mfrom\u001b[69Gthis\r\u001b[6C\u001b[1Bproject\u001b[61G\u001b[K\r\u001b[1B   \u001b[38;5;246m3. \u001b[39mYes, and switch to auto mode\u001b[38;5;246m \u00b7 auto mode handles these prompts for you\u001b[39m\u001b[K\r\u001b[1B  \u001b[4G\u001b[38;5;246m4. \u001b[39mNo\r\u001b[1B\u001b[K\r\u001b[1C\u001b[1B\u001b[38;5;246mEsc to cancel \u00b7 Tab\u001b[22Gto amend\u001b[39m\u001b[K\u001b[24;1H\u001b[18;2H"
+  },
+  {
+   "at": 8208,
+   "out": "\u001b]0;\u2733 Claude Code\u0007"
+  },
+  {
+   "at": 9500,
+   "label": "needs-you"
+  },
+  {
+   "at": 12000,
+   "label": "needs-you"
+  },
+  {
+   "at": 14220,
+   "hook": "waiting"
+  },
+  {
+   "at": 15501,
+   "label": "needs-you"
+  },
+  {
+   "at": 18501,
+   "label": "needs-you"
+  },
+  {
+   "at": 19001,
+   "input": "\u001b[I"
+  },
+  {
+   "at": 19001,
+   "out": "\u001b(B\u000f\u001b[?2004h\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h"
+  },
+  {
+   "at": 19090,
+   "out": "\u001b[H\r\u001b[7B\u001b[38;5;246m \u001b[39m\u001b[24;1H\u001b[18;2H"
+  },
+  {
+   "at": 19501,
+   "input": "\r"
+  },
+  {
+   "at": 19539,
+   "out": "\u001b]0;\u25d0 Claude Code\u0007"
+  },
+  {
+   "at": 19542,
+   "out": "\u001b[H\u001b[K\r\u001b[1B\u001b[38;5;174m \u2590\u001b[48;5;16m\u259b\u2588\u2588\u2588\u259b\u2588\u001b[12G\u001b[39m\u001b[49m\u001b[1mClaude Code\u001b[24G\u001b[22m\u001b[38;5;246mv2.1.337\r\u001b[1B\u001b[38;5;174m\u259d\u259c\u001b[48;5;16m\u2588\u2588\u2588\u2588\u2588\u001b[49m\u2588\u2580\u001b[12G\u001b[38;5;246mOpus 5.5 \u00b7 API Usage Billing\r\u001b[1B\u001b[38;5;174m \u259d\u259d   \u259d\u259d \u001b[39m  \u001b[38;5;246m/tmp/bench-home-0w25cc9q\u001b[39m\u001b[K\r\u001b[2B\u001b[K\r\u001b[1B\u001b[48;5;237m\u001b[38;5;246m\u276f \u001b[38;5;231mrun the probe command\u001b[39m                                                         \r\u001b[1B\u001b[49m\u001b[K\r\u001b[1B\u001b[38;5;231m\u25cf\u001b[39m I will run the probe\u001b[24Gcommand.\r\u001b[2B\u001b[38;5;246m \u001b[39m Running the probe command\u001b[K\r\u001b[1B\u001b[38;5;246m  \u23bf  $ touch probe.txt\r\u001b[1C\u001b[1B\u001b[39m\u001b[K\r\u001b[1B\u001b[K\r\u001b[1C\u001b[1B\u001b[K\r\u001b[1B\u001b[K\r\u001b[1C\u001b[1B\u001b[K\r\u001b[1C\u001b[1B\u001b[K\r\u001b[1B\u001b[38;5;174m\u273b\u001b[3GFiddle-faddling\u2026 \u001b[38;5;246m(3s \u00b7 \u2193\u001b[39m \u001b[38;5;246m7 tokens)\u001b[39m\u001b[K\r\u001b[6C\u001b[1B\u001b[K\r\u001b[1B\u001b[38;5;244m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\u001b[1B\u001b[38;5;246m\u276f\u00a0\u001b[39m\u001b[7m \u001b[27m\u001b[K\r\u001b[1B\u001b[38;5;244m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\u001b[1C\u001b[1B\u001b[39m \u001b[38;5;246m\u23f8 manual mode on \u00b7\u001b[22Gesc to interrupt\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 19592,
+   "out": "\u001b[H\r\u001b[3C\u001b[18B\u001b[38;5;216midd\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 19609,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 19690,
+   "out": "\u001b[H\r\u001b[10B\u001b[38;5;246m\u25cf\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 19722,
+   "out": "\u001b[H\r\u001b[2C\u001b[18B\u001b[38;5;216mF\u001b[6G\u001b[38;5;174md\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 19835,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[5Gd\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 19947,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20060,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u00b7\u001b[4Gi\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20287,
+   "out": "\u001b[H\r\u001b[2C\u001b[18B\u001b[38;5;174mF\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20304,
+   "out": "\u001b[H\r\u001b[10B\u001b[38;5;246m \u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20399,
+   "out": "\u001b[H\r\u001b[20C\u001b[18B\u001b[38;5;246m4\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20500,
+   "out": "\u001b]0;\u25d1 Claude Code\u0007"
+  },
+  {
+   "at": 20516,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20625,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20850,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20915,
+   "out": "\u001b[H\r\u001b[10B\u001b[38;5;246m\u25cf\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 20963,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 21001,
+   "label": "working"
+  },
+  {
+   "at": 21059,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273d\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 21402,
+   "out": "\u001b[H\r\u001b[20C\u001b[18B\u001b[38;5;246m5\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 21460,
+   "out": "\u001b]0;\u25d0 Claude Code\u0007"
+  },
+  {
+   "at": 21515,
+   "out": "\u001b[H\r\u001b[10B\u001b[38;5;246m \r\u001b[8B\u001b[38;5;174m\u273b\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 21627,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 21740,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 21966,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22083,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u00b7\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22131,
+   "out": "\u001b[H\r\u001b[10B\u001b[38;5;246m\u25cf\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22405,
+   "out": "\u001b[H\r\u001b[20C\u001b[18B\u001b[38;5;246m6\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22420,
+   "out": "\u001b]0;\u25d1 Claude Code\u0007"
+  },
+  {
+   "at": 22518,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22630,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[28G\u001b[38;5;246m8\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22693,
+   "out": "\u001b[H\r\u001b[10B \u001b[3G\u001b[38;5;246mRan \u001b[1m1\u001b[22m shell command \u001b[39m\u001b[K\r\u001b[1B\u001b[K\r\u001b[1B\u001b[38;5;231m\u25cf\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22741,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 22966,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 23087,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273d\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 23381,
+   "out": "\u001b]0;\u25d0 Claude Code\u0007"
+  },
+  {
+   "at": 23419,
+   "out": "\u001b[H\r\u001b[20C\u001b[18B\u001b[38;5;246m7\u001b[28G10 tokens)\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 23501,
+   "label": "working"
+  },
+  {
+   "at": 23532,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 23644,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 23757,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 23870,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[18G\u001b[38;5;216m\u2026\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24085,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u00b7\u001b[17G\u001b[38;5;216mg\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24204,
+   "out": "\u001b[H\r\u001b[28C\u001b[18B\u001b[38;5;246m1\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24311,
+   "out": "\u001b[H\r\u001b[15C\u001b[18B\u001b[38;5;216mn\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24340,
+   "out": "\u001b]0;\u25d1 Claude Code\u0007"
+  },
+  {
+   "at": 24423,
+   "out": "\u001b[H\r\u001b[20C\u001b[18B\u001b[38;5;246m8\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24536,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[15G\u001b[38;5;216mi\u001b[18G\u001b[38;5;174m\u2026\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24649,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[14G\u001b[38;5;216ml\u001b[17G\u001b[38;5;174mg\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24761,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 24874,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[13G\u001b[38;5;216md\u001b[16G\u001b[38;5;174mn\u001b[29G\u001b[38;5;246m2\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 25107,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273d\u001b[12G\u001b[38;5;216md\u001b[15G\u001b[38;5;174mi\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 25301,
+   "out": "\u001b]0;\u25d0 Claude Code\u0007"
+  },
+  {
+   "at": 25317,
+   "out": "\u001b[H\r\u001b[10C\u001b[18B\u001b[38;5;216ma\u001b[14G\u001b[38;5;174ml\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 25428,
+   "out": "\u001b[H\r\u001b[9C\u001b[18B\u001b[38;5;216mf\u001b[13G\u001b[38;5;174md\u001b[21G\u001b[38;5;246m9\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 25541,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 25655,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[9G\u001b[38;5;216m-\u001b[12G\u001b[38;5;174md\u001b[29G\u001b[38;5;246m4\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 25767,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 25880,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[8G\u001b[38;5;216me\u001b[11G\u001b[38;5;174ma\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 26113,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u00b7\u001b[7G\u001b[38;5;216ml\u001b[10G\u001b[38;5;174mf\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 26261,
+   "out": "\u001b]0;\u25d1 Claude Code\u0007"
+  },
+  {
+   "at": 26338,
+   "out": "\u001b[H\r\u001b[5C\u001b[18B\u001b[38;5;216md\u001b[9G\u001b[38;5;174m-\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 26457,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2722\u001b[5G\u001b[38;5;216md\u001b[8G\u001b[38;5;174me\u001b[21G\u001b[38;5;246m10s \u00b7 \u2193\u001b[39m \u001b[38;5;246m16 tokens)\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 26502,
+   "label": "working"
+  },
+  {
+   "at": 26563,
+   "out": "\u001b[H\r\u001b[29C\u001b[18B\u001b[38;5;246m7\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 26660,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m*\u001b[4G\u001b[38;5;216mi\u001b[7G\u001b[38;5;174ml\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 26773,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u2736\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 26885,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273b\u001b[3G\u001b[38;5;216mF\u001b[6G\u001b[38;5;174md\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 27112,
+   "out": "\u001b[H\r\u001b[2C\u001b[12BThe\u001b[7Gcommand\u001b[15Gran,\u001b[20Gand\u001b[24Gprinted\u001b[32Gprobe-ok.\r\u001b[5C\u001b[6B\u001b[38;5;216mdle-faddling\u2026\u001b[21G\u001b[38;5;246mrunning Stop hook \u00b7 10s \u00b7 \u2193\u001b[49G17 tokens)\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 27127,
+   "out": "\u001b[H\r\u001b[18B\u001b[38;5;174m\u273d\u001b[3G\u001b[38;5;180mFiddle-faddling\u2026\u001b[50G\u001b[38;5;246m6\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 27127,
+   "hook": "stop"
+  },
+  {
+   "at": 27147,
+   "out": "\u001b[H\r\u001b[14B\u001b[38;5;246m\u273b\u001b[3GCooked for 10s \u00b7 done 7:00 AM\r\u001b[4B\u001b[39m\u001b[K\r\u001b[3B\u276f\u00a0\r\u001b[21C\u001b[2B\u001b[38;5;246m? for shortcuts\u001b[39m\u001b[K\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 27150,
+   "out": "\u001b]0;\u2733 Claude Code\u0007"
+  },
+  {
+   "at": 30002,
+   "label": "idle"
+  },
+  {
+   "at": 32502,
+   "label": "idle"
+  },
+  {
+   "at": 32502,
+   "input": "/exit\r"
+  },
+  {
+   "at": 32503,
+   "out": "\u001b(B\u000f\u001b[?2004h\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h"
+  },
+  {
+   "at": 32536,
+   "out": "\u001b[H\u001b[38;5;174m \u2590\u001b[48;5;16m\u259b\u2588\u2588\u2588\u259b\u2588\u001b[12G\u001b[39m\u001b[49m\u001b[1mClaude Code\u001b[24G\u001b[22m\u001b[38;5;246mv2.1.337\r\u001b[1B\u001b[38;5;174m\u259d\u259c\u001b[48;5;16m\u2588\u001b[7G\u2588\u001b[49m\u2588\u2580\u001b[12G\u001b[38;5;246mOpus 5.5 \u00b7 API Usage Billing\r\u001b[1B\u001b[38;5;174m \u259d\u259d   \u259d\u259d \u001b[12G\u001b[38;5;246m/tmp/bench-home-0w25cc9q\u001b[39m\u001b[K\r\u001b[1B\u001b[K\r\u001b[2B\u001b[48;5;237m\u001b[38;5;246m\u276f \u001b[38;5;231mrun the probe command\u001b[39m                                                         \r\u001b[1B\u001b[49m\u001b[K\r\u001b[1B\u001b[38;5;231m\u25cf\u001b[3G\u001b[39mI\u001b[5Gwill\u001b[10Grun\u001b[14Gthe\u001b[18Gprobe\u001b[24Gcommand.\r\u001b[1B\u001b[K\r\u001b[2C\u001b[1B\u001b[38;5;246mRan \u001b[1m1\u001b[22m shell command \r\u001b[2C\u001b[1B\u001b[39m\u001b[K\r\u001b[1B\u001b[38;5;231m\u25cf\u001b[3G\u001b[39mThe\u001b[7Gcommand\u001b[15Gran,\u001b[20Gand\u001b[24Gprinted\u001b[32Gprobe-ok.\r\u001b[1B\u001b[K\r\u001b[1B\u001b[38;5;246m\u273b\u001b[3GCooked for 10s \u00b7 done 7:00 AM\r\u001b[1B\u001b[39m\u001b[K\r\u001b[1B\u001b[48;5;237m\u001b[38;5;246m\u276f \u001b[38;5;231m/exit\u001b[39m                                                                         \r\u001b[2B\u001b[49m\u001b[38;5;174m\u2722\u001b[3GNucleating\u2026 \r\u001b[1B\u001b[38;5;246m  \u23bf \u00a0Tip: Start small, ask Claude for a plan, and check its edits\r\u001b[3B\u276f\u00a0\r\u001b[21C\u001b[2Besc to interrupt\u001b[39m\u001b[24;1H\u001b[22;3H"
+  },
+  {
+   "at": 32542,
+   "out": "\u001b[?1006l\u001b[?1003l\u001b[?1002l\u001b[?1000l"
+  },
+  {
+   "at": 32542,
+   "out": "\u001b[?25h"
+  },
+  {
+   "at": 32542,
+   "out": "\u001b[?1004l\u001b[<u\u001b[?1049l\u001b[>4m\u001b[>4m\u001b[<u\u001b[?2031l\u001b[?2004l\u001b(B\u000f\u001b[?1016l\u001b[?1006l\u001b[?1003l\u001b[?1002l\u001b[?1000l\u001b[?7h\u001b[?25h\u001b7\u001b[r\u001b8"
+  },
+  {
+   "at": 32794,
+   "out": "\u001b[?25h"
+  },
+  {
+   "at": 32799,
+   "out": "\u001b(B\u000f\u001b[?1016l\u001b[?1006l\u001b[?1003l\u001b[?1002l\u001b[?1000l\u001b[>4m\u001b[?1004l\u001b[?2031l\u001b[?2004l\u001b[?7h\u001b[<u\u001b[?25h\u001b7\u001b[r\u001b8\u001b]0;\u0007\u001b[2m\u001b[22m\r\n\u001b[2mResume this session with:\u001b[22m\r\n\u001b[2mclaude --permission-mode default --resume 0401cb85-88a2-49fa-b747-0f96e826ff11\u001b[22m\r\n\u001b[2m\u001b[22m"
+  },
+  {
+   "at": 32808,
+   "out": "\u001b[?25h"
+  },
+  {
+   "at": 32817,
+   "exit": true
+  },
+  {
+   "at": 32818,
+   "label": "exited"
+  }
+ ]
+}

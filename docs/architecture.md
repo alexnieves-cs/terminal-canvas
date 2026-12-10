@@ -10,7 +10,8 @@ The main process owns every PTY; the renderer never spawns a process.
 renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list   -->  main
                        machine:sample
                        layout:load / layout:save
-                       session:backend / session:last-exit
+                       session:backend / session:last-exit / crash:report-draft
+                       feedback:usage
                        preset:list / preset:rename / preset:delete
                        preset:set-default / preset:spawn-by-id / preset:save-panel
                        preset:set-worktree
@@ -47,7 +48,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        file:create
                        fs:list
                        toolbox:read / toolbox:permissions
-                       diagnostics:sample / diagnostics:export
+                       diagnostics:sample / diagnostics:preview / diagnostics:export
                        export:panel-text / export:canvas-png
                        export:deck-pdf / deck:export-pptx / tool:generate
                        export:flowchart / export:night-film / film:night
@@ -56,7 +57,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        watcher:create / watcher:run / watcher:stop
                        watcher:dispose / watcher:list
                        env:report / tmux:adoptable / link:open / ledger:list / ledger:usage / ledger:timeline / ledger:event
-                       check:output / combine:run / lane:merge / lane:radar
+                       check:output / combine:run / lane:merge / lane:publish / lane:radar
                        tonight:start / tonight:stop / tonight:status
                        vm:lanes / vm:lanes-changed
                        tournament:start / tournament:stop / tournament:status
@@ -97,7 +98,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        skill:trail
                        agent:pool-start / agent:pool-stop
                        update:check
-                       image:read / starter:prepare
+                       image:read / starter:prepare / practice:prepare
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
 renderer  <--send---   pty:data (batched ~16ms) / pty:exit                         <--  main

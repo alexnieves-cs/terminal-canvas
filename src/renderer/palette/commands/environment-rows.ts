@@ -1,6 +1,7 @@
 import { updateSentence, type UpdateState } from '@renderer/session/update-store'
 import { isRequiredCli, type EnvReport } from '@shared/env-report'
 import { VM_RUNTIME_NAME } from '@shared/vm-lane'
+import { mcpClientSnippets } from '@shared/mcp-clients'
 import type { Command } from '../palette-model'
 import { withReason } from './with-reason'
 
@@ -62,6 +63,7 @@ export function buildEnvironmentRows(report: EnvReport | null, update: UpdateSta
     git: 'install git (Xcode command line tools, or Homebrew)',
     // M531. Optional agents: the subtitle says what installing one gives, not that it is needed.
     gemini: 'optional; install Gemini CLI to get its preset',
+    copilot: 'optional; install GitHub Copilot CLI to get its preset',
     opencode: 'optional; install OpenCode to get its preset',
     'cursor-agent': 'optional; install Cursor Agent to get its preset',
     amp: 'optional; install Amp to get its preset',
@@ -69,9 +71,14 @@ export function buildEnvironmentRows(report: EnvReport | null, update: UpdateSta
   }
   for (const cli of report.clis) {
     rows.push(info(`env.cli.${cli.name}`,
-      cli.path === null ? `${cli.name}: not found` : `${cli.name}: found`,
+      // M841. The sign-in evidence main gathered (existence only). No word
+      // for "did not look": plain `found` is what main could not tell.
+      cli.path === null ? `${cli.name}: not found`
+        : cli.signIn === 'found' ? `${cli.name}: installed and signed in`
+          : cli.signIn === 'none' ? `${cli.name}: installed, no sign-in found`
+            : `${cli.name}: found`,
       cli.path ?? INSTALL[cli.name] ?? 'not on PATH',
-      `${cli.name} cli found missing install path`))
+      `${cli.name} cli found missing install path sign in signed login`))
   }
   // M550 (lane J). One row for the VM runtimes, optional like the agents:
   // "none" is a plain fact, never a fault, and it says what would give one.
@@ -101,8 +108,29 @@ export function buildEnvironmentRows(report: EnvReport | null, update: UpdateSta
     control === null ? 'tc: not available in this instance' : `tc: ${control.cliPath}`,
     control === null
       ? 'another instance of this build owns the control socket'
-      : `on PATH inside every panel; outside, export PATH="${control.cliPath.replace(/\/tc$/, '')}:$PATH", or open terminal-canvas://open?preset=…`,
+      : `on PATH inside every panel; for every other terminal, Terminal Canvas menu, Put tc on the PATH…`,
     'tc cli command line socket url scheme'))
+  // M851 (WF8). One row per MCP client, each COPYING its setup, built from
+  // the path above so nothing needs editing after a paste (the guide's
+  // version says "replace YOU"). These are the scope's only rows with a verb
+  // besides the door: copying is the answer to "how do I add this", and a
+  // row that only showed a JSON file in a subtitle would be unreadable.
+  // No tc in this instance, no rows: a snippet pointing at a socket another
+  // instance owns would set a client up against the wrong app.
+  if (control !== null) {
+    for (const s of mcpClientSnippets(control.cliPath)) {
+      rows.push({
+        id: `env.mcp.${s.id}`,
+        title: `Set up MCP in ${s.client}`,
+        subtitle: `copies the setup: ${s.where}`,
+        group: 'manage',
+        scope: 'environment',
+        hiddenAtRest: true,
+        searchText: `mcp server tc ${s.client} ${s.id} copy config setup add`,
+        run: () => { void navigator.clipboard?.writeText(s.text) }
+      })
+    }
+  }
     rows.push(info('env.probed', `Read at ${new Date(report.probedAt).toLocaleTimeString()}`,
     'once, at launch. A CLI installed since is not seen until relaunch', 'probed at time relaunch'))
   // M123. FOUR sentences for the update notice — not checked, up to date,

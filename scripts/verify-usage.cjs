@@ -215,6 +215,8 @@ const rec = (over = {}) => JSON.stringify({
     // Checked 2026-11-12 against Anthropic's published model table.
     'claude-fable-5-2': [8, 40, 0.2],
     'claude-opus-5-5': [4, 20, 0.2],
+    // M848. Checked 2026-12-10: OpenAI's GPT-5.5 launch post (input, output); cached from price trackers.
+    'gpt-5.5': [5, 30, 0.5],
     'claude-sonnet-5-5': [2, 10, 0.1]
   }
   const off = Object.entries(pinned).filter(([m, [i, o, r]]) => {
@@ -502,6 +504,40 @@ const grow = (st, id, text) => U.applyChunk(st, id, text, U.offsetFor(st, id) + 
 }
 
 console.log('\n' + '='.repeat(60))
+// M770 — chart.lazy.1. recharts loads when a chart section is opened, never in
+// the first chunk. Source half: only the two chart files import recharts, and
+// nothing imports either chart statically. Built half (when out/renderer is
+// there): the entry and every chunk it imports statically carry no recharts
+// code ('recharts-wrapper' is the class its every chart renders).
+{
+  const { readFileSync, readdirSync, existsSync } = require('node:fs')
+  const ROOT = join(__dirname, '..')
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : [])
+  const files = walk(join(ROOT, 'src', 'renderer'))
+  const rel = (f) => f.slice(ROOT.length + 1)
+  const rechartsImporters = files.filter((f) => /from 'recharts'/.test(readFileSync(f, 'utf8'))).map(rel).sort()
+  const staticChart = files.filter((f) => /^import[^\n]*from '[^']*\/(?:MachineChart|UsageChart)'/m.test(readFileSync(f, 'utf8'))).map(rel)
+  let firstChunk = 'no build'
+  const assets = join(ROOT, 'out', 'renderer', 'assets')
+  const htmlPath = join(ROOT, 'out', 'renderer', 'index.html')
+  if (existsSync(assets) && existsSync(htmlPath)) {
+    const entry = (/<script[^>]*src="\.\/assets\/([^"]+\.js)"/.exec(readFileSync(htmlPath, 'utf8')) ?? [])[1]
+    const seen = new Set()
+    const visit = (f) => {
+      if (f === undefined || seen.has(f) || !existsSync(join(assets, f))) return
+      seen.add(f)
+      for (const m of readFileSync(join(assets, f), 'utf8').matchAll(/(?:^|[;}\n])\s*import\s*(?:[\w$*{},\s]+from\s*)?"\.\/([^"]+\.js)"/g)) visit(m[1])
+    }
+    visit(entry)
+    firstChunk = seen.size === 0 ? 'no entry' : [...seen].some((f) => readFileSync(join(assets, f), 'utf8').includes('recharts-wrapper')) ? 'has recharts' : 'clean'
+  }
+  ok('chart.lazy.1 recharts is reached only through the two lazily-imported charts, and the first chunk carries none of it',
+    rechartsImporters.join() === 'src/renderer/shell/MachineChart.tsx,src/renderer/shell/UsageChart.tsx' &&
+      staticChart.length === 0 && (firstChunk === 'clean' || firstChunk === 'no build'),
+    JSON.stringify({ rechartsImporters, staticChart, firstChunk }))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))

@@ -366,7 +366,8 @@ try {
       E.signInEvidence('codex', facts({ exists: (p) => p === '/Users/u/.codex/auth.json' })) === 'found' &&
       E.signInEvidence('codex', facts({ env: { CODEX_HOME: '/x/' }, exists: (p) => p === '/x/auth.json' })) === 'found' &&
       E.signInEvidence('gemini', facts({ exists: (p) => p === '/Users/u/.gemini/oauth_creds.json' })) === 'found' &&
-      E.signInEvidence('git', facts({})) === undefined && E.signInEvidence('amp', facts({})) === undefined &&
+      // M841: amp has a row now (sign-in.*), so the unknown CLI is git alone.
+      E.signInEvidence('git', facts({})) === undefined &&
       asked.includes('/Users/u/.claude/.credentials.json'),
     JSON.stringify({ none, asked }))
   const evidenceSrc = require('node:fs').readFileSync(join(ROOT, 'src/main/sign-in-evidence.ts'), 'utf8')
@@ -408,6 +409,170 @@ try {
     '')
 } catch (error) {
   for (const id of ['doctor.1', 'doctor.2', 'doctor.3', 'doctor.4', 'doctor.5']) ok(`${id} the setup doctor`, false, error.message)
+}
+
+// sign-in.*: M841 (AG2). Sign-in evidence for EVERY built-in CLI, not only
+// the three the first-run card offers. Each row of the support table has a
+// place to look, the Environment scope says what was found, and an answer
+// main cannot give without opening a file (OpenCode's database, Kimi's
+// config) stays silence rather than turning into `none`.
+try {
+  const DOC_OUT = join(ROOT, 'out/verify/sign-in-evidence.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/main/sign-in-evidence.ts')], outfile: DOC_OUT, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared') } })
+  delete require.cache[require.resolve(DOC_OUT)]
+  const E = require(DOC_OUT)
+  const S_OUT = join(ROOT, 'out/verify/agent-support.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/agent-support.ts')], outfile: S_OUT, bundle: true, platform: 'node', format: 'cjs' })
+  const S = require(S_OUT)
+  const R_OUT = join(ROOT, 'out/verify/env-report-shared.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/env-report.ts')], outfile: R_OUT, bundle: true, platform: 'node', format: 'cjs' })
+  const R = require(R_OUT)
+  const H = '/Users/u'
+  const facts = (over = {}) => ({ env: {}, home: H, exists: () => false, keychainHas: () => false, list: () => [], ...over })
+  const ids = S.AGENT_SUPPORT.map((row) => row.id)
+  const unlisted = ids.filter((id) => E.SIGN_IN_SOURCES[id] === undefined)
+  const unprobed = ids.filter((id) => !R.REPORTED_CLIS.includes(id))
+  const nothing = Object.fromEntries(ids.map((id) => [id, E.signInEvidence(id, facts())]))
+  ok('sign-in.1 every support-table CLI is probed and has a place to look, so each one can read "no sign-in found" on a Mac where nothing is there',
+    unlisted.length === 0 && unprobed.length === 0 && ids.every((id) => nothing[id] === 'none'),
+    JSON.stringify({ unlisted, unprobed, nothing }))
+  const found = (id, over) => E.signInEvidence(id, facts(over))
+  const at = (path) => ({ exists: (p) => p === path })
+  const cases = {
+    copilotEnv: found('copilot', { env: { COPILOT_GITHUB_TOKEN: 'x' } }),
+    copilotKeychain: found('copilot', { keychainHas: (s) => s === 'copilot-cli' }),
+    copilotGh: found('copilot', at(`${H}/.config/gh/hosts.yml`)),
+    opencodeFile: found('opencode', at(`${H}/.local/share/opencode/auth.json`)),
+    opencodeXdg: found('opencode', { env: { XDG_DATA_HOME: '/d' }, exists: (p) => p === '/d/opencode/auth.json' }),
+    opencodeDb: found('opencode', at(`${H}/.local/share/opencode/opencode.db`)),
+    cursorEnv: found('cursor-agent', { env: { CURSOR_API_KEY: 'x' } }),
+    cursorKeychain: found('cursor-agent', { keychainHas: (s) => s === 'cursor-access-token' }),
+    cursorFile: found('cursor-agent', at(`${H}/.cursor/auth.json`)),
+    ampEnv: found('amp', { env: { AMP_API_KEY: 'x' } }),
+    ampFile: found('amp', at(`${H}/.local/share/amp/secrets.json`)),
+    kimiCreds: found('kimi', { list: (dir) => dir === `${H}/.kimi-code/credentials` ? ['kimi-code.json'] : [] }),
+    kimiHome: found('kimi', { env: { KIMI_CODE_HOME: '/k' }, list: (dir) => dir === '/k/credentials' ? ['a.json'] : [] }),
+    kimiConfig: found('kimi', at(`${H}/.kimi-code/config.toml`)),
+    kimiUnlisted: found('kimi', { list: undefined })
+  }
+  ok('sign-in.2 each new CLI is found from its own variable name, credentials file, keychain item or credentials folder; a file that may or may not hold a key (OpenCode\'s database, Kimi\'s config) or a folder that could not be listed is silence, never `none`',
+    ['copilotEnv', 'copilotKeychain', 'copilotGh', 'opencodeFile', 'opencodeXdg', 'cursorEnv', 'cursorKeychain', 'cursorFile', 'ampEnv', 'ampFile', 'kimiCreds', 'kimiHome'].every((k) => cases[k] === 'found') &&
+      cases.opencodeDb === undefined && cases.kimiConfig === undefined && cases.kimiUnlisted === undefined,
+    JSON.stringify(cases))
+  const evidenceSrc = require('node:fs').readFileSync(join(ROOT, 'src/main/sign-in-evidence.ts'), 'utf8')
+  const handlers = require('node:fs').readFileSync(join(ROOT, 'src/main/bootstrap/panel-handlers.ts'), 'utf8')
+  ok('sign-in.3 the folder fact lists names only: main hands it a readdir, never a read of a file inside',
+    /list: listNames/.test(handlers) && /readdirSync\(dir\)/.test(handlers) && !/readFile/.test(handlers.match(/function listNames[\s\S]*?\n\}/)?.[0] ?? 'readFile') &&
+      !/readFile|require\(|from 'node:/.test(evidenceSrc),
+    '')
+  const P_OUT = join(ROOT, 'out/verify/environment-rows.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/renderer/palette/commands/environment-rows.ts')], outfile: P_OUT, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') } })
+  const P = require(P_OUT)
+  const rep = report({ claude: '/bin/claude' })
+  rep.clis = rep.clis.map((c) => c.name === 'claude' ? { ...c, signIn: 'none' } : c).concat([
+    { name: 'amp', path: '/bin/amp', signIn: 'found' }, { name: 'kimi', path: '/bin/kimi' }, { name: 'copilot', path: null }])
+  const rows = P.buildEnvironmentRows(rep)
+  const title = (name) => rows.find((r) => r.id === `env.cli.${name}`)?.title
+  ok('sign-in.4 the Environment scope says what was found for each CLI: installed and signed in, installed with no sign-in found, plain found when main could not tell, and not found',
+    title('claude') === 'claude: installed, no sign-in found' && title('amp') === 'amp: installed and signed in' &&
+      title('kimi') === 'kimi: found' && title('copilot') === 'copilot: not found' &&
+      /optional; install GitHub Copilot CLI/.test(rows.find((r) => r.id === 'env.cli.copilot')?.subtitle ?? ''),
+    JSON.stringify(['claude', 'amp', 'kimi', 'copilot'].map(title)))
+} catch (error) {
+  for (const id of ['sign-in.1', 'sign-in.2', 'sign-in.3', 'sign-in.4']) ok(`${id} sign-in evidence for every CLI`, false, error.message)
+}
+
+// fix.*: M832 (FR2). Setup that fixes. Each missing or signed-out row has its
+// next step as a button named for that agent: a missing CLI's copies its
+// install line, a signed-out one's opens a terminal panel on the CLI's own
+// sign-in (and the card steps aside so the panel can be used), and each row
+// has its own Check again.
+try {
+  const rows = model.agentRows([{ id: 'claude', path: '/c', signIn: 'none' }, { id: 'codex', path: '/x', signIn: 'none' }, { id: 'gemini', path: null }], ['claude', 'codex']).rows
+  const by = (id) => rows.find((r) => r.id === id)
+  ok('fix.1 a missing CLI\'s button copies its install line and a signed-out one\'s opens its sign-in as a command and arguments (never a shell string), each named for its agent',
+    by('gemini').fix?.button === 'Copy install line' && by('gemini').fix.name === 'Copy the Gemini CLI install line' && by('gemini').fix.open === undefined &&
+      by('claude').fix?.button === 'Sign in' && by('claude').fix.name === 'Sign in to Claude Code in a terminal panel' &&
+      JSON.stringify(by('claude').fix.open) === JSON.stringify({ command: 'claude', args: [], title: 'Claude Code · sign in' }) &&
+      JSON.stringify(by('codex').fix.open) === JSON.stringify({ command: 'codex', args: ['login'], title: 'Codex CLI · sign in' }),
+    JSON.stringify(rows.map((r) => [r.id, r.fix])))
+  const out = join(ROOT, 'out/verify/onboarding-card.cjs')
+  buildSync({
+    entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: out, bundle: true, platform: 'node', format: 'cjs',
+    jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+    alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+  })
+  const { Onboarding } = require(out)
+  const { createElement } = require('react')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const html = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'agents', workspaceName: 'Work', probes: [{ id: 'claude', path: '/c', signIn: 'none' }, { id: 'codex', path: null }, { id: 'gemini', path: null }], enabled: ['claude'], onSkip() {}, onCheckAgain() {}, onSignIn() {} }))
+  const names = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => (/aria-label="([^"]*)"/.exec(m[1])?.[1] ?? m[2].replace(/<[^>]+>/g, '')).trim())
+  ok('fix.2 the card draws each row\'s one button, one Check again under the list, and no two buttons share a name',
+    /data-sign-in-open="claude"/.test(html) && /data-copy-install="codex"/.test(html) && /data-copy-install="gemini"/.test(html) &&
+      names.filter((n) => n === 'Check again').length === 1 &&
+      new Set(names).size === names.length,
+    JSON.stringify(names))
+  const card = require('node:fs').readFileSync(join(ROOT, 'src/renderer/onboarding/Onboarding.tsx'), 'utf8')
+  const overlays = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+  ok('fix.3 Sign in opens a terminal panel through the canvas\'s own spawn (the card spawns nothing itself), the card steps aside without trapping focus, and Back to setup checks again',
+    /<Onboarding[\s\S]*?onSignIn=\{\(open\) => onSpawn\(worldCentre\(\), \{ cwd: '~', command: open\.command, args: open\.args \}, \{ title: open\.title, focus: true \}\)\}/.test(overlays) &&
+      /useModalFocus\(rootRef, away === null\)/.test(card) && /data-onboard-away/.test(card) && /data-onboard-back[\s\S]{0,200}checkAgain\(\)/.test(card) &&
+      !/child_process|\bspawn\s*\(|\bexec(?:File|Sync)?\s*\(|pty:create|window\.canvas\.pty/.test(card),
+    '')
+} catch (error) {
+  for (const id of ['fix.1', 'fix.2', 'fix.3']) ok(`${id} setup that fixes`, false, error.message)
+}
+
+// sample.*: M833 (FR3). Nothing installed still works: a sample canvas the
+// setup card offers when no agent CLI was found, labelled as a sample, with
+// scripted agents that run nothing, cleared in one click.
+try {
+  const S_OUT = join(ROOT, 'out/verify/sample-canvas.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/sample-canvas.ts')], outfile: S_OUT, bundle: true, platform: 'node', format: 'cjs' })
+  const S = require(S_OUT)
+  const objs = S.SAMPLE_OBJECTS
+  const scripted = objs.filter((o) => o.lines !== undefined)
+  const { spawnSync } = require('node:child_process')
+  const run = (o) => spawnSync('/bin/sh', S.sampleSpawn(o).args, { input: 'yes\n', encoding: 'utf8', timeout: 20000, env: { PATH: '/usr/bin:/bin' } })
+  const outs = scripted.map(run)
+  ok('sample.1 every sample panel is titled as a sample, each scripted agent says so first, and none of its lines can break out of its quotes',
+    objs.length >= 3 && objs.every((o) => S.isSampleTitle(o.title)) && scripted.length >= 2 && objs.some((o) => o.lines === undefined) &&
+      scripted.every((o) => /^\[sample\] A scripted agent/.test(o.lines[0])) &&
+      [...scripted.flatMap((o) => o.lines), S.SAMPLE_REPLY].every((l) => !/['\\\n]/.test(l)) && !S.isSampleTitle('my shell') && !S.isSampleTitle(undefined),
+    JSON.stringify(objs.map((o) => o.title)))
+  ok('sample.2 a scripted agent is /bin/sh printing its lines in order, then answering what is typed with the sample sentence; it runs no other program',
+    outs.every((r, i) => r.status === 0 && r.stdout === [...scripted[i].lines, S.SAMPLE_REPLY].join('\n') + '\n') &&
+      scripted.every((o) => S.sampleSpawn(o).command === '/bin/sh' && S.sampleSpawn(o).args[0] === '-c' &&
+        S.sampleSpawn(o).args[1].split('; ').every((part) => /^(?:do )?printf '%s\\n' '[^']*'$|^sleep 1$|^while read _$|^done$/.test(part))) &&
+      S.sampleSpawn(objs.find((o) => o.lines === undefined)).command === undefined,
+    JSON.stringify(outs.map((r) => [r.status, r.stdout.slice(0, 80), r.stderr.slice(0, 80)])))
+  const out = join(ROOT, 'out/verify/onboarding-card-sample.cjs')
+  buildSync({
+    entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: out, bundle: true, platform: 'node', format: 'cjs',
+    jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+    alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+  })
+  const { Onboarding } = require(out)
+  const { createElement } = require('react')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const draw = (probes) => renderToStaticMarkup(createElement(Onboarding, { initialStep: 'agents', workspaceName: 'Work', probes, enabled: [], onSkip() {}, onCheckAgain() {}, onSample() {} }))
+  const none = draw([{ id: 'claude', path: null }, { id: 'codex', path: null }, { id: 'gemini', path: null }])
+  const one = draw([{ id: 'claude', path: '/c' }, { id: 'codex', path: null }, { id: 'gemini', path: null }])
+  const unknown = draw([])
+  const noneView = model.agentRows([{ id: 'claude', path: null }, { id: 'codex', path: null }, { id: 'gemini', path: null }], [])
+  ok('sample.3 the setup card offers the sample canvas only when every agent row answered "not installed", never beside a found agent or an unanswered discovery; with nothing installed Continue works and says it carries on with the plain shell',
+    /data-onboard-sample=""/.test(none) && none.includes(S.SAMPLE_OFFER.button) && !/data-onboard-sample/.test(one) && !/data-onboard-sample/.test(unknown) &&
+      noneView.canContinue === true && noneView.label === 'Continue with the plain shell' && model.agentRows([], []).canContinue === false,
+    '')
+  const overlays = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+  const strip = require('node:fs').readFileSync(join(ROOT, 'src/renderer/onboarding/SampleStrip.tsx'), 'utf8')
+  ok('sample.4 the sample opens through the canvas\'s own spawn after setup closes, and a strip names it with Clear sample, which closes every sample panel and nothing else',
+    /onSample=\{openSample\}/.test(overlays) && /SAMPLE_OBJECTS\.forEach[\s\S]{0,300}onSpawn\([\s\S]{0,120}sampleSpawn\(object\)/.test(overlays) &&
+      /<SampleStrip[\s\S]{0,200}onClear=\{\(\) => \{ for \(const panel of panels\) if \(isSampleTitle\(panel\.title\)\) paletteActions\.closePanel\(panel\.rect\.id\) \}\}/.test(overlays) &&
+      /panels\.some\(\(panel\) => isSampleTitle\(panel\.title\)\)/.test(overlays) && /SAMPLE_STRIP\.clear/.test(strip) && /data-sample-clear/.test(strip),
+    '')
+} catch (error) {
+  for (const id of ['sample.1', 'sample.2', 'sample.3', 'sample.4']) ok(`${id} the sample canvas`, false, error.message)
 }
 
 // guide.* — M644 (lane W). The guided first canvas: three moves, watched
@@ -452,5 +617,251 @@ try {
   for (const id of ['guide.1', 'guide.2', 'guide.3', 'guide.4']) ok(`${id} the guided first canvas`, false, error.message)
 }
 
-console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
-if (results.some((r) => !r.pass)) process.exitCode = 1
+// update.* — M883 (IN3). An update in two clicks: the check carries what is new
+// and the DMG for this Mac's chip, ONE notice offers it as one action (plus the
+// brew line), and the first run asks once whether to check at launch.
+try {
+  const fs3 = require('node:fs')
+  const U_OUT = join(ROOT, 'out/verify/onboarding-update-check.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/main/update-check.ts')], outfile: U_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+  const UC = require(U_OUT)
+  const N_OUT = join(ROOT, 'out/verify/onboarding-update-notice.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/update-notice.ts')], outfile: N_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+  const UN = require(N_OUT)
+  const dl = (v, chip) => ({ name: `Terminal-Canvas-${v}-${chip}.dmg`, browser_download_url: `https://github.com/acme/canvas/releases/download/v${v}/Terminal-Canvas-${v}-${chip}.dmg` })
+  const feed = [{
+    tag_name: 'v6.5.0', prerelease: false, html_url: 'https://github.com/acme/canvas/releases/tag/v6.5.0',
+    body: '## What changed\n\n- **Setup** fixes what is missing ([#196](https://github.com/acme/canvas/pull/196))\n* A sample canvas when nothing is installed\n- One quiet ask for feedback\n- A fourth line that is not shown',
+    assets: [dl('6.5.0', 'arm64'), dl('6.5.0', 'x64'), { name: 'Terminal-Canvas-6.5.0-arm64.dmg.blockmap', browser_download_url: 'https://github.com/x' }]
+  }]
+  const ask = (arch, rows = feed) => UC.checkForUpdate('6.4.1', { repo: 'acme/canvas', arch, fetch: async () => ({ status: 200, body: JSON.stringify(rows) }) })
+  Promise.all([ask('arm64'), ask('x64'), ask('ia32'), ask('arm64', [{ ...feed[0], assets: [dl('6.5.0', 'x64')] }]),
+    ask('arm64', [{ ...feed[0], assets: [{ name: 'Terminal-Canvas-6.5.0-arm64.dmg', browser_download_url: 'https://evil.example/x.dmg' }] }])])
+    .then(([arm, intel, odd, noArm, offsite]) => {
+      ok('update.check.1 a newer answer carries the release\'s first three notes as plain words and the DMG for THIS chip (arm64 or x64); an unknown chip, a release without this chip\'s DMG or a url off github.com gives no download',
+        arm.kind === 'newer' && arm.download?.chip === 'arm64' && /-arm64\.dmg$/.test(arm.download.url) &&
+          intel.download?.chip === 'x64' && /-x64\.dmg$/.test(intel.download.url) &&
+          odd.kind === 'newer' && odd.download === undefined && noArm.download === undefined && offsite.download === undefined &&
+          JSON.stringify(arm.notes) === JSON.stringify(['Setup fixes what is missing (#196)', 'A sample canvas when nothing is installed', 'One quiet ask for feedback']),
+        JSON.stringify({ arm, odd: odd.download ?? null }))
+      const n = UN.noticeFor(arm, null)
+      const page = UN.noticeFor(odd, null)
+      ok('update.notice.1 the notice\'s one action names the chip ("Download for Apple silicon"), falls back to the release page when there is no DMG, carries the brew line, and is absent for current, could-not-check, no answer, or a version the person set aside',
+        n !== null && n.action.label === 'Download for Apple silicon' && n.action.url === arm.download.url && n.brew === 'brew upgrade --cask terminal-canvas' &&
+          UN.noticeFor(intel, null).action.label === 'Download for Intel' &&
+          page.action.label === 'Open the release page' && page.action.url === odd.url &&
+          UN.noticeFor({ kind: 'current', version: '6.4.1' }, null) === null && UN.noticeFor({ kind: 'could-not-check', reason: 'x' }, null) === null &&
+          UN.noticeFor(null, null) === null && UN.noticeFor(arm, '6.5.0') === null && UN.noticeFor(arm, '6.4.9') !== null &&
+          !/—/.test(JSON.stringify([n, UN.UPDATE_ASK])),
+        JSON.stringify(n))
+      const NOTICE_OUT = join(ROOT, 'out/verify/onboarding-update-notice-view.cjs')
+      buildSync({
+        entryPoints: [join(ROOT, 'src/renderer/session/UpdateNotice.tsx')], outfile: NOTICE_OUT, bundle: true, platform: 'node', format: 'cjs',
+        jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+        alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
+      })
+      const { UpdateNotice } = require(NOTICE_OUT)
+      const { createElement } = require('react')
+      const { renderToStaticMarkup } = require('react-dom/server')
+      const html = renderToStaticMarkup(createElement(UpdateNotice, { notice: n, onAction() {}, onCopyBrew() {}, onDismiss() {} }))
+      const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[0])
+      ok('update.notice.2 the notice is a region, never a dialog: its title, the notes as a list, ONE primary button naming the chip, the brew line as text with a named copy button, and Not now',
+        /role="region"/.test(html) && !/role="dialog"|aria-modal/.test(html) && html.includes('Terminal Canvas 6.5.0 is out') &&
+          (html.match(/<li>/g) ?? []).length === 3 && buttons.filter((b) => /data-update-action/.test(b)).length === 1 &&
+          /data-update-action[^>]*>Download for Apple silicon</.test(html) && html.includes('<code>brew upgrade --cask terminal-canvas</code>') &&
+          /aria-label="Copy the Homebrew upgrade line"/.test(html) && /data-update-dismiss[^>]*>Not now</.test(html),
+        html.slice(0, 600))
+      const overlays = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+      const host = fs3.readFileSync(join(ROOT, 'src/renderer/session/UpdateNotice.tsx'), 'utf8')
+      const launcher = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/Launcher.tsx'), 'utf8')
+      const reads = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/useShellReads.ts'), 'utf8')
+      ok('update.notice.3 ONE notice: the overlays draw UpdateNotice, the zoom bar no longer gets the version, the launcher draws no second line, and the action opens through main\'s link door',
+        /<UpdateNoticeHost ready=\{onboardingDone && !showOnboarding\} state=\{updateState\} \/>/.test(overlays) && !/data-launcher-update/.test(launcher) &&
+          /links\.open\(\{ panelId: '', target: notice\.action\.url \}\)/.test(host) && /noticeFor\(state\.result, dismissed\)/.test(host) && !/update\.check\(\)/.test(reads),
+        '')
+      // M838 (Q-012). M883 left the zoom bar's own update link reachable only through a prop
+      // every caller passed as null. Gone now, so a second update line cannot come back by a
+      // caller passing a version: the HUD has no prop to take one, no span and no rule to draw it.
+      const hud = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/CanvasHud.tsx'), 'utf8')
+      const css = fs3.readFileSync(join(ROOT, 'src/renderer/styles.css'), 'utf8')
+      ok('hud.update.1 the zoom bar has no update link: no updateNewer prop in CanvasHud or HostOverlays, no canvas-hud__notice span or rule',
+        !/updateNewer/.test(hud) && !/updateNewer/.test(overlays) && !/canvas-hud__notice|data-hud-update/.test(hud) && !/\.canvas-hud__notice/.test(css),
+        [/updateNewer/.test(hud) && 'CanvasHud', /updateNewer/.test(overlays) && 'HostOverlays', /canvas-hud__notice/.test(hud) && 'span', /\.canvas-hud__notice/.test(css) && 'css'].filter(Boolean).join(', '))
+      const card = fs3.readFileSync(join(ROOT, 'src/renderer/onboarding/Onboarding.tsx'), 'utf8')
+      const OUT2 = join(ROOT, 'out/verify/onboarding-card-update.cjs')
+      buildSync({
+        entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: OUT2, bundle: true, platform: 'node', format: 'cjs',
+        jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+        alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+      })
+      const { Onboarding } = require(OUT2)
+      const sessions = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'sessions', workspaceName: 'Work', probes: [], enabled: [], checkUpdates: true, onCheckUpdates() {} }))
+      ok('update.ask.1 the first run asks once, on the Sessions step, whether to check at launch (a checkbox showing the setting); the overlays write update.checkOnLaunch, and the launch check waits until setup is done',
+        /<input type="checkbox"[^>]*data-onboard-update-check=""[^>]*checked=""/.test(sessions) && sessions.includes(UN.UPDATE_ASK.label) &&
+          /onCheckUpdates/.test(card) && /settings\.set\('update\.checkOnLaunch', on\)/.test(overlays) &&
+          /if \(!ready\) return/.test(host) && /if \(row === undefined \|\| row\.value !== true\) return/.test(host),
+        sessions.slice(sessions.indexOf('Sessions'), sessions.indexOf('Sessions') + 500))
+    })
+    .then(() => {
+      // ask.* — M875 (FB6). One quiet ask after the first task the person
+      // reviews in this app: never modal, never twice, and it opens the same
+      // draft as Help, Prepare feedback.
+      const A_OUT = join(ROOT, 'out/verify/onboarding-feedback-ask.cjs')
+      buildSync({ entryPoints: [join(ROOT, 'src/shared/feedback-ask.ts')], outfile: A_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+      const FA = require(A_OUT)
+      const mark = (at) => ({ id: 'i' + at, reviewed: { at, signature: 's', files: 1 } })
+      ok('ask.1 the ask shows only for a review recorded after the app opened (an old mark, a workspace switch or an unreviewed item never asks), and never once it has been asked',
+        FA.shouldAsk([mark(50)], 100, false) === false && FA.shouldAsk([{ id: 'x' }], 100, false) === false &&
+          FA.shouldAsk([mark(50), mark(150)], 100, false) === true && FA.shouldAsk([mark(150)], 100, true) === false &&
+          FA.shouldAsk([], 100, false) === false && !/—/.test(JSON.stringify(FA.FEEDBACK_ASK)),
+        JSON.stringify(FA.FEEDBACK_ASK))
+      const V_OUT = join(ROOT, 'out/verify/onboarding-feedback-ask-view.cjs')
+      buildSync({
+        entryPoints: [join(ROOT, 'src/renderer/shell/FeedbackAsk.tsx')], outfile: V_OUT, bundle: true, platform: 'node', format: 'cjs',
+        jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+        alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
+      })
+      const { FeedbackAsk } = require(V_OUT)
+      const { createElement } = require('react')
+      const { renderToStaticMarkup } = require('react-dom/server')
+      const html = renderToStaticMarkup(createElement(FeedbackAsk, { onPrepare() {}, onClose() {} }))
+      ok('ask.2 the ask is a quiet region, never a dialog: one sentence, Prepare feedback and No thanks, and nothing that takes focus',
+        /role="region"/.test(html) && !/role="dialog"|aria-modal|autofocus/i.test(html) && html.includes(FA.FEEDBACK_ASK.sentence) &&
+          /data-feedback-ask-go[^>]*>Prepare feedback</.test(html) && /data-feedback-ask-no[^>]*>No thanks</.test(html),
+        html)
+      const fs4 = require('node:fs')
+      const host = fs4.readFileSync(join(ROOT, 'src/renderer/shell/FeedbackAsk.tsx'), 'utf8')
+      const overlays = fs4.readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+      ok('ask.3 the host records the ask the moment it shows (so it never comes twice, even if ignored), and Prepare feedback runs the palette\'s own prepareFeedback, the draft Help, Prepare feedback opens',
+        /setItem\(FEEDBACK_ASK_KEY, '1'\)/.test(host) && /shouldAsk\(items, openedAt\.current, asked\)/.test(host) &&
+          /<FeedbackAskHost items=\{workItems\} hidden=\{showOnboarding \|\| merged\} onPrepare=\{\(\) => \{ void paletteActions\.prepareFeedback\(\) \}\} \/>/.test(overlays),
+        '')
+    })
+    .then(() => {
+      // pickup.* — M856 (WF6). Pick up what is already running: the setup
+      // card's Sessions step offers tmux sessions already running an agent and
+      // a Claude Code resume in their folders, once (the card shows once).
+      try {
+        const P_OUT = join(ROOT, 'out/verify/onboarding-pickup.cjs')
+        buildSync({ entryPoints: [join(ROOT, 'src/shared/pickup.ts')], outfile: P_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+        const PU = require(P_OUT)
+        const tmux = { tmuxPath: '/opt/homebrew/bin/tmux', sessions: [
+          { target: 'api:0.0', session: 'api', agent: 'claude', cwd: '/Users/a/code/api' },
+          { target: 'web:1.0', session: 'web', agent: 'codex', cwd: '/Users/a/code/web' }
+        ] }
+        const both = PU.pickUpOffer({ tmux, recentDirs: ['/Users/a/code/api', '/Users/a/code/site', '', '/Users/a/code/x', '/Users/a/code/y'], claudePath: '/usr/local/bin/claude' })
+        const noClaude = PU.pickUpOffer({ tmux, recentDirs: ['/Users/a/code/site'], claudePath: null })
+        const nothing = PU.pickUpOffer({ tmux: null, recentDirs: [], claudePath: '/usr/local/bin/claude' })
+        const onlyRecent = PU.pickUpOffer({ tmux: { tmuxPath: '/t', sessions: [] }, recentDirs: ['/Users/a/code/site'], claudePath: '/c' })
+        ok('pickup.1 the offer holds the tmux sessions (each attached through tmux, as the empty canvas does) and up to three Claude Code resumes, one per folder (tmux folders first, then recent ones, no repeats, no empty path), each `claude --resume` run in that folder; no Claude, no resumes; nothing running and no folders, no offer',
+          both !== null && both.tmux.spawns.length === 2 && both.tmux.spawns[0].command === '/usr/bin/env' && both.tmux.spawns[0].args.join(' ') === '-u TMUX /opt/homebrew/bin/tmux attach-session -t api:0.0' &&
+            both.tmux.spawns[0].cwd === '/Users/a/code/api' && both.tmux.spawns[0].title === 'claude · api' &&
+            JSON.stringify(both.claude.map((r) => r.spawn.cwd)) === JSON.stringify(['/Users/a/code/api', '/Users/a/code/web', '/Users/a/code/site']) &&
+            both.claude.every((r) => r.spawn.command === '/usr/local/bin/claude' && r.spawn.args.join(' ') === '--resume') &&
+            both.claude[0].label === 'Resume a Claude Code conversation in api' &&
+            noClaude !== null && noClaude.claude.length === 0 && nothing === null &&
+            onlyRecent !== null && onlyRecent.tmux === null && onlyRecent.claude.length === 1 &&
+            !/—/.test(JSON.stringify([both, PU.PICKUP_WORDS])),
+          JSON.stringify(both))
+        const V_OUT = join(ROOT, 'out/verify/onboarding-pickup-view.cjs')
+        buildSync({
+          entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: V_OUT, bundle: true, platform: 'node', format: 'cjs',
+          jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+          alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+        })
+        const { Onboarding } = require(V_OUT)
+        const { createElement } = require('react')
+        const { renderToStaticMarkup } = require('react-dom/server')
+        const html = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'sessions', workspaceName: 'Work', probes: [], enabled: [], pickUp: both, onPickUp() {} }))
+        const bare = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'sessions', workspaceName: 'Work', probes: [], enabled: [] }))
+        ok('pickup.2 the Sessions step shows the offer: the tmux sentence with Place them on the canvas, one Resume button per folder named for it, and says they open when setup closes; with no offer there is nothing',
+          /data-pickup=""/.test(html) && html.includes('2 agents are already running in your tmux.') && /data-pickup-tmux=""[^>]*>Place them on the canvas</.test(html) &&
+            (html.match(/data-pickup-resume=/g) ?? []).length === 3 && html.includes('aria-label="Resume a Claude Code conversation in api"') &&
+            html.includes(PU.PICKUP_WORDS.after) && !/data-pickup/.test(bare),
+          html.slice(html.indexOf('data-pickup'), html.indexOf('data-pickup') + 700))
+        const overlays = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+        ok('pickup.3 the overlays build the offer from the existing tmux read and recent folders, spawn through the one spawn door, and clear the tmux offer once placed so the empty canvas does not offer it again',
+          /pickUpOffer\(\{ tmux: adoptable, recentDirs: launcherRecents, claudePath: onboardingProbes\.find\(\(p\) => p\.id === 'claude'\)\?\.path \?\? null \}\)/.test(overlays) &&
+            /onPickUp=\{\(spawns, tmux\) => \{ for \(const s of spawns\) onSpawn\(worldCentre\(\), \{ cwd: s\.cwd, command: s\.command, args: s\.args \}, \{ title: s\.title \}\); if \(tmux\) setAdoptable\(null\) \}\}/.test(overlays),
+          '')
+      } catch (error) {
+        for (const id of ['pickup.1', 'pickup.2', 'pickup.3']) ok(`${id} pick up what is already running`, false, error.message)
+      }
+    })
+    .then(() => {
+      // practice.* — M836 (FR4). A safe first target: a practice repository
+      // with one failing test, made in a temp folder only when the person
+      // picks it, handed to the new-task sheet filled in and never started.
+      try {
+        const os = require('node:os')
+        const fs5 = require('node:fs')
+        const { spawnSync, execFileSync } = require('node:child_process')
+        const PR_OUT = join(ROOT, 'out/verify/onboarding-practice.cjs')
+        buildSync({ entryPoints: [join(ROOT, 'src/main/practice-repo.ts')], outfile: PR_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+        const PRm = require(PR_OUT)
+        const tmp = fs5.mkdtempSync(join(os.tmpdir(), 'tc-verify-practice-'))
+        let git = null
+        try { git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim() || null } catch { git = null }
+        const made = PRm.preparePractice(tmp, git)
+        const again = PRm.preparePractice(tmp, git)
+        const noGit = PRm.preparePractice(tmp, null)
+        const refused = PRm.preparePractice(join(tmp, 'missing', 'deeper', '\u0000bad'), git)
+        const fails = made.kind === 'ready' ? spawnSync('/bin/sh', ['test.sh'], { cwd: made.dir, encoding: 'utf8' }) : null
+        let fixed = null
+        if (made.kind === 'ready') {
+          const src = fs5.readFileSync(join(made.dir, 'slugify.sh'), 'utf8')
+          fs5.writeFileSync(join(made.dir, 'slugify.sh'), src.replace("tr ' ' '-'", "tr ' ' '-' | tr '[:upper:]' '[:lower:]'"))
+          fixed = spawnSync('/bin/sh', ['test.sh'], { cwd: made.dir, encoding: 'utf8' })
+        }
+        const log = made.kind === 'ready' && made.git ? spawnSync(git, ['log', '--oneline'], { cwd: made.dir, encoding: 'utf8' }).stdout.trim().split('\n') : []
+        ok('practice.1 the practice repository is a NEW temp folder each time (never reused), holding a README that says it is practice, a script and a test that fails with its own words, which passes once the script is fixed; with git it is one commit, without git it is still the folder; a folder that cannot be made is refused in words',
+          made.kind === 'ready' && again.kind === 'ready' && made.dir !== again.dir && made.dir.startsWith(tmp) &&
+            /practice/i.test(fs5.readFileSync(join(made.dir, 'README.md'), 'utf8')) &&
+            fails.status === 1 && /FAIL slugify: expected hello-world, got Hello-World/.test(fails.stdout) &&
+            fixed.status === 0 && /PASS slugify/.test(fixed.stdout) &&
+            (git === null || (made.git === true && log.length === 1)) &&
+            noGit.kind === 'ready' && noGit.git === false && fs5.existsSync(join(noGit.dir, 'test.sh')) && !fs5.existsSync(join(noGit.dir, '.git')) &&
+            refused.kind === 'refused' && typeof refused.reason === 'string' && refused.reason !== '',
+          JSON.stringify({ made, git, fails: fails && fails.stdout, fixed: fixed && fixed.stdout, log, refused }))
+        try { fs5.rmSync(tmp, { recursive: true, force: true }) } catch { /* the OS clears tmp */ }
+        const PW_OUT = join(ROOT, 'out/verify/onboarding-practice-words.cjs')
+        buildSync({ entryPoints: [join(ROOT, 'src/shared/practice.ts')], outfile: PW_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+        const PW = require(PW_OUT)
+        const CARD_OUT = join(ROOT, 'out/verify/onboarding-practice-card.cjs')
+        buildSync({
+          entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: CARD_OUT, bundle: true, platform: 'node', format: 'cjs',
+          jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+          alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+        })
+        const { Onboarding } = require(CARD_OUT)
+        const { createElement } = require('react')
+        const { renderToStaticMarkup } = require('react-dom/server')
+        const task = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'task', workspaceName: 'Work', probes: [], enabled: [], onPractice() {} }))
+        const bare = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'task', workspaceName: 'Work', probes: [], enabled: [] }))
+        ok('practice.2 the First task step offers the practice repository beside Start a task, saying it is practice in a temp folder; the task it hands over is titled, briefed and checked by sh test.sh, and no words carry an em dash',
+          /data-onboard-practice=""[^>]*>Use a practice repository</.test(task) && task.includes(PW.PRACTICE.sentence) && !/data-onboard-practice/.test(bare) &&
+            PW.PRACTICE.title === 'Make the practice test pass' && /sh test\.sh/.test(PW.PRACTICE.brief) && PW.PRACTICE.criteria.includes('sh test.sh passes') &&
+            /temporary folder|temp folder/.test(PW.PRACTICE.sentence) && !/—/.test(JSON.stringify(PW.PRACTICE)),
+          task.slice(task.indexOf('First task'), task.indexOf('First task') + 600))
+        const overlays = fs5.readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+        const tail = fs5.readFileSync(join(ROOT, 'src/renderer/canvas/useShellTail.ts'), 'utf8')
+        const contract = fs5.readFileSync(join(ROOT, 'src/shared/ipc-contract.ts'), 'utf8')
+        ok('practice.3 nothing starts by itself: the folder is made only on the press (practice:prepare, main), then setup closes into the new-task sheet filled in with the practice folder, which the person still starts',
+          /PRACTICE_PREPARE: 'practice:prepare'/.test(contract) &&
+            /onPractice=\{\(answers\) => \{ void window\.canvas\.practice\.prepare\(\)\.then\(\(r\) => \{ if \(r\.kind === 'ready'\) completeOnboarding\(answers, \{ title: PRACTICE\.title, brief: PRACTICE\.brief, criteria: \[\.\.\.PRACTICE\.criteria\], preferRoot: r\.dir \}\)/.test(overlays) &&
+            /paletteActionsRef\.current\?\.beginStartWork\(start\)/.test(tail),
+          '')
+      } catch (error) {
+        for (const id of ['practice.1', 'practice.2', 'practice.3']) ok(`${id} a safe first target`, false, error.message)
+      }
+    })
+    .catch((error) => { for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1', 'ask.1', 'ask.2', 'ask.3']) ok(`${id} the update notice or the feedback ask`, false, error.message) })
+    .then(() => {
+      console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
+      if (results.some((r) => !r.pass)) process.exitCode = 1
+    })
+} catch (error) {
+  for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1']) ok(`${id} the update notice`, false, error.message)
+  console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
+  if (results.some((r) => !r.pass)) process.exitCode = 1
+}

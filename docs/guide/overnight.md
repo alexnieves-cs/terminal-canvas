@@ -51,6 +51,20 @@ minutes, your phone gets the agent's name and its question. `tc phone-test` send
 Answering from the phone (Allow once or Deny) is off by default. Turn on `remote.phoneAnswers`
 to use it.
 
+## Alerts in Slack, Discord or your own tool
+
+Paste an incoming webhook address into **Alerts: webhook address** in **Settings → Privacy &
+export**: a Slack or Discord incoming webhook, or a small server of your own. When an agent starts
+waiting on you and the Mac has been idle for the same few minutes, the app posts one message
+there with the agent's name and its question. It sends the sentence as both `text` and `content`
+in a JSON body, which Slack, Discord and most chat tools show as it is. `tc webhook-test` sends a
+test.
+
+Before anything is posted, anything shaped like a secret is replaced, and the count is in the
+message (`redacted`). A path is cut to its last name. Only you can set the address: no agent,
+workflow or imported canvas can. It must be `https://`, or `http://` to this Mac itself. Empty
+means off.
+
 ## Sandboxed tasks
 
 A task can run in a throwaway virtual machine that sees only its own worktree. This is off by

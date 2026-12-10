@@ -1,4 +1,4 @@
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { ChecklistView } from '@shared/checklist'
 import type { ImportedNote } from '@shared/imported-note'
@@ -182,7 +182,10 @@ export function useObjectVerbs(deps: UseObjectVerbsDeps) {
   // and the portable file's `app` field.
   const [appVersion, setAppVersion] = useState<string | null>(null)
   useEffect(() => { void window.canvas.update.check().then((r) => { if ('version' in r && typeof r.version === 'string') setAppVersion(r.version) }) }, [])
-  const prepareFeedback = useCallback(async (says?: string): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }> => {
+  // M876 (FB7). `usage` is reached ONLY by the feedback sheet, after the
+  // person read the lines and ticked the box; the verb below (every door an
+  // agent line or a workflow node reaches) cannot name it.
+  const draftFeedback = useCallback(async (says?: string, usage?: string[]): Promise<{ kind: 'ran'; note?: string } | { kind: 'refused'; reason: string }> => {
     const report = await window.canvas.env.report()
     const counts = new Map<string, number>()
     for (const panel of panelsRef.current) counts.set(panel.kind, (counts.get(panel.kind) ?? 0) + 1)
@@ -195,12 +198,24 @@ export function useObjectVerbs(deps: UseObjectVerbsDeps) {
       platform: 'macOS',
       engines: onboardingReadiness(report).rows.map((row) => ({ name: FIRST_LAUNCH_ENGINES[row.backend].name, state: row.discovery === 'unknown' ? 'unanswered' : row.discovery })),
       kinds: [...counts].map(([kind, count]) => ({ kind, count })),
-      says: says ?? ''
+      says: says ?? '',
+      ...(usage === undefined ? {} : { usage })
     })
     const opened = await window.canvas.links.open({ panelId: focusedIdRef.current ?? 'canvas', target: draft.url })
     if (opened.kind === 'refused') return { kind: 'refused', reason: opened.reason ?? 'that link could not be opened' }
-    return { kind: 'ran', note: `a draft in your browser · ${draft.redacted} secret${draft.redacted === 1 ? '' : 's'} scrubbed${draft.truncated ? ' · cut to fit a link' : ''} · nothing was sent` }
+    return { kind: 'ran', note: `a draft in your browser${usage !== undefined ? ' · with the usage summary you ticked' : ''} · ${draft.redacted} secret${draft.redacted === 1 ? '' : 's'} scrubbed${draft.truncated ? ' · cut to fit a link' : ''} · nothing was sent` }
   }, [appVersion])
+  const prepareFeedback = useCallback((says?: string) => draftFeedback(says), [draftFeedback])
+  // M876 (FB7). The person's door: a sheet that shows the usage summary in
+  // full beside an unticked box (FeedbackSheet.tsx). The palette row and the
+  // Help menu open it; the verb stays a straight draft.
+  const [feedbackSheetOpen, setFeedbackSheetOpen] = useState(false)
+  const feedbackSheet = useMemo(() => ({
+    open: feedbackSheetOpen,
+    show: () => setFeedbackSheetOpen(true),
+    close: () => setFeedbackSheetOpen(false),
+    submit: (says: string, usage?: string[]) => draftFeedback(says, usage)
+  }), [feedbackSheetOpen, draftFeedback])
 
   /**
    * M189. EXPORT — the RENDERER builds the record, because the renderer is
@@ -436,5 +451,5 @@ export function useObjectVerbs(deps: UseObjectVerbsDeps) {
     return { kind: 'ran', note: `${tint} note` }
   }, [commitHistory])
 
-  return { addNote, addPack, beginNewNote, exportCanvas, exportPack, importCanvas, importPack, importSamplePack, markPresetRead, openBrowserPanel, openMemoryPanel, packPreview, prepareFeedback, runNodeNow, runNodeRef, setNoteText, setNoteTint, setPackPreview, testNode }
+  return { addNote, addPack, beginNewNote, exportCanvas, exportPack, feedbackSheet, importCanvas, importPack, importSamplePack, markPresetRead, openBrowserPanel, openMemoryPanel, packPreview, prepareFeedback, runNodeNow, runNodeRef, setNoteText, setNoteTint, setPackPreview, testNode }
 }

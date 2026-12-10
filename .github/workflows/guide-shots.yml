@@ -1,0 +1,80 @@
+# M818 (GD6): a release pull request carries fresh guide pictures.
+#
+# A release PR is the one that changes package.json's "version" (6.4.1 was
+# #193). On such a PR this job re-takes every app picture the guide and the
+# README show (scripts/guide-shots.cjs) on a Mac and commits whatever changed
+# back to the PR's branch, so the release ships pictures of the app it ships.
+# No hand step: before this, a restyle left the old pictures in place with
+# nothing red anywhere.
+#
+# The commit is pushed with GITHUB_TOKEN, which by GitHub's design starts no
+# new workflow run, so it cannot loop. It also means the PR's other checks
+# are not run again on that commit; it changes only PNGs under
+# docs/assets/screens/, which no check reads as anything but a file that exists.
+# A fork's branch cannot be pushed to, so a fork PR gets the pictures as an
+# artifact instead. workflow_dispatch re-takes them on any branch.
+name: guide-shots
+
+on:
+  pull_request:
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: guide-shots-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+          fetch-depth: 0
+
+      # A PR that touches package.json without moving "version" (a dependency
+      # bump) is not a release: stop before the slow part.
+      - name: Is this a release?
+        id: release
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=$(git show "origin/${{ github.base_ref }}:package.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')
+          head=$(node -p 'require("./package.json").version')
+          echo "base $base, head $head"
+          if [ "$base" != "$head" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.release.outputs.yes == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install tmux
+        if: steps.release.outputs.yes == 'true'
+        run: brew install tmux
+      - name: Install dependencies
+        if: steps.release.outputs.yes == 'true'
+        run: npm ci && node node_modules/electron/install.js
+
+      - name: Re-take the pictures
+        if: steps.release.outputs.yes == 'true'
+        run: node scripts/guide-shots.cjs
+
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.yes == 'true'
+        with:
+          name: guide-pictures
+          path: docs/assets/screens/*.png
+
+      - name: Commit them to the release branch
+        if: steps.release.outputs.yes == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          git add docs/assets/screens/*.png
+          if git diff --cached --quiet; then echo "the pictures did not change"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "docs(m818): re-take the guide pictures for $(node -p 'require("./package.json").version')"
+          git push origin "HEAD:${{ github.head_ref || github.ref_name }}"
