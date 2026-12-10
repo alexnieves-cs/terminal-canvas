@@ -114,6 +114,7 @@
     "verify:whats-new": "node scripts/verify-whats-new.cjs",
     "verify:empty-views": "node scripts/verify-empty-views.cjs",
     "verify:reset-data": "node scripts/verify-reset-data.cjs",
+    "verify:tc-path": "node scripts/verify-tc-path.cjs",
     "verify:mcp-clients": "node scripts/verify-mcp-clients.cjs",
     "verify:borrow": "node scripts/verify-borrow.cjs",
     "verify:fork": "node scripts/verify-fork.cjs",

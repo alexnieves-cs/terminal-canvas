@@ -68,8 +68,9 @@ A few things live elsewhere because you, or an agent, put them there. Nothing ab
   After step 3 the repository still lists it. Run `git worktree prune` in that repository to
   forget it. Branches the app made stay until you delete them.
 - **`tc` in another tool.** If you added `tc mcp` to Claude Code, remove it with
-  `claude mcp remove terminal-canvas`. If you put `tc` on your `PATH` in your shell profile, take
-  that line out.
+  `claude mcp remove terminal-canvas`. If you put `tc` on your `PATH` (the app's **Put tc on the
+  PATH…** adds two lines to your shell profile, starting `# Added by Terminal Canvas`), take
+  those lines out.
 - **Agent CLIs and their files.** Claude Code, Codex and the other agents are separate installs
   with their own settings and history (`~/.claude` for Claude Code, for example). Skills you saved
   from the app are in those folders too. Uninstalling Terminal Canvas leaves all of it alone.

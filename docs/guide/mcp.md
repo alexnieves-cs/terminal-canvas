@@ -9,8 +9,10 @@ the canvas and talk to the agents on it, while the app is running.
 claude mcp add terminal-canvas -- "$HOME/Library/Application Support/Terminal Canvas/bin/tc" mcp
 ```
 
-**Environment…** in the palette (`⌘K`) shows where `tc` is on your Mac, and the one line that puts
-it on your PATH.
+**Environment…** in the palette (`⌘K`) shows where `tc` is on your Mac. To use `tc` in any
+terminal, choose **Put tc on the PATH…** in the Terminal Canvas menu: it shows the one line it adds to your
+shell profile, and adds it when you say yes. Then a new terminal window runs `tc status`, and
+`tc .` proposes a task for the folder you are in.
 
 ## Add it to another client
 

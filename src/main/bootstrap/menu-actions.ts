@@ -1,6 +1,8 @@
 import { app, dialog } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { tcPathDialog } from '../../shared/tc-path'
+import { installTcOnPath, planTcOnPath } from '../tc-path-install'
 import { RESET_MARKER, relaunchArgs, resetDataDialog, resetMarkerText } from '../../shared/reset-data'
 import { buildAppMenu } from '../menu'
 import { requestCanvasCounts, requestFromRenderer } from '../ipc'
@@ -26,6 +28,8 @@ export interface MenuActions {
   confirmReset(): Promise<void>
   /** M884. Reset app data: main's dialog, then a relaunch that starts clean. */
   confirmResetData(): Promise<void>
+  /** M852 (WF1). tc on the PATH: main's dialog, then one appended line. */
+  confirmTcOnPath(): Promise<void>
 }
 
 export function createMenuActions(
@@ -103,6 +107,23 @@ export function createMenuActions(
   }
 
   /**
+   * M852 (WF1). The dialog shows the exact line and the profile it goes in,
+   * and only a yes writes it. SHELL is read from the login env at use (rule
+   * 1): a GUI launch's own env may not have it.
+   */
+  const confirmTcOnPath = async (): Promise<void> => {
+    const window = state.window
+    const home = app.getPath('home')
+    const where = { home, shell: state.loginEnv['SHELL'] ?? process.env['SHELL'], binDir: stores.launcherDir }
+    const plan = planTcOnPath(where)
+    const ask = tcPathDialog(plan, home)
+    const { response } = window ? await dialog.showMessageBox(window, ask) : await dialog.showMessageBox(ask)
+    if (plan.kind !== 'add' || response !== 1) return
+    const done = installTcOnPath(where)
+    if (done.kind === 'refused') console.warn(`[tc-path] ${done.reason}`)
+  }
+
+  /**
    * Spawn from a preset, by id. NAMED rather than inlined into the menu's
    * options, because the palette picks presets too (PRESET_SPAWN_BY_ID) and the
    * two picks have to be the identical code — a second copy is a second place
@@ -166,6 +187,9 @@ export function createMenuActions(
       onReset: () => {
         void confirmReset()
       },
+      onTcOnPath: () => {
+        void confirmTcOnPath()
+      },
       presets: resolveAvailability(allPresets(layoutStore.presets()), which),
       onSpawnPreset,
       // M65. The sheet is the renderer's; the menu only asks for it.
@@ -193,5 +217,5 @@ export function createMenuActions(
     if (state.window) pushDefaultPreset(state.window.webContents, layoutStore)
   }
 
-  return { rebuildMenu, afterPresetChange, onSpawnPreset, confirmReset, confirmResetData }
+  return { rebuildMenu, afterPresetChange, onSpawnPreset, confirmReset, confirmResetData, confirmTcOnPath }
 }

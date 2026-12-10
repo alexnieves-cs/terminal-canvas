@@ -102,7 +102,7 @@ export function buildEnvironmentRows(report: EnvReport | null, update: UpdateSta
     control === null ? 'tc: not available in this instance' : `tc: ${control.cliPath}`,
     control === null
       ? 'another instance of this build owns the control socket'
-      : `on PATH inside every panel; outside, export PATH="${control.cliPath.replace(/\/tc$/, '')}:$PATH", or open terminal-canvas://open?preset=…`,
+      : `on PATH inside every panel; for every other terminal, Terminal Canvas menu, Put tc on the PATH…`,
     'tc cli command line socket url scheme'))
   // M851 (WF8). One row per MCP client, each COPYING its setup, built from
   // the path above so nothing needs editing after a paste (the guide's
