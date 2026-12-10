@@ -109,6 +109,11 @@ export interface SessionHandle {
    * that way — a panel with no shell integration has no marks at all.
    */
   jumpPrompt(direction: -1 | 1): boolean
+  /**
+   * M853 (WF3). Scroll the newest row holding `text` into view and select it.
+   * False when the terminal has no buffer this run or no row holds the text.
+   */
+  revealLine(text: string): boolean
   /** M52. The lines between the last command's start and end marks, or null. */
   lastCommandOutput(): string | null
   /** Buffer position of the first occurrence of `word`, or null. */
