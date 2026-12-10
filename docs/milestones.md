@@ -534,6 +534,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M882 | Build provenance: `publish` attests both DMGs before the release exists, and the install guide gives the `gh attestation verify` line. [Log](build-log/m882-attestations.md). | ✅ done |
 | M883 | IN3: an update in two clicks. One corner notice says a newer version is out, lists its first notes, and has one action: the DMG for this Mac's chip (main picks it from `process.arch`), or the release page when there is none, with the brew line under it and Not now for that version. The zoom bar and the launcher no longer repeat it. The setup card asks once whether to check at launch, and the launch check waits for setup. [Log](build-log/m883-update-in-two-clicks.md). | ✅ done |
 | M890 | 6.4.1, the launch build: the setup card's two fixes, safer program links, the guide site and the install-checked release, cut from one candidate sha that the full harness and the soak both passed. [Log](build-log/m890-release-6-4-1.md). | ✅ done |
+| M891 | The main window runs sandboxed. Its preload takes the home folder from argv and bundles its one package, so it needs nothing a sandbox can't load. The harness windows run the same way. [Log](build-log/m891-sandbox-main-window.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

@@ -561,7 +561,10 @@ app.whenReady().then(async () => {
       offscreen: !!process.env.CI,
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      // As production has it (main/bootstrap/window.ts): the preload is tested
+      // sandboxed, and it reads the home folder from argv as production's does.
+      sandbox: true,
+      additionalArguments: [`--tc-home=${require('node:os').homedir()}`],
       // M103. The browser pane is a <webview>; the harness window needs the
       // tag on exactly as production's does (main/index.ts).
       webviewTag: true
