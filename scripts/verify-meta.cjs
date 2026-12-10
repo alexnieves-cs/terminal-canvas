@@ -980,6 +980,30 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ importsNamespacedHookup, hookupInsideGate, noDeadRendererImport, rendererHasGlobalHandlers }))
 }
 
+// M804 — telemetry.collect.1. NOTHING IS COLLECTED BY DEFAULT, ACROSS SDK
+// UPGRADES. `@sentry/electron` 8 removed `sendDefaultPii` and replaced it
+// with `dataCollection`, whose every category defaults to ON. So (a) both
+// init() calls pass `dataCollection: NO_DATA_COLLECTION` and neither passes
+// the old option, and (b) the constant names every key of the INSTALLED
+// SDK's `DataCollection` interface, each set off: a later SDK that adds a
+// category (default on) turns this red instead of widening a crash report
+// with no symptom. Read as text, the shape of telemetry.5; it cannot prove
+// the SDK honours the object, only that nothing is left at a default.
+{
+  const mainSrc = stripComments(read('src/main/bootstrap/telemetry-init.ts') ?? '')
+  const rendererSrc = stripComments(read('src/renderer/main.tsx') ?? '')
+  const passes = (s) => /dataCollection:\s*NO_DATA_COLLECTION/.test(s) && !/sendDefaultPii/.test(s)
+  const typeSrc = read('node_modules/@sentry/core/build/types/types/datacollection.d.ts') ?? ''
+  const body = (typeSrc.match(/export interface DataCollection \{([\s\S]*?)\n\}/) ?? [])[1] ?? ''
+  const sdkKeys = [...stripComments(body).matchAll(/^\s{4}(\w+)\?:/gm)].map((m) => m[1])
+  const ours = stripComments(read('src/shared/telemetry-collection.ts') ?? '')
+  const missing = sdkKeys.filter((k) => !new RegExp(`\\b${k}:`).test(ours))
+  const onValues = /:\s*true\b/.test(ours) || /frameContextLines:\s*[1-9]/.test(ours) || /httpBodies:\s*\[\s*'/.test(ours)
+  ok('telemetry.collect.1 main and renderer init() both pass dataCollection: NO_DATA_COLLECTION and never sendDefaultPii; the constant names every key of the installed SDK\'s DataCollection type and switches each one off',
+    passes(mainSrc) && passes(rendererSrc) && sdkKeys.length > 0 && missing.length === 0 && !onValues,
+    JSON.stringify({ main: passes(mainSrc), renderer: passes(rendererSrc), sdkKeys, missing, onValues }))
+}
+
 // M123 — update.1. THE UPDATE CHECK NEVER REACHES THE NETWORK FROM A SUITE,
 // AND NO PLAN MAY SWITCH IT ON. Three facts pinned as text, each with a
 // silent failure behind it. (a) The setting `update.checkOnLaunch` exists,

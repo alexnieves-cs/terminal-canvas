@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { telemetryPlan, scrubEvent } from '../telemetry'
+import { NO_DATA_COLLECTION } from '@shared/telemetry-collection'
 import type { Stores } from './stores'
 import type { MainState } from './context'
 
@@ -46,7 +47,9 @@ export async function initTelemetry(state: MainState, stores: Stores): Promise<v
     sentryInit({
       dsn: plan.dsn,
       release: `terminal-canvas@${app.getVersion()}`,
-      sendDefaultPii: false,
+      // M804: SDK 8 replaced `sendDefaultPii: false` with `dataCollection`,
+      // whose defaults collect everything. Every category is named off.
+      dataCollection: NO_DATA_COLLECTION,
       defaultIntegrations: false,
       integrations,
       // Classic rides Electron IPC to main, which holds the DSN and the
