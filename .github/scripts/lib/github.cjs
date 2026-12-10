@@ -80,6 +80,9 @@ const LABELS = {
   'known-issues-list': { color: 'ededed', description: 'The one Known issues issue itself, kept up to date by a workflow' },
   'nightly-red': { color: 'e11d21', description: 'The nightly full verification failed' },
   'cli-drift': { color: 'c5def5', description: 'An agent CLI changed under the app (weekly drift watch)' },
+  crash: { color: 'b60205', description: 'A crash report drafted by the app, grouped by its fingerprint' },
+  duplicate: { color: 'cfd3d7', description: 'This issue or pull request already exists' },
+  regression: { color: 'e99695', description: 'Something that was fixed came back' },
 }
 
 const ensureLabels = async (gh, names) => {

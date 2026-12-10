@@ -1,0 +1,151 @@
+{
+ "cli": "claude",
+ "what": "The Claude Code TUI, set to ring the terminal bell (preferredNotifChannel terminal_bell): one turn that asks to run a shell command, is allowed, and ends. The model is scripts/fixtures/agent-session/acp-more/fake-models.cjs (SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000), so no vendor and no key; every byte of the terminal is the CLI's own.",
+ "model": "scripted: fake-models.cjs SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000 on port 8790",
+ "command": [
+  "claude",
+  "--permission-mode",
+  "default"
+ ],
+ "env": {
+  "PATH": "{path}",
+  "ANTHROPIC_BASE_URL": "http://127.0.0.1:8790",
+  "ANTHROPIC_AUTH_TOKEN": "scripted-local-model-holds-no-key",
+  "NO_PROXY": "127.0.0.1,localhost",
+  "DISABLE_TELEMETRY": "1",
+  "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+  "DISABLE_AUTOUPDATER": "1"
+ },
+ "home_files": {
+  ".claude.json": {
+   "hasCompletedOnboarding": true,
+   "theme": "dark",
+   "projects": {
+    "{home}": {
+     "hasTrustDialogAccepted": true
+    }
+   },
+   "preferredNotifChannel": "terminal_bell"
+  },
+  ".claude/settings.json": {
+   "hooks": {
+    "Stop": [
+     {
+      "hooks": [
+       {
+        "type": "command",
+        "command": "echo stop >> \"$HOME/.bench-stop\""
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "stop_hook": ".bench-stop",
+ "steps": [
+  {
+   "wait": 4000
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "type": "run the probe command\r"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "\u001b[O"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "label": "needs-you",
+   "known": "Claude Code draws its permission ask and then rings the bell about 6 s later (measured on 2.1.337, with the panel unfocused). Until the bell the panel is quiet, so it reads idle, and a person glancing at it is told nothing is wanted."
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "label": "needs-you"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "label": "needs-you"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "\u001b[I"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "\r"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "label": "working"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "idle"
+  },
+  {
+   "type": "/exit\r"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "exited"
+  }
+ ]
+}

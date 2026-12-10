@@ -36,6 +36,11 @@ any scrubber rule added since, and a file on disk is something anything could
 have appended to. `verify:reliability report.1` plants a raw token in the log
 of a killed app and finds it gone, and counted, in the preview.
 
+The title ends in `[crash xxxxxxxx]` (M873), a fingerprint of what broke that is
+the same on every Mac, and the body starts with it as a comment.
+`.github/workflows/crash-duplicates.yml` closes a second report of an open crash
+onto the first and keeps a fixed crash that comes back open as a regression.
+
 ## Crash reports that leave the machine
 
 Off by default, and there are two separate switches in Settings, Privacy & export:
