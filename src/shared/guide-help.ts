@@ -37,6 +37,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'overnight.md', title: 'Overnight' },
   { file: 'privacy.md', title: 'Privacy and security' },
   { file: 'recipes.md', title: 'Recipes' },
+  { file: 'repo-setup.md', title: 'A repository\'s own setup' },
   { file: 'review.md', title: 'Review' },
   { file: 'troubleshooting.md', title: 'Troubleshooting' },
   { file: 'uninstall.md', title: 'Uninstall' },

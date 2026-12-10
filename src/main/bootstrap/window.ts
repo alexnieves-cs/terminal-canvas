@@ -27,9 +27,12 @@ export function createWindow(state: MainState, stores: Stores): void {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      // node-pty lives in main, but the preload still needs `require('electron')`
-      // to reach contextBridge/ipcRenderer.
-      sandbox: false,
+      // Top-10 #10 (audit #18). The renderer runs in Chromium's OS sandbox.
+      // A sandboxed preload may require only `electron` (and a few polyfilled
+      // builtins), so it reads every Node fact it needs from argv below and
+      // @sentry/electron is bundled into it (electron.vite.config.ts), not
+      // required. verify:meta sandbox.1 pins the three together.
+      sandbox: true,
       // M103. The browser pane is a <webview> — a guest PROCESS, the one shape
       // that pans, zooms, clips and z-orders with the world (M0 measured it;
       // an iframe is refused by the renderer's CSP and a WebContentsView does
@@ -43,7 +46,8 @@ export function createWindow(state: MainState, stores: Stores): void {
       // SDK is never loaded in a process that will not send.
       // The version rides the same door so the splash can tell a fresh
       // install/update from a same-version relaunch without a store read.
-      additionalArguments: [...(state.telemetryOn ? ['--tc-telemetry=1'] : []), `--tc-version=${app.getVersion()}`]
+      // The home folder rides it too: a sandboxed preload has no `os`.
+      additionalArguments: [...(state.telemetryOn ? ['--tc-telemetry=1'] : []), `--tc-version=${app.getVersion()}`, `--tc-home=${app.getPath('home')}`]
     }
   })
   state.window = window

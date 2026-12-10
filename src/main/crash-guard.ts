@@ -67,6 +67,23 @@ const STACK_MAX = 4000
 const MESSAGE_MAX = 1000
 /** What the scrubber is handed at most; the kept strings are cut AFTER it runs. */
 const SCRUB_INPUT_MAX = 200_000
+/**
+ * RL3. The fix a boot failure names, when its cause is one a person can fix
+ * by hand; null otherwise. A data folder that cannot be written (read-only,
+ * not the person's, on a read-only volume) and a full disk both stopped the
+ * app at boot with only the raw `EACCES: ... mkdir` line, which names no fix.
+ * Read from the node error code at the head of the (scrubbed) message; never
+ * a path, because the box this goes into is screenshotted into bug reports.
+ */
+export function bootFixSentence(record: Pick<CrashRecord, 'message'>): string | null {
+  const code = /^(E[A-Z]+):/.exec(record.message)?.[1]
+  if (code === 'ENOSPC') return 'Your disk is full, so Terminal Canvas cannot save its data. Free up space, then open the app again.'
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
+    return 'Terminal Canvas cannot write to its data folder (Library/Application Support/Terminal Canvas in your home folder): it is read-only or belongs to another user. Give your user permission to write to it (Finder: Get Info, Sharing & Permissions), then open the app again.'
+  }
+  return null
+}
+
 /** Records kept on disk; older ones fall off the front. */
 export const CRASH_LOG_MAX = 100
 /** Records written per minute before a storm is only counted. */

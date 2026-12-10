@@ -2314,10 +2314,12 @@ real Electron version and launched under a stripped `PATH` and a scratch `--user
 double-open. The size trade itself stays accepted and unmeasured further here; what changed is
 that the packaging path is no longer an owed pre-release gate.
 
+**A sandboxed preload can `require` only `electron`, so every Node fact the bridge needs crosses on argv and every package it imports is BUNDLED (`main/bootstrap/window.ts`, `preload/index.ts`, `electron.vite.config.ts`, M891).** The main window has run with `sandbox: true` since M891. In a sandboxed preload, `require('os')` or a `require('@sentry/electron/...')` left in by `externalizeDepsPlugin` throws at load, and nothing reports it: the preload stops, `window.canvas` never appears, and the app opens on a blank canvas. So the home folder is `--tc-home=` on `additionalArguments` (the hosted tab stamps the same flag), the preload build excludes `@sentry/electron` from `externalizeDepsPlugin`, and the built `out/preload/index.js` requires `electron` alone. `verify:meta sandbox.1` pins the source shape. `verify:canvas sandbox.run.1` and every harness window (panels-harness, shot) load the BUILT preload sandboxed, so a regression shows as a missing bridge there and not first on a user's Mac. A new preload import of any package is a bundling decision, not a free line.
+
 **Telemetry reaches the renderer as an argv flag and a bridge FIELD, not a channel
 (`main/bootstrap/telemetry-init.ts`, `main/bootstrap/window.ts`, `preload/index.ts`).** Main decides once, after the store loads and before the
 window exists, and stamps `--tc-telemetry=1` on `additionalArguments`; the preload reads
-`process.argv` (sandbox is false) and exposes `canvas.telemetry.enabled`. A channel would have
+`process.argv` (readable in a sandboxed preload too) and exposes `canvas.telemetry.enabled`. A channel would have
 added a handler to pin, a diagram row, and a renderer that loads the SDK before it knows the
 answer; the flag means a process that will never send never loads a byte of it. `IPCMode.Classic`
 is named, not defaulted: Protocol mode fetches `sentry-ipc://`, which the renderer CSP refuses

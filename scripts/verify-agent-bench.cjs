@@ -108,20 +108,62 @@ const brief = (labels) => labels.map((l) => `${l.at}ms was ${l.truth}, read ${l.
   ok('bench.5 the idle default is above the longest quiet stretch inside a turn, headless and in the recorded TUI, and a default under the spinner\'s beat reads a working Claude Code as idle', idleAfterMs > 1226 && longest.quiet > 0 && idleAfterMs > longest.quiet && flickers.length > 0, JSON.stringify({ idleAfterMs, longestInTurn: longest, at100: brief(flickers) }))
 }
 
+// bench.ask.1. M809. A permission ask reads needs-you when it is drawn, not
+//          about 6 s later at the bell or the Notification hook. Each Claude
+//          recording's first needs-you label sits 1.3 s after the dialog
+//          appears, and the one started by hand, with none of the app's hooks,
+//          scores as well as the one the app's preset starts. Proved by
+//          replaying with the screen read taken out: those moments go wrong.
+{
+  const claude = rows.filter((r) => r.cli === 'claude')
+  const asks = claude.flatMap((r) => r.labels.filter((l) => l.truth === 'needs-you').map((l) => ({ file: r.file, at: l.at, right: l.right, known: l.known })))
+  const score = (file) => { const r = claude.find((x) => x.file === file); return r === undefined ? -1 : r.labels.filter((l) => l.right).length / r.labels.length }
+  const noScreen = (pos, chunk) => { const r = A.scanChunk(pos, chunk); return { ...r, signals: r.signals.filter((x) => x.source !== 'output') } }
+  const blind = B.bench(A, { idleAfterMs, scan: noScreen }).filter((r) => r.cli === 'claude').flatMap((r) => r.wrong.filter((l) => l.truth === 'needs-you').map((l) => `${r.file} ${l.at}ms read ${l.heard.join('|')}`))
+  ok('bench.ask.1 every permission ask in the Claude recordings reads needs-you from when it is drawn, the hand-started one as well as the app-started one, and not without the screen read',
+    asks.length >= 8 && asks.every((a) => a.right && a.known === undefined) && score('claude-code-bare.rec.json') >= score('claude-code.rec.json') && score('claude-code.rec.json') === 1 && blind.length > 0,
+    JSON.stringify({ asks: asks.map((a) => `${a.file} ${a.at}ms ${a.right ? 'right' : 'WRONG'}`), blind }))
+}
+
+// bench.ask.2. M809. The screen read never asks on ordinary output: across
+//          every recording, a screen ask happens only while a needs-you label
+//          is the next truth (the dialog is up), and the bash session, with
+//          its own bell and answers, yields none.
+{
+  const stray = []
+  let seen = 0
+  for (const f of fixtures) {
+    let pos = A.initialDetector(0).scan
+    for (const e of f.events) {
+      if (e.out === undefined) continue
+      const r = A.scanChunk(pos, e.out)
+      pos = r.pos
+      for (const s of r.signals.filter((x) => x.source === 'output')) {
+        seen += 1
+        const next = f.events.find((x) => x.at >= e.at && (x.label !== undefined || x.input !== undefined))
+        if (f.cli !== 'claude' || next?.label !== 'needs-you') stray.push(`${f.file} ${e.at}ms: ${s.ask}`)
+      }
+    }
+  }
+  ok('bench.ask.2 a screen ask comes only while a permission dialog is up, never from a shell or a working agent', seen > 0 && stray.length === 0, JSON.stringify({ seen, stray }))
+}
+
 // bench.6. The replay is pty-manager's enqueue re-stated (it cannot be
 //          imported: node-pty). Read as text, the order there is still
-//          output, then bell, then the agent signals, and a keystroke is
+//          output, then the shell's end mark, then bell, then the agent
+//          signals, and a keystroke is
 //          still an acknowledge. If this goes red, change the replay with it.
 {
   const pm = read('src/main/pty-manager.ts')
   const body = pm.slice(pm.indexOf('private enqueue(session: Session, data: string)'))
   const out = body.indexOf("this.applyEvent(session, { kind: 'output' }")
   const bell = body.indexOf("this.applyEvent(session, { kind: 'bell' }")
+  const endMark = body.indexOf("if (scanned.marks.some((mark) => mark.kind === 'D')) this.applyEvent(session, { kind: 'done' }")
   const signals = body.indexOf('const event = signalEvent(signal)')
   const scanBack = body.indexOf('session.detector = { ...session.detector, scan: scanned.pos }')
   const write = pm.slice(pm.indexOf('write(panelId: PanelId, data: string): boolean'))
   const ack = write.slice(0, write.indexOf('return true')).includes("{ kind: 'acknowledge' }")
-  ok('bench.6 pty-manager still applies output, then bell, then the agent signals for a chunk, and an acknowledge for a keystroke', scanBack >= 0 && scanBack < out && out < bell && bell < signals && ack, JSON.stringify({ scanBack, out, bell, signals, ack }))
+  ok('bench.6 pty-manager still applies output, then a shell end mark as done, then bell, then the agent signals for a chunk, and an acknowledge for a keystroke', scanBack >= 0 && scanBack < out && out < endMark && endMark < bell && bell < signals && ack, JSON.stringify({ scanBack, out, endMark, bell, signals, ack }))
 }
 
 // bench.7. A fixture says what it is. `recorded` means a real PTY and names

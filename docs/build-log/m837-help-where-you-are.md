@@ -28,7 +28,7 @@ and it was watched red with the fix turned off.
   released app.
 
 **Not here: the bare `?` key.** The key needs a row in `src/shared/shortcuts.ts`, which is frozen
-at rd-foundations, and the edit hook refuses it. The ask is Q-013 in docs/streams/requests.md. It
+at rd-foundations, and the edit hook refuses it. The ask is Q-014 in docs/streams/requests.md. It
 is one registry row plus a handler beside ⌘/'s, reusing `helpFor`. Until then, the palette row is
 the door to the same page.
 
