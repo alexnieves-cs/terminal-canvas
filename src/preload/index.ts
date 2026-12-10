@@ -174,7 +174,7 @@ const bridge: CanvasBridge = {
     onTidy: (listener) => subscribe<void>(IPC_EVENTS.CANVAS_TIDY, () => listener()),
     onFeedback: (listener) => subscribe<void>(IPC_EVENTS.CANVAS_FEEDBACK, () => listener()),
     onFlip: (listener) => subscribe<void>(IPC_EVENTS.CANVAS_FLIP, () => listener()),
-    requestReset: () => ipcRenderer.invoke(IPC.CANVAS_REQUEST_RESET)
+    requestReset: (req) => ipcRenderer.invoke(IPC.CANVAS_REQUEST_RESET, req)
   },
   preset: {
     onSpawn: (listener) => subscribe<PresetTemplate>(IPC_EVENTS.PRESET_SPAWN, listener),

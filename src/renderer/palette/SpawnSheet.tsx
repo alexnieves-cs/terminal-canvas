@@ -3,7 +3,8 @@ import { LINEUPS, LINEUP_IDS, lineupPlan } from '@shared/lineups'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { EFFORTS, PERMISSION_MODES, type AgentOptions, type Effort, type PermissionMode, AGENT_CAPABILITIES, AGENT_KINDS, type AgentKind } from '@shared/cost'
 import type { SpawnResult } from '@shared/ipc-contract'
-import { lineupWhatId, parseLineupWhatId, teammateOptions, teammateWhatId, parseTeammateWhatId, buildSpawnRequest, directorySuggestions, backendOptions, SUPERVISOR_WHAT_ID, WHAT_ID_BY_BACKEND, type SheetPreset, type SheetValues, type SheetWhat, backendOfWhatId, modelChoices, rowCapabilitySentence, PRESET_KIND_BY_BACKEND, parseEnvLines, CHAT_WHAT_ID } from './spawn-sheet'
+import { lineupWhatId, parseLineupWhatId, teammateOptions, teammateWhatId, parseTeammateWhatId, buildSpawnRequest, directorySuggestions, backendOptions, SUPERVISOR_WHAT_ID, WHAT_ID_BY_BACKEND, type SheetPreset, type SheetValues, type SheetWhat, backendOfWhatId, modelChoices, rowCapabilitySentence, PRESET_KIND_BY_BACKEND, parseEnvLines, CHAT_WHAT_ID, presetOptionLabel } from './spawn-sheet'
+import { recommendationOfPreset } from '@shared/recommended-presets'
 import { type AgentBackend, BACKENDS } from '@shared/agent-backends'
 import { shortPath } from './panel-name'
 import type { PersistedTemplate } from '@shared/templates'
@@ -262,7 +263,7 @@ export function SpawnSheet({ model, onDone, onCancel }: SpawnSheetProps): JSX.El
         <span className="sheet__label">Agent</span>
         <select className="sheet__select sheet__select--mono" data-sheet-what value={whatId} onChange={(e) => { setWhatId(e.target.value); setRefusal(null) }}>
           {model.presets.map((p) => (
-            <option key={p.id} value={p.id} disabled={p.available === false}>{p.name}{p.available === false ? ' (not on PATH)' : ''}</option>
+            <option key={p.id} value={p.id} disabled={p.available === false}>{presetOptionLabel(p)}</option>
           ))}
           <option value={COMMAND}>type a command…</option>
           {/* M73. The conversation arm, disabled by name when claude is absent. */}
@@ -294,6 +295,10 @@ export function SpawnSheet({ model, onDone, onCancel }: SpawnSheetProps): JSX.El
       </label>
       {/* M262. What this KIND is, said at the moment of choosing it. */}
       <p className="sheet__explain" data-sheet-kind={creationKind}>{KIND_EXPLANATIONS[creationKind]}</p>
+      {/* M846 (AG6). The recommended preset's approval mode, in plain words, when it is the choice. */}
+      {recommendationOfPreset(whatId) !== undefined && (
+        <p className="sheet__explain" data-sheet-recommended={whatId}>Recommended: its own worktree, so your checkout stays as it was. {recommendationOfPreset(whatId)?.approval}</p>
+      )}
 
       {/* M80. One field per parameter: the composer's fill step, in a form. */}
       {chosenTemplate !== undefined && holes.map((hole) => (

@@ -5,6 +5,7 @@ import { teammateWord, type PersistedTeammate } from '@shared/teammates'
 import { LINEUP_IDS, type Lineup } from '@shared/lineups'
 type LineupId = Lineup['id']
 import { BACKENDS, BACKEND_IDS, type AgentBackend } from '@shared/agent-backends'
+import { isRecommended } from '@shared/recommended-presets'
 
 /** M99. The registry's order is the sheet's row order. */
 export { BACKEND_IDS }
@@ -164,6 +165,16 @@ export interface SheetPreset {
   available?: boolean
   /** The preset's own agent options — the resolved defaults the sheet shows. */
   agentOptions?: AgentOptions
+}
+
+/**
+ * M846 (AG6). A preset's line in the sheet's list: its name, then "(not on
+ * PATH)" when the CLI is missing, else "(recommended)" for the one preset per
+ * CLI that recommended-presets.ts marks.
+ */
+export function presetOptionLabel(p: Pick<SheetPreset, 'id' | 'name' | 'available'>): string {
+  if (p.available === false) return `${p.name} (not on PATH)`
+  return isRecommended(p.id) ? `${p.name} (recommended)` : p.name
 }
 
 /** A directory and where it came from — every suggestion says what it is. */

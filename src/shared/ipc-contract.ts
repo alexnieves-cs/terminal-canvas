@@ -2027,8 +2027,12 @@ export interface CanvasBridge {
     onFlip(listener: () => void): () => void
     /** M190. Help ▸ Prepare feedback…; the renderer builds the draft and opens it. */
     onFeedback(listener: () => void): () => void
-    /** Runs main's existing confirm-then-reset flow. */
-    requestReset(): Promise<void>
+    /**
+     * Runs main's existing confirm-then-reset flow. M884: `{ what: 'app-data' }`
+     * asks for the reset of everything the app keeps instead (main's own dialog,
+     * then a relaunch that removes it); absent or `'canvas'` is the canvas reset.
+     */
+    requestReset(req?: { what?: 'canvas' | 'app-data' }): Promise<void>
   }
   /** R-028. Main's two-button confirm. True only when the verb button is chosen. */
   dialog: {

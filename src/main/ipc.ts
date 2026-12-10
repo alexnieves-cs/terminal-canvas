@@ -130,7 +130,8 @@ export interface PaletteHandlers {
   recentDirectories(): string[]
   /** M262. When each of those was last used; absent for one recorded before M262. */
   recentDirectoryUsed?(): Record<string, number>
-  requestReset(): void
+  /** M884: `'app-data'` is the reset of everything the app keeps; anything else is the canvas reset. */
+  requestReset(what?: 'canvas' | 'app-data'): void
   listPrompts(cwd: string | null): PromptListRow[]
   savePrompt(name: string, body: string): void
   /** M80. Templates: the list (built-ins first), a save, a delete that refuses a built-in. */
@@ -1254,7 +1255,10 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.PRESET_SAVE_PANEL, (_event, captured: CapturedPanel) => {
     palette.savePanel(captured)
   })
-  ipcMain.handle(IPC.CANVAS_REQUEST_RESET, () => palette.requestReset())
+  // M884. Only the exact word selects the app-data reset; anything else the
+  // renderer sends is the canvas reset this channel always ran.
+  ipcMain.handle(IPC.CANVAS_REQUEST_RESET, (_event, req: unknown) =>
+    palette.requestReset(typeof req === 'object' && req !== null && (req as { what?: unknown }).what === 'app-data' ? 'app-data' : 'canvas'))
   ipcMain.handle(IPC.DIALOG_CONFIRM, async (_event, ask: { message?: string; detail?: string; verb?: string }) => {
     if (typeof ask?.message !== 'string' || typeof ask.verb !== 'string' || ask.message === '' || ask.verb === '') return false
     const win = getWindow()
