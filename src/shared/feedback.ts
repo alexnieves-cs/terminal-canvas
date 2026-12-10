@@ -1,5 +1,5 @@
 import { redactSecrets } from './redact'
-import { formatDuration, type EventSummary } from './event-log'
+import { formatDuration, toolClass, type EventSummary } from './event-log'
 
 /**
  * M190. FEEDBACK IS A DRAFT, NEVER A SUBMISSION.
@@ -124,7 +124,10 @@ function fitDraft(repo: string, rawTitle: string, rawBody: string, redacted: num
  * keeps panel ids to pair records, and they stay on the Mac with it.
  *
  * Keys are filtered again here, though the log's reader already validates
- * them: a summary is a door, and a door checks what it carries itself.
+ * them: a summary is a door, and a door checks what it carries itself. A
+ * tool key goes through `toolClass` AGAIN (the critic's finding): the reader
+ * keeps any string, so a hand-edited or older file could carry an MCP
+ * server's name, and only the writer's own rule reduces it to `mcp`.
  */
 export function usageSummaryLines(s: EventSummary): string[] {
   const n = s.needsYou
@@ -146,7 +149,9 @@ export function usageSummaryLines(s: EventSummary): string[] {
     `Share of waiting spent away from the app: ${pct(n.awayShareOfWait)}; the panel closed first: ${n.ended}; the ask was withdrawn: ${n.dropped}; still waiting at quit: ${n.open}; allowed automatically: ${n.autoAllowed}`,
     `A chat's turn ending to your next message: ${wait(s.nextInstruction)}`
   ]
-  const tools = counted(n.byTool)
+  const classed: Record<string, number> = {}
+  for (const [k, v] of Object.entries(n.byTool)) { const c = toolClass(k); classed[c] = (classed[c] ?? 0) + v }
+  const tools = counted(classed)
   if (tools !== '') lines.push(`Asks by tool: ${tools}`)
   const peak = counted(s.panels.peak)
   if (peak !== '') lines.push(`Most panels open at once: ${s.panels.peakTotal} (${peak})`)

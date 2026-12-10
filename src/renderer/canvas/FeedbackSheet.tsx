@@ -33,7 +33,8 @@ export function FeedbackSheet({ model }: { model: FeedbackSheetModel }): JSX.Ele
   useEffect(() => {
     if (!open) return
     // Every opening starts over: unticked, and the summary read again, so a
-    // tick never outlives the lines it was given for.
+    // tick never outlives the lines it was given for. What was typed stays
+    // until a draft opens, so closing by mistake loses nothing.
     setTicked(false)
     setResult(null)
     setUsage(null)

@@ -2825,6 +2825,9 @@ await (async () => {
       { v: 1, t: day + 62000, e: 'chat', panel, what: 'answer', req: 'r1', allow: true },
       { v: 1, t: day + 70000, e: 'chat', panel, what: 'ask', req: 'r2', tool: 'mcp__acmecorp_crm__lookup' },
       { v: 1, t: day + 80000, e: 'chat', panel, what: 'answer', req: 'r2', allow: false },
+      // A tool name the writer would never keep (an older or hand-edited file): reduced again by toolClass.
+      { v: 1, t: day + 81000, e: 'chat', panel, what: 'ask', req: 'r3', tool: 'mcp-acmecorp' },
+      { v: 1, t: day + 82000, e: 'chat', panel, what: 'answer', req: 'r3', allow: true },
       { v: 1, t: day + 90000, e: 'focus', on: false },
       { v: 1, t: day + 120000, e: 'focus', on: true },
       { v: 1, t: day + 3600000, e: 'app', what: 'quit' }
@@ -2834,7 +2837,7 @@ await (async () => {
       const lines = F.usageSummaryLines(F.summarizeEvents(rec))
       const all = lines.join('\n')
       ok(N1, !all.includes('/Users') && !all.includes('acme') && !all.includes('jane') && !/20\d\d-/.test(all) && !all.includes('r1') &&
-        /Times an agent needed you: 2/.test(all) && /Asks by tool: Bash 1/.test(all) && /terminal 2/.test(all), all)
+        /Times an agent needed you: 3/.test(all) && /Asks by tool: Bash 1, mcp 1, other 1/.test(all) && /terminal 2/.test(all), all)
       const token = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
       const facts = { version: '6.4.1', platform: 'macOS', engines: [], kinds: [], says: 'it froze' }
       const without = F.buildFeedback('o/r', facts)
