@@ -525,6 +525,43 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     JSON.stringify(readers))
 }
 
+// M805 — sealing.key.2. THE DATA KEY'S REACH, pinned as a LIST, beside the
+//      credential readers above: it is the same secret by another road. The
+//      unwrapped key lives in data-key.ts's closure; the object that seals
+//      with it (the keyring) is built in ONE place, the stores, and handed
+//      only to the two sealed stores and the boot step that unlocks it. So:
+//      exactly these files import data-key.ts, only the stores name its file
+//      or hold a keyring, the Stores record carries no keyring member (no
+//      handler can reach it through `stores`), and no handler, export,
+//      diagnostics, telemetry or feedback file mentions either.
+{
+  const { readdirSync, statSync } = require('node:fs')
+  const walk = (dir) => readdirSync(dir).flatMap((n) => {
+    const p = `${dir}/${n}`
+    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) ? [p] : []
+  })
+  const files = walk('src')
+  const code = (f) => stripComments(read(f) ?? '')
+  const importers = files.filter((f) => /from\s+['"][./]+(?:main\/)?data-key['"]/.test(code(f))).sort()
+  const expected = ['src/main/agent-transcript-log.ts', 'src/main/bootstrap/sealing.ts', 'src/main/bootstrap/stores.ts', 'src/main/credential-crypto.ts', 'src/main/credential-store.ts']
+  const namesFile = files.filter((f) => /data-key\.json/.test(code(f))).sort()
+  const holdsKeyring = files.filter((f) => f !== 'src/main/data-key.ts' && /\bcreateKeyring\b/.test(code(f))).sort()
+  const stores = code('src/main/bootstrap/stores.ts')
+  const returned = (stores.match(/\n  return \{([\s\S]*?)\n  \}\n\}/) ?? [])[1] ?? ''
+  const iface = (stores.match(/export interface Stores \{([\s\S]*?)\n\}/) ?? [])[1] ?? ''
+  const outward = files.filter((f) => /(handler|ipc|export|diagnostics|telemetry|feedback|crash-report|preload|renderer\/)/.test(f))
+    // The word "keyring" also means the macOS app in a person-facing hint
+    // (renderer copy), so outside main only the module and its factory count.
+    .filter((f) => (f.startsWith('src/main/') ? /data-key(?![\w-])|\bkeyring\b|createKeyring/ : /data-key(?![\w-])|createKeyring/).test(code(f)))
+  ok('sealing.key.2 the data key\'s reach is a closed list: five files import data-key.ts, only the stores name data-key.json or build a keyring, the Stores record carries no keyring, and no handler, export, diagnostics, telemetry, feedback, preload or renderer file mentions it',
+    JSON.stringify(importers) === JSON.stringify(expected) &&
+      JSON.stringify(namesFile) === JSON.stringify(['src/main/bootstrap/stores.ts']) &&
+      JSON.stringify(holdsKeyring) === JSON.stringify(['src/main/bootstrap/stores.ts']) &&
+      returned !== '' && !/\bkeyring\b/.test(returned) && iface !== '' && !/\bkeyring\s*:/.test(iface) &&
+      outward.length === 0,
+    JSON.stringify({ importers, namesFile, holdsKeyring, returnedFound: returned !== '', ifaceFound: iface !== '', outward }))
+}
+
 {
   const offenders = ['src/main/shell-env.ts', 'src/main/pty-manager.ts', 'src/main/session-backend.ts']
     .filter((f) => /credential-(store|verify|crypto)/.test(stripComments(read(f) ?? '')))

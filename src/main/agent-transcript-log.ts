@@ -1,10 +1,11 @@
-import { appendFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { contextTokens } from '@shared/agent-session'
 import type { TokenTotals } from '@shared/cost'
 import type { TranscriptTurn } from '@shared/transcript'
 import { isRecord } from '../shared/guards'
 import { writeFileAtomic } from './atomic-file'
+import type { SealCrypto } from './data-key'
 
 /**
  * M73. The durable transcript of a chat panel: one append-only file per
@@ -57,19 +58,42 @@ export interface AgentTranscriptRead {
 }
 
 /**
- * M382. The line cipher: the credential store's shape (`CredentialCrypto`),
- * and in production the same keychain-held key (`credential-crypto.ts`).
- * Called LAZILY for that module's reason: safeStorage is not usable before
- * the app is ready, and the log is built at module scope.
+ * M382. The line cipher: the credential store's shape, and in production the
+ * same keyring (M805, `data-key.ts`): the data key the keychain wraps, sealing
+ * synchronously. `aad` binds a line to its file and position, so a sealed line
+ * copied into another transcript, or moved within its own, does not open.
+ * Called LAZILY: the keyring unlocks after ready, and the log is built at
+ * module scope.
  */
-export interface TranscriptCrypto {
-  available(): boolean
-  encrypt(plaintext: string): Buffer
-  decrypt(blob: Buffer): string
-}
+export type TranscriptCrypto = SealCrypto
 
 /** A sealed line's prefix; the version is in it so a second cipher can be told from the first. */
-export const SEALED_PREFIX = 'enc1:'
+export const SEALED_PREFIX = 'enc2:'
+
+/**
+ * M805. A line sealed by M382's cipher, the keychain's own `encryptString`.
+ * Only safeStorage's ASYNC decrypt still opens it, so `migrateLegacy` moves
+ * such lines once after ready; a sync read counts one it meets as unreadable.
+ */
+export const LEGACY_PREFIX = 'enc1:'
+
+/**
+ * A line's associated data: its file's NAME (so a moved data folder still
+ * opens) and its position among the file's non-blank lines, which is the
+ * numbering `read` walks.
+ */
+export const transcriptAad = (file: string, ordinal: number): string => `transcript:${basename(file)}:${ordinal}`
+
+export interface TranscriptMigration {
+  /** Files rewritten with every line under the data key that could be moved. */
+  files: number
+  /** Lines moved from enc1 (or sealed from plaintext). */
+  lines: number
+  /** enc1 lines the keychain could not open: kept exactly as they were. */
+  kept: number
+  /** Files left untouched because they changed during the move, or the rewrite did not prove; the next launch tries again. */
+  deferred: number
+}
 
 export interface AgentTranscriptLog {
   appendTurn(panelId: string, turn: TranscriptTurn): void
@@ -82,6 +106,14 @@ export interface AgentTranscriptLog {
   removeTurn(panelId: string, turnId: string): void
   read(panelId: string): AgentTranscriptRead
   drop(panelId: string): void
+  /**
+   * M805. Moves every enc1 line (and seals any plaintext one) under the data
+   * key, file by file, once after ready. `open` is safeStorage's async
+   * decrypt. A file is replaced only by a rewrite read back and proven line
+   * by line, and only if nothing was appended to it while its lines were
+   * being opened; a line the keychain cannot open stays as it is.
+   */
+  migrateLegacy(open: (blob: Buffer) => Promise<string>): Promise<TranscriptMigration>
 }
 
 /**
@@ -125,10 +157,14 @@ function fileFor(dir: string, panelId: string): string {
  */
 export function createAgentTranscriptLog(deps: { dir: string; crypto?: TranscriptCrypto }): AgentTranscriptLog {
   const sealedThisSession = new Set<string>()
+  // M805. The next line's position, per file, learned from the file on this
+  // session's first append to it and counted up from there.
+  const nextOrdinal = new Map<string, number>()
   const cipherOn = (): boolean => {
     try { return deps.crypto?.available() === true } catch { return false }
   }
-  const seal = (line: string): string => SEALED_PREFIX + (deps.crypto as TranscriptCrypto).encrypt(line).toString('base64')
+  const seal = (file: string, ordinal: number, line: string): string =>
+    SEALED_PREFIX + (deps.crypto as TranscriptCrypto).encrypt(line, transcriptAad(file, ordinal)).toString('base64')
   const ensureDir = (): void => {
     try {
       mkdirSync(deps.dir, { recursive: true })
@@ -136,19 +172,41 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       // The append below reports the real failure.
     }
   }
-  /** Rewrite a file's plaintext lines sealed, once per file per session. */
+  const nonBlank = (text: string): string[] => text.split('\n').filter((l) => l.trim() !== '')
+  /**
+   * Rewrite a file's plaintext lines sealed, once per file per session. Each
+   * keeps its position, so its ordinal is its index here, as `read` counts.
+   */
   const sealExisting = (file: string): void => {
     if (sealedThisSession.has(file)) return
     sealedThisSession.add(file)
     let text: string
     try { text = readFileSync(file, 'utf8') } catch { return }
-    const lines = text.split('\n').filter((l) => l.trim() !== '')
-    if (!lines.some((l) => !l.startsWith(SEALED_PREFIX))) return
+    const lines = nonBlank(text)
+    if (!lines.some((l) => !l.startsWith(SEALED_PREFIX) && !l.startsWith(LEGACY_PREFIX))) return
     try {
-      writeFileAtomic(file, lines.map((l) => (l.startsWith(SEALED_PREFIX) ? l : seal(l))).join('\n') + '\n')
+      writeFileAtomic(file, lines.map((l, i) => (l.startsWith(SEALED_PREFIX) || l.startsWith(LEGACY_PREFIX) ? l : seal(file, i, l))).join('\n') + '\n')
     } catch (error) {
       console.warn('[agent-transcript] could not seal an older transcript', error)
     }
+  }
+  /**
+   * The position the next line takes. Learned once per file per session; a
+   * file whose last line has no newline (a write cut off by a crash) gets one
+   * first, so the cut line stays its own line and every later one keeps the
+   * position `read` will give it.
+   */
+  const claimOrdinal = (file: string): { ordinal: number; lead: string } => {
+    const known = nextOrdinal.get(file)
+    if (known !== undefined) {
+      nextOrdinal.set(file, known + 1)
+      return { ordinal: known, lead: '' }
+    }
+    let text = ''
+    try { text = readFileSync(file, 'utf8') } catch { text = '' }
+    const ordinal = nonBlank(text).length
+    nextOrdinal.set(file, ordinal + 1)
+    return { ordinal, lead: text !== '' && !text.endsWith('\n') ? '\n' : '' }
   }
   const append = (panelId: string, line: string): void => {
     ensureDir()
@@ -156,19 +214,84 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
     try {
       if (cipherOn()) {
         sealExisting(file)
-        appendFileSync(file, seal(line) + '\n')
+        const { ordinal, lead } = claimOrdinal(file)
+        appendFileSync(file, lead + seal(file, ordinal, line) + '\n')
       } else {
-        appendFileSync(file, line + '\n')
+        const { lead } = claimOrdinal(file)
+        appendFileSync(file, lead + line + '\n')
       }
     } catch (error) {
+      // The position was claimed but nothing landed: learn it again next time.
+      nextOrdinal.delete(file)
       console.warn(`[agent-transcript] could not append for ${panelId}`, error)
     }
   }
   /** A line as JSON text: a plaintext line as it is, a sealed one opened, or null when it cannot be. */
-  const open = (line: string): string | null => {
+  const open = (file: string, ordinal: number, line: string): string | null => {
+    if (line.startsWith(LEGACY_PREFIX)) return null
     if (!line.startsWith(SEALED_PREFIX)) return line
     if (deps.crypto === undefined) return null
-    try { return deps.crypto.decrypt(Buffer.from(line.slice(SEALED_PREFIX.length), 'base64')) } catch { return null }
+    try { return deps.crypto.decrypt(Buffer.from(line.slice(SEALED_PREFIX.length), 'base64'), transcriptAad(file, ordinal)) } catch { return null }
+  }
+  const migrateFile = async (file: string, openLegacy: (blob: Buffer) => Promise<string>, out: TranscriptMigration): Promise<void> => {
+    let text: string
+    try { text = readFileSync(file, 'utf8') } catch { return }
+    const lines = nonBlank(text)
+    if (!lines.some((l) => !l.startsWith(SEALED_PREFIX))) return
+    const next: string[] = []
+    const expect: Array<string | null> = []
+    let moved = 0
+    let kept = 0
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]
+      if (l.startsWith(SEALED_PREFIX)) { next.push(l); expect.push(null); continue }
+      let plain: string
+      if (l.startsWith(LEGACY_PREFIX)) {
+        try {
+          plain = await openLegacy(Buffer.from(l.slice(LEGACY_PREFIX.length), 'base64'))
+        } catch {
+          next.push(l); expect.push(null); kept++
+          continue
+        }
+      } else {
+        plain = l
+      }
+      next.push(seal(file, i, plain)); expect.push(plain); moved++
+    }
+    if (moved === 0) { out.kept += kept; return }
+    // Beside the old file first; the old file is untouched until the very end.
+    const tmp = `${file}.enc2.tmp`
+    try {
+      writeFileSync(tmp, next.join('\n') + '\n', { mode: 0o600 })
+      const back = nonBlank(readFileSync(tmp, 'utf8'))
+      const proven = back.length === next.length && back.every((l, i) => {
+        const want = expect[i]
+        if (want === null) return l === next[i]
+        return open(file, i, l) === want
+      })
+      // No await between this read and the rename: an append landing while
+      // the lines above were being opened shows here, and the file waits for
+      // the next launch rather than losing that line.
+      let now: string | null = null
+      try { now = readFileSync(file, 'utf8') } catch { now = null }
+      if (!proven || now !== text) {
+        rmSync(tmp, { force: true })
+        out.deferred++
+        out.kept += kept
+        return
+      }
+      renameSync(tmp, file)
+    } catch (error) {
+      try { rmSync(tmp, { force: true }) } catch { /* nothing was created */ }
+      out.deferred++
+      console.warn('[agent-transcript] could not move an older transcript to the new key', error)
+      return
+    }
+    nextOrdinal.delete(file)
+    sealedThisSession.add(file)
+    out.files++
+    out.lines += moved
+    out.kept += kept
   }
   return {
     appendTurn(panelId, turn) {
@@ -193,9 +316,12 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       const byId = new Map<string, TranscriptTurn>()
       let meta: AgentTranscriptMeta | undefined
       let unreadable = 0
+      const file = fileFor(deps.dir, panelId)
+      let ordinal = -1
       for (const raw of text.split('\n')) {
         if (raw.trim() === '') continue
-        const line = open(raw)
+        ordinal++
+        const line = open(file, ordinal, raw)
         if (line === null) { unreadable++; continue }
         let parsed: unknown
         try {
@@ -239,11 +365,22 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       return { turns: order.map((id) => byId.get(id) as TranscriptTurn), ...(meta === undefined ? {} : { meta }), ...(unreadable === 0 ? {} : { unreadable }) }
     },
     drop(panelId) {
+      const file = fileFor(deps.dir, panelId)
+      nextOrdinal.delete(file)
+      sealedThisSession.delete(file)
       try {
-        rmSync(fileFor(deps.dir, panelId), { force: true })
+        rmSync(file, { force: true })
       } catch (error) {
         console.warn(`[agent-transcript] could not drop ${panelId}`, error)
       }
+    },
+    async migrateLegacy(openLegacy) {
+      const out: TranscriptMigration = { files: 0, lines: 0, kept: 0, deferred: 0 }
+      if (!cipherOn() || !existsSync(deps.dir)) return out
+      let names: string[] = []
+      try { names = readdirSync(deps.dir).filter((n) => n.endsWith('.jsonl')) } catch { return out }
+      for (const name of names) await migrateFile(join(deps.dir, name), openLegacy, out)
+      return out
     }
   }
 }

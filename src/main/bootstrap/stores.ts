@@ -5,7 +5,9 @@ import { PtyManager, expandTilde, type AttentionSink } from '../pty-manager'
 import { createLayoutSnapshots } from '../layout-snapshots'
 import { createLayoutStore, type LayoutStore } from '../layout-store'
 import { createCredentialStore, type CredentialStore } from '../credential-store'
-import { createSafeStorageCrypto } from '../credential-crypto'
+import { createSafeStorageWrapper, openLegacySealed } from '../credential-crypto'
+import { createKeyring } from '../data-key'
+import { createSealing, type Sealing } from './sealing'
 import { createReviewEngine, type ReviewEngine } from '../review-engine'
 import { createReviewCommitter } from '../review-commit'
 import { createReviewDiscarder } from '../review-discard'
@@ -60,6 +62,12 @@ export interface Stores {
   layoutStore: LayoutStore
   layoutSnapshots: ReturnType<typeof createLayoutSnapshots>
   credentialStore: CredentialStore
+  /**
+   * M805. Unlocks the data key and moves older sealed values, once, after
+   * ready. The keyring itself is NOT a member: nothing outside this function
+   * holds the object that seals, so no handler can reach it by accident.
+   */
+  sealing: Sealing
   gitRunner: ReturnType<typeof createGitRunner>
   reviewEngine: ReviewEngine
   reviewDiscard: ReturnType<typeof createReviewDiscarder>
@@ -132,9 +140,17 @@ export function createStores(state: MainState): Stores {
   // in full on a 500ms debounce, CLAUDE.md documents hand-editing it as a
   // supported path, and parseLayout copies a future-version one to .bak — which
   // is correct for a canvas and would silently duplicate a ciphertext.
+  // M805. ONE keyring for both sealed stores: the data key the keychain wraps
+  // (data-key.ts). Locked until `sealing.ready()` runs after ready, which is
+  // exactly the old adapter's answer before ready: unavailable, so refuse.
+  const keyring = createKeyring({
+    file: join(userData, 'data-key.json'),
+    wrapper: createSafeStorageWrapper(),
+    onWarning: (m) => console.warn('[sealing]', m)
+  })
   const credentialStore = createCredentialStore({
     filePath: join(userData, 'credentials.json'),
-    crypto: createSafeStorageCrypto(),
+    crypto: keyring,
     onWarning: (m) => console.warn('[credentials]', m)
   })
 
@@ -254,9 +270,12 @@ export function createStores(state: MainState): Stores {
    */
   const checkOutputs = createCheckOutputStore({ dir: join(userData, 'check-output') })
   // M73. One append-only transcript per chat panel, beside the scrollback logs.
-  // M382. Sealed at rest under the keychain's key — the credential store's
-  // adapter, called lazily for the same reason.
-  const agentTranscripts = createAgentTranscriptLog({ dir: join(userData, 'agent-transcripts'), crypto: createSafeStorageCrypto() })
+  // M382. Sealed at rest; M805, under the same keyring as the credentials.
+  const agentTranscripts = createAgentTranscriptLog({ dir: join(userData, 'agent-transcripts'), crypto: keyring })
+  const sealing = createSealing({
+    keyring, credentialStore, agentTranscripts, openLegacy: openLegacySealed,
+    log: (m) => console.log(`[sealing] ${m}`)
+  })
 
   // M54. Declared ABOVE the manager, which carries them into every spawn's env.
   const controlSocketPath = join(userData, 'control.sock')
@@ -511,7 +530,7 @@ export function createStores(state: MainState): Stores {
   })
 
   return {
-    layoutStore, layoutSnapshots, credentialStore, gitRunner, reviewEngine,
+    layoutStore, layoutSnapshots, credentialStore, sealing, gitRunner, reviewEngine,
     reviewDiscard, reviewCommit, baselineCapture, captureBaseline, dropBaseline,
     runLedger, checkOutputs, agentTranscripts, scrollbackLog, worktreeManager, ptyManager,
     fileWatchers, toolboxCache, memoryStore, lessonStore, teammateMemory, brokerAudit, decisionAudit,

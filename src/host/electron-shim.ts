@@ -512,6 +512,15 @@ export const safeStorage = {
     const decipher = createDecipheriv('aes-256-gcm', key, iv)
     decipher.setAuthTag(tag)
     return Buffer.concat([decipher.update(sealed.subarray(32)), decipher.final()]).toString('utf8')
+  },
+  // M805. The async trio main now uses (Electron 46 drops the sync calls):
+  // the same seal, answered through a promise.
+  isAsyncEncryptionAvailable: (): Promise<boolean> => Promise.resolve(true),
+  encryptStringAsync(plain: string): Promise<Buffer> {
+    return Promise.resolve().then(() => safeStorage.encryptString(plain))
+  },
+  decryptStringAsync(sealed: Buffer): Promise<{ shouldReEncrypt: boolean; result: string }> {
+    return Promise.resolve().then(() => ({ shouldReEncrypt: false, result: safeStorage.decryptString(sealed) }))
   }
 }
 

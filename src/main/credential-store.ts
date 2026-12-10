@@ -1,15 +1,31 @@
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { describeCredentialKey, type CredentialMeta } from '../shared/credential-schema'
+import type { SealCrypto } from './data-key'
 
 /**
  * Injected so verify:credentials can drive the whole store — including the
  * refusal path that must never write plaintext — with no Electron and no OS
- * keychain. Production passes the safeStorage adapter in credential-crypto.ts.
+ * keychain. Production passes the keyring (data-key.ts, M805): the data key
+ * the keychain wraps, sealing synchronously. `aad` is the credential's id.
  */
-export interface CredentialCrypto {
-  available(): boolean
-  encrypt(plaintext: string): Buffer
-  decrypt(blob: Buffer): string
+export type CredentialCrypto = SealCrypto
+
+/**
+ * M805. A cipher sealed under the data key starts `enc2:`. One without the
+ * prefix is the M14 form, the keychain's own `encryptString` output, which
+ * only safeStorage's ASYNC decrypt can still open; `migrateLegacy` moves it
+ * once after ready, and until then `read` refuses it by name.
+ */
+export const CIPHER_PREFIX = 'enc2:'
+
+/** The associated data a credential's cipher is bound to: its own slot. */
+export const credentialAad = (service: string): string => `credential:${service}`
+
+export interface CredentialMigration {
+  /** Ids moved to the data key, verified on disk. */
+  migrated: string[]
+  /** Ids the keychain could not open, or whose new cipher did not prove: kept exactly as they were. */
+  kept: string[]
 }
 
 export interface CredentialStoreDeps {
@@ -33,6 +49,14 @@ export interface CredentialStore {
   setLabel(service: string, label: string): void
   /** M89. The durable rejection mark: set on a 401/403, cleared by `setLabel` (a success). */
   markRejected(service: string): void
+  /**
+   * M805. Moves every M14 cipher to the data key, once, after ready. `open`
+   * is safeStorage's async decrypt. Nothing is lost on any path: a cipher is
+   * replaced only by one that was opened back to the same token, the file is
+   * swapped atomically, and the swap is read back from disk and undone if it
+   * does not open. One the keychain cannot open stays as it is, reported.
+   */
+  migrateLegacy(open: (blob: Buffer) => Promise<string>): Promise<CredentialMigration>
 }
 
 interface Entry {
@@ -149,7 +173,7 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
       }
       let cipher: string
       try {
-        cipher = crypto.encrypt(token).toString('base64')
+        cipher = CIPHER_PREFIX + crypto.encrypt(token, credentialAad(service)).toString('base64')
       } catch {
         // Deliberately NOT the thrown message, and deliberately no binding on
         // the catch: an adapter that failed while holding the plaintext may
@@ -183,8 +207,12 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
     read(service) {
       const e = entries[service]
       if (!e || !crypto.available()) return undefined
+      if (!e.cipher.startsWith(CIPHER_PREFIX)) {
+        warn(`the stored ${service} credential is still under the old key and could not be moved`)
+        return undefined
+      }
       try {
-        return crypto.decrypt(Buffer.from(e.cipher, 'base64'))
+        return crypto.decrypt(Buffer.from(e.cipher.slice(CIPHER_PREFIX.length), 'base64'), credentialAad(service))
       } catch {
         warn(`could not decrypt the stored ${service} credential`)
         return undefined
@@ -206,6 +234,59 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
       if (!e) return
       entries = { ...entries, [service]: { ...e, rejectedAt: new Date().toISOString() } }
       flush()
+    },
+
+    async migrateLegacy(open) {
+      const out: CredentialMigration = { migrated: [], kept: [] }
+      if (!crypto.available()) return out
+      const legacy = Object.entries(entries).filter(([, e]) => !e.cipher.startsWith(CIPHER_PREFIX))
+      if (legacy.length === 0) return out
+      const moved = new Map<string, { from: string; to: string }>()
+      for (const [service, e] of legacy) {
+        try {
+          const token = await open(Buffer.from(e.cipher, 'base64'))
+          const to = CIPHER_PREFIX + crypto.encrypt(token, credentialAad(service)).toString('base64')
+          // Proven before it may replace anything: the new cipher opens, in
+          // its own slot, to the very token the old one held.
+          if (crypto.decrypt(Buffer.from(to.slice(CIPHER_PREFIX.length), 'base64'), credentialAad(service)) !== token) throw new Error('mismatch')
+          moved.set(service, { from: e.cipher, to })
+        } catch {
+          // Unbound for set()'s reason: an error here may hold the token.
+          out.kept.push(service)
+          warn(`could not move the stored ${service} credential to the new key; it is kept as it was`)
+        }
+      }
+      // Applied to the entries as they are NOW, not as they were before the
+      // awaits: a set() or delete() that landed meanwhile wins, and an entry
+      // whose cipher changed under us is left alone (it is already new).
+      const before = entries
+      const next = { ...entries }
+      const applied: string[] = []
+      for (const [service, { from, to }] of moved) {
+        if (next[service]?.cipher !== from) continue
+        next[service] = { ...next[service], cipher: to }
+        applied.push(service)
+      }
+      if (applied.length === 0) return out
+      entries = next
+      flush()
+      // Read the swap back from DISK, through the same parser a launch uses;
+      // a file that does not open every moved cipher is put back as it was.
+      const onDisk = load()
+      const proven = applied.every((service) => {
+        const c = onDisk[service]?.cipher
+        if (c === undefined || !c.startsWith(CIPHER_PREFIX)) return false
+        try { crypto.decrypt(Buffer.from(c.slice(CIPHER_PREFIX.length), 'base64'), credentialAad(service)); return true } catch { return false }
+      })
+      if (!proven) {
+        entries = before
+        flush()
+        out.kept.push(...applied)
+        warn('the moved credentials did not read back; the file is kept as it was')
+        return out
+      }
+      out.migrated.push(...applied)
+      return out
     }
   }
 }

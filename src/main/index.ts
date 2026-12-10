@@ -267,6 +267,17 @@ app.whenReady().then(async () => {
   // store, no socket and no PTY.
   if (!hasInstanceLock) return
 
+  // M805. Unlock the data key and move older sealed values, started FIRST so
+  // the keychain works while the env probe runs. Awaited below, before the
+  // agent runtime (its first transcript line is sealed) and before any window
+  // (the renderer's first reads include transcripts and credentials).
+  const sealingReady = stores.sealing.ready()
+    .then(() => true)
+    .catch((error: unknown) => {
+      console.warn('[sealing] could not unlock the data key', error)
+      return true
+    })
+
   // Resolve the login-shell environment before the first PTY can be requested,
   // so no panel ever spawns with the bare launchd PATH.
   const env = await resolveShellEnv()
@@ -286,6 +297,12 @@ app.whenReady().then(async () => {
     if (binary === 'opencode') state.opencodePath = found
     console.log(`[startup] ${binary}: ${found ?? 'NOT FOUND on resolved PATH'}`)
   }
+
+  // M805. Bounded: a keychain prompt nobody answers (an unsigned build's first
+  // launch, a locked keychain) must not hold the window. Past the bound the
+  // stores stay on their refusal path until the unlock lands, and the move
+  // finishes in the background behind each store's compare-before-replace.
+  await Promise.race([sealingReady, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000))])
 
   // M71/M76/M138. The agent runtime, its approval tracker and the pool caller
   // — all three onto `state`, all three needing the env probe above.
