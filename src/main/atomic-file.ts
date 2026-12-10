@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
@@ -31,6 +31,45 @@ export function writeFileAtomic(path: string, data: string | Uint8Array, opts: A
     renameSync(tmp, path)
   } catch (error) {
     // A half-written sibling is a file the person did not ask for.
+    try { rmSync(tmp, { force: true }) } catch { /* nothing was created */ }
+    throw error
+  }
+}
+
+/**
+ * M805. Flush a file's bytes, or a directory's entries, to the disk itself.
+ * A rename is atomic against a crash of THIS process, but after a power cut
+ * the rename can be on disk while the renamed file's bytes are not, leaving
+ * an empty file under the final name. Best effort: a filesystem that cannot
+ * fsync a directory (some network mounts) simply skips it.
+ */
+export function fsyncPath(path: string): void {
+  let fd: number | undefined
+  try {
+    fd = openSync(path, 'r')
+    fsyncSync(fd)
+  } catch {
+    /* best effort, see above */
+  } finally {
+    if (fd !== undefined) try { closeSync(fd) } catch { /* already closed */ }
+  }
+}
+
+/**
+ * M805. writeFileAtomic for a file whose loss loses OTHER data (the wrapped
+ * data key, a store mid-migration): the temp file is flushed before the
+ * rename and the directory after it, so a power cut leaves the old file or
+ * the whole new one, never an empty one.
+ */
+export function writeFileAtomicDurable(path: string, data: string | Uint8Array, opts: AtomicWriteOptions = {}): void {
+  if (opts.mkdir === true) mkdirSync(dirname(path), { recursive: true })
+  const tmp = `${path}.tmp`
+  try {
+    writeFileSync(tmp, data, opts.mode === undefined ? undefined : { mode: opts.mode })
+    fsyncPath(tmp)
+    renameSync(tmp, path)
+    fsyncPath(dirname(path))
+  } catch (error) {
     try { rmSync(tmp, { force: true }) } catch { /* nothing was created */ }
     throw error
   }

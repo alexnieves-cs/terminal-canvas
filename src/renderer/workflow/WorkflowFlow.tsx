@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type JSX, type MutableRefObject } from 'react'
 import '@xyflow/react/dist/style.css'
-import { applyNodeChanges, Background, Controls, Handle, MiniMap, Position, ReactFlow, useReactFlow, ViewportPortal, type Edge, type Node, type NodeChange, type NodeProps } from '@xyflow/react'
+import { Background, Controls, Handle, MiniMap, NodeChangeset, Position, ReactFlow, useReactFlow, ViewportPortal, type Edge, type Node, type NodeProps } from '@xyflow/react'
 import { useStore as useZustandStore } from 'zustand'
 import { motion, useReducedMotion } from 'motion/react'
 import type { StoreApi } from 'zustand/vanilla'
@@ -84,7 +84,7 @@ function RefitOn({ fitKey }: { fitKey: number }): null {
   const first = useRef(true)
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    const t = window.setTimeout(() => { void flow.fitView({ padding: 0.12 }) }, 90)
+    const t = window.setTimeout(() => { void flow.fitView({ padding: '5%' }) }, 90)
     return () => window.clearTimeout(t)
   }, [fitKey, flow])
   return null
@@ -170,9 +170,13 @@ export function WorkflowFlow(props: WorkflowFlowProps): JSX.Element {
   // changes; the move itself is still committed once, on release.
   const [shown, setShown] = useState(nodes)
   useEffect(() => { setShown(nodes) }, [nodes])
-  const onNodesChange = (changes: NodeChange<Node<FlowBlock>>[]): void => {
-    const kept = changes.filter((c) => c.type === 'position' || c.type === 'dimensions')
-    if (kept.length > 0) setShown((current) => applyNodeChanges(kept, current))
+  // M803: xyflow 13 hands a NodeChangeset (a class) instead of an array, and
+  // `applyNodeChanges` is gone from the React entry. Only position and
+  // measurement changes are kept, as before: a select or remove here would
+  // move the picture away from the draft that owns it.
+  const onNodesChange = (changes: NodeChangeset<Node<FlowBlock>>): void => {
+    const kept = [...changes.getByType('position'), ...changes.getByType('dimensions')]
+    if (kept.length > 0) setShown((current) => new NodeChangeset<Node<FlowBlock>>(kept).applyTo(current))
   }
   // The edge's own <g> carries the hooks the legacy SVG's did — its key as
   // `from>to` and the lineage — through xyflow's domAttributes, so the edge
@@ -219,6 +223,11 @@ export function WorkflowFlow(props: WorkflowFlowProps): JSX.Element {
       deleteKeyCode={null}
       onMoveStart={(event) => { if (event !== null) userMoved.current = true }}
       onNodesChange={onNodesChange}
+      // M803: xyflow 13 picks light or dark itself (the OS, or `data-theme`
+      // on <html>, which this app sets). The flow is themed through the app's
+      // own variables in styles.css on top of 12's light base, so that base
+      // is kept: an upgrade is not the place for a visual change.
+      forceColorMode="light"
       onPaneClick={() => { setSelected(null); props.onSelect(null) }}
       onNodeClick={(_, node) => { setSelected(node.id); props.onSelect(node.id) }}
       onEdgeClick={(_, edge) => { setSelected(edge.id); props.onSelect(edge.id) }}

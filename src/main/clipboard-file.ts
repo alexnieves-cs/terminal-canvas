@@ -7,7 +7,7 @@
  *
  * Pure over an injected directory, clock and clipboard reader, so
  * `verify:file clipboard.1–.3` drives it under plain node; the real
- * `clipboard.readImage()` lives in main/index.ts, which no suite bundles.
+ * clipboard read is `clipboard-read.ts` (M802), called from main with Electron's own clipboard.
  *
  * Retention is a CAP, not an age: the directory is pruned to the newest
  * `ATTACHMENTS_KEEP` files after every write. A cap cannot grow without bound

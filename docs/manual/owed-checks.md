@@ -68,7 +68,8 @@ cutting it, tick the box, and write the date and the machine beside it.
 - [ ] Done on: ____ (date) · ____ (Mac, macOS)
 
 1. On a packaged, signed build that has never run on this Mac, open a chat and send one message; then quit and relaunch, and open the same chat.
-2. Expected: no keychain prompt at the first message or at the relaunch; the chat renders its earlier turns; and `userData/agent-transcripts/<id>.jsonl` holds only `enc1:` lines. A prompt that says the app wants its Safe Storage key means every chat now asks the keychain — the credential store has used the same item since M14, so a prompt here is a signing change, not this milestone.
+2. Expected: no keychain prompt at the first message or at the relaunch; the chat renders its earlier turns; and `userData/agent-transcripts/<id>.jsonl` holds only `enc2:` lines (M805: sealed under the data key in `userData/data-key.json`). A prompt that says the app wants its Safe Storage key means every chat now asks the keychain — the credential store has used the same item since M14, so a prompt here is a signing change, not this milestone.
+3. M805, the upgrade: on a Mac running 6.5 with a stored GitHub token and a chat with a few turns, install this build and launch it once. Expected: one `[sealing]` line in the log naming the counts moved (and nothing kept), Verify on the GitHub credential still succeeds, the chat renders every earlier turn with no unreadable count, `data-key.json` exists with mode 0600, and no `enc1:` line is left in `agent-transcripts/`. A second launch logs nothing moved.
 
 ## 20. Sandboxed lanes on a real Mac with Apple container (M555)
 

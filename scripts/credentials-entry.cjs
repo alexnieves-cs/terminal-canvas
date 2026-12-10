@@ -14,4 +14,8 @@ module.exports = {
   /* M87. The broker: the store's LAST reader, over an injected fetcher and audit. */
   ...require('../src/main/broker'),
   ...require('../src/main/broker-audit'),
+  /* M805. The data key, the transcript log it seals, and the one-time move. */
+  ...require('../src/main/data-key'),
+  ...require('../src/main/agent-transcript-log'),
+  ...require('../src/main/bootstrap/sealing'),
 }

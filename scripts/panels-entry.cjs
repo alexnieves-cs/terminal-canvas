@@ -276,6 +276,8 @@ module.exports = {
   createPoolCaller: require('../src/main/pool-caller.ts').createPoolCaller,
   /* M145. The clipboard file writer, pure over its directory. */
   writeClipboardImage: require('../src/main/clipboard-file.ts').writeClipboardImage,
+  /* M802. The async clipboard reads main makes (Electron 44+). */
+  readClipboardPng: require('../src/main/clipboard-read.ts').readClipboardPng,
   IPC_EVENTS: require('../src/shared/ipc-contract').IPC_EVENTS,
   // The bridge is deep-frozen by contextBridge, so a check cannot fake a
   // channel from the renderer's main world — a plain assignment there

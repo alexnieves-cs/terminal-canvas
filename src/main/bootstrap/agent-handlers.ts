@@ -8,6 +8,7 @@ import { fsRealpath, sandboxTeammateRefusal } from '../places'
 import { skillsForBrief, skillsBriefLine, repoRootForBrief } from '../skill-assign'
 import { resolveAttachment, ATTACHMENT_MAX_BYTES } from '../attachments'
 import { writeClipboardImage } from '../clipboard-file'
+import { readClipboardPng } from '../clipboard-read'
 import { importClaudeTranscript } from '../claude-transcript-import'
 import { resolveTranscript } from '../transcript-reader'
 import { RATE_LIMIT_NONE, windowUtilization } from '../../shared/rate-limit'
@@ -164,21 +165,20 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       agentTranscripts.removeTurn(req.id, req.turnId)
       return true
     },
-    clipboardImage: () => {
-      const image = clipboard.readImage()
-      if (image.isEmpty()) return null
-      const png = image.toPNG()
+    // M802: Electron 44+ reads the clipboard asynchronously (clipboard-read.ts).
+    clipboardImage: async () => {
+      const png = await readClipboardPng(clipboard)
+      if (png === null) return null
       // Capped BEFORE it crosses the bridge, with the cap the send would apply.
       if (png.length > ATTACHMENT_MAX_BYTES) return { refused: `the clipboard image is larger than the ${Math.round(ATTACHMENT_MAX_BYTES / (1024 * 1024))} MB attachment cap` }
       return { mediaType: 'image/png', base64: png.toString('base64'), size: png.length }
     },
     // M145. The clipboard image as a FILE, for a terminal: the read is here
     // (Electron's clipboard), the write and the cap are the module's.
-    clipboardFile: () => writeClipboardImage({
-      dir: join(app.getPath('userData'), 'attachments'),
-      now: () => Date.now(),
-      image: () => { const image = clipboard.readImage(); return image.isEmpty() ? null : image.toPNG() }
-    }),
+    clipboardFile: async () => {
+      const png = await readClipboardPng(clipboard)
+      return writeClipboardImage({ dir: join(app.getPath('userData'), 'attachments'), now: () => Date.now(), image: () => png })
+    },
     interrupt: (id) => state.agents?.interrupt(id) ?? false,
     cancelQueued: (id) => state.agents?.cancelQueued(id) ?? 0,
     terminate: (id) => state.agents?.terminate(id) ?? false,
