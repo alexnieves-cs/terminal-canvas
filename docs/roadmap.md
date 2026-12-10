@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**60 of 62 planned items done.**
+**61 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -30,7 +30,6 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| RL3 | Hostile setup suite | Reliability | Held ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 | AG2 | Sign-in evidence for every built-in CLI | Agent CLIs | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | AG3 | Weekly drift watch | Agent CLIs | Done ([#151](https://github.com/alexnieves-cs/terminal-canvas/pull/151)) |
 | FB1 | Report a crash without a server | Crash reports and feedback | Done ([#197](https://github.com/alexnieves-cs/terminal-canvas/pull/197)) |
@@ -53,6 +52,7 @@ Ships as: 6.4.x for launch bugs, then 6.5.0.
 | IN2 | Build provenance | Install and release | Done ([#171](https://github.com/alexnieves-cs/terminal-canvas/pull/171)) |
 | IN3 | An update in two clicks | Install and release | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | RL2 | Upgrade test | Reliability | Done ([#153](https://github.com/alexnieves-cs/terminal-canvas/pull/153)) |
+| RL3 | Hostile setup suite | Reliability | Done ([#234](https://github.com/alexnieves-cs/terminal-canvas/pull/234)) |
 | RL4 | The crash notice offers the previous canvas | Reliability | Done ([#201](https://github.com/alexnieves-cs/terminal-canvas/pull/201)) |
 | ST1 | Landing page pass | The website | Done ([#186](https://github.com/alexnieves-cs/terminal-canvas/pull/186)) |
 | ST4 | Titles, descriptions, a sitemap and a social card per page | The website | Done ([#182](https://github.com/alexnieves-cs/terminal-canvas/pull/182)) |
