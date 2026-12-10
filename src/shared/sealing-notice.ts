@@ -38,7 +38,7 @@ export function sealingNotice(state: SealingState | null): SealingNotice | null 
   if (state !== 'missing') return null
   return {
     kicker: 'Saved sign-ins locked',
-    line: 'The key that opens your saved sign-ins and chat histories is missing from the app\'s data folder, so they cannot be read and nothing new is saved. If you have a backup of the data folder, restore it and restart. Otherwise, start over with a new key and sign in again.',
+    line: 'The key that opens your saved sign-ins and chat histories is missing from the app\'s data folder, so they cannot be read and new sign-ins cannot be saved. If you have a backup of the data folder, restore it and restart. Otherwise, start over with a new key and sign in again.',
     action: 'Start over with a new key…'
   }
 }

@@ -9,9 +9,6 @@
 name: keychain-upgrade
 
 on:
-  # TEMPORARY (removed before merge): a new workflow cannot be dispatched until it is on main.
-  push:
-    branches: [claude/project-thread-blkjdg]
   workflow_dispatch:
     inputs:
       old_ref:
@@ -47,7 +44,7 @@ jobs:
           path: new
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.old_ref || '2395c359ce64b9211fe0bb766797634a531db926' }}
+          ref: ${{ inputs.old_ref }}
           path: old
       - uses: actions/setup-node@v4
         with:
