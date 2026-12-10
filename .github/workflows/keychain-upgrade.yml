@@ -3,7 +3,7 @@
 # sync safeStorage, this tree's built app boots over the same data folder and
 # moves them, and its modules read them back (scripts/keychain-upgrade.cjs says
 # how and what each step is). No mock-keychain switch anywhere: the runner's
-# own HOME and its unlocked login keychain. Dispatch it by hand, after an
+# own HOME and its unlocked login keychain (see the two legs below). Dispatch it by hand, after an
 # Electron major or a change to data-key.ts, credential-store.ts or
 # agent-transcript-log.ts; about fifteen minutes on one macOS runner.
 name: keychain-upgrade
@@ -18,18 +18,28 @@ on:
         description: 'The release to upgrade FROM (a tag or sha that still seals with the sync call)'
         default: 'v6.5.0'
         type: string
-      precreate:
-        description: 'Pre-create the Safe Storage item readable by any app (security add-generic-password -A), for a keychain that prompts the second binary'
-        default: false
-        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   upgrade:
+    # Two legs. `precreate: true` makes the Safe Storage item readable by any
+    # binary first (what a person's "Always Allow" grants), so the leg proves
+    # the one fact M893 is for: the new build's async decrypt opens what the
+    # old build's sync encrypt wrote. `precreate: false` is the keychain as it
+    # comes: the old and new Electron are different unsigned binaries, so the
+    # item's access list trusts only the first, and the second one's request
+    # waits on a prompt no runner can answer. That leg is an OBSERVATION of
+    # that wait, so it may fail without failing the run.
+    strategy:
+      fail-fast: false
+      matrix:
+        precreate: [false, true]
+    continue-on-error: ${{ !matrix.precreate }}
+    name: upgrade (precreate ${{ matrix.precreate }})
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,7 +74,7 @@ jobs:
       # and "<app name> Key". -A lets any binary read it, which a person grants
       # by choosing Always Allow; the run says when it was used.
       - name: Pre-create the Safe Storage item
-        if: inputs.precreate
+        if: matrix.precreate
         run: |
           security add-generic-password -A -s 'terminal-canvas Safe Storage' -a 'terminal-canvas Key' -w "$(openssl rand -base64 16)"
           echo "PRECREATED: the Safe Storage item was made readable by any app before the run"
@@ -77,7 +87,7 @@ jobs:
         if: always()
         env:
           OLD_REF: ${{ inputs.old_ref }}
-          PRECREATE: ${{ inputs.precreate }}
+          PRECREATE: ${{ matrix.precreate }}
         run: |
           {
             echo "### keychain-upgrade (old: $OLD_REF, precreate: $PRECREATE)"

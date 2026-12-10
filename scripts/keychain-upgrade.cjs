@@ -53,7 +53,9 @@ function runEntry(tree, entry, env, tag) {
   const electron = require(join(tree, 'node_modules', 'electron'))
   const childEnv = { ...process.env, ...env }
   delete childEnv.ELECTRON_RUN_AS_NODE
-  const r = spawnSync(electron, [outfile], { env: childEnv, encoding: 'utf8', timeout: 120000 })
+  // SIGKILL: an Electron waiting on a keychain prompt does not stop for SIGTERM,
+  // and spawnSync waits for the exit, which hung a run for 40 minutes.
+  const r = spawnSync(electron, [outfile], { env: childEnv, encoding: 'utf8', timeout: 120000, killSignal: 'SIGKILL' })
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
   const line = out.split('\n').find((l) => l.startsWith(`KU_${tag.toUpperCase()} `))
   if (line === undefined) {
@@ -132,6 +134,11 @@ async function launchOnce(userData, socket, label) {
   ok('ku.move.1 the new build\'s first launch unlocks a NEW key and moves the one credential and both lines, keeping none',
     /keyring created; credentials moved 1, kept 0; transcripts moved 2 lines in 1 files, kept 0, deferred 0/.test(first.line),
     first.line || 'no [sealing] line within 180 s')
+  if (!first.line) {
+    console.log(`[keychain] while waiting ${JSON.stringify(safeStorageItems())}`)
+    console.log('the new build never heard back from the keychain; the steps after this read the same keychain and would only wait again')
+    process.exit(1)
+  }
 
   // 3. What it left opens to the same values.
   const r = runEntry(ROOT, join(__dirname, 'keychain-upgrade', 'read-new.ts'), env, 'read')
