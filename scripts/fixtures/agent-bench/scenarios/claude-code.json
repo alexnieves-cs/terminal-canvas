@@ -1,6 +1,6 @@
 {
  "cli": "claude",
- "what": "The Claude Code TUI, set to ring the terminal bell (preferredNotifChannel terminal_bell): one turn that asks to run a shell command, is allowed, and ends. The model is scripts/fixtures/agent-session/acp-more/fake-models.cjs (SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000), so no vendor and no key; every byte of the terminal is the CLI's own.",
+ "what": "The Claude Code TUI as the app's own Claude preset starts it: notifications on auto, and the app's per-panel hooks (Notification on a permission ask, Stop, UserPromptSubmit; the shape of CLAUDE_STATE_HOOKS in src/main/agent-args.ts), each writing to a file the recorder watches instead of calling `tc hook`. One turn that asks to run a shell command, is allowed, and ends. The model is scripts/fixtures/agent-session/acp-more/fake-models.cjs (SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000), so no vendor and no key; every byte of the terminal is the CLI's own.",
  "model": "scripted: fake-models.cjs SCRIPT=shell CMD='touch probe.txt' SLOW_MS=3000 on port 8790",
  "command": [
   "claude",
@@ -24,11 +24,21 @@
     "{home}": {
      "hasTrustDialogAccepted": true
     }
-   },
-   "preferredNotifChannel": "terminal_bell"
+   }
   },
   ".claude/settings.json": {
    "hooks": {
+    "Notification": [
+     {
+      "hooks": [
+       {
+        "type": "command",
+        "command": "echo waiting >> \"$HOME/.bench-waiting\""
+       }
+      ],
+      "matcher": "permission_prompt|elicitation_dialog"
+     }
+    ],
     "Stop": [
      {
       "hooks": [
@@ -38,11 +48,20 @@
        }
       ]
      }
+    ],
+    "UserPromptSubmit": [
+     {
+      "hooks": [
+       {
+        "type": "command",
+        "command": "echo busy >> \"$HOME/.bench-busy\""
+       }
+      ]
+     }
     ]
    }
   }
  },
- "stop_hook": ".bench-stop",
  "steps": [
   {
    "wait": 4000
@@ -78,11 +97,16 @@
    "label": "working"
   },
   {
-   "wait": 5000
+   "wait": 2500
   },
   {
-   "label": "needs-you",
-   "known": "Claude Code draws its permission ask and then rings the bell about 6 s later (measured on 2.1.337, with the panel unfocused). Until the bell the panel is quiet, so it reads idle, and a person glancing at it is told nothing is wanted."
+   "label": "needs-you"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "label": "needs-you"
   },
   {
    "wait": 3500
@@ -147,5 +171,10 @@
   {
    "label": "exited"
   }
- ]
+ ],
+ "hook_files": {
+  "stop": ".bench-stop",
+  "waiting": ".bench-waiting",
+  "busy": ".bench-busy"
+ }
 }

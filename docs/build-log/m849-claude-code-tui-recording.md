@@ -50,6 +50,11 @@ between runs.
   ~600 ms, which would read busy; after a focus-out it stops. The recordings take the unfocused
   case because that is the one where the panel's state matters.
 
+> **Corrected by M809.** The app's own Claude preset passes a Notification hook (M534) that
+> fires on `auto` too, at the same moment the bell would, so "reads idle throughout" was true only
+> of a Claude started by hand. M809 re-recorded both cases with the app's hooks and reads the ask
+> off the screen; these two fixtures were replaced.
+
 ## Checks
 
 - `verify:agent-bench bench.5` was written for the script's 1226 ms gap and went red against the
