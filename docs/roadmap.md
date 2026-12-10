@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**56 of 62 planned items done.**
+**57 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -66,7 +66,6 @@ Ships as: 6.6.0.
 |---|---|---|---|
 | RL5 | A memory cap for terminals | Reliability | Planned |
 | RL6 | Soak limits re-pinned | Reliability | Planned |
-| WF7 | Alerts where they already look | Fitting the workflow | Planned |
 | AG4 | Chat panels for more agents | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG5 | Codex closer to Claude | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG6 | A recommended preset per agent | Agent CLIs | Done ([#203](https://github.com/alexnieves-cs/terminal-canvas/pull/203)) |
@@ -84,6 +83,7 @@ Ships as: 6.6.0.
 | WF4 | A repository carries its own setup | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF5 | Six starter workflows | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF6 | Pick up what is already running | Fitting the workflow | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
+| WF7 | Alerts where they already look | Fitting the workflow | Done ([#206](https://github.com/alexnieves-cs/terminal-canvas/pull/206)) |
 | WF9 | Editor handoff check | Fitting the workflow | Done ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 
 ## Wave 3: Reach (February)
