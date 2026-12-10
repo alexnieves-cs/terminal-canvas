@@ -8,6 +8,7 @@ import {
   STATE_PREVIEW_CAPTION, agentRows, doctorSummary, sessionsPersistence, stepWords,
   type AgentFix, type AgentProbe, type OnboardingAnswers, type OnboardingStepId
 } from '@shared/onboarding'
+import { SAMPLE_OFFER } from '@shared/sample-canvas'
 
 /**
  * M440. The first-run card. Toggles record which agents become presets.
@@ -34,6 +35,11 @@ export interface OnboardingProps {
    * spawns it through the canvas's one spawn door; the card spawns nothing.
    */
   onSignIn?: (open: NonNullable<AgentFix['open']>) => void
+  /**
+   * M833 (FR3). Close setup and open the sample canvas. Offered only when
+   * every agent row answered "not installed".
+   */
+  onSample?: () => void
   /** The last Continue. `answers` is what the person typed and toggled; the caller saves it. */
   onHandoff?: (handoff: typeof FIRST_TASK_HANDOFF, answers: OnboardingAnswers) => void
   /**
@@ -54,7 +60,7 @@ const PREVIEW: ReadonlyArray<{ agent: AgentState; title: string }> = [
 const RUNNING = { kind: 'running' as const, pid: 1, command: 'preview', cwd: '', reattached: false }
 
 export function Onboarding({
-  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onHandoff, onSkip
+  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, onHandoff, onSkip
 }: OnboardingProps): JSX.Element {
   const [step, setStep] = useState<OnboardingStepId>(initialStep)
   // M832. Which agent is signing in, in a panel the card stepped aside for.
@@ -208,6 +214,14 @@ export function Onboarding({
                     {onCheckAgain !== undefined && <button type="button" className="rd-onboard__custom" data-doctor-check-again disabled={checking} title="Ask your login shell again, after installing or signing in" onClick={checkAgain}>{checking ? 'Checking…' : 'Check again'}</button>}
                     <button type="button" className="rd-onboard__custom" onClick={() => onCustom?.()}>{CUSTOM_COMMAND.label}</button>
                   </div>
+                  {/* M833. Nothing installed still works: never beside a found
+                      agent, and never while discovery has not answered. */}
+                  {onSample !== undefined && view.rows.length > 0 && view.rows.every((row) => row.phase === 'missing') && (
+                    <div className="rd-onboard__sample">
+                      <p>{SAMPLE_OFFER.sentence}</p>
+                      <button type="button" data-onboard-sample="" title="Two scripted agents and a real shell, labelled as a sample" onClick={onSample}>{SAMPLE_OFFER.button}</button>
+                    </div>
+                  )}
                   <p className="rd-onboard__ready" data-ready={view.ready}>{view.label}</p>
                 </>
               )}

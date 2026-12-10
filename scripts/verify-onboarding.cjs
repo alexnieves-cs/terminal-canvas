@@ -523,6 +523,56 @@ try {
   for (const id of ['fix.1', 'fix.2', 'fix.3']) ok(`${id} setup that fixes`, false, error.message)
 }
 
+// sample.*: M833 (FR3). Nothing installed still works: a sample canvas the
+// setup card offers when no agent CLI was found, labelled as a sample, with
+// scripted agents that run nothing, cleared in one click.
+try {
+  const S_OUT = join(ROOT, 'out/verify/sample-canvas.cjs')
+  buildSync({ entryPoints: [join(ROOT, 'src/shared/sample-canvas.ts')], outfile: S_OUT, bundle: true, platform: 'node', format: 'cjs' })
+  const S = require(S_OUT)
+  const objs = S.SAMPLE_OBJECTS
+  const scripted = objs.filter((o) => o.lines !== undefined)
+  const { spawnSync } = require('node:child_process')
+  const run = (o) => spawnSync('/bin/sh', S.sampleSpawn(o).args, { input: 'yes\n', encoding: 'utf8', timeout: 20000, env: { PATH: '/usr/bin:/bin' } })
+  const outs = scripted.map(run)
+  ok('sample.1 every sample panel is titled as a sample, each scripted agent says so first, and none of its lines can break out of its quotes',
+    objs.length >= 3 && objs.every((o) => S.isSampleTitle(o.title)) && scripted.length >= 2 && objs.some((o) => o.lines === undefined) &&
+      scripted.every((o) => /^\[sample\] A scripted agent/.test(o.lines[0])) &&
+      [...scripted.flatMap((o) => o.lines), S.SAMPLE_REPLY].every((l) => !/['\\\n]/.test(l)) && !S.isSampleTitle('my shell') && !S.isSampleTitle(undefined),
+    JSON.stringify(objs.map((o) => o.title)))
+  ok('sample.2 a scripted agent is /bin/sh printing its lines in order, then answering what is typed with the sample sentence; it runs no other program',
+    outs.every((r, i) => r.status === 0 && r.stdout === [...scripted[i].lines, S.SAMPLE_REPLY].join('\n') + '\n') &&
+      scripted.every((o) => S.sampleSpawn(o).command === '/bin/sh' && S.sampleSpawn(o).args[0] === '-c' &&
+        S.sampleSpawn(o).args[1].split('; ').every((part) => /^(?:do )?printf '%s\\n' '[^']*'$|^sleep 1$|^while read _$|^done$/.test(part))) &&
+      S.sampleSpawn(objs.find((o) => o.lines === undefined)).command === undefined,
+    JSON.stringify(outs.map((r) => [r.status, r.stdout.slice(0, 80), r.stderr.slice(0, 80)])))
+  const out = join(ROOT, 'out/verify/onboarding-card-sample.cjs')
+  buildSync({
+    entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: out, bundle: true, platform: 'node', format: 'cjs',
+    jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+    alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+  })
+  const { Onboarding } = require(out)
+  const { createElement } = require('react')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const draw = (probes) => renderToStaticMarkup(createElement(Onboarding, { initialStep: 'agents', workspaceName: 'Work', probes, enabled: [], onSkip() {}, onCheckAgain() {}, onSample() {} }))
+  const none = draw([{ id: 'claude', path: null }, { id: 'codex', path: null }, { id: 'gemini', path: null }])
+  const one = draw([{ id: 'claude', path: '/c' }, { id: 'codex', path: null }, { id: 'gemini', path: null }])
+  const unknown = draw([])
+  ok('sample.3 the setup card offers the sample canvas only when every agent row answered "not installed", never beside a found agent or an unanswered discovery',
+    /data-onboard-sample=""/.test(none) && none.includes(S.SAMPLE_OFFER.button) && !/data-onboard-sample/.test(one) && !/data-onboard-sample/.test(unknown),
+    '')
+  const overlays = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+  const strip = require('node:fs').readFileSync(join(ROOT, 'src/renderer/onboarding/SampleStrip.tsx'), 'utf8')
+  ok('sample.4 the sample opens through the canvas\'s own spawn after setup closes, and a strip names it with Clear sample, which closes every sample panel and nothing else',
+    /onSample=\{openSample\}/.test(overlays) && /SAMPLE_OBJECTS\.forEach[\s\S]{0,300}onSpawn\([\s\S]{0,120}sampleSpawn\(object\)/.test(overlays) &&
+      /<SampleStrip[\s\S]{0,200}onClear=\{\(\) => \{ for \(const panel of panels\) if \(isSampleTitle\(panel\.title\)\) paletteActions\.closePanel\(panel\.rect\.id\) \}\}/.test(overlays) &&
+      /panels\.some\(\(panel\) => isSampleTitle\(panel\.title\)\)/.test(overlays) && /SAMPLE_STRIP\.clear/.test(strip) && /data-sample-clear/.test(strip),
+    '')
+} catch (error) {
+  for (const id of ['sample.1', 'sample.2', 'sample.3', 'sample.4']) ok(`${id} the sample canvas`, false, error.message)
+}
+
 // guide.* — M644 (lane W). The guided first canvas: three moves, watched
 // rather than enforced, skippable from every step.
 try {

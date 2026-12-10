@@ -15,6 +15,8 @@ import { FirstCanvasGuide } from '@renderer/onboarding/FirstCanvasGuide'
 import { ConnectedSpawnMenu } from '@renderer/palette/SpawnSheet'
 import { NavGrid } from '@renderer/navgrid/NavGrid'
 import { Onboarding } from '@renderer/onboarding/Onboarding'
+import { SampleStrip } from '@renderer/onboarding/SampleStrip'
+import { SAMPLE_OBJECTS, isSampleTitle, sampleSpawn } from '@shared/sample-canvas'
 import { REASON_NO_CODEX } from '@shared/agent-session'
 import { STARTER_LAYOUTS } from '@shared/lineups'
 import { adoptCommand, adoptSentence } from '@shared/tmux-adopt'
@@ -227,8 +229,23 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
     activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy
     , history
   } = ctx
+  // M833 (FR3). Nothing installed still works: setup closes and the sample
+  // canvas is laid out around the view's centre, each panel through the one
+  // spawn door, titled as a sample (sample-canvas.ts says why the title is
+  // the mark). The first is focused so the canvas opens on an agent at work.
+  const openSample = (): void => {
+    finishOnboarding()
+    const centre = worldCentre()
+    SAMPLE_OBJECTS.forEach((object, i) => {
+      onSpawn({ x: centre.x + object.dx, y: centre.y + object.dy }, sampleSpawn(object), { title: object.title, exact: true, ...(i === 0 ? { focus: true as const } : {}) })
+    })
+  }
   return (
     <>
+    {/* M833. A sample canvas wears its label while any sample panel is open. */}
+    {!merged && panels.some((panel) => isSampleTitle(panel.title)) && (
+      <SampleStrip onClear={() => { for (const panel of panels) if (isSampleTitle(panel.title)) paletteActions.closePanel(panel.rect.id) }} />
+    )}
     {pipsEnabled && (
       <EdgeIndicators rects={rects} viewport={viewport} ids={waitingIds} onFly={goToPanelStable} labelOf={(id) => { const p = panels.find((x) => x.rect.id === id); return p === undefined ? id : panelName(p, undefined, { defaultName: terminalNameOf.get(id) }) }} />
     )}
@@ -403,6 +420,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         // M832 (FR2). A signed-out row's Sign in: a terminal panel on the
         // CLI's own sign-in, through the one spawn door, in the home folder
         // (a sign-in belongs to no repository). The card steps aside for it.
+        onSample={openSample}
         onSignIn={(open) => onSpawn(worldCentre(), { cwd: '~', command: open.command, args: open.args }, { title: open.title, focus: true })}
         onCustom={() => { finishOnboarding(); paletteActionsRef.current?.beginSpawnSheet() }}
       />

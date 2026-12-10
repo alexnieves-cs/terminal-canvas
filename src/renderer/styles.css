@@ -14271,6 +14271,30 @@ tr[data-session-row]:focus-within .sessions-world,
 .rd-onboard-away p { margin: 0; color: var(--fg-2); }
 .rd-onboard-away button { flex: none; }
 .rd-onboard__rows .rd-onboard__fix-line .rd-onboard__fix-again { min-width: 0; }
+/* M833 (FR3). The sample canvas: the card's offer when nothing is installed,
+   and the strip the canvas wears while a sample panel is open. */
+.rd-onboard__sample {
+  display: flex; align-items: center; gap: var(--sp-4);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+}
+.rd-onboard__sample p { margin: 0; color: var(--fg-2); }
+.rd-onboard__sample button { flex: none; }
+.sample-strip {
+  position: absolute; left: 50%; top: var(--sp-4); z-index: 40;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  background: var(--s-1);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+}
+.sample-strip p { margin: 0; }
+.sample-strip button { flex: none; }
 /* ── /st:FR ── */
 /* ── st:AG ── */
 /* ── /st:AG ── */
