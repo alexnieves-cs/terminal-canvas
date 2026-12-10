@@ -252,7 +252,7 @@ export function CommandHost(p: CommandHostProps): JSX.Element {
           ? (
             <div className="command-host__none">
               <p className="command-host__empty" data-command-empty>{COMMAND_WORDS.empty}</p>
-              {p.onNewTask !== undefined && <button type="button" className="pf__verb pf__verb--word" data-command-new onClick={p.onNewTask}>{COMMAND_WORDS.newTask}</button>}
+              {p.onNewTask !== undefined && <button type="button" className="pf__verb pf__verb--word" aria-label={COMMAND_WORDS.newTask} data-command-new onClick={p.onNewTask}>{COMMAND_WORDS.newTask}</button>}
             </div>
           )
           : (
