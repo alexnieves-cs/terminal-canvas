@@ -1583,6 +1583,21 @@ console.log('\n' + '='.repeat(60))
     err === null && same && rows.length >= 8 && unbacked.length === 0, JSON.stringify({ err, same, rows: rows.length, unbacked }))
   ok('agent-support.2 every support row has a built-in preset, every probed or offered agent CLI has a row, and the first-run card takes its install and sign-in lines from the rows',
     err === null && noPreset.length === 0 && noRow.length === 0 && cardKeys.every(Boolean), JSON.stringify({ err, noPreset, noRow, cardKeys }))
+  // M844. .2 asks only that a row's command appears in SOME preset, so the
+  // Cursor Agent preset could run any binary while another preset happened to
+  // carry the row's name. The pin that matters is per id: the built-in preset
+  // named for a row runs that row's command, the binary the guide tells a
+  // person to install and the probe looks for.
+  let wrongCommand = []
+  try {
+    const presets = read('src/main/presets.ts') || ''
+    wrongCommand = rows.map((row) => {
+      const m = new RegExp(`id: '${row.id.replace(/[-]/g, '\\-')}',[^}]*?command: '([^']+)'`).exec(presets)
+      return m === null ? `${row.id}: no preset with this id` : m[1] === row.command ? null : `${row.id}: runs ${m[1]}, the row says ${row.command}`
+    }).filter(Boolean)
+  } catch (e) { wrongCommand = [e.message] }
+  ok('agent-support.3 the built-in preset with each support row\'s id runs exactly that row\'s command',
+    err === null && rows.length >= 8 && wrongCommand.length === 0, JSON.stringify({ err, wrongCommand }))
 }
 
 // lb.1 / lb.2. `npm run lb` (scripts/lb.cjs) is how CLAUDE.md now says to

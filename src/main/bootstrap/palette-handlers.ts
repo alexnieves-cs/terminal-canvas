@@ -57,7 +57,7 @@ export function createPaletteWiring(
   which: (command: string) => string | null
 ): PaletteWiring {
   const { layoutStore, layoutSnapshots, brokerAudit, runLedger, memoryStore, teammateMemory } = stores
-  const { rebuildMenu, afterPresetChange, onSpawnPreset, confirmReset } = menu
+  const { rebuildMenu, afterPresetChange, onSpawnPreset, confirmReset, confirmResetData } = menu
 
   /**
    * M85. Main's OWN watch on the vault root, so a note an agent writes into
@@ -160,8 +160,8 @@ export function createPaletteWiring(
       if (changed) afterPresetChange()
       return changed
     },
-    requestReset: () => {
-      void confirmReset()
+    requestReset: (what) => {
+      void (what === 'app-data' ? confirmResetData() : confirmReset())
     },
     listPrompts: (cwd) =>
       mergePrompts(
