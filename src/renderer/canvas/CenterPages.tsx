@@ -361,6 +361,7 @@ export function CenterPages({
               requestAnimationFrame(() => focusPanel(id))
             }}
             onOpenTask={(itemId, side) => openFocusTask(itemId, side)}
+            onNewTask={() => paletteActions.beginStartWork()}
           />
         </div>
       )}

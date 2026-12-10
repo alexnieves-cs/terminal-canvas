@@ -60,6 +60,7 @@ ok('rd-l-f.answer.1 a zero exit is an answer, and a missing server or a timeout 
   M.listAnswered(1, 'error connecting to /tmp/tmux-1/terminal-canvas-verify-l-f (No such file or directory)') === false &&
   M.listAnswered(1, 'no server running on /tmp/tmux-1/terminal-canvas-verify-l-f') === false &&
   M.listAnswered(null, '') === false &&
+  M.listAnswered(1, 'server exited unexpectedly') === false &&
   M.listAnswered(1, 'ambiguous option') === true,
   'format errors are not host loss')
 

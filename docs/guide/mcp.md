@@ -9,10 +9,16 @@ the canvas and talk to the agents on it, while the app is running.
 claude mcp add terminal-canvas -- "$HOME/Library/Application Support/Terminal Canvas/bin/tc" mcp
 ```
 
-**Environment…** in the palette (`⌘K`) shows where `tc` is on your Mac, and the one line that puts
-it on your PATH.
+**Environment…** in the palette (`⌘K`) shows where `tc` is on your Mac. To use `tc` in any
+terminal, choose **Put tc on the PATH…** in the Terminal Canvas menu: it shows the one line it adds to your
+shell profile, and adds it when you say yes. Then a new terminal window runs `tc status`, and
+`tc .` proposes a task for the folder you are in.
 
 ## Add it to another client
+
+The quickest way: open **Environment…** in the palette (`⌘K`) and choose **Set up MCP in** your
+client. It copies that client's setup with the real path on your Mac already in it, so there is
+nothing to edit. The sections below are the same setup by hand.
 
 Every client below starts the same program: `tc mcp`, from the app's data folder. Config files
 do not expand `$HOME`, so in the JSON and TOML examples replace `YOU` with your macOS user

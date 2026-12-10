@@ -4,6 +4,7 @@
  * is the four-line entry that supplies the real socket.
  *
  *   tc open [--preset <name|id>] [--cwd <dir>]
+ *   tc .   (M852 — the folder it is run in, proposed as a task)
  *   tc list | tc focus <id> | tc ping | tc status | tc audit [--limit <n>]
  *   tc toolbox <skill|command|agent|mcp-server>
  *   tc memory list [--root <dir> | --teammate <id>] [--limit <n>]
@@ -34,6 +35,7 @@ export interface CliIo {
 
 export const USAGE = [
   'usage: tc open [--preset <name|id>] [--cwd <dir>]',
+  '       tc .   (a task for this folder: Start work opens, named after it, and you press Start)',
   '       tc board add <title…> | tc board done <id>',
   '       tc task <title…> [--brief <text>] [--criterion <text>]… [--recipe <id>] [--cwd <dir>] [--swarm explore|implement|test|review]',
   '       tc list',
@@ -179,6 +181,16 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
     // parsed here rather than passed through, so a typo is a usage error with
     // an exit code rather than a refusal from the app that reads like the
     // memory itself was rejected.
+    case '.': {
+      // M852 (WF1). `tc .` is `tc task` for the folder it is run in (the
+      // panel's own folder first, like task's --cwd default), named after it.
+      // It proposes: Start work opens filled in, and a person presses Start.
+      if (rest.length > 0) return { kind: 'usage', error: 'tc . takes nothing after the dot' }
+      const here = env['TC_PANEL_CWD'] ?? env['PWD']
+      if (here === undefined || !here.startsWith('/')) return { kind: 'usage', error: 'tc . needs to know this folder (no PWD); use tc task <title> --cwd <dir>' }
+      const dir = here.replace(/\/+$/, '') || '/'
+      return { kind: 'ok', line: JSON.stringify({ verb: 'task', title: dir.split('/').pop() || dir, cwd: dir }) }
+    }
     case 'task': {
       // M313. Proposes a task: the canvas opens Start work filled in, and a
       // person presses Start. --cwd defaults to this panel's directory, then
