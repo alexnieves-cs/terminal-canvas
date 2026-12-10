@@ -49,7 +49,7 @@ The whole first run can be done by keyboard, so `fr8.kbd.card.2`, `sheet.2`, `sh
 2. **Tab in the new-task sheet never reaches Start task, Cancel or Run tonight** (`fr8.kbd.sheet.4`).
    Forward Tab wraps from the repository field back to Choose…; only Shift+Tab lands on Start task.
    Enter in the task field still starts the task, which is how the walk goes on.
-3. **Two buttons named only "Copy"** (`fr8.name.3`): each install line's copy button. A screen
+3. **Two buttons named only "Copy"** (`fr8.name.3`, fixed in M832, #196): each install line's copy button. A screen
    reader's button list reads "Copy, Copy". Fix: name each for its CLI ("Copy the Codex CLI install
    line").
 4. **The rail does not say which step is current** (`fr8.rail.1`): only `data-current`, which nothing

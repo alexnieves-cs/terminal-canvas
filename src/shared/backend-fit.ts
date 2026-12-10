@@ -127,7 +127,7 @@ export interface BackendFit {
  * EVERY backend rather than a comparison to a literal — `registry.1` — so a
  * fifth row fails to compile until someone measures it.
  */
-const REPORTS_WINDOW: Readonly<Record<AgentBackend, boolean>> = { claude: true, codex: false, copilot: false, acp: false, 'codex-app': false }
+const REPORTS_WINDOW: Readonly<Record<AgentBackend, boolean>> = { claude: true, codex: false, copilot: false, acp: false, 'codex-app': false, gemini: false, opencode: false, 'acp-custom': false }
 
 /** The one sentence a requirement gets for a backend, met or not. */
 function rowLine(backend: AgentBackend, id: TaskRequirementId, available: boolean, mode?: PermissionMode | null): { ok: boolean; line: string } {
@@ -268,7 +268,11 @@ const RESUME_LOST: Readonly<Record<AgentBackend, RegExp | null>> = {
   // ACP's is a JSON-RPC error answering session/load, which its adapter reads.
   acp: null,
   // M722. The adapter prefixes a refused thread/resume with the method, so codex's own sentence reads the same through either door.
-  'codex-app': /thread\/resume failed: .*no rollout found for thread id\s*([\w-]+)?/
+  'codex-app': /thread\/resume failed: .*no rollout found for thread id\s*([\w-]+)?/,
+  // M847. ACP rows, like copilot's: a lost session is a JSON-RPC error on session/load.
+  gemini: null,
+  opencode: null,
+  'acp-custom': null
 }
 
 /** The CLI's own sentence when `text` is a failed resume for this backend; null otherwise. ACP's is a JSON-RPC error on session/load, handled by its adapter. */

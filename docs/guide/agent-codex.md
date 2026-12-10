@@ -53,7 +53,10 @@ In the app, **Environment…** in the palette (`⌘K`) should list `codex` as fo
 - **Images.** A codex chat takes no images. Reference a file by its path instead.
 - **No supervisor, routine or overnight lane.** Codex has no appended prompt, so those doors
   refuse it by name. The app server row has one.
-- **No tokens or cost.** Codex writes nothing the app can read for a figure.
+- **Tokens and cost only for a chat, and only in the Sessions table.** After each turn of a codex
+  chat the app reads codex's own session file (in `~/.codex/sessions`, or `CODEX_HOME`) and
+  prices it at OpenAI's list price for gpt-5.5. Another model shows tokens with no price. A
+  terminal panel running codex shows neither.
 - **`codex` is not found after an npm install.** The global npm folder is not on your PATH. Run
   `npm prefix -g`, add its `bin` folder to `~/.zprofile`, then reopen the app.
 

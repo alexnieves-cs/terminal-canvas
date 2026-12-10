@@ -215,6 +215,8 @@ const rec = (over = {}) => JSON.stringify({
     // Checked 2026-11-12 against Anthropic's published model table.
     'claude-fable-5-2': [8, 40, 0.2],
     'claude-opus-5-5': [4, 20, 0.2],
+    // M848. Checked 2026-12-10: OpenAI's GPT-5.5 launch post (input, output); cached from price trackers.
+    'gpt-5.5': [5, 30, 0.5],
     'claude-sonnet-5-5': [2, 10, 0.1]
   }
   const off = Object.entries(pinned).filter(([m, [i, o, r]]) => {
