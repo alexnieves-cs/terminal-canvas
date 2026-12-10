@@ -59,3 +59,14 @@ caller was added.
 
 `verify:verbs closure.1` holds `openFeedback` on the excluded list.
 `verify:event-log setting.1` still pins the setting's wording.
+
+## The critic
+
+A fresh-context critic read FB7 and WF7 together. On FB7 it confirmed: nothing is attached
+without the tick, the box starts unticked and resets on each opening, the draft carries exactly
+the lines shown, no verb door reaches the summary or the sheet, and main answers `off` while the
+log is off. It found one gap, fixed here: the log's reader keeps any tool string, and the summary
+checked only its shape, so an older or hand-edited file could put a name like `mcp-acmecorp` in
+"Asks by tool". Each key now goes through `toolClass` again (`usage-summary.1` plants one, watched
+red). It also noted that the typed text is kept across openings; that is on purpose (closing by
+mistake loses nothing), and the comment now says so.
