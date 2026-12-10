@@ -14,7 +14,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | GD3 | Eight workflow recipes | ∥, then → WF | none for v1 | 1 | done #147 |
 | GD4 | Concepts in one picture | ∥ | none | 0 | done #147 |
 | GD5 | Search, previous and next, copy buttons and heading anchors | ① SITE | ST3 | 1 | done #164 |
-| GD6 | Guide pictures regenerate on release | → | a quiet polish thread | 2 | todo |
+| GD6 | Guide pictures regenerate on release | → | a quiet polish thread | 2 | done #223 |
 | GD7 | Guide truth check | → | GD1, GD2, GD4 | 1 | done #147 |
 | GD8 | Privacy and security page | ∥ | none | 0 | done #147 |
 | GD9 | Coming from tmux, a plain terminal or another agent manager | ∥ | none | 1 | done #147 |

@@ -863,6 +863,29 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ links: local.length, stills: shots.length, undocumented, gone }))
 }
 
+// M818 (GD6) — gd6.shots.1. The guide's pictures are re-taken on a release
+// pull request (.github/workflows/guide-shots.yml runs scripts/guide-shots.cjs
+// and commits them back), so a restyle cannot leave old pictures behind. Two
+// ways that fails with nothing red: a new picture the script does not make
+// (the guide shows it forever as first taken), and a workflow that stops
+// running on a version change or stops committing. Both lists in the script
+// and the workflow are read as text.
+{
+  const shotsSrc = existsSync(join(ROOT, 'scripts/guide-shots.cjs')) ? readFileSync(join(ROOT, 'scripts/guide-shots.cjs'), 'utf8') : ''
+  const flow = existsSync(join(ROOT, '.github/workflows/guide-shots.yml')) ? readFileSync(join(ROOT, '.github/workflows/guide-shots.yml'), 'utf8') : ''
+  const listed = (name) => [...(shotsSrc.match(new RegExp(`const ${name} = \\[([^\\]]*)\\]`)) || [, ''])[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+  const made = listed('MADE'), kept = listed('KEPT')
+  const { readdirSync } = require('node:fs')
+  const guideDir = join(ROOT, 'docs/guide')
+  const pages = [README, ...readdirSync(guideDir).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(guideDir, f), 'utf8'))]
+  const shown = [...new Set(pages.flatMap((t) => [...t.matchAll(/assets\/screens\/([\w-]+\.png)/g)].map((m) => m[1])))]
+  const outside = shown.filter((f) => !made.includes(f) && !kept.includes(f))
+  const wired = /pull_request:\s*\n\s*paths:\s*\[package\.json\]/.test(flow) && /node scripts\/guide-shots\.cjs/.test(flow) && /git add docs\/assets\/screens/.test(flow) && /git push/.test(flow)
+  ok('gd6.shots.1 every picture the guide and README show is re-taken by scripts/guide-shots.cjs or kept on purpose, and a release pull request (package.json changed) runs it and commits the pictures back',
+    made.length >= 6 && shown.length >= 6 && outside.length === 0 && wired,
+    JSON.stringify({ made: made.length, kept, shown: shown.length, outside, wired }))
+}
+
 // M632 — guide.keys.1. The user guide's shortcut tables are GENERATED from
 // src/shared/shortcuts.ts (scripts/guide-keys.cjs), between two markers. The
 // README's hand-written keyboard table said ⌘N was "New panel" long after the
