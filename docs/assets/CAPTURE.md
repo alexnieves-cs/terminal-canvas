@@ -23,6 +23,8 @@ that is made up (a recipe app called Fernhill, its FH tickets and folders under
 | `command.png`, `wires.png` | The desktop app with eight stand-in agents playing the scenes in `scripts/readme-scenes/`; the kits picture has its panels moved and wires drawn with the mouse. | `npm run build && npm run build:studio`, then `node scripts/readme-app-shots.cjs`. Run it after `build:web`, which clears the kits out of `out/web`. |
 | `onboarding.png` | The Mac app, from the shot harness's `rd-onboarding` scene. | `SHOT_ONLY=rd-onboarding npm run shot`, then copy it from the shot folder. |
 
+**All of them at once (M818):** `node scripts/guide-shots.cjs` on a Mac runs the three recipes above in the order that works and puts every picture in place. You do not usually run it by hand: on a release pull request (one that changes `version` in `package.json`), `.github/workflows/guide-shots.yml` runs it on a Mac runner and commits whatever changed back to that pull request's branch. A picture the guide or README shows has to be on the script's `MADE` or `KEPT` list (`verify:meta gd6.shots.1`).
+
 Until M632 the README showed the visual check's goldens. That check and its goldens were
 deleted in M727; `approval.png` (the review guide's picture) is the last of them, kept here.
 

@@ -68,8 +68,9 @@ A few things live elsewhere because you, or an agent, put them there. Nothing ab
   After step 3 the repository still lists it. Run `git worktree prune` in that repository to
   forget it. Branches the app made stay until you delete them.
 - **`tc` in another tool.** If you added `tc mcp` to Claude Code, remove it with
-  `claude mcp remove terminal-canvas`. If you put `tc` on your `PATH` in your shell profile, take
-  that line out.
+  `claude mcp remove terminal-canvas`. If you put `tc` on your `PATH` (the app's **Put tc on the
+  PATH…** adds two lines to your shell profile, starting `# Added by Terminal Canvas`), take
+  those lines out.
 - **Agent CLIs and their files.** Claude Code, Codex and the other agents are separate installs
   with their own settings and history (`~/.claude` for Claude Code, for example). Skills you saved
   from the app are in those folders too. Uninstalling Terminal Canvas leaves all of it alone.
@@ -78,8 +79,13 @@ A few things live elsewhere because you, or an agent, put them there. Nothing ab
 
 ## Start fresh without uninstalling
 
-Quit the app and move `~/Library/Application Support/Terminal Canvas` to the Trash (or rename it).
-The next launch starts like a first run, with an empty canvas. Put the folder back to return to
-where you were.
+In the palette (`⌘K`), type **Reset app data…**. After you confirm, the app quits, removes
+everything step 3 lists, and opens again like a first run, with an empty canvas. It cannot be
+undone. Uncommitted changes in a task lane are lost with it, though the lane's branch stays in
+your repository. What step 4 lists stays where it is.
+
+To keep a way back, do it by hand instead: quit the app and move
+`~/Library/Application Support/Terminal Canvas` to the Trash (or rename it). The next launch starts
+like a first run. Put the folder back to return to where you were.
 
 Back to [Install](install.md).

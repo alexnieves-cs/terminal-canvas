@@ -48,6 +48,8 @@ export interface CommandHostProps {
   /** Go to a panel on the canvas and focus it. */
   onOpenPanel: (panelId: string) => void
   onOpenTask: (itemId: string, side: 'review' | 'checks') => void
+  /** M835. The empty page's one verb, Review's empty page's door. Optional: an older caller draws the sentence alone. */
+  onNewTask?: () => void
 }
 
 function sessionsFrom(facts: ReturnType<typeof useSessionBoard>['facts'], panels: readonly Panel[]): CommandSession[] {
@@ -247,7 +249,12 @@ export function CommandHost(p: CommandHostProps): JSX.Element {
       </header>
       <div className="command-host__body">
         {order.length === 0
-          ? <p className="command-host__empty" data-command-empty>{COMMAND_WORDS.empty}</p>
+          ? (
+            <div className="command-host__none">
+              <p className="command-host__empty" data-command-empty>{COMMAND_WORDS.empty}</p>
+              {p.onNewTask !== undefined && <button type="button" className="pf__verb pf__verb--word" aria-label={COMMAND_WORDS.newTask} data-command-new onClick={p.onNewTask}>{COMMAND_WORDS.newTask}</button>}
+            </div>
+          )
           : (
             <div className="command-host__lanes">
               {LANES.map((lane) => (
