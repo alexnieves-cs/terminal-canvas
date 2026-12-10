@@ -80,6 +80,7 @@ const {
   requestFromRendererWith,
   createPoolCaller,
   writeClipboardImage,
+  readClipboardPng,
   pushDefaultPreset,
   allPresets,
   resolveAvailability,
@@ -1387,7 +1388,8 @@ app.whenReady().then(async () => {
     // ceilings from the store's settings, the spend from the sessions.
     // M145. The clipboard image as a file, under the harness's own directory
     // (never the real userData); the core check reads it through ctx.
-    clipboardFile: () => writeClipboardImage({ dir: harnessAttachmentsDir, now: () => Date.now(), image: () => { const image = clipboard.readImage(); return image.isEmpty() ? null : image.toPNG() } }),
+    // M802: Electron 44+ reads asynchronously; the same helper main uses.
+    clipboardFile: async () => { const png = await readClipboardPng(clipboard); return writeClipboardImage({ dir: harnessAttachmentsDir, now: () => Date.now(), image: () => png }) },
     poolStart: (req) => poolCaller.start(req),
     poolStop: (req) => poolCaller.stop(req.templateId, req.key)
   }

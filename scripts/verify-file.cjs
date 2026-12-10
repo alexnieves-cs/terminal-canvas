@@ -1798,6 +1798,29 @@ const p = (name) => join(DIR, name)
     JSON.stringify({ keep: has ? F.ATTACHMENTS_KEEP : null, files: files.length, now }))
 })()
 
+// M802 — clipboard.read.1. Electron 44 made every clipboard read a Promise
+// and removed readImage(). The two reads main makes are awaited helpers over a
+// clipboard passed in; driven here with a fake shaped like Electron's: a PNG
+// item is found among other items and read as bytes, text comes back as text,
+// no image is null, and a read that throws is '' / null rather than a throw.
+;(async () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+  const blob = (b) => ({ arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) })
+  const fake = (items, text) => ({ readText: async () => text, read: async () => items })
+  const withImage = fake([{ types: ['text/plain'], getType: async () => blob(Buffer.from('x')) }, { types: ['image/png'], getType: async (t) => { if (t !== 'image/png') throw new Error(t); return blob(png) } }], 'hello')
+  const noImage = fake([{ types: ['text/plain'], getType: async () => blob(Buffer.from('x')) }], '')
+  const broken = { readText: async () => { throw new Error('denied') }, read: async () => { throw new Error('denied') } }
+  const has = typeof F.readClipboardPng === 'function' && typeof F.readClipboardText === 'function'
+  const got = has ? await F.readClipboardPng(withImage) : null
+  const none = has ? await F.readClipboardPng(noImage) : 'absent'
+  const text = has ? await F.readClipboardText(withImage) : null
+  const brokenPng = has ? await F.readClipboardPng(broken) : 'absent'
+  const brokenText = has ? await F.readClipboardText(broken) : null
+  ok('clipboard.read.1 the async clipboard reads: the image/png item is read as its bytes among other items, text is text, no image is null, and a read that throws is null / empty text, never a throw',
+    has && Buffer.isBuffer(got) && got.equals(png) && none === null && text === 'hello' && brokenPng === null && brokenText === '',
+    JSON.stringify({ has, got: got && got.length, none, text, brokenPng, brokenText }))
+})()
+
 // M142 — ledger.usage.1 (backlog #19's history half). Usage HISTORY rides
 // #46's run ledger, never a third store: at a panel's kill or exit main
 // appends ONE usage row beside the command rows (per-model token totals, the

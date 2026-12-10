@@ -899,7 +899,7 @@ export const IPC = {
    * pinned; the CLI has not written the file yet).
    */
   AGENT_IMPORT: 'agent:import',
-  /** M75. The clipboard's image, for a ⌘V that carried no text. Main's `clipboard.readImage()`. */
+  /** M75. The clipboard's image, for a ⌘V that carried no text. Main reads it with `readClipboardPng` (M802). */
   AGENT_CLIPBOARD_IMAGE: 'agent:clipboard-image',
   /**
    * M145. A clipboard IMAGE as a file under userData/attachments, for a

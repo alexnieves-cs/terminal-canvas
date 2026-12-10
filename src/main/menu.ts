@@ -1,4 +1,5 @@
 import { BrowserWindow, Menu, app, clipboard, type MenuItemConstructorOptions } from 'electron'
+import { readClipboardText } from './clipboard-read'
 import { IPC_EVENTS } from '../shared/ipc-contract'
 import { APPEARANCE_CATEGORY, RESTORE_CATEGORY, settingsInCategory, type SettingValue } from '../shared/settings-schema'
 import { acceleratorFor, parseOverrideList } from '../shared/shortcut-overrides'
@@ -172,8 +173,12 @@ export function buildAppMenu(options: AppMenuOptions): void {
           accelerator: accel('paste'),
           click: () => {
             // Read the clipboard here in main and ship the text down, so the
-            // renderer never needs clipboard permissions of its own.
-            focused()?.webContents.send(IPC_EVENTS.EDIT_PASTE, clipboard.readText())
+            // renderer never needs clipboard permissions of its own. M802:
+            // the read is a Promise since Electron 44, and a Promise cannot
+            // cross IPC, so it is awaited first (clipboard-read.ts). The
+            // window is taken at the click, not after the read.
+            const target = focused()
+            void readClipboardText(clipboard).then((text) => { if (target !== null && !target.isDestroyed()) target.webContents.send(IPC_EVENTS.EDIT_PASTE, text) })
           }
         },
         { type: 'separator' },
