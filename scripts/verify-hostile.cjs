@@ -44,7 +44,6 @@ const W = require('./lib/first-run-walk.cjs')
 /* What the app does today instead of naming the fix. Each is a finding of
    RL3's first run (docs/build-log/m862-hostile-setups.md). */
 const HELD = {
-  'old-tmux': 'the notice says tmux is missing and to install it; it never says the installed tmux is too old',
   locale: 'nothing is said; agents run with LANG=C',
   'readonly-home': 'the app stops at boot (EACCES on the data folder) with an error box that names no fix',
   'full-disk': 'the app stops at boot (ENOSPC) with an error box that names no fix',

@@ -6,7 +6,7 @@ import { shellControl } from '@renderer/shell/shell-control'
 import { probeOutcome } from '@shared/env-report'
 import type { UpdateState } from '@renderer/session/update-store'
 import { displayPath } from '@shared/display-path'
-import { TMUX_HINT } from './hints'
+import { tmuxNoticeText } from './hints'
 import { agentStepNeeded, recentFolderRows, repositoryExamples } from '@shared/first-run'
 import { DESCRIBE_FIRST, firstWorkPlan, onboardingReadiness, LANE_ENGINE, type FirstWorkContext, type FirstWorkOutcome, type FirstWorkRequest } from '@shared/onboarding'
 
@@ -458,7 +458,7 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
                 <span className="launcher__improve-hint">Right now an agent stops when the app reloads or quits.</span>
                 <details className="launcher__improve-details" data-launcher-tmux-details>
                   <summary>How</summary>
-                  <p>{TMUX_HINT.text}</p>
+                  <p>{tmuxNoticeText(tmux)}</p>
                 </details>
               </div>
               <button type="button" className="pf__verb pf__verb--word launcher__banner-dismiss" data-launcher-tmux-dismiss title="Hide this suggestion" {...shellControl(() => onDismissTmux?.())}>Got it</button>

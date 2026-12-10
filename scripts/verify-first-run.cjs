@@ -395,6 +395,15 @@ check(CARD, 'fr1-card.words.1 no step of the setup card shows the person a raw i
   return { pass: leaks.length === 0, detail: { leaks } }
 })
 
+// RL3's findings (M862), fixed after the launch. Each was HELD in
+// verify:hostile; the pure half of each fix is pinned here on every PR.
+const RL3_HINTS = load('src/renderer/canvas/hints.ts', 'first-run-rl3-hints.cjs')
+check(RL3_HINTS, 'rl3.tmux.1 an installed tmux that is too old is named as too old, with the upgrade, never "install tmux"', (m) => {
+  const old = m.tmuxNoticeText('tmux 2.6 is older than the required 3.0')
+  const missing = m.tmuxNoticeText('tmux not found on the login shell PATH')
+  return { pass: /2\.6/.test(old) && /older than the 3\.0/.test(old) && /brew upgrade tmux/.test(old) && !/Install tmux/.test(old) && missing === m.TMUX_HINT.text, detail: { old, missing } }
+})
+
 // FR1 (M830). THE WALK'S OWN PARTS, in the plain tier. The walk itself
 // (verify:first-run:walk) needs the real app, so it runs nightly with the
 // Electron tier; what it stands on is checked here on every pull request, so
