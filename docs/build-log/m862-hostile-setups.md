@@ -18,7 +18,7 @@ was told:
 | `old-tmux` | tmux 2.6 is first on PATH | passes since the fix below: "Your tmux is 2.6, older than the 3.0 this app needs …" |
 | `locale` | `LANG`, `LC_ALL` and `LC_CTYPE` are `C` | passes since the fix below: the setup block names `LANG=en_US.UTF-8` in `~/.zprofile` |
 | `readonly-home` | HOME and the data folder in it are read-only | stops at boot, and since the fix below the box names the permission to give (skipped when run as root) |
-| `full-disk` | the data folder is on a volume with no space left | stops at boot, and since the fix below the box says the disk is full (an `hdiutil` image on macOS, a tmpfs as root on Linux; skipped otherwise) |
+| `full-disk` | the data folder is on a volume with no space left | on Linux it stops at boot and the box says the disk is full; on a Mac the app OPENS, and since the second fix below the launcher says the disk is full (an `hdiutil` image on macOS, a tmpfs as root on Linux; skipped otherwise) |
 | `no-network` | the agent cannot reach its API; walked to its first turn | passes since the fix below: the status line names the connection, with the agent's own words |
 | `large-repo` | the repository holds 100,000 files; walked to the diff | passes in the Linux container (reply and diff 5.6 s after Start task); **held** on the Mac runner |
 | `odd-paths` | the repository is at `My Projects/Café Ünïcode app`; walked to the diff | passes |
@@ -90,6 +90,16 @@ commit. The plain-tier halves run on every pull request in `verify:first-run` (`
    anything else is quoted). And `seedChat` dropped `lastTurn`: the fake agent's failed first turn
    ended before `agent:create` answered, and the seed erased it, so even the "Stopped, last turn
    failed" word never showed. Check `rl3.net.1`.
+7. **Full disk, on a Mac (found after the fixes merged).** The first full Mac run with the boot fix in
+   it (verify-full 48507052927) read `told: null` for `full-disk`: no boot failure, a window, and
+   nothing on it for 10 s. So it was a real miss, not the harness's timing. On the runner's 8 MB
+   HFS+ image the app's first writes did not stop the boot (they fit, or failed where nothing reads
+   the error), so the boot box never showed, and every later save would have been lost without a
+   word. Linux's tmpfs throws `ENOSPC` at boot, which is why the container passed. The env report
+   now carries `disk` as a word (`ok`, `full`; never a size or a path), read with `statfs` on the
+   data folder on every report, so Check again sees freed space. `full` is under 20 MB free
+   (`DATA_DISK_FLOOR`). It adds the boot box's own sentence to the launcher's status block
+   (`data-launcher-disk`). Check `rl3.disk.1` (watched red with the statfs read taken out).
 
 **6, the 100,000-file repository on a Mac, is NOT fixed: the options, written down.** The cause is
 still not measured; the Linux container checks the same tree out in about 3 s. In the order to try:

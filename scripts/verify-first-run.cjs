@@ -420,6 +420,28 @@ check(RL3_ENV, 'rl3.locale.1 a login locale set to something other than UTF-8 is
   }
 })
 
+// RL3, found on the Mac runner after #200: on a full disk the Mac app OPENS
+// (its first writes fit, or fail where nothing reads them) and then says
+// nothing, so the boot box's sentence never shows. The report reads the data
+// folder's free space every time it is built, and the launcher says it.
+check(RL3_ENV, 'rl3.disk.1 a data folder\'s volume under the floor is reported full and given the boot box\'s own sentence; room, or a size that could not be read, says nothing; no size or path crosses; main reads statfs on the data folder for every report, and the launcher shows the line', (m) => {
+  const base = { shell: { path: '/bin/zsh', ok: true }, which: () => null, backend: { kind: 'direct', reason: 'x', tmuxPath: null }, layoutPath: '/l', backupWritten: false, now: 0, control: null, env: { PATH: '/bin' } }
+  const r = (dataFreeBytes) => m.buildEnvReport({ ...base, ...(dataFreeBytes === undefined ? {} : { dataFreeBytes }) })
+  const full = r(4096), room = r(5 * 1024 * 1024 * 1024), edge = r(m.DATA_DISK_FLOOR), unread = r(null), absent = r(undefined)
+  const said = m.diskSentence(full)
+  const boot = require('node:fs').readFileSync(join(ROOT, 'src/main/crash-guard.ts'), 'utf8')
+  const wiring = require('node:fs').readFileSync(join(ROOT, 'src/main/bootstrap/panel-handlers.ts'), 'utf8')
+  const launcher = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/Launcher.tsx'), 'utf8')
+  return {
+    pass: full.disk === 'full' && room.disk === 'ok' && edge.disk === 'ok' && !('disk' in unread) && !('disk' in absent) &&
+      typeof said === 'string' && boot.includes(said) && m.diskSentence(room) === null && m.diskSentence(unread) === null &&
+      !/4096/.test(JSON.stringify(full)) &&
+      /dataFreeBytes: dataFreeBytes\(app\.getPath\('userData'\)\)/.test(wiring) && /statfsSync\(dir\)/.test(wiring) &&
+      /data-launcher-disk/.test(launcher) && /diskSentence\(report\)/.test(launcher),
+    detail: { full: full.disk, room: room.disk, edge: edge.disk, unread: unread.disk, said }
+  }
+})
+
 const RL3_CRASH = load('src/main/crash-guard.ts', 'first-run-rl3-crash.cjs')
 check(RL3_CRASH, 'rl3.boot.1 a boot that fails on a read-only data folder or a full disk names the fix; any other failure adds nothing; no path is written; the fatal box and stdout carry it', (m) => {
   const rec = (message) => m.crashRecord('boot-failure', Object.assign(new Error(message), {}), { now: 0, version: 't', phase: 'boot', paths: { userData: '/Users/a/Library/Application Support/Terminal Canvas', home: '/Users/a' } })

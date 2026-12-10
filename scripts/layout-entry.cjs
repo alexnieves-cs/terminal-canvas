@@ -73,5 +73,8 @@ module.exports = {
      so the edit.* checks fail by name while the module does not exist. */
   ...((() => { try { return require('../src/shared/template-edit.ts') } catch { return {} } })()),
   /* M183. The library table: one entry per node kind, the default node and the placement. */
-  ...((() => { try { return require('../src/shared/template-library.ts') } catch { return {} } })())
+  ...((() => { try { return require('../src/shared/template-library.ts') } catch { return {} } })()),
+  /* M868. The graph schema main judges every saved workflow by, so a check
+     can hold "New workflow"'s first graph to the same reader. */
+  incomingWorkflowGraphSchema: require('../src/shared/workflow-graph-schema').incomingWorkflowGraphSchema
 }

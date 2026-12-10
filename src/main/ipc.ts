@@ -953,6 +953,17 @@ export function registerIpcHandlers(deps: IpcDeps
     if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'an accept names the lane it merges' }
     return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}) })
   })
+  // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
+  ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
+    const r = req as { lane?: unknown; title?: unknown; body?: unknown; dryRun?: unknown; expectHead?: unknown; expectDirty?: unknown } | null
+    if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'a pull request names the lane it is opened from' }
+    if (kit.lanePublish === undefined) return { kind: 'refused', reason: 'opening a pull request is not wired in this process' }
+    return kit.lanePublish({
+      lane: r.lane, title: typeof r.title === 'string' ? r.title : '', body: typeof r.body === 'string' ? r.body.slice(0, 60_000) : '',
+      ...(r.dryRun === true ? { dryRun: true } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}),
+      ...(Array.isArray(r.expectDirty) ? { expectDirty: r.expectDirty.filter((p): p is string => typeof p === 'string') } : {})
+    })
+  })
   // M479. Shape-checked here; the radar reads each lane's repository itself.
   ipcMain.handle(IPC.LANE_RADAR, (_event, raw: unknown) => {
     const lanes = Array.isArray(raw) ? raw.filter((l): l is { id: string; path: string } => typeof l?.id === 'string' && typeof l.path === 'string' && l.path.startsWith('/')).slice(0, RADAR_LANES_MAX) : []

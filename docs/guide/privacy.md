@@ -60,14 +60,14 @@ process only. There is no way for the window to ask for them in plain text, by d
   address is not set up yet, so it sends nothing. Every report passes an allowlist and the
   secret scrubber.
 - **Things you send on purpose.** Exports, **Prepare feedback…** (a draft you read and send
-  yourself), phone alerts and the `tc mcp` server. **Prepare feedback…** can add a summary of
+  yourself), phone alerts, webhook alerts (to an address you set) and the `tc mcp` server. **Prepare feedback…** can add a summary of
   your usage log, but only if you tick its box, and it shows you every line first. The lines
   are counts and times, with no names, paths, commands or dates.
 
 ## The secret scrubber
 
 Everything the app sends out as text passes one scrubber first: a panel's output, an exported
-canvas, a feedback draft, a phone alert, an MCP answer and a crash report. It replaces anything
+canvas, a feedback draft, a phone alert, a webhook alert, an MCP answer and a crash report. It replaces anything
 shaped like a token or key and reports how many it replaced.
 
 A picture is different. **Export canvas as PNG…** is a screenshot of the canvas, and no scrubber

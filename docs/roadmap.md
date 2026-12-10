@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**55 of 62 planned items done.**
+**59 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -64,10 +64,6 @@ Ships as: 6.6.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| RL5 | A memory cap for terminals | Reliability | Planned |
-| RL6 | Soak limits re-pinned | Reliability | Planned |
-| WF2 | The loop ends at a pull request | Fitting the workflow | Planned |
-| WF7 | Alerts where they already look | Fitting the workflow | Planned |
 | AG4 | Chat panels for more agents | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG5 | Codex closer to Claude | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG6 | A recommended preset per agent | Agent CLIs | Done ([#203](https://github.com/alexnieves-cs/terminal-canvas/pull/203)) |
@@ -76,14 +72,18 @@ Ships as: 6.6.0.
 | FR4 | A safe first target | The first run | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | FR6 | Help where you are | The first run | Done ([#203](https://github.com/alexnieves-cs/terminal-canvas/pull/203)) |
 | GD6 | Guide pictures regenerate on release | The guide | Done ([#223](https://github.com/alexnieves-cs/terminal-canvas/pull/223)) |
+| RL5 | A memory cap for terminals | Reliability | Done ([#219](https://github.com/alexnieves-cs/terminal-canvas/pull/219)) |
+| RL6 | Soak limits re-pinned | Reliability | Done ([#219](https://github.com/alexnieves-cs/terminal-canvas/pull/219)) |
 | RL8 | A slow-Mac figure | Reliability | Done ([#183](https://github.com/alexnieves-cs/terminal-canvas/pull/183)) |
 | ST2 | The demo opens with a one-minute tour | The website | Done ([#189](https://github.com/alexnieves-cs/terminal-canvas/pull/189)) |
 | ST6 | Pages by use | The website | Done ([#187](https://github.com/alexnieves-cs/terminal-canvas/pull/187)) |
 | WF1 | `tc` on the PATH in one click | Fitting the workflow | Done ([#203](https://github.com/alexnieves-cs/terminal-canvas/pull/203)) |
+| WF2 | The loop ends at a pull request | Fitting the workflow | Done ([#222](https://github.com/alexnieves-cs/terminal-canvas/pull/222)) |
 | WF3 | Search across every panel's output | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF4 | A repository carries its own setup | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF5 | Six starter workflows | Fitting the workflow | Done ([#204](https://github.com/alexnieves-cs/terminal-canvas/pull/204)) |
 | WF6 | Pick up what is already running | Fitting the workflow | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
+| WF7 | Alerts where they already look | Fitting the workflow | Done ([#206](https://github.com/alexnieves-cs/terminal-canvas/pull/206)) |
 | WF9 | Editor handoff check | Fitting the workflow | Done ([#200](https://github.com/alexnieves-cs/terminal-canvas/pull/200)) |
 
 ## Wave 3: Reach (February)
@@ -112,8 +112,8 @@ Ships as: 7.0.0.
 - **M882** Build provenance: `publish` attests both DMGs before the release exists, and the install guide gives the `gh attestation verify` line. ([log](build-log/m882-attestations.md))
 - **M881** Every release is installed before it is published: each DMG is mounted, copied and launched on a fresh runner of its chip, then installed, launched and zapped with `brew install --cask` from the tap file. ([log](build-log/m881-install-before-publish.md))
 - **M880** An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. ([log](build-log/m880-uninstall.md))
+- **M878** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m878-test-push-budget.md))
 - **M877** A weekly feedback digest: every Monday `feedback-digest.yml` writes `docs/feedback/<year>-W<week>.md` from the issues people opened through the forms (counts, themes, what shipped in answer) and... ([log](build-log/m877-feedback-digest.md))
-- **M877** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m877-test-push-budget.md))
 - **M876** FB7: an opt-in usage summary on a feedback draft. ([log](build-log/m876-usage-summary.md))
 - **M875** FB6: one quiet ask for feedback. The first time a person marks a task reviewed in this app, a small corner card asks whether anything is in the way, with Prepare feedback (the same scrubbed draft as... ([log](build-log/m875-one-quiet-ask.md))
 

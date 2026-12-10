@@ -7044,7 +7044,6 @@ body {
 /* M399 (A5). The starter tip's own door sits at the end with its dismiss. */
 .launcher__banner-open { flex: 0 0 auto; margin-left: auto; }
 .launcher__banner-open + .launcher__banner-dismiss { margin-left: 0; }
-.canvas-hud__notice { color: var(--amber); font-family: var(--font-ui); font-size: var(--t-xs); pointer-events: auto; }
 
 /* M174. THE LAUNCHER AS A WELCOME (the brief, finding 9): the wordmark in the
    UI face; three large soft doors as cards; a recents row of folder chips; the

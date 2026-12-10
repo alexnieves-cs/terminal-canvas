@@ -25,6 +25,8 @@ import { orchPhase } from '@renderer/orchestration/orchestration-model'
 import { formatAgo } from '@renderer/shell/format-ago'
 import { Menu, MenuTrigger, MenuContent, MenuItem } from '@renderer/primitives'
 import { useLaneAccept } from '@renderer/review/useLaneAccept'
+import { useLanePublish } from '@renderer/review/useLanePublish'
+import { prBody } from '@shared/task-flow'
 import type { QueueCheckRun } from '@renderer/shell/task-queue'
 import type { TaskPlan } from '@shared/task-plan'
 import { FocusPlan } from './FocusPlan'
@@ -323,14 +325,28 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
   const markable = ctx !== undefined && signature !== undefined && (h?.state === 'ready' || h?.state === 'shared')
   const reviewedNow = h?.standing === 'current'
   const accepted = h?.state === 'accepted'
+  // M858 (WF2). The loop's last step from here: the request's body is the
+  // task's evidence (what the person asked, what they read, the checks this
+  // canvas watched), through the outward gate, read at the press.
+  const publish = useLanePublish(ctx, () => outward(prBody(item, {
+    checks: (laneChecks ?? []).filter((c) => c.outcome !== 'running' && c.outcome !== 'not-run').map((c) => ({ command: c.command, words: checkWords(c), ...(c.tested === undefined ? {} : { tested: c.tested.base.slice(0, 10) }) })),
+    reviewedFiles: ctx?.reviewed?.files ?? ctx?.paths.length ?? 0,
+    openComments: openComments(ctx?.comments ?? []).length
+  }, 'Opened from a Terminal Canvas task.'), 'pull request body').text)
   const markReviewed = (): void => {
     if (!markable || ctx === undefined || signature === undefined) return
     ctx.onMarkReviewed(itemId, signature, ctx.paths.length, h?.changes?.identity)
     ctx.onRefresh()
   }
-  const decision = ctx === undefined || (!markable && !accepted && accept?.outcome == null) ? null : (
+  const decision = ctx === undefined || (!markable && !accepted && accept?.outcome == null && publish?.outcome == null) ? null : (
     <div className="focus__decide" data-focus-decide={accepted ? 'accepted' : reviewedNow ? 'reviewed' : 'unreviewed'}>
-      {accept !== null && accept.armed !== null ? (
+      {publish !== null && publish.armed !== null ? (
+        <>
+          <span className="focus__decide-sentence" data-focus-publish-armed>{publish.armed}</span>
+          <button type="button" className="focus__primary" data-focus-publish-confirm disabled={publish.busy} {...shellControl(publish.onConfirm)}>{publish.busy ? 'Pushing…' : 'Push and open'}</button>
+          <button type="button" className="focus__secondary" disabled={publish.busy} {...shellControl(publish.onCancel)}>Cancel</button>
+        </>
+      ) : accept !== null && accept.armed !== null ? (
         <>
           <span className="focus__decide-sentence" data-focus-accept-armed>{accept.armed}</span>
           <button type="button" className="focus__primary" data-focus-accept-confirm disabled={accept.busy} {...shellControl(accept.onConfirm)}>{accept.busy ? 'Merging…' : 'Merge'}</button>
@@ -348,9 +364,14 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
             <button type="button" className={reviewedNow ? 'focus__primary' : 'focus__secondary'} data-focus-accept disabled={accept.blocked !== null || accept.busy}
               title={accept.blocked ?? 'merge this task\'s branch into your main branch. You see the plan first'} {...shellControl(accept.onArm)}>{accept.busy ? 'Reading…' : 'Accept…'}</button>
           )}
+          {publish !== null && (
+            <button type="button" className="focus__secondary" data-focus-publish disabled={publish.blocked !== null || publish.busy}
+              title={publish.blocked ?? 'commit what you reviewed, push this task\'s branch, and open a pull request. You see the plan first'} {...shellControl(publish.onArm)}>{publish.busy ? 'Reading…' : 'Open pull request…'}</button>
+          )}
         </>
       )}
       {accept?.outcome != null && <span className="focus__decide-outcome" role="status" data-focus-accept-outcome>{accept.outcome}</span>}
+      {publish?.outcome != null && <span className="focus__decide-outcome" role="status" data-focus-publish-outcome={publish.url === null ? 'not-opened' : 'opened'}>{publish.outcome}</span>}
     </div>
   )
 

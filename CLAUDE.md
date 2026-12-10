@@ -96,7 +96,8 @@ since M727.
 `dev` is merged into it (releases, the cask and Pages build from `main`). Open PRs against `dev`.
 
 **CI (M727).** A pull request runs `npm run check` (`TC_VERIFY_FAST=1`: the plain tier and the
-build, about ten minutes, `.github/workflows/verify.yml`). The whole harness, Electron tier
+build, `.github/workflows/verify.yml`; on a Linux runner since M806, about two minutes, and the same job
+runs on macOS for every push to `dev` and `main`). The whole harness, Electron tier
 included, runs nightly on `dev` and on demand (`verify-full.yml`); a red night is fixed like any
 red build. `verify:meta` 16 pins both.
 
@@ -137,30 +138,30 @@ broker:audit file:open file:read file:close fs:list toolbox:read toolbox:permiss
 file:create diagnostics:sample diagnostics:export diagnostics:preview export:panel-text
 export:canvas-png export:flowchart film:night export:night-film tool:generate env:report
 tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event check:output
-combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:radar learn:read
-learn:record learn:propose learn:decide learn:prove setup:read setup:save setup:prepare
-setup:preflight editor:open recipe:list recipe:save recipe:delete recipe:history spawn:sheet
-spawn:recent spawn:recent-used agent:create agent:send agent:interrupt agent:dispose
-agent:cancel-queued agent:terminate agent:queue-edit agent:send-correction agent:answer
-agent:list agent:transcript agent:import agent:clipboard-image attachment:clipboard-file
-agent:auto-start agent:auto-stop tonight:start tonight:stop tonight:status vm:lanes fork:turns
-fork:branch tournament:start tournament:stop tournament:status cloud:list cloud:dispatch
-cloud:refresh cloud:forget cloud:merge cloud:radar agent:grants agent:revoke-grants
-agent:pool-start agent:pool-stop teammate:list teammate:save teammate:delete
-teammate:choose-place routine:list routine:save routine:delete routine:run shelf:list
-shelf:save plugin:details skill:write skill:create skill:rename skill:delete skill:trail
-browser:read preview:discover preview:capture asset:put asset:choose node:fetch portable:export
-portable:import pack:read pack:add pack:export preset:mark-reviewed github:publish pack:sample
-board:lane board:lane-status board:open-pr board:comment-pr board:repositories update:check
-image:read starter:prepare practice:prepare docx:import flowchart:read world:status world:retry
-kits:list kits:set pty:data pty:exit edit:copy edit:paste edit:undo edit:redo canvas:counts
-canvas:model canvas:reset preset:spawn preset:default preset:capture agent:state attention:jump
-settings:changed spawn:open-sheet agent:event presence:remote team:observed team:asks-changed
-team:flow-changed canvas:shared auth:changed text:remote world:events world:connection
-vm:lanes-changed watcher:state vault:changed session:live session:host session:recover
-subagent:state file:changed usage:panel routine:fire canvas:tidy canvas:feedback canvas:flip
-board:add canvas:plan pool:mint pool:event boot:progress cloud:changed kits:changed kit:add
-kit:verb kit:review wire:ask
+combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:publish
+lane:radar learn:read learn:record learn:propose learn:decide learn:prove setup:read setup:save
+setup:prepare setup:preflight editor:open recipe:list recipe:save recipe:delete recipe:history
+spawn:sheet spawn:recent spawn:recent-used agent:create agent:send agent:interrupt
+agent:dispose agent:cancel-queued agent:terminate agent:queue-edit agent:send-correction
+agent:answer agent:list agent:transcript agent:import agent:clipboard-image
+attachment:clipboard-file agent:auto-start agent:auto-stop tonight:start tonight:stop
+tonight:status vm:lanes fork:turns fork:branch tournament:start tournament:stop
+tournament:status cloud:list cloud:dispatch cloud:refresh cloud:forget cloud:merge cloud:radar
+agent:grants agent:revoke-grants agent:pool-start agent:pool-stop teammate:list teammate:save
+teammate:delete teammate:choose-place routine:list routine:save routine:delete routine:run
+shelf:list shelf:save plugin:details skill:write skill:create skill:rename skill:delete
+skill:trail browser:read preview:discover preview:capture asset:put asset:choose node:fetch
+portable:export portable:import pack:read pack:add pack:export preset:mark-reviewed
+github:publish pack:sample board:lane board:lane-status board:open-pr board:comment-pr
+board:repositories update:check image:read starter:prepare practice:prepare docx:import
+flowchart:read world:status world:retry kits:list kits:set pty:data pty:exit edit:copy
+edit:paste edit:undo edit:redo canvas:counts canvas:model canvas:reset preset:spawn
+preset:default preset:capture agent:state attention:jump settings:changed spawn:open-sheet
+agent:event presence:remote team:observed team:asks-changed team:flow-changed canvas:shared
+auth:changed text:remote world:events world:connection vm:lanes-changed watcher:state
+vault:changed session:live session:host session:recover subagent:state file:changed usage:panel
+routine:fire canvas:tidy canvas:feedback canvas:flip board:add canvas:plan pool:mint pool:event
+boot:progress cloud:changed kits:changed kit:add kit:verb kit:review wire:ask
 ```
 <!-- /ipc:channels -->
 

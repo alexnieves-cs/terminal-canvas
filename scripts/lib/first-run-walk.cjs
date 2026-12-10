@@ -29,7 +29,8 @@ const findButton = (label) => `[...${SCOPE}.querySelectorAll('button')].find((b)
 
 /* A clean machine: a throwaway userData, an empty HOME inside it, and a
    repository with one commit. `repoName` is the repository's path under
-   HOME; `files` adds that many small files to it before the commit. */
+   HOME; `files` adds that many small files to it before the commit;
+   `remote` gives it a bare origin to push to (below). */
 function cleanMachine(tag, opts = {}) {
   const userData = R.scratchUserData(tag)
   const home = join(userData, 'home')
@@ -43,7 +44,22 @@ function cleanMachine(tag, opts = {}) {
   }
   const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'ignore', env: { ...process.env, HOME: home }, maxBuffer: 64 * 1024 * 1024 })
   git('init', '-q'); git('add', '.'); git('-c', 'user.email=walk@example.invalid', '-c', 'user.name=walk', 'commit', '-qm', 'first')
-  return { userData, home, repo }
+  // WF2 (M858). `remote: true` gives the repository somewhere to push: a bare
+  // repository in HOME as origin, holding the first commit, as a clone has.
+  // And git is told not to GUESS a name: on Linux it refuses an unguessable
+  // one anyway, while on a Mac it often guesses user@host.local, so without
+  // this the walk would take a different path on each runner. A person's
+  // `git config --global user.name/user.email` completes it either way.
+  let remote = null
+  if (opts.remote === true) {
+    remote = join(home, 'remote', 'app.git')
+    mkdirSync(remote, { recursive: true })
+    execFileSync('git', ['init', '-q', '--bare', remote], { stdio: 'ignore' })
+    git('remote', 'add', 'origin', remote)
+    git('push', '-q', 'origin', 'HEAD')
+    writeFileSync(join(home, '.gitconfig'), '[user]\n\tuseConfigOnly = true\n')
+  }
+  return { userData, home, repo, remote }
 }
 
 /* The env a walk launches with: the clean HOME, the plain login shell, the

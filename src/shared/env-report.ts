@@ -70,6 +70,29 @@ export interface EnvReport {
    * locale set on purpose to something else, such as C.
    */
   locale?: 'utf8' | 'other' | 'unset'
+  /**
+   * RL3. Whether the volume holding the app's data folder has room to save
+   * to. A word, never a size or a path. `full` is under DATA_DISK_FLOOR free:
+   * on a Mac the app still opens on a full disk (its first writes fit, or
+   * fail where nothing reads the error), and then every save is lost with
+   * nothing said. Absent when it was not read.
+   */
+  disk?: 'ok' | 'full'
+}
+
+/** RL3. Below this much free space on the data folder's volume, saves cannot be trusted. */
+export const DATA_DISK_FLOOR = 20 * 1024 * 1024
+
+/** RL3. The volume's standing from its free bytes; undefined when they could not be read. */
+export function diskOf(freeBytes: number | null | undefined): 'ok' | 'full' | undefined {
+  if (typeof freeBytes !== 'number' || !Number.isFinite(freeBytes) || freeBytes < 0) return undefined
+  return freeBytes < DATA_DISK_FLOOR ? 'full' : 'ok'
+}
+
+/** RL3. What to tell a person whose disk is full; the boot box's sentence (crash-guard.ts), so the two never disagree. */
+export function diskSentence(report: Pick<EnvReport, 'disk'>): string | null {
+  if (report.disk !== 'full') return null
+  return 'Your disk is full, so Terminal Canvas cannot save its data. Free up space, then open the app again.'
 }
 
 /** RL3. The character locale a process started from `env` would use. */

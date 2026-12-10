@@ -100,6 +100,8 @@ export type ControlRequest =
   | { verb: 'approvals' }
   /** M489. One test push to the ntfy topic Settings names. Socket only; sends a fixed sentence and nothing of the canvas. */
   | { verb: 'phone-test' }
+  /** M857 (WF7). One test alert to the webhook Settings names. Socket only; a fixed sentence, nothing of the canvas. */
+  | { verb: 'webhook-test' }
   /**
    * M534 (G4). A claude panel's own hook saying it is waiting, done or busy
    * (agent-args.ts CLAUDE_STATE_HOOKS). Socket only, like every verb but
@@ -275,6 +277,8 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
       return { kind: 'ok', req: { verb: 'approvals' } }
     case 'phone-test':
       return { kind: 'ok', req: { verb: 'phone-test' } }
+    case 'webhook-test':
+      return { kind: 'ok', req: { verb: 'webhook-test' } }
     case 'hook': {
       const panel = optionalString(fields['panel'])
       const secret = fields['secret']

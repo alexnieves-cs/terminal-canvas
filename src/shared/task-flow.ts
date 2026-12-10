@@ -91,8 +91,11 @@ export interface PrEvidence {
  * the review): the section is left out rather than saying "no check was
  * witnessed", which would be a claim about a record nobody read.
  */
-export function prBody(item: Pick<PersistedWorkItem, 'url' | 'description' | 'brief' | 'criteria' | 'criteriaMet'>, evidence?: PrEvidence): string {
-  const out: string[] = ['Dispatched from the Terminal Canvas board.']
+export function prBody(item: Pick<PersistedWorkItem, 'url' | 'description' | 'brief' | 'criteria' | 'criteriaMet'>, evidence?: PrEvidence,
+  // M858: a task typed into the new-task sheet never came from the board, so
+  // its request says where it did come from.
+  lead = 'Dispatched from the Terminal Canvas board.'): string {
+  const out: string[] = [lead]
   if (item.url !== undefined) out.push(`Closes ${item.url}`)
   if (item.brief !== undefined && item.brief.trim() !== '') out.push(`## Intended outcome\n\n${item.brief.trim()}`)
   else if (item.description !== undefined && item.description !== '') out.push(item.description)
