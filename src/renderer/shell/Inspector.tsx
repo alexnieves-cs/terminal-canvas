@@ -4,12 +4,10 @@ import type { ConnectorPatch } from '@renderer/canvas/useConnectors'
 import type { Connector } from '@shared/flowchart'
 import { ShapeInspector, type ShapeChartAct } from '@renderer/flowchart/ShapeInspector'
 import type { ShapeStylePatch } from '@renderer/canvas/useFlowchartVerbs'
-import { memo, useEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react'
+import { lazy, memo, Suspense, useEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react'
 import { PLAN_TOOL } from '@shared/transcript'
 import { useAgentState } from '@renderer/session/agent-state-store'
 import { formatCpu, formatMemory, useMachineCost, useMachineSeries } from '@renderer/session/machine-cost-store'
-import { MachineChart } from './MachineChart'
-import { UsageChart } from './UsageChart'
 import type { CapsField, InspectorModel, InspectorSummary, ReviewFieldModel, ToolboxFieldModel } from './inspector-fields'
 import type { InspectorContextBand, TaskChainStep } from './inspector-context'
 import { agentStateLabel, formatRateLimitGauge, formatRateLimitReset, handoffControl, historyWord, KIND_NOUN, visibleDetailFields } from './inspector-fields'
@@ -32,6 +30,16 @@ import { HANDOFF_TRIGGERS } from '@shared/handoff'
 import type { ContextTab } from './useShellChrome'
 import { InspectorActivity } from './InspectorActivity'
 import type { RunRow } from '@shared/run-ledger'
+
+// M770. recharts is the only reader of these two charts, and it was the
+// largest library in the FIRST chunk the window parses before anything paints.
+// Both charts sit in inspector sections a person opens on purpose, so they load
+// then, behind their own lazy() (`verify:usage chart.lazy.1` pins it). A
+// static import of either from anything Canvas reaches puts recharts back in
+// the first chunk silently, the same trap as Monaco's and three's rows in
+// src/renderer/CLAUDE.md.
+const MachineChart = lazy(async () => ({ default: (await import('./MachineChart')).MachineChart }))
+const UsageChart = lazy(async () => ({ default: (await import('./UsageChart')).UsageChart }))
 
 /**
  * M45. Fields whose value is a path, an argv or a pid take the mono face, so
@@ -566,7 +574,7 @@ function InspectorEmpty({ summary, onGoToPanel }: { summary: InspectorSummary; o
           thing this adds back. Absent while the ledger is unanswered or
           rejected (the line above names either), and absent when nothing
           closed, where a row of seven zeroes is a picture of nothing. */}
-      {summary.usageSeries != null && <UsageChart series={summary.usageSeries} />}
+      {summary.usageSeries != null && <Suspense fallback={null}><UsageChart series={summary.usageSeries} /></Suspense>}
       {/* M279. With nothing selected, the whole canvas's feed — each row jumps
           to its panel. INSIDE the scrolling body, after the figures: as a
           sibling it took the column's height and clipped the summary above it. */}
@@ -959,7 +967,7 @@ function InspectorPanel({
                 stays exactly as it was; the sparklines answer the question a
                 single sample cannot — climbing, settling, or flat — and are
                 absent until a second sample gives that question an answer. */}
-            {arm === 'reading' && <MachineChart series={machineSeries} />}
+            {arm === 'reading' && <Suspense fallback={null}><MachineChart series={machineSeries} /></Suspense>}
           </section>
           </details>
         )
