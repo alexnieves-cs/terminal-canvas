@@ -13,8 +13,8 @@
  * report that did not say when it looked would turn that limit into a lie.
  */
 import type { VmProbe } from '../shared/vm-lane'
-import { BINARY_PROBE_TIMEOUT_MS, REPORTED_CLIS, localeOf, probeWithin, type CliName, type EnvReport, type SignInEvidence } from '../shared/env-report'
-export { BINARY_PROBE_TIMEOUT_MS, INERT_ENV_REPORT, REPORTED_CLIS, classifyBinaryProbe, localeOf, localeSentence, probeOutcome, probeWithin, versionWords, type BinaryProbeClass, type CliName, type EnvReport, type ProbeOutcome } from '../shared/env-report'
+import { BINARY_PROBE_TIMEOUT_MS, REPORTED_CLIS, diskOf, localeOf, probeWithin, type CliName, type EnvReport, type SignInEvidence } from '../shared/env-report'
+export { BINARY_PROBE_TIMEOUT_MS, DATA_DISK_FLOOR, INERT_ENV_REPORT, REPORTED_CLIS, classifyBinaryProbe, diskOf, diskSentence, localeOf, localeSentence, probeOutcome, probeWithin, versionWords, type BinaryProbeClass, type CliName, type EnvReport, type ProbeOutcome } from '../shared/env-report'
 
 export interface EnvReportFacts {
   env: Record<string, string>
@@ -34,6 +34,8 @@ export interface EnvReportFacts {
   signIn?: (name: CliName) => SignInEvidence | undefined
   /** FR1. What a found CLI printed for `--version` (discoverBinary); absent for a caller that did not ask. */
   versionOf?: (name: CliName) => string | null | undefined
+  /** RL3. Free bytes on the data folder's volume (statfs); absent or null when it could not be read. */
+  dataFreeBytes?: number | null
 }
 
 export function buildEnvReport(f: EnvReportFacts): EnvReport {
@@ -58,6 +60,7 @@ export function buildEnvReport(f: EnvReportFacts): EnvReport {
     layout: { path: f.layoutPath, backupWritten: f.backupWritten },
     envKeys: Object.keys(f.env).sort(),
     locale: localeOf(f.env),
+    ...(diskOf(f.dataFreeBytes) === undefined ? {} : { disk: diskOf(f.dataFreeBytes)! }),
     control: f.control,
     ...(f.probe === undefined ? {} : { probe: { shells: [...f.probe.shells], folders: path === '' ? [] : path.split(':').filter((p) => p !== ''), timedOut: f.probe.timedOut } }),
     ...(f.vm === undefined ? {} : { vm: { chosen: f.vm.chosen, runtimes: f.vm.runtimes.map((r) => ({ ...r })) } })

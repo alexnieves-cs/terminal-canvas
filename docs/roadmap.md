@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**57 of 62 planned items done.**
+**59 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -64,8 +64,6 @@ Ships as: 6.6.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| RL5 | A memory cap for terminals | Reliability | Planned |
-| RL6 | Soak limits re-pinned | Reliability | Planned |
 | AG4 | Chat panels for more agents | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG5 | Codex closer to Claude | Agent CLIs | Done ([#207](https://github.com/alexnieves-cs/terminal-canvas/pull/207)) |
 | AG6 | A recommended preset per agent | Agent CLIs | Done ([#203](https://github.com/alexnieves-cs/terminal-canvas/pull/203)) |
@@ -74,6 +72,8 @@ Ships as: 6.6.0.
 | FR4 | A safe first target | The first run | Done ([#196](https://github.com/alexnieves-cs/terminal-canvas/pull/196)) |
 | FR6 | Help where you are | The first run | Done ([#203](https://github.com/alexnieves-cs/terminal-canvas/pull/203)) |
 | GD6 | Guide pictures regenerate on release | The guide | Done ([#223](https://github.com/alexnieves-cs/terminal-canvas/pull/223)) |
+| RL5 | A memory cap for terminals | Reliability | Done ([#219](https://github.com/alexnieves-cs/terminal-canvas/pull/219)) |
+| RL6 | Soak limits re-pinned | Reliability | Done ([#219](https://github.com/alexnieves-cs/terminal-canvas/pull/219)) |
 | RL8 | A slow-Mac figure | Reliability | Done ([#183](https://github.com/alexnieves-cs/terminal-canvas/pull/183)) |
 | ST2 | The demo opens with a one-minute tour | The website | Done ([#189](https://github.com/alexnieves-cs/terminal-canvas/pull/189)) |
 | ST6 | Pages by use | The website | Done ([#187](https://github.com/alexnieves-cs/terminal-canvas/pull/187)) |
