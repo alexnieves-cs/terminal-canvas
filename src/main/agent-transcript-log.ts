@@ -230,7 +230,10 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
         const { ordinal, lead } = claimOrdinal(file)
         appendFileSync(file, lead + seal(file, ordinal, line) + '\n')
       } else {
-        const { lead } = claimOrdinal(file)
+        // A plain line needs no position to open, so a failed read never
+        // costs it: it is written, and the position is learned again later.
+        let lead = ''
+        try { lead = claimOrdinal(file).lead } catch { nextOrdinal.delete(file) }
         appendFileSync(file, lead + line + '\n')
       }
     } catch (error) {
@@ -400,7 +403,12 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
     },
     hasSealed() {
       let names: string[] = []
-      try { names = readdirSync(deps.dir).filter((n) => n.endsWith('.jsonl')) } catch { return false }
+      try {
+        names = readdirSync(deps.dir).filter((n) => n.endsWith('.jsonl'))
+      } catch (error) {
+        // No folder means nothing sealed; a folder that cannot be listed may hold sealed lines.
+        return (error as NodeJS.ErrnoException)?.code !== 'ENOENT'
+      }
       return names.some((n) => {
         try {
           const text = readFileSync(join(deps.dir, n), 'utf8')

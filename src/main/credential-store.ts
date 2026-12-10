@@ -245,7 +245,13 @@ export function createCredentialStore(deps: CredentialStoreDeps): CredentialStor
       flush()
     },
 
-    hasSealed: () => Object.values(entries).some((e) => e.cipher.startsWith(CIPHER_PREFIX)),
+    // Also read from the file itself: a file the parser could not read loads
+    // as empty, and "empty" must not let a new key be minted over it.
+    hasSealed: () => {
+      if (Object.values(entries).some((e) => e.cipher.startsWith(CIPHER_PREFIX))) return true
+      if (!existsSync(filePath)) return false
+      try { return readFileSync(filePath, 'utf8').includes(CIPHER_PREFIX) } catch { return true }
+    },
 
     async migrateLegacy(open) {
       const out: CredentialMigration = { migrated: [], kept: [] }

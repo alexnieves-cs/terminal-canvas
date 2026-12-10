@@ -145,10 +145,25 @@ and appends, crash-cut and blank lines, and `readers.1`. It noted the stand-in k
 checks prove the move, not that `decryptStringAsync` opens the old sync output. That is the owed
 hand check below.
 
+A second look at the fixes closed the following:
+- "Anything sealed?" now answers yes when it cannot tell: a transcript folder it cannot list, or a
+  credentials file the parser could not read but which holds an `enc2:` value.
+- A plain transcript line is written even when its file's read fails.
+
+What it left open is below under Owed.
+
 **What a person sees.** Nothing, on a Mac whose keychain opens: the first launch of 6.6 moves the
 values once and logs one `[sealing]` line with counts only. On a Mac
 whose keychain is locked or reset, the same refusal as today.
 
-**Owed.** A real-Mac launch over a 6.5 data folder (credentials and a chat), to see the move with
+**Owed.**
+- **A way out of `missing`.** It is a console warning today. Meanwhile credentials are refused and
+  new transcript lines are written plain: the same refusal path as an unavailable keychain. A
+  notice the person sees and a "start over with a new key" action they choose would end it; that
+  is new UI and a new channel, so it is its own milestone.
+- **Past the 60 second bound,** the app runs degraded until the unlock lands: the spend cap starts
+  from zero, adopted threads do not resume, and chats restore as unreadable without a refresh. This
+  happens only with a prompt nobody answers.
+- A real-Mac launch over a 6.5 data folder (credentials and a chat), to see the move with
 the real keychain: the cloud runners have no login keychain, and the Mac runner's Electron suites
 use Chromium's mock keychain. It is a step of hand check 12 (`npm run handcheck`), beside M382's keychain step.
