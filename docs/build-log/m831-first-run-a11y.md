@@ -58,3 +58,24 @@ The whole first run can be done by keyboard, so `fr8.kbd.card.2`, `sheet.2`, `sh
    region is live, and focus stays put, so nothing is read. Fix: move focus to the new step's heading.
 
 Each held check passes while the bug stands and goes red when it is fixed, with "take it off HELD".
+
+## Fixed after the launch (prepared as a draft during the freeze)
+
+All five findings are fixed, and every held check is now asserted:
+
+1. **Focus starts in the card.** The card focuses its step's heading (`tabIndex={-1}`, outside the Tab
+   order) when it opens and on every step change. The launcher no longer takes focus at mount when
+   focus already sits inside an `aria-modal` dialog. Before this fix, its mount effect ran after the
+   card's and pulled focus back behind it. `fr8.kbd.focus.1` and `reach.2` now assert (0 Tabs).
+2. **Forward Tab reaches Start task.** The cause was `useModalFocus`'s focusable list, not the sheet.
+   It left out `details > summary`. The sheet's Who and Options toggles are summaries, so a Tab from
+   one found no place in the list and wrapped to the top. The list now includes them, which also helps
+   the palette and Settings. `fr8.kbd.sheet.4` asserts it.
+3. **The two "Copy" buttons were fixed by #196** (AG2/FR2 names each setup row's button for its
+   agent and takes `fr8.name.3` off HELD), so this change does not touch that button.
+4. **The rail sets `aria-current="step"`** on the current step only (`fr8.rail.1`).
+5. **A step change is read out** because focus moves to the new heading (`fr8.step.1`).
+
+In this container, the first few keys dispatched right after launch reach no handler at all; `trap.1`
+shows the heading repeated four times before Tab moves. A probe that logged every keydown saw none for
+those keys, so this is the harness's window focus at startup, not the card.

@@ -31,7 +31,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FR5 | A "what's new" card | ∥ | none | 1 | todo |
 | FR6 | Help where you are | → | GD5 | 2 | todo |
 | FR7 | Empty views audit | ① CSS | none | 1 | todo |
-| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | held #179: the walk is done and the whole run works by keyboard; five faults found (focus behind the card, Tab misses Start task, two Copy buttons, no current step, silent step change), see m831 log; the Copy buttons are fixed in M832 (#196), four remain |
+| FR8 | Keyboard-only and screen-reader walk of the first run | ∥ | none | 1 | done #200 |
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | done #196 |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
@@ -47,10 +47,10 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF6 | Pick up what is already running | ① ONB | FR3 | 2 | done #196 |
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
 | WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
-| WF9 | Editor handoff check | ∥ | none | 2 | held #180: the checks are done; a path with # or ? breaks the editor URL door, see m850 log |
+| WF9 | Editor handoff check | ∥ | none | 2 | done #200 |
 | RL1 | A red night files itself | ∥ | none | 0 | done #150 |
 | RL2 | Upgrade test | ∥ | none | 1 | done #153 |
-| RL3 | Hostile setup suite | ∥ | none | 1 | held #176: the suite is done; six setups fail today (old tmux, C locale, read-only data folder, full disk, no network, and on a Mac a 100,000-file repository), see m862 log |
+| RL3 | Hostile setup suite | ∥ | none | 1 | held #200: five of six setups fixed; on a Mac a 100,000-file repository still takes minutes to start a task, options in the m862 log |
 | RL4 | The crash notice offers the previous canvas | → | FB1 | 1 | todo |
 | RL5 | A memory cap for terminals | → | refactor M770 | 2 | todo |
 | RL6 | Soak limits re-pinned | → | the runs of 13, 20 and 27 Dec | 2 | todo |
