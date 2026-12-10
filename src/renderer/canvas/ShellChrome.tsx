@@ -228,6 +228,8 @@ export function renderShellChrome(ctx: RenderShellChromeContext): JSX.Element {
         else jumpToWaiting()
       }}
       onCreateWorkspace={paletteActions.beginCreateWorkspace}
+      onNewTask={() => paletteActions.beginStartWork()}
+      onAddBoardTask={paletteActions.beginNewWorkItem}
       onRenameWorkspace={paletteActions.beginRenameWorkspace}
       onDeleteWorkspace={paletteActions.deleteWorkspace}
       inbox={resumeBanner}
@@ -259,7 +261,7 @@ export function renderShellChrome(ctx: RenderShellChromeContext): JSX.Element {
       // falls through to the line that NAMES the panel (M48 §5), which is
       // more specific than anything the policy could invent.
       treeEmptyReason={treeContextReason ?? (!selectedPanel
-        ? 'select a panel to list its directory'
+        ? 'Select a panel to list its folder.'
         : `${panelLabel(selectedPanel)} has no directory to list`)}
       onToggleDir={toggleDir}
       onInsertPath={insertPath}

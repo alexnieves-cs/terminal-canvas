@@ -7,6 +7,7 @@ import './tokens.css'
 import type { CanvasState } from '@shared/layout-schema'
 import type { PresetTemplate } from '@shared/ipc-contract'
 import { DEFAULT_CAMERA } from '@shared/layout-schema'
+import { NO_DATA_COLLECTION } from '@shared/telemetry-collection'
 import { App } from './App'
 import { installDropGuard } from './drop-guard'
 import { installLinuxKeys } from './linux-keys'
@@ -102,7 +103,9 @@ async function boot(): Promise<void> {
     // it is a real export of this SDK's renderer entry (confirmed against
     // the installed package, re-exported from `@sentry/browser`).
     const { init, globalHandlersIntegration } = await import('@sentry/electron/renderer')
-    init({ defaultIntegrations: false, integrations: [globalHandlersIntegration()], beforeBreadcrumb: () => null })
+    // M804: the same everything-off `dataCollection` main passes (SDK 8's
+    // defaults collect every category).
+    init({ defaultIntegrations: false, integrations: [globalHandlersIntegration()], dataCollection: NO_DATA_COLLECTION, beforeBreadcrumb: () => null })
   }
 
   // A failed load must still open a WORKING canvas. parseLayout never throws

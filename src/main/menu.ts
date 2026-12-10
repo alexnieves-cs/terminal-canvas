@@ -18,6 +18,8 @@ export interface AppMenuOptions {
   settingValue(id: string): SettingValue
   onToggleSetting(id: string, value: SettingValue): void
   onReset(): void
+  /** M852 (WF1). Put tc on the PATH…: main's dialog names the file and the line. */
+  onTcOnPath(): void
   /** Built-ins and user presets together, each already resolved for availability. */
   presets: PresetAvailability[]
   onSpawnPreset(id: string): void
@@ -95,6 +97,12 @@ export function buildAppMenu(options: AppMenuOptions): void {
         {
           label: 'Reset canvas…',
           click: () => options.onReset()
+        },
+        { type: 'separator' },
+        {
+          // M852 (WF1). One button; what it writes and where is in main's dialog.
+          label: 'Put tc on the PATH…',
+          click: () => options.onTcOnPath()
         },
         { type: 'separator' },
         { role: 'hide' },

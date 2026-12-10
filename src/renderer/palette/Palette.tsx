@@ -173,6 +173,8 @@ export interface PaletteProps {
   canRedo?: boolean
   /** M409. A view (Orchestrate) covers the canvas the Undo row would rewind. */
   canvasCovered?: boolean
+  /** M837 (FR6). The centre view on screen, for "Help for this view". */
+  helpView?: string
   /** Panel ids currently in wants-you, from the renderer's own attention set. */
   attentionIds: readonly string[]
   /** M92. How many panels are pinned — the pin row's refusal reads it. */
@@ -305,6 +307,7 @@ export function Palette(props: PaletteProps): JSX.Element {
         ...(props.canRedo === undefined ? {} : { canRedo: props.canRedo }),
         draftHeld: controller.capturedDraft,
         ...(props.canvasCovered === undefined ? {} : { canvasCovered: props.canvasCovered }),
+        ...(props.helpView === undefined ? {} : { helpView: props.helpView }),
         noteRoot: props.noteRoot,
         // M83. The memory row's subject is the captured panel's DIRECTORY;
         // main resolves it to the repository. Without this the row was
@@ -340,7 +343,7 @@ export function Palette(props: PaletteProps): JSX.Element {
         scrollbackEnabled: props.scrollbackEnabled,
         actions: props.actions
       }),
-    [props.presets, props.prompts, props.panels, props.settings, props.workspaces, props.bookmarks, props.cameraTrail, props.canUndo, props.canRedo, controller.capturedDraft, props.canvasCovered,
+    [props.presets, props.prompts, props.panels, props.settings, props.workspaces, props.bookmarks, props.cameraTrail, props.canUndo, props.canRedo, controller.capturedDraft, props.canvasCovered, props.helpView,
      props.credentials, props.worktrees, props.envReport, props.update, props.globalFontSize, props.attentionIds, props.approvals, teamAsks, teamFlow, library, props.templates, controller.capturedId, props.hasSelection,
      props.selectedIds, props.merged, props.actions,
      // Every value prop the rows read: a missing one left its row stale while the

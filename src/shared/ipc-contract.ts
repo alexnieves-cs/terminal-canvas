@@ -8,6 +8,7 @@ import type { CheckOutputRead } from './check-output'
 import type { CombineRunResult } from './combine'
 import type { CombineInputsResult, IntegrateRequest, IntegrateResult, IntegrationReceipt } from './integration'
 import type { LaneMergeRequest, LaneMergeResult } from './lane-merge'
+import type { LanePublishRequest, LanePublishResult } from './lane-publish'
 import type { RadarLane, RadarReport } from './collision-radar'
 import type { LearnDecideRequest, LearnDecideResult, LearnProposeRequest, LearnProposeResult, LearnProveRequest, LearnProveResult, LearnRead, LearnRecordResult } from './learn'
 import type { CommentFacts } from './lessons'
@@ -784,6 +785,12 @@ export const IPC = {
    * same way, and writes only if the lane is still at the HEAD the person saw.
    */
   LANE_MERGE: 'lane:merge',
+  /**
+   * M858 (WF2). The loop's last step: commit what was reviewed, push the
+   * lane, open the pull request with gh (shared/lane-publish.ts). `dryRun`
+   * reads and refuses by name; the real call re-reads before it writes.
+   */
+  LANE_PUBLISH: 'lane:publish',
   /**
    * M479. The collision radar: for the lanes named, the files two sibling
    * lanes both changed, and git's trial merge of each such pair
@@ -2020,8 +2027,12 @@ export interface CanvasBridge {
     onFlip(listener: () => void): () => void
     /** M190. Help ▸ Prepare feedback…; the renderer builds the draft and opens it. */
     onFeedback(listener: () => void): () => void
-    /** Runs main's existing confirm-then-reset flow. */
-    requestReset(): Promise<void>
+    /**
+     * Runs main's existing confirm-then-reset flow. M884: `{ what: 'app-data' }`
+     * asks for the reset of everything the app keeps instead (main's own dialog,
+     * then a relaunch that removes it); absent or `'canvas'` is the canvas reset.
+     */
+    requestReset(req?: { what?: 'canvas' | 'app-data' }): Promise<void>
   }
   /** R-028. Main's two-button confirm. True only when the verb button is chosen. */
   dialog: {
@@ -2159,6 +2170,8 @@ export interface CanvasBridge {
   /** M315. See LANE_MERGE. */
   lane: {
     merge(req: LaneMergeRequest): Promise<LaneMergeResult>
+    /** M858. See LANE_PUBLISH. */
+    publish(req: LanePublishRequest): Promise<LanePublishResult>
     /** M479. See LANE_RADAR. */
     radar(lanes: RadarLane[]): Promise<RadarReport>
   }

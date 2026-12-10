@@ -3,6 +3,7 @@ import type { CanvasState } from '@shared/layout-schema'
 import type { PresetTemplate } from '@shared/ipc-contract'
 import { Canvas } from './canvas/Canvas'
 import { CanvasToaster } from './shell/CanvasToaster'
+import { WhatsNewCard } from './shell/WhatsNewCard'
 import type { StartupInput } from './canvas/splash'
 
 /**
@@ -54,6 +55,9 @@ export function App({
           portalled (sonner does not portal), so the Electron suites can still
           address it as a descendant of `.app`. */}
       <CanvasToaster />
+      {/* M834. Beside Canvas for the toaster's reason: it owns no canvas
+          state, and it needs only the boot input main.tsx already read. */}
+      <WhatsNewCard startup={startup} />
     </div>
   )
 }

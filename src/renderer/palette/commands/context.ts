@@ -64,6 +64,8 @@ export interface PaletteContext {
    */
   draftHeld?: boolean
   canvasCovered?: boolean
+  /** M837 (FR6). The centre view on screen when the palette opened: "Help for this view" reads it. */
+  helpView?: string
   workspaces: WorkspaceRow[]
   /**
    * Metadata only, from window.canvas.credential.list() — never a token, and

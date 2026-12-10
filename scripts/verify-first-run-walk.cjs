@@ -20,7 +20,10 @@
 
    and walks it as a person would: the setup card until it hands off, the
    new-task sheet (Choose… for the folder, a sentence, Start task), the
-   agent's first reply, the review, Mark reviewed.
+   agent's first reply, the review, Mark reviewed. Then (WF2, M858) on to a
+   pull request against a bare origin in HOME: Open pull request… on a
+   machine where git has no name and gh is signed out, each refusal's
+   command run as the person would, until the request opens.
 
    WHAT IS COUNTED. A STEP is one act of the person: a press, a typed field,
    a pick in the folder dialog. The walk does not know how many Continues the
@@ -41,6 +44,7 @@
    tier (nightly, verify-full.yml), after the build it reads. */
 'use strict'
 const { existsSync, readFileSync } = require('node:fs')
+const { execFileSync } = require('node:child_process')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { verifySocket } = require('./verify-socket.cjs')
@@ -59,7 +63,12 @@ const BUDGETS = {
   // 11 since M832: the walk starts signed out, as a new person does, and
   // signs in from the card (Sign in, then Back to setup).
   steps: { measured: 11, budget: 11 },
-  waitMs: { measured: 2186, budget: 30000 }
+  waitMs: { measured: 2186, budget: 30000 },
+  // M858 (WF2): reviewed to an open request on a fresh machine. Three
+  // rounds of Open pull request… + Push and open, with git config and
+  // gh auth login run in a terminal between them. A machine that already
+  // has both takes two.
+  prSteps: { measured: 8, budget: 8 }
 }
 const SCALE = (() => { const n = Number(process.env.TC_PERF_BUDGET_SCALE); return Number.isFinite(n) && n > 0 ? n : 1 })()
 
@@ -85,7 +94,7 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
 
 ;(async () => {
   // ---- the clean machine ----------------------------------------------
-  const machine = cleanMachine('first-run')
+  const machine = cleanMachine('first-run', { remote: true })
   userData = machine.userData
 
   ok('fr-walk.fixture.1 the recorded turn the fake CLI replays carries the reply the walk waits for',
@@ -167,14 +176,87 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
     ok('fr-walk.review.2 Mark reviewed leaves the task reviewed', reviewed === true)
   }
 
-  // ---- the count --------------------------------------------------------
+  // ---- the count to a reviewed result ---------------------------------
+  // Taken HERE, before the pull request: the reviewed result keeps its own
+  // budget, and the request's acts are counted apart below.
+  const reviewedSteps = w.steps.slice()
   const waitMs = bootMs + w.waited()
-  measure({ id: 'fr-walk.steps', steps: w.steps.length, acts: w.steps })
+  measure({ id: 'fr-walk.steps', steps: reviewedSteps.length, acts: reviewedSteps })
   measure({ id: 'fr-walk.wait', ms: waitMs, bootMs, afterBootMs: w.waited() })
   ok(`fr-walk.steps.1 launch to a reviewed result takes at most ${BUDGETS.steps.budget} steps (a longer path is red)`,
-    w.steps.length <= BUDGETS.steps.budget, `${w.steps.length} steps`)
+    reviewedSteps.length <= BUDGETS.steps.budget, `${reviewedSteps.length} steps`)
   ok(`fr-walk.wait.1 the person waits at most ${(BUDGETS.waitMs.budget * SCALE) / 1000} s on the app in the whole walk`,
     waitMs <= BUDGETS.waitMs.budget * SCALE, `${waitMs} ms`)
+
+  // ---- the pull request (WF2, M858) --------------------------------------
+  // The loop ends at a request, not at a reviewed diff. The clean machine is
+  // a fresh one in two more ways that matter here: git has no name to commit
+  // under, and gh (the fake, scripts/fixtures/first-run/bin/gh) is installed
+  // but signed out. Each refusal must name the command that clears it; the
+  // walk runs that command the way a person would, in a terminal, and counts
+  // it as a step.
+  if (diff === true) {
+    const prStart = w.steps.length
+    const waitedBefore = w.waited()
+    const sh = (cmd, ...args) => execFileSync(cmd, args, { cwd: machine.home, encoding: 'utf8', env: { ...process.env, HOME: machine.home, PATH: `${FAKE_BIN}:${process.env.PATH}` } })
+    const pressAt = async (sel, label) => {
+      await w.wait(`the ${label} button`, () => page.js(`!!document.querySelector(${JSON.stringify(sel)}) && !document.querySelector(${JSON.stringify(sel)}).disabled`), 20000)
+      await page.js(`document.querySelector(${JSON.stringify(sel)}).click()`)
+      w.step(`press ${label}`)
+    }
+    const outcomeNow = () => page.js(`(() => { const o = document.querySelector('[data-focus-publish-outcome]'); return o === null ? false : { kind: o.getAttribute('data-focus-publish-outcome'), text: o.innerText } })()`)
+    const plans = []
+    const publishOnce = async () => {
+      await pressAt('[data-focus-publish]', 'Open pull request…')
+      plans.push(await w.wait('the pull request plan', () => page.js(`document.querySelector('[data-focus-publish-armed]')?.innerText ?? false`), 20000))
+      await pressAt('[data-focus-publish-confirm]', 'Push and open')
+      return w.wait('the pull request outcome', outcomeNow, 60000)
+    }
+    const branches = () => sh('git', '--git-dir', machine.remote, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter((l) => l !== '')
+    const base = sh('git', '-C', machine.repo, 'rev-parse', '--abbrev-ref', 'HEAD').trim()
+
+    try {
+      // 1. No git identity: refused before anything is written, naming the fix.
+      const first = await publishOnce()
+      ok('fr-walk.pr.1 the first Open pull request on a fresh machine is refused because git has no name, in words that name git config --global, and nothing reaches the remote',
+        first.kind === 'not-opened' && /git config --global user\.name/.test(first.text) && branches().length === 1,
+        JSON.stringify({ first, plan: plans[0], branches: branches() }))
+      sh('git', 'config', '--global', 'user.name', 'Walk Person')
+      sh('git', 'config', '--global', 'user.email', 'walk@example.invalid')
+      w.step('run git config --global user.name and user.email in a terminal')
+
+      // 2. gh signed out: the push lands, and the answer names gh auth login.
+      const second = await publishOnce()
+      const pushedBranch = branches().find((b) => b !== base)
+      const landed = pushedBranch === undefined ? '' : sh('git', '--git-dir', machine.remote, 'show', `${pushedBranch}:README.md`)
+      const subject = pushedBranch === undefined ? '' : sh('git', '--git-dir', machine.remote, 'log', '-1', '--format=%s', pushedBranch).trim()
+      ok('fr-walk.pr.2 with gh signed out the reviewed change is committed under the task\'s title and pushed to the remote, and the answer names gh auth login with no request opened',
+        second.kind === 'not-opened' && /gh auth login/.test(second.text) && /no pull request was opened/.test(second.text) &&
+          landed.includes(EDIT_LINE) && subject === TASK,
+        JSON.stringify({ second, plan: plans[1], pushedBranch, subject }))
+      sh('gh', 'auth', 'login')
+      w.step('run gh auth login in a terminal')
+
+      // 3. Signed in: the request opens, its body written from the evidence.
+      const third = await publishOnce()
+      const recordPath = join(machine.home, 'gh-pr-create.json')
+      const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf8')) : null
+      ok('fr-walk.pr.3 with gh signed in Open pull request opens the request from the pushed branch into the repository\'s branch, and the person sees its address',
+        third.kind === 'opened' && third.text.includes('https://github.com/walk/app/pull/1') && record !== null &&
+          record.head === pushedBranch && record.base === base && record.title === TASK,
+        JSON.stringify({ third, plan: plans[2], record }))
+      ok('fr-walk.pr.4 the request\'s body is the task\'s evidence: where it came from, the files reviewed on the canvas, and that no check was witnessed',
+        record !== null && /Opened from a Terminal Canvas task\./.test(record.body) && /Reviewed 1 file on the canvas\./.test(record.body) &&
+          /No check was witnessed by the canvas/.test(record.body) && !/Dispatched from the Terminal Canvas board/.test(record.body),
+        JSON.stringify(record && record.body))
+    } catch (e) {
+      ok('fr-walk.pr.1 the walk reached a pull request', false, `${String(e && e.message)}; ${JSON.stringify({ plans, outcome: await outcomeNow().catch(() => null) })}`)
+    }
+    const prSteps = w.steps.slice(prStart)
+    measure({ id: 'fr-walk.pr-steps', steps: prSteps.length, acts: prSteps, waitMs: w.waited() - waitedBefore })
+    ok(`fr-walk.pr-steps.1 a reviewed result to an open request on a fresh machine takes at most ${BUDGETS.prSteps.budget} steps (two of them in a terminal)`,
+      prSteps.length <= BUDGETS.prSteps.budget, `${prSteps.length} steps`)
+  }
 
   clearTimeout(watchdog)
   await finish()
