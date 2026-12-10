@@ -562,6 +562,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M892 | 6.5.0: the first run that fixes what's missing, crash reports without a server, more agents in chat panels, and the sandboxed window, cut through the release train from one candidate that the full harness and the soak both passed. [Log](build-log/m892-release-6-5-0.md). | ✅ done |
 | M806 | A pull request's check runs on a Linux runner; pushes to dev and main run the same job on macOS. The few Mac runners were held by the full harness and the soak, so a ten-minute check waited over an hour and branches conflicted with dev while they queued. [Log](build-log/m806-pr-check-on-linux.md). | ✅ done |
 | M807 | A repository past 20,000 tracked files says so on the start sheet before Start: its own copy is written before the agent starts, which on a Mac takes minutes, with **Work in the folder itself** beside it. Measured first on a Mac runner: `git worktree add` of 100,000 files took 17 to 61 s, all in writing the files, and parallel checkout did not bring it to seconds. [Log](build-log/m807-large-repo-start.md). | ✅ done |
+| M801 | A red Mac check on a push to `dev` files itself: one issue labelled `dev-red` names the failing suites and check ids, and the next green push closes it. A pull request's check runs on Linux since M806, so a Mac-only failure first shows on the push, where nobody was looking. [Log](build-log/m801-red-mac-push.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
