@@ -6,7 +6,10 @@ button or a merge. Nothing has to be done by hand on a branch.
 1. **Bump on dev.** In one pull request to `dev`: raise the version in `package.json` (and the
    lock file), write `docs/release-notes/<version>.md` for users, add the date to
    `docs/release-notes/dates.json`, a CHANGELOG entry, and update `verify:meta version.1` and the
-   README status line. Merge it. Its merge commit is the **candidate**.
+   README status line. If people asked for something this release answers, add a "You asked"
+   section to the notes: `node .github/scripts/feedback-digest.cjs --you-asked <last release date>`
+   prints those lines from the weekly digests in `docs/feedback/`. Merge it. Its merge commit is
+   the **candidate**.
 2. **Test the candidate.** Dispatch `verify-full.yml` and `soak.yml` on `dev` while the candidate
    is dev's head (or note its sha). Both must go green. One re-run of a failed job at most, and
    the failure is understood first.

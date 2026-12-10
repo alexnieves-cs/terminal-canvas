@@ -60,7 +60,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | FB2 | A crash fingerprint in the title | → | FB1 | 1 | done #198 |
 | FB3 | Diagnostics export shows what is in it | ① OUT | FB1 | 1 | done #199 |
 | FB4 | Issue intake | ∥ | none | 0 | done #146 |
-| FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | todo |
+| FB5 | A weekly feedback digest in the repo | ∥ | the launch | ongoing | open |
 | FB6 | One quiet ask | ① ONB | FR1, FR3 | 1 | done #196 |
 | FB7 | An opt-in usage summary | ① OUT | FB1 | 2 | todo |
 | FB8 | "Was this page helpful?" | ① SITE | GD5 | 1 | done #185 |
