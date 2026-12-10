@@ -49,6 +49,7 @@
     "collab": "node scripts/collab-server.cjs",
     "supabase:probe": "node scripts/supabase-probe.cjs",
     "verify:meta": "node scripts/verify-meta.cjs",
+    "verify:release-train": "node scripts/verify-release-train.cjs",
     "verify:demo": "node scripts/verify-demo.cjs",
     "verify:links": "node scripts/verify-links.cjs",
     "verify:package": "node scripts/verify-package.cjs",

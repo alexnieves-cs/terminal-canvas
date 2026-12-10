@@ -290,6 +290,25 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     onDev && nightDev && botDev, JSON.stringify({ onDev, nightDev, botDev }))
 }
 
+// M885 (IN5) — train.1. THE RELEASE TRAIN'S SHAPE. release-train.yml is the one
+// door from dev to main: dispatch only (a push trigger would open release
+// pull requests on its own), the candidate sha checked as a full sha before
+// any step uses it and checked to be ON dev, and the script that holds the
+// gate (verify-full and a real soak green on exactly that sha) run against it.
+// The job may write contents and pull requests and read actions, nothing more.
+// verify:release-train tests the gate and the body.
+{
+  const strip = (t) => (t ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const wf = strip(read('.github/workflows/release-train.yml'))
+  const dispatchOnly = /^on:\s*\n\s+workflow_dispatch:/m.test(wf) && !/^\s+(push|pull_request|schedule):/m.test(wf)
+  const shaChecked = /\^\[0-9a-f\]\{40\}\$/.test(wf)
+  const onDev = /merge-base --is-ancestor[^\n]*origin\/dev/.test(wf)
+  const runsScript = /node scripts\/release-train\.cjs "\$\{\{ steps\.sha\.outputs\.sha \}\}"/.test(wf)
+  const perms = /^permissions: \{\}/m.test(wf) && /contents: write/.test(wf) && /pull-requests: write/.test(wf) && /actions: read/.test(wf)
+  ok('train.1 the release train is dispatch-only, checks its sha is a full sha on dev, runs the gate script on it, and holds only the permissions it needs',
+    dispatchOnly && shaChecked && onDev && runsScript && perms, JSON.stringify({ dispatchOnly, shaChecked, onDev, runsScript, perms }))
+}
+
 // 17. CONTRIBUTING exists and names the one thing a contributor must do, as a
 // COMMAND rather than a passing mention. A substring test anywhere in the file
 // is satisfied by a sentence that merely talks about verification; requiring
