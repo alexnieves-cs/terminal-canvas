@@ -67,3 +67,15 @@ prompt's OSC 133 B mark has arrived, xterm has drained what it was given (an idl
 and nothing has come for half a second, with Ctrl-U ahead of the line. A shell with no marks
 falls back to the old quiet wait after twelve seconds. The echo is still timed from the moment
 the line is typed, against the same 3000 ms budget.
+
+## `verify:panels:agents graph.3`: a wake click sent to a point the terminal was not under
+
+Red once on run 48524720461 (green on the runs before it): `sUp: false`. The gS terminal
+never started because the click meant to wake it did not land on it. The block opens the
+inspector just before (to read gT's result row), and `cardPoint` fell back to the panel's
+centre even when none of its probe points had the panel on top.
+
+**Fix (test only).** `wakeG` clicks only a point whose top element is inside the panel, and
+waits for one to appear. If the panel stays covered for six seconds it closes the inspector,
+clicks, and opens the inspector again for the result rows. When a wake had to wait, the detail
+names what was on top (`wakeWhy`), so a further red shows its cause.
