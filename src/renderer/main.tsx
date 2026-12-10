@@ -10,6 +10,7 @@ import { DEFAULT_CAMERA } from '@shared/layout-schema'
 import { NO_DATA_COLLECTION } from '@shared/telemetry-collection'
 import { App } from './App'
 import { installDropGuard } from './drop-guard'
+import { installLinuxKeys } from './linux-keys'
 import { LAST_VERSION_KEY, type StartupInput } from './canvas/splash'
 import { stampBootTheme } from './canvas/useTheme'
 import { noteBootIssue } from './session/boot-issues'
@@ -20,6 +21,11 @@ import { captureBootSpawns } from './session/boot-spawns'
 // navigates the renderer, which kills every PTY in the window. Nothing about
 // that is React's concern, so it does not live in a component's effect.
 installDropGuard()
+
+// M886. On Linux, Ctrl stands for ⌘ (Ctrl+Shift in a terminal or field):
+// shared/linux-keys.ts has the decision. Before the first listener, for the
+// same reason as the drop guard: it is the page's, not a component's.
+installLinuxKeys()
 
 const container = document.getElementById('root')
 if (!container) throw new Error('#root missing from index.html')

@@ -15,6 +15,8 @@ import {
 import { emptyState } from '@shared/empty-states'
 import { browserKeeps, tabChord } from '@shared/hosted-keys'
 import { isHosted, keyboardIsMac } from '@renderer/hosted'
+import { linuxChordLabel, LINUX_KEYS_NOTE } from '@shared/linux-keys'
+import { isDesktopLinux } from '@renderer/linux-keys'
 import { RECORDING_HINT, stepFromKey } from './recorder'
 
 export function KeyboardPane({
@@ -36,7 +38,9 @@ export function KeyboardPane({
   // ⌥ for the ones the browser keeps, words for a PC keyboard.
   const tab = isHosted()
   const mac = keyboardIsMac()
-  const shown = (chord: string): string => (tab ? tabChord(chord, mac) : chord)
+  // M886. The desktop app on Linux prints Ctrl words (shared/linux-keys.ts).
+  const linux = !tab && isDesktopLinux()
+  const shown = (chord: string, id?: string): string => (tab ? tabChord(chord, mac) : linux ? linuxChordLabel(chord, id) : chord)
 
   useEffect(() => {
     if (recordingId === null) return
@@ -86,6 +90,7 @@ export function KeyboardPane({
             : 'In a browser tab Ctrl stands for ⌘. In a terminal or a text field, where Ctrl is the shell\'s or the field\'s, use Ctrl+Shift. Ctrl+N, Ctrl+T and Ctrl+W belong to the browser, so those chords use Alt.'}
         </p>
       )}
+      {linux && <p className="rd-settings__group-note" data-settings-linux-keys>{LINUX_KEYS_NOTE}</p>}
       <div className="rd-settings__tools">
         <input
           className="rd-settings__search"
@@ -143,7 +148,7 @@ export function KeyboardPane({
                 {recordingId === row.id ? (
                   <span className="rd-settings__recording">{RECORDING_HINT}</span>
                 ) : (
-                  <kbd className="rd-settings__kbd" {...(tab && browserKeeps(row.chord) ? { title: `${row.chord} belongs to the browser` } : {})}>{shown(row.chord)}</kbd>
+                  <kbd className="rd-settings__kbd" {...(tab && browserKeeps(row.chord) ? { title: `${row.chord} belongs to the browser` } : {})}>{shown(row.chord, row.id)}</kbd>
                 )}
                 {row.recordable && (
                   <button type="button" data-shortcut-change onClick={() => start(row.id)}>Change…</button>

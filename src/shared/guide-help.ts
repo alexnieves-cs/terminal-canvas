@@ -33,6 +33,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'install.md', title: 'Install' },
   { file: 'keyboard.md', title: 'Keyboard' },
   { file: 'kits-and-wires.md', title: 'Kits, wires and the Command page' },
+  { file: 'linux.md', title: 'Linux (preview)' },
   { file: 'mcp.md', title: 'Use Terminal Canvas from another agent' },
   { file: 'overnight.md', title: 'Overnight' },
   { file: 'privacy.md', title: 'Privacy and security' },
