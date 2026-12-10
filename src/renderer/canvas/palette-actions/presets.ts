@@ -83,6 +83,7 @@ export type PresetsActions = Pick<PaletteActions,
   | 'beginBrowser'
   | 'goToPanel'
   | 'jumpPrompt'
+  | 'revealLine'
   | 'copyLastOutput'
   | 'runCommandPanel'
 >
@@ -769,6 +770,11 @@ export function presetsActions(ctx: ActionCtx): PresetsActions {
     },
     jumpPrompt: (id, direction) => {
       registry.get(id)?.handle.jumpPrompt(direction)
+    },
+    // M853 (WF3). After goToPanel framed the hit's panel. A dormant panel has
+    // no buffer this run and answers false; the camera move is then the answer.
+    revealLine: (id, line) => {
+      registry.get(id)?.handle.revealLine(line)
     },
     copyLastOutput: (id) => {
       const text = registry.get(id)?.handle.lastCommandOutput()

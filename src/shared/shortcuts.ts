@@ -57,6 +57,9 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'tidy', chord: '⌘⇧T', scope: 'canvas', group: 'navigate', label: 'Tidy' },
   { id: 'world', chord: '⌘⇧W', scope: 'canvas', group: 'navigate', label: 'World' },
   { id: 'search', chord: '⌘F', scope: 'canvas', group: 'navigate', label: 'Search' },
+  // M853 (WF3). The editors' "find in files" chord, for the same search: a file
+  // panel's editor keeps ⌘F for its own find, and ⌘⇧F still reaches every panel.
+  { id: 'search-panels', chord: '⌘⇧F', scope: 'canvas', group: 'navigate', label: 'Search every panel' },
   // R-061. Bare F, so it does not collide with Search (⌘F). The overview
   // panel is the handler; a bare key is not a canvas nav chord.
   { id: 'follow', chord: 'F', scope: 'canvas', group: 'navigate', label: 'Follow picked' },
@@ -133,6 +136,7 @@ export const SHORTCUT_HANDLERS: Readonly<Record<string, string>> = {
   'tidy-alias': 'tidyPanels',
   'world': 'toggleWorld',
   'search': 'openSearch',
+  'search-panels': 'openSearch',
   'follow': 'followPicked',
   'world-next': 'pickNextRobot',
   'world-prev': 'pickPreviousRobot',

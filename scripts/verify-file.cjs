@@ -2751,6 +2751,56 @@ await (async () => {
   }
 }
 
+// M874 (FB3) — diag-preview.1–.3. THE DIAGNOSTICS EXPORT SHOWS WHAT IS IN IT
+//      BEFORE IT IS WRITTEN. The person is shown every file, its size and how
+//      many secrets were replaced, and what is written is exactly what was
+//      shown: a second build at write time could hold a crash record that
+//      arrived in between, which nobody looked at.
+{
+  const has = typeof F.buildDiagnosticsBundle === 'function' && typeof F.createDiagnosticsExports === 'function'
+  const N1 = 'diag-preview.1 the bundle lists every file with its size and scrub count: the snapshot with a home path and a planted token scrubbed, and the crash log re-scrubbed record by record with half-written lines left out'
+  const N2 = 'diag-preview.2 writing takes the PREVIEW, not a fresh build: exactly the previewed files land in one folder, a record appended after the preview is not in them, and an unknown or used preview id writes nothing'
+  const N3 = 'diag-preview.3 with no crash log the bundle is the snapshot alone, and says so'
+  if (!has) { ok(N1, false, 'diagnostics-export.ts does not export buildDiagnosticsBundle and createDiagnosticsExports'); ok(N2, false, 'missing'); ok(N3, false, 'missing') }
+  else {
+    const token = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    const snap = { liveCount: 1, heldCount: 0, budget: 8, backend: { kind: 'direct', reason: `tmux not found under /Users/ann/bin with ${token}` }, ipcMessagesPerSecond: 3, sessions: [] }
+    const rec = (at, message) => JSON.stringify({ at, kind: 'uncaught-exception', phase: 'running', name: 'Error', message, stack: '', version: '6.4.1', redactions: 0 })
+    const log = [rec(1, `boom ${token}`), '{"half', rec(2, 'fine at /Users/ann/x')].join('\n') + '\n'
+    const files = F.buildDiagnosticsBundle(snap, { crashLog: log, paths: { userData: '', home: '/Users/ann' } })
+    const byName = Object.fromEntries(files.map((f) => [f.name, f]))
+    const d = byName['diagnostics.json']; const c = byName['crash-log.jsonl']
+    ok(N1,
+      files.length === 2 && !!d && !!c && d.redacted === 1 && !d.text.includes(token) && d.text.includes('<home>/bin') && JSON.parse(d.text).budget === 8 &&
+        c.redacted === 1 && !c.text.includes(token) && c.text.includes('<home>/x') && !c.text.includes('"half') && c.text.trim().split('\n').length === 2 &&
+        d.bytes === Buffer.byteLength(d.text) && /2 crash records/.test(c.note),
+      JSON.stringify(files.map((f) => ({ name: f.name, bytes: f.bytes, redacted: f.redacted, note: f.note }))))
+
+    const dir = mkdtempSync(join(tmpdir(), 'tc diag preview '))
+    const logFile = join(dir, 'crash-log.jsonl')
+    writeFileSync(logFile, log)
+    const ex = F.createDiagnosticsExports({ dir: join(dir, 'out'), crashLogFile: logFile, paths: () => ({ userData: '', home: '/Users/ann' }), now: () => new Date(Date.UTC(2026, 11, 10)) })
+    const pv = ex.prepare(snap)
+    appendFileSync(logFile, rec(3, 'arrived after the preview') + '\n')
+    const bad = ex.write('nope')
+    const w = ex.write(pv.id)
+    const again = ex.write(pv.id)
+    let written = []
+    try { written = readdirSync(w.path).sort() } catch { /* not a folder */ }
+    const wroteLog = w.ok ? readFileSync(join(w.path, 'crash-log.jsonl'), 'utf8') : ''
+    ok(N2,
+      pv.ok === true && pv.files.length === 2 && bad.ok === false && w.ok === true && again.ok === false &&
+        JSON.stringify(written) === JSON.stringify(['crash-log.jsonl', 'diagnostics.json']) &&
+        !wroteLog.includes('arrived after the preview') && !wroteLog.includes(token) &&
+        readFileSync(join(w.path, 'diagnostics.json'), 'utf8') === pv.files.find((f) => f.name === 'diagnostics.json').text,
+      JSON.stringify({ pv: pv.ok, bad, w, again, written }))
+
+    const none = F.buildDiagnosticsBundle({ ...snap, backend: null }, { crashLog: null, paths: { userData: '', home: '' } })
+    ok(N3, none.length === 1 && none[0].name === 'diagnostics.json' && none[0].redacted === 0, JSON.stringify(none.map((f) => f.name)))
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // M306 — check-output.1–.5. A CHECK RUN KEEPS ITS OWN EXACT OUTPUT. Each
 //      property fails silently in production: a capture that keeps only the
 //      head throws away the failure; a store read that trusts the id reads

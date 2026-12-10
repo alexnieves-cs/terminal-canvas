@@ -777,7 +777,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
             {model.openSetup !== undefined && setupRead !== null && setupRead.kind !== 'not-a-repo' && (
               <button type="button" className="pf__verb pf__verb--word" data-start-edit-setup
                 onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
-                onClick={(e) => { e.preventDefault(); model.openSetup?.(chosenRoot) }}>{setupRead.kind === 'saved' ? 'Edit setup' : 'Set up this repository…'}</button>
+                onClick={(e) => { e.preventDefault(); model.openSetup?.(chosenRoot) }}>{setupRead.kind === 'saved' ? 'Edit setup' : setupRead.kind === 'offered' ? 'Read the repository’s setup…' : 'Set up this repository…'}</button>
             )}
           </span>
         </div>

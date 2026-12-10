@@ -1,0 +1,62 @@
+[
+  {
+    "id": "starter-bug-fix",
+    "name": "fix a bug, test first",
+    "description": "an agent writes a failing test for the bug, then fixes the code until it passes, beside the repository's state",
+    "nodes": [
+      { "key": "fix", "kind": "chat", "cwd": "{{repository}}", "title": "fix", "message": "The bug: {{bug}}\n\nFirst write a test that fails because of this bug, and run it to see it fail. Then fix the code until that test and the rest of the suite pass. Never change the test to make it pass. When you are done, name the test and the files you changed.", "dx": -260, "dy": 0 },
+      { "key": "state", "kind": "terminal", "cwd": "{{repository}}", "command": "/bin/sh", "args": ["-c", "git status --short && git log --oneline -5"], "title": "state", "dx": 260, "dy": 0 }
+    ],
+    "edges": []
+  },
+  {
+    "id": "starter-second-review",
+    "name": "a second agent reviews",
+    "description": "one agent does the work; when its turn ends, a second agent reviews the change without editing it",
+    "nodes": [
+      { "key": "author", "kind": "chat", "cwd": "{{repository}}", "title": "author", "message": "{{task}}\n\nWhen you are done, say which files you changed and how you checked them.", "dx": -260, "dy": 0 },
+      { "key": "reviewer", "kind": "chat", "cwd": "{{repository}}", "title": "reviewer", "message": "Review the uncommitted changes in this repository (git diff). Name each bug, each untested path and each failure that would go unnoticed, with its file and line. Do not edit any file.", "dx": 260, "dy": 0 }
+    ],
+    "edges": [{ "from": "author", "to": "reviewer", "trigger": "idle" }]
+  },
+  {
+    "id": "starter-overnight-list",
+    "name": "work through a list overnight",
+    "description": "an agent takes the tasks in a file one at a time and notes the result under each; nothing is committed",
+    "nodes": [
+      { "key": "worker", "kind": "chat", "cwd": "{{repository}}", "title": "overnight", "message": "Work through the tasks in {{list}}, one line at a time, in order. For each: make the change, run the checks, and write the result under the line (done, or what stopped you). Commit nothing. Stop at the end of the list.", "dx": -260, "dy": 0 },
+      { "key": "state", "kind": "terminal", "cwd": "{{repository}}", "command": "/bin/sh", "args": ["-c", "git status --short"], "title": "changes", "dx": 260, "dy": 0 }
+    ],
+    "edges": []
+  },
+  {
+    "id": "starter-dependency-update",
+    "name": "update a dependency",
+    "description": "an agent updates one package, reads its changelog for breaking changes and runs the tests, beside the manifest diff",
+    "nodes": [
+      { "key": "update", "kind": "chat", "cwd": "{{repository}}", "title": "update", "message": "Update {{package}} to the newest release this project can take. Read its changelog for breaking changes first, change only what the update needs, and run the tests. Say what changed in its API and what you changed because of it.", "dx": -260, "dy": 0 },
+      { "key": "manifests", "kind": "terminal", "cwd": "{{repository}}", "command": "/bin/sh", "args": ["-c", "git diff --stat -- package.json package-lock.json pnpm-lock.yaml yarn.lock Cargo.toml Cargo.lock go.mod go.sum pyproject.toml requirements.txt"], "title": "manifests", "dx": 260, "dy": 0 }
+    ],
+    "edges": []
+  },
+  {
+    "id": "starter-docs-sweep",
+    "name": "sweep the docs",
+    "description": "an agent checks the README and docs against the code as it is now and fixes what no longer matches",
+    "nodes": [
+      { "key": "docs", "kind": "chat", "cwd": "{{repository}}", "title": "docs", "message": "Read the README and the docs against the code as it is now. Fix every command, flag, path and example that no longer matches, and list anything you could not check. Change only documentation.", "dx": -260, "dy": 0 },
+      { "key": "changed", "kind": "terminal", "cwd": "{{repository}}", "command": "/bin/sh", "args": ["-c", "git diff --stat -- '*.md'"], "title": "docs changed", "dx": 260, "dy": 0 }
+    ],
+    "edges": []
+  },
+  {
+    "id": "starter-pr-review",
+    "name": "review a pull request",
+    "description": "an agent reviews one pull request and says whether it would approve it; it posts nothing",
+    "nodes": [
+      { "key": "review", "kind": "chat", "cwd": "{{repository}}", "title": "review", "message": "Review pull request {{pr}}. Read its description and every changed file (gh pr view {{pr}} and gh pr diff {{pr}}). Name each bug, missing test and risky change with its file and line, then say whether you would approve it. Post nothing on GitHub.", "dx": -260, "dy": 0 },
+      { "key": "prs", "kind": "terminal", "cwd": "{{repository}}", "command": "/bin/sh", "args": ["-c", "gh pr status 2>/dev/null || git log --oneline -5"], "title": "pull requests", "dx": 260, "dy": 0 }
+    ],
+    "edges": []
+  }
+]
