@@ -90,9 +90,9 @@ jobs:
     env:
       TC_MAC_ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -272,7 +272,7 @@ jobs:
           fi
           echo "$SIGNED" > "../dist/signed-$ARCH.txt"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmg-${{ matrix.arch }}
           path: dist/
@@ -315,13 +315,13 @@ jobs:
       # The hosted Intel image is the slower machine by a wide margin.
       TC_SMOKE_BOOT_MS: ${{ matrix.arch == 'x64' && '240000' || '120000' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dmg-${{ matrix.arch }}
           path: dist
@@ -402,9 +402,9 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: dmg-*
           path: dist
