@@ -1,4 +1,5 @@
 import { UPDATE_ASK } from '@shared/update-notice'
+import { PICKUP_WORDS, type PickUp, type PickUpSpawn } from '@shared/pickup'
 import { useRef, useState } from 'react'
 import { useModalFocus } from '@renderer/primitives'
 import type { JSX } from 'react'
@@ -48,6 +49,13 @@ export interface OnboardingProps {
    */
   checkUpdates?: boolean
   onCheckUpdates?: (on: boolean) => void
+  /**
+   * M856 (WF6). What is already running (pickup.ts), offered once on the
+   * Sessions step. `onPickUp` spawns through the caller's one spawn door;
+   * `tmux` says the tmux sessions were placed, so their offer is spent.
+   */
+  pickUp?: PickUp | null
+  onPickUp?: (spawns: PickUpSpawn[], tmux: boolean) => void
   /** The last Continue. `answers` is what the person typed and toggled; the caller saves it. */
   onHandoff?: (handoff: typeof FIRST_TASK_HANDOFF, answers: OnboardingAnswers) => void
   /**
@@ -68,10 +76,12 @@ const PREVIEW: ReadonlyArray<{ agent: AgentState; title: string }> = [
 const RUNNING = { kind: 'running' as const, pid: 1, command: 'preview', cwd: '', reattached: false }
 
 export function Onboarding({
-  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, checkUpdates = true, onCheckUpdates, onHandoff, onSkip
+  initialStep = 'workspace', workspaceName = '', probes = [], enabled = [], tmux, onCopy, onCustom, onCheckAgain, onSignIn, onSample, checkUpdates = true, onCheckUpdates, pickUp = null, onPickUp, onHandoff, onSkip
 }: OnboardingProps): JSX.Element {
   const [step, setStep] = useState<OnboardingStepId>(initialStep)
   const [updates, setUpdates] = useState(checkUpdates)
+  // M856. What was picked up already, so each offer is pressed once.
+  const [placed, setPlaced] = useState<ReadonlySet<string>>(() => new Set())
   // M832. Which agent is signing in, in a panel the card stepped aside for.
   // The card stays MOUNTED as a slim bar so its step, name and toggles are
   // still there when the person comes back.
@@ -238,6 +248,26 @@ export function Onboarding({
                 <>
                   <h1 className="rd-onboard__title">Sessions</h1>
                   <p className="rd-onboard__lead" data-persist={sessions.persist ? 'true' : 'false'} data-known={sessions.known ? 'true' : 'false'}>{sessions.sentence}</p>
+                  {pickUp !== null && onPickUp !== undefined && (
+                    <section className="rd-onboard__pickup" data-pickup="" aria-label={PICKUP_WORDS.title}>
+                      <p className="rd-onboard__pickup-title">{PICKUP_WORDS.title}</p>
+                      {pickUp.tmux !== null && !placed.has('tmux') && (
+                        <p className="rd-onboard__pickup-row">
+                          <span>{pickUp.tmux.sentence}</span>
+                          <button type="button" className="rd-onboard__custom" data-pickup-tmux="" title="Attach each one in a panel; closing a panel detaches and the session keeps running"
+                            onClick={() => { onPickUp(pickUp.tmux!.spawns, true); setPlaced((p) => new Set(p).add('tmux')) }}>{PICKUP_WORDS.tmuxButton}</button>
+                        </p>
+                      )}
+                      {pickUp.claude.filter((row) => !placed.has(row.spawn.cwd)).map((row) => (
+                        <p key={row.spawn.cwd} className="rd-onboard__pickup-row">
+                          <span>{row.spawn.cwd}</span>
+                          <button type="button" className="rd-onboard__custom" data-pickup-resume={row.spawn.cwd} aria-label={row.label} title="Opens Claude Code's own list of this folder's conversations in a terminal panel"
+                            onClick={() => { onPickUp([row.spawn], false); setPlaced((p) => new Set(p).add(row.spawn.cwd)) }}>{PICKUP_WORDS.resumeButton} {row.spawn.cwd.split('/').filter(Boolean).pop() ?? row.spawn.cwd}</button>
+                        </p>
+                      ))}
+                      <small>{PICKUP_WORDS.after}</small>
+                    </section>
+                  )}
                   {onCheckUpdates !== undefined && (
                     <label className="rd-onboard__update-ask">
                       <input type="checkbox" data-onboard-update-check="" checked={updates} onChange={(e) => { setUpdates(e.target.checked); onCheckUpdates(e.target.checked) }} />

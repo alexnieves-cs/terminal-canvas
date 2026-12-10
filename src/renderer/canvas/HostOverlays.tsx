@@ -20,6 +20,7 @@ import { SAMPLE_OBJECTS, isSampleTitle, sampleSpawn } from '@shared/sample-canva
 import { REASON_NO_CODEX } from '@shared/agent-session'
 import { STARTER_LAYOUTS } from '@shared/lineups'
 import { adoptCommand, adoptSentence } from '@shared/tmux-adopt'
+import { pickUpOffer } from '@shared/pickup'
 import { armConnectedSpawn, clearArmedSpawn } from '@renderer/panels/spawn-cursor'
 import { connectedSpawnMenu } from '@renderer/panels/connected-spawn'
 import { dismissReturn } from '@renderer/shell/presence'
@@ -429,6 +430,10 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         // at launch; the answer IS the setting, written as it is toggled.
         checkUpdates={settingRows.find((row) => row.id === 'update.checkOnLaunch')?.value !== false}
         onCheckUpdates={(on) => { void window.canvas.settings.set('update.checkOnLaunch', on) }}
+        // M856 (WF6). What is already running, offered once on the Sessions
+        // step, from the tmux read and the recent folders the app already has.
+        pickUp={pickUpOffer({ tmux: adoptable, recentDirs: launcherRecents, claudePath: onboardingProbes.find((p) => p.id === 'claude')?.path ?? null })}
+        onPickUp={(spawns, tmux) => { for (const s of spawns) onSpawn(worldCentre(), { cwd: s.cwd, command: s.command, args: s.args }, { title: s.title }); if (tmux) setAdoptable(null) }}
       />
     )}
     <UpdateNoticeHost ready={onboardingDone && !showOnboarding} state={updateState} />

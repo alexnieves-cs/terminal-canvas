@@ -14308,6 +14308,13 @@ tr[data-session-row]:focus-within .sessions-world,
 .rd-onboard__update-ask { display: flex; align-items: flex-start; gap: var(--sp-3); margin-top: var(--sp-5); color: var(--fg); font-size: var(--t-sm); cursor: pointer; }
 .rd-onboard__update-ask input { margin-top: var(--sp-1); }
 .rd-onboard__update-ask small { display: block; color: var(--fg-3); }
+/* M856 (WF6). What is already running, offered once on the Sessions step. */
+.rd-onboard__pickup { margin-top: var(--sp-5); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--t-sm); }
+.rd-onboard__pickup-title { margin: 0; font-weight: 600; }
+.rd-onboard__pickup-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-2) 0 0; color: var(--fg-2); }
+.rd-onboard__pickup-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rd-onboard__pickup-row .rd-onboard__custom { margin-top: 0; }
+.rd-onboard__pickup small { display: block; margin-top: var(--sp-2); color: var(--fg-3); }
 /* ── /st:FR ── */
 /* ── st:AG ── */
 /* ── /st:AG ── */

@@ -44,7 +44,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | WF3 | Search across every panel's output | ① CSS | none | 2 | todo |
 | WF4 | A repository carries its own setup | → | audit of `repo-setup` | 2 | todo |
 | WF5 | Six starter workflows | ∥ | none | 2 | todo |
-| WF6 | Pick up what is already running | ① ONB | FR3 | 2 | todo |
+| WF6 | Pick up what is already running | ① ONB | FR3 | 2 | open #196 |
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
 | WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
 | WF9 | Editor handoff check | ∥ | none | 2 | held #180: the checks are done; a path with # or ? breaks the editor URL door, see m850 log |

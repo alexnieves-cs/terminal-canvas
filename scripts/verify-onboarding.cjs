@@ -729,6 +729,57 @@ try {
           /<FeedbackAskHost items=\{workItems\} hidden=\{showOnboarding \|\| merged\} onPrepare=\{\(\) => \{ void paletteActions\.prepareFeedback\(\) \}\} \/>/.test(overlays),
         '')
     })
+    .then(() => {
+      // pickup.* — M856 (WF6). Pick up what is already running: the setup
+      // card's Sessions step offers tmux sessions already running an agent and
+      // a Claude Code resume in their folders, once (the card shows once).
+      try {
+        const P_OUT = join(ROOT, 'out/verify/onboarding-pickup.cjs')
+        buildSync({ entryPoints: [join(ROOT, 'src/shared/pickup.ts')], outfile: P_OUT, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+        const PU = require(P_OUT)
+        const tmux = { tmuxPath: '/opt/homebrew/bin/tmux', sessions: [
+          { target: 'api:0.0', session: 'api', agent: 'claude', cwd: '/Users/a/code/api' },
+          { target: 'web:1.0', session: 'web', agent: 'codex', cwd: '/Users/a/code/web' }
+        ] }
+        const both = PU.pickUpOffer({ tmux, recentDirs: ['/Users/a/code/api', '/Users/a/code/site', '', '/Users/a/code/x', '/Users/a/code/y'], claudePath: '/usr/local/bin/claude' })
+        const noClaude = PU.pickUpOffer({ tmux, recentDirs: ['/Users/a/code/site'], claudePath: null })
+        const nothing = PU.pickUpOffer({ tmux: null, recentDirs: [], claudePath: '/usr/local/bin/claude' })
+        const onlyRecent = PU.pickUpOffer({ tmux: { tmuxPath: '/t', sessions: [] }, recentDirs: ['/Users/a/code/site'], claudePath: '/c' })
+        ok('pickup.1 the offer holds the tmux sessions (each attached through tmux, as the empty canvas does) and up to three Claude Code resumes, one per folder (tmux folders first, then recent ones, no repeats, no empty path), each `claude --resume` run in that folder; no Claude, no resumes; nothing running and no folders, no offer',
+          both !== null && both.tmux.spawns.length === 2 && both.tmux.spawns[0].command === '/usr/bin/env' && both.tmux.spawns[0].args.join(' ') === '-u TMUX /opt/homebrew/bin/tmux attach-session -t api:0.0' &&
+            both.tmux.spawns[0].cwd === '/Users/a/code/api' && both.tmux.spawns[0].title === 'claude · api' &&
+            JSON.stringify(both.claude.map((r) => r.spawn.cwd)) === JSON.stringify(['/Users/a/code/api', '/Users/a/code/web', '/Users/a/code/site']) &&
+            both.claude.every((r) => r.spawn.command === '/usr/local/bin/claude' && r.spawn.args.join(' ') === '--resume') &&
+            both.claude[0].label === 'Resume a Claude Code conversation in api' &&
+            noClaude !== null && noClaude.claude.length === 0 && nothing === null &&
+            onlyRecent !== null && onlyRecent.tmux === null && onlyRecent.claude.length === 1 &&
+            !/—/.test(JSON.stringify([both, PU.PICKUP_WORDS])),
+          JSON.stringify(both))
+        const V_OUT = join(ROOT, 'out/verify/onboarding-pickup-view.cjs')
+        buildSync({
+          entryPoints: [join(ROOT, 'src/renderer/onboarding/Onboarding.tsx')], outfile: V_OUT, bundle: true, platform: 'node', format: 'cjs',
+          jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
+          alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty', '.svg': 'text' }
+        })
+        const { Onboarding } = require(V_OUT)
+        const { createElement } = require('react')
+        const { renderToStaticMarkup } = require('react-dom/server')
+        const html = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'sessions', workspaceName: 'Work', probes: [], enabled: [], pickUp: both, onPickUp() {} }))
+        const bare = renderToStaticMarkup(createElement(Onboarding, { initialStep: 'sessions', workspaceName: 'Work', probes: [], enabled: [] }))
+        ok('pickup.2 the Sessions step shows the offer: the tmux sentence with Place them on the canvas, one Resume button per folder named for it, and says they open when setup closes; with no offer there is nothing',
+          /data-pickup=""/.test(html) && html.includes('2 agents are already running in your tmux.') && /data-pickup-tmux=""[^>]*>Place them on the canvas</.test(html) &&
+            (html.match(/data-pickup-resume=/g) ?? []).length === 3 && html.includes('aria-label="Resume a Claude Code conversation in api"') &&
+            html.includes(PU.PICKUP_WORDS.after) && !/data-pickup/.test(bare),
+          html.slice(html.indexOf('data-pickup'), html.indexOf('data-pickup') + 700))
+        const overlays = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
+        ok('pickup.3 the overlays build the offer from the existing tmux read and recent folders, spawn through the one spawn door, and clear the tmux offer once placed so the empty canvas does not offer it again',
+          /pickUpOffer\(\{ tmux: adoptable, recentDirs: launcherRecents, claudePath: onboardingProbes\.find\(\(p\) => p\.id === 'claude'\)\?\.path \?\? null \}\)/.test(overlays) &&
+            /onPickUp=\{\(spawns, tmux\) => \{ for \(const s of spawns\) onSpawn\(worldCentre\(\), \{ cwd: s\.cwd, command: s\.command, args: s\.args \}, \{ title: s\.title \}\); if \(tmux\) setAdoptable\(null\) \}\}/.test(overlays),
+          '')
+      } catch (error) {
+        for (const id of ['pickup.1', 'pickup.2', 'pickup.3']) ok(`${id} pick up what is already running`, false, error.message)
+      }
+    })
     .catch((error) => { for (const id of ['update.check.1', 'update.notice.1', 'update.notice.2', 'update.notice.3', 'update.ask.1', 'ask.1', 'ask.2', 'ask.3']) ok(`${id} the update notice or the feedback ask`, false, error.message) })
     .then(() => {
       console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
