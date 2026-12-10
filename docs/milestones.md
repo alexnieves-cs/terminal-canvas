@@ -513,6 +513,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M880 | An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. [Log](build-log/m880-uninstall.md). | ✅ done |
 | M881 | Every release is installed before it is published: each DMG is mounted, copied and launched on a fresh runner of its chip, then installed, launched and zapped with `brew install --cask` from the tap file. `publish` needs it. [Log](build-log/m881-install-before-publish.md). | ✅ done |
 | M882 | Build provenance: `publish` attests both DMGs before the release exists, and the install guide gives the `gh attestation verify` line. [Log](build-log/m882-attestations.md). | ✅ done |
+| M890 | 6.4.1, the launch build: the setup card's two fixes, safer program links, the guide site and the install-checked release, cut from one candidate sha that the full harness and the soak both passed. [Log](build-log/m890-release-6-4-1.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

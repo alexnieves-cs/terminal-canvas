@@ -22,7 +22,7 @@
   <a href="https://github.com/alexnieves-cs/terminal-canvas/releases/latest"><strong>Download</strong></a> ·
   <a href="https://alexnieves-cs.github.io/terminal-canvas/docs/"><strong>Docs</strong></a> ·
   <a href="https://alexnieves-cs.github.io/terminal-canvas/">Website</a> ·
-  <a href="docs/release-notes/6.4.0.md">6.4 release notes</a>
+  <a href="docs/release-notes/6.4.1.md">6.4.1 release notes</a>
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
   Command and the kits are the desktop app.
 </sub></p>
 
-> **Status: `v6.4.0`.** macOS, Apple silicon and Intel. Free and open source under MIT. The release is
+> **Status: `v6.4.1`.** macOS, Apple silicon and Intel. Free and open source under MIT. The release is
 > not signed yet, so macOS objects on first launch; [Install](#install) has the fix. Want a look
 > first? The [live demo](https://alexnieves-cs.github.io/terminal-canvas/demo/) runs in your browser
 > with scripted agents, nothing to install.

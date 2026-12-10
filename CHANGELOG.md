@@ -2,6 +2,13 @@
 
 Each release's full notes live in [docs/release-notes/](docs/release-notes/).
 
+## 6.4.1
+
+The setup card shows each agent CLI's version and no raw step id, a Cmd-clicked program is shown in
+Finder instead of run, and the guide is a searchable site with pages for each agent CLI,
+troubleshooting and uninstalling. Each release is now installed on both chips before it is
+published. [Notes](docs/release-notes/6.4.1.md).
+
 ## 6.4.0
 
 The World seen six ways (Studio, Web, City, River and Hall lenses, a Director and Replay hour) and
@@ -29,6 +36,7 @@ chart across a clock change, pricing and the hosted Open/Save dialog, and the fl
 
 ## Earlier
 
+- [6.4.0](docs/release-notes/6.4.0.md)
 - [6.3.0](docs/release-notes/6.3.0.md)
 - [6.2.0](docs/release-notes/6.2.0.md)
 - [6.1.1](docs/release-notes/6.1.1.md)

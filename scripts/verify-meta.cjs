@@ -744,14 +744,14 @@ console.log('\n' + '='.repeat(60))
 // Relay cut, the flaky canvas check fixed, the Pages site live); 6.3.0 for kits, wires,
 // the Command page and the Strip bay shell, with the soak and Homebrew fixes; 6.4.0 for the
 // World's lenses and legibility pass, the copy written as sentences, four polish batches and
-// the codex app-server door.
+// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch.
 // agrees — the one number that must not drift between the two files that
 // name it.
 {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8')
   const statusLine = (readme.match(/^> \*\*Status:[^\n]*/m) || [''])[0]
-  ok('version.1 package.json is 6.4.0 and the README status line names the same version',
-    pkg.version === '6.4.0' && statusLine.includes('v6.4.0') && !/beta/i.test(statusLine),
+  ok('version.1 package.json is 6.4.1 and the README status line names the same version',
+    pkg.version === '6.4.1' && statusLine.includes('v6.4.1') && !/beta/i.test(statusLine),
     JSON.stringify({ version: pkg.version, statusLine }))
 }
 
