@@ -150,7 +150,12 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
       probe: shellProbeFacts(),
       vm,
       // M643. Existence only (sign-in-evidence.ts): a file, a keychain item, a variable's name.
-      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, keychainHas, list: listNames }),
+      // M886. Only a Mac has a keychain to ask. Off a Mac the CLIs keep their
+      // sign-in in the files the table names (Claude Code's .credentials.json),
+      // so the keychain is not one of the places; handing over a keychainHas
+      // that never answers made every keychain CLI read "not looked" on Linux,
+      // and a signed-out person was never told to sign in (FR1's walk, Linux).
+      signIn: (name) => signInEvidence(name, { env: env2, home: homedir(), exists: existsSync, ...(process.platform === 'darwin' ? { keychainHas } : {}), list: listNames }),
       // FR1. The setup card said "version unknown" for every CLI before this.
       versionOf: (name) => versionByName.get(name)
     })

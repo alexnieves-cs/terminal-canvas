@@ -1,0 +1,103 @@
+# M886 (IN6). The Linux PREVIEW: an AppImage and a .deb, built on Ubuntu,
+# installed, and walked through FR1's first run (verify:first-run:walk) as
+# installed, so "a Linux download installs and passes FR1's walk" is checked
+# on every change that could break it.
+#
+# A preview, not a release: the two files are kept as this run's artifacts
+# (14 days) and nothing is published. release.yml builds Linux only once the
+# user-ready plan says so. What works and what does not is
+# docs/guide/linux.md.
+name: linux-preview
+
+on:
+  pull_request:
+    paths:
+      - 'build/**'
+      - 'electron-builder.config.cjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/shared/linux-keys.ts'
+      - 'src/renderer/linux-keys.ts'
+      - 'src/main/menu.ts'
+      - 'src/main/bootstrap/panel-handlers.ts'
+      - 'scripts/lib/real-app.cjs'
+      - 'scripts/lib/first-run-walk.cjs'
+      - 'scripts/verify-first-run-walk.cjs'
+      - '.github/workflows/linux-preview.yml'
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: AppImage and deb
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # tmux is what the app keeps sessions in; xvfb is the display the walk
+      # draws on. Neither is in the image by default.
+      - name: Install tmux and a virtual display
+        run: sudo apt-get update && sudo apt-get install -y tmux xvfb
+      - name: Install dependencies
+        run: npm ci
+      # npm ci does not always leave Electron's binary in node_modules.
+      - name: Fetch Electron's binary
+        run: node node_modules/electron/install.js
+      # `npm run package` without its publish guess: a preview never publishes.
+      - name: Build the AppImage and the deb
+        run: |
+          npm run build
+          npm run build:studio
+          npx electron-builder --config electron-builder.config.cjs --linux --publish never
+          ls -la release
+      - name: Keep both files
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-canvas-linux-preview
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+      # ---- the .deb, installed as a person installs it ------------------
+      - name: Install the deb
+        run: |
+          sudo apt-get install -y ./release/*.deb
+          dpkg -L terminal-canvas | grep -E 'terminal-canvas$|\.desktop$'
+      - name: Walk the first run on the installed deb
+        env:
+          TC_APP_BINARY: /opt/Terminal Canvas/terminal-canvas
+          # The runner is about twice as slow as the machine the budgets were set on.
+          TC_PERF_BUDGET_SCALE: '2'
+        run: xvfb-run -a node scripts/verify-first-run-walk.cjs
+      - name: Remove the deb
+        run: |
+          sudo apt-get remove -y terminal-canvas
+          test ! -e "/opt/Terminal Canvas/terminal-canvas"
+
+      # ---- the AppImage ---------------------------------------------------
+      # The runner has no FUSE, so the AppImage is run from its own payload,
+      # the same files its runtime would mount. That is what a person on a
+      # machine without libfuse2 does too (docs/guide/linux.md).
+      - name: Walk the first run on the AppImage
+        env:
+          TC_PERF_BUDGET_SCALE: '2'
+        run: |
+          cd "$RUNNER_TEMP"
+          chmod +x "$GITHUB_WORKSPACE"/release/*.AppImage
+          "$GITHUB_WORKSPACE"/release/*.AppImage --appimage-extract > /dev/null
+          cd "$GITHUB_WORKSPACE"
+          TC_APP_BINARY="$RUNNER_TEMP/squashfs-root/terminal-canvas" xvfb-run -a node scripts/verify-first-run-walk.cjs
