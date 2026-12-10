@@ -15,7 +15,7 @@ here, and what did not:
 | 44: macOS 12 is no longer supported (13 Ventura or later) | **Applies.** The floor is written down in three places, below. |
 | 44: `clipboard` removed from the renderer | No change: the renderer already uses `navigator.clipboard`. |
 | 44: `openAsHidden`, Unity, ia32/armv7l, `select-client-certificate` with a null `webContents`, static ANGLE, `net.request` frame destinations | Not used. |
-| 45: sandboxed preloads lose the Node shims and `Buffer` | Not affected: the window's preload runs with `sandbox: false` (`bootstrap/window.ts`). The planned window-sandbox work will meet this. |
+| 45: sandboxed preloads lose the `events`, `timers` and `url` shims and the `Buffer`, `setImmediate` and `clearImmediate` globals (`process` stays) | **Checked, not affected.** Since dev's window-sandbox change the main window's preload IS sandboxed (`verify:meta sandbox.1`). The built preload (`out/preload/index.js`, with Sentry's bundled preload) requires only `electron` and uses none of the removed names; it reads `process.platform`, which 45 keeps. `verify:canvas sandbox.run.1` loads it in a sandboxed window on the Mac runner. |
 | 45: screen capture asks for `display-capture`; `window.open` children of unsandboxed windows get their own process | Not affected: the browser pane's session refuses every permission, and every `window.open` is denied. |
 | 45: `contentTracing` writes Perfetto; ASAR descriptors only through `fs`; `requestStorageAccessFor` off | Not used (node-pty and `tc.js` are unpacked). |
 | 45: `safeStorage`'s sync calls are deprecated, removed in 46 | **Still works in 45**, and moved to the async calls by M805 on the same branch (a data key the keychain wraps; [log](m805-safe-storage-async.md)). |
