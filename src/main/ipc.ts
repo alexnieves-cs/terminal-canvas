@@ -81,7 +81,8 @@ import { writeFile } from './file-write'
 import { createFile } from './file-create'
 import { sampleMachineCosts } from './machine-cost'
 import type { MachineCostTarget } from '../shared/machine-cost'
-import { writeDiagnosticsBundle } from './diagnostics-export'
+import { createDiagnosticsExports } from './diagnostics-export'
+import type { ScrubPaths } from './telemetry'
 import type { DiagnosticsSnapshot } from '../shared/ipc-contract'
 import { INERT_KIT, type KitHandlers } from './kit'
 import type { EditorTarget } from '../shared/editor-open'
@@ -624,6 +625,13 @@ export interface IpcDeps {
    */
   diagnosticsDir: string;
   /**
+   * M874 (FB3). The crash log the diagnostics export includes, and the paths
+   * it scrubs. Optional: a harness that leaves them out exports the snapshot
+   * alone, scrubbed for secrets.
+   */
+  crashLogFile?: string;
+  scrubPaths?: () => ScrubPaths;
+  /**
    * M37. The worktree verbs. Optional with an inert default, so a harness
    * that does not wire it still has a handler on every channel (verify:ipc): the default lists nothing and answers
    * `unknown`, which is what an install with no worktrees looks like.
@@ -771,6 +779,8 @@ export function registerIpcHandlers(deps: IpcDeps
     getWindow,
     toolboxCache,
     diagnosticsDir,
+    crashLogFile,
+    scrubPaths,
     worktrees = INERT_WORKTREES,
     scrollback = INERT_SCROLLBACK,
     envReport = () => INERT_ENV_REPORT,
@@ -1214,8 +1224,11 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.DIAGNOSTICS_SAMPLE, () => ({
     ipcMessagesPerSecond: ptyManager.ipcMessageRate()
   }))
-  ipcMain.handle(IPC.DIAGNOSTICS_EXPORT, (_event, snapshot: DiagnosticsSnapshot) =>
-    writeDiagnosticsBundle({ dir: diagnosticsDir }, snapshot)
+  // M874 (FB3). One holder for the preview, so the write is the preview.
+  const diagnosticsExports = createDiagnosticsExports({ dir: diagnosticsDir, crashLogFile, paths: scrubPaths })
+  ipcMain.handle(IPC.DIAGNOSTICS_PREVIEW, (_event, snapshot: DiagnosticsSnapshot) => diagnosticsExports.prepare(snapshot))
+  ipcMain.handle(IPC.DIAGNOSTICS_EXPORT, (_event, previewId: unknown) =>
+    typeof previewId === 'string' ? diagnosticsExports.write(previewId) : { ok: false as const, reason: 'review the export first' }
   )
 
   ipcMain.handle(IPC.PRESET_LIST, () => palette.list())

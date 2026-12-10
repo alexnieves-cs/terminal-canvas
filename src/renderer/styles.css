@@ -14381,6 +14381,12 @@ tr[data-session-row]:focus-within .sessions-world,
 .reopen-notice__report-count, .reopen-notice__report-note { margin: 0; color: var(--fg-2); font-size: var(--t-xs); }
 .reopen-notice__report-body summary { color: var(--fg-3); font-size: var(--t-xs); cursor: pointer; }
 .reopen-notice__report-body pre { max-height: 180px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg-2); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* M874 (FB3). The diagnostics export's preview: one row per file, its text a
+   click away and scrollable, so a long crash log never hides the buttons. */
+.diagnostics-overlay__files { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-1) 0; padding: 0; list-style: none; }
+.diagnostics-overlay__files summary { display: flex; justify-content: space-between; gap: var(--sp-2); cursor: pointer; }
+.diagnostics-overlay__file-facts { color: var(--fg-3); }
+.diagnostics-overlay__file-text { max-height: 160px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* ── /st:FB ── */
 /* ── st:IN ── */
 /* M883 (IN3). The one update notice: a corner card, never a dialog. It sits
