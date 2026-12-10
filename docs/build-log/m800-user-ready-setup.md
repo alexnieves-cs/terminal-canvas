@@ -26,3 +26,12 @@ still fails the build and `verify:demo demo.docs.1`. Checked by building the sit
 unlisted page: it was written to `/docs/`, linked from the side list, and its links resolved.
 
 Nothing owed.
+
+## Addendum 2: the a11y check file is shared
+
+`scripts/verify-a11y.cjs` was still owned by lane W (the UI/UX overhaul, finished in November), so
+the edit hook refused it to every lane of this run. That stopped draft #196: FR2 names each setup
+row's button for its agent, which fixes the fault `fr8.name.3` holds, and a held check that has come
+true is red until it is turned into a plain one, in a file the lane could not touch. The file moves
+from W to `shared_writable` in `docs/streams/ownership.json`, and the run book says how to touch it.
+`verify:meta streams.own.1` still passes: no lane claims a shared file.
