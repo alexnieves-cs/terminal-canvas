@@ -62,7 +62,7 @@ fixed by listening to the marks.)*
 
 ## Owed
 
-- A real recording of the Claude Code TUI (`npm run agents:record` with a Claude scenario, on a
-  signed-in Mac) to replace the hand-written session. Until then the Claude Code row is scored
-  against a script, and the bench says so on every run.
+- ~~A real recording of the Claude Code TUI to replace the hand-written session.~~ Done in M849
+  without a signed-in machine: the real CLI against a scripted local model
+  ([log](m849-claude-code-tui-recording.md)). `claude-code.scripted.json` is gone.
 - Recordings for Codex, Gemini CLI and the other built-in CLIs, as they can be made.

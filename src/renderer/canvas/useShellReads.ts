@@ -4,7 +4,7 @@ import { type Panel, isTerminalPanel } from '@renderer/panels/panels'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { SettingRow } from '@shared/ipc-contract'
 import type { EnvReport } from '@shared/env-report'
-import { beginUpdateCheck, getUpdateState, setUpdateResult, useUpdateState } from '@renderer/session/update-store'
+import { useUpdateState } from '@renderer/session/update-store'
 import type { AdoptableSession } from '@shared/tmux-adopt'
 import { type StartupInput, splashMode, LAST_VERSION_KEY, PLAYED_KEY, type SplashMode } from './splash'
 import type { Viewport } from './viewport'
@@ -89,30 +89,9 @@ export function useShellReads(deps: UseShellReadsDeps) {
     return () => { live = false }
   }, [])
 
-  // M123. The launch-time update check — ONCE per launch, and only when the
-  // setting says so. Read the way `agent.glow` and `vault.root` are (a
-  // settings:list of its own, never settingRows, which is empty until the
-  // palette has opened), and gated on the STORE rather than a ref: a second
-  // mount of this component (a workspace switch does not remount, but a
-  // reload does) finds the answer already there and asks nothing. Off by
-  // default, so a fresh install never makes a network call it was not told
-  // to; the by-hand row is the door for everyone else. The answer goes into
-  // the store and nowhere else — the launcher and the environment rows read
-  // it; no dialog, no badge: a notice, not an interruption.
+  // M123's launch-time update check moved to session/UpdateNotice.tsx (M883),
+  // where it waits for setup to be done; the store is still read here.
   const updateState = useUpdateState()
-  useEffect(() => {
-    let live = true
-    void window.canvas.settings.list().then((rows) => {
-      if (!live) return
-      const row = rows.find((r) => r.id === 'update.checkOnLaunch')
-      if (row === undefined || row.value !== true) return
-      if (getUpdateState().checking || getUpdateState().result !== null) return
-      beginUpdateCheck()
-      void window.canvas.update.check().then((result) => { setUpdateResult(result) })
-        .catch((e: unknown) => { setUpdateResult({ kind: 'could-not-check', reason: e instanceof Error ? e.message : 'the update check did not answer' }) })
-    }).catch(() => {})
-    return () => { live = false }
-  }, [])
 
   // M48: the gesture hints. `hints.seen` is read the way every other setting
   // is; a gesture is "seen" when the thing it moves has moved — the camera's
