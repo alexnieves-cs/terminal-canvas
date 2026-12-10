@@ -421,7 +421,7 @@ const PANELS = [
       JSON.stringify({ first, second, busy, down, test, posts: posts.length, viaSocket, noTopic }))
   }
 
-  // push.test.1 (M877) — a test push has its own one-a-minute gap and
+  // push.test.1 (M878) — a test push has its own one-a-minute gap and
   // NEVER spends the hourly budget: any local process can ask for one, so a
   // budget it could spend is a way to silence the real alerts for an hour.
   {

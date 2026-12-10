@@ -181,7 +181,7 @@ export type Post = (url: string, init: { method: 'POST'; headers: Record<string,
 
 /**
  * The test push: at most one a minute, on its own gap. It never counts toward
- * the hourly cap (M877): any local process can ask for one, so a cap it could
+ * the hourly cap (M878): any local process can ask for one, so a cap it could
  * spend would let it silence the real alerts for an hour.
  */
 export const TEST_GAP_MS = 60 * 1000
