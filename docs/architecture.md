@@ -10,7 +10,7 @@ The main process owns every PTY; the renderer never spawns a process.
 renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list   -->  main
                        machine:sample
                        layout:load / layout:save
-                       session:backend / session:last-exit
+                       session:backend / session:last-exit / crash:report-draft
                        preset:list / preset:rename / preset:delete
                        preset:set-default / preset:spawn-by-id / preset:save-panel
                        preset:set-worktree

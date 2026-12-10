@@ -369,7 +369,9 @@ app.whenReady().then(() => {
   // changed since HEAD, read-only, never a file's contents.
   // +1: practice:prepare (M836), a new practice repository in a temp folder,
   // made only when the person presses for it.
-  const EXPECTED_CHANNELS = 224
+  // +1: crash:report-draft (M872), the reopen notice's crash report: a draft
+  // the person reads and opens themselves; main sends nothing.
+  const EXPECTED_CHANNELS = 225
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
