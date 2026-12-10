@@ -16,6 +16,8 @@ import { createEgressLog, createVmProxy } from '../vm-proxy'
 import { createVmDoors } from '../vm-doors'
 import { whichFromEnv } from '../shell-env'
 import { customAcpCommand, setCustomAcpCommand, splitAcpCommand } from '../backend-adapters'
+import { codexHomeOf, createCodexSessionReader } from '../codex-session-reader'
+import { BACKENDS } from '../../shared/agent-backends'
 import { VM_DEFAULT_CPUS, VM_DEFAULT_IMAGE, VM_DEFAULT_MEMORY_MIB } from '../../shared/vm-lane'
 import { createPoolCaller } from '../pool-caller'
 import { createJobHandlers, type JobHandlers } from '../job-recovery'
@@ -284,6 +286,19 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
   })
   state.approvals = approvals
 
+  // M848 (AG5). A codex chat's tokens per model, read from codex's own session
+  // file after each turn and sent on the channel a terminal's usage rides, so
+  // the Sessions table's cost and token columns fill for codex too (priced by
+  // shared/pricing.ts). The stream's figure is not used: 0.175.0 reports a
+  // resumed turn as the thread's total (shared/codex-session-file.ts).
+  // CODEX_HOME is read at use from the login env (context.ts's rule).
+  const codexSessions = createCodexSessionReader(() => codexHomeOf(state.loginEnv))
+  const sendCodexUsage = (panelId: string, threadId: string): void => {
+    void codexSessions.read(threadId).then((read) => {
+      if (read !== undefined) state.window?.webContents.send(IPC_EVENTS.USAGE_PANEL, { panelId, usage: read.usage })
+    }, () => { /* never throws; a read that fails sends nothing, which reads as not known */ })
+  }
+
   // M73. The durable transcript, written from the manager's own events so
   // the renderer never has to echo a turn back; and every event forwarded
   // to the renderer on ONE channel, already batched at the manager.
@@ -299,6 +314,7 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     if (event.type === 'result') {
       const snap = agents.get(event.id)
       if (snap) agentTranscripts.appendMeta(event.id, { usage: snap.usage, costUsd: snap.costUsd, ...(snap.meter?.spentUsd === undefined ? {} : { spentUsd: snap.meter.spentUsd }), turns: snap.turns })
+      if (snap && BACKENDS[snap.backend ?? 'claude'].sessionFile === 'codex-rollout' && snap.sessionId) sendCodexUsage(event.id, snap.sessionId)
       // M556 (lane K). The tree after this turn, as a hidden ref — named by
       // the prompts the durable transcript holds, never by snap.turns, which
       // restarts with the process. Fire and forget: it never throws.

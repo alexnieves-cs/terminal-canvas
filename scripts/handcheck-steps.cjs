@@ -365,6 +365,31 @@ const STEPS = [
     n: 27, group: 'cli', arm: 'auto',
     title: 'One real OpenCode turn over ACP, signed in (M847)',
     run: (ctx) => acpTurn(ctx, 'opencode', ['acp'])
+  },
+  {
+    n: 28, group: 'cli', arm: 'auto',
+    title: 'A real codex turn, then its tokens and price read from codex\'s own session file (M848)',
+    run: async (ctx) => {
+      // The file's shape is proven against codex 0.175.0 with a scripted
+      // model (verify:codex-usage). Owed: a signed-in turn against OpenAI's
+      // own model, read back by the app's reader, priced by the app's table.
+      const codex = ctx.which('codex')
+      if (codex === null) return { skip: true, detail: 'no `codex` on the login shell PATH' }
+      const cwd = ctx.scratchDir('codex-usage')
+      const r = await ctx.run(codex, ['exec', '--json', '--skip-git-repo-check', 'Reply with exactly the word pong.'], { cwd, timeoutMs: 180000 })
+      if (ctx.notSignedIn(r)) return { skip: true, detail: 'codex is not signed in here (codex login, or OPENAI_API_KEY)' }
+      const started = r.stdout.split('\n').map((l) => { try { return JSON.parse(l) } catch { return null } }).find((e) => e && e.type === 'thread.started')
+      if (!started) return { pass: false, detail: `exit ${r.code}; no thread.started in the stream` }
+      const home = ctx.codexSessionReader.codexHomeOf(process.env)
+      const read = home === undefined ? undefined : await ctx.codexSessionReader.createCodexSessionReader(() => home).read(started.thread_id)
+      if (read === undefined) return { pass: false, detail: `no rollout for thread ${started.thread_id} under ${home}` }
+      const priced = Object.entries(read.usage.byModel).map(([model, t]) => [model, ctx.costOf(t, model)])
+      const total = read.usage.totals
+      return {
+        pass: total.input + total.cacheRead > 0 && total.output > 0,
+        detail: `${read.source}; ${Object.keys(read.usage.byModel).join(', ')}: ${total.input} fresh / ${total.cacheRead} cached / ${total.output} out; priced ${JSON.stringify(priced)} (undefined means the model needs a row in shared/pricing.ts)`
+      }
+    }
   }
 ]
 

@@ -105,6 +105,15 @@ export interface BackendDef {
    * `binary` is then only the words a sentence uses for it.
    */
   commandFromSetting?: true
+  /**
+   * M848 (AG5). Where main reads this row's tokens after each turn, when the
+   * stream's own figure is not the one to trust. `codex-rollout`: the session
+   * file codex writes for every thread (`CODEX_HOME/sessions/.../rollout-*-
+   * <thread id>.jsonl`, read by `shared/codex-session-file.ts`), one record per
+   * model call with its model, so the turn can be priced per model. Absent:
+   * the stream's usage is all there is.
+   */
+  sessionFile?: 'codex-rollout'
   /** M120. The tool-denying argv for a chat with no folder. Absent means the row DECLINES chat mode by name (`reasons.noSandbox`). */
   sandboxArgs?: readonly string[]
   /** M120. A closed list of model names where the CLI has one; absent means free text. */
@@ -169,6 +178,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     label: 'codex',
     binary: 'codex',
     mark: 'codex',
+    sessionFile: 'codex-rollout',
     resumes: true,
     interrupts: false,
     images: false,
@@ -284,6 +294,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     label: 'codex (app server)',
     binary: 'codex',
     mark: 'codex',
+    sessionFile: 'codex-rollout',
     resumes: true,
     interrupts: true,
     images: false,
