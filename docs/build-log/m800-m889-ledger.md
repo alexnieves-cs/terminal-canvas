@@ -40,7 +40,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | done #203 |
 | AG7 | State accuracy bench | ∥ | AG1 | 2 | done #169 |
 | WF1 | `tc` on the PATH in one click | ∥ | none | 2 | done #203 |
-| WF2 | The loop ends at a pull request | → | FR1 | 2 | todo |
+| WF2 | The loop ends at a pull request | → | FR1 | 2 | done #222 |
 | WF3 | Search across every panel's output | ① CSS | none | 2 | done #204 |
 | WF4 | A repository carries its own setup | → | audit of `repo-setup` | 2 | done #204 |
 | WF5 | Six starter workflows | ∥ | none | 2 | done #204 |

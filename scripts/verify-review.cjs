@@ -3121,6 +3121,141 @@ if (GIT) {
   }
 }
 
+// ── M858 (WF2). OPEN PULL REQUEST: commit, push and `gh pr create` ─────────
+// Against REAL git with a real bare remote, like Accept above: every refusal
+// is about repository state (no remote, nothing ahead, a lane that moved, no
+// identity) and the push has to actually land somewhere. gh is a fake runner
+// with a signed-in bit, because the CLI's answers are what is being read.
+{
+  const { execFileSync } = require('node:child_process')
+  const { mkdtempSync, writeFileSync: wf, rmSync: rm } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const base = mkdtempSync(join(tmpdir(), 'tc publish '))
+  const root = join(base, 'repo')
+  const bare = join(base, 'remote.git')
+  const lane = join(base, 'lane one')
+  const ID = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+  const g = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...ID } })
+  try {
+    mkdirSync(root)
+    g(root, 'init', '-q', '-b', 'main')
+    wf(join(root, 'a.txt'), 'one\n'); g(root, 'add', '-A'); g(root, 'commit', '-qm', 'init')
+    g(root, 'worktree', 'add', '-q', '-b', 'tc/lane', lane)
+    // The publisher's runner has NO identity in its env, as on a fresh Mac:
+    // the repository's config is the only place one can come from.
+    const runner = R.createGitRunner({ gitPath: () => 'git', env: () => ({ ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }), timeoutMs: () => 20000 })
+    const engine = R.createReviewEngine({ run: runner, baselineOf: () => undefined })
+    const gh = { installed: true, signedIn: false, created: [], open: new Set() }
+    const runGh = async (args, cwd) => {
+      if (!gh.installed) return { ok: false, stdout: '', stderr: '', notFound: true }
+      if (args[0] === 'auth' && args[1] === 'status') return gh.signedIn ? { ok: true, stdout: '', stderr: 'Logged in to github.com', notFound: false } : { ok: false, stdout: '', stderr: 'You are not logged into any GitHub hosts. To log in, run: gh auth login', notFound: false }
+      if (args[0] === 'pr' && args[1] === 'create') {
+        const at = (f) => args[args.indexOf(f) + 1]
+        if (gh.open.has(at('--head'))) return { ok: false, stdout: '', stderr: `a pull request for branch "${at('--head')}" into branch "${at('--base')}" already exists:\nhttps://github.com/walk/app/pull/1\n`, notFound: false }
+        gh.open.add(at('--head'))
+        gh.created.push({ head: at('--head'), base: at('--base'), title: at('--title'), body: at('--body'), cwd })
+        return { ok: true, stdout: 'Creating pull request for tc/lane into main\n\nhttps://github.com/walk/app/pull/1\n', stderr: '', notFound: false }
+      }
+      return { ok: false, stdout: '', stderr: 'unknown', notFound: false }
+    }
+    const publish = R.createLanePublisher({ run: runner, commonRootOf: (p) => engine.commonRootOf(p), ghPath: () => (gh.installed ? 'gh' : null), runGh })
+    const ask = (over) => publish({ lane, title: 'Add two', body: 'Reviewed 1 file.', ...over })
+
+    wf(join(lane, 'a.txt'), 'one\ntwo\n')
+    const noRemote = await ask({ dryRun: true })
+    execFileSync('git', ['init', '-q', '--bare', bare])
+    // The fetch URL names GitHub; the push URL is the bare folder. That is how
+    // the compare link is read off a GitHub remote without a network.
+    g(root, 'remote', 'add', 'origin', 'https://someone:ghp_secret0123456789@github.com/walk/app.git')
+    g(root, 'config', 'remote.origin.pushurl', bare)
+    g(root, 'push', '-q', 'origin', 'main')
+    const fromMain = await publish({ lane: root, title: 't', body: '', dryRun: true })
+    const plan = await ask({ dryRun: true })
+    ok('publish.1 open pull request refuses BY NAME before any write — no remote (naming git remote add and gh repo create), the main tree itself — and plans with the branch, base, remote, the dirty files and gh\'s standing, showing the remote without its token',
+      noRemote.kind === 'refused' && /no remote/.test(noRemote.reason) && /git remote add origin/.test(noRemote.reason) && /gh repo create/.test(noRemote.reason) &&
+        fromMain.kind === 'refused' && /main tree/.test(fromMain.reason) &&
+        plan.kind === 'ready' && plan.branch === 'tc/lane' && plan.base === 'main' && plan.remote === 'origin' && plan.commits === 0 &&
+        JSON.stringify(plan.dirty) === '["a.txt"]' && plan.gh === 'signed-out' &&
+        plan.remoteUrl === 'https://github.com/walk/app.git' && !JSON.stringify(plan).includes('ghp_secret') &&
+        /Commit the 1 reviewed file under the task's title, then push tc\/lane to origin\? gh is not signed in, so the request itself is yours to open\./.test(R.lanePublishPlanSentence(plan)),
+      JSON.stringify({ noRemote, fromMain, plan }))
+
+    // Moved: a file the agent wrote after the plan, or a commit it landed.
+    wf(join(lane, 'late.txt'), 'unread\n')
+    const movedFile = await ask({ expectHead: plan.head, expectDirty: plan.dirty })
+    rm(join(lane, 'late.txt'))
+    const movedHead = await ask({ expectHead: '0'.repeat(40), expectDirty: plan.dirty })
+    const untouched = g(lane, 'rev-parse', 'HEAD').trim() === plan.head && g(bare, 'branch', '--list', 'tc/lane').trim() === ''
+    ok('publish.2 a lane that moved after the plan is refused without a commit or a push: a new file nobody read, or a head that is not the one planned',
+      movedFile.kind === 'moved' && movedHead.kind === 'moved' && untouched,
+      JSON.stringify({ movedFile, movedHead, untouched }))
+
+    // A fresh Mac: git has no name to commit under. The refusal names the fix.
+    g(root, 'config', 'user.useConfigOnly', 'true')
+    const noIdentity = await ask({ expectHead: plan.head, expectDirty: plan.dirty })
+    const stillNothing = g(bare, 'branch', '--list', 'tc/lane').trim() === ''
+    ok('publish.3 with no git identity the commit is refused in words that fix it (git config --global user.name and user.email), and nothing is pushed',
+      noIdentity.kind === 'refused' && /git config --global user\.name/.test(noIdentity.reason) && /user\.email/.test(noIdentity.reason) && stillNothing,
+      JSON.stringify({ noIdentity, stillNothing }))
+    g(root, 'config', 'user.name', 'Person'); g(root, 'config', 'user.email', 'person@example.com')
+
+    // gh signed out: the push lands, and the answer says what finishes it.
+    const signedOut = await ask({ expectHead: plan.head, expectDirty: plan.dirty })
+    const onRemote = g(bare, 'show', 'tc/lane:a.txt') === 'one\ntwo\n' && g(bare, 'log', '-1', '--format=%s', 'tc/lane').trim() === 'Add two'
+    const upstream = g(lane, 'rev-parse', '--abbrev-ref', '@{u}').trim()
+    ok('publish.4 with gh signed out the reviewed file is committed under the task\'s title and pushed to the remote with an upstream, and the answer names gh auth login and the GitHub compare page, opening nothing',
+      signedOut.kind === 'pushed' && signedOut.committed === 1 && onRemote && upstream === 'origin/tc/lane' &&
+        /gh auth login/.test(signedOut.how) && signedOut.compareUrl === 'https://github.com/walk/app/compare/main...tc%2Flane?expand=1' &&
+        gh.created.length === 0 && /no pull request was opened/.test(R.lanePublishOutcome(signedOut)),
+      JSON.stringify({ signedOut, onRemote, upstream }))
+
+    // gh signed in: the request opens, with the body the task's evidence wrote.
+    gh.signedIn = true
+    const plan2 = await ask({ dryRun: true })
+    const opened = await ask({ body: 'Reviewed 1 file.\n\nNo check was witnessed.', expectHead: plan2.kind === 'ready' ? plan2.head : '', expectDirty: [] })
+    const again = await ask({ expectDirty: [] })
+    ok('publish.5 with gh signed in, a lane already pushed and clean still plans (commits ahead), opens the request with the branch, base, title and body as single arguments, and a second press finds the one already open',
+      plan2.kind === 'ready' && plan2.commits === 1 && plan2.dirty.length === 0 && plan2.gh === 'signed-in' &&
+        /open a pull request into main with gh/.test(R.lanePublishPlanSentence(plan2)) &&
+        opened.kind === 'opened' && opened.url === 'https://github.com/walk/app/pull/1' && !opened.existing &&
+        gh.created.length === 1 && gh.created[0].head === 'tc/lane' && gh.created[0].base === 'main' && gh.created[0].title === 'Add two' &&
+        gh.created[0].body === 'Reviewed 1 file.\n\nNo check was witnessed.' && gh.created[0].cwd === lane &&
+        again.kind === 'opened' && again.existing === true && gh.created.length === 1,
+      JSON.stringify({ plan2, opened, again, created: gh.created }))
+
+    // gh not installed: the plan says so, and the push still finishes.
+    gh.installed = false
+    wf(join(lane, 'c.txt'), 'three\n')
+    const plan3 = await ask({ dryRun: true })
+    const noGh = await ask({ expectHead: plan3.kind === 'ready' ? plan3.head : '', expectDirty: ['c.txt'] })
+    ok('publish.6 with gh not installed the plan says so, and the push answers with brew install gh as the way to finish',
+      plan3.kind === 'ready' && plan3.gh === 'missing' && /gh is not installed/.test(R.lanePublishPlanSentence(plan3)) &&
+        noGh.kind === 'pushed' && /brew install gh/.test(noGh.how) && g(bare, 'show', 'tc/lane:c.txt') === 'three\n',
+      JSON.stringify({ plan3, noGh }))
+
+    // Pure halves: the readers of gh's output and the remote shapes.
+    ok('publish.7 the pure readers: GitHub remotes in three spellings give owner/repo and anything else none, a token is cut from a shown URL, gh\'s URL is its last https line, and an "already exists" refusal yields the open one',
+      R.githubRepoOf('git@github.com:o/r.git') === 'o/r' && R.githubRepoOf('ssh://git@github.com/o/r') === 'o/r' &&
+        R.githubRepoOf('https://x:y@github.com/o/r.git') === 'o/r' && R.githubRepoOf('/tmp/remote.git') === null &&
+        R.githubRepoOf('https://gitlab.com/o/r.git') === null &&
+        R.shownRemote('https://u:tok@host/o/r') === 'https://host/o/r' && R.shownRemote('git@github.com:o/r.git') === 'git@github.com:o/r.git' &&
+        R.ghPrUrl('Creating…\nhttps://github.com/o/r/pull/9\n') === 'https://github.com/o/r/pull/9' && R.ghPrUrl('nothing') === null &&
+        R.ghExistingPrUrl('a pull request for branch "b" into branch "m" already exists:\nhttps://github.com/o/r/pull/3') === 'https://github.com/o/r/pull/3' &&
+        R.ghExistingPrUrl('HTTP 403') === null &&
+        JSON.stringify(R.dirtyPaths(' M a.txt\0R  new.txt\0old.txt\0?? b c.txt\0')) === '["a.txt","new.txt","b c.txt"]',
+      '')
+
+    // Nothing left: the lane has no change main lacks.
+    g(root, 'merge', '-q', '--ff-only', 'tc/lane')
+    const nothing = await ask({ dryRun: true })
+    ok('publish.8 a lane with nothing its base lacks is refused by name', nothing.kind === 'refused' && /nothing to push/.test(nothing.reason), JSON.stringify(nothing))
+  } catch (e) {
+    ok('publish.1 open pull request against real git', false, 'threw: ' + String(e && e.stack || e))
+  } finally {
+    try { rm(base, { recursive: true, force: true }) } catch { /* best effort */ }
+  }
+}
+
 // ── M317. THE INTEGRATION FLOW ─────────────────────────────────────────────
 // A combined result knows what it combined (content fingerprints, so a commit
 // of the checked bytes keeps it and an edit does not); a failure is traced to
