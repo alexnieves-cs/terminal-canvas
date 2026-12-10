@@ -25,7 +25,8 @@ permissions:
 jobs:
   upgrade:
     # Two legs. `precreate: true` makes the Safe Storage item readable by any
-    # binary first (what a person's "Always Allow" grants), so the leg proves
+    # binary first (what a person's "Always Allow" grants; the step below says
+    # how, and that it is a keychain the run makes), so the leg proves
     # the one fact M893 is for: the new build's async decrypt opens what the
     # old build's sync encrypt wrote. `precreate: false` is the keychain as it
     # comes: the old and new Electron are different unsigned binaries, so the
@@ -71,13 +72,28 @@ jobs:
           security default-keychain || true
           security show-keychain-info "$(security default-keychain | tr -d ' "')" 2>&1 || true
       # The item's service and account are Electron's: "<app name> Safe Storage"
-      # and "<app name> Key". -A lets any binary read it, which a person grants
-      # by choosing Always Allow; the run says when it was used.
-      - name: Pre-create the Safe Storage item
+      # and "<app name> Key". Two things guard an item, and a person's
+      # "Always Allow" clears both: its access list (-A: any app) and, since
+      # Sierra, its partition list, which an item made by `security` sets to
+      # apple-tool: only. Changing the partition list needs the keychain's
+      # password, which the runner's login keychain does not give out, so this
+      # leg makes its own keychain (a real one, the same Security framework)
+      # and puts it first in the search list and as the default. The first run
+      # with -A alone saw the OLD build wait too: that was the partition list.
+      - name: Pre-create the Safe Storage item, readable by any app
         if: matrix.precreate
         run: |
-          security add-generic-password -A -s 'terminal-canvas Safe Storage' -a 'terminal-canvas Key' -w "$(openssl rand -base64 16)"
-          echo "PRECREATED: the Safe Storage item was made readable by any app before the run"
+          KC="$RUNNER_TEMP/ku.keychain-db"
+          PW="ku-$(openssl rand -hex 8)"
+          security create-keychain -p "$PW" "$KC"
+          security set-keychain-settings "$KC"
+          security unlock-keychain -p "$PW" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$KC"
+          security add-generic-password -A -s 'terminal-canvas Safe Storage' -a 'terminal-canvas Key' -w "$(openssl rand -base64 16)" "$KC"
+          security set-generic-password-partition-list -S apple-tool:,apple:,unsigned: -s 'terminal-canvas Safe Storage' -k "$PW" "$KC" >/dev/null
+          security list-keychains -d user
+          echo "PRECREATED: a run-made keychain, first in the search list, holds the Safe Storage item with any-app access and the unsigned: partition"
       - name: Old release writes, this build moves and reads
         working-directory: new
         # An explicit bash runs with -o pipefail, so tee keeps the script's exit code.
