@@ -44,8 +44,7 @@
   },
   {
    "at": 3003,
-   "label": "idle",
-   "known": "A finished command reads working until 1500 ms of silence has passed. The shell's own end mark (OSC 133 D) says it ended at once, and the detector does not listen to it."
+   "label": "idle"
   },
   {
    "at": 5606,
