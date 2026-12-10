@@ -14261,6 +14261,13 @@ tr[data-session-row]:focus-within .sessions-world,
 /* ── st:RL ── */
 /* ── /st:RL ── */
 /* ── st:FB ── */
+/* M872 (FB1). The crash report's preview inside the reopen notice: the count
+   first, the body one click away and scrollable, so a long stack never pushes
+   the notice's own buttons off the screen. */
+.reopen-notice__report { display: flex; flex-direction: column; gap: var(--sp-1); }
+.reopen-notice__report-count, .reopen-notice__report-note { margin: 0; color: var(--fg-2); font-size: var(--t-xs); }
+.reopen-notice__report-body summary { color: var(--fg-3); font-size: var(--t-xs); cursor: pointer; }
+.reopen-notice__report-body pre { max-height: 180px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg-2); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* ── /st:FB ── */
 /* ── st:IN ── */
 /* ── /st:IN ── */
