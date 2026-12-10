@@ -35,8 +35,8 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | AG1 | One support table as data | ①, first in the lane | M800 | 0 | done #145 |
 | AG2 | Sign-in evidence for every built-in CLI | → | AG1 | 1 | todo |
 | AG3 | Weekly drift watch | ∥ | AG1 | 1 | done #151 |
-| AG4 | Chat panels for more agents | → | AG1 | 2 | todo |
-| AG5 | Codex closer to Claude | → | AG1 | 2 | todo |
+| AG4 | Chat panels for more agents | → | AG1 | 2 | done #207 |
+| AG5 | Codex closer to Claude | → | AG1 | 2 | done #207 |
 | AG6 | A recommended preset per agent | ∥ | AG1 | 2 | todo |
 | AG7 | State accuracy bench | ∥ | AG1 | 2 | done #169 |
 | WF1 | `tc` on the PATH in one click | ∥ | none | 2 | todo |

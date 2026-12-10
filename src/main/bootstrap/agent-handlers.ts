@@ -17,6 +17,7 @@ import { parseTonightBatch } from '../../shared/tonight'
 import { parseTournament } from '../../shared/tournament'
 import { createTournamentRunner, readEntrantDiff } from '../tournament-runner'
 import { BACKENDS, backendOf, type AgentBackend } from '../../shared/agent-backends'
+import { customAcpCommand } from '../backend-adapters'
 import { capSentence, type AgentCreateResult, type AutoStartResult, type AgentSessionSpec, type ChatAttachment, type SendAnswer, type SendResult } from '../../shared/agent-session'
 import type { AgentHandlers } from '../ipc'
 import type { Places } from './places'
@@ -82,7 +83,7 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       // M99. Refused by the backend's ROW: the probe's path for that binary,
       // and the row's own `noCli` sentence. A lookup, never a switch.
       const backend = backendOf(spec)
-      const cliPath: Record<AgentBackend, string | null> = { claude: state.claudePath, codex: state.codexPath, copilot: state.copilotPath, acp: state.copilotPath, 'codex-app': state.codexPath }
+      const cliPath: Record<AgentBackend, string | null> = { claude: state.claudePath, codex: state.codexPath, copilot: state.copilotPath, acp: state.copilotPath, 'codex-app': state.codexPath, gemini: state.geminiPath, opencode: state.opencodePath, 'acp-custom': customAcpCommand()?.command ?? null }
       if (cliPath[backend] === null) return { kind: 'refused', reason: BACKENDS[backend].reasons.noCli }
       // M120. A chat with NO place: the app's own folder, made here; the Places
       // gate is bypassed BY CONSTRUCTION (the folder is the app's), and a

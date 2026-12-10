@@ -3465,12 +3465,13 @@ console.log('\n' + '='.repeat(60))
 {
   // M90. The backend on a chat record: codex round-trips, absent stays ABSENT
   // (never `backend: undefined`, which survives IPC and reads as present), an
-  // unknown value warns and drops to claude, the panel kept.
+  // unknown value warns and drops to claude, the panel kept. (M847: the unknown
+  // name was `gemini` until gemini became a row; `aider` is not one.)
   const out = L.parseLayout(JSON.stringify({
     version: 1, activeWorkspaceId: 'w', workspaces: [{ id: 'w', name: 'w', camera: { x: 0, y: 0, scale: 1 }, panels: [
       { id: 'c1', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 1, chat: { cwd: '/r', sessionId: 'thread-1', backend: 'codex' } },
       { id: 'c2', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 2, chat: { cwd: '/r', sessionId: 'u-2' } },
-      { id: 'c3', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 3, chat: { cwd: '/r', sessionId: 'u-3', backend: 'gemini' } },
+      { id: 'c3', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 3, chat: { cwd: '/r', sessionId: 'u-3', backend: 'aider' } },
       { id: 'c4', kind: 'chat', x: 0, y: 0, w: 560, h: 620, z: 4, chat: { cwd: '/r', sessionId: 'u-4', backend: 'claude' } }
     ] }]
   }))
@@ -3480,7 +3481,7 @@ console.log('\n' + '='.repeat(60))
     ws !== undefined && ws.panels.length === 4 &&
       by('c1').chat && by('c1').chat.backend === 'codex' &&
       by('c2').chat && !('backend' in by('c2').chat) &&
-      by('c3').chat && !('backend' in by('c3').chat) && out.warnings.some((w) => /c3/.test(w) && /gemini/.test(w)) &&
+      by('c3').chat && !('backend' in by('c3').chat) && out.warnings.some((w) => /c3/.test(w) && /aider/.test(w)) &&
       by('c4').chat && !('backend' in by('c4').chat) && !out.warnings.some((w) => /c1|c2|c4/.test(w)),
     JSON.stringify({ warnings: out.warnings, c1: by('c1').chat, c2: by('c2').chat, c3: by('c3').chat, c4: by('c4').chat }))
 }
