@@ -371,7 +371,9 @@ app.whenReady().then(() => {
   // made only when the person presses for it.
   // +1: crash:report-draft (M872), the reopen notice's crash report: a draft
   // the person reads and opens themselves; main sends nothing.
-  const EXPECTED_CHANNELS = 225
+  // +1: diagnostics:preview (M874), the export's files shown before they are
+  // written; diagnostics:export then writes exactly that preview.
+  const EXPECTED_CHANNELS = 226
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

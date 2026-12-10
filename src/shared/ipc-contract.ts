@@ -685,6 +685,13 @@ export const IPC = {
    * decides what's safe" and "who writes the file".
    */
   DIAGNOSTICS_EXPORT: 'diagnostics:export',
+  /**
+   * M874 (FB3). The bundle diagnostics:export would write, built in main and
+   * held there: every file, its size, its scrub count and its text, shown to
+   * the person first. diagnostics:export then takes this preview's id, so
+   * what is written is exactly what was shown.
+   */
+  DIAGNOSTICS_PREVIEW: 'diagnostics:preview',
   /** M58. A panel's durable log as text, stripped and scrubbed, through a save dialog. */
   EXPORT_PANEL_TEXT: 'export:panel-text',
   /** M58. The composited frame as PNG, through a save dialog. */
@@ -1622,6 +1629,11 @@ export type DiagnosticsExportResult =
   | { ok: true; path: string }
   | { ok: false; reason: string }
 
+/** M874 (FB3). Every file the export would write, shown before it is written. */
+export type DiagnosticsPreviewResult =
+  | { ok: true; id: string; files: { name: string; text: string; bytes: number; redacted: number; note: string }[] }
+  | { ok: false; reason: string }
+
 /**
  * A preset as the renderer needs it. NO panelId: the renderer mints that from
  * nextIdRef, and a main-minted id would collide with the `n` sequence Cmd+N
@@ -2345,7 +2357,10 @@ export interface CanvasBridge {
      * overlay's snapshot is assembled renderer-side from the registry. */
     sample(): Promise<{ ipcMessagesPerSecond: number }>
     /** Write the renderer's already-scrubbed bundle to disk. */
-    export(snapshot: DiagnosticsSnapshot): Promise<DiagnosticsExportResult>
+    /** M874 (FB3). Build the bundle and show it; nothing is written. */
+    prepare(snapshot: DiagnosticsSnapshot): Promise<DiagnosticsPreviewResult>
+    /** M874 (FB3). Write exactly the preview with this id, once. */
+    export(previewId: string): Promise<DiagnosticsExportResult>
   }
   session: {
     info(): Promise<SessionBackendInfo>
