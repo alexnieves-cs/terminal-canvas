@@ -116,6 +116,7 @@
     "verify:reset-data": "node scripts/verify-reset-data.cjs",
     "verify:tc-path": "node scripts/verify-tc-path.cjs",
     "verify:guide-help": "node scripts/verify-guide-help.cjs",
+    "verify:recommended-presets": "node scripts/verify-recommended-presets.cjs",
     "verify:mcp-clients": "node scripts/verify-mcp-clients.cjs",
     "verify:borrow": "node scripts/verify-borrow.cjs",
     "verify:fork": "node scripts/verify-fork.cjs",
