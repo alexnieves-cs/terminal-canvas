@@ -41,9 +41,9 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 | AG7 | State accuracy bench | ∥ | AG1 | 2 | done #169 |
 | WF1 | `tc` on the PATH in one click | ∥ | none | 2 | todo |
 | WF2 | The loop ends at a pull request | → | FR1 | 2 | todo |
-| WF3 | Search across every panel's output | ① CSS | none | 2 | todo |
-| WF4 | A repository carries its own setup | → | audit of `repo-setup` | 2 | todo |
-| WF5 | Six starter workflows | ∥ | none | 2 | todo |
+| WF3 | Search across every panel's output | ① CSS | none | 2 | done #204 |
+| WF4 | A repository carries its own setup | → | audit of `repo-setup` | 2 | done #204 |
+| WF5 | Six starter workflows | ∥ | none | 2 | done #204 |
 | WF6 | Pick up what is already running | ① ONB | FR3 | 2 | done #196 |
 | WF7 | Alerts where they already look | ① OUT | FB1 | 2 | todo |
 | WF8 | MCP setup for more clients | ∥ | none | 1 | held: guide half done #147; the Environment report half changes the app, so it waits for the launch freeze to lift |
@@ -75,6 +75,6 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 ## Notes
 
 - 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
-- **Held for the launch freeze (changes what the app shows; picked up after 15 Dec):** M845, a shell's end mark settles a panel idle at once (found by AG7; written, kept as a patch by the plan thread); WF8's Environment-report half; IN4's "Reset app data" palette row; the Cursor preset's command (`cursor-agent`, where Cursor's newer docs say `agent`).
-- **Lane FB's OUT items (FB1 M872, FB2 M873, FB3 M874) and RL4 M865** are draft pull requests stacked in that order, each held until after the launch; the orchestrator says when to mark them ready.
+- 2026-12-10: **the launch freeze is over.** Alex dropped the 15 Dec launch date, so nothing is held for it any more. What was written during the freeze and kept as drafts merges now, each row moving to `done #N` in its own pull request: the setup chain (#196), the first-run and keyboard findings (#200), the crash-report chain (#197, #198, #199, #201, #205, #206), the what's-new card and small fixes (#203), search, repository setup and starter workflows (#204), more agent chat panels (#207), and M845, a shell's end mark settles a panel idle at once (found by AG7; it was draft #195, closed and kept as a patch, and lands as its own pull request). The Cursor preset needed no rename: `cursor-agent` is what every Cursor installer makes (M844).
+- **Landed after the freeze was lifted (10 Dec):** WF3 (M853), WF4 (M854) and WF5 (M855), one commit each, merged in #204. WF4's guide page (Q-013) follows in its own PR.
 - The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.

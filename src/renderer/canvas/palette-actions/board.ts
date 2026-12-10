@@ -424,7 +424,9 @@ export function boardActions(ctx: ActionCtx): BoardActions {
             save: async (setup) => {
               const r = await window.canvas.setup.save(setup)
               return r.ok ? { ok: true } : { ok: false, reason: r.reason }
-            }
+            },
+            // M854. The repository's presets file opens in the pack preview, the door that adds every preset unreviewed.
+            openPack: (path) => { palette.closePalette(); void self.importPack(path).then((r) => { if (r.kind === 'refused') self.say(r.reason) }) }
           }
         })
         palette.openPalette()

@@ -119,6 +119,7 @@
     "verify:cloud": "node scripts/verify-cloud.cjs",
     "verify:orchestration": "node scripts/verify-orchestration.cjs",
     "verify:first-run": "node scripts/verify-first-run.cjs",
+    "verify:workflow-fit": "node scripts/verify-workflow-fit.cjs",
     "verify:first-run:walk": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-first-run-walk.cjs",
     "verify:hostile": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-hostile.cjs",
     "verify:primitives": "node scripts/verify-primitives.cjs",
