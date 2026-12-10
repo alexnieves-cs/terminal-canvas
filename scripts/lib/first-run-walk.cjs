@@ -104,13 +104,14 @@ function walker(page) {
    named `agentPath` (the CLI the doctor found), or null when the card never
    reached that step. The walk does not know how many steps the card has, so
    a card that grows one makes the count grow. */
-async function walkSetup(page, w, agentPath) {
+async function walkSetup(page, w, agentPath, onAgents = async () => {}) {
   let found = null
   for (let guard = 0; guard < 8; guard++) {
     const stepId = await page.js(`document.querySelector('[data-rd-onboarding]')?.getAttribute('data-step') ?? null`)
     if (stepId === 'agents' && agentPath !== undefined) {
       // The doctor runs at boot; the row names the path once its report lands.
       found = await w.wait('the agents step to find the CLI', () => page.js(`(document.querySelector('[data-rd-onboarding]')?.innerText ?? '').includes(${JSON.stringify(agentPath)})`), 20000).catch(() => false)
+      await onAgents()
     }
     if (stepId === 'task') { await w.press('Start a task'); break }
     await w.press('Continue')

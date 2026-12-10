@@ -36,7 +36,12 @@ export interface EnvReport {
   probedAt: number
   shell: { path: string; ok: boolean; reason?: string }
   pathEntries: string[]
-  clis: Array<{ name: CliName; path: string | null; signIn?: SignInEvidence }>
+  /**
+   * `version` is what the CLI printed for `--version` (FR1): absent when it
+   * was not found, did not answer in time, or printed nothing, so the card
+   * says "version unknown" only when that is true.
+   */
+  clis: Array<{ name: CliName; path: string | null; version?: string; signIn?: SignInEvidence }>
   tmux: { kind: 'tmux' | 'direct'; reason: string; path: string | null }
   layout: { path: string; backupWritten: boolean }
   /** Sorted key names of the resolved login environment. Names, never values. */

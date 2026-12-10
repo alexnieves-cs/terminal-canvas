@@ -351,6 +351,31 @@ check(HUD, 'revamp.create.1 the canvas\'s one Create door sits inside the HUD be
     detail: { html: html.slice(0, 320), empty: empty.slice(0, 200) } }
 })
 
+// FR1's fixes. The walk found the setup card saying "version unknown" for
+// every CLI it found, even one that answers --version: main's report never
+// carried a version. Now main asks each found CLI (discoverBinary, given its
+// caller) and the report carries the answer to the card's row.
+const REPORT = load('src/main/env-report.ts', 'first-run-env-report.cjs')
+const ROWS = load('src/shared/onboarding.ts', 'first-run-onboarding-rows.cjs')
+check(REPORT, 'fr1-card.version.1 a CLI that answers --version shows that version on the setup card, never "version unknown"', (m) => {
+  if (ROWS.error !== undefined) throw new Error(ROWS.error)
+  const report = m.buildEnvReport({
+    env: { PATH: '/usr/local/bin' }, shell: { path: '/bin/zsh', ok: true }, which: (name) => name === 'claude' ? '/usr/local/bin/claude' : null,
+    backend: { kind: 'direct', reason: 'test', tmuxPath: null }, layoutPath: '/tmp/layout.json', backupWritten: false, now: 0, control: null,
+    probe: { shells: ['/bin/zsh'], timedOut: false },
+    versionOf: (name) => name === 'claude' ? '2.1.259 (Claude Code)' : null
+  })
+  const rows = ROWS.mod.agentRows(ROWS.mod.probesFromReport(report), ['claude']).rows
+  const claude = rows.find((r) => r.id === 'claude')
+  const codex = rows.find((r) => r.id === 'codex')
+  return { pass: claude !== undefined && claude.version === '2.1.259 (Claude Code)' && codex !== undefined && codex.version === undefined,
+    detail: { claude, cli: report.clis.find((c) => c.name === 'claude') } }
+})
+check({ mod: null }, 'fr1-card.version.2 main\'s report asks each found CLI its version (the reporter hands buildEnvReport a versionOf from discoverBinary)', () => {
+  const src = require('node:fs').readFileSync(join(ROOT, 'src/main/bootstrap/panel-handlers.ts'), 'utf8')
+  return { pass: /discoverBinary\(/.test(src) && /versionOf:/.test(src), detail: 'src/main/bootstrap/panel-handlers.ts' }
+})
+
 // FR1 (M830). THE WALK'S OWN PARTS, in the plain tier. The walk itself
 // (verify:first-run:walk) needs the real app, so it runs nightly with the
 // Electron tier; what it stands on is checked here on every pull request, so

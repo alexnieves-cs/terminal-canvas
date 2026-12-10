@@ -57,6 +57,10 @@ HOME with the fake first on PATH).
 - **The setup card says "version unknown" for every CLI it finds**, even one that answers
   `--version`. `buildEnvReport` (`src/main/env-report.ts`) never carries a version, and
   `discoverBinary` in the same file, which would, has no caller. Seen with the real Claude Code too.
+  **Fixed** (Alex lifted the freeze for this one, 9 Dec): main's reporter asks each CLI it finds for
+  `--version` through `discoverBinary` (no shell, 4 s, once per binary until Check again), the report
+  carries the first line, and the card's row shows it. `verify:first-run fr1-card.version.1/.2` and
+  the walk's `fr-walk.setup.3` (the fake's `2.1.259 (Claude Code)` on the card) pin it.
 - **Step 4 of the card shows the raw id `start-work`** under its sentence (`Onboarding.tsx`, the
   `data-handoff` line). A person reads it as stray text.
 
