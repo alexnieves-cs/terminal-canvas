@@ -8,12 +8,38 @@
 //
 // `--self-test` checks the log parser and the issue text offline; `--dry-run`
 // reads the live repo and prints the writes.
+//
+// M801: `--kind push` is the same reporter for the Mac check on a push to dev
+// (verify.yml). Since M806 a pull request's check runs on Linux, so the push
+// to dev is the first time the plain tier meets macOS, and nobody is waiting
+// on that run: a Mac-only failure (publish.1 compared /var with /private/var)
+// sat red on dev for three merges before anyone opened the Actions tab. It
+// keeps its own label and its own one issue, so a red push never closes or
+// rewrites the night's.
 
 const fs = require('fs')
 const { client, ensureLabels } = require('./lib/github.cjs')
 
-const LABEL = 'nightly-red'
-const TITLE = 'The nightly full verification is red'
+const KINDS = {
+  night: {
+    label: 'nightly-red',
+    title: 'The nightly full verification is red',
+    marker: '<!-- tc-nightly-red: opened and closed by the report job in .github/workflows/verify-full.yml -->',
+    what: 'The nightly `npm run verify` on `dev` failed',
+    again: 'on each red night and closed on the next green one',
+    rerun: 'Re-run one suite with `npm run verify:<suite>`, or narrow what it reports with `TC_ONLY=<id>`.',
+    testNote: 'a `report_test` dispatch), not a real red night',
+  },
+  push: {
+    label: 'dev-red',
+    title: 'The Mac check on dev is red',
+    marker: '<!-- tc-dev-red: opened and closed by the report job in .github/workflows/verify.yml -->',
+    what: 'The macOS `npm run check` for a push to `dev` failed',
+    again: 'on each red push and closed on the next green one',
+    rerun: 'A pull request runs this check on Linux, so a failure here is usually Mac-only (paths under /private, BSD tools, the case-insensitive disk). Re-run one suite with `npm run verify:<suite>`; to prove a branch on macOS before merging, dispatch `verify.yml` on it.',
+    testNote: 'a `report_test` dispatch), not a real red push',
+  },
+}
 
 // scripts/verify-all.cjs prints each suite as ONE block headed
 // `=== <suite> — <ok|FAILED|TIMED OUT> (<s>s)`. Inside a block, a failed check
@@ -49,17 +75,22 @@ const summary = (suites) => {
   }).join('\n')
 }
 
-const bodyFor = ({ suites, runUrl, sha, date, test }) => [
-  '<!-- tc-nightly-red: opened and closed by the report job in .github/workflows/verify-full.yml -->',
-  test ? '> **This is a test of the reporter** (a `report_test` dispatch), not a real red night.\n' : '',
-  `The nightly \`npm run verify\` on \`dev\` failed on ${date}${sha ? ` at ${sha.slice(0, 7)}` : ''}. [The run](${runUrl}).`,
-  '',
-  summary(suites),
-  '',
-  'Re-run one suite with `npm run verify:<suite>`, or narrow what it reports with `TC_ONLY=<id>`. This issue is updated on each red night and closed on the next green one.',
-].join('\n')
+const bodyFor = ({ suites, runUrl, sha, date, test, kind = 'night' }) => {
+  const k = KINDS[kind]
+  return [
+    k.marker,
+    test ? `> **This is a test of the reporter** (${k.testNote}.\n` : '',
+    `${k.what} on ${date}${sha ? ` at ${sha.slice(0, 7)}` : ''}. [The run](${runUrl}).`,
+    '',
+    summary(suites),
+    '',
+    `${k.rerun} This issue is updated ${k.again}.`,
+  ].join('\n')
+}
 
-const run = async ({ result, logPath, dryRun, test }) => {
+const run = async ({ result, logPath, dryRun, test, kind = 'night' }) => {
+  if (!KINDS[kind]) throw new Error(`unknown --kind "${kind}" (night or push)`)
+  const { label: LABEL, title: TITLE } = KINDS[kind]
   const gh = client({ dryRun })
   const runUrl = `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${gh.repo}/actions/runs/${process.env.GITHUB_RUN_ID || ''}`
   const date = new Date().toISOString().slice(0, 10)
@@ -75,7 +106,7 @@ const run = async ({ result, logPath, dryRun, test }) => {
     let log = ''
     try { log = fs.readFileSync(logPath, 'utf8') } catch { log = '' }
     const suites = parseLog(log)
-    const body = bodyFor({ suites, runUrl, sha: process.env.TC_SHA || '', date, test })
+    const body = bodyFor({ suites, runUrl, sha: process.env.TC_SHA || '', date, test, kind })
     await ensureLabels(gh, [LABEL])
     if (open.length) {
       await gh.call('PATCH', `/repos/{repo}/issues/${open[0].number}`, { body })
@@ -113,6 +144,11 @@ const selfTest = () => {
   ok('red.8 ids cannot break out of code spans or mention anyone', md('a`b|c@d') === "a'b'c@​d")
   ok('red.9 the parser matches verify-all.cjs\'s header', fs.readFileSync(require('path').join(__dirname, '..', '..', 'scripts', 'verify-all.cjs'), 'utf8').includes('console.log(`\\n=== ${r.name} — ${mark} ('))
   ok('red.10 a test run says it is a test', bodyFor({ suites: [], runUrl: 'u', date: 'd', test: true }).includes('test of the reporter'))
+  const night = bodyFor({ suites: s, runUrl: 'u', date: 'd', sha: 'abcdef1234' })
+  const push = bodyFor({ suites: s, runUrl: 'u', date: 'd', sha: 'abcdef1234', kind: 'push' })
+  ok('red.11 the night keeps its own words and marker', night.includes('tc-nightly-red') && night.includes('nightly `npm run verify`') && night.includes('at abcdef1') && !night.includes('dev-red'))
+  ok('red.12 a red push says it is the Mac check, under its own marker', push.includes('tc-dev-red') && push.includes('macOS `npm run check`') && push.includes('at abcdef1') && !push.includes('nightly'))
+  ok('red.13 the two kinds never share a label or a title', KINDS.night.label !== KINDS.push.label && KINDS.night.title !== KINDS.push.title)
   if (bad) { console.log(`FAILED: ${bad}`); process.exit(1) }
   console.log('nightly-red self-test passed')
 }
@@ -121,8 +157,8 @@ if (require.main === module) {
   const args = process.argv.slice(2)
   const arg = (k, d = '') => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d }
   if (args.includes('--self-test')) selfTest()
-  else run({ result: arg('--result', process.env.VERIFY_RESULT || ''), logPath: arg('--log', 'verify.log'), dryRun: args.includes('--dry-run'), test: args.includes('--test') })
+  else run({ result: arg('--result', process.env.VERIFY_RESULT || ''), logPath: arg('--log', 'verify.log'), dryRun: args.includes('--dry-run'), test: args.includes('--test'), kind: arg('--kind', 'night') })
     .catch((e) => { console.error(e.message); process.exit(1) })
 }
 
-module.exports = { parseLog, summary, bodyFor, md }
+module.exports = { parseLog, summary, bodyFor, md, KINDS }

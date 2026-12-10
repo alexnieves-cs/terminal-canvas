@@ -290,6 +290,29 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     onDev && nightDev && botDev, JSON.stringify({ onDev, nightDev, botDev }))
 }
 
+// M801 — push-red.1. A RED MAC CHECK ON DEV FILES ITSELF. Since M806 a pull
+// request's check runs on Linux, so the push to dev is the first time the
+// plain tier meets macOS, and nobody is waiting on that run. Three things keep
+// the report honest and each one fails silently if it goes: the suites' step
+// runs under `shell: bash` (the default shell has no pipefail, so `| tee`
+// would turn every red run green), the report job is gated to a push to dev
+// (on a pull request it would open issues from a fork's failures), and it
+// calls the reporter with `--kind push` (without it a red push rewrites, and
+// a green push closes, the NIGHT's issue).
+{
+  const flow = (read('.github/workflows/verify.yml') ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const step = flow.match(/- name: Plain-node suites and the build\n([\s\S]*?)\n      - /)?.[1] ?? ''
+  const piped = /shell: bash/.test(step) && /npm run check 2>&1 \| tee verify\.log/.test(step)
+  const report = flow.split(/\n  report:\n/)[1] ?? ''
+  const gated = /github\.event_name == 'push' && github\.ref == 'refs\/heads\/dev'/.test(report.split('steps:')[0])
+  const scoped = /issues: write/.test(report) && !/issues: write/.test(flow.split(/\n  report:\n/)[0])
+  const kind = /nightly-red\.cjs --kind push /.test(report)
+  const night = (read('.github/workflows/verify-full.yml') ?? '')
+  const nightAlone = /nightly-red\.cjs --log/.test(night) && !/--kind/.test(night)
+  ok('push-red.1 a red Mac check on a push to dev opens its own issue: the log is piped under pipefail, the report is gated to dev pushes with issues:write on that job alone, and it never touches the night\'s issue',
+    piped && gated && scoped && kind && nightAlone, JSON.stringify({ piped, gated, scoped, kind, nightAlone }))
+}
+
 // M885 (IN5) — train.1. THE RELEASE TRAIN'S SHAPE. release-train.yml is the one
 // door from dev to main: dispatch only (a push trigger would open release
 // pull requests on its own), the candidate sha checked as a full sha before

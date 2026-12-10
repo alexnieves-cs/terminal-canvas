@@ -17,6 +17,16 @@
 # suites are node scripts, and tmux and node-pty both build there. The Mac is
 # still checked: the same job runs on macOS for every push to dev and main,
 # and the Electron tier runs there nightly.
+#
+# M801: a red Mac check on dev files itself. Nobody waits on a push's run the
+# way they wait on a pull request's, so a Mac-only failure sat red on dev for
+# three merges before anyone looked. The `report` job opens or updates ONE
+# issue labelled dev-red naming the failing suites and check ids, and the next
+# green push closes it (.github/scripts/nightly-red.cjs --kind push, the
+# night's reporter with its own label). Only a push to dev reports: a pull
+# request shows its own check, and a dispatch tests a branch. To test the
+# reporter, dispatch with report_test red (or green): the suites are skipped,
+# a canned log stands in for them, and the report runs.
 name: verify
 
 on:
@@ -25,6 +35,15 @@ on:
     branches: [main, dev]
   pull_request:
   workflow_dispatch:
+    inputs:
+      report_test:
+        description: 'Skip the suites and test the dev-red reporter with a canned red or green result'
+        type: choice
+        options: [none, red, green]
+        default: none
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -33,25 +52,87 @@ concurrency:
 jobs:
   verify:
     name: verify
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
+    # A reporter test needs no Mac either.
+    runs-on: ${{ (github.event_name == 'pull_request' || inputs.report_test == 'red' || inputs.report_test == 'green') && 'ubuntu-latest' || 'macos-latest' }}
     timeout-minutes: 30
+    env:
+      REAL: ${{ inputs.report_test != 'red' && inputs.report_test != 'green' }}
     steps:
       - uses: actions/checkout@v4
         with:
           # verify:meta panels-split.2 reads an old commit through `git show`.
           fetch-depth: 0
+      - name: Reporter test (a canned log in place of the suites)
+        if: env.REAL != 'true'
+        env:
+          WANT: ${{ inputs.report_test }}
+        run: |
+          printf '=== verify:meta \u2014 ok (1.0s)\n' > verify.log
+          if [ "$WANT" = red ]; then
+            printf '=== verify:report-test \u2014 FAILED (1.0s)\nFAIL  report-test.1 a canned failure for the reporter test\n' >> verify.log
+            exit 1
+          fi
       - uses: actions/setup-node@v4
+        if: env.REAL == 'true'
         with:
           # 22: verify:canvas-sync uses the global WebSocket.
           node-version: 22
           cache: npm
       - name: Install tmux (macOS)
-        if: runner.os == 'macOS'
+        if: env.REAL == 'true' && runner.os == 'macOS'
         run: brew install tmux
       - name: Install tmux (Linux)
-        if: runner.os == 'Linux'
+        if: env.REAL == 'true' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y tmux
       - name: Install dependencies
+        if: env.REAL == 'true'
         run: npm ci
       - name: Plain-node suites and the build
-        run: npm run check
+        if: env.REAL == 'true'
+        # `shell: bash` is what turns pipefail on (the default shell runs
+        # without it), so tee keeps the suites' exit code. The log is what the
+        # report job reads the failing ids from.
+        shell: bash
+        run: npm run check 2>&1 | tee verify.log
+      - name: Keep the log for the report
+        if: always() && (github.event_name == 'push' && github.ref == 'refs/heads/dev' || env.REAL != 'true')
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-log
+          path: verify.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    needs: verify
+    # A push to dev reports; so does a reporter test. A cancelled run (a newer
+    # push replaced it) says nothing: the newer run speaks for the branch.
+    if: >-
+      ${{ always() && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || inputs.report_test == 'red' || inputs.report_test == 'green') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Not cone mode: the self-test reads one file outside .github.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/
+            /scripts/verify-all.cjs
+          persist-credentials: false
+      - name: Self-test
+        run: node .github/scripts/nightly-red.cjs --self-test
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: verify-log
+      - name: Open, update or close the dev-red issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          TC_SHA: ${{ github.sha }}
+          TEST: ${{ github.event_name != 'push' && '--test' || '' }}
+        run: node .github/scripts/nightly-red.cjs --kind push --log verify.log $TEST
