@@ -3391,7 +3391,12 @@ const isResult = (l) => l.includes('"type":"result"')
 
       // codex-app.3 — the whole wire through the manager.
       try {
-        const { manager, spawns, events } = makeManager({ binaries: { 'codex-app': { command: '/fake/bin/codex' } } })
+        // codex-app.3.c asserts an interrupt answered by turn/completed never
+        // kills the process; the harness's 30 ms grace raced the fixture's ticks
+        // on a loaded Mac runner (red on PR #201), so this wire gets a grace no
+        // tick here can outlast. TC_CX_GRACE lets the race be shown on purpose.
+        const GRACE_CX = Number(process.env.TC_CX_GRACE || 5000)
+        const { manager, spawns, events } = makeManager({ binaries: { 'codex-app': { command: '/fake/bin/codex' } }, interruptGraceMs: GRACE_CX })
         manager.create({ id: 'cx', cwd: '/w', backend: 'codex-app', appendSystemPrompt: 'You supervise.' })
         const r1 = manager.send('cx', 'list the files')
         const s1 = spawns[0]

@@ -28,10 +28,11 @@ at a scripted local model server instead of a vendor; `{path}` is the
 recorder's own PATH, so the CLI is found where the person running it has it
 and no folder of their machine is written into the scenario. `home_files` writes
 files under that home first (a settings file, the CLI's "already set up"
-record), so the session opens where a person's would. `stop_hook` names a
-file the CLI's own Stop hook appends a line to: the recorder watches it and
-stamps a `hook: "stop"` at the moment the CLI really fired it, instead of a
-`hook` step written by hand.
+record), so the session opens where a person's would. `hook_files` maps a
+hook name (stop, waiting, busy: the three `tc hook` states the app's own
+Claude hooks send) to a file the CLI's real hook appends a line to: the
+recorder watches each and stamps a `hook` event at the moment the CLI really
+fired it, instead of a `hook` step written by hand.
 
 The output is the bench's fixture: every chunk the PTY produced, as the string
 node-pty would hand the app, with its time; every keystroke; every label.
@@ -60,8 +61,13 @@ def main():
         if not isinstance(content, str):
             content = json.dumps(content)
         open(path, 'w').write(content.replace('{home}', home))
-    stop_file = os.path.join(home, scenario['stop_hook']) if 'stop_hook' in scenario else None
-    stops_seen = 0
+    # Each hook the CLI really runs appends a line to its file; the recorder
+    # stamps one `hook` event per new line. `stop_hook` is the older spelling
+    # of {"stop": file}.
+    hook_files = dict(scenario.get('hook_files', {}))
+    if 'stop_hook' in scenario:
+        hook_files['stop'] = scenario['stop_hook']
+    hooks_seen = {name: 0 for name in hook_files}
     pid, fd = pty.fork()
     if pid == 0:
         os.chdir(home)
@@ -73,14 +79,14 @@ def main():
     alive = True
 
     def stops():
-        # The hook appends one line per firing; each new line is one Stop.
-        nonlocal stops_seen
-        if stop_file is None or not os.path.exists(stop_file):
-            return
-        count = sum(1 for _ in open(stop_file))
-        while stops_seen < count:
-            stops_seen += 1
-            events.append({'at': now(), 'hook': 'stop'})
+        for name, rel in hook_files.items():
+            path = os.path.join(home, rel)
+            if not os.path.exists(path):
+                continue
+            count = sum(1 for _ in open(path))
+            while hooks_seen[name] < count:
+                hooks_seen[name] += 1
+                events.append({'at': now(), 'hook': name})
 
     def collect(ms):
         nonlocal alive
