@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { buildBranchArgs, buildCountAheadArgs, buildHeadArgs } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
 import {
@@ -15,6 +16,15 @@ import {
 const DETAIL_MAX = 2000
 const detailOf = (r: { stdout: string; stderr: string }): string => `${r.stderr}${r.stderr && r.stdout ? '\n' : ''}${r.stdout}`.trim().slice(0, DETAIL_MAX)
 const firstLine = (s: string): string => s.split('\n').find((l) => l.trim() !== '')?.trim() ?? ''
+/**
+ * Two spellings of one folder are the same folder. git answers with the
+ * PHYSICAL path, and on macOS a folder under /var or /tmp is asked for by its
+ * link (/var is /private/var), so a string compare called the main tree a
+ * lane there and went on to "nothing to push" (red on the Mac runner only,
+ * `verify:review` publish.1). A path that cannot be resolved compares as written.
+ */
+const real = (p: string): string => { try { return realpathSync(p) } catch { return p } }
+const sameFolder = (a: string, b: string): boolean => a === b || real(a) === real(b)
 
 /** One run of the GitHub CLI: argv, in a folder. Never a shell. */
 export type GhRunner = (args: string[], cwd: string) => Promise<{ ok: boolean; stdout: string; stderr: string; notFound: boolean }>
@@ -81,7 +91,7 @@ export function createLanePublisher(deps: LanePublishDeps): (req: LanePublishReq
     if (branch === '' || branch === 'HEAD') return { kind: 'refused', reason: 'the lane is not on a branch, so there is nothing to push by name' }
 
     const root = await deps.commonRootOf(lane)
-    if (root === lane) return { kind: 'refused', reason: 'this is the main tree, not a task\'s lane; a pull request is opened from a task' }
+    if (sameFolder(root, lane)) return { kind: 'refused', reason: 'this is the main tree, not a task\'s lane; a pull request is opened from a task' }
     const mainBranch = await deps.run(buildBranchArgs(root))
     const base = mainBranch.ok ? mainBranch.stdout.trim() : ''
     if (base === '' || base === 'HEAD') return { kind: 'refused', reason: 'the main tree is not on a branch (detached HEAD), so there is no branch to open the request into; check one out, then try again' }
