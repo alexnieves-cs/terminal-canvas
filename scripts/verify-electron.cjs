@@ -48,8 +48,8 @@ const ACCEPTED = [
     why: "lane N's browser demo: the renderer's own CSP, unchanged, for the same xterm reason; the page is static and has no preload or Node" },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/host-web/index.html', sample: "content=\"default-src 'self'",
     why: "lane Q's hosted page: the renderer's own CSP, unchanged; the WebSocket and /host-info.js are same-origin, so 'self' covers both" },
-  { check: 'SANDBOX_JS_CHECK', file: 'src/main/bootstrap/window.ts', sample: 'sandbox: false,',
-    why: "the preload needs require('electron') for contextBridge; node-pty stays in main" },
+  /* SANDBOX_JS_CHECK left this list at M891: the main window is sandboxed
+     (verify:meta sandbox.1), so the tool has nothing to report there. */
   { check: 'PRELOAD_JS_CHECK', file: 'src/main/bootstrap/window.ts', sample: "preload: join(__dirname, '../preload/index.js'),",
     why: 'the one bridge; verify:ipc pins every channel it exposes' },
   { check: 'AUXCLICK_JS_CHECK', file: 'src/main/bootstrap/window.ts', sample: 'new BrowserWindow(',

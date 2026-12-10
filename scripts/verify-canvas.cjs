@@ -159,7 +159,9 @@ app.whenReady().then(async () => {
       backgroundThrottling: false,
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      // As production has it (main/bootstrap/window.ts), so the preload is tested sandboxed.
+      sandbox: true,
+      additionalArguments: [`--tc-home=${require('node:os').homedir()}`]
     }
   })
   // Same wiring main/index.ts does at real startup, and the same reason
@@ -218,6 +220,14 @@ app.whenReady().then(async () => {
   const wc = win.webContents
   const before = await settledTransform(wc)
   ok('1 the world layer renders with a transform', before !== null, JSON.stringify(before))
+
+  // Top-10 #10. The window is sandboxed as production's is, so a preload that
+  // still required a Node module would fail to load and leave no bridge. The
+  // home folder crosses on argv now; an empty one would unfold every path.
+  const bridge = await wc.executeJavaScript(`(() => ({ has: typeof window.canvas === 'object' && window.canvas !== null, home: window.canvas ? window.canvas.home : null, version: window.canvas ? window.canvas.appVersion : null }))()`)
+  ok('sandbox.run.1 the sandboxed preload loads: the bridge exists and its home folder is the one main passed',
+    win.webContents.getLastWebPreferences().sandbox === true && bridge.has === true && bridge.home === require('node:os').homedir(),
+    JSON.stringify(bridge))
 
   // A two-finger scroll: no modifiers. Must translate, must not scale.
   // M399 (A5): over BARE canvas. This window opens on the first-run launcher

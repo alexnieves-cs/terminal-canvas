@@ -150,18 +150,20 @@ const brief = (labels) => labels.map((l) => `${l.at}ms was ${l.truth}, read ${l.
 
 // bench.6. The replay is pty-manager's enqueue re-stated (it cannot be
 //          imported: node-pty). Read as text, the order there is still
-//          output, then bell, then the agent signals, and a keystroke is
+//          output, then the shell's end mark, then bell, then the agent
+//          signals, and a keystroke is
 //          still an acknowledge. If this goes red, change the replay with it.
 {
   const pm = read('src/main/pty-manager.ts')
   const body = pm.slice(pm.indexOf('private enqueue(session: Session, data: string)'))
   const out = body.indexOf("this.applyEvent(session, { kind: 'output' }")
   const bell = body.indexOf("this.applyEvent(session, { kind: 'bell' }")
+  const endMark = body.indexOf("if (scanned.marks.some((mark) => mark.kind === 'D')) this.applyEvent(session, { kind: 'done' }")
   const signals = body.indexOf('const event = signalEvent(signal)')
   const scanBack = body.indexOf('session.detector = { ...session.detector, scan: scanned.pos }')
   const write = pm.slice(pm.indexOf('write(panelId: PanelId, data: string): boolean'))
   const ack = write.slice(0, write.indexOf('return true')).includes("{ kind: 'acknowledge' }")
-  ok('bench.6 pty-manager still applies output, then bell, then the agent signals for a chunk, and an acknowledge for a keystroke', scanBack >= 0 && scanBack < out && out < bell && bell < signals && ack, JSON.stringify({ scanBack, out, bell, signals, ack }))
+  ok('bench.6 pty-manager still applies output, then a shell end mark as done, then bell, then the agent signals for a chunk, and an acknowledge for a keystroke', scanBack >= 0 && scanBack < out && out < endMark && endMark < bell && bell < signals && ack, JSON.stringify({ scanBack, out, endMark, bell, signals, ack }))
 }
 
 // bench.7. A fixture says what it is. `recorded` means a real PTY and names

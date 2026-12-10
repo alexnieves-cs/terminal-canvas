@@ -1,5 +1,4 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { homedir } from 'os'
 import { hookupIpc } from '@sentry/electron/preload-namespaced'
 import type { WatcherStateEvent, CloudLaneView } from '@shared/ipc-contract'
 import type { AgentSessionEvent } from '../shared/agent-session'
@@ -58,8 +57,8 @@ function subscribe<T>(channel: string, listener: (payload: T) => void): () => vo
   return () => ipcRenderer.removeListener(channel, wrapped)
 }
 
-// M112. The flag main stamped on this window's argv. sandbox is false, so
-// process.argv is readable here; the renderer itself never sees argv, which
+// M112. The flag main stamped on this window's argv. process.argv is readable
+// in a preload, sandboxed or not; the renderer itself never sees argv, which
 // is why the fact crosses as a bridge FIELD.
 //
 // Fix round 1 (review): this preload does NOT call the renderer SDK's own
@@ -386,7 +385,8 @@ const bridge: CanvasBridge = {
   },
   diagnostics: {
     sample: () => ipcRenderer.invoke(IPC.DIAGNOSTICS_SAMPLE),
-    export: (snapshot: DiagnosticsSnapshot) => ipcRenderer.invoke(IPC.DIAGNOSTICS_EXPORT, snapshot)
+    prepare: (snapshot: DiagnosticsSnapshot) => ipcRenderer.invoke(IPC.DIAGNOSTICS_PREVIEW, snapshot),
+    export: (previewId: string) => ipcRenderer.invoke(IPC.DIAGNOSTICS_EXPORT, previewId)
   },
   session: {
     info: () => ipcRenderer.invoke(IPC.SESSION_BACKEND),
@@ -585,7 +585,8 @@ const bridge: CanvasBridge = {
   appVersion: (process.argv.find((a) => a.startsWith('--tc-version=')) ?? '').slice('--tc-version='.length),
   // M407 follow-up. A FIELD like `platform`: the folder main's expandTilde
   // reads, so a terminal's name can fold `/Users/<me>/x` and `~/x` into one place.
-  home: homedir(),
+  // Main stamps it as `--tc-home=` on argv: a sandboxed preload has no `os`.
+  home: (process.argv.find((a) => a.startsWith('--tc-home=')) ?? '').slice('--tc-home='.length),
   // M610. A FIELD like `platform`: the hosted page stamps `--tc-hosted=1`
   // (src/host-web/install.ts); the desktop app never does.
   hosted: process.argv.includes('--tc-hosted=1'),

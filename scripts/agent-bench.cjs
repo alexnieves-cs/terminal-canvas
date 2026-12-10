@@ -78,6 +78,7 @@ function replayOnce(A, fixture, idleAfterMs, phase, scan = A.scanChunk) {
       const scanned = scan(d.scan, e.out)
       d = { ...d, scan: scanned.pos }
       apply({ kind: 'output' }, e.at)
+      if ((scanned.marks ?? []).some((mark) => mark.kind === 'D')) apply({ kind: 'done' }, e.at)
       if (scanned.bells > 0) apply({ kind: 'bell' }, e.at)
       for (const signal of scanned.signals ?? []) {
         const event = A.signalEvent(signal)
