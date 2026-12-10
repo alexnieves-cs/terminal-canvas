@@ -34,3 +34,10 @@ shell command is not installed. `%` is encoded correctly and is the control.
 `editor-args.held.1` reports it as held while it stands, and goes red the day the URL lands on the
 file, so the line is removed in the change that fixes it (encode each path segment with
 `encodeURIComponent`).
+
+**Fixed after the launch** (prepared as a draft during the freeze): every URL door builds its path with
+`urlPath`, which is `encodeURI` plus `#` → `%23` and `?` → `%3F`. Sublime's handler takes a whole
+file URL as one parameter, so its path is made a URL path first and the file URL is then encoded as
+one value; before this a `%` in the path broke it too, which the old check did not ask. The held
+check became `editor-args.odd.1`: for every editor with a URL door, a path with `#`, `?` or `%` lands
+on its path and line. It was red before the fix (11 of 15 missed, the three Sublime cases among them).

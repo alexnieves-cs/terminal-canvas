@@ -215,6 +215,8 @@ export interface PaletteActions {
   jumpPrompt(id: string, direction: -1 | 1): void
   /** M52. Copy the lines between the last command's start and end marks. */
   copyLastOutput(id: string): void
+  /** M853 (WF3). Scroll a terminal to a search hit's line and select it; a view change only. */
+  revealLine(id: string, line: string): void
   /**
    * M509 (backlog #55). Run a typed command in a new, focused panel — the
    * spawn sheet's one-off task without the sheet (command-panel.ts). The

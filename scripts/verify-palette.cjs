@@ -215,6 +215,8 @@ const spyActions = () => {
     deletePreset: record('deletePreset'),
     setDefaultPreset: record('setDefaultPreset'),
     goToPanel: record('goToPanel'),
+    // M853 (WF3). A terminal hit also reveals its line in the panel's own scrollback.
+    revealLine: record('revealLine'),
     insertPrompt: record('insertPrompt'),
     answerApproval: record('answerApproval'),
     beginSavePrompt: record('beginSavePrompt'),
@@ -1871,6 +1873,28 @@ const WS = [
     JSON.stringify({ n: rows.length, r1, calls: c.actions.calls }))
 }
 
+// M853 (WF3). wf3.reveal.1: a TERMINAL hit frames its panel and then asks the
+//      panel to show the matched line (revealLine with that panel and that
+//      line); a CHAT hit keeps its own turn scroll and never asks for a line.
+{
+  const c = ctx({ searchQuery: 'boom', searchResults: { hits: [
+    { panelId: 't1', kind: 'scrollback', line: 'Error: boom at line 4', lineIndex: 40 },
+    { panelId: 'c1', kind: 'transcript', line: 'the boom was in the writer', turnIndex: 2 }
+  ], capped: false, cap: 50, redacted: 0 } })
+  const rows = P.buildCommands(c).filter((r) => r.scope === 'search')
+  const term = byId(rows, 'search.hit.t1.40')
+  const chat = byId(rows, 'search.hit.c1.t2')
+  if (term) term.run()
+  if (chat) chat.run()
+  const names = c.actions.calls.map((x) => x[0])
+  const reveal = c.actions.calls.filter((x) => x[0] === 'revealLine')
+  ok('wf3.reveal.1 a terminal hit frames its panel, then reveals that line; a chat hit does not',
+    term !== undefined && chat !== undefined && reveal.length === 1 &&
+      reveal[0][1] === 't1' && reveal[0][2] === 'Error: boom at line 4' &&
+      names.indexOf('goToPanel') < names.indexOf('revealLine'),
+    JSON.stringify({ calls: c.actions.calls }))
+}
+
 // search.2. Three empty states, three distinct renderings: scrollback off is
 //      one disabled row with its own reason; a query that matched nothing is
 //      a DIFFERENT disabled row naming the query; and no answer yet (null,
@@ -2453,13 +2477,15 @@ const WS = [
 
 // M99 — backends.1. The sheet's conversation rows come from the registry:
 // one per backend, disabled by name when its CLI is absent, never hidden.
+// M847: except an opt-in row (`owed`), listed only when available
+// (verify:agents-acp ag4.optin.3 owns that half).
 {
   // Guarded: a throw here would abort every check below it (verify-suites.md rule 1).
   const has = typeof P.backendOptions === 'function' && Array.isArray(P.BACKEND_IDS)
   const rows = has ? P.backendOptions({ claude: true, codex: false }) : []
   const all = has ? P.backendOptions({ claude: true, codex: true, copilot: true, acp: true, 'codex-app': true }) : []
   ok('backends.1 backendOptions lists every registered backend in registry order with its id and label; an absent CLI disables its row naming PATH; a present one is enabled with no suffix',
-    has && rows.length === P.BACKEND_IDS.length && rows[0].id === 'claude' && rows[0].disabled === false && rows[0].label === 'chat with claude' &&
+    has && rows.length === all.length && P.backendOptions(Object.fromEntries(P.BACKEND_IDS.map((id) => [id, true]))).length === P.BACKEND_IDS.length && rows[0].id === 'claude' && rows[0].disabled === false && rows[0].label === 'chat with claude' &&
       rows[1].id === 'codex' && rows[1].disabled === true && /PATH/.test(rows[1].label) &&
       all.every((r) => r.disabled === false && !/PATH/.test(r.label)),
     JSON.stringify({ rows, all }))

@@ -355,8 +355,69 @@ const STEPS = [
       const said = r.stdout.split('\n').map((l) => { try { return JSON.parse(l) } catch { return null } }).filter((e) => e && e.type === 'assistant.message').map((e) => String(e.data && e.data.content || '')).join(' ')
       return { pass: r.code === 0 && /red/i.test(said), detail: `exit ${r.code}; said ${JSON.stringify(said.slice(0, 80))}` }
     }
+  },
+  {
+    n: 26, group: 'cli', arm: 'auto',
+    title: 'One real Gemini CLI turn over ACP, signed in (M847)',
+    run: (ctx) => acpTurn(ctx, 'gemini', ['--acp'])
+  },
+  {
+    n: 27, group: 'cli', arm: 'auto',
+    title: 'One real OpenCode turn over ACP, signed in (M847)',
+    run: (ctx) => acpTurn(ctx, 'opencode', ['acp'])
+  },
+  {
+    n: 28, group: 'cli', arm: 'auto',
+    title: 'A real codex turn, then its tokens and price read from codex\'s own session file (M848)',
+    run: async (ctx) => {
+      // The file's shape is proven against codex 0.175.0 with a scripted
+      // model (verify:codex-usage). Owed: a signed-in turn against OpenAI's
+      // own model, read back by the app's reader, priced by the app's table.
+      const codex = ctx.which('codex')
+      if (codex === null) return { skip: true, detail: 'no `codex` on the login shell PATH' }
+      const cwd = ctx.scratchDir('codex-usage')
+      const r = await ctx.run(codex, ['exec', '--json', '--skip-git-repo-check', 'Reply with exactly the word pong.'], { cwd, timeoutMs: 180000 })
+      if (ctx.notSignedIn(r)) return { skip: true, detail: 'codex is not signed in here (codex login, or OPENAI_API_KEY)' }
+      const started = r.stdout.split('\n').map((l) => { try { return JSON.parse(l) } catch { return null } }).find((e) => e && e.type === 'thread.started')
+      if (!started) return { pass: false, detail: `exit ${r.code}; no thread.started in the stream` }
+      const home = ctx.codexSessionReader.codexHomeOf(process.env)
+      const read = home === undefined ? undefined : await ctx.codexSessionReader.createCodexSessionReader(() => home).read(started.thread_id)
+      if (read === undefined) return { pass: false, detail: `no rollout for thread ${started.thread_id} under ${home}` }
+      const priced = Object.entries(read.usage.byModel).map(([model, t]) => [model, ctx.costOf(t, model)])
+      const total = read.usage.totals
+      return {
+        pass: total.input + total.cacheRead > 0 && total.output > 0,
+        detail: `${read.source}; ${Object.keys(read.usage.byModel).join(', ')}: ${total.input} fresh / ${total.cacheRead} cached / ${total.output} out; priced ${JSON.stringify(priced)} (undefined means the model needs a row in shared/pricing.ts)`
+      }
+    }
   }
 ]
+
+/**
+ * M847. The turn the Gemini CLI and OpenCode chat rows still owe. The protocol
+ * is already proven against recordings of the real CLIs (verify:agents-acp);
+ * only the model behind them was scripted. This drives the signed-in CLI the
+ * way the app does (probe-client.cjs: both client capabilities declined) and
+ * reads the recording. A pass is what lets the row drop its `owed` sentence
+ * and leave the `labs.agents` preview. Signed out (ACP's -32000, or the CLI
+ * saying so) is a SKIP, never a fail. The new log replaces nothing on its own:
+ * a person copies it beside the recorded fixtures if the shape changed.
+ */
+async function acpTurn(ctx, binary, args) {
+  const bin = ctx.which(binary)
+  if (bin === null) return { skip: true, detail: `no \`${binary}\` on the login shell PATH` }
+  const cwd = ctx.scratchDir(`acp-${binary}`)
+  const log = ctx.join(cwd, `${binary}-turn.log`)
+  const probe = ctx.join(ctx.root, 'scripts', 'fixtures', 'agent-session', 'acp-more', 'probe-client.cjs')
+  const r = await ctx.run(process.execPath, [probe, cwd, log, 'Reply with exactly the word pong.', bin, ...args], { cwd, timeoutMs: 120000 })
+  const text = ctx.exists(log) ? ctx.readText(log) : ''
+  if (/"code":-32000/.test(text) || /not signed in|api key is missing|auth/i.test(text.split('\n').filter((l) => l.startsWith('## error')).join(' '))) {
+    return { skip: true, detail: `${binary} is not signed in here: ${text.split('\n').find((l) => l.includes('-32000') || l.startsWith('## error')) || ''}`.slice(0, 200) }
+  }
+  const said = text.split('\n').filter((l) => l.startsWith('<- ') && l.includes('agent_message_chunk')).map((l) => { try { return JSON.parse(l.slice(3)).params.update.content.text || '' } catch { return '' } }).join('')
+  const ended = /"stopReason":"end_turn"/.test(text)
+  return { pass: ended && /pong/i.test(said), detail: `probe exit ${r.code}; said ${JSON.stringify(said.slice(0, 60))}; end_turn ${ended}; recording at ${log}` }
+}
 
 /** The person group, as docs/manual/owed-checks.md (verify:meta handcheck.2 compares the file with this). */
 function renderPage(steps = STEPS) {

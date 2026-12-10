@@ -191,12 +191,17 @@ export function usePalette(deps: {
       // palette that opens on all four is a palette that opens by accident.
       // Shift is the easy one to forget, because Cmd+Shift+K still arrives
       // with `key === 'K'`, which the check below accepts on its own.
-      if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      if (!event.metaKey || event.ctrlKey || event.altKey) return
+      // M853 (WF3). ⌘⇧F is the same search under the editors' "find in files"
+      // chord. It is checked before the Shift refusal below, and only for the
+      // physical F key, so ⌘⇧K stays nothing.
+      const searchChord = event.code === 'KeyF'
+      if (event.shiftKey && !searchChord) return
       // M42. Cmd+F opens the palette straight into the search scope — the
       // query box IS the search term. Free of every TUI claim (bare keys are
       // theirs; Cmd chords are ours), matched on event.code so a rebound
       // layout still gets the physical F key.
-      if (event.code === 'KeyF') {
+      if (searchChord) {
         event.preventDefault()
         if (event.repeat) return
         if (openRef.current && scopeRef.current === 'search') closePalette()

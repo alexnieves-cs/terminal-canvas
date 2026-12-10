@@ -391,6 +391,7 @@ export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   beginAnnotate: 'enters a pointer mode — a plan has no pointer',
   setPanelFontSize: 'typography is the user\'s eyes, not a plan\'s',
   jumpPrompt: 'navigates the terminal\'s own scrollback marks — a view gesture',
+  revealLine: 'scrolls a terminal to a search hit\'s line — a view gesture, like jumpPrompt',
   copyLastOutput: 'writes the clipboard, which is the user\'s; `read` is the plan\'s door',
   restartPanelWithMode: 'changes a permission mode — a permission boundary a plan may not move',
   openToolbox: 'a view of a directory\'s toolbox — opened by the user',

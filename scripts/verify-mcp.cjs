@@ -421,6 +421,22 @@ const PANELS = [
       JSON.stringify({ first, second, busy, down, test, posts: posts.length, viaSocket, noTopic }))
   }
 
+  // push.test.1 (M877) — a test push has its own one-a-minute gap and
+  // NEVER spends the hourly budget: any local process can ask for one, so a
+  // budget it could spend is a way to silence the real alerts for an hour.
+  {
+    let clock = 70_000_000
+    const posts = []
+    const settings = { topic: 'tc-abc', server: 'https://ntfy.sh', idleMinutes: 3 }
+    const alerts = M.createPhoneAlerts({ settings: () => settings, idleSeconds: () => 600, now: () => clock, post: async (url, init) => { posts.push({ url, init }); return { ok: true, status: 200 } } })
+    const tests = []
+    for (let i = 0; i < M.HOURLY_MAX + 2; i++) { tests.push((await alerts.test()).ok); clock += 61_000 }
+    const real = await alerts.entered('p9', 'reviewer')
+    ok('push.test.1 tc phone-test never spends the hourly budget: more test pushes than the cap, a minute apart, all go out, and a real needs-you push still sends after them',
+      tests.every((t) => t === true) && real === 'send',
+      JSON.stringify({ tests, real, posts: posts.length }))
+  }
+
   // push.5 — the walked-away case: an item that entered while the window was
   // in front (no entry push) reaches the phone ONCE per waiting spell when
   // the Mac goes idle, as a count; not while in use, not twice, and again

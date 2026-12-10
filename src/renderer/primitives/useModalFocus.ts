@@ -20,7 +20,10 @@ import { useEffect, type RefObject } from 'react'
  *     every live terminal behind a sheet (primitives/Dialog.tsx's reason for
  *     modal={false} by default); the caller sets `aria-modal` on its own root.
  */
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
+// `details > summary` is focusable by the browser: missing here, a Tab from
+// one read as "not in the list" and wrapped to the top, so the New task
+// sheet's Who/Options summaries cut its footer off from forward Tab (FR8).
+const FOCUSABLE = 'details > summary, a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
 export function focusablesIn(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0)

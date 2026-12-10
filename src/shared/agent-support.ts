@@ -74,7 +74,9 @@ export interface AgentSupportFacts {
 }
 
 export function supportFacts(row: AgentSupportRow): AgentSupportFacts {
-  const doors = Object.values(BACKENDS).filter((backend) => backend.binary === row.command)
+  // M847. An opt-in row that still owes its real turn is not counted: the
+  // guide says what has been watched working, and nothing else.
+  const doors = Object.values(BACKENDS).filter((backend) => backend.binary === row.command && backend.owed === undefined)
   const own = doors.find((backend) => backend.id === row.command)
   const optIn = doors.find((backend) => backend.id !== row.command && backend.asksPermission && PROVEN_OPT_IN[backend.id] !== undefined)
   return {

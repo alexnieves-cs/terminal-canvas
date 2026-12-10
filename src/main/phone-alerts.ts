@@ -179,7 +179,11 @@ export function decide(input: {
 /** `redirect: 'error'`: a 30x would resend the body wherever it points, plain http included. */
 export type Post = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string; redirect: 'error' }) => Promise<{ ok: boolean; status: number }>
 
-/** The test push: at most one a minute, and it counts toward the hourly cap — any process can ask for one. */
+/**
+ * The test push: at most one a minute, on its own gap. It never counts toward
+ * the hourly cap (M877): any local process can ask for one, so a cap it could
+ * spend would let it silence the real alerts for an hour.
+ */
 export const TEST_GAP_MS = 60 * 1000
 
 export interface PhoneAlerts {
@@ -258,7 +262,6 @@ export function createPhoneAlerts(deps: {
     async test() {
       const at = now()
       if (at - lastTest < TEST_GAP_MS) return { ok: false, reason: 'a test push was sent less than a minute ago' }
-      if (hourly(at) >= HOURLY_MAX) return { ok: false, reason: `the hourly limit of ${HOURLY_MAX} pushes is reached; try again later` }
       const s = deps.settings()
       if (s.topic.trim() === '') return { ok: false, reason: 'no ntfy topic is set; Settings ▸ Privacy & export ▸ Phone alerts: ntfy topic' }
       if (!NTFY_TOPIC.test(s.topic)) return { ok: false, reason: 'the topic may use only letters, digits, - and _' }
@@ -266,7 +269,6 @@ export function createPhoneAlerts(deps: {
       if (server === null) return { ok: false, reason: 'the ntfy server must be an https:// address with no user, query or fragment' }
       const root = server.href.endsWith('/') ? server.href : `${server.href}/`
       lastTest = at
-      sent.push({ panelId: '*test', at })
       const ok = await send(root, { topic: s.topic, title: 'Terminal Canvas', message: 'Phone alerts work. You will hear from this topic when an agent is waiting on you and you are away from your Mac.', tags: ['white_check_mark'], priority: 3 })
       return ok ? { ok: true } : { ok: false, reason: 'ntfy did not accept the push; check the server and your network' }
     }
