@@ -84,7 +84,11 @@ function replayOnce(A, fixture, idleAfterMs, phase, scan = A.scanChunk) {
         if (event !== null) apply(event, e.at)
       }
     } else if (e.input !== undefined) apply({ kind: 'acknowledge' }, e.at)
+    // The three `tc hook` states, mapped as pty-manager.ts's hook() maps them
+    // (M534): waiting is a bell, busy is output, stop is done.
     else if (e.hook === 'stop') apply({ kind: 'done' }, e.at)
+    else if (e.hook === 'waiting') apply({ kind: 'bell' }, e.at)
+    else if (e.hook === 'busy') apply({ kind: 'output' }, e.at)
     else if (e.exit === true) apply({ kind: 'exit' }, e.at)
     else if (e.label !== undefined) heard.push(d.state)
   }

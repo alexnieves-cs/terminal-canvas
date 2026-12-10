@@ -75,6 +75,7 @@ Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 ## Notes
 
 - 2026-12-09: Alex approved the whole plan. `dev` exists (#132). Wave 0 is docs, site and repo automation only, so nothing changes what the app does before the 15 Dec launch.
+- **AG7 follow-ups (lane AG):** M849 (#212) replaced the bench's hand-written Claude Code session with real TUI recordings; M809 reads Claude Code's permission ask off the screen, so it shows as needs-you when drawn rather than 6 s later (log m809-claude-ask-on-screen.md).
 - **Held for the launch freeze (changes what the app shows; picked up after 15 Dec):** M845, a shell's end mark settles a panel idle at once (found by AG7; written, kept as a patch by the plan thread); WF8's Environment-report half; IN4's "Reset app data" palette row; the Cursor preset's command (`cursor-agent`, where Cursor's newer docs say `agent`).
 - **Lane FB's OUT items (FB1 M872, FB2 M873, FB3 M874) and RL4 M865** are draft pull requests stacked in that order, each held until after the launch; the orchestrator says when to mark them ready.
 - The Pages site builds from `main`. Wave 0 reaches the site when Alex merges `dev` into `main`.
