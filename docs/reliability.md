@@ -13,10 +13,28 @@ and re-pin the numbers. Landed as M650–M654 (ledger: `docs/build-log/m457-m509
 | The renderer crashes | Recorded, and the window loads again by itself, at most three times a minute. On tmux the terminals reattach | `main/index.ts` (`render-process-gone`) |
 | The whole app is killed, force quit, or loses power | The next launch finds the run marker (`running.json`) nobody cleared, puts the saved canvas back, and says in one sentence what came back | `main/last-exit.ts`, `shared/persistence.ts` |
 
-`crash-log.jsonl` never leaves the machine. It keeps the newest 100 records;
-each has the error's name, message and stack with the data folder, the home
-folder and anything shaped like a token replaced, and a count of what was
+`crash-log.jsonl` never leaves the machine by itself. It keeps the newest 100
+records; each has the error's name, message and stack with the data folder, the
+home folder and anything shaped like a token replaced, and a count of what was
 replaced.
+
+## Reporting a crash without a server (M872)
+
+After a crash the reopen notice's crash line has **report this**. It asks main
+for a draft (`crash:report-draft`, `main/crash-report.ts`): the newest three
+records the CRASHED run wrote (from its start, kept as `since` in the run
+marker, to this launch), each path-scrubbed again as it is read,
+then the whole body scrubbed again by `buildCrashReport` (`shared/feedback.ts`).
+The notice shows how many records go and how many secrets were replaced (when
+written and now, added together) and the body itself, and only **open the
+draft** opens anything: a GitHub `issues/new` link in the person's browser
+through `link:open`. Nothing is posted. A crash with no record (a force quit, a
+power loss) still gets a draft that says no error was recorded.
+
+The second scrub is not redundant: a record written by an older build predates
+any scrubber rule added since, and a file on disk is something anything could
+have appended to. `verify:reliability report.1` plants a raw token in the log
+of a killed app and finds it gone, and counted, in the preview.
 
 ## Crash reports that leave the machine
 
@@ -48,6 +66,7 @@ built app as a child process and drives it from outside
 - `perf.*`: the budgets below.
 
 Plain-node halves: `verify:file crash.1`–`crash.3` (the guard's policy),
+`crash-report.1`–`.5` (the draft, its count, which records it reads, and the run's window),
 `telemetry.6` (the toggle), `verify:layout persist.6` (the run marker and the words).
 
 ## The budgets

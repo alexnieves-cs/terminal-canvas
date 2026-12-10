@@ -36,7 +36,7 @@
    package.json command only so verify-all.cjs files it in the serial Electron
    tier, after the build it reads. */
 'use strict'
-const { existsSync, readFileSync } = require('node:fs')
+const { appendFileSync, existsSync, readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { verifySocket } = require('./verify-socket.cjs')
@@ -161,6 +161,11 @@ const savedRects = (userData) => {
       !existsSync(join(udA, 'last-exit.json')) && existsSync(join(udA, 'running.json')) && (!tmux || JSON.stringify(survivors) === JSON.stringify(ids)),
       JSON.stringify({ lastExit: existsSync(join(udA, 'last-exit.json')), marker: existsSync(join(udA, 'running.json')), survivors }))
 
+    // M872 (FB1). A record the way an older build (or anything else) could
+    // have left it: a raw token, never scrubbed. The report must scrub it again.
+    const PLANTED = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    appendFileSync(join(udA, 'crash-log.jsonl'), `${JSON.stringify({ at: Date.now(), kind: 'uncaught-exception', phase: 'running', name: 'TypeError', message: `planted for report.1 ${PLANTED}`, stack: 'TypeError: planted\n    at plant (verify-reliability.cjs:1:1)', version: '0.0.0', redactions: 0 })}\n`)
+
     app = await launch(udA, SOCKET_A)
     noteStart('relaunch after a kill, six panels', app)
     await R.waitUntil(async () => (await terminalIds(app)).length === RECOVER_PANELS, 15000)
@@ -184,6 +189,18 @@ const savedRects = (userData) => {
         (tmux ? /6 terminals reconnected, still running/.test(crashLines[0].text) && said.every((l) => l.group !== 'ended') : said.some((l) => l.group === 'stopped')) &&
         !said.some((l) => /you quit|was closed/.test(l.text)),
       JSON.stringify(said))
+
+    // M872 (FB1). "report this" on the crash line shows the count of replaced
+    // secrets and the body BEFORE anything opens; nothing is clicked open here.
+    await app.js(`(() => { const b = document.querySelector('[data-reopen-notice] [data-reopen-report]'); if (b) b.click(); return !!b })()`)
+    const preview = await R.waitUntil(async () => {
+      const p = await app.js(`(() => { const c = document.querySelector('[data-reopen-report-count]'); const b = document.querySelector('[data-reopen-report-body]'); return c ? { count: c.textContent, redacted: Number(c.getAttribute('data-redacted')), body: b ? b.textContent : '' } : null })()`)
+      return p || false
+    }, 10000, 100)
+    ok('report.1 the crash line offers "report this", which shows how many secrets were replaced and the draft before anything opens: a token planted in a raw crash record is gone from it and counted',
+      !!preview && preview.redacted >= 1 && /secrets? (was|were) replaced/.test(preview.count) && /Nothing is sent/.test(preview.count) &&
+        preview.body.includes('planted for report.1') && !preview.body.includes(PLANTED) && /Nothing has been sent/.test(preview.body),
+      JSON.stringify(preview))
 
     // ---- the renderer alone -------------------------------------------
     // Page.crash never answers: the process that would answer is the one it
