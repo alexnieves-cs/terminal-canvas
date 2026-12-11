@@ -5,7 +5,7 @@ Where Terminal Canvas is going next, and what has just shipped. The plan is to m
 
 Want to help? Look for [good first issues](https://github.com/alexnieves-cs/terminal-canvas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING.md](../CONTRIBUTING.md), or [tell us what got in the way](https://github.com/alexnieves-cs/terminal-canvas/issues/new?template=feedback.yml).
 
-**61 of 62 planned items done.**
+**62 of 62 planned items done.**
 
 ## Wave 0: Launch-safe. Docs, site and repo automation only. Nothing changes what the app does (10 to 14 Dec)
 
@@ -98,12 +98,13 @@ Ships as: 7.0.0.
 
 | | Item | Area | Status |
 |---|---|---|---|
-| RL7 | Dependabot triage | Reliability | Planned |
+| RL7 | Dependabot triage | Reliability | Done |
 | FB5 | A weekly feedback digest in the repo | Crash reports and feedback | Done |
 | IN5 | The release train | Install and release | Done |
 
 ## Recently shipped
 
+- **M895** 6.6.0: Electron 45 (macOS 13 or later), credentials and chats sealed under a keychain-wrapped key with a way out when it goes missing, cut through the release train. ([log](build-log/m895-release-6-6-0.md))
 - **M892** 6.5.0: the first run that fixes what's missing, crash reports without a server, more agents in chat panels, and the sandboxed window, cut through the release train from one candidate that the full... ([log](build-log/m892-release-6-5-0.md))
 - **M891** The main window runs sandboxed. Its preload takes the home folder from argv and bundles its one package, so it needs nothing a sandbox can't load. The harness windows run the same way. ([log](build-log/m891-sandbox-main-window.md))
 - **M890** 6.4.1, the launch build: the setup card's two fixes, safer program links, the guide site and the install-checked release, cut from one candidate sha that the full harness and the soak both passed. ([log](build-log/m890-release-6-4-1.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M881** Every release is installed before it is published: each DMG is mounted, copied and launched on a fresh runner of its chip, then installed, launched and zapped with `brew install --cask` from the tap file. ([log](build-log/m881-install-before-publish.md))
 - **M880** An uninstall page in the guide (what to remove and where the app keeps its data), and a Homebrew `zap` that removes the same paths, pinned by `verify:package cask.4`. ([log](build-log/m880-uninstall.md))
 - **M878** A test alert never spends the alert budget: `tc phone-test` keeps its own one-a-minute gap and no longer counts toward the phone's hourly limit, so a process on the socket cannot silence the real alerts. ([log](build-log/m878-test-push-budget.md))
-- **M877** A weekly feedback digest: every Monday `feedback-digest.yml` writes `docs/feedback/<year>-W<week>.md` from the issues people opened through the forms (counts, themes, what shipped in answer) and... ([log](build-log/m877-feedback-digest.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

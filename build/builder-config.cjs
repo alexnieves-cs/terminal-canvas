@@ -125,6 +125,10 @@ function buildConfig(opts) {
       category: 'public.app-category.developer-tools',
       // M60. Authored by build/make-icon.cjs; verify:package icon.1 pins the file.
       icon: 'build/icon.icns',
+      // M802. Electron 44 dropped macOS 12, so the app's Info.plist says so:
+      // macOS refuses to open it on 12 with its own message, instead of a
+      // crash at launch. The cask carries the same floor (depends_on).
+      minimumSystemVersion: '13.0',
       target: [
         { target: 'dir', arch: [arch] },
         { target: 'dmg', arch: [arch] }

@@ -28,6 +28,7 @@ import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnaps
 import type { PermissionAnswer } from './transcript'
 import type { OrphanRow } from './orphans'
 import type { HostState } from './exit-explain'
+import type { SealingState, StartOverResult } from './sealing-notice'
 import type { PanelTextExportRequest, PanelTextExportResult, CanvasPngExportResult, NightFilmExportRequest, NightFilmExportResult, NightFilmRecord, NightFilmRecordRequest } from './export'
 import type { FlowchartExportRequest, FlowchartExportResult, FlowchartReadRequest, FlowchartReadResult } from './flowchart-files'
 import type { ToolGenerateRequest, ToolGenerateResult } from './tool-spec'
@@ -824,6 +825,13 @@ export const IPC = {
    * to the main tree); `prepare` runs a SAVED record's install steps in a lane
    * before its agent starts, each step's output kept as a check-output record.
    */
+  /**
+   * M894. The data key's state (`status`), and the person's choice to start
+   * over with a new key when it is `missing` (`start-over`). Main asks in its
+   * own dialog before anything is minted; neither answer carries a value.
+   */
+  SEALING_STATUS: 'sealing:status',
+  SEALING_START_OVER: 'sealing:start-over',
   SETUP_READ: 'setup:read',
   SETUP_SAVE: 'setup:save',
   SETUP_PREPARE: 'setup:prepare',
@@ -899,7 +907,7 @@ export const IPC = {
    * pinned; the CLI has not written the file yet).
    */
   AGENT_IMPORT: 'agent:import',
-  /** M75. The clipboard's image, for a ⌘V that carried no text. Main's `clipboard.readImage()`. */
+  /** M75. The clipboard's image, for a ⌘V that carried no text. Main reads it with `readClipboardPng` (M802). */
   AGENT_CLIPBOARD_IMAGE: 'agent:clipboard-image',
   /**
    * M145. A clipboard IMAGE as a file under userData/attachments, for a
@@ -2219,6 +2227,11 @@ export interface CanvasBridge {
     start(spec: unknown): Promise<{ kind: 'started'; status: TournamentStatus } | { kind: 'refused'; reason: string }>
     stop(): Promise<boolean>
     status(): Promise<TournamentStatus | null>
+  }
+  /** M894. See SEALING_STATUS. Null from a process with no sealing wired. */
+  sealing: {
+    status(): Promise<SealingState | null>
+    startOver(): Promise<StartOverResult | null>
   }
   /** M312. See SETUP_READ. */
   setup: {

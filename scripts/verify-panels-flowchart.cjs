@@ -416,7 +416,7 @@ runPanelsSuite('flowchart', WATCHDOG_MS, async (ctx) => {
   {
     const ID = 'flowchart.app.5 with two connected shapes selected, edit:copy puts a content-free marker on the system clipboard (neither label on it) and edit:paste lands two new shapes with a connector between the COPIES'
     try {
-      clipboard.writeText('stale text from another app')
+      await clipboard.writeText('stale text from another app')
       const s1 = byId(await shapes(), S1)
       const s3 = byId(await shapes(), S3)
       if (s1) await press(s1.cx, s1.cy)
@@ -429,8 +429,8 @@ runPanelsSuite('flowchart', WATCHDOG_MS, async (ctx) => {
       wc.focus()
       const hasFocus = await js('document.hasFocus()')
       wc.send('edit:copy')
-      const text = await waitUntil(() => { const t = clipboard.readText(); return t !== 'stale text from another app' ? t : false }, 3000)
-      const marker = typeof text === 'string' ? text : clipboard.readText()
+      const text = await waitUntil(async () => { const t = await clipboard.readText(); return t !== 'stale text from another app' ? t : false }, 3000)
+      const marker = typeof text === 'string' ? text : await clipboard.readText()
       const beforeShapes = await shapes()
       const beforeConns = await connectorsDom()
       wc.send(IPC_EVENTS.EDIT_PASTE, marker)

@@ -18,6 +18,7 @@ import type { Trail } from '@shared/skill-trail'
 import type { SkillWriteResult } from '@shared/skill-edit'
 import { ipcMain, dialog, type WebContents, type BrowserWindow } from 'electron'
 import { INERT_PANEL_KITS, registerPanelKitIpc, type PanelKitHandlers } from './panel-kits'
+import type { SealingDoor } from './bootstrap/sealing-door'
 import { confirm } from './bootstrap/dialogs'
 import type { WatcherCreateRequest, WatcherCreateResult, WatcherStateEvent, GithubListResult } from '@shared/ipc-contract'
 import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentImportRequest, AutoStartRequest, AutoStartResult, AgentImportResult, ChatAttachment, ClipboardImage, QueueEditRequest, CorrectionAnswer } from '../shared/agent-session'
@@ -209,9 +210,9 @@ export interface AgentHandlers {
   create(spec: AgentSessionSpec): AgentCreateResult
   send(id: string, text: string, attachments: ChatAttachment[]): SendAnswer
   /** M75. */
-  clipboardImage(): ClipboardImage
+  clipboardImage(): ClipboardImage | Promise<ClipboardImage>
   /** M145. See ATTACHMENT_CLIPBOARD_FILE. */
-  clipboardFile(): ClipboardFile
+  clipboardFile(): ClipboardFile | Promise<ClipboardFile>
   interrupt(id: string): boolean
   /** M319. Optional so every harness that builds these handlers by hand still does; absent answers 0 / false. */
   cancelQueued?(id: string): number
@@ -764,6 +765,8 @@ export interface IpcDeps {
   world?: WorldHandlers;
   /** M702. Kit panels: the list and the review sheet's switch. */
   panelKits?: PanelKitHandlers;
+  /** M894. The data key's state and the person's start-over (bootstrap/sealing-door.ts). */
+  sealingDoor?: SealingDoor;
 }
 
 export function registerIpcHandlers(deps: IpcDeps
@@ -976,6 +979,9 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.LEARN_PROPOSE, (_event, req: unknown) => (kit.learn === undefined ? { ok: false, reason: 'drafting a rule is not wired in this process' } : kit.learn.propose(req)))
   ipcMain.handle(IPC.LEARN_PROVE, (_event, req: unknown) => (kit.learn === undefined ? { ok: false, reason: 'proving a rule is not wired in this process' } : kit.learn.prove(req)))
   ipcMain.handle(IPC.LEARN_DECIDE, (_event, req: unknown) => (kit.learn === undefined ? { ok: false, reason: 'lessons are not wired in this process' } : kit.learn.decide(req)))
+  // M894. An unwired process (a harness entry) has no keyring to report: null, never a made-up state.
+  ipcMain.handle(IPC.SEALING_STATUS, () => (deps.sealingDoor === undefined ? null : deps.sealingDoor.status()))
+  ipcMain.handle(IPC.SEALING_START_OVER, () => (deps.sealingDoor === undefined ? null : deps.sealingDoor.startOver()))
   ipcMain.handle(IPC.SETUP_READ, (_event, cwd: unknown) => (typeof cwd === 'string' ? kit.setupRead(cwd) : { kind: 'not-a-repo' as const }))
   ipcMain.handle(IPC.SETUP_SAVE, (_event, setup: unknown) => kit.setupSave(setup))
   ipcMain.handle(IPC.SETUP_PREPARE, (_event, req: unknown) => {

@@ -22,6 +22,9 @@ cask "terminal-canvas" do
   desc "Infinite canvas for coding agents: real terminals, attention and review"
   homepage "https://github.com/alexnieves-cs/terminal-canvas"
 
+  # M802. Electron 44 and later need macOS 13 (Ventura).
+  depends_on macos: ">= :ventura"
+
   app "Terminal Canvas.app"
 
   # M880. `brew uninstall --zap` removes what docs/guide/uninstall.md lists

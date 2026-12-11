@@ -290,6 +290,51 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     onDev && nightDev && botDev, JSON.stringify({ onDev, nightDev, botDev }))
 }
 
+// M801 — push-red.1. A RED MAC CHECK ON DEV FILES ITSELF. Since M806 a pull
+// request's check runs on Linux, so the push to dev is the first time the
+// plain tier meets macOS, and nobody is waiting on that run. Three things keep
+// the report honest and each one fails silently if it goes: the suites' step
+// runs under `shell: bash` (the default shell has no pipefail, so `| tee`
+// would turn every red run green), the report job is gated to a push to dev
+// (on a pull request it would open issues from a fork's failures), and it
+// calls the reporter with `--kind push` (without it a red push rewrites, and
+// a green push closes, the NIGHT's issue).
+{
+  const flow = (read('.github/workflows/verify.yml') ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const step = flow.match(/- name: Plain-node suites and the build\n([\s\S]*?)\n      - /)?.[1] ?? ''
+  const piped = /shell: bash/.test(step) && /npm run check 2>&1 \| tee verify\.log/.test(step)
+  const report = flow.split(/\n  report:\n/)[1] ?? ''
+  const gated = /github\.event_name == 'push' && github\.ref == 'refs\/heads\/dev'/.test(report.split('steps:')[0])
+  const scoped = /issues: write/.test(report) && !/issues: write/.test(flow.split(/\n  report:\n/)[0])
+  const kind = /nightly-red\.cjs --kind push /.test(report)
+  const night = (read('.github/workflows/verify-full.yml') ?? '')
+  const nightAlone = /nightly-red\.cjs --log/.test(night) && !/--kind/.test(night)
+  ok('push-red.1 a red Mac check on a push to dev opens its own issue: the log is piped under pipefail, the report is gated to dev pushes with issues:write on that job alone, and it never touches the night\'s issue',
+    piped && gated && scoped && kind && nightAlone, JSON.stringify({ piped, gated, scoped, kind, nightAlone }))
+}
+
+// M801 — conflict.1. NO TRACKED FILE CARRIES A MERGE-CONFLICT MARKER. A lane
+// that merges dev into its branch by hand can commit a file with the markers
+// still in it, and in Markdown that is silent: nothing parses the ledger, so
+// `<<<<<<< HEAD` shipped inside the 6.5.0 tree (#209) and was found by eye a
+// day later. In code the same slip is a syntax error someone sees; in a doc it
+// is two copies of a paragraph and a row of angle brackets. `git grep -I`
+// skips binaries; the opening and closing markers are matched (seven of the
+// character then a space or the line's end), never the `=======` middle,
+// which is also a Markdown heading underline.
+{
+  const { execFileSync } = require('node:child_process')
+  let hits = null
+  try {
+    hits = execFileSync('git', ['grep', '-nIE', '^(<<<<<<<|>>>>>>>)( |$)', '--', '.'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).split('\n').filter(Boolean)
+  } catch (e) {
+    // git grep exits 1 when nothing matches, which is the green case.
+    hits = e.status === 1 ? [] : null
+  }
+  ok('conflict.1 no tracked text file carries a merge-conflict marker', hits !== null && hits.length === 0,
+    hits === null ? 'git grep could not run' : hits.slice(0, 5).map((h) => h.slice(0, 80)).join(' | '))
+}
+
 // M885 (IN5) — train.1. THE RELEASE TRAIN'S SHAPE. release-train.yml is the one
 // door from dev to main: dispatch only (a push trigger would open release
 // pull requests on its own), the candidate sha checked as a full sha before
@@ -523,6 +568,74 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
   ok('readers.1 exactly three modules read a credential\'s plaintext — credential-verify, the broker and the account session',
     JSON.stringify(readers) === JSON.stringify(expected),
     JSON.stringify(readers))
+}
+
+// M805 — sealing.key.2. THE DATA KEY'S REACH, pinned as a LIST, beside the
+//      credential readers above: it is the same secret by another road. The
+//      unwrapped key lives in data-key.ts's closure; the object that seals
+//      with it (the keyring) is built in ONE place, the stores, and handed
+//      only to the two sealed stores and the boot step that unlocks it. So:
+//      exactly these files import data-key.ts, only the stores name its file
+//      or hold a keyring, the Stores record carries no keyring member (no
+//      handler can reach it through `stores`), and no handler, export,
+//      diagnostics, telemetry or feedback file mentions either.
+{
+  const { readdirSync, statSync } = require('node:fs')
+  const walk = (dir) => readdirSync(dir).flatMap((n) => {
+    const p = `${dir}/${n}`
+    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) ? [p] : []
+  })
+  const files = walk('src')
+  const code = (f) => stripComments(read(f) ?? '')
+  // Every way a module can be reached: a static import or re-export, a
+  // require(), a dynamic import(), with or without `.ts`, by relative path or
+  // by any alias.
+  const reaches = /(?:from\s*|require\s*\(\s*|import\s*\(\s*)['"][^'"]*\bdata-key(?:\.ts)?['"]/
+  const importers = files.filter((f) => reaches.test(code(f))).sort()
+  const expected = ['src/main/agent-transcript-log.ts', 'src/main/bootstrap/sealing.ts', 'src/main/bootstrap/stores.ts', 'src/main/credential-crypto.ts', 'src/main/credential-store.ts']
+  const namesFile = files.filter((f) => /data-key\.json/.test(code(f))).sort()
+  const holdsKeyring = files.filter((f) => f !== 'src/main/data-key.ts' && /\bcreateKeyring\b/.test(code(f))).sort()
+  const stores = code('src/main/bootstrap/stores.ts')
+  const returned = (stores.match(/\n  return \{([\s\S]*?)\n  \}\n\}/) ?? [])[1] ?? ''
+  const iface = (stores.match(/export interface Stores \{([\s\S]*?)\n\}/) ?? [])[1] ?? ''
+  const outward = files.filter((f) => /(handler|ipc|export|diagnostics|telemetry|feedback|crash-report|preload|renderer\/)/.test(f))
+    // The word "keyring" also means the macOS app in a person-facing hint
+    // (renderer copy), so outside main only the module and its factory count.
+    .filter((f) => (f.startsWith('src/main/') ? /data-key(?![\w-])|\bkeyring\b|createKeyring/ : /data-key(?![\w-])|createKeyring/).test(code(f)))
+  ok('sealing.key.2 the data key\'s reach is a closed list: five files import data-key.ts, only the stores name data-key.json or build a keyring, the Stores record carries no keyring, and no handler, export, diagnostics, telemetry, feedback, preload or renderer file mentions it',
+    JSON.stringify(importers) === JSON.stringify(expected) &&
+      JSON.stringify(namesFile) === JSON.stringify(['src/main/bootstrap/stores.ts']) &&
+      JSON.stringify(holdsKeyring) === JSON.stringify(['src/main/bootstrap/stores.ts']) &&
+      // By name AND by type: a member called anything that holds a Keyring
+      // or a SealCrypto would hand the sealer to every handler.
+      returned !== '' && !/\bkeyring\b/.test(returned) && iface !== '' && !/\bkeyring\s*:|\bKeyring\b|\bSealCrypto\b/.test(iface) &&
+      outward.length === 0,
+    JSON.stringify({ importers, namesFile, holdsKeyring, returnedFound: returned !== '', ifaceFound: iface !== '', outward }))
+}
+
+// M894 — sealing.door.1. "Start over with a new key" mints a key over values
+//      sealed under a lost one, so the yes must be the person's, in MAIN's
+//      dialog: the renderer's door carries no argument that could stand for
+//      it, the one caller of the sealing step's startOver is the door, and the
+//      door asks (showMessageBox, Cancel by default) before it calls.
+{
+  const { readdirSync, statSync } = require('node:fs')
+  const walk = (dir) => readdirSync(dir).flatMap((n) => {
+    const p = `${dir}/${n}`
+    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) ? [p] : []
+  })
+  const code = (f) => stripComments(read(f) ?? '')
+  const door = code('src/main/bootstrap/sealing-door.ts')
+  const ask = door.indexOf('dialog.showMessageBox')
+  const call = door.indexOf('sealing.startOver(')
+  const callers = walk('src/main').filter((f) => /\bsealing\.startOver\(|\bstores\.sealing\.startOver\(/.test(code(f))).sort()
+  const ipcSrc = code('src/main/ipc.ts')
+  const handler = /ipcMain\.handle\(IPC\.SEALING_START_OVER,\s*\(\)\s*=>/.test(ipcSrc)
+  const keyringCallers = walk('src').filter((f) => f !== 'src/main/data-key.ts' && f !== 'src/main/bootstrap/sealing.ts' && /\.startOver\(\)/.test(code(f)) && /keyring/i.test(code(f))).sort()
+  ok('sealing.door.1 the start-over yes is main\'s: the door asks in its own dialog before it calls, it is the only caller of the sealing step\'s startOver, the IPC handler takes no argument, and only the sealing step asks the keyring',
+    ask !== -1 && call !== -1 && ask < call && /startOverDialog\(\)/.test(door) &&
+      JSON.stringify(callers) === JSON.stringify(['src/main/bootstrap/sealing-door.ts']) && handler && keyringCallers.length === 0,
+    JSON.stringify({ ask, call, callers, handler, keyringCallers }))
 }
 
 {
@@ -781,14 +894,14 @@ console.log('\n' + '='.repeat(60))
 // Relay cut, the flaky canvas check fixed, the Pages site live); 6.3.0 for kits, wires,
 // the Command page and the Strip bay shell, with the soak and Homebrew fixes; 6.4.0 for the
 // World's lenses and legibility pass, the copy written as sentences, four polish batches and
-// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch; 6.5.0 for the first run that fixes what is missing and crash reports without a server.
+// the codex app-server door; 6.4.1 for the setup card's fixes and the new guide site, before the launch; 6.5.0 for the first run that fixes what is missing and crash reports without a server; 6.6.0 for Electron 45 (macOS 13 or later) and credentials sealed under a keychain-wrapped key.
 // agrees — the one number that must not drift between the two files that
 // name it.
 {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8')
   const statusLine = (readme.match(/^> \*\*Status:[^\n]*/m) || [''])[0]
-  ok('version.1 package.json is 6.5.0 and the README status line names the same version',
-    pkg.version === '6.5.0' && statusLine.includes('v6.5.0') && !/beta/i.test(statusLine),
+  ok('version.1 package.json is 6.6.0 and the README status line names the same version',
+    pkg.version === '6.6.0' && statusLine.includes('v6.6.0') && !/beta/i.test(statusLine),
     JSON.stringify({ version: pkg.version, statusLine }))
 }
 
@@ -884,6 +997,10 @@ console.log('\n' + '='.repeat(60))
   ok('gd6.shots.1 every picture the guide and README show is re-taken by scripts/guide-shots.cjs or kept on purpose, and a release pull request (package.json changed) runs it and commits the pictures back',
     made.length >= 6 && shown.length >= 6 && outside.length === 0 && wired,
     JSON.stringify({ made: made.length, kept, shown: shown.length, outside, wired }))
+  // M895: the release PR into main must not get a second pictures commit, or
+  // main is the proven candidate plus a commit no full run or soak saw (6.5.0).
+  ok('shots.main.1 guide-shots skips a pull request into main, so main gets exactly the candidate sha',
+    /github\.base_ref \}\}" = "main"[^\n]*yes=false/.test(flow), '')
 }
 
 // M632 — guide.keys.1. The user guide's shortcut tables are GENERATED from
