@@ -4061,19 +4061,42 @@ runPanelsSuite('shell', WATCHDOG_MS, async (ctx) => {
           // Wait for the live cwd to land BEFORE opening the palette: prompts
           // are read once per open, so an early open reads the spawn directory
           // and the check fails for a timing reason rather than a wiring one.
-          await waitUntil(async () => {
-            const cwd = await wc.executeJavaScript(
-              `(() => { const el = document.querySelector('[data-inspector-field="live-cwd"] .inspector__value'); return el ? el.textContent : null })()`)
-            return cwd !== null && cwd.includes('tc panels moved')
-          }, 15000)
+          // The same two traps as 116, and 117 went red on them once with only
+          // `false` to read (6.6.0 candidate, run 48643804305): a `cd` typed
+          // while the login files still run is eaten, and a click that lands
+          // mid-respawn selects nothing, so the wait ran out silently and the
+          // palette captured whatever panel was selected before. So the wait
+          // is CHECKED, the pair is given again past 6 s (both idempotent),
+          // and the detail names what the palette was aimed at.
+          let last117 = null
+          let retried117 = 0
+          let nudged117 = Date.now()
+          const landed = await waitUntil(async () => {
+            const r = await wc.executeJavaScript(`(() => {
+              const el = document.querySelector('[data-inspector-field="live-cwd"] .inspector__value')
+              return { selected: [...document.querySelectorAll('.panel--selected')].map((p) => p.getAttribute('data-panel-id')), live: el ? el.textContent : null }
+            })()`)
+            last117 = r
+            if (r.live && r.live.includes('tc panels moved') && r.selected.includes(id)) return true
+            if (Date.now() - nudged117 > 6000) {
+              nudged117 = Date.now()
+              retried117 += 1
+              ptyManager.write(id, "cd '" + moved + "'\n")
+              await clickPanel(id)
+            }
+            return false
+          }, 25000)
           await zoomTo(wc, 'k')
+          let rows117 = null
           const listed = await waitUntil(async () => {
             const rows = await wc.executeJavaScript(
               `[...document.querySelectorAll('.palette__row')].map((r) => r.textContent)`)
+            rows117 = rows
             return rows.some((t) => t.includes('moved-prompt')) ? rows : false
           }, 5000)
           ok('117 project prompts are read from where the panel IS, not where it started',
-            listed !== false, JSON.stringify(listed))
+            landed === true && listed !== false,
+            JSON.stringify({ id, landed, retried: retried117, last: last117, listed: listed !== false, rows: (rows117 || []).length, palette: (rows117 || []).length > 0 }))
           // On .palette__input, the file's own convention (lines 2528, 2583,
           // 2670, 3391, 3438, 3518) — React binds Escape's handler on the
           // overlay's root container, a DESCENDANT of document, so a

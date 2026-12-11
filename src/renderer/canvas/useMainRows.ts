@@ -2,7 +2,7 @@ import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEff
 import { type Panel, isTerminalPanel } from '@renderer/panels/panels'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { PresetRow, PromptRow } from '@renderer/palette/commands'
-import { getLiveSession } from '@renderer/session/live-session-store'
+import { getLiveSession, subscribeLiveSessions } from '@renderer/session/live-session-store'
 import type { SettingRow, WorkspaceRow, WorktreeListRow } from '@shared/ipc-contract'
 import type { CredentialMeta } from '@shared/credential-schema'
 import type { PersistedTemplate } from '@shared/templates'
@@ -68,6 +68,9 @@ export function useMainRows(deps: UseMainRowsDeps) {
   // buildCommands has no use for a paragraph, and putting one in a list row's
   // props means re-rendering the whole list whenever a prompt file changes.
   const promptBodiesRef = useRef(new Map<string, string>())
+  // The directory the rows on screen were read from, so a live cwd that moves
+  // while the palette is open can be told from one that did not.
+  const promptCwdRef = useRef<string | null>(null)
   const reloadPrompts = useCallback((capturedId: string | null) => {
     const panel = capturedId ? panelsRef.current.find((p) => p.rect.id === capturedId) : undefined
     // Where the panel IS, falling back to where it was spawned.
@@ -84,6 +87,7 @@ export function useMainRows(deps: UseMainRowsDeps) {
     const cwd = panel !== undefined && isTerminalPanel(panel)
       ? (getLiveSession(panel.rect.id)?.cwd ?? panel.spec.cwd)
       : null
+    promptCwdRef.current = cwd
     void window.canvas.prompt.list(cwd).then((rows) => {
       promptBodiesRef.current = new Map(rows.map((r) => [r.id, r.body]))
       setPromptRows(rows.map(({ id, name, source }) => ({ id, name, source })))
@@ -91,6 +95,20 @@ export function useMainRows(deps: UseMainRowsDeps) {
   }, [])
   useEffect(() => {
     if (palette.open) reloadPrompts(palette.capturedId)
+  }, [palette.open, palette.capturedId, reloadPrompts])
+  // And whenever the captured panel's live cwd moves while the palette is open.
+  // main polls tmux on a tick, so a ⌘K pressed just after a `cd` opened on the
+  // old directory and kept that project's prompts until the next open (seen as
+  // verify:panels:shell 117 red on the 6.6.0 candidate). The live store fires
+  // only on a real change, and the reload runs only when it is this panel's.
+  useEffect(() => {
+    if (!palette.open) return
+    const capturedId = palette.capturedId
+    return subscribeLiveSessions(() => {
+      if (capturedId === null) return
+      const cwd = getLiveSession(capturedId)?.cwd
+      if (cwd !== undefined && cwd !== promptCwdRef.current) reloadPrompts(capturedId)
+    })
   }, [palette.open, palette.capturedId, reloadPrompts])
 
   // The settings list, reloaded whenever the palette opens — main owns the
