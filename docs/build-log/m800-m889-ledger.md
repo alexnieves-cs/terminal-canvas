@@ -6,6 +6,9 @@ does the work: `open` when the PR is up (with its number), `done` when it is mer
 
 Status words: `todo`, `open #N`, `done #N`, `held` (with the reason).
 
+**The run is finished.** Every row below reads `done`, and all of it shipped in 6.5.0 (10 December
+2026). The rows stay as the record of which pull request closed which item.
+
 | Item | What | Mode | Needs | Wave | Status |
 |---|---|---|---|---|---|
 | M800 | Run setup: lanes, ledger, plan in the repo | ① | the `dev` branch | 0 | done #139 |

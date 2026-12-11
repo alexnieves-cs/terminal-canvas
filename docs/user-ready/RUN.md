@@ -1,5 +1,10 @@
 # The user-ready run (M800–M889)
 
+**Finished.** Every row in the ledger reads `done`, and the whole run shipped in 6.5.0 on 10 December
+2026. This file stays as the record of how the run worked; the rules below bind only a thread that
+sets one of these lane ids. What a person must still do by hand is in
+[owed-checks.md](../manual/owed-checks.md).
+
 Eight lanes run at once on separate branches, each PR against **`dev`**. What each item is, what it
 needs and when it is done are in [PLAN.md](PLAN.md). The state is the ledger,
 [m800-m889-ledger.md](../build-log/m800-m889-ledger.md), not memory.
@@ -30,8 +35,9 @@ is open. With no lane set the hook allows everything, which is the lead's mode.
 
 ## The rules
 
-1. **Target `dev`.** `main` moves only when Alex merges `dev` into it; that is what ships a release
-   and what rebuilds the Pages site.
+1. **Target `dev`.** `main` moves only when a release candidate on `dev` is merged into it, after the
+   full run and a soak are green on that commit ([releasing.md](../releasing.md)); that is what ships
+   a release and what rebuilds the Pages site.
 2. **One item, one milestone, one PR** where the item is size S. Take the next free number in your
    lane's ten. Each milestone needs a row in [milestones.md](../milestones.md) and a log in
    `docs/build-log/` (`verify:meta milestones.1`).
