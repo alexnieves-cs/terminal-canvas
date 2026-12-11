@@ -125,8 +125,8 @@ const LIMITS = {
   domNodes: { perHour: 300, total: 1200, measured: '0.1/h, 0', floor: true, label: 'DOM nodes' }
 }
 /* M868. The ceiling on where the whole tree's memory ENDS, in MB: `base`
-   plus `perPanel` for every terminal. FIRST PIN, see `pinnedFrom`. */
-const CEILING = { base: 800, perPanel: 25, pinnedFrom: 'three 20-terminal runs ending at 988-1,098 MB (6, 8, 10 Dec) and a 49-minute 50-terminal run before the cap peaking at 1,548 MB; a full fifty-terminal run with the cap re-pins it' }
+   plus `perPanel` for every terminal. Re-pinned 11 Dec from post-cap runs, see `pinnedFrom`. */
+const CEILING = { base: 1300, perPanel: 8, pinnedFrom: '20-terminal runs ending at 1,021-1,218 MB on Electron 43 and 45 (both profiles) and a full 50-terminal run with the cap ending at 1,367 MB; each terminal past twenty costs about 5 MB once the cap holds, so most of the figure is the base' }
 const ceilingMb = () => CEILING.base + CEILING.perPanel * PANELS
 /* M868. The idle energy budget: the whole tree's average CPU, percent of one
    core, with every terminal stopped and nobody touching the canvas.

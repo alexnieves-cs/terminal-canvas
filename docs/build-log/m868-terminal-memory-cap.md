@@ -51,6 +51,6 @@ library.new.1` holds New workflow's first graph to main's own schema and
 requires the verb to save exactly that. Each check was watched red on the old
 code first.
 
-**Still owed.** One full fifty-terminal soak run with the cap, one at a time on
-the Mac runner, to re-pin `CEILING` from its own figure (today's pin comes from
-the 20-terminal runs and a 49-minute fifty-terminal run made before the cap).
+**Done since.** A full fifty-terminal soak with the cap (10 Dec) ended at
+1,367 MB, only about 150 MB above twenty terminals, and `CEILING` was re-pinned
+from it and the Electron 45 runs on 11 Dec (M869's log has the figures).

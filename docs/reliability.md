@@ -173,9 +173,24 @@ of one step that would matter (a series that did not move at all would
 otherwise get a limit of zero). The tree's figure comes from the 10 Dec run
 only: the other two dipped and returned, which the reclaim test judges, so
 their slope measures the OS. The idle phase and the ceiling are newer than
-those runs; the ceiling was pinned from where they ended plus a 49-minute
-fifty-terminal run made before the cap, and the next full fifty-terminal run
-re-pins it.
+those runs. The ceiling was re-pinned on 11 Dec (M869) from the runs below, made after
+the cap, on both Electron 43 and Electron 45:
+
+| Run | Electron | Profile | Terminals | Tree at the end |
+|---|---|---|---|---|
+| 10 Dec, 6.5.0 candidate (d09aeb0) | 43 | terminals | 20 | 1,075 MB |
+| 10 Dec, 6.5.0 candidate (2395c35) | 43 | terminals | 20 | 1,218 MB |
+| 10 Dec, dispatched on dev | 43 | terminals | 50 | 1,367 MB |
+| 11 Dec, 6.6.0 candidate (67abac5) | 45 | terminals | 20 | 1,127 MB |
+| 11 Dec, dispatched on dev | 45 | work | 20 | 1,021 MB |
+
+Fifty terminals end only about 150 MB above twenty, because the cap holds the
+off-screen buffers to a fixed count. Most of the figure is therefore the base,
+not the per-terminal cost. Two identical 20-terminal runs ended about 150 MB
+apart, so the ceiling sits about a fifth above the highest reading at each
+size: `1300 + 8 per terminal`, which is 1,460 MB at twenty and 1,700 MB at
+fifty. The first pin (`800 + 25`) was too tight at twenty (1,218 of 1,300) and
+far too loose at fifty (2,050).
 
 **To re-pin:** run the soak (one at a time), read the per-minute lines from the
 job logs, write the largest slope and difference into `measured`, and set the
