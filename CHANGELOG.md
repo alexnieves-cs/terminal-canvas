@@ -2,6 +2,12 @@
 
 Each release's full notes live in [docs/release-notes/](docs/release-notes/).
 
+## 6.6.1
+
+The palette's project prompts follow a `cd` made while it is open, and the libraries underneath
+move up a minor version (React 19.3, three.js 0.187 and others). Still macOS 13 or later.
+[Notes](docs/release-notes/6.6.1.md).
+
 ## 6.6.0
 
 Electron 45, so macOS 13 or later (6.5 is the last release for macOS 12). Saved credentials and
