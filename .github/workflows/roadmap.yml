@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Rebuild the roadmap
         run: node scripts/roadmap.cjs
       - name: Commit it if it changed

@@ -33,7 +33,16 @@ made a second dispatch cancel the first. Soaks run **one at a time** anyway:
 four at once on 10 Dec held four Mac runners and queued every other thread's
 checks for over an hour, so three were cancelled.
 
-**Still owed.** The work profile has only a smoke so far. Its first full run is
-the Wednesday schedule, or a dispatch when the runner is free. Its growth
-judged against the `terminals` limits is the test of whether it needs
-its own.
+**Full runs since (10 to 11 Dec).** The work profile's first full run (300
+minutes, 20 terminals, Electron 45) passed every `terminals` limit: tree 25.2
+MB/h and 93, main -9/h, heap flat, files and processes flat, idle 1.6% of one
+core. It needs no limits of its own. A full fifty-terminal run with the cap
+(Electron 43) passed too, ending at 1,367 MB with idle at 1.8%.
+
+**Ceiling re-pinned (11 Dec).** `CEILING` went from `800 + 25 per terminal`
+to `1300 + 8 per terminal`, from five post-cap runs on Electron 43 and 45 (the
+table is in `docs/reliability.md`). The old pin was tight at twenty terminals
+(the 6.5.0 candidate ended at 1,218 of 1,300 MB) and loose at fifty (2,050 MB
+against a measured 1,367 MB): the cap makes each terminal past twenty cost
+about 5 MB, so the figure is mostly base. The new one sits about a fifth above
+the highest reading at both sizes.

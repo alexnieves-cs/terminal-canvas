@@ -1943,3 +1943,41 @@ not just copied.
 
 → Closed; the full entry is in [ideas-backlog-closed.md](ideas-backlog-closed.md) under the same number.
 
+
+
+## 91. monaco-editor 0.58: the editor's imports, rewritten for the exports map
+
+Left out of Dependabot #134 (RL7, PR #241). 0.58 ships an `exports` map (`"./*"` →
+`./esm/vs/*.js`) and no longer has `esm/vs/editor/edcore.main`, the bundle
+`file/monaco.ts` imports to REGISTER the contributions. Its three
+`monaco-editor/esm/vs/editor/editor.api` imports (`file/monaco.ts`, `file/CodeEditor.tsx`,
+`shared-text/binding.ts`) stop resolving, and that typecheck error is the easy part. What has
+to survive: the import stays behind `CodeEditor`'s lazy `import()` (the ~6MB first-chunk trap
+in `src/renderer/CLAUDE.md`'s table), and the bundled `?worker` stays the one worker, since a
+missing worker fails with no error (`file/monaco.ts`'s header). `y-monaco` must accept the
+same instance. Not scheduled.
+
+
+## 92. xterm 6, with its three addons
+
+Left out of Dependabot #134 (RL7, PR #241). `@xterm/addon-fit` 0.11, `addon-unicode11` 0.9
+and `addon-webgl` 0.19 are built for xterm 6: the webgl addon reaches core internals that
+xterm 5.5 doesn't have. So they move with `@xterm/xterm` 5.5 → 6, not before. What has to
+survive: the session managed outside React's lifecycle, the chromeless frame's absolutely
+positioned chrome (a refit is a SIGWINCH into the running agent), dispatch on `.xterm-screen`
+in the harnesses, and every `verify:xterm`/`verify:panels` check that reads a renderer
+internal. Not scheduled.
+
+
+## 93. vite 8, with electron-vite 5 and @vitejs/plugin-react 6
+
+Dependabot #138 (plugin-react 4.7 → 6.3) was not taken (RL7, PR #241). 6.x needs `vite ^8`
+as a peer, and the toolchain is vite 5.4 through electron-vite 2.3. The halfway step doesn't
+work either: plugin-react 5.2 accepts vite 5 and the app build passes, but it is ESM-only.
+`vite.web.config.ts` and `vite.host.config.ts` load as CommonJS (no `"type": "module"`), so
+`build:web` and `build:host` fail with "resolved to an ESM file". The move is vite 8
+(rolldown), electron-vite 5 and plugin-react 6 together, with those two configs made ESM.
+Several scripts and checks name the configs by path (`build-host.cjs`, `build-site.cjs`,
+`build-studio.cjs`, `verify-host.cjs`, `verify-demo.cjs`, `lib/bridge-shapes.cjs`). Settle
+whether a bundle still needs its `@shared`/`@renderer` alias by deleting it and building
+(CLAUDE.md), because the trap shows up as a hang. Not scheduled.
