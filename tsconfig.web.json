@@ -15,11 +15,10 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@shared/*": ["src/shared/*"],
-      "@renderer/*": ["src/renderer/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@renderer/*": ["./src/renderer/*"]
     }
   },
-  "include": ["src/renderer/**/*", "src/shared/**/*", "src/preload/index.ts", "src/web/**/*", "src/main/world-sim.ts", "src/host-web/**/*", "src/host/wire.ts"]
+  "include": ["./src/renderer/**/*", "./src/shared/**/*", "./src/preload/index.ts", "./src/web/**/*", "./src/main/world-sim.ts", "./src/host-web/**/*", "./src/host/wire.ts"]
 }

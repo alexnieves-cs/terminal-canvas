@@ -12,6 +12,33 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Upgrades that need their own milestone, each written up in
+    # docs/ideas-backlog.md. Ignored here so the same pull request does not come
+    # back every Monday (and so the minor group is not held up by a member that
+    # cannot land alone). Remove a line when its entry is done.
+    ignore:
+      # #91: 0.58 drops esm/vs/editor/edcore.main, which file/monaco.ts imports.
+      - dependency-name: monaco-editor
+        versions: ['>=0.53.0']
+      # #92: xterm 6, and the addon releases built for it.
+      - dependency-name: '@xterm/xterm'
+        versions: ['>=6.0.0']
+      - dependency-name: '@xterm/addon-fit'
+        versions: ['>=0.11.0']
+      - dependency-name: '@xterm/addon-unicode11'
+        versions: ['>=0.9.0']
+      - dependency-name: '@xterm/addon-webgl'
+        versions: ['>=0.19.0']
+      # #93: vite 8, electron-vite 6 and plugin-react 6 move together.
+      - dependency-name: vite
+        update-types: ['version-update:semver-major']
+      - dependency-name: electron-vite
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@vitejs/plugin-react'
+        update-types: ['version-update:semver-major']
+      # #94: TypeScript 7 (the native compiler) has no JS API, which verify:meta uses.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
