@@ -192,10 +192,25 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
           // case is asked for by name for this read and handed back after.
           let emulated = false
           try { if (!wc.debugger.isAttached()) wc.debugger.attach('1.3'); await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }); emulated = true } catch { /* the read below says reduce */ }
+          // The packet must be the one THIS check placed, halfway along. The
+          // fixture's source is a /bin/sh that exits at once, and every exit is
+          // a real handoff that fires this same edge with its own real time
+          // (the note below the read). One landing between the fire and the
+          // read restamps the edge, and the packet is read wherever that put
+          // it: red once on Electron 45 (run 49873789561) with the packet on
+          // hB's north port, t near 1, where hB's own frame rightly covers it.
+          // So the store's t is read back with the packet, and a read whose t
+          // is not the half this check asked for is placed again (three tries).
+          let tRead = null
+          let placed = 0
+          let lit = null
+          let packet = null
+          for (placed = 1; placed <= 3; placed++) {
           await wc.executeJavaScript(`(() => { const n = Date.now(); window.__m233Flow('fired', 'hA', 'hB'); window.__m233Freeze(n + 450); return true })()`)
           await settle(); await sleep(250)
-          const lit = await line()
-          const packet = await wc.executeJavaScript(`(() => {
+          lit = await line()
+          tRead = await wc.executeJavaScript(`(() => { const a = new Map(JSON.parse(window.__m233Dump())).get('hA:hB'); return a && a.kind === 'firing' ? a.t : null })()`)
+          packet = await wc.executeJavaScript(`(() => {
             const p = document.querySelector('.link-layer__packet')
             if (p === null) return null
             const r = p.getBoundingClientRect()
@@ -229,6 +244,9 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
             return { coverBy, w: Math.round(r.width), x: Math.round(r.x), y: Math.round(r.y), scale: window.__m4aScale && window.__m4aScale(), html: p.outerHTML.slice(0, 160), fill: getComputedStyle(p).fill, covered,
               display: getComputedStyle(p).display, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
               inHost: r.x > host.left && r.right < host.right && r.y > host.top && r.bottom < host.bottom } })()`)
+          if (typeof tRead === 'number' && Math.abs(tRead - 0.5) < 0.05) break
+          await wc.executeJavaScript(`(() => { window.__m233Flow('thaw', '', ''); return true })()`)
+          }
           await wc.executeJavaScript(`(() => { window.__m233Flow('thaw', '', ''); return true })()`)
           if (emulated) { try { await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] }) } catch { /* detached */ } }
           // Past EDGE_FIRE_MS, so the fire lapses on the store's own timer
@@ -254,7 +272,7 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
           ok('edge.paint.1 a fire lifts the ruled edge\'s computed stroke and paints a packet with a real size, inside the canvas host and NOT under a panel — the two failures this milestone hit (a packet under a panel, and the grammar culled at the wrong tier) both left the DOM correct; expiry is edge.flow.4\'s job',
             lit !== null && lit.act === 'firing' && packet !== null && packet.w >= 4 &&
               packet.inHost === true && packet.covered === false,
-            JSON.stringify({ lit, packet, emulated }))
+            JSON.stringify({ lit, packet, emulated, t: tRead, placed }))
         }
 
         // handoff.2. The target is dormant AND off screen. After the exit the
