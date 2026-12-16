@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/alexnieves-cs/terminal-canvas/actions/workflows/verify.yml"><img alt="verify" src="https://github.com/alexnieves-cs/terminal-canvas/actions/workflows/verify.yml/badge.svg"></a>
+  <a href="https://github.com/alexnieves-cs/terminal-canvas/actions/workflows/verify-full.yml"><img alt="Nightly full verification" src="https://github.com/alexnieves-cs/terminal-canvas/actions/workflows/verify-full.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
   <a href="docs/guide/install.md"><img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-lightgrey.svg"></a>
   <a href="https://github.com/alexnieves-cs/terminal-canvas/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/alexnieves-cs/terminal-canvas?color=5edce6"></a>
