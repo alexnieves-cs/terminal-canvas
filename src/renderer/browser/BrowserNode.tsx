@@ -139,6 +139,7 @@ function BrowserNodeImpl(props: BrowserNodeProps): JSX.Element {
     // permission handler is registered against this name.
     el.setAttribute('partition', 'persist:tc-browser')
     const readAddress = (): void => {
+      onAttach()
       let url: string
       try { url = el.getURL() } catch { return }
       setLiveUrl(url)
@@ -147,9 +148,20 @@ function BrowserNodeImpl(props: BrowserNodeProps): JSX.Element {
       try { setCanBack(el.canGoBack()); setCanForward(el.canGoForward()) } catch { /* not attached yet */ }
       navigated.current(id, url)
     }
+    // The guest's webContents id is what browser:read and capture are aimed
+    // at, so a pane without it refuses both for its whole life. It was read on
+    // did-attach alone, and a throw there was swallowed with no second chance:
+    // on Electron 45 the nightly run caught a pane attached, navigated and
+    // showing its url with no id at all (verify:panels:product browser.1, 13
+    // and 16 Dec). So the read is tried again on every later guest event until
+    // it lands once, and is idempotent after that.
+    let attached = false
     const onAttach = (): void => {
+      if (attached) return
       let wc: number
       try { wc = el.getWebContentsId() } catch { return }
+      if (!Number.isInteger(wc) || wc <= 0) return
+      attached = true
       setGuestId(wc)
       registerBrowser(id, {
         webContentsId: wc,
@@ -160,8 +172,8 @@ function BrowserNodeImpl(props: BrowserNodeProps): JSX.Element {
         navigate: (url) => { try { void el.loadURL(url).catch(() => { /* did-fail-load names it */ }) } catch { /* gone */ } }
       })
     }
-    const onStart = (): void => setLoading(true)
-    const onStop = (): void => setLoading(false)
+    const onStart = (): void => { onAttach(); setLoading(true) }
+    const onStop = (): void => { onAttach(); setLoading(false) }
     // -3 is ERR_ABORTED — a navigation superseded by the next one, which is
     // not a failure a person can act on and would flash under every redirect.
     const onFail = (event: Event): void => {
@@ -171,6 +183,7 @@ function BrowserNodeImpl(props: BrowserNodeProps): JSX.Element {
       setFailure(`${e.validatedURL ?? 'the page'} did not load: ${e.errorDescription ?? 'unknown error'} (${e.errorCode ?? '?'})`)
     }
     el.addEventListener('did-attach', onAttach)
+    el.addEventListener('dom-ready', onAttach)
     el.addEventListener('did-navigate', readAddress)
     el.addEventListener('did-navigate-in-page', readAddress)
     el.addEventListener('did-start-loading', onStart)

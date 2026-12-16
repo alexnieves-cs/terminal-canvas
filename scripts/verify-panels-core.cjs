@@ -4657,7 +4657,16 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
         const quotedPath = "'" + writtenPath.replace(/'/g, "'\\''") + "'"
         return (await scrollbackLog.readAll(piId)).includes(`^[[200~${quotedPath}^[[201~`)
       }, 6000)
-      const bracketed = await wc.executeJavaScript(`window.__m4aCellToScreen('200~') !== null`)
+      // The PTY's own echo above is in the scrollback log the moment main
+      // reads it; the terminal's SCREEN gets the same bytes a hop later, over
+      // IPC and through xterm's async parser. Since M802 (Electron 44+) the
+      // image read in main is async too, so the path lands later in the run
+      // and the screen was read before it had drawn: red on 15 Dec with the
+      // echo bracketed and only the screen read false. So the screen read
+      // WAITS (and the cell lookup is aimed at the focused panel, which the
+      // detail now names).
+      const bracketed = await waitUntil(() => wc.executeJavaScript(`window.__m4aCellToScreen('200~') !== null`), 4000)
+      const focusedAtRead = await wc.executeJavaScript(`window.__m4aFocusedId()`)
       const clipboardHadImage = (await clipboard.read()).some((item) => item.types.includes('image/png'))
       clipboard.clear()
       await clipboard.writeText('PLAIN-TEXT-PASTE-4471')
@@ -4666,7 +4675,7 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
         (await scrollbackLog.readAll(piId)).includes('^[[200~PLAIN-TEXT-PASTE-4471^[[201~'), 4000)
       ok('paste.image.1 a clipboard image pasted into a spawned terminal lands as a bracketed shell-quoted path to a .png main wrote under attachments/, and a text paste is unchanged',
         typeof piId === 'string' && textOnClipboard === '' && echoedPath !== false && bracketed === true && written.length === 1 && echoedText !== false,
-        JSON.stringify({ piId, textOnClipboard, echoedPath, bracketed, written: written.length, writtenPath, echoedText, clipboardHadImage, pngEmpty: png.isEmpty() }))
+        JSON.stringify({ piId, textOnClipboard, echoedPath, bracketed, focusedAtRead, written: written.length, writtenPath, echoedText, clipboardHadImage, pngEmpty: png.isEmpty() }))
       if (typeof piId === 'string') await clickPanelClose(wc, piId)
     }
 
