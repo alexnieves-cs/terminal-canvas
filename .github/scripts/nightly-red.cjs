@@ -16,6 +16,13 @@
 // sat red on dev for three merges before anyone opened the Actions tab. It
 // keeps its own label and its own one issue, so a red push never closes or
 // rewrites the night's.
+//
+// M900: `--kind soak` is the same reporter for the SCHEDULED soak (soak.yml).
+// Nobody waits on a five-hour run that GitHub starts up to fifteen hours
+// late: the soak of 6 Dec was red for two days before a planning thread
+// happened to list the runs. Its "log" is the soak's own summary.md, whose
+// `**Failed** (n):` list already says which series grew or which ceiling was
+// passed, so that list is quoted instead of parsed suites.
 
 const fs = require('fs')
 const { client, ensureLabels } = require('./lib/github.cjs')
@@ -38,6 +45,15 @@ const KINDS = {
     again: 'on each red push and closed on the next green one',
     rerun: 'A pull request runs this check on Linux, so a failure here is usually Mac-only (paths under /private, BSD tools, the case-insensitive disk). Re-run one suite with `npm run verify:<suite>`; to prove a branch on macOS before merging, dispatch `verify.yml` on it.',
     testNote: 'a `report_test` dispatch), not a real red push',
+  },
+  soak: {
+    label: 'soak-red',
+    title: 'The scheduled soak is red',
+    marker: '<!-- tc-soak-red: opened and closed by the report job in .github/workflows/soak.yml -->',
+    what: 'The scheduled soak on `main` failed',
+    again: 'on each red scheduled soak and closed on the next green one',
+    rerun: 'The table at the end of the soak job\'s summary has every series, and `docs/reliability.md` says how to read it and how a limit is re-pinned. Dispatch `soak.yml` to run it again; a dispatched run never reports here.',
+    testNote: 'a `report_test` dispatch), not a real red soak',
   },
 }
 
@@ -75,21 +91,34 @@ const summary = (suites) => {
   }).join('\n')
 }
 
-const bodyFor = ({ suites, runUrl, sha, date, test, kind = 'night' }) => {
+// scripts/soak.cjs writes summary.md as `# Soak: <n> terminals, <m> minutes,
+// profile <p>`, then `**Passed.**` or `**Failed** (<n>):` followed by one
+// `- <reason>` line per failure. One file per profile; a schedule runs one.
+const soakSummary = (text) => {
+  const lines = String(text || '').split(/\r?\n/)
+  const head = (lines.find((l) => l.startsWith('# Soak: ')) || '').slice(2)
+  const at = lines.findIndex((l) => /^\*\*Failed\*\* \(\d+\):/.test(l))
+  const reasons = []
+  for (let i = at + 1; at >= 0 && i < lines.length && lines[i].startsWith('- ') && reasons.length < 20; i++) reasons.push(lines[i].slice(2))
+  if (!reasons.length) return `${head ? `${md(head)}. ` : ''}No failure list was written, so the run broke before the soak judged anything (install, build, the app not starting, or the job's time limit). The run log has the step.`
+  return [`${md(head)}:`, ...reasons.map((r) => `- ${md(r).slice(0, 400)}`)].join('\n')
+}
+
+const bodyFor = ({ suites, runUrl, sha, date, test, kind = 'night', detail }) => {
   const k = KINDS[kind]
   return [
     k.marker,
     test ? `> **This is a test of the reporter** (${k.testNote}.\n` : '',
     `${k.what} on ${date}${sha ? ` at ${sha.slice(0, 7)}` : ''}. [The run](${runUrl}).`,
     '',
-    summary(suites),
+    detail ?? summary(suites),
     '',
     `${k.rerun} This issue is updated ${k.again}.`,
   ].join('\n')
 }
 
 const run = async ({ result, logPath, dryRun, test, kind = 'night' }) => {
-  if (!KINDS[kind]) throw new Error(`unknown --kind "${kind}" (night or push)`)
+  if (!KINDS[kind]) throw new Error(`unknown --kind "${kind}" (night, push or soak)`)
   const { label: LABEL, title: TITLE } = KINDS[kind]
   const gh = client({ dryRun })
   const runUrl = `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${gh.repo}/actions/runs/${process.env.GITHUB_RUN_ID || ''}`
@@ -105,12 +134,12 @@ const run = async ({ result, logPath, dryRun, test, kind = 'night' }) => {
   } else if (result === 'failure') {
     let log = ''
     try { log = fs.readFileSync(logPath, 'utf8') } catch { log = '' }
-    const suites = parseLog(log)
-    const body = bodyFor({ suites, runUrl, sha: process.env.TC_SHA || '', date, test, kind })
+    const detail = kind === 'soak' ? soakSummary(log) : summary(parseLog(log))
+    const body = bodyFor({ runUrl, sha: process.env.TC_SHA || '', date, test, kind, detail })
     await ensureLabels(gh, [LABEL])
     if (open.length) {
       await gh.call('PATCH', `/repos/{repo}/issues/${open[0].number}`, { body })
-      await gh.call('POST', `/repos/{repo}/issues/${open[0].number}/comments`, { body: `Still red on ${date}: [the run](${runUrl}).\n\n${summary(suites)}` })
+      await gh.call('POST', `/repos/{repo}/issues/${open[0].number}/comments`, { body: `Still red on ${date}: [the run](${runUrl}).\n\n${detail}` })
       console.log(`updated #${open[0].number}`)
     } else {
       const made = await gh.call('POST', '/repos/{repo}/issues', { title: TITLE, body, labels: [LABEL] })
@@ -149,6 +178,13 @@ const selfTest = () => {
   ok('red.11 the night keeps its own words and marker', night.includes('tc-nightly-red') && night.includes('nightly `npm run verify`') && night.includes('at abcdef1') && !night.includes('dev-red'))
   ok('red.12 a red push says it is the Mac check, under its own marker', push.includes('tc-dev-red') && push.includes('macOS `npm run check`') && push.includes('at abcdef1') && !push.includes('nightly'))
   ok('red.13 the two kinds never share a label or a title', KINDS.night.label !== KINDS.push.label && KINDS.night.title !== KINDS.push.title)
+  const soakMd = ['# Soak: 20 terminals, 300 minutes, profile work', '', '**Failed** (2):', '- memory, whole process tree (MB) grew: 91.0/hour (limit 75) and 340.0 across the run (limit 330), ending at 1502 against a warm-up high of 1100', '- memory, whole process tree ended at 1502 MB, over the ceiling of 1460 MB for 20 terminals (1300 + 8 each)', '', 'Growth is judged on the 240 samples', '- not a failure line'].join('\n')
+  const sk = soakSummary(soakMd)
+  ok('red.14 a red soak quotes the soak\'s own failure list, with its profile, and stops at the list\'s end', sk.startsWith('Soak: 20 terminals, 300 minutes, profile work:') && sk.split('\n').length === 3 && sk.includes('over the ceiling of 1460 MB') && !sk.includes('not a failure line'))
+  ok('red.15 a soak with no failure list blames what came before it', soakSummary('npm ERR! x').startsWith('No failure list was written') && soakSummary('# Soak: 20 terminals, 300 minutes, profile terminals\n\n**Passed.**\n').includes('No failure list'))
+  const soak = bodyFor({ runUrl: 'u', date: 'd', sha: 'abcdef1234', kind: 'soak', detail: sk })
+  ok('red.16 a red soak has its own marker, label and title, and never the suites\' words', soak.includes('tc-soak-red') && soak.includes('scheduled soak on `main`') && !soak.includes('No suite reported') && new Set(Object.values(KINDS).map((k) => k.label)).size === 3 && new Set(Object.values(KINDS).map((k) => k.title)).size === 3)
+  ok('red.17 the soak parser matches soak.cjs\'s own summary lines', (() => { const src = fs.readFileSync(require('path').join(__dirname, '..', '..', 'scripts', 'soak.cjs'), 'utf8'); return src.includes('`# Soak: ${PANELS} terminals, ${MINUTES} minutes, profile ${PROFILE}`') && src.includes('`**Failed** (${failures.length}):`') && src.includes('...failures.map((f) => `- ${f}`)') })())
   if (bad) { console.log(`FAILED: ${bad}`); process.exit(1) }
   console.log('nightly-red self-test passed')
 }
@@ -161,4 +197,4 @@ if (require.main === module) {
     .catch((e) => { console.error(e.message); process.exit(1) })
 }
 
-module.exports = { parseLog, summary, bodyFor, md, KINDS }
+module.exports = { parseLog, summary, soakSummary, bodyFor, md, KINDS }

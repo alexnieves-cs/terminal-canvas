@@ -285,9 +285,16 @@ const STEPS = [
         return { skip: true, detail: 'no build here: npm run build && npm run build:studio first' }
       }
       const r = await ctx.run('npm', ['run', 'perf:stage1'], { cwd: ctx.root, timeoutMs: 40 * 60000 })
-      const tail = (r.stdout + r.stderr).trim().split('\n').slice(-6).join(' | ')
+      const out = r.stdout + r.stderr
+      const tail = out.trim().split('\n').slice(-6).join(' | ')
+      // M900: a run that judged nothing is not a pass. A hosted Mac runner is
+      // a VM with a paravirtual GPU and no main worktree to compare against,
+      // so neither frame limit nor the memory limit is measured there; the
+      // step stays owed to a real Mac instead of reading green every week.
+      const gpu = (out.match(/\(gpu: ([^)\n]*)\)/) || [])[1] || 'unknown'
+      if (r.code === 0 && /Overall: not measured/.test(out)) return { skip: true, detail: `nothing was judged here (gpu: ${gpu}; no --main run). Owed on a real Mac: npm run perf:stage1 -- --main <main worktree>` }
       // Exit 1 is a limit missed (a real red); 2 is the harness broken.
-      return { pass: r.code === 0, detail: `perf:stage1 exit ${r.code}: ${tail}` }
+      return { pass: r.code === 0, detail: `perf:stage1 exit ${r.code} (gpu: ${gpu}): ${tail}` }
     }
   },
   {
@@ -380,7 +387,8 @@ const STEPS = [
       const r = await ctx.run(codex, ['exec', '--json', '--skip-git-repo-check', 'Reply with exactly the word pong.'], { cwd, timeoutMs: 180000 })
       if (ctx.notSignedIn(r)) return { skip: true, detail: 'codex is not signed in here (codex login, or OPENAI_API_KEY)' }
       const started = r.stdout.split('\n').map((l) => { try { return JSON.parse(l) } catch { return null } }).find((e) => e && e.type === 'thread.started')
-      if (!started) return { pass: false, detail: `exit ${r.code}; no thread.started in the stream` }
+      // The tail is what tells a hang from a refusal the pattern does not know yet.
+      if (!started) return { pass: false, detail: `exit ${r.code}; no thread.started in the stream: ${(r.stdout + r.stderr).trim().split('\n').slice(-3).join(' | ').slice(0, 300)}` }
       const home = ctx.codexSessionReader.codexHomeOf(process.env)
       const read = home === undefined ? undefined : await ctx.codexSessionReader.createCodexSessionReader(() => home).read(started.thread_id)
       if (read === undefined) return { pass: false, detail: `no rollout for thread ${started.thread_id} under ${home}` }

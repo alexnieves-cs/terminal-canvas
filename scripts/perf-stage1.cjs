@@ -69,7 +69,7 @@ const LIMITS = Object.freeze({
    the window's renderer, over fixed windows while the camera moves (the same
    measure real-app.cjs's wheelFrames and the studio's perf.live take).
    p50/p95/max. When the page's GPU is software (no WebGL context, or a
-   SwiftShader/llvmpipe renderer: a VM, xvfb), frame times say nothing about
+   SwiftShader/llvmpipe/paravirtual renderer: a VM, xvfb), frame times say nothing about
    the app, so they are recorded and reported as not meaningful, and neither
    frame limit is passed or failed. The memory limit still applies. The same
    goes for a window that was hidden or behind another while it was timed:
@@ -308,7 +308,11 @@ const gpuOf = (app) => app.js(`(() => {
   const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext()
   return out
 })()`)
-const isSoftware = (gpu) => !gpu.webgl || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(`${gpu.renderer} ${gpu.vendor}`)
+/* M900: a paravirtual GPU is a VM's too (Apple's Virtualization framework,
+   which is what a hosted macOS runner is). It gives the page a WebGL context,
+   so it used to be judged against the 16.7 ms limit and missed it at 68 to
+   200 ms p95 on a machine no person uses the app on. */
+const isSoftware = (gpu) => !gpu.webgl || /swiftshader|llvmpipe|softpipe|software|basic render|paravirtual/i.test(`${gpu.renderer} ${gpu.vendor}`)
 
 /* ---- driving the app ---------------------------------------------------- */
 

@@ -313,6 +313,45 @@ const DIAGRAM = fences.find((f) => f.includes('--invoke-->')) ?? ''
     piped && gated && scoped && kind && nightAlone, JSON.stringify({ piped, gated, scoped, kind, nightAlone }))
 }
 
+// M900 — soak-red.1. A RED SCHEDULED SOAK FILES ITSELF TOO, and the same
+// three things fail silently: a report job that is not gated to the schedule
+// opens issues from somebody's dispatched run, one called without `--kind
+// soak` rewrites and closes the NIGHT's issue, and a reporter whose self-test
+// reads a file the sparse checkout left out fails before it reports anything,
+// in a job nobody looks at. The self-test reads scripts/soak.cjs (red.17), so
+// every workflow that runs it has to check that file out.
+{
+  const strip = (f) => (read(f) ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+  const flow = strip('.github/workflows/soak.yml')
+  const report = flow.split(/\n  report:\n/)[1] ?? ''
+  const gated = /github\.event_name == 'schedule' \|\| inputs\.report_test == 'red' \|\| inputs\.report_test == 'green'/.test(report.split('steps:')[0]) && /needs: soak/.test(report)
+  const scoped = /issues: write/.test(report) && !/issues: write/.test(flow.split(/\n  report:\n/)[0])
+  const kind = /nightly-red\.cjs --kind soak --result "\$SOAK_RESULT" --log soak-out\/summary\.md/.test(report)
+  const sparse = ['.github/workflows/soak.yml', '.github/workflows/verify.yml', '.github/workflows/verify-full.yml'].filter((f) => !/\n\s+\/scripts\/soak\.cjs\n/.test(strip(f)))
+  let kinds = null
+  try { kinds = require(join(ROOT, '.github', 'scripts', 'nightly-red.cjs')).KINDS } catch { kinds = null }
+  const own = Boolean(kinds && kinds.soak && kinds.soak.label === 'soak-red' && /'soak-red':/.test(read('.github/scripts/lib/github.cjs') ?? ''))
+  ok('soak-red.1 a red scheduled soak opens its own issue: the report is gated to the schedule with issues:write on that job alone, it is called with --kind soak under a label of its own, and every report job checks out the soak script its self-test reads',
+    gated && scoped && kind && sparse.length === 0 && own, JSON.stringify({ gated, scoped, kind, sparse, own }))
+}
+
+// M900 — handcheck.runner.1. THE WEEKLY OWED-CHECK JOB DOES NOT CRY WOLF.
+// Its first scheduled run was red on two arms that said nothing about the
+// app: `codex exec` waited on the open stdin pipe execFile gives a child
+// until the arm's timeout (so it was neither a pass nor the "not signed in"
+// skip), and perf:stage1 judged a hosted runner's paravirtual GPU against a
+// 16.7 ms frame limit. Each fix is one line that a tidy-up would remove.
+{
+  const hc = read('scripts/handcheck.cjs') ?? ''
+  const steps = read('scripts/handcheck-steps.cjs') ?? ''
+  const perf = read('scripts/perf-stage1.cjs') ?? ''
+  const stdin = /const run = [\s\S]{0,700}child\.stdin\?\.end\(\)/.test(hc)
+  const judged = /Overall: not measured[\s\S]{0,120}skip: true/.test(steps)
+  const virtual = /const isSoftware = [^\n]*paravirtual/.test(perf)
+  ok('handcheck.runner.1 a hand-check command gets a closed stdin, the perf arm is a skip when nothing was judged, and a paravirtual GPU is not timed against the frame limit',
+    stdin && judged && virtual, JSON.stringify({ stdin, judged, virtual }))
+}
+
 // M801 — conflict.1. NO TRACKED FILE CARRIES A MERGE-CONFLICT MARKER. A lane
 // that merges dev into its branch by hand can commit a file with the markers
 // still in it, and in Markdown that is silent: nothing parses the ledger, so
