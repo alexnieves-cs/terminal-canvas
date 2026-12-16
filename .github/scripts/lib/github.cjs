@@ -80,6 +80,7 @@ const LABELS = {
   'known-issues-list': { color: 'ededed', description: 'The one Known issues issue itself, kept up to date by a workflow' },
   'nightly-red': { color: 'e11d21', description: 'The nightly full verification failed' },
   'dev-red': { color: 'e11d21', description: 'The macOS check for a push to dev failed' },
+  'soak-red': { color: 'e11d21', description: 'The scheduled soak failed' },
   'cli-drift': { color: 'c5def5', description: 'An agent CLI changed under the app (weekly drift watch)' },
   crash: { color: 'b60205', description: 'A crash report drafted by the app, grouped by its fingerprint' },
   duplicate: { color: 'cfd3d7', description: 'This issue or pull request already exists' },

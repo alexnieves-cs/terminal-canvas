@@ -126,6 +126,12 @@ The soak holds the same figure after hours of use (its idle phase, below).
 - **On a pull request that touches the soak's own files**: a 10-minute smoke
   of each profile.
 
+GitHub starts the weekly run hours after its line (the Sunday one has started
+anywhere from 15:06 to 23:20 UTC), so nobody is watching when it ends. A red
+scheduled soak opens one issue labelled `soak-red` that quotes the run's own
+failure list, and the next green scheduled soak closes it (M900). A dispatched
+soak never reports there: read its summary yourself.
+
 It samples once a minute from outside the app: memory (whole tree and main),
 main's open file descriptors, process count, the renderer's JS heap and DOM
 node count, sessions alive (main's list and tmux's), CPU, and disk.
