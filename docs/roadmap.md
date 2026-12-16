@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M900** A red scheduled soak files itself: one issue labelled `soak-red` quotes the soak's own failure list and the next green scheduled soak closes it, because the schedule starts hours late and nobody is watching when it ends. ([log](build-log/m900-red-soak-and-handcheck.md))
 - **M897** 6.6.1: the palette's prompts after a `cd`, the grouped minor and patch updates (npm and Actions) and the re-pinned soak ceiling, cut through the release train from one candidate the full harness and the soak both passed. ([log](build-log/m897-release-6-6-1.md))
 - **M896** The palette's project prompts follow a `cd` made while it is open: they were read once per open, so ⌘K pressed just after a `cd` kept the old project's prompts until the next open. ([log](build-log/m896-prompts-follow-the-cwd.md))
 - **M895** 6.6.0: Electron 45 (macOS 13 or later), credentials and chats sealed under a keychain-wrapped key with a way out when it goes missing, cut through the release train. ([log](build-log/m895-release-6-6-0.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M886** IN6: a Linux preview. An AppImage and a .deb built on Ubuntu for every change to `dev` (kept as run artifacts, not published), each installed and walked through FR1's first run. ([log](build-log/m886-linux-preview.md))
 - **M885** The release train: `release-train.yml` takes a dev sha, refuses it unless the full harness and a real soak both passed on exactly that sha, and opens `release: <version>` into main from... ([log](build-log/m885-release-train.md))
 - **M884** IN4's held row: Reset app data… in the palette asks through main's dialog, then relaunches and removes exactly what the Uninstall page's step 3 and the cask's `zap` name, before any store opens. ([log](build-log/m884-reset-app-data.md))
-- **M883** IN3: an update in two clicks. One corner notice says a newer version is out, lists its first notes, and has one action: the DMG for this Mac's chip (main picks it from `process.arch`), or the release... ([log](build-log/m883-update-in-two-clicks.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
