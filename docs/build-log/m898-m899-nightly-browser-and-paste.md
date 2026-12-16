@@ -32,3 +32,7 @@ first. The app did the right thing: the bytes were bracketed.
 
 **Fix (test only).** The screen read waits up to 4 s, and the detail names the focused panel at
 the read.
+
+## edge.paint.1 (found on the proof run, fixed under M899)
+
+The verify-full run on this branch (49873789561) had browser.1 and paste.image.1 green, but `verify:panels:agents` edge.paint.1 went red once. The detail showed the packet at hB's north port and covered by hB's own frame, while `lit.act` read `firing`. The check fires hA to hB by hand and freezes the clock at half the fire (t 0.5). But its fixture's source is a `/bin/sh` that exits at once, and every exit is a real handoff that fires the same edge, stamped with the real time. When one of those lands between the check's fire and its read, the edge is restamped and the packet sits near an end, where a panel is rightly on top of it. That is the app working, so the check was changed, not the app. The check now reads the edge's own `t` back from the store (`__m233Dump`) with the packet. If `t` is not the 0.5 it asked for, it places the packet again, up to three times. The detail reports `t` and `placed`. The cover rule itself is unchanged.
