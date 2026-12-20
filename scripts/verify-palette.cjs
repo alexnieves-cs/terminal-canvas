@@ -3413,12 +3413,13 @@ const FRESH = () => ctx({
   const allOff = P.labsOff(() => false)
   const allOn = P.labsOff(() => true)
   // M642. "At the defaults" for the LABS is with Full on: Simple hides the
-  // `full` labs as well, and full.2 below is where that is pinned.
+  // `full` labs as well, and full.2 below is where that is pinned. M901: Full
+  // turns every extra ON, so with Full on only the hidden non-extra labs are off.
   const atDefaults = P.labsOff((id) => id === P.FULL_SETTING ? true : undefined)
   const off = P.withoutHiddenLabs(rows, allOff).map((r) => r.id)
   ok('labs.4 at the defaults only the hidden labs are off (World stays); switched off, a lab\'s rows leave; switched on, nothing leaves; a malformed value is off',
     allOff.size === P.LABS.length && allOn.size === 0 && P.labsOff(() => 'true').size === P.LABS.length &&
-      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown).map((l) => l.id).sort().join() && !atDefaults.has('world') && atDefaults.has('toolbox') &&
+      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown && l.full !== true).map((l) => l.id).sort().join() && !atDefaults.has('world') && atDefaults.has('toolbox') &&
       !off.includes('jira.open') && off.includes('object.create.note') && off.includes('spawn.sheet') &&
       P.withoutHiddenLabs(rows, allOn).length === rows.length && off.length === rows.length - rows.filter((r) => P.labOfRow(r.id) !== undefined).length,
     JSON.stringify({ off: allOff.size, kept: off.length, rows: rows.length }))
@@ -3435,10 +3436,15 @@ const FRESH = () => ctx({
     const simple = P.labsOff(() => undefined)
     const fullOn = P.labsOff((id) => id === P.FULL_SETTING ? true : undefined)
     const worldOffInFull = P.labsOff((id) => id === P.FULL_SETTING ? true : id === 'labs.world' ? false : undefined)
-    ok('full.2 Simple (the default, and any malformed value) hides every full lab; Full shows them; a full lab\'s own switch still puts it away in Full; a full lab is on by its own default',
+    // M901. Extras, not a second product: an extra is on when Full is on OR
+    // its own switch is (OR, not the old AND), and each extra is off by default.
+    const worldInSimple = P.labsOff((id) => id === 'labs.world' ? true : undefined)
+    ok('full.2 Simple (the default, and any malformed value) hides every extra; Full shows them all, whatever their own switches say; in Simple an extra\'s own switch turns just that one on; every extra is off by its own default',
       fullLabs.join() === 'film,flowcharts,fork,tournament,world' && fullLabs.every((id) => simple.has(id)) && fullLabs.every((id) => !fullOn.has(id)) &&
         fullLabs.every((id) => P.labsOff((s) => s === P.FULL_SETTING ? 'true' : undefined).has(id)) &&
-        worldOffInFull.has('world') && !worldOffInFull.has('film') && P.LABS.filter((lab) => lab.full === true).every((lab) => lab.shown === true) &&
+        !worldOffInFull.has('world') && !worldOffInFull.has('film') && P.LABS.filter((lab) => lab.full === true).every((lab) => lab.shown === false) &&
+        !worldInSimple.has('world') && worldInSimple.has('film') &&
+        P.LABS.filter((lab) => lab.full === true).every((lab) => P.SETTINGS.find((d) => d.id === lab.setting)?.default === false) &&
         P.isFullMode(() => undefined) === false && P.isFullMode(() => true) === true,
       JSON.stringify({ fullLabs, simple: [...simple] }))
     const simpleRows = P.withoutHiddenLabs(rows, simple).map((r) => r.id)

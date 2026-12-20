@@ -883,8 +883,8 @@ export const SETTINGS: readonly SettingDef[] = [
   // same reason as the labs below.
   {
     id: 'labs.full',
-    label: 'Full mode',
-    description: 'show everything, adding the 3D World view, tournaments, flowchart shapes and the night film; Simple keeps to the canvas, agents, terminals, attention, review, tasks and overnight',
+    label: 'Turn on every extra (Full mode)',
+    description: 'turn on every extra below at once (the 3D World view, tournaments, flowchart shapes, the night film and fork); off, the app keeps to agents, tasks, attention and review, and each extra can still be turned on by itself',
     keywords: ['full', 'simple', 'mode', 'advanced', 'everything', 'beginner', 'world', 'tournament', 'flowchart', 'film', 'labs'],
     type: 'boolean',
     default: false,
@@ -893,10 +893,10 @@ export const SETTINGS: readonly SettingDef[] = [
   {
     id: 'labs.world',
     label: 'Show the 3D World view',
-    description: 'in Full mode, put the 2D | World lens on the canvas, ⌘⇧W, and Show in World in Sessions',
+    description: 'an extra: the 2D | World lens on the canvas, ⌘⇧W, and Show in World in Sessions',
     keywords: ['world', '3d', 'room', 'robots', 'lens', 'labs', 'three'],
     type: 'boolean',
-    default: true,
+    default: false,
     category: LABS_CATEGORY
   },
   {
@@ -917,43 +917,43 @@ export const SETTINGS: readonly SettingDef[] = [
     default: false,
     category: LABS_CATEGORY
   },
-  // M642. The three other surfaces Simple hides. On by default and only in
-  // force in Full mode, like World above: each is the switch that puts one away.
+  // M642. The three other surfaces Simple hides. M901: each is an EXTRA, off
+  // by default and turned on by itself, or with every other extra by Full mode.
   {
     id: 'labs.tournament',
     label: 'Show tournaments',
-    description: 'in Full mode, offer Run as a tournament on a task; one already running keeps its stop, pick and judge rows',
+    description: 'an extra: offer Run as a tournament on a task; one already running keeps its stop, pick and judge rows',
     keywords: ['tournament', 'race', 'compete', 'agents', 'bracket', 'labs', 'full'],
     type: 'boolean',
-    default: true,
+    default: false,
     category: LABS_CATEGORY
   },
   {
     id: 'labs.flowcharts',
     label: 'Show flowchart shapes',
-    description: 'in Full mode, offer the Add a step, decision and other shape rows and Import a Mermaid flowchart; shapes already on a canvas still edit and export',
+    description: 'an extra: offer the Add a step, decision and other shape rows and Import a Mermaid flowchart; shapes already on a canvas still edit and export',
     keywords: ['flowchart', 'shape', 'diagram', 'mermaid', 'process', 'decision', 'labs', 'full'],
     type: 'boolean',
-    default: true,
+    default: false,
     category: LABS_CATEGORY
   },
   {
     id: 'labs.film',
     label: 'Show the night film',
-    description: 'in Full mode, offer Render last night as a film in the palette; the morning card keeps its own button',
+    description: 'an extra: offer Render last night as a film in the palette; the morning card keeps its own button',
     keywords: ['film', 'video', 'night', 'time-lapse', 'timelapse', 'mp4', 'labs', 'full'],
     type: 'boolean',
-    default: true,
+    default: false,
     category: LABS_CATEGORY
   },
   {
-    // M682. Like the three above: in force only in Full, on by its own default.
+    // M682. Like the three above: an extra (M901), off until turned on.
     id: 'labs.fork',
     label: 'Show fork from a turn',
-    description: 'in Full mode, offer fork from here on an agent\'s answer, which branches a new worktree and chat from that point',
+    description: 'an extra: offer fork from here on an agent\'s answer, which branches a new worktree and chat from that point',
     keywords: ['fork', 'branch', 'turn', 'worktree', 'resume', 'labs', 'full'],
     type: 'boolean',
-    default: true,
+    default: false,
     category: LABS_CATEGORY
   },
   {
