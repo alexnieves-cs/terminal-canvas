@@ -3447,6 +3447,17 @@ const FRESH = () => ctx({
         P.LABS.filter((lab) => lab.full === true).every((lab) => P.SETTINGS.find((d) => d.id === lab.setting)?.default === false) &&
         P.isFullMode(() => undefined) === false && P.isFullMode(() => true) === true,
       JSON.stringify({ fullLabs, simple: [...simple] }))
+    // M901. The extras' own switches show in Simple (each turns one extra on)
+    // and are left out in Full (where they would read Off over a surface that shows).
+    {
+      const labRows = P.SETTINGS.filter((d) => d.category === P.LABS_CATEGORY)
+      const titles = (full) => P.sectionsFor(labRows, full).map((sec) => sec.title)
+      const extrasIn = (full) => P.sectionsFor(labRows, full).find((sec) => sec.title === 'Extras')?.rows.map((r) => r.id).sort() ?? []
+      const wanted = P.LABS.filter((lab) => lab.full === true).map((lab) => lab.setting).sort()
+      ok('extras.1 Simple shows every extra\'s own switch under Extras, right after Mode; Full leaves them out',
+        extrasIn(false).join() === wanted.join() && titles(false)[0] === 'Mode' && titles(false)[1] === 'Extras' && !titles(true).includes('Extras'),
+        JSON.stringify({ simple: titles(false), full: titles(true), extras: extrasIn(false) }))
+    }
     const simpleRows = P.withoutHiddenLabs(rows, simple).map((r) => r.id)
     const core = ['spawn.sheet', 'start.work', 'panel.review', 'task.tonight', 'canvas.fit', 'object.create.note', 'flowchart.connect', 'task.tournament-stop', 'task.tournament-pick', 'shape.style', 'flowchart.export.svg']
     const gone = ['world.view', 'task.tournament', 'task.tournament-field', 'shape.add.process', 'shape.add.decision', 'flowchart.import', 'film.last-night']

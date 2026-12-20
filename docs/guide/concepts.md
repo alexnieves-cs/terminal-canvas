@@ -33,12 +33,12 @@ checkout or another agent's. You review what it changed and commit or merge it w
 happy. A worktree is not a sandbox: an agent in one can still reach the rest of your Mac. See
 [Privacy and security](privacy.md).
 
-## Simple and Full
+## Extras
 
-The app opens in **Simple** mode: the canvas, agents, terminals, the Needs you list, review,
-tasks and overnight batches. **Full** mode adds the World view, tournaments, flowcharts, the
-night film and fork. Switch in **Settings → Mode**. Nothing you made disappears when you switch
-back. See [Full mode](full-mode.md).
+The app keeps to agents, terminals, the Needs you list, review, tasks and overnight batches.
+The World view, tournaments, flowcharts, the night film and fork are extras: each is off until
+you turn it on in **Settings → Labs → Extras**, or all at once with **Turn on every extra (Full
+mode)**. Nothing you made disappears when you turn one off. See [Extras](full-mode.md).
 
 ## What it is not
 

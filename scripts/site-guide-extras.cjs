@@ -59,7 +59,7 @@ function sectionsOf(blocks, { text, slug }) {
 // Under Agents, "Set up Codex" reads as "Codex": the group heading already says what the pages are.
 const GROUPS = [
   ['Start here', (n) => ['index', 'install', 'first-task', 'concepts'].includes(n)],
-  ['Use it', (n) => ['review', 'overnight', 'recipes', 'kits-and-wires', 'mcp', 'full-mode', 'world', 'keyboard'].includes(n)],
+  ['Use it', (n) => ['team', 'review', 'overnight', 'recipes', 'kits-and-wires', 'mcp', 'full-mode', 'world', 'keyboard'].includes(n)],
   ['Agents', (n) => n === 'agents' || n.startsWith('agent-')],
   ['Help', (n) => ['troubleshooting', 'faq', 'privacy', 'coming-from', 'uninstall', 'compare'].includes(n)]
 ]

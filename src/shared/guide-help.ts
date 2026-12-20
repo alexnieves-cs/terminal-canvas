@@ -29,7 +29,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'concepts.md', title: 'Concepts in one picture' },
   { file: 'faq.md', title: 'FAQ' },
   { file: 'first-task.md', title: 'Your first task' },
-  { file: 'full-mode.md', title: 'Full mode' },
+  { file: 'full-mode.md', title: 'Extras' },
   { file: 'install.md', title: 'Install' },
   { file: 'keyboard.md', title: 'Keyboard' },
   { file: 'kits-and-wires.md', title: 'Kits, wires and the Command page' },
@@ -40,6 +40,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'recipes.md', title: 'Recipes' },
   { file: 'repo-setup.md', title: 'A repository\'s own setup' },
   { file: 'review.md', title: 'Review' },
+  { file: 'team.md', title: 'Run a team from a goal' },
   { file: 'troubleshooting.md', title: 'Troubleshooting' },
   { file: 'uninstall.md', title: 'Uninstall' },
   { file: 'world.md', title: 'The World view' }

@@ -25,6 +25,8 @@ module.exports = {
   ...require('../src/shared/labs'),
   /* M66. The settings definitions, for the voice check. */
   ...require('../src/shared/settings-schema'),
+  /* M901. The settings page's sections: where the extras' switches show. */
+  sectionsFor: require('../src/renderer/settings/panes').sectionsFor,
   /* Brief #19. Which advanced features a panel's ⋯ menu offers — pure. */
   ...require('../src/renderer/canvas/advanced-doors')
 }

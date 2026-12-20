@@ -10,11 +10,12 @@ a list of tasks while you sleep.
 
 1. [Install](install.md): download the app and get past the first launch.
 2. [Your first task](first-task.md): from an empty canvas to an agent at work.
-3. [Review](review.md): see what one agent changed, and commit it.
+3. [Run a team from a goal](team.md): say what should be true, read the drafted team, and run it.
+4. [Review](review.md): see what one agent changed, and commit it.
 
 ## Then
 
-- [Concepts in one picture](concepts.md): workspace, task, panel, worktree, Simple and Full.
+- [Concepts in one picture](concepts.md): workspace, task, panel, worktree and the extras.
 - [Recipes](recipes.md): eight common jobs, from a bug to a pull request.
 - [Coming from tmux or another tool](coming-from.md): what maps to what.
 - [Keyboard](keyboard.md): every shortcut.
@@ -28,9 +29,9 @@ a list of tasks while you sleep.
   is offered them. Nothing runs until you read and save it.
 - [Overnight](overnight.md): hand over a list of tasks and wake up to a queue.
 - [Kits, wires and Command](kits-and-wires.md): panels from a folder, live data between panels, and every agent on one page.
-- [Full mode](full-mode.md): the World, tournaments, flowcharts, the night film and fork.
+- [Extras](full-mode.md): the World, tournaments, flowcharts, the night film and fork, each off until you turn it on.
 - [Use it from another agent](mcp.md): `tc mcp`, an MCP server for Claude Code or any MCP client.
-- [The World view](world.md): the same work as a 3D room, in Full mode.
+- [The World view](world.md): the same work as a 3D room, an extra.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
 - [Privacy and security](privacy.md): what is stored, what leaves your Mac, what an agent can reach.
 - [Uninstall](uninstall.md): remove the app, and where its data lives.

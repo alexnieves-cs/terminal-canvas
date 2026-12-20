@@ -5,9 +5,9 @@
 # Terminal Canvas
 
 <p align="center">
-  <strong>Run coding agents side by side. Review every change.</strong><br>
-  Claude Code, Codex and plain shells each get a real terminal on one canvas.
-  See which one needs you, review what each one changed, and wake up to finished work.
+  <strong>Run a team of coding agents. See who needs you. Merge only what's proven.</strong><br>
+  Say what should be true when you are done, and the canvas drafts a team: agents, the checks
+  that prove their work and a review. Run it, answer what it asks, and merge what passed.
 </p>
 
 <p align="center">
@@ -48,6 +48,11 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
 
 ## What it does
 
+- **Drafts a team from a goal.** Write what should be true when the work is done. The app
+  drafts a plan of agents, checks and a review that you read and edit, and nothing starts until
+  you press **Run this team**. Then it starts each agent when its turn comes, runs the checks,
+  and pauses with the reason when a check fails or it reaches the number of agents you allowed.
+  [Run a team](docs/guide/team.md).
 - **Runs any agent CLI in a terminal panel.** Each panel is a real terminal, so `claude`, `codex`,
   `gemini` or your own shell work as they do anywhere else. Approvals on the canvas, overnight
   batches and cost work best with Claude Code; Codex and Copilot get chat panels too.
@@ -68,7 +73,9 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
 - **Wires live data into kits.** Drag from a panel's output to a kit's input: a note's numbers,
   a terminal's lines or the Agents panel's table. Wire that table into Airspace and each agent
   shows as a craft over its folder, amber when it wants you.
-- **Shows the work as a place (Full mode).** `⌘⇧W` opens World, the same tasks and agents in 3D, with a
+- **Has extras you turn on.** World, tournaments, flowchart shapes, the night film and fork
+  are extras: each one is off until you turn it on in Settings, or turn them all on at once.
+  `⌘⇧W` opens World, the same tasks and agents in 3D, with a
   catch-up of what happened while you were away.
 - **Works overnight.** Give it a list of tasks, and come back to a morning queue that says which
   results passed their check and which did not.
@@ -92,7 +99,7 @@ morning queue, and with Claude Code pause at your usage limit and resume when it
 </p>
 
 <p align="center"><sub>
-  <b>The night as a film (Full mode).</b> The app renders a batch as a 60-second MP4. This clip is that code
+  <b>The night as a film (an extra).</b> The app renders a batch as a 60-second MP4. This clip is that code
   run on a sample night.
 </sub></p>
 
