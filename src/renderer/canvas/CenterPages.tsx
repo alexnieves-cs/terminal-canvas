@@ -15,6 +15,7 @@ import { FocusTask } from '../focus/FocusTask'
 import type { FocusSide } from '../focus/focus-model'
 import { TeamView } from '../team/TeamView'
 import { useLessonHarvest } from '../learn/useLessonHarvest'
+import { useTeamAutopilot } from '../focus/useTeamAutopilot'
 import { panelPath } from '@renderer/palette/panel-name'
 import type { useAccounts } from '../account/useAccounts'
 import type { CenterView, ShellChrome } from '../shell/useShellChrome'
@@ -102,6 +103,15 @@ export function CenterPages({
   // M570 (lane O). Mounted with the pages, which are always mounted, so a sent
   // comment is offered as a lesson whether or not the Lessons page is open.
   useLessonHarvest(workItems, (id) => { const p = panelsRef.current.find((x) => x.rect.id === id); return p === undefined ? undefined : panelPath(p) })
+  // M904. A team the person set running keeps moving whichever page is open; the same always-mounted placement.
+  useTeamAutopilot({
+    workItems, panels,
+    itemOf: (id) => workItemsRef.current.find((w) => w.id === id),
+    runsOf: (id) => taskQueue.runs[id] ?? [],
+    contextOf: (id) => taskContextFor(id),
+    patchPlan: (id, plan) => patchWorkItem(id, { plan }),
+    spawnChat: (opts) => beginNewChat(opts)
+  })
   return (
     <>
       {centerView === 'orchestration' && (

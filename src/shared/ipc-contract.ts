@@ -1,3 +1,4 @@
+import type { TeamDraftRequest, TeamDraftResult } from './goal-team'
 import type { RepoShape } from './repo-shape'
 import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
@@ -731,6 +732,8 @@ export const IPC = {
    * to make of the answer and marks it unreviewed.
    */
   TOOL_GENERATE: 'tool:generate',
+  /** M903. A goal in, a DRAFT team out: one headless planner run with no tools; nothing starts. */
+  TEAM_DRAFT: 'team:draft',
   /** M48. The environment report: what main found at startup, key names only. */
   ENV_REPORT: 'env:report',
   /** The UX pass (5.5). The claude/codex sessions already running in the person's own tmux. Read-only: `list-panes` on their default server, nothing else. */
@@ -2379,6 +2382,10 @@ export interface CanvasBridge {
   tool: {
     /** M252. A description in, a tool OUT — never run. The renderer saves it unreviewed. */
     generate(req: ToolGenerateRequest): Promise<ToolGenerateResult>
+  }
+  /** M903. See TEAM_DRAFT. (`team` is M580's teammates door.) */
+  goalTeam: {
+    draft(req: TeamDraftRequest): Promise<TeamDraftResult>
   }
   /** M320–M321. The task doors — see TASK_EVIDENCE, TASK_EVIDENCE_INDEX, TASK_EXPORT_HANDOFF. */
   tasks: {

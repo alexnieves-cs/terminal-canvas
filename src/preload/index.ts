@@ -382,6 +382,9 @@ const bridge: CanvasBridge = {
   tool: {
     generate: (req: { description: string; folder: string }) => ipcRenderer.invoke(IPC.TOOL_GENERATE, req)
   },
+  goalTeam: {
+    draft: (req) => ipcRenderer.invoke(IPC.TEAM_DRAFT, req)
+  },
   // M320. The task doors.
   tasks: {
     evidence: (req) => ipcRenderer.invoke(IPC.TASK_EVIDENCE, req),

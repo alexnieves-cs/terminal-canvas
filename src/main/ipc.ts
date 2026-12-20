@@ -52,6 +52,7 @@ import type { Shelf } from '../shared/skills'
 import type { PresetTemplate, SessionBackendInfo, PresetListRow, CapturedPanel, MergedWorkspace, FileReadRequest, FileWriteRequest, FileCreateRequest, ToolboxReadRequest, ToolboxPermissionsRequest, WorktreeListRow, WorktreeRemoveResult } from '../shared/ipc-contract'
 import { INERT_EXPORTERS, type Exporters } from './export'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
+import { INERT_TEAM, type TeamHandlers } from './team-draft'
 import type { ReviewSubject, ReviewDiffRequest, ReviewCommitRequest, ReviewCommitResult, ReviewDiscardRequest, ReviewDiscardResult } from '../shared/review'
 import type { NightFilmExportRequest, NightFilmRecordRequest, PanelTextExportRequest } from '../shared/export'
 import type { PtyManager } from './pty-manager'
@@ -707,6 +708,8 @@ export interface IpcDeps {
   docx?: DocxHandlers;
   /** M252. a harness that does not wire it gets a named refusal, never a process. */
   tools?: ToolHandlers;
+  /** M903. The goal planner; inert by default, so a harness gets a named refusal. */
+  team?: TeamHandlers;
   /** M253. */
   pack?: PackHandlers;
   /** M255. */
@@ -817,6 +820,7 @@ export function registerIpcHandlers(deps: IpcDeps
     portable = INERT_PORTABLE,
     docx = INERT_DOCX,
     tools = INERT_TOOLS,
+    team = INERT_TEAM,
     pack = INERT_PACK,
     publisher = INERT_PUBLISH,
     ledgerTimeline = async () => ({ entries: [], reachedStart: false }),
@@ -1000,6 +1004,12 @@ export function registerIpcHandlers(deps: IpcDeps
   })
   ipcMain.handle(IPC.RECIPE_HISTORY, (_event, id: unknown) => (typeof id === 'string' ? (kit.recipeHistory?.(id) ?? []) : []))
   ipcMain.handle(IPC.TOOL_GENERATE, (_event, req: { description: string; folder: string }) => tools.generate(req))
+  // M903. Only strings cross: a non-string goal is empty, a non-string cwd or check is absent.
+  ipcMain.handle(IPC.TEAM_DRAFT, (_event, req: { goal?: unknown; cwd?: unknown; check?: unknown } | null) => team.draft({
+    goal: typeof req?.goal === 'string' ? req.goal : '',
+    ...(typeof req?.cwd === 'string' ? { cwd: req.cwd } : {}),
+    ...(typeof req?.check === 'string' ? { check: req.check } : {})
+  }))
   ipcMain.handle(IPC.UPDATE_CHECK, () => update.check())
   // M250. The renderer names a path (or none, for the chooser) and nothing
   // else; a non-string is treated as absent rather than trusted.

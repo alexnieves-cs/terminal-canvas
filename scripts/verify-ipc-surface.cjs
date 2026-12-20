@@ -264,6 +264,7 @@ app.whenReady().then(() => {
   // M250 docx:import (134) — a .docx converted in main into a NEW note beside it.
   // (M248 export:deck-pdf and M251 deck:export-pptx were removed with decks in M724.)
   // M252 tool:generate (138) — one headless run with no tools; its answer is data.
+  // M903 team:draft (231) — the goal planner, the same contract: a draft team as data, nothing started.
   // M253 pack:read / pack:add / pack:export and preset:mark-reviewed (135-138)
   // — a pack is read and held by main, added by token, and a pack preset is
   // spawned only after "I've read this".
@@ -379,7 +380,7 @@ app.whenReady().then(() => {
   // pull request with gh, with a dry-run plan first, like lane:merge.
   // +2: sealing:status / sealing:start-over (M894), the missing-key notice's
   // state word and the person's start over, whose yes is main's own dialog.
-  const EXPECTED_CHANNELS = 230
+  const EXPECTED_CHANNELS = 231
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
