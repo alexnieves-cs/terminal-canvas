@@ -3149,8 +3149,9 @@ const FRESH = () => ctx({
   const term = { id: 't1', label: 't1', kind: 'terminal', restartable: true, agent: false }
   const focused = P.filterCommands(P.buildCommands({ ...FRESH(), panels: [term, { ...term, id: 't2', label: 't2' }], capturedId: 't1', selectedIds: ['t1', 't2'] }), '')
   const back = ['panel.toolbox', 'panel.lock', 'panel.link', 'panel.export-text', 'panel.tidy', 'arrange.align.left'].filter((id) => !focused.some((r) => r.id === id))
-  ok('palette.rest.1 a fresh profile rests on at most 100 rows and 12 refused ones, every refused row one of the kept decisions (Rename with its focus reason), the first runnable row within the first 8; with a focused panel and a selection their rows come back at rest',
-    rest.length <= 100 && disabled.length <= 12 && stray.length === 0 &&
+  ok('palette.rest.1 a fresh profile rests on at most 101 rows and 12 refused ones, every refused row one of the kept decisions (Rename with its focus reason), the first runnable row within the first 8; with a focused panel and a selection their rows come back at rest',
+    // 101 since M905: the goal door (Draft a team for a goal…) is the product's front door, so it rests.
+    rest.length <= 101 && disabled.length <= 12 && stray.length === 0 &&
       rename !== undefined && rename.disabledReason === P.REASON_NO_FOCUS && first >= 0 && first <= 8 && back.length === 0 &&
       hints.length >= 1 && hintBinaries.every((b) => b !== undefined) && new Set(hintBinaries).size === hints.length,
     JSON.stringify({ rows: rest.length, disabled: disabled.length, stray, first, back, hints: hints.map((r) => r.id) }))

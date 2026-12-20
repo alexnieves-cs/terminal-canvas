@@ -2524,8 +2524,8 @@ export function Canvas({
   // is worked on — once the palette that started it has closed (an open
   // palette returns every covering page to the canvas, so the open waits a
   // beat). An agent's start (the agent line) and a canvas drop stay on the canvas.
-  boardVerbsRef.current.focusItem = (itemId: string) => {
-    window.setTimeout(() => { if (workItemsRef.current.some((w) => w.id === itemId)) openFocusTaskRef.current(itemId) }, 0)
+  boardVerbsRef.current.focusItem = (itemId: string, side?: 'plan') => {
+    window.setTimeout(() => { if (workItemsRef.current.some((w) => w.id === itemId)) openFocusTaskRef.current(itemId, side) }, 0)
   }
   // Decision queue. The same ownership rule as `focus` above: one task or none.
   boardVerbsRef.current.taskOfPanel = (panelId: string) => {

@@ -337,6 +337,7 @@ export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   beginPublish: 'opens the text field asking for the tag, number or category — the publish-* verbs take them on the line',
   // M113/M115. The board's excluded three.
   beginNewWorkItem: 'opens the palette\'s text mode — a plan has no typist',
+  beginGoalTeam: 'opens the palette\'s text mode and then the task\'s page — a plan has no typist, and the team it drafts is the person\'s to read and run',
   // M197. The start flow's door opens a SHEET — three fields a person
   // answers. A plan has no typist, and the executor behind it (`startWork`)
   // is what the `dispatch` verb maps, so the agent reaches the same action

@@ -296,6 +296,15 @@ export function canvasRows(ctx: PaletteContext): Command[] {
     shortcut: '⌘⇧E',
     run: () => actions.openInEditor()
   })
+  // M905. The goal door: say what should be true, and the canvas drafts the team.
+  out.push({
+    id: 'goal.team',
+    title: 'Draft a team for a goal…',
+    subtitle: 'say what should be true when it is done; agents, checks and your review are drafted, and nothing starts until you run them',
+    searchText: 'goal team plan draft staff agents outcome new task autopilot run',
+    group: 'canvas',
+    run: () => actions.beginGoalTeam()
+  })
   out.push({
     id: 'board.new',
     // M400. Named for what it does — a card on the board, nothing started —

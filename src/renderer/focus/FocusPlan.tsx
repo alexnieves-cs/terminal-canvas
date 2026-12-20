@@ -1,4 +1,5 @@
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
+import { takeGoalDraft } from './goal-draft-request'
 import {
   armRun, defaultMaxStarts, heuristicTeam, pauseRun, repairPlan, resumeRun, stopRun, teamColumns, TEAM_GOAL_MAX
 } from '@shared/goal-team'
@@ -66,7 +67,7 @@ export function FocusPlan(p: FocusPlanProps): JSX.Element {
   if (plan === undefined) {
     return (
       <div className="fplan fplan--empty" data-focus-plan="none">
-        <GoalBox title={p.title} {...(p.brief === undefined ? {} : { brief: p.brief })} {...(p.lanePath === undefined ? {} : { lanePath: p.lanePath })}
+        <GoalBox itemId={p.itemId} title={p.title} {...(p.brief === undefined ? {} : { brief: p.brief })} {...(p.lanePath === undefined ? {} : { lanePath: p.lanePath })}
           {...(p.check === undefined ? {} : { check: p.check })} onDraft={(plan, why) => { setNote(why); p.onPatchPlan(plan) }} />
         <p className="fplan__lead">No plan yet. A plan says who does what, what each step waits on, and what counts as done, so a run that goes wrong can be read here instead of rebuilt from transcripts.</p>
         <div className="fplan__template">
@@ -289,7 +290,7 @@ function StepEditor({ step, steps, onPatch, onRemove }: { step: PlanStep; steps:
  * when no planner can answer. Either way the result is a DRAFT, shown and
  * edited before anything starts.
  */
-function GoalBox(p: { title: string; brief?: string; lanePath?: string; check?: string; onDraft: (plan: TaskPlan, note: string) => void }): JSX.Element {
+function GoalBox(p: { itemId: string; title: string; brief?: string; lanePath?: string; check?: string; onDraft: (plan: TaskPlan, note: string) => void }): JSX.Element {
   const [goal, setGoal] = useState(() => [p.title, p.brief ?? ''].map((x) => x.trim()).filter((x) => x !== '').join('\n'))
   const [busy, setBusy] = useState(false)
   const [why, setWhy] = useState<string | null>(null)
@@ -309,6 +310,8 @@ function GoalBox(p: { title: string; brief?: string; lanePath?: string; check?: 
       else fallback(r.reason)
     }, (error: unknown) => fallback(error instanceof Error ? error.message : 'the planner could not be reached')).finally(() => setBusy(false))
   }
+  // The goal door asked for a draft: start it once, the first time this page shows the task.
+  useEffect(() => { if (takeGoalDraft(p.itemId)) draft() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="fplan__goal" data-plan-goal>
       <label className="fplan__field fplan__goal-field">

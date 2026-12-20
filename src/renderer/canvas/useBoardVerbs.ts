@@ -80,7 +80,7 @@ export interface BoardVerbs {
   /** M324. Open the focus view of the task a card or member panel belongs to. */
   focus?: (panelId: string) => VerbOutcome
   /** M326. Open a task's focus view by its item — where a task a person just started lands. */
-  focusItem?: (itemId: string) => void
+  focusItem?: (itemId: string, side?: 'plan') => void
   /**
    * M400 (B1). The launcher's reuse-or-mint executor for a folder, shared by
    * the New task sheet: the repository answer first, then a standing teammate

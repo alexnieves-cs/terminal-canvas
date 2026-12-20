@@ -50,7 +50,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        toolbox:read / toolbox:permissions
                        diagnostics:sample / diagnostics:preview / diagnostics:export
                        export:panel-text / export:canvas-png
-                       export:deck-pdf / deck:export-pptx / tool:generate
+                       export:deck-pdf / deck:export-pptx / tool:generate / team:draft
                        export:flowchart / export:night-film / film:night
                        memory:list / memory:add / vault:read
                        kits:list / kits:set (M702: kit-switches.json, written only from the Kits sheet)

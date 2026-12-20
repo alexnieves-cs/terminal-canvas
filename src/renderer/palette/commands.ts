@@ -567,6 +567,8 @@ export interface PaletteActions {
   addWorkItem(item: Omit<PersistedWorkItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): string
   /** M113. The typed door: the palette's text mode asks for a title. */
   beginNewWorkItem(): void
+  /** M905. A goal in the palette's text mode: a task for it, opened on its plan, drafting a team. */
+  beginGoalTeam(): void
   /** M114. The one verb: a lane, a chat as the teammate, an edge meaning dispatched. */
   dispatchWorkItem(itemId: string, teammateId: string, root?: string): void
   /**
