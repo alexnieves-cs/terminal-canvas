@@ -3173,6 +3173,26 @@ console.log('\n' + '='.repeat(60))
     have && got === 'a' && at50 === 'c', JSON.stringify({ got, at50 }))
 }
 
+{
+  // M940. The counter-scale is written on the world and inherited by every
+  // panel, so a zoom writes it a few times and not once a frame. A drift is
+  // never let past the ratio, in either direction, and a jump lands at once.
+  const have = typeof V.holdScale === 'function'
+  let held = 1, writes = 0, worst = 1
+  for (const dir of [0.98, 1 / 0.98]) for (let i = 0, scale = held; i < 60; i++) {
+    scale *= dir
+    const next = have ? V.holdScale(held, scale) : NaN
+    if (next !== held) writes += 1
+    held = next
+    worst = Math.max(worst, scale / held, held / scale)
+  }
+  const fs = require('node:fs')
+  const canvas = fs.readFileSync(join(__dirname, '..', 'src', 'renderer', 'canvas', 'Canvas.tsx'), 'utf8')
+  const stamped = /'--chrome-scale': [^\n]*1 \/ heldScale[^\n]*'--far-scale': String\(1 \/ heldScale\)/.test(canvas)
+  ok('held.scale.1 through 120 frames of a 2% zoom the counter-scale is written under a quarter of the time, is never a tenth out, and a jump past the ratio lands exactly; the world stamps the held one',
+    have && writes > 0 && writes < 30 && worst < V.HOLD_RATIO + 1e-9 && V.holdScale(1, 0.5) === 0.5 && V.holdScale(1, 1.05) === 1 && stamped, JSON.stringify({ writes, worst, stamped }))
+}
+
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) {

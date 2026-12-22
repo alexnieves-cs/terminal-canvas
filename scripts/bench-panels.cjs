@@ -12,7 +12,9 @@
      rest    thirty agents printing, nobody touching the camera
      fly     the camera flies to another panel (terminals go on and off screen)
      pan     a wheel event every frame
-     pinch   the same with ctrl held, which is what a trackpad pinch is
+     zoom    the same with ctrl held, which is what a trackpad pinch is: 3% a frame,
+             about twice as large in half a second
+     pinch   the same at 6% a frame, faster than most hands
 
    THE NUMBER. Frame deltas from requestAnimationFrame, pooled over every run
    of a tree. The timed pass and the profiled pass are separate: a profiler
@@ -40,7 +42,7 @@ const R = require('./lib/real-app.cjs')
 const { AGENT_SH } = require('./lib/perf-agent.cjs')
 
 const SLOW_MS = 25
-const PHASES = ['rest', 'fly', 'pan', 'pinch']
+const PHASES = ['rest', 'fly', 'pan', 'zoom', 'pinch']
 const FLY_EVERY_MS = 1200 // a flight is 300 ms or so; the rest is the arrival, where terminals attach
 
 function flags(argv) {
@@ -90,9 +92,9 @@ const frames = (app, ms, wheel) => app.js(`new Promise((resolve) => {
     last = now; i += 1
     if (document.visibilityState !== 'visible') hidden = true
     if (${JSON.stringify(wheel)} !== null) {
-      const sign = i % 40 < 20 ? 1 : -1; const pinch = ${JSON.stringify(wheel)} === 'pinch'
+      const sign = i % 40 < 20 ? 1 : -1; const pinch = ${JSON.stringify(wheel)} !== 'pan'; const by = ${JSON.stringify(wheel)} === 'zoom' ? 3 : 6
       host.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaMode: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
-        ctrlKey: pinch, deltaX: pinch ? 0 : sign * 24, deltaY: pinch ? sign * 6 : sign * 12 }))
+        ctrlKey: pinch, deltaX: pinch ? 0 : sign * 24, deltaY: pinch ? sign * by : sign * 12 }))
     }
     if (now - t0 < ${ms}) requestAnimationFrame(step); else { clearTimeout(bail); resolve({ dts, hidden, stalled: false }) }
   }
@@ -101,7 +103,7 @@ const frames = (app, ms, wheel) => app.js(`new Promise((resolve) => {
 
 async function phase(app, name, ids, cursor, ms) {
   if (name === 'rest') return frames(app, ms, null)
-  if (name === 'pan' || name === 'pinch') return frames(app, ms, name)
+  if (name === 'pan' || name === 'zoom' || name === 'pinch') return frames(app, ms, name)
   const timed = frames(app, ms, null)
   const until = Date.now() + ms - FLY_EVERY_MS / 2
   while (Date.now() < until) {

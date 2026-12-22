@@ -67,6 +67,7 @@ import { isCorrectedEvent } from '@renderer/components/xterm-pointer'
 import { noteSpawnCursor, openConnectedSpawn, spawnCursor, spawnSize, takeArmedSpawn} from '@renderer/panels/spawn-cursor'
 import { useCanvasClipboard } from './useCanvasClipboard'
 import { useCanvasContextMenu } from './useCanvasContextMenu'
+import { useHeldScale } from './held-scale'
 import { useTiering } from './useTiering'
 import {
   screenToWorld, worldToScreen, type Point, type Viewport, type WorldRect, clearOfOverlays, type ScreenRect } from './viewport'
@@ -2354,6 +2355,7 @@ export function Canvas({
   // them. The same bit the top bar's toggle, `#/world` and TC_WORLD=1 all write. M427: no
   // longer dev-only — the packaged renderer was measured loading the room under file://.
   const worldOn = useWorldOn()
+  const heldScale = useHeldScale(viewport.scale)
   const closeWorldView = useCallback(() => setWorldOn(false), [])
   // M449. Assigned during render, not a hook: Canvas's hook order is load-bearing.
   // The stage calls this once the move back has settled and the inline transform is gone.
@@ -3968,7 +3970,8 @@ export function Canvas({
           // card's name in (styles.css), so it holds a minimum SCREEN size
           // where --chrome-scale has stopped growing; read only under
           // .world[data-detail="summary"|"block"], never by a live body.
-          style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`, '--chrome-scale': String(Math.min(2.5, Math.max(1, 1 / viewport.scale))), '--far-scale': String(1 / viewport.scale) } as CSSProperties}
+          // M940. Both from heldScale, not the live zoom: writing them restyles every panel (held-scale.ts).
+          style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`, '--chrome-scale': String(Math.min(2.5, Math.max(1, 1 / heldScale))), '--far-scale': String(1 / heldScale) } as CSSProperties}
         >
           {/* M507. What the world layer holds, in WorldLayers.tsx: a plain function called here, so the tree is unchanged. */}
           {renderWorldLayers({
