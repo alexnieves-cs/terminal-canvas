@@ -63,7 +63,6 @@ import {
 import { useViewport, prefersReducedMotion } from './useViewport'
 import { type StartupInput } from './splash'
 import { type TaskCluster } from './task-clusters'
-import { moveRegion} from './task-regions'
 import { isCorrectedEvent } from '@renderer/components/xterm-pointer'
 import { noteSpawnCursor, openConnectedSpawn, spawnCursor, spawnSize, takeArmedSpawn} from '@renderer/panels/spawn-cursor'
 import { useCanvasClipboard } from './useCanvasClipboard'
@@ -147,7 +146,6 @@ import { projectSession, type RunLiveFact } from '@shared/run-outcome'
 import { getWatch } from '@renderer/watcher/watcher-store'
 import { getDraft} from '@renderer/workflow/template-draft-store'
 import { displayPath } from '@shared/display-path'
-import { laneOfPath } from '@shared/work-scope'
 import type { AgentPlanCaller } from '@shared/plan'
 import { isStarterCaption, type PersistedStarter } from '@shared/starter'
 import { onboardingReadiness} from '@shared/onboarding'
@@ -187,14 +185,9 @@ import { focusLocked} from '@shared/shortcuts'
 import type { FocusSide } from '../focus/focus-model'
 import { planView } from '@shared/task-plan'
 import type { PersistedOrchestrate } from '@shared/orchestrate-prefs'
-import { WorldStage } from '../world/WorldStage'
-import { WorldLens } from '../world/WorldLens'
-import { landingViewport } from '../world/plan-floor'
 import { dismissLost } from '@renderer/shell/useTaskQueue'
 import { MovementStage } from '../movement/MovementStage'
 import { isTurned, setTurned, useTurned } from '../movement/turn-toggle'
-import { setWorldLanding, setWorldOn, useWorldOn, worldLandingViewport } from '../world/world-toggle'
-import { useWorldContextPublisher } from '../world/useWorldContextPublisher'
 import { useShellChrome, type CenterView } from '../shell/useShellChrome'
 import { useDockExpanded } from '../shell/useDockExpanded'
 import { useShellBreakpoint } from '../shell/useShellBreakpoint'
@@ -2159,7 +2152,7 @@ export function Canvas({
   useEffect(() => { reloadTeammates() }, [reloadTeammates])
   // A teammate's display name: its own name, its id when that name is blank,
   // nothing when the roster does not hold it. ONE resolution for the rail's
-  // rows and (M428) the world's cards, so the two cannot name one agent twice.
+  // rows and (M428) the back's cards, so the two cannot name one agent twice.
   const teammateNameOf = useCallback((teammateId: string): string | undefined => {
     const t = (teammates ?? []).find((x) => x.id === teammateId)
     return t === undefined ? undefined : (t.name.trim() === '' ? t.id : t.name)
@@ -2202,7 +2195,7 @@ export function Canvas({
     })()
   }), [reloadRoutines])
   // M507. The rows main owns (templates, worktrees, accounts, credentials, workspaces), lifted into useMainRows.ts at exactly this position.
-  const { accounts, canJumpAnywhere, credentialRows, jumpAnywhere, promptBodiesRef, promptRows, reloadCredentials, reloadPresets, reloadPrompts, reloadSettings, reloadTemplates, reloadWorkspaces, reloadWorktrees, setTemplateRows, settingRows, templateRows, templateRowsRef, workspaceListSignature, workspaceRows, worktreeRows } = useMainRows({
+  const { accounts, credentialRows, jumpAnywhere, promptBodiesRef, promptRows, reloadCredentials, reloadPresets, reloadPrompts, reloadSettings, reloadTemplates, reloadWorkspaces, reloadWorktrees, setTemplateRows, settingRows, templateRows, templateRowsRef, workspaceListSignature, workspaceRows, worktreeRows } = useMainRows({
     attentionJumpRef, displayPanels, displayPanelsRef, jumpToAttention, palette, panelsRef, reloadWorkspacesRef, setPresetRows, switchWorkspace
   })
   // M507. The shell's settings (reveal, glow, overview, theme, font size, the column widths), lifted into useShellSettings.ts at exactly this position.
@@ -2353,23 +2346,8 @@ export function Canvas({
   // the drawers, and every mousedown on Orchestrate would trip it. Read by
   // shouldIgnoreKeys, declared above, only from handlers long after this assignment.
   const canvasCoveredRef = useRef(false)
-  // M413. The 3D world view covers the host the way Orchestrate does, and for the same
-  // reasons: its sessions keep running underneath and nothing typed over the world may reach
-  // them. The same bit the top bar's toggle, `#/world` and TC_WORLD=1 all write. M427: no
-  // longer dev-only — the packaged renderer was measured loading the room under file://.
-  const worldOn = useWorldOn()
-  const closeWorldView = useCallback(() => setWorldOn(false), [])
-  // M449. Assigned during render, not a hook: Canvas's hook order is load-bearing.
-  // The stage calls this once the move back has settled and the inline transform is gone.
-  setWorldLanding((target) => {
-    const box = hostRef.current?.getBoundingClientRect()
-    const width = box !== undefined && box.width > 0 ? box.width : window.innerWidth
-    const height = box !== undefined && box.height > 0 ? box.height : window.innerHeight
-    const posed = worldLandingViewport()
-    restoreCamera(posed ?? landingViewport(target, { width, height }, viewportRef.current.scale))
-  })
   // M920. `useTurned` is a hook below the tail, so this READS the bit; that hook is what re-renders Canvas when it changes.
-  const canvasCovered = chrome.centerView !== 'canvas' || worldOn || isTurned()
+  const canvasCovered = chrome.centerView !== 'canvas' || isTurned()
   canvasCoveredRef.current = canvasCovered
   // M283. The element that last had focus INSIDE the canvas host, kept so a return from
   // Orchestrate hands the keyboard back — without it the user's next keystroke after the
@@ -2486,13 +2464,6 @@ export function Canvas({
   useEffect(() => {
     if (palette.open && chrome.centerView !== 'canvas') setCenterView('canvas')
   }, [palette.open, chrome.centerView, setCenterView])
-  // M413. The same two rules for the world: the palette mounts inside the host, which is
-  // invisible and inert under it, so opening the palette leaves the world; and the world is
-  // a view OF the canvas page, so leaving that page (Orchestrate, a task's focus view,
-  // People) turns it off rather than leaving a toggle pressed under another page.
-  useEffect(() => {
-    if (worldOn && (palette.open || chrome.centerView !== 'canvas')) setWorldOn(false)
-  }, [worldOn, palette.open, chrome.centerView])
   // M324. A TASK'S FOCUS VIEW — the third center page. It remembers the page it
   // was opened from (the canvas, or Orchestrate) so Back returns there; the
   // canvas's camera is never touched, so "there" is exactly where it was.
@@ -2718,7 +2689,7 @@ export function Canvas({
     // exists to prevent.
     // M283. And never over Orchestrate: the grid mounts inside the covered canvas host,
     // so it would be invisible, and its release commits a workspace switch.
-    enabled: !palette.open && chrome.centerView === 'canvas' && !worldOn && !isTurned()
+    enabled: !palette.open && chrome.centerView === 'canvas' && !isTurned()
   })
   // Publishes the predicate to the two consumers declared above it — see
   // navGridIsOpenRef's own comment. In an effect rather than a render-time
@@ -3153,7 +3124,7 @@ export function Canvas({
 
   // M507. The layout marks, task membership and the related-item lens, lifted into useTaskLens.ts at exactly this position.
   const { approvalTaskOf, clusterHulls, lens, lockPanel, maximisePanel, navTask, panelMarks, pinPanel, relatedItemId, restorePanel, setRelatedItemId, taskMemberships, taskMenuRef, unlockPanel, unpinPanel } = useTaskLens({
-    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, viewport, viewportRef, workItems, workItemsRef, worktreeRows, worldOn, registry
+    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, viewport, viewportRef, workItems, workItemsRef, worktreeRows, registry
   })
   // M507. Annotations, ink and the time machine's rows, lifted into useAnnotations.ts at exactly this position.
   const { annotationMarks, beginAnnotate, commitAnnotation, endAnnotate, restoreSnapshot, snapshots } = useAnnotations({
@@ -3699,86 +3670,6 @@ export function Canvas({
     return <FirstTaskHint strip panelId={panelId} sent={firstTask.sent} onDismiss={() => { markHint('first-task'); setFirstTask(null) }} {...facts} />
   }
 
-  // R-051. One terrace drag is one `moveRegion` plan and one history entry.
-  // The scene cannot import the verb; it calls this through the publisher,
-  // which reads the latest input, so this stays a fresh closure rather than
-  // a memo that would freeze the first render's memberships. `commitHistory`
-  // sits inside the updater, once — not once per member.
-  const moveTaskRegion = (regionId: string, dx: number, dy: number): readonly string[] => {
-    if (dx === 0 && dy === 0) return []
-    const membership = taskMemberships(panelsRef.current, workItemsRef.current).find((m) => m.itemId === regionId)
-    if (membership === undefined) return []
-    const byId = new Map(panelsRef.current.map((p) => [p.rect.id, p]))
-    const members = membership.members.flatMap((member) => {
-      const panel = byId.get(member.panelId)
-      if (panel === undefined) return []
-      return [{ id: panel.rect.id, x: panel.rect.x, y: panel.rect.y, w: panel.rect.w, h: panel.rect.h }]
-    })
-    if (members.length === 0) return []
-    const plan = moveRegion(members, dx, dy)
-    const ids = new Set(plan.rects.map((rect) => rect.id))
-    setPanels((current) => {
-      let next = current
-      for (const rect of plan.rects) next = setPanelRect(next, rect.id, rect)
-      next = next.map((p) => (ids.has(p.rect.id) && p.maximised !== undefined ? (({ maximised: _m, ...rest }) => rest as Panel)(p) : p))
-      commitHistory(next)
-      return next
-    })
-    return plan.rects.map((rect) => rect.id)
-  }
-
-  // M421. The world's half of the work — tasks and their plans, waiting
-  // requests, handoffs, who else is here — and the doors its buttons call.
-  // Derived only while the room is up (the hook's own `on`).
-  useWorldContextPublisher({
-    on: worldOn,
-    workspaceId: activeWorkspaceId,
-    panels: displayPanels,
-    approvals: pendingApprovals,
-    jump: jumpAnywhere,
-    canJump: canJumpAnywhere,
-    closeWorld: closeWorldView,
-    // M432. "View in Orchestrate" on a picked robot's card: the panel becomes the canvas's
-    // selection (selectOnly writes the ref at once), and the page switch carries it, as
-    // any canvas → Orchestrate switch does. Leaving the canvas page turns the room off (M413).
-    orchestrate: (panelId) => {
-      selectOnly(panelId)
-      setCenterView('orchestration')
-    },
-    // M428. The branch an agent works on: a terminal's from its PTY's
-    // worktree outcome (only `active` names one — a refusal ran in the plain
-    // cwd), a chat's from the task lane its folder sits in — the handoff
-    // hook's records, never the palette's lazily-read worktree list (which is
-    // empty until ⌘K opens: task.show.1's trap).
-    branchOf: (panel) => {
-      if (isTerminalPanel(panel)) {
-        const status = registry.get(panel.rect.id)?.status
-        return status?.kind === 'running' && status.worktree?.kind === 'active' ? status.worktree.branch : undefined
-      }
-      if (!isChatPanel(panel)) return undefined
-      const lanes = workItems.flatMap((item) => { const lane = taskLaneOf(item.id); return lane === undefined ? [] : [lane] })
-      const branch = laneOfPath(panel.chat.cwd, lanes)?.branch
-      return branch === undefined || branch === '' ? undefined : branch
-    },
-    teammateNameOf,
-    moveRegion: moveTaskRegion,
-    // R-071. An agent terminal's reply: bracketed paste, then one explicit submit.
-    // The publisher refuses a plain shell before this runs.
-    pasteTerminal: async (agentId, text) => {
-      const handle = registry.get(agentId)?.handle
-      if (handle === undefined) return 'answer in its terminal'
-      handle.paste(text)
-      handle.write('\r')
-      return null
-    },
-    tasks: () => workItems.filter((item) => item.state !== 'done').map((item) => {
-      const members = taskMemberships(displayPanels, [item])[0]?.members.map((m) => m.panelId) ?? (item.panelId === undefined ? [] : [item.panelId])
-      const views = planViewsFor(item.id) ?? []
-      const steps = (item.plan?.steps ?? []).map((step) => ({ id: step.id, title: step.title, word: views.find((v) => v.id === step.id)?.word ?? '', tone: views.find((v) => v.id === step.id)?.tone ?? 'none', ...(step.owner === undefined ? {} : { owner: step.owner }) }))
-      return { id: item.id, title: item.title, state: item.state, members, steps }
-    })
-  })
-
   // M442. Appended hooks. Nothing above this point moves: a hook inserted
   // earlier would shift every later hook's state for the life of the canvas.
   // M507. The hooks M442 appended, lifted into useShellTail.ts at exactly this position; append new hooks BELOW this call.
@@ -3872,9 +3763,6 @@ export function Canvas({
       {/* M268/M272. Orchestration shares the canvas grid cell; the canvas host
           stays mounted (visually behind, never unmounted) so PTYs and agents
           keep running. The overlay animates in; prefers-reduced-motion snaps. */}
-      {chrome.centerView === 'canvas' && <WorldLens on={worldOn} />}
-      {/* M413. The 3D world view's layer, over a host that stays mounted (dev only; see WorldStage). */}
-      <WorldStage on={worldOn} hostRef={hostRef} />
       {/* M962. Draws nothing: asks main whether a rule the person wrote accepts a finished task. */}
       <RulesRunner panels={panels} workItems={workItems} handoffOf={taskHandoffOf} contextFor={taskContextFor}
         membersOf={(item) => taskMemberships(panels, [item])[0]?.members.map((m) => m.panelId) ?? []} onRefresh={refreshTaskHandoffs} onAccepted={onRuleAccepted} />
@@ -3905,7 +3793,7 @@ export function Canvas({
         // never inferred from which panels happen to render summaries.
         data-flipped={flipped ? '' : undefined}
         data-cluster-arrival={clusterArrival ? '' : undefined}
-        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.held ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${viewport.scale < PORT_MIN_SCALE ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}${worldOn ? ' canvas--behind-world' : ''}`}
+        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.held ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${viewport.scale < PORT_MIN_SCALE ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}`}
         ref={hostRef}
         aria-hidden={canvasCovered ? true : undefined}
         // M283. Covered means out of the tab order and deaf to clicks and keys, not only

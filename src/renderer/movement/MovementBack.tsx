@@ -11,8 +11,8 @@ import { isChatPanel, isTerminalPanel, type Panel } from '@renderer/panels/panel
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
 import type { PanelStatus } from '@renderer/session/panel-session'
 import type { QueueDecision, TaskGroup } from '@renderer/shell/task-queue'
-import { FIELD_SELECTOR, OVERLAY_SELECTOR } from '@renderer/world/world-select'
-import { getJournal, setReplayAt, subscribeJournal } from '@renderer/world/agent-world-store'
+import { FIELD_SELECTOR, OVERLAY_SELECTOR } from './key-owners'
+import { getJournal, setReplayAt, subscribeJournal } from '@renderer/feed/agent-world-store'
 import { setTurned } from './turn-toggle'
 import { useCrew, type Crew } from './useCrew'
 

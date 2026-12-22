@@ -3,7 +3,7 @@
    (main.tsx imports it last). Every block below uses the same selectors as
    styles.css's own structure and theme blocks, so these values win by source
    order at equal specificity, and a name this file leaves out (--t-xs,
-   --r-full, the layout constants, the world view's and the deck's colours)
+   --r-full, the layout constants, the deck's colours)
    keeps its styles.css value.
 
    The alias block at the bottom points today's colour, radius, shadow and

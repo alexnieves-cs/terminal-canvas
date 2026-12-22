@@ -23,8 +23,6 @@ import type { useAccounts } from '../account/useAccounts'
 import type { CenterView, ShellChrome } from '../shell/useShellChrome'
 import type { useTaskQueue } from '@renderer/shell/useTaskQueue'
 import { railLabel } from '../shell/rail-rows'
-import { requestArrival } from '../world/world-select'
-import { setWorldOn } from '../world/world-toggle'
 import type { TaskMembership } from './task-members'
 import { WORK_ITEM_STATES, type PersistedWorkItem } from '@shared/work-items'
 import { BACKENDS, BACKEND_IDS } from '@shared/agent-backends'
@@ -161,14 +159,6 @@ export function CenterPages({
               openFileAtCentre(path)
             }}
             onShowCanvas={() => setCenterView('canvas')}
-            // M432. "View in World" on a focused island's plate: back to the canvas page, then
-            // the room on the next frame (the page change has uncovered the host the room's
-            // move starts from); the room frames the first member standing in it when it settles.
-            onViewInWorld={(ids) => {
-              requestArrival(ids, Date.now())
-              leaveForCanvas()
-              requestAnimationFrame(() => setWorldOn(true))
-            }}
             // M284. The Dock's, the palette's and the inspector's executor — one permission path.
             onAnswer={paletteActions.answerApproval}
             onReviewOnCanvas={(id) => {

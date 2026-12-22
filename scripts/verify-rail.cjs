@@ -4060,7 +4060,7 @@ try {
   ok('ago.2 agoWords is the sentence form — just now under 10s, then s / min / h / d ago, capped at 59 min',
     JSON.stringify(words) === JSON.stringify(['just now', '12s ago', '59 min ago', '2 h ago', '3 d ago']), JSON.stringify(words))
   const H = (f) => require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', f), 'utf8')
-  const hand = ['shell/Navigator.tsx', 'shell/SkillsWorkspace.tsx', 'learn/LearnPage.tsx', 'world/WorldTime.tsx', 'shell/integration-model.ts', 'orchestration/orchestration-model.ts', 'team/TeamView.tsx', 'shell/format-ago.ts', 'shell/decision-inbox.ts']
+  const hand = ['shell/Navigator.tsx', 'shell/SkillsWorkspace.tsx', 'learn/LearnPage.tsx', 'shell/integration-model.ts', 'orchestration/orchestration-model.ts', 'team/TeamView.tsx', 'shell/format-ago.ts', 'shell/decision-inbox.ts']
     .filter((f) => /\$\{[^}]*\}\s?(?:s|m|min|h|d) ago`|\$\{[smh]\}[smh]`|\/ 60000\)|\/ 1000\)\)?\s*\n\s*if \(s < 60\)/.test(H(f)))
   ok('ago.3 none of the surfaces that had their own age formatter writes one again — they read shared/time-ago.ts', hand.length === 0, JSON.stringify(hand))
 } catch (e) {

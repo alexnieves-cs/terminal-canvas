@@ -1,15 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { applyAgentEvent, emptyAgent, isAgentEvent, type AgentRecord, type AgentStatus, type WorldConnection } from '@shared/world-events'
 import type { CanvasBridge } from '@shared/ipc-contract'
-import { ASK_AGENT_ID, askEvent } from './world-set'
-import { foldTo, trimJournal, type Fold, type JournalEntry } from './world-replay'
-import { installAwayTracker } from './world-away'
+import { foldTo, trimJournal, type Fold, type JournalEntry } from './journal'
 
 /**
  * Every agent the world feed has described: a ring of its last events and the
- * status they imply. The ONE subscriber to WORLD_EVENTS — the 2D canvas and the
- * 3D world view both read this store and never the bridge, so a second view
- * cannot see a different world than the first.
+ * status they imply. The ONE subscriber to WORLD_EVENTS: the back of the
+ * window (src/renderer/movement) reads this store and never the bridge, so a
+ * second view cannot see a different world than the first.
  *
  * A module-level store subscribed through useSyncExternalStore, the shape
  * session/subagent-store.ts uses, and NOT zustand: zustand's door is the
@@ -18,7 +16,7 @@ import { installAwayTracker } from './world-away'
  * registry.version() — a simulated tick would re-render every panel.
  *
  * A CACHE of what the feed said. Nothing here decides an agent's status; the
- * reducer in shared/world-events.ts does, the same one verify:world runs.
+ * reducer in shared/world-events.ts does, the same one verify:feed runs.
  */
 
 const agents = new Map<string, AgentRecord>()
@@ -29,7 +27,7 @@ let version = 0
 
 /**
  * M425. Every accepted event, in arrival order — the room's memory for the
- * scrubber and the away tour (world-replay.ts). Trimmed to the last hour.
+ * crown on the back of the window (journal.ts). Trimmed to the last hour.
  */
 let journal: JournalEntry[] = []
 let lastArrival = -Infinity
@@ -86,29 +84,6 @@ export function ingestAgentEvents(batch: readonly unknown[], arrivedAt: number =
   notifyAll(worldListeners)
 }
 
-/** The pseudo-agent's own seq: it is the only writer of its stream, so a counter is all the contract asks. */
-let askSeq = 0
-
-/**
- * The board's RECORD of what the "Ask your team" pill sent (M416; since M422
- * written only after a send went). The send itself is not here: WorldChrome
- * dispatches to the addressed agent through Canvas's door
- * (`worldActions().send`, the composer's `agentSession.send` — a person's own
- * words to their own agent, so it does not pass `outward`; see
- * useWorldContextPublisher.ts), and calls this once the agent took it. A
- * request is a `message` event in this store from a pseudo-agent
- * (`ASK_AGENT_ID`) that is never live and so never has a robot; only the
- * whiteboard reads it. NOTHING here dispatches — that is a bridge call, and
- * the scene reads the store and nothing else (`verify:world world.door.3`).
- * Returns false for a request with nothing in it.
- */
-export function postTeamAsk(text: string, now: number = Date.now()): boolean {
-  const event = askEvent(text, ++askSeq, now)
-  if (event === null) { askSeq--; return false }
-  ingestAgentEvents([event])
-  return agents.has(ASK_AGENT_ID)
-}
-
 let connection: WorldConnection = { state: 'live' }
 const connectionListeners = new Set<() => void>()
 
@@ -134,8 +109,6 @@ let world: CanvasBridge['world'] | null = null
  * looks like "no agents".
  */
 export function connectAgentWorld(bridge: Pick<CanvasBridge, 'world'>): () => void {
-  // M425: the away stamp the room's catch-up reads — from startup, not from when the room first opened.
-  installAwayTracker()
   if (!disconnect) {
     const door = bridge.world as CanvasBridge['world'] | undefined
     if (door === undefined) {

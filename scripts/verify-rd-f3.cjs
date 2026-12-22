@@ -72,7 +72,6 @@ const CONCEPT = [
   ['sessions', '⌘⇧S', 'canvas', 'sessions'],
   ['focus-lock', '⌘⇧L', 'canvas', 'sessions'],
   ['jump-prev', '⌘⇧J', 'canvas', 'sessions'],
-  ['world', '⌘⇧W', 'canvas', 'navigate'],
   ['ask', '⌘L', 'canvas', 'sessions'],
   ['spawn-at-cursor', 'double-click', 'mouse', 'mouse'],
   ['spawn-handoff', 'drag from a port', 'mouse', 'mouse'],

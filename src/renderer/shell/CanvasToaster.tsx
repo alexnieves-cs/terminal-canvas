@@ -1,7 +1,5 @@
-import { useLayoutEffect, type JSX } from 'react'
+import type { JSX } from 'react'
 import { Toaster } from 'sonner'
-import { holdMark } from '@renderer/canvas/ancestor-mark'
-import { useWorldOn } from '@renderer/world/world-toggle'
 
 /**
  * Round 8. The toast layer's one mount.
@@ -31,10 +29,6 @@ import { useWorldOn } from '@renderer/world/world-toggle'
  * inbox, and this layer is explicitly not an inbox — the attention system is.
  */
 export function CanvasToaster (): JSX.Element {
-  // M940. While the world is up its bottom bar owns this lane, so toasts sit
-  // higher. Sonner mounts its list on <body>, hence the mark there.
-  const worldOn = useWorldOn()
-  useLayoutEffect(() => (worldOn ? holdMark(document.body, 'data-world-shown') : undefined), [worldOn])
   return (
     <Toaster
       position="bottom-center"

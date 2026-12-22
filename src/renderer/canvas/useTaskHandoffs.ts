@@ -130,7 +130,7 @@ export function useTaskHandoffs(deps: TaskHandoffDeps): {
   // card whose worktree record is gone contributes NO root: it must not drag
   // a read of some other repository along behind it.
   const lanes = useMemo(() => {
-    // M428: the record's branch rides along — the world's card says which branch a lane's agent is on.
+    // M428: the record's branch rides along — the back's card says which branch a lane's agent is on.
     const out: Record<string, { path: string; root: string; panelId: string; branch: string }> = {}
     for (const item of workItems) {
       if (item.worktreeId === undefined) continue

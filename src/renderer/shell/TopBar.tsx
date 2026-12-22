@@ -307,7 +307,7 @@ export function TopBar({
               {/* M642. Simple and Full, where the other "what do I see" switches
                   are. The same row is Settings' first and a palette row. */}
               <MenuCheckboxItem checked={fullMode} onSelect={() => setFullMode(!fullMode)}
-                title={fullMode ? 'Back to Simple: put away the 3D World, tournaments, flowchart shapes and the night film' : 'Show everything: the 3D World, tournaments, flowchart shapes and the night film'}
+                title={fullMode ? 'Back to Simple: put away tournaments, flowchart shapes and the night film' : 'Show everything: tournaments, flowchart shapes and the night film'}
                 data-view-full
               >
                 <span className="shell__view-check">{fullMode && <Check />}</span>

@@ -5597,255 +5597,47 @@ failure the M236 frame rule names. `verify:panels:product first.strip.1` measure
 body, absolute, no floating hint left, no overlap with any composer button (each hit-tested), and
 Got it moves neither the body nor the composer.
 
-**A drei `<Html>` card needs a `portal` of our own (`WorldCard.tsx`, the `world-view__cards` layer in `WorldView.tsx`, M412).**
-Left to itself `Html` mounts its card in the canvas's parent, then MOVES it to the
-event-connected element the moment R3F connects events — a new effect target, so the first
-card to mount unmounts its React root from inside a layout-effect cleanup. React 19 defers
-that unmount to the end of the render, and it then empties the root the re-run effect just
-built: the first agent's card is a blank wrapper for good, and the only trace is a console
-warning ("synchronously unmount a root while React was already rendering"). Measured: three
-cards for four agents, always the first. A card layer of our own is a target that never
-changes. `verify:world world.door.5`.
-
-**A bone overlay is undone before `mixer.update` and re-captured after it (`WorldRobot.tsx`, `Rig.base`, M412).**
-three's `PropertyMixer.apply` writes a bone back only when its sampled value CHANGED since the
-last frame, so a bone on a constant track (an idle arm) is never rewritten — and a per-frame
-`rotateX` then compounds until the robot is tumbling across its desk. The first version did
-exactly that. Each overlay bone's pre-overlay pose is kept, put back ahead of the mixer and
-taken again after it, so an overlay is always added to the CLIP's pose. Bones are found by
-`isBone`, not by name: the model has a mesh node called `Head` ahead of the `Head` bone in
-traversal order, and `getObjectByName('Head')` returns the mesh. `verify:world world.door.6`.
-
-**Both glTF decoders are off at every `useGLTF` (`WorldRobot.tsx`'s `PLAIN`, M412).**
-drei's defaults are `useDraco = true` (a decoder path on a CDN, which `default-src 'self'`
-refuses) and `useMeshopt = true`, which instantiates a WebAssembly module on first use — and
-`script-src 'self'` has no `'wasm-unsafe-eval'`, so it surfaces as an unhandled rejection at
-load, from the module-scope `preload` call, before any robot exists. The models are plain
-glTF; neither decoder has work to do. `<Environment>` is the same class of mistake (it fetches an
-HDR from a CDN) and is not used: the room is lit by two directional lights and a hemisphere.
-`verify:world world.door.4`.
-
-**The world view's hash is `#/world`, and a reload under it needs a restart (`world-toggle.ts`, `main/bootstrap/window.ts`, M412/M413).**
-`index.html` loads `./main.tsx` RELATIVELY, so a served `/world` would ask for
-`/world/main.tsx` and get the page back as a module. `#/world` changes nothing the window's
-`will-navigate` guard sees. That guard refuses EVERY navigation (it is the second line behind
-the drop guard), including Vite's own full reload — so the first dev launch that discovers new
-dependencies ("new dependencies optimized … reloading", as drei and SkeletonUtils did) is left
-with a page that mixes two optimized-chunk versions: two copies of React, and "Invalid hook
-call" from inside R3F. Nothing is wrong with the code; quit and relaunch once, and the cache is
-warm for good. The view is a layer over the canvas, never a replacement: `Canvas` owns every
-xterm and PTY, and unmounting it to show a scene would detach them all (M413: the top bar's toggle
-and the hash write one bit, `world-toggle.ts`).
-
-**The canvas is HIDDEN under the world, never unmounted, collapsed or measured scaled (`WorldStage.tsx`, `Canvas.tsx`, M413).**
-Toggling the world view must lose nothing of the 2D canvas — camera, selection, every running
-xterm — so the host stays mounted and the same bit (`worldOn`) gives it `canvas--behind-world`
-(opacity 0), `inert`, `aria-hidden` and a stand-down of the canvas's shortcuts, exactly as
-Orchestrate covers it. Three ways to break it with no error: (1) unmount the host — every PTY
-detaches; (2) `display:none` or any size change — a collapsed host refits every xterm and
-SIGWINCHes each running agent (the same trap as the chromeless chrome); (3) leave an inline
-style behind — the move writes `opacity`, `transform` and `will-change` straight onto the host
-per frame (React state for it would re-render the whole canvas 60 times a second), and the stage
-must `removeProperty` each at rest, or the canvas stays scaled/transparent with its class long
-gone. The terminal's DOM focus is blurred while covered and restored on return by the existing
-`canvasCovered` layout effect — without that, a keystroke typed over the world reaches the PTY.
-`verify:world world.door.10`.
-
-**One WebGL context, only while the world is showing (`WorldStage.tsx`, M413).**
-The scene mounts under `on || present` and unmounts the frame the move back settles; R3F then
-loses the context itself. Left mounted but hidden, the scene keeps drawing at the display's rate
-for nobody and the page holds a second context beside the terminals' xterm-webgl ones. Do not
-add a `gl.dispose()` / `forceContextLoss()` of your own: R3F tracks each unmount with a token,
-and a cleanup that also disposes kills the live context of a StrictMode remount. Measured
-(real window, a `getContext` tracker): 1 live context while on, 0 after every toggle-off,
-including a rapid on/off/on. `verify:world world.door.9`, `.11`.
-
-**The camera shot needs the orbit controls OFF (`WorldView.tsx`'s `TransitionRig`, M413).**
-`OrbitControls.update()` rebuilds the camera from its own spherical state every frame, so a
-dolly written onto an enabled orbit is overwritten the same frame and the opening shot never
-plays — the room just appears. The rig (priority -2, ahead of the controls) disables them for
-the move, writes the camera, and on arrival re-enables them and calls `update()` once. At rest
-it copies the camera's position into `rest` every frame so the leaving shot starts from where a
-person left the view. `verify:world world.door.11`.
-
-**Escape cannot honour `defaultPrevented` (`WorldStage.tsx`, M413).**
-The canvas's own Escape handlers (`useConnectors` and others) `preventDefault` on every Escape
-whether or not they use it; a leave-the-world handler that bailed on `defaultPrevented` was dead
-in the real window (found by dispatching the key, not by reading the code). It ignores Escape in
-a field and while a menu/dialog/listbox is open instead.
-
-**The stagger is normalised between the NEAREST and the FARTHEST robot (`world-transition.ts`, M413).**
-Desks sit on one loose ring, so against the farthest alone every robot is within a few percent
-of it and a "stagger by distance" is one beat — the first screenshot showed it. `popDelays`
-spans nearest→farthest. `verify:world world.trans.5`.
-
-**`gl.info` reports only the LAST render of a frame unless it is reset by hand (`WorldView.tsx`'s `StatsProbe`, M412).**
-The contact-shadow pass and the scene are two `render()` calls per frame and `info.autoReset`
-zeroes the counters on each, so the readout said "1 call, 0k tris" for a scene of ~200 calls.
-The probe turns `autoReset` off and resets once per frame at priority `-1` — NEGATIVE: any
-positive `useFrame` priority takes the render away from R3F (orchestration-bloom.tsx records
-the same trap).
-
-**With a composer in charge, `toneMapped={false}` means nothing — every unlit colour is tone-mapped by the composer's one pass (`WorldBloom.tsx`, M420).**
-three tone-maps only when a material draws to the SCREEN; into the composer's render target the whole
-scene lands as linear HDR and `ToneMappingEffect` maps it once, over the sum. So the unlit things the
-M416/M417 scene kept out of ACES — the page ground, the trim, the eyes, the board — are mapped after
-all: the ground (half the frame) read 239 -> ~226, the board 255 -> 226, the cyan trim a white line
-with no cyan. The fix is per thing, all from `world-bloom.ts`, all the identity with bloom off: the
-ground is painted as its `acesPreimage` (numeric — ACES mixes channels), the glowing materials are
-scaled past the threshold (`glowScale`), the cyan halo band is drawn 2.2x as opaque (`haloShare`; the
-most saturated cyan ACES can reproduce is (143, 219, 225)), and the board's TEXTURE is lifted 1.5x
-(`textureLift` — a pre-image would grey its words). The renderer's own `toneMapping` is untouched.
-`verify:world world.bloom.preimage.1`, `.glow.1`, `.order.1`.
-
-**The tone map must be ACES and must come BEFORE the bloom in the one effect pass (`WorldBloom.tsx`, M420).**
-The studio's light was tuned under ACES; the orchestration's NEUTRAL (bloom first, tone map last) was
-tried here and measured: it matched the ground within a level but flattened the brown, teal and
-purple cube clusters to dusty pastels. And bloom-then-ACES re-maps the glow into a white line. A
-`BloomEffect`'s luminance pass reads the pass's untouched HDR INPUT whatever the order the shader
-chain runs in, so `[ToneMappingEffect(ACES), BloomEffect]` selects the glow from the HDR scene and
-adds it over a picture that already has its look: the slab, desks and robots measure the same pixels
-bloom on or off. `world.bloom.order.1`.
-
-**The bloom threshold is derived from the GROUND, because the ground is brighter in the HDR buffer than any glow (`world-bloom.ts`, M420).**
-Painted as its ACES pre-image the ground sits at ~1.76 linear luminance — above a cyan trim at any
-sane boost. A hand-set threshold of 0.92 bloomed the whole frame to white (ground 239 -> 255), and
-one of 1.05 bloomed it too (the pre-image had moved above it). `bloomThreshold()` is the ground's
-pre-image luminance plus a margin, and `glowScale` puts each glow colour a fixed headroom above THAT.
-A changed ground colour moves both. `world.bloom.threshold.1`.
-
-**A composer's resolution follows the pixel ratio, which fiber's `size` does not carry (`WorldBloom.tsx`, M420).**
-The governor steps the ratio with `setDpr`; that changes the drawing buffer and not `size` (CSS px),
-so an effect keyed on `size` leaves the composer at the old buffer size — blurry or offset after the
-first step, nothing logged. `viewport.dpr` is in the resize effect's deps. The same fact is why the
-pixel budget (`bloomDprCap`, 8 MP) lowers the RATIO and is re-applied on every resize: a window under
-the budget keeps its retina sharpness, the 18 MP wide-retina one is brought under it. `world.bloom.resize.1`, `.budget.1`.
-
-**MSAA on a HalfFloat composer buffer is most of the bloom's cost; FXAA is not (`WorldBloom.tsx`, M420).**
-The canvas's `antialias: true` does not reach a render target. Measured uncapped on an M1 Pro at 5.3 MP:
-plain scene 2.9 ms, bloom with `multisampling: 4` +4.7 ms, with 2 +3.1 ms, with 0 +1.7 ms, with an
-FXAA pass +2.2 ms — the number of mip levels (7 -> 4) moved nothing. FXAA is its own later pass: it
-samples its neighbours and must see the tone-mapped picture.
-
 **The world feed's counters never go backwards — a retry starts them ABOVE the old feed's (`world-feed-link.ts`'s `epoch`, `world-feed.ts`'s `seqStart`, M414).**
 The renderer store drops any event at or below the last `seq` it holds for an agent. A feed
-rebuilt by "Retry" that counted from 0 would be `live` and heard by nobody: the room frozen
+rebuilt by "Retry" that counted from 0 would be `live` and heard by nobody: the picture frozen
 under a green connection, no error anywhere. Each rebuild starts its counters at
 `max(Date.now(), epoch + 1e6)`. A disposed agent likewise keeps its counter. Watched in the
 real window (a retry, then a turn: seq 19 → 1790838739554, status followed).
-`verify:world world.feed.7`, `world.feed.14`, `world.link.6`.
+`verify:feed world.feed.7`, `world.feed.14`, `world.link.6`.
 
-**Text on a world card is scrubbed in the PRODUCER, BEFORE it is clipped (`world-feed.ts`'s `worldText`, M414).**
-The card paints the feed's words as they come and the renderer has no gate to put in front of
+**Text the feed sends is scrubbed in the PRODUCER, BEFORE it is clipped (`world-feed.ts`'s `worldText`, M414).**
+The back of the window paints the feed's words as they come and the renderer has no gate to put in front of
 it. A token cut in half by the clip no longer matches its pattern, so the clip must come after
 the scrub. `gate.2` names `shared/world-feed.ts` as a `redactSecrets` caller. A user's own
-words and a successful tool result's body never ride the feed. `verify:world world.feed.8–.10`.
+words and a successful tool result's body never ride the feed. `verify:feed world.feed.8–.10`.
 
 **The feed is a SECOND READER placed AFTER the send it observes (`agent-runtime.ts`, `pty-manager.ts`, M414).**
 Instrumentation must not change what an agent does: the runtime hands each event to
 `state.worldFeed?.session` after its own sends, and the PTY manager calls `onAgentState` after
 `target.send`, inside a try/catch that swallows a throw. A failure becomes a `lost`
-connection the world view shows with a Retry, never an exception in the agent path.
-`verify:world world.wire.1–.2`.
+connection, never an exception in the agent path.
+`verify:feed world.wire.1–.2`.
 
 **A `turn` event is the WHOLE turn, again, on every added block (`world-feed.ts`, M414).**
 The CLI streams one record per content block and the manager re-emits `{...last, blocks}`;
 a translator that spoke every block each time would repeat each thought once per later block.
-The feed remembers how many blocks of each turn it has said. `verify:world world.feed.1`.
+The feed remembers how many blocks of each turn it has said. `verify:feed world.feed.1`.
 
-**The room's journal is folded by ARRIVAL, never by the event's own `ts` (`agent-world-store.ts`'s `journal`, `world-replay.ts`'s `foldTo`, M425).**
+**The feed's journal is folded by ARRIVAL, never by the event's own `ts` (`agent-world-store.ts`'s `journal`, `feed/journal.ts`'s `foldTo`, M425).**
 The fold reads the journal in order and stops at the first line past the moment, which is only
-right if the key only rises. Event stamps come from different clocks (main's feed, the board's own
-posts, a fake clock in a suite), so one early-stamped arrival held back every event after it and the
-past room came up empty. `JournalEntry.at` is the time the room got the event, kept monotonic in the
-store. `verify:world world.replay.1`, `.4`.
+right if the key only rises. Event stamps come from different clocks (main's feed, a fake clock in a suite), so one early-stamped arrival held back every event after it and the
+past came up empty. `JournalEntry.at` is the time the store got the event, kept monotonic in the
+store. `verify:feed world.replay.1`, `.4`.
 
 **The first-chunk check reads the ENTRY, not every `index-*.js` (`verify:orchestration orch-zoom.3`, M427).**
-Once the world view ships, three.js has two lazy importers and rollup factors it into a shared chunk
+With the movement (M920) and Orchestrate's cubes, three.js has two lazy importers and rollup factors it into a shared chunk
 named after three's own `index` — a lazy chunk the old filename test called the first one. The check
 reads the script `index.html` loads and follows its static imports; a file named `index-*` proves
 nothing either way.
 
-**A world-scene clock is `worldNow()`, never `Date.now()` (`WorldCard`, `WorldRobot`, `WorldStructure`, M425).**
-While a person scrubs, every record is the past room's; a rule that reads the wall clock (quiet, a
-stale call, a fresh tile) would judge a past record against now and call every agent quiet. The
-handoff arcs are the one exception — `firedAt` is live context, not a past record.
-`verify:world world.replay.5`.
-
-**A cap's hold keeps the agent's desk, though the feed calls it idle (`world-facts.ts`'s `inRoom`, `world-roster.ts`, M428).**
-Main holds an agent at a cap AFTER its turn ends: it is `ready`, it serves its queue nothing, and the
-feed says `idle` — so a roster read through `isLiveStatus` alone drops the robot the moment the hold
-begins, and the hold's lead on the card (the one blocker the room exists to show) is never seen, with
-no error anywhere. The roster asks `inRoom`: live, or held in the LIVE room. The hold is canvas
-context, so the roster subscribes to the context store as well as the feed. Not in the past room: a
-hold is a present-day fact. `verify:world world.facts.8`, `world.live.2`.
-
-**The room's `open` refuses an id it cannot land BEFORE it closes the room (`useWorldContextPublisher.ts`, `canJumpAnywhere` in `Canvas.tsx`, M429).**
-`jumpAnywhere` drops a panel id it cannot place, silently — the simulator's agents and a teammate's
-agent on another canvas have none — and `open` closed the room first, so a press threw the person onto
-an unchanged canvas. `canOpen` is the jump's own two cases asked up front; every Open affordance hides
-on it and the door guards itself for any caller that does not ask. `verify:world world.open.4`.
-
-**The second click of a double-click must not toggle the pick (`WorldRobot.tsx`'s `onClick`, `world-select.ts`'s `isRepeatClick`, M429).**
-A click on a picked robot lets it go, and a double-click is two clicks and then a `dblclick`: the first
-picks, the second un-picks, and the open fires from a robot whose card just collapsed. The click reads
-the browser's own count (`nativeEvent.detail >= 2`) and leaves a repeat alone; the double-click re-picks
-before it opens. `verify:world world.open.3`.
-
-**The room has ONE quality tier, it only ever steps DOWN, and nothing about it is stored (`world-quality.ts`, replacing `world-perf.ts`'s ratio governor and M427's starved stopgap, M430).**
-`full` | `lean` | `flat` is decided from the measured frame rate: the pixel ratio steps inside a tier
-(`LOW_WINDOWS` low windows each) to the tier's floor, then `TIER_WINDOWS` more step the tier. It never
-climbs back, unlike Orchestrate's `orchQualityStep`: lowering the quality is what raised the rate, so
-the fast windows measure the CHEAPER tier and a climb would fail again and drop — the bloom pulsing,
-shadows popping, a shader recompile on every flip. Bloom renders iff the person's own bit is on AND
-the tier allows it (`bloomRenders`); every material that compensates for the composer (the ground's
-pre-image, the trim, the eyes, the board, the terraces) must read `useBloomRendered()`, never
-`useBloomOn()` — a material painted for a composer the tier holds off is a clipped trim and a wrong
-ground, with no error. The tier AND the governed ratio live in memory for the app's run (a reopened
-view starts from both, `sessionQuality`/`sessionDpr`, or it re-earns a ratio the session already measured
-too dear); the first `SETTLE_WINDOWS` windows of an open and of each tier step are not counted — the
-compile, the model load and the dolly are each under the 1.5 s stall rule, and with no climb back a
-slow START counted as a trend would cost the session a tier for good;
-the person's bloom bit is the only thing written to storage. The harness pins a tier through
-`window.__tcWorldQuality`, which no app code writes. `verify:world world.quality.*`, `world.ship.1`.
-
-**`gl.shadowMap.enabled` recompiles NOTHING; the light's `castShadow` recompiles everything (`WorldView.tsx`'s `Lights`, three r186, M430).**
-`shadowMapEnabled` is a program parameter, but `WebGLRenderer`'s `needsProgramChange` never compares
-it, so turning shadows off through the canvas's `shadows` prop (which only sets the renderer's flag)
-keeps every lit material on its USE_SHADOWMAP program — still paying the filtered lookup per
-fragment, against a map that is no longer drawn: shadows frozen where the robots stood, no error.
-Flipping the key light's `castShadow` changes the lights' hash (`numDirectionalShadows`), which bumps
-`lights.state.version`, which recompiles every lit material without the lookup, and leaves
-`WebGLShadowMap.render` no light to draw for. No `material.needsUpdate` is needed. And three
-allocates a light's map only while `shadow.map` is null, so a new `mapSize` alone changes nothing:
-the old target is disposed and set to null on every tier change. The canvas's `shadows` stays the
-one constant `"percentage"`. `verify:world world.quality.shadow.1`.
-
-**A `setDpr` from inside an R3F scene lasts only until `<Canvas>` next renders; the ratio must be the `dpr` PROP (`WorldView.tsx` (4c), fiber 9.8.1, M430).**
-fiber's `applyRootConfiguration` runs on EVERY render of `<Canvas>` and resets the ratio to the
-prop's whenever they differ ("the pixel ratio follows the device on every call"). So the M414
-governor's steps and M420's bloom pixel budget were each undone the next time the view re-rendered
-(a card re-ranking, an agent arriving), and the room silently went back to the full ratio. The
-governor now reports the ratio up (`onDpr`) and the view passes it down as `dpr={dpr}`. The bloom's
-pixel budget is one term of that ratio (`worldDpr`), not a second writer: `WorldBloom`'s own
-unmount used to put the display's ratio back, so a tier that dropped the bloom would have RAISED the
-fill. `verify:world world.perf.11`, `world.bloom.budget.1`.
-
-**WebGL is probed BEFORE the world's lazy load, and a lost context lands in the same note (`WorldStage.tsx` (5), `renderer/webgl-probe.ts`, M430).**
-The probe runs in the render that opens the view — an effect would run after that render had
-already rendered the lazy `WorldView` and started its fetch — and while the view closes the open's
-answer stands (a fresh `true` there would mount the scene during the move back). The probe is a
-shared, import-free module that Orchestrate's `orchWebglAvailable` now calls too: importing
-Orchestrate's own copy would tie a first-chunk file to that module's whole graph. A context lost
-while the room is up is heard by `ContextWatch` on the scene's own canvas — and given
-`LOST_GRACE_MS` to come back: three `preventDefault`s the loss and re-initialises on
-`webglcontextrestored`, and Chromium restores a prevented loss, so a GPU-process reset usually
-recovers the room by itself. Showing the note AT the loss (the first cut) unmounted the scene and
-threw that recovery away. Only a loss still unrestored after the grace lands in the note, which then
-offers "Try again" (a remount, a new context). Its listeners and timer go in the effect cleanup that
-fiber runs before its own teardown force-loses the context, and the stage acts only while the world
-is on — so leaving the world is never reported as a loss. `verify:world world.quality.probe.1`,
-`world.quality.lost.1`, `world.quality.settle.1`, `world.quality.session-dpr.1`.
+**A clock on the back of the window is `worldNow()`, never `Date.now()` (`movement/useCrew.ts`, M425, M921).**
+While a person winds the crown back, every record is a past one; a rule that reads the wall clock
+(quiet, a stale call) would judge a past record against now and call every agent quiet.
 
 **A sandboxed lane is a VM around the RUNNER, keyed on `TC_PANEL_ID`; its check runs in a VM too; its network is the app's proxy or nothing (`vm-lanes.ts`, `vm-sandbox.ts`, `vm-proxy.ts`, `vm-doors.ts`, M550–M555, lane J).**
 `vm-lanes.ts` wraps the agent manager's runner and check runner rather than the manager: a spawn
@@ -5892,7 +5684,7 @@ weekly. The person group is `docs/manual/owed-checks.md`, rendered from the same
 the steps above plus these four (one per line, because `verify:meta handcheck.1` reads titles
 whole):
 - Sandboxed lanes on a real Mac with Apple container (M555)
-- The World's quality tiers measured live (M430)
+- The back of the window measured live (M920)
 - Airspace's 3D view seen running (M702)
 - Multiplayer across two Macs (M583) — after the launch
 

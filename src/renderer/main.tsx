@@ -14,7 +14,7 @@ import { installLinuxKeys } from './linux-keys'
 import { LAST_VERSION_KEY, type StartupInput } from './canvas/splash'
 import { stampBootTheme } from './canvas/useTheme'
 import { noteBootIssue } from './session/boot-issues'
-import { connectAgentWorld } from './world/agent-world-store'
+import { connectAgentWorld } from './feed/agent-world-store'
 import { captureBootSpawns } from './session/boot-spawns'
 
 // Installed before React mounts, and never uninstalled: an unhandled file drop

@@ -24,7 +24,7 @@ An index. Every rule in this repository exists because the obvious version fails
 
 An Electron app for macOS: an infinite canvas of authored objects — agents, terminals, files,
 previews, workflows, pictures and notes — each of which a person arranges, edits and keeps.
-A terminal is ONE thing a panel can be. **This is 6.x (`package.json` has the exact version). 6.0 was the redesign (M435–M456); 5.0 was M192.** The app opens in **Simple** mode; **Full** (`labs.full`) adds the World, tournaments, flowchart shapes, the night film and fork, and every harness runs in Full (`TC_FULL`).
+A terminal is ONE thing a panel can be. **This is 6.x (`package.json` has the exact version). 6.0 was the redesign (M435–M456); 5.0 was M192.** The app opens in **Simple** mode; **Full** (`labs.full`) adds tournaments, flowchart shapes, the night film and fork, and every harness runs in Full (`TC_FULL`).
 
 The core job: move a meaningful task from intention to reviewed result while the person keeps
 control and understanding. *A workspace holds your work; tasks connect agents, tools and
@@ -130,23 +130,23 @@ template:list template:save template:delete vault:read snapshot:list snapshot:re
 memory:list memory:add watcher:create watcher:run watcher:stop watcher:dispose watcher:list
 settings:list settings:set agent:acknowledge workspace:list workspace:activate workspace:create
 workspace:rename workspace:delete workspace:merged workspace:move-panels review:panel
-review:baseline review:at review:diff git:status git:root git:shape review:across
-review:identity review:commit review:discard credential:list credential:set credential:delete
-credential:verify auth:login auth:logout auth:sessions auth:use auth:status presence:local
-presence:rosters team:list team:observe team:asks team:ask-answer team:flow team:flow-write
-canvas:op canvas:shared-view workspace:share workspace:shares workspace:open-share
-workspace:share-member workspace:share-members text:open text:close text:update github:list
-broker:audit file:open file:read file:close fs:list toolbox:read toolbox:permissions file:write
-file:create diagnostics:sample diagnostics:export diagnostics:preview export:panel-text
-export:canvas-png export:flowchart film:night export:night-film tool:generate team:draft
-env:report tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event
-check:output combine:run combine:inputs combine:integrate combine:receipts lane:merge
-lane:publish lane:radar learn:read learn:record learn:propose learn:decide learn:prove
-sealing:status sealing:start-over setup:read setup:save setup:prepare setup:preflight
-editor:open recipe:list recipe:save recipe:delete recipe:history rules:list rules:save
-rules:remove rules:pause rules:switch rules:consider spawn:sheet spawn:recent spawn:recent-used
-agent:create agent:send agent:interrupt agent:dispose agent:cancel-queued agent:terminate
-agent:queue-edit agent:send-correction agent:answer agent:list agent:transcript agent:import
+review:baseline review:at review:diff git:status git:root review:across review:identity
+review:commit review:discard credential:list credential:set credential:delete credential:verify
+auth:login auth:logout auth:sessions auth:use auth:status presence:local presence:rosters
+team:list team:observe team:asks team:ask-answer team:flow team:flow-write canvas:op
+canvas:shared-view workspace:share workspace:shares workspace:open-share workspace:share-member
+workspace:share-members text:open text:close text:update github:list broker:audit file:open
+file:read file:close fs:list toolbox:read toolbox:permissions file:write file:create
+diagnostics:sample diagnostics:export diagnostics:preview export:panel-text export:canvas-png
+export:flowchart film:night export:night-film tool:generate team:draft env:report
+tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event check:output
+combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:publish
+lane:radar learn:read learn:record learn:propose learn:decide learn:prove sealing:status
+sealing:start-over setup:read setup:save setup:prepare setup:preflight editor:open recipe:list
+recipe:save recipe:delete recipe:history rules:list rules:save rules:remove rules:pause
+rules:switch rules:consider spawn:sheet spawn:recent spawn:recent-used agent:create agent:send
+agent:interrupt agent:dispose agent:cancel-queued agent:terminate agent:queue-edit
+agent:send-correction agent:answer agent:list agent:transcript agent:import
 agent:clipboard-image attachment:clipboard-file agent:auto-start agent:auto-stop tonight:start
 tonight:stop tonight:status vm:lanes fork:turns fork:branch tournament:start tournament:stop
 tournament:status cloud:list cloud:dispatch cloud:refresh cloud:forget cloud:merge cloud:radar

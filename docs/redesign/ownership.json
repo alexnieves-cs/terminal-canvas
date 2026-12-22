@@ -6,7 +6,6 @@
   "frozen": [
     "src/shared/state-palette.ts",
     "src/shared/attention-queue.ts",
-    "src/shared/world-space.ts",
     "src/shared/shortcuts.ts",
     "src/shared/redesign-contracts.ts",
     "src/renderer/canvas/zoom-tier.ts",
@@ -17,17 +16,28 @@
     "src/renderer/styles.css": "F1 may edit the whole file (token blocks and rd:F1). Every other lane may edit only the span between its own rd:<lane> markers. The blank line between blocks is no lane's."
   },
   "hotspots": {
-    "src/renderer/canvas/Canvas.tsx": { "P2a": "L-B", "P2b": "L-C", "P3b": "W1" },
-    "src/renderer/world/WorldView.tsx": { "P3a": "W0", "P3b": "W2", "P3c": "W4", "P3d": "W5" }
+    "src/renderer/canvas/Canvas.tsx": {
+      "P2a": "L-B",
+      "P2b": "L-C",
+      "P3b": "W1"
+    }
   },
   "waves": {
-    "P1": ["F1", "F2", "F3"],
-    "P2a": ["L-A", "L-B", "L-D", "L-E"],
-    "P2b": ["L-C", "L-F"],
-    "P3a": ["W0"],
-    "P3b": ["W1", "W2", "W3"],
-    "P3c": ["W4", "W6"],
-    "P3d": ["W5"]
+    "P1": [
+      "F1",
+      "F2",
+      "F3"
+    ],
+    "P2a": [
+      "L-A",
+      "L-B",
+      "L-D",
+      "L-E"
+    ],
+    "P2b": [
+      "L-C",
+      "L-F"
+    ]
   },
   "lanes": {
     "F1": [
@@ -43,7 +53,6 @@
     "F2": [
       "src/renderer/styles.css",
       "src/shared/attention-queue.ts",
-      "src/shared/world-space.ts",
       "src/renderer/canvas/task-regions.ts",
       "src/renderer/canvas/zoom-tier.ts",
       "src/renderer/session/useAttentionQueue.ts",
@@ -173,95 +182,6 @@
       "CLAUDE.md",
       "scripts/verify-rd-l-f.cjs",
       "scripts/shot-scenes/rd-l-f.cjs"
-    ],
-    "W0": [
-      "src/renderer/styles.css",
-      "src/renderer/world/world-palette.ts",
-      "src/renderer/world/world-gloss.ts",
-      "src/renderer/world/WorldRobot.tsx",
-      "src/renderer/world/world-bloom.ts",
-      "src/renderer/world/WorldBloom.tsx",
-      "src/renderer/world/WorldCard.tsx",
-      "src/renderer/world/WorldCardBody.tsx",
-      "src/renderer/world/world-roster.ts",
-      "src/renderer/world/WorldView.tsx",
-      "scripts/verify-world.cjs",
-      "scripts/verify-rd-w0.cjs",
-      "scripts/shot-scenes/rd-w0.cjs"
-    ],
-    "W1": [
-      "src/renderer/styles.css",
-      "src/renderer/world/world-transition.ts",
-      "src/renderer/world/WorldStage.tsx",
-      "src/renderer/world/world-toggle.ts",
-      "src/renderer/world/WorldLens.tsx",
-      "src/renderer/world/plan-floor.ts",
-      "src/renderer/canvas/Canvas.tsx",
-      "scripts/verify-rd-w1.cjs",
-      "scripts/shot-scenes/rd-w1.cjs"
-    ],
-    "W2": [
-      "src/renderer/styles.css",
-      "src/renderer/world/WorldStructure.tsx",
-      "src/renderer/world/world-structure.ts",
-      "src/renderer/world/WorldOffice.tsx",
-      "src/renderer/world/WorldPlatform.tsx",
-      "src/renderer/world/WorldProps.tsx",
-      "src/renderer/world/world-scene.ts",
-      "src/renderer/world/world-set.ts",
-      "src/renderer/world/WorldRobot.tsx",
-      "src/renderer/world/WorldCard.tsx",
-      "src/renderer/world/WorldCardBody.tsx",
-      "src/renderer/world/WorldChrome.tsx",
-      "src/renderer/world/WorldView.tsx",
-      "src/renderer/world/world-perf.ts",
-      "src/renderer/world/world-quality.ts",
-      "scripts/verify-rd-w2.cjs",
-      "scripts/shot-scenes/rd-w2.cjs"
-    ],
-    "W3": [
-      "src/renderer/styles.css",
-      "src/renderer/world/world-camera.ts",
-      "src/renderer/world/WorldCameraPanel.tsx",
-      "src/renderer/world/WorldTime.tsx",
-      "src/renderer/world/world-replay.ts",
-      "src/renderer/world/world-away.ts",
-      "src/renderer/world/WorldPeers.tsx",
-      "src/renderer/world/world-minimap.ts",
-      "src/renderer/world/WorldMinimap.tsx",
-      "scripts/verify-rd-w3.cjs",
-      "scripts/shot-scenes/rd-w3.cjs"
-    ],
-    "W4": [
-      "src/renderer/styles.css",
-      "src/renderer/world/world-select.ts",
-      "src/renderer/world/WorldFocusSheet.tsx",
-      "src/renderer/world/WorldCard.tsx",
-      "src/renderer/world/WorldCardBody.tsx",
-      "src/renderer/world/WorldChrome.tsx",
-      "src/renderer/world/WorldView.tsx",
-      "scripts/verify-rd-w4.cjs",
-      "scripts/shot-scenes/rd-w4.cjs"
-    ],
-    "W5": [
-      "src/renderer/styles.css",
-      "src/renderer/world/world-flight.ts",
-      "src/renderer/world/WorldQueueStrip.tsx",
-      "src/renderer/world/WorldView.tsx",
-      "src/renderer/world/WorldFocusSheet.tsx",
-      "src/renderer/shell/toast.ts",
-      "scripts/verify-rd-w5.cjs",
-      "scripts/shot-scenes/rd-w5.cjs"
-    ],
-    "W6": [
-      "src/renderer/styles.css",
-      "src/renderer/world/WorldFlat.tsx",
-      "src/renderer/world/WorldStage.tsx",
-      "src/renderer/sessions/**",
-      "src/renderer/canvas/object-verbs.ts",
-      "src/renderer/canvas/palette-actions/objects.ts",
-      "scripts/verify-rd-w6.cjs",
-      "scripts/shot-scenes/rd-w6.cjs"
     ]
   }
 }

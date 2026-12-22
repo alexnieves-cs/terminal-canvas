@@ -2,10 +2,10 @@
  * Whether this machine will give the page a WebGL context at all — asked of a
  * scratch canvas BEFORE a 3D scene mounts, so a view can say "no WebGL" in its
  * own words instead of finding out by its renderer throwing (M293 for
- * Orchestrate's island; M430 for the World view).
+ * Orchestrate's island; M920 for the back of the window).
  *
  * Its own module, at the renderer's root, because both callers are first-chunk
- * code that must not import the other's module graph: the World view's stage
+ * code that must not import the other's module graph: the back's stage
  * would otherwise reach into `OrchestrationView` (and every module it pulls),
  * and the probe must never sit beside three.js, which is exactly what it is
  * asked ahead of. No imports.

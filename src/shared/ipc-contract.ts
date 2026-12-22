@@ -1,5 +1,4 @@
 import type { TeamDraftRequest, TeamDraftResult } from './goal-team'
-import type { RepoShape } from './repo-shape'
 import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
@@ -451,8 +450,6 @@ export const IPC = {
   GIT_STATUS: 'git:status',
   /** Backlog #86. The repository root a directory is inside, or null — so a file or toolbox header reads `repo/src`, not the last two segments. */
   GIT_ROOT: 'git:root',
-  /** M709. A repository's shape for the World's City: tracked paths and lines changed since HEAD, never contents (shared/repo-shape.ts). */
-  GIT_SHAPE: 'git:shape',
   /** M86. The main tree, then every worktree this app created for the root, each with its own diff since its fork. */
   REVIEW_ACROSS: 'review:across',
   /**
@@ -1353,7 +1350,7 @@ export const IPC_EVENTS = {
   /** Shared text: a doc update for an open replica, or `reset` when its room closed or reopened. */
   TEXT_REMOTE: 'text:remote',
   /**
-   * World view. A batch of AgentEvents (shared/world-events.ts), oldest first —
+   * The agent feed. A batch of AgentEvents (shared/world-events.ts), oldest first —
    * an array so a feed can batch without changing the channel. Two senders,
    * one contract: the real feed (shared/world-feed.ts, folded from the agent
    * runtime's own events and a terminal agent's state) and SIMULATE_AGENTS.
@@ -2518,8 +2515,6 @@ export interface CanvasBridge {
     status(root: string): Promise<RepoStatus>
     /** Backlog #86. See GIT_ROOT. */
     root(dir: string): Promise<string | null>
-    /** M709. See GIT_SHAPE. */
-    shape(root: string): Promise<RepoShape | null>
   }
   /**
    * Metadata only. Deliberately no `get` here — there is no channel that

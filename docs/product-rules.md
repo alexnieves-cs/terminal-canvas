@@ -69,7 +69,7 @@ and 5.0 did not spend them.
   still the rule, now a graphite pill (`--primary`). State is the only colour: needs amber,
   working cyan, done green, failed red, idle grey, spelled once in `tokens.css`. Type is
   Instrument Sans for the UI and Geist Mono for code, both bundled (the CSP is
-  `default-src 'self'`). The World view keeps its glass until a milestone specs it. The
+  `default-src 'self'`). The
   rule below is the one Strip bay replaces; it stays here as history.
 - **Material comes from the Obsidian brief and is sharpened, not replaced**
   (`docs/superpowers/specs/2026-09-05-design-brief-obsidian.md`): dark flagship, cyan as both
