@@ -366,9 +366,6 @@
   --tint-pink:   #f9e4ec;
 }
 
-/* M923. `.mv` is the back of the window: a dark scene in both themes, so what
-   stands on it reads the dark block whatever the front is wearing. */
-.mv[data-theme="dark"],
 :root[data-theme="dark"] {
   color-scheme: dark;
 
@@ -13353,7 +13350,8 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
    shell turns over it (MovementStage writes z-index 1 on the shell and takes it
    off again); its own controls stand over both. Colour of a state is only ever
    data-tone's dot. */
-.mv { color: var(--fg); font-family: var(--font-ui); }
+/* M923. Dark in both themes (tokens.css binds the colours to [data-theme] here too). */
+.mv { color-scheme: dark; color: var(--fg); font-family: var(--font-ui); }
 .mv:not([data-movement-on]) { pointer-events: none; }
 .mv__canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .mv__canvas:active { cursor: grabbing; }

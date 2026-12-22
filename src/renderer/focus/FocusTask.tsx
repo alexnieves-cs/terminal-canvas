@@ -516,7 +516,12 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
                 onPatchWorkItem={props.onPatchWorkItem} onOpenPath={props.onOpenPath} onJump={props.onJump}
                 output={{ panelId: outputId, title: outputPanel?.title ?? undefined, command: undefined, lines: outputLines }}
                 refresh={refresh}
-                onChecks={(_key, checks) => { if (checks !== null) setLaneChecks(checks) }}
+                onChecks={(_key, checks) => {
+                  // M923. The bench hands over a new array on every render, so storing it as it
+                  // came redrew the page, which made another: a task page nobody touched kept the
+                  // whole window busy. Keep the array we have while it says the same thing.
+                  if (checks !== null) setLaneChecks((was) => (JSON.stringify(was) === JSON.stringify(checks) ? was : checks))
+                }}
                 focus={{
                   ...(prefs.file === undefined ? {} : { file: prefs.file }),
                   ...(prefs.scroll === undefined ? {} : { scroll: prefs.scroll }),
