@@ -3267,6 +3267,16 @@ refuses a file whole over one malformed check, since the one dropped could be th
 **(5)** the app writes the file only inside `lane:publish`: written any earlier, the new untracked file
 moves the lane's review identity and turns the person's own review stale. `verify:proof`.
 
+**The app's own pull request commit is remembered as ONE CONTENT HASH, never as a path to skip (`main/proof-reads.ts`, `main/proof-attach.ts`'s `settle`, `main/review-engine.ts`).**
+M932. The commit adds the proof file and starts tracking new files, and both move the lane's content hash,
+so the person's own review read stale and a second Open pull request was refused. Main records "this exact
+hash is that read, plus the proof I wrote", and the engine answers with the read. **(1)** Leaving `.proof/`,
+or the one path, out of the hash instead would give an agent a place to hide an edit, with nothing red;
+**(2)** `settle` records only after the content tree without the proof, and the proof's own bytes, are what
+was read and written, between two equal hashes; **(3)** the record is in userData, because an agent writes in
+the repository; **(4)** the file rows drop the proof only on that hash, and only when it was not there to be
+read. `verify:proof retry.*`; end to end, `verify:first-run:walk pr.3`.
+
 **The verify-proof Action takes good news only from a command it ran, off the BASE commit's list, and bad news from anyone (`cli/proof-policy.ts`, `cli/proof-action.ts`, `.github/proof-checks.json`, `.github/actions/verify-proof/`).**
 M931. Each rule fails silently, and green: **(1)** the list, the event's shas and every file of the pull
 request's are read as git objects BEFORE its code runs, because afterwards the checkout is that code's;

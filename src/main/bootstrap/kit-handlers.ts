@@ -33,7 +33,7 @@ const SCHEMES: Record<EditorId, string | null> = { vscode: 'vscode', cursor: 'cu
  * before the startup probe resolves the login PATH.
  */
 export function createKitHandlers(state: MainState, stores: Stores, userData: string): KitHandlers {
-  const { reviewEngine, gitRunner, layoutStore, checkOutputs, runLedger, lessonStore } = stores
+  const { reviewEngine, proofReads, gitRunner, layoutStore, checkOutputs, runLedger, lessonStore } = stores
   const worktreesDir = join(userData, 'worktrees')
   const mainRootOf = async (cwd: string): Promise<string | null> => {
     const answer = await reviewEngine.resolveRepo(cwd)
@@ -76,6 +76,7 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     commonRootOf: (p) => reviewEngine.commonRootOf(p),
     ghPath: () => whichFromEnv('gh', state.loginEnv),
     identityOf: (root, base) => reviewEngine.identityOf(root, base),
+    reads: proofReads,
     runGh: (args, cwd) => new Promise((resolve) => {
       const bin = whichFromEnv('gh', state.loginEnv)
       if (bin === null) { resolve({ ok: false, stdout: '', stderr: 'gh is not installed', notFound: true }); return }
