@@ -55,7 +55,9 @@ app.whenReady().then(async () => {
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
 
-  const win = new BrowserWindow({ width: 1600, height: 1000, useContentSize: true, webPreferences: { backgroundThrottling: false } })
+  const win = new BrowserWindow({ width: 1600, height: 1000, useContentSize: true,
+    // The Mac runner's screen is 1024 wide, and macOS shrinks a window to its screen without this.
+    enableLargerThanScreen: true, webPreferences: { backgroundThrottling: false } })
   const js = (code) => win.webContents.executeJavaScript(code)
   const shot = async (name) => {
     const image = await win.webContents.capturePage()
