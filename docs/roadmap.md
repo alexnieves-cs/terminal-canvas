@@ -104,17 +104,17 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
-- **M900** A red scheduled soak files itself: one issue labelled `soak-red` quotes the soak's own failure list and the next green scheduled soak closes it, because the schedule starts hours late and nobody is watching when it ends. ([log](build-log/m900-red-soak-and-handcheck.md))
-- **M899** `paste.image.1` read the terminal's screen before xterm had drawn the bracketed path that the PTY had already echoed; the screen read now waits (test only). ([log](build-log/m898-m899-nightly-browser-and-paste.md))
-- **M898** A browser pane read its page's webContents id only when it attached, and a failed read was never tried again, so the pane could show its page yet refuse Read page and Capture for good (red nightly... ([log](build-log/m898-m899-nightly-browser-and-paste.md))
-- **M897** 6.6.1: the palette's prompts after a `cd`, the grouped minor and patch updates (npm and Actions) and the re-pinned soak ceiling, cut through the release train from one candidate the full harness and the soak both passed. ([log](build-log/m897-release-6-6-1.md))
-- **M896** The palette's project prompts follow a `cd` made while it is open: they were read once per open, so ⌘K pressed just after a `cd` kept the old project's prompts until the next open. ([log](build-log/m896-prompts-follow-the-cwd.md))
-- **M895** 6.6.0: Electron 45 (macOS 13 or later), credentials and chats sealed under a keychain-wrapped key with a way out when it goes missing, cut through the release train. ([log](build-log/m895-release-6-6-0.md))
-- **M894** A way out when the sealed-data key goes missing: a notice that says to restore the data folder backup, or start over with a new key behind main's confirm (Cancel is the default). ([log](build-log/m894-missing-key-notice.md))
-- **M893** M805's keychain move proved on a Mac runner: 6.5.0 seals with Electron 43's sync call, this build's first launch moves everything with Electron 45's async call, and the token and chat lines read back... ([log](build-log/m893-keychain-upgrade.md))
-- **M892** 6.5.0: the first run that fixes what's missing, crash reports without a server, more agents in chat panels, and the sandboxed window, cut through the release train from one candidate that the full... ([log](build-log/m892-release-6-5-0.md))
-- **M891** The main window runs sandboxed. Its preload takes the home folder from argv and bundles its one package, so it needs nothing a sandbox can't load. The harness windows run the same way. ([log](build-log/m891-sandbox-main-window.md))
-- **M890** 6.4.1, the launch build: the setup card's two fixes, safer program links, the guide site and the install-checked release, cut from one candidate sha that the full harness and the soak both passed. ([log](build-log/m890-release-6-4-1.md))
-- **M886** IN6: a Linux preview. An AppImage and a .deb built on Ubuntu for every change to `dev` (kept as run artifacts, not published), each installed and walked through FR1's first run. ([log](build-log/m886-linux-preview.md))
+- **M969** 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. ([log](build-log/m969-release-7-0-0.md))
+- **M960** Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". ([log](build-log/m960-accept-rules.md))
+- **M952** The World is gone: the back of the window replaces it. ([log](build-log/m952-remove-the-world.md))
+- **M951** The site, README and guide open on one sentence: agents do the work, and you merge only what is proven. The back of the window has its picture on both (`scripts/readme-shots.cjs` takes it). ([log](build-log/m950-m951-front-door.md))
+- **M950** The browser demo opens on Decisions, walks a visitor through a receipt, and its tour ends by turning the window over. ([log](build-log/m950-m951-front-door.md))
+- **M940** Thirty live panels, measured on the CI Mac (`scripts/bench-panels.cjs`, which says where a slow frame goes), and its two biggest causes removed: page-wide `:has()` rules that restyled half the page... ([log](build-log/m940-thirty-live-panels.md))
+- **M932** Open pull request can be pressed again: the app's own commit, with the task's proof file, is no longer a change to what was read.
+- **M931** The verify-proof GitHub Action: it runs the BASE branch's list of checks again on the pull request's exact commit, compares them with the proof file, and marks each result reran or only witnessed.
+- **M930** The proof file: a receipt leaves the app as a small in-toto statement about one git tree (`.proof/<task>.json`), in the same commit as the change.
+- **M923** The back's second pass: dark in both themes with the controls on the scene, twins told apart by their tool, a top bar button, names that read at a glance. Also stops a task page from redrawing itself for ever. ([log](build-log/m923-the-back-second-pass.md))
+- **M922** Take an agent's movement apart with each part labelled, wind the last hour back on the crown, and a tick that is off until asked for. ([log](build-log/m922-apart-back-and-sound.md))
+- **M921** Hands on the back: answer an ask, accept or send back a finished task, open a terminal, by pointer or keyboard; a plain list, a Reduce Motion fade, and a page with no 3D when there is no WebGL. ([log](build-log/m921-hands-on-the-back.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
