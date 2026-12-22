@@ -551,9 +551,16 @@ export function buildFullStatusArgs(root: string): string[] {
  * tree has checked out, `--no-ff` so the task stays one visible unit in the
  * history, `--no-edit` because the message is given. No `--no-verify`, for
  * buildCommitArgs' reason — a repository's own hooks are not skipped quietly.
+ * `--commit` because `branch.<name>.mergeoptions=--no-commit` would otherwise
+ * leave a staged half-merge behind and exit 0, which reads as merged.
  */
 export function buildMergeArgs(root: string, branch: string, message: string): string[] {
-  return ['-C', root, 'merge', '--no-ff', '--no-edit', '-m', message, branch]
+  return ['-C', root, 'merge', '--no-ff', '--commit', '--no-edit', '-m', message, branch]
+}
+
+/** M961. The checked-out branch by its FULL name; the short one changes when a tag is called the same. */
+export function buildSymbolicHeadArgs(root: string): string[] {
+  return ['-C', root, 'symbolic-ref', '-q', 'HEAD']
 }
 
 /** M315. Put the main tree back exactly as it was when a merge stopped on conflicts. */

@@ -1,4 +1,4 @@
-import type { RepoShape } from './repo-shape'
+import type { TeamDraftRequest, TeamDraftResult } from './goal-team'
 import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
@@ -18,7 +18,9 @@ import type { TournamentStatus } from './tournament'
 import type { CloudLane, CloudProviderId } from './cloud-lane'
 import type { PrepareResult, RepoSetup } from './repo-setup'
 import type { EditorOpenResult, EditorTarget } from './editor-open'
+import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
+import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
 import type { ImageResult, StarterFiles } from './starter'
 import type { TemplateSaveResult } from './templates'
 import type { WatchTrigger } from './watch-trigger'
@@ -448,8 +450,6 @@ export const IPC = {
   GIT_STATUS: 'git:status',
   /** Backlog #86. The repository root a directory is inside, or null — so a file or toolbox header reads `repo/src`, not the last two segments. */
   GIT_ROOT: 'git:root',
-  /** M709. A repository's shape for the World's City: tracked paths and lines changed since HEAD, never contents (shared/repo-shape.ts). */
-  GIT_SHAPE: 'git:shape',
   /** M86. The main tree, then every worktree this app created for the root, each with its own diff since its fork. */
   REVIEW_ACROSS: 'review:across',
   /**
@@ -731,6 +731,8 @@ export const IPC = {
    * to make of the answer and marks it unreviewed.
    */
   TOOL_GENERATE: 'tool:generate',
+  /** M903. A goal in, a DRAFT team out: one headless planner run with no tools; nothing starts. */
+  TEAM_DRAFT: 'team:draft',
   /** M48. The environment report: what main found at startup, key names only. */
   ENV_REPORT: 'env:report',
   /** The UX pass (5.5). The claude/codex sessions already running in the person's own tmux. Read-only: `list-panes` on their default server, nothing else. */
@@ -849,6 +851,19 @@ export const IPC = {
   RECIPE_DELETE: 'recipe:delete',
   /** M321. Every stored version of one recipe, newest first — what a run's recorded version is compared against. */
   RECIPE_HISTORY: 'recipe:history',
+  /**
+   * M960. The rules a person writes for accepting work (`shared/accept-rules.ts`).
+   * THE PAGE IS THE ONLY DOOR: no `tc` verb, workflow node, setting or imported
+   * file writes one, and the absence is the design, because a rule merges with
+   * nobody looking. `rules:consider` asks whether one accepts a task; main reads
+   * every fact again and may merge.
+   */
+  RULES_LIST: 'rules:list',
+  RULES_SAVE: 'rules:save',
+  RULES_REMOVE: 'rules:remove',
+  RULES_PAUSE: 'rules:pause',
+  RULES_SWITCH: 'rules:switch',
+  RULES_CONSIDER: 'rules:consider',
   /**
    * M65. The spawn sheet: main resolves a preset (absent command included)
    * or a typed command into a template, refuses a directory that does not
@@ -1335,7 +1350,7 @@ export const IPC_EVENTS = {
   /** Shared text: a doc update for an open replica, or `reset` when its room closed or reopened. */
   TEXT_REMOTE: 'text:remote',
   /**
-   * World view. A batch of AgentEvents (shared/world-events.ts), oldest first —
+   * The agent feed. A batch of AgentEvents (shared/world-events.ts), oldest first —
    * an array so a feed can batch without changing the channel. Two senders,
    * one contract: the real feed (shared/world-feed.ts, folded from the agent
    * runtime's own events and a terminal agent's state) and SIMULATE_AGENTS.
@@ -1454,6 +1469,8 @@ export const IPC_EVENTS = {
   BOOT_PROGRESS: 'boot:progress',
   /** M543. One cloud lane as it now stands, after a poll that moved it. */
   CLOUD_CHANGED: 'cloud:changed',
+  /** M960. A rule was written, paused or used: every reader asks again. */
+  RULES_CHANGED: 'rules:changed',
   /** M702. A kit switch changed: every kit panel re-reads its kit. */
   KITS_CHANGED: 'kits:changed',
   /** M702. `tc kit add <name>` asks the RENDERER over an ephemeral reply channel (board:add's shape). */
@@ -2253,6 +2270,17 @@ export interface CanvasBridge {
     /** M321. See RECIPE_HISTORY. */
     history(id: string): Promise<Recipe[]>
   }
+  /** M960. See RULES_LIST. */
+  rules: {
+    list(): Promise<AcceptRulesRead>
+    /** With an `id`, replaces that rule. */
+    save(rule: AcceptRuleDraft & { id?: string }): Promise<RuleSaveResult>
+    remove(id: string): Promise<boolean>
+    pause(id: string, paused: boolean): Promise<boolean>
+    setOn(on: boolean): Promise<void>
+    consider(req: { itemId: string; receipt: Receipt }): Promise<RuleConsiderResult>
+    onChanged(listener: () => void): () => void
+  }
   ledger: {
     /** M52. The run ledger's rows for a panel, newest first: what it ran and how each ended. No output bytes. */
     list(panelId: string, limit: number): Promise<RunRow[]>
@@ -2380,6 +2408,10 @@ export interface CanvasBridge {
     /** M252. A description in, a tool OUT — never run. The renderer saves it unreviewed. */
     generate(req: ToolGenerateRequest): Promise<ToolGenerateResult>
   }
+  /** M903. See TEAM_DRAFT. (`team` is M580's teammates door.) */
+  goalTeam: {
+    draft(req: TeamDraftRequest): Promise<TeamDraftResult>
+  }
   /** M320–M321. The task doors — see TASK_EVIDENCE, TASK_EVIDENCE_INDEX, TASK_EXPORT_HANDOFF. */
   tasks: {
     evidence(req: TaskEvidenceRequest): Promise<TaskEvidence>
@@ -2483,8 +2515,6 @@ export interface CanvasBridge {
     status(root: string): Promise<RepoStatus>
     /** Backlog #86. See GIT_ROOT. */
     root(dir: string): Promise<string | null>
-    /** M709. See GIT_SHAPE. */
-    shape(root: string): Promise<RepoShape | null>
   }
   /**
    * Metadata only. Deliberately no `get` here — there is no channel that

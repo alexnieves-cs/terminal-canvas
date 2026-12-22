@@ -48,11 +48,13 @@ When an agent stops to ask permission or finishes its turn:
 - the dock shows a count,
 - macOS posts a notification if the window is behind another one.
 
+It also goes to the top of [Decisions](decisions.md) (`⌘⇧D`), the page the app opens on.
+
 Press `⌘J` to go to the next agent that needs you. `⌘Y` allows the pending request.
 
 ![The Sessions page: the agents that need you, above a table of every session grouped by task.](../assets/screens/sessions.png)
 
-**Sessions** (`⌘⇧S`) lists every agent with its state, grouped by task.
+**Sessions** (`⌘⇧S`, or the **View** menu) lists every agent with its state, grouped by task.
 
 ## Find anything
 

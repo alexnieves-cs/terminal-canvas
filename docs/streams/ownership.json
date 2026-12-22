@@ -1,5 +1,5 @@
 {
-  "_comment": "The streams run (M457-M509). Read by .claude/hooks/guard-paths.sh and verify:meta streams.own.1. A file owned by one lane is refused to every other lane. A file owned by no lane is open to all, so a stream is never blocked on something nobody claimed; shared_writable files are the hot ones every stream may touch, under the rules in docs/streams/RUN.md. The user-ready run (M800-M889, docs/user-ready/RUN.md) added lanes GD, ST, FR, AG, WF, RL, FB and IN and took over the files of finished lanes it now works in (release.yml and electron-builder from B, src/cli from D, pages.yml from N, the first-run files from W).",
+  "_comment": "The streams run (M457-M509). Read by .claude/hooks/guard-paths.sh and verify:meta streams.own.1. A file owned by one lane is refused to every other lane. A file owned by no lane is open to all, so a stream is never blocked on something nobody claimed; shared_writable files are the hot ones every stream may touch, under the rules in docs/streams/RUN.md. The user-ready run (M800-M889, docs/user-ready/RUN.md) added lanes GD, ST, FR, AG, WF, RL, FB and IN and took over the files of finished lanes it now works in (release.yml and electron-builder from B, src/cli from D, pages.yml from N, the first-run files from W). The finish run (M910-M969, docs/finish/RUN.md) added DC, MV, PF, SP, RU and FD and took over the demo, the site, the guide, the CLI, the review page and the shot scenes from finished lanes.",
   "milestones": {
     "S0": "M457",
     "A": "M458-M464",
@@ -29,7 +29,13 @@
     "WF": "M850-M859",
     "RL": "M860-M869",
     "FB": "M870-M879",
-    "IN": "M880-M889"
+    "IN": "M880-M889",
+    "DC": "M910-M919",
+    "MV": "M920-M929",
+    "PF": "M930-M939",
+    "SP": "M940-M949",
+    "FD": "M950-M959",
+    "RU": "M960-M969"
   },
   "shared_writable": [
     "docs/build-log/m457-m509-ledger.md",
@@ -38,6 +44,7 @@
     "package.json",
     "package-lock.json",
     "src/shared/ipc-contract.ts",
+    "src/web/fake-bridge.ts",
     "src/preload/**",
     "src/main/ipc.ts",
     "src/main/bootstrap/**",
@@ -49,7 +56,8 @@
     "docs/build-log/m800-m889-ledger.md",
     "docs/milestones.md",
     "scripts/build-site.cjs",
-    "scripts/verify-a11y.cjs"
+    "scripts/verify-a11y.cjs",
+    "docs/build-log/m910-m969-ledger.md"
   ],
   "lanes": {
     "A": [
@@ -60,8 +68,7 @@
       "scripts/verify-visual.cjs",
       ".github/workflows/verify.yml",
       ".github/workflows/triage.yml",
-      "scripts/shot.cjs",
-      "scripts/shot-scenes/**"
+      "scripts/shot.cjs"
     ],
     "B": [
       ".github/workflows/shots.yml",
@@ -81,14 +88,12 @@
       "src/shared/job-journal.ts",
       "src/shared/routines.ts",
       "src/shared/recipes.ts",
-      "src/shared/lane-merge.ts",
       "src/main/agent-session.ts",
       "src/main/pool-runner.ts",
       "src/main/pool-caller.ts",
       "src/main/routine-runner.ts",
       "src/main/job-store.ts",
       "src/main/job-recovery.ts",
-      "src/main/lane-merge.ts",
       "src/main/check-output-store.ts",
       "src/renderer/shell/task-queue.ts",
       "scripts/verify-auto.cjs"
@@ -151,7 +156,6 @@
     "N": [
       "scripts/verify-demo.cjs",
       "scripts/demo-smoke.cjs",
-      "src/web/**",
       "vite.web.config.ts"
     ],
     "O": [
@@ -176,7 +180,6 @@
     ],
     "U": [
       "src/renderer/primitives/useModalFocus.ts",
-      "src/renderer/review/**",
       "src/shared/hosted-keys.ts",
       "src/renderer/hosted.ts"
     ],
@@ -189,11 +192,9 @@
       "src/renderer/primitives/focus-guard-stops.ts"
     ],
     "GD": [
-      "docs/guide/**",
       "docs/assets/screens/**"
     ],
     "ST": [
-      "site/**",
       ".github/workflows/pages.yml"
     ],
     "FR": [
@@ -212,7 +213,6 @@
       ".github/workflows/handcheck.yml"
     ],
     "WF": [
-      "src/cli/**",
       "src/shared/editor-open.ts"
     ],
     "RL": [
@@ -232,6 +232,53 @@
       "electron-builder.config.cjs",
       "Casks/**",
       "src/main/update-check.ts"
+    ],
+    "DC": [
+      "src/shared/receipt.ts",
+      "src/renderer/command/**",
+      "src/renderer/sessions/**",
+      "src/renderer/canvas/CenterPages.tsx",
+      "src/renderer/shell/TopBar.tsx",
+      "src/renderer/shell/useShellChrome.ts",
+      "src/renderer/shell/useTaskQueue.ts",
+      "scripts/verify-receipt.cjs",
+      "docs/finish/**"
+    ],
+    "MV": [
+      "src/renderer/movement/**",
+      "src/shared/movement/**",
+      "scripts/verify-movement.cjs"
+    ],
+    "PF": [
+      "src/shared/proof.ts",
+      "src/main/proof-*.ts",
+      "src/cli/**",
+      ".github/actions/**",
+      "scripts/verify-proof.cjs",
+      "docs/proof.md"
+    ],
+    "SP": [
+      "src/renderer/session/**",
+      "src/renderer/components/TerminalPanel.tsx",
+      "src/renderer/canvas/useTiering.ts",
+      "src/renderer/canvas/lod.ts",
+      "src/renderer/terminal/**",
+      "scripts/bench-panels.cjs"
+    ],
+    "RU": [
+      "src/shared/lane-merge.ts", "src/main/lane-merge.ts", "src/renderer/decisions/**", "src/renderer/review/**", "src/shared/accept-rules.ts",
+      "src/main/accept-rules-store.ts", "src/main/accept-rules.ts", "src/main/lane-company.ts",
+      "src/renderer/rules/**",
+      "scripts/verify-accept-rules.cjs"
+    ],
+    "FD": [
+      "src/web/demo-*.ts",
+      "src/web/demo.css",
+      "src/web/studio/**",
+      "site/**",
+      "docs/guide/**",
+      "src/renderer/feed/**",
+      "README.md"
     ]
   }
 }

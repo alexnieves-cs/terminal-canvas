@@ -16,7 +16,7 @@ import { createWorldFeed, type WorldFeed } from '../shared/world-feed'
  * PURELY ADDITIVE. `session()` and `terminal()` are called from the existing
  * emit points AFTER what they already did, and they cannot throw back into
  * them: a failure here is caught, counted and turned into a `lost` connection
- * the world view shows with a retry. An agent never waits on, or learns of,
+ * the back of the window shows with a retry. An agent never waits on, or learns of,
  * this file — which is why the hooks sit beside the sends and not in front.
  *
  * Load-bearing, and each fails SILENTLY:

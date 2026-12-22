@@ -57,6 +57,10 @@ export const Gear = (p: IconProps): JSX.Element => (
 export const Refresh = (p: IconProps): JSX.Element => (
   <Svg {...p}><path d="M13 8a5 5 0 1 1-1.5-3.55" /><path d="M13 2.5V6H9.5" /></Svg>
 )
+/** M923. A balance wheel: the back of the window. */
+export const Movement = (p: IconProps): JSX.Element => (
+  <Svg {...p}><circle cx="8" cy="8" r="5.75" /><circle cx="8" cy="8" r="1.25" /><path d="M8 6.75v-4.5M9.1 8.6l3.9 2.3M6.9 8.6L3 10.9" /></Svg>
+)
 export const RotateCw = (p: IconProps): JSX.Element => (
   <Svg {...p}><path d="M3 8a5 5 0 1 0 1.5-3.55" /><path d="M3 2.5V6h3.5" /></Svg>
 )

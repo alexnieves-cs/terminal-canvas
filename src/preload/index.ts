@@ -310,6 +310,15 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.RECIPE_DELETE, id),
     history: (id: string) => ipcRenderer.invoke(IPC.RECIPE_HISTORY, id)
   },
+  rules: {
+    list: () => ipcRenderer.invoke(IPC.RULES_LIST),
+    save: (rule: unknown) => ipcRenderer.invoke(IPC.RULES_SAVE, rule),
+    remove: (id: string) => ipcRenderer.invoke(IPC.RULES_REMOVE, id),
+    pause: (id: string, paused: boolean) => ipcRenderer.invoke(IPC.RULES_PAUSE, id, paused),
+    setOn: (on: boolean) => ipcRenderer.invoke(IPC.RULES_SWITCH, on),
+    consider: (req: unknown) => ipcRenderer.invoke(IPC.RULES_CONSIDER, req),
+    onChanged: (listener) => subscribe<void>(IPC_EVENTS.RULES_CHANGED, listener)
+  },
   ledger: {
     list: (panelId: string, limit: number) => ipcRenderer.invoke(IPC.LEDGER_LIST, panelId, limit),
     timeline: (filter: TimelineFilter, limit: number) => ipcRenderer.invoke(IPC.LEDGER_TIMELINE, filter, limit),
@@ -382,6 +391,9 @@ const bridge: CanvasBridge = {
   tool: {
     generate: (req: { description: string; folder: string }) => ipcRenderer.invoke(IPC.TOOL_GENERATE, req)
   },
+  goalTeam: {
+    draft: (req) => ipcRenderer.invoke(IPC.TEAM_DRAFT, req)
+  },
   // M320. The task doors.
   tasks: {
     evidence: (req) => ipcRenderer.invoke(IPC.TASK_EVIDENCE, req),
@@ -442,7 +454,6 @@ const bridge: CanvasBridge = {
   git: {
     status: (root: string) => ipcRenderer.invoke(IPC.GIT_STATUS, root),
     root: (dir: string) => ipcRenderer.invoke(IPC.GIT_ROOT, dir),
-    shape: (root: string) => ipcRenderer.invoke(IPC.GIT_SHAPE, root)
   },
   scrollback: {
     tail: (req: { panelId: string; lines: number }) => ipcRenderer.invoke(IPC.SCROLLBACK_TAIL, req),

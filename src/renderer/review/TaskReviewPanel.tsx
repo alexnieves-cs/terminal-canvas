@@ -452,7 +452,7 @@ export function TaskReviewPanel(p: TaskReviewPanelProps): JSX.Element {
 }
 
 /** The last lines of each failing check's own record, for the follow-up — redacted, and only runs that HAVE a record. */
-function useFailingLastLines(failing: readonly CheckRecord[]): Map<string, string[]> {
+export function useFailingLastLines(failing: readonly CheckRecord[]): Map<string, string[]> {
   const key = failing.map((c) => `${c.key}\0${c.outputId ?? ''}`).join('\n')
   const [lines, setLines] = useState<Map<string, string[]>>(() => new Map())
   useEffect(() => {

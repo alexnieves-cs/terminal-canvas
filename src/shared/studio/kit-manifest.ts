@@ -31,7 +31,7 @@ export const KIT_ASKS = ['microphone', 'camera', 'gpu-heavy'] as const
 export type KitAsk = (typeof KIT_ASKS)[number]
 
 /** Words the app's own `tc` already owns. A kit verb space may not take one. */
-export const RESERVED_SPACES = ['kit', 'kits', 'panel', 'wire', 'agent', 'open', 'new', 'focus', 'canvas', 'task', 'plan', 'run', 'review', 'world', 'command', 'mcp', 'help', 'tc'] as const
+export const RESERVED_SPACES = ['kit', 'kits', 'panel', 'wire', 'agent', 'open', 'new', 'focus', 'canvas', 'task', 'plan', 'run', 'review', 'world', 'command', 'mcp', 'help', 'tc', 'verify', 'proof'] as const
 
 const NAME = /^[a-z][a-z0-9-]{1,39}$/
 const PORT = /^[a-z][a-zA-Z0-9]{0,23}$/

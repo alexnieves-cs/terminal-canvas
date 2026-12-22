@@ -33,6 +33,7 @@ Every shortcut that could reach a terminal uses `⌘`. An agent's terminal uses 
 
 | Keys | What it does |
 |---|---|
+| `⌘⇧D` | Decisions |
 | `⌘⇧S` | Sessions |
 | `⌘⇧K` | Command |
 | `⌘J` | Next that needs you |
@@ -61,14 +62,9 @@ Every shortcut that could reach a terminal uses `⌘`. An agent's terminal uses 
 | `⌘↵` | Step in |
 | `⌘Esc` | Step out |
 | `⌘⇧T` | Tidy |
-| `⌘⇧W` | World |
+| `⌘⇧O` | Turn the window over |
 | `⌘F` | Search |
 | `⌘⇧F` | Search every panel |
-| `F` | Follow picked |
-| `]` | Next agent in the World |
-| `[` | Previous agent in the World |
-| `L` | Next World lens |
-| `⇧L` | Previous World lens |
 | `⌘\` | Navigator |
 | `⇧⌘\` | Inspector |
 | `⌘B` | Files pane |

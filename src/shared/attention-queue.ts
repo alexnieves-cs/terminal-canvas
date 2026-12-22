@@ -2,7 +2,7 @@
  * The one attention queue (M437). Pure: no React, no DOM, no store.
  *
  * Every surface that says "who needs you" — the pill, the dock badge, the
- * Sessions count, the edge pips, the minimap, the World — is supposed to
+ * Sessions count, the edge pips, the minimap, the back of the window — is supposed to
  * read this list and no other. `useAttentionQueue` is the selector that
  * fills it. A second sort, or a second sentence, is how those surfaces
  * drift apart and nothing notices.

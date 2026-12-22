@@ -1,19 +1,12 @@
-# Full mode
+# Extras
 
-The app opens in **Simple** mode: the canvas, agents, terminals, the Needs you list, review,
-tasks and overnight. **Full** mode adds the surfaces that are a lot to take in on day one.
+The app keeps to one job out of the box: agents, tasks, the Needs you list and review. The
+surfaces below are **extras**, each off until you turn it on.
 
-Switch between them in **Settings → Mode**, or from the **View** menu. Nothing you made in Full
-disappears in Simple: a tournament that is running keeps its controls, and a shape already on the
-canvas keeps its own. Only the doors that start a new one are hidden.
-
-Each Full feature also has its own switch in Settings, so you can stay in Full and put one away.
-
-## World
-
-`⌘⇧W` opens the World: the same tasks and agents in 3D, with each agent's state on it, and a
-catch-up of what happened while you were away. **View in World** on a panel opens it there.
-It needs WebGL; without it, the World says so instead of opening.
+Turn one on by its own switch in **Settings → Labs → Extras**, or turn them all on at once with **Turn
+on every extra (Full mode)**, under **Mode** on the same page and on the **View** menu. Turning an extra off hides only the
+doors that start a new one: a tournament that is running keeps its controls, and a shape already
+on the canvas keeps its own.
 
 ## Tournaments
 

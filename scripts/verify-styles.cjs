@@ -1477,8 +1477,9 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
 
   // revamp.pill.1 — the pill yields to any open menu in the world: out
   // entirely (opacity 0, hidden, no pointer), its box untouched (no display,
-  // no geometry — pill.rects.1's rule), anchored on the host with :has().
-  const yieldRule = all.find((r) => /^\.canvas:has\(>\s*\.world \[role="menu"\]:not\(\[hidden\]\)\)\s*>\s*\.command-pill$/.test(r.sel.trim()))
+  // no geometry — pill.rects.1's rule), anchored on the host through
+  // the mark an open menu puts there (canvas/ancestor-mark.ts, M940).
+  const yieldRule = all.find((r) => /^\.canvas(?:\[data-world-menu\])+\s*>\s*\.command-pill$/.test(r.sel.trim()))
   const yieldOk = yieldRule !== undefined && /opacity:\s*0\s*(;|$)/.test(yieldRule.body) && /visibility:\s*hidden/.test(yieldRule.body) && /pointer-events:\s*none/.test(yieldRule.body) && !/display:|width:|height:|bottom:|left:/.test(yieldRule.body)
   ok('revamp.pill.1', 'while a menu is open in the world the command pill steps out — opacity 0, hidden, no pointer — without moving its box',
     yieldOk, JSON.stringify(yieldRule ?? null))
@@ -1511,7 +1512,7 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
   // does, and Create keeps its word at every breakpoint (icon-only it read as
   // a second zoom-in).
   const pillShift = has('.command-pill', /transform:\s*translateX\(calc\(-50% \+ var\(--pill-shift, 0px\)\)\)/)
-  const hudRule = all.find((r) => /^\.canvas:has\(>\s*\.world \[role="menu"\]:not\(\[hidden\]\)\)\s*>\s*\.canvas-hud$/.test(r.sel.trim()))
+  const hudRule = all.find((r) => /^\.canvas(?:\[data-world-menu\])+\s*>\s*\.canvas-hud$/.test(r.sel.trim()))
   const hudYield = hudRule !== undefined && /visibility:\s*hidden/.test(hudRule.body) && /pointer-events:\s*none/.test(hudRule.body)
   const createWord = !all.some((r) => /\.new-object-row__plus span$/.test(r.sel.trim()) && /display:\s*none/.test(r.body))
   ok('revamp.hud.1', 'the command pill steps left of the HUD only by a measured --pill-shift, the HUD yields to an open world menu, and Create keeps its word at every breakpoint',
@@ -1552,6 +1553,8 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
   }
   const kf = [['panel-enter', honest('panel-enter')], ['panel-settle', honestSettle()], ['pill-expand', honest('pill-expand')]]
   const global = /@media \(prefers-reduced-motion: reduce\) \{\s*\*,\s*\*::before,\s*\*::after \{[^}]*animation-duration:\s*\.01ms !important;[^}]*animation-iteration-count:\s*1 !important;/.test(bare)
+  const noChain = /\*::after \{[^}]*transition-duration:\s*0s !important;\s*transition-delay:\s*0s !important;/.test(bare)
+  ok('reduced.transition.1', 'under reduced motion no element has a transition at all: any length, even .01ms, delays an inherited property by one frame per level, and a click on a terminal just shown again focuses nothing', noChain, '')
   const settleRm = /@media \(prefers-reduced-motion: reduce\) \{ \.panel\[data-panel-settling\] > \.panel__motion \{ animation: none; \} \}/.test(bare)
   const beaconRm = /@media \(prefers-reduced-motion: reduce\) \{ \.command-pill\[data-pill-expanded\] \.command-pill__rest \{ animation: none; \} \}/.test(bare)
   // The explicit none must come AFTER the rule it cancels (same specificity).
@@ -1764,8 +1767,8 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
 // draws inside its frame's top.
 {
   const rule = (re) => all.find((r) => re.test(r.sel))
-  const word = rule(/^\.pf--kind-terminal:has\(\.panel__slot\) \.pf__chrome \.pf__word$/ ) && all.filter((r) => /^\.pf--kind-terminal:has\(\.panel__slot\) \.pf__chrome \.pf__word$/.test(r.sel)).map((r) => r.body).join(';')
-  const text = rule(/^\.pf--kind-terminal:has\(\.panel__slot\) \.pf__chrome \.pf__word-text$/)
+  const word = rule(/^\.pf--kind-terminal\[data-live-slot\] \.pf__chrome \.pf__word$/ ) && all.filter((r) => /^\.pf--kind-terminal\[data-live-slot\] \.pf__chrome \.pf__word$/.test(r.sel)).map((r) => r.body).join(';')
+  const text = rule(/^\.pf--kind-terminal\[data-live-slot\] \.pf__chrome \.pf__word-text$/)
   const wordOk = typeof word === 'string' && /max-width:\s*\d+ch/.test(word) && /overflow:\s*hidden/.test(word) && /flex:\s*0 100 auto/.test(word) &&
     text !== undefined && /text-overflow:\s*ellipsis/.test(text.body) && /white-space:\s*nowrap/.test(text.body)
   ok('word.cap.1', 'a live terminal\'s state word is capped (max-width in ch), clipped, ellipsised in its text span and shrinks a hundredfold before the name', wordOk, JSON.stringify({ word, text: text && text.body }))
@@ -1775,7 +1778,7 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
   ok('review.rail.1', 'the review\'s file column is at least 220px and its tool-call count ellipsises instead of being cut',
     min !== null && min !== undefined && Number(min[1]) >= 220 && touches !== undefined && /text-overflow:\s*ellipsis/.test(touches.body) && /min-width:\s*0/.test(touches.body),
     JSON.stringify({ rail: rail && rail.body, touches: touches && touches.body }))
-  const inset = rule(/^\.pf--kind-terminal\.pf--rim-inset:has\(\.panel__slot\) \.pf__chrome$/)
+  const inset = rule(/^\.pf--kind-terminal\.pf--rim-inset\[data-live-slot\] \.pf__chrome$/)
   ok('rim.inset.css.1', 'a terminal whose rim a neighbour covers (.pf--rim-inset) draws its strip inside the frame\'s top: top 0, bottom auto',
     inset !== undefined && /top:\s*0/.test(inset.body) && /bottom:\s*auto/.test(inset.body), JSON.stringify(inset && inset.body))
 }
@@ -1789,6 +1792,36 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
   const media = src.lastIndexOf('@media (prefers-reduced-motion: reduce)', standDown)
   ok('motion.order.1', 'the lit orchestration connector\'s reduced-motion stand-down comes after its animated base rule (Q-007)',
     base !== -1 && standDown > base && media !== -1 && media > base, JSON.stringify({ base, standDown, media }))
+}
+
+{
+  // M940. A :has() whose subject holds the canvas is asked again on every node
+  // a terminal prints and every node the camera moves, and one of them is
+  // enough to restyle half the page per frame. The element it looked for marks
+  // the ancestor instead (canvas/ancestor-mark.ts). `.panel:has(…:active)` is
+  // cheap and stays: measured.
+  const HIGH = /(?:^|[\s,>+~}])((?:html|body|:root|\*|\.(?:shell|canvas|world|app|pf--kind-terminal)(?:--[\w-]+)?)(?:[.:[][^\s,>+~{}()]*)*):has\(/g
+  const wide = [...bare.matchAll(HIGH)].map((m) => m[1])
+  ok('marks.has.1', 'no :has() in the stylesheet has a page-wide subject (the page, the shell, the canvas, the world) or a terminal\'s frame, so a printed line never restyles the page',
+    wide.length === 0, JSON.stringify(wide))
+
+  const marks = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'canvas', 'ancestor-mark.ts'), 'utf8')
+  const names = [...marks.matchAll(/name: '(data-[a-z-]+)'/g)].map((m) => m[1])
+  const unread = names.filter((n) => !bare.includes(`[${n}]`))
+  ok('marks.names.1', 'every mark an element puts on its ancestor is one the stylesheet reads', names.length >= 5 && unread.length === 0, JSON.stringify({ names, unread }))
+
+  const out = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '..', 'src', 'renderer', 'canvas', 'ancestor-mark.ts')], bundle: true, write: false, format: 'cjs', platform: 'node', external: ['react'] }).outputFiles[0].text
+  const mod = { exports: {} }
+  new Function('module', 'exports', 'require', out)(mod, mod.exports, require)
+  const host = { attrs: new Set(), setAttribute (n) { this.attrs.add(n) }, removeAttribute (n) { this.attrs.delete(n) } }
+  const has = () => host.attrs.has('data-x')
+  const a = mod.exports.holdMark(host, 'data-x'), b = mod.exports.holdMark(host, 'data-x')
+  const steps = [has()]
+  a(); a(); steps.push(has())
+  b(); steps.push(has())
+  mod.exports.holdMark(host, 'data-x'); steps.push(has())
+  ok('marks.hold.1', 'two holders share one mark: it stays until the LAST lets go, a double release counts once, and it can be taken again',
+    JSON.stringify(steps) === '[true,true,false,true]', JSON.stringify(steps))
 }
 
 console.log(`\n${checks - failures}/${checks} checks passed`)

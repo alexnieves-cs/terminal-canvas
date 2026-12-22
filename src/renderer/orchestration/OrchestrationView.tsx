@@ -175,12 +175,6 @@ export interface OrchestrationViewProps {
   onStartWork?: (itemId: string) => void
   /** M327. A task's plan progress, when it has a plan. */
   planOf?: (itemId: string) => BoardPlanInput | undefined
-  /**
-   * M432. "View in World": open the 3D room framed on these panels' robots —
-   * an island's members, the selected session first. Optional like every
-   * capability here: absent, no chip is drawn.
-   */
-  onViewInWorld?: (panelIds: readonly string[]) => void
 }
 
 
@@ -289,7 +283,7 @@ function panelsToInput(
 
 
 function OrchestrationViewImpl(props: OrchestrationViewProps): JSX.Element {
-  const { panels, workItems, templates = [], displayName, onJumpPanel, onJumpWorkItem, onInterrupt, onMarkDone, onFocusRelated, onOpenFiles, onOpenPath, onShowCanvas, taskMemberIds, taskMembersOf, onAnswer, onReviewOnCanvas, orchestrate, onOrchestrate, onPatchWorkItem, taskHandoffOf, onRefreshTaskHandoffs, automationResults, onRetryOnCanvas, onContinueOnBackend, backendsAvailable, workspaceName, onSend, onSaveArrangement, initialSelectedId, onSelectionChange, taskQueue, onOpenTask, onStartWork, planOf, onViewInWorld } = props
+  const { panels, workItems, templates = [], displayName, onJumpPanel, onJumpWorkItem, onInterrupt, onMarkDone, onFocusRelated, onOpenFiles, onOpenPath, onShowCanvas, taskMemberIds, taskMembersOf, onAnswer, onReviewOnCanvas, orchestrate, onOrchestrate, onPatchWorkItem, taskHandoffOf, onRefreshTaskHandoffs, automationResults, onRetryOnCanvas, onContinueOnBackend, backendsAvailable, workspaceName, onSend, onSaveArrangement, initialSelectedId, onSelectionChange, taskQueue, onOpenTask, onStartWork, planOf } = props
   // M287. The workspace's persisted record seeds the in-memory prefs BEFORE
   // the states below read them — a useState initializer, so it runs once per
   // mount and never on a later render of the same page.
@@ -1751,11 +1745,6 @@ function OrchestrationViewImpl(props: OrchestrationViewProps): JSX.Element {
                 // and it never left the evidence level, whatever the zoom.
                 focusedPlatformId={focusIslandId}
                 onFocusPlatform={(id) => { setFocusIslandId(id); setSelectedIds([]); setFreshNeeds(new Set()) }}
-                // M432. The island's members, the selected session first when it is one of them.
-                {...(onViewInWorld === undefined ? {} : { onViewInWorld: (id: string) => {
-                  const members = platforms.find((p) => p.id === id)?.island?.memberIds ?? []
-                  onViewInWorld(selectedId !== null && members.includes(selectedId) ? [selectedId, ...members.filter((m) => m !== selectedId)] : members)
-                } })}
                 quality={quality}
                 webgl={webgl}
                 onWebglLost={() => setWebgl('unavailable')}

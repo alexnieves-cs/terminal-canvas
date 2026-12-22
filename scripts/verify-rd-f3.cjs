@@ -72,7 +72,6 @@ const CONCEPT = [
   ['sessions', '⌘⇧S', 'canvas', 'sessions'],
   ['focus-lock', '⌘⇧L', 'canvas', 'sessions'],
   ['jump-prev', '⌘⇧J', 'canvas', 'sessions'],
-  ['world', '⌘⇧W', 'canvas', 'navigate'],
   ['ask', '⌘L', 'canvas', 'sessions'],
   ['spawn-at-cursor', 'double-click', 'mouse', 'mouse'],
   ['spawn-handoff', 'drag from a port', 'mouse', 'mouse'],
@@ -193,7 +192,9 @@ ok('rd-pill.line.1 the rest line follows queue order and the mockup sentence, an
 
 ok('rd-pill.act.1 the pill acts through the palette executor',
   /beginStartWork/.test(read('src/renderer/canvas/CommandPill.tsx')) && /useAttentionQueue/.test(read('src/renderer/canvas/CommandPill.tsx')) &&
-  /useAttentionQueue/.test(read('src/renderer/shell/Dock.tsx')) && /useAttentionQueue/.test(top),
+  /useAttentionQueue/.test(read('src/renderer/shell/Dock.tsx')) &&
+  // M912. The bar's badge is the Decisions count, from the same task queue the page lists.
+  /decisions=\{taskQueue\.groups/.test(read('src/renderer/canvas/ShellChrome.tsx')) && /sessionsBadgeLabel\(decisions\)/.test(top),
   'import sites')
 
 ok('rd-host.1 Sessions and Review are empty mount points, and Sessions links to Orchestrate',

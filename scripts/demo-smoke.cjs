@@ -87,21 +87,22 @@ const ok = (id, pass, detail) => {
     ok('smoke.doors.0 no "in the app" notice before the visitor does anything', early === 0, early === 0 ? '' : await page.locator('.tc-demo-notice').textContent())
 
     // The surfaces a visitor reaches first, so smoke.errors.1 covers their
-    // reads too: the find box (scrollback.search) and the Sessions tab
-    // (scrollback.tail).
+    // reads too: the find box (scrollback.search), Decisions, and the
+    // Sessions page behind the View menu (scrollback.tail).
     await page.getByText('Find or run anything').first().click()
     await page.keyboard.type('recipe')
     await page.waitForTimeout(800)
     await page.keyboard.press('Escape')
     ok('smoke.tour.2 a real click ends the tour at once', await page.locator('.tc-tour').count() === 0)
-    // By its name span, not by exact text: the tab's label holds the "needs
-    // you" badge inside the same element, so an exact-text match exists only
-    // while the scripted cast shows no badge. The click then waited for the
-    // cast to loop (17 s here, 21 s on the runner, past the 30 s timeout on a
-    // slow one), which is why this step went red on some runs and not others.
-    await page.locator('.shell__center-name', { hasText: 'Sessions' }).first().click()
+    // By data-seg, not by text: the Decisions label holds the count badge
+    // inside the same element, so an exact-text match comes and goes with it.
+    await page.locator('[data-seg="decisions"]').click()
+    await page.waitForTimeout(500)
+    ok('smoke.decisions.1 Decisions lists the finished work and opens a receipt', await page.locator('[data-decision-row]').count() > 0 && await page.locator('.decide').count() === 1)
+    await page.locator('.shell__view-trigger').click()
+    await page.locator('[data-view-page="sessions"]').click()
     await page.waitForTimeout(800)
-    await page.getByText('Canvas', { exact: true }).first().click()
+    await page.locator('[data-seg="canvas"]').click()
     await page.waitForTimeout(500)
 
     await page.locator('.xterm-screen').first().click()
@@ -113,24 +114,26 @@ const ok = (id, pass, detail) => {
     if (process.env.DEMO_SHOT) await page.screenshot({ path: process.env.DEMO_SHOT })
 
     // M827 (ST2). The whole tour, untouched, in a fresh browser context: it
-    // shows an ask, jumps with ⌘J, opens a real review with a diff, and ends
+    // shows an ask, opens a receipt with a diff, jumps with ⌘J, and ends
     // on the Install card, all without a notice. About a minute.
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     const watch = await ctx.newPage()
     watch.on('pageerror', (e) => errors.push(e.message))
     await watch.goto(`${url}?tc-splash=off`)
     await watch.waitForSelector('.tc-tour', { timeout: 30000 })
+    // Read while the step shows it: the tour's last step leaves the page.
+    const diff = await watch.waitForSelector('.receipt__diff', { timeout: 60000 }).then((el) => el.textContent(), () => '')
     await watch.waitForSelector('.tc-tour.is-end', { timeout: 90000 })
     const seen = await watch.evaluate(() => ({
-      review: document.querySelectorAll('.review-node').length,
-      diff: [...document.querySelectorAll('.review-node')].some((n) => /export function streamCsv/.test(n.textContent ?? '')),
+      canvas: document.querySelector('[data-seg="canvas"]')?.getAttribute('aria-pressed') === 'true',
       get: document.querySelector('.tc-tour .tc-tour__get')?.getAttribute('href') ?? '',
       install: document.querySelector('.tc-tour .tc-tour__link')?.getAttribute('href') ?? '',
+      back: document.querySelector('.mv[data-movement-on]') !== null,
       notice: document.querySelectorAll('.tc-demo-notice.is-shown').length,
       done: localStorage.getItem('tc-demo-tour'),
     }))
-    ok('smoke.tour.1 left alone, the tour opens a review with a diff and ends at Install, with no notice',
-      seen.review > 0 && seen.diff && seen.get.endsWith('/releases/latest') && seen.install === '../#install' && seen.notice === 0 && seen.done === 'done', JSON.stringify(seen))
+    ok('smoke.tour.1 left alone, the tour opens a receipt with a diff, shows the canvas, turns the window over and ends at Install, with no notice',
+      diff.includes('requestPermission') && seen.canvas && seen.back && seen.get.endsWith('/releases/latest') && seen.install === '../#install' && seen.notice === 0 && seen.done === 'done', JSON.stringify({ ...seen, diff: diff.length }))
     await watch.reload()
     await watch.waitForSelector('.xterm-screen', { timeout: 30000 })
     await watch.waitForTimeout(4000)

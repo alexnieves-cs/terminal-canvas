@@ -1,6 +1,8 @@
 import { realpathSync } from 'node:fs'
 import { buildBranchArgs, buildCountAheadArgs, buildHeadArgs } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
+import { attachProof, type ProofAttachDeps } from './proof-attach'
+import { contentTree } from './proof-git'
 import {
   compareUrlOf,
   finishHow,
@@ -10,7 +12,8 @@ import {
   shownRemote,
   type GhStanding,
   type LanePublishRequest,
-  type LanePublishResult
+  type LanePublishResult,
+  type ProofSent
 } from '@shared/lane-publish'
 
 const DETAIL_MAX = 2000
@@ -35,6 +38,10 @@ export interface LanePublishDeps {
   /** `gh` on the login PATH, read at the point of use; null when it is not installed. */
   ghPath: () => string | null
   runGh: GhRunner
+  /** M930. The lane's content now, to bind a receipt to it. Absent: a request's receipt is not written. */
+  identityOf?: ProofAttachDeps['identityOf']
+  /** M932. Where the lane as this app committed it is remembered as the version that was read. */
+  reads?: ProofAttachDeps['reads']
 }
 
 /**
@@ -57,6 +64,9 @@ export function dirtyPaths(stdout: string): string[] {
   }
   return out
 }
+
+/** The files git is not tracking yet, as `git status --porcelain -z` names them. */
+export const untrackedPaths = (stdout: string): string[] => stdout.split('\0').filter((e) => e.startsWith('?? ')).map((e) => e.slice(3))
 
 /** git's "who are you" refusal, as the two lines that fix it. */
 function commitRefusal(r: GitResult): string {
@@ -121,7 +131,7 @@ export function createLanePublisher(deps: LanePublishDeps): (req: LanePublishReq
     if (commits === 0 && dirty.length === 0) return { kind: 'refused', reason: `nothing to push; ${branch} has no change that ${base} does not already have` }
 
     if (req.dryRun === true) {
-      return { kind: 'ready', branch, base, remote, remoteUrl: shownRemote(remoteUrl), commits, dirty, head: laneHead, gh: await ghStanding(lane) }
+      return { kind: 'ready', branch, base, remote, remoteUrl: shownRemote(remoteUrl), commits, dirty, head: laneHead, gh: await ghStanding(lane), ...(req.receipt?.change === undefined || deps.identityOf === undefined ? {} : { proof: true as const }) }
     }
 
     // The plan's facts, re-read: a lane that moved, or a file that changed
@@ -130,13 +140,45 @@ export function createLanePublisher(deps: LanePublishDeps): (req: LanePublishReq
     if (req.expectDirty !== undefined && (req.expectDirty.length !== dirty.length || req.expectDirty.some((p, i) => p !== dirty[i]))) return { kind: 'moved' }
 
     const title = req.title.replace(/\s+/g, ' ').trim().slice(0, 120) || 'Changes from a Terminal Canvas task'
+    // M930. The proof is written after every refusal and before the commit, so
+    // it lands beside what it describes and nothing is left behind if git refuses.
+    const attached = req.receipt === undefined || deps.identityOf === undefined ? undefined : await attachProof({ run: deps.run, identityOf: deps.identityOf, ...(deps.reads === undefined ? {} : { reads: deps.reads }) }, lane, req.receipt)
+    if (attached?.kind === 'moved') return { kind: 'moved' }
+    // M932. A refused commit leaves the lane as it was. A new file left staged
+    // hashes as a tracked one, and the review over it would read stale.
+    const fresh = untrackedPaths(status.stdout)
+    const putBack = async (): Promise<void> => {
+      if (attached?.kind === 'written') await attached.undo()
+      if (fresh.length > 0) await deps.run(['--literal-pathspecs', '-C', lane, 'reset', '-q', '--', ...fresh])
+    }
     let committed = 0
     if (dirty.length > 0) {
       const added = await deps.run(['-C', lane, 'add', '-A', '--', ...dirty])
-      if (!added.ok) return { kind: 'failed', detail: detailOf(added) || 'git add failed' }
-      const commit = await deps.run(['-C', lane, 'commit', '-m', title])
-      if (!commit.ok) return { kind: 'refused', reason: commitRefusal(commit) }
+      if (!added.ok) {
+        await putBack()
+        return { kind: 'failed', detail: detailOf(added) || 'git add failed' }
+      }
       committed = dirty.length
+    }
+    let proof: ProofSent | undefined = attached?.kind === 'none' ? { why: attached.why } : undefined
+    if (attached?.kind === 'written') {
+      // -f: a repository that ignores dot folders still sends the file it was asked to send.
+      const added = await deps.run(['-C', lane, 'add', '-f', '--', `:/${attached.path}`])
+      if (!added.ok) { await putBack(); return { kind: 'failed', detail: detailOf(added) || 'git add failed' } }
+    }
+    const staged = attached?.kind === 'written' && dirty.length === 0 ? !(await deps.run(['-C', lane, 'diff', '--cached', '--quiet'])).ok : dirty.length > 0
+    if (staged) {
+      const commit = await deps.run(['-C', lane, 'commit', '-m', dirty.length > 0 ? title : `Proof: ${title}`])
+      if (!commit.ok) {
+        await putBack()
+        return { kind: 'refused', reason: commitRefusal(commit) }
+      }
+    }
+    if (attached?.kind === 'written') {
+      const now = await contentTree(deps.run, lane, { commit: 'HEAD', without: attached.path })
+      proof = { path: attached.path, holds: now.kind === 'ok' && now.tree === attached.tree }
+      // Before the push, so a push that fails can be pressed again too.
+      if (proof.holds) await attached.settle()
     }
 
     const pushed = await deps.run(['-C', lane, 'push', '-u', remote, branch], NO_PROMPT)
@@ -149,12 +191,12 @@ export function createLanePublisher(deps: LanePublishDeps): (req: LanePublishReq
     const compare = compareUrlOf(remoteUrl, base, branch)
     const pushedOnly = (ghError?: string): LanePublishResult => ({
       kind: 'pushed', branch, base, remote, committed, how: ghError === undefined ? finishHow(gh === 'signed-in' ? 'signed-out' : gh) : 'Open the request where the repository is hosted',
-      ...(compare === null ? {} : { compareUrl: compare }), ...(ghError === undefined ? {} : { ghError })
+      ...(compare === null ? {} : { compareUrl: compare }), ...(ghError === undefined ? {} : { ghError }), ...(proof === undefined ? {} : { proof })
     })
     if (gh !== 'signed-in') return pushedOnly()
     const created = await deps.runGh(ghPrCreateArgs({ branch, base, title, body: req.body }), lane)
     const url = created.ok ? ghPrUrl(created.stdout) : ghExistingPrUrl(created.stderr)
-    if (url !== null) return { kind: 'opened', branch, base, url, committed, existing: !created.ok }
+    if (url !== null) return { kind: 'opened', branch, base, url, committed, existing: !created.ok, ...(proof === undefined ? {} : { proof }) }
     return pushedOnly(firstLine(created.stderr) || 'no answer')
   }
 }

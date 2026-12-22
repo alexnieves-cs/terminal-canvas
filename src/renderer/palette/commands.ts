@@ -93,8 +93,6 @@ export interface PaletteActions {
   deletePreset(id: string): void
   setDefaultPreset(id: string): void
   goToPanel(id: string): void
-  /** M454, R-080. Open the World on this panel, or say so when none is selected. The body is `worldViewPaletteRow`. */
-  viewInWorld(panelId?: string): void
   insertPrompt(id: string): void
   /** M76. Answer a chat's pending permission request from anywhere. M98: `scope: 'session'` also grants the tool. */
   answerApproval(id: string, requestId: string, allow: boolean, scope?: 'session'): void
@@ -336,11 +334,13 @@ export interface PaletteActions {
    * not exist yet.
    */
   toggleMerged(): void
+  /** M920. Turn the window over: its back is a watch movement, one small movement per agent. */
+  turnWindow(): void
   /**
    * M268. Show the canvas or the Orchestration center page. The canvas host
    * stays mounted either way — this only chooses which sibling is visible.
    */
-  setCenterView(view: 'canvas' | 'orchestration' | 'team' | 'learn' | 'command'): void
+  setCenterView(view: 'decisions' | 'canvas' | 'orchestration' | 'team' | 'sessions' | 'review' | 'learn' | 'command'): void
   /**
    * Arm the one-shot link mode with this panel as the source. The NEXT click
    * on the canvas completes or cancels it; see useLinkMode and Canvas.tsx's
@@ -567,6 +567,8 @@ export interface PaletteActions {
   addWorkItem(item: Omit<PersistedWorkItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): string
   /** M113. The typed door: the palette's text mode asks for a title. */
   beginNewWorkItem(): void
+  /** M905. A goal in the palette's text mode: a task for it, opened on its plan, drafting a team. */
+  beginGoalTeam(): void
   /** M114. The one verb: a lane, a chat as the teammate, an edge meaning dispatched. */
   dispatchWorkItem(itemId: string, teammateId: string, root?: string): void
   /**

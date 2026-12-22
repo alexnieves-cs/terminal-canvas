@@ -27,9 +27,11 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'coming-from.md', title: 'Coming from tmux or another tool' },
   { file: 'compare.md', title: 'Comparison' },
   { file: 'concepts.md', title: 'Concepts in one picture' },
+  { file: 'decisions.md', title: 'Decisions' },
+  { file: 'rules.md', title: 'Rules for accepting work' },
   { file: 'faq.md', title: 'FAQ' },
   { file: 'first-task.md', title: 'Your first task' },
-  { file: 'full-mode.md', title: 'Full mode' },
+  { file: 'full-mode.md', title: 'Extras' },
   { file: 'install.md', title: 'Install' },
   { file: 'keyboard.md', title: 'Keyboard' },
   { file: 'kits-and-wires.md', title: 'Kits, wires and the Command page' },
@@ -40,17 +42,18 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'recipes.md', title: 'Recipes' },
   { file: 'repo-setup.md', title: 'A repository\'s own setup' },
   { file: 'review.md', title: 'Review' },
+  { file: 'team.md', title: 'Run a team from a goal' },
   { file: 'troubleshooting.md', title: 'Troubleshooting' },
   { file: 'uninstall.md', title: 'Uninstall' },
-  { file: 'world.md', title: 'The World view' }
+  { file: 'the-back.md', title: 'The back of the window' }
 ]
 
 /**
- * The page for each top-level view (the centre views of the shell, and the
- * World, which sits over the canvas). A view with no page of its own points
+ * The page for each top-level view (the centre views of the shell). A view with no page of its own points
  * at the section that explains it.
  */
 export const VIEW_GUIDE: Readonly<Record<string, { file: string; anchor?: string }>> = {
+  decisions: { file: 'decisions.md' },
   canvas: { file: 'first-task.md' },
   orchestration: { file: 'concepts.md', anchor: 'task' },
   focus: { file: 'concepts.md', anchor: 'task' },
@@ -58,8 +61,7 @@ export const VIEW_GUIDE: Readonly<Record<string, { file: string; anchor?: string
   sessions: { file: 'first-task.md', anchor: 'notice-who-needs-you' },
   review: { file: 'review.md' },
   learn: { file: 'review.md', anchor: 'lessons' },
-  command: { file: 'kits-and-wires.md' },
-  world: { file: 'world.md' }
+  command: { file: 'kits-and-wires.md' }
 }
 
 /** The published address of one guide page, at a section when given. */

@@ -5,7 +5,7 @@ tools: Bash, Read, Grep, Glob
 model: inherit
 ---
 
-The lane script key is `RD_LANE` lowercased: `F1` → `verify:rd-f1`, `L-A` → `verify:rd-l-a`, `W0` → `verify:rd-w0`.
+The lane script key is `RD_LANE` lowercased: `F1` → `verify:rd-f1`, `L-A` → `verify:rd-l-a`.
 
 Gates:
 

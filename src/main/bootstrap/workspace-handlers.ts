@@ -10,6 +10,7 @@ import { openPullRequest, commentIssue } from '../github-client'
 import { parsePublishRequest, publish } from '../github-publish'
 import { createPackHandlers } from '../pack-handlers'
 import { createToolGenerator } from '../tool-generate'
+import { createTeamDrafter } from '../team-draft'
 import { claudeCliRunner } from '../claude-cli-runner'
 import { putAsset } from '../asset-store'
 import { importDocx } from '../docx-import'
@@ -305,4 +306,9 @@ export function createUpdateHandlers() {
  */
 export function createToolGeneratorWiring(state: MainState) {
   return createToolGenerator({ runner: claudeCliRunner, command: () => state.claudePath ?? 'claude', env: () => state.loginEnv })
+}
+
+/** M903. Draft a team: the same claude binary and login environment, one run with no tools. */
+export function createTeamDrafterWiring(state: MainState) {
+  return createTeamDrafter({ runner: claudeCliRunner, command: () => state.claudePath ?? 'claude', env: () => state.loginEnv })
 }

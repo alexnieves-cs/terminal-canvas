@@ -1,0 +1,639 @@
+// Built by scripts/build-proof-action.cjs from src/cli/proof-action.ts. Do not edit.
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// src/cli/proof-action.ts
+var proof_action_exports = {};
+__export(proof_action_exports, {
+  runAction: () => runAction
+});
+module.exports = __toCommonJS(proof_action_exports);
+var import_node_child_process2 = require("node:child_process");
+var import_node_crypto = require("node:crypto");
+var import_node_fs2 = require("node:fs");
+var import_node_path2 = require("node:path");
+
+// src/main/proof-git.ts
+var import_node_fs = require("node:fs");
+var import_node_os = require("node:os");
+var import_node_path = require("node:path");
+async function contentTree(run, root, opts = {}) {
+  const failed = (why) => ({ kind: "failed", why: why.split("\n").find((l) => l.trim() !== "")?.trim() ?? "git gave no reason" });
+  const real = await run(["-C", root, "rev-parse", "--git-path", "objects"]);
+  if (!real.ok) return failed(real.stderr);
+  const scratch = await import_node_fs.promises.mkdtemp((0, import_node_path.join)((0, import_node_os.tmpdir)(), "tc-proof-"));
+  try {
+    await import_node_fs.promises.mkdir((0, import_node_path.join)(scratch, "objects"));
+    const store = (0, import_node_path.resolve)(root, real.stdout.replace(/\n$/, ""));
+    const env = {
+      GIT_INDEX_FILE: (0, import_node_path.join)(scratch, "index"),
+      GIT_OBJECT_DIRECTORY: (0, import_node_path.join)(scratch, "objects"),
+      // Quoted, so a ":" in the path does not split it in two.
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: `"${store.replace(/["\\]/g, "\\$&")}"`
+    };
+    const git = (...args) => run(["-C", root, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.untrackedCache=false", "-c", "core.sparseCheckout=false", ...args], { env });
+    const from = await git("rev-parse", "--verify", "-q", "--end-of-options", `${opts.commit ?? "HEAD"}^{tree}`);
+    if (!from.ok && opts.commit !== void 0) return failed(`${opts.commit} is not a commit here`);
+    const start = from.ok ? await git("read-tree", from.stdout.trim()) : await git("read-tree", "--empty");
+    if (!start.ok) return failed(start.stderr);
+    if (opts.commit === void 0) {
+      const add = await git("add", "-A", "--", ":/");
+      if (!add.ok) return failed(add.stderr);
+    }
+    if (opts.without !== void 0) {
+      const rm = await git("update-index", "--force-remove", "--", opts.without);
+      if (!rm.ok) return failed(rm.stderr);
+    }
+    const tree = await git("write-tree");
+    return tree.ok ? { kind: "ok", tree: tree.stdout.trim() } : failed(tree.stderr);
+  } finally {
+    await import_node_fs.promises.rm(scratch, { recursive: true, force: true });
+  }
+}
+
+// src/shared/redact.ts
+var RULES = [
+  // Envelopes first, so a key inside one is one replacement, not many.
+  { pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, placeholder: "[redacted private key]" },
+  { pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g, placeholder: "Bearer [redacted bearer token]" },
+  { pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, placeholder: "[redacted jwt]" },
+  { pattern: /\bAKIA[0-9A-Z]{16}\b/g, placeholder: "[redacted aws key]" },
+  { pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, placeholder: "[redacted github token]" },
+  { pattern: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, placeholder: "[redacted github token]" },
+  { pattern: /\bsk-[A-Za-z0-9_-]{20,}\b/g, placeholder: "[redacted api key]" },
+  { pattern: /\bxox[abpors]-[A-Za-z0-9-]{10,}\b/g, placeholder: "[redacted slack token]" },
+  // The 2026-11-09 audit's additions: shapes an agent prints just as often as
+  // the ones above, none of which the `sk-` rule reaches (Stripe's separator is
+  // an underscore). Each has a distinctive prefix, so none can touch a sha.
+  { pattern: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g, placeholder: "[redacted stripe key]" },
+  { pattern: /\bAIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g, placeholder: "[redacted google api key]" },
+  { pattern: /\bglpat-[A-Za-z0-9_-]{20,}/g, placeholder: "[redacted gitlab token]" },
+  { pattern: /\bnpm_[A-Za-z0-9]{36}\b/g, placeholder: "[redacted npm token]" },
+  { pattern: /\bhf_[A-Za-z0-9]{30,}\b/g, placeholder: "[redacted hugging face token]" },
+  // A password inside a URL (`https://user:pass@host`, a database DSN). The
+  // scheme, the user and the host stay so the line still says where it points;
+  // only the password goes. A URL with no userinfo is never touched (redact.3).
+  // The placeholder holds NO SPACE, unlike the others: phoneText cuts a word at
+  // its last `@`, and a space inside the userinfo would split the word first and
+  // leave the user name on the phone (verify:mcp push.1).
+  { pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+):[^\s/@]+@/gi, placeholder: "$1:[redacted]@" }
+];
+function redactSecrets(text) {
+  let count = 0;
+  let out = text;
+  for (const rule of RULES) {
+    out = out.replace(rule.pattern, (_match, group1) => {
+      count += 1;
+      return typeof group1 === "string" ? rule.placeholder.replace("$1", () => group1) : rule.placeholder;
+    });
+  }
+  return { text: out, count };
+}
+
+// src/shared/outward.ts
+function outward(text, source) {
+  const { text: scrubbed, count } = redactSecrets(text);
+  const note = count === 0 ? `from ${source}` : `from ${source} \xB7 ${count} secret${count === 1 ? "" : "s"} redacted`;
+  return { text: scrubbed, redacted: count, note };
+}
+
+// src/shared/proof.ts
+var STATEMENT_TYPE = "https://in-toto.io/Statement/v1";
+var PROOF_TYPE = "https://github.com/alexnieves-cs/terminal-canvas/proof/v1";
+var PROOF_DIR = ".proof";
+var PROOF_MAX_BYTES = 256 * 1024;
+var LIST_MAX = 200;
+var TEXT_MAX = 4e3;
+var TREE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+var VERDICTS = ["proven", "ready", "unproven", "failed", "working", "accepted"];
+function plain(s, max = 300) {
+  const line = s.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(new RegExp("\\p{Cf}", "gu"), "").replace(/ {2,}/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1)}\u2026` : line;
+}
+var iso = (ms) => {
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? (/* @__PURE__ */ new Date(0)).toISOString() : d.toISOString();
+};
+function proofOf(receipt, about) {
+  let redacted = 0;
+  const out = (s) => {
+    const r = outward(s, "a receipt");
+    redacted += r.redacted;
+    return r.text.slice(0, TEXT_MAX);
+  };
+  const { asked } = receipt;
+  const predicate = {
+    writtenBy: about.by,
+    writtenAt: iso(about.at),
+    title: out(receipt.title),
+    asked: {
+      ...asked.brief === void 0 ? {} : { brief: out(asked.brief) },
+      criteria: asked.criteria.slice(0, LIST_MAX).map((c) => ({ text: out(c.text), met: c.met }))
+    },
+    ...receipt.change === void 0 ? {} : { base: receipt.change.base },
+    changed: receipt.changed === null ? null : { ...receipt.changed },
+    checks: receipt.checks.slice(0, LIST_MAX).map((c) => ({
+      command: out(c.command),
+      // Stale is `onThisChange: false`; running, not run and unknown are all "no result".
+      outcome: c.exitCode === 0 ? "passed" : typeof c.exitCode === "number" || c.outcome === "failed" ? "failed" : "unknown",
+      how: c.how,
+      exitCode: c.exitCode ?? null,
+      at: iso(c.at),
+      onThisChange: c.onThisChange
+    })),
+    agents: receipt.agents.slice(0, LIST_MAX).map((a) => ({ name: out(a.name), tool: out(a.tool), ...a.costUsd === void 0 ? {} : { costUsd: a.costUsd } })),
+    ...receipt.costUsd === void 0 ? {} : { costUsd: receipt.costUsd },
+    ...receipt.costPartial === true ? { costPartial: true } : {},
+    proven: receipt.proven.slice(0, LIST_MAX).map(out),
+    unproven: receipt.unproven.slice(0, LIST_MAX).map(out),
+    verdict: receipt.verdict
+  };
+  return {
+    _type: STATEMENT_TYPE,
+    subject: [{ name: "git tree", digest: { gitTree: about.tree } }],
+    predicateType: PROOF_TYPE,
+    predicate: { ...predicate, redacted }
+  };
+}
+var proofText = (proof) => `${JSON.stringify(proof, null, 2)}
+`;
+var rec = (v) => typeof v === "object" && v !== null && !Array.isArray(v) ? v : null;
+function parseProof(text) {
+  const bad = (why) => ({ kind: "bad", why });
+  if (text.length > PROOF_MAX_BYTES) return bad("it is larger than 256 KB");
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return bad("it is not JSON");
+  }
+  const top = rec(raw);
+  if (top === null || top._type !== STATEMENT_TYPE) return bad("it is not an in-toto statement");
+  if (top.predicateType !== PROOF_TYPE) return bad("it is a statement about something else, not a proof file");
+  const subjects = top.subject;
+  const tree = Array.isArray(subjects) && subjects.length === 1 ? rec(rec(subjects[0])?.digest)?.gitTree : void 0;
+  if (typeof tree !== "string" || !TREE.test(tree)) return bad("it does not name exactly one git tree");
+  const p = rec(top.predicate);
+  if (p === null) return bad("it has no contents");
+  let wrong = "";
+  const no = (field, v) => {
+    wrong ||= field;
+    return v;
+  };
+  const str = (v, field) => typeof v === "string" && v.length <= TEXT_MAX * 2 ? v : no(field, "");
+  const bool = (v, field) => typeof v === "boolean" ? v : no(field, false);
+  const num = (v, field) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : no(field, 0);
+  const list = (v, field, each) => Array.isArray(v) && v.length <= LIST_MAX ? v.map(each) : no(field, []);
+  const obj = (v, field) => rec(v) ?? no(field, {});
+  const when = (v, field) => typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v)) ? v : no(field, "");
+  const asked = obj(p.asked, "asked");
+  const changed = p.changed === null ? null : obj(p.changed, "changed");
+  const predicate = {
+    writtenBy: str(p.writtenBy, "writtenBy"),
+    writtenAt: when(p.writtenAt, "writtenAt"),
+    title: str(p.title, "title"),
+    asked: {
+      ...asked.brief === void 0 ? {} : { brief: str(asked.brief, "asked.brief") },
+      criteria: list(asked.criteria, "asked.criteria", (r) => {
+        const c = obj(r, "asked.criteria");
+        return { text: str(c.text, "asked.criteria"), met: bool(c.met, "asked.criteria") };
+      })
+    },
+    ...p.base === void 0 ? {} : { base: typeof p.base === "string" && TREE.test(p.base) ? p.base : no("base", "") },
+    changed: changed === null ? null : {
+      files: num(changed.files, "changed"),
+      added: num(changed.added, "changed"),
+      removed: num(changed.removed, "changed"),
+      ...changed.shared === true ? { shared: true } : {}
+    },
+    checks: list(p.checks, "checks", (r) => {
+      const c = obj(r, "checks");
+      return {
+        command: str(c.command, "checks.command"),
+        outcome: c.outcome === "passed" || c.outcome === "failed" || c.outcome === "unknown" ? c.outcome : no("checks.outcome", "unknown"),
+        how: c.how === "witnessed" || c.how === "reran" ? c.how : no("checks.how", "witnessed"),
+        exitCode: c.exitCode === null || Number.isInteger(c.exitCode) ? c.exitCode : no("checks.exitCode", null),
+        at: when(c.at, "checks.at"),
+        onThisChange: bool(c.onThisChange, "checks.onThisChange")
+      };
+    }),
+    agents: list(p.agents, "agents", (r) => {
+      const a = obj(r, "agents");
+      return { name: str(a.name, "agents"), tool: str(a.tool, "agents"), ...a.costUsd === void 0 ? {} : { costUsd: num(a.costUsd, "agents") } };
+    }),
+    ...p.costUsd === void 0 ? {} : { costUsd: num(p.costUsd, "costUsd") },
+    ...p.costPartial === true ? { costPartial: true } : {},
+    proven: list(p.proven, "proven", (s) => str(s, "proven")),
+    unproven: list(p.unproven, "unproven", (s) => str(s, "unproven")),
+    verdict: VERDICTS.includes(p.verdict) ? p.verdict : no("verdict", "unproven"),
+    redacted: num(p.redacted, "redacted")
+  };
+  if (wrong !== "") return bad(`its "${wrong}" is missing or malformed`);
+  return { kind: "ok", proof: { _type: STATEMENT_TYPE, subject: [{ name: "git tree", digest: { gitTree: tree } }], predicateType: PROOF_TYPE, predicate } };
+}
+function judgeProof(proof, tree) {
+  const p = proof.predicate;
+  const same2 = proof.subject[0].digest.gitTree === tree;
+  const out = { verdict: "holds", holds: [], failed: [], stale: [], unproven: [] };
+  for (const c of p.checks) {
+    const cmd = plain(c.command, 160);
+    const who = c.how === "reran" ? "the file says it was run again elsewhere" : "witnessed by whoever wrote the file";
+    const passed = c.outcome === "passed" && c.exitCode === 0;
+    if (!same2 || !c.onThisChange) out.stale.push(`${cmd}: ${passed ? "passed" : "ran"} on an earlier version`);
+    else if (passed) out.holds.push(`${cmd}: passed (exit 0), ${who}`);
+    else if (c.outcome === "failed" || c.exitCode !== null && c.exitCode !== 0) out.failed.push(`${cmd}: failed (${c.exitCode === null ? "no exit code" : `exit ${c.exitCode}`})`);
+    else out.unproven.push(`${cmd}: ended with no result anyone read`);
+  }
+  for (const c of p.asked.criteria) {
+    const text = plain(c.text, 160);
+    if (!c.met) out.unproven.push(`asked for, not confirmed: ${text}`);
+    else if (same2) out.holds.push(`confirmed by a person, the file says: ${text}`);
+    else out.stale.push(`confirmed on an earlier version: ${text}`);
+  }
+  for (const u of p.unproven) out.unproven.push(plain(u));
+  if (same2 && !p.checks.some((c) => c.onThisChange)) out.unproven.push("no check is recorded on this version");
+  out.unproven = [...new Set(out.unproven)];
+  out.verdict = !same2 ? "stale" : out.failed.length > 0 ? "failed" : out.unproven.length > 0 || out.stale.length > 0 ? "unproven" : "holds";
+  return out;
+}
+
+// src/cli/proof-policy.ts
+var CHECKS_FILE = ".github/proof-checks.json";
+var DEFAULT_MINUTES = 30;
+var rec2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var command = (v) => typeof v === "string" && v.trim() !== "" && v.length <= 2e3;
+function parseTrusted(text) {
+  const bad = (why) => ({ kind: "bad", why });
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return bad("it is not JSON");
+  }
+  if (!rec2(raw) || raw.v !== 1) return bad('it needs "v": 1');
+  const odd = Object.keys(raw).find((k) => !["v", "setup", "checks", "definedBy"].includes(k));
+  if (odd !== void 0) return bad(`it has a key this does not know: ${plain(odd, 40)}`);
+  const { setup = [], checks, definedBy = [] } = raw;
+  if (!Array.isArray(setup) || !setup.every(command)) return bad('"setup" must be a list of commands');
+  if (!Array.isArray(checks) || checks.length === 0) return bad('"checks" must list at least one check');
+  const out = [];
+  for (const c of checks) {
+    if (!rec2(c) || !command(c.run)) return bad('each check needs a "run" command');
+    const minutes = c.minutes ?? DEFAULT_MINUTES;
+    if (typeof minutes !== "number" || !(minutes > 0 && minutes <= 350)) return bad('"minutes" must be between 1 and 350');
+    out.push({ run: c.run, minutes });
+  }
+  if (!Array.isArray(definedBy) || !definedBy.every((d) => typeof d === "string" && d !== "" && !d.startsWith("/") && !d.startsWith("-") && !d.split("#")[0].split("/").includes(".."))) return bad('"definedBy" must list paths inside the repository');
+  return { kind: "ok", list: { setup, checks: out, definedBy } };
+}
+function jsonAt(text, pointer) {
+  if (text === void 0) return void 0;
+  let v;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return "not JSON";
+  }
+  for (const key of pointer.split(".")) {
+    if (!rec2(v) || !Object.prototype.hasOwnProperty.call(v, key)) return void 0;
+    v = v[key];
+  }
+  return JSON.stringify(v);
+}
+var same = (a, b) => a.trim().replace(/\s+/g, " ") === b.trim().replace(/\s+/g, " ");
+function decide(input) {
+  const reasons = [];
+  const notes = [];
+  const witnessed = [];
+  const claims = [];
+  let current = 0;
+  for (const f of input.files) {
+    const name = plain(f.path, 100);
+    if ("bad" in f) {
+      reasons.push(`${name} is not a proof file this can read: ${plain(f.bad)}`);
+      continue;
+    }
+    const j = judgeProof(f.proof, f.tree);
+    if (j.verdict === "stale") {
+      notes.push(`${name} is stale: it is about other content, so nothing in it was used`);
+      continue;
+    }
+    current += 1;
+    for (const c of f.proof.predicate.checks) {
+      if (!c.onThisChange) {
+        witnessed.push({ command: c.command, says: "ran on an earlier version" });
+        continue;
+      }
+      const passed = c.outcome === "passed" && c.exitCode === 0;
+      const failed = !passed && (c.outcome === "failed" || c.exitCode !== null);
+      if (input.reruns.some((r) => same(r.run, c.command))) {
+        if (passed || failed) claims.push({ command: c.command, passed });
+        continue;
+      }
+      witnessed.push({ command: c.command, says: passed ? "passed" : failed ? "failed" : "no result" });
+      if (failed) reasons.push(`${name} itself records a failed check: ${plain(c.command, 120)}`);
+    }
+    for (const u of j.unproven) notes.push(`${name} lists as unproven: ${u}`);
+  }
+  const reran = input.reruns.map((r) => {
+    const passed = r.exitCode === 0;
+    const mine = claims.filter((c) => same(c.command, r.run));
+    const result = passed ? "passed (exit 0)" : r.exitCode === null ? `no result: ${r.why ?? "it did not finish"}` : `failed (exit ${r.exitCode})`;
+    const claim = current === 0 ? "no current proof file" : mine.length === 0 ? "the file does not mention it" : mine.every((c) => c.passed === passed) ? "the file agrees" : `the file said it ${passed ? "failed" : "passed"}`;
+    if (!passed) reasons.push(`${plain(r.run, 120)}: ${result}${r.exitCode === null ? "" : " when run here"}${mine.some((c) => c.passed) ? ", though the file says it passed" : ""}`);
+    return { command: r.run, ran: r.exitCode !== null, result, claim };
+  });
+  if (input.reruns.length === 0) reasons.push("nothing was run here, so nothing is proven");
+  if (input.altered.length > 0) reasons.push(`what the checks do is not what the base branch says they do: ${input.altered.map((a) => plain(a, 80)).join(", ")} differ${input.altered.length === 1 ? "s" : ""}. A person has to read that change; if the branch is only behind, update it`);
+  if (input.requireProof && current === 0) reasons.push("no proof file about this exact content came with the change");
+  else if (input.files.length === 0) notes.push("no proof file came with this change; the checks were run anyway");
+  if (input.listChanged) notes.push(`this change edits ${CHECKS_FILE}. The base branch's copy was used`);
+  return { pass: reasons.length === 0, reran, witnessed, reasons, notes };
+}
+var cell = (s) => plain(outward(s, "the proof summary").text, 200).replace(/[&<>`*_[\]()|\\@#!~:.]/g, (c) => `&#${c.codePointAt(0)};`);
+function summaryOf(d, about) {
+  const table = (head, rows) => `| ${head.join(" | ")} |
+|${head.map(() => "---").join("|")}|
+${rows.map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n")}
+`;
+  const list = (title, xs) => xs.length === 0 ? "" : `
+**${title}**
+
+${xs.map((x) => `- ${cell(x)}`).join("\n")}
+`;
+  return `### ${d.pass ? "Proven here" : "Not proven"}
+
+${d.pass ? "Every check on the base branch's list was run again on this exact change, and passed." : "This change did not earn a pass."}
+` + list("Why", d.reasons) + (d.reran.length === 0 ? "" : `
+**On this machine**, from the base branch's list
+
+${table(["Check", "Result", "Compared with the proof file"], d.reran.map((r) => [r.command, r.result, r.claim]))}`) + (d.witnessed.length === 0 ? "" : `
+**Only witnessed**: the proof file says so, and nothing here checked it
+
+${table(["Check", "The file says"], d.witnessed.map((w) => [w.command, w.says]))}`) + list("Notes", d.notes) + `
+Commit ${cell(about.head.slice(0, 12))}, tree ${cell(about.tree.slice(0, 12))}.
+`;
+}
+
+// src/main/git-runner.ts
+var import_node_child_process = require("node:child_process");
+var GIT_TIMEOUT_MS = 3e4;
+function createGitRunner(deps) {
+  let warned = false;
+  return (args, opts) => new Promise((resolve3) => {
+    const bin = deps.gitPath();
+    if (bin === null) {
+      if (!warned) {
+        warned = true;
+        console.warn(
+          "[review] git NOT FOUND on the resolved login PATH; the Changes section will report that git is missing rather than guessing. macOS launches GUI apps with a bare PATH, so a git installed only under /opt/homebrew/bin is invisible unless the login shell exported it."
+        );
+      }
+      resolve3({ stdout: "", ok: false, notFound: true, code: -1, stderr: "" });
+      return;
+    }
+    const base = deps.env();
+    const overlay = opts?.env;
+    const env = overlay === void 0 ? Object.keys(base).length > 0 ? base : void 0 : {
+      ...Object.keys(base).length > 0 ? base : process.env,
+      ...overlay
+    };
+    (0, import_node_child_process.execFile)(
+      bin,
+      args,
+      {
+        // M285. `bytes` reads latin1 (byte-preserving) for the content hash.
+        encoding: opts?.bytes === true ? "latin1" : "utf8",
+        // A diff can legitimately be large. The default 1MB cap would reject
+        // it as an error, which would read as baseline-lost — a wrong answer
+        // produced by a buffer size.
+        maxBuffer: 64 * 1024 * 1024,
+        timeout: deps.timeoutMs?.() ?? GIT_TIMEOUT_MS,
+        ...env !== void 0 ? { env } : {}
+      },
+      (error, stdout, stderr) => {
+        const err = error;
+        const notFound = err !== null && err.code === "ENOENT";
+        resolve3({
+          stdout: stdout ?? "",
+          ok: error === null,
+          notFound,
+          // execFile puts the EXIT STATUS in `code` for a normal non-zero
+          // exit and an ERRNO STRING there for a spawn failure — the same
+          // field, two types. -1 for anything that is not a number, so a
+          // caller comparing against 128 can never accidentally match
+          // 'ENOENT'.
+          code: typeof err?.code === "number" ? err.code : error === null ? 0 : -1,
+          stderr: stderr ?? ""
+        });
+      }
+    );
+  });
+}
+
+// src/cli/tc-verify.ts
+function cliGit(env) {
+  const clean = Object.fromEntries(Object.entries(env).filter((e) => e[1] !== void 0 && !/^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|PREFIX|NAMESPACE)$/.test(e[0])));
+  return createGitRunner({ gitPath: () => "git", env: () => clean, timeoutMs: () => 12e4 });
+}
+
+// src/cli/proof-action.ts
+var FILES_MAX = 10;
+var DEFAULT_SETUP_MINUTES = 30;
+var SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+var KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TERM|TMPDIR|TZ)$/;
+var say = (s) => {
+  process.stdout.write(`${outward(s, "the proof log").text.replace(/##\[/g, "# #[")}
+`);
+};
+function runCommand(command2, cwd, env, minutes) {
+  const token = (0, import_node_crypto.randomBytes)(16).toString("hex");
+  process.stdout.write(`::group::${plain(command2, 120)}
+::stop-commands::${token}
+`);
+  return new Promise((done) => {
+    const clean = { CI: "true" };
+    for (const [k, v] of Object.entries(env)) if (KEEP.test(k)) clean[k] = v;
+    const child = (0, import_node_child_process2.spawn)("/bin/sh", ["-c", command2], { cwd, env: clean, stdio: ["ignore", "inherit", "inherit"], detached: true });
+    const killGroup = () => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+      }
+    };
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      killGroup();
+    }, minutes * 6e4);
+    const end = (r) => {
+      clearTimeout(timer);
+      if (child.pid !== void 0) killGroup();
+      process.stdout.write(`
+::${token}::
+::endgroup::
+`);
+      done(r);
+    };
+    child.on("error", (e) => end({ exitCode: null, why: e.message }));
+    child.on("exit", (code, signal) => end(late ? { exitCode: null, why: `it was stopped after ${minutes} minutes` } : code === null ? { exitCode: null, why: `it was ended by ${signal ?? "a signal"}` } : { exitCode: code }));
+  });
+}
+var Refused = class extends Error {
+};
+async function check(env) {
+  const event = env["GITHUB_EVENT_NAME"] ?? "";
+  if (event !== "pull_request") {
+    throw new Refused(event === "pull_request_target" || event === "workflow_run" ? `this runs a pull request's code, and ${event} runs beside this repository's secrets. Use the pull_request event` : "this only answers for the pull_request event");
+  }
+  let payload;
+  try {
+    payload = JSON.parse((0, import_node_fs2.readFileSync)(env["GITHUB_EVENT_PATH"] ?? "", "utf8"));
+  } catch {
+    throw new Refused("the event could not be read");
+  }
+  const base = payload.pull_request?.base?.sha, head = payload.pull_request?.head?.sha;
+  if (typeof base !== "string" || !SHA.test(base) || typeof head !== "string" || !SHA.test(head)) throw new Refused("the event names no base and head commit");
+  const root = (0, import_node_path2.resolve)(env["GITHUB_WORKSPACE"] ?? process.cwd(), env["PROOF_PATH"] || ".");
+  const git = cliGit(env);
+  const at = (...args) => git(["-C", root, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args]);
+  if ((await at("rev-parse", "HEAD")).stdout.trim() !== head) throw new Refused("the checkout is not the pull request's own commit. Give actions/checkout  ref: ${{ github.event.pull_request.head.sha }}");
+  if ((await at("config", "--name-only", "--get-regexp", "^http\\..*\\.extraheader$")).stdout.trim() !== "") throw new Refused("the checkout left a token where the pull request's code can read it. Give actions/checkout  persist-credentials: false");
+  if (!(await at("cat-file", "-e", `${base}^{commit}`)).ok && !(await at("fetch", "-q", "--no-tags", "--depth=1", "origin", base)).ok) throw new Refused("the base commit is not here and could not be fetched. Give actions/checkout  fetch-depth: 0");
+  const entry = async (rev, path) => {
+    const r = await at("--literal-pathspecs", "ls-tree", "-z", rev, "--", path);
+    return r.ok && r.stdout !== "" ? r.stdout.split("	")[0] : void 0;
+  };
+  const blob = async (rev, path) => {
+    const e = await entry(rev, path);
+    if (e === void 0 || !/^100(644|755) blob /.test(e)) return void 0;
+    const r = await at("cat-file", "blob", e.split(" ")[2]);
+    return r.ok ? r.stdout : void 0;
+  };
+  const listText = await blob(base, CHECKS_FILE);
+  if (listText === void 0) throw new Refused(`the base branch has no ${CHECKS_FILE}, so there is no trusted list of checks to run. A list added by this pull request counts once it is merged`);
+  const trusted = parseTrusted(listText);
+  if (trusted.kind === "bad") throw new Refused(`the base branch's ${CHECKS_FILE} cannot be used: ${trusted.why}`);
+  const { setup, checks, definedBy } = trusted.list;
+  const altered = [];
+  for (const d2 of definedBy) {
+    const cut = d2.indexOf("#");
+    const path = cut === -1 ? d2 : d2.slice(0, cut);
+    const [was, is] = [await entry(base, path), await entry(head, path)];
+    if (was === is) continue;
+    if (cut === -1 || jsonAt(await blob(base, path), d2.slice(cut + 1)) !== jsonAt(await blob(head, path), d2.slice(cut + 1))) altered.push(d2);
+  }
+  const headTree = (await at("rev-parse", `${head}^{tree}`)).stdout.trim();
+  const diff = await at("diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--diff-filter=AMT", base, head, "--", PROOF_DIR);
+  if (!diff.ok) throw new Refused("git could not compare the pull request with its base");
+  const paths = diff.stdout.split("\0").filter((p) => /^\.proof\/[^/]+\.json$/.test(p));
+  const files = [];
+  for (const path of paths.slice(0, FILES_MAX)) {
+    const e = await entry(head, path);
+    const size = e === void 0 ? NaN : Number((await at("cat-file", "-s", e.split(" ")[2])).stdout);
+    const text = size <= PROOF_MAX_BYTES ? await blob(head, path) : void 0;
+    if (text === void 0) {
+      files.push({ path, bad: size > PROOF_MAX_BYTES ? "it is larger than 256 KB" : "it is a link, or not a plain file" });
+      continue;
+    }
+    const read = parseProof(text);
+    if (read.kind === "bad") {
+      files.push({ path, bad: read.why });
+      continue;
+    }
+    const tree = await contentTree(git, root, { commit: head, without: path });
+    files.push(tree.kind === "ok" ? { path, proof: read.proof, tree: tree.tree } : { path, bad: tree.why });
+  }
+  if (paths.length > FILES_MAX) files.push({ path: PROOF_DIR, bad: `the change carries ${paths.length} proof files, and at most ${FILES_MAX} are read` });
+  const reruns = [];
+  let stopped;
+  for (const s of setup) {
+    if (stopped !== void 0) break;
+    say(`Setup: ${plain(s, 200)}`);
+    const r = await runCommand(s, root, env, DEFAULT_SETUP_MINUTES);
+    if (r.exitCode !== 0) stopped = `setup did not finish (${plain(s, 100)}: ${r.why ?? `exit ${r.exitCode}`})`;
+  }
+  for (const c of checks) {
+    if (stopped === void 0) {
+      const now = await contentTree(git, root);
+      if (now.kind === "failed" || now.tree !== headTree) stopped = "an earlier step changed the files, so this would not be a check of the change";
+    }
+    if (stopped !== void 0) {
+      reruns.push({ run: c.run, exitCode: null, why: stopped, at: Date.now() });
+      continue;
+    }
+    say(`Check: ${plain(c.run, 200)}`);
+    reruns.push({ run: c.run, ...await runCommand(c.run, root, env, c.minutes), at: Date.now() });
+  }
+  const d = decide({ reruns, altered, files, requireProof: env["PROOF_REQUIRE"] === "true", listChanged: await entry(base, CHECKS_FILE) !== await entry(head, CHECKS_FILE) });
+  for (const r of d.reran) say(`${r.ran ? "Reran" : "Not rerun"}: ${plain(r.command, 200)}: ${r.result}; ${r.claim}`);
+  for (const w of d.witnessed) say(`Only witnessed: ${plain(w.command, 200)}: ${w.says}`);
+  for (const n of d.notes) say(`Note: ${n}`);
+  for (const r of d.reasons) say(`Not proven: ${r}`);
+  const proof = proofOf({
+    v: 1,
+    itemId: "verify-proof",
+    title: plain(typeof payload.pull_request?.title === "string" ? payload.pull_request.title : "A change"),
+    asked: { criteria: [] },
+    changed: null,
+    agents: [],
+    checks: reruns.map((r) => ({ command: r.run, outcome: r.exitCode === 0 ? "passed" : r.exitCode === null ? "unknown" : "failed", how: "reran", at: r.at, exitCode: r.exitCode, onThisChange: true })),
+    proven: [],
+    unproven: [...d.reasons, ...d.witnessed.map((w) => `only witnessed: ${plain(w.command, 200)}`), "not reviewed by a person"],
+    verdict: d.pass ? "ready" : reruns.some((r) => r.exitCode !== 0 && r.exitCode !== null) ? "failed" : "unproven"
+  }, { tree: headTree, at: Date.now(), by: "verify-proof Action" });
+  return { pass: d.pass, summary: summaryOf(d, { head, tree: headTree }), proof: proofText(proof) };
+}
+async function runAction(env) {
+  let result;
+  try {
+    result = await check(env);
+  } catch (e) {
+    const why = e instanceof Refused ? e.message : `it broke before it had an answer (${plain(String(e))})`;
+    say(`Not proven: ${why}`);
+    result = { pass: false, summary: `### Not proven
+
+${why}.
+` };
+  }
+  const put = (name, text) => {
+    const f = env[name];
+    if (f !== void 0 && f !== "" && (0, import_node_fs2.existsSync)(f)) (0, import_node_fs2.writeFileSync)(f, text);
+  };
+  let file = "";
+  if (result.proof !== void 0 && env["RUNNER_TEMP"]) {
+    const dir = await import_node_fs2.promises.mkdtemp((0, import_node_path2.join)(env["RUNNER_TEMP"], "proof-"));
+    file = (0, import_node_path2.join)(dir, "reran.json");
+    (0, import_node_fs2.writeFileSync)(file, result.proof);
+  }
+  put("GITHUB_STEP_SUMMARY", result.summary);
+  put("GITHUB_OUTPUT", `result=${result.pass ? "pass" : "fail"}
+file=${file}
+`);
+  put("GITHUB_ENV", "");
+  put("GITHUB_PATH", "");
+  say(result.pass ? "Proven here: every check on the base branch's list was run again on this exact change, and passed." : "This change did not earn a pass.");
+  return result.pass ? 0 : 1;
+}
+void runAction(process.env).then((code) => {
+  process.exit(code);
+});
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = {
+  runAction
+});

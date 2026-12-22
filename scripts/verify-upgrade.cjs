@@ -49,7 +49,8 @@ const RETIRED = {
   'labs.jira': 'M683, Jira removed',
   'labs.sheets': 'M684, Sheets removed',
   'labs.relay': 'M685, Relay terminals removed',
-  'labs.decks': 'M724, decks removed'
+  'labs.decks': 'M724, decks removed',
+  'labs.world': 'M952, the back of the window replaced the World'
 }
 const retiredWarning = (w) => Object.keys(RETIRED).some((id) => w === `dropped an unknown setting: ${id}`)
 

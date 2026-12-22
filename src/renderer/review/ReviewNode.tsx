@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react'
 import type { ReviewPanel } from '@renderer/panels/panels'
 import type { DragState } from '@renderer/canvas/panel-interaction'
-import { ACROSS_BASELINE, type ReviewAcross, type ReviewDiff, type ReviewResult } from '@shared/review'
+import { type ReviewAcross, type ReviewDiff, type ReviewResult } from '@shared/review'
 import type { ReviewIdentity } from '@shared/review-identity'
 import { useAgentState } from '@renderer/session/agent-state-store'
 import { NODE_FILE_CAP, buildReviewNodeModel, type ReviewNodeRow } from './review-node-model'
@@ -25,7 +25,6 @@ import { useLaneAccept, type AcceptUi } from './useLaneAccept'
 import { quickAccept } from './quick-accept'
 import type { PrEvidence } from '@shared/task-flow'
 import { REASON_WORKTREE_ATTACHED } from '@renderer/palette/commands/reasons'
-import { offerFromReview, publishReadyDiscard } from './discard-offer'
 
 const NO_WATCHERS: readonly LaneWatcher[] = []
 
@@ -103,6 +102,8 @@ export interface ReviewTaskContext {
   onSaveRecipe?: (itemId: string, name: string, passedChecks: string[]) => Promise<string | null>
   /** M315. The lane was merged — the board records the outcome. Absent: no Accept control. */
   onAccepted?: (itemId: string, merged: Extract<LaneMergeResult, { kind: 'merged' }>) => void
+  /** M911. The lane went out as a pull request: the task remembers which. */
+  onPrOpened?: (itemId: string, pr: { number: number; url: string }) => void
   /**
    * M401 (B2). An ACCEPTED task's two next verbs. `onCloseTask` closes the
    * lane's conversation (the same close its own × runs); `onRemoveLane` opens
@@ -934,19 +935,6 @@ function ReviewNodeImpl({
     () => buildReviewNodeModel({ subject, title: panel.title, result, expandedPath, touches: touchCounts }),
     [subject, panel.title, result, expandedPath, touchCounts]
   )
-  // R-094. A live Approve reads this. Only a discard the node can run is
-  // published; a read-only review and the across sentinel are not a revert.
-  useEffect(() => {
-    const offer = readOnly ? null : offerFromReview({
-      root: subject.repoRoot,
-      baseline: subject.baselineSha,
-      subjectId: subject.subjectId,
-      acrossBaseline: ACROSS_BASELINE,
-      discard: model.discard
-    })
-    publishReadyDiscard(subject.subjectId, offer)
-    return () => publishReadyDiscard(subject.subjectId, null)
-  }, [readOnly, subject.repoRoot, subject.baselineSha, subject.subjectId, model.discard])
   const { rect, z } = panel
 
   // M260. A list of one is not a list — the rail only earns its width when

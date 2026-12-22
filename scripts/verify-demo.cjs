@@ -482,8 +482,8 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
   } else ok('demo.review.1 one panel has a reviewable change the size the Changes panel prints, with a diff, and the rest never started', false, bridgeMod.error)
 
   // M827 (ST2) — demo.tour.1. The demo opens with a one-minute tour that
-  //        shows an agent asking, a jump (the app's own ⌘J) and a review (the
-  //        app's own Open review button), and ends at Install. It lives in
+  //        shows an agent asking, a finished task's receipt with its diff, the
+  //        canvas and a jump (the app's own ⌘J), and ends at Install. It lives in
   //        src/web ONLY: nothing under src/renderer names it, because that
   //        code is the Mac app's too. Captions carry no em dash.
   {
@@ -493,10 +493,10 @@ check('demo.layout.2 the canvas layout.load answers keeps every cast panel and t
     const walk = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p] })
     const leaked = walk(join(ROOT, 'src/renderer')).filter((f) => /tc-tour|demo-tour|demo-review/.test(readFileSync(f, 'utf8')))
     const captions = [...tour.matchAll(/text: '([^']*(?:\\'[^']*)*)'/g)].map((m) => m[1]).filter(Boolean)
-    const pass = /'KeyJ'/.test(tour) && /'Open review'/.test(tour) && /Needs you/.test(tour) && /RELEASES_URL/.test(tour) && /'\.\.\/#install'/.test(tour) &&
+    const pass = /'KeyJ'/.test(tour) && /data-receipt-file/.test(tour) && /data-decisions-section="asks"/.test(tour) && /\[data-seg="canvas"\]/.test(tour) && /RELEASES_URL/.test(tour) && /'\.\.\/#install'/.test(tour) &&
       /isTrusted/.test(tour) && /tc-tour/.test(tour) && /createTour\(/.test(install) && /tourWanted\(\)/.test(install) && /Replay tour/.test(install) &&
       leaked.length === 0 && captions.length >= 5 && captions.every((c) => !/\u2014/.test(c))
-    ok('demo.tour.1 the demo opens with a tour (an ask, a ⌘J jump, a review, then Install) that lives in src/web only', pass,
+    ok('demo.tour.1 the demo opens with a tour (an ask, a receipt with a diff, the canvas and a ⌘J jump, then Install) that lives in src/web only', pass,
       JSON.stringify({ captions: captions.length, leaked: leaked.map((f) => f.slice(ROOT.length + 1)) }))
   }
 

@@ -48,8 +48,9 @@ export function useLaneAccept(task: ReviewTaskContext | undefined, readOnly: boo
       if (plan === null) return
       const armed = plan
       setBusy(true)
-      // expectHead: the lane must still be at the commit the plan named.
-      void window.canvas.lane.merge({ lane: task.lanePath, title: task.title, expectHead: armed.head })
+      // expectHead: the lane must still be at the commit the plan named, and
+      // expectInto/expectIntoHead: so must the branch it lands on (M961).
+      void window.canvas.lane.merge({ lane: task.lanePath, title: task.title, expectHead: armed.head, expectInto: armed.into, ...(armed.intoHead === undefined ? {} : { expectIntoHead: armed.intoHead }) })
         .then((r) => {
           setBusy(false)
           setPlan(null)

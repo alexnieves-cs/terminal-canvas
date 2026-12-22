@@ -17,6 +17,7 @@ import { expandGroup, removeGroup, toggleGroup } from '@renderer/groups/groups'
 import { GROUP_COLOURS } from '@shared/groups'
 import { viewSizeAround, worldToScreen, zoomTarget } from '../viewport'
 import type { PaletteActions } from '@renderer/palette/commands'
+import { setTurned } from '@renderer/movement/turn-toggle'
 import type { ActionCtx } from './types'
 
 export type ArrangementActions = Pick<PaletteActions,
@@ -40,6 +41,7 @@ export type ArrangementActions = Pick<PaletteActions,
   | 'beginRelabelLink'
   | 'toggleMerged'
   | 'setCenterView'
+  | 'turnWindow'
   | 'toggleFlip'
   | 'toggleBroadcastInput'
 >
@@ -226,6 +228,8 @@ export function arrangementActions(ctx: ActionCtx): ArrangementActions {
      * built.
      */
     toggleMerged: () => toggleMerged(),
+    // A task later: opening the palette turns the window back, and this runs while it is closing.
+    turnWindow: () => { window.setTimeout(() => setTurned(true), 0) },
     setCenterView: (view) => setCenterView(view),
     // M106. The flip is Canvas's view state; the row reaches it through the same event the menu sends.
     toggleFlip: () => toggleFlip(),

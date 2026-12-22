@@ -223,8 +223,6 @@ export const VERBS: readonly VerbDef[] = [
   // second reviewer can object on the line without speaking for the person.
   { id: 'review-comment', label: 'Review: comment on a line', args: [{ name: 'panel', kind: 'panel' }, { name: 'place', kind: 'value' }, { name: 'comment', kind: 'text', rest: true }], destructive: false, actions: ['reviewComment'], target: 'panel', hint: 'path:line (path:line:old for a removed line), then the comment. From an agent or a workflow it is a proposal the person keeps or discards' },
   { id: 'review-task', label: 'Task: review the lane', args: [{ name: 'panel', kind: 'panel' }], destructive: false, actions: ['reviewTask'], target: 'panel', hint: 'open the review for a work card\'s lane, beside the task and its conversation' },
-  // M454, R-080. The canvas gesture and the Sessions row already call viewInWorld. This is the verb those doors name.
-  { id: 'view-in-world', label: 'View in World', args: [panel()], destructive: false, actions: ['viewInWorld'], target: 'panel', hint: 'open the World on this panel, or on its task when it has one' },
   { id: 'preview-dev', label: 'Preview: start the dev server', args: [{ name: 'script', kind: 'value', optional: true }], destructive: false, actions: ['startDevServer'], target: 'canvas', hint: 'run the project\'s dev script in a terminal panel you can see and stop' },
   { id: 'workflow-copy', label: 'Workflow: save a copy', args: [{ name: 'template', kind: 'key' }], destructive: false, actions: ['saveWorkflowCopy'], target: 'canvas', hint: 'keep the diagram under a new name, which is the only way to save a built-in workflow' },
   { id: 'workflow-run', label: 'Workflow: run', args: [{ name: 'template', kind: 'key' }], destructive: false, actions: ['runWorkflowNow'], target: 'canvas', hint: 'run the shape on the diagram, the draft when there is one' },
@@ -337,6 +335,7 @@ export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   beginPublish: 'opens the text field asking for the tag, number or category — the publish-* verbs take them on the line',
   // M113/M115. The board's excluded three.
   beginNewWorkItem: 'opens the palette\'s text mode — a plan has no typist',
+  beginGoalTeam: 'opens the palette\'s text mode and then the task\'s page — a plan has no typist, and the team it drafts is the person\'s to read and run',
   // M197. The start flow's door opens a SHEET — three fields a person
   // answers. A plan has no typist, and the executor behind it (`startWork`)
   // is what the `dispatch` verb maps, so the agent reaches the same action
@@ -412,6 +411,7 @@ export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   toggleBroadcastInput: 'broadcast types into EVERY selected terminal — the opposite of guardrail 4',
   toggleMerged: 'a read-only view the user enters',
   // M268. Center-page swap; palette rows and the TopBar call it directly, like toggleMerged.
+  turnWindow: 'turns the window over to look at its back, a view for the person sitting at it',
   setCenterView: 'a center-page swap between canvas and Orchestration — the canvas host stays mounted',
   beginLink: 'enters a pointer mode',
   removeLink: 'edge administration is the user\'s (M78)',
@@ -575,6 +575,4 @@ export const V9_DOORS: Record<string, { canvas: DoorEntry; palette: string; agen
   // same executor, so an arrangement cannot behave one way when a person
   // starts it and another when a workflow does.
   swarm: { canvas: 'Swarm… on a work card, then one of the four arrangements', palette: 'work.swarm.explore', agent: 'tc plan swarm wk1 ada explore', workflow: 'an action node whose line is: swarm wk1 ada explore' },
-  // M454, R-080. The ⋯ menu and Sessions already call the same door. The palette id is a literal in commands.ts.
-  'view-in-world': { canvas: 'View in World in a panel\'s ⋯ menu, and Show in World on a Sessions row', palette: 'world.view', agent: 'tc plan view-in-world ch1', workflow: 'an action node whose line is: view-in-world ch1' }
 }

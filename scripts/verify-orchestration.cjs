@@ -114,9 +114,9 @@ ok('orch.activity.6 a push replaces the snapshot identity',
 
 // Settings schema pins the centerView enum
 const schema = readFileSync(join(root, 'src/shared/settings-schema.ts'), 'utf8')
-ok('orch.settings.1 shell.centerView enum is canvas | orchestration | sessions | review with default canvas',
+ok('orch.settings.1 shell.centerView enum is canvas | decisions | orchestration | sessions | review with default canvas',
   /id:\s*'shell\.centerView'/.test(schema) &&
-  /values:\s*\['canvas',\s*'orchestration',\s*'sessions',\s*'review'\]/.test(schema) &&
+  /values:\s*\['canvas',\s*'decisions',\s*'orchestration',\s*'sessions',\s*'review'\]/.test(schema) &&
   /default:\s*'canvas'/.test(schema.split("id: 'shell.centerView'")[1] ?? ''))
 
 const linked = build({
@@ -515,14 +515,14 @@ ok('orch.lens.2 the scene is fed the whole frame with a lit set (never filterGra
 // suite, and a static import of OrchestrationCubes drags three.js + the
 // composer along with it — the +2.2MB trap the lazy() was introduced to fix.
 // ---------------------------------------------------------------------------
-ok('orch.bloom-door.1 postprocessing is imported in exactly two files — this island\'s bloom, reached only from the lazily-loaded cube island, and (M420) the world view\'s composer, reached only from the lazily-loaded WorldView (verify:world world.bloom.door.1 pins that half) — a third importer puts the composer in the first chunk with no error anywhere',
+ok('orch.bloom-door.1 postprocessing is imported in exactly one file — this island\'s bloom, reached only from the lazily-loaded cube island — a second importer puts the composer in the first chunk with no error anywhere',
   (() => {
     const { execFileSync } = require('node:child_process')
     const hits = execFileSync('grep', ['-rl', "from 'postprocessing'", join(root, 'src')], { encoding: 'utf8' })
       .trim().split('\n').filter(Boolean).map((x) => x.replace(join(root, 'src/'), ''))
-    return hits.sort().join() === ['renderer/orchestration/orchestration-bloom.tsx', 'renderer/world/WorldBloom.tsx'].join()
+    return hits.sort().join() === ['renderer/orchestration/orchestration-bloom.tsx'].join()
   })(),
-  'the composer belongs behind orchestration-bloom.tsx and world/WorldBloom.tsx')
+  'the composer belongs behind orchestration-bloom.tsx')
 
 ok('orch.bloom-door.2 OrchestrationCubes is still reached through lazy() and nothing imports it for a value — a static import is a HANG-shaped trap, not a type error',
   (() => {
@@ -540,13 +540,12 @@ ok('orch.bloom-door.2 OrchestrationCubes is still reached through lazy() and not
 // island; a third importer anywhere Canvas.tsx reaches puts the +2.2MB chunk
 // into startup with no error and every suite green. The check reads the source
 // AND the built chunks: the first chunk must not carry three's renderer.
-ok('orch-zoom.3 three and @react-three/fiber are imported only by OrchestrationCubes.tsx, OrchestrationLive.tsx (M304), orchestration-bloom.tsx and the 3D world scene (M412: WorldOffice, WorldRobot, WorldView; M413: WorldCard useFrame; M416: WorldPlatform, WorldProps, world-gloss; M420: WorldBloom; M423: WorldStructure; M706–M712: WorldMoments, WorldLenses, WorldSets — verify:world world.door.1 pins the whole set, drei included; M702-M704: the Studio air-scene and the Scene and Airspace kit pages, built apart from the app into out/web/studio and loaded only in tc-kit:// frames), and a real build keeps three.js out of the first chunk (no WebGLRenderer in the entry index.html loads, nor in anything it imports statically)',
+ok('orch-zoom.3 three and @react-three/fiber are imported only by OrchestrationCubes.tsx, OrchestrationLive.tsx (M304), orchestration-bloom.tsx, the movement scene and parts (M920), and (M702-M704: the Studio air-scene and the Scene and Airspace kit pages, built apart from the app into out/web/studio and loaded only in tc-kit:// frames), and a real build keeps three.js out of the first chunk (no WebGLRenderer in the entry index.html loads, nor in anything it imports statically)',
   (() => {
     const { execFileSync } = require('node:child_process')
     const hits = execFileSync('grep', ['-rlE', "from '(three|@react-three/fiber)'", join(root, 'src')], { encoding: 'utf8' })
       .trim().split('\n').filter(Boolean).map((x) => x.replace(join(root, 'src/'), '')).sort()
-    const allowed = ['renderer/orchestration/OrchestrationCubes.tsx', 'renderer/orchestration/OrchestrationLive.tsx', 'renderer/orchestration/orchestration-bloom.tsx',
-      'renderer/world/WorldBloom.tsx', 'renderer/world/WorldCard.tsx', 'renderer/world/WorldLenses.tsx', 'renderer/world/WorldMoments.tsx', 'renderer/world/WorldOffice.tsx', 'renderer/world/WorldPlatform.tsx', 'renderer/world/WorldProps.tsx', 'renderer/world/WorldRobot.tsx', 'renderer/world/WorldSets.tsx', 'renderer/world/WorldStructure.tsx', 'renderer/world/WorldView.tsx', 'renderer/world/world-gloss.ts',
+    const allowed = ['renderer/movement/movement-scene.ts', 'renderer/movement/parts.ts', 'renderer/orchestration/OrchestrationCubes.tsx', 'renderer/orchestration/OrchestrationLive.tsx', 'renderer/orchestration/orchestration-bloom.tsx',
       // M702-M704, on Alex's yes: the Studio is its own build (npm run build:studio), so these never reach Canvas.tsx's chunks.
       'web/studio/app/air-scene.ts', 'web/studio/kits/airspace/panel.ts', 'web/studio/kits/scene/panel.ts']
     if (hits.join() !== allowed.join()) return false
@@ -554,7 +553,7 @@ ok('orch-zoom.3 three and @react-three/fiber are imported only by OrchestrationC
     if (!existsSync(assets)) return true // no build yet: the source half stands alone (verify-all builds before the Electron tier, not before this suite)
     // The FIRST chunk is the entry index.html loads plus everything it imports STATICALLY
     // (\`import … from"./x.js"\` at the top of a chunk) — not every file named index-*: since
-    // M427 ships the world view, rollup factors three into a shared lazy chunk named after
+    // M427 rollup factors three into a shared lazy chunk named after
     // three's own index, reached only through the preload map of a dynamic import().
     const html = existsSync(join(root, 'out/renderer/index.html')) ? readFileSync(join(root, 'out/renderer/index.html'), 'utf8') : ''
     const entry = (/<script[^>]*src="\.\/assets\/([^"]+\.js)"/.exec(html) ?? [])[1]
@@ -826,12 +825,12 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
   // as "not the canvas" rather than naming Orchestrate — every page that covers
   // the host makes it inert and gates the shortcuts, not only the first one.
   ok('orch-page.src.1 the canvas host is inert while any page covers it (Orchestrate, a task\'s focus view), and shouldIgnoreKeys reads the cover first',
-    // M413. The 3D world view is a third cover, so both read one `canvasCovered` (a page OR the world).
-    /const canvasCovered = chrome\.centerView !== 'canvas' \|\| worldOn/.test(canvasSrc) &&
+    // M920. The window turned over is a third cover, so both read one `canvasCovered` (a page OR the back).
+    /const canvasCovered = chrome\.centerView !== 'canvas' \|\| isTurned\(\)/.test(canvasSrc) &&
       /inert=\{canvasCovered\}/.test(canvasSrc) &&
       /canvasCoveredRef\.current = canvasCovered/.test(canvasSrc) &&
       /\(\) => canvasCoveredRef\.current \|\| palette\.isOpen\(\)/.test(canvasSrc) &&
-      /enabled: !palette\.open && chrome\.centerView === 'canvas' && !worldOn/.test(canvasSrc))
+      /enabled: !palette\.open && chrome\.centerView === 'canvas' && !isTurned\(\)/.test(canvasSrc))
 }
 
 // M287 — workbench.1–.3. THE WORKBENCH, pinned as text where behaviour lives

@@ -80,7 +80,7 @@ export interface BoardVerbs {
   /** M324. Open the focus view of the task a card or member panel belongs to. */
   focus?: (panelId: string) => VerbOutcome
   /** M326. Open a task's focus view by its item — where a task a person just started lands. */
-  focusItem?: (itemId: string) => void
+  focusItem?: (itemId: string, side?: 'plan') => void
   /**
    * M400 (B1). The launcher's reuse-or-mint executor for a folder, shared by
    * the New task sheet: the repository answer first, then a standing teammate
@@ -865,6 +865,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       onAccepted: (id, merged) => {
         patchWorkItem(id, { state: 'done', merged: { into: merged.into, sha: merged.sha, at: Date.now() } })
       },
+      onPrOpened: (id, pr) => patchWorkItem(id, { pr }),
       // M401 (B2). An accepted task's next steps. Close task is the chat's own
       // close (the same path its × takes — the session ends, the card keeps
       // its `lane closed` note); Remove lane is the palette's remove-worktree

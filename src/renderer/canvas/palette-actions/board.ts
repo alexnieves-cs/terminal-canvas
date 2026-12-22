@@ -27,6 +27,7 @@ import { isWorkPanel, isChatPanel } from '@renderer/panels/panels'
 import type { PaletteActions } from '@renderer/palette/commands'
 import { bindFitTask } from '@renderer/canvas/flight'
 import type { ActionCtx } from './types'
+import { requestGoalDraft } from '@renderer/focus/goal-draft-request'
 
 /**
  * M310. The open issues a task can start FROM — GitHub's list, read through
@@ -61,6 +62,7 @@ export type BoardActions = Pick<PaletteActions,
   | 'startWork'
   | 'startSwarm'
   | 'beginNewWorkItem'
+  | 'beginGoalTeam'
   | 'dispatchWorkItem'
   | 'openPr'
   | 'commentPr'
@@ -468,6 +470,28 @@ export function boardActions(ctx: ActionCtx): BoardActions {
           const id = `wi${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
           setWorkItems((current) => upsertWorkItem(current, { id, source: 'typed', title: value.trim(), state: WORK_ITEM_STATES[0] as PersistedWorkItem['state'] }, Date.now()))
           setInputMode(null)
+        }
+      })
+      palette.openPalette()
+    },
+    // M905. Say the goal: the task is the goal's first line (its title) and the
+    // whole goal (its brief); its page opens on the plan, where the draft
+    // starts at once. The draft starts nothing — Run on that page does.
+    beginGoalTeam: () => {
+      setInputMode({
+        kind: 'text',
+        label: 'What should be true when this is done? A team is drafted for it, and nothing starts until you run it',
+        initial: '',
+        submit: (value) => {
+          const goal = value.trim()
+          const title = (goal.split('\n')[0] ?? '').trim().slice(0, 120)
+          const refusal = workItemRefusal(title)
+          if (refusal !== null) { setInputMode({ kind: 'text', label: refusal, initial: value, submit: () => undefined }); return }
+          const id = `wi${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+          setWorkItems((current) => upsertWorkItem(current, { id, source: 'typed', title, state: WORK_ITEM_STATES[0] as PersistedWorkItem['state'], ...(goal !== title ? { brief: goal } : {}) }, Date.now()))
+          requestGoalDraft(id)
+          setInputMode(null)
+          boardVerbsRef.current?.focusItem?.(id, 'plan')
         }
       })
       palette.openPalette()

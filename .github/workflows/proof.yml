@@ -1,0 +1,64 @@
+# M931. Try the proof file on this repository's own pull requests.
+#
+# It runs when a change brings a proof file, and it is not a required check:
+# verify.yml already runs the same suites on every pull request, and this says
+# which of them were rerun and which a file only claims (docs/proof.md).
+#
+# Two checkouts, and which is which matters. `trusted` is the BASE commit, and
+# the Action is taken from there: `uses: ./.github/actions/...` on the pull
+# request's own files would let a change bring its own judge. `change` is the
+# pull request's commit, as it was pushed and not merged, because a proof is
+# about exactly that content. Neither leaves a token behind.
+name: proof
+
+on:
+  pull_request:
+    paths: ['.proof/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    name: proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: change
+          # verify:meta reads an old commit, and the Action needs the base commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install tmux
+        run: sudo apt-get update && sudo apt-get install -y tmux
+      # The change that first brings the Action to a branch has no trusted copy
+      # to be judged by, and its own copy may not stand in for one.
+      - name: Say so when the base has no Action yet
+        if: hashFiles('trusted/.github/actions/verify-proof/action.yml') == ''
+        run: echo "::notice::The base commit has no verify-proof Action, so this proof file was not checked."
+      - uses: ./trusted/.github/actions/verify-proof
+        id: proof
+        if: hashFiles('trusted/.github/actions/verify-proof/action.yml') != ''
+        with:
+          path: change
+      - name: Keep what was reran
+        if: always() && steps.proof.outputs.file != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: reran-proof
+          path: ${{ steps.proof.outputs.file }}
+          retention-days: 30

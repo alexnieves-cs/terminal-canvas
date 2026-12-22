@@ -287,7 +287,7 @@ function TerminalPanelImpl({
       className={`${agentClass}${rimInset === true ? ' pf--rim-inset' : ''}`.trim()}
       // M44. A named group for a screen reader; the kind rides the label so
       // "claude — terminal" reads as one thing rather than an anonymous div.
-      rootAttrs={{ role: 'group', 'aria-label': `${panelLabel}, terminal`, 'data-agent-state': glow ? agentState : undefined, 'data-tone': shown.tone, 'data-dormant': !live && !session.spawned && session.dormant ? '' : undefined, 'data-far-card': !live || flipped ? '' : undefined }}
+      rootAttrs={{ role: 'group', 'aria-label': `${panelLabel}, terminal`, 'data-agent-state': glow ? agentState : undefined, 'data-tone': shown.tone, 'data-dormant': !live && !session.spawned && session.dormant ? '' : undefined, 'data-far-card': !live || flipped ? '' : undefined, 'data-live-slot': live && !flipped ? '' : undefined }}
       title={panelLabel}
       titleHint={titleHint}
       headerPath={pathShown?.short}

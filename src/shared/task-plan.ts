@@ -70,6 +70,59 @@ export interface PlanStep {
 export interface TaskPlan {
   steps: PlanStep[]
   createdAt: number
+  /**
+   * M903. The outcome the person typed when a team was drafted for it
+   * (`goal-team.ts`). Absent on a plan made from the template or by hand.
+   */
+  goal?: string
+  /**
+   * M903. A drafted team nobody has run yet. A draft STARTS NOTHING: it is
+   * read and edited first, and only the person's Run turns it into `run`.
+   */
+  draft?: true
+  /** M904. The person's one consent to run the team, and how far it has spent. Absent: every step is started by hand. */
+  run?: TeamRun
+}
+
+/**
+ * M904. THE TEAM RUN — the one place a plan's steps start WITHOUT a press per
+ * step. The person armed it (`armedAt`) after reading the draft, with a cap on
+ * how many agents it may start (`maxStarts`); `starts` and `repairs` are what
+ * it has spent. `pause` names why it stopped and waits for the person — a
+ * failed check, a stopped agent, the cap. `doneAt` is set when only the
+ * person's review is left. Everything else is still DERIVED (`planView`).
+ */
+export interface TeamRun {
+  armedAt: number
+  maxStarts: number
+  starts: number
+  repairs: number
+  pausedAt?: number
+  pause?: string
+  doneAt?: number
+}
+
+export function parseTeamRun(raw: unknown): TeamRun | undefined {
+  if (!isRecord(raw) || !isTime(raw.armedAt)) return undefined
+  const count = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1000 ? v : fallback)
+  return {
+    armedAt: raw.armedAt,
+    maxStarts: count(raw.maxStarts, 0),
+    starts: count(raw.starts, 0),
+    repairs: count(raw.repairs, 0),
+    ...(isTime(raw.pausedAt) ? { pausedAt: raw.pausedAt } : {}),
+    ...(isStr(raw.pause) ? { pause: raw.pause.slice(0, 300) } : {}),
+    ...(isTime(raw.doneAt) ? { doneAt: raw.doneAt } : {})
+  }
+}
+
+export function carryTeamRun(r: TeamRun): TeamRun {
+  return {
+    armedAt: r.armedAt, maxStarts: r.maxStarts, starts: r.starts, repairs: r.repairs,
+    ...(r.pausedAt === undefined ? {} : { pausedAt: r.pausedAt }),
+    ...(r.pause === undefined ? {} : { pause: r.pause }),
+    ...(r.doneAt === undefined ? {} : { doneAt: r.doneAt })
+  }
 }
 
 export const PLAN_STEPS_MAX = 12
@@ -142,13 +195,23 @@ export function parseTaskPlan(raw: unknown, warnings: string[]): TaskPlan | unde
   const ids = new Set(steps.map((s) => s.id))
   for (const s of steps) s.dependsOn = [...new Set(s.dependsOn.filter((d) => ids.has(d) && d !== s.id))]
   if (steps.length === 0) return undefined
-  return { steps, createdAt: isTime(raw.createdAt) ? raw.createdAt : 0 }
+  const run = parseTeamRun(raw.run)
+  return {
+    steps, createdAt: isTime(raw.createdAt) ? raw.createdAt : 0,
+    ...(isStr(raw.goal) ? { goal: raw.goal.trim().slice(0, 2000) } : {}),
+    // A plan that has a run is not a draft, whatever the record says: the run is the person's consent.
+    ...(raw.draft === true && run === undefined ? { draft: true as const } : {}),
+    ...(run === undefined ? {} : { run })
+  }
 }
 
 /** A fresh object, field by field — an optional field that is absent stays absent. */
 export function carryTaskPlan(p: TaskPlan): TaskPlan {
   return {
     createdAt: p.createdAt,
+    ...(p.goal === undefined ? {} : { goal: p.goal }),
+    ...(p.draft === true ? { draft: true as const } : {}),
+    ...(p.run === undefined ? {} : { run: carryTeamRun(p.run) }),
     steps: p.steps.map((s) => ({
       id: s.id, title: s.title, kind: s.kind, role: s.role, dependsOn: [...s.dependsOn], expected: s.expected,
       ...(s.owner === undefined ? {} : { owner: s.owner }),
