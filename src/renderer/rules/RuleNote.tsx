@@ -5,8 +5,9 @@ import { openSettingsPage } from '@renderer/settings/open'
 import { useRules } from './rules-store'
 
 /** True when a rule, and not the person, accepted this task. */
-export function useByRule(item: Pick<PersistedWorkItem, 'id' | 'merged'>): boolean {
-  return useOf(useRules().uses, item) !== undefined
+export function useByRule(item: Pick<PersistedWorkItem, 'id' | 'merged'> | undefined): boolean {
+  const { uses } = useRules()
+  return item !== undefined && useOf(uses, item) !== undefined
 }
 
 /**

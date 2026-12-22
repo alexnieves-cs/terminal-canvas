@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { judgeRule, ruleWords, runCovers, type AcceptRule, type AcceptRulesRead, type ChangedPath, type RuleConsiderResult, type RuleFacts, type RuleRun, type RuleSaveResult, type RuleUse } from '../shared/accept-rules'
 import { openComments, proposedComments, unmetCriteria } from '../shared/review-comments'
 import { sameReviewIdentity, type ReviewIdentity } from '../shared/review-identity'
@@ -136,15 +136,23 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
    * edited for the check and put back before it ends is not in the change at
    * all. The change time, because reading the content at the start takes as
    * long as the first write does. That read (`began`) is what covers a file
-   * that is gone, which has no time of its own.
+   * that is gone, together with the time of the
+   * nearest folder still there: a file has none of its own once it is deleted.
    */
   const touchedAt = async (lane: string, files: readonly ChangedPath[]): Promise<number> => {
     const tracked = await deps.run(['-C', lane, 'ls-files', '-z'])
     if (!tracked.ok) return Number.MAX_SAFE_INTEGER
     const paths = [...new Set([...parseNulList(tracked.stdout), ...files.map((f) => f.path)])]
+    const timeOf = async (p: string): Promise<number> => {
+      for (let at = join(lane, p); at.length >= lane.length; at = dirname(at)) {
+        const st = await lstat(at).catch(() => null)
+        if (st !== null) return st.ctimeMs
+      }
+      return Number.MAX_SAFE_INTEGER
+    }
     let last = 0
     for (let i = 0; i < paths.length; i += 256) {
-      const times = await Promise.all(paths.slice(i, i + 256).map((p) => lstat(join(lane, p)).then((st) => st.ctimeMs, () => 0)))
+      const times = await Promise.all(paths.slice(i, i + 256).map(timeOf))
       for (const t of times) last = Math.max(last, t)
     }
     return last
@@ -266,7 +274,6 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     const wait = (reason: string): RuleConsiderResult => ({ kind: 'waiting', ruleId: rule.id, reason })
     const plan = await deps.merge({ lane, title, dryRun: true, planUncommitted: true })
     if (plan.kind !== 'ready') return wait(plan.kind === 'refused' ? plan.reason : 'the merge could not be planned')
-    
     let head = plan.head
     if (plan.uncommitted === true) {
       const key = JSON.stringify([rule, plan.head, at.tree])
@@ -315,7 +322,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     const sha = await landing(root, rule.into, tip, head)
     if (sha === undefined) {
       try { deps.store.drop(seen.use.id) } catch { /* it reads as interrupted */ }
-      return wait(merged.kind === 'refused' ? merged.reason : merged.kind === 'conflict' ? 'the merge conflicted, so nothing was merged' : merged.kind === 'moved' ? 'the lane changed while it was being accepted' : merged.kind === 'into-moved' ? `${rule.into} moved while it was being accepted` : 'git did not merge it')
+      return wait(merged.kind === 'refused' ? merged.reason : merged.kind === 'conflict' ? 'the merge conflicted, so nothing was merged' : merged.kind === 'moved' ? `${merged.into === undefined ? 'the lane' : rule.into} moved while it was being accepted` : 'git did not merge it')
     }
     try { deps.store.finish(seen.use.id, sha) } catch { /* `settle` finds it again */ }
     return { kind: 'accepted', use: { ...seen.use, sha }, into: rule.into, sha }

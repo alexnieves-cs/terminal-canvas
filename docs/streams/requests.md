@@ -101,3 +101,15 @@ Format:
 - File: scripts/verify-panels-product.cjs, scripts/verify-panels-agents.cjs
 - Smallest change: `task.show.1`, `workflow.lib.1`, `onboarding.start.1` and `composer.2` fail about one full run in three on the Mac runner. Each now waits for the condition it measures (the painted camera, the flow's refit, the runner's spawn, a forced frame). Test code only; no check is skipped or loosened.
 - Status: done (M866, lane RL, on the user-ready run's brief since A is finished).
+
+### Q-016 · The review panel's Accept should name where it lands
+- From: RU (M960) · To: DC (owner of `src/renderer/review/**`)
+- File: src/renderer/review/useLaneAccept.ts
+- Smallest change: in `onConfirm`, pass `expectInto: armed.into` and, when set, `expectIntoHead: armed.intoHead` beside `expectHead`, as `decisions/useDecisionAccept.ts` does. Without them a branch switched in the main tree after the plan is still merged into.
+- Status: open
+
+### Q-017 · A guide page for rules
+- From: RU (M960) · To: FD (owner of `docs/guide/**`)
+- File: a new page under docs/guide
+- Smallest change: how to write a rule (Settings, Rules), what always leaves a task to the person, how to pause one or turn all off. The facts are in `docs/build-log/m960-accept-rules.md`.
+- Status: open

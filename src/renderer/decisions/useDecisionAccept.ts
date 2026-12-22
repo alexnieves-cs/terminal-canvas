@@ -17,7 +17,8 @@ import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
  * 2. work the agent left uncommitted is committed by `review:commit`, whose
  *    own `expect` refuses a tree that moved, and only the listed files;
  * 3. the merge names the commit from the plan, or the one just made
- *    (`expectHead`), so a commit landing in between is `moved`, not merged.
+ *    (`expectHead`), so a commit landing in between is `moved`, not merged;
+ *    and it lands on the branch and commit the plan named, or nowhere.
  *
  * Any "moved" answer re-reads the lane, so the next receipt is the new change.
  */
@@ -79,7 +80,7 @@ export function useDecisionAccept(input: {
       if (done.kind !== 'committed') return { said: `Nothing was accepted. The commit was refused: ${done.detail}`, merged: false }
       head = done.sha
     }
-    const r = await window.canvas.lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head })
+    const r = await window.canvas.lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head, expectInto: p.into, ...(p.intoHead === undefined ? {} : { expectIntoHead: p.intoHead }) })
     if (r.kind !== 'merged') return { said: laneMergeOutcome(r), merged: false }
     // Recorded only once it landed: a cancelled or refused press read nothing into the record.
     const sig = ctx.handoff.changes?.signature

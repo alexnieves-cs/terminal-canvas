@@ -958,9 +958,9 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.COMBINE_RECEIPTS, (_event, root: unknown) => (typeof root === 'string' ? kit.combineReceipts(root) : []))
   // M315. Shape-checked here; the merger re-reads the repository itself.
   ipcMain.handle(IPC.LANE_MERGE, (_event, req: unknown) => {
-    const r = req as { lane?: unknown; title?: unknown; dryRun?: unknown; planUncommitted?: unknown; expectHead?: unknown } | null
+    const r = req as { lane?: unknown; title?: unknown; dryRun?: unknown; planUncommitted?: unknown; expectHead?: unknown; expectInto?: unknown; expectIntoHead?: unknown } | null
     if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'an accept names the lane it merges' }
-    return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(r.planUncommitted === true ? { planUncommitted: true as const } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}) })
+    return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(r.planUncommitted === true ? { planUncommitted: true as const } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}), ...(typeof r.expectInto === 'string' ? { expectInto: r.expectInto } : {}), ...(typeof r.expectIntoHead === 'string' ? { expectIntoHead: r.expectIntoHead } : {}) })
   })
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {

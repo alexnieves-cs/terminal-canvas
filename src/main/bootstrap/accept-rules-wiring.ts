@@ -14,7 +14,7 @@ const real = (p: string): string => { try { return realpathSync.native(p) } catc
  * this. Neither being there yet reads as "no", never as "nothing is running".
  */
 export function createAcceptRulesWiring(state: MainState, stores: Stores, userData: string, merge: AcceptRulesDeps['merge']): AcceptRuleDoors {
-  const { reviewEngine, gitRunner, layoutStore, reviewCommit } = stores
+  const { reviewEngine, gitRunner, layoutStore, reviewCommit, laneCompany } = stores
   return createAcceptRules({
     store: createAcceptRulesStore({ file: join(userData, 'accept-rules.json'), onChanged: () => liveContents(state)?.send(IPC_EVENTS.RULES_CHANGED) }),
     run: gitRunner,
@@ -46,7 +46,11 @@ export function createAcceptRulesWiring(state: MainState, stores: Stores, userDa
         if (a.status === 'starting' || a.status === 'streaming' || a.queued > 0 || a.auto?.state === 'running') return 'an agent is still working in it'
       }
       const others = layoutStore.baselineIds().some((id) => { const b = layoutStore.baseline(id); return b !== undefined && !own.has(id) && real(b.root) === lane })
-      return others ? 'another agent worked in the same folder' : null
+      if (others) return 'another agent or terminal is open in the same folder'
+      // And the ones since closed, whose work is still in it.
+      const ever = laneCompany.in(lane)
+      if (ever === null) return 'the record of who worked in its folder could not be read'
+      return ever.some((id) => !own.has(id)) ? 'another agent or terminal worked in the same folder' : null
     }
   })
 }
