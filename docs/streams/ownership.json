@@ -267,7 +267,7 @@
     ],
     "RU": [
       "src/shared/lane-merge.ts", "src/main/lane-merge.ts", "src/renderer/decisions/**", "src/renderer/review/**", "src/shared/accept-rules.ts",
-      "src/main/accept-rules-store.ts",
+      "src/main/accept-rules-store.ts", "src/main/accept-rules.ts", "src/main/lane-company.ts",
       "src/renderer/rules/**",
       "scripts/verify-accept-rules.cjs"
     ],

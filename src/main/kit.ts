@@ -8,6 +8,7 @@ import type { Recipe } from '../shared/recipes'
 import { planEditorOpen, isEditorPref, type EditorId, type EditorOpenResult, type EditorPref, type EditorTarget } from '../shared/editor-open'
 import type { SetupPreflight, SetupRead } from './repo-setup-store'
 import type { LearnDoors } from './learn'
+import type { AcceptRuleDoors } from './accept-rules'
 
 /**
  * M311–M314. THE WORKFLOW KIT'S DOORS — combine, repository setup, the
@@ -45,6 +46,8 @@ export interface KitHandlers {
   learn?: LearnDoors
   /** M858 (WF2). Commit, push and open the pull request (main/lane-publish.ts). Optional, like the M321 doors. */
   lanePublish?: (req: LanePublishRequest) => Promise<LanePublishResult>
+  /** M960. The rules a person writes, and the step that accepts by one (main/accept-rules.ts). Optional, like the M321 doors: absent, no rule exists. */
+  acceptRules?: AcceptRuleDoors
 }
 
 const off = 'not wired in this process'

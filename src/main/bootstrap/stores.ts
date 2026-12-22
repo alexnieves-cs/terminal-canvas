@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { mkdirSync, rmSync, unlinkSync, statSync, copyFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, rmSync, unlinkSync, statSync, copyFileSync, readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { Notification, app, net, powerMonitor, shell } from 'electron'
 import { PtyManager, expandTilde, type AttentionSink } from '../pty-manager'
 import { createLayoutSnapshots } from '../layout-snapshots'
@@ -17,6 +17,7 @@ import { createAgentTranscriptLog } from '../agent-transcript-log'
 import { createScrollbackLog } from '../scrollback-log'
 import { createWorktreeManager } from '../worktree-manager'
 import { createBaselineCapture } from '../baseline-capture'
+import { createLaneCompany, type LaneCompany } from '../lane-company'
 import { createGitRunner } from '../git-runner'
 import { createMemoryStore } from '../memory-store'
 import { createLessonStore, type LessonStore } from '../lesson-store'
@@ -75,6 +76,7 @@ export interface Stores {
   baselineCapture: ReturnType<typeof createBaselineCapture>
   /** The hook `PtyManager` and `agent:create` both fire; the store's guard makes it once-only. */
   captureBaseline: (panelId: string, cwd: string) => void
+  laneCompany: LaneCompany
   /** kill()'s baseline hook: poison an in-flight capture AND drop the persisted record. */
   dropBaseline: (panelId: string) => void
   runLedger: ReturnType<typeof createRunLedger>
@@ -246,7 +248,12 @@ export function createStores(state: MainState): Stores {
     captureBaseline: (root) => reviewEngine.captureBaseline(root)
   })
 
-  const captureBaseline = (panelId: string, cwd: string): void => baselineCapture.capture(panelId, cwd)
+  // M961. Beside the baseline, and outliving it: a closed panel's work is still in the folder.
+  const laneCompany = createLaneCompany({
+    file: join(userData, 'lane-company.json'), exists: existsSync,
+    real: (p) => { try { return realpathSync.native(expandTilde(p)) } catch { return p } }
+  })
+  const captureBaseline = (panelId: string, cwd: string): void => { laneCompany.note(panelId, cwd); baselineCapture.capture(panelId, cwd) }
 
   // kill()'s baseline hook: poison any in-flight capture for this id (see
   // baseline-capture.ts) AND drop the persisted record, so neither an
@@ -534,7 +541,7 @@ export function createStores(state: MainState): Stores {
 
   return {
     layoutStore, layoutSnapshots, credentialStore, sealing, gitRunner, reviewEngine,
-    reviewDiscard, reviewCommit, baselineCapture, captureBaseline, dropBaseline,
+    reviewDiscard, reviewCommit, baselineCapture, captureBaseline, dropBaseline, laneCompany,
     runLedger, checkOutputs, agentTranscripts, scrollbackLog, worktreeManager, ptyManager,
     fileWatchers, toolboxCache, memoryStore, lessonStore, teammateMemory, brokerAudit, decisionAudit,
     attention, phoneAlerts, webhookAlerts, controlSocketPath, launcherDir, lastExit, jobs, turnForks

@@ -29,6 +29,7 @@ import { useObjectVerbs } from './useObjectVerbs'
 import { useCreationVerbs } from './useCreationVerbs'
 import { usePreviewVerbs } from './usePreviewVerbs'
 import { useWorkflowVerbs } from './useWorkflowVerbs'
+import { RulesRunner } from '@renderer/rules/RulesRunner'
 import { CenterPages } from './CenterPages'
 import { useSkillsPane } from './useSkillsPane'
 import type { MouseEvent as ReactMouseEvent } from 'react'
@@ -3668,6 +3669,8 @@ export function Canvas({
   const nameChat = useCallback((id: string, title: string): void => {
     setPanels((current) => current.map((p) => (p.rect.id === id && p.title === undefined ? { ...p, title } : p)))
   }, [])
+  // M962. A rule the person wrote accepted it: the same record their own Accept leaves on the card.
+  const onRuleAccepted = useCallback((id: string, merged: { into: string; sha: string; at: number }): void => patchWorkItem(id, { state: 'done', merged }), [patchWorkItem])
   const firstTaskStrip = (panelId: string): JSX.Element | undefined => {
     if (firstTask === null || firstTask.panelId !== panelId || hintsSeen.has('first-task')) return undefined
     const itemId = firstTask.itemId
@@ -3860,6 +3863,9 @@ export function Canvas({
       {chrome.centerView === 'canvas' && <WorldLens on={worldOn} />}
       {/* M413. The 3D world view's layer, over a host that stays mounted (dev only; see WorldStage). */}
       <WorldStage on={worldOn} hostRef={hostRef} />
+      {/* M962. Draws nothing: asks main whether a rule the person wrote accepts a finished task. */}
+      <RulesRunner panels={panels} workItems={workItems} handoffOf={taskHandoffOf} contextFor={taskContextFor}
+        membersOf={(item) => taskMemberships(panels, [item])[0]?.members.map((m) => m.panelId) ?? []} onRefresh={refreshTaskHandoffs} onAccepted={onRuleAccepted} />
       {/* M498. Orchestrate, Team, a task's focus view, Sessions and Review:
           the pages over the canvas cell, laid out in CenterPages.tsx. */}
       <CenterPages

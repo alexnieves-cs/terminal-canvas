@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { PersistedWorkItem } from '@shared/work-items'
+import { useByRule } from '@renderer/rules/RuleNote'
 import type { RunRow } from '@shared/run-ledger'
 import type { ReviewHandoff } from '@shared/review-readiness'
 import { isTerminalPanel, type Panel } from '@renderer/panels/panels'
@@ -117,7 +118,7 @@ export function DecisionsHost(p: DecisionsHostProps): JSX.Element {
     const press = (): void => { setPicked(r.key); setSaid(null) }
     const task = r.section === 'ready' ? workItems.find((w) => w.id === r.itemId) : undefined
     return task === undefined
-      ? <Row key={r.key} row={r} on={rowKey === r.key} onPick={press} />
+      ? <Row key={r.key} row={r} on={rowKey === r.key} onPick={press} item={workItems.find((w) => w.id === r.itemId)} />
       : <ReadyRow key={r.key} row={r} on={rowKey === r.key} onPick={press} item={task} page={p} reads={reads} />
   }
   const doors: AskDoors = { onAnswer: p.onAnswer, onReply: p.onReply, canReply: p.canReply, onOpenPanel: p.onOpenPanel, onDismiss: p.onDismiss }
@@ -169,14 +170,15 @@ export function DecisionsHost(p: DecisionsHostProps): JSX.Element {
 
 interface Reads { ledger: RunRow[] | null; token: number; refresh: () => void }
 
-function Row({ row: r, on, onPick }: { row: DecisionRow; on: boolean; onPick: () => void }): JSX.Element {
+function Row({ row: r, on, onPick, item }: { row: DecisionRow; on: boolean; onPick: () => void; item?: PersistedWorkItem | undefined }): JSX.Element {
+  const byRule = useByRule(item)
   const deciding = DECIDING.includes(r.section)
   return (
     <button type="button" className="decisions__row" data-decision-row={r.key} data-tone={r.tone} data-quiet={deciding ? undefined : 'true'} aria-current={on || undefined} onClick={onPick}>
       <span className="decide__dot" aria-hidden="true" />
       <span className="decisions__row-title">{r.title}</span>
       {r.since > 0 && deciding && <span className="decisions__row-age">{formatAgo(r.since)}</span>}
-      <span className="decisions__row-line">{r.line}</span>
+      <span className="decisions__row-line">{r.line}{byRule && ', by your rule'}</span>
     </button>
   )
 }

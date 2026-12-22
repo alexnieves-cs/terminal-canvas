@@ -44,8 +44,8 @@ const offers = { proven: M.acceptOffer(receipt({ unproven: ['not reviewed'] })),
 ok('decisions.accept.1 plain Accept only when nothing but the person\'s reading is left; anything unproven says "anyway"', offers.proven.offer && !offers.proven.anyway && offers.missing.offer && offers.missing.anyway, say(offers))
 ok('decisions.accept.2 no Accept for work in progress, content git cannot name, a shared folder or nothing at all, each with its reason', ['working', 'unnamed', 'shared', 'none'].every((k) => !offers[k].offer && offers[k].reason.length > 10), say(offers))
 const accept = read('src/renderer/decisions/useDecisionAccept.ts')
-const order = ['review.identity(', 'review.commit(', 'lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head })', 'ctx.onMarkReviewed('].map((s) => accept.indexOf(s))
-ok('decisions.accept.3 landing re-asks what the change is, commits only that content, merges only that commit, and records the reading last', order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])) && /expect: p\.change/.test(accept), say(order))
+const order = ['review.identity(', 'review.commit(', 'lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head, expectInto: p.into, ', 'ctx.onMarkReviewed('].map((s) => accept.indexOf(s))
+ok('decisions.accept.3 landing re-asks what the change is, commits only that content, merges only that commit, only onto the branch and commit the plan named, and records the reading last', order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])) && /expectIntoHead: p\.intoHead/.test(accept) && /expect: p\.change/.test(accept), say(order))
 
 const back = M.sendBackMessage({ title: 'Export', words: 'Use tabs', comments: [], failing: [{ command: 'npm test', ended: 'exit 1' }], unmet: [] })
 ok('decisions.back.1 the message carries the person\'s words and the failed check; with neither there is nothing to send', /Use tabs/.test(back) && /npm test/.test(back) && M.sendBackMessage({ title: 'Export', words: ' ', comments: [], failing: [], unmet: [] }) === '', back)

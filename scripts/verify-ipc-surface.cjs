@@ -380,7 +380,10 @@ app.whenReady().then(() => {
   // pull request with gh, with a dry-run plan first, like lane:merge.
   // +2: sealing:status / sealing:start-over (M894), the missing-key notice's
   // state word and the person's start over, whose yes is main's own dialog.
-  const EXPECTED_CHANNELS = 231
+  // +6: rules:list / save / remove / pause / switch / consider (M960) — the
+  // rules a person writes for accepting work. Only the Settings page writes
+  // one; `consider` may merge a lane locally, and never pushes.
+  const EXPECTED_CHANNELS = 237
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
