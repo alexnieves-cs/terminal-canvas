@@ -364,29 +364,6 @@
   --tint-blue:   #e2ecf9;
   --tint-green:  #e0f0e4;
   --tint-pink:   #f9e4ec;
-
-  /* M415. The 3D world's holograms: white glass and dark ink in BOTH themes —
-     their ground is the lit room, not the app's chrome — and badge hues deep
-     enough to hold on white (the dark block's pastels wash out there). */
-  --world-holo:        rgba(255, 255, 255, .74);
-  --world-holo-solid:  rgba(255, 255, 255, .95);
-  --world-holo-line:   rgba(255, 255, 255, .9);
-  --world-holo-gleam:  rgba(255, 255, 255, .7);
-  --world-holo-rule:   rgba(20, 23, 29, .08);
-  --world-dot-ring:    rgba(20, 23, 29, .24);
-  --world-holo-ink:    #14171d;
-  --world-holo-ink-2:  #4b5261;
-  --world-holo-shade:  0 1px 2px rgba(15, 18, 26, .16), 0 6px 16px rgba(15, 18, 26, .12);
-  --world-go:   #17924a;
-  --world-stop: #d4283b;
-  --world-wait: #b06d00;
-  --world-rest: #8a919e;
-  /* M416. The overlay chrome over that room: the legend bar's frosted white and a button's hover wash. */
-  --world-chrome-bar:   rgba(255, 255, 255, .62);
-  --world-mask:         #fff; /* M431: an opaque stop for a mask-image — only its alpha is read */
-  --world-flat-ground:  #eef0f3; /* M431: the flat room's floor — STUDIO.ground, the lit room's own, in both themes */
-  --world-chrome-hover: rgba(20, 23, 29, .07);
-  --world-lens-faint:  rgba(214, 226, 240, .78);
 }
 
 :root[data-theme="dark"] {
@@ -529,29 +506,6 @@
   --tint-blue:   #1d232c;
   --tint-green:  #1b2a20;
   --tint-pink:   #2f1e26;
-
-  /* M415. The 3D world's holograms: white glass and dark ink in BOTH themes —
-     their ground is the lit room, not the app's chrome — and badge hues deep
-     enough to hold on white (the dark block's pastels wash out there). */
-  --world-holo:        rgba(255, 255, 255, .74);
-  --world-holo-solid:  rgba(255, 255, 255, .95);
-  --world-holo-line:   rgba(255, 255, 255, .9);
-  --world-holo-gleam:  rgba(255, 255, 255, .7);
-  --world-holo-rule:   rgba(20, 23, 29, .08);
-  --world-dot-ring:    rgba(20, 23, 29, .24);
-  --world-holo-ink:    #14171d;
-  --world-holo-ink-2:  #4b5261;
-  --world-holo-shade:  0 1px 2px rgba(15, 18, 26, .16), 0 6px 16px rgba(15, 18, 26, .12);
-  --world-go:   #17924a;
-  --world-stop: #d4283b;
-  --world-wait: #b06d00;
-  --world-rest: #8a919e;
-  /* M416. The overlay chrome over that room: the legend bar's frosted white and a button's hover wash. */
-  --world-chrome-bar:   rgba(255, 255, 255, .62);
-  --world-mask:         #fff; /* M431: an opaque stop for a mask-image — only its alpha is read */
-  --world-flat-ground:  #eef0f3; /* M431: the flat room's floor — STUDIO.ground, the lit room's own, in both themes */
-  --world-chrome-hover: rgba(20, 23, 29, .07);
-  --world-lens-faint:  rgba(214, 226, 240, .78);
 }
 
 /* Forced colours. Every boundary in this file is already a border, so the UA
@@ -747,7 +701,7 @@ body {
    restated as two variables here rather than read off the drawer rule, which
    compact.1 reads as text. Position only — no box resizes. */
 .shell--nav-drawer { --drawer-l: 300px; }
-.shell--nav-drawer:has(.board-pane) { --drawer-l: 420px; }
+.shell--nav-drawer[data-board-shown] { --drawer-l: 420px; }
 .shell--ctx-drawer { --drawer-r: 300px; }
 .shell--ctx-drawer .canvas-hud { right: calc(var(--drawer-r) + var(--sp-5)); }
 .shell--nav-drawer .command-pill,
@@ -4962,10 +4916,6 @@ body {
   color: var(--text);
 }
 
-/* M413. The World view toggle, held down while the world is up — the merged toggle's look. */
-.shell__top .shell__world-toggle { -webkit-app-region: no-drag; padding-inline: var(--sp-3); }
-.shell__world-toggle--on { background: var(--s-5); border-color: var(--line-strong); color: var(--text); }
-
 /* M14. The rubber band. A sibling of .world: the band must stay under the
    cursor at the cursor's own size, and inside the transform it would be
    scaled twice. Never a click target: a hit-testable band would swallow the
@@ -5416,7 +5366,14 @@ body {
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
     animation-fill-mode: none !important;
-    transition-duration: .01ms !important;
+    /* 0s, not the usual .01ms. `transition-property` starts as `all`, so any
+       length at all, however short, puts a transition on every property of
+       every element. An INHERITED one (visibility, color) then reaches a child
+       only after its parent's has ended, one frame per level: a terminal shown
+       again after a zoom took its keyboard textarea about a dozen frames to
+       become visible, and a click in that time focused nothing. */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 
@@ -7129,7 +7086,7 @@ body {
 
 /* ------------------------------------------------------------------ M234 --
    THE CHROMELESS TERMINAL — A LIVE ONE. Every rule below is scoped with
-   `:has(.panel__slot)`, i.e. to a terminal that is actually showing a
+   `[data-live-slot]` (TerminalPanel sets it), i.e. to a terminal that is actually showing a
    screen. A dormant terminal renders a CARD instead, whose whole content is
    a sentence or two of rest copy, and the first cut scrimmed that away: a
    gate critic measured `asleep — nothing recorded before the last quit` at
@@ -7160,7 +7117,7 @@ body {
 
    M44's reach rule is untouched: the box, the name, the tab order and every
    aria-label survive, because nothing here is display: none. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome {
+.pf--kind-terminal[data-live-slot] .pf__chrome {
   position: absolute;
   /* M397 follow-up (A4). THE NAME SITS ON THE RIM, like a fieldset's legend,
      not over the screen. Every cut that kept the chrome INSIDE the frame hid
@@ -7238,40 +7195,40 @@ body {
    would otherwise be nameless. Still absolute, still out of the flow, so
    nothing refits (chromeless.resize.1). The counter-scale grows it down from
    the frame's top. The tab rounds where it stands free: its foot. */
-.pf--kind-terminal.pf--rim-inset:has(.panel__slot) .pf__chrome { top: 0; bottom: auto; transform-origin: top left; align-items: flex-start; }
-.pf--kind-terminal.pf--rim-inset:has(.panel__slot) .pf__chrome .pf__title { border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.pf--kind-terminal.pf--rim-inset[data-live-slot] .pf__chrome { top: 0; bottom: auto; transform-origin: top left; align-items: flex-start; }
+.pf--kind-terminal.pf--rim-inset[data-live-slot] .pf__chrome .pf__title { border-radius: 0 0 var(--r-sm) var(--r-sm); }
 /* The frame clips its overflow for every other kind (a menu cut at the left
    edge is why the ⋯ menu hangs inside the chrome). A live terminal lets it
    out so the rim strip can sit above the frame; its screen keeps its own
    rounded clip (`.panel__slot`'s radius). The state edge's glow was clipped
    by that overflow to spill only INWARD (M109) — the clip-path keeps it so. */
-.pf--kind-terminal:has(.panel__slot) { overflow: visible; }
-.pf--kind-terminal:has(.panel__slot)::before { clip-path: inset(0 calc(-1 * var(--sp-8)) 0 1px); }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 1; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__menu-host { margin-left: auto; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__menu-host, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { align-self: center; }
+.pf--kind-terminal[data-live-slot] { overflow: visible; }
+.pf--kind-terminal[data-live-slot]::before { clip-path: inset(0 calc(-1 * var(--sp-8)) 0 1px); }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 1; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__menu-host { margin-left: auto; }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__menu-host, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { align-self: center; }
 /* M397 (A4). Each visible part wears the terminal's own ground behind its
    text, so a name that lands over a neighbour's output (a cascade offsets a
    new panel by less than a strip) still reads. The title and the state word
    are rest-layer content and wear it at rest; the controls are opacity 0 at
    rest, so theirs appears with them. `:not(:hover)` leaves each control's
    own hover fill in charge while it is pointed at. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__title, .pf__word, .pf__verb, .pf__close):not(:hover) { background: var(--well); }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__title, .pf__word, .pf__verb, .pf__close):not(:hover) { background: var(--well); }
 /* The title's backing is a TAB: its own padding, the strip's full height,
    rounded only where it stands free of the frame. No box-shadow spread —
    that spread is what covered whole cells of rows 0 and 1 in M397. */
 /* The state pill, trimmed to the strip (the rim comment above): at rest
    nothing on the rim stands taller than --sp-6. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word { padding-block: 0; line-height: calc(var(--sp-6) - 2px); }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { padding-block: 0; line-height: calc(var(--sp-6) - 2px); }
 /* M410 (the file-missing golden). A state word can be a SENTENCE — a spawn
    that failed says `Error invoking remote method 'pty:create'…` — and the
    badge's `flex: none` let it run ~160px past the frame's right edge and
    squeeze the name to `claude …`. The word is capped and ellipsised (the
    whole sentence is its title), and it gives way long before the name does:
    the title leads (D5's rule — the name is never truncated before a word). */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word { flex: 0 100 auto; min-width: 4ch; max-width: 22ch; overflow: hidden; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__title {
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { flex: 0 100 auto; min-width: 4ch; max-width: 22ch; overflow: hidden; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__title {
   padding: 0 var(--sp-2);
   line-height: var(--sp-6);
   border-radius: var(--r-sm) var(--r-sm) 0 0;
@@ -7282,7 +7239,7 @@ body {
    chrome's scrim where nobody can see it. The frame's rim above does the
    whole job. (--rim-inner keeps its other sites; rim.1 still requires it to
    be worn.) */
-.pf--kind-terminal:has(.panel__slot) .panel__slot::after { box-shadow: none; }
+.pf--kind-terminal[data-live-slot] .panel__slot::after { box-shadow: none; }
 /* The body starts at the frame's top, so the well rounds all four corners
    rather than the bottom two. */
 .pf--kind-terminal .panel__slot { border-radius: var(--r-lg); }
@@ -7302,11 +7259,11 @@ body {
    person could have wanted either. M44's reach rule is untouched: nothing is
    display:none, the tab order is intact, and :focus-within covers the
    keyboard route. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome,
-.pf--kind-terminal:has(.panel__slot) .pf__chrome > * { pointer-events: none; }
-.pf--kind-terminal:has(.panel__slot):hover .pf__chrome > *,
-.pf--kind-terminal:has(.panel__slot):focus-within .pf__chrome > *,
-.panel--selected.pf--kind-terminal:has(.panel__slot) .pf__chrome > * { pointer-events: auto; }
+.pf--kind-terminal[data-live-slot] .pf__chrome,
+.pf--kind-terminal[data-live-slot] .pf__chrome > * { pointer-events: none; }
+.pf--kind-terminal[data-live-slot]:hover .pf__chrome > *,
+.pf--kind-terminal[data-live-slot]:focus-within .pf__chrome > *,
+.panel--selected.pf--kind-terminal[data-live-slot] .pf__chrome > * { pointer-events: auto; }
 /* M397 follow-up (A4). EXCEPT THE NAME AND ITS WORD, which now sit on the rim
    ABOVE the frame and cover no cell — the reason above was cells, and there
    are none under them. They are visible at rest, so they take the pointer at
@@ -7314,7 +7271,7 @@ body {
    header's beginMove), where a click that fell through to the canvas would
    have DESELECTED it — fit.1's real click on the chrome measured exactly
    that. The controls stay inert until they are shown. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome > :is(.pf__title, .pf__word) { pointer-events: auto; }
+.pf--kind-terminal[data-live-slot] .pf__chrome > :is(.pf__title, .pf__word) { pointer-events: auto; }
 /* M408 (D1). AND THE WHOLE STRIP IS THE HANDLE. The name alone was a 66px
    target on a 407px rim; a press anywhere else on it fell through to the
    canvas and started a marquee. The strip is above the frame (the rim rule
@@ -7324,7 +7281,7 @@ body {
    drags. The cost, recorded: a press in this 16px band no longer starts a
    marquee, and where a neighbour sits closer above than the band, the band
    takes the press over the neighbour's foot. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome { pointer-events: auto; cursor: grab; }
+.pf--kind-terminal[data-live-slot] .pf__chrome { pointer-events: auto; cursor: grab; }
 /* The name at REST: quieter than a header's, but it must still LEAD. A gate
    critic measured the first cut at --fg-3 and found the ghosted terminal row
    beneath it reading BRIGHTER (176) than the title (160) in the dark theme —
@@ -7342,10 +7299,10 @@ body {
    sits: a long name (a command line, a ticket title) ran uncapped along the
    rim and covered the port at rest. Half the strip, less the port's reach;
    the ellipsis above takes the rest. */
-.pf--kind-terminal:has(.panel__slot) .pf__title { flex: 0 1 auto; max-width: calc(50% - var(--sp-6)); color: var(--fg-2); transition: color var(--dur-1) var(--ease); }
-.pf--kind-terminal:has(.panel__slot):hover .pf__title,
-.pf--kind-terminal:has(.panel__slot):focus-within .pf__title,
-.panel--selected.pf--kind-terminal:has(.panel__slot) .pf__title { color: var(--fg); }
+.pf--kind-terminal[data-live-slot] .pf__title { flex: 0 1 auto; max-width: calc(50% - var(--sp-6)); color: var(--fg-2); transition: color var(--dur-1) var(--ease); }
+.pf--kind-terminal[data-live-slot]:hover .pf__title,
+.pf--kind-terminal[data-live-slot]:focus-within .pf__title,
+.panel--selected.pf--kind-terminal[data-live-slot] .pf__title { color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { .pf--kind-terminal .pf__title { transition: none; } }
 /* M405 (D2). RENAME IN PLACE: the field is the title's own box (it carries
    .pf__title, so the rim's tab, height and cap apply), with the input's
@@ -7447,17 +7404,18 @@ body {
    workflow…" in the `header` scene — painted over by the pill's rest button.
    While any menu in the world is open the pill steps out entirely (opacity 0,
    hidden, no pointer) and returns when it closes; its box never moves, so
-   nothing reflows (pill.rects.1's rule). :has() is anchored on the host and
-   keyed on role="menu", which a menu opening or closing is the only thing to
-   change — a terminal's DOM churn never matches it. */
-.canvas:has(> .world [role="menu"]:not([hidden])) > .command-pill { opacity: 0; visibility: hidden; pointer-events: none; }
+   nothing reflows (pill.rects.1's rule). The menu marks the host itself
+   (canvas/ancestor-mark.ts): a :has() on the host here restyled the page on
+   every line a terminal printed (M940). The mark is spelled three times to
+   keep the weight the :has() had. */
+.canvas[data-world-menu][data-world-menu][data-world-menu] > .command-pill { opacity: 0; visibility: hidden; pointer-events: none; }
 /* M396. The HUD yields to a menu the same way (the critic's header scene: an
    open ⋯ menu's right edge, "…run again, or", sat under "+ Create"). */
-.canvas:has(> .world [role="menu"]:not([hidden])) > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
+.canvas[data-world-menu][data-world-menu][data-world-menu] > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
 /* M408 (D1). And to the right-click menu, which is a sibling of .world (not
    in it), so the rules above cannot see it. */
-.canvas:has(> .canvas-context) > .command-pill,
-.canvas:has(> .canvas-context) > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
+.canvas[data-context-open] > .command-pill,
+.canvas[data-context-open] > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .command-pill { transition: none; } }
 /* M408 (D1). THE RIGHT-CLICK MENU, in SCREEN space at the press point: a
    zero-size box there (the anchor), the menu hung from it — to the press's
@@ -7610,12 +7568,6 @@ body {
 .checklist-node__run { color: var(--fg-3); font-size: var(--t-sm); margin-left: var(--sp-7); }
 .checklist-node__review { padding: var(--sp-5); background: var(--iris-dim); border-radius: var(--r-md); margin-bottom: var(--sp-5); }
 .checklist-node__review pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; font-family: var(--font-mono); }
-
-
-  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: cell; user-select: none; }
-  line-height: 23px; text-align: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); user-select: none; }
-  color: var(--fg); background: var(--s-0, var(--s-1)); border: 2px solid var(--iris); outline: none; }
-
 
 /* ── M256. Documents: focus, reading measure, edit state, save word ──────────
    Every rule below reads a data attribute or class the kind renders, so the
@@ -7962,8 +7914,8 @@ body {
    which the rail's 300px cannot hold — and its lanes read as lanes: tinted
    wells with a tone mark, cards inside, not the rail's list rows. Compact
    shells keep their drawer, at the same width. */
-.shell:has(.board-pane):not(.shell--rail-collapsed):not([data-bp="compact"]) { --shell-nav-w: 420px; }
-.shell--nav-drawer:has(.board-pane) .shell__rail { width: 420px; }
+.shell[data-board-shown]:not(.shell--rail-collapsed):not([data-bp="compact"]) { --shell-nav-w: 420px; }
+.shell--nav-drawer[data-board-shown] .shell__rail { width: 420px; }
 .board-pane__columns { gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); }
 .board-pane__column { gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--s-2); }
 .board-pane__column[data-board-drop] { border-top-style: solid; }
@@ -10771,7 +10723,7 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
    object until the selection ends. Keyed on the selection class alone, so a
    terminal's DOM churn never re-matches it. Panel z is a count that only
    grows (nextZ); this is above any a session reaches. */
-.world:has(.shape--selected) .connector-labels { z-index: 1000000; }
+.world[data-shape-selected] .connector-labels { z-index: 1000000; }
 .connector-label {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -10876,506 +10828,6 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .shape--peer:hover .shape__remove, .shape__remove:focus-visible { opacity: 1; }
 .shape__remove:hover { color: var(--fg); }
 
-/* M412/M413. The dev-only 3D world view (renderer/world/). A LAYER over the
-   canvas, in the canvas's own grid cell, never a replacement for it: Canvas
-   owns every terminal's xterm and PTY, so the host stays mounted, hidden and
-   inert while the world is up. WorldStage fades the layer and the host and
-   settles the host back as it goes, writing opacity and transform inline for
-   the move only; at rest `.canvas--behind-world` is the host's look. Its
-   cards are drei <Html> DOM, so they take the app's tokens like any other chrome. */
-.shell__world {
-  grid-area: canvas;
-  position: relative;
-  z-index: 2;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--s-0);
-  color: var(--fg);
-}
-/* Hidden and deaf, not collapsed: a collapsed host refits every xterm and SIGWINCHes each running agent. */
-.canvas--behind-world { opacity: 0; pointer-events: none; }
-.world-view { position: absolute; inset: 0; }
-.world-view canvas { display: block; touch-action: none; }
-/* Where drei's <Html> cards mount (WorldCard's `portal`): the canvas's own box, so a card is clipped to the view and sits under the page's buttons. */
-.world-view__cards { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
-/* M706. The lenses (WorldLensBar.tsx, WorldLenses.tsx). A lens past the Studio hides the robots' cards
-   (their robots are hidden too) and labels its tokens from its own layer; the bar is the same white glass
-   as the camera buttons, a radio group of five words with the lens's question under it. */
-.world-view:not([data-lens="studio"]) .world-view__cards { visibility: hidden; }
-.world-lenses__labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.world-lenses-label {
-  position: absolute; left: 0; top: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-full);
-  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
-  font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 500; white-space: nowrap; opacity: 0;
-  will-change: transform;
-}
-.world-lenses-label[data-kind="district"], .world-lenses-label[data-kind="tick"] { background: transparent; box-shadow: none; color: var(--world-lens-faint); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.world-lenses-label[data-kind="task"] { font-weight: 600; }
-/* A conflict or a wait is ringed in its tone, drawn through [data-tone] like every state colour. */
-.world-lenses-label[data-tone] { outline: 2px solid var(--tone); }
-.world-lenses { display: grid; justify-items: start; gap: var(--sp-2); font-family: var(--font-ui); color: var(--world-holo-ink); pointer-events: none; }
-.world-lenses__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
-.world-lenses__choice { height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-full); background: transparent; color: inherit; font: inherit; font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
-.world-lenses__choice:hover { background: var(--world-chrome-hover); }
-.world-lenses__choice[aria-checked="true"] { background: var(--world-holo-ink); color: var(--world-holo-solid); }
-.world-lenses__choice:focus-visible, .world-lenses__twin-toggle:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-lenses__question { margin: 0; min-height: 1em; font-size: var(--t-sm); color: var(--world-lens-faint); }
-.world-lenses__twin-toggle { border: 0; background: transparent; color: var(--world-lens-faint); font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; pointer-events: auto; }
-.world-lenses__twin { margin: 0; padding: var(--sp-2); list-style: none; width: 320px; max-height: 40vh; overflow: auto; border-radius: var(--r-md); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; font-size: var(--t-sm); }
-.world-lenses__twin li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2); }
-.world-lenses__detail, .world-lenses__empty { color: var(--world-lens-faint); }
-.world-topbar { position: absolute; top: calc(var(--sp-3) + 44px); left: var(--sp-3); display: flex; align-items: flex-start; gap: var(--sp-3); pointer-events: none; }
-/* M714. Find, the key, the inspector card and the pick's labels (WorldLensBar.tsx, WorldLensInspector.tsx). */
-.world-lenses__tools { display: flex; align-items: center; gap: var(--sp-3); pointer-events: auto; }
-.world-lenses__find {
-  width: 220px; height: 28px; box-sizing: border-box; padding: 0 var(--sp-3);
-  border: 1px solid var(--world-holo-line); border-radius: var(--r-full);
-  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
-  font: inherit; font-size: var(--t-xs);
-}
-.world-lenses__find:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-lenses__found { font-size: var(--t-xs); font-weight: 600; color: var(--world-lens-faint); }
-.world-lenses__legend {
-  display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: 0;
-  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
-  font-size: var(--t-xs); max-width: 360px;
-}
-.world-lenses__legend-row { display: contents; }
-.world-lenses__legend dt { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--world-holo-ink-2); }
-.world-lenses__legend dd { margin: 0; }
-.world-lenses-label[data-kind="lit"] { font-weight: 600; }
-.world-lenses-label[data-kind="hover"] { font-family: var(--font-mono); background: var(--world-holo-ink); color: var(--world-holo-solid); }
-.world-inspect {
-  /* Below the canvas map that sits in the room's top-right corner, so neither covers the other. */
-  position: absolute; top: calc(var(--sp-3) + 150px); right: var(--sp-3); width: 300px; max-height: calc(100% - 200px); overflow: auto;
-  box-sizing: border-box; padding: var(--sp-3) var(--sp-4) var(--sp-4); border-radius: var(--r-md);
-  background: var(--world-holo-solid); color: var(--world-holo-ink); box-shadow: var(--world-holo-shade);
-  font-family: var(--font-ui); font-size: var(--t-sm);
-}
-.world-inspect__head { display: flex; align-items: center; justify-content: space-between; }
-.world-inspect__kind { font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--world-holo-ink-2); }
-.world-inspect__close { height: 24px; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink-2); font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; }
-.world-inspect__close:hover { background: var(--world-chrome-hover); }
-.world-inspect__title { margin: var(--sp-1) 0 0; font-size: var(--t-md); font-weight: 600; overflow-wrap: anywhere; }
-.world-inspect__subtitle { margin: var(--sp-1) 0 0; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2); overflow-wrap: anywhere; }
-.world-inspect__subtitle[data-tone] { font-family: var(--font-ui); font-weight: 600; color: var(--tone); }
-.world-inspect__rows { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: var(--sp-3) 0 0; }
-.world-inspect__row { display: contents; }
-.world-inspect__rows dt { color: var(--world-holo-ink-2); font-size: var(--t-xs); padding-top: var(--sp-1); }
-.world-inspect__rows dd { margin: 0; overflow-wrap: anywhere; }
-.world-inspect__link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-family: var(--font-mono); font-size: var(--t-xs); text-align: left; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
-.world-inspect__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-4); }
-.world-inspect__actions button { height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-full); background: var(--world-holo-ink); color: var(--world-holo-solid); font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
-.world-inspect__actions button + button { background: var(--world-chrome-hover); color: var(--world-holo-ink); }
-.world-inspect button:focus-visible, .world-inspect__link:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-view[data-tv] .world-inspect { visibility: hidden; }
-/* The close-up sheet takes the top-left corner; the lens and Director bars under it would poke out past its edge. */
-.world-view[data-world-focus] .world-topbar { visibility: hidden; }
-/* M711. The Director's switches, the same glass, and its lower third at the foot of the room. */
-.world-director__bar { display: flex; gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade); pointer-events: auto; }
-.world-director__bar button { height: 28px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-full); background: transparent; color: var(--world-holo-ink); font: inherit; font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
-.world-director__bar button:hover { background: var(--world-chrome-hover); }
-.world-director__bar button[aria-pressed="true"] { background: var(--world-holo-ink); color: var(--world-holo-solid); }
-.world-director__bar button:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-director__caption {
-  position: absolute; left: 50%; bottom: calc(30px + var(--sp-6) + 120px); transform: translateX(-50%); margin: 0;
-  padding: var(--sp-2) var(--sp-5); border-radius: var(--r-md); background: var(--world-holo-solid); color: var(--world-holo-ink);
-  box-shadow: var(--world-holo-shade); font-family: var(--font-ui); font-size: var(--t-md); font-weight: 500; pointer-events: none; white-space: nowrap;
-}
-/* TV: the room alone. Every overlay folds but the lower third and the top bar (so TV can be left by a click too). */
-.world-view[data-tv] > :not(:first-child):not(.world-topbar):not(.world-director__caption):not(.world-lenses__labels):not(.world-view__cards) { visibility: hidden; }
-.world-view[data-tv] .world-lenses { visibility: hidden; }
-.world-view__stats {
-  position: absolute; left: var(--sp-6); top: var(--sp-6);
-  font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2);
-  pointer-events: none; user-select: none;
-}
-
-/* M416. The overlay chrome over the room, after the reference's layout: the
-   camera buttons bottom-left, the "Ask your team" pill bottom-centre, a legend
-   bar along the bottom edge. A layer of its own over the cards layer (later in
-   the DOM, so over it) that takes no pointer events but its controls', so it
-   never eats the drag that orbits the camera. The same white glass tokens as
-   the pills and cards: their ground is the lit room, in both themes. */
-.world-chrome { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-ui); color: var(--world-holo-ink); }
-.world-tools {
-  position: absolute; left: var(--sp-6); bottom: calc(30px + var(--sp-5));
-  display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1);
-  border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
-  pointer-events: auto;
-}
-.world-tools button {
-  display: grid; place-items: center; height: 32px; min-width: 32px; padding: 0;
-  border: 0; border-radius: var(--r-full); background: transparent; color: inherit; cursor: pointer;
-  font: inherit; font-size: var(--t-sm); font-weight: 500;
-}
-.world-tools .world-tools__fit { padding: 0 var(--sp-5); }
-.world-tools button:hover { background: var(--world-chrome-hover); }
-.world-tools button:focus-visible, .world-ask__send:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-/* M434. The room from above, over the camera buttons (WorldMinimap.tsx): the slab, the table, a dot per
-   robot in its shell's colour, the camera's sight line. The same white glass as the buttons under it. */
-.world-minimap {
-  position: absolute; left: var(--sp-6); bottom: calc(30px + var(--sp-5) + 40px + var(--sp-3));
-  display: block; border-radius: var(--r-md); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
-  cursor: crosshair; pointer-events: auto;
-}
-.world-minimap__slab { fill: var(--world-chrome-hover); stroke: var(--world-holo-rule); stroke-width: 1; }
-.world-minimap__table { fill: color-mix(in srgb, var(--world-holo-ink) 55%, transparent); pointer-events: none; }
-.world-minimap__sight { stroke: var(--world-holo-ink-2); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: none; }
-.world-minimap__aim { fill: none; stroke: var(--world-holo-ink); stroke-width: 1.5; pointer-events: none; }
-.world-minimap__agent { stroke: var(--world-dot-ring); stroke-width: 1; cursor: pointer; }
-.world-minimap__agent[data-waiting] { stroke: var(--world-wait); stroke-width: 2; }
-.world-minimap__agent[data-picked] { stroke: var(--iris); stroke-width: 2.5; }
-.world-ask {
-  position: absolute; left: 50%; bottom: calc(30px + var(--sp-5)); transform: translateX(-50%);
-  box-sizing: border-box; width: min(520px, calc(100% - 380px));
-  display: flex; align-items: center; gap: var(--sp-4); height: 44px; padding: 0 var(--sp-3) 0 var(--sp-6);
-  border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
-  pointer-events: auto;
-}
-.world-ask:focus-within { box-shadow: var(--world-holo-shade), 0 0 0 2px var(--iris); }
-.world-ask__icon { display: grid; flex: none; color: var(--world-holo-ink-2); }
-.world-ask__field {
-  flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent;
-  color: inherit; font: inherit; font-size: var(--t-sm); font-weight: 500;
-}
-.world-ask__field::placeholder { color: var(--world-holo-ink); font-weight: 600; opacity: 1; }
-/* M422. Who the field sends to: the addressee, always visible, and the picker that changes it. */
-.world-ask__to {
-  flex: none; max-width: 16ch; height: 28px; padding: 0 var(--sp-3);
-  border: 1px solid var(--world-holo-line); border-radius: var(--r-full);
-  background: transparent; color: var(--world-holo-ink-2); cursor: pointer;
-  font: inherit; font-size: var(--t-xs); font-weight: 600; text-overflow: ellipsis;
-}
-.world-ask__to:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-ask__to:disabled { cursor: default; color: var(--world-rest); border-color: var(--world-holo-rule); }
-.world-ask__field:disabled { cursor: default; }
-.world-ask__posted--refused { color: var(--world-stop); white-space: normal; width: max-content; max-width: 420px; text-align: center; }
-.world-ask__send {
-  flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: 0; border-radius: 50%; background: var(--world-holo-ink); color: var(--world-holo-solid); cursor: pointer;
-}
-.world-ask__send:disabled { background: var(--world-chrome-hover); color: var(--world-holo-ink-2); cursor: default; }
-.world-ask__posted {
-  position: absolute; left: 50%; bottom: calc(100% + var(--sp-3)); transform: translateX(-50%);
-  font-size: var(--t-xs); font-weight: 600; color: var(--world-go); white-space: nowrap; pointer-events: none;
-}
-.world-ask__posted:empty { display: none; }
-.world-legend {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 30px; box-sizing: border-box;
-  display: flex; align-items: center; gap: var(--sp-7); margin: 0; padding: 0 var(--sp-6);
-  list-style: none; overflow: hidden; white-space: nowrap;
-  background: var(--world-chrome-bar); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  border-top: 1px solid var(--world-holo-rule);
-  font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2);
-  pointer-events: none; user-select: none;
-}
-.world-legend__item { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-/* A hairline ring (M417): the white robot's dot is white, on a white bar. */
-.world-legend__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--world-dot-ring); }
-.world-legend__name { overflow: hidden; text-overflow: ellipsis; max-width: 20ch; }
-.world-route__note {
-  position: absolute; top: var(--sp-6); left: 50%; transform: translateX(-50%);
-  margin: 0; padding: var(--sp-3) var(--sp-5);
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: var(--glass-2); color: var(--fg-2);
-  font-family: var(--font-ui); font-size: var(--t-sm);
-  pointer-events: none;
-}
-.world-route__note code { font-family: var(--font-mono); font-size: var(--t-xs); }
-
-/* M415. What floats over a robot, after the reference's holograms: a white
-   name pill over its head and, for the nearest few, a frosted card beside it.
-   Their colours are the --world-holo-* / --world-* tokens in the theme blocks. */
-/* The badge: WORKING green, QUIET red, IDLE grey (and the app's amber "needs you", and red for a stopped agent). */
-.world-tag { --world-badge: var(--world-rest); }
-.world-tag[data-badge="busy"] { --world-badge: var(--world-go); }
-.world-tag[data-badge="quiet"],
-.world-tag[data-badge="stopped"] { --world-badge: var(--world-stop); }
-.world-tag[data-badge="wants-you"] { --world-badge: var(--world-wait); }
-/* A zero-size anchor at the robot's crown; the pill sits above it, the card beside it. */
-.world-tag {
-  --world-reach: 56px;
-  position: relative; width: 0; height: 0;
-  font-family: var(--font-ui); color: var(--world-holo-ink);
-  user-select: none;
-}
-.world-pill {
-  position: absolute; left: 0; bottom: 6px; transform: translateX(-50%);
-  display: flex; align-items: center; gap: var(--sp-3); max-width: 168px;
-  padding: var(--sp-1) var(--sp-5) var(--sp-1) var(--sp-4);
-  border-radius: var(--r-full);
-  background: var(--world-holo-solid);
-  box-shadow: var(--world-holo-shade);
-  font-size: var(--t-xs); font-weight: 500; line-height: 16px; white-space: nowrap;
-}
-.world-pill__name { overflow: hidden; text-overflow: ellipsis; }
-/* The state, in the badge's hue — all a far agent's pill says beyond its name. */
-.world-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--world-badge); }
-/* M417: the card's place beside the robot and its size with distance (WorldCard writes
-   --world-scale from the robot's pixels per unit). Scaled from the top-left, the corner
-   by the robot's crown, on a frame of its own so the card's tilt keeps its bottom hinge. */
-.world-tag { --world-scale: 1; }
-.world-card-frame {
-  position: absolute; left: var(--world-reach); top: -4px;
-  transform: scale(var(--world-scale)); transform-origin: 0 0;
-}
-.world-card {
-  --world-tilt: 0deg;
-  position: relative;
-  box-sizing: border-box; width: 204px;
-  /* Hinged on its bottom edge to stand up as its robot arrives (WorldCard writes --world-tilt; at rest it is 0). */
-  transform: perspective(640px) rotateX(var(--world-tilt));
-  transform-origin: 50% 100%;
-  padding: var(--sp-4) var(--sp-5) var(--sp-5);
-  border: 1px solid var(--world-holo-line);
-  border-radius: var(--r-lg);
-  background: var(--world-holo);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  backdrop-filter: blur(14px) saturate(150%);
-  box-shadow: var(--world-holo-shade), inset 0 1px 0 var(--world-holo-gleam);
-}
-.world-card__title {
-  margin: 0; font-size: var(--t-sm); font-weight: 700; line-height: 1.25;
-  letter-spacing: .03em; text-transform: uppercase;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-}
-.world-card__badge {
-  display: flex; align-items: center; gap: var(--sp-2);
-  margin: var(--sp-2) 0 0; font-size: var(--t-xs); font-weight: 700; line-height: 14px;
-  letter-spacing: .08em; text-transform: uppercase; color: var(--world-badge);
-}
-.world-card__badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.world-card__tools {
-  margin: var(--sp-3) 0 0; padding: var(--sp-3) 0 0; list-style: none;
-  border-top: 1px solid var(--world-holo-rule);
-  font-family: var(--font-mono); font-size: var(--t-xs); line-height: 1.5; color: var(--world-holo-ink-2);
-}
-.world-card__tools li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.world-card__tool { margin-right: var(--sp-3); font-weight: 600; color: var(--world-holo-ink); }
-.world-card__tools li[data-state="running"] .world-card__tool { color: var(--world-go); }
-.world-card__tools li[data-state="failed"] .world-card__tool { color: var(--world-stop); }
-/* M422. What the hands are on, beside the name: a room verb, never a state word (the dot says that). */
-.world-pill { max-width: 236px; }
-.world-pill__act {
-  display: inline-flex; align-items: center; gap: var(--sp-1); flex: none;
-  padding-left: var(--sp-3); border-left: 1px solid var(--world-holo-rule);
-  color: var(--world-holo-ink-2); font-weight: 500;
-}
-.world-tag[data-picked] .world-pill { box-shadow: var(--world-holo-shade), 0 0 0 2px var(--iris); }
-/* M422. A waiting agent's card is its request, and the three verbs are the only
-   things in the card layer that take the pointer — the layer itself is deaf, or
-   a card over a drag would eat the orbit. */
-.world-card__request { margin: var(--sp-3) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--world-holo-rule); }
-.world-card__ask {
-  margin: 0; font-family: var(--font-mono); font-size: var(--t-xs); line-height: 1.45; color: var(--world-holo-ink);
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; word-break: break-all;
-}
-.world-card__ask--open { font-family: var(--font-ui); color: var(--world-holo-ink-2); word-break: normal; }
-.world-card__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); pointer-events: auto; }
-.world-card__act {
-  flex: 1; height: 26px; padding: 0 var(--sp-3);
-  border: 1px solid var(--world-holo-line); border-radius: var(--r-md);
-  background: var(--world-holo-solid); color: var(--world-holo-ink); cursor: pointer;
-  font: inherit; font-size: var(--t-xs); font-weight: 600;
-}
-.world-card__act:hover { background: var(--world-chrome-hover); }
-.world-card__act:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-card__act:disabled { color: var(--world-holo-ink-2); cursor: default; }
-.world-card__act--go { border-color: transparent; background: var(--world-wait); color: var(--world-holo-solid); }
-.world-card__act--go:hover { background: var(--world-wait); filter: brightness(1.06); }
-/* M424. The four density layers, by distance (WorldCard writes data-tier):
-   REST far off — the name and its dot; CONTEXTUAL mid-distance — the one-line
-   headline chip; the full card up close. A request and a picked robot are
-   never rest: their card stands at any distance. */
-.world-chip {
-  position: absolute; left: 0; bottom: 30px; transform: translateX(-50%);
-  max-width: 220px; margin: 0; padding: var(--sp-1) var(--sp-4);
-  border-radius: var(--r-md); background: var(--world-holo); box-shadow: var(--world-holo-shade);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  font-size: var(--t-xs); font-weight: 500; line-height: 16px; color: var(--world-holo-ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.world-tag:not([data-tier="context"]) .world-chip { display: none; }
-.world-tag[data-tier="rest"] .world-pill__act { display: none; }
-.world-tag[data-tier="rest"]:not([data-badge="wants-you"]):not([data-picked]) .world-card-frame { display: none; }
-.world-chip[data-lead="wait"], .world-card__title[data-lead="wait"] { color: var(--world-wait); }
-.world-chip[data-lead="stop"], .world-card__title[data-lead="stop"] { color: var(--world-stop); }
-.world-chip[data-lead="warn"], .world-card__title[data-lead="warn"] { color: var(--world-wait); }
-.world-chip[data-lead="quiet"] { color: var(--world-holo-ink-2); }
-/* M428. The work's own facts — model, spend, context, branch, teammate, queue — are the
-   INSPECTOR layer: up close, or on the robot a person picked. Mid-distance the card's lead
-   carries the one blocker among them (a cap's hold); nothing of this reaches the pill. */
-.world-card__facts {
-  margin: var(--sp-2) 0 0; font-family: var(--font-mono); font-size: var(--t-xs); line-height: 1.45;
-  color: var(--world-holo-ink-2); overflow-wrap: anywhere;
-}
-.world-tag:not([data-tier="full"]):not([data-picked]) .world-card__facts { display: none; }
-/* The agent's own words, under the fact it leads with: nothing it said is lost. */
-.world-card__said {
-  margin: var(--sp-1) 0 0; font-size: var(--t-xs); line-height: 1.35; color: var(--world-holo-ink-2);
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-}
-/* M424. The frame readout is a developer's: hidden unless asked for (world-perf's statsOn). */
-.world-view__stats:not([data-on]) { display: none; }
-/* M426. Who else is here: initials in each teammate's own colour, top-right; those in the room ringed. */
-.world-peers { position: absolute; top: var(--sp-6); right: var(--sp-6); display: flex; align-items: center; gap: var(--sp-2); pointer-events: auto; }
-.world-peers__peer, .world-peer {
-  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 2px solid var(--world-holo-solid); border-radius: 50%;
-  color: var(--world-holo-solid); font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 700; cursor: pointer; box-shadow: var(--world-holo-shade);
-}
-.world-peers__peer[data-in-room] { box-shadow: var(--world-holo-shade), 0 0 0 2px var(--world-go); }
-.world-peers__peer[data-idle] { filter: grayscale(.7); }
-.world-peers__peer[aria-pressed="true"] { box-shadow: var(--world-holo-shade), 0 0 0 2px var(--iris); }
-.world-peers__peer:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-peers__follow {
-  padding: var(--sp-1) var(--sp-4); border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
-  font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 600; color: var(--iris); white-space: nowrap;
-}
-.world-pill__peers { display: inline-flex; flex: none; gap: var(--sp-1); margin: calc(var(--sp-2) * -1) 0; }
-/* Drawn at the scale's smallest type and shrunk as a whole: 7px initials are not on the type scale. */
-.world-pill__peers .world-peer { width: 24px; height: 24px; cursor: default; box-shadow: none; transform: scale(.7); margin: 0 calc(var(--sp-2) * -1); }
-/* M425. Time in the room: the replay control top-left, and the away card under it. */
-.world-time-col { position: absolute; left: var(--sp-6); top: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-3); align-items: flex-start; pointer-events: none; }
-.world-time-col > * { pointer-events: auto; }
-.world-time__open, .world-time, .world-away {
-  border-radius: var(--r-full); background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
-  font-family: var(--font-ui); color: var(--world-holo-ink);
-}
-.world-time__open {
-  display: inline-flex; align-items: center; gap: var(--sp-2); height: 32px; padding: 0 var(--sp-5);
-  border: 0; cursor: pointer; font-size: var(--t-xs); font-weight: 600;
-}
-.world-time { display: flex; align-items: center; gap: var(--sp-3); height: 36px; padding: 0 var(--sp-3); width: min(460px, calc(100vw - 520px)); min-width: 300px; }
-.world-time:not([data-live]) { box-shadow: var(--world-holo-shade), inset 0 0 0 1.5px var(--iris); }
-.world-time__btn, .world-time__live {
-  flex: none; display: grid; place-items: center; height: 26px; min-width: 26px; padding: 0 var(--sp-2);
-  border: 0; border-radius: var(--r-full); background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: var(--t-xs); font-weight: 600;
-}
-.world-time__btn:hover, .world-time__live:hover:not(:disabled), .world-time__open:hover { background: var(--world-chrome-hover); }
-.world-time__live { padding: 0 var(--sp-4); color: var(--iris); }
-.world-time__live:disabled { color: var(--world-holo-ink-2); cursor: default; }
-.world-time__track { position: relative; flex: 1; height: 22px; min-width: 80px; }
-.world-time__density { position: absolute; inset: var(--sp-1) 0; display: flex; align-items: flex-end; gap: var(--sp-1); }
-.world-time__density span { flex: 1; background: var(--world-holo-rule); border-radius: var(--r-sm); }
-.world-time__mark { position: absolute; top: 0; bottom: 0; width: var(--sp-1); margin-left: calc(var(--sp-1) / -2); border-radius: var(--r-sm); background: var(--world-rest); }
-.world-time__mark[data-kind="stop"], .world-time__mark[data-kind="fail"] { background: var(--world-stop); }
-.world-time__mark[data-kind="wait"] { background: var(--world-wait); }
-.world-time__range { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; cursor: pointer; accent-color: var(--iris); }
-.world-time__when { flex: none; min-width: 9ch; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--world-holo-ink-2); text-align: right; }
-.world-away { border-radius: var(--r-lg); padding: var(--sp-4) var(--sp-5); width: 320px; box-sizing: border-box; }
-.world-away h3 { margin: 0 0 var(--sp-2); font-size: var(--t-sm); font-weight: 700; }
-.world-away h3 span { font-weight: 500; color: var(--world-holo-ink-2); margin-left: var(--sp-2); }
-.world-away ul { margin: 0; padding: 0; list-style: none; font-size: var(--t-xs); line-height: 1.45; }
-.world-away li { padding: var(--sp-1) 0 var(--sp-1) var(--sp-4); position: relative; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.world-away li::before { content: ""; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--world-rest); }
-.world-away li[data-kind="stopped"]::before, .world-away li[data-kind="failed"]::before { background: var(--world-stop); }
-.world-away li[data-kind="asked"]::before { background: var(--world-wait); }
-.world-away li[data-kind="finished"]::before { background: var(--world-go); }
-.world-away__more { color: var(--world-holo-ink-2); }
-.world-away p { margin: 0; font-size: var(--t-sm); line-height: 1.4; }
-.world-away__acts { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--t-xs); color: var(--world-holo-ink-2); }
-.world-away__acts span { flex: 1; }
-.world-away__acts button {
-  height: 26px; padding: 0 var(--sp-4); border: 1px solid var(--world-holo-line); border-radius: var(--r-md);
-  background: var(--world-holo-solid); color: var(--world-holo-ink); cursor: pointer; font: inherit; font-weight: 600;
-}
-.world-away__acts .world-away__go { border-color: transparent; background: var(--iris); color: var(--world-holo-solid); }
-.world-time__open:focus-visible, .world-time button:focus-visible, .world-away button:focus-visible, .world-time__range:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-/* M422/M424. The decision table's count, top-centre over the room: read from anywhere, never over a card. */
-.world-requests {
-  position: absolute; top: var(--sp-6); left: 50%; transform: translateX(-50%);
-  display: flex; align-items: baseline; gap: var(--sp-4);
-  padding: var(--sp-2) var(--sp-6); border: 0; border-radius: var(--r-full); cursor: pointer;
-  background: var(--world-holo-solid); box-shadow: var(--world-holo-shade), inset 0 0 0 1.5px var(--world-wait);
-  font-family: var(--font-ui); color: var(--world-holo-ink); white-space: nowrap; pointer-events: auto;
-}
-.world-requests strong { font-size: var(--t-sm); font-weight: 700; color: var(--world-wait); }
-.world-requests span { font-size: var(--t-xs); color: var(--world-holo-ink-2); }
-.world-requests:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-/* The view's own messages — empty, disconnected, too small — sit in the room's middle, not over the toggle. */
-.world-route__note--stage {
-  top: 50%; transform: translate(-50%, -50%);
-  text-align: center; max-width: min(420px, calc(100% - var(--sp-8)));
-}
-/* The empty room's line sits below the table, not over it. */
-.world-route__note--stage[data-world-empty] { top: auto; bottom: 16%; transform: translateX(-50%); }
-.world-route__note--action { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); }
-.world-route__note--action p { margin: 0; }
-.world-route__note--action button {
-  font: inherit; font-size: var(--t-sm); color: var(--fg); cursor: pointer;
-  padding: var(--sp-2) var(--sp-5); border-radius: var(--r-md);
-  border: 1px solid var(--line-strong); background: var(--s-5);
-}
-.world-route__note--action button:hover { border-color: var(--fg-3); }
-.world-route__note--action button:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
-.world-route__note--action button:disabled { color: var(--fg-3); cursor: default; }
-/* M431. The FLAT room — what a machine with no WebGL gets (WorldFlat.tsx): the
-   note as a strip at the top, then the agents as a scrolling grid of tiles, each
-   a 3D card held open (the same --world-holo-* glass, on the studio's own light
-   ground). The host clears the chrome's top row (replay, the requests count,
-   teammates) and its bottom one (the Ask pill and the legend); the chrome itself
-   is the room's, absolutely over the host, and scrolls with nothing. */
-.world-flat-host {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; gap: var(--sp-5);
-  /* The chrome rows it clears: the top row's tallest control, and the Ask pill (44px) over the 30px legend. */
-  --world-flat-row: 44px;
-  --world-flat-legend: 30px;
-  padding: calc(var(--sp-6) + var(--world-flat-row)) var(--sp-6) calc(var(--world-flat-legend) + var(--sp-5) + var(--world-flat-row) + var(--sp-6));
-  background: var(--world-flat-ground);
-}
-.world-route__note--flat {
-  position: static; transform: none; align-self: center; max-width: min(720px, 100%);
-  flex-direction: row; flex-wrap: wrap; justify-content: center; text-align: center;
-}
-/* The strip takes the room's light glass, not the theme's note surface: the flat
-   room's ground is the studio's in both themes, and a dark note on it is a slab. */
-.world-route__note--flat {
-  border-color: var(--world-holo-line); background: var(--world-holo-solid); color: var(--world-holo-ink-2);
-  box-shadow: var(--world-holo-shade);
-}
-.world-route__note--flat button { border-color: var(--world-holo-line); background: var(--world-chrome-hover); color: var(--world-holo-ink); }
-.world-route__note--flat button:hover { border-color: var(--world-holo-ink-2); }
-.world-flat { flex: 1; min-height: 0; display: flex; }
-.world-flat__grid {
-  flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--sp-4) var(--sp-4) var(--sp-8); list-style: none;
-  /* A grid taller than the room fades out at its foot, so a cut-off row says there is more; the
-     bottom padding lets the last row scroll clear of the fade, and the side padding keeps the tiles' shadows. */
-  -webkit-mask-image: linear-gradient(to bottom, var(--world-mask) calc(100% - var(--sp-8)), transparent);
-  mask-image: linear-gradient(to bottom, var(--world-mask) calc(100% - var(--sp-8)), transparent);
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); align-content: start; gap: var(--sp-5);
-}
-.world-flat__tile { --world-badge: var(--world-rest); }
-.world-flat__tile[data-badge="busy"] { --world-badge: var(--world-go); }
-.world-flat__tile[data-badge="quiet"],
-.world-flat__tile[data-badge="stopped"] { --world-badge: var(--world-stop); }
-.world-flat__tile[data-badge="wants-you"] { --world-badge: var(--world-wait); }
-.world-flat__tile {
-  min-width: 0; padding: var(--sp-4) var(--sp-5) var(--sp-5);
-  border: 1px solid var(--world-holo-line); border-radius: var(--r-lg);
-  background: var(--world-holo-solid); box-shadow: var(--world-holo-shade);
-  font-family: var(--font-ui); color: var(--world-holo-ink);
-}
-/* A request is never a quiet tile, as it is never a dot in the room. */
-.world-flat__tile[data-badge="wants-you"] { box-shadow: var(--world-holo-shade), inset 0 0 0 1.5px var(--world-wait); }
-.world-flat__tile[data-picked] { box-shadow: var(--world-holo-shade), 0 0 0 2px var(--iris); }
-.world-flat__tile[data-badge="wants-you"][data-picked] { box-shadow: var(--world-holo-shade), inset 0 0 0 1.5px var(--world-wait), 0 0 0 2px var(--iris); }
-.world-flat__pick {
-  display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-width: 0;
-  margin: 0 0 var(--sp-3); padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer;
-  font: inherit; font-size: var(--t-xs); font-weight: 600; line-height: 16px; text-align: left;
-}
-.world-flat__pick:focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; border-radius: var(--r-sm); }
-/* The robot's shell colour, ringed like the legend's dot (a white robot's swatch is white). */
-.world-flat__swatch { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--world-dot-ring); }
-.world-flat__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.world-flat__pick .world-pill__act { margin-left: auto; }
-/* On a tile the verbs sit on light glass, not the 3D card's frosted one, so the quiet ones need a fill to read as buttons; none stretches alone. */
-.world-flat__tile .world-card__act { flex: 0 0 auto; padding: 0 var(--sp-5); background: var(--world-chrome-hover); }
-.world-flat__tile .world-card__act--go { background: var(--world-wait); }
-
 /* Redesign seams (M435). Empty on purpose. A lane writes only between its
    own markers. F1 also owns the theme token blocks above. The blank line
    between blocks is not part of any lane, so two lanes never share a hunk. */
@@ -11403,7 +10855,7 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
   z-index: 1;
 }
 .shell__center-purpose { display: none; }
-.shell__center-toggle [data-seg="orchestration"] {
+.shell__center-toggle [data-seg][aria-hidden="true"] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -12492,583 +11944,6 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 }
 /* ── /rd:L-F ── */
 
-/* ── rd:W0 ── */
-/* M448. The rules above still paint busy with --world-go (green) and quiet
-   with stopped (red). These win by source order, inside this lane's span,
-   so a badge is the same token as the canvas. */
-.world-tag[data-badge="busy"],
-.world-flat__tile[data-badge="busy"] { --world-badge: var(--state-working); }
-.world-tag[data-badge="quiet"],
-.world-tag[data-badge="idle"],
-.world-flat__tile[data-badge="quiet"],
-.world-flat__tile[data-badge="idle"] { --world-badge: var(--state-idle); }
-.world-tag[data-badge="stopped"],
-.world-flat__tile[data-badge="stopped"] { --world-badge: var(--state-failed); }
-.world-tag[data-badge="wants-you"],
-.world-flat__tile[data-badge="wants-you"] { --world-badge: var(--state-needs); }
-.world-tag[data-badge="done"],
-.world-flat__tile[data-badge="done"] { --world-badge: var(--state-done); }
-/* ── /rd:W0 ── */
-
-/* ── rd:W1 ── */
-
-/* The lens sits in the canvas cell, above the world layer, and does not
-   stretch: a stretched grid item would take every click on the plan. */
-.world-lens {
-  grid-area: canvas;
-  align-self: start;
-  justify-self: start;
-  z-index: 6;
-  margin: var(--sp-3);
-  display: inline-flex;
-  pointer-events: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-full);
-  background: var(--s-1);
-  overflow: hidden;
-}
-.world-lens button {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--fg-3);
-  font: inherit;
-  font-size: var(--t-sm);
-  padding: var(--sp-3) var(--sp-5);
-  cursor: pointer;
-}
-.world-lens button[aria-pressed="true"] {
-  background: var(--s-4);
-  color: var(--fg);
-}
-.world-lens kbd {
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  margin-left: var(--sp-3);
-  color: var(--fg-3);
-}
-.world-move {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-}
-.world-move__chip {
-  position: absolute;
-  top: var(--sp-4);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-5);
-  border-radius: var(--r-full);
-  background: var(--s-1);
-  border: 1px solid var(--line);
-  color: var(--fg);
-  font-size: var(--t-sm);
-}
-.world-move__bar {
-  width: 72px;
-  height: 4px;
-  border-radius: var(--r-full);
-  background: var(--s-4);
-  overflow: hidden;
-}
-.world-move__bar i {
-  display: block;
-  height: 100%;
-  width: 100%;
-  background: var(--fg-2);
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-.world-move__strip {
-  position: absolute;
-  left: 50%;
-  bottom: var(--sp-4);
-  transform: translateX(-50%);
-  display: flex;
-  gap: var(--sp-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.world-move__strip li {
-  width: 72px;
-  height: 44px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  background: var(--s-2);
-  color: var(--fg-3);
-  font-size: var(--t-xs);
-  font-family: var(--font-mono);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: var(--sp-2);
-}
-/* display:flex would beat the UA [hidden] rule, so a resting move would
-   keep the chip and the filmstrip on screen. */
-.world-move__chip[hidden],
-.world-move__strip[hidden] { display: none; }
-.world-move__strip li[data-on] {
-  border-color: var(--fg-2);
-  color: var(--fg);
-}
-
-/* ── /rd:W1 ── */
-
-/* ── rd:W2 ── */
-/* The world is a lens inside Canvas. The shared pill, the 2D minimap and the
-   Work / Plan / Map switch live in the canvas host, which is opacity 0 while
-   the room is up — a child cannot paint through that. Raise the host, keep
-   it transparent, hide the panel layer, and let the pointer fall through to
-   the room except on that chrome. The room's own ask pill, legend, fit
-   controls and room-map stay in the DOM (verify:world reads them) and are
-   clipped out of sight. */
-/* Opacity 1 so the shared chrome can paint (a child cannot paint through
-   opacity 0). visibility:hidden on the host, and visible again only on
-   the chrome: the host box must not paint over the room. The renderer is
-   opaque (`alpha: false`) so a transparent buffer cannot show the shell
-   ground through the WebGL canvas. */
-.canvas--behind-world {
-  opacity: 1;
-  z-index: 3;
-  visibility: hidden;
-  pointer-events: none;
-  background: transparent;
-}
-/* The aura inherits the host's visibility. Naming it here would read as a
-   third aura layer (`verify:styles` aura.1 splits any selector that mentions it). */
-.canvas--behind-world > .world,
-.canvas--behind-world > .edge-indicators {
-  visibility: hidden;
-}
-.canvas--behind-world > .command-pill,
-.canvas--behind-world > .minimap,
-.canvas--behind-world > .canvas-hud {
-  visibility: visible;
-  pointer-events: auto;
-}
-.world-chrome .world-ask,
-.world-chrome .world-legend,
-.world-chrome .world-tools,
-.world-chrome .world-requests,
-.world-chrome .world-minimap,
-.world-chrome .world-time-col {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-.world-pill__fail {
-  color: var(--state-failed);
-  font-size: var(--t-xs);
-}
-/* An ask is contextual at any distance: the tier rule hides every chip
-   except up close, and a waiting agent's ask is the one line the room shows. */
-.world-tag .world-chip[data-ask] {
-  display: block;
-  color: var(--state-needs);
-}
-/* ── /rd:W2 ── */
-
-/* ── rd:W3 ── */
-/* M451. The overview chrome. Earlier world-time rules stay; these win by
-   source order. Ticks take the state token for their tone, not a second hex. */
-.world-time-col {
-  left: 50%;
-  top: auto;
-  bottom: calc(30px + var(--sp-5) + 64px);
-  transform: translateX(-50%);
-  width: min(560px, calc(100% - 440px));
-  align-items: stretch;
-}
-.world-time__open, .world-time, .world-away {
-  background: color-mix(in srgb, var(--s-2) 92%, transparent);
-  color: var(--fg);
-  border: 1px solid var(--line);
-  box-shadow: none;
-}
-.world-time {
-  height: auto;
-  min-height: 36px;
-  flex-wrap: wrap;
-  border-radius: var(--r-lg);
-  width: 100%;
-  min-width: 0;
-  padding: var(--sp-2) var(--sp-3);
-}
-.world-time__title {
-  flex: 1 0 100%;
-  font-size: var(--t-xs);
-  font-weight: 600;
-  color: var(--fg-2);
-}
-.world-time__past {
-  flex: 1 0 100%;
-  margin: 0;
-  font-size: var(--t-xs);
-  color: var(--fg-3);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-}
-.world-time__verb {
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--fg-3);
-  font: inherit;
-  font-size: var(--t-xs);
-  padding: 0 var(--sp-2);
-  cursor: not-allowed;
-}
-.world-time__mark[data-tone="working"] { background: var(--state-working); }
-.world-time__mark[data-tone="needs-you"] { background: var(--state-needs); }
-.world-time__mark[data-tone="done"] { background: var(--state-done); }
-.world-time__mark[data-tone="exited"] { background: var(--state-failed); }
-.world-time__mark[data-tone="idle"] { background: var(--state-idle); }
-.world-away-host {
-  position: absolute;
-  right: var(--sp-6);
-  top: 88px;
-  width: 300px;
-  pointer-events: none;
-  z-index: 3;
-}
-.world-away-host > * { pointer-events: auto; }
-.world-away { border-radius: var(--r-lg); }
-/* The 2D minimap's camera wedge (R-050, R-060). Same iris as the view rectangle. */
-.minimap__wedge {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.minimap__wedge polygon {
-  fill: var(--iris-dim);
-  stroke: var(--iris);
-  stroke-width: 1.5;
-}
-.world-camera {
-  position: absolute;
-  left: var(--sp-6);
-  bottom: 210px;
-  width: 248px;
-  z-index: 3;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-3);
-  border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--s-2) 92%, transparent);
-  color: var(--fg);
-  border: 1px solid var(--line);
-}
-.world-camera__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  min-height: 28px;
-  margin: 0;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--t-xs);
-  text-align: left;
-  cursor: pointer;
-}
-div.world-camera__row { cursor: default; }
-.world-camera__row[aria-pressed="true"] { background: var(--s-4); }
-.world-camera__row:hover { background: var(--s-3); }
-.world-camera__kbd, .world-camera__chords {
-  color: var(--fg-3);
-  font-family: var(--font-ui);
-  font-size: var(--t-xs);
-  font-weight: 500;
-}
-.world-camera__chords { display: flex; gap: var(--sp-2); }
-.world-minimap__wedge {
-  fill: color-mix(in srgb, var(--iris) 28%, transparent);
-  stroke: var(--iris);
-  stroke-width: 1;
-  pointer-events: none;
-}
-.world-minimap__watcher {
-  font-family: var(--font-ui);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  fill: var(--fg);
-  pointer-events: none;
-}
-.world-peers__chip {
-  display: inline-flex;
-  gap: var(--sp-1);
-}
-.world-peers__chip span {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-size: var(--t-xs);
-  font-weight: 600;
-  color: var(--s-0);
-}
-@media (prefers-reduced-motion: reduce) {
-  .world-camera__row { transition: none; }
-}
-/* ── /rd:W3 ── */
-
-/* ── rd:W4 ── */
-/* M452. The close-up. The sheet is 400px; the diff's code leaf is the one mono. */
-.world-crumb {
-  position: absolute; top: var(--sp-5); left: 50%; z-index: 3;
-  transform: translateX(-50%);
-  display: flex; align-items: center; gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-4);
-  border-radius: var(--r-full);
-  background: var(--glass-2); color: var(--fg);
-  pointer-events: auto;
-  font-size: var(--t-sm);
-}
-.world-crumb__sep { color: var(--fg-3); flex: none; }
-.world-crumb button {
-  padding: 0; border: 0; background: transparent; color: inherit;
-  font: inherit; cursor: pointer;
-}
-.world-crumb kbd { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); }
-.world-focus {
-  position: absolute; top: var(--sp-5); left: var(--sp-5); bottom: var(--sp-5);
-  width: 400px; z-index: 4;
-  display: flex; flex-direction: column; gap: var(--sp-5);
-  padding: var(--sp-6);
-  border: 1px solid var(--line); border-radius: var(--r-lg);
-  background: var(--glass-2); color: var(--fg);
-  pointer-events: auto;
-  overflow: auto;
-}
-.world-focus__label {
-  margin: 0 0 var(--sp-3);
-  font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--fg-3);
-}
-.world-focus__question { margin: 0 0 var(--sp-4); font-size: var(--t-md); }
-.world-focus__diff {
-  margin: 0 0 var(--sp-4); padding: var(--sp-4);
-  border-radius: var(--r-md); background: var(--glass-3);
-  overflow: auto; max-height: 160px;
-}
-.world-focus__diff code {
-  font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre;
-}
-.world-focus__verbs, .world-focus__foot {
-  display: flex; flex-wrap: wrap; gap: var(--sp-3);
-}
-.world-focus__act {
-  padding: var(--sp-2) var(--sp-4);
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: transparent; color: inherit;
-  font: inherit; font-size: var(--t-sm); cursor: pointer;
-}
-.world-focus__act[data-primary] {
-  background: var(--fg); color: var(--s-0); border-color: transparent;
-}
-.world-focus__act:disabled { cursor: default; }
-.world-focus__act kbd, .world-chip__approve kbd { font-family: var(--font-ui); font-size: var(--t-xs); }
-.world-focus__steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); }
-.world-focus__step { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--t-sm); }
-.world-focus__mark {
-  width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-full);
-  background: var(--tone, var(--fg-3)); flex: none;
-}
-.world-focus__step-title { flex: 1; }
-.world-focus__step-word { color: var(--fg-3); font-size: var(--t-xs); }
-.world-focus__facts { margin: 0; font-size: var(--t-sm); color: var(--fg-2); }
-.world-focus__reply { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: auto; }
-.world-focus__composer {
-  width: 100%; box-sizing: border-box; resize: vertical;
-  padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md);
-  background: var(--s-0); color: var(--fg);
-  font: inherit; font-size: var(--t-sm);
-}
-.world-focus__reason, .world-focus__note { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
-.world-focus__reply button {
-  align-self: flex-end;
-  padding: var(--sp-2) var(--sp-4);
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: transparent; color: inherit;
-  font: inherit; font-size: var(--t-sm); cursor: pointer;
-}
-.world-view[data-world-focus] .world-chip[data-focused] {
-  display: flex; align-items: center; gap: var(--sp-3);
-  max-width: 280px; overflow: visible; pointer-events: none;
-}
-.world-chip__text { overflow: hidden; text-overflow: ellipsis; }
-.world-chip__approve {
-  pointer-events: auto; flex: none;
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: transparent; color: inherit;
-  font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--dur-1);
-}
-.world-view[data-world-focus] .world-chip[data-focused] .world-chip__approve { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .world-chip__approve { transition: none; }
-}
-/* ── /rd:W4 ── */
-
-/* ── rd:W5 ── */
-/* M453. The queue strip, and the shell card's place. W4's sheet stays
-   top-left at 400px. The shell attribute overrides that place so the
-   terraform card sits lower right, which is where mockup 13 puts it.
-   The toaster's offset lifts the approval toast clear of the strip while
-   the world is up; the toaster's own rule is unchanged for the canvas. */
-.world-queue {
-  position: absolute;
-  left: 50%;
-  bottom: var(--sp-6);
-  transform: translateX(-50%);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  padding: var(--sp-2) var(--sp-5);
-  border: 1px solid var(--line);
-  border-radius: var(--r-full);
-  background: var(--glass-2);
-  color: var(--fg);
-  font-family: var(--font-ui);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  pointer-events: auto;
-}
-.world-queue__chips { display: flex; align-items: center; gap: var(--sp-2); }
-.world-queue__chip {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--r-full);
-  display: grid;
-  place-items: center;
-  border: 1.5px solid var(--line);
-  background: transparent;
-  color: var(--s-0);
-}
-.world-queue__chip[data-tone] { background: var(--tone); border-color: var(--tone); }
-.world-queue__chip svg { width: 10px; height: 10px; }
-.world-queue kbd {
-  font-family: var(--font-ui);
-  font-size: var(--t-xs);
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--fg-3);
-}
-.world-focus[data-world-shell-card] {
-  top: auto;
-  left: auto;
-  right: var(--sp-5);
-  bottom: 72px;
-  width: 360px;
-}
-.world-focus__shell-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-3);
-  font-family: var(--font-ui);
-}
-.world-focus__shell-head .world-focus__question { margin: 0; }
-.world-focus__shell-place { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-2); }
-.world-focus__shell-kind {
-  margin-left: auto;
-  font-family: var(--font-ui);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-}
-.world-focus__shell-prompt { margin: 0; font-family: var(--font-ui); font-size: var(--t-sm); }
-.world-focus__shell-command { margin: 0; }
-.world-focus__shell-command code {
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  white-space: pre-wrap;
-}
-.world-focus__shell-note { margin: 0; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-2); }
-body:has([data-world-on]) [data-sonner-toaster] { --offset: 88px; }
-@media (prefers-reduced-motion: reduce) {
-  .world-queue { transition: none; }
-}
-/* ── /rd:W5 ── */
-
-/* ── rd:W6 ── */
-/* M454. The flat room stacks the terrace plan over the agent grid. The rule
-   above this span lays `.world-flat` out as a row; the column is the plan
-   the doors land on, and it stays inside this span.
-   The Sessions row verb is rest: present, opacity 0 until the row is the
-   thing under the pointer. It is never removed from the box. */
-.world-flat { flex-direction: column; gap: var(--sp-4); }
-.world-flat__pill {
-  margin: 0;
-  align-self: flex-start;
-  padding: var(--sp-3) var(--sp-5);
-  border-radius: 999px;
-  background: var(--s-2);
-  color: var(--fg);
-  font-family: var(--font-ui);
-  font-size: var(--t-sm);
-}
-.world-flat__plan {
-  position: relative;
-  flex: 1 1 46%;
-  min-height: 240px;
-}
-.world-flat__terrace {
-  position: absolute;
-  box-sizing: border-box;
-  overflow: auto;
-  padding: var(--sp-3);
-  border: 1px solid var(--tone);
-  border-radius: var(--r-md);
-  background: var(--tone-dim);
-  box-shadow: var(--tone-glow);
-  color: var(--fg);
-  font-family: var(--font-ui);
-}
-.world-flat__terrace-label { display: block; font-weight: 600; }
-.world-flat__terrace-word { color: var(--tone); }
-.world-flat__tile[data-tone] { border-color: var(--tone); }
-.world-flat__grid { flex: 1 1 40%; }
-.sessions-world {
-  margin-left: var(--sp-3);
-  opacity: 0;
-  transition: opacity var(--dur-1);
-  font-family: var(--font-ui);
-}
-tr[data-session-row]:hover .sessions-world,
-tr[data-session-row]:focus-within .sessions-world,
-.sessions-detail .sessions-world,
-.sessions-world:focus-visible { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .sessions-world { transition: none; }
-}
-/* ── /rd:W6 ── */
-
 /* Streams run (M457–M509). Each stream writes CSS only between its own
    st:<lane> markers, so five parallel branches never conflict on this file.
    The hook (.claude/hooks/guard-paths.sh) and verify:meta streams.own.1 hold
@@ -13596,8 +12471,8 @@ tr[data-session-row]:focus-within .sessions-world,
    and the tiers wait until something is placed, and so does the "Nothing
    placed yet" note that stood beside them. The Create door and any notice
    in the HUD stay. */
-.shell:has(.rd-empty, [data-launcher]) .canvas-hud__zoom,
-.shell:has(.rd-empty, [data-launcher]) .canvas-hud__tiers,
+.shell[data-blank-canvas] .canvas-hud__zoom,
+.shell[data-blank-canvas] .canvas-hud__tiers,
 .rd-empty__minimap { display: none; }
 /* M609. A crowded header gives up its path first, its name last. The path
    and branch shrink a hundred times faster than the title — "Claude — L…"
@@ -13628,7 +12503,7 @@ tr[data-session-row]:focus-within .sessions-world,
    an ellipsis; a clamp keeps the box's width exactly what wrapping gave it,
    so nothing on the strip moves (the strip is laid out around the north
    port, M397 A4 and M609). */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__path, .pf__branch) {
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__path, .pf__branch) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -13637,7 +12512,7 @@ tr[data-session-row]:focus-within .sessions-world,
   max-height: var(--sp-6);
   line-height: var(--sp-6);
 }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__duration { white-space: nowrap; line-height: var(--sp-6); }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__duration { white-space: nowrap; line-height: var(--sp-6); }
 /* M641. AND THE STATE WORD IS READABLE. On a default-size terminal the strip
    squeezed `working` down to its four-character floor (it read "w") and the
    name to "Claude — l…", while the path, the branch and the summary, which
@@ -13647,8 +12522,8 @@ tr[data-session-row]:focus-within .sessions-world,
    they arrive with the controls (hover, focus, selected). At rest the word
    does not shrink at all; M410's 22ch cap still bounds a state that is a sentence. The strip is absolutely positioned over the
    frame (the frame rule), so none of this refits xterm. */
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { display: none; }
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome .pf__word { flex-shrink: 0; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { display: none; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome .pf__word { flex-shrink: 0; }
 /* M641. AND AT REST THE WORD SITS AT THE STRIP'S FAR END, CLEAR OF THE
    NORTH PORT. The strip is laid out around the port an edge ends on (M397
    A4, M609): its middle must paint nothing, or a fired edge's packet runs
@@ -13663,9 +12538,9 @@ tr[data-session-row]:focus-within .sessions-world,
    after the controls there was measured putting the maximise button on the
    port of a 320px terminal. The strip is still the whole-width handle (M408);
    the spacer is part of it. */
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome::before { content: ""; order: 1; flex: 1 1 0; min-width: 0; }
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 2; }
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__word, .pf__duration) { order: 3; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome::before { content: ""; order: 1; flex: 1 1 0; min-width: 0; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 2; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__word, .pf__duration) { order: 3; }
 /* M641. SETTINGS IN SECTIONS, WITH REAL CONTROLS. A heading per section, a
    switch that looks like one (the word On/Off stays as its label), a select
    for a choice among several, and a field for a number or a path. */
@@ -13876,12 +12751,12 @@ tr[data-session-row]:focus-within .sessions-world,
    which is absolutely positioned with left and right set, so its size never
    depends on its content and the containment changes nothing it lays out).
    Nothing here refits xterm: the strip is outside the body (the frame rule). */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome { container: tc-rim / inline-size; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word { flex-shrink: 0; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { flex-shrink: 100; }
-@container tc-rim (max-width: 759px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__summary { display: none; } }
-@container tc-rim (max-width: 619px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__path { display: none; } }
-@container tc-rim (max-width: 459px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__branch { display: none; } }
+.pf--kind-terminal[data-live-slot] .pf__chrome { container: tc-rim / inline-size; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { flex-shrink: 0; }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { flex-shrink: 100; }
+@container tc-rim (max-width: 759px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__summary { display: none; } }
+@container tc-rim (max-width: 619px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__path { display: none; } }
+@container tc-rim (max-width: 459px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__branch { display: none; } }
 /* ── /st:W ── */
 
 
@@ -14208,48 +13083,6 @@ tr[data-session-row]:focus-within .sessions-world,
 }
 /* ── /st:wires ── */
 
-/* ── M705: the World, easier to read ── */
-/* A pill that would land on one already standing folds to its dot (world-declutter.ts).
-   The dot keeps the state colour; the tag's aria-label keeps the name. */
-.world-tag[data-crowded] .world-pill {
-  gap: 0;
-  padding: var(--sp-2);
-}
-.world-tag[data-crowded] .world-pill > :not(.world-dot) { display: none; }
-.world-tag[data-crowded] .world-chip { display: none; }
-/* An ask, or a card's lead, on the solid pill colour with ink text. Amber text on the
-   frosted chip measured about 1.4:1 in the dark room; the tone moves to a bar on its edge. */
-.world-chip,
-.world-tag .world-chip[data-ask] {
-  --world-chip-tone: transparent;
-  background: var(--world-holo-solid);
-  color: var(--world-holo-ink);
-  box-shadow: inset 3px 0 0 var(--world-chip-tone), var(--world-holo-shade);
-  padding-left: calc(var(--sp-4) + var(--sp-2));
-}
-.world-chip[data-lead="wait"], .world-chip[data-lead="warn"], .world-tag .world-chip[data-ask] { --world-chip-tone: var(--state-needs); color: var(--world-holo-ink); }
-.world-chip[data-lead="stop"] { --world-chip-tone: var(--state-failed); color: var(--world-holo-ink); }
-.world-chip[data-lead="quiet"] { color: var(--world-holo-ink-2); }
-/* The camera panel folds to one row (WorldCameraPanel): open, it covered the left of the room. */
-.world-camera { padding: var(--sp-2); gap: 0; width: auto; min-width: 160px; }
-.world-camera[data-open] { width: 248px; }
-.world-camera__toggle {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5);
-  min-height: 28px; margin: 0; padding: 0 var(--sp-3);
-  border: 0; border-radius: var(--r-sm);
-  background: transparent; color: inherit;
-  font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer;
-}
-.world-camera__toggle:hover { background: var(--s-3); }
-.world-camera__toggle:focus-visible { outline: 2px solid var(--iris); outline-offset: 1px; }
-.world-camera__rows { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-1); }
-.world-camera__rows[hidden] { display: none; }
-/* The close-up is about one robot: nothing else stands over the room's left while it is open. */
-.world-view[data-world-focus] .world-camera { display: none; }
-/* Clear of the 2D | World lens, which sits over the room's top-left corner. */
-.world-focus:not([data-world-shell-card]) { top: 48px; }
-/* ── /M705 ── */
-
 /* M800. The user-ready run's fences (docs/user-ready/RUN.md). A lane writes only inside its own. */
 /* ── st:FR ── */
 /* M834. What's new: a quiet card in the bottom-left corner, out of the way
@@ -14418,3 +13251,206 @@ tr[data-session-row]:focus-within .sessions-world,
 .update-notice__brew code { overflow-wrap: anywhere; color: var(--fg-2); }
 .update-notice__brew .rd-onboard__custom { margin-top: 0; }
 /* ── /st:IN ── */
+/* M903–M904. A goal-drafted team: the goal box, the team's columns, and the run bar. */
+.fplan__goal { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--line); }
+.fplan__goal-field { align-self: stretch; }
+.fplan__goal-label { font-size: var(--t-md); font-weight: 600; color: var(--fg); }
+.fplan__goal-input { min-height: 72px; padding: var(--sp-2); line-height: var(--lh-body); resize: vertical; }
+.fplan__team { display: flex; flex-direction: column; gap: var(--sp-2); }
+.fplan__team-goal { margin: 0; font-size: var(--t-md); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fplan__team-cols { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--sp-3); overflow-x: auto; }
+.fplan__team-col { flex: 1 0 9rem; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; position: relative; }
+.fplan__team-col + .fplan__team-col::before { content: ""; position: absolute; left: calc(-1 * var(--sp-3) + 2px); top: 50%; width: calc(var(--sp-3) - 4px); border-top: 1px solid var(--line-strong); }
+.fplan__team-step { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-2); }
+.fplan__team-step[data-team-kind="review"] { border-style: dashed; }
+.fplan__team-title { font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fplan__team-role { grid-column: 2; font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fplan__run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-2); }
+.fplan__run-words { flex: 1 1 18rem; margin: 0; color: var(--fg-2); line-height: var(--lh-body); }
+.fplan__run-words strong { color: var(--fg); }
+.fplan__run .fplan__caption { flex-basis: 100%; }
+/* ── st:DC ── */
+/* M911. Decisions: the list on the left, the one thing being decided on the
+   right. The receipt is a printed column: hairlines and white space, no cards.
+   State colour is only ever a dot and the word beside it, from data-tone. */
+.decisions { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); flex: 1; min-height: 0; outline: none; color: var(--fg); }
+.decisions__side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--s-1); }
+.decisions__head { padding: var(--sp-7) var(--sp-5) var(--sp-5); }
+.decisions__title { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--t-2xl); line-height: 1.2; }
+.decisions__lead { margin: var(--sp-2) 0 0; font-size: var(--t-md); color: var(--fg-2); }
+.decisions__said { margin: var(--sp-3) 0 0; font-size: var(--t-sm); color: var(--fg-2); overflow-wrap: anywhere; }
+.decisions__list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--sp-3) var(--sp-6); }
+.decisions__section + .decisions__section { margin-top: var(--sp-6); }
+.decisions__section-name { margin: 0; padding: var(--sp-2) var(--sp-3); font-size: var(--t-sm); font-weight: 500; color: var(--fg-3); }
+.decisions__row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: var(--sp-4); row-gap: 1px; align-items: baseline; width: 100%; padding: var(--sp-4) var(--sp-3); border: 0; border-radius: var(--r-md); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.decisions__row:focus-visible { outline-offset: -2px; }
+.decisions__row:hover { background: var(--s-2); }
+.decisions__row[aria-current] { background: var(--s-3); }
+.decisions__row-title { font-size: var(--t-md); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decisions__row[data-quiet] .decisions__row-title { font-weight: 400; color: var(--fg-2); }
+.decisions__row-age { font-size: var(--t-xs); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.decisions__row-line { grid-column: 2 / -1; font-size: var(--t-sm); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decisions__empty { align-self: center; justify-self: center; max-width: 440px; padding: var(--sp-7); }
+.decisions__empty h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--t-2xl); line-height: 1.2; }
+.decisions__empty p { margin: var(--sp-5) 0 var(--sp-6); font-size: var(--t-lg); line-height: 1.55; color: var(--fg-2); }
+.decide { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.decide__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-7) var(--sp-8) var(--sp-8); }
+.decide__scroll > * { max-width: 760px; }
+.decide__head { margin-bottom: var(--sp-6); }
+.decide__title { margin: 0; font-size: var(--t-xl); font-weight: 500; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.decide__verdict { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) 0 0; font-size: var(--t-md); color: var(--fg-2); }
+.decide__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone, var(--fg-4)); }
+.decide__asks { display: grid; gap: var(--sp-6); margin-bottom: var(--sp-7); }
+.decide__ask-text { margin: 0 0 var(--sp-4); font-size: var(--t-lg); line-height: 1.5; overflow-wrap: anywhere; }
+.decide__quote { margin: 0 0 var(--sp-5); padding: 0; font-size: var(--t-md); line-height: 1.55; color: var(--fg-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.decide__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.decide__gap { flex: 1; }
+.decide__plan { flex: 1 1 260px; margin: 0; font-size: var(--t-md); line-height: 1.45; }
+.decide__note { margin: 0; font-size: var(--t-sm); line-height: 1.45; color: var(--fg-2); }
+.decide__bar { display: grid; gap: var(--sp-3); padding: var(--sp-5) var(--sp-8); border-top: 1px solid var(--line); background: var(--bg); }
+.decide__bar > * { max-width: 760px; }
+.decide__button { min-height: 30px; padding: 0 var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-2); color: var(--fg); font: 500 var(--t-md) var(--font-ui); cursor: pointer; }
+.decide__button:hover:not(:disabled) { background: var(--s-3); }
+.decide__button:disabled { color: var(--fg-4); cursor: default; }
+.decide__button--primary { border-color: transparent; background: var(--iris); color: var(--on-iris); }
+.decide__button--primary:hover:not(:disabled) { background: var(--iris); filter: brightness(1.08); }
+.decide__button--primary:disabled { background: var(--s-3); color: var(--fg-4); }
+.decide__button--quiet { border-color: transparent; background: none; color: var(--fg-2); }
+.decide__compose { display: grid; gap: var(--sp-4); }
+.decide__compose .decide__row { justify-content: flex-end; }
+.decide__input { width: 100%; box-sizing: border-box; padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-1); color: var(--fg); font: var(--t-md)/1.5 var(--font-ui); resize: vertical; }
+.decide__input--mono { font-family: var(--font-mono); font-size: var(--t-sm); }
+.decide__message { font-size: var(--t-sm); color: var(--fg-2); }
+.decide__message pre { max-height: 180px; margin: var(--sp-3) 0 0; overflow: auto; font: var(--t-sm)/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.receipt__section { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--sp-5); padding: var(--sp-5) 0; border-top: 1px solid var(--line); }
+.receipt__name { margin: 0; font-size: var(--t-md); font-weight: 400; line-height: 1.55; color: var(--fg-3); }
+.receipt__text { margin: 0; font-size: var(--t-md); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.receipt__none { margin: 0; font-size: var(--t-md); line-height: 1.55; color: var(--fg-3); }
+.receipt__quiet { color: var(--fg-3); }
+.receipt__delta { margin-left: var(--sp-5); font-family: var(--font-mono); font-size: var(--t-sm); }
+.receipt b[data-sign] { font-weight: 400; font-variant-numeric: tabular-nums; }
+.receipt b[data-sign='add'] { color: var(--green); }
+.receipt b[data-sign='del'] { color: var(--red); }
+.receipt__criteria, .receipt__rows, .receipt__points { list-style: none; margin: 0; padding: 0; }
+.receipt__criteria { margin-top: var(--sp-4); }
+.receipt__criteria label { display: flex; gap: var(--sp-4); align-items: baseline; padding: var(--sp-2) 0; font-size: var(--t-md); line-height: 1.5; }
+.receipt__criteria input { flex: none; accent-color: var(--iris); transform: translateY(2px); }
+.receipt__points { font-size: var(--t-md); line-height: 1.7; }
+.receipt__text + .receipt__rows { margin-top: var(--sp-3); }
+.receipt__row { display: flex; align-items: baseline; gap: var(--sp-4); width: 100%; padding: var(--sp-3) 0; font-size: var(--t-md); }
+.receipt__row--press { margin: 0 calc(-1 * var(--sp-3)); width: calc(100% + 2 * var(--sp-3)); padding: var(--sp-3); border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-family: var(--font-ui); text-align: left; cursor: pointer; }
+.receipt__row--press:hover:not(:disabled) { background: var(--s-2); }
+.receipt__row--press:disabled { cursor: default; }
+.receipt__row--total { border-top: 1px solid var(--line); }
+.receipt__row-name { display: flex; gap: var(--sp-4); min-width: 0; }
+.receipt__row-end { display: inline-flex; gap: var(--sp-4); flex: none; margin-left: auto; font-size: var(--t-sm); color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.receipt__command { min-width: 0; font: var(--t-sm)/1.5 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.receipt__mark { flex: none; width: 12px; color: var(--tone, var(--fg-3)); }
+.receipt__more { padding: var(--sp-3) 0; border: 0; background: none; color: var(--fg-2); font: var(--t-sm) var(--font-ui); cursor: pointer; }
+.receipt__diff { max-height: 420px; margin: var(--sp-2) 0 var(--sp-4); overflow: auto; }
+.receipt__run { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); justify-items: start; }
+.receipt__run form { display: flex; gap: var(--sp-3); width: 100%; }
+.receipt__run p { margin: 0; font-size: var(--t-sm); }
+/* ── /st:DC ── */
+/* ── st:MV ── */
+/* M920. The back of the window. `.mv` covers the page UNDER the shell while the
+   shell turns over it (MovementStage writes z-index 1 on the shell and takes it
+   off again); its own controls stand over both. Colour of a state is only ever
+   data-tone's dot. */
+/* M923. Dark in both themes (tokens.css binds the colours to [data-theme] here too). */
+.mv { color-scheme: dark; color: var(--fg); font-family: var(--font-ui); }
+.mv:not([data-movement-on]) { pointer-events: none; }
+.mv__canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.mv__canvas:active { cursor: grabbing; }
+.mv__loading { position: fixed; left: 50%; bottom: var(--sp-8); z-index: 3; margin: 0; padding: var(--sp-3) var(--sp-5); transform: translateX(-50%); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-1); color: var(--fg-2); font-size: var(--t-md); transition: opacity var(--dur-2) var(--dur-spring); }
+/* Said only when the wait is long enough to notice. */
+@starting-style { .mv__loading { opacity: 0; } }
+.mv__ui { position: fixed; inset: 0; z-index: 2; pointer-events: none; outline: none; opacity: 0; transition: opacity var(--dur-2) var(--ease); }
+.mv__ui[data-movement-ready] { opacity: 1; }
+.mv[data-movement-on] .mv__ui > :is(.mv__bar, .mv__card, .mv__list, .mv__wind) { pointer-events: auto; }
+/* Reduce Motion: the back fades in over a front that never moves. */
+.mv[data-calm] .mv__canvas { z-index: 2; opacity: 0; transition: opacity var(--dur-2) linear; }
+.mv[data-calm][data-movement-on] .mv__canvas[data-shown] { opacity: 1; }
+.mv[data-calm] .mv__ui { z-index: 3; }
+/* M923. No bar: the title and the controls each stand on the scene. */
+.mv__bar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: var(--sp-3); box-sizing: border-box; min-height: 52px; padding: var(--sp-4) var(--sp-5) var(--sp-4) calc(var(--titlebar-inset) + var(--sp-8) + var(--sp-5)); -webkit-app-region: drag; }
+.mv__bar .decide__button:not(.decide__button--primary, [aria-pressed="true"]) { background: var(--s-1); }
+.mv__bar button { -webkit-app-region: no-drag; }
+.mv__bar-title { display: flex; flex: 1; align-items: baseline; gap: var(--sp-5); min-width: 0; }
+.mv__ui > .mv__bar h1 { max-width: 24ch; }
+.mv__ui > .mv__bar .mv__bar-title { flex: 0 1 auto; margin-right: auto; padding: var(--sp-1) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); }
+.mv__bar-title h1 { flex: none; max-width: 40%; margin: 0; overflow: hidden; font-family: var(--font-display); font-size: var(--t-xl); font-weight: 400; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.mv__bar-title p { margin: 0; overflow: hidden; color: var(--fg-2); font-size: var(--t-md); text-overflow: ellipsis; white-space: nowrap; }
+.mv .decide__button[aria-pressed="true"] { background: var(--s-5); border-color: var(--fg-3); }
+/* A real button under every balance. It takes the keyboard; the pointer goes through to the scene, which knows the whole movement and not just its balance. */
+.mv__spot { position: absolute; top: 0; left: 0; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: none; }
+.mv__spot:focus-visible { outline: 2px solid var(--iris); outline-offset: 5px; }
+.mv__tag, .mv__part { position: absolute; top: 0; left: 0; display: grid; gap: var(--sp-1); max-width: 300px; margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-1); font-size: var(--t-sm); color: var(--fg-2); pointer-events: none; }
+.mv__tag strong, .mv__part strong { color: var(--fg); font-size: var(--t-md); font-weight: 500; }
+.mv__tag span { line-height: 1.45; }
+.mv__tag .decide__dot { display: inline-block; margin-right: var(--sp-3); }
+.mv__part { margin: calc(-1 * var(--sp-6)) 0 0 var(--sp-6); }
+.mv__card { position: absolute; top: 60px; right: var(--sp-5); bottom: var(--sp-5); display: flex; flex-direction: column; width: 420px; max-width: 60%; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); outline: none; }
+.mv__card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-4) var(--sp-5); padding: var(--sp-6); border-bottom: 1px solid var(--line); }
+.mv__card-name { margin: 0; font-size: var(--t-xl); font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.mv__card-line { margin: var(--sp-3) 0 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.45; }
+.mv__card-line .decide__dot { display: inline-block; margin-right: var(--sp-3); transform: translateY(-1px); }
+.mv__close { width: 28px; height: 28px; border: 0; border-radius: var(--r-md); background: none; color: var(--fg-2); font-size: var(--t-md); cursor: pointer; }
+.mv__close:hover { background: var(--s-3); }
+.mv__card-doors { display: flex; flex-wrap: wrap; gap: var(--sp-3); grid-column: 1 / -1; }
+.mv__card-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-6); }
+.mv__card-note { margin: 0; padding: var(--sp-5) var(--sp-6); color: var(--fg-2); font-size: var(--t-md); line-height: 1.55; }
+.mv__card-body .mv__card-note { padding: 0; }
+.mv__card .decide { flex: 1; }
+.mv__card .decide__scroll { padding: var(--sp-6); }
+.mv__card .decide__bar { padding: var(--sp-5) var(--sp-6); }
+.mv__card .receipt__section { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+.mv__list { position: absolute; top: 60px; left: var(--sp-5); max-height: calc(100% - 60px - var(--sp-5)); width: 300px; overflow-y: auto; box-sizing: border-box; padding: var(--sp-4) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); }
+.mv__list ul { margin: 0; padding: 0; list-style: none; }
+.mv__list-note { margin: 0; padding: var(--sp-3) var(--sp-3) var(--sp-5); color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; }
+.mv__row { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 1px var(--sp-4); align-items: baseline; width: 100%; padding: var(--sp-4) var(--sp-3); border: 0; border-radius: var(--r-md); background: none; color: var(--fg); font-family: var(--font-ui); text-align: left; cursor: pointer; }
+.mv__row:hover { background: var(--s-2); }
+.mv__row[aria-current] { background: var(--s-3); }
+.mv__row-name { overflow: hidden; font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mv__row-line { grid-column: 2; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; }
+.mv__wind { position: absolute; bottom: var(--sp-5); left: 50%; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); transform: translateX(-50%); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); font-size: var(--t-sm); }
+.mv__wind-label { color: var(--fg-2); }
+.mv__wind input { width: 220px; accent-color: var(--iris); }
+.mv__wind-at { min-width: 130px; font-variant-numeric: tabular-nums; }
+.mv__ui:has(.mv__card) .mv__wind { left: calc((100% - 432px) / 2); }
+.mv__ui:has(.mv__list) .mv__wind { left: calc((100% + 320px) / 2); }
+.mv__ui:has(.mv__list):has(.mv__card) .mv__wind { left: calc((100% - 120px) / 2); }
+/* No WebGL: the same back as a page. */
+.mv__flat { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--bg); outline: none; }
+.mv__flat .mv__bar, .mv__flat .mv__list, .mv__flat .mv__card, .mv__flat .mv__wind { position: static; transform: none; }
+.mv__flat-body { display: flex; flex: 1; min-height: 0; }
+.mv__flat .mv__list { flex: 1; width: auto; background: none; }
+.mv__flat .mv__list, .mv__flat .mv__card { max-height: none; border-width: 0; border-radius: 0; }
+.mv__flat .mv__card { flex: none; border-left-width: 1px; }
+.mv__flat .mv__bar { border-bottom: 1px solid var(--line); }
+.mv__flat .mv__wind { justify-content: center; border-width: 1px 0 0; border-radius: 0; }
+/* ── /st:MV ── */
+/* ── st:PF ── */
+/* ── /st:PF ── */
+/* ── st:SP ── */
+/* ── /st:SP ── */
+/* ── st:RU ── */
+.rules__none, .rules__fine { max-width: 60ch; margin: 0; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.5; }
+.rules__problem { max-width: 60ch; padding: var(--sp-4); border: 1px solid var(--state-needs); border-radius: var(--r-md); }
+.rules__verbs { display: flex; flex: none; gap: var(--sp-2); }
+.rules__new { margin-top: var(--sp-4); }
+.rules__form { font-size: var(--t-md); display: grid; gap: var(--sp-4); margin-top: var(--sp-4); padding: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-2); }
+.rules__blank { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.rules__blank > span { padding-top: var(--sp-2); }
+.rules__blank small { display: block; margin-top: var(--sp-1); color: var(--fg-3); font-size: var(--t-sm); }
+.rules__blank .rd-settings__input, .rules__blank .rd-settings__select { width: 100%; box-sizing: border-box; background: var(--s-1); }
+.rules__blank textarea, .rules__blank input { font-family: var(--font-mono); resize: vertical; }
+.rules__words { font-size: var(--t-base); margin: 0; padding-top: var(--sp-4); border-top: 1px solid var(--line); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.rd-settings__main .rules__save { background: var(--iris-dim); border-color: var(--iris); }
+.rule-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0; font-size: var(--t-sm); color: var(--fg-2); }
+.rule-note p { flex: 1 1 100%; margin: 0; }
+.rule-note strong { color: var(--fg); }
+@media (max-width: 760px) { .rules__blank { grid-template-columns: minmax(0, 1fr); } }
+/* ── /st:RU ── */
+/* ── st:FD ── */
+/* ── /st:FD ── */

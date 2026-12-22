@@ -251,12 +251,6 @@ export function useMainRows(deps: UseMainRowsDeps) {
     void switchWorkspace(owner.id).then((ok) => { if (!ok) pendingJumpRef.current = null })
   }, [workspaceRows, switchWorkspace, jumpToAttention])
   useEffect(() => { attentionJumpRef.current = jumpAnywhere }, [jumpAnywhere])
-  // M429. Whether jumpAnywhere has somewhere to land — its own two cases,
-  // asked before the world room closes for it (it drops an id it cannot place,
-  // silently, and the room would have closed onto an unchanged canvas).
-  const canJumpAnywhere = useCallback((panelId: string): boolean =>
-    displayPanelsRef.current.some((p) => p.rect.id === panelId) || workspaceRows.some((w) => !w.active && w.panelIds.includes(panelId)),
-  [workspaceRows])
   useEffect(() => {
     const id = pendingJumpRef.current
     if (id === null || !displayPanels.some((p) => p.rect.id === id)) return
@@ -264,5 +258,5 @@ export function useMainRows(deps: UseMainRowsDeps) {
     jumpToAttention(id)
   }, [displayPanels, jumpToAttention])
 
-  return { accounts, canJumpAnywhere, credentialRows, jumpAnywhere, promptBodiesRef, promptRows, reloadCredentials, reloadPresets, reloadPrompts, reloadSettings, reloadTemplates, reloadWorkspaces, reloadWorktrees, setTemplateRows, settingRows, templateRows, templateRowsRef, workspaceListSignature, workspaceRows, worktreeRows }
+  return { accounts, credentialRows, jumpAnywhere, promptBodiesRef, promptRows, reloadCredentials, reloadPresets, reloadPrompts, reloadSettings, reloadTemplates, reloadWorkspaces, reloadWorktrees, setTemplateRows, settingRows, templateRows, templateRowsRef, workspaceListSignature, workspaceRows, worktreeRows }
 }

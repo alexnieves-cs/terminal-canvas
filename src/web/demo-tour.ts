@@ -2,11 +2,12 @@ import { RELEASES_URL } from './demo-chrome'
 
 /**
  * M827 (ST2). The demo's one-minute tour: a visitor who clicks nothing still
- * sees an agent ask, a jump to it, and a review, and the tour ends at Install.
+ * sees an agent ask, a finished task's receipt with a diff, the canvas behind it,
+ * a jump to an agent and the back of the window, and the tour ends at Install.
  *
  * DEMO-ONLY, by rule. The tour drives the app the way a person would, from
- * outside the renderer: it dispatches the app's own shortcuts (⌘J, ⇧⌘\) and
- * clicks the app's own buttons, found by their visible names. It adds no
+ * outside the renderer: it dispatches the app's own shortcuts (⌘J, ⌘⇧O) and
+ * clicks the app's own buttons, found by the `data-` names its checks use. It adds no
  * hook, prop or class to src/renderer, because that code is the Mac app's
  * too, and the launch freeze covers it. A step whose button is not there
  * (the app moved it) keeps its caption and skips the click; the tour never
@@ -41,8 +42,8 @@ interface Step {
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 /** The app's shortcut, sent the way a key press reaches its window listeners. */
-function chord(doc: Document, code: string, key: string, mods: { shift?: boolean } = {}): void {
-  const init = { code, key, metaKey: true, shiftKey: mods.shift === true, bubbles: true, cancelable: true }
+function chord(doc: Document, code: string, key: string, shiftKey = false): void {
+  const init = { code, key, metaKey: true, shiftKey, bubbles: true, cancelable: true }
   ;(doc.defaultView ?? window).dispatchEvent(new KeyboardEvent('keydown', init))
   ;(doc.defaultView ?? window).dispatchEvent(new KeyboardEvent('keyup', init))
 }
@@ -54,74 +55,66 @@ function visible(el: Element): boolean {
   return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < win.innerWidth && r.top < win.innerHeight
 }
 
-/** The smallest visible element of `selector` whose text starts with `text`. */
-export function byText(doc: Document, selector: string, text: string): HTMLElement | null {
-  const hits = [...doc.querySelectorAll<HTMLElement>(selector)]
-    .filter((el) => !el.closest('.tc-tour') && (el.textContent ?? '').trim().startsWith(text) && visible(el))
-  hits.sort((a, b) => (a.textContent ?? '').length - (b.textContent ?? '').length)
-  return hits[0] ?? null
-}
-
-const tab = (doc: Document, name: string): HTMLElement | null => byText(doc, '[role="tab"]', name)
-
-/** The smallest visible element of `selector` whose whole text matches `pattern`. */
-export function byPattern(doc: Document, selector: string, pattern: RegExp): HTMLElement | null {
-  const hits = [...doc.querySelectorAll<HTMLElement>(selector)]
-    .filter((el) => !el.closest('.tc-tour') && pattern.test((el.textContent ?? '').trim()) && visible(el))
-  hits.sort((a, b) => (a.textContent ?? '').length - (b.textContent ?? '').length)
-  return hits[0] ?? null
-}
-
 const visibleOne = (doc: Document, selector: string): Element | null =>
   [...doc.querySelectorAll(selector)].find((el) => !el.closest('.tc-tour') && visible(el)) ?? null
 
-const needsYou = (doc: Document): HTMLElement | null => byPattern(doc, 'li, div, section', /^Needs you\s*\d+$/)
+/** The finished task the tour reads: one with every check passed (demo-decisions.ts). */
+const TASK = 'mobile'
+const FILE = 'screens/onboarding/notifications.tsx'
+const receipt = (rest: string): string => `[data-decision="${TASK}"] ${rest}`
+const press = (doc: Document, selector: string): void => { doc.querySelector<HTMLElement>(selector)?.click() }
+const asks = (doc: Document): Element | null => visibleOne(doc, '[data-decisions-section="asks"]')
 
 /*
  * The captions name no counts and no agent's current state: the scripted
  * agents keep moving (demo-script.ts), so "three need you" would be false a
- * few seconds later. The review's numbers are fixed (demo-review.ts).
+ * few seconds later. The receipt's facts are fixed (demo-decisions.ts).
  */
 export const STEPS: readonly Step[] = [
   {
     hold: 8000,
-    text: 'This is Terminal Canvas with scripted agents: Claude Code, Codex and shells working on five tasks, on one canvas. Watch for a minute, or click anything to take over.',
+    text: 'This is Terminal Canvas with scripted agents: Claude Code, Codex and shells working on five tasks. It opens on what needs you. Watch for a minute, or click anything to take over.',
+    act: (doc) => press(doc, '[data-seg="decisions"]'),
+    ring: (doc) => visibleOne(doc, '.decisions__side'),
   },
   {
-    hold: 9000,
-    ready: (doc) => needsYou(doc) !== null,
-    text: 'When an agent stops to ask you something, it moves under Needs you at the top of the list, and its panel turns amber.',
-    // The list is folded away on a phone; a ring on the rail's tiny pill points at nothing.
-    ring: (doc) => ((doc.defaultView?.innerWidth ?? 1024) < 760 ? null : needsYou(doc)),
+    hold: 8000,
+    ready: (doc) => asks(doc) !== null,
+    text: 'An agent that stops to ask you something goes to the top of the list, with its question.',
+    ring: asks,
   },
   {
-    hold: 9000,
-    ready: (doc) => needsYou(doc) !== null,
-    text: '⌘J jumps to whichever agent has waited longest for you, wherever it is on the canvas: a question, a permission request or a failure.',
-    act: (doc) => chord(doc, 'KeyJ', 'j'),
-    ring: (doc) => visibleOne(doc, '.panel--selected'),
+    hold: 11000,
+    text: 'Finished work comes with a receipt: what you asked for, what changed, which checks passed on this exact version, and what is still unproven.',
+    act: (doc) => press(doc, `[data-decision-row="task:${TASK}"]`),
+    ring: (doc) => visibleOne(doc, receipt('.receipt')),
   },
   {
     hold: 10000,
-    text: 'Each agent works on its own branch. The inspector shows what this Claude changed: four files, +128 −34.',
-    act: async (doc) => {
-      byText(doc, 'button', 'Claude — recipe-export')?.click()
-      await wait(400)
-      if (tab(doc, 'Changes') === null) chord(doc, 'Backslash', '\\', { shift: true })
-      await wait(500)
-      tab(doc, 'Changes')?.click()
-    },
-    ring: (doc) => visibleOne(doc, 'aside[aria-label="Context"]'),
+    text: 'Every file opens to its diff, on the same page.',
+    act: (doc) => press(doc, receipt(`[data-receipt-file="${FILE}"] button`)),
+    ring: (doc) => visibleOne(doc, receipt(`[data-receipt-file="${FILE}"]`)),
   },
   {
-    hold: 12000,
-    text: 'Open the review to read every file\'s diff before anything is committed. Nothing is merged for you.',
+    hold: 9000,
+    text: 'Accept merges the version you read, and nothing is merged until you press it. Send back returns the task to its agent with your words.',
+    ring: (doc) => visibleOne(doc, receipt('[data-decision-accept]')),
+  },
+  {
+    hold: 10000,
+    text: 'Behind it is the canvas, where every agent and terminal runs. ⌘J jumps to whichever agent has waited longest for you.',
     act: async (doc) => {
-      byText(doc, 'button', 'Open review')?.click()
-      await wait(1500)
-      byText(doc, 'button, [role="button"], li', 'src/csv.ts')?.click()
+      press(doc, '[data-seg="canvas"]')
+      await wait(900)
+      chord(doc, 'KeyJ', 'j')
     },
-    ring: (doc) => visibleOne(doc, '.review-node'),
+    ring: (doc) => visibleOne(doc, '.panel--selected'),
+  },
+  {
+    // The last thing seen, and the end card stands over it: Turn back is on the page.
+    hold: 14000,
+    text: 'And the window has a back. ⌘⇧O turns it over: every agent is a working part of one watch, moving while it works and stopped when it is not. You can answer and accept from here too.',
+    act: (doc) => { if (doc.querySelector('[data-movement-on]') === null) chord(doc, 'KeyO', 'O', true) },
   },
   {
     hold: 0,
@@ -203,7 +196,7 @@ export function createTour(doc: Document = document, opts: { reducedMotion?: boo
     card.replaceChildren()
     const title = doc.createElement('p')
     title.className = 'tc-tour__title'
-    title.textContent = 'That is the loop: an agent asks, you jump to it, you review its work.'
+    title.textContent = 'That is the loop: an agent does the work, you read the receipt, you accept it or send it back.'
     const sub = doc.createElement('p')
     sub.className = 'tc-tour__text'
     sub.textContent = 'The Mac app runs real Claude Code, Codex and shell sessions in your own repositories. Free and open source.'

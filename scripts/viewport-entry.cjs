@@ -4,6 +4,8 @@ module.exports = {
   ...require('../src/renderer/canvas/viewport'),
   ...require('../src/renderer/canvas/canvas-input'),
   ...require('../src/renderer/canvas/lod'),
+  // M940. holdScale, the counter-scale held through a zoom.
+  ...require('../src/renderer/canvas/held-scale'),
   ...require('../src/renderer/canvas/spatial-order'),
   ...require('../src/renderer/canvas/panel-interaction'),
   // M395. Which keys a text field on the canvas keeps (fieldKeepsKey) — pure over the event's fields.

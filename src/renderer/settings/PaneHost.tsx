@@ -19,7 +19,7 @@ import { sectionsFor } from './panes'
 
 export function PaneHost({ purpose, rows }: { purpose: string; rows: readonly SettingRow[] }): JSX.Element {
   const full = rows.find((row) => row.id === FULL_SETTING)?.value === true
-  const sections = sectionsFor(rows, full || !rows.some((row) => row.id === FULL_SETTING))
+  const sections = sectionsFor(rows, full)
   return (
     <div className="rd-settings__host">
       <p className="rd-settings__lead" data-settings-purpose>{purpose}</p>

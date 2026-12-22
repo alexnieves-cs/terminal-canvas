@@ -4,6 +4,18 @@ The long list. The [README](../README.md) is the short version and the [user gui
 
 ## What it does
 
+- **A team from a goal (M903–M905).** Say what should be true when the work is
+  done, from the palette's *Draft a team for a goal…* or a task's empty plan, and
+  Claude Code (run once, with no tools) drafts at most four agents, the checks that
+  prove their work and a review, which you read and edit. Nothing starts until you
+  press *Run this team*; then the app starts each agent when its turn comes, runs
+  each check, and pauses with the reason when a check fails, an agent stops, or it
+  reaches the number of agents it may start. *Add a fix step and continue* puts a
+  fix agent before a failed check, up to three times. Without Claude Code it drafts
+  a simpler team itself and says so. [Guide](guide/team.md).
+- **Extras, not a second mode (M901).** Tournaments, flowchart shapes, the
+  night film and fork are each off until turned on by their own switch, or all at
+  once by *Turn on every extra (Full mode)*.
 - **An infinite canvas of real terminals.** Pan, zoom, drag and resize panels in
   world space. Every panel is a genuine PTY — not a re-implementation, not a
   wrapper — so any TUI that works in Terminal works here.

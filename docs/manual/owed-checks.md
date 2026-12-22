@@ -78,13 +78,13 @@ cutting it, tick the box, and write the date and the machine beside it.
 1. On Apple silicon with macOS 26 and Apple's `container` installed, work through docs/streams/vm-lane/MAC-CHECK.md sections 1 to 5 (and 6 if Docker or OrbStack is there), ticking each box in that file.
 2. Expected: every box ticked. Until then the sandboxed-lane feature stays in Full, and the argv, the network lock and the bind-mount ownership are facts only a fake has seen (load-bearing.md's VM-lane entry).
 
-## 21. The World's quality tiers measured live (M430)
+## 21. The back of the window measured live (M920)
 
 - [ ] Done on: ____ (date) · ____ (Mac, macOS)
 
-1. Open the World with 6 and then 12 agents (SIMULATE_AGENTS=true), turn the readout on (`localStorage.setItem('tc.world.stats', '1')`), and pin each tier in DevTools (`window.__tcWorldQuality = 'full'`, then lean, then flat).
-2. For each tier, after 5 s at rest, record fps, calls, k tris, tier and ratio in docs/build-log/m430-world-quality.md's Owed section, and at flat confirm the floor shows NO shadow at all.
-3. Expected: calls drop by the casters' count from lean to flat and by about 15 from full to lean.
+1. Run with 6, then 12, then 24 agents (`SIMULATE_AGENTS=true`), press ⌘⇧O to turn the window over, and after 5 s at rest record the frame rate (DevTools, Rendering, Frame Rendering Stats) for each count in docs/build-log/m910-m969-ledger.md.
+2. Answer a waiting agent and accept a finished task from the back, take the watch apart and put it back, then press ⌘⇧O again.
+3. Expected: the turn never stalls, 12 agents hold 60 fps, the answer reaches the agent, and the front comes back where you left it with its terminals still running.
 
 ## 22. Airspace's 3D view seen running (M702)
 

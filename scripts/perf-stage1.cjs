@@ -69,7 +69,7 @@ const LIMITS = Object.freeze({
    the window's renderer, over fixed windows while the camera moves (the same
    measure real-app.cjs's wheelFrames and the studio's perf.live take).
    p50/p95/max. When the page's GPU is software (no WebGL context, or a
-   SwiftShader/llvmpipe renderer: a VM, xvfb), frame times say nothing about
+   SwiftShader/llvmpipe/paravirtual renderer: a VM, xvfb), frame times say nothing about
    the app, so they are recorded and reported as not meaningful, and neither
    frame limit is passed or failed. The memory limit still applies. The same
    goes for a window that was hidden or behind another while it was timed:
@@ -163,36 +163,8 @@ const STRIDE = 7 // the camera visits panel (k * STRIDE) mod n: a person jumping
 
 /* ---- the agent loop ----------------------------------------------------- */
 
-/* One agent's terminal, deterministic from (seed, panel index): a burst of
-   2–25 lines between OSC 133 prompt marks (A, B, C, then D with the exit
-   code), a pause of 0.4–1.6 s, and about one turn in 25 an OSC 9
-   notification. POSIX sh only, so the login shell does not matter (zsh,
-   bash, dash). It stops by itself when its own file is gone, so a run that
-   is killed leaves no loop printing into nothing. */
-const AGENT_SH = `#!/bin/sh
-seed=$1; me=$2
-r=$(( (seed * 7919 + me * 104729 + 12345) % 2147483647 ))
-n=0
-while [ -f "$0" ]; do
-  n=$((n + 1))
-  printf '\\033]133;A\\007agent %s> \\033]133;B\\007' "$me"
-  r=$(( (r * 1103515245 + 12345) % 2147483648 )); lines=$(( 2 + r % 24 ))
-  printf 'turn %d, %d steps\\n\\033]133;C\\007' "$n" "$lines"
-  i=0
-  while [ $i -lt $lines ]; do
-    r=$(( (r * 1103515245 + 12345) % 2147483648 ))
-    set -- reading writing testing editing searching planning checking building
-    shift $(( r % 8 ))
-    printf '  %4d.%-3d %-9s src/module_%03d.ts  +%d -%d  %08x\\n' "$n" "$i" "$1" $(( r % 512 )) $(( r % 40 )) $(( r % 17 )) "$r"
-    i=$((i + 1))
-  done
-  printf '\\033]133;D;0\\007'
-  r=$(( (r * 1103515245 + 12345) % 2147483648 ))
-  if [ $(( r % 25 )) -eq 0 ]; then printf '\\033]9;Agent %s: may I apply turn %d?\\007' "$me" "$n"; fi
-  r=$(( (r * 1103515245 + 12345) % 2147483648 )); ms=$(( 400 + r % 1200 ))
-  sleep $(( ms / 1000 )).$(( ms % 1000 / 100 ))$(( ms % 100 / 10 ))$(( ms % 10 ))
-done
-`
+/* One agent's terminal: scripts/lib/perf-agent.cjs, shared with bench-panels. */
+const { AGENT_SH } = require('./lib/perf-agent.cjs')
 
 /* ---- measuring ---------------------------------------------------------- */
 
@@ -308,7 +280,11 @@ const gpuOf = (app) => app.js(`(() => {
   const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext()
   return out
 })()`)
-const isSoftware = (gpu) => !gpu.webgl || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(`${gpu.renderer} ${gpu.vendor}`)
+/* M900: a paravirtual GPU is a VM's too (Apple's Virtualization framework,
+   which is what a hosted macOS runner is). It gives the page a WebGL context,
+   so it used to be judged against the 16.7 ms limit and missed it at 68 to
+   200 ms p95 on a machine no person uses the app on. */
+const isSoftware = (gpu) => !gpu.webgl || /swiftshader|llvmpipe|softpipe|software|basic render|paravirtual/i.test(`${gpu.renderer} ${gpu.vendor}`)
 
 /* ---- driving the app ---------------------------------------------------- */
 

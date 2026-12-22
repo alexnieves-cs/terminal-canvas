@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { MARKS, useAncestorMark } from './ancestor-mark'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/primitives/Menu'
 
 /**
@@ -47,6 +48,8 @@ export function CanvasContextMenu({ at, forId, heading, rows, onClose }: CanvasC
   // the press's other side, as a system context menu does. Measured before
   // the first paint, from the menu's own box against the host's.
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const markOpen = useAncestorMark(MARKS.contextOpen)
+  const root = useCallback((el: HTMLDivElement | null) => { rootRef.current = el; markOpen(el) }, [markOpen])
   const [flip, setFlip] = useState<{ x: boolean; y: boolean }>({ x: false, y: false })
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -115,7 +118,7 @@ export function CanvasContextMenu({ at, forId, heading, rows, onClose }: CanvasC
     }
   }, [])
   return (
-    <div ref={rootRef} className="canvas-context" data-screen-control="" data-context-for={forId} style={{ left: at.x, top: at.y }}
+    <div ref={root} className="canvas-context" data-screen-control="" data-context-for={forId} style={{ left: at.x, top: at.y }}
       onContextMenu={(e) => e.preventDefault()}>
       <Menu open={true} onOpenChange={(open) => { if (!open) onClose() }} pointerOpen={true}>
         <MenuTrigger className="canvas-context__anchor" tabIndex={-1} aria-hidden="true" />

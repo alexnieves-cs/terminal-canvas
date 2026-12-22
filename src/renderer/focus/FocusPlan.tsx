@@ -1,4 +1,8 @@
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
+import { takeGoalDraft } from './goal-draft-request'
+import {
+  armRun, defaultMaxStarts, heuristicTeam, pauseRun, repairPlan, resumeRun, stopRun, teamColumns, TEAM_GOAL_MAX
+} from '@shared/goal-team'
 import { shellControl } from '@renderer/shell/shell-control'
 import { useChatsVersion } from '@renderer/chat/chat-store'
 import { planFactsOf } from './plan-facts'
@@ -63,6 +67,8 @@ export function FocusPlan(p: FocusPlanProps): JSX.Element {
   if (plan === undefined) {
     return (
       <div className="fplan fplan--empty" data-focus-plan="none">
+        <GoalBox itemId={p.itemId} title={p.title} {...(p.brief === undefined ? {} : { brief: p.brief })} {...(p.lanePath === undefined ? {} : { lanePath: p.lanePath })}
+          {...(p.check === undefined ? {} : { check: p.check })} onDraft={(plan, why) => { setNote(why); p.onPatchPlan(plan) }} />
         <p className="fplan__lead">No plan yet. A plan says who does what, what each step waits on, and what counts as done, so a run that goes wrong can be read here instead of rebuilt from transcripts.</p>
         <div className="fplan__template">
           <strong>Implement and verify</strong>
@@ -129,7 +135,43 @@ export function FocusPlan(p: FocusPlanProps): JSX.Element {
 
   const byId = new Map(plan.steps.map((s) => [s.id, s]))
   return (
-    <div className="fplan" data-focus-plan={plan.steps.length}>
+    <div className="fplan" data-focus-plan={plan.steps.length} data-plan-draft={plan.draft === true ? '' : undefined} data-plan-run={plan.run === undefined ? undefined : plan.run.pause !== undefined ? 'paused' : plan.run.doneAt !== undefined ? 'done' : 'running'}>
+      {plan.goal !== undefined && <TeamGraph plan={plan} views={views} />}
+      {plan.draft === true && (
+        <div className="fplan__run" data-plan-run-bar="draft">
+          <p className="fplan__run-words"><strong>This team is a draft.</strong> Nothing runs until you press Run. Edit, add or remove any step first.</p>
+          <button type="button" className="fplan__primary" data-plan-run-start
+            {...shellControl(() => { p.onPatchPlan(armRun(plan, Date.now())); setNote('The team is running. Each step starts when the steps it waits for are done, and the run stops and asks if anything fails') })}>Run this team</button>
+          <span className="fplan__caption">It may start up to {defaultMaxStarts(plan)} agents and run each check. It stops and asks at a failed check or a stopped agent, and it never reviews or merges for you.</span>
+        </div>
+      )}
+      {plan.run !== undefined && (
+        <div className="fplan__run" data-plan-run-bar={plan.run.pause !== undefined ? 'paused' : plan.run.doneAt !== undefined ? 'done' : 'running'} role="status">
+          <p className="fplan__run-words">
+            {plan.run.pause !== undefined ? <><strong>Paused.</strong> {plan.run.pause}</>
+              : plan.run.doneAt !== undefined ? <><strong>The team is done.</strong> Only your review is left.</>
+                : <><strong>Running on its own.</strong> {plan.run.starts} of {plan.run.maxStarts} agent starts used.</>}
+          </p>
+          {plan.run.pause !== undefined && (
+            // Resume after the person dealt with the pause (retried a step, set a command); a cause still there pauses again, by name.
+            <button type="button" className="fplan__secondary" data-plan-run-resume {...shellControl(() => p.onPatchPlan(resumeRun(plan)))}>Resume</button>
+          )}
+          {plan.run.pause !== undefined && (() => {
+            const failed = plan.steps.find((s) => s.kind === 'check' && views.find((v) => v.id === s.id)?.state === 'failed')
+            if (failed === undefined) return null
+            const repaired = repairPlan(plan, failed.id)
+            return (
+              <button type="button" className="fplan__primary" data-plan-run-fix disabled={repaired === undefined}
+                title={repaired === undefined ? 'The plan has no room for another fix step. Edit it, then resume' : `A fixing agent works on ${failed.title}, then it runs again`}
+                {...shellControl(() => { if (repaired !== undefined) p.onPatchPlan(repaired) })}>Add a fix step and continue</button>
+            )
+          })()}
+          {plan.run.pause === undefined && plan.run.doneAt === undefined && (
+            <button type="button" className="fplan__secondary" data-plan-run-pause {...shellControl(() => p.onPatchPlan(pauseRun(plan, 'You paused the team. Agents already working finish their turn.', Date.now())))}>Pause</button>
+          )}
+          <button type="button" className="fplan__secondary" data-plan-run-stop title="Keep the plan, and start each step by hand again" {...shellControl(() => p.onPatchPlan(stopRun(plan)))}>Stop running on its own</button>
+        </div>
+      )}
       <div className="fplan__head">
         <span className="fplan__summary" data-focus-plan-summary>{verified} of {plan.steps.length} steps verified</span>
         <span className="fplan__head-verbs">
@@ -239,6 +281,78 @@ function StepEditor({ step, steps, onPatch, onRemove }: { step: PlanStep; steps:
         ))}
       </fieldset>
       <button type="button" className="fplan__secondary fplan__remove" data-plan-remove {...shellControl(onRemove)}>Remove step</button>
+    </div>
+  )
+}
+
+/**
+ * M903. The goal, typed: the planner drafts a team, or the words alone do
+ * when no planner can answer. Either way the result is a DRAFT, shown and
+ * edited before anything starts.
+ */
+function GoalBox(p: { itemId: string; title: string; brief?: string; lanePath?: string; check?: string; onDraft: (plan: TaskPlan, note: string) => void }): JSX.Element {
+  const [goal, setGoal] = useState(() => [p.title, p.brief ?? ''].map((x) => x.trim()).filter((x) => x !== '').join('\n'))
+  const [busy, setBusy] = useState(false)
+  const [why, setWhy] = useState<string | null>(null)
+  const draft = (): void => {
+    const text = goal.trim()
+    if (text === '' || busy) return
+    setBusy(true)
+    setWhy(null)
+    const req = { goal: text, ...(p.lanePath === undefined ? {} : { cwd: p.lanePath }), ...(p.check === undefined ? {} : { check: p.check }) }
+    const fallback = (reason: string): void => {
+      const team = heuristicTeam({ goal: text, ...(p.check === undefined ? {} : { check: p.check }), now: Date.now() })
+      if (team.kind === 'refused') { setWhy(`Nothing was drafted: ${team.reason}`); return }
+      p.onDraft(team.plan, `Drafted from your words, because ${reason}. Read each step before you run it`)
+    }
+    void window.canvas.goalTeam.draft(req).then((r) => {
+      if (r.kind === 'team') p.onDraft(r.plan, `${r.summary === '' ? 'A team is drafted.' : r.summary} Read each step before you run it${r.dropped.length > 0 ? `. Left out: ${r.dropped.join('; ')}` : ''}`)
+      else fallback(r.reason)
+    }, (error: unknown) => fallback(error instanceof Error ? error.message : 'the planner could not be reached')).finally(() => setBusy(false))
+  }
+  // The goal door asked for a draft: start it once, the first time this page shows the task.
+  useEffect(() => { if (takeGoalDraft(p.itemId)) draft() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="fplan__goal" data-plan-goal>
+      <label className="fplan__field fplan__goal-field">
+        <span className="fplan__goal-label">What should be true when this is done?</span>
+        <textarea className="fplan__input fplan__goal-input" data-plan-goal-input rows={3} maxLength={TEAM_GOAL_MAX} value={goal} data-edit-owner
+          placeholder="Add CSV export to the reports page, with tests"
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); draft() } }}
+          onChange={(e) => setGoal(e.target.value)} />
+      </label>
+      <button type="button" className="fplan__primary" data-plan-goal-draft disabled={goal.trim() === '' || busy} {...shellControl(draft)}>{busy ? 'Drafting a team…' : 'Draft a team'}</button>
+      <span className="fplan__caption">A planner splits the goal into agents, checks and your review. You see the draft and change it before anything starts.</span>
+      {why !== null && <p className="fplan__note" role="status">{why}</p>}
+    </div>
+  )
+}
+
+/** M903. The team as columns in the order it works: each column waits on the ones to its left. */
+function TeamGraph({ plan, views }: { plan: TaskPlan; views: readonly ReturnType<typeof planView>[number][] }): JSX.Element {
+  const byId = new Map(plan.steps.map((s) => [s.id, s]))
+  const viewOf = new Map(views.map((v) => [v.id, v]))
+  const cols = teamColumns(plan)
+  return (
+    <div className="fplan__team" data-plan-team={cols.length}>
+      <p className="fplan__team-goal" title={plan.goal}>{plan.goal}</p>
+      <ol className="fplan__team-cols" aria-label="The team, in the order it works">
+        {cols.map((col, i) => (
+          <li key={i} className="fplan__team-col">
+            {col.map((id) => {
+              const s = byId.get(id)!
+              const v = viewOf.get(id)
+              return (
+                <span key={id} className="fplan__team-step" data-team-step={id} data-team-kind={s.kind} data-tone={v?.tone ?? 'none'}>
+                  <span className="status-dot" data-tone={v?.tone ?? 'none'} aria-hidden="true" />
+                  <span className="fplan__team-title">{s.title}</span>
+                  <span className="fplan__team-role">{s.kind === 'check' ? 'check' : s.kind === 'review' ? 'you' : s.role || 'agent'} · {v?.word ?? ''}</span>
+                </span>
+              )
+            })}
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

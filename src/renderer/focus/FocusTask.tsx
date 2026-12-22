@@ -1,3 +1,5 @@
+import { receiptOf } from '@shared/receipt'
+import { receiptAgents } from '@renderer/decisions/useReceipt'
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Panel } from '@renderer/panels/panels'
 import { isBrowserPanel, isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
@@ -332,7 +334,9 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
     checks: (laneChecks ?? []).filter((c) => c.outcome !== 'running' && c.outcome !== 'not-run').map((c) => ({ command: c.command, words: checkWords(c), ...(c.tested === undefined ? {} : { tested: c.tested.base.slice(0, 10) }) })),
     reviewedFiles: ctx?.reviewed?.files ?? ctx?.paths.length ?? 0,
     openComments: openComments(ctx?.comments ?? []).length
-  }, 'Opened from a Terminal Canvas task.'), 'pull request body').text)
+  }, 'Opened from a Terminal Canvas task.'), 'pull request body').text,
+  // M911. The proof goes out in the change's own commit (docs/proof.md).
+  { receipt: receiptOf({ item, ...(h === undefined ? {} : { handoff: h }), checks: laneChecks, agents: receiptAgents(panels, item, memberIds) }) })
   const markReviewed = (): void => {
     if (!markable || ctx === undefined || signature === undefined) return
     ctx.onMarkReviewed(itemId, signature, ctx.paths.length, h?.changes?.identity)
@@ -512,7 +516,12 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
                 onPatchWorkItem={props.onPatchWorkItem} onOpenPath={props.onOpenPath} onJump={props.onJump}
                 output={{ panelId: outputId, title: outputPanel?.title ?? undefined, command: undefined, lines: outputLines }}
                 refresh={refresh}
-                onChecks={(_key, checks) => { if (checks !== null) setLaneChecks(checks) }}
+                onChecks={(_key, checks) => {
+                  // M923. The bench hands over a new array on every render, so storing it as it
+                  // came redrew the page, which made another: a task page nobody touched kept the
+                  // whole window busy. Keep the array we have while it says the same thing.
+                  if (checks !== null) setLaneChecks((was) => (JSON.stringify(was) === JSON.stringify(checks) ? was : checks))
+                }}
                 focus={{
                   ...(prefs.file === undefined ? {} : { file: prefs.file }),
                   ...(prefs.scroll === undefined ? {} : { scroll: prefs.scroll }),

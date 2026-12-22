@@ -6,7 +6,7 @@ import type { AgentState } from './types'
 import { statusAfter, type AgentEvent, type AgentEventPayloads, type AgentEventType, type AgentStatus, type ToolCallPayload } from './world-events'
 
 /**
- * The REAL feed for the world view: what the agent runtime already says
+ * The REAL feed for the agent store: what the agent runtime already says
  * (`AgentSessionEvent`, and a terminal agent's `agent:state`), folded into the
  * flat `AgentEvent` stream the store reads — the same contract the simulator
  * speaks, so the views cannot tell the two apart.
@@ -17,7 +17,7 @@ import { statusAfter, type AgentEvent, type AgentEventPayloads, type AgentEventT
  * are untouched. A thrown error here is the wiring's to catch
  * (`bootstrap/world-feed-wiring.ts`), never the runtime's to see.
  *
- * Plain functions over plain data, no electron and no timers, so `verify:world`
+ * Plain functions over plain data, no electron and no timers, so `verify:feed`
  * drives a whole session through it in plain node.
  *
  * Load-bearing, and each fails SILENTLY:

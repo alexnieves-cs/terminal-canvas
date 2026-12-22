@@ -29,7 +29,7 @@ import { applyDrag, type DragState } from './panel-interaction'
 import { nextAttentionId, reachableQueue, type JumpDirection } from './attention'
 import { withHandoffs } from '@renderer/team-flow/useTeamFlow'
 import { forgetEdgesFor } from './useEdgeActivity'
-import { attentionCursor, setAttentionCursor } from '../world/world-flight'
+import { attentionCursor, setAttentionCursor } from './attention-cursor'
 import { notifyRefused } from '../shell/toast'
 
 import type { PersistedGroup } from '@shared/groups'
@@ -417,9 +417,7 @@ export function usePanelGestures(deps: UsePanelGesturesDeps) {
     // M308. The inbox's order — most unblocked first, snoozed skipped.
     // M583. A handoff to this person joins the cycle after the agents waiting on them.
     const queue = jumpOrder(reachableQueue(withHandoffs(attentionIds()), known), inboxRef.current)
-    // R-091. The same cursor the World's walk writes, so ⌘J here and ⌘J in
-    // the room are one cycle. The world covers the canvas, so one press is
-    // not handled twice.
+    // R-091. One cursor for every door (`attention-cursor.ts`), so they walk one cycle.
     const id = nextAttentionId(queue, attentionCursor(), direction)
     // Nothing needs the person: the next finished task waiting for review,
     // opened the way the dock's "Review the changes" opens it. With no review
@@ -445,7 +443,7 @@ export function usePanelGestures(deps: UsePanelGesturesDeps) {
   }
 
   // M249. The command pill's Jump: Cmd+J's queue and the same cursor, so a
-  // pill press, a canvas ⌘J and a World ⌘J advance ONE cycle. Lands through
+  // pill press and a canvas ⌘J advance ONE cycle. Lands through
   // jumpToAttention, the notification click's function. Nothing waiting
   // does nothing, for Cmd+J's reason.
   const pillJump = useCallback(() => {

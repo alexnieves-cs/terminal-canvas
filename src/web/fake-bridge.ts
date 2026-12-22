@@ -7,7 +7,7 @@ import { buildCrashReport, FEEDBACK_REPO } from '@shared/feedback'
 import { startWorldSimulation, type WorldSim } from '../main/world-sim'
 import { demoCanvas, type Cast, type CastPanel } from './demo-layout'
 import { demoAgents, panelStateOf, recordingOpener, terminalLine } from './demo-script'
-import { demoReview } from './demo-review'
+import { decisionDoors, withDecisions } from './demo-decisions'
 import { stubNamespace, DEMO_REFUSAL, type DoorShapes, type Notice } from './stub-door'
 
 /**
@@ -21,7 +21,7 @@ import { stubNamespace, DEMO_REFUSAL, type DoorShapes, type Notice } from './stu
  *
  * The world is `world-sim` itself, the module `SIMULATE_AGENTS=true` runs in
  * main, given scripts keyed by the cast's panel ids: the same events reach
- * the World store (`world.onEvents`), the panel's state word
+ * the agent store (`world.onEvents`), the panel's state word
  * (`agent.onState`), and its terminal (`pty.onData`, as a recording).
  */
 
@@ -69,7 +69,9 @@ export interface DemoBridge {
 export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
   const home = options.home ?? '/Users/you'
   const cwd = `${home}/fernhill`
-  const { canvas, name } = demoCanvas(options.cast, cwd)
+  const { canvas: castCanvas, name } = demoCanvas(options.cast, cwd)
+  const canvas = withDecisions(castCanvas)
+  const decisions = decisionDoors(cwd, options.timers?.now ?? Date.now)
   const castPanels = new Map<string, CastPanel>()
   for (const task of options.cast.tasks) for (const panel of task.panels) castPanels.set(panel.id, panel)
 
@@ -206,11 +208,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
         const panel = [...castPanels.values()].find((p) => p.folder !== undefined && root.endsWith(`/${p.folder}`)) as (CastPanel & { branch?: string }) | undefined
         if (panel?.branch === undefined) return { kind: 'unreadable', detail: 'The browser demo has no repository.' }
         return { kind: 'status', root, repository: root, branch: panel.branch, upstream: { name: `origin/${panel.branch}`, ahead: 2, behind: 0 } }
-      },
-      // M709. The demo has no disk; the City gets a made-up repository of the sample project's size and shape.
-      async shape() { return demoRepoShape() }
+      }
     },
     ledger: {
+      ...decisions.ledger,
       async timeline() { return { entries: [], reachedStart: true } },
       async usage() { return [] }
     },
@@ -263,7 +264,9 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     memory: {
       async list(root) { return { root, entries: [], skipped: 0, unresolved: 'The browser demo has no memory files.' } }
     },
+    worktree: decisions.worktree,
     lane: {
+      ...decisions.lane,
       async radar() { return { at: 0, collisions: [], unread: [] } }
     },
     cloud: {
@@ -317,6 +320,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     shelf: {
       async list() { return { columns: [] } }
     },
+    // M960. No rule until a person writes one, in the demo too.
+    rules: {
+      async list() { return { on: true, rules: [], uses: [] } }
+    },
     kits: {
       // M702. The browser demo serves no tc-kit:// pages, so it lists no kits.
       async list() { return { kits: [] } }
@@ -333,8 +340,8 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
         return ''
       }
     },
-    // M827 (ST2): one reviewable change, so a review in the demo shows a real diff (demo-review.ts).
-    review: demoReview((panelId) => ptyRow(panelId).cwd),
+    // M827 (ST2), M911: the changes behind the demo's receipts (demo-decisions.ts, demo-review.ts).
+    review: decisions.review,
     dialog: {
       // A confirmation is asked before something destructive, which in the demo would do nothing.
       async confirm() {
@@ -375,32 +382,4 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     },
     transcript: (panelId) => sent.get(panelId) ?? ''
   }
-}
-
-/** A seeded sample repository for the demo's City: a web app's folders, a few hundred files, some changed. */
-function demoRepoShape(): { files: { path: string; lines: number }[]; truncated: boolean } {
-  const tree: Record<string, readonly string[]> = {
-    'src/app': ['main', 'router', 'store', 'theme', 'env', 'errors', 'flags'],
-    'src/recipes': ['list', 'detail', 'export', 'csv', 'import', 'search', 'filters', 'card', 'editor', 'units', 'scale'],
-    'src/upload': ['photo', 'retry', 'queue', 'resize', 'exif', 'progress'],
-    'src/ui': ['button', 'dialog', 'menu', 'toast', 'input', 'select', 'tabs', 'tooltip', 'avatar', 'badge', 'grid', 'icon'],
-    'src/api': ['client', 'auth', 'recipes', 'users', 'photos', 'search'],
-    'server/routes': ['recipes', 'photos', 'users', 'health', 'export'],
-    'server/db': ['schema', 'migrate', 'seed', 'pool'],
-    'infra': ['deploy', 'terraform', 'docker', 'ci', 'alerts'],
-    'mobile/screens': ['home', 'recipe', 'camera', 'settings', 'search'],
-    'docs': ['readme', 'api', 'deploy', 'contributing'],
-    'tests': ['recipes', 'upload', 'export', 'search', 'auth', 'api', 'e2e']
-  }
-  let seed = 7
-  const rand = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-  const files: { path: string; lines: number }[] = []
-  for (const [dir, names] of Object.entries(tree)) {
-    for (const name of names) {
-      for (const ext of dir.startsWith('docs') ? ['.md'] : ['.ts', '.test.ts']) {
-        files.push({ path: `${dir}/${name}${ext}`, lines: rand() < 0.18 ? Math.round(rand() * 240) : 0 })
-      }
-    }
-  }
-  return { files, truncated: false }
 }

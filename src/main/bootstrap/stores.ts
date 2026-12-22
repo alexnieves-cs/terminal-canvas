@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { mkdirSync, rmSync, unlinkSync, statSync, copyFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, rmSync, unlinkSync, statSync, copyFileSync, readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { Notification, app, net, powerMonitor, shell } from 'electron'
 import { PtyManager, expandTilde, type AttentionSink } from '../pty-manager'
 import { createLayoutSnapshots } from '../layout-snapshots'
@@ -9,6 +9,7 @@ import { createSafeStorageWrapper, openLegacySealed } from '../credential-crypto
 import { createKeyring } from '../data-key'
 import { createSealing, type Sealing } from './sealing'
 import { createReviewEngine, type ReviewEngine } from '../review-engine'
+import { createProofReads, type ProofReads } from '../proof-reads'
 import { createReviewCommitter } from '../review-commit'
 import { createReviewDiscarder } from '../review-discard'
 import { createRunLedger } from '../run-ledger'
@@ -17,6 +18,7 @@ import { createAgentTranscriptLog } from '../agent-transcript-log'
 import { createScrollbackLog } from '../scrollback-log'
 import { createWorktreeManager } from '../worktree-manager'
 import { createBaselineCapture } from '../baseline-capture'
+import { createLaneCompany, type LaneCompany } from '../lane-company'
 import { createGitRunner } from '../git-runner'
 import { createMemoryStore } from '../memory-store'
 import { createLessonStore, type LessonStore } from '../lesson-store'
@@ -70,11 +72,13 @@ export interface Stores {
   sealing: Sealing
   gitRunner: ReturnType<typeof createGitRunner>
   reviewEngine: ReviewEngine
+  proofReads: ProofReads
   reviewDiscard: ReturnType<typeof createReviewDiscarder>
   reviewCommit: ReturnType<typeof createReviewCommitter>
   baselineCapture: ReturnType<typeof createBaselineCapture>
   /** The hook `PtyManager` and `agent:create` both fire; the store's guard makes it once-only. */
   captureBaseline: (panelId: string, cwd: string) => void
+  laneCompany: LaneCompany
   /** kill()'s baseline hook: poison an in-flight capture AND drop the persisted record. */
   dropBaseline: (panelId: string) => void
   runLedger: ReturnType<typeof createRunLedger>
@@ -164,8 +168,11 @@ export function createStores(state: MainState): Stores {
   // deliberately logs ONCE would log twice.
   const gitRunner = createGitRunner({ gitPath: () => state.gitPath, env: () => state.loginEnv })
 
+  // M932. Beside the other records, never in a repository: an agent writes there.
+  const proofReads = createProofReads({ file: join(userData, 'proof-reads.json') })
   const reviewEngine = createReviewEngine({
     run: gitRunner,
+    proofReads,
     baselineOf: (panelId) => layoutStore.baseline(panelId),
     peersInRepo: (root, except) => layoutStore.baselinePeers(root, except),
     // Closes over baselineCapture, declared below — see the header's rule.
@@ -246,7 +253,12 @@ export function createStores(state: MainState): Stores {
     captureBaseline: (root) => reviewEngine.captureBaseline(root)
   })
 
-  const captureBaseline = (panelId: string, cwd: string): void => baselineCapture.capture(panelId, cwd)
+  // M961. Beside the baseline, and outliving it: a closed panel's work is still in the folder.
+  const laneCompany = createLaneCompany({
+    file: join(userData, 'lane-company.json'), exists: existsSync,
+    real: (p) => { try { return realpathSync.native(expandTilde(p)) } catch { return p } }
+  })
+  const captureBaseline = (panelId: string, cwd: string): void => { laneCompany.note(panelId, cwd); baselineCapture.capture(panelId, cwd) }
 
   // kill()'s baseline hook: poison any in-flight capture for this id (see
   // baseline-capture.ts) AND drop the persisted record, so neither an
@@ -533,8 +545,8 @@ export function createStores(state: MainState): Stores {
   })
 
   return {
-    layoutStore, layoutSnapshots, credentialStore, sealing, gitRunner, reviewEngine,
-    reviewDiscard, reviewCommit, baselineCapture, captureBaseline, dropBaseline,
+    layoutStore, layoutSnapshots, credentialStore, sealing, gitRunner, reviewEngine, proofReads,
+    reviewDiscard, reviewCommit, baselineCapture, captureBaseline, dropBaseline, laneCompany,
     runLedger, checkOutputs, agentTranscripts, scrollbackLog, worktreeManager, ptyManager,
     fileWatchers, toolboxCache, memoryStore, lessonStore, teammateMemory, brokerAudit, decisionAudit,
     attention, phoneAlerts, webhookAlerts, controlSocketPath, launcherDir, lastExit, jobs, turnForks

@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Terminal Canvas</title>
-    <meta name="description" content="Run coding agents side by side and review every change. Claude Code, Codex and plain shells each get a real terminal on one canvas; see which one needs you and review what each one changed. Free and open source, for macOS." />
+    <meta name="description" content="Run a team of coding agents, see who needs you, and merge only what is proven. Each finished task comes with a receipt: what you asked for, what changed, which checks passed and what is still unproven. For Claude Code, Codex and any terminal agent. Free and open source, for macOS." />
     <meta name="color-scheme" content="dark light" />
     <link rel="canonical" href="https://alexnieves-cs.github.io/terminal-canvas/" />
     <meta property="og:title" content="Terminal Canvas" />
-    <meta property="og:description" content="Run coding agents side by side and review every change. Try the live demo in your browser, or get the Mac app." />
+    <meta property="og:description" content="Run a team of coding agents, see who needs you, and merge only what is proven. Try the live demo in your browser, or get the Mac app." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://alexnieves-cs.github.io/terminal-canvas/" />
     <meta property="og:image" content="https://alexnieves-cs.github.io/terminal-canvas/assets/social-preview.png" />
@@ -42,10 +42,10 @@
       <section class="hero">
         <div class="hero__text">
           <p class="eyebrow">Free and open source · macOS · <!-- tc:version --></p>
-          <h1>Run coding agents side&nbsp;by&nbsp;side. <br class="hero__br" />Review every&nbsp;change.</h1>
+          <h1>Run a team of coding&nbsp;agents. <br class="hero__br" />Merge only what&rsquo;s&nbsp;proven.</h1>
           <p class="lede">
-            Claude Code, Codex and plain shells each get a real terminal on one canvas. See which one
-            needs you, review what each one changed, and keep control of the result.
+            Each finished task comes back with a receipt: what you asked for, what changed, which checks
+            passed on that exact version, and what is still unproven. Accept it, or send it back.
           </p>
           <div class="cta">
             <!-- M825: site/landing.js points this at the right .dmg when it can tell the chip; without it, the release page has both. -->
@@ -59,13 +59,13 @@
         </div>
         <figure class="shot shot--hero">
           <img
-            src="./assets/screens/canvas.png"
+            src="./assets/screens/decisions.png"
             width="1600"
             height="1000"
             fetchpriority="high"
-            alt="The Terminal Canvas window: one task's four panels on the canvas, Claude Code at work and Codex asking to edit a file, beside a test watcher and a diff, the panel list on the left with two agents that need you, and the inspector on the right."
+            alt="The Decisions page: a list of what needs you on the left, and on the right the receipt for one finished task, with what was asked, the two files that changed, the check that passed on this version, and nothing left unproven, above Accept and Send back."
           />
-          <figcaption>The current build, with made-up sample data. Codex is asking to edit a file; the list on the left shows the two agents that need you.</figcaption>
+          <figcaption>The current build, with made-up sample data. The list on the left is what needs you; the page on the right is everything it takes to decide one of them.</figcaption>
         </figure>
         <!-- After the picture in the markup, so a phone sees the proof before the command; the grid puts it under the buttons on a laptop. -->
         <div class="brew">
@@ -83,15 +83,23 @@
       </section>
 
       <section class="why" aria-labelledby="why-title">
-        <h2 id="why-title">Stop losing the agent that stopped to ask you something.</h2>
+        <h2 id="why-title">&ldquo;Done&rdquo; is what the agent says. The receipt is what happened.</h2>
         <p>
           Coding agents run for minutes or hours, and the usual way to run several is a wall of
-          terminal tabs. Terminal Canvas puts each agent in a real terminal on a canvas you arrange,
-          and then does the bookkeeping.
+          terminal tabs. Terminal Canvas keeps track of who needs you, and when work comes back it shows
+          what was actually checked, on the version you are about to merge.
         </p>
       </section>
 
       <section id="features" class="features" aria-label="Features">
+        <article>
+          <h3>It opens on what needs you</h3>
+          <p>Questions, failed checks and finished work, one list. <b>Accept</b> merges the version you read and refuses if it changed since. <b>Send back</b> returns it to its agent with your words.</p>
+        </article>
+        <article>
+          <h3>The proof travels with the change</h3>
+          <p>A pull request opened from a task carries its receipt as a small file. <code>tc verify</code> and the GitHub Action compare it with the change, so a reviewer without the app can check it too.</p>
+        </article>
         <article>
           <h3>Every terminal panel is a real terminal</h3>
           <p>Each terminal panel is a genuine PTY, so <code>claude</code>, <code>codex</code> or your own shell run exactly as they do anywhere else. Approvals, overnight batches and cost work best with Claude Code.</p>
@@ -116,9 +124,21 @@
           <h3>Work stays where you left it</h3>
           <p>With <code>tmux</code> installed, agents outlive a reload and, if you ask, a quit. The Sessions page shows what finished, failed or is waiting.</p>
         </article>
+        <article>
+          <h3>Turn the window over</h3>
+          <p><kbd>⌘⇧O</kbd> shows its back: a watch, with every agent a working part of it. Each part moves for a recorded fact, stops when its agent stops, and you can answer and accept from there.</p>
+        </article>
       </section>
 
       <section class="gallery" aria-label="Screens">
+        <figure class="shot">
+          <img src="./assets/screens/watch.jpg" width="1600" height="1000" loading="lazy" alt="The back of the window: a mechanical watch movement in 3D, with one small movement for each agent, driving two large brass wheels." />
+          <figcaption><b>The back of the window.</b> One small movement per agent. <kbd>⌘⇧O</kbd> turns it over.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="./assets/screens/canvas.png" width="1600" height="1000" loading="lazy" alt="The canvas: one task's four panels, Claude Code at work and Codex asking to edit a file, beside a test watcher and a diff." />
+          <figcaption><b>The canvas.</b> Every agent in a real terminal, where you put it.</figcaption>
+        </figure>
         <figure class="shot">
           <img src="./assets/screens/command.png" width="1120" height="700" loading="lazy" alt="The Command page: three agents that need you, each with its question, beside three agents at work and the empty review and queued columns." />
           <figcaption><b>Command.</b> Every ask on one page. <kbd>⌘⇧K</kbd> opens it, <kbd>⌘↵</kbd> answers.</figcaption>

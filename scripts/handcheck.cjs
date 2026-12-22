@@ -72,10 +72,16 @@ const electronNode = async (script) => {
     execFile(bin, [script], { encoding: 'utf8', timeout: 30000, env }, (err, stdout, stderr) => resolve(err ? String(stdout || '') + String(stderr || '') : String(stdout)))
   })
 }
-/* M723. The helpers the CLI arms share. `run` never rejects: an arm reads the code. */
+/* M723. The helpers the CLI arms share. `run` never rejects: an arm reads the code.
+   M900: stdin is CLOSED at once. execFile hands the child an open pipe, and
+   `codex exec` reads "additional input from stdin" until it ends, so arm 28
+   sat there for its whole timeout and then read as a failed turn: no
+   "not logged in" line ever printed, so it was not even a skip. No arm
+   writes to a child's stdin, so an ended one is what each of them means. */
 const run = (cmd, args, opts = {}) => new Promise((resolve) => {
-  execFile(cmd, args, { encoding: 'utf8', cwd: opts.cwd, timeout: opts.timeoutMs ?? 60000, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, ...(opts.env || {}) } },
+  const child = execFile(cmd, args, { encoding: 'utf8', cwd: opts.cwd, timeout: opts.timeoutMs ?? 60000, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, ...(opts.env || {}) } },
     (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') + (err && typeof err.code !== 'number' ? String(err.message) : '') }))
+  try { child.stdin?.end() } catch { /* the child is already gone */ }
 })
 const scratchDir = (name) => realpathSync(mkdtempSync(join(tmpdir(), `tc-handcheck-${name}-`)))
 const NOT_SIGNED_IN = /not logged in|\/login|log in|invalid api key|api key|authenticat|oauth|unauthori[sz]ed|\b401\b/i

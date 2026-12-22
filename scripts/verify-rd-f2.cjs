@@ -1,5 +1,5 @@
 /* Lane F2 (M437). The shared model: attention queue, task regions, zoom
-   tiers, canvas↔world space. Plain node. Ids stay scoped.
+   tiers. Plain node. Ids stay scoped.
 
    rd-f2.0 stays: the seam (markers, contracts, ownership) is still the
    registration proof.
@@ -36,7 +36,6 @@ buildSync({
   stdin: {
     contents: `
       export { buildQueue, next, prev, ATTENTION_VERB } from '../src/shared/attention-queue'
-      export { canvasToFloor, floorToCanvas, viewportToCamera, cameraToViewport, TIER_PITCH, FLOOR_SCALE } from '../src/shared/world-space'
       export { REGION_PAD, REGION_GRID, REGION_RADIUS, buildRegions, regionLabel, hitTestRegions, moveRegion, regionsFromMemberships, regionIdForPanel, distinctFromClusterPad } from '../src/renderer/canvas/task-regions'
       export { tierFor, TIER_TARGET, TIER_AT, TIER_HYSTERESIS, cardIdsForTier, enterTier } from '../src/renderer/canvas/zoom-tier'
       export { CLUSTER_PAD } from '../src/renderer/canvas/task-clusters'
@@ -254,49 +253,6 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
     `${fromWork}/${fromMap}`)
 }
 
-// ── world space ──────────────────────────────────────────────────────────────
-
-{
-  const mulberry = (seed) => () => {
-    seed |= 0
-    seed = (seed + 0x6D2B79F5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-  const rnd = mulberry(0xF2)
-  const tiers = ['work', 'plan', 'map']
-  let worst = 0
-  let points = 0
-  for (let i = 0; i < 1000; i++) {
-    const p = { x: rnd() * 8000 - 2000, y: rnd() * 8000 - 2000 }
-    const back = M.floorToCanvas(M.canvasToFloor(p))
-    worst = Math.max(worst, Math.abs(back.x - p.x), Math.abs(back.y - p.y))
-    const vp = { x: rnd() * 4000 - 1000, y: rnd() * 4000 - 1000, scale: 0.12 + rnd() * 2.4 }
-    const size = { width: 640 + rnd() * 1600, height: 480 + rnd() * 1200 }
-    const tier = tiers[i % 3]
-    const pose = M.viewportToCamera(vp, size, tier)
-    const vp2 = M.cameraToViewport(pose, size)
-    const c1x = (size.width / 2 - vp.x) / vp.scale
-    const c1y = (size.height / 2 - vp.y) / vp.scale
-    const c2x = (size.width / 2 - vp2.x) / vp2.scale
-    const c2y = (size.height / 2 - vp2.y) / vp2.scale
-    worst = Math.max(worst, Math.abs(vp2.x - vp.x), Math.abs(vp2.y - vp.y), Math.abs(c1x - c2x), Math.abs(c1y - c2y), Math.abs(vp2.scale - vp.scale) * size.height)
-    if (pose.pitch !== M.TIER_PITCH[tier]) worst = Infinity
-    points += 1
-  }
-  const sample = { width: 1440, height: 900 }
-  const distances = tiers.map((tier) => M.viewportToCamera({ x: 0, y: 0, scale: M.TIER_TARGET[tier] }, sample, tier).distance)
-  ok('rd-space.round.1 a canvas point and a viewport survive a floor round trip within 1px, over 1,000 random points and viewports',
-    points === 1000 && worst < 1 && Number.isFinite(worst) && M.FLOOR_SCALE === 100,
-    `worst ${worst}`)
-  ok('rd-space.pitch.1 work is the close pitch, plan the room, map near top-down, and the tier targets stand further back as the view rises',
-    M.TIER_PITCH.work < M.TIER_PITCH.plan && M.TIER_PITCH.plan < M.TIER_PITCH.map &&
-    M.TIER_PITCH.map > Math.PI / 3 && M.TIER_PITCH.map < Math.PI / 2 &&
-    distances[0] < distances[1] && distances[1] < distances[2],
-    distances.map((d) => d.toFixed(3)).join(','))
-}
-
 // ── one queue, named sites ───────────────────────────────────────────────────
 
 {
@@ -436,7 +392,7 @@ const running = { kind: 'running', pid: 1, command: '', cwd: '', reattached: fal
 // ── purity ───────────────────────────────────────────────────────────────────
 
 {
-  const shared = ['src/shared/attention-queue.ts', 'src/shared/world-space.ts']
+  const shared = ['src/shared/attention-queue.ts']
   const leaks = shared.filter((rel) => /@renderer|renderer\//.test(read(rel) || ''))
   const lod = read('src/renderer/canvas/lod.ts') || ''
   ok('rd-f2.pure.1 the shared modules do not import the renderer, and lod.ts still has its budget, its scale floor and the focused-panel rule',

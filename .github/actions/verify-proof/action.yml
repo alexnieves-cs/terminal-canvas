@@ -1,0 +1,33 @@
+# M931. Reruns the base branch's checks on a pull request and compares them
+# with the proof file that came along. How to use it safely: docs/proof.md.
+#
+# A composite step and not a `node` action on purpose: the runner gives a node
+# action its cache and artifact token, and this one runs a stranger's code.
+#
+# index.cjs is built from src/cli/proof-action.ts by
+# `node scripts/build-proof-action.cjs`; verify:proof goes red when it is behind.
+name: Verify proof
+description: Runs your base branch's checks again on a pull request, and says which results were rerun and which a proof file only claims.
+inputs:
+  path:
+    description: Where the pull request's own commit is checked out, inside the workspace.
+    default: '.'
+  require-proof:
+    description: "'true' to fail when no proof file about this exact content came with the change."
+    default: 'false'
+outputs:
+  result:
+    description: pass or fail
+    value: ${{ steps.verify.outputs.result }}
+  file:
+    description: A proof file holding what this run itself reran. Upload it to keep it.
+    value: ${{ steps.verify.outputs.file }}
+runs:
+  using: composite
+  steps:
+    - id: verify
+      shell: bash
+      env:
+        PROOF_PATH: ${{ inputs.path }}
+        PROOF_REQUIRE: ${{ inputs.require-proof }}
+      run: node "$GITHUB_ACTION_PATH/index.cjs"

@@ -6,6 +6,7 @@ import { STARTER_LAYOUTS } from '@shared/lineups'
 import { blankTaskVerb } from '../palette/start-work'
 import { shortcutById } from '@shared/shortcuts'
 import { shellControl } from './shell-control'
+import { MARKS, useAncestorMark } from '@renderer/canvas/ancestor-mark'
 import { useLab } from '@renderer/labs/useLabs'
 
 /**
@@ -70,8 +71,9 @@ export function BlankCanvas({ workspace, repo, onStart, onQuick, onLayout, adopt
   const shell = shortcutById('new-shell')
   const minimap = emptyState('minimap')
   const flowcharts = useLab('flowcharts')
+  const markBlank = useAncestorMark(MARKS.blankCanvas)
   return (
-    <div className="rd-empty" data-rd-empty="">
+    <div ref={markBlank} className="rd-empty" data-rd-empty="">
       <div className="rd-empty__card">
         <h1 className="rd-empty__title">{blankCanvasTitle(workspace)}</h1>
         <p className="rd-empty__purpose">{BLANK_CANVAS_PURPOSE}</p>

@@ -20,24 +20,30 @@ export interface LaneMergeRequest {
   title: string
   /** Read only; nothing is written. */
   dryRun?: boolean
+  /** M911. With `dryRun`: plan past uncommitted work in the lane, saying so (`uncommitted`). Ignored by the merge itself, which still refuses. */
+  planUncommitted?: true
   /** The lane HEAD the person saw in the plan; a different HEAD now is `moved`, never a merge of something unread. */
   expectHead?: string
+  /** M961. The branch the plan said it merges into, and the commit it was at. Another branch checked out, or a new commit on it, is `moved` too. */
+  expectInto?: string
+  expectIntoHead?: string
 }
 
 export type LaneMergeResult =
   /** The dry run's answer: what WOULD be merged, into what. */
-  | { kind: 'ready'; branch: string; into: string; commits: number; head: string; root: string }
+  | { kind: 'ready'; branch: string; into: string; commits: number; head: string; root: string; intoHead?: string; uncommitted?: true }
   | { kind: 'merged'; branch: string; into: string; commits: number; sha: string }
   /** A named reason nothing was written — dirty trees, a detached main tree, nothing to merge. */
   | { kind: 'refused'; reason: string }
-  /** The lane moved after the plan was shown. */
-  | { kind: 'moved' }
+  /** The lane moved after the plan was shown; or, with `into`, the branch it merges into did. */
+  | { kind: 'moved'; into?: string }
   /** The merge stopped on conflicts and was ABORTED: the main tree is as it was. */
   | { kind: 'conflict'; files: string[]; into: string }
   | { kind: 'failed'; detail: string }
 
 /** The sentence the confirm arm shows — one place, so the button and its check agree. */
 export function laneMergePlanSentence(plan: Extract<LaneMergeResult, { kind: 'ready' }>): string {
+  if (plan.uncommitted === true) return `Commit what you see here on ${plan.branch}, then merge it into ${plan.into}? This changes ${plan.into} in your repository; the lane stays until you remove it.`
   const commits = `${plan.commits} commit${plan.commits === 1 ? '' : 's'}`
   return `Merge ${commits} from ${plan.branch} into ${plan.into}? This changes ${plan.into} in your repository; the lane stays until you remove it.`
 }
@@ -48,7 +54,9 @@ export function laneMergeOutcome(result: LaneMergeResult): string {
     case 'ready': return laneMergePlanSentence(result)
     case 'merged': return `Merged ${result.commits} commit${result.commits === 1 ? '' : 's'} from ${result.branch} into ${result.into} (${result.sha.slice(0, 7)}).`
     case 'refused': return result.reason
-    case 'moved': return 'The lane changed after you looked. Review the new changes, then accept again.'
+    case 'moved': return result.into !== undefined
+      ? `Your repository changed after you looked: ${result.into} has a new commit, or another branch is checked out. Nothing was merged. Accept again to see the new plan.`
+      : 'The lane changed after you looked. Review the new changes, then accept again.'
     case 'conflict': return `The merge into ${result.into} conflicted in ${result.files.length === 0 ? 'some files' : result.files.slice(0, 3).join(', ') + (result.files.length > 3 ? ` and ${result.files.length - 3} more` : '')}, so nothing was merged. Send it back and ask the agent to bring its branch up to date.`
     case 'failed': return `Nothing was merged. Git said: ${result.detail}`
   }

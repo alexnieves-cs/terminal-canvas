@@ -7,6 +7,8 @@ import type { Registry } from '@renderer/session/session-registry'
 import { SessionsHost } from '@renderer/sessions/SessionsHost'
 import { ReviewHost } from '@renderer/review/ReviewHost'
 import { CommandHost } from '@renderer/command/CommandHost'
+import { DecisionsHost } from '@renderer/decisions/DecisionsHost'
+import { dismissLost } from '@renderer/shell/useTaskQueue'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
 import { insertIntoComposer, type useApprovals } from '@renderer/chat/chat-store'
 import { OrchestrationView, type OrchestrationViewProps } from '../orchestration/OrchestrationView'
@@ -15,13 +17,12 @@ import { FocusTask } from '../focus/FocusTask'
 import type { FocusSide } from '../focus/focus-model'
 import { TeamView } from '../team/TeamView'
 import { useLessonHarvest } from '../learn/useLessonHarvest'
+import { useTeamAutopilot } from '../focus/useTeamAutopilot'
 import { panelPath } from '@renderer/palette/panel-name'
 import type { useAccounts } from '../account/useAccounts'
 import type { CenterView, ShellChrome } from '../shell/useShellChrome'
 import type { useTaskQueue } from '@renderer/shell/useTaskQueue'
 import { railLabel } from '../shell/rail-rows'
-import { requestArrival } from '../world/world-select'
-import { setWorldOn } from '../world/world-toggle'
 import type { TaskMembership } from './task-members'
 import { WORK_ITEM_STATES, type PersistedWorkItem } from '@shared/work-items'
 import { BACKENDS, BACKEND_IDS } from '@shared/agent-backends'
@@ -77,7 +78,7 @@ export interface CenterPagesProps {
   closeFocusTask: () => void
   planViewsFor: (itemId: string) => ReturnType<typeof planView> | undefined
   accounts: ReturnType<typeof useAccounts>
-  focusTask: { itemId: string; from: 'canvas' | 'orchestration'; side?: FocusSide; at: number } | null
+  focusTask: { itemId: string; from: 'canvas' | 'decisions' | 'orchestration'; side?: FocusSide; at: number } | null
   setFocusTask: (next: null) => void
   taskContextFor: (itemId: string | undefined) => ReviewTaskContext | undefined
   teammates: PersistedTeammate[] | null
@@ -102,6 +103,15 @@ export function CenterPages({
   // M570 (lane O). Mounted with the pages, which are always mounted, so a sent
   // comment is offered as a lesson whether or not the Lessons page is open.
   useLessonHarvest(workItems, (id) => { const p = panelsRef.current.find((x) => x.rect.id === id); return p === undefined ? undefined : panelPath(p) })
+  // M904. A team the person set running keeps moving whichever page is open; the same always-mounted placement.
+  useTeamAutopilot({
+    workItems, panels,
+    itemOf: (id) => workItemsRef.current.find((w) => w.id === id),
+    runsOf: (id) => taskQueue.runs[id] ?? [],
+    contextOf: (id) => taskContextFor(id),
+    patchPlan: (id, plan) => patchWorkItem(id, { plan }),
+    spawnChat: (opts) => beginNewChat(opts)
+  })
   return (
     <>
       {centerView === 'orchestration' && (
@@ -149,14 +159,6 @@ export function CenterPages({
               openFileAtCentre(path)
             }}
             onShowCanvas={() => setCenterView('canvas')}
-            // M432. "View in World" on a focused island's plate: back to the canvas page, then
-            // the room on the next frame (the page change has uncovered the host the room's
-            // move starts from); the room frames the first member standing in it when it settles.
-            onViewInWorld={(ids) => {
-              requestArrival(ids, Date.now())
-              leaveForCanvas()
-              requestAnimationFrame(() => setWorldOn(true))
-            }}
             // M284. The Dock's, the palette's and the inspector's executor — one permission path.
             onAnswer={paletteActions.answerApproval}
             onReviewOnCanvas={(id) => {
@@ -344,6 +346,34 @@ export function CenterPages({
           Orchestrate does. `.shell__page` is absolutely positioned against
           `.shell`, so the hosts are direct children of it. TopBar used to
           portal them; that stand-in is gone. */}
+      {/* M911. Decisions, the app's home. Every door below is one another page
+          already uses: an answer is answerApproval's, a reply is the chat's own
+          send, a change lands through the task context's Accept. */}
+      {centerView === 'decisions' && (
+        <div className="shell__page" data-center-view="decisions">
+          <DecisionsHost
+            panels={panels}
+            workItems={workItems}
+            groups={taskQueue.groups}
+            handoffOf={taskHandoffOf}
+            contextFor={taskContextFor}
+            membersOf={(item) => taskMemberships(panels, [item])[0]?.members.map((m) => m.panelId) ?? []}
+            onAnswer={paletteActions.answerApproval}
+            onReply={async (id, text) => sendRefusalSentence(await window.canvas.agentSession.send(id, text, []))}
+            canReply={(id) => panels.some((q) => q.rect.id === id && isChatPanel(q))}
+            onDismiss={dismissLost}
+            onOpenPanel={(id) => {
+              leaveForCanvas()
+              goToPanelOrRequest(id)
+              requestAnimationFrame(() => focusPanel(id))
+            }}
+            onOpenTask={(itemId) => openFocusTask(itemId)}
+            onStartWork={(itemId) => { leaveForCanvas(); paletteActions.beginStartWork({ itemId }) }}
+            onNewTask={() => paletteActions.beginStartWork()}
+            onNewGoal={() => paletteActions.beginGoalTeam()}
+          />
+        </div>
+      )}
       {/* M704. Command: every agent in four lanes by what it needs from you.
           The same page cell as Sessions. A terminal's ask is answered in the
           terminal, so its Open goes to the panel and focuses it; a chat's

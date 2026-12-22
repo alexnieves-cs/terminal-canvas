@@ -55,7 +55,7 @@ import {
 } from './bootstrap/panel-handlers'
 import {
   createAssetHandlers, createBoardHandlers, createDocxHandlers, createNodeFetchHandlers,
-  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring,
+  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring,
   createUpdateHandlers
 } from './bootstrap/workspace-handlers'
 
@@ -199,7 +199,7 @@ const menu = createMenuActions(state, stores, which)
 const account = createAccountWiring(state, stores, app.getPath('userData'))
 state.currentUserId = () => account.currentUserId()
 stores.ptyManager.ownerOf = () => account.currentUserId()
-// The world view's real feed: observes the agent runtime's fan-out and every
+// The agent store's real feed: observes the agent runtime's fan-out and every
 // agent:state, and changes neither. Read at use through `state` (rule 1).
 state.worldFeed = createWorldFeedWiring(state, () => stores.ptyManager.resendStates())
 // M701. The opt-in local event log. Built here so its focus listeners exist
@@ -440,6 +440,7 @@ app.whenReady().then(async () => {
     portable: createPortableHandlers(state),
     docx: createDocxHandlers(state),
     tools: createToolGeneratorWiring(state),
+    team: createTeamDrafterWiring(state),
     pack: createPackWiring(state, stores, menu.afterPresetChange, which),
     publisher: createPublishHandlers(state, stores, control),
     // M300. The durable record's two doors, on the SAME ledger the M52 read

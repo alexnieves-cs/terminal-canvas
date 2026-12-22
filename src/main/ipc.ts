@@ -1,13 +1,14 @@
 import type { SnapshotMeta, ClipboardFile } from '@shared/ipc-contract'
 import { homedir } from 'node:os'
 import { statusPlaceFacts } from './home-dir'
-import { readRepoShape } from './repo-shape'
 import type { CheckOutputRead } from '../shared/check-output'
 import type { LastExit } from '../shared/persistence'
 import { buildCrashReport, FEEDBACK_REPO, type CrashReportDraft, type UsageSummaryResult } from '../shared/feedback'
 import { INERT_JOBS, type JobHandlers } from './job-recovery'
 import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
+import { receiptFromBridge } from './proof-attach'
+import { NO_RULES } from '../shared/accept-rules'
 import type { UsageRow } from '@shared/run-ledger'
 import type { SkillWriteRequest, SkillCreateRequest, SkillRenameRequest, SkillDeleteRequest } from '@shared/ipc-contract'
 import type { PreviewCaptureResult, AssetPutResult, NodeFetchResult, PortableWriteResult, PortableReadResult } from '@shared/ipc-contract'
@@ -52,6 +53,7 @@ import type { Shelf } from '../shared/skills'
 import type { PresetTemplate, SessionBackendInfo, PresetListRow, CapturedPanel, MergedWorkspace, FileReadRequest, FileWriteRequest, FileCreateRequest, ToolboxReadRequest, ToolboxPermissionsRequest, WorktreeListRow, WorktreeRemoveResult } from '../shared/ipc-contract'
 import { INERT_EXPORTERS, type Exporters } from './export'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
+import { INERT_TEAM, type TeamHandlers } from './team-draft'
 import type { ReviewSubject, ReviewDiffRequest, ReviewCommitRequest, ReviewCommitResult, ReviewDiscardRequest, ReviewDiscardResult } from '../shared/review'
 import type { NightFilmExportRequest, NightFilmRecordRequest, PanelTextExportRequest } from '../shared/export'
 import type { PtyManager } from './pty-manager'
@@ -707,6 +709,8 @@ export interface IpcDeps {
   docx?: DocxHandlers;
   /** M252. a harness that does not wire it gets a named refusal, never a process. */
   tools?: ToolHandlers;
+  /** M903. The goal planner; inert by default, so a harness gets a named refusal. */
+  team?: TeamHandlers;
   /** M253. */
   pack?: PackHandlers;
   /** M255. */
@@ -817,6 +821,7 @@ export function registerIpcHandlers(deps: IpcDeps
     portable = INERT_PORTABLE,
     docx = INERT_DOCX,
     tools = INERT_TOOLS,
+    team = INERT_TEAM,
     pack = INERT_PACK,
     publisher = INERT_PUBLISH,
     ledgerTimeline = async () => ({ entries: [], reachedStart: false }),
@@ -952,20 +957,34 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.COMBINE_RECEIPTS, (_event, root: unknown) => (typeof root === 'string' ? kit.combineReceipts(root) : []))
   // M315. Shape-checked here; the merger re-reads the repository itself.
   ipcMain.handle(IPC.LANE_MERGE, (_event, req: unknown) => {
-    const r = req as { lane?: unknown; title?: unknown; dryRun?: unknown; expectHead?: unknown } | null
+    const r = req as { lane?: unknown; title?: unknown; dryRun?: unknown; planUncommitted?: unknown; expectHead?: unknown; expectInto?: unknown; expectIntoHead?: unknown } | null
     if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'an accept names the lane it merges' }
-    return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}) })
+    return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(r.planUncommitted === true ? { planUncommitted: true as const } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}), ...(typeof r.expectInto === 'string' ? { expectInto: r.expectInto } : {}), ...(typeof r.expectIntoHead === 'string' ? { expectIntoHead: r.expectIntoHead } : {}) })
   })
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
-    const r = req as { lane?: unknown; title?: unknown; body?: unknown; dryRun?: unknown; expectHead?: unknown; expectDirty?: unknown } | null
+    const r = req as { lane?: unknown; title?: unknown; body?: unknown; receipt?: unknown; dryRun?: unknown; expectHead?: unknown; expectDirty?: unknown } | null
     if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'a pull request names the lane it is opened from' }
     if (kit.lanePublish === undefined) return { kind: 'refused', reason: 'opening a pull request is not wired in this process' }
+    const receipt = receiptFromBridge(r.receipt)
     return kit.lanePublish({
       lane: r.lane, title: typeof r.title === 'string' ? r.title : '', body: typeof r.body === 'string' ? r.body.slice(0, 60_000) : '',
+      ...(receipt === undefined ? {} : { receipt }),
       ...(r.dryRun === true ? { dryRun: true } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}),
       ...(Array.isArray(r.expectDirty) ? { expectDirty: r.expectDirty.filter((p): p is string => typeof p === 'string') } : {})
     })
+  })
+  // M960. An unwired process has no rules, and nothing it is asked to consider is accepted.
+  const rules = kit.acceptRules
+  ipcMain.handle(IPC.RULES_LIST, () => rules?.read() ?? NO_RULES)
+  ipcMain.handle(IPC.RULES_SAVE, (_event, rule: unknown) => rules?.save(rule) ?? { ok: false, reason: 'rules are not wired in this process' })
+  ipcMain.handle(IPC.RULES_REMOVE, (_event, id: unknown) => (typeof id === 'string' ? rules?.remove(id) ?? false : false))
+  ipcMain.handle(IPC.RULES_PAUSE, (_event, id: unknown, paused: unknown) => (typeof id === 'string' && typeof paused === 'boolean' ? rules?.pause(id, paused) ?? false : false))
+  ipcMain.handle(IPC.RULES_SWITCH, (_event, on: unknown) => { if (typeof on === 'boolean') rules?.setOn(on) })
+  ipcMain.handle(IPC.RULES_CONSIDER, (_event, req: unknown) => {
+    const r = req as { itemId?: unknown; receipt?: unknown } | null
+    const receipt = receiptFromBridge(r?.receipt)
+    return rules === undefined || typeof r?.itemId !== 'string' || receipt === undefined ? { kind: 'none' } : rules.consider({ itemId: r.itemId, receipt })
   })
   // M479. Shape-checked here; the radar reads each lane's repository itself.
   ipcMain.handle(IPC.LANE_RADAR, (_event, raw: unknown) => {
@@ -1000,6 +1019,12 @@ export function registerIpcHandlers(deps: IpcDeps
   })
   ipcMain.handle(IPC.RECIPE_HISTORY, (_event, id: unknown) => (typeof id === 'string' ? (kit.recipeHistory?.(id) ?? []) : []))
   ipcMain.handle(IPC.TOOL_GENERATE, (_event, req: { description: string; folder: string }) => tools.generate(req))
+  // M903. Only strings cross: a non-string goal is empty, a non-string cwd or check is absent.
+  ipcMain.handle(IPC.TEAM_DRAFT, (_event, req: { goal?: unknown; cwd?: unknown; check?: unknown } | null) => team.draft({
+    goal: typeof req?.goal === 'string' ? req.goal : '',
+    ...(typeof req?.cwd === 'string' ? { cwd: req.cwd } : {}),
+    ...(typeof req?.check === 'string' ? { check: req.check } : {})
+  }))
   ipcMain.handle(IPC.UPDATE_CHECK, () => update.check())
   // M250. The renderer names a path (or none, for the chooser) and nothing
   // else; a non-string is treated as absent rather than trusted.
@@ -1075,8 +1100,6 @@ export function registerIpcHandlers(deps: IpcDeps
     const repo = await reviewEngine.resolveRepo(dir)
     return repo.kind === 'root' ? repo.root : null
   })
-  // M709. Read-only; never contents (main/repo-shape.ts).
-  ipcMain.handle(IPC.GIT_SHAPE, (_event, root: unknown) => readRepoShape(root))
   ipcMain.handle(IPC.REVIEW_ACROSS, (_event, root: string) => reviewEngine.reviewAcross(root))
   // M286. `undefined` does not survive an invoke as a distinct answer; null does.
   ipcMain.handle(IPC.REVIEW_IDENTITY, async (_event, req: { root: string; base: string }) => (await reviewEngine.identityOf(req.root, req.base)) ?? null)
@@ -1328,7 +1351,7 @@ export function registerIpcHandlers(deps: IpcDeps
       description: def.description,
       keywords: [...def.keywords],
       type: def.type,
-      // M642. The harnesses exercise the Full product (the World scenes, the
+      // M642. The harnesses exercise the Full product (the
       // tournament and shape rows), so they launch with TC_FULL=1 and an
       // UNTOUCHED `labs.full` reads on. A person's own choice always wins,
       // and nothing is written: this is a default, not a stored value.

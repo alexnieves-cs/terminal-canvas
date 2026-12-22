@@ -24,6 +24,16 @@
 #
 # macOS for the same reasons verify.yml is: node-pty against Electron's ABI,
 # tmux, and a desktop app that needs a window server to paint.
+#
+# M900: a red SCHEDULED soak files itself. GitHub starts this schedule up to
+# fifteen hours late and the run takes five more, so nobody is watching when
+# it ends: the soak of 6 Dec was red for two days before anyone listed the
+# runs. The `report` job opens or updates ONE issue labelled soak-red that
+# quotes the soak's own failure list, and the next green scheduled soak closes
+# it (.github/scripts/nightly-red.cjs --kind soak). Only the schedule reports:
+# a dispatch is somebody's own run and a pull request shows its own check. To
+# test the reporter, dispatch with report_test red (or green): the soak is
+# skipped, a canned summary stands in for it, and the report runs.
 name: soak
 
 on:
@@ -46,6 +56,11 @@ on:
         description: 'terminals (every panel a shell printing) or work (agents, review nodes and workflows)'
         required: false
         default: 'terminals'
+      report_test:
+        description: 'Skip the soak and test the soak-red reporter with a canned red or green result'
+        type: choice
+        options: [none, red, green]
+        default: none
   pull_request:
     paths:
       - 'scripts/soak.cjs'
@@ -68,7 +83,10 @@ permissions:
 jobs:
   soak:
     name: soak (${{ matrix.profile }})
-    runs-on: macos-latest
+    # A reporter test needs no Mac.
+    runs-on: ${{ (inputs.report_test == 'red' || inputs.report_test == 'green') && 'ubuntu-latest' || 'macos-latest' }}
+    env:
+      REAL: ${{ inputs.report_test != 'red' && inputs.report_test != 'green' }}
     # A pull request smokes both profiles side by side; anything else runs the
     # one profile it asked for (a dispatch's input, or the schedule's day).
     strategy:
@@ -79,22 +97,43 @@ jobs:
     # ten; the script is capped at 330 below, which leaves the upload room.
     timeout-minutes: 355
     steps:
+      # The reporter test: no app, no five hours. A red one writes the summary
+      # a failed soak writes (scripts/soak.cjs), so the report reads the same
+      # file either way.
+      - name: Reporter test (a canned soak summary)
+        if: env.REAL != 'true'
+        env:
+          WANT: ${{ inputs.report_test }}
+        run: |
+          mkdir -p out/soak
+          if [ "$WANT" = "red" ]; then
+            printf '%s\n' '# Soak: 20 terminals, 300 minutes, profile terminals' '' '**Failed** (1):' '- reporter.test this failure is canned: a report_test dispatch, not a soak' '' > out/soak/summary.md
+            exit 1
+          fi
+          printf '%s\n' '# Soak: 20 terminals, 300 minutes, profile terminals' '' '**Passed.**' '' > out/soak/summary.md
       - uses: actions/checkout@v7
+        if: env.REAL == 'true'
       - uses: actions/setup-node@v7
+        if: env.REAL == 'true'
         with:
           node-version: 22
           cache: npm
       # Without tmux the app falls back to the direct backend and the soak
       # would be measuring a different product from the one people run.
       - name: Install tmux
+        if: env.REAL == 'true'
         run: brew install tmux
       - name: Install dependencies
+        if: env.REAL == 'true'
         run: npm ci
       - name: Fetch Electron's binary
+        if: env.REAL == 'true'
         run: node node_modules/electron/install.js
       - name: Build
+        if: env.REAL == 'true'
         run: npm run build
       - name: Soak
+        if: env.REAL == 'true'
         env:
           # A pull request gets the ten-minute smoke; the schedule gets the
           # default; a dispatch gets what it asked for, capped.
@@ -131,3 +170,43 @@ jobs:
           path: out/soak/
           if-no-files-found: warn
           retention-days: 30
+
+  report:
+    needs: soak
+    # The schedule reports; so does a reporter test. A dispatched soak is
+    # somebody's own run, and a pull request shows its own check.
+    if: >-
+      ${{ always() && (github.event_name == 'schedule' || inputs.report_test == 'red' || inputs.report_test == 'green') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Not cone mode: the self-test reads two files outside .github.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/
+            /scripts/verify-all.cjs
+            /scripts/soak.cjs
+          persist-credentials: false
+      - name: Self-test
+        run: node .github/scripts/nightly-red.cjs --self-test
+      # A schedule runs one profile, so there is one artifact; its summary.md
+      # is the soak's own verdict. No artifact (the job died before the soak)
+      # is a red the reporter words itself.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: soak-${{ github.run_id }}-*
+          merge-multiple: true
+          path: soak-out
+      - name: Open, update or close the soak-red issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOAK_RESULT: ${{ needs.soak.result }}
+          TC_SHA: ${{ github.sha }}
+          TEST: ${{ github.event_name != 'schedule' && '--test' || '' }}
+        run: node .github/scripts/nightly-red.cjs --kind soak --result "$SOAK_RESULT" --log soak-out/summary.md $TEST

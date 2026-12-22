@@ -3,7 +3,7 @@ import { spawn as spawnChild } from 'node:child_process'
 import { watch as fsWatch, type FSWatcher } from 'node:fs'
 import { resolveCwd } from '../pty-manager'
 import { FileWatchers } from '../file-watch'
-import { createWatchRunner, type WatchSpawnSpec, type WatchHandlers } from '../watch-runner'
+import { createWatchRunner, type WatchRunner, type WatchSpawnSpec, type WatchHandlers } from '../watch-runner'
 import { TIMER_MAX_MS, TIMER_MAX_WORD, WATCH_TIMER_MIN_MS, type WatchTrigger } from '../../shared/watch-trigger'
 import { watchGitHead, type GitHeadWatch } from '../git-head-watch'
 import { IPC_EVENTS } from '../../shared/ipc-contract'
@@ -33,7 +33,7 @@ import type { MainState } from './context'
 export interface WatchWiring {
   handlers: WatcherHandlers
   /** Read by the quit sequence: a watcher's child is an ordinary process nothing else reaches. */
-  runner: { disposeAll(): void }
+  runner: Pick<WatchRunner, 'disposeAll' | 'ids' | 'recordOf' | 'stateOf'>
 }
 
 export function createWatchWiring(state: MainState, stores: Stores): WatchWiring {
@@ -111,8 +111,12 @@ export function createWatchWiring(state: MainState, stores: Stores): WatchWiring
    * and a recursive watch that go on RUNNING THE COMMAND for a node nobody
    * can see or stop. Main reconciles against its own layout store, which is
    * the only place that knows every workspace's panels.
+   *
+   * M962. Never the one being created: Run checks makes the watcher, runs it and
+   * THEN adds its panel, so the panel's own create arrives before the layout is
+   * saved. Sweeping it there killed the run, or lost a quick one's result.
    */
-  const reconcileWatchers = (): void => {
+  const reconcileWatchers = (creating: string): void => {
     const known = new Set<string>()
     // mergedWorkspaces() is the one reader that carries every workspace's
     // whole panels — a rail row's panelIds would do here too, but this is the
@@ -121,13 +125,13 @@ export function createWatchWiring(state: MainState, stores: Stores): WatchWiring
       for (const panel of workspace.panels) if (panel.kind === 'watcher') known.add(panel.id)
     }
     for (const id of watchRunner.ids()) {
-      if (!known.has(id)) { disarmWatch(id); watchRunner.remove(id) }
+      if (id !== creating && !known.has(id)) { disarmWatch(id); watchRunner.remove(id) }
     }
   }
 
   const handlers: WatcherHandlers = {
     create: (req) => {
-      reconcileWatchers()
+      reconcileWatchers(req.id)
       const cwd = resolveCwd(req.cwd)
       let isDir = false
       try { isDir = statSync(cwd).isDirectory() } catch { isDir = false }

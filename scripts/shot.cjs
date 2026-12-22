@@ -2234,10 +2234,8 @@ app.whenReady().then(async () => {
     // page's own text are read before the capture; a hit fails the scene
     // by name instead of writing the picture.
     // Whole tokens, not substrings (R-065): a product word that merely
-    // contains the host must not fail the scene. The camera row "Zoom to
-    // cursor" is that word on a host named cursor, so the row is left out
-    // of the page scan. A terminal row is still scanned.
-    const leaks = await js(`(() => { const words = ${JSON.stringify(PRIVATE_WORDS)}; const panel = document.querySelector('[data-world-camera]'); let page = document.body.innerText; if (panel && panel.innerText) page = page.split(panel.innerText).join(' '); const text = page + '\\n' + [...document.querySelectorAll('.xterm-rows')].map((r) => r.textContent).join('\\n'); const tokens = new Set(text.split(/[^A-Za-z0-9]+/).filter(Boolean)); return words.filter((w) => tokens.has(w)) })()`)
+    // contains the host must not fail the scene.
+    const leaks = await js(`(() => { const words = ${JSON.stringify(PRIVATE_WORDS)}; const text = document.body.innerText + '\\n' + [...document.querySelectorAll('.xterm-rows')].map((r) => r.textContent).join('\\n'); const tokens = new Set(text.split(/[^A-Za-z0-9]+/).filter(Boolean)); return words.filter((w) => tokens.has(w)) })()`)
     if (leaks.length > 0) {
       // Where it was seen, so a CI run that refuses says which row to fix.
       const where = await js(`(() => { const t = document.body.innerText + '\\n' + [...document.querySelectorAll('.xterm-rows')].map((r) => r.textContent).join('\\n'); const w = ${JSON.stringify(leaks[0])}; const i = t.indexOf(w); return i < 0 ? '' : t.slice(Math.max(0, i - 60), i + w.length + 40).replace(/\\s+/g, ' ') })()`)

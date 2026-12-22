@@ -3,7 +3,7 @@
    (main.tsx imports it last). Every block below uses the same selectors as
    styles.css's own structure and theme blocks, so these values win by source
    order at equal specificity, and a name this file leaves out (--t-xs,
-   --r-full, the layout constants, the world view's and the deck's colours)
+   --r-full, the layout constants, the deck's colours)
    keeps its styles.css value.
 
    The alias block at the bottom points today's colour, radius, shadow and
@@ -76,6 +76,8 @@
   --scrim: rgba(24, 24, 26, .32);
 }
 
+/* M923. And the back of the window, which is dark in both themes. */
+.mv[data-theme="dark"],
 :root[data-theme="dark"] {
   --ground: #0B0B0C;   /* canvas */
   --bay: #111113;      /* top bar, bay, side lists */
@@ -105,6 +107,7 @@
 /* Step 1 aliases: today's name → the new token. Declared on both theme
    selectors so they beat styles.css's dark block (0,2,0) by source order. */
 :root,
+.mv[data-theme],
 :root[data-theme] {
   --s-0: var(--ground); --s-1: var(--term); --s-2: var(--bay); --s-3: var(--raise);
   --s-4: var(--hover); --s-5: var(--pressed); --well: var(--term);

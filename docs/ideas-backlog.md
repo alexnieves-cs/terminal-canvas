@@ -1969,15 +1969,32 @@ in the harnesses, and every `verify:xterm`/`verify:panels` check that reads a re
 internal. Not scheduled.
 
 
-## 93. vite 8, with electron-vite 5 and @vitejs/plugin-react 6
+## 93. vite 8, with electron-vite 6 and @vitejs/plugin-react 6
 
 Dependabot #138 (plugin-react 4.7 → 6.3) was not taken (RL7, PR #241). 6.x needs `vite ^8`
 as a peer, and the toolchain is vite 5.4 through electron-vite 2.3. The halfway step doesn't
 work either: plugin-react 5.2 accepts vite 5 and the app build passes, but it is ESM-only.
 `vite.web.config.ts` and `vite.host.config.ts` load as CommonJS (no `"type": "module"`), so
 `build:web` and `build:host` fail with "resolved to an ESM file". The move is vite 8
-(rolldown), electron-vite 5 and plugin-react 6 together, with those two configs made ESM.
+(rolldown), electron-vite 6 and plugin-react 6 together, with those two configs made ESM.
 Several scripts and checks name the configs by path (`build-host.cjs`, `build-site.cjs`,
 `build-studio.cjs`, `verify-host.cjs`, `verify-demo.cjs`, `lib/bridge-shapes.cjs`). Settle
 whether a bundle still needs its `@shared`/`@renderer` alias by deleting it and building
 (CLAUDE.md), because the trap shows up as a hang. Not scheduled.
+Update (16 Dec, Dependabot #251 and #253, both closed): electron-vite is now at 6.0 and takes
+`vite ^6 || ^7 || ^8` with an optional `@swc/core` peer, and needs Node `^20.19 || >=22.12`.
+So the move is vite 8 + electron-vite 6 + plugin-react 6 in one change. Dependabot ignores the
+three majors until this entry is done (`.github/dependabot.yml`).
+
+
+## 94. TypeScript 7, the native compiler
+
+Dependabot #254 (typescript 5.9 → 7.0.2) was closed. Tried on 16 Dec: `tsc` 7 type-checks
+both projects clean once `baseUrl` is gone and `paths` start with `./` (both removed by TS 7;
+the tsconfigs were changed to that form at the same time, and 5.9 accepts it). What still
+blocks it: 7.0 ships only the `tsc` binary and no JS API, and `verify:meta` calls
+`require('typescript').createSourceFile` to read `ipc.ts` and the bridge files (the IPC member
+checks). Taking 7 means either keeping 5.x beside it under an alias for that check (for
+example `"typescript5": "npm:typescript@5"`), or moving the check to another parser. Any
+other script that grows a `require('typescript')` has the same problem. Not scheduled.
+

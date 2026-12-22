@@ -165,8 +165,8 @@ export function permissionRecordTitle(allow: boolean, scope: 'session' | undefin
 }
 
 /**
- * The durable "Answered in this task" row. One writer, so the palette and a
- * caller that opts in (the World's Approve) file the same sentence. A chat
+ * The durable "Answered in this task" row. One writer, so the palette and any
+ * other caller that opts in file the same sentence. A chat
  * answer does not call this: its flash stays `noteApprovalOutcome`.
  */
 export function recordPermissionAnswer(input: {

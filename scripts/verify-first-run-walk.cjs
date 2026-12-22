@@ -174,6 +174,20 @@ const watchdog = setTimeout(() => { ok('fr-walk.watchdog the walk finished insid
     w.step('press Mark reviewed')
     const reviewed = await w.wait('the reviewed state', () => page.js(`!document.body.innerText.includes('Not reviewed yet')`), 15000).catch(() => false)
     ok('fr-walk.review.2 Mark reviewed leaves the task reviewed', reviewed === true)
+
+    // M923. The page a person is only reading. It once stored a new copy of the same checks on
+    // every render, so it redrew itself for ever: nothing looked wrong, and everything else in
+    // the window waited for it. Measured as the share of time the page's one thread is busy.
+    await R.sleep(4000)
+    await page.send('Performance.enable')
+    const busyNow = async () => { const { metrics } = await page.send('Performance.getMetrics'); const at = (n) => metrics.find((m) => m.name === n).value; return { task: at('TaskDuration'), clock: at('Timestamp') } }
+    const from = await busyNow()
+    await R.sleep(3000)
+    const to = await busyNow()
+    await page.send('Performance.disable')
+    const share = (to.task - from.task) / (to.clock - from.clock)
+    measure({ id: 'fr-walk.quiet', busyShare: Number(share.toFixed(3)) })
+    ok('fr-walk.quiet.1 a reviewed task page nobody touches leaves the window idle: its thread is busy for less than half of the time', share < 0.5, `busy ${Math.round(share * 100)}% of ${Math.round((to.clock - from.clock) * 1000)} ms`)
   }
 
   // ---- the count to a reviewed result ---------------------------------

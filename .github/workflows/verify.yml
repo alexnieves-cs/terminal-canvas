@@ -117,11 +117,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Not cone mode: the self-test reads one file outside .github.
+          # Not cone mode: the self-test reads two files outside .github.
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/
             /scripts/verify-all.cjs
+            /scripts/soak.cjs
           persist-credentials: false
       - name: Self-test
         run: node .github/scripts/nightly-red.cjs --self-test
