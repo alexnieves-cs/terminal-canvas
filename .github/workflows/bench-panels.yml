@@ -62,7 +62,13 @@ jobs:
           npx electron-vite build
           if [ -n "$BASE" ]; then
             git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
-            ln -s "$PWD/node_modules" "$RUNNER_TEMP/base/node_modules"
+            # The base's own packages when the two lock files differ: a change
+            # that drops a library leaves the base unable to build on ours.
+            if cmp -s package-lock.json "$RUNNER_TEMP/base/package-lock.json"; then
+              ln -s "$PWD/node_modules" "$RUNNER_TEMP/base/node_modules"
+            else
+              (cd "$RUNNER_TEMP/base" && npm ci && node node_modules/electron/install.js)
+            fi
             (cd "$RUNNER_TEMP/base" && npx electron-vite build)
           fi
       - name: Thirty live panels
