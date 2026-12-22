@@ -67,6 +67,7 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     run: gitRunner,
     commonRootOf: (p) => reviewEngine.commonRootOf(p),
     ghPath: () => whichFromEnv('gh', state.loginEnv),
+    identityOf: (root, base) => reviewEngine.identityOf(root, base),
     runGh: (args, cwd) => new Promise((resolve) => {
       const bin = whichFromEnv('gh', state.loginEnv)
       if (bin === null) { resolve({ ok: false, stdout: '', stderr: 'gh is not installed', notFound: true }); return }

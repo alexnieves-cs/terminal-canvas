@@ -59,7 +59,7 @@ npm packages already in the repo can be imported (the Scene kit bundles `three`)
 
 `name`, `title`, `version` and `panel` are required. `description`, `inputs`, `outputs`, `asks` and `verbs` are optional; leaving one out means none.
 
-The parser is strict: any other key is an error, and so is a `network`, `permissions`, `hosts` or `fetch` field. These spaces belong to `tc` itself and can't be a kit's: kit, kits, panel, wire, agent, open, new, focus, canvas, task, plan, run, review, world, command, mcp, help, tc.
+The parser is strict: any other key is an error, and so is a `network`, `permissions`, `hosts` or `fetch` field. These spaces belong to `tc` itself and can't be a kit's: kit, kits, panel, wire, agent, open, new, focus, canvas, task, plan, run, review, world, command, mcp, help, tc, verify, proof.
 
 ## Ports and types
 
