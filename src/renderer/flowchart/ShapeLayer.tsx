@@ -9,6 +9,7 @@ import { useShownState } from '@renderer/panels/useShownState'
 import type { StateInput } from '@renderer/panels/panel-state'
 import type { PeerShapeMark } from './shared-shapes'
 import { Close } from '@renderer/icons'
+import { MARKS, useAncestorMark } from '@renderer/canvas/ancestor-mark'
 
 /**
  * M388. THE SHAPE LAYER — every flowchart shape on the canvas, in one memoised
@@ -167,6 +168,7 @@ const ShapeNode = memo(function ShapeNode(props: ShapeNodeProps): JSX.Element {
   const { rect, shape } = panel
   const id = rect.id
   const peer = peerColour !== undefined
+  const markSelected = useAncestorMark(MARKS.shapeSelected, selected)
   const outline = useMemo(() => shapeOutline(shape.form, rect.w, rect.h), [shape.form, rect.w, rect.h])
   const detail = useMemo(() => shapeDetail(shape.form, rect.w, rect.h), [shape.form, rect.w, rect.h])
   // A form with no outline (free text) still needs something to press: the
@@ -201,6 +203,7 @@ const ShapeNode = memo(function ShapeNode(props: ShapeNodeProps): JSX.Element {
   }
   return (
     <div
+      ref={markSelected}
       className={`shape${selected ? ' shape--selected' : ''}${dropTarget ? ' shape--target' : ''}${editing ? ' shape--editing' : ''}${peer ? ' shape--peer' : ''}`}
       data-panel-id={peer ? undefined : id}
       data-shared-placeholder={peer ? id : undefined}

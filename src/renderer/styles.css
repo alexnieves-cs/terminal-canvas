@@ -747,7 +747,7 @@ body {
    restated as two variables here rather than read off the drawer rule, which
    compact.1 reads as text. Position only — no box resizes. */
 .shell--nav-drawer { --drawer-l: 300px; }
-.shell--nav-drawer:has(.board-pane) { --drawer-l: 420px; }
+.shell--nav-drawer[data-board-shown] { --drawer-l: 420px; }
 .shell--ctx-drawer { --drawer-r: 300px; }
 .shell--ctx-drawer .canvas-hud { right: calc(var(--drawer-r) + var(--sp-5)); }
 .shell--nav-drawer .command-pill,
@@ -7129,7 +7129,7 @@ body {
 
 /* ------------------------------------------------------------------ M234 --
    THE CHROMELESS TERMINAL — A LIVE ONE. Every rule below is scoped with
-   `:has(.panel__slot)`, i.e. to a terminal that is actually showing a
+   `[data-live-slot]` (TerminalPanel sets it), i.e. to a terminal that is actually showing a
    screen. A dormant terminal renders a CARD instead, whose whole content is
    a sentence or two of rest copy, and the first cut scrimmed that away: a
    gate critic measured `asleep — nothing recorded before the last quit` at
@@ -7160,7 +7160,7 @@ body {
 
    M44's reach rule is untouched: the box, the name, the tab order and every
    aria-label survive, because nothing here is display: none. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome {
+.pf--kind-terminal[data-live-slot] .pf__chrome {
   position: absolute;
   /* M397 follow-up (A4). THE NAME SITS ON THE RIM, like a fieldset's legend,
      not over the screen. Every cut that kept the chrome INSIDE the frame hid
@@ -7238,40 +7238,40 @@ body {
    would otherwise be nameless. Still absolute, still out of the flow, so
    nothing refits (chromeless.resize.1). The counter-scale grows it down from
    the frame's top. The tab rounds where it stands free: its foot. */
-.pf--kind-terminal.pf--rim-inset:has(.panel__slot) .pf__chrome { top: 0; bottom: auto; transform-origin: top left; align-items: flex-start; }
-.pf--kind-terminal.pf--rim-inset:has(.panel__slot) .pf__chrome .pf__title { border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.pf--kind-terminal.pf--rim-inset[data-live-slot] .pf__chrome { top: 0; bottom: auto; transform-origin: top left; align-items: flex-start; }
+.pf--kind-terminal.pf--rim-inset[data-live-slot] .pf__chrome .pf__title { border-radius: 0 0 var(--r-sm) var(--r-sm); }
 /* The frame clips its overflow for every other kind (a menu cut at the left
    edge is why the ⋯ menu hangs inside the chrome). A live terminal lets it
    out so the rim strip can sit above the frame; its screen keeps its own
    rounded clip (`.panel__slot`'s radius). The state edge's glow was clipped
    by that overflow to spill only INWARD (M109) — the clip-path keeps it so. */
-.pf--kind-terminal:has(.panel__slot) { overflow: visible; }
-.pf--kind-terminal:has(.panel__slot)::before { clip-path: inset(0 calc(-1 * var(--sp-8)) 0 1px); }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 1; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__menu-host { margin-left: auto; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__menu-host, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { align-self: center; }
+.pf--kind-terminal[data-live-slot] { overflow: visible; }
+.pf--kind-terminal[data-live-slot]::before { clip-path: inset(0 calc(-1 * var(--sp-8)) 0 1px); }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 1; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__menu-host { margin-left: auto; }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__menu-host, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { align-self: center; }
 /* M397 (A4). Each visible part wears the terminal's own ground behind its
    text, so a name that lands over a neighbour's output (a cascade offsets a
    new panel by less than a strip) still reads. The title and the state word
    are rest-layer content and wear it at rest; the controls are opacity 0 at
    rest, so theirs appears with them. `:not(:hover)` leaves each control's
    own hover fill in charge while it is pointed at. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__title, .pf__word, .pf__verb, .pf__close):not(:hover) { background: var(--well); }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__title, .pf__word, .pf__verb, .pf__close):not(:hover) { background: var(--well); }
 /* The title's backing is a TAB: its own padding, the strip's full height,
    rounded only where it stands free of the frame. No box-shadow spread —
    that spread is what covered whole cells of rows 0 and 1 in M397. */
 /* The state pill, trimmed to the strip (the rim comment above): at rest
    nothing on the rim stands taller than --sp-6. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word { padding-block: 0; line-height: calc(var(--sp-6) - 2px); }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { padding-block: 0; line-height: calc(var(--sp-6) - 2px); }
 /* M410 (the file-missing golden). A state word can be a SENTENCE — a spawn
    that failed says `Error invoking remote method 'pty:create'…` — and the
    badge's `flex: none` let it run ~160px past the frame's right edge and
    squeeze the name to `claude …`. The word is capped and ellipsised (the
    whole sentence is its title), and it gives way long before the name does:
    the title leads (D5's rule — the name is never truncated before a word). */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word { flex: 0 100 auto; min-width: 4ch; max-width: 22ch; overflow: hidden; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__title {
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { flex: 0 100 auto; min-width: 4ch; max-width: 22ch; overflow: hidden; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__title {
   padding: 0 var(--sp-2);
   line-height: var(--sp-6);
   border-radius: var(--r-sm) var(--r-sm) 0 0;
@@ -7282,7 +7282,7 @@ body {
    chrome's scrim where nobody can see it. The frame's rim above does the
    whole job. (--rim-inner keeps its other sites; rim.1 still requires it to
    be worn.) */
-.pf--kind-terminal:has(.panel__slot) .panel__slot::after { box-shadow: none; }
+.pf--kind-terminal[data-live-slot] .panel__slot::after { box-shadow: none; }
 /* The body starts at the frame's top, so the well rounds all four corners
    rather than the bottom two. */
 .pf--kind-terminal .panel__slot { border-radius: var(--r-lg); }
@@ -7302,11 +7302,11 @@ body {
    person could have wanted either. M44's reach rule is untouched: nothing is
    display:none, the tab order is intact, and :focus-within covers the
    keyboard route. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome,
-.pf--kind-terminal:has(.panel__slot) .pf__chrome > * { pointer-events: none; }
-.pf--kind-terminal:has(.panel__slot):hover .pf__chrome > *,
-.pf--kind-terminal:has(.panel__slot):focus-within .pf__chrome > *,
-.panel--selected.pf--kind-terminal:has(.panel__slot) .pf__chrome > * { pointer-events: auto; }
+.pf--kind-terminal[data-live-slot] .pf__chrome,
+.pf--kind-terminal[data-live-slot] .pf__chrome > * { pointer-events: none; }
+.pf--kind-terminal[data-live-slot]:hover .pf__chrome > *,
+.pf--kind-terminal[data-live-slot]:focus-within .pf__chrome > *,
+.panel--selected.pf--kind-terminal[data-live-slot] .pf__chrome > * { pointer-events: auto; }
 /* M397 follow-up (A4). EXCEPT THE NAME AND ITS WORD, which now sit on the rim
    ABOVE the frame and cover no cell — the reason above was cells, and there
    are none under them. They are visible at rest, so they take the pointer at
@@ -7314,7 +7314,7 @@ body {
    header's beginMove), where a click that fell through to the canvas would
    have DESELECTED it — fit.1's real click on the chrome measured exactly
    that. The controls stay inert until they are shown. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome > :is(.pf__title, .pf__word) { pointer-events: auto; }
+.pf--kind-terminal[data-live-slot] .pf__chrome > :is(.pf__title, .pf__word) { pointer-events: auto; }
 /* M408 (D1). AND THE WHOLE STRIP IS THE HANDLE. The name alone was a 66px
    target on a 407px rim; a press anywhere else on it fell through to the
    canvas and started a marquee. The strip is above the frame (the rim rule
@@ -7324,7 +7324,7 @@ body {
    drags. The cost, recorded: a press in this 16px band no longer starts a
    marquee, and where a neighbour sits closer above than the band, the band
    takes the press over the neighbour's foot. */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome { pointer-events: auto; cursor: grab; }
+.pf--kind-terminal[data-live-slot] .pf__chrome { pointer-events: auto; cursor: grab; }
 /* The name at REST: quieter than a header's, but it must still LEAD. A gate
    critic measured the first cut at --fg-3 and found the ghosted terminal row
    beneath it reading BRIGHTER (176) than the title (160) in the dark theme —
@@ -7342,10 +7342,10 @@ body {
    sits: a long name (a command line, a ticket title) ran uncapped along the
    rim and covered the port at rest. Half the strip, less the port's reach;
    the ellipsis above takes the rest. */
-.pf--kind-terminal:has(.panel__slot) .pf__title { flex: 0 1 auto; max-width: calc(50% - var(--sp-6)); color: var(--fg-2); transition: color var(--dur-1) var(--ease); }
-.pf--kind-terminal:has(.panel__slot):hover .pf__title,
-.pf--kind-terminal:has(.panel__slot):focus-within .pf__title,
-.panel--selected.pf--kind-terminal:has(.panel__slot) .pf__title { color: var(--fg); }
+.pf--kind-terminal[data-live-slot] .pf__title { flex: 0 1 auto; max-width: calc(50% - var(--sp-6)); color: var(--fg-2); transition: color var(--dur-1) var(--ease); }
+.pf--kind-terminal[data-live-slot]:hover .pf__title,
+.pf--kind-terminal[data-live-slot]:focus-within .pf__title,
+.panel--selected.pf--kind-terminal[data-live-slot] .pf__title { color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { .pf--kind-terminal .pf__title { transition: none; } }
 /* M405 (D2). RENAME IN PLACE: the field is the title's own box (it carries
    .pf__title, so the rim's tab, height and cap apply), with the input's
@@ -7447,17 +7447,18 @@ body {
    workflow…" in the `header` scene — painted over by the pill's rest button.
    While any menu in the world is open the pill steps out entirely (opacity 0,
    hidden, no pointer) and returns when it closes; its box never moves, so
-   nothing reflows (pill.rects.1's rule). :has() is anchored on the host and
-   keyed on role="menu", which a menu opening or closing is the only thing to
-   change — a terminal's DOM churn never matches it. */
-.canvas:has(> .world [role="menu"]:not([hidden])) > .command-pill { opacity: 0; visibility: hidden; pointer-events: none; }
+   nothing reflows (pill.rects.1's rule). The menu marks the host itself
+   (canvas/ancestor-mark.ts): a :has() on the host here restyled the page on
+   every line a terminal printed (M940). The mark is spelled three times to
+   keep the weight the :has() had. */
+.canvas[data-world-menu][data-world-menu][data-world-menu] > .command-pill { opacity: 0; visibility: hidden; pointer-events: none; }
 /* M396. The HUD yields to a menu the same way (the critic's header scene: an
    open ⋯ menu's right edge, "…run again, or", sat under "+ Create"). */
-.canvas:has(> .world [role="menu"]:not([hidden])) > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
+.canvas[data-world-menu][data-world-menu][data-world-menu] > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
 /* M408 (D1). And to the right-click menu, which is a sibling of .world (not
    in it), so the rules above cannot see it. */
-.canvas:has(> .canvas-context) > .command-pill,
-.canvas:has(> .canvas-context) > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
+.canvas[data-context-open] > .command-pill,
+.canvas[data-context-open] > .canvas-hud { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .command-pill { transition: none; } }
 /* M408 (D1). THE RIGHT-CLICK MENU, in SCREEN space at the press point: a
    zero-size box there (the anchor), the menu hung from it — to the press's
@@ -7962,8 +7963,8 @@ body {
    which the rail's 300px cannot hold — and its lanes read as lanes: tinted
    wells with a tone mark, cards inside, not the rail's list rows. Compact
    shells keep their drawer, at the same width. */
-.shell:has(.board-pane):not(.shell--rail-collapsed):not([data-bp="compact"]) { --shell-nav-w: 420px; }
-.shell--nav-drawer:has(.board-pane) .shell__rail { width: 420px; }
+.shell[data-board-shown]:not(.shell--rail-collapsed):not([data-bp="compact"]) { --shell-nav-w: 420px; }
+.shell--nav-drawer[data-board-shown] .shell__rail { width: 420px; }
 .board-pane__columns { gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); }
 .board-pane__column { gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--s-2); }
 .board-pane__column[data-board-drop] { border-top-style: solid; }
@@ -10771,7 +10772,7 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
    object until the selection ends. Keyed on the selection class alone, so a
    terminal's DOM churn never re-matches it. Panel z is a count that only
    grows (nextZ); this is above any a session reaches. */
-.world:has(.shape--selected) .connector-labels { z-index: 1000000; }
+.world[data-shape-selected] .connector-labels { z-index: 1000000; }
 .connector-label {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -13010,7 +13011,7 @@ div.world-camera__row { cursor: default; }
   white-space: pre-wrap;
 }
 .world-focus__shell-note { margin: 0; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-2); }
-body:has([data-world-on]) [data-sonner-toaster] { --offset: 88px; }
+body[data-world-shown] [data-sonner-toaster] { --offset: 88px; }
 @media (prefers-reduced-motion: reduce) {
   .world-queue { transition: none; }
 }
@@ -13596,8 +13597,8 @@ tr[data-session-row]:focus-within .sessions-world,
    and the tiers wait until something is placed, and so does the "Nothing
    placed yet" note that stood beside them. The Create door and any notice
    in the HUD stay. */
-.shell:has(.rd-empty, [data-launcher]) .canvas-hud__zoom,
-.shell:has(.rd-empty, [data-launcher]) .canvas-hud__tiers,
+.shell[data-blank-canvas] .canvas-hud__zoom,
+.shell[data-blank-canvas] .canvas-hud__tiers,
 .rd-empty__minimap { display: none; }
 /* M609. A crowded header gives up its path first, its name last. The path
    and branch shrink a hundred times faster than the title — "Claude — L…"
@@ -13628,7 +13629,7 @@ tr[data-session-row]:focus-within .sessions-world,
    an ellipsis; a clamp keeps the box's width exactly what wrapping gave it,
    so nothing on the strip moves (the strip is laid out around the north
    port, M397 A4 and M609). */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__path, .pf__branch) {
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__path, .pf__branch) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -13637,7 +13638,7 @@ tr[data-session-row]:focus-within .sessions-world,
   max-height: var(--sp-6);
   line-height: var(--sp-6);
 }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__duration { white-space: nowrap; line-height: var(--sp-6); }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__duration { white-space: nowrap; line-height: var(--sp-6); }
 /* M641. AND THE STATE WORD IS READABLE. On a default-size terminal the strip
    squeezed `working` down to its four-character floor (it read "w") and the
    name to "Claude — l…", while the path, the branch and the summary, which
@@ -13647,8 +13648,8 @@ tr[data-session-row]:focus-within .sessions-world,
    they arrive with the controls (hover, focus, selected). At rest the word
    does not shrink at all; M410's 22ch cap still bounds a state that is a sentence. The strip is absolutely positioned over the
    frame (the frame rule), so none of this refits xterm. */
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { display: none; }
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome .pf__word { flex-shrink: 0; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { display: none; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome .pf__word { flex-shrink: 0; }
 /* M641. AND AT REST THE WORD SITS AT THE STRIP'S FAR END, CLEAR OF THE
    NORTH PORT. The strip is laid out around the port an edge ends on (M397
    A4, M609): its middle must paint nothing, or a fired edge's packet runs
@@ -13663,9 +13664,9 @@ tr[data-session-row]:focus-within .sessions-world,
    after the controls there was measured putting the maximise button on the
    port of a 320px terminal. The strip is still the whole-width handle (M408);
    the spacer is part of it. */
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome::before { content: ""; order: 1; flex: 1 1 0; min-width: 0; }
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 2; }
-.pf--kind-terminal:has(.panel__slot):not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__word, .pf__duration) { order: 3; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome::before { content: ""; order: 1; flex: 1 1 0; min-width: 0; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 2; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__word, .pf__duration) { order: 3; }
 /* M641. SETTINGS IN SECTIONS, WITH REAL CONTROLS. A heading per section, a
    switch that looks like one (the word On/Off stays as its label), a select
    for a choice among several, and a field for a number or a path. */
@@ -13876,12 +13877,12 @@ tr[data-session-row]:focus-within .sessions-world,
    which is absolutely positioned with left and right set, so its size never
    depends on its content and the containment changes nothing it lays out).
    Nothing here refits xterm: the strip is outside the body (the frame rule). */
-.pf--kind-terminal:has(.panel__slot) .pf__chrome { container: tc-rim / inline-size; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__word { flex-shrink: 0; }
-.pf--kind-terminal:has(.panel__slot) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { flex-shrink: 100; }
-@container tc-rim (max-width: 759px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__summary { display: none; } }
-@container tc-rim (max-width: 619px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__path { display: none; } }
-@container tc-rim (max-width: 459px) { .pf--kind-terminal:has(.panel__slot) .pf__chrome .pf__branch { display: none; } }
+.pf--kind-terminal[data-live-slot] .pf__chrome { container: tc-rim / inline-size; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { flex-shrink: 0; }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { flex-shrink: 100; }
+@container tc-rim (max-width: 759px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__summary { display: none; } }
+@container tc-rim (max-width: 619px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__path { display: none; } }
+@container tc-rim (max-width: 459px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__branch { display: none; } }
 /* ── /st:W ── */
 
 

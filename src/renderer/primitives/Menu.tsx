@@ -6,6 +6,7 @@ import type { OpenIntent } from './useOpenIntent'
 import { INERT_PLACEMENT } from './popper'
 import { MotionSurface } from './MotionSurface'
 import { useFocusGuardStops } from './focus-guard-stops'
+import { MARKS, useAncestorMark } from '@renderer/canvas/ancestor-mark'
 
 /**
  * THE MENU PRIMITIVE — Radix's behaviour under this app's existing markup.
@@ -140,6 +141,10 @@ export interface MenuContentProps extends ComponentPropsWithoutRef<'div'> {
 export function MenuContent({ children, forceMount, ...rest }: MenuContentProps): JSX.Element {
   const { intent, open, onExitComplete, triggerRef } = useMenu()
   useFocusGuardStops(open)
+  // M940. An open menu in the world makes the pill and the HUD step out. An
+  // ordinary menu is in the DOM exactly while it is open or leaving; a
+  // force-mounted one lives in the shell, never in the world, and marks nothing.
+  const markMenu = useAncestorMark(MARKS.worldMenu, forceMount !== true)
   // THE GESTURE THAT OPENS A FORCE-MOUNTED MENU MUST NOT ALSO DISMISS IT.
   //
   // Radix keeps MenuContentImpl — and with it a live DismissableLayer —
@@ -197,6 +202,7 @@ export function MenuContent({ children, forceMount, ...rest }: MenuContentProps)
   return (
     <Radix.Content
       key={forceMount === true ? opens.current : undefined}
+      ref={markMenu}
       {...INERT_PLACEMENT}
       asChild
       forceMount={forceMount}
