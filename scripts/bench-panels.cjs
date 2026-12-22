@@ -5,9 +5,10 @@
      xvfb-run -a -s "-screen 0 1700x1100x24" node scripts/bench-panels.cjs   (Linux)
 
    perf:stage1 answers "did we meet the limit" for a whole visit. This answers
-   "which part of a visit is slow, and what was the app doing": it times four
+   "which part of a visit is slow, and what was the app doing": it times the
    phases apart and then runs each again under the profiler.
 
+     bare    the app with no panel open: what this machine can do at best
      rest    thirty agents printing, nobody touching the camera
      fly     the camera flies to another panel (terminals go on and off screen)
      pan     a wheel event every frame
@@ -24,7 +25,8 @@
    thread was idle was held up by painting, not by the app's code.
 
    THE MACHINE. A hosted Mac's GPU is virtual, so its figures are compared only
-   with another tree's on the same runner in the same job, never with 16.7 ms.
+   with another tree's on the same runner in the same job, or with `bare`, never
+   with 16.7 ms: a Mac that is slow on an empty app is not slow because of us.
    Trees take turns, run by run, so a machine that slows down slows both.
 
    Flags: --tree <dir> --base <dir> --panels 30 --runs 2 --seconds 6
@@ -234,13 +236,15 @@ async function runOnce(tree, f, index) {
     await pastFirstRun(app)
     await app.page.send('Page.bringToFront').catch(() => {})
     const gpu = await app.js(`(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'none'; const x = g.getExtension('WEBGL_debug_renderer_info'); const s = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return s })()`)
+    const bare = await frames(app, f.seconds * 1000, null)
+    if (bare.stalled) throw new Error('frames stopped on an empty app')
     const ids = await R.openPanels(app, f.panels)
     for (let i = 0; i < ids.length; i++) await app.js(`window.canvas.pty.write({ panelId: ${JSON.stringify(ids[i])}, data: ${JSON.stringify(`sh '${script}' 1 ${i}\n`)} }).then(() => true)`)
     say(`${ids.length} agents printing (gpu: ${gpu})`)
     const cursor = { k: 0 }
     // Warm: every phase once, kept out of the numbers (JIT, glyph atlases, scrollback).
     for (const p of PHASES) await phase(app, p, ids, cursor, 3000)
-    const out = { tree: tree.label, run: index + 1, gpu, phases: {}, profile: {} }
+    const out = { tree: tree.label, run: index + 1, gpu, phases: { bare }, profile: {} }
     for (const p of PHASES) {
       const r = await phase(app, p, ids, cursor, f.seconds * 1000)
       if (r.stalled) throw new Error(`frames stopped during ${p}`)
@@ -253,7 +257,7 @@ async function runOnce(tree, f, index) {
     if (f.profile && index === 0) for (const p of PHASES) out.profile[p] = await profiled(app, () => phase(app, p, ids, cursor, 3000))
     const sessions = ((await app.control({ verb: 'list' }, 15_000)).sessions || []).length
     if (sessions !== f.panels) throw new Error(`${sessions} sessions at the end, not ${f.panels}`)
-    say(PHASES.map((p) => `${p} p95 ${stats(out.phases[p].dts).p95}`).join(', '))
+    say(['bare', ...PHASES].map((p) => `${p} p95 ${stats(out.phases[p].dts).p95}`).join(', '))
     return out
   } finally {
     await app.quit(20_000).catch(() => app.kill())
@@ -281,7 +285,7 @@ function stats(dts) {
   const summary = {}
   console.log(`\n${f.panels} live panels, ${f.runs} runs of ${f.seconds} s a phase, ${process.platform} ${os.cpus()[0]?.model}, gpu ${runs[0].gpu}`)
   console.log(['phase', 'tree', 'frames', 'fps', 'p50', 'p95', 'p99', 'max', `>${SLOW_MS}ms %`].map((x) => x.padEnd(9)).join(''))
-  for (const p of PHASES) for (const t of trees) {
+  for (const p of ['bare', ...PHASES]) for (const t of trees) {
     const mine = runs.filter((r) => r.tree === t.label)
     const s = stats(mine.flatMap((r) => r.phases[p].dts))
     s.hidden = mine.some((r) => r.phases[p].hidden)
