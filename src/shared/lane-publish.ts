@@ -1,3 +1,5 @@
+import type { Receipt } from './receipt'
+
 /**
  * M858 (WF2). THE LOOP ENDS AT A PULL REQUEST.
  *
@@ -29,6 +31,8 @@ export interface LanePublishRequest {
   title: string
   /** The pull request's body; already through the outward gate. */
   body: string
+  /** M930. The task's receipt: it travels in the same commit as `.proof/<task>.json` when it is about this lane's content. */
+  receipt?: Receipt
   dryRun?: boolean
   /** The lane HEAD the plan read. */
   expectHead?: string
@@ -38,6 +42,9 @@ export interface LanePublishRequest {
 
 /** What `gh` can do here: open the request, or not, and why. */
 export type GhStanding = 'signed-in' | 'signed-out' | 'missing'
+
+/** M930. What became of the proof: in the commit, there but no longer matching (a commit hook edited files), or not written and why. */
+export type ProofSent = { path: string; holds: boolean } | { why: string }
 
 export type LanePublishResult =
   | {
@@ -54,11 +61,13 @@ export type LanePublishResult =
       dirty: string[]
       head: string
       gh: GhStanding
+      /** M930. A proof file goes along. */
+      proof?: true
     }
   /** Pushed, and the request opened (or found already open). */
-  | { kind: 'opened'; branch: string; base: string; url: string; committed: number; existing: boolean }
+  | { kind: 'opened'; branch: string; base: string; url: string; committed: number; existing: boolean; proof?: ProofSent }
   /** Pushed, and no request opened; `how` is what finishes it. */
-  | { kind: 'pushed'; branch: string; base: string; remote: string; committed: number; how: string; compareUrl?: string; ghError?: string }
+  | { kind: 'pushed'; branch: string; base: string; remote: string; committed: number; how: string; compareUrl?: string; ghError?: string; proof?: ProofSent }
   | { kind: 'refused'; reason: string }
   | { kind: 'moved' }
   | { kind: 'failed'; detail: string }
@@ -103,8 +112,9 @@ const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 
 export function lanePublishPlanSentence(plan: Extract<LanePublishResult, { kind: 'ready' }>): string {
   const commit = plan.dirty.length === 0 ? '' : `Commit the ${plural(plan.dirty.length, 'reviewed file')} under the task's title, then p`
   const push = `${commit === '' ? 'P' : commit}ush ${plan.branch} to ${plan.remote}`
-  if (plan.gh === 'signed-in') return `${push}, and open a pull request into ${plan.base} with gh? Nothing changes in your main tree.`
-  return `${push}? gh is ${plan.gh === 'missing' ? 'not installed' : 'not signed in'}, so the request itself is yours to open. Nothing changes in your main tree.`
+  const proof = plan.proof === true ? ' Its proof file goes along.' : ''
+  if (plan.gh === 'signed-in') return `${push}, and open a pull request into ${plan.base} with gh?${proof} Nothing changes in your main tree.`
+  return `${push}? gh is ${plan.gh === 'missing' ? 'not installed' : 'not signed in'}, so the request itself is yours to open.${proof} Nothing changes in your main tree.`
 }
 
 /** The command that finishes a push that opened nothing. */
@@ -114,16 +124,22 @@ export function finishHow(gh: Exclude<GhStanding, 'signed-in'>): string {
     : 'Run gh auth login in a terminal, then Open pull request again'
 }
 
+function proofWords(p: ProofSent | undefined): string {
+  if (p === undefined) return ''
+  if ('why' in p) return ` No proof file went with it: ${p.why}.`
+  return p.holds ? ` Its proof went along as ${p.path}.` : ` Its proof (${p.path}) is already stale: committing changed the files, probably a commit hook. Run the checks again and open it once more.`
+}
+
 /** What each answer says, in words a person acts on. */
 export function lanePublishOutcome(result: LanePublishResult): string {
   switch (result.kind) {
     case 'ready': return lanePublishPlanSentence(result)
-    case 'opened': return `${result.existing ? 'A pull request was already open' : 'Opened a pull request'} from ${result.branch} into ${result.base}: ${result.url}`
+    case 'opened': return `${result.existing ? 'A pull request was already open' : 'Opened a pull request'} from ${result.branch} into ${result.base}: ${result.url}${result.proof === undefined ? '' : `.${proofWords(result.proof)}`}`
     case 'pushed': {
       const committed = result.committed === 0 ? '' : `Committed ${plural(result.committed, 'file')} and p`
       const where = result.compareUrl === undefined ? '' : ` Or open it on GitHub: ${result.compareUrl}`
       const why = result.ghError === undefined ? '' : ` (gh said: ${result.ghError})`
-      return `${committed === '' ? 'P' : committed}ushed ${result.branch} to ${result.remote}; no pull request was opened${why}. ${result.how}.${where}`
+      return `${committed === '' ? 'P' : committed}ushed ${result.branch} to ${result.remote}; no pull request was opened${why}. ${result.how}.${where}${proofWords(result.proof)}`
     }
     case 'refused': return result.reason
     case 'moved': return 'The lane changed after you looked. Review the new changes, then open the pull request again.'
