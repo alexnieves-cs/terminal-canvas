@@ -43,11 +43,12 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     env:
-      BASE: 489a6bf304671f874f0a22efd238e932b0d58a44
+      BASE: 17e12fab561da5ba711123ab3a450d60deb2e0db
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
