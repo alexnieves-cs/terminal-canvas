@@ -13,7 +13,7 @@ that does the work.
 | MV | M922 | Take apart, wind back, sound | done |
 | PF | M930 | The proof file and `tc verify` | done |
 | PF | M931 | The GitHub Action that reruns checks | done |
-| SP | M940 | Thirty live panels: measure, then fix | open |
+| SP | M940 | Thirty live panels: measure, then fix | in progress |
 | RU | M960 | Rules a person writes | open |
 | FD | M950 | The demo opens on Decisions, and turns over | open |
 | FD | M951 | Site, README and guide say the one sentence | open |

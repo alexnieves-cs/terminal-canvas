@@ -122,6 +122,7 @@ export function useShellChrome(deps: {
   const bootRef = useRef(deps.suppressOrchestrationOnBoot === true)
   // M912. Asked once, at the first settings read: a task started later must not pull a person off the canvas.
   const homeRef = useRef<number | null>(deps.tasks ?? 0)
+  const [homeAfterSplash, setHomeAfterSplash] = useState(false)
   // null = absent from the map: the breakpoint decides.
   const [railPref, setRailPref] = useState<boolean | null>(null)
   const [ctxPref, setCtxPref] = useState<boolean | null>(null)
@@ -167,8 +168,11 @@ export function useShellChrome(deps: {
         if (center) {
           const suppress = bootRef.current
           bootRef.current = false
-          const home = homeRef.current === null || suppress ? null : homeView({ chosen: center.persisted, tasks: homeRef.current })
+          const first = homeRef.current
           homeRef.current = null
+          const home = first === null ? null : center.value === 'decisions' ? 'decisions' : homeView({ chosen: center.persisted, tasks: first })
+          // The splash plays over the canvas at every launch, and a page would cover it: Decisions waits for its end.
+          if (home !== null && suppress) { setHomeAfterSplash(true); return }
           // M324. A settings re-read never pulls a person out of a focus view.
           // Sessions and Review persist (R-010). Focus and People are not enum
           // values, so a stored read cannot name them.
@@ -190,6 +194,14 @@ export function useShellChrome(deps: {
     const off = window.canvas.settings.onChanged(read)
     return () => { live = false; off() }
   }, [settingsSignal])
+
+  const splashOver = deps.suppressOrchestrationOnBoot !== true
+  useEffect(() => {
+    if (!homeAfterSplash || !splashOver) return
+    setHomeAfterSplash(false)
+    // Only from the canvas the splash played over: a page opened meanwhile is the person's.
+    setCenterViewState((cur) => (cur === 'canvas' ? 'decisions' : cur))
+  }, [homeAfterSplash, splashOver])
 
   // Drawers are transient by definition: leaving Compact closes them, so a
   // widened window never carries an overlay into a breakpoint with columns.

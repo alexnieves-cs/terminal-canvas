@@ -1,0 +1,79 @@
+# M940. Thirty live panels on a Mac: frame times by phase, and where a slow
+# frame's time went (scripts/bench-panels.cjs says how to read it).
+#
+# A pull request that touches what a live panel costs is measured against its
+# own base, both trees built here and run in turns in ONE job, because two
+# hosted Macs are not the same machine. It prints and never fails on a number:
+# a hosted Mac's GPU is virtual, so no figure here is a limit. About ten
+# minutes on one macOS runner.
+name: bench-panels
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'The ref to compare against (empty: this tree alone)'
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - 'scripts/bench-panels.cjs'
+      - 'scripts/lib/perf-agent.cjs'
+      - '.github/workflows/bench-panels.yml'
+      - 'src/renderer/session/**'
+      - 'src/renderer/terminal/**'
+      - 'src/renderer/canvas/useTiering.ts'
+      - 'src/renderer/canvas/useViewport.ts'
+      - 'src/renderer/canvas/lod.ts'
+      - 'src/renderer/components/TerminalPanel.tsx'
+      - src/renderer/components/PanelFrame.tsx
+      - src/renderer/canvas/Canvas.tsx
+      - src/renderer/canvas/ancestor-mark.ts
+      - src/renderer/styles.css
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || inputs.base }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - name: Build this tree and its base
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx electron-vite build
+          if [ -n "$BASE" ]; then
+            git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+            ln -s "$PWD/node_modules" "$RUNNER_TEMP/base/node_modules"
+            (cd "$RUNNER_TEMP/base" && npx electron-vite build)
+          fi
+      - name: Thirty live panels
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(); if [ -n "$BASE" ]; then args=(--base "$RUNNER_TEMP/base"); fi
+          caffeinate -dims node scripts/bench-panels.cjs --runs 3 ${args[@]+"${args[@]}"}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bench-panels-${{ github.run_id }}
+          path: out/bench-panels.json
+          if-no-files-found: ignore
+          retention-days: 30

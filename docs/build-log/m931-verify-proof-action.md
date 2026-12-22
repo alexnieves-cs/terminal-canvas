@@ -27,3 +27,19 @@ it cannot do are in [proof.md](../proof.md#the-github-action).
 Not published to the Marketplace, not a required check. The Action's own answer is not signed;
 `actions/attest` on its `file` output would do that and needs `id-token: write`, which this job should
 not hold while it runs a stranger's code.
+
+## Tried on this repository
+
+Two pull requests against the finish branch, one lying and one not.
+
+- **[#268](https://github.com/alexnieves-cs/terminal-canvas/pull/268), a forged file.** It planted a type
+  error, rewrote `.github/proof-checks.json` to run `true`, and carried a proof file written by hand that
+  claimed `npm run check` passed on exactly that content. `tc verify` said the file holds (exit 0) and
+  that it is a record, not a signature, which is all a file can say about itself. The Action used the base
+  branch's list, reran the check, and
+  [refused it](https://github.com/alexnieves-cs/terminal-canvas/actions/runs/50936217669/job/157240655457):
+  "failed (exit 1); the file said it passed". Its second claim, `npm run verify`, was shown as only
+  witnessed. Closed unmerged.
+- **The pull request that added this section, an honest file.** `tc proof -- npm run check` wrote
+  `.proof/m931-trials.json` in the Linux container, and the Action reran the same check on its own runner.
+  Its `proof` check is the answer.
