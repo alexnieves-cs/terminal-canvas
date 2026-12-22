@@ -147,7 +147,7 @@ async function scene(o = {}) {
   const commit = T.createReviewCommitter({ run: gitRun, tempIndexPath: () => join(base, `index-${n}-${Math.random()}`), removeTempIndex: (p) => fs.rmSync(p, { force: true }), identityOf: (r, b) => engine.identityOf(r, b) })
   const calls = []
   const deps = {
-    store, run: gitRun, commonRootOf: (p) => engine.commonRootOf(p), identityOf: (r, b) => engine.identityOf(r, b),
+    book: store, run: gitRun, commonRootOf: (p) => engine.commonRootOf(p), identityOf: (r, b) => engine.identityOf(r, b),
     commit: async (q) => { calls.push('commit'); return commit(q) },
     merge: async (q, guard) => { if (q.dryRun) return merger(q); if (o.beforeMerge) await o.beforeMerge({ root, lane, store, runner }); const no = guard ? await guard() : null; if (no !== null) return { kind: 'refused', reason: no }; calls.push('merge'); const m = await merger({ ...q, ...(o.lateMove ? await o.lateMove({ root }) : {}) }); return o.reports ? o.reports(m) : m },
     taskOf: () => ({ item: task, lane }), watchers: () => runner.ids().map((i) => ({ record: runner.recordOf(i), state: runner.stateOf(i) })), occupied: () => o.occupied ?? null

@@ -37,7 +37,7 @@ import { contentTree } from './proof-git'
  * the branch, happens inside the merge queue, right before git runs.
  */
 export interface AcceptRulesDeps {
-  store: AcceptRulesStore
+  book: AcceptRulesStore
   run: GitRunner
   commonRootOf: (path: string) => Promise<string>
   identityOf: (root: string, base: string) => Promise<ReviewIdentity | undefined>
@@ -216,10 +216,10 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
 
   /** Uses that were cut short: the app quit, or git was stopped, between the record and its commit. */
   const settle = async (): Promise<void> => {
-    for (const u of deps.store.read().uses) {
+    for (const u of deps.book.read().uses) {
       if (u.sha !== undefined || u.tip === undefined || u.head === undefined) continue
       const sha = await landing(u.root, u.into, u.tip, u.head)
-      if (sha !== undefined) deps.store.finish(u.id, sha)
+      if (sha !== undefined) deps.book.finish(u.id, sha)
     }
   }
 
@@ -227,7 +227,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
   const refusals = new Map<string, { key: string; reason: string }>()
 
   const consider = async ({ itemId, receipt }: { itemId: string; receipt: Receipt }): Promise<RuleConsiderResult> => {
-    const book = deps.store.read()
+    const book = deps.book.read()
     const live = book.on ? book.rules.filter((r) => r.paused !== true) : []
     if (live.length === 0 || receipt.itemId !== itemId) return { kind: 'none' }
     const task = deps.taskOf(itemId)
@@ -295,7 +295,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
 
     // Everything the first judgment rested on, over the commit that would land.
     const again = async (): Promise<string | null> => {
-      const book = deps.store.read()
+      const book = deps.book.read()
       const same = book.on ? book.rules.find((r) => r.id === rule.id) : undefined
       if (same === undefined || JSON.stringify(same) !== JSON.stringify(rule)) return 'the rule was changed or turned off'
       if ((await line(lane, 'rev-parse', '--verify', `${head}^{tree}`)) !== at.tree) return 'the commit is not what was checked'
@@ -313,7 +313,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
       const no = await again()
       if (no !== null) return (seen.why = no)
       const use: RuleUse = { id: randomUUID(), ruleId: rule.id, words: ruleWords(rule), itemId, title, root, into: rule.into, at: now(), files: [...new Set((judged.files ?? []).map((f) => f.path))], tip, head, receipt: judged.receipt }
-      try { deps.store.begin(use) } catch { return (seen.why = 'the record of it could not be written') }
+      try { deps.book.begin(use) } catch { return (seen.why = 'the record of it could not be written') }
       seen.use = use
       return null
     }).catch((e: unknown): LaneMergeResult => ({ kind: 'failed', detail: String(e) }))
@@ -321,10 +321,10 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     // The branch says whether it landed, not git's exit: see `landing`.
     const sha = await landing(root, rule.into, tip, head)
     if (sha === undefined) {
-      try { deps.store.drop(seen.use.id) } catch { /* it reads as interrupted */ }
+      try { deps.book.drop(seen.use.id) } catch { /* it reads as interrupted */ }
       return wait(merged.kind === 'refused' ? merged.reason : merged.kind === 'conflict' ? 'the merge conflicted, so nothing was merged' : merged.kind === 'moved' ? `${merged.into === undefined ? 'the lane' : rule.into} moved while it was being accepted` : 'git did not merge it')
     }
-    try { deps.store.finish(seen.use.id, sha) } catch { /* `settle` finds it again */ }
+    try { deps.book.finish(seen.use.id, sha) } catch { /* `settle` finds it again */ }
     return { kind: 'accepted', use: { ...seen.use, sha }, into: rule.into, sha }
   }
 
@@ -332,7 +332,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
   let queue: Promise<unknown> = Promise.resolve()
   return {
     read() {
-      const book = deps.store.read()
+      const book = deps.book.read()
       // Behind anything in flight, whose use has no commit YET.
       if (book.uses.some((u) => u.sha === undefined)) queue = queue.then(settle, settle).catch(() => undefined)
       return book
@@ -351,11 +351,11 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
         const st = await lstat(join(root, p.trim())).catch(() => null)
         if (st?.isDirectory() === true) return { ok: false, reason: `${p.trim()} is a folder. Write ${p.trim()}/ for everything in it` }
       }
-      return deps.store.save({ ...r, root }, typeof r.id === 'string' ? r.id : undefined)
+      return deps.book.save({ ...r, root }, typeof r.id === 'string' ? r.id : undefined)
     },
-    remove: (id) => deps.store.remove(id),
-    pause: (id, paused) => deps.store.pause(id, paused),
-    setOn: (on) => deps.store.setOn(on),
+    remove: (id) => deps.book.remove(id),
+    pause: (id, paused) => deps.book.pause(id, paused),
+    setOn: (on) => deps.book.setOn(on),
     consider(req) {
       const next = queue.then(() => consider(req), () => consider(req))
       queue = next.catch(() => undefined)

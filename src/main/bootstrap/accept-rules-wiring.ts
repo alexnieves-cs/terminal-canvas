@@ -16,7 +16,7 @@ const real = (p: string): string => { try { return realpathSync.native(p) } catc
 export function createAcceptRulesWiring(state: MainState, stores: Stores, userData: string, merge: AcceptRulesDeps['merge']): AcceptRuleDoors {
   const { reviewEngine, gitRunner, layoutStore, reviewCommit, laneCompany } = stores
   return createAcceptRules({
-    store: createAcceptRulesStore({ file: join(userData, 'accept-rules.json'), onChanged: () => liveContents(state)?.send(IPC_EVENTS.RULES_CHANGED) }),
+    book: createAcceptRulesStore({ file: join(userData, 'accept-rules.json'), onChanged: () => liveContents(state)?.send(IPC_EVENTS.RULES_CHANGED) }),
     run: gitRunner,
     commonRootOf: (p) => reviewEngine.commonRootOf(p),
     identityOf: (root, base) => reviewEngine.identityOf(root, base),
