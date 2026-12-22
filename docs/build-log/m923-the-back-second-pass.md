@@ -15,7 +15,7 @@ Lane MV of the [finish run](../finish/RUN.md).
 - **A task page that never stopped redrawing.** Older than the back, and found by it: the review bench hands
   `FocusTask` a new array of checks on every render, and storing it caused the next render. The page looked
   normal and kept the window's thread busy 99% of the time, so the first turn took 50 seconds. The array is
-  kept while it says the same thing. `verify:first-run-walk` `fr-walk.quiet.1` is red without that line.
+  kept while it says the same thing. `verify:first-run:walk` `fr-walk.quiet.1` is red without that line.
 
 ## Checked by hand in the built app
 

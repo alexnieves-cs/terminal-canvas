@@ -13383,7 +13383,7 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .mv__tag span { line-height: 1.45; }
 .mv__tag .decide__dot { display: inline-block; margin-right: var(--sp-3); }
 .mv__part { margin: calc(-1 * var(--sp-6)) 0 0 var(--sp-6); }
-.mv__card { position: absolute; top: 60px; right: var(--sp-5); bottom: var(--sp-5); display: flex; flex-direction: column; width: 420px; max-width: 60%; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); box-shadow: var(--e-3); outline: none; }
+.mv__card { position: absolute; top: 60px; right: var(--sp-5); bottom: var(--sp-5); display: flex; flex-direction: column; width: 420px; max-width: 60%; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); outline: none; }
 .mv__card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-4) var(--sp-5); padding: var(--sp-6); border-bottom: 1px solid var(--line); }
 .mv__card-name { margin: 0; font-size: var(--t-xl); font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .mv__card-line { margin: var(--sp-3) 0 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.45; }
@@ -13398,7 +13398,7 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .mv__card .decide__scroll { padding: var(--sp-6); }
 .mv__card .decide__bar { padding: var(--sp-5) var(--sp-6); }
 .mv__card .receipt__section { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
-.mv__list { position: absolute; top: 60px; left: var(--sp-5); max-height: calc(100% - 60px - var(--sp-5)); width: 300px; overflow-y: auto; box-sizing: border-box; padding: var(--sp-4) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); box-shadow: var(--e-3); }
+.mv__list { position: absolute; top: 60px; left: var(--sp-5); max-height: calc(100% - 60px - var(--sp-5)); width: 300px; overflow-y: auto; box-sizing: border-box; padding: var(--sp-4) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); }
 .mv__list ul { margin: 0; padding: 0; list-style: none; }
 .mv__list-note { margin: 0; padding: var(--sp-3) var(--sp-3) var(--sp-5); color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; }
 .mv__row { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 1px var(--sp-4); align-items: baseline; width: 100%; padding: var(--sp-4) var(--sp-3); border: 0; border-radius: var(--r-md); background: none; color: var(--fg); font-family: var(--font-ui); text-align: left; cursor: pointer; }
@@ -13418,7 +13418,7 @@ button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-
 .mv__flat .mv__bar, .mv__flat .mv__list, .mv__flat .mv__card, .mv__flat .mv__wind { position: static; transform: none; }
 .mv__flat-body { display: flex; flex: 1; min-height: 0; }
 .mv__flat .mv__list { flex: 1; width: auto; background: none; }
-.mv__flat .mv__list, .mv__flat .mv__card { max-height: none; border-width: 0; border-radius: 0; box-shadow: none; }
+.mv__flat .mv__list, .mv__flat .mv__card { max-height: none; border-width: 0; border-radius: 0; }
 .mv__flat .mv__card { flex: none; border-left-width: 1px; }
 .mv__flat .mv__bar { border-bottom: 1px solid var(--line); }
 .mv__flat .mv__wind { justify-content: center; border-width: 1px 0 0; border-radius: 0; }

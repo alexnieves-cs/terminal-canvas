@@ -1,6 +1,6 @@
 # The back of the window
 
-Press ⌘⇧O, use the gear button in the top bar, or find **Show the back of the window** in the palette (⌘K). The window turns round, and on its back is
+Press ⌘⇧O, press the wheel button in the top bar, or find **Show the back of the window** in the palette (⌘K). The window turns round, and on its back is
 a watch with one small movement for each agent. Your terminals keep running at the size they were.
 
 ## Reading it
