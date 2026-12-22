@@ -1,0 +1,38 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "git tree",
+      "digest": {
+        "gitTree": "c92932d00bb0dc30fc8069030094303002681de2"
+      }
+    }
+  ],
+  "predicateType": "https://github.com/alexnieves-cs/terminal-canvas/proof/v1",
+  "predicate": {
+    "writtenBy": "tc proof",
+    "writtenAt": "2026-12-22T00:39:02.940Z",
+    "title": "Record the forged and the honest trial of the proof Action",
+    "asked": {
+      "criteria": []
+    },
+    "changed": null,
+    "checks": [
+      {
+        "command": "npm run check",
+        "outcome": "passed",
+        "how": "witnessed",
+        "exitCode": 0,
+        "at": "2026-12-22T00:39:02.940Z",
+        "onThisChange": true
+      }
+    ],
+    "agents": [],
+    "proven": [],
+    "unproven": [
+      "not reviewed by a person"
+    ],
+    "verdict": "ready",
+    "redacted": 0
+  }
+}

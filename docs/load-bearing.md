@@ -3257,6 +3257,26 @@ summary that printed one would be a fingerprint; **(3)** main answers `off` whil
 even with files on disk, because off means off; **(4)** the draft carries the lines the person
 was shown, not a fresh read. `verify:file usage-summary.1`–`.4`.
 
+**A proof file is a stranger's claim about ONE git tree, and nothing that reads one may repeat it as fact (`shared/proof.ts`, `main/proof-git.ts`, `main/proof-attach.ts`, `cli/tc-verify.ts`).**
+M930. Each rule fails silently: **(1)** the tree is built in a SCRATCH index and object folder from
+HEAD, never the repository's own index, whose stat cache and assume-unchanged flags can hide an edit;
+**(2)** the tree leaves out the proof file itself and nothing else, because a whole `.proof/` left out
+would be a folder where code is never covered; **(3)** a "passed" counts only beside exit 0 on
+`onThisChange`, and the file's own `verdict` and `how: "reran"` are never believed; **(4)** the parser
+refuses a file whole over one malformed check, since the one dropped could be the one that failed;
+**(5)** the app writes the file only inside `lane:publish`: written any earlier, the new untracked file
+moves the lane's review identity and turns the person's own review stale. `verify:proof`.
+
+**The verify-proof Action takes good news only from a command it ran, off the BASE commit's list, and bad news from anyone (`cli/proof-policy.ts`, `cli/proof-action.ts`, `.github/proof-checks.json`, `.github/actions/verify-proof/`).**
+M931. Each rule fails silently, and green: **(1)** the list, the event's shas and every file of the pull
+request's are read as git objects BEFORE its code runs, because afterwards the checkout is that code's;
+**(2)** it is a COMPOSITE action, since the runner hands a `node` action a cache and artifact token;
+**(3)** the runner's four files are overwritten, not appended to, and a file's text is scrubbed BEFORE it
+is escaped, because an escaped `ghp_` no longer looks like a token; **(4)** a workflow must take the
+Action from the base commit or a pinned sha: `uses: ./.github/actions/verify-proof` on the pull request's
+files lets a change bring its own judge (`action.use.1`); **(5)** `index.cjs` is a committed build, so a
+fix in `src/` that is not rebuilt ships nothing (`action.bundle.1`). `verify:proof action.*`, `hostile.*`.
+
 **A webhook alert's address is the person's own setting, and nothing else can name it; its words pass `outward` with the count in the message (`main/webhook-alerts.ts`, `shared/verb-table.ts`'s `OUTWARD_DESTINATIONS`, `remote.alertWebhook`).**
 M857 (WF7). Each rule fails silently: **(1)** the setting is not plan-writable AND on
 `OUTWARD_DESTINATIONS`, which the verb executor's `set-setting` refuses by name, because the

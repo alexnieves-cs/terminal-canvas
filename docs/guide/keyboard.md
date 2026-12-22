@@ -33,6 +33,7 @@ Every shortcut that could reach a terminal uses `⌘`. An agent's terminal uses 
 
 | Keys | What it does |
 |---|---|
+| `⌘⇧D` | Decisions |
 | `⌘⇧S` | Sessions |
 | `⌘⇧K` | Command |
 | `⌘J` | Next that needs you |

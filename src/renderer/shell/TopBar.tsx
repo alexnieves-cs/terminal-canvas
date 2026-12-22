@@ -9,8 +9,7 @@ import { AccountMenu } from '../account/AccountMenu'
 import { initialsOf } from '../account/account-model'
 import type { Accounts } from '../account/useAccounts'
 import { setFullMode, useFullMode, useLab } from '@renderer/labs/useLabs'
-import { sessionCountLabel, sessionsBadgeLabel, useAttentionCensus } from '@renderer/canvas/command-pill'
-import { useAttentionQueue } from '@renderer/session/useAttentionQueue'
+import { sessionCountLabel, sessionsBadgeLabel } from '@renderer/canvas/command-pill'
 import { closeSettingsPage } from '@renderer/settings/open'
 
 export interface TopBarProps {
@@ -51,6 +50,8 @@ export interface TopBarProps {
   /** M279. The live status cluster: agents working and waiting, from the inspector's summary. */
   running: number
   waiting: number
+  /** M912. How many things wait on the person: the Decisions badge. */
+  decisions?: number
   /**
    * M438. How many sessions the bar names. Canvas passes the terminal and
    * chat count. Absent: the bar counts those panels itself, on a slow tick.
@@ -64,6 +65,14 @@ export interface TopBarProps {
   sharedWorkspace?: boolean
 }
 
+
+/** M912. The pages behind the View menu, in the order they are listed. */
+const PAGES = [
+  { id: 'sessions', name: 'Sessions', keys: '⇧⌘S', title: 'Sessions: every terminal and chat' },
+  { id: 'command', name: 'Command', keys: '⇧⌘K', title: 'Command: every ask on one page (⌘⇧K)' },
+  { id: 'review', name: 'Review', keys: null, title: 'Review: every open branch' },
+  { id: 'orchestration', name: 'Orchestrate', keys: null, title: 'Show Orchestrate' }
+] as const satisfies readonly { id: CenterView; name: string; keys: string | null; title: string }[]
 
 /**
  * The visible verbs. Every one of them already existed as a chord or a palette
@@ -85,7 +94,7 @@ export interface TopBarProps {
 export function TopBar({
   presets, onOpenSheet, onSearch, merged, onToggleMerged, contextOpen, onToggleContext, navigatorOpen, onToggleNavigator,
   workspaceName, taskName, onShowWorkspaces, onShowTask, theme, onSetTheme, inspectorPinned, onToggleInspectorPinned,
-  centerView, onSetCenterView, running, waiting, onJumpWaiting, accounts: accountsProp, sharedWorkspace = false, sessionCount
+  centerView, onSetCenterView, running, waiting, onJumpWaiting, accounts: accountsProp, sharedWorkspace = false, sessionCount, decisions = 0
 }: TopBarProps): JSX.Element {
   // M496. Accounts, sharing and People are one of the cut list's hidden
   // surfaces (`labs.accounts`): off, the bar behaves as if accounts were never
@@ -113,8 +122,7 @@ export function TopBar({
   // the segment stays while the view is showing, so the pressed place never
   // vanishes from under the person looking at it.
   const showPeople = (accounts?.sessions.length ?? 0) > 0 || sharedWorkspace || centerView === 'team'
-  const attentionQueue = useAttentionQueue(useAttentionCensus())
-  const badge = sessionsBadgeLabel(attentionQueue.length)
+  const badge = sessionsBadgeLabel(decisions)
   const observed = useObservedSessionCount(sessionCount)
   const sessionsLabel = sessionCountLabel(observed)
 
@@ -159,16 +167,15 @@ export function TopBar({
         // Arrange and work", not "CanvasArrange"); the button is a flex
         // column, so it paints nothing.
         options={[
+          // M912. Two places: what needs you, and where the work is. The other
+          // pages are rows of the View menu, the palette and their chords.
+          // Each shows its segment while it is showing, so the pressed place
+          // never vanishes from under the person, and otherwise stays in the
+          // DOM (clipped, out of the tab order) for the harnesses that press
+          // it by name (D2's rule for Orchestrate).
+          { id: 'decisions', label: <><span className="shell__center-name">Decisions{badge !== null && <span className="shell__nav-badge" data-decisions-badge>{badge}</span>}</span>{' '}<span className="shell__center-purpose">What needs you</span></>, title: 'Decisions: what needs you, and the receipt for each finished task (⌘⇧D)', className: 'shell__center-btn' },
           { id: 'canvas', label: <><span className="shell__center-name">Canvas</span>{' '}<span className="shell__center-purpose">Arrange and work</span></>, title: 'Canvas: arrange and work. Your objects, where you edit and run them', className: 'shell__center-btn' },
-          { id: 'sessions', label: <><span className="shell__center-name">Sessions{badge !== null && <span className="shell__nav-badge" data-sessions-badge>{badge}</span>}</span></>, title: 'Sessions', className: 'shell__center-btn' },
-          // M704. Command, next to Sessions: every ask on one page (⌘⇧K).
-          { id: 'command', label: <><span className="shell__center-name">Command</span></>, title: 'Command: every ask on one page (⌘⇧K)', className: 'shell__center-btn' },
-          { id: 'review', label: <><span className="shell__center-name">Review</span></>, title: 'Review', className: 'shell__center-btn' },
-          // D2. Orchestrate is not a tab. The segment stays in this control so
-          // the panels harness can still press [data-seg="orchestration"];
-          // the F3 stylesheet clips it. The doors a person uses are the View
-          // menu row, the palette, and the Sessions header link.
-          { id: 'orchestration', label: <><span className="shell__center-name">Orchestrate</span>{' '}<span className="shell__center-purpose">Monitor and review</span></>, title: 'Show Orchestrate', className: 'shell__center-btn', hidden: true },
+          ...PAGES.map((page) => ({ id: page.id, label: <span className="shell__center-name">{page.name}</span>, title: page.title, className: 'shell__center-btn', hidden: page.id !== (centerView === 'learn' ? 'review' : centerView) })),
           // M404 (C1). "People", not a second name for teammates. The code id
           // stays `team`. Conditional: only when there are people to see.
           ...(showPeople ? [{ id: 'team' as const, label: <><span className="shell__center-name">People</span>{' '}<span className="shell__center-purpose">See who is working</span></>, title: 'People: see who is working. Your organization, what each person is on, and a read-only look at their canvas', className: 'shell__center-btn' }] : [])
@@ -278,17 +285,21 @@ export function TopBar({
               <MenuCheckboxItem checked={merged} onSelect={onToggleMerged} aria-pressed={merged}
                 className={`shell__merge${merged ? ' shell__merge--on' : ''}`}
               ><span className="shell__view-check">{merged && <Check />}</span><Lanes /> Merged view</MenuCheckboxItem>
-              {/* A toggle, not one of a set — so a checkbox row, which is what
-                  it always behaved as. It was announced as `menuitemradio`
-                  with no group to be one of. */}
-              <MenuCheckboxItem checked={centerView === 'orchestration'}
-                onSelect={() => onSetCenterView(centerView === 'orchestration' ? 'canvas' : 'orchestration')}
-                title="Show Orchestrate"
-                data-view-orchestrate
-              >
-                <span className="shell__view-check">{centerView === 'orchestration' && <Check />}</span>
-                Orchestrate
-              </MenuCheckboxItem>
+              <div className="shell__view-heading">Pages</div>
+              {/* Toggles, not one of a set: pressing the page that is showing goes back to the canvas. */}
+              {PAGES.map((page) => {
+                const on = centerView === page.id
+                return (
+                  <MenuCheckboxItem key={page.id} checked={on} title={page.title}
+                    onSelect={() => { closeSettingsPage(); onSetCenterView(on ? 'canvas' : page.id) }}
+                    {...(page.id === 'orchestration' ? { 'data-view-orchestrate': true } : { 'data-view-page': page.id })}
+                  >
+                    <span className="shell__view-check">{on && <Check />}</span>
+                    {page.name}{page.keys !== null && <> <kbd>{page.keys}</kbd></>}
+                  </MenuCheckboxItem>
+                )
+              })}
+              <div className="shell__view-heading">Mode</div>
               {/* M642. Simple and Full, where the other "what do I see" switches
                   are. The same row is Settings' first and a palette row. */}
               <MenuCheckboxItem checked={fullMode} onSelect={() => setFullMode(!fullMode)}

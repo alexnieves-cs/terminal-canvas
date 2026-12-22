@@ -2288,7 +2288,8 @@ export function Canvas({
     suppressOrchestrationOnBoot: splash !== 'none',
     // The launcher's own key, so the quiet shell and the launcher can never
     // disagree about whether this is a first workspace.
-    firstWorkspace: panels.length === 0 && !merged
+    firstWorkspace: panels.length === 0 && !merged,
+    tasks: workItems.length
   })
   // Backlog #13. The dock's labelled mode: remembered, else Wide's default.
   const dock = useDockExpanded(shellBp)
@@ -2492,11 +2493,11 @@ export function Canvas({
   // canvas's camera is never touched, so "there" is exactly where it was.
   // M325. `side` opens the task on the side that answers what it needs (a
   // failing check, the changes to review); absent, the task's remembered side.
-  const [focusTask, setFocusTask] = useState<{ itemId: string; from: 'canvas' | 'orchestration'; side?: FocusSide; at: number } | null>(null)
+  const [focusTask, setFocusTask] = useState<{ itemId: string; from: 'canvas' | 'decisions' | 'orchestration'; side?: FocusSide; at: number } | null>(null)
   const openFocusTask = useCallback((itemId: string, side?: FocusSide): void => {
     // Sessions, Review, People, Lessons and Command are pages, not a task's origin. Back returns
-    // to the canvas, the same way team already did. Orchestrate is an origin,
-    // and a task opened from focus keeps the one it was opened from.
+    // to the canvas, the same way team already did. Decisions and Orchestrate are
+    // origins (M911: a task opened from the list goes back to the list), and a task opened from focus keeps the one it was opened from.
     setFocusTask((cur) => ({ itemId, from: centerViewNow === 'focus' ? (cur?.from ?? 'canvas') : centerViewNow === 'team' || centerViewNow === 'sessions' || centerViewNow === 'review' || centerViewNow === 'learn' || centerViewNow === 'command' ? 'canvas' : centerViewNow, ...(side === undefined ? {} : { side }), at: Date.now() }))
     setCenterView('focus')
   }, [centerViewNow, setCenterView])

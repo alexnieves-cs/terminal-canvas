@@ -11,7 +11,8 @@ a list of tasks while you sleep.
 1. [Install](install.md): download the app and get past the first launch.
 2. [Your first task](first-task.md): from an empty canvas to an agent at work.
 3. [Run a team from a goal](team.md): say what should be true, read the drafted team, and run it.
-4. [Review](review.md): see what one agent changed, and commit it.
+4. [Decisions](decisions.md): answer what is asked, and accept finished work or send it back.
+5. [Review](review.md): see what one agent changed, line by line, and commit it.
 
 ## Then
 

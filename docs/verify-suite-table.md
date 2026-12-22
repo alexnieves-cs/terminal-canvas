@@ -153,3 +153,11 @@ delivered prompt, results by tool_use id, `no-result` for an unfinished call, an
 making its step wait, unknown events ignored). `adopt.*` reads the components for their
 Creance attribution and the MIT notice, the session verb behind `offersSessionGrant` in all
 three doors, and the task view's Run side.
+
+## Proof files (M930–M931)
+
+`verify:proof` is plain node against real git repositories in a temp folder and the real `tc` bundle.
+`proof.*` pins the format, the scrub, the refusals and the judgement; `proof.tree.*` that the tree read
+from uncommitted files is the one the commit then has; `cli.*` the words and all five exit codes;
+`app.*` the receipt that goes along with a pull request. `action.*` and `hostile.*` run the COMMITTED
+Action bundle as GitHub would, one temp repository per attack.

@@ -7,7 +7,7 @@ import { buildCrashReport, FEEDBACK_REPO } from '@shared/feedback'
 import { startWorldSimulation, type WorldSim } from '../main/world-sim'
 import { demoCanvas, type Cast, type CastPanel } from './demo-layout'
 import { demoAgents, panelStateOf, recordingOpener, terminalLine } from './demo-script'
-import { demoReview } from './demo-review'
+import { decisionDoors, withDecisions } from './demo-decisions'
 import { stubNamespace, DEMO_REFUSAL, type DoorShapes, type Notice } from './stub-door'
 
 /**
@@ -69,7 +69,9 @@ export interface DemoBridge {
 export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
   const home = options.home ?? '/Users/you'
   const cwd = `${home}/fernhill`
-  const { canvas, name } = demoCanvas(options.cast, cwd)
+  const { canvas: castCanvas, name } = demoCanvas(options.cast, cwd)
+  const canvas = withDecisions(castCanvas)
+  const decisions = decisionDoors(cwd, options.timers?.now ?? Date.now)
   const castPanels = new Map<string, CastPanel>()
   for (const task of options.cast.tasks) for (const panel of task.panels) castPanels.set(panel.id, panel)
 
@@ -211,6 +213,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
       async shape() { return demoRepoShape() }
     },
     ledger: {
+      ...decisions.ledger,
       async timeline() { return { entries: [], reachedStart: true } },
       async usage() { return [] }
     },
@@ -263,7 +266,9 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     memory: {
       async list(root) { return { root, entries: [], skipped: 0, unresolved: 'The browser demo has no memory files.' } }
     },
+    worktree: decisions.worktree,
     lane: {
+      ...decisions.lane,
       async radar() { return { at: 0, collisions: [], unread: [] } }
     },
     cloud: {
@@ -333,8 +338,8 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
         return ''
       }
     },
-    // M827 (ST2): one reviewable change, so a review in the demo shows a real diff (demo-review.ts).
-    review: demoReview((panelId) => ptyRow(panelId).cwd),
+    // M827 (ST2), M911: the changes behind the demo's receipts (demo-decisions.ts, demo-review.ts).
+    review: decisions.review,
     dialog: {
       // A confirmation is asked before something destructive, which in the demo would do nothing.
       async confirm() {

@@ -132,7 +132,8 @@ export function useShapeKeys(deps: ShapeKeysDeps): { nextStep: (id: string) => v
       if (sel.length === 0 || !sel.every(COPYABLE)) return
       const only = sel.length === 1 ? sel[0] : null
       // ⌘D: duplicate. (The diagnostics overlay moved to ⌘⌥D — D4.)
-      if (event.metaKey && !event.altKey && !event.ctrlKey && event.code === 'KeyD') {
+      // Shift is Decisions (M912), so it is left alone here.
+      if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.code === 'KeyD') {
         event.preventDefault()
         if (!event.repeat) flowchart().duplicate()
         return

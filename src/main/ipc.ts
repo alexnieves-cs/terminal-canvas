@@ -8,6 +8,7 @@ import { buildCrashReport, FEEDBACK_REPO, type CrashReportDraft, type UsageSumma
 import { INERT_JOBS, type JobHandlers } from './job-recovery'
 import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
+import { receiptFromBridge } from './proof-attach'
 import type { UsageRow } from '@shared/run-ledger'
 import type { SkillWriteRequest, SkillCreateRequest, SkillRenameRequest, SkillDeleteRequest } from '@shared/ipc-contract'
 import type { PreviewCaptureResult, AssetPutResult, NodeFetchResult, PortableWriteResult, PortableReadResult } from '@shared/ipc-contract'
@@ -956,17 +957,19 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.COMBINE_RECEIPTS, (_event, root: unknown) => (typeof root === 'string' ? kit.combineReceipts(root) : []))
   // M315. Shape-checked here; the merger re-reads the repository itself.
   ipcMain.handle(IPC.LANE_MERGE, (_event, req: unknown) => {
-    const r = req as { lane?: unknown; title?: unknown; dryRun?: unknown; expectHead?: unknown } | null
+    const r = req as { lane?: unknown; title?: unknown; dryRun?: unknown; planUncommitted?: unknown; expectHead?: unknown } | null
     if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'an accept names the lane it merges' }
-    return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}) })
+    return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(r.planUncommitted === true ? { planUncommitted: true as const } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}) })
   })
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
-    const r = req as { lane?: unknown; title?: unknown; body?: unknown; dryRun?: unknown; expectHead?: unknown; expectDirty?: unknown } | null
+    const r = req as { lane?: unknown; title?: unknown; body?: unknown; receipt?: unknown; dryRun?: unknown; expectHead?: unknown; expectDirty?: unknown } | null
     if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'a pull request names the lane it is opened from' }
     if (kit.lanePublish === undefined) return { kind: 'refused', reason: 'opening a pull request is not wired in this process' }
+    const receipt = receiptFromBridge(r.receipt)
     return kit.lanePublish({
       lane: r.lane, title: typeof r.title === 'string' ? r.title : '', body: typeof r.body === 'string' ? r.body.slice(0, 60_000) : '',
+      ...(receipt === undefined ? {} : { receipt }),
       ...(r.dryRun === true ? { dryRun: true } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}),
       ...(Array.isArray(r.expectDirty) ? { expectDirty: r.expectDirty.filter((p): p is string => typeof p === 'string') } : {})
     })

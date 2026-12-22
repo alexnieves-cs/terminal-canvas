@@ -65,7 +65,11 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
 
     const laneDirty = await deps.run(buildFullStatusArgs(lane))
     if (!laneDirty.ok) return { kind: 'refused', reason: `the lane's status could not be read; ${firstLine(laneDirty.stderr)}` }
-    if (laneDirty.stdout.trim() !== '') return { kind: 'refused', reason: 'the lane has changes that are not committed; commit them in the review first, or they would be left behind' }
+    // M911. Decisions commits exactly what the receipt showed (review:commit with
+    // its identity) and then merges, so its PLAN may see past an uncommitted lane.
+    // Only a dry run may: the merge itself never leaves work behind.
+    const uncommitted = laneDirty.stdout.trim() !== ''
+    if (uncommitted && !(req.dryRun === true && req.planUncommitted === true)) return { kind: 'refused', reason: 'the lane has changes that are not committed; commit them in the review first, or they would be left behind' }
 
     const mainDirty = await deps.run(buildTrackedStatusArgs(root))
     if (!mainDirty.ok) return { kind: 'refused', reason: `the main tree's status could not be read; ${firstLine(mainDirty.stderr)}` }
@@ -82,9 +86,9 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     const ahead = await deps.run(buildCountAheadArgs(root, into, laneHead))
     const commits = ahead.ok ? Number(ahead.stdout.trim()) : NaN
     if (!Number.isInteger(commits)) return { kind: 'refused', reason: `the commits to merge could not be counted; ${firstLine(ahead.stderr)}` }
-    if (commits === 0) return { kind: 'refused', reason: `nothing to merge; ${into} already has every commit on ${branch}` }
+    if (commits === 0 && !uncommitted) return { kind: 'refused', reason: `nothing to merge; ${into} already has every commit on ${branch}` }
 
-    if (req.dryRun === true) return { kind: 'ready', branch, into, commits, head: laneHead, root }
+    if (req.dryRun === true) return { kind: 'ready', branch, into, commits, head: laneHead, root, ...(uncommitted ? { uncommitted: true as const } : {}) }
 
     const title = req.title.replace(/\s+/g, ' ').trim().slice(0, 120)
     const merged = await deps.run(buildMergeArgs(root, laneHead, title === '' ? `Merge ${branch}` : `Merge ${branch}: ${title}`))

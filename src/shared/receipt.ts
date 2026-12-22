@@ -78,6 +78,9 @@ export interface ReceiptInput {
   agents?: readonly ReceiptAgent[]
 }
 
+/** An agent is still changing it, so nothing on the receipt is final. */
+export const receiptInProgress = (r: Pick<Receipt, 'verdict'>): boolean => r.verdict === 'working'
+
 /** The newest run of each command: an old failure that was fixed is history, not evidence. */
 export function latestChecks(checks: readonly CheckRecord[]): CheckRecord[] {
   const latest = new Map<string, CheckRecord>()
