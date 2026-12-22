@@ -2,6 +2,13 @@
 
 Each release's full notes live in [docs/release-notes/](docs/release-notes/).
 
+## 7.0.0
+
+The app opens on Decisions: what needs you, and a receipt for each finished task, with Accept and Send
+back. The window turns over to a watch with one movement per agent, which replaces the World. A goal
+drafts a team, the proof travels with a pull request, and you can write rules for accepting work.
+[Notes](docs/release-notes/7.0.0.md).
+
 ## 6.6.1
 
 The palette's project prompts follow a `cd` made while it is open, and the libraries underneath

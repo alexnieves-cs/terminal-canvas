@@ -22,7 +22,7 @@
   <a href="https://github.com/alexnieves-cs/terminal-canvas/releases/latest"><strong>Download</strong></a> ·
   <a href="https://alexnieves-cs.github.io/terminal-canvas/docs/"><strong>Docs</strong></a> ·
   <a href="https://alexnieves-cs.github.io/terminal-canvas/">Website</a> ·
-  <a href="docs/release-notes/6.6.1.md">6.6.1 release notes</a>
+  <a href="docs/release-notes/7.0.0.md">7.0.0 release notes</a>
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
   Command and the kits are the desktop app.
 </sub></p>
 
-> **Status: `v6.6.1`.** macOS 13 or later, Apple silicon and Intel. Free and open source under MIT. The release is
+> **Status: `v7.0.0`.** macOS 13 or later, Apple silicon and Intel. Free and open source under MIT. The release is
 > not signed yet, so macOS objects on first launch; [Install](#install) has the fix. Want a look
 > first? The [live demo](https://alexnieves-cs.github.io/terminal-canvas/demo/) runs in your browser
 > with scripted agents, nothing to install.
@@ -83,6 +83,9 @@ was actually checked before you merge.
 - **Turns over.** Press `⌘⇧O` and the window turns around. Its back is a watch movement, and each
   agent is a working part of it: running, stopped, or waiting for you. You can answer and accept
   from there. [The back of the window](docs/guide/the-back.md).
+
+  <img src="docs/assets/screens/watch.png" alt="The back of the window: a mechanical watch movement in 3D, with one small movement for each agent, driving two large brass wheels." width="760">
+
 - **Has extras you turn on.** Tournaments, flowchart shapes, the night film and fork
   are extras: each one is off until you turn it on in Settings, or turn them all on at once.
 - **Works overnight.** Give it a list of tasks, and come back to a morning queue that says which

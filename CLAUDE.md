@@ -24,7 +24,7 @@ An index. Every rule in this repository exists because the obvious version fails
 
 An Electron app for macOS: an infinite canvas of authored objects — agents, terminals, files,
 previews, workflows, pictures and notes — each of which a person arranges, edits and keeps.
-A terminal is ONE thing a panel can be. **This is 6.x (`package.json` has the exact version). 6.0 was the redesign (M435–M456); 5.0 was M192.** The app opens in **Simple** mode; **Full** (`labs.full`) adds tournaments, flowchart shapes, the night film and fork, and every harness runs in Full (`TC_FULL`).
+A terminal is ONE thing a panel can be. **This is 7.x (`package.json` has the exact version). 7.0 is the finish run (M910–M969); 6.0 was the redesign (M435–M456); 5.0 was M192.** The app opens in **Simple** mode; **Full** (`labs.full`) adds tournaments, flowchart shapes, the night film and fork, and every harness runs in Full (`TC_FULL`).
 
 The core job: move a meaningful task from intention to reviewed result while the person keeps
 control and understanding. *A workspace holds your work; tasks connect agents, tools and
