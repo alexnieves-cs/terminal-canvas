@@ -159,4 +159,5 @@ three doors, and the task view's Run side.
 `verify:proof` is plain node against real git repositories in a temp folder and the real `tc` bundle.
 `proof.*` pins the format, the scrub, the refusals and the judgement; `proof.tree.*` that the tree read
 from uncommitted files is the one the commit then has; `cli.*` the words and all five exit codes;
-`app.*` the receipt that goes along with a pull request.
+`app.*` the receipt that goes along with a pull request. `action.*` and `hostile.*` run the COMMITTED
+Action bundle as GitHub would, one temp repository per attack.

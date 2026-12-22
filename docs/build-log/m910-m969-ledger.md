@@ -12,7 +12,7 @@ that does the work.
 | MV | M921 | Answer, accept and open from the back; the plain list | open |
 | MV | M922 | Take apart, wind back, sound | open |
 | PF | M930 | The proof file and `tc verify` | done |
-| PF | M931 | The GitHub Action that reruns checks | open |
+| PF | M931 | The GitHub Action that reruns checks | done |
 | SP | M940 | Thirty live panels: measure, then fix | open |
 | RU | M960 | Rules a person writes | open |
 | FD | M950 | The demo opens on Decisions, and turns over | open |

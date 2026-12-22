@@ -582,6 +582,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M910 | The finish run: one plan joining accepted work and the window that turns over, six lanes, and the receipt contract every lane reads (`src/shared/receipt.ts`, `verify:receipt`), a projection that judges nothing itself. [Log](build-log/m910-finish-run.md). | ✅ done |
 | M911 | Decisions (with M912): one list of what needs you with a receipt per task, Accept that lands exactly what was read, Send back; the app opens there and the other pages move to the View menu (`verify:decisions`). [Log](build-log/m911-decisions.md). | ✅ done |
 | M930 | The proof file: a receipt leaves the app as a small in-toto statement about one git tree (`.proof/<task>.json`), in the same commit as the change. `tc verify` says what holds, what is stale and what is unproven, each with its own exit code, and runs nothing; `tc proof` makes one without the app. [Format](proof.md), [log](build-log/m930-proof-file.md), `verify:proof`. | ✅ done |
+| M931 | The verify-proof GitHub Action: it runs the BASE branch's list of checks again on the pull request's exact commit, compares them with the proof file, and marks each result reran or only witnessed. A file can stop a pass and never earn one. Runs on this repository when a change brings a proof; not required, not on the Marketplace. [Use and limits](proof.md#the-github-action), [log](build-log/m931-verify-proof-action.md), `verify:proof action.*` and `hostile.*`. | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

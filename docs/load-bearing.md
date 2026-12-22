@@ -3267,6 +3267,16 @@ refuses a file whole over one malformed check, since the one dropped could be th
 **(5)** the app writes the file only inside `lane:publish`: written any earlier, the new untracked file
 moves the lane's review identity and turns the person's own review stale. `verify:proof`.
 
+**The verify-proof Action takes good news only from a command it ran, off the BASE commit's list, and bad news from anyone (`cli/proof-policy.ts`, `cli/proof-action.ts`, `.github/proof-checks.json`, `.github/actions/verify-proof/`).**
+M931. Each rule fails silently, and green: **(1)** the list, the event's shas and every file of the pull
+request's are read as git objects BEFORE its code runs, because afterwards the checkout is that code's;
+**(2)** it is a COMPOSITE action, since the runner hands a `node` action a cache and artifact token;
+**(3)** the runner's four files are overwritten, not appended to, and a file's text is scrubbed BEFORE it
+is escaped, because an escaped `ghp_` no longer looks like a token; **(4)** a workflow must take the
+Action from the base commit or a pinned sha: `uses: ./.github/actions/verify-proof` on the pull request's
+files lets a change bring its own judge (`action.use.1`); **(5)** `index.cjs` is a committed build, so a
+fix in `src/` that is not rebuilt ships nothing (`action.bundle.1`). `verify:proof action.*`, `hostile.*`.
+
 **A webhook alert's address is the person's own setting, and nothing else can name it; its words pass `outward` with the count in the message (`main/webhook-alerts.ts`, `shared/verb-table.ts`'s `OUTWARD_DESTINATIONS`, `remote.alertWebhook`).**
 M857 (WF7). Each rule fails silently: **(1)** the setting is not plan-writable AND on
 `OUTWARD_DESTINATIONS`, which the verb executor's `set-setting` refuses by name, because the
