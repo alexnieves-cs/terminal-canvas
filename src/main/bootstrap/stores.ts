@@ -9,6 +9,7 @@ import { createSafeStorageWrapper, openLegacySealed } from '../credential-crypto
 import { createKeyring } from '../data-key'
 import { createSealing, type Sealing } from './sealing'
 import { createReviewEngine, type ReviewEngine } from '../review-engine'
+import { createProofReads, type ProofReads } from '../proof-reads'
 import { createReviewCommitter } from '../review-commit'
 import { createReviewDiscarder } from '../review-discard'
 import { createRunLedger } from '../run-ledger'
@@ -71,6 +72,7 @@ export interface Stores {
   sealing: Sealing
   gitRunner: ReturnType<typeof createGitRunner>
   reviewEngine: ReviewEngine
+  proofReads: ProofReads
   reviewDiscard: ReturnType<typeof createReviewDiscarder>
   reviewCommit: ReturnType<typeof createReviewCommitter>
   baselineCapture: ReturnType<typeof createBaselineCapture>
@@ -166,8 +168,11 @@ export function createStores(state: MainState): Stores {
   // deliberately logs ONCE would log twice.
   const gitRunner = createGitRunner({ gitPath: () => state.gitPath, env: () => state.loginEnv })
 
+  // M932. Beside the other records, never in a repository: an agent writes there.
+  const proofReads = createProofReads({ file: join(userData, 'proof-reads.json') })
   const reviewEngine = createReviewEngine({
     run: gitRunner,
+    proofReads,
     baselineOf: (panelId) => layoutStore.baseline(panelId),
     peersInRepo: (root, except) => layoutStore.baselinePeers(root, except),
     // Closes over baselineCapture, declared below — see the header's rule.
@@ -540,7 +545,7 @@ export function createStores(state: MainState): Stores {
   })
 
   return {
-    layoutStore, layoutSnapshots, credentialStore, sealing, gitRunner, reviewEngine,
+    layoutStore, layoutSnapshots, credentialStore, sealing, gitRunner, reviewEngine, proofReads,
     reviewDiscard, reviewCommit, baselineCapture, captureBaseline, dropBaseline, laneCompany,
     runLedger, checkOutputs, agentTranscripts, scrollbackLog, worktreeManager, ptyManager,
     fileWatchers, toolboxCache, memoryStore, lessonStore, teammateMemory, brokerAudit, decisionAudit,

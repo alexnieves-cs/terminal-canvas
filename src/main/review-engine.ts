@@ -23,6 +23,7 @@ import {
   parseWorktreeList, buildAheadOfArgs, parseAheadOf, buildContentDiffArgs, buildHashObjectArgs } from './git-args'
 import { EMPTY_REVIEW_CONTENT, reviewIdentityOf } from './review-identity'
 import type { ReviewIdentity } from '../shared/review-identity'
+import type { ProofReads } from './proof-reads'
 import type { RepoStatus, ReviewAcross, ReviewSection, ReviewBaseline, ReviewDiff, ReviewDiffRequest, ReviewFile, ReviewResult } from '@shared/review'
 
 export interface GitResult {
@@ -96,6 +97,8 @@ export interface ReviewEngineDeps {
    * and keeps its prior behaviour.
    */
   repoUnreadable?: (panelId: string) => string | undefined
+  /** M932. Whether a content hash is a version already read plus this app's own proof commit. */
+  proofReads?: Pick<ProofReads, 'resolve'>
 }
 
 /** M86. What the engine needs to know about the worktrees this app created for a root. */
@@ -276,7 +279,7 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
     // later than check 29 already forbids it.
     if (!untracked.ok) return { kind: 'baseline-lost', root }
 
-    const files: ReviewFile[] = parseNumstat(numstat.stdout).map((e) => ({
+    let files: ReviewFile[] = parseNumstat(numstat.stdout).map((e) => ({
       path: e.path,
       added: e.added,
       removed: e.removed,
@@ -304,7 +307,13 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
     // M285. The content identity, from the same untracked list the rows
     // above came from — so the identity and the file list describe ONE read
     // of the tree, never two. Absent (not a guess) when git could not answer.
-    const identity = await contentIdentity(root, sha, files.filter((f) => f.untracked).map((f) => f.path))
+    const raw = await contentIdentity(root, sha, files.filter((f) => f.untracked).map((f) => f.path))
+    // M932. The rows follow the identity: a lane that IS the version read plus
+    // this app's proof file shows the files that were read.
+    const seen = raw === undefined ? undefined : asRead(root, raw)
+    const identity = seen?.identity
+    if (seen?.proof !== undefined) files = files.filter((f) => f.path !== seen.proof)
+    if (files.length === 0 && identity !== undefined) return { kind: 'clean', root, identity }
 
     // `null` is a tree, not a panel: no peers to attribute among.
     const peers = subjectId === null ? 0 : deps.peersInRepo(root, subjectId)
@@ -344,6 +353,8 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
     return reviewIdentityOf(base, [Buffer.from(diff.stdout, 'latin1'), listing])
   }
 
+  const asRead = (root: string, now: ReviewIdentity): ReturnType<ProofReads['resolve']> => deps.proofReads?.resolve(root, now) ?? { identity: now }
+
   const identityAtHead = async (cwd: string): Promise<ReviewIdentity | undefined> => {
     const repo = await resolveRepo(cwd)
     if (repo.kind !== 'root') return undefined
@@ -357,7 +368,8 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
     if (gitMissing) return undefined
     const untracked = await run(buildUntrackedArgs(root))
     if (!untracked.ok) return undefined
-    return contentIdentity(root, base, parseNulList(untracked.stdout))
+    const now = await contentIdentity(root, base, parseNulList(untracked.stdout))
+    return now === undefined ? undefined : asRead(root, now).identity
   }
 
   const review = async (panelId: string): Promise<ReviewResult> => {
