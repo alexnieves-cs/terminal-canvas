@@ -19,3 +19,4 @@ that does the work.
 | FD | M950 | The demo opens on Decisions, and turns over | done |
 | FD | M951 | Site, README and guide say the one sentence | done |
 | FD | M952 | Remove the World | done |
+| DC | M969 | 7.0.0 prepared, held on the branch | done |
