@@ -45,13 +45,11 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'team.md', title: 'Run a team from a goal' },
   { file: 'troubleshooting.md', title: 'Troubleshooting' },
   { file: 'uninstall.md', title: 'Uninstall' },
-  { file: 'the-back.md', title: 'The back of the window' },
-  { file: 'world.md', title: 'The World view' }
+  { file: 'the-back.md', title: 'The back of the window' }
 ]
 
 /**
- * The page for each top-level view (the centre views of the shell, and the
- * World, which sits over the canvas). A view with no page of its own points
+ * The page for each top-level view (the centre views of the shell). A view with no page of its own points
  * at the section that explains it.
  */
 export const VIEW_GUIDE: Readonly<Record<string, { file: string; anchor?: string }>> = {
@@ -63,8 +61,7 @@ export const VIEW_GUIDE: Readonly<Record<string, { file: string; anchor?: string
   sessions: { file: 'first-task.md', anchor: 'notice-who-needs-you' },
   review: { file: 'review.md' },
   learn: { file: 'review.md', anchor: 'lessons' },
-  command: { file: 'kits-and-wires.md' },
-  world: { file: 'world.md' }
+  command: { file: 'kits-and-wires.md' }
 }
 
 /** The published address of one guide page, at a section when given. */

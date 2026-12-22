@@ -60,19 +60,6 @@ export interface TaskRegion {
 
 export type ZoomTier = 'work' | 'plan' | 'map'
 
-/** World floor point. canvasToFloor divides canvas pixels by 100: x stays x, y becomes z. */
-export interface FloorPoint {
-  x: number
-  z: number
-}
-
-export interface CameraPose {
-  tier: ZoomTier
-  target: FloorPoint
-  distance: number
-  pitch: number
-}
-
 export type ShortcutScope = 'canvas' | 'panel' | 'anywhere' | 'mouse'
 
 export type ShortcutGroup = 'create' | 'sessions' | 'navigate' | 'mouse' | 'existing'

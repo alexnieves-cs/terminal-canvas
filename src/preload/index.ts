@@ -454,7 +454,6 @@ const bridge: CanvasBridge = {
   git: {
     status: (root: string) => ipcRenderer.invoke(IPC.GIT_STATUS, root),
     root: (dir: string) => ipcRenderer.invoke(IPC.GIT_ROOT, dir),
-    shape: (root: string) => ipcRenderer.invoke(IPC.GIT_SHAPE, root)
   },
   scrollback: {
     tail: (req: { panelId: string; lines: number }) => ipcRenderer.invoke(IPC.SCROLLBACK_TAIL, req),

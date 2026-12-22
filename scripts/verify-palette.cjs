@@ -3406,7 +3406,7 @@ const FRESH = () => ctx({
   const kept = ['checklist.edit', 'shape.label', 'credential.set.github', 'credential.verify.github', 'team.allow.w1.a1', 'spawn.sheet', 'object.create.note', 'capability.open']
   ok('labs.3 no lab hides a verb on an existing object, a credential row, a team ask or a near-namesake',
     kept.every((id) => P.labOfRow(id) === undefined) &&
-      P.labOfRow('world.view') === 'world' && P.labOfRow('share.open') === 'accounts' && P.labOfRow('panel.memory') === 'toolbox',
+      P.labOfRow('share.open') === 'accounts' && P.labOfRow('panel.memory') === 'toolbox',
     JSON.stringify(kept.map((id) => [id, P.labOfRow(id)])))
 
   const rows = [...built].map((id) => ({ id }))
@@ -3417,9 +3417,9 @@ const FRESH = () => ctx({
   // turns every extra ON, so with Full on only the hidden non-extra labs are off.
   const atDefaults = P.labsOff((id) => id === P.FULL_SETTING ? true : undefined)
   const off = P.withoutHiddenLabs(rows, allOff).map((r) => r.id)
-  ok('labs.4 at the defaults only the hidden labs are off (World stays); switched off, a lab\'s rows leave; switched on, nothing leaves; a malformed value is off',
+  ok('labs.4 at the defaults only the hidden labs are off; switched off, a lab\'s rows leave; switched on, nothing leaves; a malformed value is off',
     allOff.size === P.LABS.length && allOn.size === 0 && P.labsOff(() => 'true').size === P.LABS.length &&
-      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown && l.full !== true).map((l) => l.id).sort().join() && !atDefaults.has('world') && atDefaults.has('toolbox') &&
+      [...atDefaults].sort().join() === P.LABS.filter((l) => !l.shown && l.full !== true).map((l) => l.id).sort().join() && atDefaults.has('toolbox') &&
       !off.includes('jira.open') && off.includes('object.create.note') && off.includes('spawn.sheet') &&
       P.withoutHiddenLabs(rows, allOn).length === rows.length && off.length === rows.length - rows.filter((r) => P.labOfRow(r.id) !== undefined).length,
     JSON.stringify({ off: allOff.size, kept: off.length, rows: rows.length }))
@@ -3435,15 +3435,15 @@ const FRESH = () => ctx({
     const fullLabs = P.LABS.filter((lab) => lab.full === true).map((lab) => lab.id).sort()
     const simple = P.labsOff(() => undefined)
     const fullOn = P.labsOff((id) => id === P.FULL_SETTING ? true : undefined)
-    const worldOffInFull = P.labsOff((id) => id === P.FULL_SETTING ? true : id === 'labs.world' ? false : undefined)
+    const forkOffInFull = P.labsOff((id) => id === P.FULL_SETTING ? true : id === 'labs.fork' ? false : undefined)
     // M901. Extras, not a second product: an extra is on when Full is on OR
     // its own switch is (OR, not the old AND), and each extra is off by default.
-    const worldInSimple = P.labsOff((id) => id === 'labs.world' ? true : undefined)
+    const forkInSimple = P.labsOff((id) => id === 'labs.fork' ? true : undefined)
     ok('full.2 Simple (the default, and any malformed value) hides every extra; Full shows them all, whatever their own switches say; in Simple an extra\'s own switch turns just that one on; every extra is off by its own default',
-      fullLabs.join() === 'film,flowcharts,fork,tournament,world' && fullLabs.every((id) => simple.has(id)) && fullLabs.every((id) => !fullOn.has(id)) &&
+      fullLabs.join() === 'film,flowcharts,fork,tournament' && fullLabs.every((id) => simple.has(id)) && fullLabs.every((id) => !fullOn.has(id)) &&
         fullLabs.every((id) => P.labsOff((s) => s === P.FULL_SETTING ? 'true' : undefined).has(id)) &&
-        !worldOffInFull.has('world') && !worldOffInFull.has('film') && P.LABS.filter((lab) => lab.full === true).every((lab) => lab.shown === false) &&
-        !worldInSimple.has('world') && worldInSimple.has('film') &&
+        !forkOffInFull.has('fork') && !forkOffInFull.has('film') && P.LABS.filter((lab) => lab.full === true).every((lab) => lab.shown === false) &&
+        !forkInSimple.has('fork') && forkInSimple.has('film') &&
         P.LABS.filter((lab) => lab.full === true).every((lab) => P.SETTINGS.find((d) => d.id === lab.setting)?.default === false) &&
         P.isFullMode(() => undefined) === false && P.isFullMode(() => true) === true,
       JSON.stringify({ fullLabs, simple: [...simple] }))
@@ -3460,7 +3460,7 @@ const FRESH = () => ctx({
     }
     const simpleRows = P.withoutHiddenLabs(rows, simple).map((r) => r.id)
     const core = ['spawn.sheet', 'start.work', 'panel.review', 'task.tonight', 'canvas.fit', 'object.create.note', 'flowchart.connect', 'task.tournament-stop', 'task.tournament-pick', 'shape.style', 'flowchart.export.svg']
-    const gone = ['world.view', 'task.tournament', 'task.tournament-field', 'shape.add.process', 'shape.add.decision', 'flowchart.import', 'film.last-night']
+    const gone = ['task.tournament', 'task.tournament-field', 'shape.add.process', 'shape.add.decision', 'flowchart.import', 'film.last-night']
     ok('full.3 Simple keeps the core rows and every verb on what already exists (stop a tournament, restyle a shape, export a chart), and hides only the rows that START a full surface',
       core.every((id) => !built.has(id) && !palSrc.includes(`id: '${id}'`) ? true : P.labOfRow(id) === undefined) &&
         gone.every((id) => P.labOfRow(id) !== undefined) && gone.filter((id) => built.has(id)).every((id) => !simpleRows.includes(id)),
@@ -3475,19 +3475,12 @@ const FRESH = () => ctx({
       '')
   }
 
-  // The doors outside the palette, read as text: each reads its lab, and the
-  // way OUT of a room opened anyway is never what is hidden.
+  // The doors outside the palette, read as text: each reads its lab.
   const palette = src('src/renderer/palette/Palette.tsx')
-  const lens = src('src/renderer/world/WorldLens.tsx')
-  const tail = src('src/renderer/canvas/useShellTail.ts')
-  const table = src('src/renderer/sessions/SessionsTable.tsx')
   const bar = src('src/renderer/shell/TopBar.tsx')
   const panes = src('src/renderer/settings/panes.ts')
-  ok('labs.5 the palette, the World lens, ⌘⇧W, Show in World and the account menu each read their lab; a room already up keeps its lens and its chord, and a signed-in session keeps its menu',
+  ok('labs.5 the palette and the account menu each read their lab, and a signed-in session keeps its menu',
     /withoutHiddenLabs\(commands, labsOff\)/.test(palette) && /filterCommands\(shown, query, scope\)/.test(palette) &&
-      /useLab\('world'\)/.test(lens) && /if \(!shown && !on\) return null/.test(lens) &&
-      /if \(!labOn\('world'\) && !isWorldOn\(\)\) return/.test(tail) &&
-      /useLab\('world'\)/.test(table) && /\{worldShown && <button/.test(table) &&
       /useLab\('accounts'\)/.test(bar) && /accountsShown \|\| signedIn \? accountsProp : undefined/.test(bar) &&
       /categories: \[SHELL_CATEGORY, LABS_CATEGORY, UPDATES_CATEGORY\]/.test(panes))
 }

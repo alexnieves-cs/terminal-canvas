@@ -277,7 +277,7 @@
       "src/web/studio/**",
       "site/**",
       "docs/guide/**",
-      "src/renderer/world/**",
+      "src/renderer/feed/**",
       "README.md"
     ]
   }

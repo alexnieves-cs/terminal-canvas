@@ -12,7 +12,7 @@ import { agentWord, panelState, type PanelStateWord } from '@renderer/panels/pan
 import { isChatPanel, isTerminalPanel, type Panel } from '@renderer/panels/panels'
 import type { PanelStatus } from '@renderer/session/panel-session'
 import { getAgentState, onAgentTransition } from '@renderer/session/agent-state-store'
-import { getAgent, subscribeAgentWorld, useReplayAt, worldNow } from '@renderer/world/agent-world-store'
+import { getAgent, subscribeAgentWorld, useReplayAt, worldNow } from '@renderer/feed/agent-world-store'
 
 /**
  * M920. The crew: what the app already records about every agent in this

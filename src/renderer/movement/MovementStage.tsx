@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { webglAvailable } from '@renderer/webgl-probe'
-import { prefersReducedMotion } from '@renderer/world/world-perf'
+import { prefersReducedMotion } from '@renderer/canvas/useViewport'
 import type { MovementBackProps } from './MovementBack'
 import { setTurned } from './turn-toggle'
 

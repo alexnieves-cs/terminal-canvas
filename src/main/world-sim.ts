@@ -10,7 +10,7 @@ import type { AgentEvent, AgentEventPayloads, AgentEventType, AgentStatus, ToolC
  * source will use — a renderer-side fake would let the views grow a second way
  * in that the real feed never exercises.
  *
- * Every clock and timer is injected, so `verify:world` runs a whole loop in
+ * Every clock and timer is injected, so `verify:feed` runs a whole loop in
  * fake time.
  */
 

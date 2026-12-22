@@ -198,7 +198,7 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
 }
 
 {
-  const files = ['src/renderer/shell/Dock.tsx', 'src/renderer/shell/ApprovalDetail.tsx', 'src/renderer/world/WorldCardBody.tsx', 'src/renderer/world/WorldFocusSheet.tsx', 'src/renderer/palette/navigate-tier.tsx']
+  const files = ['src/renderer/shell/Dock.tsx', 'src/renderer/shell/ApprovalDetail.tsx', 'src/renderer/palette/navigate-tier.tsx']
   const approveWord = files.filter((f) => />\s*Approve\s*(<|$)/m.test(read(f)))
   ok('ux.words.2 a permission request is answered "Allow once" on every surface, never "Allow" in one place and "Approve" in another',
     approveWord.length === 0 && files.every((f) => /Allow once/.test(read(f))),

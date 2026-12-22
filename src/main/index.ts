@@ -199,7 +199,7 @@ const menu = createMenuActions(state, stores, which)
 const account = createAccountWiring(state, stores, app.getPath('userData'))
 state.currentUserId = () => account.currentUserId()
 stores.ptyManager.ownerOf = () => account.currentUserId()
-// The world view's real feed: observes the agent runtime's fan-out and every
+// The agent store's real feed: observes the agent runtime's fan-out and every
 // agent:state, and changes neither. Read at use through `state` (rule 1).
 state.worldFeed = createWorldFeedWiring(state, () => stores.ptyManager.resendStates())
 // M701. The opt-in local event log. Built here so its focus listeners exist

@@ -5,8 +5,8 @@
  * removed none. A hidden surface keeps every line of its code; what goes is
  * its DOORS for a person: the top-bar button, the chord, the palette row that
  * mints one. One boolean setting each, `labs.<id>`, defaulting to false, turns
- * the doors back on from Settings or the palette. World was kept (it is the one
- * lab shown by default), so its setting is the switch that hides it.
+ * the doors back on from Settings or the palette. (The World was a lab until M952
+ * removed it: the back of the window took its place.)
  *
  * Two rules, both so that hiding can never strand anyone:
  *
@@ -23,14 +23,14 @@
  * and the plain-node suites all read the same list.
  */
 
-export type LabId = 'world' | 'accounts' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork' | 'agents'
+export type LabId = 'accounts' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork' | 'agents'
 
 /**
  * M642 (lane W). SIMPLE AND FULL. One boolean, off by default, that the
  * `full` labs below also need. Simple is the product a new person meets: the
  * canvas, agents, terminals, attention, review, tasks and overnight. Full adds
  * the surfaces that are impressive in a demo and a lot to take in on day one
- * (the 3D World, tournaments, flowchart shapes, the night film). The same two
+ * (tournaments, flowchart shapes, the night film). The same two
  * rules hold: only the doors that MINT go, and nothing already on a canvas is
  * stranded.
  *
@@ -66,15 +66,6 @@ export interface LabDef {
 }
 
 export const LABS: readonly LabDef[] = [
-  // The lens, ⌘⇧W, Sessions' Show in World and this row. `#/world` itself
-  // still opens the room: a typed address is not a door anyone stumbles on,
-  // and `TC_WORLD=1 npm run dev` depends on it. SHOWN by default: the owner
-  // had just approved the World scenes' goldens, and hiding the lens moved
-  // 35 of them, so World stays on and this is the switch that turns it off.
-  // M642. A `full` lab since Simple became the default: still on by its own
-  // switch, and shown once Full is on. The harnesses run Full (TC_FULL), so
-  // the World scenes' goldens show what they always did.
-  { id: 'world', setting: 'labs.world', shown: false, full: true, rows: ['world.view'] },
   // The account menu and the People page go with these rows. A DMG without
   // TC_SUPABASE_URL already answers "accounts are not configured" behind each.
   { id: 'accounts', setting: 'labs.accounts', shown: false, rows: ['account.sign-in', 'canvas.people', 'share.workspace', 'share.open', 'share.role'] },

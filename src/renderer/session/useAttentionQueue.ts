@@ -9,7 +9,7 @@
  * those facts, so the queue cannot grow a wording of its own.
  *
  * The pill, the dock badge, the Sessions count, the edge pips, the minimap
- * and the World read this. None of them counts the queue again. F3 wires
+ * and the back of the window read this. None of them counts the queue again. F3 wires
  * the pill and the dock; L-D lands the Sessions count in the host F3 adds.
  * This hook does not mount anything.
  *

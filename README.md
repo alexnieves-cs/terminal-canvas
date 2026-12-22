@@ -80,10 +80,11 @@ was actually checked before you merge.
 - **Wires live data into kits.** Drag from a panel's output to a kit's input: a note's numbers,
   a terminal's lines or the Agents panel's table. Wire that table into Airspace and each agent
   shows as a craft over its folder, amber when it wants you.
-- **Has extras you turn on.** World, tournaments, flowchart shapes, the night film and fork
+- **Turns over.** Press `⌘⇧O` and the window turns around. Its back is a watch movement, and each
+  agent is a working part of it: running, stopped, or waiting for you. You can answer and accept
+  from there. [The back of the window](docs/guide/the-back.md).
+- **Has extras you turn on.** Tournaments, flowchart shapes, the night film and fork
   are extras: each one is off until you turn it on in Settings, or turn them all on at once.
-  `⌘⇧W` opens World, the same tasks and agents in 3D, with a
-  catch-up of what happened while you were away.
 - **Works overnight.** Give it a list of tasks, and come back to a morning queue that says which
   results passed their check and which did not.
   [Overnight](docs/guide/overnight.md).
@@ -174,7 +175,7 @@ Every canvas shortcut uses `⌘`, because an agent's terminal uses every plain k
 | `⌘⇧K` | Open the Command page |
 | `⌘Y` | Allow the pending request |
 | `⌘⇧S` | Open Sessions |
-| `⌘⇧W` | Open World |
+| `⌘⇧O` | Turn the window over |
 | `⌘1` `⌘2` `⌘3` | Work, Plan and Map zoom levels |
 | `⌘/` | Show every shortcut |
 

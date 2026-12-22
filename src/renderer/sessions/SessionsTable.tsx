@@ -5,7 +5,6 @@ import { shellControl } from '@renderer/shell/shell-control'
 import { toneIsRunning, toneNeedsYou } from '@renderer/panels/panel-state'
 import { emptyState } from '@shared/empty-states'
 import { Sparkline } from './Sparkline'
-import { useLab } from '@renderer/labs/useLabs'
 import { bulkBar, bulkEligible, formatRun, formatUsd, groupHeading, groupRows, type SessionFact, type SessionGroup, type SessionSourceTask } from './sessions-model'
 
 const COLUMNS = ['Session', 'Agent', 'Folder', 'Branch', 'State', 'Activity', 'Run', 'Cost', 'Last line'] as const
@@ -36,7 +35,7 @@ function useSamples(id: string, activity: readonly number[]): readonly number[] 
   return activity
 }
 
-function Row({ row, cols, theme, selected, open, onToggle, onOpen, onShowInWorld }: {
+function Row({ row, cols, theme, selected, open, onToggle, onOpen }: {
   row: SessionFact
   cols: ReadonlySet<Column>
   theme: PaletteTheme
@@ -44,11 +43,8 @@ function Row({ row, cols, theme, selected, open, onToggle, onOpen, onShowInWorld
   open: boolean
   onToggle: (id: string) => void
   onOpen: (id: string) => void
-  onShowInWorld: (id: string) => void
 }): JSX.Element {
   const samples = useSamples(row.id, row.activity)
-  // M496. World is one of the cut list's hidden surfaces (`labs.world`).
-  const worldShown = useLab('world')
   const cost = row.costUsd !== null && row.costUsd > 0 ? formatUsd(row.costUsd) : ''
   return (
     <tr data-session-row={row.id} data-selected={selected ? '' : undefined} data-open={open ? '' : undefined} onClick={() => onOpen(row.id)}>
@@ -64,17 +60,6 @@ function Row({ row, cols, theme, selected, open, onToggle, onOpen, onShowInWorld
       </td>
       <td>
         <button type="button" className="sessions-name" data-session-open={row.id} {...shellControl(() => onOpen(row.id))}>{row.name}</button>
-        {worldShown && <button
-          type="button"
-          className="sessions-world"
-          data-session-world={row.id}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            onShowInWorld(row.id)
-          }}
-        >Show in World</button>}
       </td>
       <td>{row.agent}</td>
       <td className="sessions-path">{row.folder}</td>
@@ -88,7 +73,7 @@ function Row({ row, cols, theme, selected, open, onToggle, onOpen, onShowInWorld
   )
 }
 
-function Group({ group, alone, cols, theme, selected, openId, onToggle, onOpen, onShowInWorld }: {
+function Group({ group, alone, cols, theme, selected, openId, onToggle, onOpen }: {
   group: SessionGroup
   /** True when this is the only group, so a "No task" heading would label nothing. */
   alone: boolean
@@ -98,7 +83,6 @@ function Group({ group, alone, cols, theme, selected, openId, onToggle, onOpen, 
   openId: string | null
   onToggle: (id: string) => void
   onOpen: (id: string) => void
-  onShowInWorld: (id: string) => void
 }): JSX.Element {
   // M740. Sessions outside any task sit LAST, and without a heading of their
   // own they read as members of the task above them. They get one, unless
@@ -112,13 +96,13 @@ function Group({ group, alone, cols, theme, selected, openId, onToggle, onOpen, 
         </tr>
       )}
       {group.rows.map((row) => (
-        <Row key={row.id} row={row} cols={cols} theme={theme} selected={selected.has(row.id)} open={openId === row.id} onToggle={onToggle} onOpen={onOpen} onShowInWorld={onShowInWorld} />
+        <Row key={row.id} row={row} cols={cols} theme={theme} selected={selected.has(row.id)} open={openId === row.id} onToggle={onToggle} onOpen={onOpen} />
       ))}
     </>
   )
 }
 
-export function SessionsTable({ facts, theme, selected, openId, tasks, onToggle, onOpen, onPause, onRestart, onMove, onEnd, onShowInWorld }: {
+export function SessionsTable({ facts, theme, selected, openId, tasks, onToggle, onOpen, onPause, onRestart, onMove, onEnd }: {
   facts: readonly SessionFact[]
   theme: PaletteTheme
   selected: ReadonlySet<string>
@@ -130,7 +114,6 @@ export function SessionsTable({ facts, theme, selected, openId, tasks, onToggle,
   onRestart: (ids: readonly string[]) => void
   onMove: (ids: readonly string[], taskId: string) => void
   onEnd: (ids: readonly string[]) => void
-  onShowInWorld: (id: string) => void
 }): JSX.Element {
   const groups = groupRows(facts)
   const cols = visibleColumns(facts)
@@ -152,7 +135,7 @@ export function SessionsTable({ facts, theme, selected, openId, tasks, onToggle,
           </thead>
           <tbody>
             {groups.map((group) => (
-              <Group key={group.id === '' ? 'loose' : group.id} group={group} alone={groups.length === 1} cols={cols} theme={theme} selected={selected} openId={openId} onToggle={onToggle} onOpen={onOpen} onShowInWorld={onShowInWorld} />
+              <Group key={group.id === '' ? 'loose' : group.id} group={group} alone={groups.length === 1} cols={cols} theme={theme} selected={selected} openId={openId} onToggle={onToggle} onOpen={onOpen} />
             ))}
           </tbody>
         </table>

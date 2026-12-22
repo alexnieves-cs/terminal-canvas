@@ -1,6 +1,6 @@
 /**
  * The world-event contract: what an agent is doing, as a flat stream both the
- * 2D canvas and the 3D world view read. Additive instrumentation — nothing here
+ * canvas and the back of the window read. Additive instrumentation — nothing here
  * drives an agent; it only describes one.
  *
  * Deliberately NOT `AgentSessionEvent` (shared/agent-session.ts). That is the
@@ -10,7 +10,7 @@
  * land in one store without the views learning any of their protocols.
  *
  * Plain functions over plain data, no React and no Electron, so main (the
- * simulator), the renderer (the store) and `verify:world` share one reducer.
+ * simulator), the renderer (the store) and `verify:feed` share one reducer.
  */
 
 export type AgentStatus = 'working' | 'thinking' | 'idle' | 'waiting_approval' | 'error'

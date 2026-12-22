@@ -17,4 +17,4 @@ that does the work.
 | RU | M960 | Rules a person writes | done |
 | FD | M950 | The demo opens on Decisions, and turns over | open |
 | FD | M951 | Site, README and guide say the one sentence | open |
-| FD | M952 | Remove the World | open |
+| FD | M952 | Remove the World | done |

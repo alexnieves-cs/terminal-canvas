@@ -13,7 +13,7 @@ cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 case "$FILE" in
   *styles.css)            npm run -s verify:styles ;;
   *panel-state.ts|*rail*) npm run -s verify:rail ;;
-  */world/*)              npm run -s verify:world ;;
+  */feed/*)               npm run -s verify:feed ;;
   */palette/*)            npm run -s verify:palette ;;
   *) exit 0 ;;
 esac
