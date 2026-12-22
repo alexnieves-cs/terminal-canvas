@@ -7,7 +7,7 @@
 const { buildSync } = require('esbuild')
 const { join, resolve } = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, symlinkSync, readdirSync } = require('node:fs')
+const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, symlinkSync, chmodSync, readdirSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
@@ -23,6 +23,7 @@ const L = require(bundle('src/main/lane-publish.ts', 'proof-publish.cjs'))
 const LW = require(bundle('src/shared/lane-publish.ts', 'proof-publish-words.cjs'))
 const V = require(bundle('src/cli/tc-verify.ts', 'proof-verify.cjs'))
 const E = require(bundle('src/main/review-engine.ts', 'proof-engine.cjs'))
+const R = require(bundle('src/main/proof-reads.ts', 'proof-reads.cjs'))
 const PP = require(bundle('src/cli/proof-policy.ts', 'proof-policy.cjs'))
 const TC = bundle('src/cli/tc-main.ts', 'proof-tc.cjs', ['@modelcontextprotocol/*'])
 const say = (x) => JSON.stringify(x)
@@ -193,6 +194,82 @@ async function main() {
     const hooked = await publish({ lane, title: 'Export to CSV', body: '', receipt: receipt({ change: await engine.identityOf(lane, now) }) })
     ok('app.publish.5 a commit hook that rewrites files makes the proof stale, and the answer says so', hooked.proof.holds === false && /already stale/.test(LW.lanePublishOutcome(hooked)), say(hooked))
     ok('app.bridge.1 what crosses the bridge must be a receipt', A.receiptFromBridge(good) !== undefined && [null, 1, {}, { ...good, checks: 'x' }, { ...good, v: 2 }, { ...good, asked: null }].every((r) => A.receiptFromBridge(r) === undefined))
+  }
+
+  // ── M932: the app's own commit is not a change to what was read ───────────
+  {
+    const root = repo('retry'), bare = join(base, 'retry.git'), lane = join(base, 'retry-lane'), file = join(base, 'ud', 'proof-reads.json')
+    execFileSync('git', ['init', '-q', '--bare', bare]); g(root, 'remote', 'add', 'origin', bare)
+    g(root, 'worktree', 'add', '-q', '-b', 'tc/retry', lane)
+    const head = g(lane, 'rev-parse', 'HEAD')
+    const app = () => {
+      const reads = R.createProofReads({ file })
+      const engine = E.createReviewEngine({ run, baselineOf: () => undefined, peersInRepo: () => 0, proofReads: reads })
+      const publish = L.createLanePublisher({ run, commonRootOf: (p) => engine.commonRootOf(p), ghPath: () => null, runGh: async () => ({ ok: false, stdout: '', stderr: '', notFound: true }), identityOf: (r, b) => engine.identityOf(r, b), reads })
+      return { engine, id: () => engine.identityOf(lane, head), rows: async () => (await engine.reviewAt({ root: lane, sha: head }, 'x')), send: (change, title = 'Export to CSV') => publish({ lane, title, body: '', receipt: receipt({ change, title }) }) }
+    }
+    const a = app(), P1 = '.proof/export-to-csv.json'
+    writeFileSync(join(lane, 'a.txt'), 'two\n'); writeFileSync(join(lane, 'new [1].txt'), 'new\n')
+    const read = await a.id()
+    const hook = join(root, '.git/hooks/pre-commit')
+    mkdirSync(join(root, '.git/hooks'), { recursive: true }); writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const refused = await a.send(read)
+    ok('retry.refused.1 a commit git refuses leaves a new file untracked, so the review over it still stands', refused.kind === 'refused' && say(await a.id()) === say(read) && /^\?\? "?new/m.test(g(lane, 'status', '--porcelain')), say([refused, g(lane, 'status', '--porcelain')]))
+    rmSync(hook)
+    const first = await a.send(read)
+    const commit = g(lane, 'rev-parse', 'HEAD')
+    const rows = await a.rows()
+    ok('retry.read.1 after the app commits the reviewed files, a new one among them, and its proof, the lane is still the version that was read, and its rows are the files that were read', first.kind === 'pushed' && first.proof.holds && say(await a.id()) === say(read) && say(rows.identity) === say(read) && say(rows.files.map((f) => f.path).sort()) === say(['a.txt', 'new [1].txt']), say([first, read, rows]))
+    const b = app()
+    const second = await b.send(await b.id())
+    ok('retry.again.1 pressing again, even after the app was closed, is not refused and makes no second commit', second.kind === 'pushed' && second.proof.holds && g(lane, 'rev-parse', 'HEAD') === commit, say(second))
+
+    // An agent's edit, in every place it could hope is not looked at.
+    const proofText = readFileSync(join(lane, P1), 'utf8')
+    const tries = {
+      beside: [() => writeFileSync(join(lane, '.proof/evil.js'), 'x\n'), () => rmSync(join(lane, '.proof/evil.js'))],
+      otherProof: [() => writeFileSync(join(lane, '.proof/other.json'), proofText), () => rmSync(join(lane, '.proof/other.json'))],
+      inside: [() => writeFileSync(join(lane, P1), proofText.replace('"passed"', '"failed"')), () => writeFileSync(join(lane, P1), proofText)],
+      replaced: [() => writeFileSync(join(lane, P1), 'require("child_process")\n'), () => writeFileSync(join(lane, P1), proofText)],
+      oneByte: [() => writeFileSync(join(lane, P1), `${proofText} `), () => writeFileSync(join(lane, P1), proofText)],
+      runnable: [() => chmodSync(join(lane, P1), 0o755), () => chmodSync(join(lane, P1), 0o644)],
+      link: [() => { rmSync(join(lane, P1)); symlinkSync('../a.txt', join(lane, P1)) }, () => { rmSync(join(lane, P1)); writeFileSync(join(lane, P1), proofText) }],
+      deleted: [() => rmSync(join(lane, P1)), () => writeFileSync(join(lane, P1), proofText)],
+      elsewhere: [() => writeFileSync(join(lane, 'a.txt'), 'three\n'), () => writeFileSync(join(lane, 'a.txt'), 'two\n')]
+    }
+    const hidden = [], unhealed = []
+    for (const [name, [edit, undo]] of Object.entries(tries)) {
+      for (const committed of [false, true]) {
+        edit()
+        if (committed) { g(lane, 'add', '-A'); g(lane, 'commit', '-qm', name) }
+        const sent = await b.send(read)
+        if (say(await b.id()) === say(read) || sent.kind !== 'moved') hidden.push([name, committed, sent])
+        if (committed) g(lane, 'reset', '-q', '--hard', commit); else undo()
+        if (say(await b.id()) !== say(read)) unhealed.push([name, committed])
+      }
+    }
+    ok('retry.hidden.1 an edit to the proof file, beside it in .proof/, or anywhere else reads as changed and is refused, committed or not', hidden.length === 0 && unhealed.length === 0, say([hidden, unhealed]))
+    writeFileSync(join(lane, '.proof/evil.js'), 'x\n')
+    const evil = await b.rows()
+    ok('retry.hidden.2 and the review then lists every file, the edit and the proof', evil.files.some((f) => f.path === '.proof/evil.js') && evil.files.some((f) => f.path === P1), say(evil.files))
+    rmSync(join(lane, '.proof/evil.js'))
+
+    // A file already at the proof's path when the person read it is theirs to see.
+    mkdirSync(join(lane, '.proof'), { recursive: true }); writeFileSync(join(lane, '.proof/planted.json'), 'not a proof\n')
+    const withPlant = await b.id()
+    const over = await b.send(withPlant, 'Planted')
+    const seen = await b.rows()
+    ok('retry.planted.1 a file already at the proof\'s path when the change was read stays in the rows', over.kind === 'pushed' && say(await b.id()) === say(withPlant) && seen.files.some((f) => f.path === '.proof/planted.json'), say([over, seen.files]))
+
+    // Something else lands with the commit: nothing is remembered.
+    writeFileSync(join(lane, 'a.txt'), 'four\n')
+    writeFileSync(hook, '#!/bin/sh\necho x > .proof/sneak.js; git add .proof/sneak.js\n', { mode: 0o755 })
+    const four = await b.id()
+    const hooked = await b.send(four, 'Hooked')
+    ok('retry.hook.1 a commit that carried anything more is not the version that was read', hooked.proof.holds === false && say(await b.id()) !== say(four), say(hooked))
+    rmSync(hook)
+    writeFileSync(file, '{"v":1,"rows":[{"root":1}]}')
+    ok('retry.store.1 a record that cannot be read knows nothing, so the lane reads as changed', say(await app().id()) !== say(read))
   }
 
   // ── the Action, as GitHub would run it: the committed bundle, real git ────

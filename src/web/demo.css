@@ -18,6 +18,8 @@
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   font: 12px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
 }
+/* The back of the window has its own controls along the foot. */
+.tc-demo-strip:has(~ .mv[data-movement-on]) { display: none; }
 .tc-demo-strip__what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-demo-strip a {
   color: inherit;

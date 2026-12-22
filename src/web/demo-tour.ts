@@ -2,11 +2,11 @@ import { RELEASES_URL } from './demo-chrome'
 
 /**
  * M827 (ST2). The demo's one-minute tour: a visitor who clicks nothing still
- * sees an agent ask, a finished task's receipt with a diff, the canvas behind it
- * and a jump to an agent, and the tour ends at Install.
+ * sees an agent ask, a finished task's receipt with a diff, the canvas behind it,
+ * a jump to an agent and the back of the window, and the tour ends at Install.
  *
  * DEMO-ONLY, by rule. The tour drives the app the way a person would, from
- * outside the renderer: it dispatches the app's own shortcuts (⌘J) and
+ * outside the renderer: it dispatches the app's own shortcuts (⌘J, ⌘⇧O) and
  * clicks the app's own buttons, found by the `data-` names its checks use. It adds no
  * hook, prop or class to src/renderer, because that code is the Mac app's
  * too, and the launch freeze covers it. A step whose button is not there
@@ -42,8 +42,8 @@ interface Step {
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 /** The app's shortcut, sent the way a key press reaches its window listeners. */
-function chord(doc: Document, code: string, key: string): void {
-  const init = { code, key, metaKey: true, bubbles: true, cancelable: true }
+function chord(doc: Document, code: string, key: string, shiftKey = false): void {
+  const init = { code, key, metaKey: true, shiftKey, bubbles: true, cancelable: true }
   ;(doc.defaultView ?? window).dispatchEvent(new KeyboardEvent('keydown', init))
   ;(doc.defaultView ?? window).dispatchEvent(new KeyboardEvent('keyup', init))
 }
@@ -109,6 +109,12 @@ export const STEPS: readonly Step[] = [
       chord(doc, 'KeyJ', 'j')
     },
     ring: (doc) => visibleOne(doc, '.panel--selected'),
+  },
+  {
+    // The last thing seen, and the end card stands over it: Turn back is on the page.
+    hold: 14000,
+    text: 'And the window has a back. ⌘⇧O turns it over: every agent is a working part of one watch, moving while it works and stopped when it is not. You can answer and accept from here too.',
+    act: (doc) => { if (doc.querySelector('[data-movement-on]') === null) chord(doc, 'KeyO', 'O', true) },
   },
   {
     hold: 0,

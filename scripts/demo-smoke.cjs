@@ -128,11 +128,12 @@ const ok = (id, pass, detail) => {
       canvas: document.querySelector('[data-seg="canvas"]')?.getAttribute('aria-pressed') === 'true',
       get: document.querySelector('.tc-tour .tc-tour__get')?.getAttribute('href') ?? '',
       install: document.querySelector('.tc-tour .tc-tour__link')?.getAttribute('href') ?? '',
+      back: document.querySelector('.mv[data-movement-on]') !== null,
       notice: document.querySelectorAll('.tc-demo-notice.is-shown').length,
       done: localStorage.getItem('tc-demo-tour'),
     }))
-    ok('smoke.tour.1 left alone, the tour opens a receipt with a diff, shows the canvas and ends at Install, with no notice',
-      diff.includes('requestPermission') && seen.canvas && seen.get.endsWith('/releases/latest') && seen.install === '../#install' && seen.notice === 0 && seen.done === 'done', JSON.stringify({ ...seen, diff: diff.length }))
+    ok('smoke.tour.1 left alone, the tour opens a receipt with a diff, shows the canvas, turns the window over and ends at Install, with no notice',
+      diff.includes('requestPermission') && seen.canvas && seen.back && seen.get.endsWith('/releases/latest') && seen.install === '../#install' && seen.notice === 0 && seen.done === 'done', JSON.stringify({ ...seen, diff: diff.length }))
     await watch.reload()
     await watch.waitForSelector('.xterm-screen', { timeout: 30000 })
     await watch.waitForTimeout(4000)

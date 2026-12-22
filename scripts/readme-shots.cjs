@@ -1,4 +1,4 @@
-/* Re-take the README's demo pictures: docs/assets/screens/{decisions,canvas,sessions,palette}.png.
+/* Re-take the README's demo pictures: docs/assets/screens/{decisions,canvas,sessions,palette,watch}.png.
 
    Run with:  npm run build:web && node_modules/.bin/electron scripts/readme-shots.cjs
    (unset ELECTRON_RUN_AS_NODE first if your shell sets it; on Linux, under xvfb-run -s '-screen 0 2000x1400x24',
@@ -6,10 +6,10 @@
 
    It serves the built browser demo (out/web) on a loopback port, opens it in
    Electron's own Chromium at 1600×1000 in the dark theme, lets the scripted
-   agents run past the opening frame, and writes four pictures: Decisions on
+   agents run past the opening frame, and writes five pictures: Decisions on
    the task whose every check passed (the page the app opens on), the canvas
    fitted to the first task, the Sessions page, and the palette searching for
-   "recipe". The demo's
+   "recipe", and the back of the window. The demo's
    own strip at the foot of the page is hidden so it does not cover the
    canvas; nothing else on the page is touched. README_SHOTS_DIR changes
    where the files go.
@@ -94,6 +94,16 @@ app.whenReady().then(async () => {
     if (!typed) throw new Error('the palette did not take focus')
     await wait(1200)
     await shot('palette')
+
+    // Last: the back of the window, once the turn is over and the plate has settled.
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))`)
+    await js(`document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))`)
+    await wait(800)
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', key: 'O', metaKey: true, shiftKey: true, bubbles: true, cancelable: true }))`)
+    for (let i = 0; i < 120 && !(await js(`!!document.querySelector('[data-movement-ready]')`)); i++) await wait(500)
+    if (!(await js(`!!document.querySelector('[data-movement="scene"][data-movement-on] [data-movement-ready]')`))) throw new Error('the window did not turn over')
+    await wait(4000)
+    await shot('watch')
   } catch (error) {
     console.error(String(error))
     process.exitCode = 1
