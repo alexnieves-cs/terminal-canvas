@@ -53,7 +53,7 @@ const PAGES = [
   ['kits-and-wires.md', 'kits-and-wires', 'Kits, wires and Command'],
   ['full-mode.md', 'full-mode', 'Extras'],
   ['mcp.md', 'mcp', 'Use it from another agent'],
-  ['world.md', 'world', 'The World view'],
+  ['the-back.md', 'the-back', 'The back of the window'],
   ['keyboard.md', 'keyboard', 'Keyboard'],
   ['agents.md', 'agents', 'Supported agents'],
   ['faq.md', 'faq', 'FAQ'],

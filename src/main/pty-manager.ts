@@ -1740,7 +1740,7 @@ export class PtyManager {
 
   /**
    * A second reader of every `agent:state`, called AFTER the send with the CLI
-   * the panel was spawned for (undefined for a plain shell). The world view's
+   * the panel was spawned for (undefined for a plain shell). The agent store's
    * feed is the one reader (main/bootstrap/world-feed-wiring.ts): observation
    * only, so what this class sends, and when, is unchanged. Assigned beside
    * `ownerOf`; the default sees nothing, which is every harness.

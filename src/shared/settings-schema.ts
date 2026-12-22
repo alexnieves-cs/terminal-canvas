@@ -872,8 +872,7 @@ export const SETTINGS: readonly SettingDef[] = [
     default: true,
     category: UPDATES_CATEGORY
   },
-  // M496. The cut list's hidden surfaces, off by default, and World, kept on
-  // with a switch to hide it (shared/labs.ts says why). Never planWritable: a
+  // M496. The cut list's hidden surfaces, off by default. Never planWritable: a
   // plan should not grow or shrink the product a person chose.
   // Off hides the doors that MINT one; an object already on a canvas still
   // opens, edits and exports (shared/labs.ts says which rows each one hides).
@@ -884,17 +883,8 @@ export const SETTINGS: readonly SettingDef[] = [
   {
     id: 'labs.full',
     label: 'Turn on every extra (Full mode)',
-    description: 'turn on every extra below at once (the 3D World view, tournaments, flowchart shapes, the night film and fork); off, the app keeps to agents, tasks, attention and review, and each extra can still be turned on by itself',
-    keywords: ['full', 'simple', 'mode', 'advanced', 'everything', 'beginner', 'world', 'tournament', 'flowchart', 'film', 'labs'],
-    type: 'boolean',
-    default: false,
-    category: LABS_CATEGORY
-  },
-  {
-    id: 'labs.world',
-    label: 'Show the 3D World view',
-    description: 'an extra: the 2D | World lens on the canvas, ⌘⇧W, and Show in World in Sessions',
-    keywords: ['world', '3d', 'room', 'robots', 'lens', 'labs', 'three'],
+    description: 'turn on every extra below at once (tournaments, flowchart shapes, the night film and fork); off, the app keeps to agents, tasks, attention and review, and each extra can still be turned on by itself',
+    keywords: ['full', 'simple', 'mode', 'advanced', 'everything', 'beginner', 'tournament', 'flowchart', 'film', 'labs'],
     type: 'boolean',
     default: false,
     category: LABS_CATEGORY

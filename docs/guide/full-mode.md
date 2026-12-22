@@ -8,12 +8,6 @@ on every extra (Full mode)**, under **Mode** on the same page and on the **View*
 doors that start a new one: a tournament that is running keeps its controls, and a shape already
 on the canvas keeps its own.
 
-## World
-
-`⌘⇧W` opens the World: the same tasks and agents in 3D, with each agent's state on it, and a
-catch-up of what happened while you were away. **View in World** on a panel opens it there.
-It needs WebGL; without it, the World says so instead of opening.
-
 ## Tournaments
 
 Select a work card and choose **Task: run as a tournament** in the palette. The same task goes to

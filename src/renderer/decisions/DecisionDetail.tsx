@@ -13,6 +13,7 @@ import type { QueueDecision } from '@renderer/shell/task-queue'
 import { shellControl } from '@renderer/shell/shell-control'
 import { useFailingLastLines } from '@renderer/review/TaskReviewPanel'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
+import { RuleNote } from '@renderer/rules/RuleNote'
 import { ReceiptView } from './ReceiptView'
 import { useReceipt } from './useReceipt'
 import { useDecisionAccept } from './useDecisionAccept'
@@ -155,7 +156,7 @@ export function TaskDecision(p: TaskDecisionProps): JSX.Element {
         {asking && <Asks asks={row.asks} title={item.title} doors={p.doors} onDecided={p.onDecided} primary={p.primary} />}
         {notStarted
           ? <>{item.brief !== undefined && <p className="receipt__text">{item.brief}</p>}<p className="receipt__none">No agent has this yet.</p></>
-          : <ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} />}
+          : <><RuleNote item={item} /><ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} /></>}
       </div>
       <footer className="decide__bar">
         {publish?.outcome != null && <p className="decide__note" role="status" data-decision-publish-outcome>{publish.outcome}</p>}

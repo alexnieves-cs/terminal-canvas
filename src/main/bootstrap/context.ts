@@ -15,6 +15,7 @@ import type { CanvasSync } from '../presence/canvas-sync'
 import type { WorldFeedLink } from '../world-feed-link'
 import type { EventLog } from '../event-log'
 import type { TeamAskRouter } from '../team-ask-router'
+import type { WatchRunner } from '../watch-runner'
 
 /**
  * EVERY FIELD HERE IS READ LATE, AND THAT IS THE WHOLE POINT OF THE OBJECT.
@@ -100,8 +101,8 @@ export interface MainState {
   probedAt: number
   /** M54. The control socket's server, once it is listening — read by the quit sequence. */
   controlServer: ControlServer | null
-  /** M84. The watcher runner, once it exists — read by the quit sequence. */
-  watchRunner: { disposeAll(): void } | null
+  /** M84. The watcher runner, once it exists — read by the quit sequence, and by the accept rules for the runs main itself started (M961). */
+  watchRunner: Pick<WatchRunner, 'disposeAll' | 'ids' | 'recordOf' | 'stateOf'> | null
   /** Presence: one Y.Doc per workspace on the Hocuspocus server. Read by the agent:event fan-out and the quit sequence. */
   presence: PresenceHub | null
   /** The shared canvas's binding (presence/canvas-sync.ts). Read by the hub's bindCanvas and by layout:save. */

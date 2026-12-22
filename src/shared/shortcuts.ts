@@ -57,20 +57,12 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'step-in', chord: '⌘↵', scope: 'canvas', group: 'navigate', label: 'Step in' },
   { id: 'step-out', chord: '⌘Esc', scope: 'canvas', group: 'navigate', label: 'Step out' },
   { id: 'tidy', chord: '⌘⇧T', scope: 'canvas', group: 'navigate', label: 'Tidy' },
-  { id: 'world', chord: '⌘⇧W', scope: 'canvas', group: 'navigate', label: 'World' },
+  // M920. O for over: the window turned over, and turned back.
+  { id: 'turn-over', chord: '⌘⇧O', scope: 'canvas', group: 'navigate', label: 'Turn the window over' },
   { id: 'search', chord: '⌘F', scope: 'canvas', group: 'navigate', label: 'Search' },
   // M853 (WF3). The editors' "find in files" chord, for the same search: a file
   // panel's editor keeps ⌘F for its own find, and ⌘⇧F still reaches every panel.
   { id: 'search-panels', chord: '⌘⇧F', scope: 'canvas', group: 'navigate', label: 'Search every panel' },
-  // R-061. Bare F, so it does not collide with Search (⌘F). The overview
-  // panel is the handler; a bare key is not a canvas nav chord.
-  { id: 'follow', chord: 'F', scope: 'canvas', group: 'navigate', label: 'Follow picked' },
-  // M705. Bare brackets, like F: the World's next and previous robot. ⌘[ and ⌘] stay the trail.
-  { id: 'world-next', chord: ']', scope: 'canvas', group: 'navigate', label: 'Next agent in the World' },
-  { id: 'world-prev', chord: '[', scope: 'canvas', group: 'navigate', label: 'Previous agent in the World' },
-  // M706. Bare L, like F: the World's next lens (Studio, Web, City, River, Hall); Shift turns it back.
-  { id: 'world-lens', chord: 'L', scope: 'canvas', group: 'navigate', label: 'Next World lens' },
-  { id: 'world-lens-prev', chord: '⇧L', scope: 'canvas', group: 'navigate', label: 'Previous World lens' },
   { id: 'navigator', chord: '⌘\\', scope: 'canvas', group: 'navigate', label: 'Navigator' },
   { id: 'context', chord: '⇧⌘\\', scope: 'canvas', group: 'navigate', label: 'Inspector' },
   // The UX pass. Chords that already fired but were listed nowhere, so
@@ -137,14 +129,9 @@ export const SHORTCUT_HANDLERS: Readonly<Record<string, string>> = {
   'step-out': 'releaseFocus',
   'tidy': 'tidyPanels',
   'tidy-alias': 'tidyPanels',
-  'world': 'toggleWorld',
+  'turn-over': 'toggleTurned',
   'search': 'openSearch',
   'search-panels': 'openSearch',
-  'follow': 'followPicked',
-  'world-next': 'pickNextRobot',
-  'world-prev': 'pickPreviousRobot',
-  'world-lens': 'nextWorldLens',
-  'world-lens-prev': 'previousWorldLens',
   'navigator': 'toggleNavigator',
   'context': 'toggleContext',
   'files-pane': 'toggleTree',
@@ -204,8 +191,8 @@ interface ParsedChord {
 }
 
 const KEY_CODE: Readonly<Record<string, string>> = {
-  N: 'KeyN', T: 'KeyT', K: 'KeyK', J: 'KeyJ', Y: 'KeyY', G: 'KeyG', L: 'KeyL',
-  S: 'KeyS', W: 'KeyW', F: 'KeyF', I: 'KeyI', B: 'KeyB', A: 'KeyA',
+  N: 'KeyN', O: 'KeyO', T: 'KeyT', K: 'KeyK', J: 'KeyJ', Y: 'KeyY', G: 'KeyG', L: 'KeyL',
+  S: 'KeyS', W: 'KeyW', F: 'KeyF', I: 'KeyI', B: 'KeyB', A: 'KeyA', D: 'KeyD',
   '[': 'BracketLeft', ']': 'BracketRight', '/': 'Slash',
   '0': 'Digit0', '1': 'Digit1', '2': 'Digit2', '3': 'Digit3',
   '.': 'Period',
@@ -218,7 +205,7 @@ const KEY_CODE: Readonly<Record<string, string>> = {
 
 const ACCEL: Readonly<Record<string, string>> = {
   KeyN: 'N', KeyT: 'T', KeyK: 'K', KeyJ: 'J', KeyY: 'Y', KeyG: 'G', KeyL: 'L',
-  KeyS: 'S', KeyW: 'W', KeyF: 'F', KeyI: 'I', KeyB: 'B', KeyA: 'A',
+  KeyS: 'S', KeyW: 'W', KeyF: 'F', KeyI: 'I', KeyB: 'B', KeyA: 'A', KeyD: 'D',
   BracketLeft: '[', BracketRight: ']', Slash: '/',
   Digit0: '0', Digit1: '1', Digit2: '2', Digit3: '3',
   Period: '.',

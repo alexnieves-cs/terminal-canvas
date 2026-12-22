@@ -17,7 +17,6 @@ import type { Viewport } from './viewport'
 import { MAXIMISE_MARGIN } from './canvas-constants'
 import { advancedDoors, type AdvancedDoor, type AdvancedDoorId } from './advanced-doors'
 import { taskMembership, type TaskMembership } from './task-members'
-import { useSelectedAgent } from '../world/world-select'
 import { usePresenceReport } from '../presence/usePresenceReport'
 
 import type { ShellChrome } from '@renderer/shell/useShellChrome'
@@ -69,12 +68,11 @@ export interface UseTaskLensDeps {
   workItems: PersistedWorkItem[]
   workItemsRef: RefObject<PersistedWorkItem[]>
   worktreeRows: WorktreeListRow[]
-  worldOn: boolean
 }
 
 export function useTaskLens(deps: UseTaskLensDeps) {
   const {
-    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, viewport, viewportRef, workItems, workItemsRef, worktreeRows, worldOn, registry
+    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, viewport, viewportRef, workItems, workItemsRef, worktreeRows, registry
   } = deps
   // M92. Lock, pin and maximise are LAYOUT facts, each one history entry.
   // Absent stays absent: the field is deleted, never set to undefined, so the
@@ -184,10 +182,9 @@ export function useTaskLens(deps: UseTaskLensDeps) {
     return item?.title ?? ''
   }, [focusedId, panels, workItems])
   // M426: in the room, what a person is looking at is the robot they picked — teammates see that.
-  const worldPicked = useSelectedAgent()
   usePresenceReport({
-    hostRef, workspaceId: activeWorkspaceId, viewport, focusedId: worldOn && worldPicked !== null ? worldPicked : focusedId, selectedIds: selectedPanelIds,
-    mode: annotating ? 'annotate' : merged ? 'merged' : worldOn ? 'world' : chrome.centerView,
+    hostRef, workspaceId: activeWorkspaceId, viewport, focusedId, selectedIds: selectedPanelIds,
+    mode: annotating ? 'annotate' : merged ? 'merged' : chrome.centerView,
     currentTask: presenceTask
   })
   // M303 (Quiet instrument). The hulls are computed at EVERY tier now: far

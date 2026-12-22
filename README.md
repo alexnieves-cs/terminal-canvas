@@ -6,8 +6,8 @@
 
 <p align="center">
   <strong>Run a team of coding agents. See who needs you. Merge only what's proven.</strong><br>
-  Say what should be true when you are done, and the canvas drafts a team: agents, the checks
-  that prove their work and a review. Run it, answer what it asks, and merge what passed.
+  Agents do the work in real terminals. Each finished task comes back with a receipt: what you
+  asked for, what changed, which checks passed on that exact version, and what is still unproven.
 </p>
 
 <p align="center">
@@ -26,11 +26,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screens/canvas.png" alt="The Terminal Canvas window: one task's four panels on the canvas, Claude Code at work and Codex asking to edit a file, beside a test watcher and a diff, the panel list on the left with two agents that need you, and the inspector on the right." width="920">
+  <img src="docs/assets/screens/decisions.png" alt="The Decisions page: a list of what needs you on the left, and on the right the receipt for one finished task, with what was asked, the two files that changed, the check that passed on this version, and nothing left unproven, above Accept and Send back." width="920">
 </p>
 
 <p align="center"><sub>
-  Captured from the current build in the dark theme, with made-up sample data. The canvas,
+  Captured from the current build in the dark theme, with made-up sample data. Decisions, the canvas,
   Sessions and the palette are the <a href="https://alexnieves-cs.github.io/terminal-canvas/demo/">live demo</a>;
   Command and the kits are the desktop app.
 </sub></p>
@@ -43,11 +43,21 @@
 ## Why
 
 Coding agents run for minutes or hours. The usual way to run several is a wall of terminal tabs,
-and the agent that stopped to ask you something is the one you do not see. Terminal Canvas puts
-each agent in a real terminal on a canvas you arrange, and keeps track for you.
+and the agent that stopped to ask you something is the one you do not see. Then the work arrives,
+and the agent says it is done. Terminal Canvas keeps track of who needs you, and shows you what
+was actually checked before you merge.
 
 ## What it does
 
+- **Opens on what needs you.** Decisions (`⌘⇧D`) lists the questions, the failed checks and the
+  finished work, one task at a time. **Accept** merges the exact version you read, and refuses if it
+  changed since. **Send back** returns it to its agent with your words.
+  [Decisions](docs/guide/decisions.md).
+- **Follows rules you write.** "Documentation changes may merge into main when `npm test` passes"
+  is one sentence in Settings. Anything it does not cover still comes to you.
+  [Rules](docs/guide/rules.md).
+- **Lets the proof travel.** A pull request opened from a task carries its receipt as a small
+  file, and `tc verify` or the GitHub Action compares it with the change. [Proof files](docs/proof.md).
 - **Drafts a team from a goal.** Write what should be true when the work is done. The app
   drafts a plan of agents, checks and a review that you read and edit, and nothing starts until
   you press **Run this team**. Then it starts each agent when its turn comes, runs the checks,
@@ -59,9 +69,6 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
   [Supported agents](docs/guide/agents.md).
 - **Tells you who needs you.** A waiting agent lights its panel's edge and the dock count.
   `⌘J` goes to the next one.
-- **Puts every ask on one page.** The Command page (`⌘⇧K`) lists what needs you, what is ready
-  for review, what is working and what is queued, and `⌘↵` answers the ask in focus. Codex and
-  other CLIs can ask too, with a standard terminal notification, when tmux is not in use.
 - **Reviews each agent's work.** You see what that one agent changed since it started, and you
   commit from the canvas. [Review](docs/guide/review.md).
 - **Keeps agents apart.** Each agent can have its own git worktree and branch.
@@ -73,10 +80,11 @@ each agent in a real terminal on a canvas you arrange, and keeps track for you.
 - **Wires live data into kits.** Drag from a panel's output to a kit's input: a note's numbers,
   a terminal's lines or the Agents panel's table. Wire that table into Airspace and each agent
   shows as a craft over its folder, amber when it wants you.
-- **Has extras you turn on.** World, tournaments, flowchart shapes, the night film and fork
+- **Turns over.** Press `⌘⇧O` and the window turns around. Its back is a watch movement, and each
+  agent is a working part of it: running, stopped, or waiting for you. You can answer and accept
+  from there. [The back of the window](docs/guide/the-back.md).
+- **Has extras you turn on.** Tournaments, flowchart shapes, the night film and fork
   are extras: each one is off until you turn it on in Settings, or turn them all on at once.
-  `⌘⇧W` opens World, the same tasks and agents in 3D, with a
-  catch-up of what happened while you were away.
 - **Works overnight.** Give it a list of tasks, and come back to a morning queue that says which
   results passed their check and which did not.
   [Overnight](docs/guide/overnight.md).
@@ -89,7 +97,7 @@ The full list is in [docs/features.md](docs/features.md).
 side. When one asks a question, `⌘J` takes you to it.
 
 **One task, start to merge.** Type what you want and pick a repository. The app makes a branch,
-starts the agent, and shows you the diff when it is done.
+starts the agent, and gives you a receipt to accept when it is done.
 
 **A night of work.** Queue tasks with **Run tonight**. They run one at a time, wait for you in the
 morning queue, and with Claude Code pause at your usage limit and resume when it resets.
@@ -107,12 +115,15 @@ morning queue, and with Claude Code pause at your usage limit and resume when it
 
 <table>
   <tr>
+    <td width="50%"><img src="docs/assets/screens/canvas.png" alt="The canvas: one task's four panels, Claude Code at work and Codex asking to edit a file, beside a test watcher and a diff."><br><b>The canvas.</b> Every agent in a real terminal, where you put it.</td>
     <td width="50%"><img src="docs/assets/screens/command.png" alt="The Command page: three agents under Needs you, Claude asking to edit a file, Codex asking to run a migration on staging and Claude asking to rebuild a search index, beside three agents under Working."><br><b>Command.</b> Every ask on one page. <code>⌘⇧K</code> opens it and <code>⌘↵</code> answers.</td>
-    <td width="50%"><img src="docs/assets/screens/sessions.png" alt="The Sessions page: the agents that need you in a row of cards, above a table of every session grouped by task with its agent, folder, branch and state."><br><b>Sessions.</b> Who needs you, and every agent grouped by task.</td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/assets/screens/sessions.png" alt="The Sessions page: the agents that need you in a row of cards, above a table of every session grouped by task with its agent, folder, branch and state."><br><b>Sessions.</b> Who needs you, and every agent grouped by task.</td>
     <td width="50%"><img src="docs/assets/screens/palette.png" alt="The command palette filtered by the word recipe, listing the agent panels, test watcher and diff for that folder above matching commands."><br><b>Find anything.</b> <code>⌘K</code> searches panels, tasks, files and commands.</td>
-    <td width="50%"><img src="docs/assets/screens/wires.png" alt="Kits on the canvas: the Agents table wired into the Airspace kit, which shows each agent in 3D and counts three that need you; two notes of numbers wired into the Chart kit, which draws uploads and retries as lines; two agents at work on the right."><br><b>Kits and wires.</b> Drag from one panel's output to another's input. Here the Agents table feeds the 3D Airspace and two notes feed a Chart.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/assets/screens/wires.png" alt="Kits on the canvas: the Agents table wired into the Airspace kit, which shows each agent in 3D and counts three that need you; two notes of numbers wired into the Chart kit, which draws uploads and retries as lines; two agents at work on the right."><br><b>Kits and wires.</b> Drag from one panel's output to another's input. Here the Agents table feeds the 3D Airspace and two notes feed a Chart.</td>
   </tr>
 </table>
 
@@ -160,10 +171,11 @@ Every canvas shortcut uses `⌘`, because an agent's terminal uses every plain k
 | `⌘N` | Start a new task |
 | `⌘K` | Find or run anything |
 | `⌘J` | Go to the next agent that needs you |
+| `⌘⇧D` | Decisions, and back to the canvas |
 | `⌘⇧K` | Open the Command page |
 | `⌘Y` | Allow the pending request |
 | `⌘⇧S` | Open Sessions |
-| `⌘⇧W` | Open World |
+| `⌘⇧O` | Turn the window over |
 | `⌘1` `⌘2` `⌘3` | Work, Plan and Map zoom levels |
 | `⌘/` | Show every shortcut |
 

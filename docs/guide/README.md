@@ -28,11 +28,12 @@ a list of tasks while you sleep.
 - [Troubleshooting](troubleshooting.md): every setup and crash message, with its cause and fix.
 - [A repository's own setup](repo-setup.md): commit the install, services and checks, so a clone
   is offered them. Nothing runs until you read and save it.
+- [Rules](rules.md): one sentence that lets a kind of change in when its check passes.
 - [Overnight](overnight.md): hand over a list of tasks and wake up to a queue.
 - [Kits, wires and Command](kits-and-wires.md): panels from a folder, live data between panels, and every agent on one page.
-- [Extras](full-mode.md): the World, tournaments, flowcharts, the night film and fork, each off until you turn it on.
+- [Extras](full-mode.md): tournaments, flowcharts, the night film and fork, each off until you turn it on.
 - [Use it from another agent](mcp.md): `tc mcp`, an MCP server for Claude Code or any MCP client.
-- [The World view](world.md): the same work as a 3D room, an extra.
+- [The back of the window](the-back.md): turn it over and see every agent as part of a watch.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
 - [Privacy and security](privacy.md): what is stored, what leaves your Mac, what an agent can reach.
 - [Uninstall](uninstall.md): remove the app, and where its data lives.

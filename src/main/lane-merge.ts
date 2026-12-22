@@ -6,6 +6,7 @@ import {
   buildHeadArgs,
   buildMergeAbortArgs,
   buildMergeArgs,
+  buildSymbolicHeadArgs,
   buildTrackedStatusArgs,
   buildUnmergedArgs,
   parseNulList
@@ -88,7 +89,20 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     if (!Number.isInteger(commits)) return { kind: 'refused', reason: `the commits to merge could not be counted; ${firstLine(ahead.stderr)}` }
     if (commits === 0 && !uncommitted) return { kind: 'refused', reason: `nothing to merge; ${into} already has every commit on ${branch}` }
 
-    if (req.dryRun === true) return { kind: 'ready', branch, into, commits, head: laneHead, root, ...(uncommitted ? { uncommitted: true as const } : {}) }
+    // The plan names the commit it merges onto, so the real call can ask for the same one.
+    const intoHead = req.dryRun === true ? await deps.run(buildHeadArgs(root)) : undefined
+    if (req.dryRun === true) return { kind: 'ready', branch, into, commits, head: laneHead, root, ...(intoHead?.ok === true ? { intoHead: intoHead.stdout.trim() } : {}), ...(uncommitted ? { uncommitted: true as const } : {}) }
+
+    // M961. The last thing asked before the one write: a checkout or a commit in
+    // the main tree since the plan would land this somewhere nobody agreed to.
+    if (req.expectInto !== undefined) {
+      const at = await deps.run(buildSymbolicHeadArgs(root))
+      if (!at.ok || at.stdout.trim() !== `refs/heads/${req.expectInto}`) return { kind: 'moved', into: req.expectInto }
+    }
+    if (req.expectIntoHead !== undefined) {
+      const at = await deps.run(buildHeadArgs(root))
+      if (!at.ok || at.stdout.trim() !== req.expectIntoHead) return { kind: 'moved', into: req.expectInto ?? into }
+    }
 
     const title = req.title.replace(/\s+/g, ' ').trim().slice(0, 120)
     const merged = await deps.run(buildMergeArgs(root, laneHead, title === '' ? `Merge ${branch}` : `Merge ${branch}: ${title}`))

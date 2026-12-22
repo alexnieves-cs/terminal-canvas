@@ -34,8 +34,7 @@ function doorShapes(): Plugin {
 export default defineConfig({
   root: resolve(__dirname, 'src/web'),
   base: './',
-  // The renderer's public folder (fonts, models) is the app's; the demo serves the same one.
-  publicDir: resolve(__dirname, 'src/renderer/public'),
+  publicDir: false,
   plugins: [react(), doorShapes()],
   define: {
     __TC_VERSION__: JSON.stringify(version),

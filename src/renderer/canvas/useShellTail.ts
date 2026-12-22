@@ -17,8 +17,7 @@ import type { JumpDirection } from './attention'
 import type { Point } from './viewport'
 import { type StartupInput, restoreLines, type RestoreFacts } from './splash'
 import { regionsFromMemberships } from './task-regions'
-import { toggleWorld, isWorldOn } from '../world/world-toggle'
-import { labOn } from '../labs/useLabs'
+import { toggleTurned } from '../movement/turn-toggle'
 
 import type { InspectorModel } from '@renderer/shell/inspector-fields'
 import type { PendingApproval } from '@renderer/shell/rail-sections'
@@ -96,14 +95,11 @@ export function useShellTail(deps: UseShellTailDeps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const hit = matchShortcut({ metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey, ctrlKey: event.ctrlKey, code: event.code })
-      // ⌘⇧W is the registry's `world` chord. It is handled before shouldIgnoreKeys
-      // so it still fires while the world covers the canvas; a locked panel keeps the key.
-      if (hit?.id === 'world') {
+      // M920. Handled before shouldIgnoreKeys, so the same chord turns the window back while its back covers the canvas; a locked panel keeps the key.
+      if (hit?.id === 'turn-over') {
         if (focusLocked()) return
         event.preventDefault()
-        // M496. Hidden by the cut list: the chord still LEAVES a room, never enters one.
-        if (!labOn('world') && !isWorldOn()) return
-        if (!event.repeat) toggleWorld()
+        if (!event.repeat) toggleTurned()
         return
       }
       // ⌘J / ⌘⇧J under a focus lock: useViewport declines them (its predicate

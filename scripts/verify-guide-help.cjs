@@ -38,13 +38,13 @@ const views = (() => { const u = /export type CenterView = ([^\n]+)/.exec(read('
 
 check('guide-help.map.1 every top-level view maps to a guide page that exists, at a section the page has', () => {
   const bad = []
-  for (const v of [...views, 'world']) {
+  for (const v of views) {
     const g = m.VIEW_GUIDE[v]
     if (g === undefined) { bad.push(`${v}: no page`); continue }
     if (!guideFiles.includes(g.file)) bad.push(`${v}: ${g.file} is not in docs/guide`)
     else if (g.anchor !== undefined && !headingsOf(g.file).includes(g.anchor)) bad.push(`${v}: ${g.file} has no #${g.anchor}`)
   }
-  const extra = Object.keys(m.VIEW_GUIDE).filter((k) => !views.includes(k) && k !== 'world')
+  const extra = Object.keys(m.VIEW_GUIDE).filter((k) => !views.includes(k))
   return { pass: views.length >= 8 && bad.length === 0 && extra.length === 0, detail: { views, bad, extra } }
 })
 check('guide-help.titles.1 the palette knows every guide page by its own first heading, and no page that is not there', () => {

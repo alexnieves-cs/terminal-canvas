@@ -1503,7 +1503,6 @@ console.log('\n' + '='.repeat(60))
   const foundations = [
     'src/shared/state-palette.ts',
     'src/shared/attention-queue.ts',
-    'src/shared/world-space.ts',
     'src/shared/shortcuts.ts',
     'src/shared/redesign-contracts.ts',
     'src/renderer/canvas/zoom-tier.ts',

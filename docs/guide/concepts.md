@@ -36,7 +36,7 @@ happy. A worktree is not a sandbox: an agent in one can still reach the rest of 
 ## Extras
 
 The app keeps to agents, terminals, the Needs you list, review, tasks and overnight batches.
-The World view, tournaments, flowcharts, the night film and fork are extras: each is off until
+Tournaments, flowcharts, the night film and fork are extras: each is off until
 you turn it on in **Settings → Labs → Extras**, or all at once with **Turn on every extra (Full
 mode)**. Nothing you made disappears when you turn one off. See [Extras](full-mode.md).
 

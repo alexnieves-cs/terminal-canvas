@@ -93,8 +93,6 @@ export interface PaletteActions {
   deletePreset(id: string): void
   setDefaultPreset(id: string): void
   goToPanel(id: string): void
-  /** M454, R-080. Open the World on this panel, or say so when none is selected. The body is `worldViewPaletteRow`. */
-  viewInWorld(panelId?: string): void
   insertPrompt(id: string): void
   /** M76. Answer a chat's pending permission request from anywhere. M98: `scope: 'session'` also grants the tool. */
   answerApproval(id: string, requestId: string, allow: boolean, scope?: 'session'): void
@@ -336,6 +334,8 @@ export interface PaletteActions {
    * not exist yet.
    */
   toggleMerged(): void
+  /** M920. Turn the window over: its back is a watch movement, one small movement per agent. */
+  turnWindow(): void
   /**
    * M268. Show the canvas or the Orchestration center page. The canvas host
    * stays mounted either way — this only chooses which sibling is visible.

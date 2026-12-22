@@ -6,6 +6,8 @@ import { whichFromEnv } from '../shell-env'
 import { createCombineRunner } from '../combine-runner'
 import { createLaneMerger } from '../lane-merge'
 import { createLanePublisher } from '../lane-publish'
+import type { LaneMergeRequest, LaneMergeResult } from '../../shared/lane-merge'
+import { createAcceptRulesWiring } from './accept-rules-wiring'
 import { createCollisionRadar } from '../collision-radar'
 import { createIntegrator, createReceiptStore } from '../integrator'
 import { countTrackedFiles, createRepoSetupStore } from '../repo-setup-store'
@@ -55,8 +57,14 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
   // an MCP client: a failed merge runs `git merge --abort` in the main tree,
   // which would abort ANOTHER caller's merge left stopped on conflicts.
   let mergeQueue: Promise<unknown> = Promise.resolve()
-  const laneMerge: typeof merger = (req) => {
-    const run = mergeQueue.then(() => merger(req), () => merger(req))
+  // M961. `guard` is a rule's last look, run when its turn comes and not when it
+  // was asked for: another merge may land in between.
+  const laneMerge = (req: LaneMergeRequest, guard?: () => Promise<string | null>): Promise<LaneMergeResult> => {
+    const turn = async (): Promise<LaneMergeResult> => {
+      const no = guard === undefined ? null : await guard()
+      return no === null ? merger(req) : { kind: 'refused', reason: no }
+    }
+    const run = mergeQueue.then(turn, turn)
     mergeQueue = run.catch(() => undefined)
     return run
   }
@@ -138,8 +146,9 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     recipeList: () => recipes.list(),
     recipeSave: (raw) => recipes.save(raw),
     recipeDelete: (id) => recipes.remove(id),
-    laneMerge,
+    laneMerge: (req) => laneMerge(req),
     lanePublish,
+    acceptRules: createAcceptRulesWiring(state, stores, userData, laneMerge),
     combineInputs: (req) => combine.inputs(req),
     combineIntegrate: integrate,
     combineReceipts: async (root) => receipts.list(typeof root === 'string' ? await reviewEngine.commonRootOf(root) : undefined),

@@ -2,7 +2,7 @@
  * M723. EVERY owed check lives here now, not only M136's: the fork's resume
  * (M557), the CLI facts load-bearing.md lists as manual-only, codex's app
  * server (M722), the idle gap (agent.idleAfterMs), the kits' frame times
- * (M702), the VM lanes' Mac check (M555), the World's tiers (M430) and the
+ * (M702), the VM lanes' Mac check (M555), the back of the window (M920) and the
  * two-Mac multiplayer run (M583). Each has a GROUP, which decides who can pay
  * it: `runner` (any Mac, no login — the weekly handcheck workflow), `cli` (a
  * signed-in claude or codex; the workflow runs them when the repository has
@@ -307,11 +307,11 @@ const STEPS = [
   },
   {
     n: 21, group: 'person', arm: 'hand',
-    title: 'The World\'s quality tiers measured live (M430)',
+    title: 'The back of the window measured live (M920)',
     steps: [
-      'Open the World with 6 and then 12 agents (SIMULATE_AGENTS=true), turn the readout on (`localStorage.setItem(\'tc.world.stats\', \'1\')`), and pin each tier in DevTools (`window.__tcWorldQuality = \'full\'`, then lean, then flat).',
-      'For each tier, after 5 s at rest, record fps, calls, k tris, tier and ratio in docs/build-log/m430-world-quality.md\'s Owed section, and at flat confirm the floor shows NO shadow at all.',
-      'Expected: calls drop by the casters\' count from lean to flat and by about 15 from full to lean.'
+      'Run with 6, then 12, then 24 agents (`SIMULATE_AGENTS=true`), press ⌘⇧O to turn the window over, and after 5 s at rest record the frame rate (DevTools, Rendering, Frame Rendering Stats) for each count in docs/build-log/m910-m969-ledger.md.',
+      'Answer a waiting agent and accept a finished task from the back, take the watch apart and put it back, then press ⌘⇧O again.',
+      'Expected: the turn never stalls, 12 agents hold 60 fps, the answer reaches the agent, and the front comes back where you left it with its terminals still running.'
     ]
   },
   {

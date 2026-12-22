@@ -134,7 +134,7 @@ export function useLastSeen(refresh: number): ReadonlyMap<string, number> | null
 }
 
 
-/** The scratch-context probe, shared with the World view's stage since M430 (`renderer/webgl-probe.ts`). */
+/** The scratch-context probe, shared with the back of the window (`renderer/webgl-probe.ts`). */
 export function orchWebglAvailable(): boolean {
   return webglAvailable()
 }

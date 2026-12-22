@@ -3,6 +3,8 @@
 Decisions is where the app opens once you have a task. It lists what needs you, and shows
 everything it takes to decide the one you pick. Press `⌘⇧D` to go there and back to the canvas.
 
+![The Decisions page: what needs you on the left, one finished task's receipt on the right.](../assets/screens/decisions.png)
+
 ## The list
 
 - **Waiting for your answer**: an agent asked for permission, asked a question, or stopped at its
@@ -34,6 +36,8 @@ unproven the button reads **Accept anyway**.
 What you accept is exactly what you read. If the change moves while you are reading, nothing is
 accepted and you see the new version. A merge that conflicts is undone, and your files stay as
 they were.
+
+To stop being asked about one kind of change, write a [rule](rules.md).
 
 ## Send back
 

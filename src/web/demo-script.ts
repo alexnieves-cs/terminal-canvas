@@ -7,7 +7,7 @@ import type { Cast, CastPanel } from './demo-layout'
  * Lane N (M566, M567). What the demo's agents do, and what their terminals show.
  *
  * Each agent on the cast gets a `world-sim` script under its PANEL's id, so
- * the World room, the rail and the panel's own state word all read one
+ * the back of the window, the rail and the panel's own state word all read one
  * stream, the way they read the real feed. Every script opens on the frame
  * the cast was drawn in (3 waiting, 1 failed, 4 working) and holds it long
  * enough to be seen, then works, waits for you, and finishes, and loops.
