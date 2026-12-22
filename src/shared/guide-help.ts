@@ -28,6 +28,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'compare.md', title: 'Comparison' },
   { file: 'concepts.md', title: 'Concepts in one picture' },
   { file: 'decisions.md', title: 'Decisions' },
+  { file: 'rules.md', title: 'Rules for accepting work' },
   { file: 'faq.md', title: 'FAQ' },
   { file: 'first-task.md', title: 'Your first task' },
   { file: 'full-mode.md', title: 'Extras' },

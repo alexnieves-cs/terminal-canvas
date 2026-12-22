@@ -112,4 +112,4 @@ Format:
 - From: RU (M960) · To: FD (owner of `docs/guide/**`)
 - File: a new page under docs/guide
 - Smallest change: how to write a rule (Settings, Rules), what always leaves a task to the person, how to pause one or turn all off. The facts are in `docs/build-log/m960-accept-rules.md`.
-- Status: open
+- Status: done (M950, `docs/guide/rules.md`)

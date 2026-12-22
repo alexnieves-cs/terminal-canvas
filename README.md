@@ -53,6 +53,9 @@ was actually checked before you merge.
   finished work, one task at a time. **Accept** merges the exact version you read, and refuses if it
   changed since. **Send back** returns it to its agent with your words.
   [Decisions](docs/guide/decisions.md).
+- **Follows rules you write.** "Documentation changes may merge into main when `npm test` passes"
+  is one sentence in Settings. Anything it does not cover still comes to you.
+  [Rules](docs/guide/rules.md).
 - **Lets the proof travel.** A pull request opened from a task carries its receipt as a small
   file, and `tc verify` or the GitHub Action compares it with the change. [Proof files](docs/proof.md).
 - **Drafts a team from a goal.** Write what should be true when the work is done. The app

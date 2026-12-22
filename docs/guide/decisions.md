@@ -37,6 +37,8 @@ What you accept is exactly what you read. If the change moves while you are read
 accepted and you see the new version. A merge that conflicts is undone, and your files stay as
 they were.
 
+To stop being asked about one kind of change, write a [rule](rules.md).
+
 ## Send back
 
 **Send back** writes to the agent that did the work. Your words go first, with the failed checks,
