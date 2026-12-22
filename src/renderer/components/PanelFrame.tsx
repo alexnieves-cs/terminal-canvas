@@ -1,8 +1,9 @@
-import { useState, useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useState, useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createContext, useContext, type CSSProperties, type JSX, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { CardDetailContext } from './card-detail-context'
 import { farTitleParts, FAR_TITLE_SEPARATOR, type CardDetail } from '@renderer/canvas/card-detail'
 import { useTierFade } from '@renderer/canvas/tier-fade'
+import { MARKS, useAncestorMark } from '@renderer/canvas/ancestor-mark'
 import type { DragState } from '@renderer/canvas/panel-interaction'
 import type { WorldRect } from '@renderer/canvas/viewport'
 import type { Panel } from '@renderer/panels/panels'
@@ -221,6 +222,8 @@ export function PanelFrame({
   const menuHostRef = useRef<HTMLSpanElement | null>(null)
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const markMenu = useAncestorMark(MARKS.worldMenu)
+  const menuNode = useCallback((el: HTMLDivElement | null) => { menuRef.current = el; markMenu(el) }, [markMenu])
   // M258. THE ⋯ MENU IS KEYBOARD-REACHABLE: opening it moves focus to its
   // first row, ArrowUp/ArrowDown/Home/End walk the rows, and Escape closes it
   // and hands focus back to the ⋯ button — so Tab, Enter, arrows, Escape is
@@ -359,8 +362,11 @@ export function PanelFrame({
   const headerRef = useRef<HTMLElement | null>(null)
   const fading = kind !== 'terminal' && leaving !== null
   const toFar = fading && farBody !== null && renderFar(leaving) === null
+  // Read ONLY while a fade is drawing. It asks the browser for a computed
+  // style and a box, so doing it on every render made each panel's render
+  // force a style pass over the page (M940).
   const layerTop = ((): number => {
-    const h = headerRef.current
+    const h = fading ? headerRef.current : null
     if (h === null || getComputedStyle(h).position === 'absolute') return 0
     return h.offsetTop + h.offsetHeight
   })()
@@ -453,7 +459,7 @@ export function PanelFrame({
           <button type="button" ref={menuButtonRef} className="pf__verb pf__verb--word pf__menu-open" data-panel-more aria-label="More" aria-haspopup="menu" aria-expanded={menuOpen} title="More: the full title and every verb for this panel"
             {...shellControl(() => setMenuOpen((v) => !v))}>⋯</button>
           {menuOpen && (
-            <div className="pf__menu" role="menu" ref={menuRef} data-panel-menu onMouseDown={(e) => e.stopPropagation()} onKeyDown={onMenuKey}
+            <div className="pf__menu" role="menu" ref={menuNode} data-panel-menu onMouseDown={(e) => e.stopPropagation()} onKeyDown={onMenuKey}
               // M315. Bounded by its own panel: the menu grows down from the
               // header, and on a short panel near the window's foot its last
               // rows (Verbs in ⌘K, close) ran off-screen. It scrolls instead.

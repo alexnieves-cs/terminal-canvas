@@ -26,6 +26,10 @@ on:
       - 'src/renderer/canvas/useViewport.ts'
       - 'src/renderer/canvas/lod.ts'
       - 'src/renderer/components/TerminalPanel.tsx'
+      - src/renderer/components/PanelFrame.tsx
+      - src/renderer/canvas/Canvas.tsx
+      - src/renderer/canvas/ancestor-mark.ts
+      - src/renderer/styles.css
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
