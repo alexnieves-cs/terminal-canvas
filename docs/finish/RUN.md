@@ -31,7 +31,8 @@ and anything needing Alex's Apple account or a deploy. Signing stays wired and w
 
 Everything lands on **`claude/project-thread-j45b3e`** (the finish branch). A lane's pull request
 targets that branch, **never `dev` or `main`**: `dev` flows into `main` at the next release, and Alex
-said on 20 December not to merge this work into `main`. Merge your own pull request once
+said on 20 December not to merge this work into `main` (on 22 December Alex chose to ship 7.0.0, which
+ends that rule). Merge your own pull request once
 `npm run check` passes on it.
 
 ## Lanes
