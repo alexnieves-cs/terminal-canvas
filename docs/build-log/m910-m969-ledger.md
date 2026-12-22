@@ -14,7 +14,7 @@ that does the work.
 | PF | M930 | The proof file and `tc verify` | done |
 | PF | M931 | The GitHub Action that reruns checks | done |
 | PF | M932 | Open pull request again after the proof is committed | done |
-| SP | M940 | Thirty live panels: measure, then fix | in progress |
+| SP | M940 | Thirty live panels: measure, then fix | done |
 | RU | M960 | Rules a person writes | done |
 | FD | M950 | The demo opens on Decisions, and turns over | done |
 | FD | M951 | Site, README and guide say the one sentence | done |

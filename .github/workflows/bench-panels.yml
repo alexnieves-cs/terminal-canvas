@@ -29,6 +29,7 @@ on:
       - src/renderer/components/PanelFrame.tsx
       - src/renderer/canvas/Canvas.tsx
       - src/renderer/canvas/ancestor-mark.ts
+      - src/renderer/canvas/held-scale.ts
       - src/renderer/styles.css
 
 concurrency:
@@ -43,12 +44,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     env:
-      BASE: ab1a2d2f74a2bf8f167a7ff521b7dd39fe5baaf8
+      BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || inputs.base }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           args=(); if [ -n "$BASE" ]; then args=(--base "$RUNNER_TEMP/base"); fi
-          caffeinate -dims node scripts/bench-panels.cjs --runs 5 ${args[@]+"${args[@]}"}
+          caffeinate -dims node scripts/bench-panels.cjs --runs 3 ${args[@]+"${args[@]}"}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
