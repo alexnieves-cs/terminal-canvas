@@ -383,7 +383,8 @@ app.whenReady().then(() => {
   // +6: rules:list / save / remove / pause / switch / consider (M960) — the
   // rules a person writes for accepting work. Only the Settings page writes
   // one; `consider` may merge a lane locally, and never pushes.
-  const EXPECTED_CHANNELS = 237
+  // -1: git:shape (M952), read only by the World, which is gone.
+  const EXPECTED_CHANNELS = 236
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
