@@ -151,6 +151,24 @@ export function plateName(name: string, tool: string): string {
   return known !== '' && lead.startsWith(known) ? (cut[2] as string) : name
 }
 
+/**
+ * M923. What each plate is engraved with. Two agents in one folder have the
+ * same name once the tool is off it, so those carry the tool under it, and a
+ * number too when the tool is also the same. A name nobody shares stays alone:
+ * a line that tells nothing apart is only smaller letters.
+ */
+export function plateTexts(agents: readonly { id: string; name: string; tool: string }[]): Map<string, { name: string; under?: string }> {
+  const named = agents.map((a) => ({ ...a, name: plateName(a.name, a.tool) }))
+  const same = (a: { name: string }, b: { name: string }): boolean => a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
+  return new Map(named.map((a) => {
+    const others = named.filter((b) => same(a, b))
+    if (others.length === 1) return [a.id, { name: a.name }]
+    const twins = others.filter((b) => b.tool === a.tool)
+    const tool = a.tool.charAt(0).toUpperCase() + a.tool.slice(1)
+    return [a.id, { name: a.name, under: twins.length === 1 ? tool : `${tool} ${twins.findIndex((b) => b.id === a.id) + 1}` }]
+  }))
+}
+
 /** The agents in the past: the feed's own record of that moment, and nothing it did not record. */
 export function pastAgent(a: MovementAgent, then: { tone: StateTone; word: string; recent: number }, at: number): MovementAgent {
   const { id, name, tool, task } = a

@@ -84,7 +84,7 @@ was actually checked before you merge.
   agent is a working part of it: running, stopped, or waiting for you. You can answer and accept
   from there. [The back of the window](docs/guide/the-back.md).
 
-  <img src="docs/assets/screens/watch.png" alt="The back of the window: a mechanical watch movement in 3D, with one small movement for each agent, driving two large brass wheels." width="760">
+  <img src="docs/assets/screens/watch.jpg" alt="The back of the window: a mechanical watch movement in 3D, with one small movement for each agent, driving two large brass wheels." width="760">
 
 - **Has extras you turn on.** Tournaments, flowchart shapes, the night film and fork
   are extras: each one is off until you turn it on in Settings, or turn them all on at once.

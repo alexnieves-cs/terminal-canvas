@@ -1,6 +1,6 @@
 # The back of the window
 
-Press ⌘⇧O, or find **Show the back of the window** in the palette (⌘K). The window turns round, and on its back is
+Press ⌘⇧O, press the wheel button in the top bar, or find **Show the back of the window** in the palette (⌘K). The window turns round, and on its back is
 a watch with one small movement for each agent. Your terminals keep running at the size they were.
 
 ## Reading it
@@ -12,6 +12,8 @@ a watch with one small movement for each agent. Your terminals keep running at t
 - **Small beads** by the ring are the task's checks: green passed, red failed.
 - A **blue lever** on the balance means the agent is stopped behind another one that is waiting for you.
 - The **large gold wheel** is your main branch. It moves one notch for each task you accept.
+
+Each movement carries its agent's name. When two agents work in one folder, the tool is engraved under it.
 
 A part is missing when the app has nothing on record for it.
 
