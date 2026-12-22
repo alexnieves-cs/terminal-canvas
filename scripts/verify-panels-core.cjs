@@ -251,19 +251,8 @@ runPanelsSuite('core', WATCHDOG_MS, async (ctx) => {
         })()`)
       }
 
-      await wc.executeJavaScript(`(() => { if (window.__ft) { window.__ft.log.length = 0; return }
-  const ft = window.__ft = { log: [] }, t = () => Math.round(performance.now())
-  const nm = (e) => e ? e.tagName + '.' + String(e.className).slice(0, 30) + (e.closest && e.closest('.panel') ? '@' + e.closest('.panel').dataset.panelId : '') : null
-  const say = (k, x) => ft.log.push(t() + ' ' + k + ' ' + x)
-  const st = () => (new Error().stack || '').split('\\n').slice(3, 9).map((l) => l.trim().replace(/^at /, '').replace(/\\(.*\\/assets/, '(')).join(' < ')
-  for (const m of ['focus', 'blur']) { const o = HTMLElement.prototype[m]; HTMLElement.prototype[m] = function (...a) { say('call.' + m, nm(this) + ' connected=' + this.isConnected + ' boxes=' + this.getClientRects().length + ' ' + st()); return o.apply(this, a) } }
-  for (const m of ['focusin', 'focusout']) document.addEventListener(m, (e) => say(m, nm(e.target) + ' rel=' + nm(e.relatedTarget)), true)
-  document.addEventListener('mousedown', (e) => say('mousedown', nm(e.target)), true)
-  new MutationObserver((rs) => { for (const r of rs) { for (const [k, l] of [['add', r.addedNodes], ['remove', r.removedNodes]]) for (const n of l) if (n.classList && (n.matches('.panel__slot,.panel__terminal,.panel,.xterm,.panel__card') || n.querySelector('.panel__terminal'))) say(k, nm(n)) } }).observe(document.body, { subtree: true, childList: true }) })()`)
       await resetZoom(wc)
-      console.log('TRACE core-before ' + JSON.stringify(await wc.executeJavaScript(`({ calm: matchMedia('(prefers-reduced-motion: reduce)').matches, hasFocus: document.hasFocus(), slots: [...document.querySelectorAll('.panel__slot')].map((s) => { const b = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }; const x = s.querySelector('.xterm'); return { id: s.closest('.panel').dataset.panelId, slot: b(s), host: b(s.querySelector('.panel__terminal')), xterm: b(x), vis: x && getComputedStyle(x).visibility, pe: x && getComputedStyle(x).pointerEvents, inert: !!s.closest('[inert]') } }), log: window.__ft ? window.__ft.log : null })`)))
       const atOne = await probe()
-      console.log('TRACE core-after ' + JSON.stringify(await wc.executeJavaScript(`({ calm: matchMedia('(prefers-reduced-motion: reduce)').matches, hasFocus: document.hasFocus(), slots: [...document.querySelectorAll('.panel__slot')].map((s) => { const b = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }; const x = s.querySelector('.xterm'); return { id: s.closest('.panel').dataset.panelId, slot: b(s), host: b(s.querySelector('.panel__terminal')), xterm: b(x), vis: x && getComputedStyle(x).visibility, pe: x && getComputedStyle(x).pointerEvents, inert: !!s.closest('[inert]') } }), log: window.__ft ? window.__ft.log : null })`)))
       // ⌘0 is Fit all now and lands far below the Work tier, where every panel
       // is a card with no slot to click. Below 0.70 the Plan tier cards every
       // panel and releases focus (zoom-tier.ts), so the furthest live zoom is

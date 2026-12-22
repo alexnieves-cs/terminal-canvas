@@ -5533,6 +5533,14 @@ DOM focus where it was — so the press also hands the keyboard to the host (`re
 ⌘Esc's own steps), or the next Enter would go to the terminal that last had focus.
 `flowchart.app.1`, `.3`.
 
+**Reduced motion sets `transition-duration: 0s`, never the usual `.01ms` (`styles.css`, the global
+`prefers-reduced-motion` block, M952).** `transition-property` starts as `all`, so any length, however
+short, puts a transition on every property of every element, and an INHERITED one (`visibility`)
+reaches a child only after its parent's has ended: one frame per level. A `.panel` shown again after
+the Plan or Map tier left xterm's textarea hidden for about a dozen frames, and `focus()` on a hidden
+element is a silent no-op, so a click lost the keyboard. It failed only on the Mac runner, which has
+Reduce Motion on. `reduced.transition.1`; reproduce with `--force-prefers-reduced-motion`.
+
 **Object copy is IN THE APP; the system clipboard carries a content-free marker
 (`flowchart/object-clipboard.ts`, D9, M390).** Writing a shape's label to the system clipboard would
 be a new, ungated outward door (every other app reads it). The marker ("N objects from terminal

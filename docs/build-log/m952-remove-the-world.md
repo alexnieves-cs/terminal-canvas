@@ -22,7 +22,14 @@ the window (M920) is the one that belongs to it, so the World was removed instea
 - The channel names `world:events` and `world:status`. They name the feed, not the view.
 - A saved layout with the old `labs.world` setting loads as before; the key is ignored.
 
-## A bug found on the way
+## Two bugs found on the way
 
 An earlier removal (Sheets) had left an unmatched `}` in `styles.css`. A browser recovers by dropping the
 next rule without a word. The stylesheet now parses cleanly.
+
+The Mac run failed now and then on "a click focuses the terminal". The Mac runner has Reduce Motion on,
+and that rule gave every element a `.01ms` transition. `transition-property` starts as `all`, so an
+inherited `visibility` reached each child only after its parent's transition had ended: one frame per
+level. A terminal shown again after a zoom had a hidden textarea for about a dozen frames, and `focus()`
+on a hidden element does nothing. The rule is `0s` now (`verify:styles` `reduced.transition.1`). Before the
+fix three of eight runs failed; after it ten of ten passed.
