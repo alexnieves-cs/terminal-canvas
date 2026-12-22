@@ -36,13 +36,13 @@ delete env.ELECTRON_RUN_AS_NODE
 // What this re-takes, and what it leaves alone on purpose. verify:meta
 // gd6.shots.1 reads both lists as text: a picture the guide or README shows
 // must be in one of them, so a new picture cannot slip outside the refresh.
-const MADE = ['canvas.png', 'sessions.png', 'palette.png', 'command.png', 'wires.png', 'onboarding.png']
+const MADE = ['decisions.png', 'canvas.png', 'sessions.png', 'palette.png', 'command.png', 'wires.png', 'onboarding.png']
 // approval.png is the last visual-check golden (CAPTURE.md); no recipe paints it.
 const KEPT = ['approval.png']
 
 /** Each step: [what it makes, command, args, extra env]. */
 const STEPS = [
-  ['canvas.png, sessions.png, palette.png: the browser demo', 'npm', ['run', 'build:web']],
+  ['decisions.png, canvas.png, sessions.png, palette.png: the browser demo', 'npm', ['run', 'build:web']],
   ['', ELECTRON, ['scripts/readme-shots.cjs']],
   ['command.png, wires.png: the desktop app with stand-in agents', 'npm', ['run', 'build']],
   ['', 'npm', ['run', 'build:studio']],
