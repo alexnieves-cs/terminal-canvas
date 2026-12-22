@@ -580,6 +580,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M904 | A team the person runs moves on its own: **Run this team** arms a run with a cap on agent starts; each agent starts when its turn comes and each check runs in the lane; a failed check, a stopped agent or the cap pauses it with the reason, and **Add a fix step and continue** inserts a fix agent before the check. [Log](build-log/m901-m905-goal-team.md). | ✅ done |
 | M905 | A goal door in the palette: **Draft a team for a goal…** opens a new task on its plan and drafts its team at once. [Log](build-log/m901-m905-goal-team.md). | ✅ done |
 | M910 | The finish run: one plan joining accepted work and the window that turns over, six lanes, and the receipt contract every lane reads (`src/shared/receipt.ts`, `verify:receipt`), a projection that judges nothing itself. [Log](build-log/m910-finish-run.md). | ✅ done |
+| M940 | Thirty live panels, measured on the CI Mac (`scripts/bench-panels.cjs`, which says where a slow frame goes), and the biggest cause removed: page-wide `:has()` rules that restyled half the page on every line a terminal printed. [Log](build-log/m940-thirty-live-panels.md). | in progress |
 
 ### What's next — the v10 run (D01–D20)
 
