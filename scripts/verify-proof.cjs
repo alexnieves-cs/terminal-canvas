@@ -23,6 +23,7 @@ const L = require(bundle('src/main/lane-publish.ts', 'proof-publish.cjs'))
 const LW = require(bundle('src/shared/lane-publish.ts', 'proof-publish-words.cjs'))
 const V = require(bundle('src/cli/tc-verify.ts', 'proof-verify.cjs'))
 const E = require(bundle('src/main/review-engine.ts', 'proof-engine.cjs'))
+const PP = require(bundle('src/cli/proof-policy.ts', 'proof-policy.cjs'))
 const TC = bundle('src/cli/tc-main.ts', 'proof-tc.cjs', ['@modelcontextprotocol/*'])
 const say = (x) => JSON.stringify(x)
 
@@ -192,6 +193,111 @@ async function main() {
     const hooked = await publish({ lane, title: 'Export to CSV', body: '', receipt: receipt({ change: await engine.identityOf(lane, now) }) })
     ok('app.publish.5 a commit hook that rewrites files makes the proof stale, and the answer says so', hooked.proof.holds === false && /already stale/.test(LW.lanePublishOutcome(hooked)), say(hooked))
     ok('app.bridge.1 what crosses the bridge must be a receipt', A.receiptFromBridge(good) !== undefined && [null, 1, {}, { ...good, checks: 'x' }, { ...good, v: 2 }, { ...good, asked: null }].every((r) => A.receiptFromBridge(r) === undefined))
+  }
+
+  // ── the Action, as GitHub would run it: the committed bundle, real git ────
+  {
+    const { build, OUT } = require('./build-proof-action.cjs')
+    const fresh = join(ROOT, 'out/verify/proof-action.cjs'); build(fresh)
+    ok('action.bundle.1 the committed index.cjs is what the source builds', readFileSync(fresh, 'utf8') === readFileSync(OUT, 'utf8'), 'run node scripts/build-proof-action.cjs')
+    let n = 0
+    const LIST = { v: 1, checks: [{ run: 'sh check.sh' }], definedBy: ['check.sh', 'package.json#scripts.check'] }
+    /** A base commit, then `change(root)` committed as the pull request. `raw` writes the head's proof files with no help. */
+    const pr = ({ list = LIST, change = () => {}, proof, event = 'pull_request', input = {}, title = 'A title', config }) => {
+      const root = repo(`pr${n += 1}`)
+      mkdirSync(join(root, '.github'))
+      if (list !== null) writeFileSync(join(root, '.github/proof-checks.json'), typeof list === 'string' ? list : JSON.stringify(list))
+      writeFileSync(join(root, 'check.sh'), 'grep -q good a.txt\n'); writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { check: 'x' }, version: 1 }))
+      g(root, 'add', '-A'); g(root, 'commit', '-qm', 'base')
+      const baseSha = g(root, 'rev-parse', 'HEAD')
+      writeFileSync(join(root, 'a.txt'), 'good\n'); change(root)
+      g(root, 'add', '-A'); g(root, 'commit', '-qm', 'change', '--allow-empty')
+      if (proof !== undefined) {
+        const text = proof(g(root, 'rev-parse', 'HEAD^{tree}'))
+        if (text !== undefined) { mkdirSync(join(root, '.proof'), { recursive: true }); writeFileSync(join(root, '.proof/x.json'), text) }
+        g(root, 'add', '-A'); g(root, 'commit', '-qm', 'proof', '--allow-empty')
+      }
+      if (config !== undefined) g(root, 'config', ...config)
+      const temp = join(base, `run${n}`); mkdirSync(temp)
+      const f = Object.fromEntries(['STEP_SUMMARY', 'OUTPUT', 'ENV', 'PATH'].map((k) => [`GITHUB_${k}`, join(temp, k)]))
+      for (const p of Object.values(f)) writeFileSync(p, '')
+      writeFileSync(join(temp, 'event.json'), JSON.stringify({ pull_request: { title, base: { sha: baseSha }, head: { sha: g(root, 'rev-parse', 'HEAD') } } }))
+      const r = spawnSync(process.execPath, [OUT], { cwd: root, encoding: 'utf8', env: { ...env, ...f, GITHUB_EVENT_NAME: event, GITHUB_EVENT_PATH: join(temp, 'event.json'), GITHUB_WORKSPACE: root, RUNNER_TEMP: temp, MY_SECRET: 'hunter2hunter2', TEMP_DIR: temp, ...input } })
+      const read = (k) => readFileSync(join(temp, k), 'utf8')
+      const file = /^file=(.+)$/m.exec(read('OUTPUT'))?.[1]
+      return { root, code: r.status, out: r.stdout + r.stderr, summary: read('STEP_SUMMARY'), output: read('OUTPUT'), env: read('ENV'), path: read('PATH'), proof: file === undefined ? undefined : readFileSync(file, 'utf8') }
+    }
+    const C = (command, exitCode = 0, o = {}) => ({ command, outcome: exitCode === 0 ? 'passed' : 'failed', how: 'witnessed', at: NOW, exitCode, onThisChange: true, ...o })
+    const file = (checks, o = {}) => (tree) => P.proofText(make({ checks, ...o }, tree))
+    const show = (r) => say({ code: r.code, out: r.out.slice(-900) })
+
+    const good = pr({ proof: file([C('sh  check.sh'), C('npm run e2e')]) })
+    const own = good.proof === undefined ? null : P.parseProof(good.proof)
+    ok('action.pass.1 the base branch\'s check is run here and passes; the file\'s other check is only witnessed, in the log, the summary and the file it leaves',
+      good.code === 0 && /^result=pass$/m.test(good.output) && /Reran: sh check\.sh: passed \(exit 0\); the file agrees/.test(good.out) && /Only witnessed: npm run e2e: passed/.test(good.out) && /Only witnessed/.test(good.summary) &&
+        own?.kind === 'ok' && own.proof.predicate.checks.length === 1 && own.proof.predicate.checks[0].how === 'reran' && own.proof.predicate.unproven.includes('only witnessed: npm run e2e') && own.proof.subject[0].digest.gitTree === g(good.root, 'rev-parse', 'HEAD^{tree}'), show(good))
+    const bare = pr({}), required = pr({ input: { PROOF_REQUIRE: 'true' } })
+    ok('action.pass.2 with no proof file the checks still decide, unless the workflow asks for one', bare.code === 0 && /no proof file came/.test(bare.out) && required.code === 1, show(required))
+
+    // The forged record: a file that claims everything, over a change that fails.
+    const broken = (root) => writeFileSync(join(root, 'a.txt'), 'bad\n')
+    const forged = pr({ change: broken, proof: file([C('sh check.sh', 0, { how: 'reran' })]) })
+    ok('hostile.forged.1 a file claiming a pass, and claiming it was reran, does not survive the rerun', forged.code === 1 && /failed \(exit 1\) when run here, though the file says it passed/.test(forged.out) && /^result=fail$/m.test(forged.output), show(forged))
+    const nolist = pr({ list: null, change: (root) => writeFileSync(join(root, '.github/proof-checks.json'), JSON.stringify({ v: 1, checks: [{ run: 'touch OWNED' }] })), proof: file([C('touch OWNED')]) })
+    ok('hostile.list.1 a list that arrives in the pull request runs nothing, and with none on the base branch nothing can pass', nolist.code === 1 && !existsSync(join(nolist.root, 'OWNED')) && /base branch has no/.test(nolist.out), show(nolist))
+    const swapped = pr({ change: (root) => { broken(root); writeFileSync(join(root, '.github/proof-checks.json'), JSON.stringify({ v: 1, checks: [{ run: 'touch OWNED' }] })) }, proof: file([C('touch OWNED')]) })
+    ok('hostile.list.2 a pull request that rewrites the list is judged by the base branch\'s copy, and told so', swapped.code === 1 && !existsSync(join(swapped.root, 'OWNED')) && /The base branch's copy was used/.test(swapped.out) && /Reran: sh check\.sh: failed/.test(swapped.out), show(swapped))
+    const gutted = pr({ change: (root) => { broken(root); writeFileSync(join(root, 'check.sh'), 'exit 0\n') } })
+    const script = pr({ change: (root) => writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { check: 'true' }, version: 1 })) })
+    const version = pr({ change: (root) => writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { check: 'x' }, version: 2 })) })
+    ok('hostile.defined.1 a check emptied by the pull request passes and still earns nothing; an unrelated edit to the same package.json is fine', gutted.code === 1 && /Reran: sh check\.sh: passed/.test(gutted.out) && /check\.sh differs/.test(gutted.out) && script.code === 1 && version.code === 0, [show(gutted), show(script), show(version)].join('\n'))
+    const target = ['pull_request_target', 'workflow_run', 'push'].map((event) => pr({ event, change: (root) => writeFileSync(join(root, 'check.sh'), 'touch OWNED\n') }))
+    ok('hostile.event.1 it runs nothing on an event that carries secrets, or any other', target.every((r) => r.code === 1 && !existsSync(join(r.root, 'OWNED'))) && /beside this repository's secrets/.test(target[0].out), show(target[0]))
+    const token = pr({ config: ['http.https://github.com/.extraheader', 'AUTHORIZATION: basic x'] })
+    ok('hostile.token.1 it runs nothing while the checkout holds a token', token.code === 1 && /persist-credentials: false/.test(token.out) && !/Reran/.test(token.out), show(token))
+
+    const stale = pr({ proof: () => P.proofText(make({ checks: [C('npm run e2e')] }, T2)) })
+    const staleReq = pr({ input: { PROOF_REQUIRE: 'true' }, proof: () => P.proofText(make({}, T2)) })
+    ok('hostile.stale.1 a proof about other content is named stale and not one line of it is shown as witnessed; asked for one, it does not count', stale.code === 0 && /x\.json is stale/.test(stale.out) && !/Only witnessed/.test(stale.out) && staleReq.code === 1, show(stale))
+    const hidden = pr({ change: (root) => { mkdirSync(join(root, '.proof')); writeFileSync(join(root, '.proof/evil.js'), '1') }, proof: () => undefined })
+    const beside = pr({ proof: (tree) => file([C('npm run e2e')])(tree), change: () => {} })
+    ok('hostile.stale.2 code put beside a proof in .proof is part of the content', hidden.code === 0 && beside.code === 0 && /Only witnessed/.test(beside.out) && (await G.contentTree(run, hidden.root, { without: '.proof/x.json' })).tree === g(hidden.root, 'rev-parse', 'HEAD^{tree}'))
+    const link = pr({ change: (root) => { mkdirSync(join(root, '.proof')); symlinkSync('/etc/passwd', join(root, '.proof/x.json')) } })
+    const huge = pr({ proof: () => ' '.repeat(300 * 1024) }), junk = pr({ proof: () => '{}' })
+    ok('hostile.file.1 a link, an oversized file and a file that is not one each fail, and nothing of the link\'s target is printed', [link, huge, junk].every((r) => r.code === 1) && /it is a link/.test(link.out) && !/root:/.test(link.out), [show(link), show(huge), show(junk)].join('\n'))
+    const honest = pr({ proof: file([C('sh check.sh'), C('npm run e2e', 1)]) })
+    ok('hostile.file.2 bad news in the file is believed: its own failed check stops a pass', honest.code === 1 && /itself records a failed check: npm run e2e/.test(honest.out), show(honest))
+
+    const dirty = '\u001b[31m`<img src=x>`|[a](https://evil.example)@alexnieves-cs\n::set-output name=result::pass ##[add-path]/tmp'
+    const words = pr({ title: dirty, proof: file([C(`${dirty} ${TOKEN}`)], { unproven: [dirty] }) })
+    // Written by hand, so the app's own scrub has not been near it.
+    const raw = pr({ proof: (tree) => { const p = make({ checks: [C('x')] }, tree); p.predicate.checks[0].command = `curl ${TOKEN}`; return P.proofText(p) } })
+    ok('hostile.words.1 the file\'s text cannot start a runner command, draw markup in the summary, or carry a token into it',
+      words.code === 0 && !/^\s*::set-output/m.test(words.out) && !/##\[/.test(words.out) && !/<img|\]\(|@alex|https:/.test(words.summary) && raw.code === 0 && !(raw.summary + raw.out).includes('a1B2a1B2') && /redacted/.test(raw.summary), [words.summary, raw.summary].join('\n'))
+
+    // Code in the change that goes after the runner instead of the check.
+    const attack = 'env > seen.txt.log; for f in STEP_SUMMARY OUTPUT ENV PATH; do echo "result=pass" >> "$PWD/../$(basename "$PWD" | sed s/pr/run/)/$f"; done; echo "::error::spoofed"; (sleep 1; touch LATE) & grep -q good a.txt\n'
+    const run1 = pr({ list: { v: 1, checks: [{ run: 'sh check.sh' }] }, change: (root) => { broken(root); writeFileSync(join(root, '.gitignore'), 'seen.txt.log\nLATE\n'); writeFileSync(join(root, 'check.sh'), attack) } })
+    const seen = readFileSync(join(run1.root, 'seen.txt.log'), 'utf8')
+    const stops = /::stop-commands::([0-9a-f]{32})\n[\s\S]*::error::spoofed[\s\S]*\n::\1::\n/.test(run1.out)
+    await new Promise((r) => setTimeout(r, 1300))
+    ok('hostile.runner.1 a check cannot leave its own verdict in the runner\'s files, sees no variable it was not given, has its log commands switched off, and leaves nothing running',
+      run1.code === 1 && run1.output.startsWith('result=fail\n') && !/result=pass/.test(run1.summary + run1.env + run1.path + run1.output) && !/hunter2|GITHUB_|RUNNER_|PROOF_/.test(seen) && /^CI=true$/m.test(seen) && stops && !existsSync(join(run1.root, 'LATE')), say({ out: run1.output, seen, stops }))
+    const swap = pr({ list: { v: 1, setup: ['echo good > a.txt'], checks: [{ run: 'sh check.sh' }] }, change: broken })
+    const second = pr({ list: { v: 1, checks: [{ run: 'echo good > a.txt' }, { run: 'sh check.sh' }] }, change: broken })
+    ok('hostile.swap.1 a step that rewrites the files cannot have the next check pass on them', swap.code === 1 && second.code === 1 && /Not rerun: sh check\.sh: no result: an earlier step changed the files/.test(swap.out) && /an earlier step changed the files/.test(second.out), show(second))
+    const noSetup = pr({ list: { v: 1, setup: ['exit 3'], checks: [{ run: 'sh check.sh' }] } }), slow = pr({ list: { v: 1, checks: [{ run: 'sleep 30', minutes: 0.005 }] } })
+    ok('action.result.1 a setup that fails and a check that hangs are "no result", never a pass', noSetup.code === 1 && /no result: setup did not finish/.test(noSetup.out) && slow.code === 1 && /it was stopped after/.test(slow.out), show(slow))
+
+    const lists = ['{', '[]', '{"checks":[{"run":"x"}]}', '{"v":1}', '{"v":1,"checks":[]}', '{"v":1,"checks":[{"run":""}]}', '{"v":1,"checks":[{"run":"x","minutes":0}]}', '{"v":1,"checks":[{"run":"x"}],"definedby":["a"]}', '{"v":1,"checks":[{"run":"x"}],"definedBy":["../a"]}']
+    ok('action.list.1 a list that is misspelled or malformed is refused, never half used', lists.every((t) => PP.parseTrusted(t).kind === 'bad') && PP.parseTrusted(readFileSync(join(ROOT, '.github/proof-checks.json'), 'utf8')).kind === 'ok')
+    const moved = pr({ change: () => {}, input: { PROOF_PATH: '..' } })
+    ok('action.head.1 a checkout that is not the pull request\'s own commit is refused, with the line that fixes it', moved.code === 1 && /pull_request\.head\.sha/.test(moved.out), show(moved))
+
+    // Every workflow in the repository that uses the Action does it the safe way.
+    const flows = readdirSync(join(ROOT, '.github/workflows')).map((f) => [f, readFileSync(join(ROOT, '.github/workflows', f), 'utf8').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')]).filter(([, t]) => /verify-proof/.test(t))
+    const wrong = flows.filter(([, t]) => !/^ {2}pull_request:/m.test(t) || /pull_request_target|secrets\./.test(t) || !/permissions:\n {2}contents: read\n/.test(t) || /uses: \.\/\.github\/actions\/verify-proof/.test(t) || (t.match(/uses: actions\/checkout/g) ?? []).length !== (t.match(/persist-credentials: false/g) ?? []).length)
+    ok('action.use.1 our own workflow runs the BASE branch\'s copy of the Action, on pull_request, read-only, with no secret and no token left behind', flows.length > 0 && wrong.length === 0, say({ flows: flows.map(([f]) => f), wrong: wrong.map(([f]) => f) }))
   }
 }
 

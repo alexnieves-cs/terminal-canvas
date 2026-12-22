@@ -93,4 +93,90 @@ and cost. Anyone who can read the repository can read it. Tokens and keys are ta
 same gate as every other export, and `redacted` says how many. That gate knows the shapes of common
 tokens; it cannot know that a sentence is private.
 
-Code: [`src/shared/proof.ts`](../src/shared/proof.ts). Checks: `npm run verify:proof`.
+## The GitHub Action
+
+A record made on the author's machine can be faked, so the Action does not ask the file whether the
+checks passed. It runs them again, and marks each result:
+
+- **Reran**: a check from the base branch's list, run on this pull request's exact commit.
+- **Only witnessed**: the proof file says so, and nothing here checked it. It never earns a pass.
+
+It passes when every check on the list was reran, passed, and still means what the base branch says it
+means. The file can only make the answer worse: a failed check it records stops a pass, a pass it
+records changes nothing.
+
+### Set it up
+
+**1. Commit the list of checks to your base branch**, as `.github/proof-checks.json`:
+
+```json
+{
+  "v": 1,
+  "setup": ["npm ci"],
+  "checks": [{ "run": "npm test", "minutes": 20 }],
+  "definedBy": [".npmrc", "package.json#scripts.pretest", "package.json#scripts.test", "scripts/run-tests.js"]
+}
+```
+
+`definedBy` names what decides what a check *means*. `npm test` is only as good as the script behind it,
+and a pull request can change that script to `true`. When one of these differs from the base branch, the
+check still runs, but the change does not pass until a person has read it. `file.json#a.b` watches one
+value, so an ordinary edit to `package.json` is not a problem.
+
+**2. Add the workflow:**
+
+```yaml
+name: proof
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: alexnieves-cs/terminal-canvas/.github/actions/verify-proof@<full commit sha>
+```
+
+Add `with: { require-proof: 'true' }` to fail a change that brings no current proof file. The outputs are
+`result` (`pass` or `fail`) and `file`, a proof file holding what this run reran; upload it to keep it.
+
+It is not on the Marketplace. In this repository it runs from
+[proof.yml](../.github/workflows/proof.yml), when a change brings a proof file, and it is not required.
+
+### What it defends against
+
+| Someone tries to | What happens |
+|---|---|
+| Commit a file that claims every check passed | The checks run here. The claim is shown beside the real result. |
+| Mark the claim `reran` | Ignored. Only a check this run started is called reran. |
+| Put their own commands in the proof file, or in `.github/proof-checks.json` | Nothing from the pull request's copy runs. The list is read from the base commit. |
+| Change what `npm test` does | `definedBy` differs from the base branch, so it does not pass. |
+| Reuse a proof from another change | The tree does not match. It is called stale and nothing in it is used. |
+| Hide code in `.proof/` | Only the proof file itself is left out of its own hash. |
+| Point `.proof/x.json` at another file with a link | Refused. Files are read out of git, never through a path. |
+| Have one step rewrite the files the next one checks | The files are compared with the commit before every check. |
+| Write `result=pass` into the runner's files | They are overwritten after the last check. |
+| Start a runner command, or put a link or a mention in the summary | Log commands are off while a check runs, and the file's text is escaped. |
+
+### What it cannot do
+
+- **A check runs the pull request's own code.** Code written to make its own test pass will. So will a
+  test the change deleted or weakened. Those are in the diff, and reading the diff is still a person's job.
+- **A pull request can edit the workflow file** that calls the Action, or remove it. Require review for
+  `.github/` (a CODEOWNERS rule), or use an organization ruleset that takes the workflow from your
+  own branch.
+- **It refuses `pull_request_target` and `workflow_run`.** Both run beside the repository's secrets, and
+  this runs a stranger's code. Give the job no secrets and `contents: read`. The variables a check
+  sees are cut to a short list, but code on the same machine can find more than its variables.
+- **Never call it as `./.github/actions/verify-proof` from the pull request's own checkout**: the change
+  would bring its own judge. Pin a commit, or check the base branch out beside it as `proof.yml` does.
+- **The list is as trustworthy as the people who can push to the base branch.**
+
+Code: [`src/shared/proof.ts`](../src/shared/proof.ts), [`src/cli/proof-policy.ts`](../src/cli/proof-policy.ts)
+and [`src/cli/proof-action.ts`](../src/cli/proof-action.ts); after changing them, run
+`node scripts/build-proof-action.cjs`. Checks: `npm run verify:proof`.
