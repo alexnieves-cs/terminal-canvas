@@ -234,7 +234,6 @@
     ],
     "DC": [
       "src/shared/receipt.ts",
-      "src/renderer/decisions/**",
       "src/renderer/review/**",
       "src/renderer/command/**",
       "src/renderer/sessions/**",
