@@ -366,7 +366,7 @@ export function PanelFrame({
   // style and a box, so doing it on every render made each panel's render
   // force a style pass over the page (M940).
   const layerTop = ((): number => {
-    const h = fading ? headerRef.current : null
+    const h = headerRef.current
     if (h === null || getComputedStyle(h).position === 'absolute') return 0
     return h.offsetTop + h.offsetHeight
   })()
