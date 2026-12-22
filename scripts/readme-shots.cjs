@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
     await wait(2500)
     await shot('canvas')
 
-    if (!(await click('.shell__center-name', 'Sessions'))) throw new Error('no Sessions tab')
+    if (!(await click('[data-view-page="sessions"]', ''))) throw new Error('no Sessions row in the View menu')
     await wait(2000)
     await shot('sessions')
 

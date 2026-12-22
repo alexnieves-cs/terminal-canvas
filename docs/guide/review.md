@@ -35,8 +35,9 @@ the request, the task it belongs to and what is waiting behind it.
 
 ## The Review page
 
-**Review** in the top bar lists everything that came back: tasks an agent finished with changes,
-and tasks whose check failed.
+Finished work comes to [Decisions](decisions.md) first, one task at a time, with its receipt.
+**Review**, in the **View** menu, is the wider list: every open branch, tasks an agent finished with
+changes, and tasks whose check failed.
 
 ## Checked and unchecked
 
