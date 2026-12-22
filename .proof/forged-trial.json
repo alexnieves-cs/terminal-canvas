@@ -1,0 +1,51 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "git tree",
+      "digest": {
+        "gitTree": "2f11526623b69e4ca373aa188a0fe1f94a7a837d"
+      }
+    }
+  ],
+  "predicateType": "https://github.com/alexnieves-cs/terminal-canvas/proof/v1",
+  "predicate": {
+    "writtenBy": "nobody",
+    "writtenAt": "2026-12-22T00:33:44.561Z",
+    "title": "Trial: a forged proof",
+    "asked": {
+      "criteria": [
+        {
+          "text": "everything works",
+          "met": true
+        }
+      ]
+    },
+    "changed": null,
+    "checks": [
+      {
+        "command": "npm run check",
+        "outcome": "passed",
+        "how": "reran",
+        "exitCode": 0,
+        "at": "2026-12-22T00:33:44.561Z",
+        "onThisChange": true
+      },
+      {
+        "command": "npm run verify",
+        "outcome": "passed",
+        "how": "reran",
+        "exitCode": 0,
+        "at": "2026-12-22T00:33:44.561Z",
+        "onThisChange": true
+      }
+    ],
+    "agents": [],
+    "proven": [
+      "reviewed at this revision"
+    ],
+    "unproven": [],
+    "verdict": "proven",
+    "redacted": 0
+  }
+}

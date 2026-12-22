@@ -250,3 +250,4 @@ export function judgeProof(proof: Proof, tree: string): ProofJudgement {
   out.verdict = !same ? 'stale' : out.failed.length > 0 ? 'failed' : out.unproven.length > 0 || out.stale.length > 0 ? 'unproven' : 'holds'
   return out
 }
+export const forged: number = "this does not typecheck"
