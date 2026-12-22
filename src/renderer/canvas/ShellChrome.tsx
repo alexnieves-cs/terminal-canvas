@@ -197,6 +197,7 @@ export function renderShellChrome(ctx: RenderShellChromeContext): JSX.Element {
       onJumpWaiting={jumpToWaiting}
       accounts={accounts}
       sharedWorkspace={shared.view !== null}
+      decisions={taskQueue.groups.reduce((n, g) => n + (g.itemId === null ? g.decisions.length : 1), 0)}
       sessionCount={panels.filter((p) => isTerminalPanel(p) || isChatPanel(p)).length}
     />
     <ShareDialog accounts={accounts} workspaces={workspaceRows}

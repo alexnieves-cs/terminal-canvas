@@ -1,3 +1,4 @@
+import { homeView } from '@renderer/decisions/decisions-model'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { focusLocked } from '@shared/shortcuts'
 import type { ShellBreakpoint } from './useShellBreakpoint'
@@ -12,7 +13,7 @@ export type ContextTab = 'detail' | 'work' | 'tools' | 'activity'
  * a place they did not ask to be. Every "is the canvas covered" test reads
  * `!== 'canvas'`, so a third page is covered the way Orchestrate is.
  */
-export type CenterView = 'canvas' | 'orchestration' | 'focus' | 'team' | 'sessions' | 'review' | 'learn' | 'command'
+export type CenterView = 'decisions' | 'canvas' | 'orchestration' | 'focus' | 'team' | 'sessions' | 'review' | 'learn' | 'command'
 
 export interface ShellChrome {
   /** The breakpoint the shell measured for itself; stamped as `data-bp`. */
@@ -113,10 +114,14 @@ export function useShellChrome(deps: {
    * the pref), and the normal layout returns once the first object exists.
    */
   firstWorkspace?: boolean
+  /** M912. How many tasks the canvas opened with: with any, and no page of the person's own choosing, the app opens on Decisions. */
+  tasks?: number
 }): ShellChrome {
   const { paletteIsOpen, settingsSignal, bp } = deps
   const firstWorkspace = deps.firstWorkspace === true
   const bootRef = useRef(deps.suppressOrchestrationOnBoot === true)
+  // M912. Asked once, at the first settings read: a task started later must not pull a person off the canvas.
+  const homeRef = useRef<number | null>(deps.tasks ?? 0)
   // null = absent from the map: the breakpoint decides.
   const [railPref, setRailPref] = useState<boolean | null>(null)
   const [ctxPref, setCtxPref] = useState<boolean | null>(null)
@@ -162,15 +167,20 @@ export function useShellChrome(deps: {
         if (center) {
           const suppress = bootRef.current
           bootRef.current = false
+          const home = homeRef.current === null || suppress ? null : homeView({ chosen: center.persisted, tasks: homeRef.current })
+          homeRef.current = null
           // M324. A settings re-read never pulls a person out of a focus view.
           // Sessions and Review persist (R-010). Focus and People are not enum
           // values, so a stored read cannot name them.
           setCenterViewState((cur) => {
             // M704. Command is not persisted either, so a re-read leaves it open.
             if (cur === 'focus' || cur === 'command') return cur
+            if (home !== null) return home
+            // Home is where the app opened, not a stored choice: a re-read before the person picks a page leaves it.
+            if (!center.persisted && cur === 'decisions') return cur
             const value = center.value
             if (value === 'orchestration' && suppress) return 'canvas'
-            if (value === 'orchestration' || value === 'sessions' || value === 'review') return value
+            if (value === 'decisions' || value === 'orchestration' || value === 'sessions' || value === 'review') return value
             return 'canvas'
           })
         }
@@ -350,6 +360,14 @@ export function useShellChrome(deps: {
         event.preventDefault()
         if (event.repeat) return
         setCenterView(centerRef.current === 'sessions' ? 'canvas' : 'sessions')
+        return
+      }
+      // M912. ⌘⇧D: Decisions, and back to the canvas.
+      if (event.shiftKey && event.code === 'KeyD') {
+        if (paletteIsOpen()) return
+        event.preventDefault()
+        if (event.repeat) return
+        setCenterView(centerRef.current === 'decisions' ? 'canvas' : 'decisions')
         return
       }
       // M704. ⌘⇧K: Command, and back. K is the command key (⌘K is Find or

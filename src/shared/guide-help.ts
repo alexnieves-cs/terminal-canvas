@@ -27,6 +27,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'coming-from.md', title: 'Coming from tmux or another tool' },
   { file: 'compare.md', title: 'Comparison' },
   { file: 'concepts.md', title: 'Concepts in one picture' },
+  { file: 'decisions.md', title: 'Decisions' },
   { file: 'faq.md', title: 'FAQ' },
   { file: 'first-task.md', title: 'Your first task' },
   { file: 'full-mode.md', title: 'Extras' },
@@ -52,6 +53,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
  * at the section that explains it.
  */
 export const VIEW_GUIDE: Readonly<Record<string, { file: string; anchor?: string }>> = {
+  decisions: { file: 'decisions.md' },
   canvas: { file: 'first-task.md' },
   orchestration: { file: 'concepts.md', anchor: 'task' },
   focus: { file: 'concepts.md', anchor: 'task' },

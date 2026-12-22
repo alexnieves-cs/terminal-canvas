@@ -30,6 +30,8 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'spawn-sheet', chord: '⌘⇧N', scope: 'canvas', group: 'create', label: 'Choose what to spawn' },
   { id: 'make-task', chord: '⌘G', scope: 'canvas', group: 'create', label: 'Make task from selection' },
 
+  // M912. Home: what needs you, and the receipt for each finished task.
+  { id: 'decisions-page', chord: '⌘⇧D', scope: 'canvas', group: 'sessions', label: 'Decisions' },
   { id: 'sessions', chord: '⌘⇧S', scope: 'canvas', group: 'sessions', label: 'Sessions' },
   // M704. The Command page: every ask on one page. K is the command key (⌘K finds or runs anything).
   { id: 'command', chord: '⌘⇧K', scope: 'canvas', group: 'sessions', label: 'Command' },
@@ -111,6 +113,7 @@ export const SHORTCUT_HANDLERS: Readonly<Record<string, string>> = {
   'new-shell': 'spawnShell',
   'spawn-sheet': 'openSpawnSheet',
   'make-task': 'makeTask',
+  'decisions-page': 'toggleDecisions',
   'sessions': 'toggleSessions',
   'command': 'toggleCommand',
   'jump': 'jumpAttention',

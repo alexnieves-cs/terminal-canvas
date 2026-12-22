@@ -3054,6 +3054,13 @@ if (GIT) {
     const empty = await merge({ lane, title: 't', dryRun: true })
     wf(join(lane, 'a.txt'), 'one\ntwo\n')
     const laneDirty = await merge({ lane, title: 't', dryRun: true })
+    // M911. The Decisions plan sees past uncommitted work and says so; the merge itself never does, flag or no flag.
+    const seen = await merge({ lane, title: 't', dryRun: true, planUncommitted: true })
+    const forced = await merge({ lane, title: 't', planUncommitted: true })
+    ok('merge.uncommitted.1 a plan may see past an uncommitted lane and says it will commit first; the merge still refuses it and writes nothing',
+      seen.kind === 'ready' && seen.uncommitted === true && /^Commit what you see here on tc\/lane, then merge/.test(R.laneMergePlanSentence(seen)) &&
+        forced.kind === 'refused' && /not committed/.test(forced.reason) && g(root, 'show', 'HEAD:a.txt') === 'one\n',
+      JSON.stringify({ seen, forced }))
     g(lane, 'commit', '-qam', 'agent: two')
     wf(join(root, 'a.txt'), 'mine\n')
     const mainDirty = await merge({ lane, title: 't', dryRun: true })

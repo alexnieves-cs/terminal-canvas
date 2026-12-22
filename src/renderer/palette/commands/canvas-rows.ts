@@ -118,10 +118,41 @@ export function canvasRows(ctx: PaletteContext): Command[] {
     group: 'canvas',
     run: () => actions.setCenterView('orchestration')
   })
+  // M911. Decisions, and the two pages that had only a tab.
+  out.push({
+    id: 'canvas.decisions',
+    title: 'Show Decisions',
+    subtitle: 'what needs you, and the receipt for each finished task',
+    searchText: 'decisions decide home needs you approve accept send back receipt waiting finished ready',
+    group: 'canvas',
+    run: () => actions.setCenterView('decisions')
+  })
+  out.push({
+    id: 'canvas.sessions',
+    // M912. Found by typing its name; the View menu lists it. At rest the list keeps Decisions and Canvas.
+    ...hiddenAtRestIf(true),
+    title: 'Show Sessions',
+    subtitle: 'every terminal and chat, in one list',
+    searchText: 'sessions terminals chats list running',
+    group: 'canvas',
+    run: () => actions.setCenterView('sessions')
+  })
+  out.push({
+    id: 'canvas.review',
+    // M912. Found by typing its name; the View menu lists it. At rest the list keeps Decisions and Canvas.
+    ...hiddenAtRestIf(true),
+    title: 'Show Review',
+    subtitle: 'every open branch, side by side',
+    searchText: 'review branches changes diff compare',
+    group: 'canvas',
+    run: () => actions.setCenterView('review')
+  })
   // M704. The Command page's palette door (⌘⇧K is the key): every ask on
   // one page, four lanes by what each agent needs from you.
   out.push({
     id: 'canvas.command',
+    // M912. Found by typing its name; the View menu lists it. At rest the list keeps Decisions and Canvas.
+    ...hiddenAtRestIf(true),
     title: 'Show Command',
     subtitle: 'every agent in four lanes: needs you, ready for review, working, queued',
     searchText: 'command asks needs you answer approvals waiting lanes queue agents attention',

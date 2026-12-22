@@ -20,13 +20,15 @@ export interface LaneMergeRequest {
   title: string
   /** Read only; nothing is written. */
   dryRun?: boolean
+  /** M911. With `dryRun`: plan past uncommitted work in the lane, saying so (`uncommitted`). Ignored by the merge itself, which still refuses. */
+  planUncommitted?: true
   /** The lane HEAD the person saw in the plan; a different HEAD now is `moved`, never a merge of something unread. */
   expectHead?: string
 }
 
 export type LaneMergeResult =
   /** The dry run's answer: what WOULD be merged, into what. */
-  | { kind: 'ready'; branch: string; into: string; commits: number; head: string; root: string }
+  | { kind: 'ready'; branch: string; into: string; commits: number; head: string; root: string; uncommitted?: true }
   | { kind: 'merged'; branch: string; into: string; commits: number; sha: string }
   /** A named reason nothing was written — dirty trees, a detached main tree, nothing to merge. */
   | { kind: 'refused'; reason: string }
@@ -38,6 +40,7 @@ export type LaneMergeResult =
 
 /** The sentence the confirm arm shows — one place, so the button and its check agree. */
 export function laneMergePlanSentence(plan: Extract<LaneMergeResult, { kind: 'ready' }>): string {
+  if (plan.uncommitted === true) return `Commit what you see here on ${plan.branch}, then merge it into ${plan.into}? This changes ${plan.into} in your repository; the lane stays until you remove it.`
   const commits = `${plan.commits} commit${plan.commits === 1 ? '' : 's'}`
   return `Merge ${commits} from ${plan.branch} into ${plan.into}? This changes ${plan.into} in your repository; the lane stays until you remove it.`
 }

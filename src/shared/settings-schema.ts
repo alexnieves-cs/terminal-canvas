@@ -523,10 +523,10 @@ export const SETTINGS: readonly SettingDef[] = [
     // shell.railOpen / shell.inspectorOpen.
     id: 'shell.centerView',
     label: 'Center view',
-    description: 'show the canvas, Sessions, Review, or the Orchestration overview in the center column',
-    keywords: ['orchestration', 'orchestrate', 'dashboard', 'overview', 'ops', 'agents', 'center', 'view', 'canvas', 'shell', 'sessions', 'review'],
+    description: 'show Decisions, the canvas, Sessions, Review, or the Orchestration overview in the center column',
+    keywords: ['orchestration', 'orchestrate', 'dashboard', 'overview', 'ops', 'agents', 'center', 'view', 'canvas', 'decisions', 'home', 'shell', 'sessions', 'review'],
     type: 'enum',
-    values: ['canvas', 'orchestration', 'sessions', 'review'],
+    values: ['canvas', 'decisions', 'orchestration', 'sessions', 'review'],
     default: 'canvas',
     category: SHELL_CATEGORY
   },

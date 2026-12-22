@@ -32,6 +32,9 @@ export type StateKind = 'terminal' | 'review' | 'file' | 'note' | 'toolbox' | 'g
  */
 export type Tone = 'kind' | 'asleep' | 'none' | 'starting' | 'working' | 'needs-you' | 'idle' | 'done' | 'exited'
 
+/** An agent is at it. Named here so no other file spells the state word (state.2). */
+export const BUSY_TONE: Tone = 'working'
+
 export const TONES: readonly Tone[] = ['kind', 'asleep', 'none', 'starting', 'working', 'needs-you', 'idle', 'done', 'exited']
 
 /** The exit tone by code: 0 finished, anything else (or a signal) failed. */
