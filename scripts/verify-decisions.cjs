@@ -56,6 +56,9 @@ ok('decisions.keys.1 the answer key ignores a held key and an ask that just repl
 ok('decisions.keys.2 the key allows once, never for a dangerous request or an unread plan', /first\.risk !== 'high' && first\.toolName !== PLAN_TOOL/.test(detail) && /doors\.onAnswer\(first\.id, first\.requestId, true\); onDecided/.test(detail), '')
 const chrome = read('src/renderer/shell/useShellChrome.ts'), schema = read('src/shared/settings-schema.ts')
 ok('decisions.wire.1 the page is a stored view, has ⌘⇧D, a palette row and a page block', /'decisions', 'orchestration'/.test(schema) && /event\.code === 'KeyD'/.test(chrome) && /setCenterView\('decisions'\)/.test(read('src/renderer/palette/commands/canvas-rows.ts')) && /data-center-view="decisions"/.test(read('src/renderer/canvas/CenterPages.tsx')), '')
+ok('decisions.home.2 the launch animation plays over the canvas at every start, so home waits for it to end instead of being dropped, and never replaces a page opened meanwhile',
+  /if \(home !== null && suppress\) \{ setHomeAfterSplash\(true\); return \}/.test(chrome) && /if \(!homeAfterSplash \|\| !splashOver\) return[\s\S]{0,250}cur === 'canvas' \? 'decisions' : cur/.test(chrome), '')
+
 const failed = results.filter((x) => !x.pass)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
 process.exit(failed.length === 0 ? 0 : 1)
