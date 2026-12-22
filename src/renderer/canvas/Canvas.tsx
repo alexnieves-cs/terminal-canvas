@@ -67,6 +67,7 @@ import { isCorrectedEvent } from '@renderer/components/xterm-pointer'
 import { noteSpawnCursor, openConnectedSpawn, spawnCursor, spawnSize, takeArmedSpawn} from '@renderer/panels/spawn-cursor'
 import { useCanvasClipboard } from './useCanvasClipboard'
 import { useCanvasContextMenu } from './useCanvasContextMenu'
+import { useHeldScale } from './held-scale'
 import { useTiering } from './useTiering'
 import {
   screenToWorld, worldToScreen, type Point, type Viewport, type WorldRect, clearOfOverlays, type ScreenRect } from './viewport'
@@ -2346,7 +2347,7 @@ export function Canvas({
   // the drawers, and every mousedown on Orchestrate would trip it. Read by
   // shouldIgnoreKeys, declared above, only from handlers long after this assignment.
   const canvasCoveredRef = useRef(false)
-  const heldScale = viewport.scale
+  const heldScale = useHeldScale(viewport.scale)
   // M920. `useTurned` is a hook below the tail, so this READS the bit; that hook is what re-renders Canvas when it changes.
   const canvasCovered = chrome.centerView !== 'canvas' || isTurned()
   canvasCoveredRef.current = canvasCovered
