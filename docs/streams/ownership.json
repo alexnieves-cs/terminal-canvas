@@ -44,6 +44,7 @@
     "package.json",
     "package-lock.json",
     "src/shared/ipc-contract.ts",
+    "src/web/fake-bridge.ts",
     "src/preload/**",
     "src/main/ipc.ts",
     "src/main/bootstrap/**",
@@ -87,14 +88,12 @@
       "src/shared/job-journal.ts",
       "src/shared/routines.ts",
       "src/shared/recipes.ts",
-      "src/shared/lane-merge.ts",
       "src/main/agent-session.ts",
       "src/main/pool-runner.ts",
       "src/main/pool-caller.ts",
       "src/main/routine-runner.ts",
       "src/main/job-store.ts",
       "src/main/job-recovery.ts",
-      "src/main/lane-merge.ts",
       "src/main/check-output-store.ts",
       "src/renderer/shell/task-queue.ts",
       "scripts/verify-auto.cjs"
@@ -236,8 +235,6 @@
     ],
     "DC": [
       "src/shared/receipt.ts",
-      "src/renderer/decisions/**",
-      "src/renderer/review/**",
       "src/renderer/command/**",
       "src/renderer/sessions/**",
       "src/renderer/canvas/CenterPages.tsx",
@@ -269,13 +266,15 @@
       "scripts/bench-panels.cjs"
     ],
     "RU": [
-      "src/shared/accept-rules.ts",
+      "src/shared/lane-merge.ts", "src/main/lane-merge.ts", "src/renderer/decisions/**", "src/renderer/review/**", "src/shared/accept-rules.ts",
       "src/main/accept-rules-store.ts",
       "src/renderer/rules/**",
       "scripts/verify-accept-rules.cjs"
     ],
     "FD": [
-      "src/web/**",
+      "src/web/demo-*.ts",
+      "src/web/demo.css",
+      "src/web/studio/**",
       "site/**",
       "docs/guide/**",
       "src/renderer/world/**",

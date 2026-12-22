@@ -1,11 +1,13 @@
-/* Re-take the README's demo pictures: docs/assets/screens/{canvas,sessions,palette}.png.
+/* Re-take the README's demo pictures: docs/assets/screens/{decisions,canvas,sessions,palette}.png.
 
    Run with:  npm run build:web && node_modules/.bin/electron scripts/readme-shots.cjs
-   (unset ELECTRON_RUN_AS_NODE first if your shell sets it; on Linux, under xvfb-run.)
+   (unset ELECTRON_RUN_AS_NODE first if your shell sets it; on Linux, under xvfb-run -s '-screen 0 2000x1400x24',
+   or the window is cut to the default screen.)
 
    It serves the built browser demo (out/web) on a loopback port, opens it in
    Electron's own Chromium at 1600×1000 in the dark theme, lets the scripted
-   agents run past the opening frame, and writes three pictures: the canvas
+   agents run past the opening frame, and writes four pictures: Decisions on
+   the task whose every check passed (the page the app opens on), the canvas
    fitted to the first task, the Sessions page, and the palette searching for
    "recipe". The demo's
    own strip at the foot of the page is hidden so it does not cover the
@@ -63,15 +65,24 @@ app.whenReady().then(async () => {
   const click = (selector, text) => js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)})); if (el) el.click(); return !!el })()`)
 
   try {
-    await win.loadURL(`http://127.0.0.1:${server.address().port}/?tc-splash=off`)
+    await win.loadURL(`http://127.0.0.1:${server.address().port}/?tc-splash=off&tc-tour=off`)
     // Long enough for every scripted agent to leave the cast's opening frame.
     await wait(16000)
     await js(`(() => { const s = document.createElement('style'); s.textContent = '.tc-demo-strip{display:none!important}'; document.head.appendChild(s) })()`)
+    // Its agent asks something now and then; the picture is of the finished state.
+    for (let i = 0; i < 60 && !(await js(`!!document.querySelector('[data-decisions-section="ready"] [data-decision-row="task:mobile"]') && !!document.querySelector('[data-decisions-section="asks"]')`)); i++) await wait(500)
+    if (!(await click('[data-decision-row="task:mobile"]', ''))) throw new Error('no finished task on Decisions')
+    await wait(1200)
+    if (!(await click('[data-receipt-file] button', ''))) throw new Error('no file on the receipt')
+    await wait(600)
+    await shot('decisions')
+    if (!(await click('[data-seg="canvas"]', ''))) throw new Error('no Canvas segment')
+    await wait(1500)
     if (!(await click('button', 'Fit task'))) throw new Error('no Fit task button')
     await wait(2500)
     await shot('canvas')
 
-    if (!(await click('.shell__center-name', 'Sessions'))) throw new Error('no Sessions tab')
+    if (!(await click('[data-view-page="sessions"]', ''))) throw new Error('no Sessions row in the View menu')
     await wait(2000)
     await shot('sessions')
 
