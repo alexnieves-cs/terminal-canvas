@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { layoutFor, MAX_SEATS, seatAgents } from '@shared/movement/layout'
-import { driveOf, movementLine, plateName, type MovementAgent } from '@shared/movement/state'
+import { driveOf, movementLine, plateTexts, type MovementAgent } from '@shared/movement/state'
 import { AgentCard, CrewList, headline, Rewind, useBack, useBackKeys, useWindRange, WIND_STEP, windTo, type MovementBackProps } from './MovementBack'
 import { CROWN, MovementScene } from './movement-scene'
 import { FADE_MS } from './turn'
@@ -24,7 +24,7 @@ interface Props extends MovementBackProps {
   onLost(): void
 }
 
-const CARD_W = 440
+const CARD_W = 432
 const LIST_W = 320
 const DRAG_PX = 5
 /** Winding: how many seconds one pixel of the crown is worth. */
@@ -55,6 +55,8 @@ export function MovementView(p: Props): JSX.Element {
   const layout = layoutFor(seated.length)
   const ids = seated.map((a) => a.id).join('\n')
   const seats = useMemo(() => seatAgents(p.workspaceId, ids === '' ? [] : ids.split('\n'), layout), [p.workspaceId, ids, layout])
+
+  const plates = useMemo(() => plateTexts(seated), [seated])
 
   const place = useCallback((): void => {
     const s = scene.current
@@ -113,8 +115,8 @@ export function MovementView(p: Props): JSX.Element {
 
   useLayoutEffect(() => {
     if (!ready) return
-    scene.current?.crew(layout, seated.flatMap((a) => { const seat = seats.get(a.id); return seat === undefined ? [] : [{ id: a.id, seat, name: plateName(a.name, a.tool) }] }), { workspace: p.workspaceName })
-  }, [ready, layout, seated, seats, p.workspaceName])
+    scene.current?.crew(layout, seated.flatMap((a) => { const seat = seats.get(a.id); const plate = plates.get(a.id); return seat === undefined || plate === undefined ? [] : [{ id: a.id, seat, ...plate }] }), { workspace: p.workspaceName })
+  }, [ready, layout, seated, seats, plates, p.workspaceName])
   useLayoutEffect(() => {
     if (!ready) return
     scene.current?.drive(new Map(seated.map((a) => [a.id, { drive: driveOf(a), tone: a.tone, ...(a.heldBy === undefined ? {} : { heldBy: a.heldBy }) }])), crew.accepted)
@@ -139,7 +141,7 @@ export function MovementView(p: Props): JSX.Element {
   useEffect(() => { scene.current?.takeApart(apart) }, [apart, ready])
   useEffect(() => {
     if (!settled) return
-    scene.current?.insets({ l: listing ? LIST_W : 0, r: picked === null ? 0 : CARD_W, t: 60, b: 56 })
+    scene.current?.insets({ l: listing ? LIST_W : 0, r: picked === null ? 0 : CARD_W, t: 40, b: 0 })
   }, [settled, listing, picked === null]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(place)
 

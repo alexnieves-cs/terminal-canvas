@@ -81,7 +81,7 @@ export function MovementStage({ on, shellRef, ...back }: MovementStageProps): JS
 
   if (!present) return null
   return createPortal(
-    <div className="mv" data-movement={flat ? 'flat' : 'scene'} data-movement-on={on || undefined} data-calm={calm || undefined}>
+    <div className="mv" data-theme="dark" data-movement={flat ? 'flat' : 'scene'} data-movement-on={on || undefined} data-calm={calm || undefined}>
       <Guard key={flat ? 'flat' : 'scene'} onFail={flat ? () => { setTurned(false); gone() } : fall}>
         <Suspense fallback={<p className="mv__loading" role="status">Turning the window over</p>}>
           {flat

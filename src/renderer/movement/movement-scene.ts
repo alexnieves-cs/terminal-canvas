@@ -96,7 +96,8 @@ interface Seated extends Rig {
   }
 }
 
-export interface CrewMember { id: string; seat: number; name: string }
+/** `under` is a second, smaller line: what tells two of one name apart. */
+export interface CrewMember { id: string; seat: number; name: string; under?: string }
 
 export interface SceneEvents {
   /** The window's face for this frame: the transform that lays the live DOM on the case, or null when it faces away. */
@@ -118,6 +119,7 @@ const LAMP: Record<CheckLamp, string> = {
 }
 
 const FONT = "'Instrument Serif', Georgia, serif"
+const UNDER_FONT = "'Geist', system-ui, sans-serif"
 
 export class MovementScene {
   private readonly renderer: WebGLRenderer
@@ -403,7 +405,7 @@ export class MovementScene {
       const { mesh: bridge, half, tall } = this.bridge(seat, s)
       this.crewGroup.add(bridge)
       base.loose.push({ o: bridge, z: BRZ, storey: 3 })
-      const plaque = this.engrave(member.name, (half - (s < 0.7 ? 0 : tall * 0.55)) * 2, tall * (s < 0.7 ? 1.8 : 1.62))
+      const plaque = this.engrave(member.name, (half - (s < 0.7 ? 0 : tall * 0.55)) * 2, tall * (s < 0.7 ? 1.8 : 1.62), member.under)
       plaque.position.set(BR[0], BR[1], BRZ + 0.158)
       this.crewGroup.add(plaque)
       base.loose.push({ o: plaque, z: BRZ + 0.158, storey: 3 })
@@ -542,7 +544,7 @@ vec2 coilAt() { float r = (.14 + .86 * aT) * (1. + .05 * aWind * sin(aT * 3.1415
   }
 
   /** Dark ink cut into a pale plate. */
-  private engrave(text: string, w: number, h: number): Mesh {
+  private engrave(text: string, w: number, h: number, under?: string): Mesh {
     const c = document.createElement('canvas')
     c.width = 512
     c.height = max(32, Math.round((512 * h) / w))
@@ -560,18 +562,23 @@ vec2 coilAt() { float r = (.14 + .86 * aT) * (1. + .05 * aWind * sin(aT * 3.1415
       x.textAlign = 'center'
       x.textBaseline = 'middle'
       const room = c.width - c.height * 0.7
-      let size = c.height * 0.8
+      const y = c.height * (under === undefined ? 0.53 : 0.36)
+      let size = c.height * (under === undefined ? 0.8 : 0.58)
       x.font = `italic ${size}px ${FONT}`
       // Small print is worse than a shorter name: shrink to just over half, then cut.
       const wide = x.measureText(text).width
       if (wide > room) { size = max(size * 0.56, (size * room) / wide); x.font = `italic ${size}px ${FONT}` }
       let said = text
       while (said.length > 2 && x.measureText(said).width > room * 1.02) said = `${said.slice(0, -2).trimEnd()}…`
-      x.fillText(said, c.width / 2, c.height * 0.53)
+      x.fillText(said, c.width / 2, y)
       // The face is a display serif: its hairlines vanish at this size without a little more ink.
       x.strokeStyle = x.fillStyle
       x.lineWidth = size * 0.022
-      x.strokeText(said, c.width / 2, c.height * 0.53)
+      x.strokeText(said, c.width / 2, y)
+      if (under !== undefined) {
+        x.font = `500 ${c.height * 0.3}px ${UNDER_FONT}`
+        x.fillText(under, c.width / 2, c.height * 0.76, room)
+      }
       t.needsUpdate = true
       this.wake()
     }

@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX } from 'react'
 import type { PresetRow } from '../palette/commands'
 import type { CenterView } from './useShellChrome'
 import { shellControl } from './shell-control'
-import { Check, ChevronDown, Lanes, PanelLeft, PanelRight, Pin, ProductMark, Search } from '@renderer/icons'
+import { Check, ChevronDown, Lanes, Movement, PanelLeft, PanelRight, Pin, ProductMark, Search } from '@renderer/icons'
 import { Menu, MenuTrigger, MenuContent, MenuCheckboxItem, MenuRadioGroup, MenuRadioItem, SegmentedControl } from '@renderer/primitives'
 import { LiveStatus } from './LiveStatus'
 import { AccountMenu } from '../account/AccountMenu'
@@ -11,6 +11,7 @@ import type { Accounts } from '../account/useAccounts'
 import { setFullMode, useFullMode, useLab } from '@renderer/labs/useLabs'
 import { sessionCountLabel, sessionsBadgeLabel } from '@renderer/canvas/command-pill'
 import { closeSettingsPage } from '@renderer/settings/open'
+import { toggleTurned } from '@renderer/movement/turn-toggle'
 
 export interface TopBarProps {
   presets: PresetRow[]
@@ -230,6 +231,9 @@ export function TopBar({
           (the reference pass moved it from before the field): the one fact a
           person returning to the window wants first. Nothing at rest. */}
       <LiveStatus running={running} waiting={waiting} onJumpWaiting={onJumpWaiting} />
+      {/* M923. The one thing on screen that says the window has a back. */}
+      <button type="button" className="shell__turn icon-button" data-turn-over title="Turn the window over: a watch with a movement for every agent (⌘⇧O)" aria-label="Turn the window over (⌘⇧O)"
+        {...shellControl(toggleTurned)}><Movement /></button>
       {/* M276. The menu's BEHAVIOUR is the Menu primitive's; its look is these
           same classes, unchanged. `.shell__view` stays the positioned host and
           `.shell__view-menu` keeps its own `position: absolute` rule — Radix's

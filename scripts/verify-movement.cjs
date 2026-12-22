@@ -54,6 +54,10 @@ const agent = (o = {}) => ({ id: 'a', name: 'A', tool: 'Claude', tone: 'working'
   ok('movement.wheel.1 the great wheel counts tasks in the main branch, as of the moment shown', S.acceptedTasks([{ id: '1', merged: { at: 5 } }, { id: '2', merged: { at: 9 } }, { id: '3' }]) === 2 && S.acceptedTasks([{ id: '1', merged: { at: 5 } }, { id: '2', merged: { at: 9 } }], 6) === 1)
   const then = S.pastAgent(agent({ steps: { done: 1, total: 2 }, contextLeft: 0.4, checks: [{ label: 'x', state: 'passed' }], heldBy: 'b', accepted: { into: 'main', at: 50 } }), { tone: 'idle', word: 'idle', recent: 0 }, 20)
   ok('movement.past.1 wound back, an agent shows nothing that keeps no history, and no acceptance from later', !['steps', 'contextLeft', 'checks', 'heldBy', 'accepted'].some((k) => k in then), say(then))
+  const twin = (id, name, tool) => ({ id, name, tool })
+  const cut = S.plateTexts([twin('a', 'Claude \u2014 search', 'claude'), twin('b', 'Codex \u2014 search', 'codex'), twin('c', 'Codex \u2014 Search', 'codex'), twin('d', 'Claude \u2014 infra', 'claude')])
+  ok('movement.name.2 two plates never read the same: a shared name carries its tool, a shared tool a number, and a name of its own stays alone',
+    cut.get('a').under === 'Claude' && cut.get('b').under === 'Codex 1' && cut.get('c').under === 'Codex 2' && cut.get('d').under === undefined, say([...cut]))
   ok('movement.name.1 the plate drops the tool from a name only when it IS the tool', S.plateName('Claude \u2014 recipe export', 'Claude Code') === 'recipe export' && S.plateName('Fix: login', 'Claude') === 'Fix: login' && S.plateName('Claude', 'Claude') === 'Claude')
   const line = S.movementLine(agent({ tone: 'idle', word: 'idle', heldBy: 'b', steps: { done: 1, total: 2 }, contextLeft: 0.42, checks: [{ label: 'x', state: 'failed' }], accepted: { into: 'main', at: 1 } }), () => 'Bo')
   ok('movement.list.1 the plain list says every fact the parts show', ['idle', 'waiting on Bo', '1 of 2 steps', '42% of its context', '1 check failed', 'accepted into main'].every((w) => line.includes(w)), line)
