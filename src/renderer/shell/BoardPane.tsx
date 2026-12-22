@@ -1,5 +1,6 @@
 import { memo, useEffect, useState, type DragEvent, type JSX } from 'react'
 import { shellControl } from './shell-control'
+import { MARKS, useAncestorMark } from '@renderer/canvas/ancestor-mark'
 import { ChevronLeft } from '@renderer/icons'
 import { teammateWord, type PersistedTeammate } from '@shared/teammates'
 import { USER_SET_STATES, WORK_ITEM_MIME, WORK_ITEM_STATES, type PersistedWorkItem, type WorkItemState } from '@shared/work-items'
@@ -59,6 +60,7 @@ export function repositoryOf(item: Pick<PersistedWorkItem, 'source' | 'key'>): s
 }
 
 function BoardPaneImpl(props: BoardPaneProps): JSX.Element {
+  const markBoard = useAncestorMark(MARKS.boardShown)
   const byState = (state: WorkItemState): PersistedWorkItem[] =>
     props.items.filter((i) => i.state === state).sort((a, b) => b.updatedAt - a.updatedAt)
   const teammateName = (id: string | undefined): string | undefined => {
@@ -109,7 +111,7 @@ function BoardPaneImpl(props: BoardPaneProps): JSX.Element {
     }
   })
   return (
-    <div className="shell__tree board-pane" aria-label="Board" data-board-pane data-board-dragging={dragging === null ? undefined : 'true'}>
+    <div ref={markBoard} className="shell__tree board-pane" aria-label="Board" data-board-pane data-board-dragging={dragging === null ? undefined : 'true'}>
       <div className="shell__region-title shell__region-title--action navigator__header">
         <span className="shell__tree-root">Board</span>
         <span className="navigator__header-actions">
