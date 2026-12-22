@@ -101,3 +101,9 @@ Format:
 - File: scripts/verify-panels-product.cjs, scripts/verify-panels-agents.cjs
 - Smallest change: `task.show.1`, `workflow.lib.1`, `onboarding.start.1` and `composer.2` fail about one full run in three on the Mac runner. Each now waits for the condition it measures (the painted camera, the flow's refit, the runner's spawn, a forced frame). Test code only; no check is skipped or loosened.
 - Status: done (M866, lane RL, on the user-ready run's brief since A is finished).
+
+### Q-016 · What the back of the window still needs when the World goes (M952)
+- From: MV (M920–M922) · To: FD
+- File: src/renderer/world/agent-world-store.ts, world-replay.ts, world-perf.ts, world-select.ts
+- Smallest change: keep the store and its journal (the beat and winding back read them), and move `prefersReducedMotion`, `FIELD_SELECTOR` and `OVERLAY_SELECTOR` somewhere that stays. `src/renderer/movement/` imports nothing else from `world/`.
+- Status: open

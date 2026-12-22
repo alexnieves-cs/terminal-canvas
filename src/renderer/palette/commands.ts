@@ -336,6 +336,8 @@ export interface PaletteActions {
    * not exist yet.
    */
   toggleMerged(): void
+  /** M920. Turn the window over: its back is a watch movement, one small movement per agent. */
+  turnWindow(): void
   /**
    * M268. Show the canvas or the Orchestration center page. The canvas host
    * stays mounted either way — this only chooses which sibling is visible.

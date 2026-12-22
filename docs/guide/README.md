@@ -32,6 +32,7 @@ a list of tasks while you sleep.
 - [Kits, wires and Command](kits-and-wires.md): panels from a folder, live data between panels, and every agent on one page.
 - [Extras](full-mode.md): the World, tournaments, flowcharts, the night film and fork, each off until you turn it on.
 - [Use it from another agent](mcp.md): `tc mcp`, an MCP server for Claude Code or any MCP client.
+- [The back of the window](the-back.md): turn it over and see every agent as part of a watch.
 - [The World view](world.md): the same work as a 3D room, an extra.
 - [FAQ](faq.md): safety, cost, platforms and troubleshooting.
 - [Privacy and security](privacy.md): what is stored, what leaves your Mac, what an agent can reach.

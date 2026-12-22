@@ -63,6 +63,7 @@ Every shortcut that could reach a terminal uses `⌘`. An agent's terminal uses 
 | `⌘Esc` | Step out |
 | `⌘⇧T` | Tidy |
 | `⌘⇧W` | World |
+| `⌘⇧O` | Turn the window over |
 | `⌘F` | Search |
 | `⌘⇧F` | Search every panel |
 | `F` | Follow picked |
