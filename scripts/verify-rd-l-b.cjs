@@ -146,7 +146,7 @@ ok('rd-l-b.region.1 region chip',
 // ── chromeless well does not change on header hover ──────────────────────────
 
 {
-  const chrome = css.match(/\.pf--kind-terminal:has\(\.panel__slot\) \.pf__chrome \{[^}]+\}/)
+  const chrome = css.match(/\.pf--kind-terminal(?:\[data-live-slot\]|:has\(\.panel__slot\)) \.pf__chrome \{[^}]+\}/)
   const absolute = chrome !== null && /position:\s*absolute/.test(chrome[0])
   const touchesWell = /\.panel__slot|\.xterm\b|\.pf__body|\.pf__keep/.test(span)
   ok('rd-l-b.well.1 header hover changes the well by 0px',

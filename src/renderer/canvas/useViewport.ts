@@ -458,9 +458,12 @@ export function useViewport(
       event.preventDefault()
 
       cancelFlight()
-      const bounds = host.getBoundingClientRect()
-      const anchor = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
       const intent = normalizeWheel(event)
+      // Only a zoom has an anchor. A pan used to measure the host too, on
+      // every wheel event, and that read made the browser restyle the page in
+      // the middle of the frame: over half of a slow pan frame (M940).
+      const bounds = intent.kind === 'zoom' ? host.getBoundingClientRect() : null
+      const anchor = { x: event.clientX - (bounds?.left ?? 0), y: event.clientY - (bounds?.top ?? 0) }
 
       setViewport((vp) =>
         intent.kind === 'zoom'

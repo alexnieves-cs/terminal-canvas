@@ -3,6 +3,7 @@ import type { PresetRow } from '@renderer/palette/commands'
 import { REASON_NOT_ON_PATH } from '@renderer/palette/commands'
 import type { EnvReport } from '@shared/env-report'
 import { shellControl } from '@renderer/shell/shell-control'
+import { MARKS, useAncestorMark } from './ancestor-mark'
 import { diskSentence, localeSentence, probeOutcome } from '@shared/env-report'
 import { displayPath } from '@shared/display-path'
 import { tmuxNoticeText } from './hints'
@@ -136,6 +137,7 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
   // The answer of the LAST press, cleared by any edit: a refusal that outlived
   // the input it was about would describe a start nobody is asking for.
   const [answer, setAnswer] = useState<Exclude<FirstWorkOutcome, { kind: 'started' }> | null>(null)
+  const markBlank = useAncestorMark(MARKS.blankCanvas)
   const intentRef = useRef<HTMLTextAreaElement | null>(null)
   // The startup status line reads REAL loading states: a null report is
   // discovery still running, `rechecking` is a Check again in flight, and
@@ -297,7 +299,7 @@ export function Launcher({ presets, onImportCanvas, report, tmux, onDismissTmux,
     // M65 (brief §5, The launcher): not a modal — a panel-shaped card in the
     // frame family. M262: not a settings form either — a SEQUENCE, each
     // question numbered and answered in order, the action filled.
-    <div className="launcher pf" data-launcher data-screen-control="" data-tone="none" data-launcher-dropping={dropping ? '' : undefined} role="region" aria-label="Get started" {...dropHandlers}>
+    <div ref={markBlank} className="launcher pf" data-launcher data-screen-control="" data-tone="none" data-launcher-dropping={dropping ? '' : undefined} role="region" aria-label="Get started" {...dropHandlers}>
       <div className="launcher__well">
       <div className="launcher__hero" aria-hidden="true">
         <span className="launcher__wordmark">Terminal Canvas</span>
