@@ -43,7 +43,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     env:
-      BASE: 17e12fab561da5ba711123ab3a450d60deb2e0db
+      BASE: ab1a2d2f74a2bf8f167a7ff521b7dd39fe5baaf8
     steps:
       - uses: actions/checkout@v7
         with:
