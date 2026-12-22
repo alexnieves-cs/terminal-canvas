@@ -45,8 +45,14 @@ jobs:
           node-version: 22
       - name: Install tmux
         run: sudo apt-get update && sudo apt-get install -y tmux
+      # The change that first brings the Action to a branch has no trusted copy
+      # to be judged by, and its own copy may not stand in for one.
+      - name: Say so when the base has no Action yet
+        if: hashFiles('trusted/.github/actions/verify-proof/action.yml') == ''
+        run: echo "::notice::The base commit has no verify-proof Action, so this proof file was not checked."
       - uses: ./trusted/.github/actions/verify-proof
         id: proof
+        if: hashFiles('trusted/.github/actions/verify-proof/action.yml') != ''
         with:
           path: change
       - name: Keep what was reran
