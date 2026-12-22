@@ -136,7 +136,7 @@ import { disposeWatcher} from '@renderer/watcher/useWatchers'
 import { approvals, useApprovals } from '@renderer/chat/chat-store'
 import { TONE_NEEDS_YOU, TONE_WORKING, type Tone } from '@renderer/panels/panel-state'
 import { forgetAllEdges, forgetEdgesFor, setEdgeContext } from './useEdgeActivity'
-import { type AgentBackend } from '@shared/agent-session'
+import { sendRefusalSentence, type AgentBackend } from '@shared/agent-session'
 import { BACKENDS, backendOf, carryBackend } from '@shared/agent-backends'
 // How long an attention landing stays lit. Matches `.landing-halo`'s
 // animation in styles.css: the timer only unmounts what the CSS has already
@@ -190,6 +190,9 @@ import type { PersistedOrchestrate } from '@shared/orchestrate-prefs'
 import { WorldStage } from '../world/WorldStage'
 import { WorldLens } from '../world/WorldLens'
 import { landingViewport } from '../world/plan-floor'
+import { dismissLost } from '@renderer/shell/useTaskQueue'
+import { MovementStage } from '../movement/MovementStage'
+import { isTurned, setTurned, useTurned } from '../movement/turn-toggle'
 import { setWorldLanding, setWorldOn, useWorldOn, worldLandingViewport } from '../world/world-toggle'
 import { useWorldContextPublisher } from '../world/useWorldContextPublisher'
 import { useShellChrome, type CenterView } from '../shell/useShellChrome'
@@ -2365,7 +2368,8 @@ export function Canvas({
     const posed = worldLandingViewport()
     restoreCamera(posed ?? landingViewport(target, { width, height }, viewportRef.current.scale))
   })
-  const canvasCovered = chrome.centerView !== 'canvas' || worldOn
+  // M920. `useTurned` is a hook below the tail, so this READS the bit; that hook is what re-renders Canvas when it changes.
+  const canvasCovered = chrome.centerView !== 'canvas' || worldOn || isTurned()
   canvasCoveredRef.current = canvasCovered
   // M283. The element that last had focus INSIDE the canvas host, kept so a return from
   // Orchestrate hands the keyboard back — without it the user's next keystroke after the
@@ -2714,7 +2718,7 @@ export function Canvas({
     // exists to prevent.
     // M283. And never over Orchestrate: the grid mounts inside the covered canvas host,
     // so it would be invisible, and its release commits a workspace switch.
-    enabled: !palette.open && chrome.centerView === 'canvas' && !worldOn
+    enabled: !palette.open && chrome.centerView === 'canvas' && !worldOn && !isTurned()
   })
   // Publishes the predicate to the two consumers declared above it — see
   // navGridIsOpenRef's own comment. In an effect rather than a render-time
@@ -3781,7 +3785,15 @@ export function Canvas({
   const { completeOnboarding, connectedSpawn, finishOnboarding, makeTaskRef, moveSessionsToTask, onHandOffPanel, onPausePanel, onboardingDone, onboardingProbes, restoreFacts, restoreOpen, setConnectedSpawn, setRestoreLeft, showOnboarding, taskCriteria, taskRegions } = useShellTail({
     commitHistory, displayPanels, envReport, inspectorModel, mergedRef, nextIdRef, onJumpAttention, onSpawn, paletteActionsRef, panelsRef, pendingApprovals, presetRows, reloadPresets, reloadWorkspaces, selectedIdsRef, setPanels, setWorkItems, shouldIgnoreKeys, shouldIgnoreKeysButLock, startup, taskMemberships, waitingIds, workItems, workItemsRef, workspaceRows, worldCentre
   })
+  // M920. The back of the window. Anything that shows the front (the palette, another page) turns it back.
+  const turned = useTurned()
+  const turnedPage = useRef(chrome.centerView)
+  useEffect(() => {
+    if (turned && (palette.open || turnedPage.current !== chrome.centerView)) setTurned(false)
+    turnedPage.current = chrome.centerView
+  }, [turned, palette.open, chrome.centerView])
   return (
+    <>
     <div
       ref={shellRef}
       // M46. `shell--rail-collapsed` / `shell--inspector-collapsed` /
@@ -3995,5 +4007,26 @@ export function Canvas({
         automationResult, automationRows, boardVerbsRef, branchLine, chrome, connectors, flowchart, flowchartIO, frameItem, inspectorContextBand, inspectorModel, inspectorSummary, onFrontEnd, onHandOffPanel, onInspectorResizeDown, onPausePanel, onRunAgain, onSetLinkAutomation, onSetRestartOnExit, paletteActions, paletteActionsRef, panelRun, panels, repository, reviewModel, selectedConnectorDetail, selectedEdge, selectedIdRef, setRelatedItemId, taskCriteria, templateRows, testNode, toolboxModel
       })}
     </div>
+      {/* M920. Beside the shell, never in it: the shell is what turns, and it is inert while it does. */}
+      <MovementStage
+        on={turned} shellRef={shellRef} workspaceId={activeWorkspaceId ?? ''} workspaceName={workspaceRows.find((w) => w.active)?.name ?? 'Workspace'}
+        panels={panels} workItems={workItems} groups={taskQueue.groups}
+        membersOf={(item) => taskMemberships(panels, [item])[0]?.members.map((m) => m.panelId) ?? []}
+        stepsOf={(itemId) => planViewsFor(itemId) ?? []} handoffOf={taskHandoffOf} contextFor={taskContextFor}
+        statusOf={(id) => registry.get(id)?.status} dormantIds={dormantIds} teammateNameOf={teammateNameOf}
+        onAnswer={paletteActions.answerApproval}
+        onReply={async (id, text) => sendRefusalSentence(await window.canvas.agentSession.send(id, text, []))}
+        canReply={(id) => panels.some((q) => q.rect.id === id && isChatPanel(q))}
+        onDismiss={dismissLost}
+        onOpenPanel={(id) => {
+          setTurned(false)
+          leaveForCanvas()
+          goToPanelOrRequest(id)
+          requestAnimationFrame(() => onFocusPanel(id))
+        }}
+        onOpenTask={(itemId) => { setTurned(false); openFocusTask(itemId) }}
+        onStartWork={(itemId) => { setTurned(false); leaveForCanvas(); paletteActions.beginStartWork({ itemId }) }}
+      />
+    </>
   )
 }

@@ -106,6 +106,7 @@
     "verify:decisions": "node scripts/verify-decisions.cjs",
     "verify:receipt": "node scripts/verify-receipt.cjs",
     "verify:accept-rules": "node scripts/verify-accept-rules.cjs",
+    "verify:movement": "node scripts/verify-movement.cjs",
     "verify:proof": "node scripts/verify-proof.cjs",
     "verify:goal-team": "node scripts/verify-goal-team.cjs",
     "verify:credentials": "node scripts/verify-credentials.cjs",

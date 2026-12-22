@@ -59,6 +59,14 @@ ok('decisions.wire.1 the page is a stored view, has ⌘⇧D, a palette row and a
 ok('decisions.home.2 the launch animation plays over the canvas at every start, so home waits for it to end instead of being dropped, and never replaces a page opened meanwhile',
   /if \(home !== null && suppress\) \{ setHomeAfterSplash\(true\); return \}/.test(chrome) && /if \(!homeAfterSplash \|\| !splashOver\) return[\s\S]{0,250}cur === 'canvas' \? 'decisions' : cur/.test(chrome), '')
 
+{
+  const sc = read('src/shared/shortcuts.ts')
+  const keys = new Set([...sc.slice(sc.indexOf('const KEY_CODE'), sc.indexOf('const ACCEL')).matchAll(/([A-Z]): 'Key/g)].map((m) => m[1]))
+  const used = [...sc.matchAll(/chord: '[⌘⌥⇧]+([A-Z])'/g)].map((m) => m[1])
+  const lost = [...new Set(used.filter((k) => !keys.has(k)))]
+  ok('decisions.keys.2 every letter a shortcut names is one the table can read (a letter it cannot read makes a rebind or a menu key silently do nothing)', used.length > 20 && lost.every((k) => 'CVZ'.includes(k)), JSON.stringify(lost))
+}
+
 const failed = results.filter((x) => !x.pass)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
 process.exit(failed.length === 0 ? 0 : 1)

@@ -45,6 +45,7 @@ export const GUIDE_PAGES: readonly { file: string; title: string }[] = [
   { file: 'team.md', title: 'Run a team from a goal' },
   { file: 'troubleshooting.md', title: 'Troubleshooting' },
   { file: 'uninstall.md', title: 'Uninstall' },
+  { file: 'the-back.md', title: 'The back of the window' },
   { file: 'world.md', title: 'The World view' }
 ]
 

@@ -166,6 +166,17 @@ export function canvasRows(ctx: PaletteContext): Command[] {
     group: 'canvas',
     run: () => actions.setCenterView('canvas')
   })
+  // M920. The window's other side (⌘⇧O).
+  out.push({
+    id: 'window.turn-over',
+    // Found by typing its name, like the pages (M912): the resting list has a budget.
+    ...hiddenAtRestIf(true),
+    title: 'Show the back of the window',
+    subtitle: 'a watch movement, with one small movement for each agent',
+    searchText: 'flip back watch movement gears 3d agents clock turn over',
+    group: 'canvas',
+    run: () => actions.turnWindow()
+  })
   // M404 (C3). People's palette door. The top-bar segment shows only when
   // signed in or on a shared workspace; this row is always here, and the
   // page it opens carries the sign-in button when that is what is missing.

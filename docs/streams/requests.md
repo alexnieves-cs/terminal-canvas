@@ -113,3 +113,9 @@ Format:
 - File: a new page under docs/guide
 - Smallest change: how to write a rule (Settings, Rules), what always leaves a task to the person, how to pause one or turn all off. The facts are in `docs/build-log/m960-accept-rules.md`.
 - Status: done (M950, `docs/guide/rules.md`)
+
+### Q-018 · What the back of the window still needs when the World goes (M952)
+- From: MV (M920–M922) · To: FD
+- File: src/renderer/world/agent-world-store.ts, world-replay.ts, world-perf.ts, world-select.ts
+- Smallest change: keep the store and its journal (the beat and winding back read them), and move `prefersReducedMotion`, `FIELD_SELECTOR` and `OVERLAY_SELECTOR` somewhere that stays. `src/renderer/movement/` imports nothing else from `world/`.
+- Status: open
