@@ -28,6 +28,14 @@ on:
         type: choice
         options: [none, red, green]
         default: none
+      only:
+        description: 'Run only these suites, space separated (panels:core panels:kinds), instead of the whole harness'
+        type: string
+        default: ''
+      times:
+        description: 'With only: how many times to run each, for a check that fails now and then'
+        type: string
+        default: '1'
 
 permissions:
   contents: read
@@ -80,8 +88,28 @@ jobs:
       - name: Fetch Electron's binary
         if: env.REAL == 'true'
         run: node node_modules/electron/install.js
+      # A check that fails one run in five is not found by a whole harness each
+      # time: this runs the named suites on the same Mac, over and over.
+      - name: Run only the named suites
+        if: env.REAL == 'true' && inputs.only != ''
+        shell: bash
+        env:
+          TC_WATCHDOG_SCALE: '2'
+          ONLY: ${{ inputs.only }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          npm run build > /dev/null
+          red=0
+          for i in $(seq 1 "$TIMES"); do
+            for suite in $ONLY; do
+              echo "=== round $i verify:$suite" | tee -a verify.log
+              npm run "verify:$suite" 2>&1 | tee -a verify.log | grep -E '^(FAIL|TRACE)|checks? (passed|failed)' || true
+              [ "${PIPESTATUS[0]}" = 0 ] || red=1
+            done
+          done
+          exit $red
       - name: Run the full verification harness
-        if: env.REAL == 'true'
+        if: env.REAL == 'true' && inputs.only == ''
         shell: bash
         env:
           # The runner is about twice as slow as the machine the watchdogs were
