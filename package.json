@@ -104,6 +104,7 @@
     "verify:polish": "node scripts/verify-polish.cjs",
     "verify:swarm": "node scripts/verify-swarm.cjs",
     "verify:receipt": "node scripts/verify-receipt.cjs",
+    "verify:proof": "node scripts/verify-proof.cjs",
     "verify:goal-team": "node scripts/verify-goal-team.cjs",
     "verify:credentials": "node scripts/verify-credentials.cjs",
     "verify:github": "node scripts/verify-github.cjs",

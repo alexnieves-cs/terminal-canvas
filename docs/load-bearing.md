@@ -3257,6 +3257,16 @@ summary that printed one would be a fingerprint; **(3)** main answers `off` whil
 even with files on disk, because off means off; **(4)** the draft carries the lines the person
 was shown, not a fresh read. `verify:file usage-summary.1`–`.4`.
 
+**A proof file is a stranger's claim about ONE git tree, and nothing that reads one may repeat it as fact (`shared/proof.ts`, `main/proof-git.ts`, `main/proof-attach.ts`, `cli/tc-verify.ts`).**
+M930. Each rule fails silently: **(1)** the tree is built in a SCRATCH index and object folder from
+HEAD, never the repository's own index, whose stat cache and assume-unchanged flags can hide an edit;
+**(2)** the tree leaves out the proof file itself and nothing else, because a whole `.proof/` left out
+would be a folder where code is never covered; **(3)** a "passed" counts only beside exit 0 on
+`onThisChange`, and the file's own `verdict` and `how: "reran"` are never believed; **(4)** the parser
+refuses a file whole over one malformed check, since the one dropped could be the one that failed;
+**(5)** the app writes the file only inside `lane:publish`: written any earlier, the new untracked file
+moves the lane's review identity and turns the person's own review stale. `verify:proof`.
+
 **A webhook alert's address is the person's own setting, and nothing else can name it; its words pass `outward` with the count in the message (`main/webhook-alerts.ts`, `shared/verb-table.ts`'s `OUTWARD_DESTINATIONS`, `remote.alertWebhook`).**
 M857 (WF7). Each rule fails silently: **(1)** the setting is not plan-writable AND on
 `OUTWARD_DESTINATIONS`, which the verb executor's `set-setting` refuses by name, because the

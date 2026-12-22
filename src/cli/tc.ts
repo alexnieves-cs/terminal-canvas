@@ -57,6 +57,8 @@ export const USAGE = [
   '       tc view <file|url>   (open it on the canvas: a page as a browser panel, a picture as an image, anything else as a file panel)',
   '       tc mcp   (an MCP server on stdio, for Claude Code or any MCP client)',
   '       tc init [--force]   (write this repository\'s setup to .terminal-canvas/setup.json; runs nothing, needs no app)',
+  '       tc proof [--title <text>] [--out .proof/<name>.json] -- <command>   (run a check here and write what happened as a proof file; needs no app)',
+  '       tc verify <file> [--commit <rev>] [--json]   (what a proof file says about your files: 0 holds, 1 a check failed, 2 unreadable, 3 stale, 4 unproven)',
   '       tc phone-test   (one test push to the ntfy topic in Settings)',
   '       tc webhook-test (one test alert to the webhook in Settings)',
   '       tc hook waiting|done|busy   (run by a claude panel\'s own hooks; needs TC_PANEL_ID and TC_HOOK_SECRET)',
