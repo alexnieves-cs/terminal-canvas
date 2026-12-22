@@ -4848,13 +4848,24 @@ world origin is the host's top-left. `shouldYieldWheel` yields over `.command-pi
 the root's bubble-phase `onWheel` stop runs AFTER `useViewport`'s capture listener has already
 panned.
 
+**No `:has()` with a page-wide subject, and one is enough to undo it (`styles.css`,
+`canvas/ancestor-mark.ts`, M940).** `.shell:has(.board-pane)` and its like are re-asked whenever any
+node below the subject is added or removed, and each ask restyled about half the page. A terminal
+does that on every line and the camera on every frame, so with thirty panels it was about half of
+every slow frame on the CI Mac. Removing only some of these rules changed nothing measurable. The element
+that was being looked for puts an attribute on its ancestor instead, in the commit that mounts it, so
+the stylesheet never lags the DOM. The attributes are written outside React: spelling one in the
+ancestor's JSX would let a render clear it under a holder. `verify:styles marks.has.1`,
+`marks.names.1`, `marks.hold.1`.
+
 **The pill YIELDS to any open menu in the world, and Create lives in the HUD (`styles.css`'s
-`.canvas:has(> .world [role="menu"]…) > .command-pill`, `CanvasHud.tsx`'s `create`, M395).**
+`.canvas[data-world-menu]… > .command-pill`, `CanvasHud.tsx`'s `create`, M395).**
 Nothing inside `.world` can stack above a z-930 sibling, so an open panel ⋯ menu hanging to the
 canvas's foot had its rows painted over by the rest button. While a `role="menu"` is open in
 the world the pill goes to opacity 0, `visibility: hidden`, no pointer — never `display` or a
-geometry change, so `pill.rects.1` still holds. The `:has()` is keyed on `role="menu"`: a
-terminal's DOM churn never matches it. Create moved from the canvas's top-left corner (where it
+geometry change, so `pill.rects.1` still holds. The open menu marks the canvas
+itself (`canvas/ancestor-mark.ts`, M940). It was a `:has()` on the host, believed free because a
+terminal's DOM churn never MATCHES it; the browser still has to ask, on every line printed. Create moved from the canvas's top-left corner (where it
 printed onto the panel framed there and slid under the top bar when the host scrolled) onto the
 HUD's own ground — the one overlay panels already pass under, and one every framing and
 placement keeps clear of. The pointer's capture stand-down names `.canvas-hud` and `.minimap`
