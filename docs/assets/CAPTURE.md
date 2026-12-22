@@ -19,7 +19,7 @@ that is made up (a recipe app called Fernhill, its FH tickets and folders under
 
 | File | Where it comes from | How to re-take it |
 |---|---|---|
-| `decisions.png`, `canvas.png`, `sessions.png`, `palette.png`, `watch.png` | The browser demo (`out/web`), the app's own interface with scripted agents. | `npm run build:web`, then `node_modules/.bin/electron scripts/readme-shots.cjs`. |
+| `decisions.png`, `canvas.png`, `sessions.png`, `palette.png`, `watch.jpg` | The browser demo (`out/web`), the app's own interface with scripted agents. | `npm run build:web`, then `node_modules/.bin/electron scripts/readme-shots.cjs`. |
 | `command.png`, `wires.png` | The desktop app with eight stand-in agents playing the scenes in `scripts/readme-scenes/`; the kits picture has its panels moved and wires drawn with the mouse. | `npm run build && npm run build:studio`, then `node scripts/readme-app-shots.cjs`. Run it after `build:web`, which clears the kits out of `out/web`. |
 | `onboarding.png` | The Mac app, from the shot harness's `rd-onboarding` scene. | `SHOT_ONLY=rd-onboarding npm run shot`, then copy it from the shot folder. |
 

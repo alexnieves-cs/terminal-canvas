@@ -1,4 +1,4 @@
-/* Re-take the README's demo pictures: docs/assets/screens/{decisions,canvas,sessions,palette,watch}.png.
+/* Re-take the README's demo pictures: docs/assets/screens/{decisions,canvas,sessions,palette}.png and watch.jpg.
 
    Run with:  npm run build:web && node_modules/.bin/electron scripts/readme-shots.cjs
    (unset ELECTRON_RUN_AS_NODE first if your shell sets it; on Linux, under xvfb-run -s '-screen 0 2000x1400x24',
@@ -102,8 +102,11 @@ app.whenReady().then(async () => {
     await js(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyO', key: 'O', metaKey: true, shiftKey: true, bubbles: true, cancelable: true }))`)
     for (let i = 0; i < 120 && !(await js(`!!document.querySelector('[data-movement-ready]')`)); i++) await wait(500)
     if (!(await js(`!!document.querySelector('[data-movement="scene"][data-movement-on] [data-movement-ready]')`))) throw new Error('the window did not turn over')
-    await wait(4000)
-    await shot('watch')
+    // Software drawing is slow: long enough for the lights to reach their colours and the controls to fade in.
+    await wait(15000)
+    // A JPEG: the lit metal is a photograph, four times the size as a PNG.
+    await writeFile(join(OUT, 'watch.jpg'), (await win.webContents.capturePage()).toJPEG(90))
+    console.log(`wrote ${join(OUT, 'watch.jpg')}`)
   } catch (error) {
     console.error(String(error))
     process.exitCode = 1
