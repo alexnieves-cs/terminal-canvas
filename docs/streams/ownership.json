@@ -87,14 +87,12 @@
       "src/shared/job-journal.ts",
       "src/shared/routines.ts",
       "src/shared/recipes.ts",
-      "src/shared/lane-merge.ts",
       "src/main/agent-session.ts",
       "src/main/pool-runner.ts",
       "src/main/pool-caller.ts",
       "src/main/routine-runner.ts",
       "src/main/job-store.ts",
       "src/main/job-recovery.ts",
-      "src/main/lane-merge.ts",
       "src/main/check-output-store.ts",
       "src/renderer/shell/task-queue.ts",
       "scripts/verify-auto.cjs"
@@ -269,7 +267,7 @@
       "scripts/bench-panels.cjs"
     ],
     "RU": [
-      "src/shared/accept-rules.ts",
+      "src/shared/lane-merge.ts", "src/main/lane-merge.ts", "src/renderer/decisions/**", "src/shared/accept-rules.ts",
       "src/main/accept-rules-store.ts",
       "src/renderer/rules/**",
       "scripts/verify-accept-rules.cjs"
