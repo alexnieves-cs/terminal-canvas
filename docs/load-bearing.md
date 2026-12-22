@@ -3267,6 +3267,16 @@ refuses a file whole over one malformed check, since the one dropped could be th
 **(5)** the app writes the file only inside `lane:publish`: written any earlier, the new untracked file
 moves the lane's review identity and turns the person's own review stale. `verify:proof`.
 
+**The turned window is the LIVE shell under a transform, and everything the turn writes on it must come off by one list (`movement/MovementStage.tsx`'s `clearFace`, `movement/MovementView.tsx`, `movement/movement-scene.ts`, `movement/turn-toggle.ts`).**
+M920. Each rule fails silently: **(1)** no style written on `.shell` is a size and none is `display:none`,
+because either refits every xterm and sends each agent a SIGWINCH; **(2)** `onRest` is called LAST in the
+scene's `update`: coming to rest on the front clears the styles, and a face written after that stayed on
+the window as a transform of 1.002 that nobody could see; **(3)** Canvas reads `isTurned()` where it works
+out `canvasCovered` and calls the `useTurned` hook below the tail, because a hook up there would shift
+every later one; **(4)** the task context is new on every render, so `TaskChecks` hands its records up only
+when their CONTENT changed, or the back renders for ever; **(5)** `worldNow()` is the PAST while wound back,
+so the crown measures from `Date.now()`. `verify:movement`.
+
 **The verify-proof Action takes good news only from a command it ran, off the BASE commit's list, and bad news from anyone (`cli/proof-policy.ts`, `cli/proof-action.ts`, `.github/proof-checks.json`, `.github/actions/verify-proof/`).**
 M931. Each rule fails silently, and green: **(1)** the list, the event's shas and every file of the pull
 request's are read as git objects BEFORE its code runs, because afterwards the checkout is that code's;

@@ -161,3 +161,10 @@ three doors, and the task view's Run side.
 from uncommitted files is the one the commit then has; `cli.*` the words and all five exit codes;
 `app.*` the receipt that goes along with a pull request. `action.*` and `hostile.*` run the COMMITTED
 Action bundle as GitHub would, one temp repository per attack.
+
+## The movement (M920–M922)
+
+`verify:movement` is plain node. `movement.layout.*` and `seat.*` prove every solved plate clear of
+collisions and who sits where; `part.*`, `hold.*`, `past.*` that a part with no recorded fact is not
+drawn; `turn.*` runs the real camera matrix; `face.*`, `size.1` and `inert.1` read the source for the
+styles written on the live window, and `door.*` keeps three.js out of the first chunk.

@@ -545,7 +545,7 @@ ok('orch-zoom.3 three and @react-three/fiber are imported only by OrchestrationC
     const { execFileSync } = require('node:child_process')
     const hits = execFileSync('grep', ['-rlE', "from '(three|@react-three/fiber)'", join(root, 'src')], { encoding: 'utf8' })
       .trim().split('\n').filter(Boolean).map((x) => x.replace(join(root, 'src/'), '')).sort()
-    const allowed = ['renderer/orchestration/OrchestrationCubes.tsx', 'renderer/orchestration/OrchestrationLive.tsx', 'renderer/orchestration/orchestration-bloom.tsx',
+    const allowed = ['renderer/movement/movement-scene.ts', 'renderer/movement/parts.ts', 'renderer/orchestration/OrchestrationCubes.tsx', 'renderer/orchestration/OrchestrationLive.tsx', 'renderer/orchestration/orchestration-bloom.tsx',
       'renderer/world/WorldBloom.tsx', 'renderer/world/WorldCard.tsx', 'renderer/world/WorldLenses.tsx', 'renderer/world/WorldMoments.tsx', 'renderer/world/WorldOffice.tsx', 'renderer/world/WorldPlatform.tsx', 'renderer/world/WorldProps.tsx', 'renderer/world/WorldRobot.tsx', 'renderer/world/WorldSets.tsx', 'renderer/world/WorldStructure.tsx', 'renderer/world/WorldView.tsx', 'renderer/world/world-gloss.ts',
       // M702-M704, on Alex's yes: the Studio is its own build (npm run build:studio), so these never reach Canvas.tsx's chunks.
       'web/studio/app/air-scene.ts', 'web/studio/kits/airspace/panel.ts', 'web/studio/kits/scene/panel.ts']

@@ -58,6 +58,8 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'step-out', chord: '⌘Esc', scope: 'canvas', group: 'navigate', label: 'Step out' },
   { id: 'tidy', chord: '⌘⇧T', scope: 'canvas', group: 'navigate', label: 'Tidy' },
   { id: 'world', chord: '⌘⇧W', scope: 'canvas', group: 'navigate', label: 'World' },
+  // M920. O for over: the window turned over, and turned back.
+  { id: 'turn-over', chord: '⌘⇧O', scope: 'canvas', group: 'navigate', label: 'Turn the window over' },
   { id: 'search', chord: '⌘F', scope: 'canvas', group: 'navigate', label: 'Search' },
   // M853 (WF3). The editors' "find in files" chord, for the same search: a file
   // panel's editor keeps ⌘F for its own find, and ⌘⇧F still reaches every panel.
@@ -138,6 +140,7 @@ export const SHORTCUT_HANDLERS: Readonly<Record<string, string>> = {
   'tidy': 'tidyPanels',
   'tidy-alias': 'tidyPanels',
   'world': 'toggleWorld',
+  'turn-over': 'toggleTurned',
   'search': 'openSearch',
   'search-panels': 'openSearch',
   'follow': 'followPicked',
@@ -204,8 +207,8 @@ interface ParsedChord {
 }
 
 const KEY_CODE: Readonly<Record<string, string>> = {
-  N: 'KeyN', T: 'KeyT', K: 'KeyK', J: 'KeyJ', Y: 'KeyY', G: 'KeyG', L: 'KeyL',
-  S: 'KeyS', W: 'KeyW', F: 'KeyF', I: 'KeyI', B: 'KeyB', A: 'KeyA',
+  N: 'KeyN', O: 'KeyO', T: 'KeyT', K: 'KeyK', J: 'KeyJ', Y: 'KeyY', G: 'KeyG', L: 'KeyL',
+  S: 'KeyS', W: 'KeyW', F: 'KeyF', I: 'KeyI', B: 'KeyB', A: 'KeyA', D: 'KeyD',
   '[': 'BracketLeft', ']': 'BracketRight', '/': 'Slash',
   '0': 'Digit0', '1': 'Digit1', '2': 'Digit2', '3': 'Digit3',
   '.': 'Period',
@@ -218,7 +221,7 @@ const KEY_CODE: Readonly<Record<string, string>> = {
 
 const ACCEL: Readonly<Record<string, string>> = {
   KeyN: 'N', KeyT: 'T', KeyK: 'K', KeyJ: 'J', KeyY: 'Y', KeyG: 'G', KeyL: 'L',
-  KeyS: 'S', KeyW: 'W', KeyF: 'F', KeyI: 'I', KeyB: 'B', KeyA: 'A',
+  KeyS: 'S', KeyW: 'W', KeyF: 'F', KeyI: 'I', KeyB: 'B', KeyA: 'A', KeyD: 'D',
   BracketLeft: '[', BracketRight: ']', Slash: '/',
   Digit0: '0', Digit1: '1', Digit2: '2', Digit3: '3',
   Period: '.',

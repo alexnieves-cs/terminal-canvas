@@ -8,9 +8,9 @@ that does the work.
 | DC | M910 | The receipt contract, run book, lanes | done |
 | DC | M911 | The Decisions page and receipts | done |
 | DC | M912 | Decisions is home; the other pages leave the tab bar | done |
-| MV | M920 | The turn, and a movement per agent | open |
-| MV | M921 | Answer, accept and open from the back; the plain list | open |
-| MV | M922 | Take apart, wind back, sound | open |
+| MV | M920 | The turn, and a movement per agent | done |
+| MV | M921 | Answer, accept and open from the back; the plain list | done |
+| MV | M922 | Take apart, wind back, sound | done |
 | PF | M930 | The proof file and `tc verify` | done |
 | PF | M931 | The GitHub Action that reruns checks | done |
 | SP | M940 | Thirty live panels: measure, then fix | in progress |
