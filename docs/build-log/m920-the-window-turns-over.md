@@ -1,6 +1,6 @@
 # M920: the window turns over
 
-Lane MV of the [finish run](../finish/RUN.md). ⌘⇧O, or "Turn the window over" in the palette, turns the
+Lane MV of the [finish run](../finish/RUN.md). ⌘⇧O, or "Show the back of the window" in the palette, turns the
 app's window round. On its back is a watch movement with one small movement for each agent.
 
 ## What changed

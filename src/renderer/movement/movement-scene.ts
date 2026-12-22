@@ -15,7 +15,7 @@ import {
   bearing, ESCAPE_PER_LAST, GREAT_M, GREAT_TEETH, greatAngle, pinionAngle, REACH, ringTeeth, TRAIN, trainAngles,
   type MovementLayout, type MovementSeat, type Pt
 } from '@shared/movement/layout'
-import type { CheckLamp, Drive } from '@shared/movement/state'
+import { isQuiet, type CheckLamp, type Drive } from '@shared/movement/state'
 import * as P from './parts'
 import { caseSize, ease, faceTransform, flushDistance, FOV, isBack, restOf, TURN_MS, turnedBy } from './turn'
 
@@ -332,12 +332,12 @@ export class MovementScene {
     const cut = layout.n >= 12 ? { coarse: true } : {}
     const lod = layout.n >= 12 ? '~' : ''
 
-    const kits = new Map<string, { geo: BufferGeometry; mat: Material | Material[]; parts: Part[]; shadow: boolean; tinted: boolean }>()
+    const trays = new Map<string, { geo: BufferGeometry; mat: Material | Material[]; parts: Part[]; shadow: boolean; tinted: boolean }>()
     const add = (rig: Rig, name: string, make: () => BufferGeometry, mat: Material | Material[], [x, y]: Pt, z: number, storey: number, o: { rot?: number; k?: number; sx?: number; sy?: number; sz?: number; shadow?: boolean; tinted?: boolean; on?: boolean } = {}): Part => {
-      let kit = kits.get(name)
-      if (kit === undefined) { kit = { geo: this.geo(name, make), mat, parts: [], shadow: o.shadow ?? true, tinted: o.tinted ?? false }; kits.set(name, kit) }
-      const part: Part = { mesh: null, i: kit.parts.length, x, y, z, storey, rot: o.rot ?? 0, sx: o.sx ?? o.k ?? s, sy: o.sy ?? o.k ?? s, sz: o.sz ?? 1, on: o.on ?? true }
-      kit.parts.push(part)
+      let tray = trays.get(name)
+      if (tray === undefined) { tray = { geo: this.geo(name, make), mat, parts: [], shadow: o.shadow ?? true, tinted: o.tinted ?? false }; trays.set(name, tray) }
+      const part: Part = { mesh: null, i: tray.parts.length, x, y, z, storey, rot: o.rot ?? 0, sx: o.sx ?? o.k ?? s, sy: o.sy ?? o.k ?? s, sz: o.sz ?? 1, on: o.on ?? true }
+      tray.parts.push(part)
       rig.parts.push(part)
       return part
     }
@@ -448,15 +448,15 @@ export class MovementScene {
     // Plate screws stay put when the rest is lifted.
     for (const x of [-9.95, 9.95]) for (const y of [-5.95, 5.95]) if (layout.seats.every((q) => hypot(q.B[0] - x, q.B[1] - y) > 1.5 * s + 0.3)) screwOf(this.hub, [x, y], 0, 0, 1.15)
 
-    for (const [name, kit] of kits) {
-      const mesh = new InstancedMesh(name === 'hairspring' ? kit.geo.clone() : kit.geo, kit.mat, kit.parts.length)
-      mesh.castShadow = kit.shadow && !SMALL.test(name)
-      mesh.receiveShadow = kit.shadow || name === 'well'
+    for (const [name, tray] of trays) {
+      const mesh = new InstancedMesh(name === 'hairspring' ? tray.geo.clone() : tray.geo, tray.mat, tray.parts.length)
+      mesh.castShadow = tray.shadow && !SMALL.test(name)
+      mesh.receiveShadow = tray.shadow || name === 'well'
       mesh.frustumCulled = false
-      for (const part of kit.parts) part.mesh = mesh
-      if (kit.tinted) for (let i = 0; i < kit.parts.length; i++) mesh.setColorAt(i, new Color('#000000'))
+      for (const part of tray.parts) part.mesh = mesh
+      if (tray.tinted) for (let i = 0; i < tray.parts.length; i++) mesh.setColorAt(i, new Color('#000000'))
       if (name === 'hairspring') {
-        this.springWind = new InstancedBufferAttribute(new Float32Array(kit.parts.length), 1)
+        this.springWind = new InstancedBufferAttribute(new Float32Array(tray.parts.length), 1)
         mesh.geometry.setAttribute('aWind', this.springWind)
         this.crewOwned.push(mesh.geometry)
       }
@@ -745,7 +745,7 @@ vec2 coilAt() { float r = (.14 + .86 * aT) * (1. + .05 * aWind * sin(aT * 3.1415
     // Light: the state, in the app's own colour.
     const breathe = d.calling && !this.calm ? 0.75 + 0.25 * sin(now / 420) : 1
     if (d.calling && !this.calm) busy = true
-    const quiet = r.tone === 'idle' || r.tone === 'asleep' || r.tone === 'none' || r.tone === 'kind'
+    const quiet = isQuiet(r.tone)
     const strength = d.stopped ? 0.55 : quiet ? 0.4 : 1
     this.paint.set(STATE_PALETTE.dark[TONE_TO_TOKEN[r.tone]])
     if (!r.light.equals(this.paint)) { r.light.lerp(this.paint, 1 - exp(-7 * dt)); if (abs(r.light.r - this.paint.r) + abs(r.light.g - this.paint.g) + abs(r.light.b - this.paint.b) < 0.01) r.light.copy(this.paint); busy = true }
@@ -775,7 +775,7 @@ vec2 coilAt() { float r = (.14 + .86 * aT) * (1. + .05 * aWind * sin(aT * 3.1415
     const lit = [...this.rigs].sort((a, b) => rank(b) - rank(a))
     this.pointLights.forEach((l, i) => {
       const r = lit[i]
-      l.intensity = r === undefined ? 0 : 3.6 * r.glow * r.s * (1 - max(0, r.e) * 0.7)
+      l.intensity = r === undefined ? 0 : 3.6 * r.glow * r.s * (1 - max(0, r.e))
       if (r === undefined) return
       l.color.copy(r.light)
       l.distance = 3.6 * max(0.6, r.s)

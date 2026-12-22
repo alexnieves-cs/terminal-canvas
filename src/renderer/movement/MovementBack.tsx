@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type RefObject } from 'react'
 import type { CheckRecord } from '@shared/check-evidence'
-import { movementLine, readingOrder, type MovementAgent } from '@shared/movement/state'
+import { driveOf, movementLine, readingOrder, type MovementAgent } from '@shared/movement/state'
 import type { ReviewHandoff } from '@shared/review-readiness'
 import type { RunRow } from '@shared/run-ledger'
 import type { PersistedWorkItem } from '@shared/work-items'
@@ -145,7 +145,7 @@ const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n ==
 
 export function headline({ agents, accepted, past }: Crew): string {
   if (agents.length === 0) return 'No agents in this workspace yet'
-  const working = agents.filter((a) => a.tone === 'working' || a.tone === 'starting').length
+  const working = agents.filter((a) => driveOf(a).running).length
   const asking = agents.filter((a) => a.tone === 'needs-you').length
   const parts = [asking > 0 ? `${asking} ${past === null ? (asking === 1 ? 'needs' : 'need') : 'needed'} you` : '', working > 0 ? `${working} working` : '', accepted > 0 ? `${count(accepted, 'task')} accepted` : '']
   return parts.filter((x) => x !== '').join(', ') || `${count(agents.length, 'agent')}, none working`

@@ -87,6 +87,11 @@ export interface HoldInput {
   tone: StateTone
 }
 
+/** Nothing is going on and nobody is wanted: its light is turned down. */
+export function isQuiet(tone: StateTone): boolean {
+  return tone === 'idle' || tone === 'asleep' || tone === 'none' || tone === 'kind'
+}
+
 /**
  * Who holds whom. `waits` is every recorded dependency, from a plan step whose
  * owner needs another owner's step first, or an armed handoff between panels.

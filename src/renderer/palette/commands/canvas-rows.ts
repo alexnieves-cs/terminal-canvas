@@ -169,9 +169,11 @@ export function canvasRows(ctx: PaletteContext): Command[] {
   // M920. The window's other side (⌘⇧O).
   out.push({
     id: 'window.turn-over',
-    title: 'Turn the window over',
-    subtitle: 'a watch movement on the back, with one small movement for each agent',
-    searchText: 'turn over flip back window watch movement gears 3d agents clock',
+    // Found by typing its name, like the pages (M912): the resting list has a budget.
+    ...hiddenAtRestIf(true),
+    title: 'Show the back of the window',
+    subtitle: 'a watch movement, with one small movement for each agent',
+    searchText: 'flip back watch movement gears 3d agents clock turn over',
     group: 'canvas',
     run: () => actions.turnWindow()
   })

@@ -244,7 +244,7 @@ function partWords(a: MovementAgent): [string, string, string][] {
   return [
     ['balance', 'Balance', a.word],
     ...(a.steps === undefined ? [] : [['train', 'Train', `${a.steps.done} of ${a.steps.total} plan steps gilded`] as [string, string, string]]),
-    ['escape', 'Escapement', a.recent === 0 ? 'nothing recorded in the last minute' : `${a.recent} recorded in the last minute`],
+    ['escape', 'Escapement', a.recent === 0 ? 'no events in the last minute' : `${a.recent} ${a.recent === 1 ? 'event' : 'events'} in the last minute`],
     ...(a.contextLeft === undefined ? [] : [['barrel', 'Mainspring', `${Math.round(a.contextLeft * 100)}% of its context left`] as [string, string, string]])
   ]
 }
