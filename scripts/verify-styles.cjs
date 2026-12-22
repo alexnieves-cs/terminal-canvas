@@ -1553,6 +1553,8 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
   }
   const kf = [['panel-enter', honest('panel-enter')], ['panel-settle', honestSettle()], ['pill-expand', honest('pill-expand')]]
   const global = /@media \(prefers-reduced-motion: reduce\) \{\s*\*,\s*\*::before,\s*\*::after \{[^}]*animation-duration:\s*\.01ms !important;[^}]*animation-iteration-count:\s*1 !important;/.test(bare)
+  const noChain = /\*::after \{[^}]*transition-duration:\s*0s !important;\s*transition-delay:\s*0s !important;/.test(bare)
+  ok('reduced.transition.1', 'under reduced motion no element has a transition at all: any length, even .01ms, delays an inherited property by one frame per level, and a click on a terminal just shown again focuses nothing', noChain, '')
   const settleRm = /@media \(prefers-reduced-motion: reduce\) \{ \.panel\[data-panel-settling\] > \.panel__motion \{ animation: none; \} \}/.test(bare)
   const beaconRm = /@media \(prefers-reduced-motion: reduce\) \{ \.command-pill\[data-pill-expanded\] \.command-pill__rest \{ animation: none; \} \}/.test(bare)
   // The explicit none must come AFTER the rule it cancels (same specificity).

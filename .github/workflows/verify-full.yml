@@ -103,8 +103,7 @@ jobs:
           for i in $(seq 1 "$TIMES"); do
             for suite in $ONLY; do
               echo "=== round $i verify:$suite" | tee -a verify.log
-              npm run "verify:$suite" 2>&1 | tee -a verify.log | grep -E '^(FAIL|TRACE)|checks? (passed|failed)' || true
-              [ "${PIPESTATUS[0]}" = 0 ] || red=1
+              npm run "verify:$suite" 2>&1 | tee -a verify.log | { grep -E '^(FAIL|TRACE)|checks? (passed|failed)' || true; } || red=1
             done
           done
           exit $red

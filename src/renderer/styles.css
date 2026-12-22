@@ -5366,7 +5366,14 @@ body {
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
     animation-fill-mode: none !important;
-    transition-duration: .01ms !important;
+    /* 0s, not the usual .01ms. `transition-property` starts as `all`, so any
+       length at all, however short, puts a transition on every property of
+       every element. An INHERITED one (visibility, color) then reaches a child
+       only after its parent's has ended, one frame per level: a terminal shown
+       again after a zoom took its keyboard textarea about a dozen frames to
+       become visible, and a click in that time focused nothing. */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 
