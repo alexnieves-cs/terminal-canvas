@@ -1,3 +1,5 @@
+import { receiptOf } from '@shared/receipt'
+import { receiptAgents } from '@renderer/decisions/useReceipt'
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Panel } from '@renderer/panels/panels'
 import { isBrowserPanel, isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
@@ -332,7 +334,9 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
     checks: (laneChecks ?? []).filter((c) => c.outcome !== 'running' && c.outcome !== 'not-run').map((c) => ({ command: c.command, words: checkWords(c), ...(c.tested === undefined ? {} : { tested: c.tested.base.slice(0, 10) }) })),
     reviewedFiles: ctx?.reviewed?.files ?? ctx?.paths.length ?? 0,
     openComments: openComments(ctx?.comments ?? []).length
-  }, 'Opened from a Terminal Canvas task.'), 'pull request body').text)
+  }, 'Opened from a Terminal Canvas task.'), 'pull request body').text,
+  // M911. The proof goes out in the change's own commit (docs/proof.md).
+  { receipt: receiptOf({ item, ...(h === undefined ? {} : { handoff: h }), checks: laneChecks, agents: receiptAgents(panels, item, memberIds) }) })
   const markReviewed = (): void => {
     if (!markable || ctx === undefined || signature === undefined) return
     ctx.onMarkReviewed(itemId, signature, ctx.paths.length, h?.changes?.identity)

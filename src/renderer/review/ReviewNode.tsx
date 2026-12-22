@@ -103,6 +103,8 @@ export interface ReviewTaskContext {
   onSaveRecipe?: (itemId: string, name: string, passedChecks: string[]) => Promise<string | null>
   /** M315. The lane was merged — the board records the outcome. Absent: no Accept control. */
   onAccepted?: (itemId: string, merged: Extract<LaneMergeResult, { kind: 'merged' }>) => void
+  /** M911. The lane went out as a pull request: the task remembers which. */
+  onPrOpened?: (itemId: string, pr: { number: number; url: string }) => void
   /**
    * M401 (B2). An ACCEPTED task's two next verbs. `onCloseTask` closes the
    * lane's conversation (the same close its own × runs); `onRemoveLane` opens

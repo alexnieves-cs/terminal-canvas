@@ -34,6 +34,17 @@ export interface ReceiptRead {
   refresh: () => void
 }
 
+/** The chats that worked on a task and what each one's own CLI reported spending. */
+export function receiptAgents(panels: readonly Panel[], item: Pick<PersistedWorkItem, 'panelId'>, memberIds: readonly string[]): ReceiptAgent[] {
+  return panels.filter(isChatPanel)
+    .filter((p) => p.rect.id === item.panelId || memberIds.includes(p.rect.id))
+    .map((p) => {
+      const chat = getChat(p.rect.id)
+      const cost = chat.snapshot?.costUsd ?? chat.meta?.costUsd
+      return { name: panelName(p), tool: BACKENDS[backendOf(p.chat)].label, ...(cost === undefined ? {} : { costUsd: cost }) }
+    })
+}
+
 /**
  * The ledger rows every receipt on the page is judged from, read ONCE for the
  * page: the list shows a verdict per finished task, and a read per task per
@@ -89,13 +100,7 @@ export function useReceipt(input: {
   }, [lanePath, change?.base, change?.content, token]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const chatsVersion = useChatsVersion()
-  const agents = useMemo<ReceiptAgent[]>(() => panels.filter(isChatPanel)
-    .filter((p) => p.rect.id === item.panelId || memberIds.includes(p.rect.id))
-    .map((p) => {
-      const chat = getChat(p.rect.id)
-      const cost = chat.snapshot?.costUsd ?? chat.meta?.costUsd
-      return { name: panelName(p), tool: BACKENDS[backendOf(p.chat)].label, ...(cost === undefined ? {} : { costUsd: cost }) }
-    }), [panels, item.panelId, memberIds.join(' '), chatsVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+  const agents = useMemo(() => receiptAgents(panels, item, memberIds), [panels, item.panelId, memberIds.join(' '), chatsVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const receipt = useMemo(() => receiptOf({ item, ...(handoff === undefined ? {} : { handoff }), checks, agents }), [item, handoff, checks, agents])
   return { receipt, checks, files: listed !== null && listed.content === change?.content ? listed.files : null, refresh }

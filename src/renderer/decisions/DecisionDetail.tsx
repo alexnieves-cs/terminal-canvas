@@ -16,6 +16,8 @@ import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
 import { ReceiptView } from './ReceiptView'
 import { useReceipt } from './useReceipt'
 import { useDecisionAccept } from './useDecisionAccept'
+import { useLanePublish } from '@renderer/review/useLanePublish'
+import { prBody } from '@shared/task-flow'
 import { acceptOffer, sendBackMessage, verdictWords, type DecisionRow } from './decisions-model'
 
 /** What ⌘↵ does for the row on screen; null when its default is not a key's to press. */
@@ -126,13 +128,20 @@ export function TaskDecision(p: TaskDecisionProps): JSX.Element {
   const offer = acceptOffer(receipt)
   const accept = useDecisionAccept({ context, receipt, files, refresh, onLanded: (s) => p.onSettled(s) })
   const [sending, setSending] = useState(false)
+  // For a repository whose changes land by request: the same receipt, out as a
+  // pull request with its proof file, instead of a local merge.
+  const publish = useLanePublish(context, () => outward(prBody(item, {
+    checks: receipt.checks.filter((c) => c.outcome === 'passed' || c.outcome === 'failed' || c.outcome === 'stale').map((c) => ({ command: c.command, words: c.outcome === 'stale' ? 'ran on an earlier version' : c.outcome })),
+    reviewedFiles: receipt.changed?.files ?? 0,
+    openComments: openComments(item.comments ?? []).length
+  }, 'Opened from a Terminal Canvas task.'), 'pull request body').text, { receipt, readHere: true })
   const asking = row.asks.length > 0
   const notStarted = row.section === 'waiting'
 
   // While something is asked, ⌘↵ belongs to the ask (Asks sets it).
   useEffect(() => {
     if (asking) return
-    p.primary.current = sending || accept.busy ? null : accept.armed !== null ? accept.confirm : offer.offer ? accept.arm : null
+    p.primary.current = sending || accept.busy || publish?.busy === true || publish?.armed != null ? null : accept.armed !== null ? accept.confirm : offer.offer ? accept.arm : null
     return () => { p.primary.current = null }
   })
 
@@ -149,9 +158,16 @@ export function TaskDecision(p: TaskDecisionProps): JSX.Element {
           : <ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} />}
       </div>
       <footer className="decide__bar">
+        {publish?.outcome != null && <p className="decide__note" role="status" data-decision-publish-outcome>{publish.outcome}</p>}
         {accept.outcome !== null && <p className="decide__note" role="status" data-decision-outcome>{accept.outcome}</p>}
         {sending && context !== undefined ? (
           <SendBack item={item} context={context} checks={latestChecks(checks ?? [])} onCancel={() => setSending(false)} onSent={() => { setSending(false); p.onSettled(`Sent back: ${item.title}`) }} />
+        ) : publish !== null && publish.armed !== null ? (
+          <div className="decide__row" role="group" aria-label="Confirm">
+            <p className="decide__plan">{publish.armed}</p>
+            <button type="button" className="decide__button" disabled={publish.busy} {...shellControl(publish.onCancel)}>Cancel</button>
+            <button type="button" className="decide__button decide__button--primary" data-decision-publish-confirm disabled={publish.busy} {...shellControl(publish.onConfirm)}>{publish.busy ? 'Pushing…' : 'Push and open'}</button>
+          </div>
         ) : accept.armed !== null ? (
           <div className="decide__row" role="group" aria-label="Confirm">
             <p className="decide__plan" data-decision-plan>{accept.armed}{offer.offer && offer.anyway ? ' Some of it is still unproven.' : ''}</p>
@@ -172,6 +188,9 @@ export function TaskDecision(p: TaskDecisionProps): JSX.Element {
                 <button type="button" className={`decide__button${receipt.verdict === 'failed' && !asking ? ' decide__button--primary' : ''}`} data-decision-send-back disabled={receipt.changed === null} {...shellControl(() => setSending(true))}>Send back…</button>
               </>
             )}
+            {item.pr !== undefined
+              ? <button type="button" className="decide__button decide__button--quiet" {...shellControl(() => { void window.canvas.links.open({ panelId: item.panelId ?? '', target: item.pr?.url ?? '' }) })}>Pull request #{item.pr.number}</button>
+              : !notStarted && publish !== null && offer.offer && <button type="button" className="decide__button decide__button--quiet" data-decision-publish disabled={publish.busy || publish.blocked !== null} title={publish.blocked ?? 'Push the branch and open a pull request, with the proof file in it'} {...shellControl(publish.onArm)}>{publish.busy ? 'Reading…' : 'Open pull request…'}</button>}
             <span className="decide__gap" />
             <button type="button" className="decide__button decide__button--quiet" data-decision-open-task {...shellControl(() => p.onOpenTask(item.id))}>Open task</button>
           </div>

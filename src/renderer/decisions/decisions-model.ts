@@ -96,6 +96,11 @@ export function decisionRows(input: DecisionsInput): DecisionRow[] {
     // A lane already read and waiting only on Accept is still the person's: the
     // queue lets go of it at "reviewed", and this page must not lose it.
     if (h?.state === 'ready' && h.changes !== undefined) {
+      // Read and out as a pull request: the next move is on the request, not here.
+      if (w.pr !== undefined && h.standing === 'current') {
+        out.push({ key: `task:${w.id}`, section: 'busy', title: w.title, line: `Pull request #${w.pr.number} is open`, tone: 'done', itemId: w.id, asks: [], since: w.updatedAt })
+        continue
+      }
       out.push({ key: `task:${w.id}`, section: 'ready', title: w.title, line: `${files(h.changes.files)}, reviewed`, tone: 'done', itemId: w.id, asks: [], since: w.reviewed?.at ?? w.updatedAt })
       continue
     }
