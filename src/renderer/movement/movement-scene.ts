@@ -1,6 +1,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, CanvasTexture, CircleGeometry, Color, DirectionalLight, DoubleSide, Group, HalfFloatType,
-  InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Plane,
+  InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Plane,
   PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RingGeometry, Scene, Shape, SphereGeometry, SRGBColorSpace, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type BufferGeometry, type Material, type Object3D
 } from 'three'
@@ -584,8 +585,10 @@ vec2 coilAt() { float r = (.14 + .86 * aT) * (1. + .05 * aWind * sin(aT * 3.1415
     }
     paint()
     void document.fonts.load(`italic 40px ${FONT}`).then(() => { if (!this.dead) paint() }, () => undefined)
-    // Ink stays ink: the light tent reflected at full strength turned the letters grey on grey.
-    const mat = new MeshStandardMaterial({ map: t, transparent: true, roughness: 0.75, envMapIntensity: 0.35 })
+    // Ink stays ink. A surface with a highlight lays the lamp's own white over the letters, and a plate
+    // lit past the bloom's threshold glows over what is written on it: so no highlight, and a plate
+    // that stays under the threshold in the brightest spot on the board.
+    const mat = new MeshLambertMaterial({ map: t, transparent: true, color: '#a9abb0' })
     const g = new PlaneGeometry(w, h)
     this.crewOwned.push(t, mat, g)
     const o = new Mesh(g, mat)
@@ -820,7 +823,7 @@ vec2 coilAt() { float r = (.14 + .86 * aT) * (1. + .05 * aWind * sin(aT * 3.1415
     const uw = max(240, this.vw - this.inset.l - this.inset.r)
     const uh = max(200, this.vh - this.inset.t - this.inset.b)
     const fit = (w: number, h: number): number => max(((h / 2 / tan) * this.vh) / uh, ((w / 2 / tan / this.cam.aspect) * this.vw) / uw)
-    let want = fit(this.w + RIM + 2.6, this.h + RIM + (this.apart ? 5 : 1.2)) * (this.apart ? 1.06 : 1)
+    let want = fit(this.w + RIM + 2.6, this.h + RIM + (this.apart ? 5 : 2.2)) * (this.apart ? 1.06 : 1)
     this.v.set(0, 0, 0)
     const f = this.focused === null ? undefined : this.byId.get(this.focused)
     if (f !== undefined) {

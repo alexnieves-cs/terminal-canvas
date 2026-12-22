@@ -141,7 +141,7 @@ export function MovementView(p: Props): JSX.Element {
   useEffect(() => { scene.current?.takeApart(apart) }, [apart, ready])
   useEffect(() => {
     if (!settled) return
-    scene.current?.insets({ l: listing ? LIST_W : 0, r: picked === null ? 0 : CARD_W, t: 40, b: 0 })
+    scene.current?.insets({ l: listing ? LIST_W : 0, r: picked === null ? 0 : CARD_W, t: 56, b: 56 })
   }, [settled, listing, picked === null]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(place)
 

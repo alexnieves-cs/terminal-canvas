@@ -11,6 +11,7 @@ that does the work.
 | MV | M920 | The turn, and a movement per agent | done |
 | MV | M921 | Answer, accept and open from the back; the plain list | done |
 | MV | M922 | Take apart, wind back, sound | done |
+| MV | M923 | The back, second pass | done |
 | PF | M930 | The proof file and `tc verify` | done |
 | PF | M931 | The GitHub Action that reruns checks | done |
 | PF | M932 | Open pull request again after the proof is committed | done |
