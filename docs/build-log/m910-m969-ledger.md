@@ -1,0 +1,20 @@
+# M910–M969 ledger: the finish run
+
+The state of the run described in [finish/RUN.md](../finish/RUN.md). A row changes in the pull request
+that does the work.
+
+| Lane | Milestone | What | State |
+|---|---|---|---|
+| DC | M910 | The receipt contract, run book, lanes | done |
+| DC | M911 | The Decisions page and receipts | open |
+| DC | M912 | Decisions is home; the other pages leave the tab bar | open |
+| MV | M920 | The turn, and a movement per agent | open |
+| MV | M921 | Answer, accept and open from the back; the plain list | open |
+| MV | M922 | Take apart, wind back, sound | open |
+| PF | M930 | The proof file and `tc verify` | open |
+| PF | M931 | The GitHub Action that reruns checks | open |
+| SP | M940 | Thirty live panels: measure, then fix | open |
+| RU | M960 | Rules a person writes | open |
+| FD | M950 | The demo opens on Decisions, and turns over | open |
+| FD | M951 | Site, README and guide say the one sentence | open |
+| FD | M952 | Remove the World | open |
