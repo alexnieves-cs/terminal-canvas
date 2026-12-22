@@ -322,6 +322,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     shelf: {
       async list() { return { columns: [] } }
     },
+    // M960. No rule until a person writes one, in the demo too.
+    rules: {
+      async list() { return { on: true, rules: [], uses: [] } }
+    },
     kits: {
       // M702. The browser demo serves no tc-kit:// pages, so it lists no kits.
       async list() { return { kits: [] } }

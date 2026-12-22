@@ -106,7 +106,7 @@ Format:
 - From: RU (M960) · To: DC (owner of `src/renderer/review/**`)
 - File: src/renderer/review/useLaneAccept.ts
 - Smallest change: in `onConfirm`, pass `expectInto: armed.into` and, when set, `expectIntoHead: armed.intoHead` beside `expectHead`, as `decisions/useDecisionAccept.ts` does. Without them a branch switched in the main tree after the plan is still merged into.
-- Status: open
+- Status: done in M960, by RU, with the lead's yes.
 
 ### Q-017 · A guide page for rules
 - From: RU (M960) · To: FD (owner of `docs/guide/**`)

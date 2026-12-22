@@ -49,7 +49,6 @@ boundary against a hostile program: anything running as the person can already r
 - Once a rule lands one task, other lanes are behind and wait until they are brought up to date.
 - A check that creates a file at the top of the folder cannot prove a change that deletes a page there.
 - The list keeps 200 uses. An older one stops saying "by your rule" on Decisions; its merge commit says it.
-- The older Accept in the review panel does not pass the two new fields yet (request Q-016).
 
 ## Checks
 
