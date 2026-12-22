@@ -9,6 +9,7 @@ import { INERT_JOBS, type JobHandlers } from './job-recovery'
 import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
 import { receiptFromBridge } from './proof-attach'
+import { NO_RULES } from '../shared/accept-rules'
 import type { UsageRow } from '@shared/run-ledger'
 import type { SkillWriteRequest, SkillCreateRequest, SkillRenameRequest, SkillDeleteRequest } from '@shared/ipc-contract'
 import type { PreviewCaptureResult, AssetPutResult, NodeFetchResult, PortableWriteResult, PortableReadResult } from '@shared/ipc-contract'
@@ -973,6 +974,18 @@ export function registerIpcHandlers(deps: IpcDeps
       ...(r.dryRun === true ? { dryRun: true } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}),
       ...(Array.isArray(r.expectDirty) ? { expectDirty: r.expectDirty.filter((p): p is string => typeof p === 'string') } : {})
     })
+  })
+  // M960. An unwired process has no rules, and nothing it is asked to consider is accepted.
+  const rules = kit.acceptRules
+  ipcMain.handle(IPC.RULES_LIST, () => rules?.read() ?? NO_RULES)
+  ipcMain.handle(IPC.RULES_SAVE, (_event, rule: unknown) => rules?.save(rule) ?? { ok: false, reason: 'rules are not wired in this process' })
+  ipcMain.handle(IPC.RULES_REMOVE, (_event, id: unknown) => (typeof id === 'string' ? rules?.remove(id) ?? false : false))
+  ipcMain.handle(IPC.RULES_PAUSE, (_event, id: unknown, paused: unknown) => (typeof id === 'string' && typeof paused === 'boolean' ? rules?.pause(id, paused) ?? false : false))
+  ipcMain.handle(IPC.RULES_SWITCH, (_event, on: unknown) => { if (typeof on === 'boolean') rules?.setOn(on) })
+  ipcMain.handle(IPC.RULES_CONSIDER, (_event, req: unknown) => {
+    const r = req as { itemId?: unknown; receipt?: unknown } | null
+    const receipt = receiptFromBridge(r?.receipt)
+    return rules === undefined || typeof r?.itemId !== 'string' || receipt === undefined ? { kind: 'none' } : rules.consider({ itemId: r.itemId, receipt })
   })
   // M479. Shape-checked here; the radar reads each lane's repository itself.
   ipcMain.handle(IPC.LANE_RADAR, (_event, raw: unknown) => {

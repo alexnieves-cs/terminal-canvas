@@ -51,6 +51,10 @@ export interface WatchState {
   pending: boolean
   /** M286. The content identity of the tree at `cwd` (against its HEAD) as the last run ended — what it tested. Absent when unreadable or not a repository. */
   tested?: ReviewIdentity
+  /** M961. The same read as the run STARTED. A rule that merges with nobody looking compares the two; `tested` alone is only how things stood at the end. */
+  began?: ReviewIdentity
+  /** M961. What this run ran and where, which is not always the record: a watcher made again at its id keeps its last run under a new command. */
+  ran?: WatchSpawnSpec
   /**
    * M306. The run's id in the check-output store — set when the run STARTS,
    * so the body can link the record the moment the run ends. Absent when no
@@ -141,7 +145,9 @@ export function createWatchRunner(deps: WatchRunnerDeps): WatchRunner {
     const outputId = deps.outputs === undefined ? undefined : mintCheckRunId(id, startedAt)
     entry.capture = deps.outputs === undefined ? null : createOutputCapture()
     const capture = entry.capture
-    entry.state = { status: 'running', tail: '', startedAt, pending: false, ...(outputId === undefined ? {} : { outputId }) }
+    const ran: WatchSpawnSpec = { cwd: entry.record.cwd, command: entry.record.command, args: [...entry.record.args] }
+    const before = deps.identityOf?.(ran.cwd).catch(() => undefined)
+    entry.state = { status: 'running', tail: '', startedAt, pending: false, ran, ...(outputId === undefined ? {} : { outputId }) }
     publish(id, entry)
     entry.proc = deps.spawn(
       { cwd: entry.record.cwd, command: entry.record.command, args: entry.record.args },
@@ -168,9 +174,10 @@ export function createWatchRunner(deps: WatchRunnerDeps): WatchRunner {
           // state and the ledger row when it answers — the exit itself is
           // published at once, so a slow git never delays the state word.
           const stampEpoch = entry.epoch
-          void deps.identityOf?.(entry.record.cwd).then((tested) => {
+          void deps.identityOf?.(entry.record.cwd).then(async (tested) => {
+            const began = await before
             if (tested === undefined || stampEpoch !== entry.epoch || entry.state.status === 'running' || entry.state.endedAt !== endedAt) return
-            entry.state = { ...entry.state, tested }
+            entry.state = { ...entry.state, tested, ...(began === undefined ? {} : { began }) }
             publish(id, entry)
           }, () => { /* an unreadable tree stamps nothing */ })
           // A SIGNAL is a failure. `code` is null for a signalled process, and
@@ -186,6 +193,7 @@ export function createWatchRunner(deps: WatchRunnerDeps): WatchRunner {
             ...(entry.state.startedAt === undefined ? {} : { startedAt: entry.state.startedAt }),
             endedAt,
             pending: false,
+            ran,
             ...(outputId === undefined ? {} : { outputId })
           }
           // Metadata only, like every other ledger row: no output bytes reach

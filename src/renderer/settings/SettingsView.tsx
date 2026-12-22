@@ -9,6 +9,7 @@ import { type SettingDef } from '@shared/settings-schema'
 import { encodeOverrideList, parseOverrideList, type ShortcutOverride } from '@shared/shortcut-overrides'
 import { KeyboardPane } from './KeyboardPane'
 import { PaneHost } from './PaneHost'
+import { RulesPane } from '@renderer/rules/RulesPane'
 import { useModalFocus } from '@renderer/primitives'
 import { rowsForPane, SETTINGS_PANES, settingsPane, type SettingsPaneId } from './panes'
 
@@ -99,6 +100,8 @@ export function SettingsView({
           <h1 className="rd-settings__title">{current.label}</h1>
           {pane === 'keyboard' ? (
             <KeyboardPane purpose={current.purpose} overrides={overrides} onSave={save} />
+          ) : pane === 'rules' ? (
+            <RulesPane purpose={current.purpose} />
           ) : (
             <PaneHost purpose={current.purpose} rows={liveRows(rowsForPane(pane), rows)} />
           )}

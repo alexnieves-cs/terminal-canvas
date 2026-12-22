@@ -19,7 +19,9 @@ import type { TournamentStatus } from './tournament'
 import type { CloudLane, CloudProviderId } from './cloud-lane'
 import type { PrepareResult, RepoSetup } from './repo-setup'
 import type { EditorOpenResult, EditorTarget } from './editor-open'
+import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
+import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
 import type { ImageResult, StarterFiles } from './starter'
 import type { TemplateSaveResult } from './templates'
 import type { WatchTrigger } from './watch-trigger'
@@ -853,6 +855,19 @@ export const IPC = {
   /** M321. Every stored version of one recipe, newest first — what a run's recorded version is compared against. */
   RECIPE_HISTORY: 'recipe:history',
   /**
+   * M960. The rules a person writes for accepting work (`shared/accept-rules.ts`).
+   * THE PAGE IS THE ONLY DOOR: no `tc` verb, workflow node, setting or imported
+   * file writes one, and the absence is the design, because a rule merges with
+   * nobody looking. `rules:consider` asks whether one accepts a task; main reads
+   * every fact again and may merge.
+   */
+  RULES_LIST: 'rules:list',
+  RULES_SAVE: 'rules:save',
+  RULES_REMOVE: 'rules:remove',
+  RULES_PAUSE: 'rules:pause',
+  RULES_SWITCH: 'rules:switch',
+  RULES_CONSIDER: 'rules:consider',
+  /**
    * M65. The spawn sheet: main resolves a preset (absent command included)
    * or a typed command into a template, refuses a directory that does not
    * exist, and sends PRESET_SPAWN — the same path the menu takes — so a
@@ -1457,6 +1472,8 @@ export const IPC_EVENTS = {
   BOOT_PROGRESS: 'boot:progress',
   /** M543. One cloud lane as it now stands, after a poll that moved it. */
   CLOUD_CHANGED: 'cloud:changed',
+  /** M960. A rule was written, paused or used: every reader asks again. */
+  RULES_CHANGED: 'rules:changed',
   /** M702. A kit switch changed: every kit panel re-reads its kit. */
   KITS_CHANGED: 'kits:changed',
   /** M702. `tc kit add <name>` asks the RENDERER over an ephemeral reply channel (board:add's shape). */
@@ -2255,6 +2272,17 @@ export interface CanvasBridge {
     remove(id: string): Promise<boolean>
     /** M321. See RECIPE_HISTORY. */
     history(id: string): Promise<Recipe[]>
+  }
+  /** M960. See RULES_LIST. */
+  rules: {
+    list(): Promise<AcceptRulesRead>
+    /** With an `id`, replaces that rule. */
+    save(rule: AcceptRuleDraft & { id?: string }): Promise<RuleSaveResult>
+    remove(id: string): Promise<boolean>
+    pause(id: string, paused: boolean): Promise<boolean>
+    setOn(on: boolean): Promise<void>
+    consider(req: { itemId: string; receipt: Receipt }): Promise<RuleConsiderResult>
+    onChanged(listener: () => void): () => void
   }
   ledger: {
     /** M52. The run ledger's rows for a panel, newest first: what it ran and how each ended. No output bytes. */

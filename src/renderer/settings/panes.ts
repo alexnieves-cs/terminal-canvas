@@ -29,7 +29,7 @@ import {
 } from '@shared/settings-schema'
 import { FULL_SETTING, LABS } from '@shared/labs'
 
-export type SettingsPaneId = 'general' | 'appearance' | 'terminal' | 'agents' | 'sessions' | 'keyboard' | 'integrations' | 'privacy'
+export type SettingsPaneId = 'general' | 'appearance' | 'terminal' | 'agents' | 'rules' | 'sessions' | 'keyboard' | 'integrations' | 'privacy'
 
 export interface SettingsPane {
   id: SettingsPaneId
@@ -67,6 +67,13 @@ export const SETTINGS_PANES: readonly SettingsPane[] = [
     label: 'Agents',
     purpose: 'How many agents may run, what they may spend, and how the canvas shows what they are doing.',
     categories: [AGENT_CATEGORY]
+  },
+  {
+    // M962. Not schema rows: a rule is written in its own editor, and no setting door reaches one.
+    id: 'rules',
+    label: 'Rules',
+    purpose: 'Let finished work of one kind merge without you. You write each rule, and nothing here is on until you do.',
+    categories: []
   },
   {
     id: 'sessions',
