@@ -207,13 +207,13 @@ const slot = { contains: () => true }
   }
   {
     const t = setup(); const h = t.open('q'); await sleep(1); const ask = (text) => applyAgentState('q', 'wants-you', undefined, { ask: text })
-    ask('First?'); h.input('\x1b[B'); applyAgentState('q', 'busy'); h.input('\x1b[B'); h.input('\x1b')
-    ok('screen.ask.13 an arrow in a menu leaves no words on the line', t.registry.tell('q', 'one') === 'sent')
+    ask('First?'); h.input('\x1b[B'); applyAgentState('q', 'busy'); h.input('\x1b[B'); h.input('\r')
+    ok('screen.ask.13 an arrow in a menu and Return leave no words on the line', t.registry.tell('q', 'one') === 'sent')
     await sleep(ENTER_AFTER_MS + 60)
     ask('Second?'); h.input('h'); h.input('e'); h.input('y'); await sleep(ANSWERED_AFTER_MS + 60)
     ok('screen.ask.14 a word that ends in y is not a yes', t.registry.asking('q'))
-    h.input('\r'); applyAgentState('q', 'idle'); applyAgentState('q', 'wants-you'); h.input('\x1b[A'); h.input('\x1b')
-    ok('screen.ask.16 a bell may ring at a line: Up brought words back, and Escape may have left them', t.registry.tell('q', 'x') === 'half-typed')
+    h.input('\r'); applyAgentState('q', 'idle'); ask('Agent turn complete'); h.input('\x1b[A'); h.input('\x1b')
+    ok('screen.ask.16 a notice may come at a line, whatever it says: Up brought words back, and Escape may have left them', t.registry.tell('q', 'x') === 'half-typed')
     h.input('\r'); h.input('half'); ask('Fourth?'); h.input('\r')
     ok('screen.ask.17 the Return that answers a question does not send what was on the line before it', t.registry.tell('q', 'x') === 'half-typed')
     h.input('\r'); h.input('half'); ask('Fifth?'); h.input('1'); await sleep(ANSWERED_AFTER_MS + 60)

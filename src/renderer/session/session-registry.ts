@@ -424,8 +424,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
     const before = session.unsent
     if (!onlyHere) keyed.set(session.id, now())
     const question = questions.get(session.id)
-    // In a menu an arrow picks an answer. On a line it brings back words from before, and a bell alone does not say which.
-    session.unsent = question?.said === true && before === question.line && /^\x1b[[O][AB]$/.test(data) ? before : unsentAfter(before, data)
+    // An arrow counts in a menu too: a notice in words is not always a question, and at a line it brings back old ones.
+    session.unsent = unsentAfter(before, data)
     if (question === undefined) return
     // Escape may leave the words that were on the line, so those still count.
     // Return sends the answer, and not what was on the line before the question.
