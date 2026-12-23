@@ -10,15 +10,15 @@
   flex-direction: column;
   border-radius: var(--z-r-m);
   background: var(--z-solid);
-  --zv-mark: var(--z-idle);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--zv-mark) 70%, transparent), 0 14px 44px -10px color-mix(in srgb, var(--zv-mark) 45%, transparent);
+  --z-screen-mark: var(--z-idle);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--z-screen-mark) 70%, transparent), 0 14px 44px -10px color-mix(in srgb, var(--z-screen-mark) 45%, transparent);
   transition: box-shadow var(--z-t-3) var(--z-ease);
 }
-[data-eight] .zv-screen[data-mark="build"] { --zv-mark: var(--z-build); }
-[data-eight] .zv-screen[data-mark="check"] { --zv-mark: var(--z-check); }
-[data-eight] .zv-screen[data-mark="need"] { --zv-mark: var(--z-need); }
-[data-eight] .zv-screen[data-mark="done"] { --zv-mark: var(--z-done); }
-[data-eight] .zv-screen[data-mark="fail"] { --zv-mark: var(--z-fail); }
+[data-eight] .zv-screen[data-mark="build"] { --z-screen-mark: var(--z-build); }
+[data-eight] .zv-screen[data-mark="check"] { --z-screen-mark: var(--z-check); }
+[data-eight] .zv-screen[data-mark="need"] { --z-screen-mark: var(--z-need); }
+[data-eight] .zv-screen[data-mark="done"] { --z-screen-mark: var(--z-done); }
+[data-eight] .zv-screen[data-mark="fail"] { --z-screen-mark: var(--z-fail); }
 /* Yours: the one ring that is not a state, so it is the action colour, thicker, and says so in words too. */
 [data-eight] .zv-screen[data-yours] { box-shadow: 0 0 0 4px var(--z-pri), 0 18px 60px -10px color-mix(in srgb, var(--z-pri) 60%, transparent); }
 

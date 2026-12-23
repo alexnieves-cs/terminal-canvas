@@ -4,6 +4,7 @@
 import '@xterm/xterm/css/xterm.css'
 import { useState, useSyncExternalStore, type JSX } from 'react'
 import { createRoot } from 'react-dom/client'
+import '../src/renderer/fonts/fonts.css'
 import '../src/renderer/eight'
 import '../src/renderer/one/one.css'
 import { createRegistry } from '../src/renderer/session/session-registry'
@@ -98,4 +99,5 @@ const stage: Any = {
   ask: (list: Any[]) => { approvals = list; bump() }, refresh: () => bump()
 }
 ;(window as Any).stage = stage
-createRoot(document.getElementById('root') as HTMLElement).render(<Stage />)
+// As main.tsx does: a terminal measured before its letters are there keeps the wrong cell.
+void Promise.all([document.fonts.load('13px "Geist Mono"'), document.fonts.load('bold 13px "Geist Mono"')]).then(() => createRoot(document.getElementById('root') as HTMLElement).render(<Stage />))

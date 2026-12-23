@@ -272,11 +272,13 @@ export function createRegistry(deps: RegistryDeps): Registry {
       () => outputs.notify(info.panelId)
     )
     // M1120. Nobody can have a program that is gone, and what waited for it is kept to be shown.
-    session.held = null
     session.unsent = 0
-    session.handle.setTypable(!session.lent)
-    forget(info.panelId)
-    setGate(session)
+    if (session.held !== null) {
+      session.held = null
+      session.handle.setTypable(!session.lent)
+      setGate(session)
+    }
+    if (forget(info.panelId)) setGate(session)
     bump()
     for (const listener of exitListeners) listener(info)
   })
@@ -335,13 +337,14 @@ export function createRegistry(deps: RegistryDeps): Registry {
     drain(session)
     bump()
   })
-  function forget(id: PanelId): void {
+  function forget(id: PanelId): boolean {
     const enter = enters.get(id)
     if (enter) clearTimeout(enter.timer)
     enters.delete(id)
     const box = outboxes.get(id) ?? []
     outboxes.delete(id)
     if (box.length > 0) undelivered.set(id, [...(undelivered.get(id) ?? []), ...box.map((o) => o.text)])
+    return enter !== undefined || box.length > 0
   }
 
   function restoreScrollback(session: PanelSession): void {
@@ -425,7 +428,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
           ...(result.worktree === undefined ? {} : { worktree: result.worktree })
         }
         // Restarted meanwhile: what waits under this id is for the new one.
-        if (sessions.get(session.id) === session) drain(session)
+        if (sessions.get(session.id) === session && outboxes.has(session.id)) drain(session)
         bump()
       })
       .catch((error: unknown) => {

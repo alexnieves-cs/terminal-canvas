@@ -12,12 +12,17 @@ to show it bigger, let a person type into it, and give it back while the program
   card, and puts the terminal back when `lentSeq` moved, even if React never drew the moment it was away.
 - `hold` and `release` are taking over. While a person holds it, everything else that would be pasted waits in an
   outbox and goes in, in order, on release. Broadcast neither sends from it nor reaches it. Releasing over words
-  that were typed and not sent asks first, because the next message would land on the same line.
-- `tell` pastes a message and presses Enter 120 ms later. Nothing gets between the two, and taking over in that
-  gap presses the Enter first.
+  that were typed and not sent asks first, because the next message would land on the same line. What was typed is
+  counted for every terminal, held or not, so letting go and taking over again still asks.
+- `tell` pastes a message into that one terminal, broadcast or not, and presses Enter 120 ms later. A key typed in
+  that gap presses the Enter first. The message waits while a person has the terminal, while it is starting, while
+  its agent is asking something (the Enter would answer it), and behind words that are not sent yet.
+- A program that ends gives the controls up by itself. What was waiting for it is kept (`undelivered`) and shown
+  with a Copy button until somebody has seen it.
 - On screen only to be watched, a key or a click reaches nobody. What xterm answers its program (cursor position,
   colours, focus) always goes.
-- `start(id, box)` starts a terminal whose panel is off the canvas, fitted once out of sight at its panel's size.
+- `start(id, box)` starts a terminal whose panel is off the canvas, fitted once out of sight inside the panel's own
+  frame, borders included. One column too many is a resize the moment its panel is seen (`hands.start.3`).
 
 **What fails silently if you change it**
 
@@ -30,6 +35,9 @@ to show it bigger, let a person type into it, and give it back while the program
 
 **Found on the way, not fixed here:** the canvas's `submit` and `interrupt` lines for a terminal call
 `handle.write`, which draws on the screen and never reaches the program (`palette-actions/executor.ts`, lane ZC).
+
+**A limit:** what is on a line is an estimate. A program edits its own line, and the app only sees the keys. It
+leans towards asking: a line brought back from history counts as typed.
 
 Checks: `scripts/verify-one-screen.cjs` (plain), `scripts/verify-one-screen-hands.cjs` (a real program in a real
 pty that prints every 4 ms and reads its keyboard: four trips, a command typed across three screens, every line kept).

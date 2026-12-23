@@ -74,7 +74,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
     if (hands === null && running && letter && !e.metaKey && !e.ctrlKey && (e.target as Element).closest('.xterm') !== null) setNote(NUDGE)
   }
   // Asking, it says so first: the question itself is above, or in its terminal.
-  const doing = agent.mark === 'need' ? `needs you${agent.line === '' ? '' : `: ${agent.line}`}` : agent.kind === 'terminal' && agent.line === '' ? `${agent.word}, in ${agent.tool}` : agent.line || agent.word
+  const doing = agent.mark === 'need' ? `needs you${agent.line === '' ? '' : `: ${agent.line}`}` : agent.kind === 'terminal' && agent.line === '' ? (agent.tool === 'terminal' ? agent.word : `${agent.tool}, ${agent.word}`) : agent.line || agent.word
 
   return (
     <section className="zv-full" aria-label={`${agent.name}'s screen`} onKeyDown={onKey}>
