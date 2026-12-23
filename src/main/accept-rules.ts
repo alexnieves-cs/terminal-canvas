@@ -351,7 +351,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     const files = await about(ends, lane, fork, 'HEAD', byRoom === true)
     const midway = (await line(lane, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) !== null
     const tree = await contentTree(deps.run, lane)
-    const stray = byRoom === true ? await strayOf(ends, files, lane, tree.kind === 'ok' ? tree.tree : null, tip) : null
+    const stray = byRoom === true ? await strayOf(ends, files, lane, 'HEAD', tip) : null
     const touched = files === null ? Number.MAX_SAFE_INTEGER : await touchedAt(lane, files)
     const facts = async (grant: Grant): Promise<RuleFacts> => ({
       on: true, receipt, root, files, into: branch,
@@ -379,6 +379,11 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     return way === null ? null : [...ends, ...way]
   }
 
+  const listingOf = async (lane: string, commit: string): Promise<string | undefined> => {
+    const r = await deps.run(['-C', lane, 'ls-tree', '-r', '-z', '--full-tree', commit])
+    return r.ok ? r.stdout : undefined
+  }
+
   /**
    * A NEW file that came and went on the way, or null. A room's rule names no
    * files, so nobody was asked about it, and it is in the branch's history all
@@ -386,16 +391,20 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
    * to a file your branch has, put back later: work that goes round does that,
    * and only rewriting history would clear it. What such an edit held is not
    * looked at, and neither is a line that came and went in a file that stayed.
+   *
+   * `end` is a commit: the tree of a folder with uncommitted work is in no
+   * store git can list. What only that work takes away is seen in the second
+   * look, once it is committed and before anything is merged.
    */
-  const strayOf = async (ends: readonly ChangedPath[] | null, all: readonly ChangedPath[] | null, lane: string, end: string | null, tip: string): Promise<string | null> => {
+  const strayOf = async (ends: readonly ChangedPath[] | null, all: readonly ChangedPath[] | null, lane: string, end: string, tip: string): Promise<string | null> => {
     const kept = new Set((ends ?? []).map((f) => f.path))
     const passing = (all ?? []).filter((f) => f.to !== '000000' && !kept.has(f.path))
     if (passing.length === 0) return null
-    const [there, here] = await Promise.all([tip, end].map((t) => (t === null ? null : deps.run(['-C', lane, 'ls-tree', '-r', '-z', '--full-tree', t]))))
-    if (there?.ok !== true || here?.ok !== true) return 'what its commits hold could not be read'
+    const [there, here] = await Promise.all([listingOf(lane, tip), listingOf(lane, end)])
+    if (there === undefined || here === undefined) return 'what its commits hold could not be read'
     const listed = (out: string): string[] => out.split('\0').filter((l) => l !== '')
-    const yours = new Set(listed(there.stdout).map((l) => l.slice(l.indexOf('\t') + 1)))
-    const contents = new Set(listed(here.stdout).map((l) => l.slice(0, l.indexOf('\t')).split(' ')[2] ?? ''))
+    const yours = new Set(listed(there).map((l) => l.slice(l.indexOf('\t') + 1)))
+    const contents = new Set(listed(here).map((l) => l.slice(0, l.indexOf('\t')).split(' ')[2] ?? ''))
     const stray = passing.find((f) => !yours.has(f.path) && !contents.has(f.blob ?? ''))
     return stray === undefined ? null : `one of its commits holds ${stray.path}, which is not in the change that was read`
   }

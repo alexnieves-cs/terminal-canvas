@@ -39,9 +39,9 @@ too.
 - **A reason that stays becomes a block.** The room does not ask you about work its rule answers for, so a refusal would be
   silence. After 5 minutes, or 20 when the branch is behind or a check is running, it is recorded as `blocked`, and that waits for you. That covers
   what could not be asked too: rules switched off, a rules file that will not open, no folder, changes or checks not read.
-  Risky work is not blocked, because the room already shows it to you.
+  Risky work is not blocked: it is marked `yours`, and the room has to show it to you.
 - **A new file that came and went in the lane's commits stops it.** It is not in the change anybody read, and it lands in history.
-  Going round again does not clear it: rewrite the lane's history, or accept it yourself. A renamed file, and an edit to a file
+  Going round again does not clear it: rewrite the lane's history, or accept it yourself. A file renamed with nothing else changed in it, and an edit to a file
   your branch has that was put back, do not count.
 - **The app's own commit is not an edit.** When it commits a new file and the merge is then refused, git counts the change
   differently though no byte moved. The app remembers its own commit, for as long as it is open.
@@ -68,6 +68,8 @@ again: main counts more as "not recorded" than the window can see.
 - Credit the rule for a merge when, in the moment between the merge and its record, the piece was blocked or changed. The room
   then has it as merged outside. The app's own list of what rules did still names the rule.
 - Notice a builder that weakened the check it is judged by. The reader is the one who can see that.
+- Notice an agent started from inside a script. One started from a shell by name (`codex exec`, `claude -p`, `npx`, `timeout`,
+  `xargs`) makes the work "not recorded"; a script that starts one is a command like any other.
 - Prove how Codex reports a helper agent. The event's name has not been checked against a real session.
 - Check that the branch your repository has checked out is the one you meant. It lands where Accept would.
 
