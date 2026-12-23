@@ -402,7 +402,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
         return { kind: 'merged', ...plan, sha: merge(l).sha }
       },
       // Nobody else works here: the branch it goes into never moves on by itself, and nothing clashes.
-      update: async () => ({ kind: 'current' }),
+      update: async () => ({ kind: 'current', into: 'main' }),
       clashes: async () => ({ open: false, marked: [] })
     },
     rules: {
