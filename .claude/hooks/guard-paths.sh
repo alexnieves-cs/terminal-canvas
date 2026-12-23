@@ -4,7 +4,8 @@
 # edit anything. Every other lane is limited to ownership.json, and styles.css
 # is further limited to that lane's marker span — F1 owns the token blocks.
 #
-# Two runs share this hook. A lane named in docs/streams/ownership.json (the
+# Three runs share this hook. A lane named in docs/eight/ownership.json (the One
+# zoom run) is checked against that file alone. A lane named in docs/streams/ownership.json (the
 # streams run, A–E) is checked against that file, where a file nobody owns is
 # open to every lane and only another lane's file is refused. Any other lane
 # is a redesign lane and keeps the redesign's stricter rules unchanged.
@@ -26,6 +27,23 @@ const file = tool.file_path || tool.path || ''
 if (!file) process.exit(0)
 const rel = path.relative(root, path.isAbsolute(file) ? file : path.join(root, file)).split(path.sep).join('/')
 if (!lane || lane === 'lead') process.exit(0)
+// The One zoom run (docs/eight/RUN.md). A lane it names is judged by its own map
+// alone: the finished runs' claims below would otherwise refuse files nobody is
+// working on. styles.css is owned whole here, so there are no fences.
+let eight = null
+try { eight = JSON.parse(fs.readFileSync(path.join(root, 'docs/eight/ownership.json'), 'utf8')) } catch { eight = null }
+if (eight && eight.lanes && eight.lanes[lane]) {
+  const mmE = (g, p) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$').test(p)
+  if (eight.lanes[lane].some((g) => mmE(g, rel))) process.exit(0)
+  if ((eight.lead_only || []).some((g) => mmE(g, rel))) {
+    console.error(rel + ' is the lead\'s. Ask the lead for the change.')
+    process.exit(2)
+  }
+  const holders = Object.entries(eight.lanes).filter(([id, gs]) => id !== lane && gs.some((g) => mmE(g, rel))).map(([id]) => id)
+  if (holders.length === 0) process.exit(0)
+  console.error(rel + ' belongs to lane ' + holders.join(', ') + ', not ' + lane + '. Ask that lane, or expose what you need from your own files (docs/eight/RUN.md).')
+  process.exit(2)
+}
 let streams = null
 try { streams = JSON.parse(fs.readFileSync(path.join(root, 'docs/streams/ownership.json'), 'utf8')) } catch { streams = null }
 if (streams && streams.lanes && streams.lanes[lane]) {

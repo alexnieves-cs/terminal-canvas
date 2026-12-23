@@ -1,0 +1,62 @@
+{
+  "_comment": "The One zoom run (M1000 and up, docs/eight/RUN.md). Read by .claude/hooks/guard-paths.sh and verify:meta eight.own.1. A lane named here is checked against THIS file only: the claims of finished runs in docs/streams and docs/redesign do not bind it. A file another live lane owns is refused, frozen files are refused to every lane but the one that owns them, and a file nobody owns is open. When a wave ends the lead moves its lanes to `finished`, which frees their files.",
+  "wave": 0,
+  "milestones": {
+    "lead": "M1000-M1009",
+    "ZS": "M1010-M1019",
+    "ZC": "M1020-M1029",
+    "ZR": "M1030-M1039",
+    "ZM": "M1040-M1049",
+    "ZL": "M1050-M1059",
+    "ZF": "M1100-M1109",
+    "ZH": "M1110-M1119",
+    "ZV": "M1120-M1129",
+    "ZB": "M1130-M1139",
+    "ZP": "M1140-M1149"
+  },
+  "lead_only": [
+    "docs/eight/RUN.md",
+    "docs/eight/ownership.json",
+    "docs/eight/lanes/**",
+    "docs/eight/prototype/**"
+  ],
+  "lanes": {
+    "ZS": [
+      "src/renderer/styles.css",
+      "src/renderer/styles/**",
+      "src/renderer/tokens.css",
+      "scripts/lib/styles.cjs",
+      "scripts/verify-styles.cjs"
+    ],
+    "ZC": [
+      "src/renderer/canvas/**",
+      "scripts/verify-viewport.cjs",
+      "scripts/verify-camera.cjs"
+    ],
+    "ZR": [
+      "src/shared/rooms/**",
+      "src/shared/layout-schema.ts",
+      "src/shared/layout-schema/**",
+      "src/renderer/rooms/**",
+      "scripts/verify-rooms.cjs"
+    ],
+    "ZM": [
+      "src/renderer/eight/**",
+      "src/shared/labs.ts",
+      "src/shared/settings-schema.ts",
+      "scripts/verify-eight-material.cjs",
+      "scripts/shot-scenes/eight-*.cjs"
+    ],
+    "ZL": [
+      ".claude/hooks/**",
+      ".github/workflows/verify.yml",
+      ".github/pull_request_template.md",
+      "scripts/eight/**",
+      "scripts/verify-eight-line.cjs",
+      "scripts/verify-all.cjs",
+      "scripts/affected.cjs",
+      "scripts/verify-meta.cjs"
+    ]
+  },
+  "finished": {}
+}

@@ -1686,6 +1686,31 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ lanes: ids, collisions, badFences, hookReads }))
 }
 
+// M1000 — eight.own.1. The One zoom run has its own map, and the hook reads it
+// before the finished runs' maps. Two lanes claiming one file, or a lane with no
+// brief or no milestones, fails silently: the hook would allow both edits.
+{
+  let own = null
+  try { own = JSON.parse(read('docs/eight/ownership.json') || '') } catch { own = null }
+  const lanes = (own && own.lanes) || {}
+  const ids = Object.keys(lanes)
+  const base = (g) => g.replace(/\*.*$/, '')
+  // Two globs can meet only when one's fixed start begins the other's, and a
+  // glob with no star is a single file. That over-reports, never under-reports.
+  const meets = (a, b) => (a.includes('*') ? base(b).startsWith(base(a)) : a === b) || (b.includes('*') ? base(a).startsWith(base(b)) : a === b)
+  const claims = [...ids.map((id) => [id, lanes[id]]), ['lead', (own && own.lead_only) || []]]
+  const collisions = []
+  for (let i = 0; i < claims.length; i++) for (let j = i + 1; j < claims.length; j++) {
+    for (const g of claims[i][1]) for (const h of claims[j][1]) if (meets(g, h)) collisions.push(`${claims[i][0]} ${g} ~ ${claims[j][0]} ${h}`)
+  }
+  const unbriefed = ids.filter((id) => !read(`docs/eight/lanes/${id}.md`) || !/^M\d+-M\d+$/.test((own.milestones || {})[id] || ''))
+  const hook = read('.claude/hooks/guard-paths.sh') || ''
+  const hookReads = hook.indexOf('docs/eight/ownership.json') > 0 && hook.indexOf('eight.lanes[lane]') < hook.indexOf('streams.lanes[lane]')
+  ok('eight.own.1 the One zoom lanes own disjoint files, each has a brief and a milestone range, and the edit hook reads their map first',
+    own !== null && ids.length > 0 && collisions.length === 0 && unbriefed.length === 0 && hookReads,
+    JSON.stringify({ lanes: ids, collisions, unbriefed, hookReads }))
+}
+
 // ledger.1. CLAUDE.md's table is where a fresh session learns which run is
 // live, and it pointed at the M193–M224 ledger for a whole run after
 // m225-m243-ledger.md existed — a session following it planned against the
