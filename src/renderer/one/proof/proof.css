@@ -26,6 +26,8 @@
   --r-md: var(--z-r-m);
 }
 [data-eight] .proof.z8-sheet { animation: none; }
+/* The top is the window's: where you are, and the part you drag it by. */
+[data-eight] .proof.z8-sheet[data-modal] { inset: 52px 0 14px; max-height: calc(100vh - 66px); }
 [data-eight] .proof.z8-sheet .z8-sheet__head { padding-top: var(--z-6); align-items: flex-start; }
 [data-eight] .proof.z8-sheet .z8-sheet__head h2 { font-size: var(--z-fs-title); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 [data-eight] .proof .z8-sheet__body { color: var(--z-ink); }

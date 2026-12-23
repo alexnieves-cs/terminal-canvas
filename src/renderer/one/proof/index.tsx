@@ -33,17 +33,17 @@ import './proof.css'
  * every refusal it has. What this adds is that all three are on one sheet, and
  * that an answer given here is written into the room.
  */
-export default function ProofPart({ engine, place, go }: PartProps): JSX.Element | null {
+export default function ProofPart({ engine, place, go, shown }: PartProps): JSX.Element | null {
   const rooms = useRooms(engine.rooms)
-  // Over the window, not in the level's own box: the camera may scale that, and a receipt is read at its own size.
-  const [host] = useState(() => document.querySelector('.one'))
+  // Not at rest when it is first drawn: the camera is bringing it here, in its own box, and moves it back too. Otherwise it goes over the window and moves itself.
+  const [host] = useState(() => (shown ? document.querySelector('.one') : null))
   if (place.level !== 'proof') return null
   const item = engine.workItems.find((w) => w.id === place.itemId)
   const room = rooms?.find((r) => r.id === place.roomId)
   const close = (): void => go(outOf(place))
   const sheet = item === undefined
     ? <Sheet title="This work is gone" modal onClose={close}><p>The task was removed, and its receipt with it.</p></Sheet>
-    : <Proof key={item.id} engine={engine} item={item} rooms={rooms ?? NO_ROOMS} room={room} close={close} />
+    : <Proof key={item.id} engine={engine} item={item} rooms={rooms ?? NO_ROOMS} room={room} close={close} still={!shown} />
   return host === null ? sheet : createPortal(sheet, host)
 }
 
@@ -56,7 +56,7 @@ const drafts = new Map<string, string>()
 /** Enter held down from the card that opened this would press Accept, and then the Accept that confirms it. */
 const once = (e: KeyboardEvent): void => { if (e.repeat) e.preventDefault() }
 
-function Proof({ engine, item, rooms, room, close }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void }): JSX.Element {
+function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void; still: boolean }): JSX.Element {
   const [token, setToken] = useState(0)
   const again = useCallback(() => setToken((n) => n + 1), [])
   const context = engine.taskContextFor(item.id)
@@ -114,7 +114,7 @@ function Proof({ engine, item, rooms, room, close }: { engine: OneEngine; item: 
   now.current = item
   const [sending, setSending] = useState(false)
   const noBack = sendBackProblem(state)
-  const leave = useUnfold(sheet)
+  const leave = useUnfold(sheet, still)
   const away = (): void => leave(close)
   // The button that confirms stands where the first one was. A second press that was already on its way has not read the plan.
   const planned = accept.armed !== null && offer.offer && !accepted

@@ -23,17 +23,17 @@ if (typeof window !== 'undefined') {
 
 const from = (to: DOMRect, card: DOMRect): string => `translate(${card.left - to.left}px, ${card.top - to.top}px) scale(${Math.max(0.02, card.width / to.width)}, ${Math.max(0.02, card.height / to.height)})`
 
-/** `leave` folds it away and then calls back. At once when nothing was pressed, or with Reduce Motion. */
-export function useUnfold(sheet: RefObject<HTMLElement | null>): (then: () => void) => void {
+/** `leave` folds it away and then calls back. At once when nothing was pressed, with Reduce Motion, or when something else moves it: `still`, as it was first drawn. */
+export function useUnfold(sheet: RefObject<HTMLElement | null>, still: boolean): (then: () => void) => void {
   const card = useRef<{ el: Element; box: DOMRect } | null>(null)
   useLayoutEffect(() => {
     const el = sheet.current, press = pressed
-    if (el === null || press === null || performance.now() - press.at > PRESS_GOOD_FOR_MS || el.contains(press.el) || press.box.width === 0) return
+    if (still || el === null || press === null || performance.now() - press.at > PRESS_GOOD_FOR_MS || el.contains(press.el) || press.box.width === 0) return
     const { box } = press
     card.current = { el: press.el, box }
     if (isStill()) return
     el.animate([{ transform: from(el.getBoundingClientRect(), box), transformOrigin: '0 0', opacity: 0.3 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: 440, easing: OUT })
-  }, [sheet])
+  }, [sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   const leaving = useRef(false)
   return useCallback((then) => {
     const el = sheet.current, to = card.current
