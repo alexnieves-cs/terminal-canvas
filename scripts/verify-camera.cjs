@@ -81,15 +81,16 @@ async function panels() {
   let before = draw(list, ctx)
   /** Which panels are drawn again after `change`. */
   const after = (change) => { ctx = { ...ctx, ...change }; const now = draw(list, ctx); const drawn = list.filter((_, i) => now[i] !== before[i]).map((p) => p.rect.id).join(); before = now; return drawn }
+  const moved = { ...list[1], rect: { ...list[1].rect, x: 40 } }
   const all = 't1,w1,r1'
   const got = {
     nothing: after({}), rebuilt: after({ palette: { ...ctx.palette }, shared: { ...ctx.shared }, version: 9 }),
     handoff: after({ handoffsVersion: {} }), words: (account = 'done', after({})), tail: (tail = ['$ make', 'ok'], after({})),
     tier: (session.tier = 'live', after({})), status: (status = 1, after({})), rim: after({ rimCovered: new Set(['w1']) }), chosen: after({ selectedIds: new Set(['t1']) }),
-    strip: after({ firstTaskStrip: (id) => (id === 'w1' ? 'the strip' : undefined) }), stripStays: after({}), stripGone: after({ firstTaskStrip: never }), stripWent: after({})
+    strip: after({ firstTaskStrip: (id) => (id === 'w1' ? 'the strip' : undefined) }), stripStays: after({}), stripGone: after({ firstTaskStrip: never }), stripWent: after({}), moved: (list[1] = moved, after({}))
   }
-  ok('camera.panels.1 a render of Canvas draws no panel again when nothing changed, and the right ones for a new handoff, an agent\'s words, a terminal\'s last lines, its detail, a session\'s status, a rim, a selection, the first task\'s strip coming and going',
-    J(got) === J({ nothing: '', rebuilt: '', handoff: all, words: 'r1', tail: 't1', tier: 't1', status: all, rim: 'w1', chosen: all, strip: 'w1', stripStays: 'w1', stripGone: 'w1', stripWent: '' }), J(got))
+  ok('camera.panels.1 a render of Canvas draws no panel again when nothing changed, and the right ones for a new handoff, an agent\'s words, a terminal\'s last lines, its detail, a session\'s status, a rim, a selection, the first task\'s strip coming and going, a panel that moved',
+    J(got) === J({ nothing: '', rebuilt: '', handoff: all, words: 'r1', tail: 't1', tier: 't1', status: all, rim: 'w1', chosen: all, strip: 'w1', stripStays: 'w1', stripGone: 'w1', stripWent: '', moved: 'w1' }), J(got))
 }
 
 async function main() {
@@ -286,10 +287,11 @@ async function main() {
     const from = types.indexOf('interface PaletteActionsDeps')
     const members = [...types.slice(from, types.indexOf('\n}', from)).matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1])
     const named = new Set(text.slice(text.indexOf('  }, [recheckEnvironment')).split('])')[0].match(/[A-Za-z_]\w*/g))
-    // Each of these is a callback over refs and setters, or a setter: it never changes.
+    // By hand: each was read, and is a setter or a callback over refs and setters. Give one a dependency that
+    // changes and it must leave this list for the memo's.
     const fixed = ['reloadTemplates', 'selectOnly', 'openToolboxPanel', 'openMemoryPanel', 'openWorkflowPanel', 'openGithubPanel', 'openReviewAcross', 'beginWatcher', 'instantiateTemplate', 'setPanels', 'setGroups', 'setBroadcastInput']
     const loose = members.filter((n) => !n.endsWith('Ref') && !named.has(n) && !fixed.includes(n))
-    ok('camera.door.2 every value the palette\'s verbs read is in their memo\'s list, or is one that never changes', members.length > 60 && named.size > 40 && loose.length === 0, J({ members: members.length, named: named.size, loose }))
+    ok('camera.door.2 every value the palette\'s verbs read is in their memo\'s list, or is named here by hand as one that never changes', members.length > 60 && named.size > 40 && loose.length === 0, J({ members: members.length, named: named.size, loose }))
   }
   const failed = results.filter((r) => !r.pass)
   console.log(`${results.length - failed.length}/${results.length} passed`)

@@ -17,12 +17,13 @@ needed the hooks whose results reach a panel to keep their identity: `usePalette
 the diagram's exporter each made a new object or function every render, and the palette's whole table of verbs
 was rebuilt with them. The reuse has the opposite danger, a panel that shows an old fact, and the reviewer found
 one: a task's card kept its old readiness when only the git reading behind it had changed. `verify-camera.cjs`
-`camera.panels.1` names every kind of change that must draw a panel again.
+`camera.panels.1` names the kinds of change that must draw a panel again.
 
 It had a second danger. Those objects were new on every render, so every hook that depended on one was rebuilt
 with it, and a hook whose list was incomplete still worked. The React lint rule was run once over `canvas/` and
 `palette/` for hooks that lost that help: one door the tests use was stale (`useTestDoors.ts`), and no verb of
-the app was. `camera.door.2` keeps the palette's list whole.
+the app was. What lint cannot see, a review found: the Connections pane drew its panel names and its "ago" times
+only because the canvas kept redrawing it. It now asks for both. `camera.door.2` keeps the palette's list whole, but for twelve verbs named there by hand.
 
 ## For the level the four zoom levels are built on
 
@@ -67,5 +68,10 @@ runner's virtual M1. Milliseconds a frame; "slow" is the share of frames over 25
 | a pinch | 32.1 | 17.5 | 65.9 | 48.0 | 58.7% | 31.6% |
 
 Memory fell from about 1,160 MB to 1,060. A pan now drops fewer frames than the same terminals do with nothing
-moving. The slow frames left in a zoom and a pinch are style work, about 25 ms of each, and no longer React's;
-what asks for that style work was not traced. The commits after 35ab1a3 change nothing a pan or a zoom runs.
+moving. There are fewer slow frames in a zoom and a pinch, and the ones that remain are style work, about 25 ms
+of each, where before they were half that and React's; what asks for it was not traced.
+
+The same job again, on a machine that was having a better hour (e387ac6): slow frames went from 4.7% to 1.4% in a
+pan, 19.5% to 10.3% in a zoom and 43.9% to 27.7% in a pinch; p95 from 20.8 to 18.8, 36.3 to 33.4 and 50.4 to 47.8.
+So every moving phase is better in both, and how much better depends on the machine. The zoom and the pinch still
+miss 16.7 ms at p95. How the camera is saved changed once more after that, and was not measured apart.

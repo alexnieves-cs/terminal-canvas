@@ -47,7 +47,8 @@ import { easeInOut, flightDuration, interpolateViewport } from './flight'
  * a flight that replaces another says `flying: true` again and only the last one
  * settles, and one that lands at once (Reduce Motion, or already there) only
  * settles. The promise always resolves, false for a flight that was replaced or
- * interrupted. A rectangle too large for the lowest zoom still resolves true,
+ * interrupted. (A reader that throws while a flight lands at once throws to
+ * whoever asked for it.) A rectangle too large for the lowest zoom still resolves true,
  * framed as well as that zoom can.
  *
  * None of these leave an entry on the camera trail (⌘[ and ⌘]). On the 7.x canvas
@@ -288,8 +289,8 @@ export function keepCamera(camera: Camera, save: () => void, ms: number, hold: (
   let owed = false
   const settle = (): void => {
     if (!owed || hold()) return
+    save() // first: a save that throws is still owed
     owed = false
-    save()
   }
   const wait = (): void => {
     timer = setTimeout(() => {
