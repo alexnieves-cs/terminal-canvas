@@ -1,6 +1,6 @@
 {
   "_comment": "The One zoom run (M1000 and up, docs/eight/RUN.md). Read by .claude/hooks/guard-paths.sh and verify:meta eight.own.1. A lane named here is checked against THIS file only: the claims of finished runs in docs/streams and docs/redesign do not bind it. A file another live lane owns is refused, frozen files are refused to every lane but the one that owns them, and a file nobody owns is open. When a wave ends the lead moves its lanes to `finished`, which frees their files.",
-  "wave": 0,
+  "wave": 1,
   "milestones": {
     "lead": "M1000-M1009",
     "ZS": "M1010-M1019",
@@ -18,27 +18,20 @@
     "docs/eight/RUN.md",
     "docs/eight/ownership.json",
     "docs/eight/lanes/**",
-    "docs/eight/prototype/**"
+    "docs/eight/prototype/**",
+    "src/renderer/one/contract.ts",
+    "src/renderer/one/use-rooms.ts",
+    "scripts/verify-one.cjs",
+    ".claude/hooks/**",
+    "scripts/eight/**",
+    ".github/workflows/line.yml",
+    ".github/workflows/verify.yml"
   ],
   "lanes": {
-    "ZS": [
-      "src/renderer/styles.css",
-      "src/renderer/styles/**",
-      "src/renderer/tokens.css",
-      "scripts/lib/styles.cjs",
-      "scripts/verify-styles.cjs"
-    ],
     "ZC": [
       "src/renderer/canvas/**",
       "scripts/verify-viewport.cjs",
       "scripts/verify-camera.cjs"
-    ],
-    "ZR": [
-      "src/shared/rooms/**",
-      "src/shared/layout-schema.ts",
-      "src/shared/layout-schema/**",
-      "src/renderer/rooms/**",
-      "scripts/verify-rooms.cjs"
     ],
     "ZM": [
       "src/renderer/eight/**",
@@ -46,6 +39,58 @@
       "src/shared/settings-schema.ts",
       "scripts/verify-eight-material.cjs",
       "scripts/shot-scenes/eight-*.cjs"
+    ],
+    "ZF": [
+      "src/renderer/one/OneZoom.tsx",
+      "src/renderer/one/one.css",
+      "src/renderer/one/floor/**",
+      "src/renderer/one/camera/**",
+      "scripts/verify-one-floor*.cjs"
+    ],
+    "ZH": [
+      "src/renderer/one/room/**",
+      "src/shared/rooms/**",
+      "src/renderer/rooms/**",
+      "scripts/verify-rooms.cjs",
+      "scripts/verify-one-room*.cjs"
+    ],
+    "ZV": [
+      "src/renderer/one/screen/**",
+      "src/renderer/session/**",
+      "src/renderer/terminal/**",
+      "scripts/verify-one-screen*.cjs"
+    ],
+    "ZB": [
+      "src/renderer/one/lead/**",
+      "src/shared/goal-team.ts",
+      "src/shared/lead/**",
+      "src/main/team-draft.ts",
+      "src/main/lead*.ts",
+      "scripts/verify-one-lead*.cjs",
+      "scripts/verify-goal-team.cjs"
+    ],
+    "ZP": [
+      "src/renderer/one/proof/**",
+      "src/renderer/decisions/**",
+      "src/shared/receipt.ts",
+      "scripts/verify-receipt.cjs",
+      "scripts/verify-one-proof*.cjs"
+    ]
+  },
+  "finished": {
+    "ZS": [
+      "src/renderer/styles.css",
+      "src/renderer/styles/**",
+      "src/renderer/tokens.css",
+      "scripts/lib/styles.cjs",
+      "scripts/verify-styles.cjs"
+    ],
+    "ZR": [
+      "src/shared/rooms/**",
+      "src/shared/layout-schema.ts",
+      "src/shared/layout-schema/**",
+      "src/renderer/rooms/**",
+      "scripts/verify-rooms.cjs"
     ],
     "ZL": [
       ".claude/hooks/**",
@@ -60,6 +105,5 @@
       ".github/workflows/line.yml",
       ".github/workflows/roadmap.yml"
     ]
-  },
-  "finished": {}
+  }
 }

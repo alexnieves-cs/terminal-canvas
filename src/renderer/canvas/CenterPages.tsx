@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { lazy, Suspense, type JSX } from 'react'
 import type { Panel } from '@renderer/panels/panels'
 import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
 import type { PaletteActions, PresetRow } from '@renderer/palette/commands'
@@ -31,6 +31,10 @@ import { planSummary, type planView } from '@shared/task-plan'
 import { portableCwd } from '@shared/recipe-portability'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { SessionBackendInfo, SpawnResult } from '@shared/ipc-contract'
+import { useLab } from '../labs/useLabs'
+
+// M1001. Lazy: with the switch off the 7.x app loads none of the new window.
+const OneZoom = lazy(() => import('../one/OneZoom'))
 
 /**
  * M498 (E4, the Canvas.tsx split). The pages that cover the canvas's grid
@@ -70,7 +74,7 @@ export interface CenterPagesProps {
   automationResult: OrchestrationViewProps['automationResults']
   presetRows: PresetRow[]
   beginNewChat: (opts?: { cwd?: string; title?: string; message?: string; backend?: AgentBackend; teammateId?: string }) => Promise<SpawnResult>
-  workspaceRows: readonly { name: string; active: boolean }[]
+  workspaceRows: readonly { id: string; name: string; active: boolean }[]
   selectedId: string | null
   setOrchSelectedId: NonNullable<OrchestrationViewProps['onSelectionChange']>
   taskQueue: ReturnType<typeof useTaskQueue>
@@ -112,8 +116,20 @@ export function CenterPages({
     patchPlan: (id, plan) => patchWorkItem(id, { plan }),
     spawnChat: (opts) => beginNewChat(opts)
   })
+  const oneZoom = useLab('oneZoom')
+  const activeWorkspace = workspaceRows.find((w) => w.active)
   return (
     <>
+      {/* M1001. The One zoom window covers the shell; everything that runs the agents stays mounted under it. */}
+      {oneZoom && activeWorkspace !== undefined && (
+        <Suspense fallback={null}>
+          <OneZoom engine={{
+            workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.name,
+            panels, panelsRef, workItems, workItemsRef, taskMemberships, taskQueue, taskContextFor, patchWorkItem,
+            beginNewChat, paletteActions, teammates, presetRows, pendingApprovals, registry
+          }} />
+        </Suspense>
+      )}
       {centerView === 'orchestration' && (
         <div className="shell__orch shell__orch--on" data-center-view="orchestration" role="presentation">
           <OrchestrationView

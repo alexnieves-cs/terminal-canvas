@@ -62,7 +62,8 @@ function colour(name, theme) {
   }
   ok('eight.scope.1 every rule needs a [data-eight] root and every custom property starts --z-, so the 7.x app cannot be reached', loose.length === 0, loose.slice(0, 8).join(' | '))
   // `eight` itself is the door that brings the styles; palette.ts is plain data and may be imported anywhere.
-  const outside = walk(join(ROOT, 'src/renderer')).filter((f) => !f.startsWith(EIGHT) && /\.tsx?$/.test(f))
+  // src/renderer/one is the new window, reached only by lazy() itself (verify:one one.lazy.1).
+  const outside = walk(join(ROOT, 'src/renderer')).filter((f) => !f.startsWith(EIGHT) && !f.startsWith(join(ROOT, 'src/renderer/one')) && /\.tsx?$/.test(f))
     .filter((f) => /^\s*(?:import|export)\s+(?!type\b)(?:[^;'"]*from\s+)?['"][^'"]*\/eight(?:\/index)?['"]/m.test(readFileSync(f, 'utf8'))).map((f) => f.slice(ROOT.length + 1))
   ok('eight.lazy.1 nothing in the 7.x renderer imports the parts statically, so the first chunk pays nothing for a design that is off', outside.length === 0, outside.join(' | '))
   const loads = files.filter((f) => /\.(css|tsx?)$/.test(f)).filter((f) => /url\(\s*["']?(?:https?:)?\/\/|@import/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(EIGHT.length + 1))

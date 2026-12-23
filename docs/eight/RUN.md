@@ -80,10 +80,22 @@ with a merge; a rebase or an amend loses the reviewed commit. `npm run eight` sh
 | ZM | Build the material | [ZM](lanes/ZM.md) |
 | ZL | Build the merge line | [ZL](lanes/ZL.md) |
 
+ZS, ZR and ZL are finished. Their files are open, except the merge line's own, which are the lead's.
+
 ### Wave 1 lanes
 
-Written in full when wave 0 is joined: [wave-1.md](lanes/wave-1.md). A wave 1 lane cannot start before the
-lead has written its brief and added it to the ownership map; until then the hook and `line` refuse it.
+The window's frame and what its parts agree on are in `src/renderer/one/contract.ts` ([M1001](../build-log/m1001-one-window.md)).
+
+| Lane | What | Done when | Brief |
+|---|---|---|---|
+| ZF | Camera and Floor | One zoom from Floor to Proof by wheel, pinch and keyboard, with no page change | [ZF](lanes/ZF.md) |
+| ZH | Room and handovers | Real agents build, break, fix and read one task between them with nobody pressing a button | [ZH](lanes/ZH.md) |
+| ZV | Live screens | Take over a running terminal, type, and hand it back with nothing lost | [ZV](lanes/ZV.md) |
+| ZB | The lead | One sentence becomes a planned, staffed, running room, and every move has Undo | [ZB](lanes/ZB.md) |
+| ZP | Proof | A result unfolds into its real receipt, and Accept merges it | [ZP](lanes/ZP.md) |
+
+**The gate:** one real task in a real repository goes from a goal to accepted. Then Alex tries it, and only then does
+wave 2 open.
 
 ## Start a lane
 
