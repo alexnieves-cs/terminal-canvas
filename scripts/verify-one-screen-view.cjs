@@ -194,6 +194,8 @@ app.whenReady().then(async () => {
   await run(`document.activeElement?.blur(); s.setShown(false); await sleep(100)`); await click('Take over'); await run('s.setShown(true)')
   await sleep(300)
   ok('view.chat.18 taken while the camera is still moving: the keyboard is in the terminal when it arrives', await run(`return document.activeElement?.closest('.zv-term') != null`), await run('return document.activeElement?.className'))
+  await run(`document.activeElement?.blur(); s.setShown(false); await sleep(100); s.setShown(true); await sleep(200)`)
+  ok('view.chat.19 back at one you still have: it is on Hand back, so a Return held too long does not reach the program', await run(`return document.activeElement?.textContent.startsWith('Hand back') === true`))
   press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`)
 
   await run(`s.go({ level: 'screen', roomId: 'r', panelId: 't3' }); await sleep(400); s.registry.pasteByHand('t3', 'mine'); await sleep(100)`)

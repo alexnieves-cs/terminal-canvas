@@ -42,6 +42,7 @@ two; never reproduced, and the check now waits for each step and not for a fixed
 - Handed back and taken over again before git had answered, the second time began from nothing, and the room was not
   told what the person changed. `handBack` now forgets the start at once; `ended` has already read it.
 - Taken over while the camera was still moving, the keyboard went to the Hand back button and what was typed was lost.
+  Coming back to a terminal you still have, it is on Hand back as before.
 
 **The room is still not told** when a command goes on changing files after the hand back, when a file changes before the
 first look at the folder is done, or when git gives no answer at the hand back.
@@ -50,4 +51,4 @@ first look at the folder is done, or when git gives no answer at the hand back.
 
 The hands suite now draws with WebGL in software on Linux, so there too the measured grid is held against a WebGL panel's.
 
-Checks: `view.thirty.1`, `view.thirty.2`, `view.quiet.1`, `view.hands.9`, `view.chat.17`, `view.chat.18`, `hands.start.3` to `hands.start.5`, `hands.narrow.1`, `hands.page.1`.
+Checks: `view.thirty.1`, `view.thirty.2`, `view.quiet.1`, `view.hands.9`, `view.chat.17`, `view.chat.18`, `view.chat.19`, `hands.start.3` to `hands.start.5`, `hands.narrow.1`, `hands.page.1`.
