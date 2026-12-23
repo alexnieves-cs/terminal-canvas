@@ -4,6 +4,7 @@ import { getChat } from '@renderer/chat/chat-store'
 import { handoverOpen, handoverState, independenceProblem, busyWith, makeMove, recordHandover, waitingFor, whoCouldTake, workingHere, type AgentId, type HandoverEvent, type Room, type RoomResult, type RoomRule } from '@shared/rooms'
 import type { OneEngine } from '../contract'
 import { roomFacts } from './facts'
+import { still } from './still'
 
 /**
  * M1112. What a person does in a room. Each answers null when it was done, or
@@ -25,22 +26,32 @@ async function onRoom(engine: OneEngine, roomId: string, make: (room: Room) => R
 const record = (engine: OneEngine, roomId: string, itemId: string, event: HandoverEvent): Did =>
   onRoom(engine, roomId, (room) => recordHandover(room, itemId, event, waitingFor(room, roomFacts(room))))
 
-/** Ends the turn an agent is in. It is not told why: whoever gets the work next is. */
-async function hush(room: Room | undefined, agent: AgentId | undefined): Promise<void> {
+/** Whoever was given it last. A piece that is blocked is in nobody's hands, and its agent may be at it all the same. */
+function lastOn(rooms: readonly Room[], room: Room | undefined, itemId: string): AgentId | undefined {
+  const last = [...(room?.handovers.find((h) => h.itemId === itemId)?.events ?? [])].reverse().find((e) => e.kind === 'assigned')
+  // At other work since: that is not this piece's to stop.
+  return last?.kind !== 'assigned' || rooms.some((r) => { const has = busyWith(r, last.agent); return has !== undefined && has !== itemId }) ? undefined : last.agent
+}
+
+/** Ends the turn an agent is in, and waits until it is over. It is not told why: whoever gets the work next is. */
+async function hush(room: Room | undefined, agent: AgentId | undefined): Promise<boolean> {
   const panelId = room?.team.find((s) => s.agentId === agent)?.panelId
-  if (panelId === undefined) return
-  const now = getChat(panelId).snapshot
-  if (now !== null && (now.status === 'streaming' || now.pending.length > 0)) await window.canvas.agentSession.interrupt(panelId).catch(() => false)
+  return panelId === undefined || still(panelId)
+}
+
+function goesOn(engine: OneEngine, agents: readonly AgentId[]): string {
+  const names = agents.map((a) => engine.teammates?.find((t) => `t:${t.id}` === a)?.name ?? 'An agent')
+  return `${names.join(' and ')} ${names.length === 1 ? 'has' : 'have'} not stopped yet. Try again, or close the conversation`
 }
 
 export const sendBack = (engine: OneEngine, roomId: string, itemId: string, words: string): Did =>
   record(engine, roomId, itemId, { kind: 'sent-back', at: Date.now(), by: 'you', words })
 
 export const drop = async (engine: OneEngine, roomId: string, itemId: string): Did => {
-  const room = engine.rooms.get()?.find((r) => r.id === roomId)
-  const had = handoverState(room?.handovers.find((h) => h.itemId === itemId)).agent
+  const rooms = engine.rooms.get() ?? [], room = rooms.find((r) => r.id === roomId)
+  const had = lastOn(rooms, room, itemId)
   const no = await record(engine, roomId, itemId, { kind: 'dropped', at: Date.now(), by: 'you', why: 'You dropped it' })
-  if (no === null) await hush(room, had)
+  if (no === null && had !== undefined && !await hush(room, had)) return goesOn(engine, [had])
   return no
 }
 
@@ -70,12 +81,21 @@ export function againBy(rooms: readonly Room[], room: Room, itemId: string): Age
 
 /** On your word: it goes on even when it was stuck, or stopped, or more waits for you. */
 export async function giveTo(engine: OneEngine, roomId: string, itemId: string, agent: AgentId): Did {
-  const room = engine.rooms.get()?.find((r) => r.id === roomId)
-  const had = handoverState(room?.handovers.find((h) => h.itemId === itemId)).agent
-  // First it stops, then somebody else begins: two agents never write in one folder at once.
-  if (had !== undefined && had !== agent) await hush(room, had)
-  return record(engine, roomId, itemId, { kind: 'assigned', at: Date.now(), agent, by: 'you' })
+  const rooms = engine.rooms.get() ?? [], room = rooms.find((r) => r.id === roomId)
+  const given = { kind: 'assigned', at: Date.now(), agent, by: 'you' } as const
+  // Asked first: a no must not have cost anybody their turn.
+  const no = room === undefined ? 'That room is not here' : said(recordHandover(room, itemId, given, waitingFor(room, roomFacts(room))))
+  if (no !== null) return no
+  const had = lastOn(rooms, room, itemId)
+  // First it stops, then the next begins: two agents never write in one folder at once.
+  if (had !== undefined && !await hush(room, had)) return goesOn(engine, [had])
+  return record(engine, roomId, itemId, { ...given, at: Date.now() })
 }
+
+/** What was in the way of finished work is put right: the block is taken back, and the app tries its step again. Nobody is given anything. */
+export const unblock = (engine: OneEngine, roomId: string, itemId: string): Did =>
+  // Only while it is blocked: a second press would take back what an agent said.
+  onRoom(engine, roomId, (room) => (handoverState(room.handovers.find((h) => h.itemId === itemId)).blocked === undefined ? { ok: true, value: room } : recordHandover(room, itemId, { kind: 'undone', at: Date.now(), by: 'you' }, [])))
 
 export async function setRule(engine: OneEngine, roomId: string, rule: RoomRule): Did {
   return said(await engine.rooms.change((rooms) => makeMove(rooms, { kind: 'rule', roomId, rule }, { id: crypto.randomUUID(), at: Date.now(), by: 'you' })))
@@ -85,14 +105,18 @@ export async function setRule(engine: OneEngine, roomId: string, rule: RoomRule)
 export async function stopRoom(engine: OneEngine, roomId: string): Did {
   const no = await onRoom(engine, roomId, (room) => ({ ok: true, value: { ...room, stopped: Date.now() } }))
   if (no !== null) return no
-  const room = engine.rooms.get()?.find((r) => r.id === roomId)
-  await Promise.all((room?.team ?? []).map((s) => hush(room, s.agentId)))
-  return null
+  const rooms = engine.rooms.get() ?? [], room = rooms.find((r) => r.id === roomId)
+  // One that is at work in another room is that room's to stop. One that is only starting has no seat yet: the runner stops it.
+  const here = (room?.team ?? []).filter((s) => s.lentTo === undefined && !rooms.some((r) => r.id !== roomId && busyWith(r, s.agentId) !== undefined)).map((s) => s.agentId)
+  const on = (await Promise.all(here.map(async (a) => ({ a, ended: await hush(room, a) })))).filter((x) => !x.ended).map((x) => x.a)
+  return on.length === 0 ? null : goesOn(engine, on)
 }
 
 /** Whoever had work gets it again: its turn was cut short, and a message is what starts the next one. */
 export async function goOnRoom(engine: OneEngine, roomId: string): Did {
   return onRoom(engine, roomId, (room) => {
+    // Pressed twice, or in two windows: whoever is at work must not be told again.
+    if (room.stopped === undefined) return { ok: true, value: room }
     const { stopped: _stopped, ...rest } = room
     let next: Room = rest
     for (const h of room.handovers) {

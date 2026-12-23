@@ -57,7 +57,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        watcher:create / watcher:run / watcher:stop
                        watcher:dispose / watcher:list
                        env:report / tmux:adoptable / link:open / ledger:list / ledger:usage / ledger:timeline / ledger:event
-                       check:output / combine:run / lane:merge / lane:publish / lane:radar
+                       check:output / combine:run / lane:merge / lane:update / lane:publish / lane:radar
                        rules:list / rules:save / rules:remove / rules:pause / rules:switch / rules:consider / rules:changed
                        tonight:start / tonight:stop / tonight:status
                        vm:lanes / vm:lanes-changed

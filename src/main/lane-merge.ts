@@ -1,4 +1,5 @@
-import { realpathSync } from 'node:fs'
+import { lstatSync, realpathSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   buildBranchArgs,
   buildCommitArgs,
@@ -7,6 +8,8 @@ import {
   buildHeadArgs,
   buildMergeAbortArgs,
   buildMergeArgs,
+  buildNewPathsArgs,
+  buildPutBackArgs,
   buildStageEverythingArgs,
   buildSymbolicHeadArgs,
   buildTrackedStatusArgs,
@@ -127,6 +130,13 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
 /** M1111. Bring the main tree's branch into a lane. See `LaneUpdateResult`. The main tree is only read. */
 export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promise<LaneUpdateResult> {
   const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason })
+  const there = (path: string): boolean => { try { lstatSync(path); return true } catch { return false } }
+  /** A hook that edits a file and then says no leaves a merge that git will not abort. The folder was clean at `was`, so that is where it goes back to. */
+  async function undo(lane: string, was: string): Promise<string> {
+    if ((await deps.run(buildMergeAbortArgs(lane))).ok) return ''
+    const back = await deps.run(buildPutBackArgs(lane, was))
+    return back.ok ? '' : `. The folder is still in the middle of that merge: ${firstLine(back.stderr)}`
+  }
   return async (lane) => {
     const branch = await deps.run(buildSymbolicHeadArgs(lane))
     if (!branch.ok) return no('the folder of this work is not on a branch, or git could not read it')
@@ -143,6 +153,12 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     const behind = await deps.run(buildCountAheadArgs(lane, 'HEAD', base))
     if (!behind.ok) return no(`git could not compare it with ${into}: ${firstLine(behind.stderr)}`)
     if (Number(behind.stdout.trim()) === 0) return { kind: 'current', into }
+    const head = await deps.run(buildHeadArgs(lane)), fresh = await deps.run(buildNewPathsArgs(lane, base))
+    if (!head.ok || !fresh.ok) return no(`git could not compare it with ${into}`)
+    const was = head.stdout.trim()
+    // The folder is clean, so a file already at a new name is one git ignores, and a merge writes over those without a word.
+    const over = parseNulList(fresh.stdout).filter((f) => there(join(lane, f)))
+    if (over.length > 0) return no(`${into} now has ${over.slice(0, 3).join(', ')}, and the folder of this work has ${over.length === 1 ? 'a file' : 'files'} of that name that git ignores. Move ${over.length === 1 ? 'it' : 'them'} away first`)
     const message = `Bring in ${into}`
     const merged = await deps.run(buildMergeArgs(lane, base, message))
     if (merged.ok) return { kind: 'updated', into, base, conflicts: [] }
@@ -152,10 +168,8 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
       const staged = await deps.run(buildStageEverythingArgs(lane))
       const kept = staged.ok ? await deps.run(buildCommitArgs(lane, message)) : staged
       if (kept.ok) return { kind: 'updated', into, base, conflicts }
-      await deps.run(buildMergeAbortArgs(lane))
-      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}`)
+      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}${await undo(lane, was)}`)
     }
-    await deps.run(buildMergeAbortArgs(lane))
-    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}`)
+    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}${await undo(lane, was)}`)
   }
 }

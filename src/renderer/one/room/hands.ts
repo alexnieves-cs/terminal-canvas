@@ -10,7 +10,9 @@ import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS } from '@shared/agent-backends'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
+import { handsOn } from '../screen/hands'
 import { roomFacts } from './facts'
+import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
 
 /**
@@ -82,11 +84,11 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     item: (id) => engine().workItemsRef.current.find((i) => i.id === id),
     mate: (id) => (engine().teammates ?? []).find((t) => t.id === id)?.name,
     facts: (room) => roomFacts(room),
+    still,
     lane,
     chats: () => engine().panelsRef.current.filter(isChatPanel).map((p) => ({ panelId: p.rect.id, cwd: p.chat.cwd, ...(p.chat.teammateId === undefined ? {} : { teammateId: p.chat.teammateId }) })),
     chat: getChat,
-    // Lane ZV's `handsOn` goes here when it lands: a person can then take an agent over.
-    held: () => false,
+    held: (panelId) => handsOn(panelId) !== null,
     async start(itemId, teammateId) {
       const root = await rootFor(itemId, teammateId)
       if (root === null) return { ok: false, reason: 'it is not clear which repository this is for. Give the agent one folder to work in, then try again' }

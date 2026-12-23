@@ -12,7 +12,7 @@ import type { Receipt } from '@shared/receipt'
  */
 export interface RoomWaiting {
   reason: string
-  /** Its branch is behind yours. The builder brings it up to date and it is checked again; nothing else helps. */
+  /** Its branch is behind yours. The app brings that in and it is checked again; nothing else helps. */
   behind: boolean
   /** The room leaves this one to you, because something risky or unrecorded was done. Show it as waiting for you: nothing else will, and it never becomes a block. */
   yours: boolean

@@ -18,7 +18,7 @@ export function Team({ engine, room, name, title, busy, go, seats, shown, onHand
   return (
     <section className="room__team" aria-label="The agents">
       {on.length > 0 && (
-        <ul className="room__screens" data-many={on.length > 4 || undefined} style={{ '--cols': columns(on.length), '--rows': Math.ceil(on.length / columns(on.length)) } as React.CSSProperties}>
+        <ul className="room__screens" data-many={on.length > 4 || undefined} style={{ '--z-room-cols': columns(on.length), '--z-room-rows': Math.ceil(on.length / columns(on.length)) } as React.CSSProperties}>
           {on.map((s) => {
             const panelId = s.panelId as string, see = (): void => go({ level: 'screen', roomId: room.id, panelId })
             return (
@@ -29,9 +29,9 @@ export function Team({ engine, room, name, title, busy, go, seats, shown, onHand
                   <AgentShape id={s.agentId} name={name(s.agentId)} mark={MARK[s.tone]} word={s.job} size={42} />
                   <button type="button" onClick={see}>
                     <span><b>{name(s.agentId)}</b> {s.job}</span>
-                    <small>{doingOf(getChat(panelId)) ?? (s.itemId === undefined ? 'Nothing in hand' : title(s.itemId))}</small>
+                    <small>{s.itemId === undefined ? 'Nothing in hand' : (s.job === 'stopped' ? undefined : doingOf(getChat(panelId))) ?? title(s.itemId)}</small>
                   </button>
-                  {s.itemId !== undefined && <Button look="quiet" disabled={busy} aria-label={`Give “${title(s.itemId)}” to somebody else`} onClick={() => onHand(s.itemId as string)}>Hand over</Button>}
+                  {s.itemId !== undefined && <Button look="quiet" disabled={busy} aria-label={`Hand over “${title(s.itemId)}”`} onClick={() => onHand(s.itemId as string)}>Hand over</Button>}
                 </div>
               </li>
             )

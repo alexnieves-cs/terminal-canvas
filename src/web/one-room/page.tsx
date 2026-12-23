@@ -3,7 +3,7 @@
  * `npm run dev:web`, then /one-room/. Not in the published site. The room, its
  * record and its verbs are the app's own; only the agents' words are written here.
  *
- *   ?scene=busy|brought|asks|stuck|nine|empty   &theme=light|dark
+ *   ?scene=busy|brought|asks|stuck|stopped|nine|empty   &theme=light|dark
  */
 import '../install-bridge'
 import '@renderer/tokens.css'
@@ -60,6 +60,7 @@ if (scene !== 'empty') {
   }
   NAMES.forEach((_, i) => { if (!rooms[0]!.handovers.some((h) => h.itemId === `w${i + 1}`) && !(scene === 'busy' && i === 2) && !(scene === 'stuck' && i > 1)) give(i + 2 > 9 ? i : i + 1 === 1 ? 4 : i + 1, i) })
 }
+if (scene === 'stopped') rooms = [{ ...rooms[0]!, stopped: clock }]
 let stored = rooms
 const client = createRoomsClient({ list: async () => structuredClone(stored), save: async (_w, save) => { const a = saveRooms(stored, save); if (a.kind === 'saved') stored = a.rooms; return a } }, 'web')
 
@@ -73,7 +74,7 @@ NAMES.forEach((name, i) => {
   const cwd = `/work/web-${name.toLowerCase()}`
   const turns: TranscriptTurn[] = [{ id: 'u', role: 'user', at: clock, blocks: [{ type: 'text', text: ['An empty list still gives a file with its headings.', 'One wrong letter should still find it.', 'It takes four seconds on a phone. One would be good.', 'I want to edit without the mouse.'][i % 4]! }] }, { id: 'a', role: 'assistant', at: clock + 1, blocks: DOING[i % 4]! }] as TranscriptTurn[]
   const pending = scene === 'asks' && i === 1 ? [{ requestId: 'r1', toolName: 'Bash', input: { command: 'rm -rf node_modules && npm ci' }, at: clock }] : scene === 'asks' && i === 3 ? [{ requestId: 'q1', toolName: 'AskUserQuestion', input: { questions: [{ question: 'Should Escape close the editor, or only leave the field?' }] }, at: clock }] : []
-  seedChat(`p${i}`, { snapshot: { id: `p${i}`, status: 'streaming', cwd, pending, queued: 0 } as unknown as AgentSessionSnapshot, turns })
+  seedChat(`p${i}`, { snapshot: { id: `p${i}`, status: scene === 'stopped' ? 'ready' : 'streaming', cwd, pending, queued: 0 } as unknown as AgentSessionSnapshot, turns })
 })
 
 const panels = scene === 'empty' ? [] : NAMES.map((name, i) => makeChatPanel(`p${i}`, { x: 0, y: 0 }, i, { cwd: `/work/web-${name.toLowerCase()}`, sessionId: `s${i}`, teammateId: name.toLowerCase() }))

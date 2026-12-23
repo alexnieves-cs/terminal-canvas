@@ -2,9 +2,9 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { AgentShape, BroughtCard, Button } from '@renderer/eight'
 import { approvalAction } from '@renderer/chat/chat-model'
 import { getChat } from '@renderer/chat/chat-store'
-import { handoverState, type WaitingItem } from '@shared/rooms'
+import { handoverState, roomPaused, type WaitingItem } from '@shared/rooms'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
-import { againBy, answerAsk, drop, giveTo, sendBack } from './acts'
+import { againBy, answerAsk, drop, giveTo, sendBack, unblock } from './acts'
 import type { InRoom } from './shared'
 import { bringerOf, plainly, storyOf, talkOf, type Line } from './view'
 
@@ -18,12 +18,19 @@ export function Between(props: Props): JSX.Element {
   const lines = useMemo(() => talkOf(room), [room])
   const feed = useRef<HTMLDivElement>(null)
   const low = useRef(true)
+  const all = useRef<HTMLElement>(null), inside = useRef(false)
   // It follows the newest line, unless you have gone up to read an older one.
   useLayoutEffect(() => { const el = feed.current; if (el !== null && low.current) el.scrollTop = el.scrollHeight }, [lines, waiting.length])
+  // The button you pressed goes with what it answered. Focus then lands on what is next here, not on nothing, where no key does anything.
+  useLayoutEffect(() => {
+    if (!inside.current || props.busy || document.activeElement !== document.body) return
+    ;(all.current?.querySelector<HTMLElement>('.room__brought button:enabled') ?? feed.current)?.focus({ preventScroll: true })
+  })
   return (
-    <section className="room__talk" aria-label="What needs you, and what they say">
+    <section className="room__talk" ref={all} aria-label="What needs you, and what they say" onFocus={() => { inside.current = true }} onBlur={(e) => { if (e.relatedTarget !== null && !e.currentTarget.contains(e.relatedTarget)) inside.current = false }}>
       {problem !== null && <p className="room__problem" role="alert">{problem}</p>}
-      {waiting.length > 0 && <div className="room__brought">{waiting.map((w) => <div key={keyOf(w)} data-proof-of={w.kind === 'decide' ? w.itemId : undefined}><Brought {...props} w={w} /></div>)}</div>}
+      {roomPaused(waiting) && <p className="room__pause" role="status">Nothing new starts here until you answer one of these.</p>}
+      {waiting.length > 0 && <div className="room__brought">{waiting.map((w) => <div key={keyOf(w)} data-proof-of={'itemId' in w && handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'deciding' ? w.itemId : undefined}><Brought {...props} w={w} /></div>)}</div>}
       <h2>Between the agents</h2>
       <div className="room__feed" ref={feed} tabIndex={0} role="log" aria-label="Between the agents" onScroll={(e) => { const el = e.currentTarget; low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
         {lines.length === 0 ? <p className="room__quiet">Nothing has been handed over yet.</p> : <ol>{lines.map((l) => <Said key={l.key} l={l} name={name} />)}</ol>}
@@ -45,7 +52,7 @@ function Said({ l, name }: { l: Line; name: InRoom['name'] }): JSX.Element {
 function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
   const { engine, room, name, title, act, busy, go, onHand, w } = props
   const [words, setWords] = useState<string | null>(null)
-  const field = useId()
+  const field = useId(), wrote = useRef(false)
   const who = bringerOf(room, w)
   const agent = { id: who ?? room.id, name: who === undefined ? 'The room' : name(who) }
 
@@ -67,11 +74,13 @@ function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
   }
 
   const { itemId } = w
-  if (w.kind === 'decide') {
+  // Finished, and something is in the way of landing it. There is nobody to give it to: it is yours, as any finished work is.
+  const held = w.kind === 'blocked' && handoverState(room.handovers.find((h) => h.itemId === itemId)).stage === 'deciding'
+  if (w.kind === 'decide' || held) {
     return (
-      <BroughtCard agent={agent} title={title(itemId)} why={[storyOf(room, itemId, name), room.rule === 'ask' ? '' : ended(roomWaitingOf(itemId)?.reason ?? w.why)].filter((x) => x !== '').join(' ')}>
+      <BroughtCard agent={agent} title={title(itemId)} why={[storyOf(room, itemId, name), held ? ended(w.why) : room.rule === 'ask' ? '' : ended(roomWaitingOf(itemId)?.reason ?? w.why)].filter((x) => x !== '').join(' ')}>
         {words === null
-          ? <><Button look="main" onClick={() => go({ level: 'proof', roomId: room.id, itemId })}>See the proof</Button><Button onClick={() => setWords('')}>Send back</Button></>
+          ? <>{held && <Button look="main" disabled={busy} onClick={() => { void act(unblock(engine, room.id, itemId)) }}>Try again</Button>}<Button look={held ? 'soft' : 'main'} onClick={() => go({ level: 'proof', roomId: room.id, itemId })}>See the proof</Button><Button autoFocus={wrote.current} onClick={() => { wrote.current = true; setWords('') }}>Send back</Button>{held && <Button look="quiet" disabled={busy} onClick={() => { void act(drop(engine, room.id, itemId)) }}>Drop it</Button>}</>
           : (
             <form className="room__back" onSubmit={(e) => { e.preventDefault(); void act(sendBack(engine, room.id, itemId, words.trim())).then((ok) => { if (ok) setWords(null) }) }}>
               <label htmlFor={field}>What should change?</label>
@@ -85,7 +94,7 @@ function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
   const last = handoverState(room.handovers.find((h) => h.itemId === itemId)).findings[0]
   return (
     <BroughtCard agent={agent} title={title(itemId)} asks={false} why={`${ended(w.why)}${w.kind === 'stuck' && last !== undefined ? ` The last time: ${plainly(last, 180)}` : ''}`}>
-      {again !== undefined && <Button look="main" disabled={busy} onClick={() => { void act(giveTo(engine, room.id, itemId, again)) }}>{w.kind === 'stuck' ? 'Keep going' : 'Try again'}</Button>}
+      {again !== undefined && <Button look="main" disabled={busy} onClick={() => { void act(giveTo(engine, room.id, itemId, again)) }}>{w.kind === 'stuck' ? 'Keep going' : 'Try again'} with {name(again)}</Button>}
       <Button disabled={busy} onClick={() => onHand(itemId)}>Give it to…</Button>
       <Button look="quiet" disabled={busy} onClick={() => { void act(drop(engine, room.id, itemId)) }}>Drop it</Button>
     </BroughtCard>

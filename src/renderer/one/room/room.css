@@ -1,8 +1,9 @@
 /* M1112. One room (docs/eight/lanes/ZH.md): the plan, their screens, and what they say. */
 [data-eight] .room { container: room / size; position: absolute; inset: 0; color: var(--z-ink); font-size: var(--z-fs-ui); }
 [data-eight] .room { display: grid; gap: var(--z-5); grid-template: "side team talk" minmax(0, 1fr) / clamp(268px, 19vw, 288px) minmax(0, 1fr) clamp(256px, 22vw, 336px); padding: 60px var(--z-5) 128px; }
-[data-eight] .room :is(h1, h2, p, ul, ol) { margin: 0; }
-[data-eight] .room :is(ul, ol) { padding: 0; list-style: none; }
+/* These are the defaults here, so they weigh nothing against a rule about one thing. */
+[data-eight] :where(.room) :where(h1, h2, p, ul, ol) { margin: 0; }
+[data-eight] :where(.room) :where(ul, ol) { padding: 0; list-style: none; }
 [data-eight] .room-gone { padding: var(--z-7); color: var(--z-ink-2); }
 
 [data-eight] :is(.room__side, .room__talk) { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: var(--z-5); border-radius: var(--z-r-xl); background: var(--z-sheet); box-shadow: var(--z-lift-1), var(--z-edge); overflow: hidden; }
@@ -22,7 +23,7 @@
 
 /* The screens. Every one keeps the shape of a screen, and they are as large as the space lets them be. */
 [data-eight] .room__team { grid-area: team; container: team / size; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--z-5); min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--z-1); }
-[data-eight] .room__screens { --cap: 58px; --gap: 18px; display: grid; gap: var(--gap); grid-template-columns: repeat(var(--cols), min((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols), max(240px, ((100cqh - 90px) / var(--rows) - var(--cap) - var(--gap)) * 1.6))); justify-content: center; width: 100%; }
+[data-eight] .room__screens { --z-room-cap: 58px; --z-room-gap: 18px; display: grid; gap: var(--z-room-gap); grid-template-columns: repeat(var(--z-room-cols), min((100cqw - (var(--z-room-cols) - 1) * var(--z-room-gap)) / var(--z-room-cols), max(240px, ((100cqh - 90px) / var(--z-room-rows) - var(--z-room-cap) - var(--z-room-gap)) * 1.6))); justify-content: center; width: 100%; }
 [data-eight] .room__screens > li { min-width: 0; animation: room-in var(--z-t-3) var(--z-ease) backwards; }
 [data-eight] .room__screen { aspect-ratio: 16 / 10; cursor: zoom-in; }
 [data-eight] .room__who { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: var(--z-3); min-height: 46px; margin-top: var(--z-3); }
@@ -58,6 +59,7 @@
 [data-eight] .room__back textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--z-r-s); background: var(--z-solid); color: var(--z-ink); font: inherit; resize: vertical; }
 [data-eight] .room__back textarea:focus-visible { outline: 2px solid var(--z-pri); }
 [data-eight] .room__back > div { display: flex; flex-wrap: wrap; gap: var(--z-2); }
+[data-eight] .room__pause { flex: none; color: var(--z-need-ink); font-weight: 500; }
 [data-eight] .room__problem { flex: none; padding: 10px 14px; border-radius: var(--z-r-s); background: var(--z-fail-bg); color: var(--z-fail-ink); }
 
 /* Newest at the bottom, where the eye is; the oldest goes out at the top. */
@@ -67,6 +69,8 @@
 [data-eight] .room__feed li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; animation: room-in var(--z-t-3) var(--z-ease); }
 [data-eight] .room__feed p { color: var(--z-ink-2); line-height: 1.42; overflow-wrap: anywhere; }
 [data-eight] .room__feed b { font-weight: 600; color: var(--z-ink); }
+/* Here they say something they did, so nobody is faded for having nothing to do now. */
+[data-eight] .room__feed .z8-agent[data-mark] :is(.z8-agent__body, .z8-agent__face) { opacity: 1; }
 [data-eight] .room__you { width: 22px; height: 22px; margin: 2px; border-radius: var(--z-r-full); background: var(--z-pri); }
 [data-eight] .room__feed .room__quiet { margin: auto 0 0; color: var(--z-ink-3); }
 
@@ -78,12 +82,24 @@
 [data-eight] .room__takers button:disabled { cursor: default; color: var(--z-ink-3); }
 [data-eight] .room__takers small { white-space: normal; }
 
-/* A narrow window: the plan is one short band, and what they say is under the screens. */
+/* Everybody was stopped: the screens stand back, and the way on is what is left in full colour. */
+[data-eight] .room__screen { transition: opacity var(--z-t-3), filter var(--z-t-3); }
+[data-eight] .room[data-stopped] .room__screen { opacity: 0.72; filter: grayscale(0.7); }
+
+/* A narrow window: the screens on top, and the plan and what they say side by side under them. */
 @media (max-width: 900px) {
-  [data-eight] .room { gap: var(--z-3); padding-inline: var(--z-3); grid-template: "side" auto "team" minmax(0, 1.5fr) "talk" minmax(0, 1fr) / minmax(0, 1fr); }
-  [data-eight] .room__side { flex-flow: row wrap; align-items: center; padding: var(--z-3) var(--z-4); }
-  [data-eight] .room__side header { flex: 1 1 auto; }
-  [data-eight] .room__side :is(header p, .room__plan, .room__memory) { display: none; }
-  [data-eight] .room__screens { --cols: 2 !important; }
+  [data-eight] .room { gap: var(--z-3); padding-inline: var(--z-3); grid-template: "team team" minmax(0, 1.1fr) "side talk" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+  [data-eight] :is(.room__side, .room__talk) { padding: var(--z-4); overflow-y: auto; }
+  [data-eight] .room__side { gap: var(--z-3); }
+  [data-eight] .room__side > .room__plan { flex: none; overflow: visible; }
+  [data-eight] .room__side :is(header p, .room__memory) { display: none; }
+  [data-eight] .room__brought { flex: none; max-height: none; }
+  [data-eight] .room__feed { flex: 1 0 120px; }
+}
+@media (max-width: 560px) {
+  [data-eight] .room { grid-template: "side" auto "team" auto "talk" auto / minmax(0, 1fr); overflow-y: auto; }
+  [data-eight] :is(.room__side, .room__talk) { overflow: visible; }
+  [data-eight] .room__team { container-type: inline-size; overflow: visible; }
+  [data-eight] .room__screens { --z-room-cols: 1 !important; grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) { [data-eight] :is(.room__side, .room__talk, .room__screen) { border: 1px solid; } [data-eight] .room__you { background: Highlight; } }

@@ -14,9 +14,12 @@ export interface Line { key: string; at: number; itemId: string; from: Speaker; 
 
 const LINE_MAX = 220
 
+/** Only what Markdown reads as a mark: `a > b` and `add_two_numbers` are what somebody wrote. */
+const unmarked = (text: string): string => text.replace(/\{\s*"verdict"[\s\S]*$/, ' ').replace(/^\s*(#{1,6}|>|[-•*])\s+/gm, '').replace(/`+([^`]*)`+/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(^|[\s(])([*_])(?=\S)([^*_]*\S)\2(?=$|[\s).,;:!?])/gm, '$1$3').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim()
+
 /** An agent's own words as one short line: no Markdown, and whole sentences while they fit. */
 export function plainly(text: string, max = LINE_MAX): string {
-  const flat = text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/\{\s*"verdict"[\s\S]*$/, ' ').replace(/[`*_#>]+/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^\s*[-•]\s+/gm, '').replace(/\s+/g, ' ').trim()
+  const flat = unmarked(text.replace(/```[\s\S]*?(```|$)/g, ' ')) || unmarked(text.replace(/```\w*/g, ' '))
   if (flat.length <= max) return flat
   const cut = flat.slice(0, max)
   const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '))
@@ -50,10 +53,10 @@ function linesOf(itemId: string, events: readonly HandoverEvent[]): Line[] {
 
 /** What they said to each other, newest last. */
 export function talkOf(room: Room, max = 40): Line[] {
-  return room.handovers.flatMap((h) => linesOf(h.itemId, h.events)).sort((a, b) => a.at - b.at).slice(-max)
+  return room.handovers.flatMap((h) => linesOf(h.itemId, standingEvents(h.events))).sort((a, b) => a.at - b.at).slice(-max)
 }
 
-export type Job = 'building' | 'fixing' | 'breaking' | 'reading' | 'waiting for you' | 'free' | 'away'
+export type Job = 'building' | 'fixing' | 'breaking' | 'reading' | 'waiting for you' | 'stopped' | 'free' | 'away'
 export interface SeatView { agentId: AgentId; panelId?: string; job: Job; itemId?: string; tone: 'work' | 'check' | 'need' | 'idle' }
 
 const JOB: Partial<Record<HandoverStage, { job: Job; tone: SeatView['tone'] }>> = {
@@ -69,6 +72,7 @@ export function seatsOf(room: Room, waiting: readonly WaitingItem[]): SeatView[]
     const mine = has.get(seat.agentId), base = { agentId: seat.agentId, ...(seat.panelId === undefined ? {} : { panelId: seat.panelId }), ...(mine === undefined ? {} : { itemId: mine.itemId }) }
     if (seat.lentTo !== undefined) return { ...base, job: 'away', tone: 'idle' }
     if (asks.has(seat.agentId)) return { ...base, job: 'waiting for you', tone: 'need' }
+    if (mine !== undefined && room.stopped !== undefined) return { ...base, job: 'stopped', tone: 'idle' }
     return { ...base, ...((mine === undefined ? undefined : JOB[mine.stage]) ?? { job: 'free', tone: 'idle' }) }
   })
 }
@@ -93,12 +97,12 @@ export function storyOf(room: Room, itemId: string, name: (a: AgentId) => string
   const held = events.filter((e): e is Extract<HandoverEvent, { kind: 'held' }> => e.kind === 'held').pop()
   const read = events.filter((e): e is Extract<HandoverEvent, { kind: 'read' }> => e.kind === 'read').pop()
   const out: string[] = []
-  if (breaks.length > 0) out.push(`${name(breaks[0]!.agent)} broke it ${breaks.length === 1 ? 'once' : breaks.length === 2 ? 'twice' : `${breaks.length} times`}${s.builder === undefined ? '' : ` and ${name(s.builder)} fixed it`}.`)
+  const who = [...new Set(breaks.map((e) => e.agent))].map(name), fixed = events.map((e) => e.kind).lastIndexOf('fixed') > events.map((e) => e.kind).lastIndexOf('found')
+  if (breaks.length > 0) out.push(`${who.length < 3 ? who.join(' and ') : `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}`} broke it ${breaks.length === 1 ? 'once' : breaks.length === 2 ? 'twice' : `${breaks.length} times`}${s.builder === undefined || !fixed ? '' : ` and ${name(s.builder)} fixed it`}.`)
   else if (held !== undefined) out.push(`${name(held.agent)} could not break it.`)
   if (read?.clean === true) out.push(`${name(read.agent)} read it cold and would keep it.`)
   return out.join(' ')
 }
-
 
 /** What it is doing now, in a line: its last word, or the tool it reached for since. Undefined when it has done nothing. */
 export function doingOf(chat: Pick<ChatState, 'turns'>): string | undefined {

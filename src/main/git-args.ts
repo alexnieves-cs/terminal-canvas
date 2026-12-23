@@ -543,7 +543,8 @@ export function buildTrackedStatusArgs(root: string): string[] {
 
 /** M315. Everything, untracked included — a lane with work not yet committed is not ready to land. */
 export function buildFullStatusArgs(root: string): string[] {
-  return ['-C', root, 'status', '--porcelain']
+  // Said out loud: with `status.showUntrackedFiles=no` a new file would not be there, and the folder would read as clean.
+  return ['-C', root, 'status', '--porcelain', '--untracked-files=normal']
 }
 
 /**
@@ -561,6 +562,16 @@ export function buildMergeArgs(root: string, branch: string, message: string): s
 /** M1111. Everything in a lane, for the commit that ends a merge the app began there. Never for a folder a person works in. */
 export function buildStageEverythingArgs(lane: string): string[] {
   return ['-C', lane, 'add', '-A']
+}
+
+/** M1111. What a commit has and this folder's branch does not. No renames: every name git would write is one it could write over. */
+export function buildNewPathsArgs(lane: string, sha: string): string[] {
+  return ['-C', lane, 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD', sha, '--']
+}
+
+/** M1111. A LANE put back to a commit it was at, clean, a moment ago. Never for a folder a person works in. */
+export function buildPutBackArgs(lane: string, sha: string): string[] {
+  return ['-C', lane, 'reset', '--hard', '-q', sha]
 }
 
 /** M961. The checked-out branch by its FULL name; the short one changes when a tag is called the same. */

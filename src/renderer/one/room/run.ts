@@ -47,6 +47,8 @@ export interface Hands {
   /** A teammate's name, or undefined when it is gone. */
   mate(teammateId: string): string | undefined
   facts(room: Room): RoomFacts
+  /** Ends the turn an agent is in. False when it would not end. */
+  still(panelId: string): Promise<boolean>
   /** The work's own folder, or null when it has none. */
   lane(itemId: string): Promise<Lane | null>
   chats(): readonly AgentChat[]
@@ -226,9 +228,10 @@ export function createRunner(hands: Hands): Runner {
     if (lane === null || stopped) return
     const r = await hands.update(lane)
     if (r.kind === 'current') return
-    if (r.kind === 'refused') { await block(room.id, item.id, `It is behind the branch it goes into, and could not be brought up to date: ${r.reason}`); return }
+    if (r.kind === 'refused') { measured.delete(item.id); await block(room.id, item.id, `It is behind the branch it goes into, and could not be brought up to date: ${r.reason}. Then try again`); return }
     const change = await hands.identity(lane.path, r.base)
     if (change === null) { await block(room.id, item.id, NO_GIT); return }
+    if (change.content === NO_CHANGE) { await block(room.id, item.id, `${r.into} already does all of this, so nothing is left to accept. Drop it, or send it back with what is missing`); return }
     await report(room.id, item.id, { kind: 'updated', at: hands.now(), change, from: r.into, conflicts: r.conflicts.slice(0, 200) })
   }
 
@@ -242,6 +245,11 @@ export function createRunner(hands: Hands): Runner {
     const mate = agent.startsWith('t:') ? agent.slice(2) : undefined
     const name = (mate === undefined ? undefined : hands.mate(mate)) ?? 'The agent'
     const stop = (words: string): Promise<string | null> => block(room.id, item.id, words)
+    /** Still this go, and nobody stopped the room: starting an agent takes long enough for you to change your mind. */
+    const wanted = (): boolean => {
+      const now = roomNow(room.id), h = now === undefined ? undefined : handoverOf(now, item.id)
+      return now !== undefined && now.stopped === undefined && h !== undefined && handoverOpen(handoverState(h)) && h.events.map((e) => e.kind).lastIndexOf('assigned') === at
+    }
 
     const given = events[at]
     const seated = room.team.find((x) => x.agentId === agent)?.panelId
@@ -259,6 +267,7 @@ export function createRunner(hands: Hands): Runner {
       const r = await hands.start(item.id, mate).catch((e: unknown) => { sent.delete(ref); throw e })
       if (!r.ok) { sent.delete(ref); await stop(`${name} could not start: ${r.reason}`); return }
       await seat(agent, r.panelId)
+      if (!wanted()) await hands.still(r.panelId)
       return
     }
 
@@ -283,10 +292,11 @@ export function createRunner(hands: Hands): Runner {
     const first = s.stage === 'building' && panelId === item.panelId && (chat.turns.find((t) => t.role === 'user')?.at ?? 0) >= (events[at]?.at ?? 0)
     const going = goingOf(chat, ref, first, sent.get(ref))
     const say = async (text: string): Promise<void> => {
-      if (stopped) return
+      if (stopped || !wanted()) return
       sent.set(ref, hands.now())
       const no = await hands.send(panelId, text)
       if (no !== null) { sent.delete(ref); await stop(`${name} could not be told what to do: ${no}`) }
+      else if (!wanted()) await hands.still(panelId)
     }
     switch (going.kind) {
       case 'untold':
@@ -297,7 +307,7 @@ export function createRunner(hands: Hands): Runner {
           clean.delete(ref)
         }
         if (!await handedOn(item, lane, stop)) return
-        await say(orderFor(item, s, events, lane, await hands.head(lane), ref))
+        await say(orderFor(item, s, events, lane, await hands.head(lane), ref, room.memory))
         return
       case 'at-it':
         if (!going.waits && hands.now() - going.quietSince >= QUIET_MS) await stop(`${name} has written nothing for half an hour. Look at the screen. ${again}`)
@@ -320,14 +330,14 @@ export function createRunner(hands: Hands): Runner {
     return no === null
   }
 
-  function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string): string {
+  function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string, memory: Room['memory']): string {
     const base = s.change?.base ?? lane.base
-    if (s.stage === 'building') return buildOrder(item, ref)
-    if (s.stage === 'breaking') return breakOrder(item, base, head, ref)
-    if (s.stage === 'reading') return readOrder(item, base, head, ref)
+    if (s.stage === 'building') return buildOrder(item, ref, memory)
+    if (s.stage === 'breaking') return breakOrder(item, base, head, ref, memory)
+    if (s.stage === 'reading') return readOrder(item, base, head, ref, memory)
     const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back' || e.kind === 'updated').pop()
-    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref)
-    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref)
+    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref, memory)
+    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref, memory)
   }
 
   async function seat(agent: AgentId, panelId: string): Promise<string | null> {
@@ -355,7 +365,7 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage !== 'breaking' && s.stage !== 'reading') return
     const stage = s.stage, was = s.change as ReviewIdentity
     // The work moved after it answered, so that answer was about something else.
-    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(stage === 'breaking' ? breakOrder(item, was.base, head, g.ref) : readOrder(item, was.base, head, g.ref)); return }
+    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(stage === 'breaking' ? breakOrder(item, was.base, head, g.ref, room.memory) : readOrder(item, was.base, head, g.ref, room.memory)); return }
     const verdict = verdictIn(going.text, stage)
     if (verdict === null) {
       if (going.told.some((t) => t.startsWith(NO_VERDICT))) await stop(`${name} did not say whether the work ${stage === 'breaking' ? 'holds' : 'is right'}. ${saying(going.text)}. ${again}`)
