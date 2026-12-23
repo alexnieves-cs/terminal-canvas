@@ -821,7 +821,7 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
 // behaviour itself is verify:panels:shell orch-page.1–.6; this pins the two lines a
 // refactor could drop without any red there being obviously about them.
 {
-  const canvasSrc = readFileSync(join(root, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+  const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
   // M324. A task's focus view is a SECOND covering page, so the cover is read
   // as "not the canvas" rather than naming Orchestrate — every page that covers
   // the host makes it inert and gates the shortcuts, not only the first one.
@@ -848,7 +848,7 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
   const bench = readFileSync(join(root, 'src/renderer/orchestration/OrchWorkbench.tsx'), 'utf8')
   const view = orchViewSource()
   const prefs = readFileSync(join(root, 'src/shared/orchestrate-prefs.ts'), 'utf8')
-  const canvasSrc = readFileSync(join(root, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+  const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
   // M498. OrchestrationView's props are laid out in CenterPages.tsx, which Canvas
   // renders and hands the same values by name; the wiring is read there.
   const pagesSrc = /<CenterPages\b/.test(canvasSrc) ? readFileSync(join(root, 'src/renderer/canvas/CenterPages.tsx'), 'utf8') : ''
@@ -1275,6 +1275,8 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
     const writers = files.filter((f) => /ledger\??\.event\b/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(srcDir.length + 1))
     const importers = files.filter((f) => /from '.*orch-record'/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(srcDir.length + 1)).sort()
     const record = readFileSync(join(srcDir, 'renderer/orchestration/orch-record.ts'), 'utf8')
+    // M1020. useLinkSelection.ts holds the handoff funnel, moved out of
+    // Canvas.tsx unchanged: Canvas's own importer at its new path.
     // M507. useRestartVerbs.ts is Canvas's own M301 seed (settled outcomes read
     // back from the record), moved out of Canvas.tsx unchanged: same importer.
     // M501. usePreviewVerbs.ts is Canvas's own preview capture, moved out of
@@ -1284,7 +1286,7 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
     // message. The landing itself is main's to write (integrator.ts).
     ok('orch-timeline.6 the renderer writes history through ONE door: only orch-record.ts calls ledger.event, its importers are the three verbs that own a fact main cannot see (dispatch, the permission answer, the review mark) plus the canvas\'s handoff funnel, Combine\'s send-back (a dispatch), and M371\'s two decisions — a cap a person set (the cap-agent verb) and a proposal kept or discarded (the task\'s review) — and the chat door, which files that same permission row only when a caller names the decision — and the door itself starts nothing — no send, spawn, create or run',
       JSON.stringify(writers) === JSON.stringify(['renderer/orchestration/orch-record.ts']) &&
-        JSON.stringify(importers) === JSON.stringify(['renderer/canvas/Canvas.tsx', 'renderer/canvas/palette-actions/caps.ts', 'renderer/canvas/palette-actions/presets.ts', 'renderer/canvas/useBoardVerbs.ts', 'renderer/canvas/usePreviewVerbs.ts', 'renderer/canvas/useRestartVerbs.ts', 'renderer/chat/ChatConversation.tsx', 'renderer/orchestration/OrchCombine.tsx', 'renderer/review/TaskReviewPanel.tsx']) &&
+        JSON.stringify(importers) === JSON.stringify(['renderer/canvas/palette-actions/caps.ts', 'renderer/canvas/palette-actions/presets.ts', 'renderer/canvas/useBoardVerbs.ts', 'renderer/canvas/useLinkSelection.ts', 'renderer/canvas/usePreviewVerbs.ts', 'renderer/canvas/useRestartVerbs.ts', 'renderer/chat/ChatConversation.tsx', 'renderer/orchestration/OrchCombine.tsx', 'renderer/review/TaskReviewPanel.tsx']) &&
         !/agentSession|spawn\.|\.send\(|review\.commit|review\.discard/.test(record),
       JSON.stringify({ writers, importers }))
   }
@@ -1394,7 +1396,7 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
   // to fire again. The durable row is what survives; the seeding rule is what
   // keeps a remembered outcome from overwriting a live one.
   {
-    const canvasSrc = readFileSync(join(root, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+    const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
     // M507. The seed moved with the restart verbs; Canvas still calls them.
     const restartSrc = /= useRestartVerbs\(\{/.test(canvasSrc) ? readFileSync(join(root, 'src/renderer/canvas/useRestartVerbs.ts'), 'utf8') : ''
     const seedStart = restartSrc.indexOf('M301, closing Phase C')
@@ -1504,7 +1506,7 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
   // never happened.
   {
     const R = load('src/renderer/orchestration/orch-record.ts', 'orch-record-settled.cjs')
-    const canvasSrc = readFileSync(join(root, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+    const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
     const presets = readFileSync(join(root, 'src/renderer/canvas/palette-actions/presets.ts'), 'utf8')
     ok('orch-reconcile.5 only SETTLED outcomes reach the record, and only ACCEPTED answers: `queued — …` and `waiting for …` describe an in-memory queue and join set a relaunch empties, so they are neither written nor seeded back (a restored one would draw a `· waiting` edge for a join that can never complete); the restart-on-exit arm goes through the same funnel instead of straight to the map; and a permission row is written only when main resolved the answer as accepted, so two surfaces answering one request cannot put two rows in the record for one decision',
       R.isSettledHandoff('handed off 12 lines to the chat') && R.isSettledHandoff('skipped — target is gone') &&

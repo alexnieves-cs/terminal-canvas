@@ -5,9 +5,6 @@ import { type Panel, isChatPanel } from '@renderer/panels/panels'
 import { shellQuote } from '@renderer/shell/file-tree-model'
 import { insertIntoComposer, attachToComposer } from '@renderer/chat/chat-store'
 import { attachmentKind } from '@renderer/chat/composer-model'
-import type { SpawnResult } from '@shared/ipc-contract'
-import type { AgentOptions } from '@shared/cost'
-import type { AgentBackend } from '@shared/agent-session'
 import { parseSkillKey } from '@shared/skills'
 import { SKILL_CARD_MIME } from '@renderer/shell/skills-pane-model'
 import { type Viewport, type WorldRect, screenToWorld, type Point, hitTest } from './viewport'
@@ -24,6 +21,7 @@ import type { Registry } from '@renderer/session/session-registry'
  * the same values.
  */
 export interface UseDropVerbsDeps {
+  addImageRef: RefObject<((path: string, world?: Point) => Promise<unknown>) | null>
   registry: Registry
   hitOrderRef: RefObject<WorldRect[]>
   navGridIsOpenRef: RefObject<() => boolean>
@@ -36,7 +34,7 @@ export interface UseDropVerbsDeps {
 
 export function useDropVerbs(deps: UseDropVerbsDeps) {
   const {
-    hitOrderRef, navGridIsOpenRef, openFilePanel, palette, paletteActionsRef, panelsRef, viewportRef, registry
+    addImageRef, hitOrderRef, navGridIsOpenRef, openFilePanel, palette, paletteActionsRef, panelsRef, viewportRef, registry
   } = deps
   /**
    * M59. ONE function behind the real drop and the __m59Drop hook, so a check
@@ -54,7 +52,6 @@ export function useDropVerbs(deps: UseDropVerbsDeps) {
     const base = cwd.replace(/\/+$/, '')
     return path.startsWith(base + '/') ? path.slice(base.length + 1) : path
   }
-  const addImageRef = useRef<((path: string, world?: Point) => Promise<unknown>) | null>(null)
   const importDocxRef = useRef<((path: string, world?: Point) => Promise<unknown>) | null>(null)
   const dropPath = useCallback((path: string, screen: Point): 'ignored' | 'pasted' | 'opened' => {
     if (palette.isOpen() || navGridIsOpenRef.current()) return 'ignored'
@@ -156,12 +153,8 @@ export function useDropVerbs(deps: UseDropVerbsDeps) {
    * render at the line it sits on, and openFilePanel is a `const` declared
    * further down — naming it up there is a TDZ error, not a style preference.
    */
-  // M73. Assigned below, after beginNewChat is declared; read by the test hook.
-  const beginNewChatRef = useRef<(opts?: { cwd?: string; title?: string; agentOptions?: AgentOptions; appendSystemPrompt?: string; message?: string; backend?: AgentBackend; teammateId?: string; sandbox?: true; routine?: true }) => Promise<SpawnResult>>(
-    async () => ({ kind: 'refused', reason: 'the canvas is not ready' })
-  )
   const openAsChatRef = useRef<(id: string) => Promise<{ kind: string; reason?: string }>>(async () => ({ kind: 'refused', reason: 'not ready' }))
   const openInTerminalRef = useRef<(id: string) => { kind: string; reason?: string }>(() => ({ kind: 'refused', reason: 'not ready' }))
 
-  return { addImageRef, beginNewChatRef, dropPath, importDocxRef, onDrop, openAsChatRef, openInTerminalRef }
+  return { dropPath, importDocxRef, onDrop, openAsChatRef, openInTerminalRef }
 }

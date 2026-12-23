@@ -139,7 +139,7 @@ check('fork.setting.1 "Snapshot each agent turn" exists and is off by default', 
 const runtimeSrc = read('src/main/bootstrap/agent-runtime.ts')
 const handlersSrc = read('src/main/bootstrap/agent-handlers.ts')
 const sheetSrc = read('src/renderer/replay/ReplaySheet.tsx')
-const canvasSrc = read('src/renderer/canvas/Canvas.tsx')
+const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
 ok('fork.wire.1 a result captures the turn, named by the transcript\'s prompts, only with the setting on',
   /event\.type === 'result'[\s\S]{0,900}getSetting\('agents\.turnSnapshots'\) === true[\s\S]{0,200}turnForks\.capture\(event\.id, expandTilde\(snap\.cwd\), promptCount\(agentTranscripts\.read\(event\.id\)\.turns\)\)/.test(runtimeSrc),
   'agent-runtime.ts no longer captures on result as the check expects')

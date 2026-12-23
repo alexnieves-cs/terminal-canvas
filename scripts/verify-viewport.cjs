@@ -3152,7 +3152,7 @@ console.log('\n' + '='.repeat(60))
   const have = typeof V.viewCentre === 'function'
   const vp = { x: -100, y: 50, scale: 0.5 }
   const got = have ? V.viewCentre({ clientWidth: 1100, clientHeight: 800 }, vp) : null
-  const read = (rel) => require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', ...rel.split('/')), 'utf8')
+  const read = (rel) => rel === 'canvas/Canvas.tsx' ? require('./lib/canvas-source.cjs').canvasSource() : require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', ...rel.split('/')), 'utf8')
   const windowCentred = ['canvas/Canvas.tsx', 'canvas/useBoardVerbs.ts'].filter((f) => /screenToWorld\(\{\s*x:\s*window\.innerWidth\s*\/\s*2/.test(read(f)))
   ok('place.centre.1 viewCentre is the world point under the HOST\'s centre (host-local, the camera applied), and no create door in Canvas.tsx or useBoardVerbs.ts mints at the WINDOW\'s centre',
     have && got !== null && got.x === (550 + 100) / 0.5 && got.y === (400 - 50) / 0.5 && windowCentred.length === 0,
@@ -3187,7 +3187,7 @@ console.log('\n' + '='.repeat(60))
     worst = Math.max(worst, scale / held, held / scale)
   }
   const fs = require('node:fs')
-  const canvas = fs.readFileSync(join(__dirname, '..', 'src', 'renderer', 'canvas', 'Canvas.tsx'), 'utf8')
+  const canvas = require('./lib/canvas-source.cjs').canvasSource()
   const stamped = /'--chrome-scale': [^\n]*1 \/ heldScale[^\n]*'--far-scale': String\(1 \/ heldScale\)/.test(canvas)
   ok('held.scale.1 through 120 frames of a 2% zoom the counter-scale is written under a quarter of the time, is never a tenth out, and a jump past the ratio lands exactly; the world stamps the held one',
     have && writes > 0 && writes < 30 && worst < V.HOLD_RATIO + 1e-9 && V.holdScale(1, 0.5) === 0.5 && V.holdScale(1, 1.05) === 1 && stamped, JSON.stringify({ writes, worst, stamped }))

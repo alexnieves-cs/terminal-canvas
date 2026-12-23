@@ -5,7 +5,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 
 | Lane | What | Done | Next | Blocked |
 |---|---|---|---|---|
-| ZC | Split the canvas, move the camera out of React | | no state file yet | |
+| [ZC](state/ZC.md) | Split the canvas, move the camera out of React | 1 | M1021: the camera leaves React. A store, one write to the page per frame, selectors, a flight you can interrupt, and a check that a pan and a zoom render no... |  |
 | [ZM](state/ZM.md) | Build the material | 1 | The ground (dots and drifting color), the agent shape, the lead orb |  |
 | ZF | Camera and Floor | | no state file yet | |
 | ZH | Room and handovers | | no state file yet | |

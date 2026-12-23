@@ -257,7 +257,7 @@ const tick = () => new Promise((r) => setImmediate(r))
       wrong.length === 0, JSON.stringify(wrong))
     const { readFileSync } = require('node:fs')
     // M507. The chip's mount moved to HostOverlays.tsx, which Canvas calls.
-    const canvasOwn = readFileSync(join(root, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+    const canvasOwn = require('./lib/canvas-source.cjs').canvasSource()
     const canvas = /\brenderHostOverlays\(\{/.test(canvasOwn) ? readFileSync(join(root, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8') : ''
     const provider = readFileSync(join(root, 'src/main/presence/presence-provider.ts'), 'utf8')
     ok('sync.wire.1 the provider reports its unacknowledged count to the hub, and the canvas shows the chip under the roster, told whether the workspace is shared',
