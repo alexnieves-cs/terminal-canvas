@@ -6,6 +6,7 @@ Lane ZV, live screens. Only this lane writes here.
 - M1120: lend a running terminal, take it over, hand it back.
 - M1121: the live screens and the full one with its controls.
 - M1122: taking over a chat agent, and telling it and the room what you changed.
+- M1123: thirty screens measured on the Mac; a terminal started out of sight gets its panel's grid.
 
 **Next**
 

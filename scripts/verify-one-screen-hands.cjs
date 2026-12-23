@@ -39,13 +39,15 @@ const bridge = { pty: {
 const registry = createRegistry({ bridge, factory: createSessionFactory() })
 window.registry = registry
 window.flushSync = flushSync
-window.measure = (w, h) => { const t = createSessionFactory().create('q'); t.measureIn({ width: w, height: h }); return t.size() }
+window.measure = (w, h, options = {}) => { const t = createSessionFactory().create('q'); t.configure(options); t.measureIn({ width: w, height: h }); return t.size() }
 const none = () => {}
 const mount = (id) => registry.attachSlot(id), unmount = (id) => registry.detachSlot(id)
 function Canvas() {
   const version = useSyncExternalStore(registry.subscribe, registry.version)
+  const [w, setW] = useState(700)
+  window.setW = (n) => flushSync(() => setW(n))
   const session = registry.ensure('p', { panelId: 'p', cwd: '/', args: [] })
-  return <TerminalPanel session={session} version={version} rect={{ id: 'p', x: 0, y: 0, w: 700, h: 420 }} z={1} selected={false}
+  return <TerminalPanel session={session} version={version} rect={{ id: 'p', x: 0, y: 0, w, h: 420 }} z={1} selected={false}
     onSelect={none} onFocus={none} onBeginDrag={none} onSlotMount={mount} onSlotUnmount={unmount} onClose={none} onCopy={none} onBeginConnect={none} />
 }
 createRoot(document.getElementById('canvas')).render(<Canvas />)
@@ -61,6 +63,8 @@ writeFileSync(join(DIR, 'one-screen-hands.html'), `<!doctype html><html><head><l
 <body style="margin:0"><div id="canvas" style="position:absolute;width:800px;height:500px"></div><div id="screen" style="position:absolute;left:0;top:0;width:1240px;height:740px;background:#fff"></div>
 <script src="one-screen-hands.js"></script></body></html>`)
 
+// A panel draws with WebGL, and its cells are another size: without a graphics card, in software.
+if (process.platform === 'linux') for (const [k, v] of [['enable-unsafe-swiftshader'], ['use-gl', 'angle'], ['use-angle', 'swiftshader'], ['ignore-gpu-blocklist']]) app.commandLine.appendSwitch(k, v)
 app.on('window-all-closed', () => {})
 let child = null
 const finish = (code) => { try { child?.kill() } catch { /* gone */ } rmSync(TMP, { recursive: true, force: true }); app.exit(code) }
@@ -77,10 +81,11 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle('write', (_e, r) => { child.write(r.data) })
   ipcMain.handle('resize', (_e, r) => { resizes.push([r.cols, r.rows]); child.resize(r.cols, r.rows) })
-  win.webContents.on('console-message', (e) => { if (e.level === 'error') console.log('page:', e.message) })
+  const errors = []
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') { errors.push(e.message); console.log('page:', e.message) } })
   await win.loadFile(join(DIR, 'one-screen-hands.html'))
   win.showInactive()
-  const run = (code) => win.webContents.executeJavaScript(`(async () => { ${code} })()`)
+  const run = (code) => win.webContents.executeJavaScript(`(async () => { const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`)
   const log = () => readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
   const until = async (fn, ms = 10_000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await fn()) return true; await sleep(50) } return false }
   const key = (text) => { for (const ch of text) for (const type of ['keyDown', 'char', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: ch === '\r' ? 'Return' : ch }) }
@@ -92,6 +97,14 @@ app.whenReady().then(async () => {
 
   const away = await run('return measure(700, 420)')
   ok('hands.start.3 one measured out of sight gets the very grid its panel would give it, so its panel never resizes it', away.cols === grid.cols && away.rows === grid.rows, JSON.stringify([away, grid]))
+  const sizes = [[1200, 700], [700, 420], [600, 300], [700, 420, 17], [700, 420]]
+  const inOne = [], alone = []
+  for (const [w, h, fontSize] of sizes) inOne.push(await run(`return measure(${w}, ${h}, ${JSON.stringify(fontSize ? { fontSize } : {})})`))
+  for (const [w, h, fontSize] of sizes) { await sleep(1100); alone.push(await run(`return measure(${w}, ${h}, ${JSON.stringify(fontSize ? { fontSize } : {})})`)) }
+  ok('hands.start.4 many measured together, wide before narrow and in other letters, each get what they would get alone', JSON.stringify(inOne) === JSON.stringify(alone) && inOne[1].cols === grid.cols && inOne[3].cols < grid.cols, JSON.stringify({ inOne, alone }))
+  // Twenty sizes are twenty contexts, and a window has sixteen: the panel's own must not be the one that goes.
+  const drawing = await run(`const c = [...document.querySelectorAll('#canvas canvas')].map((x) => x.getContext('webgl2')).filter(Boolean); for (let i = 0; i < 20; i++) measure(500 + i * 9, 300); await sleep(300); return { had: c.length, lost: c.filter((g) => g.isContextLost()).length }`)
+  ok('hands.start.5 and measuring takes no context away from a panel that draws with one', drawing.lost === 0, JSON.stringify(drawing))
 
   // Out to the screen, watched, taken over, typed into, and given back half way through a word.
   const lend = () => run('window.back = registry.lend("p", document.getElementById("screen")); await new Promise((r) => setTimeout(r, 300))')
@@ -133,6 +146,12 @@ app.whenReady().then(async () => {
   await lend(); await run('window.back()'); await sleep(300)
 
   ok('hands.resize.1 the program was never told of a resize', resizes.length === 0 && !log().some((l) => l.resized), JSON.stringify([resizes, log().filter((l) => l.resized)]))
+
+  const widths = []
+  for (const w of [1100, 340, 700]) { await run(`setW(${w}); registry.refit('p')`); await sleep(300); widths.push(await run('const s = document.querySelector("#canvas .panel__slot"); return { cols: registry.get("p").handle.size().cols, over: Math.round(s.querySelector(".xterm-screen").getBoundingClientRect().right - s.getBoundingClientRect().right) }')) }
+  const after = await run('return [measure(1100, 420).cols, measure(340, 420).cols, measure(700, 420).cols]')
+  ok('hands.narrow.1 a panel made narrow gets fewer columns at once, and its lines are not cut off', widths.every((x, i) => x.over <= 0 && x.cols === after[i]), JSON.stringify([widths, after]))
+  ok('hands.page.1 nothing went wrong in the page', errors.length === 0, errors[0])
   const back = await run('return { font: document.querySelector("#canvas .xterm-screen").offsetWidth, size: registry.get("p").handle.size(), w: document.querySelector("#canvas .panel__slot").clientWidth }')
   ok('hands.back.2 at its own letter size', back.font <= back.w && back.font > back.w * 0.85 && back.size.cols === grid.cols && back.size.rows === grid.rows, JSON.stringify(back))
 

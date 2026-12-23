@@ -54,7 +54,7 @@ app.whenReady().then(async () => {
   ok('view.quiet.1 a tile is painted a few times a second while its agent prints, and never while nobody can see it', near >= 2 && near <= 6 && far === 0, `a second: ${JSON.stringify({ near, far })}`)
   await run(`document.getElementById('root').style.transform = ''; s.setLive(false); await sleep(300)`)
   const still = await count('')
-  ok('view.quiet.2 a still tile is painted once in that time at most', still <= 1, String(still))
+  ok('view.quiet.2 a still tile is hardly ever painted', still <= 1, `a second: ${still}`)
 
   // By hand.
   await run(`s.setLive(true); s.go({ level: 'screen', roomId: 'r', panelId: 't1' }); await sleep(400)`)
