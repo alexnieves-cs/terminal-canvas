@@ -114,7 +114,7 @@ selection — the role copies nothing or the wrong thing. We keep the accelerato
 to the renderer, which asks xterm directly. **Ctrl+C is deliberately untouched** and flows to
 the PTY as SIGINT. This is **one subscription in `Canvas.tsx`**, not a per-panel one: it reads
 whichever session is currently focused (via a ref mirroring `focusedId`) and calls
-`getSelection()`/`paste()` on that session's `SessionHandle` — a per-panel subscription would
+`getSelection()` on that session's `SessionHandle`, or `registry.pasteByHand` (M1022) — a per-panel subscription would
 mean every panel but the focused one receives and discards the event.
 
 **Two lifetimes, not one (`session/session-registry.ts`).** A panel's session — its

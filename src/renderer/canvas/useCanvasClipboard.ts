@@ -45,8 +45,8 @@ export interface CanvasClipboardDeps {
  * M408 (D1). The two routes as functions, for a door that is not the menu
  * accelerator — the context menu's Copy and Paste. They ARE the accelerator's
  * handlers (the subscriptions below call these same functions), so a menu
- * Paste into a terminal is `handle.paste()` through every gate above, never a
- * raw `write()`.
+ * Paste into a terminal is `registry.pasteByHand()` through every gate above,
+ * never a raw `write()`.
  */
 export interface CanvasEditRoutes { copy: () => void; paste: (text: string) => void }
 
@@ -100,7 +100,9 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
         if (seed !== null && start !== null) { start(seed); return }
       }
       const session = id ? registry.get(id) : undefined
-      if (text) { session?.handle.paste(text); return }
+      // By hand: `handle.paste` is the app's own door, and what goes through it
+      // waits while a person has taken the terminal over (M1120, hands.ts).
+      if (text) { if (id !== null) registry.pasteByHand(id, text); return }
       // M145 (backlog #13's bytes case). No TEXT on the clipboard: an image
       // there becomes a file main writes, and a spawned terminal is handed the
       // path — shell-quoted, bracketed, the drop's own rule — while a chat
@@ -133,7 +135,7 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
       void window.canvas.agentSession.clipboardFile().then((file) => {
         if (file.kind === 'empty') return
         if (file.kind !== 'ok') { sayRef.current(`the image could not be written: ${file.why}`); return }
-        registry.get(id)?.handle.paste(shellQuote(file.path))
+        registry.pasteByHand(id, shellQuote(file.path))
       })
     }
     editRef.current = { copy, paste }
