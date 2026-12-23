@@ -1,0 +1,97 @@
+/* M100. The roster keeps its own height above the open record; the record
+   scrolls, so a long brief or many routines never squeeze the rows to nothing
+   (the list's flex basis would otherwise yield to the detail in the column). */
+.rail-list--teammates { flex: 0 0 auto; }
+.teammates-pane__detail { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+
+/* M105. The rail says what is happening: a second line with the agent's last
+   line said (prose, cut from the right), an unread dot before the label, and
+   the dock's two capsules. */
+/* M260. `.pf__unread` shares this exact shape — the frame's own chrome dot,
+   so "unread" is drawn one way whether it is read from the rail or the
+   panel's own header, never two competing definitions of the same mark. */
+.rail-row__unread, .pf__unread { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.pf__unread { color: var(--iris); margin-right: var(--sp-1); }
+/* The row is a flex line; the last line said WRAPS beneath it (a full-width
+   child ordered last) rather than sharing the line and squeezing the title
+   to `c..` beside it. */
+.rail-row { flex-wrap: wrap; }
+.rail-row__last { display: block; flex: 1 0 100%; order: 10; padding: 0 var(--sp-2) var(--sp-1) var(--sp-4); font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* M106. HEADER DISCIPLINE, once, for every kind: the title is what gives —
+   whole words first, then an ellipsis — and the verbs never shrink, so a
+   narrow frame keeps its controls and never prints `Revie…` beside them. The
+   full title lives in the title attribute and the ⋯ menu. */
+.pf__title { min-width: 8ch; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf__chrome .pf__verb, .pf__chrome .pf__close, .pf__chrome .pf__word, .pf__chrome .pf__kind { flex: 0 0 auto; }
+/* M356. The chat's auto chip is a `pf__word` too, and the rule above (0,2,0)
+   beat its own `.chat__auto { flex: 1 1 auto; min-width: 0 }` (0,1,0): the
+   chip never shrank, M121's ellipsis on its label never ran, and a resolved
+   chip ("auto · complete · stuck — cap reached · dismiss") pushed the
+   header's controls past the panel's right edge, where `.panel`'s
+   overflow: hidden painted them nowhere. The chip gives before the
+   controls: its words clip, and its dismiss (a `pf__verb`) stays whole. */
+.pf__chrome .chat__auto { flex: 0 1 auto; min-width: 0; }
+.chat__auto-head { flex: 0 0 auto; }
+/* The dismiss inside the chip is a WORD, not a second bordered box inside a
+   bordered pill: that box's border, padding and margin cost the ~14px a
+   560px chat needed, and the chip then clipped its own dismiss (a chip with
+   overflow: hidden has an automatic minimum of 0, so no min-width can floor
+   it at head + dismiss without also flooring it at the tail). */
+.pf__chrome .chat__auto .chat__auto-dismiss { border: 0; margin-left: 0; padding: 0 var(--sp-1); min-height: 0; background: transparent; }
+/* The ⋯ menu spans the frame beneath the chrome — the CHROME is its containing
+   block — because `.panel` clips its overflow and a menu hung off the ⋯ button
+   was cut at the frame's left edge on a narrow panel. */
+.pf__chrome { position: relative; z-index: 2; }
+/* M149 (audit F.12). The z-index is what keeps the chrome — and the ⋯ menu it
+   holds, absolute at its foot — ABOVE the body that follows it in the DOM.
+   M144's transform below makes the chrome a stacking context; with z-index
+   auto that context paints in DOM order, and the positioned slot after it
+   (xterm's layers) covered the open menu completely on a live terminal.
+   `verify:styles menu.stack.1`, `verify:panels product menu.paint.1`. */
+/* M144. ZOOM-INDEPENDENT CHROME (backlog #60): the chrome bar and the resize
+   handles counter-scale by `--chrome-scale` (Canvas stamps it on .world:
+   1/scale, clamped to [1, 2.5]) so a header and a corner keep a usable screen
+   size when the canvas is zoomed out. A TRANSFORM, deliberately: it changes no
+   layout box, so the body beneath is not reflowed, xterm sees no resize, and
+   no SIGWINCH reaches a running agent on a zoom. The chrome grows DOWN over the
+   body's top rows at those scales — stated, not hidden; at 0.4 and below the
+   body is a card. `.pf__body` is NEVER transformed (frame.2 / frame.3): a
+   transform on the subtree hosting xterm breaks the pointer arithmetic
+   pointer-correct.ts compensates for. The fallback of 1 keeps a frame outside
+   .world unscaled. */
+.pf__chrome { transform: scale(var(--chrome-scale, 1)); transform-origin: top left; width: calc(100% / var(--chrome-scale, 1)); }
+.panel__resize { transform: scale(var(--chrome-scale, 1)); }
+/* Declared here at 1 so the token exists in the stylesheet (styles check 2); Canvas overrides it inline per zoom.
+   M395: --far-scale likewise (the far tiers' unclamped counter-scale). */
+.world { --chrome-scale: 1; --far-scale: 1; }
+.panel__resize--e { transform-origin: right center; }
+.panel__resize--s { transform-origin: center bottom; }
+
+/* M163. THE REST RULE (the brief, rule 2). At rest a header is the kind glyph,
+   the title and one state — a dot, or the pill for a kind whose word IS the
+   state — plus the kind's summary line. Every BUTTON in the chrome (⋯, the
+   kind's own verbs, fill, the close) and every MARK (lock, pin) sit in their
+   box at opacity 0 and come to 1 on the frame's :hover, :focus-within and
+   selection. Opacity, never display: the box stays, so header.1's widths,
+   targets.1's 24px and a script's click (menu.1, the close arming) all hold
+   without a hover, and a keyboard reaches every control by name (M44). 0 and
+   1 only (check 3). The ⋯ menu's own rows are exempt: an open menu is being
+   looked at. `.pf__chrome button` rather than a class list: the first cut
+   listed .pf__verb and .icon-button and the review's `commit` and the file's
+   pencil — neither class — stayed on every golden. */
+.pf__chrome button, .pf__chrome .pf__verb, .pf__chrome .pf__mark, .pf__chrome .pf__close { opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.pf:hover .pf__chrome button, .pf:hover .pf__verb, .pf:hover .pf__mark, .pf:hover .pf__close,
+.pf:focus-within .pf__chrome button, .pf:focus-within .pf__verb, .pf:focus-within .pf__mark, .pf:focus-within .pf__close,
+.panel--selected .pf__chrome button, .panel--selected .pf__verb, .panel--selected .pf__mark, .panel--selected .pf__close,
+.pf__menu button, .pf__menu .pf__verb,
+/* Exempt (the Act I critic): the skill-trail capsule is a COUNT — `3 skills` is the
+   lane's only stated size and M130 says it never disappears — and the auto chip's
+   dismiss sits INSIDE a state pill, where a hidden box reads as a hole. Both sit
+   below the hiding rule at equal specificity: SOURCE ORDER is what wins here. */
+.pf__chrome .pf__trail, .pf__chrome .chat__auto-dismiss { opacity: 1; }
+/* The UX pass. Lock and pin are STATES, not verbs: hidden at rest, a locked
+   panel looked movable until the drag failed. They show at rest now, the
+   same ruling the group frame's locked mark already had (M178 F.8). */
+.pf__chrome .pf__mark { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pf__chrome button, .pf__chrome .pf__verb, .pf__chrome .pf__mark, .pf__chrome .pf__close, .pf__chrome .chat__backend { transition: none; } }

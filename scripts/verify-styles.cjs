@@ -2,8 +2,8 @@
 /**
  * M10's success criteria, made executable.
  *
- * Plain node, zero imports — the tier `build/builder-config.cjs` already
- * occupies. It reads `src/renderer/styles.css` as TEXT rather than parsing it
+ * Plain node, no packages — the tier `build/builder-config.cjs` already
+ * occupies. It reads the stylesheet (scripts/lib/styles.cjs) as TEXT rather than parsing it
  * with a CSS library, deliberately: a dependency here would drag npm install
  * into the one suite that must stay the cheapest thing in the repo, and the
  * facts M10 asserts (how many distinct font sizes exist, is there a hex
@@ -51,7 +51,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const CSS = process.env.TC_CSS || path.join(__dirname, '..', 'src', 'renderer', 'styles.css')
+const { INDEX, readIndex, readStyles, styleFiles } = require('./lib/styles.cjs')
 let failures = 0
 let checks = 0
 function ok (n, title, cond, detail) {
@@ -61,7 +61,7 @@ function ok (n, title, cond, detail) {
   console.log(`FAIL ${n} ${title}${detail ? `\n       ${detail}` : ''}`)
 }
 
-const src = fs.readFileSync(CSS, 'utf8')
+const src = process.env.TC_CSS ? fs.readFileSync(process.env.TC_CSS, 'utf8') : readStyles()
 
 // Strip comments once. Every check below runs on comment-free text, or a hex
 // quoted in a comment counts as a hex in the stylesheet.
@@ -1822,6 +1822,42 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
   mod.exports.holdMark(host, 'data-x'); steps.push(has())
   ok('marks.hold.1', 'two holders share one mark: it stays until the LAST lets go, a double release counts once, and it can be taken again',
     JSON.stringify(steps) === '[true,true,false,true]', JSON.stringify(steps))
+}
+
+// M1010 — split.*. The stylesheet is an ordered list of files. Each of these
+// fails without a word otherwise: a file nobody imports paints nothing, a rule
+// or an unread @import form in the index is invisible to every check that reads
+// the set, and one file that grows back is one file every lane edits.
+{
+  const root = path.join(__dirname, '..')
+  const MAX_LINES = 1500
+  const css = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name)
+    return e.isDirectory() ? css(p) : /\.css$/.test(e.name) ? [path.relative(root, p).split(path.sep).join('/')] : []
+  })
+  const long = css(path.join(root, 'src')).map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8').split('\n').length - 1]).filter(([, n]) => n > MAX_LINES)
+  ok('split.size.1', `no style file in src is over ${MAX_LINES} lines`, long.length === 0, `${long.map(([f, n]) => `${f}: ${n}`).join(', ')} — cut it in place, at a comment, and add the new file after it in ${INDEX}`)
+
+  const files = styleFiles()
+  const left = readIndex().replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.trim()).filter((l) => l && !/^@import '\.\/styles\/[a-z0-9-]+\.css';$/.test(l))
+  ok('split.index.1', `${INDEX} holds @import lines and nothing else`, left.length === 0, left.slice(0, 5).join(' | '))
+
+  const onDisk = css(path.join(root, 'src', 'renderer', 'styles'))
+  const orphan = onDisk.filter((f) => !files.includes(f))
+  const twice = files.filter((f, i) => files.indexOf(f) !== i)
+  ok('split.index.2', 'every file in src/renderer/styles is imported exactly once', onDisk.length > 0 && orphan.length === 0 && twice.length === 0, JSON.stringify({ orphan, twice }))
+
+  // A file cut inside a rule or a comment still joins into good text here, while
+  // the build parses each file alone and closes it, changing what both halves mean.
+  const cut = files.filter((f) => {
+    const t = fs.readFileSync(path.join(root, f), 'utf8')
+    const b = t.replace(/\/\*[\s\S]*?\*\//g, '')
+    return /\/\*|\*\//.test(b) || (b.match(/\{/g) ?? []).length !== (b.match(/\}/g) ?? []).length || !t.endsWith('\n')
+  })
+  ok('split.whole.1', 'every style file is whole: no rule or comment is open at its end', cut.length === 0, cut.join(', '))
+
+  const main = fs.readFileSync(path.join(root, 'src', 'renderer', 'main.tsx'), 'utf8')
+  ok('split.order.1', 'main.tsx imports styles.css and then tokens.css, which wins by order', main.indexOf("import './styles.css'") >= 0 && main.indexOf("import './tokens.css'") > main.indexOf("import './styles.css'"), '')
 }
 
 console.log(`\n${checks - failures}/${checks} checks passed`)

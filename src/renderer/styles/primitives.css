@@ -1,0 +1,167 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   M279. STYLED PRIMITIVES. One rule family per piece, and a component over
+   each in renderer/primitives/ (Pill, StatusDot, SegmentedControl, Tabs).
+   A surface that adopts one keeps its own class beside these for the checks
+   that read it — `.shell__center-toggle`, `.context__tab` — so the aliases
+   below are deliberate, not duplication: the primitive is the LOOK, the
+   surface's class is its NAME.
+   ───────────────────────────────────────────────────────────────────────── */
+/* The segmented control: a recessed track, one lit segment. */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--s-1);
+  padding: var(--sp-1);
+  flex-shrink: 0;
+}
+.seg__btn {
+  border: 0;
+  border-radius: var(--r-full);
+  padding: 0 var(--sp-4);
+  min-height: 24px;
+  background: transparent;
+  color: var(--fg-3);
+  font: inherit;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+.seg__btn:hover { color: var(--fg); background: var(--s-3); }
+.seg__btn--on,
+.seg__btn--on:hover {
+  color: var(--iris);
+  background: var(--iris-dim);
+  box-shadow: inset 0 0 0 1px var(--iris-dim);
+}
+/* The pill: `.badge` is the rule (declared with the frame's chrome); `.pill`
+   is its primitive name. A plain pill carries no dot. */
+.pill--plain::before { display: none; }
+/* The tab strip: `.context__tabs` / `.context__tab` are the rule (the
+   inspector's, M46) and `.tabs` / `.tab` alias them below at that site.
+   A tab's count is a fact set in the muted ink, tabular. */
+.tab__count {
+  margin-left: var(--sp-2);
+  color: var(--fg-4);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tab--on .tab__count { color: var(--fg-3); }
+/* The live status cluster (top bar): one reading per active tone, the dot
+   in the tone, the count tabular, the word muted. Needs-you is a verb. */
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+.shell__top .live-status__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 24px;
+  padding: 0 var(--sp-4) 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--s-1);
+  color: var(--fg-2);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.shell__top .live-status__item .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+.live-status__count { font-weight: 600; color: var(--fg); }
+.live-status__word { color: var(--fg-3); }
+/* The verb glows in its own tone on hover — the same amber the panel ring
+   wears, so the button and the thing it jumps to read as one signal. */
+.shell__top .live-status__item--verb { cursor: pointer; border-color: var(--tone-dim); }
+.shell__top .live-status__item--verb:hover { color: var(--fg); background: var(--tone-dim); border-color: var(--tone); }
+/* The phase beside a chat's state pill — `Edit server.ts`, `thinking` — the
+   contextual layer: muted ink, mono because a tool name and a path are
+   values, and the first thing to yield after the summary. */
+.pf__phase {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+/* The activity feed: a list of rows, each a dot in its tone, a title, an age
+   and one line of detail — deep detail's own shape (inspector only). */
+.activity { list-style: none; margin: 0; padding: var(--sp-2) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-1); }
+.activity--empty { padding: var(--sp-4) var(--sp-3); }
+/* The canvas-wide feed's title sits inside the summary body, so it pays no side inset of its own. */
+.inspector__activity-title { padding-inline: 0; }
+.activity-row__main {
+  display: grid;
+  /* auto, not 8px: the first cell holds the 7px dot OR the 22px kind tile (the
+     reference pass), and a fixed track let the tile paint over the title. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: var(--sp-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+}
+.activity-row__main--verb { cursor: pointer; }
+.activity-row__main--verb:hover { background: var(--s-4); border-color: var(--line); }
+.activity-row__dot { grid-row: 1 / span 2; width: 7px; height: 7px; border-radius: 50%; }
+/* M279 (the reference pass). When the row's panel is known, its KIND glyph in a
+   tile tinted by the row's tone stands where the dot stood — the reference's
+   feed is read by its tiles first. The dot stays for rows with no panel. */
+.activity-row__glyph {
+  grid-row: 1 / span 2; width: 22px; height: 22px; border-radius: var(--r-sm);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--tone-dim); color: var(--tone);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent);
+}
+.activity-row__glyph svg { width: 13px; height: 13px; }
+.activity-row__title { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 500; }
+.activity-row__time { grid-column: 3; color: var(--fg-4); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+.activity-row__detail { grid-column: 2 / span 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); font-size: var(--t-xs); }
+
+.rail-row__start,
+.rail-row__rename,
+.rail-row__close {
+  flex: none;
+}
+/* M66. The wake control is a word in the mono face with a fixed slot; the
+   empty slot on a running row keeps the state column aligned. */
+.rail-row__start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--t-xs);
+  color: var(--iris);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  text-align: center;
+}
+.rail-row__start:hover { background: var(--iris-dim); }
+.rail-row__start--empty { cursor: default; }
+/* Disabled while merged: still present, still iris-shaped, dimmed, and its
+   title carries the reason (`leave merged view to start`). */
+.rail-row__start:disabled { color: var(--fg-3); cursor: default; }
+.rail-row__start:disabled:hover { background: transparent; }
+

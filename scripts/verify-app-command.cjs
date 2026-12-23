@@ -36,6 +36,7 @@ const M = require(OUT)
 const L = M.lanes
 const C = M.model
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const read = (rel) => { try { return readFileSync(join(ROOT, rel), 'utf8') } catch { return '' } }
 /* Code without comments, so a sentence explaining a rule does not satisfy it. */
@@ -520,11 +521,11 @@ async function main() {
 
   // css.1. The page's styles sit in one st:command fence.
   {
-    const css = read('src/renderer/styles.css')
+    const css = readStyles()
     const open = css.indexOf('/* ── st:command ── */')
     const close = css.indexOf('/* ── /st:command ── */')
     const outside = (css.slice(0, Math.max(0, open)) + css.slice(close)).match(/\.command-(host|lane|card|peek)\b/g) || []
-    ok('appcmd.css.1 every .command-host/-lane/-card/-peek rule in styles.css is inside the st:command fence, opened once and closed once',
+    ok('appcmd.css.1 every .command-host/-lane/-card/-peek rule in the stylesheet is inside the st:command fence, opened once and closed once',
       open > 0 && close > open && css.split('/* ── st:command ── */').length === 2 && outside.length === 0, JSON.stringify({ open, close, outside: outside.slice(0, 4) }))
   }
 

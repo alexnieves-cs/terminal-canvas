@@ -1,0 +1,378 @@
+/* A flat dim, no blur (see the comment where this mounts): raises the
+   overlay's elevation without asking the canvas underneath to composite a
+   filtered layer on every pan frame. Opacity-in only, on its OWN element —
+   the same rule .palette's entrance obeys. Pointer-events: none so the
+   outside-click exit — mounted on .shell, never here — is untouched. */
+@keyframes palette-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+.palette__scrim {
+  position: absolute; inset: 0; z-index: 999; pointer-events: none;
+  background: var(--scrim);
+  animation: palette-scrim-in var(--dur-2) var(--ease) both;
+}
+
+/* The palette is in SCREEN space — a sibling of .world, never inside it. A
+   scale() ancestor would shrink it at low zoom and would put it in the
+   coordinate space xterm-pointer.ts rewrites during a drag. */
+.palette {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  /* The list is long by construction (four rows per preset, one per panel)
+     and the width is what lets a row's title and its right-aligned hint
+     coexist without the hint truncating to nothing. */
+  width: min(760px, 92%);
+  z-index: 1000;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  /* Opaque, flat, with the deepest elevation in the file. No blur, no
+     translucency: a composited layer over a canvas that repaints on every
+     frame of a pan is a cost this overlay does not need to pay. */
+  box-shadow: var(--e-4);
+  background: var(--s-3);
+  overflow: hidden;
+  font-size: var(--t-md);
+}
+
+/* An overlay that appears instantly at full opacity is the single loudest
+   "unfinished" tell in a desktop app. Opacity and transform only, on the
+   overlay's OWN element — .world is never touched (four checks read its
+   computed matrix) and this is not in .world. Standing down under
+   prefers-reduced-motion is handled by the global block below. */
+/* M110. Scale as well as rise: the overlay arrives rather than appears. */
+@keyframes palette-enter {
+  from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(.98); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+.palette { animation: palette-enter var(--dur-2) var(--ease) both; }
+
+/* The input and the scope chip share a row, so entering a drill-in reads as
+   the field gaining a token rather than as the whole overlay changing. */
+.palette__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 0 var(--sp-6);
+  border-bottom: 1px solid var(--line);
+}
+
+.palette__scope {
+  flex: none;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--iris-dim);
+  color: var(--iris);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.palette__input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--sp-5) 0;
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+  font: inherit;
+  /* The one element the user is looking at the instant the overlay opens:
+     the top of the scale for an input. */
+  font-size: var(--t-xl);
+  letter-spacing: var(--track-tight);
+  outline: none;
+}
+.palette__input::placeholder { color: var(--fg-4); }
+
+/* Confirm mode has no text to edit, but the field is still what holds DOM
+   focus away from xterm — the same job xterm's own hidden textarea does. So it
+   is made invisible rather than removed: display:none or visibility:hidden
+   would make it unfocusable and hand the keyboard straight back to the agent
+   with a destructive question on screen. `top` pins it inside the palette so
+   focusing it cannot scroll an ancestor. */
+.palette__input--ghost {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.palette__confirm {
+  padding: var(--sp-6) var(--sp-6);
+  color: var(--fg);
+  font-size: var(--t-lg);
+  /* Marked the same red the row that opened it was, so the question reads as
+     the continuation of that row rather than as a generic prompt. */
+  box-shadow: inset 3px 0 0 var(--red);
+}
+
+/* An out-of-range number edit's refusal — genuinely an error, not a question,
+   so it reads with --red. Sits in the ordinary bar (the input with the bad
+   value still in it stays visible above it). */
+.palette__number-error {
+  padding: var(--sp-4) var(--sp-6) var(--sp-6);
+  color: var(--red);
+  font-size: var(--t-md);
+}
+
+/* M409 (C5). The grammar of the verb a row opened the verb line on — the
+   syntax rows used to carry as their subtitle, said where it is typed. The
+   UI face: mono in the palette is for path rows only (verify:styles
+   material.1). */
+.palette__line-hint {
+  padding: var(--sp-4) var(--sp-6) var(--sp-6);
+  color: var(--fg-3);
+  font-size: var(--t-sm);
+}
+
+.palette__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--sp-3);
+  max-height: 46vh;
+  /* The palette's wheel is yielded by Canvas.tsx's shouldYieldWheel, so this
+     scrolls natively. `contain` stops a scroll past either end from chaining
+     outward into the macOS rubber-band bounce on a page that cannot scroll. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The intentional fade: a soft mask at the bottom edge says "more below",
+   set ONLY while there is more below — Palette.tsx's scroll effect toggles
+   this attribute, so a short list that already fits is never shown a cut-off
+   row that is not actually cut off. */
+.palette__list[data-more-below] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent 100%);
+}
+
+/* Sticky, so the section a row belongs to is still readable after scrolling
+   into the middle of a long one. Its height is duplicated as scroll-margin-top
+   on .palette__row below, and the two MUST agree — see there. */
+.palette__section {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  /* More air ABOVE than below, so a header groups with the rows under it
+     rather than floating between two groups. --t-xs: two-word ALL-CAPS
+     labels at wide tracking, the one case the type scale permits below the
+     12px floor. */
+  padding: var(--sp-5) var(--sp-6) var(--sp-2);
+  /* Opaque: this is position:sticky and rows scroll UNDER it. A translucent
+     sticky header shows the moving rows through itself. */
+  background: var(--s-3);
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: var(--track-caps);
+}
+
+.palette__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  /* Taller rows. The list is scanned, not read, and 6px of vertical padding
+     put twelve near-identical rows into one undifferentiated block. */
+  padding: var(--sp-3) var(--sp-6);
+  color: var(--fg-2);
+  /* A row answers the pointer — hovering selects it and a mousedown runs it —
+     so it must not read as inert text the way `default` makes it. */
+  cursor: pointer;
+  /* MUST match .palette__section's rendered height (--sp-5 + --t-xs line +
+     --sp-2 ~= 30px). scrollIntoView({ block: 'nearest' }) considers a row
+     "visible" when it is inside the scrollport — including when a sticky
+     header is painted on top of it. Get this wrong and arrowing into a new
+     section parks the selected row UNDERNEATH its own header, which looks
+     exactly like the selection jumping off screen. */
+  scroll-margin-top: 32px;
+  scroll-margin-bottom: 6px;
+}
+
+/* An accent bar as well as a fill: Enter acts on this row, so it is the one
+   thing in the overlay that must never be ambiguous. --iris-dim, not --s-4:
+   a plain grey fill and a thin bar read as one more hover state in LIGHT
+   mode, where --s-4 sits a hair off --s-3 — the tint is what makes "this is
+   what Enter runs" survive a glance rather than a stare. */
+.palette__row--selected {
+  background: var(--iris-dim);
+  color: var(--fg);
+  box-shadow: inset 4px 0 0 var(--iris);
+}
+.palette__row--selected .palette__title { font-weight: 600; }
+
+.palette__row--disabled {
+  color: var(--fg-4);
+  /* Back to default: a disabled row takes neither the hover selection nor a
+     click, and a pointer cursor over it would promise both. */
+  cursor: default;
+}
+/* The lock glyph ahead of a disabled row's reason — the same information
+   .palette__hint already prints as text, made scannable at a glance without
+   reading every line in a mixed list. */
+.palette__row--disabled .palette__hint { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.palette__row--disabled .palette__hint svg { flex: none; width: 11px; height: 11px; }
+
+/* Destructive rows are marked as well as gated (Canvas.tsx confirms them).
+   The colour is the warning; the confirm is the safety. */
+.palette__row--destructive .palette__title {
+  color: var(--red);
+}
+
+.palette__row--destructive.palette__row--disabled .palette__title {
+  color: var(--fg-4);
+}
+
+.palette__title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* <mark>'s user-agent style is black-on-yellow, which is unreadable here and
+   would be the loudest thing on screen. Reset it and carry the emphasis with
+   weight and the accent colour instead. */
+.palette__hit {
+  background: transparent;
+  color: var(--iris);
+  font-weight: 600;
+}
+
+/* M64. A row that names a thing the machine knows — a panel, a search hit —
+   quotes the well: mono title and mono hint (brief §5, Type). The hint is
+   the path or the matching line, anchored LEFT in its column so ten paths
+   line up as a column rather than ragging on their state word's width. */
+.palette__row--mono .palette__title { font-family: var(--font-ui); font-size: var(--t-md); font-weight: 600; } /* M178 (F.3): a panel's NAME is a name; the mono row's hint (its path) stays mono */
+.palette__row--mono .palette__hint { font-family: var(--font-mono) /* M162. A mono row's hint is its cwd: a path, by the face rule */; font-size: var(--t-sm); text-align: left; width: 42%; max-width: 42%; }
+/* The state word: its own column, fixed width, in its tone. */
+.palette__state {
+  flex: none;
+  width: 7em;
+  font-size: var(--t-sm);
+  font-family: var(--font-ui);
+  color: var(--tone);
+}
+.palette__state[data-tone="asleep"], .palette__state[data-tone="none"], .palette__state[data-tone="kind"] { color: var(--fg-3); }
+
+.palette__hint {
+  flex: none;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-sm);
+  color: var(--fg-3);
+}
+
+.palette__chevron {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  color: var(--fg-3);
+}
+.palette__chevron svg { display: block; }
+
+.palette__empty {
+  padding: var(--sp-5) var(--sp-6);
+  color: var(--fg-3);
+}
+
+/* The palette's only self-documentation. Every key it names is one the
+   overlay swallows rather than passes to the agent, and "esc back" vs
+   "esc close" is the only place the two-stage Escape is visible at all. */
+.palette__footer {
+  padding: var(--sp-3) var(--sp-6);
+  border-top: 1px solid var(--line);
+  background: var(--s-2);
+  color: var(--fg-4);
+  font-size: var(--t-xs);
+}
+
+/* Every hover, selection and state change transitions its colours; 90ms is
+   below the threshold at which a change reads as waiting and above the one
+   at which it reads as a glitch. NOTE the properties: background-color,
+   color and border-color, never transform. .world carries will-change:
+   transform and is driven at 60Hz by the viewport, and four checks read its
+   computed matrix through DOMMatrixReadOnly. */
+.rail-row,
+.rail-row__main,
+.rail-row__close,
+.rail-row__start,
+.rail-row__rename,
+.shell__top button,
+.shell__region-add,
+.inspector__action,
+.inspector__link-action,
+.icon-button,
+.palette__row,
+.panel__close,
+.review-node__file-button,
+.review-node__commit,
+.file-node__save,
+.file-node__conflict button {
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color            var(--dur-1) var(--ease),
+    border-color     var(--dur-1) var(--ease);
+}
+
+/* The reveal. Opacity only, and only on the two controls that hide. */
+.rail-row__rename,
+.rail-row__close {
+  transition:
+    opacity          var(--dur-1) var(--ease),
+    background-color var(--dur-1) var(--ease),
+    color            var(--dur-1) var(--ease);
+}
+
+/* Not optional the moment any animation exists. M56's camera flights must
+   honour the same query. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    animation-fill-mode: none !important;
+    /* 0s, not the usual .01ms. `transition-property` starts as `all`, so any
+       length at all, however short, puts a transition on every property of
+       every element. An INHERITED one (visibility, color) then reaches a child
+       only after its parent's has ended, one frame per level: a terminal shown
+       again after a zoom took its keyboard textarea about a dozen frames to
+       become visible, and a click in that time focused nothing. */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* Focus. shellControl() calls preventDefault() on mousedown, so focus never
+   lands on a shell control by MOUSE — but every one of them is natively
+   Tab-reachable. :focus-visible rather than :focus, or every mouse click
+   would ring.
+
+   :not(.palette__input) is what makes the relocation below TRUE rather than
+   merely intended. :where() contributes zero specificity, so without the
+   exclusion this rule is (0,1,0) — a tie with `.palette__input { outline:
+   none }`, won on source order. Chromium always matches :focus-visible on a
+   text input and the palette autofocuses on open, so every single Cmd+K
+   would paint this ring AND the bar's underline. */
+:where(button, [href], input, textarea, [tabindex]):not(.palette__input):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  /* No border-radius here. An outline already follows the element's OWN
+     radius. */
+}
+
+/* The input keeps outline: none — a ring inside a ring reads as broken — and
+   the BAR carries the indicator instead. Same information, correct object:
+   "never remove a focus outline without a replacement" satisfied by
+   RELOCATION rather than by deletion. */
+.palette__bar:focus-within { box-shadow: inset 0 -1px 0 var(--focus); }
+

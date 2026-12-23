@@ -25,9 +25,8 @@
  * `.work-node__verbs`, nudging their gaps.
  *
  * It must be `!important` because Radix writes those styles INLINE, and it
- * must live in styles.css rather than a second stylesheet, because
- * verify:styles reads styles.css alone and a rule it cannot see is a rule
- * that drifts. The declaration names no token, so the token contract — and
+ * must live in a file styles.css imports, because verify:styles reads
+ * that set alone and a rule it cannot see is a rule that drifts. The declaration names no token, so the token contract — and
  * every lint in checks 1 through 8 — is untouched.
  */
 export const POPPER_WRAPPER_ATTR = 'data-radix-popper-content-wrapper'

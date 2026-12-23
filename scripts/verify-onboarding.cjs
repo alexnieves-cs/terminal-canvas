@@ -9,6 +9,7 @@ const ROOT = resolve(__dirname, '..')
 const ENTRY = join(ROOT, 'src/shared/onboarding.ts')
 const OUT = join(ROOT, 'out/verify/onboarding.cjs')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 let model
 let metadata
 let loadError
@@ -601,7 +602,7 @@ try {
   const store = fs2.readFileSync(join(ROOT, 'src/renderer/onboarding/guide-store.ts'), 'utf8')
   const tail = fs2.readFileSync(join(ROOT, 'src/renderer/canvas/useShellTail.ts'), 'utf8')
   const overlays = fs2.readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8')
-  const css = fs2.readFileSync(join(ROOT, 'src/renderer/styles.css'), 'utf8')
+  const css = readStyles()
   const guideCss = css.slice(css.indexOf('/* M644. THE GUIDED FIRST CANVAS'))
   ok('guide.3 the card is never modal and never in the way: no dialog role, no focus trap, no scrim, a key it only NOTICES (never prevents), and Skip and Next on every step',
     !/role="dialog"|aria-modal|useModalFocus|preventDefault/.test(card) && /data-guide-skip/.test(card) && /data-guide-next/.test(card) &&
@@ -683,7 +684,7 @@ try {
       // every caller passed as null. Gone now, so a second update line cannot come back by a
       // caller passing a version: the HUD has no prop to take one, no span and no rule to draw it.
       const hud = fs3.readFileSync(join(ROOT, 'src/renderer/canvas/CanvasHud.tsx'), 'utf8')
-      const css = fs3.readFileSync(join(ROOT, 'src/renderer/styles.css'), 'utf8')
+      const css = readStyles()
       ok('hud.update.1 the zoom bar has no update link: no updateNewer prop in CanvasHud or HostOverlays, no canvas-hud__notice span or rule',
         !/updateNewer/.test(hud) && !/updateNewer/.test(overlays) && !/canvas-hud__notice|data-hud-update/.test(hud) && !/\.canvas-hud__notice/.test(css),
         [/updateNewer/.test(hud) && 'CanvasHud', /updateNewer/.test(overlays) && 'HostOverlays', /canvas-hud__notice/.test(hud) && 'span', /\.canvas-hud__notice/.test(css) && 'css'].filter(Boolean).join(', '))

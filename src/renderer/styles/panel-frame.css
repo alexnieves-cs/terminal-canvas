@@ -1,0 +1,432 @@
+/* A panel is positioned once in WORLD pixels. Only .world's transform
+   moves. box-shadow and border-color ONLY — never transform: four checks
+   read .world's computed matrix through DOMMatrixReadOnly, and a transform
+   transition here reads as elastic on every pan. */
+.panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* M67 drew a hairline and no shadow. M109 (Obsidian): the hairline stays
+     the boundary, the fill is GLASS over a blur, and --lift is the one
+     resting shadow — tight and low, so a panel sits a finger's width above
+     the ground rather than floating (verify:styles shadow.1 names its
+     sites). Every selected/state rule below that writes box-shadow restates
+     the lift, or the panel would drop to the ground when clicked. */
+  border: 1px solid var(--frame-line);
+  border-radius: var(--r-lg);
+  background: var(--panel-bg);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--lift), var(--rim-top);
+  user-select: none;
+  transition: box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
+}
+/* M109. WHERE BLUR IS NOT PAID. backdrop-filter composites a layer per
+   element; the near tiers are bounded by the viewport, the far tiers are not
+   (a hundred blocks at 8%), and the glass is invisible there anyway. */
+.world[data-detail="summary"] .pf,
+.world[data-detail="block"] .pf {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* M109. THE STATE EDGE GLOWS. A 1px pseudo-element pinned just OUTSIDE the
+   frame's left edge — clipped by the frame's own overflow: hidden, so only
+   its shadow, spilling inward, is ever seen — carrying a soft glow in the
+   tone's own tint. It reads --tone-dim, so the tone block above stays the
+   only place a hue is bound. pointer-events: none. (And because this is the
+   first REAL .pf::before rule, verify:styles tone.1's "nothing after the
+   tone block binds a hue" arm runs for the first time — see the M109 log.) */
+.pf::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+  box-shadow: var(--tone-glow);
+  transition: box-shadow var(--dur-2) var(--ease);
+}
+/* M233. THE ARRIVAL FLASH. A join landed here, and the frame says so on the
+   glow it already has rather than on a second element: `.pf::before` is
+   M109's state edge, already clipped by the frame's overflow and already
+   inert to the pointer, so the flash inherits both and one element cannot
+   contradict itself about what an edge of the frame means.
+
+   --iris, not the tone: an arrival is the INTERFACE reporting that something
+   crossed, not a change in what the panel's agent is doing. The panel's own
+   state is unaffected by being handed something, and painting the tone here
+   would say it was.
+
+   A finite transition rather than a keyframe (pulse.1's rule): it lifts, and
+   the state's own expiry after EDGE_ARRIVE_MS takes the attribute away
+   again, so the release is the store's and not a second timer's. */
+.pf[data-edge-arriving]::before {
+  box-shadow: 0 0 20px 5px var(--iris);
+  transition: box-shadow var(--dur-2) var(--ease);
+}
+/* At the far tiers the needs-you glow doubles, so a waiting block still
+   reads across the map. Every other tone stays dark: amber is the only
+   colour that glows (rd-tone.glow.1). */
+.world[data-detail="summary"] .pf[data-tone="needs-you"]::before,
+.world[data-detail="block"] .pf[data-tone="needs-you"]::before { box-shadow: 0 0 24px 6px color-mix(in srgb, var(--state-needs) 55%, transparent); }
+
+/* M47. THE FRAME. `.pf` is the box (`.panel` stays as its alias, for the
+   ~200 checks that select on it); `.pf__chrome`, `.pf__title`, `.pf__close`,
+   `.pf__handle` are its parts; a kind supplies its body as `.pf__body`, and
+   the reading kinds add `.pf__body--text`. The five families that used to
+   exist per kind (`__summary`, `__refresh`, `__note`, `__more`, `__body`)
+   are declared HERE, once — verify:styles frame.1 fails the build if a kind
+   namespace declares any of them again.
+
+   `.pf__body` IS NEVER TRANSFORMED. A transform on the subtree hosting
+   xterm changes what getBoundingClientRect() reports while xterm's cell
+   metrics stay transform-blind — the arithmetic pointer-correct.ts exists
+   to compensate for — and every click in that panel then lands on the wrong
+   cell with nothing thrown. verify:panels frame.2 reads this file for a
+   transform on any .pf__body rule, and measures a cell at scale 0.5. */
+.pf__state {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+/* The kind's accent, from existing doctrine (spec §5.3): a review node and
+   a toolbox are the app's own artefacts (--iris), a file is neutral, a Jira
+   panel is an external system. A terminal's dot is its agent state. */
+/* M63: NEUTRAL, one colour for every kind. Iris is selection and blue is
+   working; a kind dot in either read as a state (the critic sampled the Jira
+   dot at working-blue). The kind lives in the rail's glyph; M67 brings the
+   glyph into the chrome and retires this dot. */
+.pf__state--kind { background: transparent; width: auto; height: auto; color: var(--fg-3); display: inline-flex; align-items: center; }
+.pf__state--kind svg { width: 12px; height: 12px; }
+/* A terminal's chrome dot duplicated the pill's own dot 300px to its right —
+   the same state said twice on one frame. The element stays (checks read its
+   attributes); it is not painted. */
+.pf--kind-terminal .pf__state { display: none; }
+/* M170. An agent terminal's chat glyph is a `.pf__state--kind` too — shown, beside the (hidden) dot. */
+.pf--kind-terminal .pf__state--kind[data-agent-glyph] { display: inline-flex; }
+/* M279 (the reference pass). An AGENT's glyph — a chat's, or a terminal
+   running one — sits in a lit tile: a rounded square in the interface light,
+   the way the reference's nodes carry theirs. Only agents: a file or a
+   review keeps its quiet glyph, so the tile itself says "this one acts".
+   The tile is the interface light, not the state tone, on purpose — the
+   state is already the edge and the pill, and a third statement of it in a
+   different shape would be noise. */
+.pf--kind-chat .pf__state--kind,
+.pf--kind-terminal .pf__state--kind[data-agent-glyph] {
+  width: 18px; height: 18px; flex-basis: 18px;
+  border-radius: var(--r-sm);
+  background: var(--iris-dim);
+  color: var(--iris);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--iris) 30%, transparent);
+}
+.pf__body { flex: 1; min-height: 0; isolation: isolate; }
+/* M149 (audit F.12). `isolation: isolate` keeps every z-index INSIDE the body
+   (xterm's layers run to 10) in the body's own stacking context, so the
+   chrome's z-index above needs to beat only the body itself. */
+/* The reading kinds' body: scrolls on its own, mono, and SELECTABLE —
+   .panel sets user-select: none so a drag on the chrome never leaves a text
+   selection behind, and a surface built for reading has to lift that. Both
+   axes: a file's lines do not wrap, so a long line scrolls INSIDE this
+   element rather than the page. */
+.pf__body--text {
+  overflow: auto;
+  /* M164. THE BODY'S MATERIAL (the brief): a reading body is PROSE — the UI
+     face at --t-base/--lh-body, the --inset, --fg-2 ink — and the leaves that
+     hold code opt into mono by name (.file-node__pre, .review-node__line, the
+     directory lines, .skill-node__verbatim, the ids and facts). Until this
+     milestone this rule set mono once and every sentence in a review, a
+     toolbox, a work card and a GitHub item inherited it (face.1's ancestor arm). */
+  padding: var(--inset);
+  font: var(--t-base) / var(--lh-body) var(--font-ui);
+  color: var(--fg-2);
+  background: var(--panel-bg);
+  user-select: text;
+}
+/* In the chrome row, beside the title. --fg-3, not --fg-4: --fg-4 is the
+   DISABLED step and this is ordinary running text. */
+/* M67. The summary yields before the title: with six controls in an editing
+   file panel's chrome the title shrank to nothing (the critic's blocking
+   finding). Identity leads; the meta is the first thing to go. */
+.pf__summary { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); font-size: var(--t-xs); }
+/* M67. Ink, not amber: amber is `needs you` and nothing else (brief, Colour).
+   A note is a fact — missing, too-large, binary, not a repository — and it
+   reads as one in the muted ink, with the frame's edge carrying no state. */
+.pf__note { margin: 0 0 var(--sp-4); color: var(--fg-2); }
+/* M397 (A11). A note carries no size of its own: inside a panel it inherits
+   the reading body's --t-base, but in a rail pane (Teammates, Skills) its
+   nearest sized ancestor was the document, so it printed at 16px. */
+.shell__rail .pf__note { font-size: var(--t-sm); }
+.pf__more { margin: var(--sp-4) 0 0; color: var(--fg-3); }
+
+/* A panel enters once, at its spawn point. This wrapper is intentionally the
+   animated layer: .panel remains the stable world-space box whose placement
+   and parent transform verify:panels inspect through DOMMatrixReadOnly. */
+.panel__motion {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+/* M176. A panel ARRIVES: a rise with its opacity. The brief asked for a scale
+   from .98 and M176 tried it: the keyframe runs on `.pf__motion`, an ANCESTOR
+   of `.pf__body`, and a scale there broke the annotation stage (product
+   `annot.1`: the panel's note and the frame stopped agreeing on where the
+   frame was) — the M3/M144 rule that nothing above the body is transformed
+   reaches the arrival too. The rise stays; the scale is declined by name in
+   the ledger.
+   M395 (Assessment B). HONEST MOTION: this comment said "8px over --dur-2"
+   while the keyframe had become an 18px rise over --dur-spring that
+   overshot to -3px and back — a spring built by hand, on a surface the
+   motion tiers call a surface arriving. It is now a plain rise that
+   DECELERATES into place (--ease is an ease-out) over --dur-2 and never
+   passes it. Reduced motion is the global block's (animation-duration
+   .01ms): NOT `animation: none`, because `onAnimationEnd` is what clears
+   the entering state (PanelFrame's onEntryEnd) and `none` never fires it. */
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.panel__motion--entering {
+  animation: panel-enter var(--dur-2) var(--ease) both;
+}
+
+/* M436 (D1). Cyan is working and the accent. Selection is --state-select, a
+   lighter cyan, so a selected working panel is two facts: the left edge and
+   the ring. The M63 rule ("selection cyan, work blue") ends here. */
+.panel--selected {
+  border-color: var(--state-select);
+  /* M67. A ring. M109: and the lift restated, or a click drops the panel.
+     M436: the ring is --state-select, lighter than the working edge. */
+  box-shadow: var(--glow-iris), var(--lift), var(--rim-top);
+}
+
+/* M35 Task 5. The panel a release right now would link to. A ring rather
+   than a fill: a fill would hide the agent output this app exists to show.
+   (M67: the ring is the whole shadow now — resting elevation left every
+   panel, so there is no base box-shadow for this rule to preserve.) */
+.panel[data-link-target] {
+  box-shadow: 0 0 0 2px var(--iris), var(--lift), var(--rim-top);
+}
+
+/* Agent state, M6c. A BORDER rather than a fill: the panel's body is a
+   terminal, and tinting it would fight the agent's own colours — which
+   tmux-args.ts goes out of its way to pass through at 24-bit. */
+/* M69. The agent's hue is the LEFT EDGE only (brief, Colour): a tint on all
+   four sides read, at 22%, as a ring in the state colour — the interface's
+   mark, not the agent's. The edge rule below still paints the left side. */
+.panel--agent-busy { border-color: var(--frame-line); }
+/* Same colour as .panel's own base border-color — deliberately, not left out.
+   agent-state.ts refuses to alias `starting` to `idle`, so the state machine
+   treats them as distinct even though they currently render alike on this
+   surface. Without this rule the coincidence is invisible: the next person
+   who changes .panel's base border colour turns `starting` into a silent
+   visual bug, because nothing here would move with it. */
+.panel--agent-starting { border-color: var(--border); }
+.panel--agent-idle { border-color: var(--border); }
+/* wants-you is the only state carrying INTENT — idleness cannot tell
+   "finished" from "asked you a question" — so it is the only one worth
+   animating. The animation touches box-shadow ALONE: verify:panels 62 and 97
+   read borderTopColor, and border-color stays a plain, untransformed
+   var(--amber) below, outside the keyframes. Do not fold it in. */
+@keyframes wants-you-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--amber), 0 0 20px var(--amber-dim), var(--lift), var(--rim-top); }
+  50%      { box-shadow: 0 0 0 2px var(--amber), 0 0 36px var(--amber-dim), var(--lift), var(--rim-top); }
+}
+.panel--agent-wants-you {
+  border-color: var(--frame-line);
+  /* The STATIC ring is not redundant with the keyframes and must not be
+     deleted as such. The reduced-motion block forces every animation to
+     .01ms with one iteration and no fill-mode, so the moment it applies the
+     keyframed box-shadow stops painting entirely and the panel falls back to
+     whatever is declared HERE. Without this line an unselected waiting panel
+     shows no amber ring at all, for exactly the users who asked for less
+     motion — silently removing the app's one attention signal. */
+  box-shadow: 0 0 0 2px var(--amber), var(--lift), var(--rim-top);
+  /* M109. ONE BREATH, not a heartbeat: two cycles over 1.2s, then the static
+     ring above. A pulse that never ends on a panel that waits an hour is a
+     signal the eye learns to skip (brief, Motion: three moments). */
+  animation: wants-you-pulse var(--dur-breath) ease-in-out 2;
+}
+.panel--agent-exited { border-color: var(--frame-line); }
+
+/* Attention navigation's arrival. After the camera lands on a panel that
+   asked for you, one swell of the needs-you amber around its frame and then
+   nothing: the eye is told WHICH of the panels now on screen it came for,
+   and nothing is left behind to compete with the panel's own ring.
+   An overlay beside the panel, never a style on it — see Canvas.tsx. The
+   declared box-shadow is the reduced-motion signal for the same reason
+   .panel--agent-wants-you declares its static ring: when the global block
+   forces the animation off, this is what paints until the timer unmounts it.
+   --dur-land matches LANDING_LIT_MS. */
+@keyframes landing-halo {
+  0%   { opacity: 0; box-shadow: 0 0 0 0 var(--amber), 0 0 0 0 var(--amber-dim); }
+  25%  { opacity: 1; box-shadow: 0 0 0 3px var(--amber), 0 0 40px 8px var(--amber-dim); }
+  100% { opacity: 0; box-shadow: 0 0 0 10px transparent, 0 0 56px 12px transparent; }
+}
+.landing-halo {
+  position: absolute;
+  pointer-events: none;
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 3px var(--amber), 0 0 40px 8px var(--amber-dim);
+  animation: landing-halo var(--dur-land) var(--ease) forwards;
+}
+
+/* .panel--selected must still win: selection is where the USER is, and a
+   border that stopped tracking the click would make the canvas feel broken
+   in a way no colour is worth. Declared after, so it does. */
+.panel--selected,
+.panel--selected.panel--agent-starting,
+.panel--selected.panel--agent-busy,
+.panel--selected.panel--agent-idle,
+.panel--selected.panel--agent-exited {
+  /* M436 (D1). Selection is --state-select. Working stays --state-working on
+     the left edge, which this rule does not paint. */
+  border-color: var(--state-select);
+  /* The ring, restated: this rule is the LATER one at equal specificity and
+     would otherwise drop it — and the lift with it (M109), and the rim with
+     that (M228). */
+  box-shadow: var(--glow-iris), var(--lift), var(--rim-top);
+}
+
+/* M6d inverts exactly one half of the rule above. wants-you is the only state
+   that carries INTENT, and Cmd+J deliberately does not acknowledge, so
+   landing on a panel selects it while it is still waiting. If selection
+   painted over the amber here, the jump key would take you to a panel and
+   hide the very reason it took you there. */
+/* M436: --state-select like every other selection. M6d kept this amber so a jump would
+   not hide the reason it landed here; the reason is the LEFT EDGE now, which
+   selection never paints over. */
+.panel--selected.panel--agent-wants-you {
+  border-color: var(--state-select);
+  box-shadow: var(--glow-iris), var(--lift), var(--rim-top);
+}
+
+/* STATE EDGE, the last word (M63/M64). Declared AFTER every rule above that
+   writes `border-color` — .panel's shorthand, the five .panel--agent-*
+   tints, the selected combinations — so the LEFT side is always the tone.
+   Specificity (0,2,0) ties the selected combinations; source order decides,
+   and this is why it must stay the last border rule in the file. A wants-
+   you panel's left edge is amber either way; a selected idle panel reads
+   iris on three sides and green on the left: selection is the ring, state
+   is the edge. */
+.panel.pf {
+  border-left-width: 3px;
+  border-left-color: var(--tone);
+}
+/* M67. Asleep is DASHED grey (brief, principle 1: a state that has no
+   process is drawn as one) — solid grey is not-started or a sessionless kind. */
+.panel.pf[data-tone="asleep"] { border-left-style: dashed; }
+
+.panel__chrome {
+  /* The drag surface for a move gesture — see TerminalPanel's chrome
+     onMouseDown. */
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: 36px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-5);
+  background: var(--chrome-bg);
+  /* M109. THE BEZEL. An inner light along the chrome's top edge and a dark
+     line just below its hairline, over the well: the terminal reads as a
+     screen set into a housing. Drawn on the CHROME, never on the slot (its
+     own comment forbids the slot any inset), and position: relative so the
+     outer shadow paints over the later sibling. */
+  position: relative;
+  box-shadow: inset 0 1px 0 var(--edge-light), 0 1px 0 var(--bezel);
+  border-bottom: 1px solid var(--line);
+  /* A calc off the same token rather than a literal so the relationship
+     survives a change to the token. Without matching top corners here, a
+     sliver of .panel's own background shows past the header at the corners. */
+  border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0;
+  font-size: var(--t-sm);
+  user-select: none;
+}
+
+.panel__title {
+  /* flex: 1 moves the status badge off centre. With no flex the chrome's
+     space-between distributed three children evenly and parked the badge in
+     the middle of the header, aligned to nothing. */
+  flex: 1;
+  font-weight: 600;
+  font-size: var(--t-sm);
+  color: var(--fg);
+  /* A user-set title (M6a) is arbitrary-length text. Flex items default to
+     min-width: auto, which refuses to shrink below its content's intrinsic
+     width — so without this, a long title pushes the badge and close button
+     out past `.panel`'s overflow: hidden, and the panel becomes unclosable by
+     mouse. M67: 8ch rather than 0 — a bounded floor still cannot push the
+     close button out, and a title that shrank to NOTHING beside six chrome
+     controls (the editing file panel) was the critic's blocking finding. */
+  min-width: 8ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* M20. The permission mode a panel was STARTED in. The DEFAULT is
+   deliberately quiet, because most modes are unremarkable and a chip that
+   shouted on every agent panel would train the eye to skip it, which is
+   exactly what must not happen to the one case that matters.
+   bypassPermissions and dontAsk get --red: they are the modes where the agent
+   stops asking before it acts. plan gets --green: the agent cannot write at
+   all. Never shrunk to make room for a long title. */
+.panel__mode {
+  flex: none;
+  border-radius: var(--r-sm);
+  background: var(--s-4);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  letter-spacing: var(--track-caps);
+  line-height: 1;
+  padding: var(--sp-1) var(--sp-2);
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.panel__mode[data-permission-mode='bypassPermissions'],
+.panel__mode[data-permission-mode='dontAsk'] {
+  background: var(--red-dim);
+  color: var(--red);
+}
+
+.panel__mode[data-permission-mode='plan'] {
+  background: var(--green-dim);
+  color: var(--green);
+}
+
+
+/* Never shrunk to make room for a long title — see .panel__title. Everything
+   else comes from .icon-button. */
+.panel__close {
+  flex: none;
+}
+
+/* Armed: a running process is one click from dying, so it stops looking like
+   a neutral control. The text ("kill?") is what the icon becomes. */
+.panel__close--arming {
+  border-color: var(--red);
+  color: var(--red);
+  padding: 0 var(--sp-2);
+  font-size: var(--t-xs);
+}
+
+/* The terminal's retained host (.panel__terminal, created once in
+   session-factory.ts and reused forever) is appended into this slot; the
+   slot must give it a real height so fit() computes the same grid every
+   time the panel is promoted. flex here, not just min-height:0 on the slot
+   itself: a percentage height on a descendant only resolves against an
+   ancestor with an explicit height, so the host also needs to be a flex ITEM
+   of this box — otherwise the host's height is auto, FitAddon measures its
+   own auto-sized parent, and fit() is circular. */
+.panel__slot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+

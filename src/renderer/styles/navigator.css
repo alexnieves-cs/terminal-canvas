@@ -1,0 +1,184 @@
+/* M45. A shortcut chip, on exactly the two top-bar buttons whose shortcut
+   is the way most people will reach them (New panel, Search). A chip on
+   every control would be a lie on most of them — see commands.ts's rule for
+   .palette__kbd. */
+.shell__top kbd,
+.palette__kbd {
+  flex: none;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--s-2);
+  color: var(--fg-3);
+  font: inherit;
+  font-size: var(--t-xs);
+  line-height: var(--lh-body);
+  white-space: nowrap;
+}
+
+/* Three sections now, so the rail has to divide its own height rather than let
+   one list claim a fixed slice of it. Panels is the section that grows;
+   Workspaces and Attention are short by construction and are capped so a long
+   workspace list cannot push the panel outline off screen. */
+.shell__rail {
+  background: var(--glass-2);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* The Files pane fills the navigator column. */
+.shell__tree { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.shell__inspector {
+  background: var(--glass-2);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+/* (this redesign) The resize handle: a slim hit target straddling the pane's left
+   border, widening on hover so it is findable without narrating itself. No
+   width transition on drag for the same reason the comment above forbids
+   one on the collapse — a live-resized pane must never animate its own
+   width while `--shell-ctx-w` is changing every frame. */
+.inspector__resize-handle {
+  position: absolute; top: 0; bottom: 0; left: -3px; width: 6px;
+  cursor: ew-resize; z-index: 5; background: transparent;
+}
+.inspector__resize-handle:hover, .inspector__resize-handle:active { background: var(--iris-dim); }
+.shell--inspector-collapsed .inspector__resize-handle,
+.shell[data-bp="compact"]:not(.shell--inspector-pinned) .inspector__resize-handle { display: none; }
+/* M279. The navigator's handle, on its right edge; the rail is `position:
+   relative` below so the handle can sit on the column's own border. Absent
+   when the column is not resident, exactly as the inspector's is. */
+.shell__rail { position: relative; }
+.navigator__resize-handle {
+  position: absolute; top: 0; bottom: 0; right: -3px; width: 6px;
+  cursor: ew-resize; z-index: 5; background: transparent;
+}
+.navigator__resize-handle:hover, .navigator__resize-handle:active { background: var(--iris-dim); }
+.shell--rail-collapsed .navigator__resize-handle,
+.shell[data-bp="compact"] .navigator__resize-handle { display: none; }
+
+/* M46: the region toggles are .icon-buttons now (the navigator's chevron in
+   its header, the context pane's in the top bar). The pressed context
+   toggle reads like a pressed dock icon. */
+.shell__inspector-toggle--on { color: var(--iris); background: var(--iris-dim); }
+.shell__inspector-pin--on { color: var(--iris); background: var(--iris-dim); }
+
+/* NO width transition. What an animated collapse would cost is a pip-layer
+   re-render on every frame of the transition (EdgeIndicators' ResizeObserver
+   observes itself), and a sliding frame buys nothing here. */
+
+/* Region titles: caps labels at --t-xs and --fg-3, so they read as captions
+   on the surface rather than as competing headings — there are three of them
+   permanently on screen. */
+.shell__region-title {
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+}
+
+.shell__region-title--action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shell__region-add {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--t-md);
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+.shell__region-add:hover { color: var(--text); background: var(--s-4); }
+
+/* .shell__tree-root has no overflow rule of its own and sits in a flex row
+   (.shell__region-title--action) beside the refresh control. A flex item's
+   default min-width is auto, not 0, so a long unbreakable directory name
+   cannot shrink — it pushes the refresh button out past the column's
+   overflow: hidden clip, making a documented re-read control disappear for
+   some users. Scoped to .shell__tree so SideRail's + and rename buttons keep
+   their existing behaviour. */
+.shell__tree-root { flex: 0 0 auto; max-width: 60%; /* M178 (F.4): the root's name never shrinks below its own width up to a ceiling; the panel attribution beside it is the span that gives. The first wave wrote a 3ch FLOOR — which is exactly `R…`, the failure it meant to fix — under a pre-M178 min-width: 0 that overrode it anyway; the critic read `R…` on navigator-files twice. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell__tree .shell__region-add {
+  flex-shrink: 0;
+}
+
+/* The panel outline. Scrolls on its own rather than growing the rail: the
+   canvas can hold far more panels than the rail is tall, and a rail that grew
+   would push its own toggle off screen — the one control that is the way back
+   from a collapse. */
+.rail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  overflow-y: auto;
+}
+/* min-height: 0 or the flex item refuses to shrink below its content and the
+   list scrolls the whole rail instead of itself — the same min-width:0 trap
+   the canvas grid cell documents one screenful up. */
+.rail-list--panels,
+.rail-list--workspaces,
+.rail-list--tree { flex: 1 1 auto; min-height: 0; }
+.rail-list--attention { flex: 0 1 auto; }
+
+/* M45. Rows are 28px: tall enough for a 24px control (WCAG 2.5.8) with 2px
+   of air, and fewer rows fit before the list scrolls — which it does. */
+.rail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 28px;
+  border-radius: var(--r-md);
+}
+.rail-list { row-gap: var(--sp-1); }
+
+/* --s-4 is the ramp's one hover fill and --s-5 the selected fill: a tint,
+   the way every native list does it. */
+.rail-row:hover {
+  background: var(--s-4);
+}
+/* An accent bar as well as a fill, matching .palette__row--selected. The
+   rail's selection drives what the inspector shows, so "which row is
+   selected" has to survive a glance across a 240px column. */
+.rail-row--selected {
+  background: var(--s-5);
+  box-shadow: inset 3px 0 0 var(--iris);
+}
+.rail-row--selected .rail-row__label { color: var(--fg); }
+
+/* The row body is a button, not the <li>: three sibling controls rather than
+   nested interactive elements, which are invalid HTML and give the browser no
+   defensible answer about which one a click meant. */
+.rail-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+  cursor: pointer;
+}
+

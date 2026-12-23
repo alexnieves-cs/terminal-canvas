@@ -1,0 +1,141 @@
+/* M69. THE MINIMAP: the status board at thumbnail scale, top-right, outside
+   .world. A hairline frame on --s-2 (line, not shadow); blocks in their
+   tone's dim fill with a tone hairline; the camera an iris rectangle. It is
+   the one overlay besides the HUD's zoom cluster that takes the pointer. */
+/* M69. Below the summary band a subagent node's description is 3pt noise. */
+.world[data-detail="summary"] .subagent-node__desc, .world[data-detail="block"] .subagent-node__desc { display: none; }
+/* The frame keeps its body MOUNTED under the far tiers (a Jira comment
+   draft lives in that subtree and must not be discarded by a zoom) — hidden,
+   not unmounted. */
+.pf__keep { display: contents; }
+.pf__keep[hidden] { display: none; }
+.panel__card-summary-state[data-tone="kind"] { color: var(--fg-2); }
+.pf__far { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-5); overflow: hidden; min-height: 0; }
+.pf__far--block { padding: 0; }
+.pf__far .panel__card-summary { display: flex; flex-direction: column; gap: var(--sp-2); }
+/* Zoom-level crossfade (canvas/tier-fade.ts). A tier change fades the tier
+   being left out over the incoming one instead of swapping in a frame. Every
+   layer that is not the in-flow body is ABSOLUTE, so nothing here is layout:
+   the frame's rect, its header and a live xterm's fit are identical on every
+   frame of the fade (the M234 lesson — a box that reflows refits xterm). Only
+   opacity animates. The ghost's own padding and alignment restate the tier it
+   drew, because it cannot carry `.panel__card--<tier>` — a second
+   `.panel__card` would be counted by the checks that read that class. */
+@keyframes tier-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tier-out { from { opacity: 1; } to { opacity: 0; } }
+.panel__card[data-tier-fading] { position: relative; }
+.panel__card[data-tier-fading] > :not(.tier-ghost) { animation: tier-in var(--dur-2) var(--ease); }
+.tier-ghost {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  padding: var(--sp-6); overflow: hidden; pointer-events: none;
+  animation: tier-out var(--dur-2) var(--ease) forwards;
+}
+.tier-ghost--summary { justify-content: center; gap: var(--sp-3); }
+.tier-ghost--block { padding: 0; }
+.pf__tier-layer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; flex-direction: column; pointer-events: none; }
+.pf__tier-layer > .pf__body { flex: 1; }
+.pf__tier-layer--in { animation: tier-in var(--dur-2) var(--ease) both; }
+.pf__tier-layer--out { animation: tier-out var(--dur-2) var(--ease) forwards; }
+.pf[data-tier-fade="to-far"] .pf__keep > * { animation: tier-out var(--dur-2) var(--ease) forwards; }
+.pf[data-tier-fade="to-near"] .pf__keep > *,
+.pf[data-tier-fade="far"] .pf__far:not(.pf__tier-layer .pf__far) { animation: tier-in var(--dur-2) var(--ease); }
+@media (prefers-reduced-motion: reduce) {
+  .tier-ghost, .pf__tier-layer { display: none; }
+  .panel__card[data-tier-fading] > *, .pf[data-tier-fade] .pf__keep > *, .pf[data-tier-fade] .pf__far { animation: none; }
+}
+
+.minimap {
+  position: absolute;
+  top: var(--sp-5);
+  right: var(--sp-5);
+  z-index: 940;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-2);
+  cursor: crosshair;
+  user-select: none;
+}
+.minimap__block {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 26%, var(--s-1));
+}
+.minimap__block[data-tone="none"] { border-color: var(--line-strong); background: var(--s-4); }
+/* Asleep is DASHED and empty; a sessionless kind is a hairline and empty;
+   a grey FILL means exactly not-started (M69's critic). */
+.minimap__block[data-tone="asleep"] { border-style: dashed; border-color: var(--line-strong); background: transparent; }
+.minimap__block[data-tone="kind"] { border-color: var(--line-strong); background: transparent; }
+/* When the camera covers nearly the whole map the iris rectangle was the
+   loudest thing on the screen: a hairline then, no fill. */
+.minimap[data-cover="full"] .minimap__view { border-color: var(--line-strong); background: transparent; }
+.minimap__view {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--iris);
+  background: var(--iris-dim);
+  pointer-events: none;
+}
+.minimap__view--dragging { border-style: dashed; }
+.shell[data-bp="compact"] .minimap { display: none; }
+/* M395 (backlog #83). THE MAP YIELDS (MinimapOverlay's data-presence, over
+   minimap.ts's minimapPresence / minimapNeeded). ASIDE — the pointer working
+   in a panel the map covers, or a gesture crossing it — tucks the map into
+   its corner as a quarter-size tile that takes no pointer, so the Send or the
+   corner beneath is reachable; a presence, not an absence (the rest rule's
+   opacity is 0 or 1, so "fainter" is not on the table). HIDDEN — every object
+   already in view, where a click on the map goes nowhere — fades it out and
+   keeps its box (visibility, never display), which the safe area reserves
+   when a framing is about to bring it back. A transform and opacity only, on
+   the map's own element, --dur-1; the corner it tucks into is the one it is
+   anchored to (the cluster rule below moves it to the bottom). */
+.minimap {
+  transform-origin: right top;
+  transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease), visibility var(--dur-1);
+}
+.minimap[data-presence="aside"] { transform: scale(.25); }
+.minimap[data-presence="aside"], .minimap[data-presence="aside"] *,
+.minimap[data-presence="hidden"], .minimap[data-presence="hidden"] * { pointer-events: none; }
+.minimap[data-presence="hidden"] { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .minimap { transition: none; } }
+
+.canvas-hud {
+  border-radius: var(--r-full); /* M173. A floating PILL: the zoom controls and the update notice, nothing else */
+  position: absolute;
+  right: var(--sp-5);
+  bottom: var(--sp-5);
+  display: flex;
+  gap: var(--sp-5);
+  padding: var(--sp-2) var(--sp-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  /* Opaque and flat, with an e-1: the HUD is mounted permanently over a
+     world layer that repaints on every frame of a pan, so it must never cost
+     a composited blur. */
+  background: var(--s-3);
+  color: var(--fg-3);
+  /* M66. Above the compact breakpoint's drawers (z-index 900): the strip is
+     one line at every breakpoint and never hides under a pane. */
+  z-index: 950;
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
+  align-items: center;
+}
+/* M46. The zoom cluster: the one pointer surface in the HUD. */
+.canvas-hud__zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  pointer-events: auto;
+}
+.canvas-hud__readout {
+  min-width: 40px;
+  text-align: center;
+  color: var(--fg-2);
+}
+
+

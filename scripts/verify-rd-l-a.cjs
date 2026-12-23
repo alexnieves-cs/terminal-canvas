@@ -5,9 +5,10 @@
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const ROOT = join(__dirname, '..')
-const css = readFileSync(join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8')
+const css = readStyles()
 const contracts = readFileSync(join(ROOT, 'src', 'shared', 'redesign-contracts.ts'), 'utf8')
 const own = JSON.parse(readFileSync(join(ROOT, 'docs', 'redesign', 'ownership.json'), 'utf8'))
 const open = '/* ── rd:L-A ── */'
@@ -16,7 +17,7 @@ ok('rd-l-a.0 seam present',
   css.includes(open) && css.indexOf(close) > css.indexOf(open) &&
   /export type StateTone/.test(contracts) &&
   Array.isArray(own.lanes['L-A']) && own.lanes['L-A'].some((g) => g.endsWith('verify-rd-l-a.cjs')),
-  'styles.css markers, redesign-contracts StateTone, ownership entry')
+  'stylesheet markers, redesign-contracts StateTone, ownership entry')
 
 /* M439. Watched red before restoreLines existed: esbuild failed to export it
    and the suite exited 1. The four checks below are the restore contract. */

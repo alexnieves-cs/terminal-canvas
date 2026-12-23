@@ -1,0 +1,232 @@
+/* M318. The task-centered queue: a header per task (why it waits, the next
+   step, what happens after, who waits on it) above its decisions. Wider than
+   the flat inbox because a task's sentence is longer than a panel's name. The
+   keyboard cursor is the focus colour on the row's edge — the same signal a
+   focused control gives — and the popover itself paints no ring when it
+   takes focus (the cursor is the focus). */
+.dock__popover:has(.queue__task) { width: 340px; max-height: 70vh; }
+.dock__popover:focus-visible { outline: none; }
+.queue__headline { margin: 0; padding: 0 var(--sp-3) var(--sp-2); font-size: var(--t-xs); color: var(--fg-3); }
+.queue__task { list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3) var(--sp-1); border-top: 1px solid var(--line); }
+.queue__task:first-child { border-top: 0; }
+.queue__task-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.queue__task-title { font-size: var(--t-sm); font-weight: 600; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue__task-count { flex: none; font-size: var(--t-xs); color: var(--fg-3); }
+.queue__why { margin: 0; font-size: var(--t-sm); color: var(--fg-2); }
+.queue__next { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.queue__after, .queue__affects { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
+.queue__row { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) var(--sp-3); }
+.queue__row-main { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--t-sm); color: var(--fg-2); }
+.queue__row-text { min-width: 0; overflow-wrap: anywhere; }
+.queue__row-verbs { display: flex; gap: var(--sp-1); }
+.queue__output { max-height: 16rem; overflow: auto; }
+[data-queue-cursor] { box-shadow: inset 2px 0 0 var(--focus); }
+/* Decision queue. What a decision affects, and a task's answered decisions:
+   both information beside the verb, so both step back. The outcome is a word
+   in the row's text ("Allowed", "Denied", "passed"), never colour alone. */
+.queue__row-affects { margin: 0; font-size: var(--t-xs); color: var(--fg-3); overflow-wrap: anywhere; }
+.queue__history { list-style: none; padding: 0 var(--sp-3) var(--sp-2); }
+.queue__history-list, .focus__history { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.queue__history-row, .focus__history-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); font-size: var(--t-xs); color: var(--fg-2); }
+.queue__history-text, .focus__history-text { min-width: 0; overflow-wrap: anywhere; }
+.queue__history-at, .focus__history-at { flex: none; color: var(--fg-3); }
+[data-queue-history-outcome='denied'] .queue__history-text, [data-focus-history-outcome='denied'] .focus__history-text { color: var(--fg-3); }
+.focus__history-toggle { border: 0; background: none; padding: 0; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); cursor: pointer; }
+.focus__history-toggle:hover { color: var(--fg-2); }
+/* Over the body, never pushing it: the header keeps its height, as the frame rule asks of chrome. */
+.focus__state { position: relative; }
+.focus__history { position: absolute; top: 100%; right: 0; z-index: 30; width: min(360px, 60vw); max-height: 50vh; overflow: auto; margin-top: var(--sp-1); padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-3); }
+/* M318. Information vs intervention in the feeds: an intervention row says so
+   in words (never colour alone), and an information row steps back. */
+.orch__activity-need, .activity-row__need { flex: none; font-size: var(--t-xs); font-weight: 600; color: var(--amber); }
+/* M341. Placed, not auto-placed: with no cell of its own the word fell into a
+   third row's FIRST column, which widened the glyph column and pushed a
+   needs-you row's title ~32px right of every other row's (the `wide` scene). */
+.activity-row__need { grid-column: 3; grid-row: 2; justify-self: end; }
+/* The age right-aligns in its column, which the need word can widen. */
+.activity-row__time { justify-self: end; }
+.activity-row__main:has(.activity-row__need) .activity-row__detail { grid-column: 2; }
+[data-activity-weight='info'] .orch__activity-title, .activity-row[data-activity-weight='info'] .activity-row__title { color: var(--fg-2); }
+.orch__activity-weights { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.dock__return { position: absolute; left: calc(100% + var(--sp-2)); bottom: 0; z-index: 940; white-space: nowrap; font-size: var(--t-xs); color: var(--fg-2); background: var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-full); padding: var(--sp-1) var(--sp-2); cursor: pointer; }
+
+/* M309. "Since you left" — the resume banner's family (its glass over the
+   canvas, its tint in the navigator), grown to one section per task that
+   moved. Decisions lead each task; every line ends in the verb that opens
+   its evidence, and a check's output opens in place. */
+.briefing {
+  position: absolute;
+  top: var(--sp-5);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: min(38rem, 92%);
+  max-height: min(70vh, 40rem);
+  overflow: auto;
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--glass-3);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--e-3);
+  pointer-events: auto;
+}
+.shell__rail .briefing { position: static; transform: none; width: auto; max-height: none; box-shadow: none; background: color-mix(in srgb, var(--iris) 6%, transparent); border-color: color-mix(in srgb, var(--iris) 30%, var(--line)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.briefing__headline { margin: var(--sp-1) 0 0; font-size: var(--t-md); font-weight: 600; color: var(--fg); }
+.briefing__task { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.briefing__task-title { margin: 0; font-size: var(--t-sm); font-weight: 600; color: var(--fg); }
+.briefing__group { display: flex; flex-direction: column; gap: var(--sp-1); }
+.briefing__group-title { font-size: var(--t-xs); color: var(--fg-3); }
+.briefing__lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.briefing__line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: baseline; font-size: var(--t-sm); color: var(--fg-2); }
+.briefing__line[data-briefing-tone='failed'] .briefing__text { color: var(--amber); }
+.briefing__line[data-briefing-tone='needs-you'] .briefing__text { color: var(--fg); }
+.briefing__text { overflow-wrap: anywhere; }
+.briefing__output { grid-column: 1 / -1; }
+.briefing__next { margin: 0; font-size: var(--t-sm); color: var(--fg); }
+.briefing__quiet { margin: 0; font-size: var(--t-xs); color: var(--fg-4); }
+.briefing__verbs { display: flex; justify-content: flex-end; }
+/* M310. Run checks in the lane: one command field, edited before anything runs. */
+.task-review__run-form { display: flex; gap: var(--sp-2); align-items: center; }
+.task-review__run-input { flex: 1; min-width: 0; font: var(--t-xs) var(--font-mono); color: var(--fg); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); }
+.task-review__run-input:focus { outline: none; border-color: var(--iris); }
+
+/* M310. The task's chain in the inspector — six steps in one wrapping row,
+   each a place to go; an absent step is its own sentence in the quiet tone,
+   and the arrow between steps is drawn, never typed. */
+.inspector__chain { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.inspector__chain-step { display: flex; align-items: center; gap: var(--sp-3); }
+.inspector__chain-step + .inspector__chain-step::before { content: ''; width: 6px; height: 6px; border-top: 1px solid var(--fg-4); border-right: 1px solid var(--fg-4); transform: rotate(45deg); margin-right: var(--sp-2); }
+.inspector__chain-button { border: 0; background: transparent; padding: 0; font: inherit; font-size: var(--t-xs); color: var(--fg-4); cursor: pointer; text-align: left; }
+.inspector__chain-step[data-chain-present] .inspector__chain-button { color: var(--iris); }
+.inspector__chain-button:hover:not(:disabled) { text-decoration: underline; }
+.inspector__chain-button:disabled { cursor: default; }
+.sheet__textarea { resize: vertical; min-height: 2.6em; font-family: var(--font-ui); line-height: 1.4; }
+
+/* M310. The first task's guide — the hint grown a five-step rail. Done steps
+   in the quiet tone, the current one in iris, the rest waiting. */
+.first-task-hint--guide { flex-wrap: wrap; }
+.flagship__steps { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--sp-3); flex-basis: 100%; font-size: var(--t-xs); }
+.flagship__step { color: var(--fg-4); }
+.flagship__step[data-flagship-state='done'] { color: var(--fg-3); }
+/* M315. Done reads as DONE: a struck-through step read as cancelled. */
+.flagship__step[data-flagship-state='done']::after { content: ' ✓'; color: var(--green); }
+.flagship__step[data-flagship-state='current'] { color: var(--iris); font-weight: 600; }
+/* M315. The guide's one verb is the surface's one filled primary. */
+.flagship__go { background: var(--iris); color: var(--on-iris); border-color: transparent; font-weight: 600; min-height: 28px; padding: 0 var(--sp-3); }
+.flagship__go:hover:not(:disabled) { background: color-mix(in srgb, var(--iris) 86%, var(--fg)); color: var(--on-iris); }
+/* The rail's separators: the sequence reads left to right as one path. */
+.flagship__step + .flagship__step::before { content: "›"; margin-right: var(--sp-3); color: var(--fg-4); text-decoration: none; display: inline-block; }
+/* The agent is waiting on the PERSON: the current step takes the attention
+   tone, the one colour the product keeps for "this needs you". */
+.flagship__step[data-flagship-needs] { color: var(--amber); }
+.first-task-hint[data-first-task-hint="needs-input"] { border-color: var(--amber); }
+
+/* THE FIRST HINT'S ARRIVAL, once, matching its conversation's (cluster-arrive):
+   a fade and a 6px rise, no overshoot. `transform` only — the hint centres
+   with the separate `translate` property, which this keyframe leaves alone. */
+@keyframes first-arrive {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.first-task-hint { animation: first-arrive calc(var(--dur-2) * 2) var(--ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .first-task-hint { animation: none; }
+}
+
+/* M403 (B6). THE GUIDE AS A STRIP INSIDE ITS CONVERSATION. The popover above
+   floated over the composer's Send/Answer — the buttons its own sentence
+   points at. Here it is ABSOLUTELY positioned over the top of the transcript:
+   the body's box and the composer never move (the M236 frame rule — a strip
+   that took a flex row would shrink the transcript under a live answer), and
+   the transcript pads its own top by the strip's measured height
+   (`--guide-h`, set by FirstTaskHint) so the first message scrolls clear.
+   Quiet: the panel's own surface, one hairline, the small type step. */
+.chat__body:has(> .first-task-hint--strip) { position: relative; --guide-h: 0px; }
+.chat__body:has(> .first-task-hint--strip) > .chat__transcript { padding-top: calc(var(--sp-5) + var(--guide-h)); }
+/* M403 (the boundary critic). In a panel near its floor the strip wraps taller
+   than the body leaves room for, and it is z-index 2: the composer (already
+   positioned, opaque) sits above it, so Send/Answer are never under the guide. */
+.chat__body:has(> .first-task-hint--strip) > .chat__composer { z-index: 3; }
+.first-task-hint--strip {
+  position: absolute; top: 0; left: 0; right: 0; bottom: auto; translate: none; z-index: 2;
+  max-width: none; margin: 0; padding: var(--sp-2) var(--sp-5); gap: var(--sp-2) var(--sp-4);
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background: var(--s-1); color: var(--fg-3); font-size: var(--t-xs);
+  animation: none;
+}
+.first-task-hint--strip[data-first-task-hint="needs-input"] { border-color: var(--line); border-bottom-color: var(--amber); }
+
+/* M311. COMBINE — the workbench tab that says whether a repository's lanes
+   are safe to put together. Blocks stack; the contention label takes the
+   warning colour because it is a hazard now, the overlap label does not. */
+.orch__combine { display: flex; flex-direction: column; gap: var(--sp-3); }
+.orch__combine-block { display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__label { font-size: var(--t-xs); color: var(--fg-3); }
+.orch__label--warn { color: var(--amber); }
+.orch__combine-order { margin: 0; padding-left: var(--sp-4); font-size: var(--t-sm); color: var(--fg); display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__combine-opens { display: inline-flex; gap: var(--sp-1); margin-left: auto; }
+.orch__combine-verbs, .orch__combine-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* M317. The integration flow: a traced failure's send-back (the brief shown
+   whole, the follow-up's own well), the gate as a checklist, and the receipt
+   as a bordered record above the tab so a landing is the first thing seen. */
+.orch__combine-branch { font-size: var(--t-xs); color: var(--fg-3); }
+.orch__combine-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.orch__combine-select { font: inherit; font-size: var(--t-xs); color: var(--fg); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.orch__combine-brief { display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
+.orch__combine-brief-text { margin: 0; align-self: stretch; padding: var(--sp-2) var(--sp-3); max-height: 16rem; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--well); color: var(--fg-2); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; }
+.orch__combine-gate { margin: 0; padding: 0; list-style: none; font-size: var(--t-sm); color: var(--fg-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__combine-gate [data-orch-combine-gate='missing'] { color: var(--fg-3); }
+.orch__combine-receipt { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--well); }
+.orch__combine-receipt-head { display: flex; align-items: center; justify-content: space-between; }
+.orch__combine-receipt-row { width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+
+/* M314. What a task promised to hand back — the criteria list's shape. */
+.task-review__deliverables { margin: 0; padding-left: var(--sp-4); font-size: var(--t-sm); color: var(--fg-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+
+/* M311. Watch's shared files, in words: top-right, under the HUD's line, the
+   glass the HUD uses. A contended row takes the warning colour; an overlap
+   row does not — it is a meeting at integration, not a hazard now. */
+.orch-live__label--overlap { border-style: dashed; }
+.orch-live__shared { position: absolute; top: calc(var(--sp-3) * 6); right: var(--sp-3); max-width: 340px; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--s-1) 86%, transparent); backdrop-filter: var(--blur); color: var(--fg-3); font: var(--t-xs) var(--font-ui); }
+.orch-live__shared-row { display: flex; align-items: center; gap: var(--sp-2); }
+.orch-live__shared-row code { color: var(--fg); }
+.orch-live__shared-row span { flex: 1; min-width: 0; }
+.orch-live__shared-row[data-orch-live-shared-kind="contended"] code { color: var(--amber); }
+
+/* ------------------------------------------------------------ #11 / #12 --
+   READABILITY AND MEANING IN ORCHESTRATE, as one block so the pass reads as a
+   pass. Declared last so source order wins at equal specificity; every rule
+   that states a stronger case (a needs-you group head, the current phase, a
+   pressed filter) keeps its own colour because its selector outranks these.
+
+   #11. Readable text is --fg-3 or stronger. --fg-4 measures 3.0:1 against the
+   ground (verify:styles' contrast table) where every other text token holds
+   4.5:1, so it is for disabled controls and hairline punctuation only — not
+   for a time, a caption, a phase name or the facts under a decision. Compact
+   controls and captions step up from --t-xs to --t-sm; the peripheral marks
+   (edge labels, the compact station tier, far-depth names) stay small. */
+.orch__cube-role, .orch__pplate-sub { fill: var(--fg-2); }
+.orch__caption { font-size: var(--t-sm); color: var(--fg-3); }
+.orch__label, .orch__mini, .orch__tab { font-size: var(--t-sm); }
+.orch__activity-time, .orch__brief-summary--quiet, .orch-live__note, .orch__limit-kind, .orch__phase, .orch__group-head,
+.check-run__none, .check-run__note, .task-review__comment-state, .inbox__meta, .briefing__quiet, .inspector__chain-button, .flagship__step { color: var(--fg-3); }
+/* #12. ONE SELECTION TREATMENT: iris — the tint and the iris edge the roster,
+   the island card and the list row already wear. The pipeline card's selected
+   edge took its STATE tone, so a selected working card and an unselected
+   working card differed only by fill; the "Selected" chip was green, the
+   colour of idle. Hover may keep the tone: hover is not selection. */
+.orch__wp--on { border-color: color-mix(in srgb, var(--iris) 55%, var(--line)); }
+.orch__chip[data-orch-selected-chip] { color: var(--iris); border-color: color-mix(in srgb, var(--iris) 45%, var(--line)); background: var(--iris-dim); }
+/* #12. AMBER MEANS "THIS NEEDS YOU", nothing else. An authored dependency is a
+   fact about the graph, not a call to act, so its edge, its packets, its
+   trigger chip and its label move to strong neutral ink — still the heaviest
+   line in the scene (weight is the meaning, orchEdgePaintOrder), no longer the
+   hue a waiting agent uses. Discard is destructive, so it is red, not amber. */
+/* (Those rules are edited where they were declared — .orch__edge--authored, the
+   [data-authored] packets, .orch__chip rect, .orch__edge-label, .orch__mini--stop —
+   so no override here outranks the lensed or grouping modifiers.) */
