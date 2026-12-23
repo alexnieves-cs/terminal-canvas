@@ -9,6 +9,7 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { buildSync } = require('esbuild')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const ROOT = join(__dirname, '..')
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
@@ -186,7 +187,7 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
 
 {
   const tier = read('src/renderer/palette/navigate-tier.tsx')
-  const css = read('src/renderer/styles.css')
+  const css = readStyles()
   const mount = canvas.slice(canvas.indexOf('<NavigateTier'), canvas.indexOf('/>', canvas.indexOf('<NavigateTier')))
   const dot = css.slice(css.indexOf('.navigate-dot {'), css.indexOf('}', css.indexOf('.navigate-dot {')))
   ok('ux.tier.1 a waiting Plan card answers with the same two verbs, a Map dot is a door, and the world-scale inline approval hides past Work',

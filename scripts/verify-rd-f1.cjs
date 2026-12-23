@@ -8,10 +8,10 @@ const { readFileSync, readdirSync, statSync, mkdirSync } = require('node:fs')
 const { join } = require('node:path')
 const { buildSync } = require('esbuild')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const ROOT = join(__dirname, '..')
-const cssPath = join(ROOT, 'src', 'renderer', 'styles.css')
-const cssRaw = readFileSync(cssPath, 'utf8')
+const cssRaw = readStyles()
 const css = cssRaw.replace(/\/\*[\s\S]*?\*\//g, '')
 const contracts = readFileSync(join(ROOT, 'src', 'shared', 'redesign-contracts.ts'), 'utf8')
 const own = JSON.parse(readFileSync(join(ROOT, 'docs', 'redesign', 'ownership.json'), 'utf8'))
@@ -21,7 +21,7 @@ ok('rd-f1.0 seam present',
   cssRaw.includes(open) && cssRaw.indexOf(close) > cssRaw.indexOf(open) &&
   /export type StateTone/.test(contracts) &&
   Array.isArray(own.lanes['F1']) && own.lanes['F1'].some((g) => g.endsWith('verify-rd-f1.cjs')),
-  'styles.css markers, redesign-contracts StateTone, ownership entry')
+  'stylesheet markers, redesign-contracts StateTone, ownership entry')
 
 const OUT = join(ROOT, 'out', 'verify')
 mkdirSync(OUT, { recursive: true })
@@ -156,7 +156,7 @@ const norm = (v) => String(v || '').replace(/\s+/g, '').toLowerCase()
     const rel = file.slice(ROOT.length + 1).split('\\').join('/')
     if (!/\.(tsx?|css|js)$/.test(rel)) continue
     let text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
-    if (rel === 'src/renderer/styles.css') {
+    if (rel.startsWith('src/renderer/styles/')) {
       text = text.replace(lightBody, '').replace(darkBody, '')
     }
     // R-004. The xterm cursor is the working cyan as a hex, because ITheme

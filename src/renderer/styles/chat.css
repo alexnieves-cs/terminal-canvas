@@ -1,0 +1,253 @@
+/* ===================== M73. The chat panel ===================== */
+/* Principle 12: the transcript is a well. No bubbles, no avatars; the role is a
+   caps micro-label in the margin, the agent's words are mono at --t-md, a tool
+   call is one collapsed row, thinking is dim, the composer is pinned below a
+   hairline. Every colour is a token; the state hues appear only on the frame's
+   marks through [data-tone], never here. */
+/* M260. LESS CHROME AROUND THE WELL. The chat's own chrome row is shorter
+   than every other kind's — a conversation reads by its transcript, not its
+   header — scoped to `.pf--kind-chat` so the shared `.panel__chrome` every
+   other kind still uses is untouched. */
+.pf--kind-chat .panel__chrome { min-height: 30px; padding-block: var(--sp-1); }
+.chat__body { display: flex; flex-direction: column; min-height: 0; }
+.chat__transcript { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-5) var(--sp-6); font-family: var(--font-ui); font-size: var(--t-md); color: var(--fg); }
+/* M167. TURNS (the brief: the Claude desktop app's register). One column, no
+   caps label, no rule between rows: the user's turn is a bubble on --bubble
+   aligned right at ≤ 75%, the assistant's is unboxed prose at the measure. The
+   role stays in the DOM as the row's accessible name — clipped, never a column.
+   A timestamp rests at 0 and reveals on the row's hover (the rest rule). */
+.chat__row { display: flex; flex-direction: column; position: relative; padding: var(--sp-2) 0; }
+.chat__role { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; font-family: var(--font-ui); }
+.chat__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+/* M111. A user turn is a BAND — a tinted, rounded row rather than a labelled
+   column — so the eye finds the turns at a glance; the agent's answer stays
+   on the ground, the loudest thing in the panel. */
+.chat__row--user { background: var(--bubble); border-radius: var(--r-lg); padding: var(--sp-4) var(--sp-5); margin: var(--sp-4) 0; max-width: 75%; align-self: flex-end; margin-left: auto; font-size: var(--t-base); line-height: var(--lh-body); }
+.chat__row--assistant { max-width: var(--measure); font-size: var(--t-base); line-height: var(--lh-body); }
+.chat__when { position: absolute; right: var(--sp-2); top: var(--sp-1); font-size: var(--t-xs); color: var(--fg-4); opacity: 0; transition: opacity var(--dur-1) var(--ease); pointer-events: none; }
+.chat__row:hover .chat__when { opacity: 1; }
+.chat__row--user .chat__text { color: var(--fg-2); }
+.chat__row--live .chat__text::after { content: '▍'; color: var(--fg-4); animation: chat-caret var(--dur-breath) steps(2, start) infinite; }
+@keyframes chat-caret { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .chat__row--live .chat__text::after { animation: none; } }
+.chat__row--thinking { }
+.chat__thinking-toggle { align-self: flex-start; min-height: 24px; padding: 0 var(--sp-2); border: 0; background: transparent; color: var(--fg-3); font: inherit; font-family: var(--font-ui); font-size: var(--t-sm); cursor: pointer; }
+.chat__thinking-toggle:disabled { cursor: default; }
+.chat__thinking-toggle:hover:not(:disabled), .chat__tool-toggle:hover { color: var(--fg-2); }
+.chat__thinking-text { margin: var(--sp-1) 0 0; white-space: pre-wrap; color: var(--fg-3); font: inherit; font-size: var(--t-sm); }
+
+/* M168. TOOL ROWS: one collapsed row per call — the family's glyph in a soft
+   tint, the verb, the target, a state pill — and no `TOOL` label. A GROUP of
+   consecutive rows folds under one header collapsed by default; its rows stay
+   in the DOM (the checks count and click them) and are hidden by the class —
+   display: none, so a folded row's verbs leave the tab order; the group's
+   header button is what a keyboard reaches, and it reveals them (M44). */
+.chat__row--tool { flex-direction: row; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-1) 0; font-size: var(--t-md); }
+.chat__tool-glyph { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: var(--r-sm); background: var(--iris-dim); color: var(--iris); flex: 0 0 auto; align-self: flex-start; margin-top: 1px; } /* flex-start: an opened diff wraps beneath the row, and a centred glyph floated to the well's middle (the critic's auto scene) */
+.chat__tool-glyph svg { width: 12px; height: 12px; }
+.chat__tool-state { margin-left: auto; font-family: var(--font-ui); font-size: var(--t-xs); padding: 0 var(--sp-2); border-radius: var(--r-full); flex: 0 0 auto; color: var(--green); background: var(--green-dim); }
+.chat__tool-state[data-chat-tool-state="running"] { color: var(--blue); background: var(--blue-dim); }
+.chat__tool-state[data-chat-tool-state="error"] { color: var(--red); background: var(--red-dim); }
+.chat__tool-state[data-chat-tool-state="no result"] { color: var(--fg-3); background: var(--s-4); }
+.chat__tools { display: flex; flex-direction: column; }
+.chat__tools-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 24px; padding: 0 var(--sp-1); border: 0; background: transparent; color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-sm); cursor: pointer; text-align: left; }
+.chat__tools-head:hover { color: var(--fg-2); }
+.chat__tools-chevron { display: inline-flex; width: 12px; height: 12px; }
+.chat__tools-chevron svg { width: 12px; height: 12px; }
+.chat__tools--collapsed .chat__row--tool { display: none; }
+/* The bodies a row opens — the diff and the result — take the whole line beneath the row (the auto scene had the diff beside the verb). */
+.chat__tool-diff, .chat__tool-result, .chat__tool-result + .chat__tool-toggle { flex: 1 0 100%; }
+/* M111. The tool's name is a CHIP: an object you could pick up, which M77 says it is. */
+.chat__tool-name { font-weight: 600; }
+.chat__row--tool .chat__tool-name { padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-full); background: var(--s-3); font-size: var(--t-sm); }
+/* Wraps rather than ellipsises: the file name is the part that must survive (principle 3). */
+.chat__tool-input { color: var(--fg-2); overflow-wrap: anywhere; }
+/* M162. A path, a command, a pattern or a URL is mono by the face rule; a Task's description or a search's query is a sentence and is not — the node stamps the modifier from `toolArgumentIsCode`. */
+.chat__tool-input--code, .chat__far-question--code { font-family: var(--font-mono); font-size: var(--t-sm); }
+.chat__row--tool-error .chat__tool-name { color: var(--red); }
+.chat__tool-toggle { min-height: 24px; padding: 0 var(--sp-2); border: 0; background: transparent; color: var(--fg-3); font: inherit; font-family: var(--font-ui); font-size: var(--t-sm); cursor: pointer; white-space: nowrap; }
+.chat__tool-toggle:hover { color: var(--fg-2); }
+.chat__tool-result { margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-family: var(--font-mono); font-size: var(--t-sm); max-height: calc(12 * var(--lh-body) * var(--t-sm)); overflow: auto; }
+.chat__tool-result--all { max-height: none; } /* M168. `show all` lifts the twelve-line cap */ /* M162. The family AFTER `font: inherit`: the shorthand resets it to the transcript's UI face, and the M162 critic saw a diff hunk in SF */
+.chat__empty, .chat__queued, .chat__exited { margin: var(--sp-2) 0; }
+.chat__permission { padding: var(--sp-2) 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.chat__permission-line { min-width: 0; overflow-wrap: anywhere; font-size: var(--t-sm); color: var(--fg); }
+.chat__permission-verbs { grid-column: 2; }
+.chat__permission-verbs, .chat__verbs { display: flex; gap: var(--sp-2); }
+.chat__verb { min-height: 24px; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); cursor: pointer; }
+.chat__verb:hover:not(:disabled) { background: var(--s-4); }
+.chat__verb:disabled { color: var(--fg-3); border-color: var(--line); background: transparent; cursor: default; }
+/* M169. THE COMPOSER: a rounded well anchored to the panel's bottom — --r-lg,
+   a hairline, an inset shadow on --bezel, the iris ring on focus. One filled
+   control: Send. Interrupt is PRESENT always (codex.1 reads its attributes)
+   and is shown only while a turn runs, where it takes Send's place — by class
+   and display, never by a fraction of opacity (check 3). The chips above the
+   text are quiet; an approval is a sentence and two buttons in the well. */
+.chat__composer { position: relative; display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--s-1); box-shadow: inset 0 1px 2px var(--bezel); }
+.chat__composer:focus-within { border-color: var(--iris); box-shadow: inset 0 1px 2px var(--bezel), 0 0 0 2px var(--iris-dim); }
+.chat__verb--interrupt { display: none; }
+.chat__composer--live .chat__verb--interrupt { display: inline-flex; }
+.chat__composer--live .chat__verb--send { display: none; }
+/* M260. ONE anchored circular control, bottom-right of the well, in place of
+   a full-width labelled button row: `position: relative` on `.chat__composer`
+   above is what this anchors to. The display toggle above (class, not
+   opacity) is UNCHANGED — only shape and content (an icon) are new here. */
+.chat__composer .chat__verbs { position: absolute; right: var(--sp-3); bottom: var(--sp-3); margin: 0; }
+.chat__verb--send { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+.chat__verb--interrupt { align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--red-dim); color: var(--red); border-color: transparent; }
+.chat__verb--send svg, .chat__verb--interrupt svg { width: 16px; height: 16px; }
+/* #13. Send and Stop differ by SHAPE and WORD, not by hue alone: Send is the
+   filled iris circle, Stop a red pill that says Stop — a person reaching for
+   the corner mid-answer reads which one is there. It is absolutely placed, so
+   the wider pill moves nothing in the well. */
+.chat__composer--live .chat__verb--interrupt { width: auto; gap: var(--sp-1); padding: 0 var(--sp-3) 0 var(--sp-2); border-radius: var(--r-full); font-size: var(--t-sm); font-weight: 600; }
+/* M322. THE WAITING LIST, above the chips: each queued message in the order
+   it goes, its tag (why it waits), its words in the body face, and Edit /
+   Remove as quiet word verbs. Capped in height so a long queue scrolls inside
+   the well instead of pushing the transcript off the panel. */
+/* M341. Never less than one whole row: 40% of a short chat is less than a
+   row, and the scroll edge then cut the row's Edit and Remove (the `auto`
+   scene). The floor is one row (tag line + two text lines) plus the head. */
+.chat__waiting { display: flex; flex-direction: column; gap: var(--sp-1); max-height: max(40%, 7.5rem); overflow-y: auto; }
+.chat__waiting-head { margin: 0; font-size: var(--t-sm); color: var(--fg-2); }
+.chat__waiting-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.chat__waiting-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); background: var(--s-2); }
+.chat__waiting-tag { font-size: var(--t-sm); color: var(--fg-3); }
+/* M341. The row's verbs ride its TAG line (order), so a row is the tag line
+   plus at most two lines of text — the text wraps under them (flex-basis 100%). */
+.chat__waiting-row > .pf__verb { order: 1; }
+.chat__waiting-row > .pf__verb:first-of-type { margin-left: auto; }
+.chat__waiting-row > .chat__waiting-text, .chat__waiting-row > .chat__waiting-edit { order: 2; }
+/* M341. Two lines, ellipsised. Unclamped, a long queued message filled the
+   box's 40% and its scroll edge cut a line through its glyphs, with the
+   row's Edit and Remove out of view — a person saw part of a message and no
+   way to act on it. The whole text is the row's title and opens in Edit. */
+.chat__waiting-text { flex: 1 1 100%; margin: 0; font-family: var(--font-ui); font-size: var(--t-base); color: var(--fg-2); white-space: pre-wrap; word-break: break-word;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.chat__waiting-edit { flex: 1 1 100%; resize: vertical; font-family: var(--font-ui); font-size: var(--t-base); color: var(--fg); background: var(--s-1); border: 1px solid var(--iris); border-radius: var(--r-sm); padding: var(--sp-2); }
+/* M322. The two mid-turn verbs: words, in a row of their own under the text
+   (the corner stays Stop's), present for the whole turn so nothing moves. */
+.chat__midturn { display: flex; gap: var(--sp-2); padding-right: calc(var(--sp-8) * 3); }
+/* M322. A message the agent never received: the bubble dashed, the sentence under it. */
+.chat__row--undelivered { border: 1px dashed var(--amber); background: transparent; }
+.chat__undelivered { margin: var(--sp-2) 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); font-size: var(--t-sm); color: var(--amber); }
+/* #13. The status line: always present, always one line, so nothing above or
+   below it moves as a turn starts, streams and ends. Its right edge clears the
+   anchored Send/Stop control. */
+.chat__status { margin: 0; min-height: calc(var(--t-sm) * 1.5); line-height: 1.5; padding-right: calc(var(--sp-8) * 3); font-size: var(--t-sm); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat__status[data-chat-status="answering"], .chat__status[data-chat-status="sending"] { color: var(--blue); }
+.chat__status[data-chat-status="attached"] { color: var(--fg); }
+.chat__status[data-chat-status="unavailable"], .chat__status[data-chat-status="memory-unresolved"] { color: var(--fg-2); }
+/* #13. The engine word is configuration once the header is identity and state:
+   it joins the frame's hover/focus/selection reveal (the M163 rest rule), box
+   kept, so checks that read it and the header's widths are unchanged. */
+.pf__chrome .chat__backend { opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.pf:hover .pf__chrome .chat__backend, .pf:focus-within .pf__chrome .chat__backend, .panel--selected .pf__chrome .chat__backend { opacity: 1; }
+.pf__menu-detail { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.chat__chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+/* `.chat__chips .chat__chip--quiet`: two classes, so the M75 attachment chip's mono rule later in the file does not win by source order (the first golden had the chips in mono). */
+.chat__chips .chat__chip--quiet { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-full); background: transparent; }
+.chat__chip--verb { cursor: pointer; }
+.chat__chip--verb:hover { color: var(--fg); background: var(--s-3); }
+.chat__permission-sentence { margin: 0; font-family: var(--font-ui); font-size: var(--t-md); color: var(--fg); }
+/* M358. The plan inside the composer's well: its own scroll, so the well
+   keeps its answers in reach however long the plan is. */
+.chat__plan { max-height: 14rem; overflow: auto; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); font-size: var(--t-sm); overflow-wrap: anywhere; }
+.chat__questions { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+/* M111. A RAISED FIELD: the one place in the panel that asks to be typed
+   into looks like it — a hairline box on the raised surface, an iris ring
+   on focus (the focus outline is relocated, not removed). */
+/* M260. Padding-right leaves room for the anchored circular Send/Interrupt
+   (below); the inset box-shadow is gone — the well's own shadow (above) is
+   the panel's one resting shadow, and a second one nested inside it read as
+   a stray extra border. */
+.chat__input { width: 100%; min-height: 44px; resize: none; padding: var(--sp-3) calc(var(--sp-4) + 40px) var(--sp-3) var(--sp-4); border: 0; border-radius: var(--r-md); background: transparent; color: var(--fg); font-family: var(--font-ui); font-size: var(--t-md); }
+.chat__input:focus { outline: none; } /* M169. The WELL wears the ring (:focus-within); the field inside it draws none */
+.chat__input:disabled { color: var(--fg-3); }
+.chat__refusal { margin: 0; }
+/* M110. ONE FILLED CONTROL PER SURFACE. The interface accent as a fill and
+   --on-iris as its ink, on exactly five sites: the top bar's New panel, the
+   composer's Send, the pane's Restart, Run again, Jira's Connect. NOT
+   Commit — .review-node__commit's own comment refuses a destructive verb
+   that looks primary. verify:styles primary.1 reads this selector list.
+
+   M133 critic wave adds a SIXTH site by that rule rather than around it: the
+   workflow panel's Run is the one verb on that surface that does the thing
+   the panel is for, and the other four (Triggers, Save, Delete, Build with
+   AI) stay outlined. Run is not destructive — it mints panels — so the
+   Commit refusal does not reach it. */
+.is-primary,
+.launcher__start,
+.workflow-node__verbs [data-workflow-verb="run"],
+.chat__verb--send,
+.inspector__action--primary,
+.rail-run .rail-row__verb {
+  background: var(--iris);
+  color: var(--on-iris);
+  border-color: transparent;
+  font-weight: 600;
+}
+.is-primary:hover:not(:disabled),
+.launcher__start:hover:not(:disabled),
+.workflow-node__verbs [data-workflow-verb="run"]:hover:not(:disabled),
+.chat__verb--send:hover:not(:disabled),
+.inspector__action--primary:hover:not(:disabled),
+.rail-run .rail-row__verb:hover:not(:disabled) {
+  background: var(--iris);
+  color: var(--on-iris);
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--iris-dim);
+}
+.is-primary:disabled,
+.workflow-node__verbs [data-workflow-verb="run"]:disabled,
+.chat__verb--send:disabled,
+.inspector__action--primary:disabled,
+.rail-run .rail-row__verb:disabled {
+  background: transparent;
+  color: var(--fg-4);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+/* M74. A kind's chrome verb (open as chat / open in terminal): the icon-button
+   family, disabled by name rather than hidden where it cannot apply. */
+.pf__verb--word { min-height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--fg-2); font-family: var(--font-ui); font-size: var(--t-xs); cursor: pointer; white-space: nowrap; }
+.pf__verb--word:hover:not(:disabled) { color: var(--fg); background: var(--s-3); }
+/* A disabled verb is DASHED as well as dimmer: the M74 critic could not tell
+   Interrupt's disabled state from its enabled one by ink alone. */
+.pf__verb:disabled, .chat__verb:disabled { color: var(--fg-3); border-style: dashed; background: transparent; cursor: default; }
+/* M75. The composer's popup (files or prompts), its fill step and the attachment chips. */
+/* Inside the panel, not over the canvas: a hairline, no shadow (principle 4). */
+.chat__popup { display: flex; flex-direction: column; max-height: 220px; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-2); }
+.chat__popup-row { display: flex; justify-content: space-between; gap: var(--sp-3); min-height: 24px; padding: 0 var(--sp-3); border: 0; background: transparent; color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); text-align: left; cursor: pointer; }
+.chat__popup-row { border-top: 1px solid var(--line); }
+.chat__popup-row--on, .chat__popup-row:hover { background: var(--iris-dim); }
+.chat__popup-head { padding: var(--sp-1) var(--sp-3); font-family: var(--font-ui); font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-3); }
+.chat__popup-match { background: transparent; color: var(--fg); font-weight: 600; }
+.chat__popup-source, .chat__popup-note { color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-xs); }
+.chat__popup-note { padding: var(--sp-2) var(--sp-3); }
+.chat__fill { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+.chat__fill-field { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--sp-3); }
+.chat__fill-name { font-family: var(--font-mono); font-size: var(--t-sm); color: var(--fg-2); }
+.chat__fill-input { min-height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--well); color: var(--fg); font-family: var(--font-mono); font-size: var(--t-sm); }
+.chat__attachments { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* M260, reversing M75's "not a bordered pill": a horizontal strip reads as a
+   set of removable things when each is a compact token, the way the chip
+   idiom already works everywhere else in this app — not as a stacked list of
+   dim mono lines. `.chat__chips .chat__chip--quiet`'s own rule (above) still
+   wins for the destination/attach chips by specificity, unaffected. */
+.chat__chip { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 24px; padding: 0 var(--sp-1) 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-full); background: var(--s-2); font-family: var(--font-mono); font-size: var(--t-sm); color: var(--fg-2); max-width: 240px; }
+.chat__chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat__chip-remove { min-height: 24px; padding: 0 var(--sp-1); border: 0; background: transparent; color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-xs); cursor: pointer; flex: 0 0 auto; }
+.chat__chip-remove:hover { color: var(--fg); }
+.chat__image { color: var(--fg-2); }
+
+/* M92. Lock and pin are marks in the chrome row, dim like the kind glyph
+   with the fix in their title; the maximise verb is the word control every
+   kind's chrome already uses. A group's locked count sits after its label. */
+.pf__mark { display: inline-flex; align-items: center; color: var(--fg-3); flex: 0 0 auto; }
+.pf__mark svg { width: 14px; height: 14px; }
+.pf__maximise { flex: 0 0 auto; }
+.canvas-group__locked { margin-left: var(--sp-2); font-size: var(--t-xs); color: var(--fg-3); }
+

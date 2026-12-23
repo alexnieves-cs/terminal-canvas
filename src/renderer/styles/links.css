@@ -1,0 +1,425 @@
+/* M13. The inspector's Links section: every link touching the selected panel,
+   in BOTH directions, each with a label and a remove control. This is the
+   only surface that acts on a link: there is deliberately no link SELECTION
+   on the canvas, because selecting one means hit-testing a hairline, which
+   at MIN_SCALE (0.1) is a sub-pixel target. */
+.inspector__links {
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--line);
+}
+
+.inspector__links-label {
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  margin-bottom: var(--sp-3);
+}
+
+.inspector__link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
+  font-size: var(--t-sm);
+  color: var(--fg-2);
+}
+
+/* The direction is the one thing a row cannot afford to lose: an incoming and
+   an outgoing link read identically without it. */
+.inspector__link-dir {
+  color: var(--fg-4);
+  flex: none;
+}
+
+.inspector__link-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* M751. The row's controls (restart, handoff, label, remove) are wider than
+   the inspector leaves for a name, so the panel a link goes to shrank to
+   "C…" and "vi…" beside them. The name takes the first line and the controls
+   wrap under it, indented past the arrow. */
+.inspector__link { flex-wrap: wrap; row-gap: 0; }
+.inspector__link-title { flex: 1 1 calc(100% - 2 * var(--sp-5)); }
+.inspector__link-title + * { margin-left: calc(var(--sp-3) + 1em); }
+
+.inspector__link-label {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: var(--t-xs);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+/* An inspector link action that carries TEXT ("↻ on" became a labelled
+   toggle) stays a small text button; the icon ones take .icon-button. */
+.inspector__link-action {
+  flex: none;
+  min-height: 24px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  padding: 0 var(--sp-2);
+  color: var(--fg-3);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--t-xs);
+}
+
+.inspector__link-action:hover {
+  color: var(--fg);
+  background: var(--s-4);
+}
+
+.inspector__link-action--on {
+  color: var(--iris);
+  border-color: var(--iris-dim);
+  background: var(--iris-dim);
+}
+
+/* M13. The armed link mode's banner. Success criterion 6: there is no state
+   in which the mode is armed and invisible. OUTSIDE .world, so it is
+   viewport-pinned chrome; pointer-events: none so it can never intercept the
+   very click it is asking for. */
+.link-banner {
+  position: absolute;
+  top: var(--sp-5);
+  left: 50%;
+  transform: translateX(-50%);
+  /* M257. The top bar is a stacking context so its View menu can cross the
+     shell grid. A persistent mode's on-strip exit must still win hit testing
+     below that row; otherwise the bar's overflow catches the real Stop click.
+     M397: the bar went to 960 (A8), so this goes above it. */
+  z-index: 970;
+  padding: var(--sp-2) var(--sp-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-full);
+  background: var(--s-3);
+  color: var(--fg-2);
+  font-size: var(--t-sm);
+  pointer-events: none;
+}
+
+.link-banner strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* M40. The banner itself is pointer-events: none so it never eats a click
+   meant for the canvas beneath it; its Stop control opts back in, and is the
+   ONE element of the banner a pointer can reach. */
+.link-banner__stop {
+  pointer-events: auto;
+  margin-left: var(--sp-4);
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-full);
+  background: var(--s-2);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-banner__stop:hover {
+  background: var(--s-4);
+}
+
+.link-banner__hint {
+  margin-left: var(--sp-2);
+  color: var(--fg-3);
+}
+
+/* M35. A path rather than a line. `fill: none` is LOAD-BEARING: an SVG path
+   fills the region its curve encloses by default, so without it every link
+   paints as a solid crescent over the canvas. */
+.link-layer__line {
+  stroke: var(--line-strong);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.link-layer__head {
+  fill: var(--line-strong);
+}
+
+/* M35 Task 6. The hover target. Transparent and wide, and it opts back INTO
+   pointer events where .link-layer opts out — `stroke` rather than `all`, so
+   only the stroked band is hittable. 18 world units is a comfortable aim at
+   scale 1 and shrinks with the zoom, which is correct — at low zoom the ports
+   are gone too, so there is no gesture left to serve. */
+.link-layer__hit {
+  stroke: transparent;
+  stroke-width: 18px;
+  fill: none;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+/* The adjacent-sibling selector is why the hit path renders BEFORE the line.
+   `.link-layer__line:hover` would be dead: the visible line inherits the
+   layer's pointer-events: none and can never be hovered itself. */
+.link-layer__hit:hover + .link-layer__line {
+  stroke: var(--iris);
+}
+
+/* The remove badge. pointer-events: all, because it is the ONE element in
+   this layer that is meant to consume a click. */
+.link-layer__badge {
+  pointer-events: all;
+  cursor: pointer;
+}
+/* M78. A selected edge: the accent stroke, the badge the remove control. */
+.link-layer__line--selected { stroke: var(--iris); stroke-width: 3px; }
+
+/* M247. Agent → object links. Same box as .link-layer, for the same measured
+   reason (a zero-sized SVG in the world's compositing layer paints nothing of
+   its overflow); pointer-events none on the layer, and only the draft badge
+   opts back in. Each kind says something: read is thin and dashed, wrote is
+   solid, a draft pending review carries the accent. */
+.agent-link-layer { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: visible; z-index: 0; pointer-events: none; }
+.agent-link-layer__line { fill: none; stroke-linecap: round; stroke: var(--line-strong); stroke-width: 1.5px; }
+.agent-link-layer__line--read { stroke-dasharray: 4 5; stroke-width: 1px; }
+.agent-link-layer__line--wrote { stroke-width: 2px; }
+.agent-link-layer__line--draft { stroke: var(--iris); stroke-width: 2px; }
+.agent-link-layer__head { fill: var(--line-strong); }
+.agent-link-layer__head--draft { fill: var(--iris); }
+.agent-link-layer__label { fill: var(--fg-3); font-size: var(--t-xs); font-family: var(--font-ui); }
+.agent-link-layer__label--draft { fill: var(--fg); }
+.agent-link-layer__badge { pointer-events: all; cursor: pointer; }
+.agent-link-layer__badge circle { fill: var(--s-1); stroke: var(--iris); stroke-width: 1.5px; }
+.agent-link-layer__badge path { fill: none; stroke: var(--iris); stroke-width: 1.5px; stroke-linecap: round; }
+
+/* ------------------------------------------------------------------ M232 --
+   EDGES MEAN FLOW. An edge animates ONLY when something crosses it; at rest
+   it is the quiet line above, with no motion at all.
+
+   That was chosen over a continuously-tinted "health" grammar deliberately.
+   Ambient motion on every edge contradicts the rest rule — at rest a surface
+   states its name, its kind and one meaningful state, and nothing else — and
+   a continuous animation has no honest reduced-motion degradation: you can
+   only switch it off, which deletes the information along with the movement.
+   A discrete event can still REPORT with the motion removed, and does below.
+
+   Six states, one data attribute, and five of the six are pure CSS on the
+   line that already exists. Only `firing` needs an element, because only it
+   has something to place. `rest` writes no attribute at all, so an ordinary
+   canvas's stylesheet cost is exactly what it was before M232. */
+.link-layer__line[data-edge-activity="armed"] { stroke: var(--iris-dim); }
+/* blocked: the target is asking a person a question. The edge HOLDS amber and
+   nothing travels — a packet crossing into a panel that is waiting on a human
+   would be a lie about what the app is doing, which is why the reducer ranks
+   blocked above a live fire rather than below it. */
+.link-layer__line[data-edge-activity="blocked"] { stroke: var(--amber); }
+/* waiting: this edge delivered into a join that has not run. It BREATHES at
+   --dur-breath, the same slow rhythm the wants-you pulse uses, because it is
+   the same kind of fact: something is owed. An edge in the same run that has
+   NOT delivered stays armed — lifted and still — so the two are legible
+   apart at a glance (M230's edge.flow.3). */
+@keyframes edge-waiting {
+  0%, 100% { stroke: var(--iris); }
+  50%      { stroke: var(--iris-dim); }
+}
+.link-layer__line[data-edge-activity="waiting"] {
+  /* FINITE, and it rests on a value of its own. The first cut breathed
+     `infinite` and verify:styles motion.2 stopped it — rightly: M111's
+     pulse.1 settled that nothing on this canvas animates forever, because a
+     signal that never ends on something that waits an hour is one the eye
+     learns to skip. This is the wants-you pulse's exact shape, reused rather
+     than re-argued: three breaths, then REST on a static stroke that is
+     brighter than armed's --iris-dim, so a join that has been waiting all
+     afternoon still reads differently from a live edge that never delivered,
+     with nothing moving. The static value is not redundant with the
+     keyframes and must not be deleted as such — the reduced-motion block
+     forces every animation to .01ms, and without it a waiting edge would
+     fall back to the plain line for exactly the users who asked for less
+     motion. */
+  stroke: var(--iris);
+  animation: edge-waiting var(--dur-breath) ease-in-out 3;
+}
+/* firing / arrived: the line lifts while the packet is on it, so the eye is
+   led to the moving thing rather than hunting for it. */
+.link-layer__line[data-edge-activity="firing"],
+.link-layer__line[data-edge-activity="arrived"] { stroke: var(--iris); }
+@keyframes edge-current {
+  from { stroke-dashoffset: 34; }
+  to   { stroke-dashoffset: 0; }
+}
+.link-layer__line[data-edge-activity="firing"] {
+  stroke-width: 3px;
+  stroke-dasharray: 18 8 3 8;
+  animation: edge-current var(--dur-flow) linear 1;
+  filter: drop-shadow(0 0 5px var(--iris-dim));
+}
+/* The packet. No transition and no animation of its own: its POSITION is set
+   per frame by the layer's one rAF from the reducer's t, so a CSS transition
+   here would fight the frame it is already being given and smear it. */
+.link-layer__packet {
+  fill: var(--iris);
+  stroke: none;
+}
+.link-layer__packet-halo { fill: var(--iris-dim); stroke: var(--iris); stroke-width: 1px; }
+/* The flow arrowhead. A marker does not inherit the referencing path's
+   stroke, so a lit line kept a --line-strong head until M232 gave it one of
+   its own — a grey head on an accented line is the half-applied material
+   this run exists to remove. */
+.link-layer__head--flow { fill: var(--iris); }
+
+/* THE REDUCED-MOTION ARM, and it is the whole reason this grammar was chosen.
+   With motion off a fire still REPORTS — the line holds the accent for the
+   fire's duration and releases — it simply does not TRAVEL. The event is
+   never lost, only the animation.
+
+   The packet is removed rather than frozen: a dot parked mid-edge is not a
+   quieter version of a moving one, it is a different and wrong statement
+   ("something is stuck here"). The waiting breath stands down to the static
+   armed value for the same reason the global block stands every animation
+   down, and `waiting` keeps its own stroke so the state is still visible.
+   The `reduced-motion` golden is the proof. */
+@media (prefers-reduced-motion: reduce) {
+  .link-layer__packet { display: none; }
+  .link-layer__packet-halo { display: none; }
+  .link-layer__line[data-edge-activity="firing"] { animation: none; stroke-dasharray: none; }
+  .link-layer__line[data-edge-activity="waiting"] { animation: none; }
+}
+.link-layer__badge--selected circle { stroke: var(--iris); }
+.link-layer__label--rule { fill: var(--fg-2); font-family: var(--font-mono); }
+.link-layer__head--selected { fill: var(--iris); }
+/* M78. The edge view: the ends in mono (two names the machine knows), a hairline select. */
+.inspector__edge-ends { margin: 0 0 var(--sp-3); font-family: var(--font-mono); font-size: var(--t-sm); color: var(--fg); }
+.inspector__select { width: 100%; min-height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); }
+
+.link-layer__badge circle {
+  fill: var(--s-3);
+  stroke: var(--line-strong);
+  stroke-width: 1px;
+}
+
+.link-layer__badge path {
+  /* M78: iris, not red — a selection affordance, not a destructive verb (the
+     pane's Remove is the verb). */
+  stroke: var(--iris);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  fill: none;
+}
+
+/* The ghost's OWN arrowhead: an SVG marker does not inherit the referencing
+   path's stroke, so pointing the ghost at `link-arrow`'s head painted a
+   committed-link colour on a path whose whole job is to say "not committed
+   yet". */
+.link-layer__ghost-head {
+  fill: var(--iris);
+}
+
+/* paint-order: stroke draws the halo UNDER the glyphs, so a label stays
+   readable over a panel edge or the dot grid without a background rect that
+   would have to be measured. */
+.link-layer__label {
+  fill: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+}
+
+/* The in-flight preview. Dashed so it reads as provisional rather than as a
+   link that already exists. */
+.link-layer__ghost {
+  stroke: var(--iris);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 6 5;
+  fill: none;
+}
+
+/* M52. The command marks: a gutter rib per command on the row its prompt
+   sat on, green for exit 0 and red otherwise — the shell's own answer, never
+   a heuristic. xterm positions the decoration; this only paints it. */
+.cmd-mark { width: 3px !important; border-radius: var(--r-full); pointer-events: none; }
+.cmd-mark--ok { background: var(--green); }
+.cmd-mark--fail { background: var(--red); }
+
+/* M50. Snap guides: world-space hairlines inside .world, iris because a
+   guide answers an interaction with the interface, never an agent's state.
+   Never a target.
+   M395. CLEARLY VISIBLE, and for two reasons the first cut was not. It sat at
+   z-index 1 in .world's stacking context — UNDER every panel above z 1, so a
+   guide along a panel's edge was painted behind that panel — and it was one
+   WORLD pixel, half a screen pixel at scale 0.5. Now it paints above the
+   panels (under the annotation layer's 5000, which a margin note keeps) and is
+   2px counter-scaled by --chrome-scale like the handles, so it stays a 2px
+   screen line down to 0.4 and centred on the edge it names. Still iris, the
+   token both themes already carry at full strength; still transient (cleared
+   on release). `verify:styles revamp.snap.css.1`. */
+.snap-guides { position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: visible; z-index: 4000; pointer-events: none; }
+/* M436. Guides are --guide, and only while arranging: this layer is cleared
+   on release, so the pink is never a resting mark. */
+.snap-guide { position: absolute; background: var(--guide); pointer-events: none; }
+.snap-guide--x { width: calc(2px * var(--chrome-scale, 1)); margin-left: calc(-1px * var(--chrome-scale, 1)); }
+.snap-guide--y { height: calc(2px * var(--chrome-scale, 1)); margin-top: calc(-1px * var(--chrome-scale, 1)); }
+
+/* A group frame is positioned once in WORLD pixels. Only .world's transform
+   moves. */
+.canvas-group {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--blue) 62%, transparent);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--blue-dim) 28%, transparent);
+  pointer-events: none;
+}
+.canvas-group--violet { border-color: color-mix(in srgb, var(--blue) 48%, var(--text)); background: color-mix(in srgb, var(--blue-dim) 46%, transparent); }
+.canvas-group--green { border-color: color-mix(in srgb, var(--green) 62%, transparent); background: color-mix(in srgb, var(--green-dim) 28%, transparent); }
+.canvas-group--amber { border-color: color-mix(in srgb, var(--amber) 62%, transparent); background: color-mix(in srgb, var(--amber-dim) 28%, transparent); }
+.canvas-group--rose { border-color: color-mix(in srgb, var(--red) 62%, transparent); background: color-mix(in srgb, var(--red-dim) 28%, transparent); }
+.canvas-group__header {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 6px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+}
+.canvas-group__header:active { cursor: grabbing; }
+.canvas-group__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canvas-group__count { color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.canvas-group__toggle,
+.canvas-group__remove {
+  border: 0;
+  background: transparent;
+  color: var(--fg-3);
+  padding: 0 var(--sp-1);
+  font: inherit;
+  cursor: pointer;
+}
+.canvas-group__toggle, .canvas-group__remove { min-height: 24px; }
+.canvas-group__toggle { margin-left: auto; }
+.canvas-group__toggle:hover,
+.canvas-group__remove:hover { color: var(--fg); }
+.canvas-group--collapsed { border-style: dashed; }
+

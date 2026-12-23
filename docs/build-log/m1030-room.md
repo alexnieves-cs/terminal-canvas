@@ -1,4 +1,4 @@
-# M1030: a room
+# M1030: a room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move
 
 `src/shared/rooms/` is the unit of the new app as plain data and pure functions. Four wave 1 lanes build on
 it. Nothing in the app reads it yet. Import from `@shared/rooms` and nothing deeper.

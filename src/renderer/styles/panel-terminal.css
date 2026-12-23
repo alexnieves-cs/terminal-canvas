@@ -1,0 +1,267 @@
+/* ────────────────────────────────────────────────────────────────────────
+   DO NOT GIVE THIS SLOT PADDING, A BORDER, OR A MARGIN ON ITS CHILD.
+   ────────────────────────────────────────────────────────────────────────
+   xterm-pointer.ts's correction re-expresses a click relative to the SLOT's
+   rect while xterm subtracts .xterm-screen's, so any inset between the two
+   survives as d * (1 - 1/scale) and every click at a zoomed-out scale lands
+   a column or more off the cell the user aimed at. The whole verify suite
+   stays GREEN through it: verify:panels 9's target is the four characters of
+   "beta", and a one-to-two column shift is still inside that word.
+
+   The fill is what a dormant card and the frame before xterm attaches show;
+   it is tied to the xterm theme's own background (terminal/themes.ts) so the
+   two agree in both themes. The bottom radius matches the panel's own so the
+   terminal's corners clip against the frame. */
+.panel__slot {
+  background: var(--well);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  overflow: hidden;
+  /* M228. THE WELL, RECESSED — on a PSEUDO-ELEMENT, not on the slot.
+     An inset box-shadow on .panel__slot itself paints between the slot's
+     background and its content, and xterm's own canvases ARE that content:
+     they cover it completely. Measured, not reasoned — the first cut put the
+     shadow here, verify:styles went green, and a paint check read the well's
+     first row at exactly --well with the shadow declared. A mutation test
+     (delete the rim pair, rebuild, re-measure) is what proved it: the reading
+     did not move.
+
+     So the recess is drawn OVER the cells by ::after below. Read the block
+     further up before touching either: this slot may take no padding, no
+     border and no margin, because xterm-pointer.ts re-expresses a click
+     against the SLOT's rect while xterm subtracts .xterm-screen's, so any
+     inset between the two survives as d * (1 - 1/scale) and every click at a
+     zoomed-out scale lands a column or more off. `position: relative` and an
+     absolutely positioned child change NO layout box — the same property
+     M144's counter-scale relies on — and xterm's own absolute layers resolve
+     against .xterm, which is positioned itself, so they do not see this. */
+  position: relative;
+}
+/* The recess itself. z-index 11 clears xterm's layers, which run to 10;
+   .pf__body's `isolation: isolate` (M149, audit F.12) keeps that number
+   inside the body's own stacking context, so it competes with nothing above.
+   pointer-events: none, or the well would stop taking clicks — the one
+   mistake here that a screenshot cannot show. A 1px line with a 2px falloff
+   rather than a deep blur: the shadow lands ON the first row of agent output,
+   and the app exists to show that output. Light above (the frame's --rim) and
+   dark below (this) across one boundary is what a recess IS. Two pixels with
+   a three-pixel falloff: measured at one, the well sank 1.4 luminance points,
+   which the paint check called correctly as no recess at all. */
+.panel__slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+  /* The slot's own radius, restated rather than `inherit`: verify:styles 5
+     reads border-radius literals and `inherit` is one to it. Restating keeps
+     the check meaningful instead of teaching it a new word. */
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  box-shadow: var(--rim-inner);
+}
+
+.panel__slot > .panel__terminal {
+  flex: 1;
+  min-height: 0;
+}
+
+/* xterm sizes itself in cols/rows against this box; it must fill it exactly. */
+.panel__slot .xterm,
+.panel__slot .xterm-viewport,
+.panel__slot .xterm-screen {
+  height: 100%;
+}
+
+.panel__slot .xterm-viewport {
+  scrollbar-width: thin;
+}
+
+/* The dormant card. Panels do not spawn until clicked, so the DEFAULT VIEW of
+   this app is a field of dormant cards, and each is entirely ours to draw:
+   no xterm, no WebGL context, no agent output to fight.
+
+   NOTE FOR ANYONE EDITING THE MARKUP: this whole treatment is CSS-only, on
+   purpose. verify:panels asserts `.panel__card-idle`.textContent === 'click
+   to start' EXACTLY in three separate checks (and reads `.panel__card`'s own
+   textContent in a fourth), so adding a subtitle element inside either one
+   turns them red. */
+.panel__card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: var(--sp-6);
+  overflow: hidden;
+  font-family: var(--font-ui); /* M162. The face rule: the card is a surface; its TAIL lines opt into mono below */
+  font-size: var(--t-md);
+  line-height: var(--lh-tight);
+  color: var(--muted);
+}
+
+/* Only the DORMANT card gets the headline treatment. A spawned card is a
+   tail of real terminal output and must stay monospace, top-aligned and
+   dense — it is data, not a statement. :has() rather than a second class so
+   the markup stays untouched (see the note above). */
+.panel__card:has(.panel__card-idle) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* M57. Semantic zoom. `summary` and `block` replace the tail; both are
+   sized in world units like the tail so they scale with the panel, which is
+   the point — at 8% a block is a map marker, not a paragraph. */
+.panel__card--summary { justify-content: center; gap: var(--sp-3); font-family: var(--font-ui); }
+.panel__card-summary-title { font-size: var(--t-2xl); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel__card-summary-state { font-size: var(--t-lg); color: var(--tone); align-self: flex-start; padding: var(--sp-1) var(--sp-4); border-radius: var(--r-full); background: var(--tone-dim); }
+.panel__card-summary-state[data-tone="asleep"], .panel__card-summary-state[data-tone="none"] { color: var(--fg-2); }
+/* M395 (the critic's P1 #3). READING FROM AFAR. At the summary tier a card's
+   name was set in world units — 24px at 0.22 is 5px on screen — and clipped
+   at its end, so four agents read `claude — …` while the margin labels beside
+   them printed larger. The name is now COUNTER-SCALED: --far-scale is the
+   unclamped 1/scale Canvas stamps beside --chrome-scale (which stops at 2.5,
+   the chrome's own ceiling), so it holds --t-md on screen at every summary
+   zoom. FarTitle (PanelFrame.tsx) splits `claude — api (2)` into a kicker and
+   a name: the kicker is one small line that truncates FIRST, the separator
+   goes, and the name — the part that tells cards apart — gets up to two
+   lines. font-size, never a transform: nothing under .pf__body is transformed
+   (frame.2), and no live body is in these tiers. The near tier (a flipped
+   card) matches none of this and paints the title as one line, as before. */
+/* M396 (the critic's zoomed-out scenes). A short card sliced its two-line
+   name mid-glyph — top AND bottom, because a centred column that overflows
+   spills both ways. `safe center` keeps the top edge and clips the end, and
+   the name is capped at a share of the CARD's height (size containment, so
+   cqh is the card's own), so it never outgrows the card it names. The
+   container is the far BODY — a terminal's `.panel__card--summary`, every
+   other kind's `.pf__far` — both a `.pf__body` sized by the frame (flex: 1),
+   never by their content, which is what size containment needs. A `.pf__far`
+   column already stacks from the top, so only the terminal's centred one
+   needs `safe`. */
+.world[data-detail="summary"] .panel__card--summary,
+.world[data-detail="summary"] .pf__far { container-type: size; }
+.world[data-detail="summary"] .panel__card--summary { justify-content: safe center; }
+.world[data-detail="summary"] .panel__card-summary-title {
+  display: flex; flex-direction: column; min-width: 0;
+  white-space: normal; line-height: 1.2;
+  font-size: min(calc(var(--t-md) * var(--far-scale, 1)), 36cqh);
+}
+.world[data-detail="summary"] .far-name__kicker {
+  font-size: min(calc(var(--t-xs) * var(--far-scale, 1)), 24cqh); font-weight: 500; color: var(--fg-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.world[data-detail="summary"] .far-name__sep,
+.world[data-detail="block"] .far-name__sep,
+.world[data-detail="block"] .far-name__kicker { display: none; }
+.world[data-detail="summary"] .far-name__name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+/* A SHORT card (its content under ~150 world px — a small panel, or one the
+   header eats into) has no room for two lines, a kicker and its state: the
+   name takes ONE line and ends in an ellipsis rather than a second line the
+   card's edge slices through (the confirm critic's "Jira t…", "codex / api /
+   thr…"). The far body is the size container (above), so this reads its box. */
+@container (max-height: 150px) {
+  .world[data-detail="summary"] .far-name__name { -webkit-line-clamp: 1; }
+  /* And the kicker and the state word give way — both repeat on the header,
+     and the name is the one fact that tells cards apart; a cap tight enough
+     to fit everything made every name unreadable (measured in the golden
+     round, and reverted). The glyph STAYS: it sits under the far header's
+     counter-scaled band, and without it the name rose under that band and
+     lost its top instead (measured the same round). */
+  .world[data-detail="summary"] .far-name__kicker,
+  .world[data-detail="summary"] .panel__card-summary-state { display: none; }
+}
+/* The body carries the name, large; the header's copy of it — counter-scaled
+   only to 2.5×, so clipped to `claude — …` at these zooms — is a second, worse
+   name, and gives way. Its box stays (visibility), so the chrome row keeps
+   its layout and its controls. `data-far-card`: the body really is a card
+   (a pinned terminal stays live at every zoom, and keeps its title). */
+.world[data-detail="summary"] .pf[data-far-card] .pf__title,
+.world[data-detail="block"] .pf[data-far-card] .pf__title { visibility: hidden; }
+/* M166. THE STATUS WALL: the summary tier is a glyph, a name and the tone's
+   wash — the SAME color-mix the block tier and the minimap draw (far.1 / far.2)
+   — and nothing else. The last line of scrollback went with M105's rail; the
+   machine figure with M163's inspector. */
+.panel__card-summary[data-tone] { background: color-mix(in srgb, var(--tone) 26%, var(--s-1)); border-radius: var(--r-md); padding: var(--sp-5); }
+.panel__card-summary[data-tone="asleep"], .panel__card-summary[data-tone="none"], .panel__card-summary[data-tone="kind"] { background: var(--s-4); }
+.panel__card-summary-glyph { display: inline-flex; width: 32px; height: 32px; color: var(--tone); }
+.panel__card-summary-glyph svg { width: 100%; height: 100%; }
+.panel__card-summary[data-tone="asleep"] .panel__card-summary-glyph, .panel__card-summary[data-tone="none"] .panel__card-summary-glyph, .panel__card-summary[data-tone="kind"] .panel__card-summary-glyph { color: var(--fg-2); }
+.panel__card--block { padding: 0; }
+.panel__card-block {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: var(--s-4);
+  color: var(--fg);
+  font-family: var(--font-ui);
+}
+.panel__card-block-title { font-size: calc(var(--t-2xl) * 3); font-weight: 700; padding: var(--sp-6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* M63. The block is its tone: the same colour the edge and the minimap use. */
+/* M110. A STATUS WALL: a solid tint of the tone over the surface — the
+   16%-alpha --tone-dim vanished on a dark ground at 8% — and the minimap
+   below draws the SAME expression (verify:styles far.1 compares them). */
+.panel__card-block[data-tone] { background: color-mix(in srgb, var(--tone) 26%, var(--s-1)); color: var(--tone); }
+.panel__card-block[data-tone="asleep"], .panel__card-block[data-tone="none"] { background: var(--s-4); color: var(--fg); }
+
+.panel__card-line {
+  font-family: var(--font-mono); /* M162. Terminal bytes: the one leaf of the card that is cells */
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* M39. A line recorded before the last quit, as against a live session's
+   tail: dimmer, so a card is honest about which of the two it is showing. */
+.panel__card-line--recorded {
+  color: var(--fg-3);
+}
+
+
+/* M63. The state WORD on the card, chrome-sized, in its tone, and under it
+   the affordance at the same size in the UI face. The 32px headline that
+   stood here was the loudest text in the app on a "quiet instrument"; the
+   loudest thing on a card is now the agent's own tail. */
+.panel__card-idle {
+  margin-top: auto;
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--fg-2);
+  font-style: normal;
+}
+
+/* The card's own left rule is RETIRED (M63): the frame's state edge carries
+   the state at every tier. The classes stay on the element for the checks
+   that read them. */
+/* A badge reports state and cannot be pressed: a capsule with a hairline. */
+.badge,
+.pill {
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-full);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  /* Never shrunk to make room for a long .panel__title — see its comment. */
+  flex: none;
+}
+
+.badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* M63. The pill is the state word in its tone. The muted tones keep the
+   muted ink so a quiet panel has a quiet pill. */
+.pf__word[data-tone] { color: var(--tone); border-color: var(--tone-dim); }
+.pf__word[data-tone="asleep"],
+.pf__word[data-tone="none"] { color: var(--muted); border-color: var(--border); }
+

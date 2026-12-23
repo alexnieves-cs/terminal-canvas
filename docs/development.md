@@ -106,5 +106,5 @@ To see the current suite list and check counts:
 npm run verify
 ```
 
-Individual suites are listed in [`package.json`](../package.json) and described
-check-by-check in [`CLAUDE.md`](../CLAUDE.md).
+Individual suites are the `scripts/verify-*.cjs` files; most also have an `npm run verify:<name>`
+in [`package.json`](../package.json). [verify-suites.md](verify-suites.md) describes them.

@@ -1,0 +1,182 @@
+/* ── st:U ── */
+/* M600–M609 (lane U, the UI gaps audit). */
+/* M600. Settings' way out, first in its nav. */
+.rd-settings__nav .rd-settings__back { margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); color: var(--fg-2); font-size: var(--t-sm); }
+.rd-settings__nav .rd-settings__back:hover { color: var(--fg); background: var(--s-4); }
+/* M600. A reason the Prove button is off, beside it. */
+.learn-draft__verbs { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+/* M601. The top bar in one flow. The page switch was centred ABSOLUTELY over
+   a flex row that never left room for it, and three rounds of max-width math
+   (rd:F3, M511) still let the session count and the search slide under it —
+   the search-empty and approval goldens show the field reduced to its ⌘K at
+   1024, rd-empty to its icon at 1600. Now the switch is a flex item between
+   the location and the right cluster, centred by its own auto margins in the
+   free space, so it can never overlap either side. Order, not DOM: the
+   switch is authored second (the harnesses address it where it is). */
+.shell__top > * { order: 2; }
+.shell__top > .shell__mark, .shell__top > .shell__workspace { order: 0; }
+.shell__top .shell__center-toggle {
+  position: static;
+  transform: none;
+  order: 1;
+  flex: none;
+  margin-inline: auto;
+}
+.shell__top .shell__workspace { min-width: 0; flex: 0 1 auto; }
+.shell__top .shell__sessions { margin-left: 0; }
+.shell__top .shell__search { flex: 0 1 260px; min-width: 36px; max-width: 320px; margin-inline: 0; }
+/* Under 1280px the right cluster gives way first: the count goes (the bell and
+   Sessions' badge still say what needs you) and the field folds to its icon,
+   which still opens search and says ⌘K in its title. */
+@media (max-width: 1280px) {
+  .shell__top .shell__sessions { display: none; }
+  .shell__top .shell__search { flex: none; width: 36px; padding: 0; justify-content: center; }
+  .shell__top .shell__search > span, .shell__top .shell__search kbd { display: none; }
+}
+/* M602. The flowchart gesture as one more hint, not a dashed drop zone. */
+.rd-empty__hints .rd-empty__ghost { margin: 0; padding: 0; border: 0; border-radius: 0; text-align: left; color: inherit; }
+.rd-empty__more {
+  align-self: flex-start; background: transparent; border: 0; padding: 0;
+  color: var(--fg-2); font: inherit; font-size: var(--t-sm); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong);
+}
+.rd-empty__more:hover { color: var(--fg); }
+/* M603. An empty canvas has nothing to zoom to: the zoom readout, its fits
+   and the tiers wait until something is placed, and so does the "Nothing
+   placed yet" note that stood beside them. The Create door and any notice
+   in the HUD stay. */
+.shell[data-blank-canvas] .canvas-hud__zoom,
+.shell[data-blank-canvas] .canvas-hud__tiers,
+.rd-empty__minimap { display: none; }
+/* M609. A crowded header gives up its path first, its name last. The path
+   and branch shrink a hundred times faster than the title — "Claude — L…"
+   lost the one fact the header exists for while the path still showed in
+   full. No min-width on the title: a floor pushed a narrow chat's auto chip
+   and its dismiss out of the frame (shot inspector-caps hit-tests that).
+   Not a terminal's: its name strip stands proud of the frame and is laid
+   out around the north port (M397 A4); shrinking its path slid the state
+   badge over the port an edge ends on (verify:panels edge.paint.1). */
+.pf:not(.pf--kind-terminal) .pf__chrome :is(.pf__path, .pf__branch) { flex: 0 100 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* M609. The palette's band label ("COMMANDS") sat 8px left of the section
+   headers under it. Same inset as .palette__section, with a hairline above
+   so it reads as the bigger grouping rather than a misaligned header. */
+.palette__band { padding: var(--sp-4) var(--sp-6) var(--sp-1); font-weight: 600; border-top: 1px solid var(--line); }
+.palette__list > .palette__band:first-child { border-top: 0; }
+/* ── /st:U ── */
+/* ── st:W ── */
+/* M641 (lane W). THE PAGE SWITCH'S THUMB DREW A DISC. M601 made the switch
+   `position: static` so it could sit in the bar's flow, which took away the
+   containing block the sliding thumb (M512) is drawn against: the thumb then
+   measured itself against the whole top bar and came out 51px tall behind a
+   24px tab, a round halo on every page of the app. The switch is the thumb's
+   box again; `relative` keeps it in the flow exactly where `static` had it. */
+.shell__top .shell__center-toggle { position: relative; left: auto; top: auto; }
+/* M641. A terminal's rim strip is ONE line. The path and the branch wrapped
+   onto a second line above the frame (a hyphen is a break opportunity) and
+   ran into the group label and each other. Clamped to their first line with
+   an ellipsis; a clamp keeps the box's width exactly what wrapping gave it,
+   so nothing on the strip moves (the strip is laid out around the north
+   port, M397 A4 and M609). */
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__path, .pf__branch) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-height: var(--sp-6);
+  line-height: var(--sp-6);
+}
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__duration { white-space: nowrap; line-height: var(--sp-6); }
+/* M641. AND THE STATE WORD IS READABLE. On a default-size terminal the strip
+   squeezed `working` down to its four-character floor (it read "w") and the
+   name to "Claude — l…", while the path, the branch and the summary, which
+   mostly repeat the name's folder, kept their room. The rest layer is the
+   name and one state (CLAUDE.md, the density layers); where the work lives
+   is the contextual layer. So at rest the three are not laid out at all, and
+   they arrive with the controls (hover, focus, selected). At rest the word
+   does not shrink at all; M410's 22ch cap still bounds a state that is a sentence. The strip is absolutely positioned over the
+   frame (the frame rule), so none of this refits xterm. */
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { display: none; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome .pf__word { flex-shrink: 0; }
+/* M641. AND AT REST THE WORD SITS AT THE STRIP'S FAR END, CLEAR OF THE
+   NORTH PORT. The strip is laid out around the port an edge ends on (M397
+   A4, M609): its middle must paint nothing, or a fired edge's packet runs
+   under whatever does (verify:panels:agents edge.paint.1). With the path and
+   the branch off the strip at rest, the word sat right after the name, on
+   the port. So at rest the strip reads name at the left and state at the
+   right: a spacer takes the free room, then the controls (opacity 0 at
+   rest), then the word and its duration. Once the controls show (hover,
+   focus, selected) the strip is exactly the pre-M641 one: path, branch and
+   summary back between the name and the word, unpainted, and the controls
+   at the far end. That order is deliberate, not tidiness: putting the word
+   after the controls there was measured putting the maximise button on the
+   port of a 320px terminal. The strip is still the whole-width handle (M408);
+   the spacer is part of it. */
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome::before { content: ""; order: 1; flex: 1 1 0; min-width: 0; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 2; }
+.pf--kind-terminal[data-live-slot]:not(:hover):not(:focus-within):not(.panel--selected) .pf__chrome :is(.pf__word, .pf__duration) { order: 3; }
+/* M641. SETTINGS IN SECTIONS, WITH REAL CONTROLS. A heading per section, a
+   switch that looks like one (the word On/Off stays as its label), a select
+   for a choice among several, and a field for a number or a path. */
+.rd-settings__section + .rd-settings__section { margin-top: var(--sp-6); }
+.rd-settings__section-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  color: var(--fg-3);
+}
+.rd-settings__hint { max-width: 60ch; }
+.rd-settings__main .rd-settings__switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--r-full);
+  background: var(--s-4);
+  color: transparent;
+  font-size: 0;
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+.rd-settings__main .rd-settings__switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-full);
+  background: var(--fg-3);
+  transition: transform var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+}
+.rd-settings__main .rd-settings__switch[aria-checked="true"] { background: var(--iris-dim); border-color: var(--iris); }
+.rd-settings__main .rd-settings__switch[aria-checked="true"]::before { transform: translateX(16px); background: var(--iris); }
+.rd-settings__choice { display: inline-flex; flex: none; padding: var(--sp-1); gap: var(--sp-1); border: 1px solid var(--line); border-radius: var(--r-full); background: var(--s-2); }
+.rd-settings__main .rd-settings__choice button { border: 0; background: transparent; border-radius: var(--r-full); color: var(--fg-2); padding: var(--sp-1) var(--sp-5); }
+.rd-settings__main .rd-settings__choice button[aria-pressed="true"] { background: var(--iris-dim); color: var(--fg); box-shadow: inset 0 0 0 1px var(--iris); }
+.rd-settings__row[data-setting-mode] { padding-block: var(--sp-5); }
+.rd-settings__row[data-setting-mode] .rd-settings__name { font-weight: 600; }
+.rd-settings__row[data-setting-mode] .rd-settings__hint { font-weight: 400; }
+.rd-settings__select,
+.rd-settings__input {
+  flex: none;
+  font: inherit;
+  font-size: var(--t-sm);
+  color: var(--fg);
+  background: var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--sp-2) var(--sp-3);
+}
+.rd-settings__field { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1); flex: none; }
+.rd-settings__input { width: 22ch; }
+.rd-settings__input--number { width: 9ch; text-align: right; font-variant-numeric: tabular-nums; }
+.rd-settings__input[aria-invalid="true"] { border-color: var(--state-needs); }
+.rd-settings__field .rd-settings__refusal { margin: 0; color: var(--state-needs); font-size: var(--t-xs); }
+.rd-settings__select:focus-visible,
+.rd-settings__input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .rd-settings__main .rd-settings__switch, .rd-settings__main .rd-settings__switch::before { transition: none; }
+}

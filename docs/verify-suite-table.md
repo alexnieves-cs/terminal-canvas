@@ -22,8 +22,8 @@ UNMAPPED rather than skipped, and `--list` shows the selection without running i
 `verify:meta affected.1`/`.2`.
 
 There is no unit-test runner and no linter. `npm run verify` is the whole verification
-story — `scripts/verify-all.cjs`, deriving its suite list from package.json rather than
-enumerating one — and it must be green before claiming work is done.
+story — `scripts/verify-all.cjs`, deriving its suite list from package.json and the
+`scripts/verify-*.cjs` files rather than enumerating one — and it must be green before claiming work is done.
 **A note on check numbering.** Check ids are not sequential across history —
 independent branches each appended "the next global integer" and collided on merge.
 New checks take a scoped string id (`kind-tail.1`), never the next integer; see
@@ -36,7 +36,7 @@ New checks take a scoped string id (`kind-tail.1`), never the next integer; see
 | `verify:groups` | plain node | Checks against `renderer/groups/groups.ts` — a group is pure MEMBERSHIP plus derived geometry, and both of its failure modes look fine until a drag — and, from M203/M204 (D08), `renderer/canvas/task-members.ts`: a task's membership derived from facts (`task.members.*`), `show-task`'s decision (`task.show.target.1`) and Arrange's plan (`arrange.1–.3`) |
 | `verify:merged` | plain node | 12 checks against two pure modules — `merged-layout.ts`'s lane placement and `marquee.ts`'s arithmetic — because every workspace lays its panels out i |
 | `verify:registry` | plain node | 38 assertions against `session-registry.ts`'s lifecycle (create/attach/detach/dispose, dormant attach/wake, closing a never-spawned panel, restart-in- |
-| `verify:rooms` | plain node | M1030. A room (`shared/rooms/`): `handover.*` the build, break, fix, read, decide machine and a random walk that judges every stage from the raw events; `rule.*` and `pause.*` when a room asks you; `move.*` every move, its exact undo and a random walk of both; `saved.*` and `import.*` what comes back off disk and what a stranger's room may bring |
+| `verify:rooms` | plain node | M1030. A room (`shared/rooms/`): `handover.*` the build, break, fix, read, decide machine and a random walk that judges every stage from the raw events; `rule.*` and `pause.*` when a room asks you; `move.*` every move, its exact undo and random walks undone in order and out of it; `saved.*` and `import.*` what comes back off disk, with every field spoilt in turn, and what a stranger's room may bring. No `package.json` line (M1051): run it with `npm run affected -- scripts/verify-rooms.cjs` |
 | `verify:layout` | plain node | 234 checks (several lettered sub-checks) against `shared/layout-schema.ts`'s on-disk format and `layout-store.ts`'s coalescing/atomic-write/settings |
 | `verify:first-run:walk` | Electron (nightly) | FR1 (M830). The first run walked on the real built app: a clean profile and HOME, a fake `claude` (`scripts/fixtures/first-run/bin`) behind a plain login shell, a fresh repository. Presses the setup card until it hands off, picks the folder (main's inspector answers the system dialog), types a sentence, starts the task, waits for the first reply and the diff, marks it reviewed. Steps are pinned with no headroom and the wait has a budget; both print as MEASURE lines. Its fixture is checked on every PR by `verify:first-run` `fr-walk-fixture.*` |
 | `verify:a11y:first-run` | Electron (nightly) | FR8 (M831). The first run walked with the keyboard alone on the real built app (the FR1 walk's clean machine and fake CLI): DevTools key events only, no click and no `focus()`. Where focus starts, Tabs to the card, the focus trap, the card, the new-task sheet, and Mark reviewed after the reply, each counted as MEASURE lines. Faults found are HELD and go red when fixed. Pinned on every PR by `verify:a11y` `fr8.kbd-suite.1` |
@@ -69,7 +69,7 @@ New checks take a scoped string id (`kind-tail.1`), never the next integer; see
 | `verify:verbs` | plain node | 14 checks (M96–M97, M103, M149): the verb table's closure over `PaletteActions` (read as text), the destructive flag as data with no `kill`, `buildPlan`'s named refusals and the confirmation step, `runPlan` refusing an unacknowledged destructive step, C0 stripped from `type` with `submit` separate, typing gated by panel KIND, the `planWritable` list refusing both ceilings and the vault root, a token planted in a REAL scrollback log never returning through `outward`, and the auto modes validating as plans with the chip's words |
 | `verify:agent-links` | plain node | M247: the tool-call → link mapping (Write/Edit wrote, Read/Grep/unknown read, a proposer's draft outranking both, relative paths against the cwd, the `/private` spelling, a path with no object ignored, one link per agent and object, deterministic order), the per-agent store (only the agent's own subscriber notified, an unchanged publish keeping its snapshot, forgetting an object from every agent, an agent, and everything), a source scan that every panel-removing site forgets as often as it clears agent state and that the store never touches the version counter, and `agentLinkPlan` at each card tier |
 | `verify:draft` | plain node | M246: `draft-review.ts`'s generic item draft exercised on SLIDE ids (structural diff, re-staging, keep/discard, the four states, rebase, the content hash), the sheet adapter (applying items by A1 id, the contextual count, who-asked routing, keep refused to an agent), the view parser dropping a malformed draft by name, and the session's draft life through real files — a proposal writes nothing, a partial keep writes only the kept cells, discard is byte-identical, a change underneath is named by file and cell, rebase, a restart, and the export strip |
-| `verify:styles` | plain node | 39 checks against `src/renderer/styles.css`, read as TEXT rather than parsed (a CSS library would be the heaviest dependency in the cheapest tier this |
+| `verify:styles` | plain node | Checks against the stylesheet (every file `src/renderer/styles.css` imports, through `scripts/lib/styles.cjs`), read as TEXT rather than parsed (a CSS library would be the heaviest dependency in the cheapest tier this |
 | `verify:package` | plain node | 13 checks against `build/builder-config.cjs`'s returned value (a *function*, not a static JSON blob, which is what lets a check assert properties of a |
 | `shot` (`npm run shot`) | real Electron, **not in `npm run verify`**, asserts nothing | M61. 23 PNGs of the real renderer plus a `manifest.json` of intents, from a seeded fixture canvas — the visual loop. Read the images; hand them to a fresh-context critic. See `docs/build-log/m61-visual-loop.md` |
 | `verify:packaged` | real Electron, **not in `npm run verify`** | 12 checks: packages with `electron-builder --dir` and launches the produced binary with a stripped PATH, a throwaway `--user-data-dir`, and a scratch |
@@ -168,6 +168,9 @@ runtime, the simulator, the journal the crown winds back through, and the main p
 ids still start with `world.` because `docs/load-bearing.md` and older logs cite them.
 
 ## The movement (M920–M922)
+
+`verify:eight:material` is plain node. The One zoom switch, tokens, palette and faces: nothing leaks out of
+`[data-eight]`, WebGL and the stylesheet agree, and `eight.contrast.*` measures every allowed text and paper pair.
 
 `verify:movement` is plain node. `movement.layout.*` and `seat.*` prove every solved plate clear of
 collisions and who sits where; `part.*`, `hold.*`, `past.*` that a part with no recorded fact is not

@@ -1,0 +1,344 @@
+/* M178 (F.8). The rest rule reaches the group frame: its verbs rest at 0 and
+   reveal on the frame's hover or focus-within (the header stays the drag
+   surface; the locked mark is a state and stays). */
+.canvas-group__toggle, .canvas-group__remove { opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.canvas-group:hover .canvas-group__toggle, .canvas-group:hover .canvas-group__remove, .canvas-group:focus-within .canvas-group__toggle, .canvas-group:focus-within .canvas-group__remove { opacity: 1; }
+/* M178 (F.16). A place reads left to right, its short form; the full path is on the title. */
+.teammates-pane__path { direction: ltr; }
+/* M178 (F.11). A label is a word; the sentence beside it is a note in the UI face, never caps. */
+.teammates-pane__note { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-4); margin-left: var(--sp-2); text-transform: none; letter-spacing: 0; }
+.panel__card-sentence { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-3); }
+
+/* ------------------------------------------------------------------ M236 --
+   THE FRAME RULE, with its exception list, written down once.
+
+   A kind is CHROMELESS when the object IS its content and the header would
+   only repeat what the body already says. A kind KEEPS ITS HEADER when the
+   header carries a fact the body does not: a state word, a count, a path, an
+   address. The test is not "how much chrome is there", it is "does removing
+   this hide information".
+
+   CHROMELESS          why
+     terminal          the content is the panel; six controls over live agent
+                       output was the loudest chrome in the app (M234/M235)
+     note (text)       already, since M187 — the precedent this extends
+     note (frame)      a named region is a boundary, not a card
+     shape             M388: a flowchart shape is its outline and its label;
+                       handles and ports appear on the selected/hovered shape
+                       only, absolutely positioned (ShapeLayer.tsx)
+
+   KEEPS ITS HEADER    the fact the header carries that the body does not
+     chat              the state pill, the auto chip's count
+     review            the file count and the lane
+     file              the path and the byte/line count
+     toolbox           the skills count
+     work              the board state and the teammate
+     jira / github     the external id and its state
+     memory            the count
+     watcher           WHEN it runs, which nothing in the body says
+     skill             the shelf placement
+     workflow          the run verbs and the tab
+     browser           the real address, which is not the page's title
+     image             the source, and Replace
+     note (sticky)     the tint controls
+
+   A rule with an exception list is fine; a rule that is silently per-kind is
+   how the frame drifted before M47 unified it, which is why this list is
+   here and in CLAUDE.md rather than implied by which selectors exist. */
+
+/* ------------------------------------------------------------------ M234 --
+   THE CHROMELESS TERMINAL — A LIVE ONE. Every rule below is scoped with
+   `[data-live-slot]` (TerminalPanel sets it), i.e. to a terminal that is actually showing a
+   screen. A dormant terminal renders a CARD instead, whose whole content is
+   a sentence or two of rest copy, and the first cut scrimmed that away: a
+   gate critic measured `asleep — nothing recorded before the last quit` at
+   1.4:1 against its own panel. That sentence is the panel's one meaningful
+   state, and the rest rule says it survives. A card keeps its header.
+
+   At rest a live terminal panel is a rounded glass rim, a
+   small state-toned dot, its name at low emphasis on the rim above the
+   frame (M397 follow-up; it used to lie over the first row), and content
+   running to the edge. The controls come back on hover, focus or selection,
+   together at the rim's right end.
+
+   THE CHROME IS ABSOLUTE, AND THAT IS THE WHOLE MILESTONE.
+
+   The obvious implementation is to collapse the chrome's BOX at rest —
+   `display: none`, or dropping it from the flow — and let it back in on
+   hover. That was built first, deliberately, and `chromeless.resize.1`
+   measured what it does: the body went 458px -> 422px -> 458px across one
+   mouse-over. Every one of those is a refit, and every refit is a SIGWINCH
+   into the running agent. A cursor crossing a panel would have sent a resize
+   storm to a live Claude session, with no error, no exception, and every
+   other suite still green.
+
+   Absolutely positioned, the chrome is out of the flow: the body owns the
+   full block size at all times, hovering changes opacity and nothing else,
+   and xterm never hears about it. `.pf__body` is still never transformed
+   (frame.2 / frame.3) — this moves the CHROME, not the body.
+
+   M44's reach rule is untouched: the box, the name, the tab order and every
+   aria-label survive, because nothing here is display: none. */
+.pf--kind-terminal[data-live-slot] .pf__chrome {
+  position: absolute;
+  /* M397 follow-up (A4). THE NAME SITS ON THE RIM, like a fieldset's legend,
+     not over the screen. Every cut that kept the chrome INSIDE the frame hid
+     something a person needed: M234's full-width --well band hid three rows
+     (a fresh shell's prompt looked dead), and M397's per-part backing still
+     hid the first ~11 columns of rows 0 AND 1, because the name straddles
+     that boundary — and with the controls shown, `⋯` landed mid-prompt and
+     the state word sat on the typed line. The body begins at the frame's top
+     edge and xterm owns every cell of it, so the only place the chrome can go
+     without covering a cell is OUTSIDE the frame.
+     So the chrome's box ends where the frame begins: `bottom: 100%`, one
+     --sp-6 tall. Still absolute, still out of the flow, the body's block size
+     untouched — nothing refits (chromeless.resize.1). Why this height and
+     this side, both measured against the neighbours it could collide with:
+       * --sp-6 (16px) fits inside MAXIMISE_MARGIN (16), so a maximised
+         terminal keeps its name on screen, and inside TIDY_GAP (24), so a
+         tidied neighbour above is never touched;
+       * the rest parts (the name, the state word) are END-aligned on the
+         rim and the word's pill is trimmed to the strip's height below, so
+         at rest nothing reaches into row 0 or stands taller than the strip;
+       * the controls are 24–28px (targets.1) and only shown on hover, focus
+         or selection. They are CENTRED on the strip, so they overhang it by
+         (h − 16) / 2 each way: at most 6px above, so 22 in all, inside the
+         tidy gap, and the same into the far right end of row 0, away from
+         the prompt and the cursor. End-aligned, a maximised frame's controls
+         lost their top 8–12px to the canvas edge (looked at); centred, the
+         canvas edge takes at most 6px of a box whose glyph sits mid-box;
+       * M144's counter-scale grows the strip UP from the rim here
+         (`transform-origin: bottom left`), not down from its top as every
+         other header does. Grown down, it sliced the prompt on row 0 in half
+         at 58% — looked at, not reasoned. Grown up, row 0 is clear at every
+         zoom; the cost is that between the near tier's floor and 67% the
+         strip's 16 screen px exceed a tidied gap (24 world px) and touch the
+         bottom edge of a panel directly above by a few px. Below the near
+         tier a terminal is a headed card and none of this applies.
+     The frame's overflow is let out for this kind only, below. */
+  transform-origin: bottom left;
+  /* Above the link ports (z 4). The ⋯ menu hangs from the chrome's foot,
+     which is now the frame's top edge — exactly where the north port sits —
+     and at the chrome's old 2 the port painted over the menu's title
+     (menu.paint.1). The strip is transparent between its parts, so the port
+     still shows beside them. */
+  z-index: 5;
+  top: auto;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: var(--sp-6);
+  min-height: 0;
+  align-items: flex-end;
+  /* The name and its state on the left, the controls together at the right
+     end (the `order` rule below): space-between spread them across the
+     screen, which is how ⋯ came to sit in the middle of a typed command. */
+  justify-content: flex-start;
+  padding: 0 0 0 var(--sp-4);
+  /* THE SCRIM WAS THE TERMINAL'S OWN GROUND. A --chrome-bg gradient was the
+     first cut and `claude — api` printed straight over `Reading
+     src/server.ts`; M234 answered with a --well band, M397 with a --well
+     backing per part. Off the screen there is nothing to be legible OVER
+     except a neighbour a cascade dropped on top, so the parts keep their
+     --well backing (the rule below) and the strip itself paints nothing. */
+  background: none;
+  border-bottom: 0;
+  /* No bezel and no lit edge here: the strip no longer lies on the frame, so
+     the frame's OWN rim (`.panel`'s --rim-top, no longer under a scrim)
+     draws the specular edge (rim.paint.1). */
+  box-shadow: none;
+}
+/* M410. THE RIM, INSET. Where a neighbour stacked closer above than the strip
+   would paint over it (panels.ts's `rimCoveredIds` decides from geometry), the
+   name came out half-hidden — the memory and graph goldens. The name is
+   rest-layer content, so for THAT terminal only the strip moves inside the
+   frame's top, its parts keeping their --well backing: it covers the start of
+   row 0, the trade M397 refused for every terminal and takes for the one that
+   would otherwise be nameless. Still absolute, still out of the flow, so
+   nothing refits (chromeless.resize.1). The counter-scale grows it down from
+   the frame's top. The tab rounds where it stands free: its foot. */
+.pf--kind-terminal.pf--rim-inset[data-live-slot] .pf__chrome { top: 0; bottom: auto; transform-origin: top left; align-items: flex-start; }
+.pf--kind-terminal.pf--rim-inset[data-live-slot] .pf__chrome .pf__title { border-radius: 0 0 var(--r-sm) var(--r-sm); }
+/* The frame clips its overflow for every other kind (a menu cut at the left
+   edge is why the ⋯ menu hangs inside the chrome). A live terminal lets it
+   out so the rim strip can sit above the frame; its screen keeps its own
+   rounded clip (`.panel__slot`'s radius). The state edge's glow was clipped
+   by that overflow to spill only INWARD (M109) — the clip-path keeps it so. */
+.pf--kind-terminal[data-live-slot] { overflow: visible; }
+.pf--kind-terminal[data-live-slot]::before { clip-path: inset(0 calc(-1 * var(--sp-8)) 0 1px); }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__menu-host, .pf__mark, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { order: 1; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__menu-host { margin-left: auto; }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__menu-host, .pf__trail, [data-open-as-chat], .pf__maximise, .pf__close) { align-self: center; }
+/* M397 (A4). Each visible part wears the terminal's own ground behind its
+   text, so a name that lands over a neighbour's output (a cascade offsets a
+   new panel by less than a strip) still reads. The title and the state word
+   are rest-layer content and wear it at rest; the controls are opacity 0 at
+   rest, so theirs appears with them. `:not(:hover)` leaves each control's
+   own hover fill in charge while it is pointed at. */
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__title, .pf__word, .pf__verb, .pf__close):not(:hover) { background: var(--well); }
+/* The title's backing is a TAB: its own padding, the strip's full height,
+   rounded only where it stands free of the frame. No box-shadow spread —
+   that spread is what covered whole cells of rows 0 and 1 in M397. */
+/* The state pill, trimmed to the strip (the rim comment above): at rest
+   nothing on the rim stands taller than --sp-6. */
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { padding-block: 0; line-height: calc(var(--sp-6) - 2px); }
+/* M410 (the file-missing golden). A state word can be a SENTENCE — a spawn
+   that failed says `Error invoking remote method 'pty:create'…` — and the
+   badge's `flex: none` let it run ~160px past the frame's right edge and
+   squeeze the name to `claude …`. The word is capped and ellipsised (the
+   whole sentence is its title), and it gives way long before the name does:
+   the title leads (D5's rule — the name is never truncated before a word). */
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { flex: 0 100 auto; min-width: 4ch; max-width: 22ch; overflow: hidden; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__title {
+  padding: 0 var(--sp-2);
+  line-height: var(--sp-6);
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+/* NO SEPARATE WELL RECESS on a chromeless terminal. --rim-inner sinks a
+   screen into a housing; here the frame IS the housing, the body starts at
+   the frame's own top edge, and the recess would be drawn underneath the
+   chrome's scrim where nobody can see it. The frame's rim above does the
+   whole job. (--rim-inner keeps its other sites; rim.1 still requires it to
+   be worn.) */
+.pf--kind-terminal[data-live-slot] .panel__slot::after { box-shadow: none; }
+/* The body starts at the frame's top, so the well rounds all four corners
+   rather than the bottom two. */
+.pf--kind-terminal .panel__slot { border-radius: var(--r-lg); }
+/* AT REST THE CHROME IS NOT THERE, INCLUDING FOR THE POINTER — and that is
+   the chromeless contract, not a workaround.
+   Lifting the chrome over the body put an invisible 36px bar across the top
+   of every live terminal, and `type.1` caught the cost immediately: a real
+   click on the terminal's second row stopped reaching xterm. The bar was
+   eating clicks meant for the cells underneath it. Making only the header
+   inert did not fix it either — `.pf__title` is `flex: 1 1 auto`, so its box
+   spans the bar even though its text does not.
+   So the whole chrome, children included, takes no pointer events until the
+   panel is hovered, focused or selected — the same three conditions that
+   make it VISIBLE. A control you cannot see cannot be clicked, and the cells
+   underneath keep every click. Once you point at the panel the controls are
+   live and the title is a drag handle again, which is the only moment a
+   person could have wanted either. M44's reach rule is untouched: nothing is
+   display:none, the tab order is intact, and :focus-within covers the
+   keyboard route. */
+.pf--kind-terminal[data-live-slot] .pf__chrome,
+.pf--kind-terminal[data-live-slot] .pf__chrome > * { pointer-events: none; }
+.pf--kind-terminal[data-live-slot]:hover .pf__chrome > *,
+.pf--kind-terminal[data-live-slot]:focus-within .pf__chrome > *,
+.panel--selected.pf--kind-terminal[data-live-slot] .pf__chrome > * { pointer-events: auto; }
+/* M397 follow-up (A4). EXCEPT THE NAME AND ITS WORD, which now sit on the rim
+   ABOVE the frame and cover no cell — the reason above was cells, and there
+   are none under them. They are visible at rest, so they take the pointer at
+   rest: a click on the name selects the panel and a press drags it (the
+   header's beginMove), where a click that fell through to the canvas would
+   have DESELECTED it — fit.1's real click on the chrome measured exactly
+   that. The controls stay inert until they are shown. */
+.pf--kind-terminal[data-live-slot] .pf__chrome > :is(.pf__title, .pf__word) { pointer-events: auto; }
+/* M408 (D1). AND THE WHOLE STRIP IS THE HANDLE. The name alone was a 66px
+   target on a 407px rim; a press anywhere else on it fell through to the
+   canvas and started a marquee. The strip is above the frame (the rim rule
+   above), so it covers no cell and the reason the chrome was inert is not
+   true of it. Its children keep their own rule — the controls stay inert
+   until shown, so a press where a hidden ⋯ sits lands on the strip and
+   drags. The cost, recorded: a press in this 16px band no longer starts a
+   marquee, and where a neighbour sits closer above than the band, the band
+   takes the press over the neighbour's foot. */
+.pf--kind-terminal[data-live-slot] .pf__chrome { pointer-events: auto; cursor: grab; }
+/* The name at REST: quieter than a header's, but it must still LEAD. A gate
+   critic measured the first cut at --fg-3 and found the ghosted terminal row
+   beneath it reading BRIGHTER (176) than the title (160) in the dark theme —
+   the eye landed on the text that was supposed to be receding, which inverts
+   the whole point. --fg-2 is one step down from a full header and still
+   clears anything the scrim leaves behind. */
+/* The title's BOX hugs its text here, instead of `flex: 1 1 auto` spanning
+   the bar. That flex is right for a real header — it is what makes the title
+   the thing that gives when a frame narrows (header.1) — but over a terminal
+   it makes a short name into a wide invisible hit target, and `type.1`
+   measured the consequence: a click two rows down, well to the right of the
+   text, still landed on the title instead of the cell. The base rule and
+   header.1 are untouched; this is the chromeless case overriding it. */
+/* M402. And it stops short of the frame's MIDDLE, where the north link port
+   sits: a long name (a command line, a ticket title) ran uncapped along the
+   rim and covered the port at rest. Half the strip, less the port's reach;
+   the ellipsis above takes the rest. */
+.pf--kind-terminal[data-live-slot] .pf__title { flex: 0 1 auto; max-width: calc(50% - var(--sp-6)); color: var(--fg-2); transition: color var(--dur-1) var(--ease); }
+.pf--kind-terminal[data-live-slot]:hover .pf__title,
+.pf--kind-terminal[data-live-slot]:focus-within .pf__title,
+.panel--selected.pf--kind-terminal[data-live-slot] .pf__title { color: var(--fg); }
+@media (prefers-reduced-motion: reduce) { .pf--kind-terminal .pf__title { transition: none; } }
+/* M405 (D2). RENAME IN PLACE: the field is the title's own box (it carries
+   .pf__title, so the rim's tab, height and cap apply), with the input's
+   native border and font reset to the title's and the focus ring the chrome
+   uses everywhere. A min width so a one-letter name leaves room to type. */
+.pf__title-input { min-width: 12ch; border: 0; margin: 0; font: inherit; color: var(--fg); background: var(--well); outline: 2px solid var(--iris); outline-offset: -2px; }
+
+/* M204 (D08). THE TASK LENS — paint only. `opacity` and `outline` are not
+   layout: no box moves, so no chromeless terminal refits and no agent gets a
+   SIGWINCH (M234's rule). The members keep full presence and wear an iris
+   ring outside their frame; everything else steps back. */
+/* The veil is a pseudo-element over the frame, not an opacity on it: the
+   ground token painted most of the way across, pointer-transparent, so the
+   panel stays clickable and its box — and its terminal's grid — never moves.
+   `.pf::before` is the state edge; `::after` is free. */
+.panel[data-task-lens="other"]::after { content: ''; position: absolute; inset: 0; background: var(--lens-veil); pointer-events: none; z-index: 5; }
+.panel[data-task-lens="member"] { outline: 2px solid var(--iris); outline-offset: 3px; }
+.task-lens {
+  position: absolute;
+  top: var(--sp-4);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(720px, 92%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--iris);
+  border-radius: var(--r-md);
+  background: var(--s-1);
+  color: var(--fg);
+  font-size: var(--t-sm);
+}
+.task-lens__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-lens__count, .task-lens__missing { color: var(--fg-2); }
+.pf__menu-task { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+/* M204 (D08). The card's far overview, under the summary's title and word. */
+.work-node__far { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--t-lg); color: var(--fg-2); }
+/* M244. Creation is resting canvas chrome: one low-contrast row, no metrics.
+   Native buttons retain tab/Enter/Space semantics and a visible focus ring.
+   M252 (fix). `overflow-x: auto` clipped the row to a scrollbar nobody could
+   see: at the standard 1440px width, with the sidebar and the minimap both
+   showing, the row's own budget (right: 176px clears the minimap) is 900px
+   but ten pills need 1024px, so `Describe a tool` — the last pill — sat
+   almost entirely past the clip line, an 11px sliver touching the minimap's
+   edge and nothing a person could click. `flex-wrap` drops the overflow to
+   a second line INSIDE the same left/right bounds instead of scrolling it
+   out of sight, so it never enters the minimap's reserved corner and needs
+   no new gesture to reach it. */
+/* M263. Occupied canvas: one Create +, never a wrap of creatable-kind pills.
+   M395. It lives INSIDE the HUD (CanvasHud's `create`), first in the row and
+   set off from the zoom cluster by a hairline, on the HUD's own opaque ground
+   — never absolutely positioned over the world, where it printed onto the
+   panel framed at the top-left corner and clipped under the top bar. The HUD
+   is pointer-events: none; this row takes the pointer itself. */
+.new-object-row {
+  display: inline-flex; align-items: center; flex: 0 0 auto;
+  padding-right: var(--sp-3); border-right: 1px solid var(--line);
+  pointer-events: auto; font-family: var(--font-ui);
+}
+/* A quiet TEXT button, no box at rest: it repeats the title bar's Create,
+   which is the dominant door, so here it only needs to be findable. It takes
+   the HUD's control shape (the fit buttons' height and radius). */
+.new-object-row__plus {
+  display: inline-flex; align-items: center; gap: var(--sp-1); flex: 0 0 auto;
+  min-height: 28px; border: 1px solid transparent; border-radius: var(--r-md); padding: 0 var(--sp-2);
+  background: transparent; color: var(--fg-3); font: inherit; font-size: var(--t-xs);
+  cursor: pointer; transition: color var(--dur-1), background var(--dur-1);
+}
+.new-object-row__plus:hover { color: var(--fg); background: var(--s-4); }
+/* M396. The word stays at every breakpoint: icon-only, the Create "+" sat
+   beside zoom-in's "+" and read as a second one (the critic's compact scene). */
+.new-object-row__plus:disabled { color: var(--fg-4); cursor: default; }
+.new-object-row__plus:focus-visible, .checklist-node__body :focus-visible, .checklist-node__body:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}

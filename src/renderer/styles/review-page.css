@@ -1,0 +1,81 @@
+/* M645. STATE TEXT IS INKED, NOT PAINTED. A tone is a paint colour: it is
+   tuned to read as a dot, a rim and a 10% wash, and as small text on the
+   light ground it fell short (needs you, #9f762c on the card: 3.55 to 1;
+   idle in the Sessions chip: 2.96). Text in a tone takes the tone pulled
+   towards the ink, so it stays the state's hue and clears 4.5 to 1 in both
+   themes; the dot, the rim and the wash keep the pure tone. Derived here
+   from --tone, so the colour still comes only from the Tone. */
+.sessions-state,
+.sessions-card__sentence { color: color-mix(in oklab, var(--tone) 68%, var(--fg)); }
+/* And a selected palette row's hint sits on the accent wash, where --fg-3
+   measured 4.15 to 1 in dark; it steps up one ink. */
+.palette__row--selected .palette__hint { color: var(--fg-2); }
+/* M645. THE REVIEW PAGE, LAID OUT. M605 gave it a bar, tabs and an empty
+   state and no rules of its own, so the title sat on the window's edge, the
+   two tabs split the full width in half like a settings pane, and the empty
+   sentence ran edge to edge at body size beside an unpadded button. It now
+   reads like Sessions, its sibling page: a padded bar with the title, tabs
+   sized to their words under it, and an empty state that is a short, quiet
+   paragraph with its one way forward, set where the eye lands. */
+.review-host__bar { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); padding: var(--sp-6) var(--sp-7) 0; }
+.review-host__title { margin: 0; font: 600 var(--t-lg)/1.2 var(--font-ui); letter-spacing: -0.01em; color: var(--fg); }
+.review-host__bar > .tabs { padding: 0; }
+.review-host__bar > .tabs > .tab { flex: none; padding-inline: var(--sp-5); }
+.review-host__empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-5); max-width: 56ch; margin: var(--sp-8) var(--sp-7); }
+.review-host__empty > p { margin: 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.5; }
+/* M755. The empty page's one way forward was the canvas's 11px chip, smaller than
+   the sentence above it. On a page with nothing else, it is the page's verb. */
+.review-host__empty > .pf__verb--word { min-height: 28px; padding: 0 var(--sp-3); font-size: var(--t-sm); color: var(--fg); }
+.review-host__list { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7); display: flex; flex-direction: column; gap: var(--sp-3); overflow: auto; }
+.review-host__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name go" "why go" "affects go"; column-gap: var(--sp-6); row-gap: var(--sp-1); align-items: center; padding: var(--sp-5) var(--sp-6); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); max-width: 880px; }
+.review-host__name { grid-area: name; font-weight: 600; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-host__why { grid-area: why; color: var(--fg-2); font-size: var(--t-sm); }
+.review-host__affects { grid-area: affects; color: var(--fg-3); font: var(--t-sm) var(--font-mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-host__row > button { grid-area: go; }
+/* M645. Sessions' second button is the primary's quiet sibling. It had only
+   a font, so it drew the platform's square bordered button beside a rounded
+   filled one. Same height, radius and type as "+ New session"; a hairline
+   and no fill, so the primary stays the one filled thing in the bar. */
+.sessions-host__orch { border: 1px solid var(--line-strong); border-radius: var(--r-md); background: transparent; color: var(--fg); font-size: var(--t-sm); font-weight: 500; padding: calc(var(--sp-2) - 1px) var(--sp-4); cursor: pointer; transition: background-color var(--dur-1) var(--ease); }
+.sessions-host__orch:hover { background: var(--s-3); }
+/* M646 (unslop). The labelled dock put each icon ABOVE its name: the
+   button is `.icon-button`, an inline-grid that centres its items, so the
+   svg and the label stacked in two grid rows, and a 32px button with two
+   rows overflowed into the next one. Expanded, a dock button is a row: a
+   fixed icon slot, then the name, on one baseline (unslop.dock.1). */
+.shell[data-dock="expanded"] .dock__button { display: flex; align-items: center; gap: var(--sp-3); }
+.shell[data-dock="expanded"] .dock__button > svg { flex: 0 0 auto; }
+/* M648. A TERMINAL'S STRIP, SHOWN, KEEPS ITS NAME AND ITS STATE WHOLE. M641
+   fixed the strip at rest; once it was hovered or selected, all six facts
+   came back onto a default-size terminal (476px) and each got a sliver:
+   `Claude — l…`, `…/steward/…`, `feature/…`, `ledger-ex…`, and the state
+   pill squeezed to its 4ch floor, which read as `( w`. Two causes. The word
+   kept M410's shrink of 100, made for a state that is a SENTENCE, so it
+   gave way first; and the three contextual facts (path, branch, the agent
+   line) had nowhere to go but narrower. Now:
+     * the word does not shrink at all, shown or at rest (M641 already did
+       this at rest). M410's 22ch cap still bounds a state that is a
+       sentence; a short one (`idle`, `working`) reads whole, and the name
+       is what ellipsises. A first cut let the word shrink like the name,
+       and the overview scene's narrower terminal still read `( i…`;
+     * the path, the branch and the agent line give way first (100), and
+       below the width each needs to read whole they are not laid out at
+       all. Half a path is not a fact, and every one of them is still a
+       hover away: the name's tooltip carries the command and the full
+       working directory (M407), the inspector the rest.
+   The order they leave in is the order they repeat the name. The agent line
+   (`ledger-export · claude`) is the name's folder and engine again, so it
+   goes first; the path's leaf is usually the name's folder, so it goes next;
+   the branch says something nothing else on the strip says, so it stays
+   longest. The widths are the strip's own (a container query on the strip,
+   which is absolutely positioned with left and right set, so its size never
+   depends on its content and the containment changes nothing it lays out).
+   Nothing here refits xterm: the strip is outside the body (the frame rule). */
+.pf--kind-terminal[data-live-slot] .pf__chrome { container: tc-rim / inline-size; }
+.pf--kind-terminal[data-live-slot] .pf__chrome .pf__word { flex-shrink: 0; }
+.pf--kind-terminal[data-live-slot] .pf__chrome :is(.pf__path, .pf__branch, .pf__summary) { flex-shrink: 100; }
+@container tc-rim (max-width: 759px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__summary { display: none; } }
+@container tc-rim (max-width: 619px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__path { display: none; } }
+@container tc-rim (max-width: 459px) { .pf--kind-terminal[data-live-slot] .pf__chrome .pf__branch { display: none; } }
+/* ── /st:W ── */
+

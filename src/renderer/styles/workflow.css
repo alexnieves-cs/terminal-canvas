@@ -1,0 +1,256 @@
+/* M133, reshaped by M259. The workflow panel: ONE toolbar, then a stage of
+   up to three columns — the node library (a left drawer that closes after a
+   placement), the graph, and the History drawer with its run timeline.
+   The graph is an <svg> that is a sibling LAYER, not a canvas — a viewBox
+   and nothing else — so it scrolls inside its own pane the way every other
+   wide body in this app does (`overflow: auto`), and the frame's own rule
+   holds: no transform anywhere below `.pf__body`. */
+.workflow-node__body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3); min-height: 0; }
+.workflow-node__count { flex: 0 0 auto; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+/* THE TOOLBAR. One row that never wraps its four tools onto a second line:
+   Run (the surface's one filled control), Add node, Edit trigger, History;
+   then the status and the overflow at the far end. `position: relative`
+   anchors the status popover and the overflow menu to the row. */
+.workflow-node__verbs { position: relative; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: nowrap; min-width: 0; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+.workflow-node__tool { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
+.workflow-node__tool svg { flex: 0 0 auto; color: var(--fg-3); }
+.workflow-node__tool[aria-pressed="true"] { background: var(--s-4); color: var(--fg); }
+.workflow-node__tool[aria-pressed="true"] svg { color: var(--iris); }
+.workflow-node__spacer { flex: 1 1 auto; min-width: var(--sp-4); }
+.workflow-node__more { display: inline-flex; align-items: center; justify-content: center; }
+/* The overflow is a MENU under its button, not a second row that shoves the
+   graph down while it is open. */
+.workflow-node__more-actions { display: flex; align-items: stretch; gap: var(--sp-1); flex-wrap: wrap; }
+.workflow-node__more-actions:not([hidden]) {
+  position: absolute; top: calc(100% + var(--sp-1)); right: 0; z-index: 3;
+  flex-direction: column; min-width: 160px; padding: var(--sp-2);
+  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-3);
+}
+.workflow-node__more-actions:not([hidden]) .pf__verb { justify-content: flex-start; text-align: left; }
+.workflow-node__more-actions[hidden] { display: none; }
+/* THE STATUS. At rest: one word when there is one to say (`Unsaved`,
+   `2 to finish`), else a quiet dot — never a zero-value statement. Its
+   popover holds every reason and every unfinished block, revealed on hover
+   or focus at opacity 0 → 1 (the rest rule's mechanism: the box, the text and
+   a script's read all stay). */
+.workflow-node__status { position: relative; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 22px; padding: 0 var(--sp-3); border-radius: var(--r-full); font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); cursor: default; outline: none; }
+.workflow-node__status:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.workflow-node__status[data-workflow-status="unsaved"] { background: var(--iris-dim); color: var(--iris); }
+.workflow-node__status[data-workflow-status="incomplete"] { background: var(--amber-dim); color: var(--amber); }
+.workflow-node__status-dot { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--line-strong); }
+.workflow-node__status-word { font-weight: 600; white-space: nowrap; }
+.workflow-node__why {
+  position: absolute; top: calc(100% + var(--sp-2)); right: 0; z-index: 3;
+  display: flex; flex-direction: column; gap: var(--sp-2); width: max-content; max-width: 300px; padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-3);
+  opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease);
+}
+.workflow-node__status:hover .workflow-node__why, .workflow-node__status:focus-within .workflow-node__why, .workflow-node__status:focus .workflow-node__why { opacity: 1; pointer-events: auto; }
+.workflow-node__why-line { display: block; margin: 0; font-size: var(--t-xs); line-height: var(--lh-body); color: var(--fg-2); }
+.workflow-node__why-line--issue { color: var(--amber); }
+.workflow-node__stale-line { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
+/* THE STAGE: library | graph | history. The graph is the one column that gives. */
+.workflow-node__stage { display: flex; gap: var(--sp-4); flex: 1 1 auto; min-height: 0; }
+.workflow-node__pane { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
+/* M183. Never a shrinkable flex item: it collapsed to ~110 px beside the
+   library and every drop landed at its left edge. */
+.workflow-node__diagram { display: block; max-width: none; flex: 0 0 auto; }
+/* The graph pane does not scroll itself: its inner `__scroll` does, so the
+   refusal and Auto layout float over the graph's corners while the blocks
+   move under them. The ground is a dot grid in the hairline colour — the
+   surface says "arrange things here" without a word — attached to the
+   scroller (`local`) so it travels with the blocks. */
+.workflow-node__pane[data-workflow-panel="definition"] { position: relative; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
+.workflow-node__scroll {
+  flex: 1 1 auto; min-height: 0; overflow: auto; border-radius: var(--r-md);
+  background-color: var(--s-1);
+  background-image: radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 1.4px);
+  background-size: 16px 16px; background-attachment: local;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* React Flow is a local camera inside the workflow panel; it never shares the
+   canvas viewport. Keeping its height on the scroller preserves the existing
+   panel layout while its own controls remain within this island. */
+/* No min-width: the pane beside the library is `overflow: hidden`, so a
+   floor here pushed the flow past the panel's edge while the drawer was
+   open, and the refit (WorkflowFlow's FIT) fitted the diagram to the part
+   nobody could see. A narrow flow fits at a smaller zoom instead. */
+.workflow-flow { width: 100%; height: 100%; min-width: 0; min-height: 260px; }
+.workflow-flow .react-flow { background: transparent; }
+.workflow-flow .react-flow__controls, .workflow-flow .react-flow__minimap { border-color: var(--line); background: var(--s-3); box-shadow: none; }
+/* M279 (polish). The map's BOX was themed above and its contents were not:
+   xyflow's default node fill is #e2e2e2 under a 60% grey veil, which on a
+   white `--s-3` paints an empty box — a minimap showing nothing. These are
+   CSS `fill`s read through xyflow's own variables, so `var()` resolves here
+   (unlike an SVG presentation attribute — chart-tokens.ts's trap). */
+.workflow-flow .react-flow {
+  --xy-minimap-node-background-color: var(--fg-4);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--s-1) 70%, transparent);
+  --xy-minimap-mask-stroke-color: var(--line-strong);
+}
+.workflow-flow .react-flow__controls-button { border-color: var(--line); background: var(--s-3); fill: var(--fg-2); }
+.workflow-flow .react-flow__edge-path { stroke: var(--line-strong); stroke-width: 2; }
+.workflow-flow .react-flow__edge-text { fill: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-xs); }
+.workflow-flow__block { position: relative; width: 168px; min-height: 64px; box-sizing: border-box; padding: var(--sp-4) var(--sp-7) var(--sp-4) calc(var(--sp-4) + var(--sp-1)); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: color-mix(in srgb, var(--wf-hue) 4%, var(--s-3)); color: var(--fg); font-family: var(--font-ui); }
+.workflow-flow__block--selected { border: 2px solid var(--iris); }
+.workflow-flow__kind { display: block; overflow: hidden; color: var(--wf-hue); font-size: var(--t-xs); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.workflow-flow__label { display: block; overflow: hidden; font-size: var(--t-sm); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.workflow-flow__handle { width: 8px; height: 8px; border: 2px solid var(--s-3); background: var(--iris); }
+.workflow-flow__issue { position: absolute; top: 7px; right: 8px; color: var(--amber); font-weight: 700; }
+/* The island's share of the legacy SVG's rules, in the same tokens: a
+   selected block lights its lineage and quiets the rest (M259), a refused
+   wire says why at the pointer (M259), and a library drag shows where its
+   block will land (M183). Positioned against `.workflow-flow`, which is
+   relative for the one absolutely placed child it owns. */
+.workflow-flow { position: relative; }
+.workflow-flow__block[data-lit] { border-color: var(--iris); }
+.workflow-flow__block[data-dim] { border-color: var(--line); background: var(--s-2); color: var(--fg-4); }
+.workflow-flow__block[data-dim] .workflow-flow__kind, .workflow-flow__block[data-dim] .workflow-flow__issue { color: var(--fg-4); }
+.workflow-flow .react-flow__edge[data-lit] .react-flow__edge-path { stroke: var(--iris); }
+.workflow-flow .react-flow__edge[data-dim] .react-flow__edge-path { stroke: var(--line); }
+.workflow-flow .react-flow__edge[data-dim] .react-flow__edge-text { fill: var(--fg-4); }
+.workflow-flow__wire-reason { position: absolute; z-index: 10; padding: 0 var(--sp-3); border: 1px solid var(--red); border-radius: var(--r-full); background: var(--s-3); color: var(--red); font-family: var(--font-ui); font-size: var(--t-xs); line-height: 18px; white-space: nowrap; pointer-events: none; }
+.workflow-flow__ghost { position: absolute; box-sizing: border-box; border: 1px dashed var(--iris); border-radius: var(--r-md); background: var(--iris-dim); pointer-events: none; }
+/* THE LIBRARY: a left drawer of kinds, each a glyph tile, a name and one
+   sentence, with its Add control. It closes after a placement. */
+.workflow-node__library { flex: 0 0 208px; align-self: stretch; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0 var(--sp-3) 0 0; list-style: none; border-right: 1px solid var(--line); }
+.workflow-node__entry { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) var(--sp-3); border-radius: var(--r-md); cursor: grab; font-family: var(--font-ui); }
+.workflow-node__entry:hover { background: var(--s-4); }
+.workflow-node__entry:active { cursor: grabbing; }
+.workflow-node__entry-glyph { flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); background: var(--wf-tint); color: var(--wf-hue); }
+.workflow-node__entry-text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1 1 auto; }
+.workflow-node__entry-name { font-size: var(--t-sm); font-weight: 600; color: var(--fg); }
+/* M256 (spec §19). A SENTENCE, per its own name — kept off --t-xs, which this
+   file otherwise reserves for labels, counts and timestamps. */
+.workflow-node__entry-sentence { font-size: var(--t-sm); color: var(--fg-3); line-height: var(--lh-body); }
+.workflow-node__entry-add { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.workflow-node__entry:hover .workflow-node__entry-add, .workflow-node__entry-add:focus-visible { opacity: 1; }
+/* A kind's FAMILY hue, from tokens both themes already declare: agents wear
+   the accent, workers over a list wear blue, the workflow's hands stay
+   neutral. Nothing here is a new colour. */
+/* M279. The agent family wears VIOLET — the family accent — so a workflow's
+   blocks never borrow the interface's own selection cyan. */
+[data-family="agent"] { --wf-hue: var(--violet); --wf-tint: var(--violet-dim); }
+[data-family="worker"] { --wf-hue: var(--blue); --wf-tint: var(--blue-dim); }
+[data-family="hand"] { --wf-hue: var(--fg-3); --wf-tint: var(--s-4); }
+/* AUTO LAYOUT, floating in the graph's corner — contextual, revealed with
+   the panel's other chrome. */
+.workflow-node__layout { position: absolute; top: var(--sp-3); right: var(--sp-5); z-index: 2; display: flex; gap: var(--sp-1); padding: var(--sp-1); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-3); opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.panel:hover .workflow-node__layout, .panel:focus-within .workflow-node__layout, .panel--selected .workflow-node__layout { opacity: 1; }
+.workflow-node__layout-btn { display: inline-flex; align-items: center; justify-content: center; }
+.workflow-node__layout-glyph { display: inline-flex; }
+.workflow-node__layout-glyph--vertical svg { transform: rotate(90deg) scaleY(-1); }
+/* A sentence that shows for four seconds must not push the graph down under
+   the reader's pointer (the M183 verifier): out of the flow, at the top. */
+.workflow-node__refusal { position: absolute; top: var(--sp-3); left: var(--sp-3); z-index: 2; max-width: 60%; margin: 0; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--red); border-radius: var(--r-full); background: var(--s-3); color: var(--red); font-family: var(--font-ui); font-size: var(--t-xs); }
+/* BLOCKS. A card in the pane's raised surface with a title strip in its
+   family's tint; the interior carries the faintest wash of the same hue, so
+   kinds read apart at a glance without seven saturated colours. */
+.workflow-node__blockg { cursor: grab; transition: opacity var(--dur-2) var(--ease); }
+.workflow-node__block { fill: color-mix(in srgb, var(--wf-hue) 4%, var(--s-3)); stroke: var(--line-strong); stroke-width: 1; }
+.workflow-node__strip { fill: var(--wf-tint); pointer-events: none; }
+.workflow-node__glyph { color: var(--wf-hue); pointer-events: none; }
+.workflow-node__kind { fill: var(--wf-hue); font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 600; pointer-events: none; }
+.workflow-node__block-label { fill: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 600; pointer-events: none; }
+/* M191. Sentence case, and no letter-spacing: the tracking was there to make an upper-case code legible, and the code is gone. */
+.workflow-node__block-sub { fill: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-xs); }
+.workflow-node__blockg:hover .workflow-node__block { stroke: var(--fg-4); }
+/* M182. The selected block carries the accent stroke (one selection treatment, the brief). */
+.workflow-node__blockg--selected .workflow-node__block { stroke: var(--iris); stroke-width: 2; }
+.workflow-node__blockg--hover .workflow-node__block { stroke: var(--iris); stroke-width: 2; }
+/* INCOMPLETE on the graph: a dashed amber border and the warning glyph in the
+   strip; the reasons ride the glyph's title and the status popover. */
+.workflow-node__blockg[data-workflow-issue] .workflow-node__block { stroke: var(--amber); stroke-dasharray: 4 3; }
+.workflow-node__issue { color: var(--amber); }
+/* COMPLETED: a quiet check, and nothing else — the stroke is the rest stroke. */
+.workflow-node__done { color: var(--green); pointer-events: none; }
+/* M184. A selected run's outcome on the diagram, in the state vocabulary's own
+   tones — drawn from the run's SNAPSHOT so a later edit never moves a finished
+   run's colours. The tone comes from `data-tone` and the ONE tone block above
+   (`outcomeTone` stamps it). It sits BEFORE the wire's target/refusal rules so
+   a drag's own signal still wins at equal specificity while a run is selected. */
+.workflow-node__blockg[data-workflow-outcome] .workflow-node__block { stroke: var(--tone); }
+.workflow-node__blockg[data-workflow-done] .workflow-node__block { stroke: var(--line-strong); stroke-dasharray: none; }
+.workflow-node__blockg[data-workflow-outcome="queued"] .workflow-node__block,
+.workflow-node__blockg[data-workflow-outcome="absent"] .workflow-node__block { stroke-dasharray: 4 3; }
+.workflow-node__block-outcome { fill: var(--tone); font-family: var(--font-ui); font-size: var(--t-xs); }
+.workflow-node__blockg--target .workflow-node__block { stroke: var(--iris); stroke-width: 2; }
+.workflow-node__blockg--refused .workflow-node__block { stroke: var(--red); stroke-width: 2; }
+/* PATHS. A selected block lights its lineage; everything else steps back —
+   by COLOUR, not opacity (styles 3: a fractional opacity is the dimmed-text
+   failure): hairline strokes, the quietest text, no tint. */
+.workflow-node__blockg[data-dim] .workflow-node__block { stroke: var(--line); fill: var(--s-2); }
+.workflow-node__blockg[data-dim] .workflow-node__strip { fill: transparent; }
+.workflow-node__blockg[data-dim] .workflow-node__glyph, .workflow-node__blockg[data-dim] .workflow-node__issue, .workflow-node__blockg[data-dim] .workflow-node__done { color: var(--fg-4); }
+.workflow-node__blockg[data-dim] text { fill: var(--fg-4); }
+.workflow-node__edgeg[data-dim] .workflow-node__line { stroke: var(--line); }
+.workflow-node__edgeg[data-dim] .workflow-node__edge-word { fill: var(--fg-4); }
+.workflow-node__blockg[data-lit] .workflow-node__block { stroke: var(--iris); }
+/* PORTS appear on the block's hover and while a wire is being drawn, never
+   at rest. Opacity, not display: a script's pointer still lands on one. */
+.workflow-node__port { fill: var(--iris); stroke: var(--s-3); stroke-width: 2; cursor: crosshair; opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.workflow-node__blockg:hover .workflow-node__port, .workflow-node__diagram--wiring .workflow-node__port { opacity: 1; }
+.workflow-node__wire { stroke: var(--iris); stroke-width: 2; stroke-dasharray: 6 4; fill: none; pointer-events: none; }
+.workflow-node__wire--refused { stroke: var(--red); }
+.workflow-node__wire-ground { fill: var(--s-3); stroke: var(--red); stroke-width: 1; pointer-events: none; }
+.workflow-node__wire-word { fill: var(--red); font-family: var(--font-ui); font-size: var(--t-xs); pointer-events: none; }
+.workflow-node__ghost { fill: var(--iris-dim); stroke: var(--iris); stroke-dasharray: 4 3; pointer-events: none; }
+/* EDGES: a 2px curve in the strong hairline, its arrowhead the line's own
+   colour (an edge pointing in another tone would read as a second kind of
+   edge), its trigger word in a pill ON the curve. */
+.workflow-node__edgeg { cursor: pointer; transition: opacity var(--dur-2) var(--ease); }
+.workflow-node__hit { fill: none; stroke: transparent; stroke-width: 12; }
+.workflow-node__line { fill: none; stroke: var(--line-strong); stroke-width: 2; }
+.workflow-node__arrow { fill: var(--line-strong); }
+.workflow-node__arrow--lit { fill: var(--iris); }
+.workflow-node__edgeg:hover .workflow-node__line { stroke: var(--fg-4); }
+.workflow-node__edgeg[data-lit] .workflow-node__line, .workflow-node__edgeg[data-done] .workflow-node__line { stroke: var(--iris); }
+.workflow-node__edgeg--selected .workflow-node__line { stroke: var(--iris); stroke-width: 3; }
+.workflow-node__edge-ground { fill: var(--s-3); stroke: var(--line); stroke-width: 1; }
+.workflow-node__edgeg[data-lit] .workflow-node__edge-ground, .workflow-node__edgeg--selected .workflow-node__edge-ground { stroke: var(--iris); }
+.workflow-node__edge-word { fill: var(--fg-2); font-family: var(--font-ui); font-size: var(--t-xs); }
+/* THE TRAVELING HIGHLIGHT. A short bright segment runs the length of each
+   finished edge ONCE, each step a beat after the one before it, and ends
+   invisible — the finished path is then carried by the lit stroke and the
+   quiet checks, with nothing moving. A moment, like the join's breath, never
+   a loop. Under reduced motion the global block stops it and the lit stroke
+   still reports the handoff: the event is never lost, only the travel. */
+@keyframes wf-flow {
+  0%   { stroke-dashoffset: 1.2; opacity: 1; }
+  85%  { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.workflow-node__flow {
+  fill: none; stroke: var(--iris); stroke-width: 4; stroke-linecap: round; pointer-events: none;
+  stroke-dasharray: .2 1.2; stroke-dashoffset: 1.2; opacity: 0;
+  /* --wf-step is set per edge from the render (its rank in the walk); 0 is the first. */
+  --wf-step: 0;
+  animation: wf-flow var(--dur-breath) var(--ease) 1 both;
+  animation-delay: calc(var(--wf-step) * var(--dur-breath) * .6);
+}
+@media (prefers-reduced-motion: reduce) { .workflow-node__flow { display: none; } }
+/* HISTORY: a right drawer beside the graph, never a tab over it. */
+.workflow-node__history { flex: 0 0 236px; display: flex; flex-direction: column; gap: var(--sp-4); padding-left: var(--sp-4); border-left: 1px solid var(--line); }
+.workflow-node__history[hidden] { display: none; }
+.workflow-node__empty { margin: 0; }
+.workflow-node__runs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); }
+.workflow-node__run { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: var(--t-xs); cursor: pointer; }
+.workflow-node__run:hover { background: var(--s-4); }
+.workflow-node__run--selected { background: var(--iris-dim); box-shadow: inset 2px 0 0 var(--iris); }
+.workflow-node__run-name { color: var(--fg); font-weight: 600; }
+.workflow-node__run-facts { font-family: var(--font-mono); color: var(--fg-3); }
+/* THE TIMELINE: one row per block that ran — name, word, a bar on the run's
+   own clock, its start offset. Hover lights the block; a press selects it. */
+.workflow-node__timeline { display: flex; flex-direction: column; gap: var(--sp-3); }
+.workflow-node__timeline-title { margin: 0; font-size: var(--t-xs); font-weight: 600; color: var(--fg-3); letter-spacing: var(--track-caps); }
+.workflow-node__events { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+.workflow-node__event { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: var(--sp-3); row-gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; font-family: var(--font-ui); font-size: var(--t-xs); }
+.workflow-node__event:hover { background: var(--s-4); }
+.workflow-node__event-name { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflow-node__event-word { color: var(--tone, var(--fg-3)); text-align: right; }
+.workflow-node__event-track { position: relative; height: 4px; border-radius: var(--r-full); background: var(--s-4); align-self: center; }
+.workflow-node__event-bar { position: absolute; top: 0; bottom: 0; border-radius: var(--r-full); background: var(--iris); }
+.workflow-node__event[data-open] .workflow-node__event-bar { background: repeating-linear-gradient(90deg, var(--iris) 0 4px, var(--iris-dim) 4px 8px); }
+.workflow-node__event-when { font-family: var(--font-mono); color: var(--fg-4); text-align: right; }
+.workflow-node__stale { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--amber); border-radius: var(--r-md); background: var(--amber-dim); }
+

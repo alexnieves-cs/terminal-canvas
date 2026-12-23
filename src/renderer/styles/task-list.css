@@ -1,0 +1,138 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   M325. ORCHESTRATE'S TASK LIST — the page's default view. Rows, not cards:
+   a hairline between tasks and no box around each, so ten tasks read as one
+   list. Each row is four columns (the task and its status sentence, the
+   agents, the checks, the one action) and colour appears only where a state
+   means something — a status dot, a failing check. The ⋯ menu holds every
+   secondary verb, so a row has one filled control at most.
+   ───────────────────────────────────────────────────────────────────────── */
+.orch--tasks { gap: var(--sp-4); }
+.orch__tasks-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); flex-shrink: 0; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+.orch__tasks-headline { margin: var(--sp-1) 0 0; font-size: var(--t-md); color: var(--fg-2); }
+.tboard { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding-right: var(--sp-2); }
+.tboard__empty { margin: var(--sp-6) auto; max-width: 52ch; font-size: var(--t-md); color: var(--fg-2); text-align: center; line-height: var(--lh-body); }
+.tboard__group { display: flex; flex-direction: column; }
+.tboard__group-head { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-1); padding-bottom: var(--sp-1); font-size: var(--t-sm); font-weight: 600; color: var(--fg-2); border-bottom: 1px solid var(--line); }
+.tboard__count { font-weight: 500; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.tboard__fold { display: inline-flex; align-items: baseline; gap: var(--sp-2); padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.tboard__rows { list-style: none; margin: 0; padding: 0; }
+.tboard__row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, 14rem) minmax(6rem, 9rem) auto;
+  align-items: center; column-gap: var(--sp-4); row-gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid var(--line);
+}
+.tboard__row:hover { background: var(--s-2); }
+.tboard__main { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.tboard__title { font-size: var(--t-md); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tboard__main:hover .tboard__title { text-decoration: underline; text-underline-offset: 2px; }
+.tboard__status { font-size: var(--t-sm); color: var(--fg-2); line-height: var(--lh-tight); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tboard__plan { font-size: var(--t-sm); color: var(--fg-3); }
+.tboard__agents { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); min-width: 0; font-size: var(--t-sm); color: var(--fg-2); }
+.tboard__agent { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tboard__idle { color: var(--fg-3); }
+.tboard__checks { font-size: var(--t-sm); color: var(--fg-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tboard__checks[data-board-checks="failed"] { color: var(--fg); font-weight: 600; }
+.tboard__act { display: inline-flex; align-items: center; gap: var(--sp-1); justify-self: end; }
+.tboard__primary, .tboard__secondary, .tboard__more {
+  min-height: 26px; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); cursor: pointer; white-space: nowrap;
+}
+.tboard__primary:hover, .tboard__secondary:hover, .tboard__more:hover { background: var(--s-3); }
+.tboard__primary:disabled { color: var(--fg-4); cursor: default; }
+.tboard__row[data-board-row-group="attention"] .tboard__primary { border-color: var(--iris); background: var(--iris); color: var(--on-iris); font-weight: 600; }
+.tboard__row[data-board-row-group="attention"] .tboard__primary:disabled { border-color: var(--line-strong); background: var(--s-1); color: var(--fg-4); }
+.tboard__more { padding: 0 var(--sp-2); color: var(--fg-3); }
+.tboard__secondary { border-color: var(--line); color: var(--fg-2); }
+.tboard__menu { position: absolute; right: 0; top: 100%; z-index: 30; margin-top: var(--sp-1); min-width: 180px; padding: var(--sp-1); display: flex; flex-direction: column; background: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md) }
+.tboard__act { position: relative; }
+.tboard__menu-item { display: block; width: 100%; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); background: none; text-align: left; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); cursor: pointer; }
+.tboard__menu-item:hover, .tboard__menu-item:focus-visible { background: var(--s-4); outline: none; }
+.tboard__respond { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) 0 var(--sp-1); }
+.tboard__reply { resize: vertical; min-height: 52px; padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-md); }
+.tboard__reply:focus { outline: none; border-color: var(--iris); }
+.tboard__respond-verbs { display: flex; align-items: center; gap: var(--sp-2); }
+.tboard__note { font-size: var(--t-sm); color: var(--fg-2); }
+@media (max-width: 900px) {
+  .tboard__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tboard__agents, .tboard__checks { grid-column: 1; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   M326. THE WORKSPACE'S NEW PARTS — the task switcher in the title, the
+   agent's activity line, the agent switcher over the conversation, the ⋯
+   menu, and the review decision (Mark reviewed, then Accept) over the
+   evidence. One filled control per context: the header's Next, and in the
+   decision bar whichever of Mark reviewed / Accept is due.
+   ───────────────────────────────────────────────────────────────────────── */
+.focus__switch { display: inline-flex; align-items: baseline; gap: var(--sp-2); max-width: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--fg); cursor: pointer; text-align: left; }
+.focus__title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__switch-caret { font-size: var(--t-xs); color: var(--fg-3); }
+.focus__id { position: relative; }
+.focus__menu { position: absolute; left: 0; top: 100%; z-index: 40; margin-top: var(--sp-1); min-width: 240px; max-width: 420px; max-height: 60vh; overflow: auto; padding: var(--sp-1); display: flex; flex-direction: column; background: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md) }
+.focus__head > .focus__more + .focus__menu, .focus__head .focus__menu:not([data-focus-switch-menu]) { left: auto; right: 0; }
+.focus__menu-item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-sm); background: none; text-align: left; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); cursor: pointer; }
+.focus__menu-item:hover, .focus__menu-item:focus-visible { background: var(--s-4); outline: none; }
+.focus__menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__head { position: relative; }
+.focus__more { flex-shrink: 0; min-height: 28px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg-3); font-size: var(--t-md); cursor: pointer; }
+.focus__more:hover { background: var(--s-3); color: var(--fg); }
+.focus__activity { font-size: var(--t-sm); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__activity[data-focus-activity="wants-you"] { color: var(--fg); font-weight: 600; }
+.focus__conversation { display: flex; flex-direction: column; }
+.focus__agents { display: flex; flex-wrap: wrap; gap: var(--sp-1); flex-shrink: 0; padding: var(--sp-1) 0 var(--sp-2); border-bottom: 1px solid var(--line); margin-bottom: var(--sp-2); }
+.focus__agent { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 24px; padding: 0 var(--sp-2); border: 1px solid transparent; border-radius: var(--r-sm); background: none; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-2); cursor: pointer; }
+.focus__agent:hover { background: var(--s-2); }
+.focus__agent--on { border-color: var(--line-strong); background: var(--s-1); color: var(--fg); }
+.focus__decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); flex-shrink: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); }
+.focus__decide-sentence { flex: 1 1 16rem; min-width: 0; font-size: var(--t-sm); color: var(--fg-2); }
+.focus__decide-outcome { flex-basis: 100%; font-size: var(--t-sm); color: var(--fg-2); }
+.focus__primary, .focus__secondary { min-height: 26px; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); cursor: pointer; white-space: nowrap; }
+.focus__primary { border-color: var(--iris); background: var(--iris); color: var(--on-iris); font-weight: 600; }
+.focus__primary:disabled, .focus__secondary:disabled { border-color: var(--line); background: transparent; color: var(--fg-4); cursor: default; }
+.focus__secondary:hover:not(:disabled) { background: var(--s-3); }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   M327. THE PLAN SIDE. Steps as a numbered list with hairlines between them;
+   each carries its state (a dot and a word — never colour alone), one
+   sentence of what actually happened, four facts (owner, waits for, works
+   in, expected) and the actions for THAT step beside its title.
+   ───────────────────────────────────────────────────────────────────────── */
+.fplan { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); font-size: var(--t-sm); }
+.fplan--empty { gap: var(--sp-4); }
+.fplan__lead { margin: 0; max-width: 64ch; font-size: var(--t-md); color: var(--fg-2); line-height: var(--lh-body); }
+.fplan__template { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.fplan__template-steps { margin: 0; padding-left: var(--sp-5); color: var(--fg-2); line-height: var(--lh-body); }
+.fplan__caption { font-size: var(--t-sm); color: var(--fg-3); }
+.fplan__head { display: flex; align-items: center; gap: var(--sp-3); }
+.fplan__summary { flex: 1; font-weight: 600; color: var(--fg); }
+.fplan__head-verbs { display: inline-flex; gap: var(--sp-1); }
+.fplan__problems { margin: 0; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-5); border-left: 2px solid var(--line-strong); color: var(--fg-2); }
+.fplan__note { margin: 0; color: var(--fg-2); }
+.fplan__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.fplan__step { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.fplan__step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.fplan__index { flex-shrink: 0; width: 20px; height: 20px; display: inline-grid; place-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-full); font-size: var(--t-xs); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.fplan__title { font-size: var(--t-md); font-weight: 600; color: var(--fg); }
+.fplan__state { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--fg-2); }
+.fplan__step[data-plan-state="stopped"] .fplan__state, .fplan__step[data-plan-state="failed"] .fplan__state, .fplan__step[data-plan-state="needs-you"] .fplan__state { color: var(--fg); font-weight: 600; }
+.fplan__verbs { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
+.fplan__detail { margin: 0; padding-left: calc(20px + var(--sp-3)); color: var(--fg-2); line-height: var(--lh-body); }
+.fplan__facts { margin: 0; padding-left: calc(20px + var(--sp-3)); display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--sp-1) var(--sp-4); }
+.fplan__facts > div { min-width: 0; }
+.fplan__facts dt { font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-3); }
+.fplan__facts dd { margin: 0; color: var(--fg); overflow: hidden; text-overflow: ellipsis; }
+.fplan__primary, .fplan__secondary { min-height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); cursor: pointer; white-space: nowrap; }
+.fplan__primary { border-color: var(--iris); background: var(--iris); color: var(--on-iris); font-weight: 600; }
+.fplan__secondary { border-color: var(--line); color: var(--fg-2); }
+.fplan__secondary:hover:not(:disabled) { background: var(--s-3); color: var(--fg); }
+.fplan__primary:disabled, .fplan__secondary:disabled { border-color: var(--line); background: transparent; color: var(--fg-4); cursor: default; }
+.fplan__assign { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); padding-left: calc(20px + var(--sp-3)); }
+.fplan__editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--sp-2) var(--sp-3); margin-left: calc(20px + var(--sp-3)); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-2); }
+.fplan__field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--t-sm); color: var(--fg-3); }
+.fplan__input { min-height: 26px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); }
+.fplan__input:focus { outline: none; border-color: var(--iris); }
+.fplan__deps { margin: 0; padding: 0; border: 0; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.fplan__deps legend { padding: 0; margin-bottom: var(--sp-1); }
+.fplan__dep { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--fg); }
+.fplan__remove { justify-self: start; }
+

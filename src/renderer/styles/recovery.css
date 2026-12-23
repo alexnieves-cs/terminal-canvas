@@ -1,0 +1,89 @@
+/* ── rd:L-F ── */
+/* M447. The 09 surface. Fixed, so it is not a box in a panel well.
+   A metric on the terminal slot would refit the terminal. No new
+   keyframes: the motion allowlist is closed, and a skeleton can be bars. */
+.recovery-host {
+  position: fixed;
+  top: var(--sp-7);
+  left: 50%;
+  z-index: 40;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: min(640px, calc(100% - var(--sp-8)));
+  pointer-events: none;
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+  color: var(--fg);
+}
+.recovery-banner,
+.recovery-frame,
+.recovery-boot,
+.recovery-offline {
+  pointer-events: auto;
+  border: 1px solid var(--tone, var(--state-needs));
+  border-radius: var(--r-lg);
+  background: var(--s-2);
+  padding: var(--sp-4);
+}
+.recovery-banner { display: flex; flex-direction: column; gap: var(--sp-3); }
+.recovery-banner__copy,
+.recovery-frame__explain,
+.recovery-frame__kept,
+.recovery-frame__keys,
+.recovery-frame__prompt,
+.recovery-boot,
+.recovery-offline,
+.recovery-pill { margin: 0; }
+.recovery-banner__verbs,
+.recovery-frame__verbs { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.recovery-banner__retry { color: var(--fg-2); font-size: var(--t-xs); }
+.recovery-banner__list { margin: 0; padding: 0; list-style: none; color: var(--fg-2); font-size: var(--t-xs); }
+.recovery-pill { pointer-events: none; color: var(--fg-2); }
+.recovery-frames { display: flex; flex-direction: column; gap: var(--sp-3); }
+.recovery-frame { display: flex; flex-direction: column; gap: var(--sp-2); border-left-width: 3px; }
+.recovery-frame__title { margin: 0; font-size: var(--t-md); font-weight: 600; }
+.recovery-frame__primary { background: var(--tone); color: var(--bg); border-color: var(--tone); }
+.recovery-skeleton {
+  display: block;
+  height: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--line);
+}
+.recovery-boot { border-color: var(--state-failed); }
+/* On the well, not in its flow: a box here would refit xterm. */
+.panel__slot,
+.panel__card { position: relative; }
+.panel__slot > .recovery-frame,
+.panel__card > .recovery-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+/* ── /rd:L-F ── */
+
+/* Streams run (M457–M509). Each stream writes CSS only between its own
+   st:<lane> markers, so five parallel branches never conflict on this file.
+   The hook (.claude/hooks/guard-paths.sh) and verify:meta streams.own.1 hold
+   the fence. Lane A writes no CSS. */
+/* ── st:B ── */
+/* M466 (fix-list, face rows). A path is mono; a sentence is the UI face. The
+   splash detail, the empty-canvas chip and onboarding's "version unknown"
+   were mono whole, so a sentence like "left asleep" or "no repository
+   chosen" read as a path. Only the inner path span keeps the mono face. */
+.rd-splash__name, .rd-splash__detail, .rd-empty__chip { font-family: var(--font-ui); }
+.rd-splash__path, .rd-empty__repo { font-family: var(--font-mono); }
+.rd-onboard__where { display: block; font-size: var(--t-sm); color: var(--fg-3); }
+.rd-onboard__where .rd-onboard__mono { display: inline; }
+/* ── /st:B ── */
+
+/* ── st:C ── */
+/* ── /st:C ── */
+
+/* ── st:D ── */
+/* ── /st:D ── */
+
+/* ── st:E ── */
+/* ── /st:E ── */
+

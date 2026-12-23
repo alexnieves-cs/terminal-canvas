@@ -1,0 +1,360 @@
+/* Resize handles. East, south, south-east only — see panel-interaction.ts.
+   Positioned INSIDE the panel's border box so they scale with .world's
+   transform like everything else; a handle in screen pixels would drift away
+   from its own panel as you zoom. Flush with the edge rather than
+   overhanging it: .panel sets overflow:hidden, which clips hit-testing as
+   well as painting. The sizes are therefore WORLD units: an 8px handle is
+   ~2.4 screen px at scale 0.3, roughly the floor at which resizing stays
+   usable; a handle sized in screen pixels is a different design, not a
+   bigger number here. */
+.panel__resize {
+  position: absolute;
+  z-index: 2;
+}
+
+.panel__resize--e {
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 100%;
+  cursor: ew-resize;
+}
+
+.panel__resize--s {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+/* Last in source order and given a higher z-index so the corner wins over the
+   two edges it overlaps. */
+.panel__resize--se {
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  z-index: 3;
+}
+
+/* M408 (D1). THE GRIPS. The bands were transparent, found only by the cursor
+   changing. A selected panel shows where it can be taken: a short bar at the
+   middle of the east and south bands and an L in the corner, each a mark
+   INSIDE its handle (so it rides the handle's counter-scale and is exactly
+   where the press lands). Opacity 0 and 1, never a fraction (styles 3): at
+   rest nothing; on selection, or while the handle itself is pointed at. */
+.panel__resize::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: var(--r-full);
+  background: var(--line-strong);
+  transition: opacity var(--dur-1) var(--ease);
+}
+.panel--selected > .panel__resize::after,
+.panel--selected > .pf__motion > .panel__resize::after,
+.panel__resize:hover::after { opacity: 1; }
+.panel__resize--e::after { top: 50%; right: var(--sp-1); width: var(--sp-1); height: var(--sp-7); margin-top: calc(-1 * var(--sp-7) / 2); }
+.panel__resize--s::after { left: 50%; bottom: var(--sp-1); height: var(--sp-1); width: var(--sp-7); margin-left: calc(-1 * var(--sp-7) / 2); }
+.panel__resize--se::after { right: var(--sp-2); bottom: var(--sp-2); width: var(--sp-4); height: var(--sp-4); background: none; border-radius: 0 0 var(--r-sm) 0; border-right: var(--sp-1) solid var(--line-strong); border-bottom: var(--sp-1) solid var(--line-strong); }
+@media (prefers-reduced-motion: reduce) { .panel__resize::after { transition: none; } }
+
+/* M260. A TOOL, not another document: a quiet tint on the review kind's own
+   chrome (`--glass-2`, already declared both themes and used for shell
+   chrome elsewhere — no new hue), and a touch less body padding/line-height
+   than a reading surface needs, so the row list reads as a dense instrument
+   rather than prose. `.review-node__file` keeps its OWN card border/radius
+   (diff.1 pins them) — this only tightens the space around it. */
+.pf--kind-review .panel__chrome { background: color-mix(in srgb, var(--iris) 5%, var(--chrome-bg)); }
+/* display:flex here, not on a `.review-node__body` rule of its own — frame.1
+   forbids a kind namespace from ever declaring the shared `body` family;
+   scoping through the KIND class instead of a second selector keeps every
+   other `.pf__body--text` consumer (file, note, toolbox, Jira) untouched. */
+.pf--kind-review .pf__body--text { display: flex; flex-direction: column; line-height: var(--lh-tight); }
+
+/* --fg-3, not --fg-4: --fg-4 is the DISABLED step and this is ordinary
+   running text. */
+.review-node__root { font-family: var(--font-mono); font-size: var(--t-sm); margin: 0 0 var(--sp-4); color: var(--fg-3); word-break: break-all; }
+.review-node__files { list-style: none; margin: 0; padding: 0; }
+
+.review-node__file-button {
+  display: flex;
+  width: 100%;
+  gap: var(--sp-4);
+  justify-content: space-between;
+  padding: var(--sp-2) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* --s-4 for both, the same fill the rail row and the palette row use. The
+   open state is deliberately NOT --s-5: an expanded file stays expanded, so
+   an open row reads as hovered-and-held, not pressed. */
+.review-node__file-button:hover,
+.review-node__file-button--open { background: var(--s-4); }
+
+.review-node__path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-node__counts { flex: none; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+
+.review-node__hunks {
+  margin: var(--sp-1) 0 var(--sp-4);
+  padding: var(--sp-2) 0;
+  border-left: 2px solid var(--border);
+}
+
+.review-node__line { padding: 0 var(--sp-3); white-space: pre; font-family: var(--font-mono); font-size: var(--t-sm); } /* M162. A diff line is code wherever it is drawn — the chat's tool diff reuses these rules inside a UI-face transcript */
+
+/* Added/removed/context only. Syntax highlighting is a tokenizer for N
+   languages, which is a dependency and a milestone of its own. */
+/* M260. TEXT-ONLY, no background wash: `DiffLine.text` already carries its
+   leading +/- marker (shared/review.ts's own comment on why — a diff that
+   stripped it would be unreadable once copied out of), so the colour alone
+   is never the only signal, and a full-width tint on every added/removed
+   line was the loudest thing on the surface for the least important reason
+   (there are two colours in this app and this used both, everywhere, at
+   once). Sparing means the file-row's two count PILLS (`.review-node__add`/
+   `.review-node__del`, below) stay the one place red/green fills anything. */
+.review-node__line--add { color: var(--green); }
+.review-node__line--del { color: var(--red); }
+.review-node__line--hunk { color: var(--blue); }
+.review-node__line--meta { color: var(--fg-3); }
+.review-node__line--active { background: var(--iris-dim); }
+
+.review-node__hunk-note { margin: var(--sp-2); color: var(--fg-3); }
+
+/* M260. THE RAIL + DETAIL SPLIT. `.review-node__body` becomes a flex column
+   so `.review-node__layout` can claim the remaining vertical space after the
+   summary/task/note sections above it; in the STACK case (one file, or too
+   narrow) `.review-node__layout` is just a block child and the body scrolls
+   as one column exactly as it always did — `.pf__body--text`'s own
+   `overflow: auto` is untouched either way. `shouldYieldWheel`'s rule 3 only
+   asks whether the focused panel contains data-scroll-host ANYWHERE
+   (Canvas.tsx), so leaving that attribute on the outer body needs no change
+   here: the browser's own wheel-scroll still finds whichever of the rail or
+   the detail pane is under the cursor. */
+.review-node__layout { flex: 1 1 auto; min-height: 0; }
+.review-node__layout[data-review-layout="rail"] { display: flex; gap: var(--sp-3); min-height: 0; }
+/* M402 (B3). The DIFF gets the width: the file column is narrow — it lists
+   names, and a long path ellipsises — so a review sized to a 1200px window
+   still gives the diff most of its box.
+   M410 (the tool-objects/approval goldens). But not narrower than its row:
+   at 160px a two-file review clipped `src/server.ts +2 −2 · 2 tool calls`
+   to `src/s… · 2 tool c` and wrapped its ALSO CHANGED heading. 220px holds a
+   short name, both count pills and the tool-call count; a review is never
+   under REVIEW_MIN's 520, so the diff keeps at least 300. */
+.review-node__layout[data-review-layout="rail"] > .review-node__rail {
+  flex: 0 0 clamp(220px, 28%, 280px);
+  overflow-y: auto;
+  min-height: 0;
+}
+.review-node__group-head {
+  /* M410. One line in the file column; a heading that cannot fit ellipsises. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: var(--sp-2) 0 var(--sp-1);
+  padding: 0 var(--sp-1);
+  font-family: var(--font-ui);
+  font-size: var(--t-xs);
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  color: var(--fg-3);
+  list-style: none;
+}
+.review-node__group-head:first-child { margin-top: 0; }
+.review-node__detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-left: var(--sp-3);
+  border-left: 1px solid var(--line);
+}
+/* M260. Centred nav: sticky at the pane's own top so it travels with
+   scrolling rather than sitting above the fold once a long diff scrolls. */
+.review-node__nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-1) 0;
+  background: var(--s-1);
+}
+.review-node__nav-verb { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--fg-2); cursor: pointer; }
+.review-node__nav-verb:hover:not(:disabled) { background: var(--s-4); }
+.review-node__nav-verb:disabled { color: var(--fg-4); border-style: dashed; cursor: default; }
+.review-node__nav-verb svg { width: 12px; height: 12px; }
+.review-node__nav-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+
+/* M260. THE WARNING BANNER: an amber-tinted lead sentence with a "why?"
+   disclosure, in place of the bare paragraph the shared-checkout note used
+   to be. `.review-node__note` inside it is untouched (class and
+   `data-review-node-note` both survive) — this wraps it, never replaces it. */
+.review-node__banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); border-left: 2px solid var(--amber); background: var(--amber-dim); border-radius: var(--r-sm); }
+/* .pf__note, not .review-node__note — frame.1 forbids the latter (the
+   shared "note" family) from ever taking a kind-specific rule; the frame
+   class is the one every note-bearing element in this app already carries. */
+.review-node__banner .pf__note { margin: 0; flex: 1 1 auto; color: var(--fg); }
+.review-node__banner-toggle { flex: none; min-height: 22px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--fg-2); font: inherit; font-size: var(--t-xs); cursor: pointer; }
+.review-node__banner-toggle:hover { background: var(--s-4); }
+.review-node__banner-detail { flex: 1 0 100%; margin: 0; color: var(--fg-2); font-size: var(--t-sm); }
+
+/* M260. "Mark seen this session": the toggle hover-reveals like discard
+   (the rest rule); the mark it leaves on the row (`.review-node__reviewed-
+   mark`, in `renderFileRow`) is the opposite — a rest-layer fact, present
+   only while true and never opacity-gated, so it reads at a glance without a
+   hover the way the row's own count pills do. */
+.review-node__mark-reviewed { opacity: 0; transition: opacity var(--dur-1) var(--ease); flex: none; min-height: 24px; padding: 0 var(--sp-2); border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--fg-3); cursor: pointer; font: inherit; font-size: var(--t-xs); }
+.review-node__file:hover .review-node__mark-reviewed, .review-node__file:focus-within .review-node__mark-reviewed { opacity: 1; }
+.review-node__mark-reviewed:hover { color: var(--fg); background: var(--s-4); }
+.review-node__mark-reviewed[aria-pressed="true"] { opacity: 1; color: var(--iris); }
+.review-node__reviewed-mark { display: inline-flex; color: var(--iris); flex: none; }
+.review-node__reviewed-mark svg { width: 12px; height: 12px; }
+
+/* M260. THE STICKY FOOTER: pinned to the bottom of the scrolling body, one
+   resting shadow at its top edge (the app's own --lift, not a new one) so it
+   reads as a distinct zone without a second shadow style. */
+.review-node__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-3) calc(-1 * var(--inset)) calc(-1 * var(--inset));
+  padding: var(--sp-2) var(--inset);
+  background: var(--s-2);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 8px -4px var(--bezel);
+}
+.review-node__footer-progress { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); }
+
+/* M260. TWO-PHASE REMOVE: a discarded row (or one swept up in "discard all")
+   shrinks away instead of vanishing the instant the re-fetched list drops
+   it — `--dur-2`, the bigger-event duration, since a row disappearing is a
+   bigger event than the hover-reveal opacity fades use `--dur-1` for. */
+.review-node__file[data-review-node-removing] {
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-width: 0;
+  transition: max-height var(--dur-2) var(--ease), opacity var(--dur-1) var(--ease), margin var(--dur-2) var(--ease), padding var(--dur-2) var(--ease), border-width var(--dur-2) var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-node__file[data-review-node-removing] { transition: none; }
+}
+
+/* Matches the refresh control rather than standing out: a destructive verb
+   that looks like a primary action invites the accidental press this app's
+   one irreversible write can least afford. The message field is what makes it
+   deliberate, not the colour. */
+.review-node__commit {
+  flex: none;
+  min-height: 24px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--fg-3);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--t-xs);
+  padding: 0 var(--sp-2);
+}
+.review-node__commit:hover:not(:disabled) { color: var(--fg); background: var(--s-4); }
+.review-node__commit:disabled { color: var(--fg-4); cursor: default; }
+.review-node__commit-form { margin: 0 0 var(--sp-4); }
+/* M53. The row's discard sits BESIDE the file button, at the commit
+   control's weight, and reads "keep" while armed so the same press cancels.
+   The armed sentence is the disclosure and takes --red only on its confirm:
+   destructive, once, and on the control that does it. */
+/* M165. DIFFS AS CARDS (the brief, Codex): a file row is a card — the control
+   radius, a hairline, a header of basename (bold, the UI face) and directory
+   (mono, quiet), the counts as two washed pills, the hunk beneath — and its
+   `discard` rests at opacity 0 (the rest rule), revealed on the card's hover
+   or focus and held at 1 while ARMED so `keep` can be read. */
+.review-node__file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-3); background: var(--s-1); }
+.review-node__base { font-family: var(--font-ui); font-size: var(--t-md); font-weight: 600; color: var(--fg); }
+.review-node__dir { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.review-node__add, .review-node__del, .review-node__new { font-family: var(--font-mono); font-size: var(--t-xs); padding: 0 var(--sp-2); border-radius: var(--r-full); }
+.review-node__add { color: var(--green); background: var(--green-dim); }
+.review-node__del { color: var(--red); background: var(--red-dim); }
+.review-node__new { color: var(--blue); background: var(--blue-dim); }
+.review-node__file:hover .review-node__discard, .review-node__file:focus-within .review-node__discard, .review-node__discard--armed { opacity: 1; }
+.review-node__file > .review-node__file-button { flex: 1 1 auto; width: auto; }
+/* M402 (B3). ONE FILE COLLAPSES THE COLUMN: in the stack layout (one file,
+   or a narrow node) the row's diff and its touches take a full line of their
+   own under the row. The row wraps, so without this a wide review put the
+   one file's name, stretched, over ~60% of the width and squeezed the diff
+   into what was left beside it (the live critique, measured 260px of 916). */
+.review-node__file > :is(.review-node__hunks, .review-node__touch-list) { flex: 1 0 100%; min-width: 0; }
+.review-node__discard { opacity: 0; transition: opacity var(--dur-1) var(--ease);
+  flex: none;
+  min-height: 24px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--fg-3);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--t-xs);
+  padding: 0 var(--sp-2);
+}
+.review-node__discard:hover:not(:disabled) { color: var(--fg); background: var(--s-4); }
+.review-node__discard:disabled { color: var(--fg-4); cursor: default; }
+.review-node__discard-armed {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--s-2);
+}
+.review-node__discard-sentence { margin: 0; flex: 1 1 auto; font-size: var(--t-sm); color: var(--fg-2); }
+.review-node__discard-confirm {
+  flex: none;
+  min-height: 24px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--red);
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--red);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--t-xs);
+}
+.review-node__discard-confirm:hover:not(:disabled) { background: var(--red-dim); }
+.review-node__discard-confirm:disabled { color: var(--fg-4); border-color: var(--line); cursor: default; }
+.review-node__commit-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font: inherit;
+  padding: var(--sp-2) var(--sp-3);
+}
+.review-node__commit-outcome {
+  margin: 0 0 var(--sp-4);
+  color: var(--fg-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+

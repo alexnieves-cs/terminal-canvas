@@ -1,6 +1,6 @@
 # Milestones
 
-The roadmap contract: one row per milestone, pinned against `docs/build-log/` by `verify:meta` `milestones.1`. Moved here from the README in M632.
+The roadmap contract: one row per milestone, pinned against `docs/build-log/` by `verify:meta` `milestones.1`. Rows from M1000 on are built from the logs' first lines on `dev`; do not write them by hand. Moved here from the README in M632.
 
 ## The table
 
@@ -594,8 +594,14 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M952 | The World is gone: the back of the window replaces it. Fifty-seven files, its settings, shortcuts, menu rows, robots and 336 style rules deleted; the agent feed it was built on moved to `src/renderer/feed/` and still runs the watch (`verify:feed`). [Log](build-log/m952-remove-the-world.md). | ✅ done |
 | M960 | Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". None exists until written, none can arrive with a canvas or a repository, and unknown or stale evidence always leaves the task to the person. Accepts locally through the same doors as Decisions, and shows there as "by your rule" with a way to pause it. Accept also refuses when the main tree moved after the plan. [Log](build-log/m960-accept-rules.md), `verify:accept-rules` | ✅ done |
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
-| M1000 | The One zoom run is set up: run book, five wave 0 briefs, its own ownership map, the prototype ([log](build-log/m1000-one-zoom-setup.md)) | ✅ done |
-| M1030 | A room, as a record: the build, break, fix, read cold handover with its evidence, the three rules and the pause at two, and every move with an exact undo. Nothing shows in the app yet ([log](build-log/m1030-room.md)) | ✅ done |
+| M1000 | The One zoom run is set up. [Log](build-log/m1000-one-zoom-setup.md). | ✅ done |
+| M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
+| M1040 | The One zoom switch, its tokens and its faces. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
+| M1050 | The CSS comment fences are no longer required. [Log](build-log/m1050-style-fences.md). | ✅ done |
+| M1051 | A check is a file, not a line in a shared one. [Log](build-log/m1051-checks-by-file.md). | ✅ done |
+| M1052 | The milestone table and the status page build themselves. [Log](build-log/m1052-built-tables.md). | ✅ done |
+| M1053 | A pull request says whose it is, who broke it and who read it. [Log](build-log/m1053-the-line.md). | ✅ done |
+| M1054 | One command says where the run stands. [Log](build-log/m1054-npm-run-eight.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
