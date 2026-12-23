@@ -35,7 +35,7 @@ const record = (engine: OneEngine, roomId: string, itemId: string, event: Handov
 async function inFolders(engine: OneEngine, itemIds: readonly string[]): Promise<string[]> {
   const lanes = new Set(engine.workItemsRef.current.filter((i) => itemIds.includes(i.id)).flatMap((i) => i.worktreeId ?? []))
   if (lanes.size === 0) return []
-  const paths = (await window.canvas.worktree.list()).filter((w) => lanes.has(w.id)).map((w) => w.path)
+  const paths = (await window.canvas.worktree.list().catch(() => [])).filter((w) => lanes.has(w.id)).map((w) => w.path)
   return engine.panelsRef.current.filter(isChatPanel).filter((p) => paths.some((path) => inside(path, p.chat.cwd))).map((p) => p.rect.id)
 }
 
