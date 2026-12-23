@@ -164,10 +164,17 @@ const readGit = (dev, head, cwd = ROOT) => {
       const full = git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd, allow: [0, 1, 128] }).out.trim()
       if (!full) return 'which is not in this repository'
       if (git(['merge-base', '--is-ancestor', full, head], { cwd, allow: [0, 1] }).status !== 0) return 'which is not in this branch. After a rebase or an amend the change must be looked at again; merging dev in keeps the record'
-      // The reviewed commit put into dev, against the whole branch put into dev.
-      // A clean merge of dev makes no difference between them; new work, and a
-      // merge somebody finished by hand, does.
-      return names(mergedWith(full).tree, now.tree, cwd).filter(isSource)
+      // Two ways to ask what the branch holds beyond the reviewed commit, and
+      // either one finding nothing is proof there is nothing. A clean merge of dev
+      // passes both; new work, and a merge finished by hand, fails both. Each
+      // alone has a false alarm: the first when the reviewed commit no longer
+      // merges into today's dev, the second when there are two merge bases.
+      const inDev = names(mergedWith(full).tree, now.tree, cwd).filter(isSource)
+      if (inDev.length === 0) return inDev
+      const base = git(['merge-base', dev, head], { cwd }).out.trim()
+      const tree = git(['merge-tree', '--write-tree', full, base], { cwd, allow: [0, 1] }).out.split('\n')[0].trim()
+      const inBranch = names(tree, head, cwd).filter(isSource)
+      return inBranch.length === 0 ? inBranch : inDev
     }
   }
 }

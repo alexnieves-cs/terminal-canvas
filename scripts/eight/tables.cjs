@@ -77,8 +77,11 @@ const parseState = (text) => {
   const out = { done: null, next: null, blocked: null }
   let part = null
   let open = false
-  for (const line of text.split('\n')) {
-    const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b:?(?:\*\*)?:?\s*(.*)$/i.exec(line.trim())
+  for (const line of text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
+    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { open = false; continue }
+    // `## Next up` and `**Blocked (none)**` are headings with extra words; only
+    // what follows a colon or the closing stars is the first item.
+    const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b[^:*]*[:*\s]*(.*)$/i.exec(line.trim())
     if (head) {
       part = head[1].toLowerCase()
       out[part] ??= []
@@ -96,7 +99,7 @@ const parseState = (text) => {
     else if (text) out[part].push(text)
     open = text !== ''
   }
-  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !/^(nothing|none)( yet| now| else)?(\.|$)/i.test(s))
+  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !/^(nothing|none|n\/a)(\s+\w+){0,3}(\.|$)/i.test(s))
   const missing = ['done', 'next'].filter((p) => out[p] === null)
   return { ...out, problem: missing.length ? `it has no ${missing.join(' or ')} list` : null }
 }
