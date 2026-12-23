@@ -190,7 +190,7 @@ function Edge(): JSX.Element {
     <>
       <Suspense fallback={<i>Waiting</i>}><Ground ref={(g) => { Object.assign(window, { eightGround: g }) }} lights={[{ id: 'a', x: 300, y: 200, state: 'build', weight: 1 }]} /><Pause /></Suspense>
       <Sheet modal title="Outer" onClose={() => setClosed((c) => `${c}outer `)}>
-        <Sheet modal title="Inner" onClose={() => setClosed((c) => `${c}inner `)}><Button>In the inner one</Button></Sheet>
+        {!closed.includes('inner') && <Sheet modal title="Inner" onClose={() => setClosed((c) => `${c}inner `)}><Button>In the inner one</Button></Sheet>}
       </Sheet>
       <input data-layer aria-label="A layer over the sheets" style={{ position: 'fixed', zIndex: 99 }} />
       <output>{closed}</output>

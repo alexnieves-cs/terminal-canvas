@@ -78,7 +78,13 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
     return () => {
       // Only what this sheet took: focus somebody has since moved elsewhere is theirs.
       const now = document.activeElement
-      if (now === null || now === document.body || el?.contains(now)) wayBack(before)?.focus({ preventScroll: true })
+      // (useModalFocus has already put it back on `before.at` where it could.)
+      if (now !== null && now !== document.body && now !== before.at && !el?.contains(now)) return
+      // While a modal is still open the keyboard belongs in it, whatever opened this one.
+      const under = modals.filter((m) => m !== el && m.isConnected).pop()
+      const to = wayBack(before)
+      const goal = under !== undefined && (to === null || !under.contains(to)) ? under : to
+      goal?.focus({ preventScroll: true })
     }
   }, [before])
   return (
