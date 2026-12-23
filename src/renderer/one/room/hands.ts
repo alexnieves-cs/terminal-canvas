@@ -5,17 +5,12 @@ import { adoptedRunId, permissionRecordTitle, recordOrchEvent } from '@renderer/
 import { toolArgument } from '@renderer/chat/chat-model'
 import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
+import { ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS } from '@shared/agent-backends'
 import type { OneEngine } from '../contract'
 import { roomFacts } from './facts'
 import type { CheckRun, Hands, Lane, Loose } from './run'
-
-/**
- * What everybody after the first is under. Its opening words are the ones main turns into the CLI's own
- * deny list (`NO_PUBLISH_SENTENCE`), so for these commands it is a fact and not a request.
- */
-const ROOM_PROMPT = 'You are one of several agents working on one piece of work, each in turn, in a git worktree of its own. Never push, never merge, and never open a pull request. Each message says what your part is this time: do that part and stop.'
 
 /**
  * M1110. The runner's hands in the app: the canvas's own verbs, and main's
@@ -63,12 +58,18 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     return places.length === 1 ? places[0] as string : null
   }
 
+  /** Staged but never committed: new all the same. */
+  async function added(l: Lane, path: string): Promise<boolean> {
+    const d = await window.canvas.review.diff({ repoRoot: l.path, baselineSha: 'HEAD', path, untracked: false })
+    return d.kind === 'diff' && d.lines.some((x) => x.kind === 'meta' && x.text.startsWith('new file mode'))
+  }
+
   /** What is not committed, and the paths to name to git: a rename is both of its names. */
   async function loose(l: Lane): Promise<Loose[]> {
     const r = await window.canvas.review.at({ subjectId: '', repoRoot: l.path, baselineSha: 'HEAD', label: '' })
     if (r.kind === 'clean') return []
     if (r.kind !== 'changes' && r.kind !== 'shared') throw new Error('git could not read the folder')
-    return r.files.flatMap((f) => [...(f.renamedFrom === undefined ? [] : [{ path: f.renamedFrom, isNew: false }]), { path: f.path, isNew: f.untracked }])
+    return (await Promise.all(r.files.map(async (f): Promise<Loose[]> => [...(f.renamedFrom === undefined ? [] : [{ path: f.renamedFrom, isNew: false }]), { path: f.path, isNew: f.untracked || (f.renamedFrom === undefined && f.removed === 0 && await added(l, f.path)) }]))).flat()
   }
 
   /** Only in the folder itself: the same words in a package inside it are another check. */
@@ -94,6 +95,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     async join(l, teammateId, item) {
       const backend = item.backend ?? 'claude'
       // The canvas's own verb takes a standing order for the agent; the contract's type only names what most callers use.
+      // After a relaunch main gives it again (`roomPromptFor`).
       const opts = { cwd: l.path, teammateId, title: item.title, ...(item.backend === undefined ? {} : { backend }), ...(BACKENDS[backend].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
       const r = await engine().beginNewChat(opts)
       return r.kind === 'spawned' && r.id !== undefined ? { ok: true, panelId: r.id } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }

@@ -42,6 +42,10 @@ the evidence, records it, and gives the work to the next one. What a step means 
   place a tool is given is looked at, whatever the tool calls it. The paths inside a shell command are not.
 - **Cut last.** What is kept of an agent's words or a check's output is scrubbed before it is cut.
 - **Work dropped here and merged elsewhere is merged.** `accepted` by `outside` may follow `dropped`.
+- **Folders are handed on committed.** An edit of yours that nobody committed would otherwise look like something the
+  next agent left, and its finding would be lost with it.
+- **"Never push, never merge" outlives a relaunch.** The CLI forgets a standing order when a conversation is opened
+  again, so main gives it back to every conversation a room names (`roomPromptFor`), and the CLI's deny list with it.
 - **What it cannot do, it says**, in `blocked`, and then waits for the person. A task with no named check stops
   before a breaker is spent on it. A task an older team plan is running is left to that plan.
 
@@ -52,11 +56,20 @@ the evidence, records it, and gives the work to the next one. What a step means 
 - `scripts/one-room-live.cjs`: the built app with the real `claude`, on Linux. It is run by hand, because it
   needs a signed-in CLI and several minutes. What it found is below.
 
-With real agents (Claude Code 2.1.357, its small model, Ann, Bob and Cat, a small Node library, nobody pressing
-anything), two runs. In the first, Ann built the task in 23 seconds. Bob broke it (a pattern that took 28 seconds
-on 500 spaces, and a number that came back as Infinity) and left a failing test. Ann fixed both, Bob could not
-break it again, the app ran `npm test` on that exact change, and Cat was given it to read. In the second the app
-was closed twelve seconds into Ann's turn and opened again: Ann went on, and Bob got the work once.
+With real agents: Claude Code 2.1.357 with its small model, Ann, Bob and Cat, a small Node library in a real
+repository, the room on *Go ahead*, and nobody pressing anything. Two runs of the code as it is here.
+
+1. **From asked to read, in three and a half minutes, with the app closed in the middle.** Ann built it. The app was
+   closed as soon as that was recorded and opened again five seconds later; Bob got the work once. He found that
+   `1.5s` had stopped working and left a failing test, which the app committed. Ann fixed it, Bob could not break it
+   again, and the app ran `npm test` on that exact change. Cat read it cold and sent it back (a very long number came
+   out as Infinity, and a test cited commits). Ann fixed that, Bob tried again, and Cat would keep it.
+2. **Stopped after three rounds, as it should.** Bob broke it three times, each time with a failing test and each
+   time rightly. The room then waits for the person instead of going round for ever.
+
+Two earlier runs, before the two reviews, stopped part of the way: one after three rounds, one because Bob asked to
+delete a folder, which is always the person's to answer. The prompts now say what counts as a fault and ask for no
+deleting.
 
 ## Not here yet
 

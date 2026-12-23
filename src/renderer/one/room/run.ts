@@ -2,6 +2,7 @@ import { agentIdOf, answerRequest, busyWith, handoverBegun, handoverCheckOf, han
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import type { CheckRecord } from '@shared/check-evidence'
+import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
 import { couldHaveWritten, goingOf, type Going } from './talk'
@@ -86,6 +87,7 @@ const SETTLE_MS = 15_000
 /** How often finished work is measured again while it waits for a decision. */
 const LOOK_MS = 30_000
 const FAILS_MAX = 5
+const RUNS_MAX = 3
 const again = 'Try again, or give it to somebody else'
 const NO_GIT = 'Git could not read the folder of this work. See that it is still there, then try again'
 /** The end of what a failed check printed, for whoever fixes it. */
@@ -114,6 +116,8 @@ export function createRunner(hands: Hands): Runner {
   const sent = new Map<string, number>(), clean = new Set<string>()
   /** Since when nobody could take it, when finished work was last measured, and the requests already answered. */
   const alone = new Map<string, number>(), measured = new Map<string, number>(), answered = new Set<string>()
+  /** How often this window ran a check for one go. */
+  const ran = new Map<string, number>()
 
   const roomNow = (roomId: string): Room | undefined => hands.rooms.get()?.find((r) => r.id === roomId)
   const settling = (): boolean => hands.now() - began < SETTLE_MS
@@ -210,7 +214,7 @@ export function createRunner(hands: Hands): Runner {
     const lane = await hands.lane(item.id)
     const mate = agent.startsWith('t:') ? agent.slice(2) : undefined
     const name = (mate === undefined ? undefined : hands.mate(mate)) ?? 'The agent'
-        const stop = (words: string): Promise<string | null> => block(room.id, item.id, words)
+    const stop = (words: string): Promise<string | null> => block(room.id, item.id, words)
 
     const given = events[at]
     const seated = room.team.find((x) => x.agentId === agent)?.panelId
@@ -220,7 +224,7 @@ export function createRunner(hands: Hands): Runner {
     // opened may be one of those, so it is started again and not merely joined: the canvas's verb goes on from there.
     if (lane === null || (s.stage === 'building' && s.change === undefined && !hands.chats().some((c) => c.panelId === item.panelId))) {
       if (settling() && item.panelId !== undefined) return
-      if (s.stage !== 'building' || s.change !== undefined) { await stop('The folder this was built in is gone. Take the task out of the plan, or add it again to build it anew'); return }
+      if (s.stage !== 'building' || s.change !== undefined) { await stop('The folder this was built in is gone. Drop it, and add it as a new task to build it again'); return }
       if (lane !== null && closed) { await stop(`${name}'s conversation was closed before the work was done. ${again}`); return }
       if (mate === undefined) { await stop('That conversation works in a folder of its own, so it cannot start this. Give this to a hired agent'); return }
       if (stopped) return
@@ -265,9 +269,10 @@ export function createRunner(hands: Hands): Runner {
           if (await moved(room, item, s)) return
           clean.delete(ref)
         }
+        if (!await handedOn(item, lane, stop)) return
         await say(orderFor(item, s, events, lane, await hands.head(lane), ref))
         return
-      case 'working':
+      case 'at-it':
         if (!going.waits && hands.now() - going.quietSince >= QUIET_MS) await stop(`${name} has written nothing for half an hour. Look at the screen. ${again}`)
         return
       case 'cut-off': await say(goOn(ref)); return
@@ -275,6 +280,17 @@ export function createRunner(hands: Hands): Runner {
       case 'failed': await stop(`${name} stopped with an error${going.why === '' ? '' : `: ${going.why.replace(/[.\s]+$/, '')}`}. ${again}`); return
       case 'ended': await ended({ room, item, s, agent, name, panelId, lane, ref, going, say, stop })
     }
+  }
+
+  /**
+   * What is in the folder is committed before anybody is given it, so what the next one leaves can be told
+   * from what was there: your own edit would otherwise look like theirs. It is the same change either way.
+   */
+  async function handedOn(item: RunnerItem, lane: Lane, stop: (words: string) => Promise<string | null>): Promise<boolean> {
+    if (stopped) return false
+    const no = await hands.commit(lane, `As it was handed on: ${item.title}`)
+    if (no !== null) await stop(`What is in the folder could not be committed: ${no}. Try again`)
+    return no === null
   }
 
   function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string): string {
@@ -304,14 +320,14 @@ export function createRunner(hands: Hands): Runner {
       if (done !== null) { await stop(`What ${name} did could not be committed: ${done}`); return }
       const change = await hands.identity(lane.path, s.change?.base ?? lane.base)
       if (change === null) { await stop(NO_GIT); return }
-      if (change.content === NO_CHANGE || sameReviewIdentity(change, s.change)) { await stop(`${name} finished without changing anything. ${saying(going.text)}`); return }
+      if (change.content === NO_CHANGE || sameReviewIdentity(change, s.change)) { await stop(`${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`); return }
       await report(room.id, item.id, { kind: s.stage === 'building' ? 'built' : 'fixed', ...from, at: hands.now(), change, ...(going.text === '' ? {} : { said: going.text }) })
       return
     }
     if (s.stage !== 'breaking' && s.stage !== 'reading') return
     const stage = s.stage, was = s.change as ReviewIdentity
     // The work moved after it answered, so that answer was about something else.
-    if (going.at < s.since) { const head = await hands.head(lane); await g.say(stage === 'breaking' ? breakOrder(item, was.base, head, g.ref) : readOrder(item, was.base, head, g.ref)); return }
+    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(stage === 'breaking' ? breakOrder(item, was.base, head, g.ref) : readOrder(item, was.base, head, g.ref)); return }
     const verdict = verdictIn(going.text, stage)
     if (verdict === null) {
       if (going.told.some((t) => t.startsWith(NO_VERDICT))) await stop(`${name} did not say whether the work ${stage === 'breaking' ? 'holds' : 'is right'}. ${saying(going.text)}. ${again}`)
@@ -356,7 +372,7 @@ export function createRunner(hands: Hands): Runner {
   /** Whether all a breaker left is a new test of its own. Not one that was there: emptied, it would pass for ever. */
   async function leftBehind(g: Go): Promise<{ test: boolean }> {
     // What it committed cannot be told from the work, so it may commit nothing.
-    const before = g.going.told.map(stoodAt).find((h) => h !== null), after = await hands.head(g.lane)
+    const before = g.going.told.map(stoodAt).filter((h) => h !== null).pop(), after = await hands.head(g.lane)
     if (before === undefined || after !== before) return { test: false }
     const files = await hands.loose(g.lane)
     return { test: files !== null && files.length > 0 && files.every((f) => f.isNew && isTestFile(f.path)) }
@@ -373,9 +389,13 @@ export function createRunner(hands: Hands): Runner {
     const runs = (await hands.runs(item.id, lane)).filter((r) => startedAt(r) >= s.since)
     const checks: HandoverCheck[] = []
     for (const command of required) {
-      const r = runs.filter((x) => said(x.command) === said(command)).sort((a, b) => startedAt(b) - startedAt(a))[0]
+      const r = runs.filter((x) => flat(x.command) === recorded(command)).sort((a, b) => startedAt(b) - startedAt(a))[0]
       if (r === undefined) {
         if (stopped) return
+        // A run nobody can find again would be started for ever.
+        const key = `${g.ref}/${s.since}/${command}`, times = (ran.get(key) ?? 0) + 1
+        if (times > RUNS_MAX) { ran.delete(key); await stop(`The app ran ${command} and could not find what came of it. Try again`); return }
+        ran.set(key, times)
         const no = await hands.run(item.id, command, lane)
         if (no !== null) await stop(`${command} could not be run: ${no}. Try again when that is put right`)
         return
@@ -478,8 +498,8 @@ export function createRunner(hands: Hands): Runner {
 }
 
 const flat = (command: string): string => command.trim().split(/\s+/).join(' ')
-/** A command with a mark of the shell's in it was run through `/bin/sh -c` (`watcherArgv`). */
-const said = (command: string): string => flat(command.replace(/^\/bin\/sh -c /, ''))
+/** The task's check as a run of it is recorded: with a mark of the shell's in it, it went through `/bin/sh -c`. */
+const recorded = (command: string): string => { const a = watcherArgv(command); return flat(a === null ? command : [a.command, ...a.args].join(' ')) }
 const startedAt = (r: CheckRecord): number => Number(/:(\d+)$/.exec(r.key)?.[1] ?? 0)
 
 const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)

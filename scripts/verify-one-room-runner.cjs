@@ -21,6 +21,7 @@ buildSync({
     export * from './src/shared/rooms'
     export { createRunner, isTestFile } from './src/renderer/one/room/run'
     export * from './src/renderer/one/room/words'
+    export { headlessArgs, NO_PUBLISH_TOOLS } from './src/main/agent-session-args'
     export { goingOf } from './src/renderer/one/room/talk'
     export { roomFacts, reachesOutside, sendsAway } from './src/renderer/one/room/facts'
     export { checksFromWatchers } from './src/shared/check-evidence'
@@ -108,14 +109,16 @@ function world(o = {}) {
     },
     join: async (_l, mate) => { log.push(`join ${mate}`); if (o.slowJoin) await sleep(o.slowJoin); return { ok: true, panelId: open(mate) } },
     send, identity: async (r, b) => (await engine.identityOf(r, b)) ?? null,
-    loose: async () => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); return r.kind === 'clean' ? [] : r.files.map((f) => ({ path: f.path, isNew: f.untracked })) },
+    loose: async () => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); return r.kind === 'clean' ? [] : r.files.map((f) => ({ path: f.path, isNew: f.untracked || git(lane, 'diff', '--name-only', '--diff-filter=A', 'HEAD').split('\n').includes(f.path) })) },
     commit: async (_l, message) => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); if (r.kind === 'clean') return null; const c = await commit({ root: lane, message, paths: r.files.map((f) => f.path) }); return c.kind === 'committed' ? null : c.detail ?? c.kind },
     head: async () => (await engine.laneStatus(lane, root)).head ?? null,
-    runs: async () => M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
+    runs: async () => o.lost ? [] : M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
     run: async (_i, command) => { log.push(`run ${command}`); const a = M.watcherArgv(command); const w = `w${watchers.size + 1}`; watchers.set(w, a); watch.add({ id: w, cwd: lane, trigger: { kind: 'manual' }, ...a }); watch.fire(w); return null },
     allow: async (p, r) => { allowed.push(r); const c = chats.get(p); c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: c.state.snapshot.pending.filter((x) => x.requestId !== r) } } }
   })
   let runner = M.createRunner(makeHands())
+  // Past the moment restored conversations get to come back, or how fast this machine is decides what is seen.
+  skew += 20_000
   const w = {
     lane, root, items, chats, told, allowed, log, script, status, turn,
     room: () => stored[0], state: (i = 't1') => M.handoverState(stored[0].handovers.find((h) => h.itemId === i)), events: (i = 't1') => stored[0].handovers.find((h) => h.itemId === i)?.events ?? [], kinds: () => w.events().map((e) => e.kind).join(' '),
@@ -403,7 +406,42 @@ check('one-room.outside.1 a request that names a file outside the folder is neve
   && [['edit', { grantRoot: '/' }], ['edit', {}], ['shell', { command: 'ls', cwd: '/etc' }], ['Glob', { pattern: '/etc/**' }], ['mcp__files__move', { from: 'a', destination: '/etc/a' }], ['MultiEdit', { edits: [{ path: '../b' }] }]].every(([t, i]) => M.reachesOutside(i, '/a/lane', t))
   && ![['Write', { file_path: 'a', content: '/etc is a folder' }], ['Grep', { pattern: '/x/', path: 'src' }], ['Bash', { command: 'npm test', description: '/x' }]].some(([t, i]) => M.reachesOutside(i, '/a/lane', t)))
 check('one-room.outside.2 a command that pushes, publishes or opens a pull request is never the rule\'s', () =>
-  ['git push', 'git -C x push origin HEAD:main', 'cd a && gh pr create', 'npm publish', 'gh api repos/x -X POST'].every((command) => M.sendsAway({ command })) && !['git merge main', 'npm test', 'git log', 'git stash; echo push'].some((command) => M.sendsAway({ command })))
+  ['git push', 'git -C x push origin HEAD:main', 'cd a && gh pr create', 'npm publish', 'gh api repos/x -X POST', 'gh -R a/b pr create --fill', 'npm --workspace a publish', 'npx npm@latest publish', 'git "push"', 'git \\\n push origin main', 'git merge main', 'gh auth token', '/usr/bin/gh pr list'].every((command) => M.sendsAway({ command })) && !['git merge-base HEAD main', 'npm test', 'git log', 'git stash; echo push', 'cat docs/gh.md', 'npm run upload-test'].some((command) => M.sendsAway({ command })))
+
+/* ── What two reviews of this found ── */
+check('one-room.handed.1 what the person edited is committed before the next agent has it, so its finding is its own', async () => {
+  const w = await world({ script: { ann: [builds(), 'hang'], bob: [() => V('held'), (x) => { x.put('neg.test.sh', 'exit 1\n'); return V('broken', 'It is not right for -1') }], cat: [() => V('clean', 'fine')] } })
+  await w.until(deciding)
+  await sleep(5); put(w.lane, 'add.js', `${good}// mine\n`); w.pass(31_000)
+  await w.until((s) => s.stage === 'fixing')
+  const ev = w.events(), mine = ev.find((e) => e.kind === 'changed'), found = ev.find((e) => e.kind === 'found')
+  return { pass: mine?.by === 'you' && found?.agent === 't:bob' && found.findings[0].includes('-1') && !w.state().builders.includes('t:bob') && !w.told.some((t) => t.words.startsWith(M.NOT_TIDY)), kinds: w.kinds(), s: w.state() }
+})
+check('one-room.handed.2 a commit of the person\'s while the breaker works does not cost it what it found', async () => {
+  let w = null
+  w = await world({ script: { ann: [builds(), 'hang'], bob: [(x) => { w.used(x.chat, 'Read', { file_path: 'add.js' }); put(w.lane, 'add.js', `${good}// mine\n`); git(w.lane, 'commit', '-qam', 'mine'); return V('held') }, (x) => { x.put('neg.test.sh', 'exit 1\n'); return V('broken', 'It is not right for -1') }], cat: [] } })
+  await w.until((s) => s.stage === 'fixing')
+  return { pass: w.state().stage === 'fixing' && w.events().find((e) => e.kind === 'changed')?.by === 'you' && !w.state().builders.includes('t:bob'), kinds: w.kinds(), s: w.state() }
+})
+check('one-room.handed.3 a new failing test the breaker has staged is a new test', async () => {
+  const w = await world({ script: { ann: [builds(), 'hang'], bob: [(x) => { x.put('neg.test.sh', 'exit 1\n'); x.git('add', '-A'); return V('broken', 'It is not right for -1') }], cat: [] } })
+  await w.until((s) => s.stage === 'fixing')
+  return { pass: w.kinds().includes('found') && !w.kinds().includes('changed'), kinds: w.kinds() }
+})
+check('one-room.proof.9 a check is found again however it is written, and one that never is ends in a sentence', async () => {
+  const one = async (command) => { const w = await world({ item: { checks: [command] }, script: { ann: [builds()], bob: [() => V('held')], cat: [() => V('clean', 'fine')] } }); await w.until((s) => deciding(s) || blocked(s)); return { stage: w.state().stage, why: w.state().blocked, ran: w.log.filter((l) => l.startsWith('run')).length } }
+  const quoted = await one("/bin/sh -c 'exit 0'"), plain = await one('/bin/sh -c true'), piped = await one('true && true')
+  const w = await world({ lost: true, script: { ann: [builds()], bob: [() => V('held')], cat: [] } })
+  await w.until(blocked)
+  return { pass: [quoted, plain, piped].every((r) => r.ran === 1 && (r.stage === 'deciding' || r.why !== undefined)) && /could not find what came of it/.test(w.state().blocked ?? ''), quoted, plain, piped, lost: w.state().blocked }
+})
+check('one-room.prompt.1 a conversation of a room is told not to push again after a relaunch, and the command line forbids it', async () => {
+  const w = await world({ script: { ann: [builds()], bob: ['hang'], cat: [] } })
+  await w.until(() => w.told.some((t) => t.mate === 'bob'))
+  const bob = w.told.find((t) => t.mate === 'bob').p, order = M.roomPromptFor([w.room()], bob)
+  const argv = M.headlessArgs({ sessionId: 's', resume: true, appendSystemPrompt: order ?? '' })
+  return { pass: M.NO_PUBLISH_TOOLS.every((t) => argv.includes(t)) && M.roomPromptFor([w.room()], 'somebody') === undefined, order }
+})
 
 ;(async () => {
   // Side by side: most of the time goes on waiting for git.

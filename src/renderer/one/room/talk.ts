@@ -25,7 +25,7 @@ export type Going =
   /** It was never told, or the message did not reach it. */
   | { kind: 'untold' }
   /** `quietSince`: when it last wrote anything that was kept. `waits`: for an answer, or for its turn. */
-  | { kind: 'working'; quietSince: number; waits: boolean }
+  | { kind: 'at-it'; quietSince: number; waits: boolean }
   | { kind: 'ended'; text: string; /** Every message about this go, in order. */ told: string[]; at: number }
   /** The app closed in the middle of it. */
   | { kind: 'cut-off' }
@@ -48,7 +48,7 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
   const since = chat.turns.slice(from)
   const toldAt = (since[0] as TranscriptTurn).at
   const last = since[since.length - 1] as TranscriptTurn
-  if (snap.status === 'starting' || snap.status === 'streaming' || snap.queued > 0 || snap.pending.length > 0) return { kind: 'working', quietSince: Math.max(last.at, sentAt ?? 0), waits: snap.pending.length > 0 || snap.queued > 0 }
+  if (snap.status === 'starting' || snap.status === 'streaming' || snap.queued > 0 || snap.pending.length > 0) return { kind: 'at-it', quietSince: Math.max(last.at, sentAt ?? 0), waits: snap.pending.length > 0 || snap.queued > 0 }
   const end = chat.lastTurn !== undefined && chat.lastTurn.at >= Math.max(toldAt, sentAt ?? 0) ? chat.lastTurn : undefined
   if (end?.kind === 'interrupted') return { kind: 'stopped' }
   if (end?.kind === 'error' || end?.kind === 'aborted') return { kind: 'failed', why: end.reason ?? '' }
@@ -58,6 +58,6 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
   }
   if (snap.status === 'exited') return { kind: 'failed', why: snap.resumeLost ?? (snap.exitCode === undefined || snap.exitCode === null ? 'its program closed' : `its program closed with code ${snap.exitCode}`) }
   // It was told in this window and has not begun yet.
-  if (sentAt !== undefined) return { kind: 'working', quietSince: sentAt, waits: false }
+  if (sentAt !== undefined) return { kind: 'at-it', quietSince: sentAt, waits: false }
   return { kind: 'cut-off' }
 }

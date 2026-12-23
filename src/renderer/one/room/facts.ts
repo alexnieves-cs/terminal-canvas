@@ -36,11 +36,15 @@ export function reachesOutside(input: Record<string, unknown>, folder: string, t
   return places.some((p) => elsewhere(p, folder)) || (EDITS.test(tool) && places.length === 0)
 }
 
-/** A command that sends the work somewhere. The runner tells every agent not to; the rule must not say yes to it either. */
-const SENDS = [/\bgit\b[^\n;&|]*\s(push|send-email|request-pull)\b/, /\b(gh|glab|hub)\s+(pr|mr|release|repo|api|workflow|issue|gist)\b/, /\b(npm|pnpm|yarn|bun|cargo|gem|twine|poetry)\s+publish\b/]
+/**
+ * A command that sends the work somewhere, or lands it. The runner tells every agent not to; the rule must not say
+ * yes to it either. Every use of the GitHub and GitLab tools counts: which of them only read is not worth a mistake.
+ */
+const SENDS = [/\bgit\b[^\n;&|]*\s(push|merge|send-email|request-pull)(?![\w-])/, /(^|[\s;&|(/])(gh|glab|hub)(\s|$)/, /\b(npm|npx|pnpm|yarn|bun|cargo|gem|twine|poetry)\b[^\n;&|]*\s(publish|upload)(?![\w-])/]
 export function sendsAway(input: Record<string, unknown>): boolean {
   const c = input['command'] ?? input['cmd'] ?? input['script']
-  const words = typeof c === 'string' ? c : Array.isArray(c) ? c.join(' ') : ''
+  // As the shell reads it: a quote inside a word, or a line that goes on, changes nothing.
+  const words = (typeof c === 'string' ? c : Array.isArray(c) ? c.join(' ') : '').replace(/\\\n/g, ' ').replace(/["'\\]/g, '')
   return SENDS.some((re) => re.test(words))
 }
 
