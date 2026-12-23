@@ -569,6 +569,16 @@ export function buildNewPathsArgs(lane: string, sha: string): string[] {
   return ['-C', lane, 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD', sha, '--']
 }
 
+/** M1111. Whether git keeps anything at this path. The path is a name, not a pattern. */
+export function buildTrackedAtArgs(lane: string, path: string): string[] {
+  return ['-C', lane, '--literal-pathspecs', 'ls-files', '-z', '--', path]
+}
+
+/** M1111. The commit being merged in here, if a merge is under way. */
+export function buildMergingArgs(lane: string): string[] {
+  return ['-C', lane, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']
+}
+
 /** M1111. A LANE put back to a commit it was at, clean, a moment ago. Never for a folder a person works in. */
 export function buildPutBackArgs(lane: string, sha: string): string[] {
   return ['-C', lane, 'reset', '--hard', '-q', sha]

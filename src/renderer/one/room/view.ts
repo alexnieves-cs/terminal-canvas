@@ -63,8 +63,8 @@ const JOB: Partial<Record<HandoverStage, { job: Job; tone: SeatView['tone'] }>> 
   building: { job: 'building', tone: 'work' }, fixing: { job: 'fixing', tone: 'work' }, breaking: { job: 'breaking', tone: 'check' }, reading: { job: 'reading', tone: 'check' }
 }
 
-/** Everybody in the room, in the order they were hired, and what each has in its hands. */
-export function seatsOf(room: Room, waiting: readonly WaitingItem[]): SeatView[] {
+/** Everybody in the room, in the order they were hired, and what each has in its hands. `on`: that one is in a turn, so it has not stopped whatever you asked. */
+export function seatsOf(room: Room, waiting: readonly WaitingItem[], on: (panelId: string) => boolean = () => false): SeatView[] {
   const has = new Map<AgentId, { itemId: string; stage: HandoverStage }>()
   for (const h of room.handovers) { const s = handoverState(h); if (handoverOpen(s) && s.agent !== undefined) has.set(s.agent, { itemId: h.itemId, stage: s.stage }) }
   const asks = new Set(waiting.flatMap((w) => ('agentId' in w ? [w.agentId] : [])))
@@ -72,7 +72,7 @@ export function seatsOf(room: Room, waiting: readonly WaitingItem[]): SeatView[]
     const mine = has.get(seat.agentId), base = { agentId: seat.agentId, ...(seat.panelId === undefined ? {} : { panelId: seat.panelId }), ...(mine === undefined ? {} : { itemId: mine.itemId }) }
     if (seat.lentTo !== undefined) return { ...base, job: 'away', tone: 'idle' }
     if (asks.has(seat.agentId)) return { ...base, job: 'waiting for you', tone: 'need' }
-    if (mine !== undefined && room.stopped !== undefined) return { ...base, job: 'stopped', tone: 'idle' }
+    if (mine !== undefined && room.stopped !== undefined && !(seat.panelId !== undefined && on(seat.panelId))) return { ...base, job: 'stopped', tone: 'idle' }
     return { ...base, ...((mine === undefined ? undefined : JOB[mine.stage]) ?? { job: 'free', tone: 'idle' }) }
   })
 }

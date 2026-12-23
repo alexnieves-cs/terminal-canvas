@@ -6,7 +6,7 @@ import type { LaneUpdateResult } from '@shared/lane-merge'
 import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
-import { couldHaveWritten, goingOf, type Going } from './talk'
+import { couldHaveWritten, goingOf, inside, type Going } from './talk'
 import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_VERDICT, NOT_TIDY, readOrder, refOf, saying, stoodAt, verdictIn, type Task } from './words'
 
 /**
@@ -50,7 +50,7 @@ export interface Hands {
   /** Ends the turn an agent is in. False when it would not end. */
   still(panelId: string): Promise<boolean>
   /** The work's own folder, or null when it has none. */
-  lane(itemId: string): Promise<Lane | null>
+  lane(itemId: string, /** Where it begins is asked again: another branch may have been brought in. */ again?: true): Promise<Lane | null>
   chats(): readonly AgentChat[]
   chat(panelId: string): ChatState
   /** A person has taken this agent over: a turn that ends now is not the agent's answer. */
@@ -201,6 +201,13 @@ export function createRunner(hands: Hands): Runner {
     if (lane === null || s.change === undefined) return false
     const now = await hands.identity(lane.path, s.change.base)
     if (now === null || sameReviewIdentity(now, s.change)) return false
+    // The other branch is in it and the record does not say so: the app closed between the two. Counted from where it
+    // was, everything that landed there would be this work's, and somebody would be said to have written it.
+    const at = s.stage === 'deciding' ? (await hands.lane(item.id, true))?.base : undefined
+    if (at !== undefined && at !== s.change.base) {
+      const change = await hands.identity(lane.path, at)
+      if (change !== null) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, conflicts: [] }, change); return true }
+    }
     const wrote = new Map<AgentId, string>(), events = standingEvents(handoverOf(room, item.id)?.events ?? []), since = seenAt(events, s)
     for (const e of events) {
       if (!('agent' in e) || e.agent === undefined || e.panelId === undefined) continue
@@ -231,6 +238,10 @@ export function createRunner(hands: Hands): Runner {
     if (r.kind === 'refused') { measured.delete(item.id); await block(room.id, item.id, `It is behind the branch it goes into, and could not be brought up to date: ${r.reason}. Then try again`); return }
     const change = await hands.identity(lane.path, r.base)
     if (change === null) { await block(room.id, item.id, NO_GIT); return }
+    await broughtIn(room, item, r, change)
+  }
+
+  async function broughtIn(room: Room, item: RunnerItem, r: Extract<LaneUpdateResult, { kind: 'updated' }>, change: ReviewIdentity): Promise<void> {
     if (change.content === NO_CHANGE) { await block(room.id, item.id, `${r.into} already does all of this, so nothing is left to accept. Drop it, or send it back with what is missing`); return }
     await report(room.id, item.id, { kind: 'updated', at: hands.now(), change, from: r.into, conflicts: r.conflicts.slice(0, 200) })
   }
@@ -251,6 +262,9 @@ export function createRunner(hands: Hands): Runner {
       return now !== undefined && now.stopped === undefined && h !== undefined && handoverOpen(handoverState(h)) && h.events.map((e) => e.kind).lastIndexOf('assigned') === at
     }
 
+    /** It began and is not wanted any more. One that will not stop still writes in the folder, so nobody else may have it. */
+    const end = async (panelId: string): Promise<void> => { if (!await hands.still(panelId)) await stop(`${name} would not stop. Close its conversation, then try again`) }
+
     const given = events[at]
     const seated = room.team.find((x) => x.agentId === agent)?.panelId
     /** It was given a seat during this go, and what sat there is gone. Opening it again would undo what the person did. */
@@ -267,7 +281,7 @@ export function createRunner(hands: Hands): Runner {
       const r = await hands.start(item.id, mate).catch((e: unknown) => { sent.delete(ref); throw e })
       if (!r.ok) { sent.delete(ref); await stop(`${name} could not start: ${r.reason}`); return }
       await seat(agent, r.panelId)
-      if (!wanted()) await hands.still(r.panelId)
+      if (!wanted()) await end(r.panelId)
       return
     }
 
@@ -296,7 +310,7 @@ export function createRunner(hands: Hands): Runner {
       sent.set(ref, hands.now())
       const no = await hands.send(panelId, text)
       if (no !== null) { sent.delete(ref); await stop(`${name} could not be told what to do: ${no}`) }
-      else if (!wanted()) await hands.still(panelId)
+      else if (!wanted()) await end(panelId)
     }
     switch (going.kind) {
       case 'untold':
@@ -358,7 +372,7 @@ export function createRunner(hands: Hands): Runner {
       if (done !== null) { await stop(`What ${name} did could not be committed: ${done}`); return }
       const change = await hands.identity(lane.path, s.change?.base ?? lane.base)
       if (change === null) { await stop(NO_GIT); return }
-      if (change.content === NO_CHANGE || sameReviewIdentity(change, s.change)) { await stop(`${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`); return }
+      if (change.content === NO_CHANGE || (s.settle !== true && sameReviewIdentity(change, s.change))) { await stop(`${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`); return }
       await report(room.id, item.id, { kind: s.stage === 'building' ? 'built' : 'fixed', ...from, at: hands.now(), change, ...(going.text === '' ? {} : { said: going.text }) })
       return
     }
@@ -546,5 +560,3 @@ const flat = (command: string): string => command.trim().split(/\s+/).join(' ')
 /** The task's check as a run of it is recorded: with a mark of the shell's in it, it went through `/bin/sh -c`. */
 const recorded = (command: string): string => { const a = watcherArgv(command); return flat(a === null ? command : [a.command, ...a.args].join(' ')) }
 const startedAt = (r: CheckRecord): number => Number(/:(\d+)$/.exec(r.key)?.[1] ?? 0)
-
-const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)

@@ -112,10 +112,12 @@ export function verdictIn(text: string, stage: 'breaking' | 'reading'): Verdict 
   return null
 }
 
+/** Long enough for a reason. Under what a block may hold, so what follows it is never the part that is cut. */
+const SAID_MAX = 320
 /** The last thing an agent said, short enough to stand in a sentence. Scrubbed before it is cut: half a key matches no pattern. */
 export function saying(text: string): string {
   const flat = redactSecrets(text).text.replace(/\s+/g, ' ').trim()
-  return flat === '' ? 'It said nothing' : `It said: “${flat.length > 90 ? `${flat.slice(0, 89)}…` : flat}”`
+  return flat === '' ? 'It said nothing' : `It said: “${flat.length > SAID_MAX ? `${flat.slice(0, SAID_MAX - 1)}…` : flat}”`
 }
 
 /** The end of what a check printed. Scrubbed first, and from the start of a line, for the same reason. */

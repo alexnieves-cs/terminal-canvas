@@ -11,6 +11,7 @@ import { roomFacts } from './facts'
 import { HandOver } from './HandOver'
 import { Between } from './Between'
 import { Team } from './Team'
+import { going } from './still'
 import { seatsOf } from './view'
 import './room.css'
 
@@ -34,7 +35,7 @@ function OneRoom({ engine, go, shown, room, rooms }: PartProps & { room: Room; r
   const chats = useChatsVersion()
   const said = useRoomWaitings()
   const waiting = useMemo(() => waitingFor(room, roomFacts(room)), [room, chats, said])
-  const seats = seatsOf(room, waiting)
+  const seats = seatsOf(room, waiting, going)
   const [handing, setHanding] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -45,10 +46,11 @@ function OneRoom({ engine, go, shown, room, rooms }: PartProps & { room: Room; r
     setBusy(true)
     try { const no = await did; setProblem(no); return no === null } finally { setBusy(false) }
   }
+  const stopped = room.stopped !== undefined, on = stopped && seats.some((s) => s.panelId !== undefined && s.itemId !== undefined && going(s.panelId))
   const working = seats.some((s) => s.itemId !== undefined)
   const shared = { engine, room, name, title, act, busy, go }
   return (
-    <div className="room" data-stopped={room.stopped !== undefined || undefined}>
+    <div className="room" data-stopped={(stopped && !on) || undefined}>
       <section className="room__side" aria-label="The room">
         <header>
           <h1>{room.name}</h1>
@@ -61,9 +63,9 @@ function OneRoom({ engine, go, shown, room, rooms }: PartProps & { room: Room; r
             <h2>What this room remembers</h2>
             <ul>{room.memory.slice(-3).reverse().map((n) => <li key={n.id}>{n.text}</li>)}</ul>
           </div>)}
-        {room.stopped !== undefined
-          ? <div className="room__halt"><p>You stopped everybody here.</p><Button look="main" disabled={busy} onClick={() => { void act(goOnRoom(engine, room.id)) }}>Go on</Button></div>
-          : working && <Button className="room__stop" disabled={busy} onClick={() => { void act(stopRoom(engine, room.id)) }}>Stop everybody</Button>}
+        {stopped
+          ? <div className="room__halt"><p>{on ? busy ? 'Stopping everybody.' : 'Somebody has not stopped yet.' : 'You stopped everybody here.'}</p>{on && !busy && <Button onClick={() => { void act(stopRoom(engine, room.id)) }}>Stop again</Button>}<Button look="main" disabled={busy} onClick={() => { void act(goOnRoom(engine, room.id)) }}>Go on</Button></div>
+          : working && <Button className="room__stop" onClick={() => { void act(stopRoom(engine, room.id)) }}>Stop everybody</Button>}
       </section>
       <Team {...shared} seats={seats} shown={shown} onHand={setHanding} />
       <Between {...shared} waiting={waiting} onHand={setHanding} problem={problem} />

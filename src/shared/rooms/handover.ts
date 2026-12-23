@@ -57,6 +57,8 @@ export interface HandoverState {
   readers: AgentId[]
   /** What is wrong with it, while it is being fixed. */
   findings: string[]
+  /** The other branch was brought in and clashed. Keeping this side's version is an answer too, so its builder may change nothing. */
+  settle?: true
   /** Times it has come back broken since you last stepped in. */
   rounds: number
   /** Came back too often: it waits for you. */
@@ -101,8 +103,8 @@ type Live = Exclude<HandoverEvent, { kind: 'undone' }>
 
 /** The next stage, held by nobody, with whatever blocked it over. */
 function onTo(s: HandoverState, stage: HandoverStage, at: number, more: Partial<HandoverState> = {}): HandoverState {
-  const { agent: _a, blocked: _b, ...rest } = s
-  return { ...rest, stage, since: at, stuck: false, ...more }
+  const { agent: _a, blocked: _b, settle, ...rest } = s
+  return { ...rest, ...(settle === true && stage === s.stage ? { settle } : {}), stage, since: at, stuck: false, ...more }
 }
 
 const back = (s: HandoverState, at: number, findings: string[], rounds = s.rounds + 1): HandoverState => onTo(s, 'fixing', at, { findings, rounds, stuck: rounds >= ROUNDS_MAX })
@@ -163,7 +165,7 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
     case 'updated':
       if (s.stage !== 'deciding') return no('It is still being worked on')
       if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was checked')
-      return yes(e.conflicts.length === 0 ? onTo(s, 'breaking', e.at, { change: e.change }) : onTo(s, 'fixing', e.at, { change: e.change, findings: [...e.conflicts] }))
+      return yes(e.conflicts.length === 0 ? onTo(s, 'breaking', e.at, { change: e.change }) : onTo(s, 'fixing', e.at, { change: e.change, findings: [...e.conflicts], settle: true }))
     case 'blocked':
       return e.why === '' ? no('Say what is in the way') : yes(onTo(s, s.stage, s.since, { blocked: e.why, stuck: s.stuck }))
     case 'sent-back':
@@ -189,7 +191,7 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
       if (s.agent !== e.agent) return no(s.agent === undefined ? 'Nobody has been given this yet' : 'Another agent has this')
       if (e.kind === 'built' || e.kind === 'fixed') {
         if (e.change.content === NO_CHANGE) return no('Nothing was changed')
-        if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was found broken')
+        if (s.settle !== true && sameReviewIdentity(s.change, e.change)) return no('It is the same change that was found broken')
         return yes(onTo(s, 'breaking', e.at, { change: e.change, builder: e.agent, findings: [] }))
       }
       if (!sameReviewIdentity(s.change, e.change)) return no('That is about a different change from the one handed over')

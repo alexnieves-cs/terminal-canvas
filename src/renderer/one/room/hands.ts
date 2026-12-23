@@ -28,15 +28,15 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     if (live.current.workspaceId !== workspaceId) throw new Error('another workspace is open')
     return live.current
   }
-  /** Where each lane began. It does not move while the work is under way, and asking reads every lane there is. */
+  /** Where each lane began. It moves only when another branch is brought in, and asking reads every lane there is. */
   const bases = new Map<string, string>()
 
-  async function lane(itemId: string): Promise<Lane | null> {
+  async function lane(itemId: string, again?: true): Promise<Lane | null> {
     const item = engine().workItemsRef.current.find((i) => i.id === itemId)
     if (item?.worktreeId === undefined) return null
     const row = (await window.canvas.worktree.list()).find((w) => w.id === item.worktreeId)
     if (row === undefined) return null
-    let base = bases.get(row.id)
+    let base = again === true ? undefined : bases.get(row.id)
     if (base === undefined) {
       const all = await window.canvas.review.across(row.root)
       if (all.kind !== 'across') throw new Error(all.kind === 'git-missing' ? 'git is not installed' : all.detail)

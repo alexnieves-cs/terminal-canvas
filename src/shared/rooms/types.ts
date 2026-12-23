@@ -207,6 +207,8 @@ export const FINDINGS_MAX = 20
 export const ROOM_NAME_MAX = 80
 export const ROOM_GOAL_MAX = 2000
 export const ROOM_LINE_MAX = 200
+/** What is in the way, with room for the agent's own reason in it: you decide by it. */
+export const ROOM_WHY_MAX = 600
 export const ROOM_TEXT_MAX = 2000
 
 /** A teammate is itself in every panel; a conversation with no teammate is its panel. */

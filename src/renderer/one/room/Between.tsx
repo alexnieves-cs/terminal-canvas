@@ -4,7 +4,7 @@ import { approvalAction } from '@renderer/chat/chat-model'
 import { getChat } from '@renderer/chat/chat-store'
 import { handoverState, roomPaused, type WaitingItem } from '@shared/rooms'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
-import { againBy, answerAsk, drop, giveTo, sendBack, unblock } from './acts'
+import { againBy, answerAsk, drop, giveTo, sendBack, unblock, unblockable } from './acts'
 import type { InRoom } from './shared'
 import { bringerOf, plainly, storyOf, talkOf, type Line } from './view'
 
@@ -21,16 +21,22 @@ export function Between(props: Props): JSX.Element {
   const all = useRef<HTMLElement>(null), inside = useRef(false)
   // It follows the newest line, unless you have gone up to read an older one.
   useLayoutEffect(() => { const el = feed.current; if (el !== null && low.current) el.scrollTop = el.scrollHeight }, [lines, waiting.length])
-  // The button you pressed goes with what it answered. Focus then lands on what is next here, not on nothing, where no key does anything.
+  // The button you pressed goes with what it answered. Focus then goes to the next card, never to a button in it:
+  // Enter held down on one answer would give the next one too, unread.
   useLayoutEffect(() => {
     if (!inside.current || props.busy || document.activeElement !== document.body) return
-    ;(all.current?.querySelector<HTMLElement>('.room__brought button:enabled') ?? feed.current)?.focus({ preventScroll: true })
+    ;(all.current?.querySelector<HTMLElement>('.room__brought > div') ?? feed.current)?.focus({ preventScroll: true })
   })
   return (
-    <section className="room__talk" ref={all} aria-label="What needs you, and what they say" onFocus={() => { inside.current = true }} onBlur={(e) => { if (e.relatedTarget !== null && !e.currentTarget.contains(e.relatedTarget)) inside.current = false }}>
+    <section className="room__talk" ref={all} aria-label="What needs you, and what they say" onFocus={() => { inside.current = true }} onBlur={(e) => { 
+      const left = e.target, to = e.relatedTarget
+      if (to !== null) { if (!e.currentTarget.contains(to)) inside.current = false; return }
+      // Still there and still in use, so you left it yourself, by a click on nothing. That is not a card that went away.
+      queueMicrotask(() => { if (left.isConnected && !left.matches(':disabled')) inside.current = false })
+    }}>
       {problem !== null && <p className="room__problem" role="alert">{problem}</p>}
-      {roomPaused(waiting) && <p className="room__pause" role="status">Nothing new starts here until you answer one of these.</p>}
-      {waiting.length > 0 && <div className="room__brought">{waiting.map((w) => <div key={keyOf(w)} data-proof-of={'itemId' in w && handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'deciding' ? w.itemId : undefined}><Brought {...props} w={w} /></div>)}</div>}
+      {roomPaused(waiting) && <p className="room__pause" role="status">Nothing new starts here while two or more things wait for you.</p>}
+      {waiting.length > 0 && <div className="room__brought">{waiting.map((w) => <div key={keyOf(w)} tabIndex={-1} role="group" aria-label="This waits for you" data-proof-of={'itemId' in w && handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'deciding' ? w.itemId : undefined}><Brought {...props} w={w} /></div>)}</div>}
       <h2>Between the agents</h2>
       <div className="room__feed" ref={feed} tabIndex={0} role="log" aria-label="Between the agents" onScroll={(e) => { const el = e.currentTarget; low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
         {lines.length === 0 ? <p className="room__quiet">Nothing has been handed over yet.</p> : <ol>{lines.map((l) => <Said key={l.key} l={l} name={name} />)}</ol>}
@@ -77,10 +83,11 @@ function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
   // Finished, and something is in the way of landing it. There is nobody to give it to: it is yours, as any finished work is.
   const held = w.kind === 'blocked' && handoverState(room.handovers.find((h) => h.itemId === itemId)).stage === 'deciding'
   if (w.kind === 'decide' || held) {
+    const again = held && unblockable(room, itemId)
     return (
       <BroughtCard agent={agent} title={title(itemId)} why={[storyOf(room, itemId, name), held ? ended(w.why) : room.rule === 'ask' ? '' : ended(roomWaitingOf(itemId)?.reason ?? w.why)].filter((x) => x !== '').join(' ')}>
         {words === null
-          ? <>{held && <Button look="main" disabled={busy} onClick={() => { void act(unblock(engine, room.id, itemId)) }}>Try again</Button>}<Button look={held ? 'soft' : 'main'} onClick={() => go({ level: 'proof', roomId: room.id, itemId })}>See the proof</Button><Button autoFocus={wrote.current} onClick={() => { wrote.current = true; setWords('') }}>Send back</Button>{held && <Button look="quiet" disabled={busy} onClick={() => { void act(drop(engine, room.id, itemId)) }}>Drop it</Button>}</>
+          ? <>{again && <Button look="main" disabled={busy} onClick={() => { void act(unblock(engine, room.id, itemId)) }}>Try again</Button>}<Button look={again ? 'soft' : 'main'} onClick={() => go({ level: 'proof', roomId: room.id, itemId })}>See the proof</Button><Button autoFocus={wrote.current} onClick={() => { wrote.current = true; setWords('') }}>Send back</Button>{held && <Button look="quiet" disabled={busy} onClick={() => { void act(drop(engine, room.id, itemId)) }}>Drop it</Button>}</>
           : (
             <form className="room__back" onSubmit={(e) => { e.preventDefault(); void act(sendBack(engine, room.id, itemId, words.trim())).then((ok) => { if (ok) setWords(null) }) }}>
               <label htmlFor={field}>What should change?</label>

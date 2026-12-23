@@ -8,10 +8,12 @@ import {
   buildHeadArgs,
   buildMergeAbortArgs,
   buildMergeArgs,
+  buildMergingArgs,
   buildNewPathsArgs,
   buildPutBackArgs,
   buildStageEverythingArgs,
   buildSymbolicHeadArgs,
+  buildTrackedAtArgs,
   buildTrackedStatusArgs,
   buildUnmergedArgs,
   parseNulList
@@ -130,9 +132,20 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
 /** M1111. Bring the main tree's branch into a lane. See `LaneUpdateResult`. The main tree is only read. */
 export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promise<LaneUpdateResult> {
   const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason })
-  const there = (path: string): boolean => { try { lstatSync(path); return true } catch { return false } }
+  /** What stands where this file would go: something of that name, or a file where one of its folders would be. */
+  const inTheWay = (lane: string, file: string): string | null => {
+    const parts = file.split('/')
+    for (let n = 1; n <= parts.length; n += 1) {
+      const at = parts.slice(0, n).join('/')
+      try { if (!lstatSync(join(lane, at)).isDirectory() || n === parts.length) return at } catch { return null }
+    }
+    return null
+  }
   /** A hook that edits a file and then says no leaves a merge that git will not abort. The folder was clean at `was`, so that is where it goes back to. */
-  async function undo(lane: string, was: string): Promise<string> {
+  async function undo(lane: string, was: string, bringing: string): Promise<string> {
+    // Git said no before it began, as it does when somebody saved a file just now. There is nothing to take back, and that file is theirs.
+    const merging = await deps.run(buildMergingArgs(lane))
+    if (!merging.ok || merging.stdout.trim() !== bringing) return ''
     if ((await deps.run(buildMergeAbortArgs(lane))).ok) return ''
     const back = await deps.run(buildPutBackArgs(lane, was))
     return back.ok ? '' : `. The folder is still in the middle of that merge: ${firstLine(back.stderr)}`
@@ -156,9 +169,14 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     const head = await deps.run(buildHeadArgs(lane)), fresh = await deps.run(buildNewPathsArgs(lane, base))
     if (!head.ok || !fresh.ok) return no(`git could not compare it with ${into}`)
     const was = head.stdout.trim()
-    // The folder is clean, so a file already at a new name is one git ignores, and a merge writes over those without a word.
-    const over = parseNulList(fresh.stdout).filter((f) => there(join(lane, f)))
-    if (over.length > 0) return no(`${into} now has ${over.slice(0, 3).join(', ')}, and the folder of this work has ${over.length === 1 ? 'a file' : 'files'} of that name that git ignores. Move ${over.length === 1 ? 'it' : 'them'} away first`)
+    // The folder is clean, so what already stands at a new name and git does not keep is ignored, and a merge writes over that without a word.
+    const over: string[] = []
+    for (const at of new Set(parseNulList(fresh.stdout).flatMap((f) => inTheWay(lane, f) ?? []))) {
+      const kept = await deps.run(buildTrackedAtArgs(lane, at))
+      if (!kept.ok) return no(`git could not read the folder of this work: ${firstLine(kept.stderr)}`)
+      if (kept.stdout === '') over.push(at)
+    }
+    if (over.length > 0) return no(`the folder of this work has ${over.slice(0, 3).join(', ')}, which git ignores, and ${into} would write over ${over.length === 1 ? 'it' : 'them'}. Move ${over.length === 1 ? 'it' : 'them'} away first`)
     const message = `Bring in ${into}`
     const merged = await deps.run(buildMergeArgs(lane, base, message))
     if (merged.ok) return { kind: 'updated', into, base, conflicts: [] }
@@ -168,8 +186,8 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
       const staged = await deps.run(buildStageEverythingArgs(lane))
       const kept = staged.ok ? await deps.run(buildCommitArgs(lane, message)) : staged
       if (kept.ok) return { kind: 'updated', into, base, conflicts }
-      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}${await undo(lane, was)}`)
+      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}${await undo(lane, was, base)}`)
     }
-    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}${await undo(lane, was)}`)
+    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}${await undo(lane, was, base)}`)
   }
 }

@@ -54,7 +54,7 @@ function world(o = {}) {
   const now = () => Date.now() + skew
   const engine = M.createReviewEngine({ run: gitRun, baselineOf: () => undefined, peersInRepo: () => 0 })
   const commit = M.createReviewCommitter({ run: gitRun, tempIndexPath: () => join(base, `i${Math.random()}`), removeTempIndex: (p) => fs.rmSync(p, { force: true }), identityOf: (r, b) => engine.identityOf(r, b) })
-  const updater = M.createLaneUpdater({ run: gitRun, commonRootOf: (p) => engine.commonRootOf(p) })
+  const updater = M.createLaneUpdater({ run: async (args, x) => { if (args.includes('merge')) o.beforeMerge?.(lane); return gitRun(args, x) }, commonRootOf: (p) => engine.commonRootOf(p) })
   const watch = M.createWatchRunner({ now, ledger: { append() {} }, onState() {}, identityOf: (c) => engine.identityAtHead(c), spawn: (spec, h) => { const c = execFile(spec.command, [...spec.args], { cwd: spec.cwd }); c.stdout.on('data', h.onData); c.on('exit', (code, sig) => h.onExit(code, sig)); return { kill() {} } } })
   const made = M.newRoom({ id: 'room', name: 'Adding', goal: 'Add', at: now() }).value
   let stored = M.makeMove([made], { kind: 'plan', roomId: 'room', work: (o.items ?? ['t1']).map((itemId) => ({ itemId })) }, { id: 'm1', at: now(), by: 'you' }).value
@@ -125,7 +125,7 @@ function world(o = {}) {
   // Past the moment restored conversations get to come back, or how fast this machine is decides what is seen.
   skew += 20_000
   const w = {
-    behind: false, lane, root, items, chats, told, allowed, log, script, status, turn,
+    bring: () => updater(lane), behind: false, lane, root, items, chats, told, allowed, log, script, status, turn,
     room: () => stored[0], state: (i = 't1') => M.handoverState(stored[0].handovers.find((h) => h.itemId === i)), events: (i = 't1') => stored[0].handovers.find((h) => h.itemId === i)?.events ?? [], kinds: () => w.events().map((e) => e.kind).join(' '),
     pass: (ms) => { skew += ms }, crashNextStart: () => { nextStart = 'crash' },
     you: async (event, i = 't1') => { const r = await rooms.change((rs) => { const x = M.recordHandover(rs[0], i, { at: now(), ...event }, []); return x.ok ? { ok: true, value: [x.value] } : x }); if (!r.ok) throw new Error(r.reason) },
@@ -280,6 +280,42 @@ check('one-room.behind.6 when the other branch already does all of it, that is s
   return { pass: /already does all of this/.test(w.state().blocked ?? '') && w.told.length === 3, s: w.state() }
 })
 
+check('one-room.behind.7 a file you save in the moment before the merge is still there after git says no', async () => {
+  const w = await world({ script: team3(), beforeMerge: (l) => put(l, 'add.js', 'mine, just now\n') })
+  await w.until(deciding)
+  put(w.root, 'add.js', '// yours\n'); git(w.root, 'commit', '-qam', 'yours'); w.pass(31_000); w.behind = true
+  await w.until(blocked)
+  return { pass: fs.readFileSync(join(w.lane, 'add.js'), 'utf8') === 'mine, just now\n', s: w.state() }
+})
+
+check('one-room.behind.8 closed between that merge and its record, it is found again: nobody is said to have written what landed there', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, 'other.js', '// yours\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
+  const tip = git(w.root, 'rev-parse', 'HEAD'); await w.bring(); await w.reopen(); w.pass(31_000)
+  await w.until((s) => s.stage === 'breaking')
+  return { pass: w.kinds().includes('updated') && !w.kinds().includes('changed') && w.state().change.base === tip && await w.until(deciding), kinds: w.kinds() }
+})
+check('one-room.behind.9 an ignored file where a folder comes in is not written over; a folder the lane keeps is no ignored file', async () => {
+  const w = await world({ script: team3({ ann: ['hang'] }) })
+  await w.until(deciding)
+  fs.appendFileSync(join(w.root, '.git/info/exclude'), 'cache\n'); put(w.lane, 'cache', 'mine\n')
+  put(w.root, 'cache/x', 'theirs\n'); git(w.root, 'add', '-f', 'cache/x'); git(w.root, 'commit', '-qm', 'yours')
+  const one = await w.bring(), kept = fs.readFileSync(join(w.lane, 'cache'), 'utf8')
+  fs.rmSync(join(w.lane, 'cache')); put(w.lane, 'd/x', '1\n'); git(w.lane, 'add', '-A'); git(w.lane, 'commit', '-qm', 'd')
+  put(w.root, 'd', 'a file\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'd')
+  const two = await w.bring()
+  return { pass: one.kind === 'refused' && /has cache, which git ignores/.test(one.reason) && kept === 'mine\n' && !/ignores/.test(two.reason ?? ''), one, two }
+})
+check('one-room.behind.10 keeping its own version is an answer to a clash, though it changes nothing', async () => {
+  const w = await world({ script: team3({ ann: [() => 'It stays as it is here: the task asks for it.'] }) })
+  await w.until(deciding)
+  git(w.root, 'rm', '-q', 'add.js'); git(w.root, 'commit', '-qm', 'gone'); w.pass(31_000); w.behind = true
+  await w.until((s) => s.stage === 'fixing'); w.behind = false
+  const went = await w.until((s) => deciding(s) || blocked(s))
+  return { pass: went && w.state().blocked === undefined && w.kinds().endsWith('updated assigned fixed assigned held assigned read'), kinds: w.kinds(), s: w.state() }
+})
+
 /* ── A report is not proof ── */
 check('one-room.proof.1 a breaker that says it holds is not believed over a check that fails: it goes back with what the check printed', async () => {
   const w = await world({ item: { checks: ['sh ok.test.sh', 'sh say.sh'] }, script: { ann: [(x) => { x.put('add.js', good); x.put('say.sh', 'echo the seventh case; exit 4\n'); return 'done' }, 'hang'], bob: [() => V('held')] } })
@@ -291,6 +327,11 @@ check('one-room.proof.2 an agent that says it is done and changed nothing ends i
   const w = await world({ script: { ann: [() => 'All done, tests pass!'] } })
   await w.until(blocked)
   return { pass: /without changing anything.*All done, tests pass!/.test(w.state().blocked ?? ''), s: w.state() }
+})
+check('one-room.proof.2b an agent that will not change it is heard: a reason of a few sentences and what you can do both fit', async () => {
+  const w = await world({ script: { ann: [() => `I am not making this change. ${'The task says to keep the default. '.repeat(7)}That is why.`] } })
+  await w.until(blocked)
+  return { pass: /That is why\..*drop it if there is nothing to do$/.test(w.state().blocked ?? ''), s: w.state() }
 })
 check('one-room.proof.3 a breaker that edits the work is asked once to put it back, and is a builder from then on when it does not', async () => {
   const w = await world({ team: ['ann', 'bob', 'cat', 'dan'], script: { ann: [builds()], bob: [(x) => { x.put('add.js', `${good}// better\n`); return V('held') }, () => V('held')], cat: [() => V('held')], dan: [() => V('clean', 'ok')] } })
