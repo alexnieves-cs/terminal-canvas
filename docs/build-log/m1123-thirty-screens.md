@@ -45,7 +45,8 @@ two; never reproduced, and the check now waits for each step and not for a fixed
   Coming back to a terminal you still have, it is on Hand back as before.
 
 **The room is still not told** when a command goes on changing files after the hand back, when a file changes before the
-first look at the folder is done, or when git gives no answer at the hand back.
+first look at the folder is done, when git gives no answer at the take over or at the
+hand back, or when the window was reloaded in between.
 
 **Also:** a check that a paste into a terminal you only watch says *Take over to type here*, as a letter does (M1122).
 
