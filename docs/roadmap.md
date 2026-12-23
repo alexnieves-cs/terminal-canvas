@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1130** The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. ([log](build-log/m1130-lead-judgment.md))
 - **M1054** One command says where the run stands. ([log](build-log/m1054-npm-run-eight.md))
 - **M1053** A pull request says whose it is, who broke it and who read it. ([log](build-log/m1053-the-line.md))
 - **M1052** The milestone table and the status page build themselves. ([log](build-log/m1052-built-tables.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1040** The One zoom switch, its tokens and its faces. ([log](build-log/m1040-one-zoom-switch-and-tokens.md))
 - **M1031** Rooms are saved in the layout, and the window has one way to change them. ([log](build-log/m1031-rooms-saved.md))
 - **M1030** A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. ([log](build-log/m1030-room.md))
-- **M1020** Canvas.tsx split by job. ([log](build-log/m1020-canvas-split.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
