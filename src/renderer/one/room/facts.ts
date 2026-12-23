@@ -1,3 +1,4 @@
+import { roomWaitingOf } from '@renderer/rules/ask-room'
 import { getChat } from '@renderer/chat/chat-store'
 import { handoverState, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
 import { insideDirectory } from '@shared/work-scope'
@@ -51,6 +52,7 @@ export function sendsAway(input: Record<string, unknown>): boolean {
 
 const asRequest = (tool: string, input: Record<string, unknown>, folder: string | undefined): AgentRequest => ({ tool, input, ...(folder === undefined || reachesOutside(input, folder, tool) || sendsAway(input) ? { outside: true as const } : {}) })
 
+/** Main counts more as not recorded than can be seen from here, and its word goes: what it leaves to you waits for you. */
 export function roomFacts(room: Room, chatOf: typeof getChat = getChat): RoomFacts {
   const requests: (RoomFacts['requests'][number])[] = []
   const questions: { id: string; agentId: string }[] = []
@@ -62,7 +64,7 @@ export function roomFacts(room: Room, chatOf: typeof getChat = getChat): RoomFac
       else requests.push({ id: p.requestId, agentId: seat.agentId, ...asRequest(p.toolName, p.input, snap?.cwd) })
     }
   }
-  return { requests, questions, requestsOf: (itemId) => requestsOf(room, itemId, chatOf) }
+  return { requests, questions, requestsOf: (itemId) => roomWaitingOf(itemId)?.yours === true ? null : requestsOf(room, itemId, chatOf) }
 }
 
 /**

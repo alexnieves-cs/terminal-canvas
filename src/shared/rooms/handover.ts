@@ -160,6 +160,10 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
       const waiting = mine ? { rounds: 0 } : { stuck: s.stuck, ...(s.blocked === undefined ? {} : { blocked: s.blocked }) }
       return yes(onTo(s, 'breaking', e.at, { change: e.change, ...sides, ...waiting, ...(e.agent === undefined ? {} : { builder: e.agent }), ...(keep ? { agent: s.agent } : {}) }))
     }
+    case 'updated':
+      if (s.stage !== 'deciding') return no('It is still being worked on')
+      if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was checked')
+      return yes(e.conflicts.length === 0 ? onTo(s, 'breaking', e.at, { change: e.change }) : onTo(s, 'fixing', e.at, { change: e.change, findings: [...e.conflicts] }))
     case 'blocked':
       return e.why === '' ? no('Say what is in the way') : yes(onTo(s, s.stage, s.since, { blocked: e.why, stuck: s.stuck }))
     case 'sent-back':
@@ -217,7 +221,7 @@ export function undoProblem(events: readonly HandoverEvent[], by: 'lead' | 'you'
   const last = standingEvents(events).pop()
   if (last === undefined) return 'Nothing has happened to take back'
   if (last.kind === 'accepted') return 'It is merged. Undoing that is a change of its own'
-  if (last.kind === 'changed') return 'The work did change, so that cannot be taken back'
+  if (last.kind === 'changed' || last.kind === 'updated') return 'The work did change, so that cannot be taken back'
   // The lead takes back its own moves. Taking back what a breaker found would be hiding it.
   if (by === 'lead' && !((last.kind === 'assigned' || last.kind === 'dropped') && last.by === 'lead')) return 'Only you can take that back'
   return null
@@ -285,7 +289,7 @@ export function handoverBegun(h: Pick<RoomHandover, 'events'> | undefined): bool
 }
 
 /** Said however long the record is: facts about the world, and the ways out. */
-const ALWAYS: readonly HandoverEvent['kind'][] = ['accepted', 'dropped', 'undone', 'changed', 'blocked']
+const ALWAYS: readonly HandoverEvent['kind'][] = ['accepted', 'dropped', 'undone', 'changed', 'updated', 'blocked']
 
 function admit(f: Fold, count: number, raw: HandoverEvent): RoomResult<HandoverEvent> {
   // Kept at the time it was said, even when the clock was set back: the order of the record is the order things

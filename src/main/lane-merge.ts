@@ -1,18 +1,20 @@
 import { realpathSync } from 'node:fs'
 import {
   buildBranchArgs,
+  buildCommitArgs,
   buildCountAheadArgs,
   buildFullStatusArgs,
   buildHeadArgs,
   buildMergeAbortArgs,
   buildMergeArgs,
+  buildStageEverythingArgs,
   buildSymbolicHeadArgs,
   buildTrackedStatusArgs,
   buildUnmergedArgs,
   parseNulList
 } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
-import type { LaneMergeRequest, LaneMergeResult } from '@shared/lane-merge'
+import type { LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '@shared/lane-merge'
 
 // git answers the common root with symlinks resolved (/var is /private/var on a
 // Mac); the lane is the path it was given. Compare real folders (M867, as in
@@ -119,5 +121,41 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     const after = await deps.run(buildHeadArgs(root))
     // The merge LANDED; a failed read-back is a reporting gap, never a failure.
     return { kind: 'merged', branch, into, commits, sha: after.ok ? after.stdout.trim() : '' }
+  }
+}
+
+/** M1111. Bring the main tree's branch into a lane. See `LaneUpdateResult`. The main tree is only read. */
+export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promise<LaneUpdateResult> {
+  const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason })
+  return async (lane) => {
+    const branch = await deps.run(buildSymbolicHeadArgs(lane))
+    if (!branch.ok) return no('the folder of this work is not on a branch, or git could not read it')
+    const root = await deps.commonRootOf(lane)
+    if (sameFolder(root, lane)) return no('this is the main folder of the repository, so there is nothing to bring into it')
+    const from = await deps.run(buildBranchArgs(root)), tip = await deps.run(buildHeadArgs(root))
+    const into = from.stdout.trim()
+    if (!from.ok || !tip.ok || into === '' || into === 'HEAD') return no('the main folder of the repository is not on a branch')
+    const dirty = await deps.run(buildFullStatusArgs(lane))
+    if (!dirty.ok) return no(`git could not read the folder of this work: ${firstLine(dirty.stderr)}`)
+    if (dirty.stdout.trim() !== '') return no('there are changes in the folder of this work that are not committed')
+    // The commit and not the name: it is what the change is counted from afterwards, whatever lands meanwhile.
+    const base = tip.stdout.trim()
+    const behind = await deps.run(buildCountAheadArgs(lane, 'HEAD', base))
+    if (!behind.ok) return no(`git could not compare it with ${into}: ${firstLine(behind.stderr)}`)
+    if (Number(behind.stdout.trim()) === 0) return { kind: 'current', into }
+    const message = `Bring in ${into}`
+    const merged = await deps.run(buildMergeArgs(lane, base, message))
+    if (merged.ok) return { kind: 'updated', into, base, conflicts: [] }
+    const unmerged = await deps.run(buildUnmergedArgs(lane))
+    const conflicts = unmerged.ok ? parseNulList(unmerged.stdout) : []
+    if (conflicts.length > 0) {
+      const staged = await deps.run(buildStageEverythingArgs(lane))
+      const kept = staged.ok ? await deps.run(buildCommitArgs(lane, message)) : staged
+      if (kept.ok) return { kind: 'updated', into, base, conflicts }
+      await deps.run(buildMergeAbortArgs(lane))
+      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}`)
+    }
+    await deps.run(buildMergeAbortArgs(lane))
+    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}`)
   }
 }

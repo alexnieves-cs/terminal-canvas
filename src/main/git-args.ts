@@ -558,6 +558,11 @@ export function buildMergeArgs(root: string, branch: string, message: string): s
   return ['-C', root, 'merge', '--no-ff', '--commit', '--no-edit', '-m', message, branch]
 }
 
+/** M1111. Everything in a lane, for the commit that ends a merge the app began there. Never for a folder a person works in. */
+export function buildStageEverythingArgs(lane: string): string[] {
+  return ['-C', lane, 'add', '-A']
+}
+
 /** M961. The checked-out branch by its FULL name; the short one changes when a tag is called the same. */
 export function buildSymbolicHeadArgs(root: string): string[] {
   return ['-C', root, 'symbolic-ref', '-q', 'HEAD']

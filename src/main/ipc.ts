@@ -966,6 +966,8 @@ export function registerIpcHandlers(deps: IpcDeps
     if (typeof r?.lane !== 'string' || !r.lane.startsWith('/')) return { kind: 'refused', reason: 'an accept names the lane it merges' }
     return kit.laneMerge({ lane: r.lane, title: typeof r.title === 'string' ? r.title : '', ...(r.dryRun === true ? { dryRun: true } : {}), ...(r.planUncommitted === true ? { planUncommitted: true as const } : {}), ...(typeof r.expectHead === 'string' ? { expectHead: r.expectHead } : {}), ...(typeof r.expectInto === 'string' ? { expectInto: r.expectInto } : {}), ...(typeof r.expectIntoHead === 'string' ? { expectIntoHead: r.expectIntoHead } : {}) })
   })
+  // M1111. Shape-checked here; the updater reads the repository itself.
+  ipcMain.handle(IPC.LANE_UPDATE, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneUpdate !== undefined ? kit.laneUpdate(lane) : { kind: 'refused', reason: 'bringing a lane up to date names the lane' }))
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
     const r = req as { lane?: unknown; title?: unknown; body?: unknown; receipt?: unknown; dryRun?: unknown; expectHead?: unknown; expectDirty?: unknown } | null

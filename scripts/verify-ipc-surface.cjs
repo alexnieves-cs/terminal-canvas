@@ -386,7 +386,9 @@ app.whenReady().then(() => {
   // -1: git:shape (M952), read only by the World, which is gone.
   // +2: room:list / room:save (M1031) — a workspace's rooms, saved all or
   // nothing and refused when they moved on since they were read.
-  const EXPECTED_CHANNELS = 238
+  // +1: lane:update (M1111) — the main tree's branch brought into a lane, by the
+  // app because the lane's agent may not merge. Writes the lane, never the main tree.
+  const EXPECTED_CHANNELS = 239
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

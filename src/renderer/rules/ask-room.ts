@@ -38,6 +38,12 @@ export function noteRoom(itemId: string, now: { reason: string; behind?: true; y
   return next
 }
 
+/** The same, for what is not a component, and a number that moves when any of them does. */
+export const roomWaitingOf = (itemId: string): RoomWaiting | null => said.get(itemId) ?? null
+let moves = 0
+listeners.add(() => { moves += 1 })
+export const useRoomWaitings = (): number => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => moves)
+
 /** Why the room's rule has not accepted this, or null. */
 export function useRoomWaiting(itemId: string): RoomWaiting | null {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => said.get(itemId) ?? null)

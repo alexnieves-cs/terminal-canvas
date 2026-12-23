@@ -1,4 +1,4 @@
-import type { LaneMergeRequest, LaneMergeResult } from '../shared/lane-merge'
+import type { LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '../shared/lane-merge'
 import type { LanePublishRequest, LanePublishResult } from '../shared/lane-publish'
 import type { RadarLane, RadarReport } from '../shared/collision-radar'
 import type { CombineRunResult } from '../shared/combine'
@@ -44,6 +44,8 @@ export interface KitHandlers {
   laneRadar?: (lanes: RadarLane[]) => Promise<RadarReport>
   /** M570 (lane O). The lessons the review taught (main/learn.ts). Optional, like the M321 doors. */
   learn?: LearnDoors
+  /** M1111. Bring the main tree's branch into a lane (main/lane-merge.ts). Optional, like the M321 doors. */
+  laneUpdate?: (lane: string) => Promise<LaneUpdateResult>
   /** M858 (WF2). Commit, push and open the pull request (main/lane-publish.ts). Optional, like the M321 doors. */
   lanePublish?: (req: LanePublishRequest) => Promise<LanePublishResult>
   /** M960. The rules a person writes, and the step that accepts by one (main/accept-rules.ts). Optional, like the M321 doors: absent, no rule exists. */
@@ -62,6 +64,7 @@ export const INERT_KIT: KitHandlers = {
   recipeSave: async () => ({ ok: false, reason: `recipes are ${off}` }),
   recipeDelete: async () => false,
   laneMerge: async () => ({ kind: 'refused', reason: `accepting is ${off}` }),
+  laneUpdate: async () => ({ kind: 'refused', reason: `bringing a lane up to date is ${off}` }),
   lanePublish: async () => ({ kind: 'refused', reason: `opening a pull request is ${off}` }),
   combineInputs: async () => ({ kind: 'unreadable', detail: `reading lanes is ${off}` }),
   combineIntegrate: async () => ({ kind: 'refused', reason: `integrating is ${off}` }),

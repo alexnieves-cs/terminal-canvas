@@ -2,11 +2,12 @@ import { agentIdOf, answerRequest, busyWith, handoverBegun, handoverCheckOf, han
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import type { CheckRecord } from '@shared/check-evidence'
+import type { LaneUpdateResult } from '@shared/lane-merge'
 import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
 import { couldHaveWritten, goingOf, type Going } from './talk'
-import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, NO_VERDICT, NOT_TIDY, readOrder, refOf, saying, stoodAt, verdictIn, type Task } from './words'
+import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_VERDICT, NOT_TIDY, readOrder, refOf, saying, stoodAt, verdictIn, type Task } from './words'
 
 /**
  * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
@@ -68,6 +69,10 @@ export interface Hands {
   /** Of the task's checks, in the lane's own folder and nowhere under it. */
   runs(itemId: string, lane: Lane): Promise<CheckRun[]>
   run(itemId: string, command: string, lane: Lane): Promise<string | null>
+  /** The room's rule would take it, but the branch it goes into has moved on. */
+  behind(itemId: string): boolean
+  /** Brings that branch into the lane. */
+  update(lane: Lane): Promise<LaneUpdateResult>
   /** Allow it, on the word of the room's rule. */
   allow(panelId: string, requestId: string, itemId: string): Promise<void>
 }
@@ -211,6 +216,22 @@ export function createRunner(hands: Hands): Runner {
     return (await record(room.id, item.id, { kind: 'changed', at: hands.now(), change: kept, ...(wrote.size === 0 ? { by: 'you' as const } : only === undefined ? {} : { agent: only[0], panelId: only[1] }) })) === null
   }
 
+  /**
+   * What was checked is no longer what would land. The app brings the other
+   * branch in, and the work goes round once more: from the checks when nothing
+   * clashed, from its builder when something did.
+   */
+  async function bringUp(room: Room, item: RunnerItem): Promise<void> {
+    const lane = await hands.lane(item.id)
+    if (lane === null || stopped) return
+    const r = await hands.update(lane)
+    if (r.kind === 'current') return
+    if (r.kind === 'refused') { await block(room.id, item.id, `It is behind the branch it goes into, and could not be brought up to date: ${r.reason}`); return }
+    const change = await hands.identity(lane.path, r.base)
+    if (change === null) { await block(room.id, item.id, NO_GIT); return }
+    await report(room.id, item.id, { kind: 'updated', at: hands.now(), change, from: r.into, conflicts: r.conflicts.slice(0, 200) })
+  }
+
   /* ── The agent that has it ─────────────────────────────────────────────── */
 
   async function follow(room: Room, item: RunnerItem, s: HandoverState, agent: AgentId): Promise<void> {
@@ -304,7 +325,8 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage === 'building') return buildOrder(item, ref)
     if (s.stage === 'breaking') return breakOrder(item, base, head, ref)
     if (s.stage === 'reading') return readOrder(item, base, head, ref)
-    const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back').pop()
+    const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back' || e.kind === 'updated').pop()
+    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref)
     return fixOrder(item, s, sentBy?.kind === 'sent-back', ref)
   }
 
@@ -430,7 +452,7 @@ export function createRunner(hands: Hands): Runner {
   /* ── What the room's rule answers ──────────────────────────────────────── */
 
   async function answer(room: Room): Promise<void> {
-    if (room.reviewed === false) return
+    if (room.reviewed === false || room.stopped !== undefined) return
     for (const h of room.handovers) {
       const s = handoverState(h)
       if (s.agent === undefined || !handoverOpen(s) || !room.plan.some((w) => w.itemId === h.itemId)) continue
@@ -452,7 +474,7 @@ export function createRunner(hands: Hands): Runner {
 
   async function advance(roomId: string, itemId: string): Promise<void> {
     const room = roomNow(roomId), item = hands.item(itemId)
-    if (room === undefined || room.reviewed === false || item === undefined) return
+    if (room === undefined || room.reviewed === false || room.stopped !== undefined || item === undefined) return
     const s = handoverState(handoverOf(room, itemId))
     if (s.stage === 'accepted') return
     // Landed by something that is not this room. A minute, because whoever lands it for the room records that itself.
@@ -468,7 +490,8 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage === 'deciding') {
       if (hands.now() - (measured.get(itemId) ?? 0) < LOOK_MS) return
       measured.set(itemId, hands.now())
-      await moved(room, item, s)
+      if (await moved(room, item, s)) return
+      if (hands.behind(itemId)) await bringUp(room, item)
       return
     }
     await (s.agent === undefined ? give(room, item, s) : follow(room, item, s, s.agent))

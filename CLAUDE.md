@@ -143,13 +143,13 @@ file:read file:close fs:list toolbox:read toolbox:permissions file:write file:cr
 diagnostics:sample diagnostics:export diagnostics:preview export:panel-text export:canvas-png
 export:flowchart film:night export:night-film tool:generate team:draft lead:plan env:report
 tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event check:output
-combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:publish
-lane:radar learn:read learn:record learn:propose learn:decide learn:prove sealing:status
-sealing:start-over setup:read setup:save setup:prepare setup:preflight editor:open recipe:list
-recipe:save recipe:delete recipe:history rules:list rules:save rules:remove rules:pause
-rules:switch rules:consider spawn:sheet spawn:recent spawn:recent-used agent:create agent:send
-agent:interrupt agent:dispose agent:cancel-queued agent:terminate agent:queue-edit
-agent:send-correction agent:answer agent:list agent:transcript agent:import
+combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:update
+lane:publish lane:radar learn:read learn:record learn:propose learn:decide learn:prove
+sealing:status sealing:start-over setup:read setup:save setup:prepare setup:preflight
+editor:open recipe:list recipe:save recipe:delete recipe:history rules:list rules:save
+rules:remove rules:pause rules:switch rules:consider spawn:sheet spawn:recent spawn:recent-used
+agent:create agent:send agent:interrupt agent:dispose agent:cancel-queued agent:terminate
+agent:queue-edit agent:send-correction agent:answer agent:list agent:transcript agent:import
 agent:clipboard-image attachment:clipboard-file agent:auto-start agent:auto-stop tonight:start
 tonight:stop tonight:status vm:lanes fork:turns fork:branch tournament:start tournament:stop
 tournament:status cloud:list cloud:dispatch cloud:refresh cloud:forget cloud:merge cloud:radar

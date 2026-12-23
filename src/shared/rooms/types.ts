@@ -114,6 +114,13 @@ export type HandoverEvent =
    * test behind did not change the work; that is `found` with `on`.
    */
   | { kind: 'changed'; at: number; change: ReviewIdentity; agent?: AgentId; panelId?: string; by?: 'you' }
+  /**
+   * The branch it will be merged into moved on, and the app brought that into
+   * the work's own. Nobody wrote anything, so nobody loses a side; what was
+   * checked is no longer what would land. `conflicts`: the files where both
+   * changed the same lines, which the builder has to settle first.
+   */
+  | { kind: 'updated'; at: number; change: ReviewIdentity; from: string; conflicts: string[] }
   /** It cannot go on: its agent died, nothing can check it, the merge failed. It waits for you. */
   | { kind: 'blocked'; at: number; why: string }
   | { kind: 'sent-back'; at: number; by: 'you'; words: string }
@@ -184,6 +191,8 @@ export interface Room {
   rev: number
   /** An imported room nobody has looked at: nothing in it starts. Absent is an ordinary room. */
   reviewed?: false
+  /** When you stopped everybody here. Nothing starts, moves on, is answered or is accepted until you say go on. */
+  stopped?: number
 }
 
 export type RoomResult<T> = { ok: true; value: T } | { ok: false; reason: string }

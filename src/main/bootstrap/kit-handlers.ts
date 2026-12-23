@@ -4,9 +4,9 @@ import { basename, dirname, join } from 'node:path'
 import { app, shell } from 'electron'
 import { whichFromEnv } from '../shell-env'
 import { createCombineRunner } from '../combine-runner'
-import { createLaneMerger } from '../lane-merge'
+import { createLaneMerger, createLaneUpdater } from '../lane-merge'
 import { createLanePublisher } from '../lane-publish'
-import type { LaneMergeRequest, LaneMergeResult } from '../../shared/lane-merge'
+import type { LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '../../shared/lane-merge'
 import { createAcceptRulesWiring } from './accept-rules-wiring'
 import { createCollisionRadar } from '../collision-radar'
 import { createIntegrator, createReceiptStore } from '../integrator'
@@ -65,6 +65,13 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
       return no === null ? merger(req) : { kind: 'refused', reason: no }
     }
     const run = mergeQueue.then(turn, turn)
+    mergeQueue = run.catch(() => undefined)
+    return run
+  }
+  // M1111. In the same queue: a merge of this lane that is on its way must not have the lane move under it.
+  const updater = createLaneUpdater({ run: gitRunner, commonRootOf: (p) => reviewEngine.commonRootOf(p) })
+  const laneUpdate = (lane: string): Promise<LaneUpdateResult> => {
+    const run = mergeQueue.then(() => updater(lane), () => updater(lane))
     mergeQueue = run.catch(() => undefined)
     return run
   }
@@ -148,6 +155,7 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     recipeSave: (raw) => recipes.save(raw),
     recipeDelete: (id) => recipes.remove(id),
     laneMerge: (req) => laneMerge(req),
+    laneUpdate,
     lanePublish,
     acceptRules: createAcceptRulesWiring(state, stores, userData, laneMerge),
     combineInputs: (req) => combine.inputs(req),

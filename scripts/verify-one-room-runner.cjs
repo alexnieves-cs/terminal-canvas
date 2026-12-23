@@ -29,6 +29,7 @@ buildSync({
     export { createRoomsClient } from './src/renderer/rooms/rooms-client'
     export { createReviewEngine } from './src/main/review-engine'
     export { createReviewCommitter } from './src/main/review-commit'
+    export { createLaneUpdater } from './src/main/lane-merge'
     export { createWatchRunner } from './src/main/watch-runner'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
 })
@@ -53,6 +54,7 @@ function world(o = {}) {
   const now = () => Date.now() + skew
   const engine = M.createReviewEngine({ run: gitRun, baselineOf: () => undefined, peersInRepo: () => 0 })
   const commit = M.createReviewCommitter({ run: gitRun, tempIndexPath: () => join(base, `i${Math.random()}`), removeTempIndex: (p) => fs.rmSync(p, { force: true }), identityOf: (r, b) => engine.identityOf(r, b) })
+  const updater = M.createLaneUpdater({ run: gitRun, commonRootOf: (p) => engine.commonRootOf(p) })
   const watch = M.createWatchRunner({ now, ledger: { append() {} }, onState() {}, identityOf: (c) => engine.identityAtHead(c), spawn: (spec, h) => { const c = execFile(spec.command, [...spec.args], { cwd: spec.cwd }); c.stdout.on('data', h.onData); c.on('exit', (code, sig) => h.onExit(code, sig)); return { kill() {} } } })
   const made = M.newRoom({ id: 'room', name: 'Adding', goal: 'Add', at: now() }).value
   let stored = M.makeMove([made], { kind: 'plan', roomId: 'room', work: (o.items ?? ['t1']).map((itemId) => ({ itemId })) }, { id: 'm1', at: now(), by: 'you' }).value
@@ -114,16 +116,18 @@ function world(o = {}) {
     head: async () => (await engine.laneStatus(lane, root)).head ?? null,
     runs: async () => o.lost ? [] : M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
     run: async (_i, command) => { log.push(`run ${command}`); const a = M.watcherArgv(command); const w = `w${watchers.size + 1}`; watchers.set(w, a); watch.add({ id: w, cwd: lane, trigger: { kind: 'manual' }, ...a }); watch.fire(w); return null },
+    behind: () => w.behind, update: async (l) => updater(l.path),
     allow: async (p, r) => { allowed.push(r); const c = chats.get(p); c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: c.state.snapshot.pending.filter((x) => x.requestId !== r) } } }
   })
   let runner = M.createRunner(makeHands())
   // Past the moment restored conversations get to come back, or how fast this machine is decides what is seen.
   skew += 20_000
   const w = {
-    lane, root, items, chats, told, allowed, log, script, status, turn,
+    behind: false, lane, root, items, chats, told, allowed, log, script, status, turn,
     room: () => stored[0], state: (i = 't1') => M.handoverState(stored[0].handovers.find((h) => h.itemId === i)), events: (i = 't1') => stored[0].handovers.find((h) => h.itemId === i)?.events ?? [], kinds: () => w.events().map((e) => e.kind).join(' '),
     pass: (ms) => { skew += ms }, crashNextStart: () => { nextStart = 'crash' },
     you: async (event, i = 't1') => { const r = await rooms.change((rs) => { const x = M.recordHandover(rs[0], i, { at: now(), ...event }, []); return x.ok ? { ok: true, value: [x.value] } : x }); if (!r.ok) throw new Error(r.reason) },
+    edit: async (f) => { const r = await rooms.change((rs) => ({ ok: true, value: [f(rs[0])] })); if (!r.ok) throw new Error(r.reason) },
     look: () => runner.look(), stop: () => runner.stop(), next: () => { runner = M.createRunner(makeHands()) }, used,
     /** The app closed and opened: the record, the conversations and git are what is left. */
     reopen: async () => { await runner.stop(); for (const c of chats.values()) { const { lastTurn: _l, ...rest } = c.state; c.state = { ...rest, snapshot: { ...rest.snapshot, status: 'not-started' } } } watchers = new Map(); rooms = client(); await rooms.load(); runner = M.createRunner(makeHands()); skew += 20_000 },
@@ -165,6 +169,53 @@ check('one-room.cold.1 the reader is told nothing about what the breaker found',
   await w.until(deciding)
   const read = w.told.find((t) => t.mate === 'cat')?.words ?? 'zebra'
   return !read.includes('zebra') && read.includes('cold')
+})
+
+check('one-room.stop.1 a room that was stopped moves nothing on and answers nothing, and goes on where it was when you say so', async () => {
+  const w = await world({ rule: 'go', script: { ann: [builds()], bob: [() => V('held')], cat: [() => V('clean', 'fine')] } })
+  await w.until((s) => s.agent !== undefined && w.told.length === 1)
+  await w.edit((r) => ({ ...r, stopped: 1 }))
+  const c = [...w.chats.values()][0]
+  const looks = async () => { for (let i = 0; i < 8; i += 1) { await w.look(); await sleep(10) } }
+  await sleep(40); await looks(); c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: [{ requestId: 'q', toolName: 'Read', input: { file_path: join(w.lane, 'add.js') } }] } }
+  await looks()
+  const still = w.kinds() === 'assigned' && w.told.length === 1 && w.allowed.length === 0
+  c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: [] } }
+  await w.edit(({ stopped: _s, ...r }) => r)
+  const went = await w.until(deciding)
+  return { pass: still && went, still, kinds: w.kinds() }
+})
+
+/* ── The branch it goes into moves on ── */
+const team3 = (more = {}) => ({ ann: [builds(), ...(more.ann ?? [])], bob: [() => V('held'), () => V('held')], cat: [() => V('clean', 'fine'), () => V('clean', 'fine')] })
+check('one-room.behind.1 when the main branch moved on, the app brings it into the lane and the same three check it again, on what would land', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, 'other.js', '// yours\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
+  const tip = git(w.root, 'rev-parse', 'HEAD'); w.pass(31_000); w.behind = true
+  await w.until((s) => s.stage === 'breaking'); w.behind = false
+  const went = await w.until(deciding), e = w.events().find((x) => x.kind === 'updated'), s = w.state()
+  return { pass: went && e?.conflicts.length === 0 && e.from === 'main' && s.change.base === tip && fs.existsSync(join(w.lane, 'other.js')) && s.builders.join() === 't:ann' && s.breakers.join() === 't:bob' && s.readers.join() === 't:cat' && w.told.filter((t) => t.mate === 'ann').length === 1 && git(w.root, 'rev-parse', 'HEAD') === tip && git(w.root, 'status', '--porcelain') === '', kinds: w.kinds(), s }
+})
+check('one-room.behind.2 where both changed the same lines its builder gets the files to settle, with the merge already made, and is told no command it may not run', async () => {
+  const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Kept both.' }] }) })
+  await w.until(deciding)
+  put(w.root, 'add.js', 'module.exports = (a, b) => 0 // yours\n'); git(w.root, 'commit', '-qam', 'yours')
+  w.pass(31_000); w.behind = true
+  await w.until((s) => s.stage === 'fixing'); w.behind = false
+  const marks = fs.readFileSync(join(w.lane, 'add.js'), 'utf8')
+  const went = await w.until(deciding), told = w.told.filter((t) => t.mate === 'ann')[1]?.words ?? ''
+  return { pass: went && marks.includes('<<<<<<<') && told.includes('> add.js') && told.includes('main moved on') && !told.includes('git merge') && !told.includes('written by another agent') && w.kinds().endsWith('updated assigned fixed assigned held assigned read') && git(w.lane, 'log', '-1', '--merges', '--format=%s') === 'Bring in main', kinds: w.kinds(), told, blocked: w.state().blocked }
+})
+check('one-room.behind.3 when it cannot be brought in, the lane is as it was and the room says why', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, 'add.js', '// yours\n'); git(w.root, 'commit', '-qam', 'yours')
+  // A repository that will not have a commit with marks in it.
+  fs.mkdirSync(join(w.root, '.git/hooks'), { recursive: true }); fs.writeFileSync(join(w.root, '.git/hooks/pre-commit'), '#!/bin/sh\necho no marks here; exit 1\n', { mode: 0o755 })
+  const head = git(w.lane, 'rev-parse', 'HEAD'); w.pass(31_000); w.behind = true
+  await w.until(blocked)
+  return { pass: /no marks here/.test(w.state().blocked ?? '') && git(w.lane, 'rev-parse', 'HEAD') === head && git(w.lane, 'status', '--porcelain') === '' && !fs.existsSync(git(w.lane, 'rev-parse', '--git-path', 'MERGE_HEAD')), s: w.state() }
 })
 
 /* ── A report is not proof ── */

@@ -44,6 +44,11 @@ export function fixOrder(t: Task, s: Pick<HandoverState, 'findings'>, person: bo
   return line(`The work in this folder has a problem. Fix it.\n\n${theTask(t)}${theChecks(t)}\n\n${found}\n\nIf there is a new failing test, the app committed it for whoever found the problem: make it pass, and do not weaken or delete a test. ${LANE} Commit your fix. When it is done, say in a sentence or two what was wrong and what you changed, and stop.`, ref)
 }
 
+/** The app may merge here and the agent may not, so the merge is done and the marks git left are what there is to settle. */
+export function settleOrder(t: Task, from: string, files: readonly string[], ref: string): string {
+  return line(`${from} moved on while this was being checked. The app brought it into this branch, and in some files both sides changed the same lines. Git left both versions there, between the marks <<<<<<< and >>>>>>>. Settle each one so that what ${from} does and what this task asks for both still work, and leave no mark behind.\n\nThe files:\n${quoted(files.join('\n'))}\n\n${theTask(t)}${theChecks(t)}\n\n${LANE} The merge itself is done, so an ordinary commit is all it takes. When it is settled, say in a sentence or two how, and stop.`, ref)
+}
+
 const ANSWER = 'End your last message with this, on a line of its own:'
 export const BREAK_ANSWER = '{"verdict": "broken", "findings": ["how it breaks, and how to see it break"]}\nor\n{"verdict": "held", "findings": []}'
 export const READ_ANSWER = '{"verdict": "problems", "findings": ["what is wrong, and where"]}\nor\n{"verdict": "clean", "findings": ["one sentence on what you read"]}'

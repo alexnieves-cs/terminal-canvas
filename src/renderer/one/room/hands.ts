@@ -8,6 +8,7 @@ import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-eviden
 import { ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS } from '@shared/agent-backends'
+import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { roomFacts } from './facts'
 import type { CheckRun, Hands, Lane, Loose } from './run'
@@ -130,6 +131,8 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       const on = engine().taskContextFor(itemId)?.onRunChecks
       return on === undefined ? 'its folder has not been read yet' : on(itemId, command)
     },
+    behind: (itemId) => roomWaitingOf(itemId)?.behind === true,
+    update: (l) => window.canvas.lane.update(l.path),
     async allow(panelId, requestId, itemId) {
       if (isAnswered(panelId, requestId)) return
       const asked = getChat(panelId).snapshot?.pending.find((p) => p.requestId === requestId)
