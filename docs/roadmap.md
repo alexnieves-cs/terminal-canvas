@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1000** The One zoom run is set up: run book, five wave 0 briefs, its own ownership map, the prototype (log)
 - **M969** 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. ([log](build-log/m969-release-7-0-0.md))
 - **M960** Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". ([log](build-log/m960-accept-rules.md))
 - **M952** The World is gone: the back of the window replaces it. ([log](build-log/m952-remove-the-world.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M930** The proof file: a receipt leaves the app as a small in-toto statement about one git tree (`.proof/<task>.json`), in the same commit as the change.
 - **M923** The back's second pass: dark in both themes with the controls on the scene, twins told apart by their tool, a top bar button, names that read at a glance. Also stops a task page from redrawing itself for ever. ([log](build-log/m923-the-back-second-pass.md))
 - **M922** Take an agent's movement apart with each part labelled, wind the last hour back on the crown, and a tick that is off until asked for. ([log](build-log/m922-apart-back-and-sound.md))
-- **M921** Hands on the back: answer an ask, accept or send back a finished task, open a terminal, by pointer or keyboard; a plain list, a Reduce Motion fade, and a page with no 3D when there is no WebGL. ([log](build-log/m921-hands-on-the-back.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
