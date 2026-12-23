@@ -91,6 +91,25 @@ app.whenReady().then(async () => {
   await js(`page.go({ level: 'floor' })`); await sleep(1500)
   const after = await state()
   ok('one.many.4 a floor scrolled part of the way is there again when you come back to it', inView !== null && before.transform.includes('-240px') && after.transform === before.transform && !after.moving, say({ inView, before, after }))
+
+  // The same trip, but another app is in front when it lands: the page hears of the keyboard only when the window is back.
+  await js(`page.go({ level: 'room', roomId: '${inView}' })`); await sleep(1500)
+  await js(`document.hasFocus = () => false; page.go({ level: 'floor' })`); await sleep(1500)
+  await js(`delete document.hasFocus; document.activeElement.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))`); await sleep(500)
+  const later = await state()
+  ok('one.many.9 nor does it scroll when the window is back after a trip that ended without it', await js(`return document.activeElement.matches('.one-floor__card:focus-visible')`) && later.transform === before.transform, say({ before, later }))
+
+  // The window loses the keyboard with another app in front, the page keeps its place in it, and the floor is scrolled meanwhile.
+  await js(`document.querySelector('.one-floor__card').focus(); 0`)
+  await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 })
+  await sleep(500)
+  await js(`const c = document.activeElement; c.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))`)
+  for (let i = 0; i < 8; i += 1) { await wheel('.one-stage', 60); await sleep(16) }
+  await sleep(300)
+  const leftAt = await state()
+  await js(`document.activeElement.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))`); await sleep(500)
+  const backAt = await state()
+  ok('one.many.8 coming back from another app leaves the floor where it was scrolled to', await js(`return document.activeElement.matches('.one-floor__card:focus-visible')`) && leftAt.transform.includes('-') && backAt.transform === leftAt.transform, say({ leftAt, backAt }))
   // A wheel, or the keyboard, while it is still on its way back: something must still land.
   await js(`page.go({ level: 'room', roomId: 'mob' })`); await sleep(1500)
   await js(`page.go({ level: 'floor' })`); await sleep(250)

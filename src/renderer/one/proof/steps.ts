@@ -83,6 +83,9 @@ export const opensAt = (steps: readonly Step[]): number => { const i = steps.map
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
 
+/** What a line of a key holds, in colour or quotes, behind a diff sign, a file's name or a line number: '' when it is empty, null when it is no such line. */
+const keyLine = (line: string): string | null => /^["'`]?[-+> \t]{0,8}(?:(?:[^\s:]{1,200}:)?\d{1,6}[ \t:|→-]{1,8})?[-+> \t]{0,8}["'`]?([A-Za-z0-9+/=]*)(?:\\n)?["'`]?,?$/.exec(line.replace(/\u001b\[[0-9;]{0,20}m/g, '').trim())?.[1] ?? null
+
 /**
  * Scrubbed WHOLE, before anything is cut from it: half a key matches no
  * pattern. A key whose end was never recorded goes from where it starts, and
@@ -91,8 +94,21 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : und
 export function safe(text: string): string {
   const all = outward(text, 'an agent').text
   if (!all.includes('PRIVATE KEY-----')) return all
-  return all.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]')
-    .replace(/(?:^[ \t]*[A-Za-z0-9+/=]{16,}[ \t]*\r?\n){0,200}(?:^[ \t]*[A-Za-z0-9+/=]+[ \t]*\r?\n)?^.*-----END [A-Z ]*PRIVATE KEY-----/gm, '[redacted private key]')
+  const kept: string[] = []
+  for (const line of all.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]').split('\n')) {
+    const end = /^[\s\S]*-----END [A-Z ]*PRIVATE KEY-----/.exec(line)
+    if (end === null) { kept.push(line); continue }
+    // Back over the lines of the key. Only the last of them may be short. Each line is taken off once, so a long log costs its length and no more.
+    let top = kept.length, short = true
+    for (let i = kept.length - 1; i >= 0; i--) {
+      const body = keyLine(kept[i] as string)
+      if (body === null || (body !== '' && body.length < 16 && !short)) break
+      if (body !== '') { short = false; top = i }
+    }
+    kept.length = top
+    kept.push(`[redacted private key]${line.slice(end[0].length)}`)
+  }
+  return kept.join('\n')
 }
 /** The end of what a command printed, where it says how it went. */
 export const outputOf = (output: string): string => safe(output).slice(-OUTPUT_MAX)
@@ -100,9 +116,9 @@ export const outputOf = (output: string): string => safe(output).slice(-OUTPUT_M
 const lines = (sign: Line['sign'], text: string | undefined): Line[] => (text === undefined || text === '' ? [] : safe(text).replace(/\n$/, '').split('\n').map((t) => ({ sign, text: t })))
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** A patch or a unified diff, without its headers. A header has a space after it: `------BEGIN` is a line of a key that was taken out. */
+/** A patch or a unified diff, without its headers. A header has a space after it: `------BEGIN` is a line of a key that was taken out. The two that name the file come together and before a hunk: anywhere else `--- ` is a comment that was taken out. */
 const diffLines = (text: string): Line[] => scrubbed(text.split('\n')
-  .filter((l) => l !== '' && !/^(\*\*\* |--- |\+\+\+ |@@|diff |index )/.test(l))
+  .filter((l, i, all) => l !== '' && !/^(\*\*\* |@@|diff |index )/.test(l) && !(l.startsWith('--- ') && all[i + 1]?.startsWith('+++ ') && all[i + 2]?.startsWith('@@')) && !(l.startsWith('+++ ') && all[i - 1]?.startsWith('--- ') && all[i + 1]?.startsWith('@@')))
   .map((l) => (l[0] === '+' || l[0] === '-' ? { sign: l[0], text: l.slice(1) } : { sign: ' ', text: l[0] === ' ' ? l.slice(1) : l })))
 
 /** What went out and what came in are scrubbed apart, so a key that became one line never moves a sign. For one that runs across them the signs go. */

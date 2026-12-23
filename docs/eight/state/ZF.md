@@ -8,8 +8,8 @@ Lane ZF, camera and Floor. Only this lane writes here.
 - M1102: one camera through the four levels, by wheel, pinch, drag and keys, with Reduce Motion.
 
 **Next**
-- Frame time with thirty agents on the Mac runner.
-- The real room and proof under the camera, once they have landed.
+- Look at the real room and proof under the camera, once they have landed.
+- A real Mac by hand: a trackpad and VoiceOver. What is known and left is under "Not done" in the two logs.
 
 **Blocked**
 - Nothing.

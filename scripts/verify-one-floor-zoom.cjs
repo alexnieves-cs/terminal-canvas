@@ -85,9 +85,8 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   // ── The app's toasts ──
   refusePicture()
   await waitUntil(() => js(`document.querySelector('[data-sonner-toast] [data-close-button]') !== null`), 3000)
-  // It slides up into place: measured once it has stopped.
-  let low = null
-  await waitUntil(async () => { const was = low; low = await js(`document.querySelector('[data-sonner-toast]')?.getBoundingClientRect().bottom ?? null`); await sleep(120); return low !== null && low === was }, 4000)
+  // It slides up into place: measured once that is over. Two looks at the same height are not enough: a slow machine paints nothing between them.
+  await waitUntil(() => js(`(() => { const t = document.querySelector('[data-sonner-toast]'); return t !== null && t.dataset.mounted === 'true' && t.getAnimations().length === 0 })()`), 6000)
   const toast = await js(`(() => { const t = document.querySelector('[data-sonner-toast]'); if (!t) return null; const c = t.querySelector('[data-close-button]').getBoundingClientRect(), r = t.getBoundingClientRect(); const x = c.x + c.width / 2, y = c.y + c.height / 2; return { x, y, bottom: r.bottom, h: innerHeight, onTop: t.contains(document.elementFromPoint(x, y)), inert: t.closest('[inert]') !== null, bar: document.querySelector('.lead .z8-prompt, .lead form')?.getBoundingClientRect().top ?? null } })()`)
   await shot('0-toast')
   if (toast !== null) for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: Math.round(toast.x), y: Math.round(toast.y), button: 'left', clickCount: 1 })
@@ -116,9 +115,17 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   await sleep(330); await shot('2-between')
   const room = await rest('room', 'Web app')
   const frames = await js(`window.__one.stop()`)
+  // A slow machine paints too few frames of a flight to say anything: it flies again, and every frame of every flight counts.
+  let most = frames.length
+  for (let i = 0; i < 4 && most <= 12; i += 1) {
+    await press('0', { metaKey: true }); await rest('floor')
+    await js(`window.__one.watch(); document.querySelector('[data-room-card="web"] .one-floor__card').click()`); await rest('room', 'Web app')
+    const more = await js(`window.__one.stop()`)
+    most = Math.max(most, more.length); frames.push(...more)
+  }
   const thin = frames.map((f) => Math.max(...f.map((l) => l.seen)))
   ok('zoom.in.1 pressing a room flies to it, and it rests at exactly its true size', exact(room), JSON.stringify(room))
-  ok('zoom.in.2 on every painted frame of the way one level or the other is solid', frames.length > 12 && Math.min(...thin) > 0.85, `${frames.length} frames, thinnest ${Math.min(...thin)}`)
+  ok('zoom.in.2 on every painted frame of the way one level or the other is solid', most > 12 && Math.min(...thin) > 0.85, `${most} frames, thinnest ${Math.min(...thin)}`)
   ok('zoom.in.3 the room is in the page before the first moment it can be seen, small and growing', frames.some((f) => f.length === 2 && f.find((l) => l.level === 'room').seen === 0) && frames.some((f) => { const r = f.find((l) => l.level === 'room'); return r !== undefined && r.seen > 0.1 && r.w < W * 0.9 }))
   ok('zoom.in.4 the floor is neither read out nor reached by Tab while you are in a room', await js(`window.__one.layers().find((l) => l.level === 'floor').inert`))
   ok('zoom.in.5 the keyboard went in too', (await focused()) === 'room', await focused())

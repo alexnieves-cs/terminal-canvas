@@ -26,12 +26,12 @@
   --r-md: var(--z-r-m);
 }
 [data-eight] .proof.z8-sheet { animation: none; }
-/* The top is the window's: where you are, and the part you drag it by. */
-[data-eight] .proof.z8-sheet[data-modal] { inset: 52px 0 14px; max-height: calc(100vh - 66px); }
+/* The top is the window's and the bottom is the prompt bar's, which grows as it is written in. */
+[data-eight] .proof.z8-sheet { position: absolute; inset: 52px 0 calc(128px + var(--z-one-grown, 0px)); margin: auto; box-sizing: border-box; width: min(880px, calc(100vw - 28px)); height: fit-content; max-height: calc(100% - 180px - var(--z-one-grown, 0px)); border-radius: var(--z-r-xxl); --z-sheet-x: 28px; }
 [data-eight] .proof.z8-sheet .z8-sheet__head { padding-top: var(--z-6); align-items: flex-start; }
 [data-eight] .proof.z8-sheet .z8-sheet__head h2 { font-size: var(--z-fs-title); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 [data-eight] .proof .z8-sheet__body { color: var(--z-ink); }
-[data-eight] .proof .z8-sheet__acts { align-items: center; }
+[data-eight] .proof .z8-sheet__acts { align-items: center; box-sizing: border-box; flex-shrink: 0; max-height: max(120px, calc(100vh - 290px - var(--z-one-grown, 0px))); overflow-y: auto; } /* or in a short window the buttons of Send back are cut off */
 
 [data-eight] .proof [data-mark="build"] { --z-proof-ink: var(--z-build-ink); }
 [data-eight] .proof [data-mark="check"] { --z-proof-ink: var(--z-check-ink); }
