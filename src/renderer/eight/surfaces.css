@@ -1,0 +1,58 @@
+[data-eight] .z8-card {
+  position: relative;
+  display: block;
+  padding: var(--z-5);
+  border: 0;
+  border-radius: var(--z-r-xl);
+  background: var(--z-sheet);
+  box-shadow: var(--z-lift-1);
+  color: var(--z-ink);
+  transition: background-color var(--z-t-2);
+}
+[data-eight] .z8-card[data-needs-you] { background: var(--z-sheet-need); }
+[data-eight] .z8-card :is(h2, h3), [data-eight] .z8-sheet h2 { margin: 0; font-family: var(--z-ui); font-weight: 600; font-size: var(--z-fs-head); letter-spacing: -0.02em; line-height: 1.15; color: var(--z-ink); }
+[data-eight] .z8-card h2 { font-size: var(--z-fs-title); }
+[data-eight] .z8-card p { margin: 6px 0 0; color: var(--z-ink-2); font-size: var(--z-fs-body); }
+
+[data-eight] .z8-veil { position: fixed; inset: 0; z-index: 30; background: var(--z-veil); animation: z8-fade var(--z-t-2); }
+[data-eight] .z8-sheet {
+  position: relative;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(620px, calc(100vh - 28px));
+  border-radius: var(--z-r-xl);
+  background: var(--z-solid);
+  box-shadow: var(--z-lift-2);
+  color: var(--z-ink);
+  overflow: hidden;
+  outline: 0;
+  animation: z8-rise var(--z-t-3) var(--z-spring);
+}
+[data-eight] .z8-sheet[data-modal] { position: fixed; inset: 0; margin: auto; width: min(880px, calc(100vw - 28px)); height: fit-content; max-height: calc(100vh - 28px); border-radius: var(--z-r-xxl); }
+[data-eight] .z8-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--z-3); padding: 14px 14px 10px var(--z-5); }
+[data-eight] .z8-sheet__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--z-5) var(--z-5); color: var(--z-ink-2); font-size: var(--z-fs-body); }
+[data-eight] .z8-sheet__acts { display: flex; justify-content: flex-end; gap: var(--z-2); padding: 14px var(--z-5) 18px; border-top: 1px solid var(--z-rule); }
+
+[data-eight] .z8-brought { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 13px; padding: var(--z-4); border-radius: 24px; background: var(--z-need-bg); color: var(--z-ink); }
+[data-eight] .z8-brought h3 { margin: 0; font: 600 var(--z-fs-sub)/1.25 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.005em; overflow-wrap: anywhere; }
+[data-eight] .z8-brought__who { display: block; margin-bottom: 2px; font-weight: 500; font-size: var(--z-fs-small); color: var(--z-need-ink); }
+[data-eight] .z8-brought p { margin: 5px 0 0; color: var(--z-ink-2); font-size: var(--z-fs-ui); line-height: 1.42; overflow-wrap: anywhere; }
+[data-eight] .z8-brought__acts { display: flex; flex-wrap: wrap; gap: var(--z-2); margin-top: 12px; }
+[data-eight] .z8-brought .z8-btn { padding: 0 15px; }
+
+@keyframes z8-fade { from { opacity: 0; } }
+@keyframes z8-rise { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+@media (forced-colors: active) { [data-eight] :is(.z8-card, .z8-sheet, .z8-brought) { border: 1px solid; } }
+
+[data-eight] .z8-headline { text-align: center; }
+[data-eight] .z8-headline h1 { margin: 0; font: 500 var(--z-fs-hero)/1.12 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.03em; color: var(--z-ink); text-wrap: balance; }
+[data-eight] .z8-headline h1 span { padding-bottom: 0.12em; background: var(--z-lit); background-clip: text; -webkit-text-fill-color: transparent; }
+[data-eight] .z8-headline p { margin: 8px 0 0; font-size: var(--z-fs-sub); color: var(--z-ink-2); }
+@media (forced-colors: active) { [data-eight] .z8-headline h1 span { background: none; -webkit-text-fill-color: currentColor; } }
+
+[data-eight] .z8-line { display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; padding: 0 5px 0 0; border-radius: 16px; background: var(--z-sheet); color: var(--z-ink-2); font-size: var(--z-fs-ui); }
+[data-eight] .z8-line > span { min-width: 0; padding: 0 10px 0 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: z8-line var(--z-t-3) var(--z-ease); }
+[data-eight] .z8-line .z8-btn { height: 26px; border-radius: 13px; }
+@keyframes z8-line { from { opacity: 0; transform: translateY(8px); } }

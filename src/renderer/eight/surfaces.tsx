@@ -1,0 +1,111 @@
+import { useEffect, useId, useRef, type HTMLAttributes, type JSX, type ReactNode, type Ref } from 'react'
+import { useModalFocus } from '@renderer/primitives/useModalFocus'
+import { AgentShape, type AgentShapeProps } from './AgentShape'
+import { Button, IconButton } from './controls'
+import { CloseGlyph } from './glyphs'
+import './surfaces.css'
+
+export interface CardProps extends HTMLAttributes<HTMLElement> {
+  /** Something in it waits for you: the paper warms. Say so in words inside, too. */
+  needsYou?: boolean
+  ref?: Ref<HTMLElement>
+}
+/** A piece of paper on the ground: a room on the floor, a panel beside the screens. */
+export function Card({ needsYou = false, className, ...rest }: CardProps): JSX.Element {
+  return <section className={`z8-card${className ? ` ${className}` : ''}`} data-needs-you={needsYou || undefined} {...rest} />
+}
+
+export interface SheetProps {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  /** Stays at the bottom while the rest scrolls. */
+  actions?: ReactNode
+  /** Owns the window: a veil behind it, Tab kept inside, a click outside closes. */
+  modal?: boolean
+  className?: string
+}
+/**
+ * A sheet over the canvas. Mounted is open. It takes the keyboard when it arrives,
+ * Escape closes it, and focus goes back to where it was. Without `modal` nothing
+ * behind it is frozen, because the terminals behind it are still running.
+ */
+export function Sheet({ title, onClose, children, actions, modal = false, className }: SheetProps): JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const heading = useId()
+  useModalFocus(ref, modal)
+  useEffect(() => {
+    const before = document.activeElement
+    const el = ref.current
+    if (el !== null && !el.contains(before)) el.focus({ preventScroll: true })
+    return () => {
+      // Only what this sheet took: focus somebody has since moved elsewhere is theirs.
+      const now = document.activeElement
+      if ((now === null || now === document.body || el?.contains(now)) && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [])
+  return (
+    <>
+      {modal && <div className="z8-veil" onClick={onClose} />}
+      <div
+        ref={ref} role="dialog" aria-modal={modal || undefined} aria-labelledby={heading} tabIndex={-1}
+        className={`z8-sheet${className ? ` ${className}` : ''}`} data-modal={modal || undefined}
+        onKeyDown={(event) => {
+          // A text field mid-composition uses Escape to drop the composition.
+          if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
+          event.preventDefault(); event.stopPropagation(); onClose()
+        }}
+      >
+        <header className="z8-sheet__head"><h2 id={heading}>{title}</h2><IconButton label="Close" onClick={onClose}><CloseGlyph /></IconButton></header>
+        <div className="z8-sheet__body">{children}</div>
+        {actions !== undefined && <footer className="z8-sheet__acts">{actions}</footer>}
+      </div>
+    </>
+  )
+}
+
+export interface BroughtCardProps {
+  /** Who brought it. */
+  agent: Pick<AgentShapeProps, 'id' | 'name' | 'look'>
+  /** What it is: the task's name, or the question itself. */
+  title: string
+  /** Why it is yours, in the agent's recorded words. Absent when it gave none. */
+  why?: ReactNode
+  /** The answers: one main Button, then soft ones. */
+  children: ReactNode
+}
+/** What an agent has brought you. The one card that asks for an answer. */
+export function BroughtCard({ agent, title, why, children }: BroughtCardProps): JSX.Element {
+  const heading = useId()
+  return (
+    <article className="z8-brought" aria-labelledby={heading}>
+      <AgentShape {...agent} mark="need" size={46} />
+      <div>
+        <h3 id={heading}><span className="z8-brought__who">{agent.name} brought you</span>{title}</h3>
+        {why !== undefined && <p>{why}</p>}
+        <div className="z8-brought__acts">{children}</div>
+      </div>
+    </article>
+  )
+}
+
+/** The one large line at the top of the floor. `lit` is the part that is about you. */
+export function Headline({ children, lit, sub }: { children: ReactNode; lit?: ReactNode; sub?: ReactNode }): JSX.Element {
+  return (
+    <div className="z8-headline">
+      <h1>{children}{lit !== undefined && <> <span>{lit}</span></>}</h1>
+      {sub !== undefined && <p>{sub}</p>}
+    </div>
+  )
+}
+
+/** One line from the lead above the prompt bar: what it just did, and a way to take it back. */
+export function LeadLine({ children, onUndo }: { children: ReactNode; onUndo?: () => void }): JSX.Element {
+  return (
+    <div className="z8-line" role="status">
+      {/* Keyed by its words, so a new line arrives instead of changing under the eye. */}
+      <span key={typeof children === 'string' ? children : undefined}>{children}</span>
+      {onUndo !== undefined && <Button look="quiet" onClick={onUndo}>Undo</Button>}
+    </div>
+  )
+}

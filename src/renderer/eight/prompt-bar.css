@@ -1,0 +1,68 @@
+/* M1042. The ring and its glow are a square of colour TURNING behind a pill-shaped
+   hole. A turning box is moved by the compositor; an animated conic-gradient angle,
+   which looks the same, repaints the bar and its blur on every frame for ever. */
+[data-eight] .z8-prompt { position: relative; isolation: isolate; width: min(620px, 100%); margin: 0; --z-pill: 30px; }
+[data-eight] .z8-prompt[data-round] { --z-pill: 34px; }
+[data-eight] :is(.z8-prompt__ring, .z8-prompt__glow) { position: absolute; z-index: -1; overflow: hidden; pointer-events: none; }
+[data-eight] .z8-prompt__ring { inset: -3px; border-radius: calc(var(--z-pill) + 3px); opacity: 0.6; transition: opacity var(--z-t-3); }
+[data-eight] .z8-prompt__glow { inset: -22px; border-radius: calc(var(--z-pill) + 22px); opacity: 0.2; transition: opacity var(--z-t-3); mask: linear-gradient(transparent, #000 22px calc(100% - 22px), transparent), linear-gradient(90deg, transparent, #000 34px calc(100% - 34px), transparent); mask-composite: intersect; }
+[data-eight] :is(.z8-prompt__ring, .z8-prompt__glow) > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: conic-gradient(var(--z-ring));
+  animation: z8-ring 7s linear infinite paused;
+}
+[data-eight] .z8-prompt[data-lit] :is(.z8-prompt__ring, .z8-prompt__glow) > i { animation-play-state: running; }
+[data-eight] .z8-prompt[data-lit="on"] .z8-prompt__ring { opacity: 0.9; }
+[data-eight] .z8-prompt[data-lit="on"] .z8-prompt__glow { opacity: 0.42; }
+[data-eight] .z8-prompt[data-lit="high"] .z8-prompt__ring { opacity: 1; }
+[data-eight] .z8-prompt[data-lit="high"] .z8-prompt__glow { opacity: 0.7; }
+[data-eight] .z8-prompt[data-lit="high"] :is(.z8-prompt__ring, .z8-prompt__glow) > i { animation-duration: 2s; }
+@keyframes z8-ring { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { [data-eight] :is(.z8-prompt__ring, .z8-prompt__glow) > i { animation: none; } }
+
+[data-eight] .z8-prompt__paper { border-radius: var(--z-pill); background: var(--z-solid); box-shadow: var(--z-lift-1); }
+[data-eight] .z8-prompt__row { display: flex; align-items: flex-end; gap: 6px; min-height: 68px; padding: 8px 10px 8px 8px; }
+[data-eight] .z8-prompt[data-tall] .z8-prompt__row { flex-wrap: wrap; }
+[data-eight] .z8-prompt[data-tall] textarea { order: -1; flex-basis: 100%; margin: 4px 0 2px; padding: 8px 12px; }
+[data-eight] .z8-prompt[data-tall] .z8-prompt__orb { margin-right: auto; }
+[data-eight] .z8-prompt__row > .z8-icon { height: 48px; width: 42px; }
+[data-eight] .z8-prompt__orb { appearance: none; flex: none; margin: 0; border: 0; padding: 0; background: none; border-radius: var(--z-r-full); }
+[data-eight] button.z8-prompt__orb { cursor: pointer; }
+[data-eight] button.z8-prompt__orb:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
+[data-eight] .z8-prompt textarea {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 8px 6px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  box-shadow: none;
+  color: var(--z-ink);
+  caret-color: var(--z-pri);
+  font: 400 var(--z-fs-lead)/24px var(--z-ui);
+  font-variation-settings: var(--z-round);
+  letter-spacing: 0;
+}
+[data-eight] .z8-prompt textarea::placeholder { color: var(--z-ink-3); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+[data-eight] .z8-prompt__files { display: flex; flex-wrap: wrap; gap: 6px; max-height: 112px; overflow-y: auto; margin: 0; padding: 12px 14px 0; list-style: none; }
+[data-eight] .z8-prompt__files li { display: flex; align-items: center; gap: 7px; max-width: 260px; min-height: 34px; padding: 0 5px 0 11px; border-radius: 17px; background: var(--z-tone); color: var(--z-ink-2); font-size: var(--z-fs-small); }
+[data-eight] .z8-prompt__files li[data-problem] { background: var(--z-fail-bg); color: var(--z-fail-ink); max-width: 100%; }
+[data-eight] .z8-prompt__files svg { flex: none; }
+[data-eight] .z8-prompt__files span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-eight] .z8-prompt__files em { margin-left: 7px; font-style: normal; font-weight: 500; }
+[data-eight] .z8-prompt__files button { appearance: none; display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: var(--z-r-full); background: none; color: inherit; cursor: pointer; }
+[data-eight] .z8-prompt__files button:hover { background: var(--z-tone-2); color: var(--z-ink); }
+[data-eight] .z8-prompt__files button:focus-visible { outline: 2px solid var(--z-pri); }
+
+[data-eight] .z8-prompt__drop { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--z-pill); background: var(--z-sel); color: var(--z-on-sel); font-weight: 600; font-size: var(--z-fs-lead); pointer-events: none; }
+@media (forced-colors: active) { [data-eight] .z8-prompt__paper { border: 1px solid; } }
