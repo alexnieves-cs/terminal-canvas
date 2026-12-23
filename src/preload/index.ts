@@ -212,6 +212,10 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.TEAMMATE_DELETE, id),
     choosePlace: () => ipcRenderer.invoke(IPC.TEAMMATE_CHOOSE_PLACE)
   },
+  room: {
+    list: (workspaceId: string) => ipcRenderer.invoke(IPC.ROOM_LIST, workspaceId),
+    save: (workspaceId: string, save) => ipcRenderer.invoke(IPC.ROOM_SAVE, workspaceId, save)
+  },
   // M127. The shelf, read and written whole.
   shelf: {
     list: () => ipcRenderer.invoke(IPC.SHELF_LIST),

@@ -18,6 +18,7 @@ import { type DeviceWidthId, type PreviewBinding } from '../preview'
 import { type ArtifactReference } from '../artifact-reference'
 import { type NoteForm, type NoteTint } from '../notes'
 import { type Connector, type ShapeRecord } from '../flowchart'
+import type { Room } from '../rooms'
 import type { PanelWire } from '../studio/panel-wires'
 import { type Annotation } from '../annotations'
 import { type PersistedStarter } from '../starter'
@@ -568,6 +569,13 @@ export interface Workspace extends CanvasState {
    * Present only beside `share`. Never sent to the renderer.
    */
   crdt?: string
+  /**
+   * M1031. The rooms in this workspace. ABSENT on every file from before rooms
+   * and stays absent. Here and not on CanvasState: the canvas's save replaces
+   * what it carries, and it does not carry these. They have their own door
+   * (`room:list`, `room:save`).
+   */
+  rooms?: Room[]
 }
 
 export interface WorkspaceShare {

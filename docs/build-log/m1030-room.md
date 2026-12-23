@@ -66,7 +66,6 @@ Everything returns `{ ok, value }` or `{ ok, reason }`, and the reason is a sent
 - If the clock was set back between a rule's yes and the merge and you changed the rule in between, the merge is
   refused as the rule's. Record it as `outside`.
 - Lending is between the rooms of one list, which will be one workspace.
-- `rev` is there for saving, and nothing counts it yet (M1031).
 - Undo is exact newest first. Out of order, a thing goes back beside the neighbour it had.
 - A breaker may leave its own failing test behind: that is `found` with `on`, not `changed`. To say it holds it must leave the work as it was.
 - A task that names no check cannot pass the breaking step. Report `blocked`; you can accept it early, and the

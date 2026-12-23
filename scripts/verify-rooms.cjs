@@ -18,6 +18,13 @@ const M = require(out)
 const mainOut = join(ROOT, 'out/verify/rooms-main.cjs')
 buildSync({ entryPoints: [join(ROOT, 'src/main/review-identity.ts')], outfile: mainOut, bundle: true, platform: 'node', format: 'cjs', external: ['electron'] })
 const EMPTY_REVIEW_CONTENT = require(mainOut).EMPTY_REVIEW_CONTENT
+/* The layout as the app keeps it: the parser, the store, a restore, and the window's client. */
+const storeOut = join(ROOT, 'out/verify/rooms-store.cjs')
+buildSync({
+  stdin: { contents: "export { parseLayout, serialiseLayout } from './src/shared/layout-schema'\nexport { createLayoutStore } from './src/main/layout-store'\nexport { restoreFromSnapshot } from './src/main/layout-snapshots'\nexport { createRoomsClient, roomsClient } from './src/renderer/rooms/rooms-client'", resolveDir: ROOT, loader: 'ts' },
+  outfile: storeOut, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
+})
+const S = require(storeOut)
 
 const check = (id, test) => {
   try { const r = test(); ok(id, r === true || r.pass === true, r === true ? '' : JSON.stringify(r)?.slice(0, 1500)) } catch (error) { ok(id, false, error.stack) }
@@ -306,7 +313,11 @@ check('handover.alias.2 an edit made from a panel counts for every name that pan
   const both = walk([{ ...E.give(ADA, 1), panelId: 'c1' }, E.built(ADA, 1, 2), { ...E.give(BO, 3), panelId: 'c2' }, { ...E.changed(2, 4, DEE), panelId: 'c2' }]).s
   // Already a builder, but not known to have been in that panel.
   const moved = [{ ...E.give(ADA, 1), panelId: 'c1' }, E.back('you', 2), E.give(BO, 3), { ...E.changed(5, 4, ADA), panelId: 'c3' }]
-  return { pass: refuses([...moved, E.built(BO, 1, 5)], E.give(CY, 6), 'another name') === true && refuses(moved, { ...E.changed(5, 5, ADA), panelId: 'c3' }, 'already known') === true && refuses(s, E.give(CY, 4), 'another name') === true && both.agent === undefined && [BO, DEE].every((x) => both.builders.includes(x)) && refuses(TO_BREAK, { ...E.changed(2, 3), panelId: 'c1' }, 'missing something') === true, both }
+  // The same for whoever has it: the edit is no news, the panel is.
+  const held = [{ ...E.give(ADA, 1), panelId: 'c1' }, { ...E.changed(5, 2, ADA), panelId: 'c3' }], s2 = walk(held).s
+  // And when the panel had been another agent's, that one made the edit too.
+  const bos = walk([...TO_BREAK, { ...E.give(BO, 4), panelId: 'c2' }, E.found(BO, 1, 5), E.give(ADA, 6), { ...E.changed(5, 7, ADA), panelId: 'c2' }]).s
+  return { pass: bos?.builders.includes(BO) && bos.agent === ADA && s2?.stage === 'building' && s2.agent === ADA && refuses([...held, E.built(ADA, 1, 3)], E.give(CY, 4), 'another name') === true && refuses([...moved, E.built(BO, 1, 5)], E.give(CY, 6), 'another name') === true && refuses(moved, { ...E.changed(5, 5, ADA), panelId: 'c3' }, 'already known') === true && refuses(s, E.give(CY, 4), 'another name') === true && both.agent === undefined && [BO, DEE].every((x) => both.builders.includes(x)) && refuses(TO_BREAK, { ...E.changed(2, 3), panelId: 'c1' }, 'missing something') === true, both }
 })
 check('handover.long.1 a long record is read back in time that grows with it, not with its square', () => {
   const events = [...TO_BREAK, ...Array.from({ length: 6000 }, (_, i) => E.changed(i + 2, 3 + i, ADA))], t0 = Date.now()
@@ -850,11 +861,153 @@ check('saved.fuzz.1 any one field of a saved room, spoilt any way: never a crash
   return { pass: parse(JSON.parse(text)).warnings.length === 0 && paths.length > 300 && bad.length === 0, n: paths.length, bad: bad.slice(0, 40), count: bad.length, w: parse(JSON.parse(text)).warnings }
 })
 check('saved.rename.1 panels given new ids keep the same agents in every seat, event and move', () => {
-  const r = M.renamePanels(full(), new Map([['c3', 'c30'], ['c1', 'c10'], ['c5', 'c50']])), x = parse(JSON.parse(JSON.stringify(r)))
+  const r = M.renamePanels(full(), (id) => (/^c[135]$/.test(id) ? `${id}0` : id)), x = parse(JSON.parse(JSON.stringify(r)))
   const text = JSON.stringify(r)
   return { pass: x.warnings.length === 0 && eq(x.rooms, r) && !text.includes('"p:c3"') && text.includes('"p:c30"') && !/"c[135]"/.test(text) && r[0].moves.flatMap((m) => m.changes).some((c) => c.part === 'team' && c.after?.prev === 'p:c30') && M.handoverState(r[0].handovers[0]).readers[0] === 'p:c30', w: x.warnings }
 })
 
-const failed = results.filter((r) => !r.pass)
-console.log(`\n${results.length - failed.length}/${results.length} passed`)
-process.exit(failed.length === 0 ? 0 : 1)
+/* ── In the layout, and through the door ──────────────────────────────── */
+
+const { mkdtempSync, writeFileSync, readFileSync, rmSync } = require('node:fs')
+const dir = mkdtempSync(join(require('node:os').tmpdir(), 'tc-rooms-'))
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }))
+const pane = (id) => ({ id, x: 0, y: 0, w: 720, h: 460, z: 1, cwd: '~', args: ['-l'], title: id })
+const space = (over = {}) => ({ id: 'w1', name: 'Canvas', panels: ['c1', 'c3'].map(pane), groups: [], camera: { x: 0, y: 0, scale: 1 }, selectedId: null, focusedId: null, bookmarks: [], runs: [], ...over })
+const file = (...workspaces) => { const { snapshot } = S.parseLayout('{}'); const { settings: _s, ...rest } = snapshot; return { ...rest, activeWorkspaceId: 'w1', workspaces } }
+let files = 0
+const open = (layout) => {
+  const filePath = join(dir, `l${++files}.json`), warnings = []
+  if (layout) writeFileSync(filePath, JSON.stringify(layout))
+  const make = () => { const s = S.createLayoutStore({ filePath, schedule: () => () => {}, onWarning: (w) => warnings.push(w) }); s.load(); return s }
+  return { store: make(), again: make, disk: () => JSON.parse(readFileSync(filePath, 'utf8')), warnings }
+}
+const fresh = (r) => ({ ...r, rev: 0 })
+
+check('store.old.1 a layout from before rooms opens with none, says nothing, and is written back without a word about them', () => {
+  const o = open(file(space()))
+  o.store.save(o.store.initial()); o.store.flushSync()
+  return { pass: o.warnings.length === 0 && eq(o.store.rooms('w1'), []) && !('rooms' in o.disk().workspaces[0]) && o.disk().workspaces[0].panels.length === 2 && !('rooms' in o.store.initial()), w: o.warnings }
+})
+check('store.bad.1 a malformed room is dropped with a warning, and the canvas and the other room stay', () => {
+  const [a, b] = full(), o = open(file(space({ rooms: [{ ...b, goal: 5 }, { ...a, team: [], moves: [] }] }))), p = open(file(space({ rooms: 'x' })))
+  return { pass: o.store.rooms('w1').length === 1 && o.store.initial().panels.length === 2 && o.warnings.some((w) => w.includes('dropped room pay')) && p.store.initial().panels.length === 2 && p.warnings.length === 1, w: o.warnings }
+})
+check('store.round.1 rooms saved through the store are there after a restart, exactly, and undo still works on them', () => {
+  const f = full(), o = open(file(space())), r = o.store.saveRooms('w1', { rooms: f.map(fresh) })
+  o.store.flushSync()
+  const back = o.again().rooms('w1'), last = back[0].moves.filter((m) => m.undone === undefined).at(-1)
+  return { pass: r.kind === 'saved' && eq(r.rooms, back) && eq(back, f.map((x) => ({ ...x, rev: 1 }))) && o.warnings.length === 0 && M.undoMove(back, last.id, { at: 99, by: 'you' }).ok, r: r.reason }
+})
+check('store.canvas.1 the canvas saving, switching and renaming never touches the rooms; a reset clears that canvas\'s and no other\'s', () => {
+  const f = full(), o = open(file(space({ rooms: f }), space({ id: 'w2', panels: [], rooms: [base({ id: 'other' })] })))
+  const canvas = o.store.initial()
+  o.store.save({ ...canvas, panels: [] }); o.store.renameWorkspace('w1', 'New'); o.store.activateWorkspace('w2', canvas); o.store.activateWorkspace('w1', o.store.initial())
+  const kept = eq(o.store.rooms('w1'), f)
+  o.store.reset(); o.store.flushSync()
+  return { pass: kept && !('rooms' in o.disk().workspaces[0]) && o.disk().workspaces[1].rooms.length === 1, kept }
+})
+check('store.stale.1 a save made on an older room writes nothing and answers with what is there', () => {
+  const o = open(file(space({ rooms: full() }))), read = o.store.rooms('w1')
+  const one = o.store.saveRooms('w1', { rooms: [{ ...read[0], goal: 'First' }] })
+  const two_ = o.store.saveRooms('w1', { rooms: [{ ...read[1], goal: 'Mine' }, { ...read[0], goal: 'Second' }] })
+  const now = o.store.rooms('w1')
+  const t = [o.store.saveRooms('w1', { rooms: [], removed: [{ id: 'web', rev: 0 }] }), o.store.saveRooms('w1', { rooms: [{ ...base({ id: 'never' }), rev: 3 }] })]
+  return { pass: one.kind === 'saved' && one.rooms[0].rev === 1 && two_.kind === 'stale' && eq(two_.rooms, now) && now[0].goal === 'First' && now[1].goal === full()[1].goal && t.every((x) => x.kind === 'stale'), one: one.kind, two_: two_.kind }
+})
+check('store.refuse.1 what the next launch would drop or mend is refused now, whole, and nobody holds a line into the store', () => {
+  const o = open(file(space({ rooms: full() }))), was = o.store.rooms('w1')
+  const half = was[0].team.map(({ lentTo: _l, ...s }) => s)
+  const t = [
+    { rooms: [{ ...was[0], team: half }] }, { rooms: [{ ...was[0], rule: 'yolo' }] }, { rooms: [{ ...was[1], goal: 'ok' }, { ...was[0], name: '' }] }, { rooms: [], removed: [{ id: 'pay', rev: 0 }] }, { rooms: [{ ...was[1], goal: 'ok' }, { ...was[1], goal: 'no' }] }, { rooms: [{ ...was[1], goal: 'ok' }], removed: [{ id: 'pay', rev: 0 }] }, { rooms: [base({ id: 'z' }), base({ id: 'z' })] }, { rooms: Array.from({ length: M.ROOMS_MAX - 1 }, (_, i) => base({ id: `r${i}` })) }, {}, null, { rooms: 'x' }].map((s) => o.store.saveRooms('w1', s))
+  const nowhere = o.store.saveRooms('w9', { rooms: [] })
+  o.store.rooms('w1')[0].goal = 'reached in'
+  return { pass: t.every((x) => x.kind === 'refused' && x.reason) && nowhere.kind === 'refused' && eq(o.store.rooms('w1'), was), t: t.map((x) => x.reason ?? x.kind) }
+})
+check('store.close.1 a closed room is saved as one change with the rooms its loans went home to', () => {
+  const lent = M.makeMove(rooms(), ACTS[5], by('you')).value, o = open(file(space({ rooms: lent }))), left = M.closeRoom(o.store.rooms('w1'), 'pay').value
+  // Half of it, the room gone and the loan still open, is refused.
+  const half = o.store.saveRooms('w1', { rooms: [], removed: [{ id: 'pay', rev: 0 }] }), r = o.store.saveRooms('w1', { rooms: left, removed: [{ id: 'pay', rev: 0 }] })
+  return { pass: half.kind === 'refused' && r.kind === 'saved' && r.rooms.length === 1 && r.rooms[0].team.every((x) => x.lentTo === undefined), half: half.reason, r: r.kind }
+})
+check('store.empty.1 removing the last room leaves no key behind', () => {
+  const o = open(file(space({ rooms: [base()] })))
+  const r = o.store.saveRooms('w1', { rooms: [], removed: [{ id: 'web', rev: 0 }] })
+  o.store.flushSync()
+  return { pass: r.kind === 'saved' && !('rooms' in o.disk().workspaces[0]) }
+})
+check('store.restore.1 a restored workspace\'s rooms name its own panels and never a live one in the first', () => {
+  const [a, b] = full(), layout = file(space({ rooms: [a, b] })), bytes = JSON.stringify(layout)
+  const r = S.restoreFromSnapshot(S.parseLayout(bytes).snapshot, bytes, 5000, (n) => `n${n}`), w = r.layout.workspaces.at(-1), ids = w.panels.map((p) => p.id)
+  const names = [...JSON.stringify(w.rooms).matchAll(/"(?:panelId":"|p:)([^"]+)"/g)].map((m) => m[1])
+  const warnings = [], read = M.parseRooms(JSON.parse(JSON.stringify(w.rooms)), warnings)
+  const seat = w.rooms[0].team.find((s) => s.agentId.startsWith('p:'))
+  // Restored again and again, a closed panel keeps the name it was given, or the names would outgrow what an id may be.
+  let last = r.layout
+  for (let n = 0; n < 12; n += 1) { const t = JSON.stringify({ ...last, workspaces: [last.workspaces.at(-1)], activeWorkspaceId: last.workspaces.at(-1).id }); last = S.restoreFromSnapshot(S.parseLayout(t).snapshot, t, 6000 + n, (x) => `n${n}-${x}`).layout }
+  const again = []; M.parseRooms(JSON.parse(JSON.stringify(last.workspaces.at(-1).rooms)), again)
+  return { pass: again.length === 0 && last.workspaces.at(-1).rooms[0].team.length === w.rooms[0].team.length && r.kind === 'restored' && names.length > 5 && names.every((n) => ids.includes(n) || n.startsWith('closed-')) && warnings.length === 0 && eq(read, w.rooms) && seat.panelId === ids[1] && names.includes(`closed-${w.id}-c5`) && !names.includes('c1') && !names.includes('c3') && eq(r.layout.workspaces[0].rooms, [a, b]), names: [...new Set(names)], warnings }
+})
+
+const checkLater = async (id, test) => {
+  try { const r = await test(); ok(id, r === true || r.pass === true, r === true ? '' : JSON.stringify(r)?.slice(0, 1500)) } catch (error) { ok(id, false, error.stack) }
+}
+const doorOf = (store) => { const calls = []; return { calls, list: async (w) => store.rooms(w), save: async (w, s) => { calls.push(s); return store.saveRooms(w, JSON.parse(JSON.stringify(s))) } } }
+
+void (async () => {
+  await checkLater('client.change.1 a change sends only the rooms it touched, tells who is listening, and holds what was stored', async () => {
+    const o = open(file(space({ rooms: full() }))), door = doorOf(o.store), c = S.createRoomsClient(door, 'w1')
+    let told = 0
+    const before = c.get(), off = c.subscribe(() => { told += 1 })
+    const r = await c.change((rs) => M.makeMove(rs, { kind: 'rename', roomId: 'pay', name: 'Money' }, by('you')))
+    const held = c.get(), no = await c.change((rs) => M.makeMove(rs, { kind: 'rename', roomId: 'pay', name: 'Money' }, by('you'))), same = await c.change((rs) => ({ ok: true, value: rs }))
+    off()
+    await c.change((rs) => M.makeMove(rs, { kind: 'rename', roomId: 'pay', name: 'Cash' }, by('you')))
+    return { pass: before === null && r.ok && door.calls.length === 2 && eq(door.calls[0].rooms.map((x) => x.id), ['pay']) && told === 2 && !no.ok && same.ok && eq(c.get(), o.store.rooms('w1')) && held[1].name === 'Money', told, calls: door.calls.length }
+  })
+  await checkLater('client.race.1 two windows and two changes at once: each is made on what is stored, and none is lost', async () => {
+    const o = open(file(space({ rooms: [base()] }))), a = S.createRoomsClient(doorOf(o.store), 'w1'), b = S.createRoomsClient(doorOf(o.store), 'w1')
+    await Promise.all([a.load(), b.load()])
+    const note = (id) => (rs) => M.makeMove(rs, { kind: 'remember', roomId: 'web', note: { id, text: id, by: 'you', at: 1 } }, by('you'))
+    const r = await Promise.all([a.change(note('1')), a.change(note('2')), b.change(note('3')), b.change(note('4'))])
+    const kept = o.store.rooms('w1')[0]
+    return { pass: r.every((x) => x.ok) && kept.memory.length === 4 && kept.moves.length === 4 && kept.rev === 4, r: r.map((x) => x.reason), n: kept.memory.length }
+  })
+  await checkLater('client.race.2 a change that no longer makes sense on what is stored is refused in its own words, and a refusal or a dead door stops nothing after it', async () => {
+    const o = open(file(space({ rooms: [base({ team: [{ agentId: ADA }] })] }))), a = S.createRoomsClient(doorOf(o.store), 'w1'), door = doorOf(o.store), b = S.createRoomsClient(door, 'w1')
+    await Promise.all([a.load(), b.load()])
+    const go = (c) => c.change((rs) => M.makeMove(rs, { kind: 'release', roomId: 'web', agentId: ADA }, by('you')))
+    await go(a)
+    const late = await go(b), bad = await b.change((rs) => ({ ok: true, value: [{ ...rs[0], rule: 'yolo' }] }))
+    const save = door.save; door.save = async () => { throw new Error('gone') }
+    const dead = await b.change((rs) => ({ ok: true, value: [] }))
+    door.save = save
+    const after = await b.change((rs) => ({ ok: true, value: [] }))
+    door.save = async () => ({ kind: 'stale', rooms: [base()] })
+    const never = await b.change((rs) => ({ ok: true, value: [...rs, base({ id: `x${rs.length}` })] }))
+    return { pass: !late.ok && late.reason === 'It does not work here' && !bad.ok && bad.reason.includes('rule') && !dead.ok && dead.reason.includes('gone') && after.ok && o.store.rooms('w1').length === 0 && !never.ok, late, bad, dead, never }
+  })
+
+  await checkLater('client.told.1 a listener that throws neither undoes a stored change nor keeps the others from hearing', async () => {
+    const o = open(file(space({ rooms: [base()] }))), door = doorOf(o.store), c = S.roomsClient(door, 'w1')
+    let told = 0
+    const loud = console.error; console.error = () => {}
+    c.subscribe(() => { throw new Error('mine') }); S.roomsClient(door, 'w1').subscribe(() => { told += 1 })
+    const r = await c.change((rs) => M.makeMove(rs, { kind: 'goal', roomId: 'web', goal: 'New' }, by('you')))
+    console.error = loud
+    return { pass: r.ok && told === 2 && S.roomsClient(door, 'w1').get()[0].goal === 'New' && S.roomsClient(door, 'w2') !== c, told, r }
+  })
+  await checkLater('client.door.1 the browser preview, whose doors refuse everything, is a reason and not a crash; after a failed save the rooms are read again', async () => {
+    const no = { kind: 'unavailable', ok: false, reason: 'Not in the preview' }, add = (rs) => ({ ok: true, value: [...rs, base({ id: 'n' })] })
+    const web = S.createRoomsClient({ list: async () => no, save: async () => no }, 'w1'), half = S.createRoomsClient({ list: async () => [], save: async () => no }, 'w1')
+    const a = await web.change(add), b = await half.change(add), l = await web.load().then(() => 'read', () => 'rejected')
+    const o = open(file(space({}))), door = doorOf(o.store), save = door.save, c = S.createRoomsClient(door, 'w1')
+    door.save = async (w, s) => { await save(w, s); throw new Error('lost the answer') }
+    const first = await c.change(add); door.save = save
+    const second = await c.change((rs) => (rs.some((r) => r.id === 'n') ? { ok: false, reason: 'It is there' } : add(rs)))
+    return { pass: !a.ok && web.get() === null && l === 'rejected' && !b.ok && b.reason === 'Not in the preview' && eq(half.get(), []) && !first.ok && second.reason === 'It is there', a, b, first, second }
+  })
+
+  const failed = results.filter((r) => !r.pass)
+  console.log(`\n${results.length - failed.length}/${results.length} passed`)
+  process.exit(failed.length === 0 ? 0 : 1)
+})()

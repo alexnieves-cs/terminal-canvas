@@ -2,9 +2,10 @@
 
 **Done**
 - M1030: `src/shared/rooms/`, the types and pure functions, and `verify:rooms`.
+- M1031: rooms saved in the layout, and `roomsClient`, the window's way to read and change them.
 
 **Next**
-- M1031: rooms saved in the layout, and a door for the window to read and write them.
+- Nothing in wave 0. Wave 1 lanes build on both logs.
 
 **Blocked**
 - Nothing.
