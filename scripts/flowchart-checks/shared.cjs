@@ -98,7 +98,7 @@ module.exports = async function (ok, F) {
   // The wiring, read as text: the layers it feeds draw a peer shape read-only.
   // M507. The world layer's JSX moved to WorldLayers.tsx, which Canvas calls;
   // the wiring is read in both, and the world file only while Canvas calls it.
-  const canvasOwn = readFileSync(join(root, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+  const canvasOwn = require('../lib/canvas-source.cjs').canvasSource()
   const canvas = canvasOwn + (/\brenderWorldLayers\(\{/.test(canvasOwn) ? '\n' + readFileSync(join(root, 'src/renderer/canvas/WorldLayers.tsx'), 'utf8') : '')
   const layer = readFileSync(join(root, 'src/renderer/flowchart/ShapeLayer.tsx'), 'utf8')
   const lines = readFileSync(join(root, 'src/renderer/flowchart/ConnectorLayer.tsx'), 'utf8')

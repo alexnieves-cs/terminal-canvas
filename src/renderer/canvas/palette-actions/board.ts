@@ -12,7 +12,7 @@
 
 import { backendAvailable, claudeAvailable, codexAvailable } from '@renderer/palette/commands'
 import { BACKEND_IDS } from '@shared/agent-backends'
-import { WORK_ITEM_STATES, carryWorkItem, upsertWorkItem, workItemRefusal, type PersistedWorkItem } from '@shared/work-items'
+import { WORK_ITEM_STATES, carryWorkItem, removeWorkItem, upsertWorkItem, workItemRefusal, type PersistedWorkItem } from '@shared/work-items'
 import type { IssueChoice } from '@renderer/palette/StartWorkSheet'
 import { repoOfKey } from '@shared/work-items'
 import { startAgentName, startWorkNeeds, type StartWorkOutcome, type StartWorkRepo } from '@renderer/palette/start-work'
@@ -56,6 +56,8 @@ export type BoardActions = Pick<PaletteActions,
   | 'mergeCloud'
   | 'focusTask'
   | 'addWorkItem'
+  | 'removeWorkItem'
+  | 'teammateForFolder'
   | 'beginStartWork'
   | 'beginRepoSetup'
   | 'openInEditor'
@@ -84,7 +86,7 @@ export function boardActions(ctx: ActionCtx): BoardActions {
     palette, panelsRef, presetRows, settingRows, worldCentre, openReview, openFilePanel,
     openMemoryPanel, openGithubPanel, openReviewAcross, beginWatcher,
     beginNewNote, setPanels, setInputMode, teammatesRef, chooseNavigator, workItemsRef,
-    setWorkItems, boardVerbsRef, self
+    setWorkItems, boardVerbsRef, mergedRef, self
   } = ctx
   bindFitTask(() => { void boardVerbsRef.current?.fitTask?.() })
   return ({
@@ -202,6 +204,21 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       const identity = item.key === undefined ? undefined : next.find((i) => i.source === item.source && i.key === item.key)
       return identity === undefined ? id : identity.id
     },
+    // M1002. The mirror is made current here for addWorkItem's reason: a lead that drops one task and adds another in the same tick would otherwise bring the first one back.
+    removeWorkItem: (id) => {
+      if (mergedRef.current) return { kind: 'refused', reason: 'the merged view is read-only' }
+      const r = removeWorkItem(workItemsRef.current ?? [], id, {
+        starting: boardVerbsRef.current?.starting?.(id) === true,
+        onCanvas: panelsRef.current.some((p) => isWorkPanel(p) && p.work.itemId === id),
+        inCloud: laneForItem(cloudLanesNow(), id) !== undefined
+      })
+      if (r.kind === 'refused') return r
+      setWorkItems(r.items)
+      workItemsRef.current = r.items
+      return { kind: 'ran' }
+    },
+    teammateForFolder: async (folder, prefer, agent) =>
+      (await boardVerbsRef.current?.teammateFor?.(folder, prefer, agent)) ?? { kind: 'refused', reason: 'the canvas is not ready yet' },
     /**
      * M197 (D05). START WORK — the ONE action, and every door is a route
      * into it: the palette row, the card's menu, the Teammates-pane drop and

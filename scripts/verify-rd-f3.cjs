@@ -210,7 +210,7 @@ ok('rd-keys.lockmark.1 a locked panel can show a lock mark from the F3 styleshee
   'css + stamp')
 
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
-const canvasSrc = read('src/renderer/canvas/Canvas.tsx')
+const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
 const ignoreAt = canvasSrc.indexOf('const shouldIgnoreKeys = useCallback')
 const ignoreBody = ignoreAt >= 0 ? strip(canvasSrc.slice(ignoreAt, ignoreAt + 1600)) : ''
 const paletteSrc = strip(read('src/renderer/palette/usePalette.ts'))

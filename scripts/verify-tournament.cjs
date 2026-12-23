@@ -433,7 +433,7 @@ check('tournament.doors.1 tournament is a verb with a card gesture, three palett
   const commands = require('./lib/palette-src.cjs').paletteSource()
   const card = src('src/renderer/work/WorkNode.tsx')
   const node = src('src/renderer/canvas/PanelNode.tsx')
-  const canvas = src('src/renderer/canvas/Canvas.tsx')
+  const canvas = require('./lib/canvas-source.cjs').canvasSource()
   const exec = src('src/renderer/canvas/palette-actions/executor.ts')
   const pass = verb !== undefined && verb.actions.join() === 'runTournament' && verb.destructive === false && door !== undefined && door.palette === 'task.tournament' &&
     start.kind === 'plan' && start.plan.steps[0].args.op === 'wk1' && start.plan.steps[0].args.value === 'claude:opus codex' &&

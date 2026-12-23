@@ -69,7 +69,7 @@ const FACTS = {
     // palette greys an unread preset with `preset.reviewed === false`, and the
     // old `[:=]` matched that `===` as if commands.ts cleared the mark.
     const reaching = doors.filter((p) => /mark(Template|Preview)Read|onMarkRead|reviewed\s*(?::|=(?!=))/.test(src(p)))
-    const canvas = src('renderer/canvas/Canvas.tsx')
+    const canvas = require('./lib/canvas-source.cjs').canvasSource()
     // M507. The per-panel render moved to PanelNode.tsx, which Canvas calls.
     // Canvas names each function twice (where it gets it, where it hands it
     // to the render); PanelNode three times (its context's type, where it

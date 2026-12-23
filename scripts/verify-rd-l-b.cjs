@@ -35,7 +35,7 @@ const span = css.slice(css.indexOf(open), css.indexOf(close))
 // M507 (the Canvas.tsx split). The hooks M442 appended now live in
 // useShellTail.ts, called at the same position, so the canvas's source is
 // Canvas.tsx followed by that hook, and only while Canvas still calls it.
-const canvasOwn = (read('src/renderer/canvas/Canvas.tsx') || '')
+const canvasOwn = require('./lib/canvas-source.cjs').canvasSource()
 const canvas = canvasOwn + (/= useShellTail\(\{/.test(canvasOwn) ? '\n' + (read('src/renderer/canvas/useShellTail.ts') || '') : '')
   // M507. What the host draws over the world moved to HostOverlays.tsx, which Canvas calls.
   + (/\brenderHostOverlays\(\{/.test(canvasOwn) ? '\n' + (read('src/renderer/canvas/HostOverlays.tsx') || '') : '')

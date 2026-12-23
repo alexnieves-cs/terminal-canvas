@@ -10,3 +10,7 @@ created above a block and assigned below it, so re-ordering a call makes a ref r
 the life of an effect, silently. Each takes one `Deps` object, destructures on entry, and
 names the DESTRUCTURED members in dependency arrays — never `deps`, which the caller rebuilds
 every render.
+
+A ref a block reads from a callback above the line that fills it is created in `useLateRefs.ts` and
+filled where it always was. A check that wants `Canvas.tsx` as text calls
+`scripts/lib/canvas-source.cjs`, which puts the lifted hooks back in place.

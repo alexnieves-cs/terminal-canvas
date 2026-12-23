@@ -341,7 +341,7 @@ check(HUD, 'revamp.create.1 the canvas\'s one Create door sits inside the HUD be
   const empty = renderToStaticMarkup(createElement(m.CanvasHud, { viewport: vp, onZoomBy: noop, onFit: noop, fitTask: { run: noop }, empty: true }))
   // M507. The HUD's mount moved to HostOverlays.tsx, which Canvas calls; the
   // canvas's source is both files, so "mounted nowhere else" covers both.
-  const canvasOwn = require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+  const canvasOwn = require('./lib/canvas-source.cjs').canvasSource()
   const canvas = canvasOwn + (/\brenderHostOverlays\(\{/.test(canvasOwn) ? '\n' + require('node:fs').readFileSync(join(ROOT, 'src/renderer/canvas/HostOverlays.tsx'), 'utf8') : '')
   const once = (html.match(/data-create-open/g) ?? []).length === 1
   const first = html.indexOf('data-create-open') > -1 && html.indexOf('data-create-open') < html.indexOf('data-hud-zoom-out')

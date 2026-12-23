@@ -9,6 +9,7 @@ import {
   restoreCamera as restoreCameraExact,
   screenToWorld,
   zoomAt,
+  INITIAL_VIEWPORT as INITIAL,
   clearFraming,
   CENTRE_MARGIN,
   framedBox,
@@ -34,7 +35,6 @@ import { electronAccelerator, matchShortcut } from '@shared/shortcuts'
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory, type History } from '@renderer/panels/history'
 import type { JumpDirection } from './attention'
 
-const INITIAL: Viewport = { x: 120, y: 120, scale: 1 }
 const KEYBOARD_ZOOM_STEP = 1.2
 
 /**
