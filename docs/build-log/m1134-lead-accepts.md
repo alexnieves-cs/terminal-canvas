@@ -10,7 +10,7 @@ rule never accepts work with one open, so a *Go ahead* room could not finish any
 
 How the live runs ended, with real agents in the built app on a small repository, timed from the sentence being sent:
 
-- Before this change, the same goal and model as the next line: read clean at 79 seconds and never accepted.
+- Before this change, the same goal and model as the first run with it: read clean at 79 seconds and never accepted.
 - Three runs before that, two of them known to use a smaller model, never got as far as the rule on any task, so this change
   would not have helped them. One waited after three rounds, one stopped at a request for leave, and in one the last agent
   changed nothing each time it was asked again.
