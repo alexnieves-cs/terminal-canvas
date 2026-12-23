@@ -104,7 +104,7 @@ app.whenReady().then(async () => {
   ok('hands.start.4 many measured together, wide before narrow and in other letters, each get what they would get alone', JSON.stringify(inOne) === JSON.stringify(alone) && inOne[1].cols === grid.cols && inOne[3].cols < grid.cols, JSON.stringify({ inOne, alone }))
   // Twenty sizes are twenty contexts, and a window has sixteen: the panel's own must not be the one that goes.
   const drawing = await run(`const c = [...document.querySelectorAll('#canvas canvas')].map((x) => x.getContext('webgl2')).filter(Boolean); for (let i = 0; i < 20; i++) measure(500 + i * 9, 300); await sleep(300); return { had: c.length, lost: c.filter((g) => g.isContextLost()).length }`)
-  ok('hands.start.5 and measuring takes no context away from a panel that draws with one', drawing.lost === 0, JSON.stringify(drawing))
+  ok('hands.start.5 and measuring takes no context away from a panel that draws with one', drawing.had > 0 && drawing.lost === 0, JSON.stringify(drawing))
 
   // Out to the screen, watched, taken over, typed into, and given back half way through a word.
   const lend = () => run('window.back = registry.lend("p", document.getElementById("screen")); await new Promise((r) => setTimeout(r, 300))')

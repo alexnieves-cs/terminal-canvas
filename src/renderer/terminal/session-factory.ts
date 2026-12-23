@@ -17,7 +17,7 @@ const BASE_FONT = 13
  * M1123. The grid a panel of this size starts with. A panel draws with WebGL, whose cells are whole pixels, and
  * without it they are not: on a screen of one pixel a point that is ten columns in a hundred. So a terminal nobody
  * sees measures with a context, once for all that ask the same in one go. It is a new one each time: a used one is
- * as wide as what is in it, and would widen the next box. Its context is given up at once and not left to be
+ * still as wide as its last text, and only a line of CSS (`panel-terminal.css`, min-width) would keep that out. Its context is given up at once and not left to be
  * collected, because a window has 16 and the next one would push out one that is in use.
  */
 const measured = new Map<string, { cols: number; rows: number }>()
