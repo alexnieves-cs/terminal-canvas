@@ -100,6 +100,8 @@ ok('one-proof.walk.12 the last lines of a key go too, and what stands around the
 const ends = pem.split('\n').slice(-4)
 const tails = [ends.map((l) => `-${l}`), ends.map((l, i) => `    ${i + 40}\t${l}`), [...ends.slice(0, -1), '', ends.at(-1)]].map((t) => T.safe(['first words', ...t, 'last words'].join('\n')))
 ok('one-proof.walk.13 nor do they behind a diff sign, a line number or an empty line', tails.every((t) => !/MIIsecret/.test(t) && /^first words\n/.test(t) && /\nlast words$/.test(t)), say(tails))
+const END = '-----END RSA PRIVATE KEY-----', slow = ['A'.repeat(30), '', '1234567', '- ', ' '.repeat(40), `${'A'.repeat(30)}\n${END}`, '\n'.repeat(30) + END].map((l) => { const t = Date.now(); T.safe(`${`${l}\n`.repeat(20000)}no key ends here\n${`${l}\n`.repeat(20000)}${END}`); return Date.now() - t })
+ok('one-proof.walk.15 a long log that ends like a key does not hold the window up', slow.every((ms) => ms < 500), say(slow))
 const sql = T.editOf('Edit', { changes: [{ path: 'q.sql' }] }, '--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1,1 @@\n--- old comment\n-select 1\n+select 2')
 ok('one-proof.walk.14 a comment that was taken out is not mistaken for the name of the file', say(sql.lines.map((l) => l.sign + l.text)) === say(['--- old comment', '-select 1', '+select 2']), say(sql))
 const nine = Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, path: 'a.ts', side: 'new', line: i, quote: 'let a', body: 'please '.repeat(60), at: 1 }))

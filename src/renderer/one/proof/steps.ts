@@ -83,6 +83,9 @@ export const opensAt = (steps: readonly Step[]): number => { const i = steps.map
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
 
+/** What a line of a key holds behind a diff sign or a line number: '' when it is empty, null when it is no such line. */
+const keyLine = (line: string): string | null => /^(?:[ \t]*\d{1,6}[ \t:|]+|[-+ \t]{0,8})([A-Za-z0-9+/=]*)[ \t]*\r?$/.exec(line)?.[1] ?? null
+
 /**
  * Scrubbed WHOLE, before anything is cut from it: half a key matches no
  * pattern. A key whose end was never recorded goes from where it starts, and
@@ -91,8 +94,20 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : und
 export function safe(text: string): string {
   const all = outward(text, 'an agent').text
   if (!all.includes('PRIVATE KEY-----')) return all
-  return all.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]')
-    .replace(/(?:^(?:[ \t]*\d{1,6}[ \t:|]+|[-+ \t]{0,8})(?:[A-Za-z0-9+/=]{16,})?[ \t]*\r?\n){0,200}(?:^(?:[ \t]*\d{1,6}[ \t:|]+|[-+ \t]{0,8})[A-Za-z0-9+/=]+[ \t]*\r?\n(?:[ \t]*\r?\n){0,3})?^.*-----END [A-Z ]*PRIVATE KEY-----/gm, '[redacted private key]')
+  const kept: string[] = []
+  for (const line of all.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]').split('\n')) {
+    if (!/-----END [A-Z ]*PRIVATE KEY-----/.test(line)) { kept.push(line); continue }
+    // Back over the lines of the key. Only the last of them may be short. Each line is taken off once, so a long log costs its length and no more.
+    let top = kept.length, short = true
+    for (let i = kept.length - 1; i >= 0; i--) {
+      const body = keyLine(kept[i] as string)
+      if (body === null || (body !== '' && body.length < 16 && !short)) break
+      if (body !== '') { short = false; top = i }
+    }
+    kept.length = top
+    kept.push('[redacted private key]')
+  }
+  return kept.join('\n')
 }
 /** The end of what a command printed, where it says how it went. */
 export const outputOf = (output: string): string => safe(output).slice(-OUTPUT_MAX)
