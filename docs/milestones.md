@@ -623,6 +623,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1132 | The prompt bar, the lead and the plan, on screen. [Log](build-log/m1132-lead-surfaces.md). | ✅ done |
 | M1133 | The lead run on real goals with real agents, and what that showed. [Log](build-log/m1133-lead-live.md). | ✅ done |
 | M1134 | Work the lead planned can be accepted by the room's rule. [Log](build-log/m1134-lead-accepts.md). | ✅ done |
+| M1135 | A pull request says when a new channel is not counted. [Log](build-log/m1135-ipc-count.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 
