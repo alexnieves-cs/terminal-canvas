@@ -104,6 +104,9 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1050** The CSS comment fences are no longer required; the edit hook refuses stylesheets to finished lanes (log)
+- **M1040** The One zoom switch (`labs.oneZoom`, off), its tokens under `[data-eight]`, one mapping from the app's states to its colors, and Google Sans Flex and Code bundled with their licenses, which now ship... ([log](build-log/m1040-one-zoom-switch-and-tokens.md))
+- **M1010** The stylesheet is split into files by surface, with the built CSS unchanged (log)
 - **M1000** The One zoom run is set up: run book, five wave 0 briefs, its own ownership map, the prototype (log)
 - **M969** 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. ([log](build-log/m969-release-7-0-0.md))
 - **M960** Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". ([log](build-log/m960-accept-rules.md))
@@ -113,8 +116,5 @@ Ships as: 7.0.0.
 - **M940** Thirty live panels, measured on the CI Mac (`scripts/bench-panels.cjs`, which says where a slow frame goes), and its two biggest causes removed: page-wide `:has()` rules that restyled half the page... ([log](build-log/m940-thirty-live-panels.md))
 - **M932** Open pull request can be pressed again: the app's own commit, with the task's proof file, is no longer a change to what was read.
 - **M931** The verify-proof GitHub Action: it runs the BASE branch's list of checks again on the pull request's exact commit, compares them with the proof file, and marks each result reran or only witnessed.
-- **M930** The proof file: a receipt leaves the app as a small in-toto statement about one git tree (`.proof/<task>.json`), in the same commit as the change.
-- **M923** The back's second pass: dark in both themes with the controls on the scene, twins told apart by their tool, a top bar button, names that read at a glance. Also stops a task page from redrawing itself for ever. ([log](build-log/m923-the-back-second-pass.md))
-- **M922** Take an agent's movement apart with each part labelled, wind the last hour back on the crown, and a tick that is off until asked for. ([log](build-log/m922-apart-back-and-sound.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

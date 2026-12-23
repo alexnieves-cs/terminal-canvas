@@ -1,0 +1,214 @@
+/* M76. The row wraps so the question sits UNDER the label and its jump, never beside them. */
+.rail-attention { flex-wrap: wrap; }
+/* M76. A chat's question on its attention row: the argument in mono, the
+   two verbs named with the tool. The row above stays the jump. */
+.rail-attention__approval { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-2) var(--sp-2) calc(var(--sp-2) + 14px); }
+.rail-attention__argument { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); }
+.rail-row__verb { min-height: 22px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-xs); cursor: pointer; }
+.rail-row__verb:hover { background: var(--s-4); }
+/* #17. The approval detail — context, the action in full, scoped verbs — the
+   one layout the Needs-you queue and Orchestrate's card share. The action wraps
+   rather than ellipsises (the tail is what a reviewer decides on) and scrolls
+   past a height so a long heredoc cannot push the verbs off the popover. */
+.approval { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.approval__context { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-2); margin: 0; font-size: var(--t-xs); }
+.approval__fact { display: contents; }
+.approval__fact dt { color: var(--fg-3); }
+.approval__fact dd { margin: 0; min-width: 0; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.approval__mono { font-family: var(--font-mono); }
+.approval__why { margin: 0; font-size: var(--t-xs); color: var(--fg-2); }
+.approval__action { margin: 0; max-height: 12rem; overflow: auto; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.approval__action--prose { font-family: var(--font-ui); }
+/* M358. A plan is read whole: the agent's Markdown in the chat's own prose
+   type, in a bordered scroll the same size as an action block, so a long plan
+   never pushes the two answers out of the popover. */
+.approval__plan { max-height: 16rem; overflow: auto; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); font-size: var(--t-sm); color: var(--fg); overflow-wrap: anywhere; }
+.approval__rest-toggle { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-xs); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.approval__rest-toggle:hover { color: var(--fg); }
+.approval__verbs { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.approval__verb { min-height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-xs); cursor: pointer; }
+.approval__verb:hover { background: var(--s-4); }
+.approval__verb--primary { border-color: var(--iris); background: var(--iris-dim); }
+.approval__verb--deny { margin-left: auto; color: var(--red); }
+.approval__sent { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
+/* #14. The decision's one sentence (who, what will happen, where), its scope in
+   words under the verbs, and the acknowledgment an answer leaves behind. The
+   acknowledgment is a quiet confirmation, not a call: no amber, the green
+   check only for an allow — a deny is a neutral fact, not an error. */
+.approval__headline { margin: 0; font-size: var(--t-sm); color: var(--fg); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.approval__headline strong { font-weight: 600; }
+.approval__scope { margin: 0; font-size: var(--t-xs); color: var(--fg-3); line-height: var(--lh-body); }
+.approval-ack { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.approval-ack__row { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-2); font-size: var(--t-sm); color: var(--fg); animation: panel-enter var(--dur-2) var(--ease); }
+.approval-ack__mark { flex: 0 0 auto; font-weight: 600; color: var(--fg-3); }
+.approval-ack__row[data-approval-ack="once"] .approval-ack__mark, .approval-ack__row[data-approval-ack="session"] .approval-ack__mark { color: var(--green); }
+.rail-attention__summary { flex: 1 1 100%; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 0 var(--sp-2) var(--sp-1) calc(var(--sp-2) + 14px); }
+.rail-attention__detail { flex: 1 1 100%; min-width: 0; padding: 0 var(--sp-2) var(--sp-2) calc(var(--sp-2) + 14px); }
+/* M76. The question at the summary tier, under the state word. */
+/* M77. A tool row's diff, under the row in the review node's own line idiom; a review row's touches. */
+.chat__tool-diff { grid-column: 1 / -1; min-width: 0; overflow-x: auto; }
+/* M410. It gives way before the counts and ends in an ellipsis, never a cut (`· 2 tool c`). */
+.review-node__touches { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-xs); color: var(--fg-3); }
+.review-node__touch-list { flex: 1 1 100%; margin: 0 0 var(--sp-2); padding: 0 0 0 var(--sp-3); list-style: none; font-size: var(--t-xs); color: var(--fg-2); }
+/* M76. The questions, pinned between the well and the composer. */
+
+.chat__far-approval { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.chat__far-question { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-2); }
+
+/* M47. ONE status dot. The rail's dot, the context pane's dot and the
+   frame's `.pf__state` all carry `.status-dot`, and this is the only rule
+   set keyed on data-agent-state — the same colours the panel border and the
+   card stripe use, so a glance at the rail and a glance at the canvas cannot
+   disagree about what a panel is doing. `starting` paints the working cyan
+   and breathes with it (M436). The quiet tones stay on the slate. */
+.status-dot {
+  background: var(--line-strong);
+  transition: background var(--dur-1) var(--ease);
+}
+/* M63. The dot is its tone (the tone block above binds the hue); the quiet
+   tones keep the neutral default, and a kind's dot keeps the kind accent the
+   .pf__state--kind rules give it. */
+.status-dot[data-tone="working"],
+.status-dot[data-tone="starting"],
+.status-dot[data-tone="needs-you"],
+.status-dot[data-tone="idle"],
+.status-dot[data-tone="done"],
+.status-dot[data-tone="exited"] { background: var(--tone); }
+/* The working dot breathes. A scale, not a glow: needs-you is the only tone
+   that spills light. Reduced motion collapses this in the global block. */
+@keyframes state-breath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(.72); }
+}
+.status-dot[data-tone="working"],
+.status-dot[data-tone="starting"] { animation: state-breath var(--dur-breath) var(--ease) infinite; }
+
+/* M256 (spec §19). Visually hidden but still in the accessibility tree: text
+   alternatives (the minimap's per-panel list) and polite live-region
+   announcements (agent state, completed operations) that have no visible
+   home of their own. `clip-path` over the older `clip` property, 1px rather
+   than 0 so it is never mistaken for `display: none` by a UA optimisation. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* min-width: 0 on the flex item, or a long resolved command refuses to shrink
+   and pushes the tail and both controls out of the rail entirely — the same
+   min-width:auto failure the .canvas grid cell's own comment records. */
+.rail-row__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Bounded the same way .rail-row__label is bounded, above. Every OTHER tail
+   value (`pid 48213`, `dormant`, `exited 1`, `starting…`) is short by
+   construction, but railTail's 'error' case returns status.message VERBATIM —
+   an arbitrary-length spawn error — and flex:none with no width bound lets
+   that one case squeeze .rail-row__label to zero width and still overflow the
+   row. max-width caps how much of the row a long error can claim. */
+.rail-row__tail {
+  flex: none;
+  /* M67 tried a fixed 6.5em column here so the state would never push the
+     title, and every title lost a third of its room: the rail is 300px (M91; 260 before) and
+     `not started` is the widest word. The honest fix is width, not a
+     column; the cap stays at 45% so the state can never take the row. */
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ...except in Workspaces, where 45% is too tight and the failure lands in
+   exactly the state the section exists for: a workspace tail is `N waiting ·
+   M panels`, bounded by construction, and at 45% the PANEL COUNT ellipses
+   away precisely when a waiting count is also present. verify:panels 96 reads
+   textContent and is blind to this — an ellipsis is painted, not stored — so
+   it is a hand-verified number. */
+.rail-list--workspaces .rail-row__tail { max-width: 70%; }
+
+/* M45. Row controls are hidden at rest and revealed on :hover AND
+   :focus-within — the focus half is what keeps them Tab-reachable, which
+   opacity: 0 alone would not. On a twelve-panel canvas that is twelve close
+   buttons that stop competing with the twelve names they sit beside.
+
+   M171 reached .rail-row__start too: it rests at 0 like the close and reveals
+   with the row's :hover / :focus-within (the M171 rule near the end of this
+   file; verify:panels reveal.1 pins both at 0 and revealed). From M66 to M170
+   it was the one exception — always visible as a dormant panel's only
+   affordance; the rest rule moved that affordance to the row's hover, and the
+   row itself (its glyph, name and dot) is what a person reads at rest. */
+.rail-row__rename,
+.rail-row__close {
+  opacity: 0;
+}
+.rail-row:hover .rail-row__rename,
+.rail-row:hover .rail-row__close,
+.rail-row:focus-within .rail-row__rename,
+.rail-row:focus-within .rail-row__close {
+  opacity: 1;
+}
+
+.rail-row__rename:hover,
+.rail-row__close:hover { color: var(--text); }
+
+/* The active workspace's switch is disabled, not hidden. Keep it at full text
+   colour: greying it out would read as "this workspace is unavailable" rather
+   than "you are already here", which is the opposite of what it means. */
+.rail-row__main:disabled { cursor: default; color: var(--text); }
+
+/* Amber, because it is the same fact the panel border and the row dot already
+   paint amber. */
+.rail-row__waiting { color: var(--amber); }
+
+.rail-empty {
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+/* M45. Every icon control in the app. 24×24 is WCAG 2.2's floor (SC 2.5.8),
+   and `display: grid; place-items: center` is what puts an SVG's optical
+   centre on the button's — the glyph icons this replaced sat at three
+   different baselines. A control that also carries text (the armed close's
+   "kill?") keeps its text and simply grows to fit. */
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  /* M256 (spec §19). 28px is the floor for an icon-only target on desktop;
+     the dock already draws its own 32px (`.dock__button`), which is why this
+     bump alone is enough to bring every OTHER icon-only control — the rail's
+     chevron, the top bar's search/settings/context toggle, a region's Add —
+     up to the same reachable size without touching the dock's own rule. */
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg-3);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.icon-button:hover { color: var(--fg); background: var(--s-4); }
+.icon-button:active { background: var(--s-5); }
+.icon-button:disabled { color: var(--fg-4); cursor: default; }
+.icon-button:disabled:hover { background: transparent; }
+.icon-button svg { display: block; }
+

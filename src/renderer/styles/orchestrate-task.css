@@ -1,0 +1,224 @@
+/* M319. The cross-backend hand-off draft is EDITED before it goes anywhere. */
+.orch__handoff-text { width: 100%; min-height: 10rem; max-height: 16rem; resize: vertical; font: inherit; color: var(--fg); background: var(--s-1); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.orch__stops { margin-top: var(--sp-2); }
+/* M320. A task's deliverables sit above the per-execution file record. */
+.orch__deliverables { margin-bottom: var(--sp-4); }
+.orch__limits { margin-bottom: var(--sp-3); }
+.orch__float .orch__island-place { max-width: 100%; }
+.orch__limit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__limit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-2); align-items: baseline; font-size: var(--t-xs); }
+.orch__limit-label { color: var(--fg-2); font-weight: 600; }
+.orch__limit-kind { font-family: var(--font-mono); text-transform: none; letter-spacing: normal; color: var(--fg-4); }
+.orch__limit-kind[data-kind="enforced"] { color: var(--green); }
+.orch__limit-value { grid-column: 1 / -1; color: var(--fg); white-space: normal; overflow-wrap: anywhere; }
+.orch__limit-coverage { grid-column: 1 / -1; margin: 0; display: none; }
+.orch__bench-write { margin-top: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+
+/* ---------------------------------------------------------------------------
+   M304. The Watch lens (OrchestrationLive.tsx): a perspective three.js scene
+   filling the graph well, with DOM labels projected over it every rendered
+   frame. The labels take no pointer — the scene's meshes are the targets — and
+   the HUD, tools and legend sit on the well's corners like the Scene's own.
+   --------------------------------------------------------------------------- */
+.orch-live { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r-md); }
+.orch-live canvas { display: block; cursor: grab; touch-action: none; }
+.orch-live canvas:active { cursor: grabbing; }
+.orch-live--loading { background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--iris) 10%, transparent), transparent 60%); }
+.orch-live--fallback { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); color: var(--fg-2); font: var(--t-sm) var(--font-ui); text-align: center; padding: var(--sp-6); }
+.orch-live__labels { position: absolute; inset: 0; pointer-events: none; }
+.orch-live__label { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: color-mix(in srgb, var(--s-1) 84%, transparent); backdrop-filter: var(--blur); color: var(--fg-2); font: var(--t-xs) var(--font-mono); will-change: transform; }
+.orch-live__label em { font-style: normal; color: var(--green); margin-left: var(--sp-2); }
+.orch-live__label--session { color: var(--fg); font-family: var(--font-ui); }
+.orch-live__label--dim { color: var(--fg-3); }
+.orch-live__label--plate { border-style: dashed; color: var(--fg-3); background: transparent; backdrop-filter: none; }
+.orch-live__label--warn { border-color: var(--amber); color: var(--amber); }
+.orch-live__callout { position: absolute; left: 0; top: 0; visibility: hidden; width: 16rem; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: color-mix(in srgb, var(--s-1) 92%, transparent); backdrop-filter: var(--blur); color: var(--fg); font: var(--t-sm) var(--font-ui); }
+.orch-live__callout[data-state="needs-you"] { border-color: var(--amber); }
+/* The stem: the card hangs over its session's core, and says so. */
+.orch-live__callout::after { content: ""; position: absolute; left: 50%; bottom: calc(-1 * var(--sp-4)); width: 1px; height: var(--sp-4); background: var(--line-strong); }
+.orch-live__callout > strong { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.orch-live__say { color: var(--fg-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The typed line: the token revealed character by character, once. Its width and step
+   count are inline (OrchestrationLive sets them from the token's length). */
+.orch-live__typing { display: block; margin-top: var(--sp-1); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background: var(--s-2); color: var(--green); font: var(--t-xs) var(--font-mono); white-space: nowrap; overflow: hidden; max-width: 100%; box-sizing: border-box; animation: orch-live-type var(--dur-2) both; }
+.orch-live__typing[data-kind="del"] { color: var(--red); }
+.orch-live__typing[data-kind="run"] { color: var(--fg-2); }
+@keyframes orch-live-type { from { width: 2ch; } }
+.orch-live__pip { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--fg-4); }
+.orch-live__pip[data-state="working"] { background: var(--iris); box-shadow: 0 0 0 3px color-mix(in srgb, var(--iris) 22%, transparent); }
+.orch-live__pip[data-state="needs-you"] { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 22%, transparent); }
+.orch-live__hud { position: absolute; top: var(--sp-3); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-4); border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--s-1) 86%, transparent); backdrop-filter: var(--blur); color: var(--fg-3); font: var(--t-xs) var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.orch-live__live { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--fg-3); font-weight: 600; }
+.orch-live__live[data-on] { color: var(--iris); }
+.orch-live__tools { position: absolute; top: var(--sp-3); left: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1); border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--s-1) 86%, transparent); backdrop-filter: var(--blur); }
+.orch-live__tool { border: 1px solid var(--line); background: var(--s-2); color: var(--fg-2); font: var(--t-xs) var(--font-ui); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); text-align: left; cursor: pointer; }
+.orch-live__tool:hover { color: var(--fg); background: var(--s-3); }
+.orch-live__tool[aria-pressed="true"] { color: var(--fg); background: var(--s-3); }
+.orch-live__tool:focus-visible { outline: 2px solid var(--iris); outline-offset: 1px; }
+.orch-live__legend { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); color: var(--fg-3); font: var(--t-xs) var(--font-ui); pointer-events: none; }
+.orch-live__legend span { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.orch-live__legend i { width: 8px; height: 8px; border-radius: var(--r-sm); background: var(--fg-4); }
+.orch-live__legend i[data-k="working"] { background: var(--iris); }
+.orch-live__legend i[data-k="needs-you"] { background: var(--amber); }
+.orch-live__legend i[data-k="add"] { background: var(--green); }
+.orch-live__legend i[data-k="del"] { background: var(--red); }
+.orch-live__note { color: var(--fg-4); }
+.orch-live__empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--fg-3); font: var(--t-sm) var(--font-ui); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .orch-live__typing { animation: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   M305. The task header (the goal as the page's title, in the display serif —
+   the one place outside a note's headings it appears, because a task's goal is
+   the page's subject the way a heading is a note's), the stage rail, and the
+   roster's state groups.
+   --------------------------------------------------------------------------- */
+.orch__task-head { display: flex; align-items: flex-end; gap: var(--sp-6); min-width: 0; padding-bottom: var(--sp-2); }
+.orch__task-id { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1 1 auto; }
+.orch__eyebrow { font: var(--t-xs) var(--font-ui); letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orch__eyebrow .orch__title-scope { font-size: inherit; text-transform: none; letter-spacing: 0; color: var(--fg-3); }
+.orch__phases { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; flex: none; }
+.orch__phase { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--t-sm); color: var(--fg-4); white-space: nowrap; }
+.orch__phase + .orch__phase::before { content: ""; width: 1.75rem; height: 1px; background: var(--line-strong); margin-right: var(--sp-1); }
+.orch__phase-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line-strong); box-sizing: border-box; }
+.orch__phase[data-place="done"] { color: var(--fg-3); }
+.orch__phase[data-place="done"] .orch__phase-dot { background: var(--fg-4); border-color: var(--fg-4); }
+.orch__phase[data-place="now"] { color: var(--fg); font-weight: 500; }
+.orch__phase[data-place="now"] .orch__phase-dot { background: var(--iris); border-color: var(--iris); box-shadow: 0 0 0 4px color-mix(in srgb, var(--iris) 18%, transparent); }
+.orch__task-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); flex: none; max-width: 40%; }
+.orch__roster-groups { display: flex; flex-direction: column; gap: var(--sp-4); overflow: auto; min-height: 0; }
+.orch__roster-group { display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__group-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 var(--sp-2); border: 0; background: transparent; font: var(--t-xs) var(--font-mono); letter-spacing: normal; text-transform: none; color: var(--fg-4); text-align: left; }
+button.orch__group-head { cursor: pointer; }
+button.orch__group-head:hover { color: var(--fg-2); }
+button.orch__group-head[aria-pressed="true"] { color: var(--iris); }
+button.orch__group-head:focus-visible { outline: 2px solid var(--iris); outline-offset: 1px; border-radius: var(--r-sm); }
+.orch__roster-group[data-orch-roster-group="needs-you"] .orch__group-head { color: var(--amber); }
+.orch__group-count { font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) {
+  .orch__task-head { flex-wrap: wrap; align-items: flex-start; }
+  .orch__task-actions { max-width: none; justify-content: flex-start; }
+}
+.orch__needs--card { padding: var(--sp-4); border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius: var(--r-lg); background: var(--s-1); }
+.orch__needs--card > .orch__section-head { margin-bottom: var(--sp-3); }
+.orch__needs-eyebrow { font: var(--t-xs) var(--font-mono); letter-spacing: normal; text-transform: none; color: var(--amber); }
+.orch__command.is-primary { background: var(--iris); color: var(--on-iris); border-color: transparent; font-weight: 600; }
+
+/* M306. One check run, opened — its facts, then its own output. Used by the
+   Checks tab, the review node's task section and the return briefing, so it
+   carries no surface's prefix. The log opens scrolled to its END. */
+.check-run { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.check-run__facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); font-size: var(--t-xs); }
+.check-run__facts dt { color: var(--fg-3); }
+.check-run__facts dd { margin: 0; color: var(--fg-2); overflow-wrap: anywhere; }
+.check-run__log {
+  margin: 0;
+  padding: var(--sp-3);
+  max-height: 18rem;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--well);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.check-run__log:focus-visible { outline: 2px solid var(--iris); outline-offset: 1px; }
+.check-run__none, .check-run__note { margin: 0; font-size: var(--t-xs); color: var(--fg-4); }
+.watcher-node__whole { margin-left: var(--sp-2); }
+
+/* M307. The review, together — the verdict first (finished is not verified),
+   then outcome, criteria, checks, comments and the follow-up. One family of
+   blocks, one label style, the evidence list's own mono for commands. */
+.task-review { display: flex; flex-direction: column; gap: var(--sp-3); margin: var(--sp-2) 0; }
+.task-review__verdict { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--s-1); }
+.task-review__verdict[data-tone='green'] { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); background: var(--green-dim); }
+.task-review__verdict[data-tone='amber'] { border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); background: var(--amber-dim); }
+.task-review__word { font-size: var(--t-sm); font-weight: 600; color: var(--fg); }
+.task-review__conditions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--t-xs); }
+.task-review__holds { color: var(--fg-2); }
+.task-review__holds::before { content: '✓ '; color: var(--green); }
+.task-review__missing { color: var(--fg-2); }
+.task-review__missing::before { content: '○ '; color: var(--amber); }
+/* M401 (B9). Why the verdict is not "verified" yet — one quiet line under the conditions. */
+.task-review__means { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
+.task-review__block { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.task-review__label { font-size: var(--t-xs); color: var(--fg-3); }
+.task-review__brief { margin: 0; font-size: var(--t-sm); color: var(--fg); white-space: pre-wrap; }
+.task-review__criteria, .task-review__checks, .task-review__comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.task-review__criterion { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--t-sm); color: var(--fg-2); cursor: pointer; }
+.task-review__criterion[data-task-criterion='met'] { color: var(--fg-3); }
+.task-review__check-row { display: flex; align-items: baseline; gap: var(--sp-2); width: 100%; min-width: 0; border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.task-review__check-row:hover .task-review__check-command { color: var(--fg); }
+.task-review__check-word { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); white-space: nowrap; min-width: 5.5em; }
+.task-review__check-word[data-tone='needs-you'] { color: var(--amber); }
+.task-review__check-command { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-review__check .check-run, .task-review__check .check-run__none { margin: var(--sp-1) 0 var(--sp-2); }
+.task-review__comment { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1) var(--sp-2); border-left: 2px solid var(--iris); background: var(--s-1); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.task-review__comment[data-task-comment='resolved'] { border-left-color: var(--line); }
+.task-review__comment[data-task-comment='resolved'] .task-review__comment-place, .task-review__comment[data-task-comment='resolved'] .task-review__comment-quote { color: var(--fg-4); }
+.task-review__comment[data-task-comment='resolved'] .task-review__comment-body { text-decoration: line-through; color: var(--fg-3); }
+.task-review__comment-place { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.task-review__comment-state { font-size: var(--t-xs); color: var(--fg-4); text-align: right; }
+.task-review__comment-quote { grid-column: 1 / -1; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.task-review__comment-body { grid-column: 1 / -1; margin: 0; font-size: var(--t-sm); color: var(--fg); white-space: pre-wrap; }
+.task-review__comment-verbs { grid-column: 1 / -1; display: flex; gap: var(--sp-2); }
+/* M360. An agent's proposal is not the person's comment: a dashed rule where
+   theirs is solid, and the proposer named where a person's state word goes. */
+.task-review__comment--proposed { border-left-style: dashed; border-left-color: var(--fg-4); background: transparent; }
+.task-review__followup-text { margin: 0; padding: var(--sp-2) var(--sp-3); max-height: 14rem; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--well); color: var(--fg-2); font-family: var(--font-mono); font-size: var(--t-xs); white-space: pre-wrap; }
+.task-review__followup-verbs { display: flex; gap: var(--sp-2); }
+.task-review__send:not(:disabled) { color: var(--iris); }
+
+/* M307. A diff line takes a comment: the + sits in the gutter at rest-opacity
+   0 and shows on hover (the contextual layer), a pinned comment reads under
+   its line, and the draft is a plain textarea that owns its own keys. */
+.review-node__line { position: relative; }
+.review-node__line--commentable { padding-left: calc(var(--sp-3) + 14px); }
+.review-node__comment-add { position: absolute; left: 2px; top: 0; width: 14px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--iris); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
+.review-node__line:hover .review-node__comment-add, .review-node__comment-add:focus-visible { opacity: 1; }
+.review-node__comment { margin: var(--sp-1) var(--sp-3) var(--sp-2) calc(var(--sp-3) + 14px); padding: var(--sp-1) var(--sp-2); border-left: 2px solid var(--iris); background: var(--s-1); font-size: var(--t-xs); color: var(--fg); white-space: pre-wrap; font-family: var(--font-ui); }
+.review-node__comment--proposed { border-left-style: dashed; border-left-color: var(--fg-4); background: transparent; }
+.review-node__comment-by { display: block; font-size: var(--t-xs); color: var(--fg-3); }
+.review-node__comment[data-review-comment='resolved'] { border-left-color: var(--line); color: var(--fg-3); text-decoration: line-through; }
+.review-node__comment-draft { margin: var(--sp-1) var(--sp-3) var(--sp-2) calc(var(--sp-3) + 14px); display: flex; flex-direction: column; gap: var(--sp-1); }
+.review-node__comment-input { width: 100%; box-sizing: border-box; resize: vertical; font: var(--t-sm) var(--font-ui); color: var(--fg); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); white-space: pre-wrap; }
+.review-node__comment-input:focus { outline: none; border-color: var(--iris); }
+.review-node__comment-verbs { display: flex; gap: var(--sp-2); }
+/* M307. The workbench's verdict line under the freshness line — the review node's words. */
+.orch__bench-verify { margin: 0 0 var(--sp-2); font-size: var(--t-xs); color: var(--fg-3); }
+.orch__bench-verify strong { color: var(--fg); font-weight: 600; }
+.orch__bench-verify[data-tone='green'] strong { color: var(--green); }
+.orch__bench-verify[data-tone='amber'] strong { color: var(--amber); }
+
+/* M308. The decision inbox — each Needs-you row says why it waits, what it
+   unblocks and for how long, and can be put off. Contextual text in the
+   quiet tones; "unblocks" is the one fact that earns the accent. */
+.inbox__why { display: flex; flex-direction: column; gap: var(--sp-1); padding: 0 var(--sp-3) var(--sp-1) calc(var(--sp-3) + 14px); min-width: 0; }
+.inbox__blocker { margin: 0; font-size: var(--t-xs); color: var(--fg-2); }
+.inbox__context { margin: 0; font: var(--t-xs) var(--font-mono); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox__meta { margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--t-xs); color: var(--fg-4); }
+.inbox__unblocks { color: var(--iris); font-weight: 600; }
+.inbox__group-verbs { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.inbox__snooze { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-2) calc(var(--sp-3) + 14px); }
+/* M357. A hold's two answers sit on the row's own indent, on one line with
+   Snooze: the approval's group verbs (whose top margin they borrow nothing
+   from) live inside the request's detail, these live in the row. */
+.inbox__hold-verbs { margin-top: 0; align-items: center; padding: 0 0 var(--sp-2) calc(var(--sp-3) + 14px); }
+.inbox__hold-verbs + .inbox__snooze { padding-left: var(--sp-2); }
+.inbox__snooze-label { font-size: var(--t-xs); color: var(--fg-3); }
+.inbox__snoozed { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); }
+.inbox__snoozed .rail-row__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); }
+/* M378. A teammate's agent asking: the WHOLE line it would run, wrapped and
+   never cut — a teammate allows only what they can read in full (M376 sends
+   nothing longer), so an ellipsis here would hide the part that matters. */
+.team-ask__action { margin: 0; font: var(--t-xs) var(--font-mono); color: var(--fg-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.team-ask__verbs { margin-top: 0; padding: 0 var(--sp-3) var(--sp-2) calc(var(--sp-3) + 14px); }
+/* Each part on its own line: the row wraps (M76), and a short line would
+   otherwise sit BESIDE the label and squeeze whose agent it is to "sa…". */
+.team-ask .rail-row__main, .team-ask .inbox__why, .team-ask .team-ask__verbs { flex: 1 1 100%; }
+

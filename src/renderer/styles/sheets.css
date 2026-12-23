@@ -1,0 +1,136 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   M65. THE SPAWN SHEET, inside the palette's overlay: a short form. Labels
+   in caps micro-type on the left, values in the mono face, one hairline
+   between the fields and the foot. The suggestions list is the palette's
+   own row grammar under the `where` field.
+   ───────────────────────────────────────────────────────────────────────── */
+.sheet { padding: var(--sp-5) var(--sp-6) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4); }
+/* A long sheet (a recipe's checks, a swarm's seats) SCROLLS INSIDE the
+   palette rather than running past the window's foot: the palette is capped
+   to what is left below its 12% top, and the sheet is the part that scrolls.
+   Scoped with :has so the command list keeps its own measure. */
+.palette:has(> .sheet) { display: flex; flex-direction: column; max-height: calc(88% - var(--sp-6)); }
+.palette > .sheet { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* M253. The pack preview: the palette's container and the sheet's grammar,
+   plus a list and a foot. Every value is a token — the preview adds no
+   colour of its own. */
+.pack-preview__version { font-family: var(--font-mono); font-size: var(--t-sm); font-weight: 400; color: var(--fg-3); }
+.pack-preview__line { margin: 0; font-size: var(--t-sm); color: var(--fg-2); }
+.pack-preview__list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--t-sm); color: var(--fg); }
+.pack-preview__foot { display: flex; justify-content: flex-end; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.pack-preview__button { font: inherit; font-size: var(--t-sm); padding: var(--sp-1) var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: transparent; color: var(--fg); cursor: pointer; }
+/* The primary is weight and a stronger hairline, never a colour: the file
+   has no accent token, and a new hue here would be the preview's own. */
+.pack-preview__button--primary { border-color: var(--fg-3); font-weight: 600; }
+/* The shell's own disabled grammar (`.shell__top button:disabled`): a
+   dimmer ink, never a fractional opacity. */
+.pack-preview__button:disabled { color: var(--fg-4); cursor: default; }
+.sheet__title { font-size: var(--t-lg); font-weight: 600; letter-spacing: var(--track-tight); color: var(--fg); margin-bottom: var(--sp-2); }
+.sheet__select--mono { font-family: var(--font-mono); font-size: var(--t-sm); }
+/* The agent row: three controls in the field column, one label. */
+.sheet__how { flex: 1; min-width: 0; display: flex; gap: var(--sp-3); }
+.sheet__how > * { flex: 1; min-width: 0; }
+/* M400. The start sheet's repository row: the list, then Choose… — the launcher's folder row. */
+.sheet__folder-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
+.sheet__folder-row > .sheet__select { flex: 1; min-width: 0; }
+.sheet__field { display: flex; align-items: center; gap: var(--sp-5); position: relative; }
+.sheet__field--where { align-items: flex-start; }
+/* M262. PLAIN LABELS — `Folder`, `Agent`, `Runtime` in sentence case at the
+   body's own tracking. The caps set read as a settings dialog's section
+   headings, and a form of five headings is the "settings form" the review
+   named. The column is a measure, not a shout. */
+.sheet__label { flex: none; width: 5.5em; font-size: var(--t-sm); font-weight: 500; color: var(--fg-2); }
+/* M197. The start sheet's own column: `repository` is ten characters under
+   the caps tracking and was CLIPPED to `REPOSITOR` at the shared 5em — a
+   label a person cannot read, which no DOM assertion can see. Scoped to this
+   sheet so the spawn sheet's three short labels keep their measure. */
+[data-start-sheet] .sheet__label { width: 7.5em; }
+.sheet__input, .sheet__select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--t-md);
+  color: var(--fg);
+  background: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--sp-3) var(--sp-4);
+}
+.sheet__input--mono { font-family: var(--font-mono); font-size: var(--t-sm); }
+.sheet__input:focus, .sheet__select:focus { outline: none; border-color: var(--iris); box-shadow: 0 0 0 1px var(--iris); }
+.sheet__suggestions { position: absolute; left: calc(5.5em + var(--sp-5)); right: 0; top: 100%; margin: var(--sp-1) 0 0; padding: var(--sp-2) 0; list-style: none; background: var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--e-3); z-index: 2; max-height: 200px; overflow: auto; }
+.sheet__suggestion { display: flex; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4); font-family: var(--font-mono); font-size: var(--t-sm); color: var(--fg-2); cursor: pointer; }
+.sheet__suggestion--on { background: var(--s-5); color: var(--fg); }
+.sheet__suggestion-name { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); font-weight: 600; color: var(--fg); }
+.sheet__suggestion-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); font-size: var(--t-xs); align-self: center; }
+.sheet__suggestion-why[data-sheet-suggestion-when] { color: var(--fg-4); }
+.sheet__suggestion-why { flex: none; color: var(--iris); font-family: var(--font-ui); font-size: var(--t-xs); }
+.sheet__foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--line); font-size: var(--t-xs); color: var(--fg-3); }
+/* M81. Its OWN row, and it WRAPS: this is the only text that says what a
+   supervisor is, and it shared a line with the key hints until it was cut off
+   mid-sentence (the critic). */
+.sheet__preview { flex: 1 1 100%; min-width: 0; font-family: var(--font-ui); white-space: normal; }
+.sheet__refusal { color: var(--red); }
+.sheet__keys { flex: 1 1 100%; }
+/* M197. The start sheet's two additions, both on the existing foot and both
+   its own row: the HINT is what is still missing (a question, so it reads in
+   the accent rather than the refusal's red — a thing left to answer is not a
+   thing that went wrong), and a FIXED task is the item's own title, rendered
+   as text rather than a disabled input because it is not editable at all and
+   a greyed field invites a click that does nothing. */
+.sheet__hint { flex: 1 1 100%; min-width: 0; color: var(--iris); font-family: var(--font-ui); white-space: normal; }
+.sheet__input--fixed { color: var(--fg-2); background: var(--s-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   M66. Every control says what it is.
+   ───────────────────────────────────────────────────────────────────────── */
+/* The merged view's name in the top bar while the mode is on. */
+.shell__merge-label { font-size: var(--t-sm); white-space: nowrap; }
+.shell__merge--on { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 24px; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+/* Lane headers in screen space: chrome-sized names over the world's lanes. */
+.merged-lane__name { visibility: hidden; }
+.lane-header {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-3);
+  color: var(--fg-2);
+  font-size: var(--t-sm);
+  pointer-events: none;
+  z-index: 5;
+  transform: translate(0, -100%);
+}
+.lane-header__name { font-family: var(--font-ui); font-weight: 600; color: var(--fg); }
+.lane-header__note { color: var(--iris); }
+/* The attention pip's chip: the panel's name and the word, inward of the wedge. */
+.edge-indicator__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-3);
+  font-size: var(--t-xs);
+  color: var(--fg-2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.edge-indicator__name { font-family: var(--font-ui); font-weight: 600; color: var(--fg); }
+.edge-indicator__word[data-tone] { color: var(--tone); }
+/* A settings row's hint is a sentence: it wraps, it is not cut mid-word. */
+.palette__row[data-group="setting"] { align-items: flex-start; }
+.palette__row[data-group="setting"] .palette__hint { white-space: normal; max-width: 55%; text-align: right; }
+/* The fit control names itself where there is room. */
+.canvas-hud__fit-label { font-size: var(--t-xs); }
+/* The word sits beside the glyph, on the strip's one line — stacked under
+   it, that cell was two lines tall (M66's critic). */
+.canvas-hud [data-hud-fit] { display: inline-flex; flex-direction: row; align-items: center; gap: var(--sp-1); min-width: 24px; padding: 0 var(--sp-2); }
+.shell[data-bp="compact"] .canvas-hud__fit-label { display: none; }
+

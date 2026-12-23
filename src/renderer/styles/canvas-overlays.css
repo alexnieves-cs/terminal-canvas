@@ -1,0 +1,183 @@
+/* M6d. A sibling of .world, never a child: these are chrome whose POSITIONS
+   are world-space facts. Inside the transform they would zoom and pan away
+   with the panels they point at. */
+.edge-indicators {
+  position: absolute;
+  inset: 0;
+  /* M740. Stop above the zoom HUD and the attention pill along the bottom:
+     with the layer to the canvas's edge, a pip for a panel below the view hung
+     its chip right under the HUD, where nobody could read or click it. The
+     layer measures itself, so edgeIndicator clips against this box. */
+  bottom: var(--hud-clear);
+  /* Never a click target. A pip's mousedown would reach .canvas's background
+     handler, which clears focus, hit-tests a world point and wakes whatever
+     it finds — spawning a process from an arrow. */
+  pointer-events: none;
+}
+
+.edge-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  /* A triangle pointing right at rotation 0, matching edgeIndicator's
+     Math.atan2 convention. */
+  border-left: 12px solid var(--amber);
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+}
+
+/* M14's merged view. The lanes live INSIDE .world — see MergedLanes.tsx for
+   why a lane header is the one overlay in this app that must scale with the
+   canvas. z-index 0 against panels' own Panel.z (>= 1) is what keeps a lane
+   BEHIND the panels it labels; pointer-events: none is what keeps a region
+   covering most of the canvas from swallowing the background mousedown that
+   clears selection. */
+.merged-lanes {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.merged-lane {
+  position: absolute;
+  z-index: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  pointer-events: none;
+}
+/* The active workspace's own lane, brighter so "which of these is the canvas
+   I was just on" is answerable at a glance. --blue is the same accent
+   selection already uses, rather than a fifth colour nobody has a meaning
+   for. */
+.merged-lane--active {
+  border-color: var(--blue);
+  border-style: solid;
+  background: var(--blue-dim);
+}
+.merged-lane__name {
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--muted);
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+}
+.merged-lane--active .merged-lane__name { color: var(--text); }
+
+/* The top bar's merged toggle, held down while the mode is on. Inherits
+   .shell__top button for everything else; only the pressed look is its own. */
+.shell__merge--on {
+  background: var(--s-5);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+/* M14. The rubber band. A sibling of .world: the band must stay under the
+   cursor at the cursor's own size, and inside the transform it would be
+   scaled twice. Never a click target: a hit-testable band would swallow the
+   very mousemoves that size it. */
+.canvas-marquee {
+  position: absolute;
+  border: 1px solid var(--blue);
+  background: var(--blue-dim);
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+/* M395. While a band is being swept the document selects no text — the press
+   keeps its default (it moves focus off a terminal), which also starts a text
+   selection, and the drag painted rail rows, "Create" and "4 selected" blue.
+   The attribute lives exactly as long as the band (useCanvasPointer.ts), so
+   everything selectable is selectable again the moment it ends. */
+:root[data-marquee], :root[data-marquee] * { -webkit-user-select: none !important; user-select: none !important; }
+
+/* M15. Subagent nodes: one per subagent, positioned beside the panel that
+   spawned it. INSIDE .world (see SubagentLayer.tsx): a subagent node belongs
+   to a place beside its parent, so it must pan and zoom with the panel.
+   pointer-events: none on all three rules below: there is no verb to click
+   here, only a fact to read. */
+.subagent-node {
+  position: absolute;
+  box-sizing: border-box;
+  padding: var(--sp-3);
+  border: 1px solid var(--frame-line);
+  border-radius: var(--r-md);
+  background: var(--s-1);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* --fg-4, never opacity: opacity compounds against an already-muted token
+   and is invisible to any audit that only reads declared colours. Nothing is
+   REMOVED when a subagent finishes — the node stays, dimmer. */
+.subagent-node--done { color: var(--fg-4); }
+
+.subagent-node__type {
+  margin: 0 0 var(--sp-1);
+  font: var(--t-xs) / var(--lh-tight) var(--font-mono);
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  color: var(--fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subagent-node--done .subagent-node__type { color: var(--fg-4); }
+
+.subagent-node__desc {
+  margin: 0;
+  font: var(--t-sm) / var(--lh-tight) var(--font-ui);
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subagent-node--done .subagent-node__desc { color: var(--fg-4); }
+
+/* The straight horizontal run from the panel's right edge to the node's left
+   edge — a border rather than a filled div. Not an <svg>: it would need its
+   own coordinate space nested inside a transformed ancestor. */
+.subagent-edge {
+  position: absolute;
+  height: 0;
+  border-top: 1px solid var(--line-strong);
+  pointer-events: none;
+}
+
+/* The ambiguous case: a notice instead of nodes, in the SAME frame a node
+   has. M61: before this it was bare monospace text with no box, wrapping
+   nowhere, so it hung off the panel's right edge and ran past the canvas —
+   the first thing a screenshot showed after 1.0, and it read as a rendering
+   error rather than a sentence. --fg-3 on the body, not --fg-4: this is an
+   ordinary sentence the user is meant to read. */
+.subagent-ambiguous {
+  position: absolute;
+  box-sizing: border-box;
+  padding: var(--sp-3);
+  border: 1px dashed var(--frame-line);
+  border-radius: var(--r-md);
+  background: var(--s-1);
+  font: var(--t-sm) / var(--lh-tight) var(--font-ui);
+  color: var(--fg-3);
+  white-space: normal;
+  pointer-events: none;
+}
+.subagent-ambiguous__type {
+  margin: 0 0 var(--sp-1);
+  font: var(--t-xs) / var(--lh-tight) var(--font-mono);
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  color: var(--fg-4);
+}
+
+/* The cap's remainder. --fg-4 rather than --fg-3: a footnote under a column
+   of real nodes must not compete with them for a reading eye. */
+.subagent-more {
+  position: absolute;
+  padding: var(--sp-1) var(--sp-3);
+  font: var(--t-sm) / var(--lh-tight) var(--font-ui);
+  color: var(--fg-4);
+  pointer-events: none;
+}
+

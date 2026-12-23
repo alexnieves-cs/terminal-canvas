@@ -4,6 +4,7 @@ const { buildSync } = require('esbuild')
 const { existsSync, mkdirSync, readFileSync, readdirSync } = require('node:fs')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 const root = join(__dirname, '..')
 const outDir = join(root, 'out/verify')
 mkdirSync(outDir, { recursive: true })
@@ -475,7 +476,7 @@ ok('orch.gate.2 a callout tail (chat reply or terminal last line) is read inside
 // float, pulse and travel go. Every orch rule that animates or transitions must
 // be stood down by a reduced-motion block, or a new keyframe moves silently.
 {
-  const css = readFileSync(join(root, 'src/renderer/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = readStyles().replace(/\/\*[\s\S]*?\*\//g, '')
   const moving = []
   const stilled = new Set()
   const rm = /@media \(prefers-reduced-motion: reduce\) \{((?:[^{}]|\{[^{}]*\})*)\}/g
@@ -718,7 +719,7 @@ ok('orch-live.motion.1 Watch moves only for events: no camera auto-orbit, Pause 
 }
 ok('completion.view.1 Orchestrate renders the handoff from completionOf with the WORKBENCH\'s checks (one read), and the review-stage wash no longer glows',
   /completionOf\(\{/.test(viewSrc) && /onChecks=\{onBenchChecks\}/.test(viewSrc) && /data-orch-completion=\{completion\.outcome\}/.test(viewSrc) &&
-    /\.orch__cube-wash\[data-stage="review"\] \{[^}]*--wash-glow: 0px/.test(readFileSync(join(root, 'src/renderer/styles.css'), 'utf8')))
+    /\.orch__cube-wash\[data-stage="review"\] \{[^}]*--wash-glow: 0px/.test(readStyles()))
 ok('review-read.1 the workbench has a reading mode the view holds in memory (never the layout record), Esc leaves it, and the diff carries its context line — subject and branch, shared warning, review and check freshness',
   (() => {
     const bench = readFileSync(join(root, 'src/renderer/orchestration/OrchWorkbench.tsx'), 'utf8')
@@ -1123,7 +1124,7 @@ ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every
   // the zig-zag fills the stage, connectors are grouping and finite, names
   // degrade by tier, and the selection lift is a visible world-y move.
   // -------------------------------------------------------------------------
-  const styles = readFileSync(join(root, 'src/renderer/styles.css'), 'utf8')
+  const styles = readStyles()
   const wsP = three.find((p) => p.id === P.ORCH_WORKSPACE_PLATFORM)
   const k1 = { x: 0, y: 0, k: 1 }
   const c0 = D.orchProjectWorld({ x: wsP.x, y: wsP.y }, st, k1)

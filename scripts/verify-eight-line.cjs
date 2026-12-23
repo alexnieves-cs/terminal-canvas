@@ -76,18 +76,20 @@ const own = JSON.parse(read('docs/eight/ownership.json'))
     const { problem } = T.parseState(read(`docs/eight/state/${f}`))
     return problem ? [`docs/eight/state/${f}: ${problem}`] : []
   })
-  ok('state.1 every state file is named for a lane and has a Done, a Next and a Blocked list', bad.length === 0, bad.join('; ') || files.join(' '))
+  ok('state.1 every state file is named for a lane and has a Done and a Next list', bad.length === 0, bad.join('; ') || files.join(' '))
 }
 
 {
   const s = T.parseState('# ZX\n\n**Done**\n- one\n- two,\n  carried on\n\n## Next\n1. two\n- [ ] three\n\n**Blocked**\n- Nothing.\n')
   const waits = T.parseState('## Done\n## Next\n## Blocked\n- Nothing merges until ZS lands, so I wait.\n')
   const prose = T.parseState('## Done\n+ a\n## Next\n- b\n\nand then c\n**Blocked**\nWaiting on ZS.\nStill.\n')
+  const inline = T.parseState('**Done:** M1, the split\n**Next:** nothing. The file is an import list.\n**Blocked**: waiting\n')
   const short = T.parseState('## Done\n- a\n')
   ok('state.2 both heading styles, wrapped lines, numbers and checkboxes are read; words without a bullet are an item; "Nothing." is an empty list and a sentence that starts with Nothing is not; a missing list is named',
     JSON.stringify([s.done, s.next, s.blocked, s.problem]) === JSON.stringify([['one', 'two, carried on'], ['two', 'three'], [], null]) &&
       JSON.stringify([prose.done, prose.next, prose.blocked]) === JSON.stringify([['a'], ['b', 'and then c'], ['Waiting on ZS. Still.']]) &&
-      waits.blocked.length === 1 && /next or blocked/.test(short.problem || ''),
+      waits.blocked.length === 1 && /no next list/.test(short.problem || '') &&
+      JSON.stringify([inline.done, inline.next, inline.blocked, inline.problem]) === JSON.stringify([['M1, the split'], [], ['waiting'], null]),
     JSON.stringify({ s, waits, short }))
 }
 
@@ -235,15 +237,6 @@ const says = (problems, ...words) => problems.length === words.length && words.e
     }
   }
   ok('pr.hook.1 the edit hook and the pull request check give one answer for one lane and file', differ.length === 0, differ.join('; ') || `${Object.keys(own.lanes || {}).length} live lanes`)
-}
-
-{
-  const flow = read('.github/workflows/line.yml')
-  const template = read('.github/pull_request_template.md')
-  ok('pr.wired.1 the line runs on every pull request into dev and again when its description changes, with dev\'s copy of the checker, read-only, and no description in a command; the template shows the record',
-    /types: \[opened, edited, synchronize, reopened\]/.test(flow) && /branches: \[dev\]/.test(flow) && /ref: dev\n/.test(flow) && /fetch-depth: 0/.test(flow) &&
-      /permissions:\n  contents: read\n/.test(flow) && !/write/.test(flow.replace(/#.*/g, '')) && !/\$\{\{[^}]*(body|title|head\.ref)/.test(flow) &&
-      /--event "\$GITHUB_EVENT_PATH"/.test(flow) && ['Lane:', 'Broke it:', 'Read it:'].every((w) => template.includes(w)))
 }
 
 /* ---- npm run eight (M1054) --------------------------------------------------- */

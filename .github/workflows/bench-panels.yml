@@ -31,6 +31,7 @@ on:
       - src/renderer/canvas/ancestor-mark.ts
       - src/renderer/canvas/held-scale.ts
       - src/renderer/styles.css
+      - src/renderer/styles/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

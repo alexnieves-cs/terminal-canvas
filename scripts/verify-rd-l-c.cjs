@@ -11,6 +11,7 @@ const { existsSync, readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { buildSync } = require('esbuild')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const ROOT = join(__dirname, '..')
 const read = (rel) => {
@@ -18,7 +19,7 @@ const read = (rel) => {
   return existsSync(p) ? readFileSync(p, 'utf8') : null
 }
 
-const css = read('src/renderer/styles.css')
+const css = readStyles()
 const contracts = read('src/shared/redesign-contracts.ts')
 const own = JSON.parse(read('docs/redesign/ownership.json'))
 const open = '/* ── rd:L-C ── */'
@@ -27,7 +28,7 @@ ok('rd-l-c.0 seam present',
   css.includes(open) && css.indexOf(close) > css.indexOf(open) &&
   /export type StateTone/.test(contracts) &&
   Array.isArray(own.lanes['L-C']) && own.lanes['L-C'].some((g) => g.endsWith('verify-rd-l-c.cjs')),
-  'styles.css markers, redesign-contracts StateTone, ownership entry')
+  'stylesheet markers, redesign-contracts StateTone, ownership entry')
 
 const span = css.slice(css.indexOf(open), css.indexOf(close))
 const canvasOwn = read('src/renderer/canvas/Canvas.tsx') || ''
@@ -255,7 +256,7 @@ ok('rd-l-c.settings.1 Open Settings calls openSettingsPage and Manage settings s
   const tier = fs.readFileSync(join(ROOT, 'src', 'renderer', 'palette', 'navigate-tier.tsx'), 'utf8')
   ok('rd-l-c.sentence.2 a Plan card draws its sentence only when it is not the state word its pill already shows',
     /sentence !== shown\.word && <span className="navigate-card__line">/.test(tier))
-  const css = fs.readFileSync(join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = readStyles().replace(/\/\*[\s\S]*?\*\//g, '')
   ok('rd-l-c.region.1 at the near tiers the task hull paints no title or count of its own, so the region chip is the only label',
     /\.task-clusters--region \.task-cluster__title,\s*\.task-clusters--region \.task-cluster__count \{ display: none; \}/.test(css))
 }

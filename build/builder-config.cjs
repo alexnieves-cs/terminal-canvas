@@ -97,6 +97,14 @@ function buildConfig(opts) {
 
     asar: true,
 
+    // M1040. The bundled faces are SIL OFL, whose second condition is that every
+    // copy carries its notice and licence. Vite ships the .woff2 files only, so
+    // the texts go in beside the asar, where a person can open them.
+    extraResources: [
+      { from: 'src/renderer/fonts', to: 'licenses/fonts', filter: ['OFL-*.txt'] },
+      { from: 'src/renderer/eight/fonts', to: 'licenses/fonts', filter: ['OFL-*.txt'] }
+    ],
+
     // M54. The URL scheme, declared into Info.plist. Without this the
     // packaged app never receives `open-url`, and terminal-canvas:// works
     // only in the dev build — on the author's machine and nowhere else.

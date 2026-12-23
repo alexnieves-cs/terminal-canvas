@@ -959,6 +959,18 @@ export const SETTINGS: readonly SettingDef[] = [
     category: LABS_CATEGORY
   },
   {
+    // M1040. The switch the One zoom run builds behind (docs/eight/RUN.md).
+    // The description says what a person gets TODAY; a lane that puts a surface
+    // behind it changes this sentence in the same pull request.
+    id: 'labs.oneZoom',
+    label: 'Try the new design (unfinished)',
+    description: 'the next version of the app, one zoom from every room down to one agent; it is still being built, so for now this switch changes nothing you can see',
+    keywords: ['new', 'design', 'one zoom', 'room', 'floor', 'preview', 'redesign', 'labs'],
+    type: 'boolean',
+    default: false,
+    category: LABS_CATEGORY
+  },
+  {
     // M446. A list of `id<TAB>chord`, not a record: SettingValue has no object,
     // and parsePreferences already checks a list of strings. The Keyboard page
     // is the editor. A plan must not rebind the canvas out from under a person.

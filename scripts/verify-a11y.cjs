@@ -11,6 +11,7 @@ const { readFileSync } = require('node:fs')
 const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
 const check = (id, test) => {
   try { const r = test(); ok(id, r.pass, JSON.stringify(r.detail)) } catch (error) { ok(id, false, error.message) }
@@ -65,7 +66,7 @@ check('a11y.heading.2 the inspector\'s section headings are h2', () => {
 // is tuned as paint (dot, rim, wash); text takes it pulled towards the ink,
 // derived from --tone so the colour still comes only from the Tone.
 check('a11y.ink.1 state text in Sessions is the tone mixed towards the ink, and the selected palette hint steps up to --fg-2', () => {
-  const s = read('src/renderer/styles.css')
+  const s = readStyles()
   const w = s.slice(s.indexOf('/* ── st:W ── */'), s.indexOf('/* ── /st:W ── */'))
   return {
     pass: /\.sessions-state,\s*\.sessions-card__sentence \{ color: color-mix\(in oklab, var\(--tone\) \d+%, var\(--fg\)\); \}/.test(w) && /\.palette__row--selected \.palette__hint \{ color: var\(--fg-2\); \}/.test(w),
@@ -93,7 +94,7 @@ check('a11y.name.1 the rail row, the live status and the centre switch keep a sp
 // interface read as generated: neon glows on chrome, a 3D flip-in, a bouncy
 // overshoot, and copy that hangs every second clause off an em dash. Each
 // was one declaration or one string, so each is pinned here as source.
-const css = read('src/renderer/styles.css').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = readStyles().replace(/\/\*[\s\S]*?\*\//g, '')
 const rule = (sel) => {
   const out = []
   const re = /([^{}]+)\{([^{}]*)\}/g

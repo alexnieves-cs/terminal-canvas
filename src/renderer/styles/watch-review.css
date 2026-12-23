@@ -1,0 +1,192 @@
+/* #14. Declared at the end, not beside .approval-ack: verify:styles' edge.flow.css.1
+   reads the FIRST reduced-motion block before the link layer's, and a block of
+   its own earlier in the file made that read span two blocks. */
+@media (prefers-reduced-motion: reduce) { .approval-ack__row { animation: none; } }
+
+/* Brief #16. Watch: the paused view says so in words, and the event log is the
+   text twin of the motion — shown for reduced motion and while the view is paused. */
+.orch-live__live[data-paused] { color: var(--fg-2); }
+.orch-live__hud[data-orch-live-paused] { border-color: var(--line-strong); }
+.orch-live__log { position: absolute; right: var(--sp-3); bottom: calc(var(--sp-3) * 3); width: min(22rem, 45%); margin: 0; padding: var(--sp-2) var(--sp-3); list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--s-1) 90%, transparent); backdrop-filter: var(--blur); color: var(--fg-2); font: var(--t-xs) var(--font-ui); }
+.orch-live__log li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: var(--sp-2); border-left: 2px solid var(--line-strong); }
+.orch-live__log li strong { color: var(--fg); font-weight: 600; }
+.orch-live__log li[data-log="add"], .orch-live__log li[data-log="pass"] { border-left-color: var(--green); }
+.orch-live__log li[data-log="del"], .orch-live__log li[data-log="fail"] { border-left-color: var(--red); }
+.orch-live__log li[data-log="run"] { border-left-color: var(--iris); }
+.orch-live__log-empty { color: var(--fg-3); border-left-color: transparent !important; }
+
+/* Brief #17. Review reading mode: the workbench takes the working area and the
+   scene steps aside (the header stays — it names the task being reviewed). */
+.orch[data-orch-reading] > .orch__body { display: none; }
+.orch[data-orch-reading] > .orch__bench { flex: 1 1 auto; min-height: 0; max-height: none; }
+.orch__mini--read { color: var(--iris); border-color: color-mix(in srgb, var(--iris) 45%, var(--line)); }
+.orch__mini--read[aria-pressed="true"] { color: var(--fg); background: var(--s-3); }
+/* The diff's context line: one row, fixed height, above the diff — switching
+   files changes its words, never its size. */
+.orch__bench-col--diff { display: flex; flex-direction: column; min-width: 0; }
+.orch__bench-diffhead { flex: none; display: flex; align-items: center; gap: var(--sp-3); min-height: calc(var(--sp-3) * 2.5); padding: var(--sp-1) var(--sp-2); margin-bottom: var(--sp-1); border-bottom: 1px solid var(--line); font: var(--t-xs) var(--font-ui); color: var(--fg-3); white-space: nowrap; overflow: hidden; }
+.orch__bench-diffpath { display: inline-flex; align-items: baseline; gap: var(--sp-2); min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.orch__bench-diffpath code { color: var(--fg); font: var(--t-xs) var(--font-mono); overflow: hidden; text-overflow: ellipsis; }
+.orch__bench-diffpath em { font-style: normal; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.orch__bench-diffmeta { display: inline-flex; align-items: center; gap: var(--sp-3); margin-left: auto; min-width: 0; overflow: hidden; }
+.orch__bench-diffmeta > span { overflow: hidden; text-overflow: ellipsis; }
+.orch__bench-diffmeta [data-fresh="fresh"] { color: var(--green); }
+.orch__bench-diffmeta [data-fresh="stale"] { color: var(--amber); }
+.orch__bench-diffwarn { color: var(--amber); }
+.orch__diff--pending .orch__diff-line { color: var(--fg-4); background: none; }
+
+/* Brief #18. The completion handoff under the task header. A small state
+   transition (its border settles to the outcome's colour) and no motion
+   beyond it: only `done`, the person's own word, is green. */
+.orch__handoff { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r-md); background: color-mix(in srgb, var(--s-1) 88%, transparent); font: var(--t-xs) var(--font-ui); color: var(--fg-2); transition: border-color var(--dur-2) var(--ease); }
+.orch__handoff[data-orch-completion="idle"] { border-left-color: var(--fg-4); }
+.orch__handoff[data-orch-completion="ended"] { border-left-color: var(--line-strong); }
+.orch__handoff[data-orch-completion="reviewed"] { border-left-color: var(--iris); }
+.orch__handoff[data-orch-completion="done"] { border-left-color: var(--green); }
+.orch__handoff-head { grid-column: 1; display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.orch__handoff-word { color: var(--fg); font-weight: 600; white-space: nowrap; }
+.orch__handoff-meaning { color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orch__handoff-facts { grid-column: 1; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0; }
+.orch__handoff-facts > div { display: flex; gap: var(--sp-1); min-width: 0; }
+.orch__handoff-facts dt { color: var(--fg-4); }
+.orch__handoff-facts dd { margin: 0; color: var(--fg-2); }
+.orch__handoff > .orch__command { grid-column: 2; grid-row: 1 / span 2; }
+@media (prefers-reduced-motion: reduce) { .orch__handoff { transition: none; } }
+
+/* Brief #19. The ⋯ menu's advanced doors: a label and the benefit under it. */
+.pf__menu-advanced { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.pf__menu-door { display: flex; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; white-space: normal; }
+.pf__menu-benefit { color: var(--fg-3); font-size: var(--t-xs); line-height: 1.35; max-width: 18rem; }
+
+/* M315. THE TASK REVIEW'S ORDER — head (what the task is, and the verdict),
+   the changes, then the decision, then the details. The decision bar is the
+   one place on the review where the person acts on the whole task, so it is
+   the one surface here with a filled primary (the material rule: one per
+   surface) — Mark reviewed until the current changes are read, then Accept.
+   Existing tokens only; no name is declared here. */
+.review-node__task-head { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.review-node__task-head .review-node__section-label { font-size: var(--t-md); font-weight: 600; }
+.review-node__task-head .review-node__section-count { font-size: var(--t-sm); }
+.review-node__decide { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-3) 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); }
+.review-node__decide .review-node__task-verbs { margin-top: 0; flex-wrap: wrap; }
+.review-node__decide .pf__verb--word { min-height: 32px; padding: 0 var(--sp-3); font-size: var(--t-sm); color: var(--fg); }
+.pf__verb--word.review-node__primary { background: var(--iris); color: var(--on-iris); border-color: transparent; font-weight: 600; }
+.pf__verb--word.review-node__primary:hover:not(:disabled) { background: color-mix(in srgb, var(--iris) 86%, var(--fg)); color: var(--on-iris); }
+.review-node__decide .pf__verb--word:disabled { color: var(--fg-3); }
+.review-node__accept-sentence { margin: 0; font-size: var(--t-sm); line-height: var(--lh-body); color: var(--fg); }
+.task-review__more > summary { cursor: pointer; list-style: revert; }
+/* M315. "remember" is a CONTEXTUAL verb (the rest rule): it sized itself to
+   the whole row and sat, at full strength, under every answer in every
+   conversation. Opacity 0 → 1 on the answer's hover or focus, never display —
+   the box and the tab order stay, and a keyboard focus reveals it. */
+.chat__remember { align-self: flex-start; width: auto; margin-top: var(--sp-1); opacity: 0; transition: opacity var(--dur-1); }
+.chat__row--assistant:hover .chat__remember, .chat__remember:focus-visible { opacity: 1; }
+/* M315. The WORKSPACE crumb keeps its word; the task title takes the ellipsis.
+   Shrinking both equally read "Canva/ Make slugify…" — the short, fixed name
+   losing letters to the long one. */
+.shell__workspace > :first-child { flex: 0 0 auto; }
+.shell__workspace > .shell__task { flex: 1 1 auto; }
+/* M315. In a TASK review the diff is followed by the decision and the details,
+   so the body scrolls and nothing shrinks: the rail+diff split was built to be
+   the last child and claim what was left, which squeezed it to two lines once
+   anything sat below it. It gets its own height; the diff pane scrolls inside. */
+.pf--kind-review .pf__body--text[data-review-task] > * { flex-shrink: 0; }
+.pf--kind-review .pf__body--text[data-review-task] > .review-node__layout { flex: 0 0 auto; }
+.pf--kind-review .pf__body--text[data-review-task] > .review-node__layout[data-review-layout="rail"] { height: 420px; }
+/* M315. The engine word when the teammate's name already says it (ChatNode). */
+.chat__backend--echo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* M315. A primary that cannot run is not a primary: a disabled filled button
+   read as dark text on the accent, illegible and still claiming the eye. */
+.pf__verb--word.review-node__primary:disabled { background: transparent; color: var(--fg-3); border-color: var(--line); font-weight: 400; }
+/* M315. The canvas's Create sat ABOVE the panels (z 20) at the world's top-left
+   corner, so a box-less text button printed straight onto whatever panel was
+   framed there — "claude—Create" over a title, "Create" through a review's
+   header; M315 gave it a surface. M395 moved it into the HUD, whose ground is
+   that surface, so it no longer carries one of its own. */
+/* M315. The Needs-you popover scrolls inside its 50vh, and its Notify / Sound
+   footer is the LAST child — so with an approval expanded the footer sat at
+   the scroll edge, sliced in half, reading as broken. It belongs to the whole
+   popover, so it stays pinned while the list scrolls above it. */
+.dock__popover-foot { position: sticky; bottom: calc(-1 * var(--sp-2)); background: var(--s-3); z-index: 1; }
+/* M358. The sticky foot covers the popover's bottom edge, so a control scrolled
+   into view there (Tab into a tall plan's Approve) landed underneath it.
+   Scrolling and focus now stop above the foot. */
+.dock__popover { scroll-padding-bottom: 56px; }
+/* M315. The dim behind the palette and the New task / New panel sheets covers
+   the whole window's work area. Absolute inside the canvas host, it stopped at
+   the host's right edge (short of the drawer margin) and left the Resume strip
+   — with its filled Continue — bright above the modal it belongs under. */
+.palette__scrim { position: fixed; }
+/* M315. The Runtime row WRAPS: its defaults sentence is `flex: 1 1 100%` so it
+   takes a line of its own, but the row never wrapped, so the mode, effort and
+   model selects beside it shrank to bare chevrons whose values could not be read. */
+.sheet__field--how .sheet__how { flex-wrap: wrap; row-gap: var(--sp-2); }
+.sheet__field--how .sheet__how > .sheet__select, .sheet__field--how .sheet__how > .sheet__input { min-width: 9em; }
+/* M315. The Lanes row's checkbox sits beside its words, not a row-width apart. */
+.sheet__check { display: inline-flex; align-items: center; gap: var(--sp-2); }
+
+/* M324. A TASK'S FOCUS VIEW — a page in Orchestrate's overlay cell. The root is
+   `.focus-view`, NEVER `.focus`: xterm puts a `focus` class on a focused
+   terminal, and a bare `.focus` rule padded every focused terminal off its
+   own cell grid (verify:panels:agents hover.1/links.1 went red on it). The header
+   keeps four facts in view (title, repository, blocker, next action); the
+   body is a two-column split whose first column is the conversation and
+   whose width is the person's (inline, remembered per task). The evidence
+   side hosts the workbench in its reading shape: full height, no strip
+   chrome, and the brief column folded away (the Review side carries it). */
+.focus-view {
+  display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box;
+  padding: var(--sp-4) var(--sp-5) var(--sp-5); gap: var(--sp-3);
+  font-family: var(--font-ui); color: var(--fg); background: var(--bg);
+}
+.focus__head {
+  display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0;
+  padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line);
+}
+.focus__back { flex-shrink: 0; min-height: 28px; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-2); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-md); cursor: pointer; }
+.focus__back:hover { background: var(--s-3); }
+.focus__id { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1 1 auto; }
+.focus__title { margin: 0; font-size: var(--t-lg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__repo { font-size: var(--t-sm); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__state { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1); min-width: 0; max-width: 46%; }
+.focus__blocker { margin: 0; font-size: var(--t-sm); color: var(--amber); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.focus__next { display: inline-flex; align-items: baseline; gap: var(--sp-2); max-width: 100%; min-height: 28px; padding: 0 var(--sp-3); border: 1px solid var(--iris); border-radius: var(--r-sm); background: var(--iris-dim); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-md); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__next:disabled { border-color: var(--line); background: transparent; color: var(--fg-2); cursor: default; }
+.focus__next-label { font-size: var(--t-xs); font-weight: 600; letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-3); }
+.focus__body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+.focus__conversation {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); overflow: hidden;
+}
+.focus__conversation > .chat__body { flex: 1 1 auto; min-height: 0; }
+.focus__empty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); color: var(--fg-2); font-size: var(--t-md); }
+.focus__split { cursor: col-resize; touch-action: none; position: relative; }
+.focus__split::after { content: ''; position: absolute; top: 50%; left: 3px; width: 2px; height: 40px; transform: translateY(-50%); border-radius: var(--r-sm); background: var(--line); }
+.focus__split:hover::after, .focus__split:active::after { background: var(--iris); }
+.focus__evidence { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.focus__tabs { flex-shrink: 0; margin-bottom: 0; }
+.focus__pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.focus__pane > .orch__bench { flex: 1 1 auto; height: auto; max-height: none; }
+.focus-view .orch__bench-changes { grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); }
+.focus-view .orch__bench-col--brief { display: none; }
+.focus__review { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); }
+.orch__diff-line--pickable { cursor: pointer; }
+.orch__diff-line--pickable:hover { background: color-mix(in srgb, var(--iris) 10%, transparent); }
+.orch__diff-line--commented { box-shadow: inset 3px 0 0 var(--amber); }
+.orch__diff-line--picked { background: color-mix(in srgb, var(--iris) 18%, transparent); box-shadow: inset 3px 0 0 var(--iris); }
+.focus__comments { flex-shrink: 0; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-2); }
+.focus__comment-new { display: flex; flex-direction: column; gap: var(--sp-2); }
+.focus__comment-place { font-size: var(--t-sm); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__comment-quote { color: var(--fg-3); }
+.focus__comment-input { resize: vertical; font-family: var(--font-ui); font-size: var(--t-md); color: var(--fg); background: var(--s-1); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: var(--sp-2); }
+.focus__comment-input:focus { outline: none; border-color: var(--iris); }
+.focus__comment-send { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--t-sm); color: var(--fg-2); }
+.focus__comment-send > span { flex: 1; }
+.focus__preview { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.focus__preview-bar { display: flex; align-items: center; gap: var(--sp-2); }
+.focus__preview-bar > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__preview-host { flex: 1 1 auto; min-height: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--s-1); }
+.focus__guest { display: flex; width: 100%; height: 100%; }
+.chat__claimed { margin: auto; padding: var(--sp-5); text-align: center; }
+.board-row__focus { margin-right: var(--sp-2); }
+

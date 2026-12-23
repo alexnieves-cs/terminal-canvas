@@ -1,0 +1,519 @@
+/* M46. The frame: dock | navigator | canvas | context.
+   The dock is the only permanently resident chrome besides the top bar; the
+   navigator shows ONE pane at a time; the context pane follows the
+   selection. Every resident region is a grid COLUMN with real width, so
+   .canvas is genuinely narrower rather than partly hidden under an overlay —
+   which is what keeps every getBoundingClientRect() in the canvas honest.
+   Nothing in the canvas measures the window (useViewport, Canvas and
+   EdgeIndicators all measure the .canvas host at event time), which is the
+   whole reason insetting is safe; a future window measurement breaks this
+   silently.
+
+   THE BREAKPOINT is `data-bp`, stamped by useShellBreakpoint from a
+   ResizeObserver on THIS element — one source of truth for the thresholds
+   (1100 / 1600), shared with the chrome hook that decides what a persisted
+   toggle means at each width. Compact: no resident pane; both panes are
+   transient DRAWERS over the canvas (the .shell--*-drawer rules below),
+   dismissed by Escape and an outside click like the palette — legitimate
+   because of dwell: a drawer is a surface the user opened and is about to
+   close, where a RESIDENT overlay would put panels permanently under chrome
+   and make every world coordinate a lie. Standard: the navigator is a
+   column; the context pane is a column only once the user has said so.
+   Wide: both. The column widths are 0 when a region is not resident, so the
+   region stays MOUNTED (its rows stay reconciled and frozen on their
+   signatures) and measures 0 — which is what verify:panels 73/156 read. */
+.shell {
+  --shell-dock-w: 48px;
+  --shell-nav-w: 300px;
+  --shell-ctx-w: 260px;
+  position: relative;
+  /* M109. A stacking context of its own, so the aura at z-index -1 sits
+     under every region and never under the body. */
+  isolation: isolate;
+  /* M436. The canvas element stays transparent (ground.1) so a click on the
+     ground still clears selection. The dot grid lives on the shell, which is
+     what shows through. 24px is --grid-canvas; the dot is --canvas-grid.
+     M518 (lane F, at Alex's ask for a texture that fits better): drafting
+     paper rather than an even dot field. The 24px dots drop to half
+     strength, and every fourth one is a full-strength major dot, so a
+     stretch of empty canvas has a rhythm to read distance by instead of a
+     uniform haze. The major layer is shifted half a pitch so its dots land
+     ON minor dots: a radial gradient centres in its own cell, and a 96px cell
+     centres at 48px, which sits between the 24px cells' 12/36/60 centres. */
+  background-color: var(--s-0);
+  background-image:
+    radial-gradient(circle, var(--canvas-grid) 1.25px, transparent 1.5px),
+    radial-gradient(circle, color-mix(in srgb, var(--canvas-grid) 55%, transparent) 1px, transparent 1px);
+  background-size: calc(var(--grid-canvas) * 4) calc(var(--grid-canvas) * 4), var(--grid-canvas) var(--grid-canvas);
+  background-position: calc(var(--grid-canvas) / 2) calc(var(--grid-canvas) / 2), 0 0;
+  display: grid;
+  height: 100%;
+  grid-template-columns: var(--shell-dock-w) var(--shell-nav-w) 1fr var(--shell-ctx-w);
+  grid-template-rows: var(--shell-top-h) 1fr;
+  grid-template-areas:
+    "top top top top"
+    "dock nav canvas context";
+}
+/* M257. Wide has room to teach the navigation model. This remains a real
+   column, so every canvas measurement keeps the inset identity above. */
+/* Backlog #13. Keyed on the dock's own mode, not the breakpoint: Wide is only
+   the DEFAULT (useDockExpanded), and a person's "Expand navigation" wins. */
+.shell[data-dock="expanded"] { --shell-dock-w: 156px; }
+/* Not resident: a zero-width column, never display:none (see above). The
+   hairline goes with it — a 1px border on a 0px column is a 1px column, and
+   verify:panels shell.1 reads the width as exactly 0. */
+.shell--rail-collapsed { --shell-nav-w: 0px; }
+.shell--inspector-collapsed { --shell-ctx-w: 0px; }
+.shell--rail-collapsed .shell__rail { border-right: 0; }
+.shell--inspector-collapsed .shell__inspector { border-left: 0; }
+/* Compact: nothing but the dock is resident. The chrome hook never lets the
+   plain `shell.inspectorOpen` toggle produce a column here; the drawer
+   classes are the only way a pane appears from THAT control, and they
+   OVERLAY. This redesign's "pin the inspector" is a second, opt-in, off-by-default
+   exception a user reaches deliberately: Canvas leaves its own inline
+   `--shell-ctx-w` in place at compact only while `shell.inspectorPinned` is
+   on (an inline style beats this rule's specificity, so it must be
+   conditional rather than always winning — see that style's own comment). */
+.shell[data-bp="compact"] { --shell-nav-w: 0px; --shell-ctx-w: 0px; }
+.shell--nav-drawer .shell__rail,
+.shell--ctx-drawer .shell__inspector {
+  position: absolute;
+  top: var(--shell-top-h);
+  bottom: 0;
+  width: 300px;
+  z-index: 900;
+  box-shadow: var(--e-3);
+}
+.shell--nav-drawer .shell__rail { left: var(--shell-dock-w); border-right: 1px solid var(--line); animation: drawer-in-left var(--dur-drawer) var(--ease) both; }
+.shell--ctx-drawer .shell__inspector { right: 0; border-left: 1px solid var(--line-strong); animation: drawer-in-right var(--dur-drawer) var(--ease) both; }
+/* The drawer's arrival: a slide from its own edge, on transform only — the
+   pane is absolutely positioned at its final 300px from the first frame, so
+   nothing measures a moving box (the canvas inset identity above is
+   untouched). The global reduced-motion block collapses both to one frame. */
+/* M303 (Quiet instrument). The inspector as a sheet over the canvas: shown
+   only while something is selected and the inspector is not pinned (Canvas
+   stamps the class; the column stays 0 via --inspector-collapsed, so no
+   world coordinate moves when it appears). --glass-3: an overlay is nearer
+   than the panels it covers. Its own resize handle stays hidden — a floating
+   sheet's width is the sheet's, not a column's. */
+.shell--inspector-float { --shell-ctx-w: 0px; }
+.shell--inspector-float .shell__inspector {
+  position: absolute;
+  top: calc(var(--shell-top-h) + var(--sp-5));
+  right: var(--sp-5);
+  bottom: auto;
+  max-height: calc(100% - var(--shell-top-h) - 2 * var(--sp-5) - 64px);
+  width: 300px;
+  z-index: 900;
+  background: var(--glass-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--rim-top), var(--e-4);
+  overflow: auto;
+  animation: drawer-in-right var(--dur-drawer) var(--ease) both;
+}
+@keyframes drawer-in-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes drawer-in-right { from { transform: translateX(100%); } to { transform: none; } }
+/* The scrim: a dim over the canvas behind an open drawer, fading in with it.
+   pointer-events: none is load-bearing — the outside click that dismisses a
+   drawer (Canvas.tsx) must still land on the canvas beneath, exactly as it
+   did before there was a scrim. Below the drawers (900), above the world. */
+@keyframes drawer-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+.shell--nav-drawer::after,
+.shell--ctx-drawer::after {
+  content: '';
+  position: absolute;
+  top: var(--shell-top-h);
+  left: var(--shell-dock-w);
+  right: 0;
+  bottom: 0;
+  z-index: 899;
+  background: var(--scrim);
+  pointer-events: none;
+  animation: drawer-scrim-in var(--dur-drawer) var(--ease) both;
+}
+/* The strips sit ABOVE a drawer (compact.1), so a drawer's last rows — the
+   context pane's pinned Close, the navigator's last panel row — pad past the
+   strip band rather than hide under it: the compact shot showed Link to…
+   and Close cut off under the status strip. */
+/* Three classes: `.inspector__actions.context__actions` (the grid, declared
+   later) sets the padding shorthand at (0,2,0) and silently won over the
+   two-class form of this rule — the compact shot showed Close under the
+   strip again two milestones after it was fixed (M68's critic). */
+.shell--ctx-drawer .inspector__actions.context__actions { padding-bottom: calc(var(--sp-5) + 44px); }
+/* Compact is its own layout: the floating canvas controls sit in the canvas
+   area a drawer leaves UNOBSTRUCTED. They are above the drawers (z 930–950,
+   M66) so they are never hidden — which is exactly why, anchored to the
+   canvas edge, they used to paint over the open pane. The drawer widths are
+   restated as two variables here rather than read off the drawer rule, which
+   compact.1 reads as text. Position only — no box resizes. */
+.shell--nav-drawer { --drawer-l: 300px; }
+.shell--nav-drawer[data-board-shown] { --drawer-l: 420px; }
+.shell--ctx-drawer { --drawer-r: 300px; }
+.shell--ctx-drawer .canvas-hud { right: calc(var(--drawer-r) + var(--sp-5)); }
+.shell--nav-drawer .command-pill,
+.shell--ctx-drawer .command-pill { left: calc(50% + (var(--drawer-l, 0px) - var(--drawer-r, 0px)) / 2); }
+.shell--nav-drawer .rail-list { padding-bottom: calc(var(--sp-5) + 44px); }
+
+/* M256 (spec §18). The scrim: a genuine overlay drawer reads as a surface
+   ABOVE the canvas, not a column that happens to float — and it gives the
+   dismiss-by-outside-click a visible reason rather than a click that seems to
+   land on nothing. Below the drawer's own z-index (900) and above the top
+   bar's (1) and the canvas; it never covers the dock (left: var(--shell-dock-w))
+   so the dock's own icons — the other way to close a drawer — stay reachable
+   without crossing the dimmed area. No pointer handler of its own: the
+   existing outside-mousedown-capture listener on `.shell` already dismisses
+   on anything that is not the drawer or the dock (see Canvas.tsx), and the
+   scrim is simply not in that exclusion list. */
+.shell__scrim {
+  position: absolute;
+  top: var(--shell-top-h);
+  left: var(--shell-dock-w);
+  right: 0;
+  bottom: 0;
+  z-index: 850;
+  background: var(--scrim);
+}
+
+/* M109. THE AURA. Two radial lights on the ground, painted ONCE under every
+   region (the chrome is glass, so the light shows through the rail and the
+   top bar as well as the canvas — one source lights the whole window).
+   z-index -1 inside the shell's own stacking context: below every in-flow
+   region, above the shell's ground. Never a click target. */
+.shell__aura {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* M229. Both of its stops travel, not just the first. This layer's two
+     gradients and .canvas__aura's one light the SAME ground, and a gate
+     critic found the first cut leaving this one cool while the centre went
+     warm — the two washes met in a muddy diagonal seam. A patch of ground
+     still saying the old thing is a contradictory statement about state. */
+  --aura-now: var(--aura-1);
+  --aura-now-2: var(--aura-2);
+  background:
+    radial-gradient(60% 55% at 12% 0%, var(--aura-now), transparent 62%),
+    radial-gradient(50% 45% at 96% 100%, var(--aura-now-2), transparent 60%);
+  transition: --aura-now var(--dur-2) var(--ease), --aura-now-2 var(--dur-2) var(--ease);
+}
+.shell__top { grid-area: top; }
+.shell__dock { grid-area: dock; }
+.shell__rail { grid-area: nav; }
+.shell__inspector { grid-area: context; }
+.canvas { grid-area: canvas; }
+
+/* min-width/min-height 0 on the canvas cell: a grid item defaults to
+   min-width:auto, which refuses to shrink below its content and would let the
+   canvas overflow the frame rather than inset — the failure looks like the
+   inspector being pushed off screen. */
+.canvas {
+  min-width: 0;
+  min-height: 0;
+}
+
+.shell__top,
+.shell__dock,
+.shell__rail,
+.shell__inspector {
+  color: var(--text);
+  overflow: hidden;
+}
+
+/* The dock is always resident: 48px through standard, then a labelled 156px
+   rail at wide. The Attention badge and popover stay attached to its icon. */
+.shell__dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  background: var(--glass-2);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border-right: 1px solid var(--line);
+  /* M149 (audit F.14). The blur above makes this column a stacking context,
+     so the attention popover's own z-index (950) can never leave it; with
+     z-index auto the column painted under .shell__rail's 900 and the popover
+     was open in the DOM and invisible from 2.3.0 on. Above the rail, the
+     column — and everything it holds — paints over the navigator.
+     And the popover must not be CLIPPED: the same blur makes this column the
+     containing block of its fixed descendant, so the shell-wide
+     `overflow: hidden` above cut the popover to the column's 48px. A column
+     of icons has nothing to clip.
+     `verify:styles popover.stack.1`, `verify:panels agents popover.paint.1`. */
+  position: relative;
+  z-index: 910;
+  overflow: visible;
+}
+.dock__button {
+  width: 32px;
+  height: 32px;
+  color: var(--fg-3);
+}
+.dock__button {
+  position: relative;
+}
+.dock__button--on {
+  /* M109. FILLED: the accent as the tile, --on-iris as the glyph. M646
+     dropped the soft glow of its tint: chrome does not spill light, only
+     the needs-you tone does (unslop.glow.1). M66's ring was there because the dim fill was
+     invisible; a full fill is not. */
+  color: var(--on-iris);
+  background: var(--iris);
+}
+/* M66. A 2px iris bar on the dock's left edge for the active pane — the
+   same "bar in the left slot means selected" the rail uses. The fill alone
+   read as faint (M61's critic, finding 37). */
+.dock__button--on::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: var(--r-full);
+  background: var(--iris);
+}
+.dock__attention {
+  position: relative;
+  margin-top: auto;
+}
+.dock__badge {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--amber);
+  color: var(--s-3);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+/* The popover: raised, beside the dock, over the canvas — transient, like
+   the palette, and dismissed the same two ways. */
+.dock__popover {
+  position: fixed;
+  left: calc(var(--shell-dock-w) + var(--sp-3));
+  /* M63. Bottom-aligned to the bell it belongs to, with a caret pointing at
+     it — the popover used to float in the navigator column with nothing
+     saying what opened it. */
+  bottom: var(--sp-4);
+  width: 260px;
+  max-height: 50vh;
+  overflow: auto;
+  z-index: 950;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--s-3);
+  box-shadow: var(--e-3);
+  padding-bottom: var(--sp-2);
+}
+.dock__popover::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  bottom: 18px;
+  width: 10px;
+  height: 10px;
+  background: var(--s-3);
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  transform: rotate(45deg);
+}
+.navigator__header { align-items: center; }
+.navigator__header-actions { display: inline-flex; align-items: center; gap: var(--sp-1); }
+
+/* Persistent chrome: one flat surface with a hairline against the canvas.
+   -webkit-app-region: drag makes the whole bar a window drag handle, which it
+   has to be now that it contains the titlebar area. Every CONTROL inside it
+   must set `no-drag` or it becomes undraggable-but-also-unclickable — see
+   .shell__top button below. */
+.shell__top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  /* The left padding is the traffic-light clearance, paid here instead of as
+     dead space above the shell. */
+  padding: 0 var(--sp-5) 0 var(--titlebar-inset);
+  /* M109. Glass with an inner light along its top edge: the chrome is a
+     material the content sits inside, lit from above. */
+  background: var(--glass-2);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: inset 0 1px 0 var(--edge-light);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+}
+
+/* The app's name, in the UI face. It is a label, not a wordmark: the window
+   already has a title and the terminal is the thing on screen worth looking
+   at. */
+.shell__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--fg-2);
+  margin-right: var(--sp-2);
+  -webkit-app-region: no-drag;
+}
+.shell__mark svg { color: var(--iris); }
+.shell__mark span { color: var(--fg-2); }
+
+/* The top bar's controls. Small, quiet chrome: the canvas is the subject and
+   a toolbar that competes with it for attention is worse than no toolbar. */
+.shell__top button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg-2);
+  padding: var(--sp-2) var(--sp-4);
+  font: inherit;
+  font-size: var(--t-sm);
+  cursor: pointer;
+  /* The bar itself is a drag region; a control inside a drag region stops
+     receiving clicks unless it opts back out. Omitting this makes every
+     button in the bar silently dead. */
+  -webkit-app-region: no-drag;
+}
+.shell__top button:hover {
+  background: var(--s-4);
+  color: var(--fg);
+}
+.shell__top button:active:not(:disabled) { background: var(--s-5); }
+.shell__top button:disabled { color: var(--fg-4); cursor: default; }
+.shell__top button:disabled:hover { background: transparent; color: var(--fg-4); }
+
+/* The one VERB in the top bar: it starts a process, where zoom and fit only
+   adjust a view. A filled control with a hairline, and nothing more — NOT the
+   iris fill. Create is the GLOBAL entry, always present, so it cannot also be
+   the immediate next step; the accent is reserved for that step on the
+   surface (Start work, Send, Run), one per screen. */
+.shell__top .shell__spawn {
+  border-color: var(--line-strong);
+  background: var(--s-3);
+  color: var(--fg);
+  font-weight: 600;
+}
+.shell__top .shell__spawn:hover:not(:disabled) {
+  background: var(--s-3);
+  border-color: var(--fg-4);
+}
+.shell__top .shell__spawn:active:not(:disabled) {
+  background: var(--s-4);
+  box-shadow: none;
+}
+.shell__top .shell__spawn:disabled {
+  background: var(--s-2);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.shell__spacer { flex: 1; }
+/* M279 (the reference pass). The breadcrumb used to be absolutely centred and
+   the search hard-right. The reference's one defining chrome element is a
+   wide search FIELD in the bar's middle, so the field now fills the bar's
+   free run (flex, capped) and the breadcrumb sits in flow after Create. Flex
+   centring instead of `left: 50%`: an absolute centre collided with the left
+   cluster below ~1700px, measured; a flex fill cannot. */
+.shell__workspace {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 22%;
+  min-width: 0;
+  color: var(--fg-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  -webkit-app-region: no-drag;
+}
+.shell__workspace > span,
+.shell__workspace > .shell__crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Navigation hierarchy. A crumb reads as the text it was — no box at rest — and
+   shows it is a door only under the pointer, the way the center toggle does. */
+.shell__crumb {
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2);
+  margin-inline: calc(-1 * var(--sp-2));
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.shell__crumb:hover { color: var(--fg); background: var(--s-3); }
+/* M404 (C1). The workspace crumb is a SWITCHER: a chevron says it opens a
+   choice, and a hairline at rest says it is a control — a bare name read as a
+   title. The name clips inside, never the chevron. */
+.shell__crumb--switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-inline: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.shell__crumb--switcher > .shell__crumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell__crumb--switcher > svg { flex: 0 0 auto; width: 12px; height: 12px; color: var(--fg-3); }
+.shell__crumb--switcher:hover > svg { color: var(--fg); }
+.shell__breadcrumb-separator { color: var(--fg-4); }
+.shell__task { color: var(--fg); }
+.shell__search { flex: 1 1 auto; min-width: 200px; max-width: 560px; margin-inline: auto; justify-content: flex-start; }
+.shell__search > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell__search kbd { margin-left: auto; }
+.shell__view { position: relative; -webkit-app-region: no-drag; }
+.shell__top .shell__view-trigger { padding-inline: var(--sp-3); }
+/* M397 (A8). Menus and popovers sit ABOVE every canvas HUD layer. The View
+   menu's own 950 only ranks inside this bar's stacking context, so the bar's
+   number is the one that competes with the canvas's siblings — at 920 the
+   minimap (940) painted over the menu's theme rows and took their clicks.
+   960 clears the minimap and toaster (940), the HUD (950) and the pill (930),
+   and stays under the palette's scrim (999) and the modal sheets (1000).
+   `.link-banner` moves above it to keep its M257 guarantee.
+   verify:panels:agents menu.layer.1 measures it with elementFromPoint. */
+.shell__top { overflow: visible; z-index: 960; }
+.shell__view-menu {
+  position: absolute;
+  top: calc(100% + var(--sp-3));
+  right: 0;
+  width: 224px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--glass-3);
+  box-shadow: var(--e-3);
+  z-index: 950;
+}
+.shell__view-menu[hidden] { display: none; }
+.shell__top .shell__view-menu button { width: 100%; justify-content: flex-start; }
+.shell__top .shell__view-menu button > kbd { margin-left: auto; }
+.shell__view-heading { padding: var(--sp-3) var(--sp-4) var(--sp-1); color: var(--fg-4); font-size: var(--t-xs); font-weight: 600; }
+.shell__view-check { display: inline-flex; width: 16px; justify-content: center; color: var(--iris); }
+/* M336. The account control: the active account's initials at rest, the
+   View menu's surface when open. A circle, not a pill — it names a person. */
+.shell__account { position: relative; -webkit-app-region: no-drag; }
+.shell__top .shell__account-trigger { padding-inline: var(--sp-2); }
+.shell__account[data-account-state="sign-in"] .shell__account-trigger { padding-inline: var(--sp-3); color: var(--fg); border-color: var(--line); }
+.shell__account-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: var(--r-full);
+  background: var(--iris-dim); color: var(--iris);
+  font-size: var(--t-xs); font-weight: 600; letter-spacing: var(--track-caps);
+}
+.shell__account-menu { width: 248px; }
+.shell__view-heading:empty { padding: 0; margin-block: var(--sp-1); border-top: 1px solid var(--line); }
+.shell__account-section { margin-top: var(--sp-1); border-top: 1px solid var(--line); }
+

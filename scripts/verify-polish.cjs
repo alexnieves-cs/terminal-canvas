@@ -5,10 +5,11 @@
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const ROOT = join(__dirname, '..')
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
-const css = read('src/renderer/styles.css')
+const css = readStyles()
 const open = '/* ── st:F ── */'
 const close = '/* ── /st:F ── */'
 const block = css.slice(css.indexOf(open), css.indexOf(close))
@@ -17,7 +18,7 @@ const rules = block.replace(/\/\*[\s\S]*?\*\//g, '')
 
 // polish.fence.1 — the lane writes CSS only inside its fence; a missing
 // marker makes the edit hook refuse every edit, silently stalling the lane.
-ok('polish.fence.1 styles.css has exactly one st:F fence, in order',
+ok('polish.fence.1 the stylesheet has exactly one st:F fence, in order',
   css.split(open).length === 2 && css.split(close).length === 2 && css.indexOf(close) > css.indexOf(open),
   JSON.stringify({ open: css.split(open).length - 1, close: css.split(close).length - 1 }))
 

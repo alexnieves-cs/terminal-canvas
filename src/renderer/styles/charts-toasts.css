@@ -1,0 +1,135 @@
+/* M163. The inspector's Machine section (the metrics rule): the one place the
+   per-panel CPU · RAM figure lives. */
+.inspector__machine { font-variant-numeric: tabular-nums; }
+
+/* ----------------------------------------------------------------- R7 --
+   CHARTS IN THE CONTEXT PANE. Two of them: this week's spend by day, and one
+   panel's last two minutes of CPU and RAM.
+
+   NO COLOUR IS SET HERE, and that is deliberate rather than an omission. A
+   chart's marks are SVG presentation attributes, which do not resolve var(),
+   so the series colours are read off the live theme in chart-tokens.ts and
+   handed to the library as values. What is left for the stylesheet is
+   geometry — which is all a stylesheet should have been deciding about a
+   chart anyway.
+
+   Both sit in a 260px pane (--shell-ctx-w), which is the whole reason there
+   is no legend and no axis title in either: the caption below the chart is
+   cheaper than a legend and says more, and an axis label in this width costs
+   a quarter of the plot. */
+.inspector__chart { margin-top: var(--sp-4); }
+/* The caption carries what the shape cannot — the window, and whether money
+   is missing from it. --fg-4 is the deep-detail step and clears 3:1. */
+.inspector__chart-caption { margin: var(--sp-2) 0 0; font-size: var(--t-xs); color: var(--fg-4); line-height: var(--lh-body); }
+
+/* The two sparkline strips. A row each: the current figure, then the shape —
+   the figure first because it is the fact, and the shape reads as its
+   qualifier rather than the other way round. */
+.inspector__sparks { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+.inspector__spark { display: flex; align-items: center; gap: var(--sp-3); }
+/* Fixed width so the two plots start at the same x and their shapes can be
+   compared down the column; tabular figures so the number does not reflow the
+   plot every sample. */
+.inspector__spark-word { flex: 0 0 auto; min-width: var(--spark-word-w); font-size: var(--t-xs); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.inspector__spark-plot { flex: 1 1 auto; min-width: 0; }
+
+/* Recharts measures its container and would grow without bound inside a flex
+   column that has no basis of its own. */
+.inspector__chart .recharts-responsive-container, .inspector__spark-plot .recharts-responsive-container { min-width: 0; }
+
+/* ----------------------------------------------------------------- R8 --
+   THE TOAST LAYER. One-shot outcomes only; the attention system owns
+   everything that is still true after the toast has gone (see shell/toast.ts,
+   and docs/product-rules.md, which forbids restating the queue count here).
+
+   EVERY COLOUR IS SET THROUGH SONNER'S OWN CUSTOM PROPERTIES. The library
+   paints from those; this app declares colour only in a theme block. Pointing
+   the first at the second is what lets a third-party toast follow light, dark
+   AND high contrast without one hex leaving the theme block and without this
+   file learning any of the library's internal class names.
+
+   Z-ORDER, and it is a rule rather than a number picked to look right: the
+   toast sits ABOVE the command pill (930), because it is usually reporting
+   what the pill just ran, and BELOW the attention popover (950), because
+   attention is persistent state and a transient rectangle may never cover
+   the list of things still waiting on a person. */
+.canvas-toaster { position: absolute; z-index: 940; font-family: var(--font-ui); }
+.canvas-toaster[data-sonner-toaster] {
+  --normal-bg: var(--s-3);
+  --normal-text: var(--fg);
+  --normal-border: var(--line-strong);
+  --success-bg: var(--s-3);
+  --success-text: var(--green);
+  --success-border: var(--green-dim);
+  --warning-bg: var(--s-3);
+  --warning-text: var(--amber);
+  --warning-border: var(--amber-dim);
+  --error-bg: var(--s-3);
+  --error-text: var(--red);
+  --error-border: var(--red-dim);
+  --info-bg: var(--s-3);
+  --info-text: var(--blue);
+  --info-border: var(--blue-dim);
+}
+/* The ground stays --s-3 on all four arms and only the TEXT and the border
+   take the accent. A fully tinted card at this size is a colour field with
+   words on it, and the amber one would read as the attention ring — the one
+   confusion this layer must not create. */
+.canvas-toast {
+  border-radius: var(--r-md);
+  box-shadow: var(--e-3);
+  font-size: var(--t-sm);
+  line-height: var(--lh-body);
+}
+.canvas-toast [data-description] { color: var(--fg-3); font-size: var(--t-xs); }
+
+/* Reduced motion: sonner animates entry, exit and the stack's reflow from its
+   own injected stylesheet, which this repo's style audit cannot see (it greps
+   THIS file). So the opt-out is declared here, against the library's stable
+   data attributes, rather than assumed. */
+@media (prefers-reduced-motion: reduce) {
+  .canvas-toaster [data-sonner-toast] { transition: none; animation: none; }
+}
+.panel__resize--se { transform-origin: right bottom; }
+.pf__menu { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; padding: var(--sp-2); background: var(--s-3); border: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-1); }
+.pf__menu-title { font-size: var(--t-xs); white-space: normal; word-break: break-word; }
+
+/* ------------------------------------------------------------------ M130 --
+   THE SKILL TRAIL'S LANE. A single column in the WORLD layer, positioned by
+   the host's own rect (Canvas re-derives left/top every render), so it pans
+   and zooms with the panel it belongs to and stores nothing.
+
+   No blur and no resting shadow: the lane exists at the near tier only, so
+   `blur.1`'s budget is untouched, and `--lift` stays the frame's one shadow
+   (M111's shadow.1). The expand is a FINITE transition — M111's pulse rule:
+   nothing on this canvas animates forever. */
+/* M130 critic wave. The lane must read as DERIVED FROM its host, not as a
+   second stack of panels. Three things say so and none of them is a word: a
+   dashed hairline TETHER across the gap from the host's right edge to the
+   first card (the same dashed vocabulary a droppable column and a run frame
+   already use for "this is not a thing you own"), a hairline dimmer than the
+   frame's `--line-strong`, the smallest radius on the scale (`--r-sm`, 5px,
+   against the frame's `--r-lg` 12px), and
+   NO resting shadow — `--lift` stays the panel frame's alone (M111 shadow.1),
+   which is exactly what makes a lifted card read as draggable. */
+.trail-lane { position: absolute; display: flex; flex-direction: column; gap: var(--sp-2); pointer-events: none; }
+/* 28px is `LANE_GAP` in SkillTrailLane.tsx — the gap the lane is placed at.
+   The two must agree; a tether that stopped short would read as a broken line. */
+.trail-lane::before { content: ''; position: absolute; left: -28px; width: 28px; top: 21px; border-top: 1px dashed var(--line); pointer-events: none; }
+.trail-lane__note { padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line); border-radius: var(--r-sm); background: var(--s-2); color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-xs); }
+/* The cards take pointer events back one by one, the way LinkLayer opts each
+   hit stroke in: the LANE must never swallow a click meant for the ground. */
+.trail-card { pointer-events: auto; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-2); box-shadow: none; animation: trail-card-in var(--dur-2) var(--ease) 1 both; }
+.trail-card--openable { cursor: pointer; }
+.trail-card--openable:hover { border-color: var(--line-strong); background: var(--s-3); }
+/* The NAME is the identity — and `not installed here` is a claim about a
+   name, so a cut one names nothing the user can act on. It wraps to two
+   lines; the DESCRIPTION, which is prose and repeats what the shelf already
+   says, takes the single clamped line instead. */
+.trail-card__name { color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.trail-card__note { color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trail-card__column { color: var(--fg-2); font-family: var(--font-ui); font-size: var(--t-xs); } /* M164 (finding 14): the phase is a sentence, not a caps label */
+@keyframes trail-card-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* The capsule in the chrome. A word control like `fill`, never a glyph. */
+.pf__trail { flex: 0 0 auto; }
+

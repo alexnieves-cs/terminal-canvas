@@ -68,7 +68,7 @@ New checks take a scoped string id (`kind-tail.1`), never the next integer; see
 | `verify:verbs` | plain node | 14 checks (M96–M97, M103, M149): the verb table's closure over `PaletteActions` (read as text), the destructive flag as data with no `kill`, `buildPlan`'s named refusals and the confirmation step, `runPlan` refusing an unacknowledged destructive step, C0 stripped from `type` with `submit` separate, typing gated by panel KIND, the `planWritable` list refusing both ceilings and the vault root, a token planted in a REAL scrollback log never returning through `outward`, and the auto modes validating as plans with the chip's words |
 | `verify:agent-links` | plain node | M247: the tool-call → link mapping (Write/Edit wrote, Read/Grep/unknown read, a proposer's draft outranking both, relative paths against the cwd, the `/private` spelling, a path with no object ignored, one link per agent and object, deterministic order), the per-agent store (only the agent's own subscriber notified, an unchanged publish keeping its snapshot, forgetting an object from every agent, an agent, and everything), a source scan that every panel-removing site forgets as often as it clears agent state and that the store never touches the version counter, and `agentLinkPlan` at each card tier |
 | `verify:draft` | plain node | M246: `draft-review.ts`'s generic item draft exercised on SLIDE ids (structural diff, re-staging, keep/discard, the four states, rebase, the content hash), the sheet adapter (applying items by A1 id, the contextual count, who-asked routing, keep refused to an agent), the view parser dropping a malformed draft by name, and the session's draft life through real files — a proposal writes nothing, a partial keep writes only the kept cells, discard is byte-identical, a change underneath is named by file and cell, rebase, a restart, and the export strip |
-| `verify:styles` | plain node | 39 checks against `src/renderer/styles.css`, read as TEXT rather than parsed (a CSS library would be the heaviest dependency in the cheapest tier this |
+| `verify:styles` | plain node | Checks against the stylesheet (every file `src/renderer/styles.css` imports, through `scripts/lib/styles.cjs`), read as TEXT rather than parsed (a CSS library would be the heaviest dependency in the cheapest tier this |
 | `verify:package` | plain node | 13 checks against `build/builder-config.cjs`'s returned value (a *function*, not a static JSON blob, which is what lets a check assert properties of a |
 | `shot` (`npm run shot`) | real Electron, **not in `npm run verify`**, asserts nothing | M61. 23 PNGs of the real renderer plus a `manifest.json` of intents, from a seeded fixture canvas — the visual loop. Read the images; hand them to a fresh-context critic. See `docs/build-log/m61-visual-loop.md` |
 | `verify:packaged` | real Electron, **not in `npm run verify`** | 12 checks: packages with `electron-builder --dir` and launches the produced binary with a stripped PATH, a throwaway `--user-data-dir`, and a scratch |
@@ -167,6 +167,9 @@ runtime, the simulator, the journal the crown winds back through, and the main p
 ids still start with `world.` because `docs/load-bearing.md` and older logs cite them.
 
 ## The movement (M920–M922)
+
+`verify:eight:material` is plain node. The One zoom switch, tokens, palette and faces: nothing leaks out of
+`[data-eight]`, WebGL and the stylesheet agree, and `eight.contrast.*` measures every allowed text and paper pair.
 
 `verify:movement` is plain node. `movement.layout.*` and `seat.*` prove every solved plate clear of
 collisions and who sits where; `part.*`, `hold.*`, `past.*` that a part with no recorded fact is not

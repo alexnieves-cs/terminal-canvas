@@ -1,0 +1,250 @@
+/* M262. THE FIRST-RUN SEQUENCE. Four questions as a numbered THREAD — a
+   hairline joins the numerals, and an answered step's numeral fills with the
+   accent, so the card reads top to bottom as progress rather than as a form
+   of equal-weight fields. The face rule holds: sentences in the UI face, the
+   path and nothing else in mono. */
+.launcher__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); counter-reset: none; }
+.launcher__step { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--sp-5); row-gap: var(--sp-3); align-items: start; }
+.launcher__step > :not(.launcher__step-num) { grid-column: 2; }
+.launcher__step:not(:last-child)::before { content: ""; position: absolute; left: 13.5px; top: 30px; bottom: calc(var(--sp-6) * -1 + 2px); width: 1px; background: var(--line); }
+.launcher__step-num { grid-column: 1; grid-row: 1 / span 3; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--r-full); border: 1px solid var(--line-strong); background: var(--s-1); color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 600; font-variant-numeric: tabular-nums; transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease); }
+.launcher__step[data-answered] .launcher__step-num { background: var(--iris); border-color: transparent; color: var(--on-iris); }
+.launcher__step:focus-within .launcher__step-num { border-color: var(--iris); color: var(--fg); box-shadow: 0 0 0 3px var(--iris-dim); }
+.launcher__step[data-answered]:focus-within .launcher__step-num { color: var(--on-iris); }
+.launcher__step--agent .launcher__step-num { border-color: var(--amber); color: var(--fg); }
+.launcher__step-why { font-size: var(--t-sm); color: var(--fg-3); line-height: var(--lh-body); }
+.launcher__step--start .launcher__field { gap: var(--sp-3); }
+.launcher__label { font-size: var(--t-md); color: var(--fg); }
+
+/* The examples: sentences about THIS repository, one tap to fill. */
+.launcher__examples { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.launcher__example { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-2); padding: var(--sp-2) var(--sp-5); border: 1px dashed var(--line-strong); border-radius: var(--r-full); background: transparent; cursor: pointer; transition: color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease); }
+.launcher__example:hover { color: var(--fg); border-style: solid; border-color: var(--iris); background: var(--iris-dim); }
+.launcher__example[aria-pressed="true"] { color: var(--fg); border-style: solid; border-color: var(--iris); background: var(--iris-dim); }
+
+/* The recent folders: a LIST — name, short path, when. A row, not a chip,
+   because three facts do not fit in a pill and the name is the one a person
+   recognises. ↑/↓ walk it (Launcher.tsx). */
+.launcher__intent .launcher__recents { list-style: none; margin: 0; padding: var(--sp-1); display: flex; flex-direction: column; gap: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); }
+.launcher__recents .launcher__recent { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: baseline; gap: var(--sp-5); width: 100%; text-align: left; padding: var(--sp-3) var(--sp-4); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--fg-2); }
+.launcher__recents .launcher__recent:hover, .launcher__recents .launcher__recent:focus-visible { background: var(--s-3); color: var(--fg); outline: none; }
+.launcher__recents .launcher__recent[aria-pressed="true"] { background: var(--iris-dim); color: var(--fg); box-shadow: inset 2px 0 0 var(--iris); }
+.launcher__recent-name { font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.launcher__recent-path { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.launcher__recent-when { font-size: var(--t-xs); color: var(--fg-4); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* A folder held over the card: the whole card says it will take it. */
+.launcher[data-launcher-dropping] { box-shadow: 0 0 0 2px var(--iris), 0 0 0 8px var(--iris-dim); }
+.launcher[data-launcher-dropping] [data-onboarding-folder] { border-color: var(--iris); border-style: dashed; }
+
+/* THE PRIMARY IS FILLED AT REST. Disabled, it keeps its fill at reduced
+   strength (mixed toward the ground, never opacity — styles 3) — the shared `.is-primary:disabled` outline read as "not a
+   button", which is what the review measured. The reason is on its title and
+   in the summary line above it. */
+.launcher__actions .launcher__start { flex-direction: row; gap: var(--sp-4); min-height: 44px; }
+.launcher__start:disabled, .launcher__start.is-primary:disabled { background: color-mix(in srgb, var(--iris) 50%, var(--s-2)); color: var(--on-iris); border-color: transparent; box-shadow: none; cursor: not-allowed; }
+.launcher__kbd { font-family: var(--font-ui); font-size: var(--t-xs); padding: 0 var(--sp-3); border-radius: var(--r-sm); background: color-mix(in srgb, var(--on-iris) 18%, transparent); }
+.launcher__ask { color: var(--fg); flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+/* Create… stays secondary: no border, no fill — the text button beside two boxes. */
+/* Each of the three says its OUTCOME under its name — a task, a conversation,
+   an object — so the row reads as three different results, not three words
+   for "go". The hints wrap inside a measure rather than ellipsing: a cut
+   sentence is the one thing a hint must not be (M91). The primary's hint
+   takes its own line under the name and the ↵, in the fill's own ink. */
+.launcher__actions .launcher__start { flex-wrap: wrap; row-gap: var(--sp-1); }
+.launcher__actions .launcher__start .launcher__verb-hint { flex-basis: 100%; text-align: center; font-size: var(--t-xs); }
+.launcher__actions .launcher__ask, .launcher__actions .launcher__create { flex: 0 1 13em; min-width: 0; }
+.launcher__actions .launcher__verb-hint { white-space: normal; line-height: var(--lh-body); }
+.launcher__create { flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-1); padding: var(--sp-4) var(--sp-3); }
+
+/* NOTICES under the action, quieter than it. */
+.launcher__notices { margin-top: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-3); }
+.launcher__notices:empty { display: none; }
+.launcher__notices .launcher__readiness { margin: 0; }
+.launcher__notices .launcher__banner { margin: 0; }
+.launcher__more { margin-top: var(--sp-5); }
+/* THE FIRST START'S HANDOFF: one line, bottom-centre over the canvas, in the
+   neutral surface — a status, not an alert. */
+.first-task-hint { position: absolute; left: 50%; bottom: var(--sp-8); translate: -50% 0; z-index: 20; display: flex; align-items: center; gap: var(--sp-4); margin: 0; padding: var(--sp-3) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-2); color: var(--fg-2); font-family: var(--font-ui); font-size: var(--t-sm); max-width: min(560px, calc(100% - 32px)); }
+/* OPTIONAL SETUP: a closed group in the neutral tone — an improvement, never
+   styled like the amber banner or a refusal, because nothing here blocks. */
+.launcher__improve { font-size: var(--t-sm); color: var(--fg-3); }
+.launcher__improve-toggle { cursor: pointer; color: var(--fg-3); }
+.launcher__improve[open] > .launcher__improve-toggle { margin-bottom: var(--sp-3); }
+.launcher__improve-row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
+.launcher__improve-body { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.launcher__improve-name { color: var(--fg-2); }
+.launcher__improve-hint { color: var(--fg-3); }
+.launcher__improve-details > summary { cursor: pointer; color: var(--fg-4); }
+.launcher__improve-details p { margin: var(--sp-2) 0 0; color: var(--fg-3); }
+
+/* M262. THE STARTER CLUSTER. For one arrival the new panels rise from
+   further and in turn — never scaled: the keyframe runs on `.pf__motion`,
+   and nothing above the body may be transformed but by translation (the
+   panel-enter comment above, and `annot.1`). */
+/* RESTRAINED (first-task continuity): a 6px rise, not 24 — the first object a
+   person makes should read as placed, not thrown. The Ask/folder-only first
+   start raises the same flag, so every first start arrives the same way. */
+@keyframes cluster-arrive {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.canvas[data-cluster-arrival] .panel__motion--entering { animation: cluster-arrive calc(var(--dur-2) * 2) var(--ease) both; }
+.canvas[data-cluster-arrival] .panel:nth-child(2) .panel__motion--entering { animation-delay: calc(var(--dur-stagger) * 4); }
+.canvas[data-cluster-arrival] .panel:nth-child(3) .panel__motion--entering { animation-delay: calc(var(--dur-stagger) * 8); }
+@media (prefers-reduced-motion: reduce) {
+  .canvas[data-cluster-arrival] .panel__motion--entering { animation: none; }
+  .launcher__step-num { transition: none; }
+}
+
+/* M262. THE CREATION SHEETS' SHAPE. A head with the Task | Panel switch —
+   task first, the panel labelled expert — a sentence under the Agent select
+   saying what that kind IS, the runtime's defaults said in words, environment
+   under Advanced, and a footer of real buttons with the keys beside them. */
+.sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.sheet__head .sheet__title { margin: 0; }
+/* M403 (B8). "Ask a question" sits with the Task | Panel switch on the right, a plain word verb (not a tab). */
+.sheet__head .sheet__ask { margin-left: auto; }
+.sheet__switch { display: inline-flex; padding: var(--sp-1); gap: var(--sp-1); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); }
+.sheet__switch-tab { display: inline-flex; align-items: baseline; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--fg-3); font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 600; cursor: pointer; transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+.sheet__switch-tab:hover { color: var(--fg); }
+.sheet__switch-tab[aria-selected="true"] { background: var(--s-4); color: var(--fg); box-shadow: inset 0 1px 0 var(--edge-light); }
+.sheet__switch-hint { font-weight: 400; font-size: var(--t-xs); color: var(--fg-4); }
+.sheet__explain { margin: calc(var(--sp-2) * -1) 0 0 calc(5.5em + var(--sp-5)); font-size: var(--t-sm); line-height: var(--lh-body); color: var(--fg-3); }
+.sheet__defaults { flex: 1 1 100%; font-size: var(--t-sm); color: var(--fg); padding: var(--sp-2) 0; }
+[data-start-sheet] .sheet__defaults { flex: 1; }
+/* M341. The setup line's verb stands off its sentence (it had 1px when the
+   harness first read a real setup and the button appeared). */
+[data-start-setup] > [data-start-edit-setup] { margin-left: var(--sp-2); }
+/* M275. The arrangement's seats: one row per seat, so a person reads the
+   shape down the sheet rather than across a wrapped sentence. `block` and not
+   a flex column because these are sentences, not controls, and a sentence
+   that wraps must wrap under itself. */
+[data-start-swarm-plan] .sheet__seat { display: block; color: var(--fg-3); }
+[data-start-swarm-plan] .sheet__seat:first-child { color: var(--fg); }
+/* M319. The task's backend fit: one row per capability THIS task touches.
+   Met is quiet; a wanted one unmet is amber (the task runs without it); a
+   required one unmet is red, and Start is disabled beside it. */
+.sheet__fit-row { display: block; color: var(--fg-3); }
+.sheet__fit-row.is-degraded { color: var(--amber); }
+.sheet__fit-row.is-refused { color: var(--red); }
+.sheet__advanced { margin: 0; }
+.sheet__advanced-toggle { cursor: pointer; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-3); padding: var(--sp-2) 0; }
+.sheet__advanced-toggle:hover { color: var(--fg); }
+.sheet__advanced[open] .sheet__advanced-toggle { margin-bottom: var(--sp-3); }
+/* M323. The preselected teammate and backend are a FACT on one line, not a
+   muted toggle: the name reads at body colour, and only "Change" is quiet. */
+.sheet__who > .sheet__advanced-toggle { color: var(--fg-2); }
+.sheet__who-change { color: var(--fg-4); }
+/* M403 (B5). The effective permission mode: one plain line under who, at the
+   who line's own size and a step quieter — a fact about the run, not a field. */
+.sheet__mode { margin: 0; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-3); }
+.sheet__route { margin: calc(-1 * var(--sp-2)) 0 0; }
+.sheet__actions { flex: 1 1 100%; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); }
+.sheet__actions .sheet__keys { flex: 1 1 auto; color: var(--fg-4); }
+.sheet__button { min-height: 32px; padding: 0 var(--sp-6); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 500; cursor: pointer; }
+.sheet__button:hover:not(:disabled) { background: var(--s-3); }
+/* M403 (the M400 critic). `.sheet__button` comes after the shared
+   `.is-primary` fill at the same specificity, so the ENABLED Start task
+   painted as a dark outline while the disabled one kept the half fill: the
+   button looked more primary when it could not run. Enabled is the full fill
+   (hover adds the ring, never a surface step); disabled is the launcher's
+   half fill, visibly weaker (start.primary.1 measures the three). */
+.sheet__button.is-primary { background: var(--iris); color: var(--on-iris); border-color: transparent; font-weight: 600; }
+.sheet__button.is-primary:hover:not(:disabled) { background: var(--iris); box-shadow: 0 0 0 3px var(--iris-dim); }
+.sheet__button.is-primary:disabled { background: color-mix(in srgb, var(--iris) 50%, var(--s-2)); color: var(--on-iris); border-color: transparent; box-shadow: none; cursor: not-allowed; }
+
+/* Material and interaction polish. Paint changes leave the canvas coordinate
+   system and terminal cell geometry alone. The shared durations also obey
+   the global reduced-motion override. */
+.command-pill__panel {
+  padding: var(--sp-6);
+  gap: var(--sp-5);
+  background: var(--s-3);
+  box-shadow: var(--e-3), var(--rim-top);
+}
+.command-pill__rest { font-size: var(--t-sm); box-shadow: var(--rim-top); }
+.command-pill[data-pill-expanded] .command-pill__rest { border-color: var(--iris); }
+.command-pill__input { padding: var(--sp-4) var(--sp-5); }
+.command-pill__destination { color: var(--fg-3); font-size: var(--t-sm); }
+.command-pill__action, .command-pill__row {
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--t-sm);
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+.command-pill__row { border-color: transparent; background: transparent; border-radius: var(--r-md); }
+.command-pill__more-panel { animation: panel-enter var(--dur-2) var(--ease); }
+.command-pill__send:active:not(:disabled) { transform: scale(.96); }
+
+.chat__row--assistant { padding-block: var(--sp-4); }
+.chat__row--user { box-shadow: var(--rim-top); }
+/* Only the last user turn arrives; streaming text never restarts an animation
+   and a restored transcript does not cascade dozens of moving rows. */
+.chat__row--user:last-child { animation: panel-enter var(--dur-2) var(--ease); }
+.chat__composer {
+  margin: var(--sp-4) var(--sp-5) var(--sp-5);
+  padding: var(--sp-4);
+  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+.chat__tool-state {
+  transition: color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
+}
+.chat__tool-result, .chat__thinking-text { animation: panel-enter var(--dur-2) var(--ease); }
+.chat__row:focus-within .chat__when { opacity: 1; }
+
+/* The rim settles after a press without moving the frame or its hit targets. */
+.panel:has(.panel__chrome:active) { border-color: var(--line-strong); }
+.panel--selected:has(.panel__chrome:active) { border-color: var(--iris); }
+.panel--agent-wants-you:has(.panel__chrome:active) { border-color: var(--amber); }
+.pf::before { transition: box-shadow var(--dur-2) var(--ease); }
+/* Menu targets stay fixed from the first frame, including rapid clicks. */
+.pf__menu { animation: palette-scrim-in var(--dur-2) var(--ease); }
+
+/* M267. The frame carries the gesture's mass. During a move its world rect
+   still follows the cursor exactly; only the elevation changes. On release,
+   the existing motion wrapper translates through a short damped settle.
+   Neither rule changes width or height, so xterm never refits and no PTY sees
+   a resize. */
+.panel[data-panel-dragging] {
+  cursor: grabbing;
+  border-color: color-mix(in srgb, var(--iris) 64%, var(--frame-line));
+  box-shadow: 0 24px 58px -18px color-mix(in srgb, var(--iris) 28%, transparent), var(--lift), var(--rim-top);
+}
+.panel[data-panel-dragging] .panel__chrome { cursor: grabbing; }
+/* M395 (Assessment B). The settle is ONE small dip that eases back into
+   place and never passes it — the old keyframe rang (5px, -2px, 1px) like a
+   spring built by hand. --dur-2; usePanelDrag's timer outlasts it. Reduced
+   motion: none — the attribute is cleared by that timer, not by the animation. */
+@keyframes panel-settle {
+  0%   { transform: translateY(0); }
+  35%  { transform: translateY(2px); }
+  100% { transform: translateY(0); }
+}
+.panel[data-panel-settling] > .panel__motion { animation: panel-settle var(--dur-2) var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .panel[data-panel-settling] > .panel__motion { animation: none; } }
+
+/* A live signal announces itself as a finite expanding wave, then returns to
+   the same calm dot. Re-entering working state restarts the wave because the
+   data tone changes; a long-running session does not animate forever. */
+@keyframes signal-live {
+  0%   { box-shadow: 0 0 0 0 var(--tone); }
+  70%  { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: none; }
+}
+.status-dot[data-tone="working"] { animation: signal-live var(--dur-breath) var(--ease) 3; }
+
+/* The rest control is the summoning point. Its one finite beacon overlaps the
+   panel's arrival, making the expanded surface read as energy pulled out of
+   the pill rather than an unrelated popover fading in. */
+@keyframes pill-beacon {
+  0%   { box-shadow: 0 0 0 0 var(--iris), var(--rim-top); }
+  55%  { box-shadow: 0 0 0 9px transparent, 0 0 28px var(--iris-dim), var(--rim-top); }
+  100% { box-shadow: 0 0 0 0 transparent, var(--rim-top); }
+}
+.command-pill[data-pill-expanded] .command-pill__rest { animation: pill-beacon var(--dur-spring) var(--ease) 1; }
+/* M395. Declared here, after the rule it cancels (same specificity — an
+   earlier @media block would lose on source order): the global block only
+   shortens it; a beacon is decoration, so reduced motion drops it. */
+@media (prefers-reduced-motion: reduce) { .command-pill[data-pill-expanded] .command-pill__rest { animation: none; } }
+

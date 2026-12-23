@@ -1,0 +1,111 @@
+/* ======================================================================
+   M259. BOARD, GITHUB, JIRA AND CONNECTIONS — one state vocabulary, work
+   items as real cards, failures contained, activity in words. Late in the
+   cascade on purpose: it sharpens the M88/M89/M116 rules above at equal
+   specificity rather than renaming a hook any check selects on.
+   ====================================================================== */
+
+/* A STATE PILL in the board's words (providerState), painted in its tone;
+   the quiet tones (a document at rest, an unmapped status) read in the
+   secondary text colour, because their --tone is a hairline, not a hue. */
+.github-item__pill, .board-row__remote {
+  display: inline-flex; align-items: center; min-height: 18px; padding: 0 var(--sp-3);
+  border-radius: var(--r-full); background: var(--tone-dim); color: var(--tone);
+  font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 600; white-space: nowrap;
+}
+.github-item__pill:is([data-tone="kind"], [data-tone="none"], [data-tone="asleep"]),
+.board-row__remote:is([data-tone="kind"], [data-tone="none"], [data-tone="asleep"]) { color: var(--fg-2); }
+
+/* SYNC FRESHNESS: a word in the header; amber once the copy may be stale. */
+.sync-word { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); white-space: nowrap; }
+.sync-word[data-sync-stale="true"], .work-node__remote[data-sync-stale="true"] { color: var(--amber); }
+
+/* A CONNECTION FAILURE, CONTAINED: a bordered banner — amber when the fix is
+   a credential a person adds, red when the service itself failed — a
+   headline, the provider's reason, and one filled recovery. */
+.connection-banner { display: flex; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--red); border-radius: var(--r-md); background: var(--red-dim); }
+.connection-banner:is([data-connection-fault="no-credential"], [data-connection-fault="invalid-credential"]) { border-color: var(--amber); background: var(--amber-dim); }
+.connection-banner__glyph { flex: 0 0 auto; padding-top: 1px; color: var(--red); }
+.connection-banner:is([data-connection-fault="no-credential"], [data-connection-fault="invalid-credential"]) .connection-banner__glyph { color: var(--amber); }
+.connection-banner__text { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.connection-banner__headline { margin: 0; font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 600; color: var(--fg); }
+.connection-banner__reason { margin: 0; color: var(--fg-2); }
+.connection-banner__verbs { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
+.connection-banner__retry { display: inline-flex; align-items: center; gap: var(--sp-2); }
+
+/* GITHUB ROWS: status, kind and review first; the next action filled; the
+   id, the assignee and the body's first line are the quiet metadata line. */
+.github-item__head { flex-wrap: wrap; align-items: center; }
+.github-item__review { font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 600; color: var(--amber); }
+.github-item__title { font-weight: 600; }
+.github-item__meta { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; margin: var(--sp-1) 0 0; }
+.github-item__meta .github-item__body { flex: 1 1 auto; min-width: 0; margin: 0; }
+.github-item__assignee { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-2); white-space: nowrap; }
+
+/* JIRA TICKETS: the same order — status and assignee, then the title, the
+   description at two lines until asked, then the verbs. */
+
+/* THE BOARD: while it is the navigator's pane the column WIDENS — a work
+   card needs a title, a repository, an assignee and a state side by side,
+   which the rail's 300px cannot hold — and its lanes read as lanes: tinted
+   wells with a tone mark, cards inside, not the rail's list rows. Compact
+   shells keep their drawer, at the same width. */
+.shell[data-board-shown]:not(.shell--rail-collapsed):not([data-bp="compact"]) { --shell-nav-w: 420px; }
+.shell--nav-drawer[data-board-shown] .shell__rail { width: 420px; }
+.board-pane__columns { gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); }
+.board-pane__column { gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--s-2); }
+.board-pane__column[data-board-drop] { border-top-style: solid; }
+.board-pane__heading { align-items: center; gap: var(--sp-3); justify-content: flex-start; padding: 0; text-transform: none; letter-spacing: normal; font-size: var(--t-sm); font-weight: 600; color: var(--fg); }
+.board-pane__heading::before { content: ''; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tone); }
+.board-pane__column[data-tone="kind"] .board-pane__heading::before { background: var(--fg-4); }
+.board-pane__count { margin-left: auto; font-weight: normal; color: var(--fg-3); }
+.board-pane__empty { margin: 0; }
+/* A CARD: title (two lines at most — the navigator is never the place for a
+   ticket's prose), the repository and the provider's word on top, the key,
+   assignee and lane at its foot. Grab to drag; its own lane marks it. */
+.rail-list--board { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; }
+.board-pane .board-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-3); cursor: grab; }
+.board-pane .board-row:hover { background: var(--s-3); border-color: var(--line-strong); }
+/* M749. The board's column list is a flex column in a scrolling pane, and a
+   rail row may shrink: with five cards in a column every card was squeezed to
+   ~85px, and `.board-row`'s `flex-wrap: wrap` (the old one-line row's rule)
+   then broke the stack into side-by-side columns, so the facts and the Focus /
+   Show on canvas verbs ran off the card's right edge. Same trap as M740's
+   strips: nothing in the list shrinks, and a board card never wraps sideways. */
+.rail-list--board > * { flex-shrink: 0; }
+.board-pane .board-row { flex-wrap: nowrap; }
+/* And inside the card: the facts and note lines carry the one-line row's
+   `flex: 1 0 100%`, which in a COLUMN is a basis of the card's full height, so
+   the facts line took the whole card and the title shrank to nothing. */
+.board-pane .board-row > * { flex-shrink: 0; }
+.board-pane .board-row__facts, .board-pane .board-row__note { flex: 0 0 auto; }
+/* The two verbs side by side under the facts, each its own width: a grid, so
+   every other line spans the card and the verbs share the last row. */
+.board-pane .board-row { display: grid; grid-template-columns: auto auto 1fr; justify-items: start; }
+.board-pane .board-row > :not(.rail-row__verb) { grid-column: 1 / -1; justify-self: stretch; }
+.board-pane .board-row .board-row__show { margin: 0; }
+.board-pane .board-row:active { cursor: grabbing; }
+.board-pane .board-row[data-dragging] { border-style: dashed; border-color: var(--iris); background: var(--s-2); }
+.board-row__top { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.board-row__repo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.board-row__top .board-row__pr { margin-left: auto; padding: 0; }
+.board-pane .board-row .rail-row__main { padding: 0; min-height: 0; text-align: left; }
+.board-pane .board-row .rail-row__label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; font-size: var(--t-sm); font-weight: 600; color: var(--fg); line-height: var(--lh-tight); }
+.board-pane .board-row__facts { padding: 0; font-family: var(--font-ui); color: var(--fg-3); }
+.board-pane .board-row__note { padding: 0; }
+.board-pane .board-row__show { align-self: flex-start; margin: var(--sp-1) 0 0; }
+/* DROP TARGETS, visible for the whole drag: a lane that takes the card is
+   an accent-dashed well, the one under the pointer is solid; a lane the
+   runtime owns says so and takes nothing. */
+.board-pane__drop-hint { margin: 0; padding: var(--sp-3); border-radius: var(--r-md); font-family: var(--font-ui); font-size: var(--t-xs); text-align: center; }
+.board-pane__column[data-drop-state="allowed"] { border: 1px dashed var(--iris); background: var(--iris-dim); }
+.board-pane__column[data-drop-state="allowed"] .board-pane__drop-hint { color: var(--iris); }
+.board-pane__column[data-drop-state="over"] { border: 2px solid var(--iris); background: var(--iris-dim); }
+.board-pane__column[data-drop-state="over"] .board-pane__drop-hint { color: var(--iris); font-weight: 600; }
+.board-pane__column[data-drop-state="refused"] { background: var(--s-1); }
+.board-pane__column[data-drop-state="refused"] .board-pane__drop-hint { color: var(--fg-4); }
+/* THE MOVE'S RESULT: one compact line with Undo, then gone. */
+.board-pane__toast { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) var(--sp-4) 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-3); font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg); }
+.board-pane__toast[data-board-moved="rolled-back"] { border-color: var(--red); color: var(--red); }
+.board-pane__toast-text { flex: 1 1 auto; min-width: 0; }
+

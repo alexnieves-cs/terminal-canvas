@@ -70,15 +70,22 @@ const withRows = (page, rows) => {
 }
 
 /* A state file is three lists under Done, Next and Blocked, each heading either
-   `## Next` or `**Next**`. "Nothing" (or "None") is an empty list. */
+   `## Next` or `**Next**`, with its first words on the same line or below it.
+   "Nothing" (or "None") is an empty list, and so is no Blocked heading at all. */
 const PARTS = ['done', 'next', 'blocked']
 const parseState = (text) => {
   const out = { done: null, next: null, blocked: null }
   let part = null
   let open = false
   for (const line of text.split('\n')) {
-    const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b[^*]*(?:\*\*)?:?\s*$/i.exec(line.trim())
-    if (head) { part = head[1].toLowerCase(); out[part] ??= []; open = false; continue }
+    const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b:?(?:\*\*)?:?\s*(.*)$/i.exec(line.trim())
+    if (head) {
+      part = head[1].toLowerCase()
+      out[part] ??= []
+      if (head[2]) out[part].push(head[2])
+      open = head[2] !== ''
+      continue
+    }
     if (/^#{1,4} /.test(line) || part === null) { if (/^#{1,4} /.test(line)) part = null; continue }
     const text = line.trim()
     const item = /^(?:[-*+]|\d+[.)]) +(?:\[[ xX]\] +)?(\S.*)$/.exec(line)
@@ -89,8 +96,8 @@ const parseState = (text) => {
     else if (text) out[part].push(text)
     open = text !== ''
   }
-  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !/^(nothing|none)\b[^,;:]{0,20}$/i.test(s))
-  const missing = PARTS.filter((p) => out[p] === null)
+  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !/^(nothing|none)( yet| now| else)?(\.|$)/i.test(s))
+  const missing = ['done', 'next'].filter((p) => out[p] === null)
   return { ...out, problem: missing.length ? `it has no ${missing.join(' or ')} list` : null }
 }
 

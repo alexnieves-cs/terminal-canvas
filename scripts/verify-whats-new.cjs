@@ -12,6 +12,7 @@ const ROOT = resolve(__dirname, '..')
 const ENTRY = join(ROOT, 'src/shared/whats-new.ts')
 const OUT = join(ROOT, 'out/verify/whats-new.cjs')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 let m
 let loadError
 try {
@@ -120,7 +121,7 @@ ok('whats-new.wire.3 App mounts the card beside Canvas with the startup input',
   /<WhatsNewCard startup=\{startup\} \/>/.test(app), '')
 ok('whats-new.wire.4 the card has one verb, a spoken name, and its CSS inside the st:FR fence',
   (card.match(/<button/g) ?? []).length === 1 && /aria-label=\{`What's new in/.test(card) &&
-    (() => { const css = read('src/renderer/styles.css'); const a = css.indexOf('/* ── st:FR ── */'); const b = css.indexOf('/* ── /st:FR ── */'); return a >= 0 && b > a && css.slice(a, b).includes('.whats-new') && css.slice(0, a).indexOf('.whats-new') < 0 && css.slice(b).indexOf('.whats-new') < 0 })(), '')
+    (() => { const css = readStyles(); const a = css.indexOf('/* ── st:FR ── */'); const b = css.indexOf('/* ── /st:FR ── */'); return a >= 0 && b > a && css.slice(a, b).includes('.whats-new') && css.slice(0, a).indexOf('.whats-new') < 0 && css.slice(b).indexOf('.whats-new') < 0 })(), '')
 
 console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`)
 if (results.some((r) => !r.pass)) process.exitCode = 1

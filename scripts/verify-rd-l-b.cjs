@@ -12,6 +12,7 @@ const { existsSync, readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { buildSync } = require('esbuild')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const ROOT = join(__dirname, '..')
 const read = (rel) => {
@@ -19,7 +20,7 @@ const read = (rel) => {
   return existsSync(p) ? readFileSync(p, 'utf8') : null
 }
 
-const css = read('src/renderer/styles.css')
+const css = readStyles()
 const contracts = read('src/shared/redesign-contracts.ts')
 const own = JSON.parse(read('docs/redesign/ownership.json'))
 const open = '/* ── rd:L-B ── */'
@@ -28,7 +29,7 @@ ok('rd-l-b.0 seam present',
   css.includes(open) && css.indexOf(close) > css.indexOf(open) &&
   /export type StateTone/.test(contracts) &&
   Array.isArray(own.lanes['L-B']) && own.lanes['L-B'].some((g) => g.endsWith('verify-rd-l-b.cjs')),
-  'styles.css markers, redesign-contracts StateTone, ownership entry')
+  'stylesheet markers, redesign-contracts StateTone, ownership entry')
 
 const span = css.slice(css.indexOf(open), css.indexOf(close))
 // M507 (the Canvas.tsx split). The hooks M442 appended now live in

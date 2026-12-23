@@ -52,6 +52,7 @@ const { reduceRun, runEventsOf, foldRun, initialRunState, stepCalls, stepTitle }
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
 
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 /* ── risk ───────────────────────────────────────────────────────────── */
 {
@@ -179,7 +180,7 @@ const { ok, results } = require('./lib/checks.cjs').createChecks()
       F.openingSide({ ...F.defaultFocusPrefs(), side: 'run', at: 1 }, { page: false, review: false, run: false }) === 'changes' &&
       F.openingSide({ ...F.defaultFocusPrefs(), side: 'run', at: 1 }, { page: false, review: false, run: true }) === 'run' &&
       /<RunPane key=\{chatId\} panelId=\{chatId\}/.test(read('src/renderer/focus/FocusTask.tsx')))
-  const css = read('src/renderer/styles.css')
+  const css = readStyles()
   const block = css.slice(css.indexOf('/* ── st:M670 ── */'), css.indexOf('/* ── /st:M670 ── */'))
   ok('adopt.5 the components\' styles live in one marked block, bind no state hue to a status selector, and give only high risk a colour',
     block.length > 0 && !/\[data-sv-status[^\]]*\][^{]*\{[^}]*var\(--(?:red|amber|green|blue)\)/.test(block) &&

@@ -1,0 +1,179 @@
+/* M270–M273. Calm shell, HUD v2, motion, resume — paint-only, tokens only. */
+
+.task-clusters {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.task-cluster {
+  position: absolute;
+  border-radius: var(--r-lg);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--iris)) 55%, var(--line));
+  background: color-mix(in srgb, var(--tone, var(--iris)) 16%, var(--glass-1));
+  box-shadow: inset 0 0 40px color-mix(in srgb, var(--tone, var(--iris)) 12%, transparent);
+}
+.task-cluster__title {
+  position: absolute;
+  left: var(--sp-4);
+  top: var(--sp-3);
+  font-family: var(--font-ui);
+  font-size: calc(var(--t-sm) * var(--chrome-scale, 1));
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.task-cluster__count {
+  position: absolute;
+  right: var(--sp-4);
+  top: var(--sp-3);
+  font-size: calc(var(--t-xs) * var(--chrome-scale, 1));
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+/* M303 (Quiet instrument). A task as a PLACE at the working tiers: a dashed
+   hairline around its members, no fill (the panels inside are readable), the
+   title sitting ON the edge on a ground-coloured chip so the line breaks for
+   it. The tone survives only in the line's hue, at low weight — the panels
+   carry their own state. */
+.task-clusters--region .task-cluster {
+  border: 1px dashed color-mix(in srgb, var(--tone, var(--line-strong)) 30%, var(--line-strong));
+  background: transparent;
+  box-shadow: none;
+}
+.task-clusters--region .task-cluster__title,
+.task-clusters--region .task-cluster__count {
+  top: 0;
+  transform: translateY(-50%);
+  padding: 0 var(--sp-3);
+  background: var(--s-0);
+  border-radius: var(--r-sm);
+  font-weight: 500;
+  color: var(--fg-2);
+}
+/* M742. Since M442 a task's territory at the near tiers is drawn by
+   .task-region (its dashed edge and its chip: title, ticket, agent count).
+   These hulls stayed painted under it, so every task had two dashed boxes and
+   two labels, the hull's title peeking out as a stray letter beside the chip
+   at 100% and as overlapping text at Plan zoom. The hull stays in the DOM (the
+   placer and its probe read its rect as an obstacle); it just draws nothing. */
+.task-clusters--region .task-cluster { border-color: transparent; }
+.task-clusters--region .task-cluster__title,
+.task-clusters--region .task-cluster__count { display: none; }
+.world[data-detail="cluster"] .panel__card-cluster {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--tone, var(--iris)) 35%, transparent);
+}
+
+.resume-banner {
+  position: absolute;
+  top: var(--sp-5);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-5);
+  max-width: min(36rem, 92%);
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--glass-3);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--e-3);
+  pointer-events: auto;
+}
+.resume-banner__kicker {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  color: var(--iris);
+}
+.resume-banner__title { font-size: var(--t-md); font-weight: 600; color: var(--fg); }
+.resume-banner__line, .resume-banner__next { margin: var(--sp-1) 0 0; font-size: var(--t-sm); color: var(--fg-2); line-height: var(--lh-body); }
+.resume-banner__next { color: var(--fg); }
+.resume-banner__verbs { display: flex; flex-direction: column; gap: var(--sp-2); flex-shrink: 0; }
+.resume-banner__go, .resume-banner__dismiss {
+  font: inherit;
+  font-size: var(--t-sm);
+  padding: var(--sp-1) var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.resume-banner__go { border-color: var(--iris); color: var(--iris); }
+/* M303 (Quiet instrument). In the navigator the card is an INBOX row, not an
+   overlay: in flow at the pane's head, full width, no elevation (it is not
+   above anything), a tint of iris rather than a lit glass, and the verbs in a
+   row under the copy so a 300px column is not split in two. Continue is the
+   filled control: it is the one thing the card exists to offer. */
+.shell__rail .resume-banner {
+  position: static;
+  transform: none;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-width: none;
+  margin: var(--sp-4) var(--sp-4) var(--sp-2);
+  border-color: color-mix(in srgb, var(--iris) 35%, var(--line));
+  background: var(--iris-dim);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.shell__rail .resume-banner__verbs { flex-direction: row; }
+/* #10. THE RESUME STRIP. The floating card covered the panels it named, so
+   outside the navigator Resume is one line in a grid row of its own between
+   the top bar and the center column. The row exists only while the strip does
+   (`.shell--strip`): at rest the grid is the two-row grid every measurement
+   was taken against. The canvas shrinks by the strip's height — the host's
+   own rect is what the viewport math reads, so nothing drifts — and no panel
+   is resized, so no PTY sees a SIGWINCH. A flat band, not an overlay: it is
+   above nothing, so it takes no elevation. */
+.shell--strip {
+  grid-template-rows: var(--shell-top-h) auto 1fr;
+  grid-template-areas:
+    "top top top top"
+    "dock nav strip context"
+    "dock nav canvas context";
+}
+.resume-strip {
+  grid-area: strip;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--iris) 30%, var(--line));
+  background: var(--iris-dim);
+  font-size: var(--t-sm);
+}
+.resume-strip .resume-banner__kicker { flex: 0 0 auto; }
+.resume-strip__title { flex: 0 1 auto; min-width: 0; font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-strip__line { flex: 1 1 0; min-width: 0; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-strip__line--blocker { color: var(--amber); }
+.resume-strip .resume-banner__verbs { flex-direction: row; margin-left: auto; }
+.resume-strip .resume-banner__go { background: var(--iris); color: var(--on-iris); font-weight: 500; border-color: transparent; }
+.resume-strip .resume-banner__go, .resume-strip .resume-banner__dismiss { padding-block: var(--sp-1); }
+/* #10. The summary's collapsed form: the lens bar Continue opened carries the next action. */
+.task-lens__next { min-width: 0; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }
+.shell__rail .resume-banner__go { background: var(--iris); color: var(--on-iris); font-weight: 500; }
+
+.inspector__context { padding: 0 var(--sp-4) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.inspector__context-next { margin: 0; font-size: var(--t-sm); color: var(--fg); }
+.inspector__context-blocker { margin: 0; font-size: var(--t-sm); color: var(--amber); }
+.inspector__context-resolve { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.inspector__context-request { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-xs); color: var(--fg-2); }
+.inspector__context-request code { font-family: var(--font-mono); }
+.inspector__context-related { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--t-sm); color: var(--fg-2); }
+.inspector__deep { margin: 0; }
+.inspector__deep-summary { font-size: var(--t-sm); color: var(--fg-3); cursor: pointer; }
+

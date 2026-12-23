@@ -1,0 +1,224 @@
+/* M83. The memory node: entries newest first, each `kind · text · time`, and
+   one line to add another. */
+/* M89 (redesigned). The Integrations page: one COMPACT row per service —
+   icon, account, state pill, one action — with the fix line, the permission
+   sentence and the last-verified/used facts always visible, and the
+   translated activity (raw requests one disclosure further in) folded away
+   so scanning every service never scrolls past one call's detail. */
+.integrations-pane__list { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); overflow-y: auto; }
+.integration { border-bottom: 1px solid var(--line); padding-bottom: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.integration:last-of-type { border-bottom: 0; }
+.integration__head { display: flex; align-items: center; gap: var(--sp-3); }
+.integration__icon {
+  flex: none;
+  display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: var(--r-md);
+  background: var(--tone-dim); color: var(--tone);
+}
+.integration__identity { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.integration__label { font-size: var(--t-sm); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.integration__account { font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.integration__pill {
+  flex: none;
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--r-full);
+  background: var(--tone-dim); color: var(--tone);
+  font-size: var(--t-xs); font-weight: 600; white-space: nowrap;
+}
+.integration__pill svg { flex: none; }
+.integration__cta {
+  flex: none; font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 600;
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--fg-2);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.integration__cta:hover { color: var(--fg); border-color: var(--line-strong); background: var(--s-4); }
+/* (this redesign) Reconnect is PRIMARY when a token is rejected — the visually distinct
+   fix — while Verify (or Connect on a bare service) stays a quiet secondary
+   ask; the two must never be styled alike or a rejected token reads as one
+   more routine check (#17's brief). */
+.integration__cta[data-cta="primary"] { border-color: var(--iris); background: var(--iris-dim); color: var(--iris); }
+.integration__cta[data-cta="primary"]:hover { background: var(--iris); color: var(--bg); }
+.integration__sentence { margin: 0; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-2); }
+.integration__word { color: var(--tone, var(--fg-2)); font-weight: 600; }
+/* (this redesign) The bounded error state: a tinted, bordered block — never a bare red
+   paragraph — that carries the fix inline with the failure. */
+.integration__error {
+  margin: 0; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg);
+  padding: var(--sp-2) var(--sp-3); border: 1px solid var(--red); border-radius: var(--r-sm);
+  background: var(--red-dim);
+}
+.integration__error .integration__word { color: var(--red); }
+.integration__permission { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
+.integration__meta-line { margin: 0; font-size: var(--t-xs); color: var(--fg-4); font-variant-numeric: tabular-nums; }
+.integration__code { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.integration__details { font-size: var(--t-xs); }
+.integration__details-summary, .integration__raw > summary {
+  cursor: pointer; color: var(--fg-3); list-style: none; user-select: none;
+}
+.integration__details-summary::-webkit-details-marker, .integration__raw > summary::-webkit-details-marker { display: none; }
+.integration__details-summary::before { content: '▸ '; }
+.integration__details[open] > .integration__details-summary::before { content: '▾ '; }
+.integration__raw > summary::before { content: '▸ '; }
+.integration__raw[open] > summary::before { content: '▾ '; }
+.integration__details-summary:hover, .integration__raw > summary:hover { color: var(--fg); }
+.integration__empty { margin: var(--sp-1) 0 0; font-size: var(--t-xs); color: var(--fg-3); }
+.integration__activity { margin: var(--sp-1) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+.integration__activity-row { display: flex; flex-direction: column; }
+.integration__activity-text { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-2); }
+.integration__activity-row--refused .integration__activity-text { color: var(--fg-3); }
+.integration__raw { margin-top: var(--sp-2); padding-left: var(--sp-3); border-left: 1px solid var(--line); }
+.integration__audit { margin: var(--sp-1) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); }
+.integration__row { display: flex; flex-direction: column; }
+/* A path WRAPS rather than truncates: the last segment is what the agent did
+   with the token, and a right-hand cut removes exactly that (M89's critic). */
+.integration__row-call { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); overflow-wrap: anywhere; }
+.integration__row-meta { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-4); }
+.integration__row--refused .integration__row-meta { color: var(--red); }
+.integration__note { margin: 0; font-size: var(--t-xs); color: var(--fg-4); }
+/* (this redesign) The success transition: a brief lift on the pill the instant a verify
+   turns a service `connected` — the confirmation #17 asked for. One breath
+   (the wants-you rule above), never a loop; the reduced-motion block already
+   collapses this to its static end state with nothing further to declare. */
+@keyframes integration-verified-pop {
+  from { transform: scale(0.96); }
+  to   { transform: scale(1); }
+}
+.integration[data-integration-fresh] .integration__pill {
+  animation: integration-verified-pop var(--dur-2) var(--ease);
+  background: var(--green-dim); color: var(--green);
+}
+/* M88. The GitHub work node: one card per item, identity first (owner/repo#N
+   and its state in mono), the title, the body's first line dim, two verbs. */
+.github-node__body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
+.github-node__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+.github-item { border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); }
+.github-item:last-child { border-bottom: 0; }
+.github-item__head { display: flex; align-items: baseline; gap: var(--sp-2); }
+.github-item__id { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.github-item__state { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); padding: 1px var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-full); background: var(--s-2); white-space: nowrap; }
+.github-item__title { margin: var(--sp-1) 0 0; font-size: var(--t-sm); color: var(--fg); }
+.github-item__body { margin: var(--sp-1) 0 0; padding-right: var(--sp-3); font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.github-node__scope { margin: 0; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-3); } /* M164 (the Act I critic): a sentence */
+.github-item__verbs { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.github-item__link { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--iris); text-decoration: underline; text-underline-offset: 2px; }
+.github-node__note { margin: 0; }
+/* M86. A cross-worktree review's sections, and the context pane's branch line
+   and repository suffix — the same caps micro-label and mono rows every other
+   section in a body uses. */
+.review-node__section { margin-top: var(--sp-2); border-top: 1px solid var(--line); padding-top: var(--sp-2); }
+.review-node__section-head { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-1); font-weight: 400; }
+.review-node__section-label { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); }
+.review-node__section-branch { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.review-node__section-count { margin-left: auto; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); white-space: nowrap; }
+.review-node__path { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-node__counts { margin-left: auto; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); white-space: nowrap; }
+/* M202 (D07). The task section on a review opened from a work card. It sits
+   ABOVE the diff, so it is bordered on the bottom rather than the top like
+   the worktree sections below it. Every value here is an existing token: this
+   milestone declares no new name, so `verify:styles theme.1`'s parity rule
+   has nothing new to keep in step. */
+.review-node__task { margin: 0 0 var(--sp-2); border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); }
+.review-node__evidence { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.review-node__evidence-row { display: flex; align-items: baseline; gap: var(--sp-2); }
+/* The outcome leads, because a non-zero exit is the fact a reviewer came for. */
+.review-node__evidence-outcome { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); white-space: nowrap; min-width: 5.5em; }
+.review-node__evidence-outcome[data-tone='needs-you'] { color: var(--amber); }
+/* A command is code, so it is mono; the attribution beside it is a sentence,
+   so it is not — the face rule, decided per leaf. */
+.review-node__evidence-command { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-node__evidence-who { margin-left: auto; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); white-space: nowrap; }
+.review-node__evidence-more { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); }
+.review-node__task-verbs { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+/* The agent's own account, set apart from the evidence above it so the two
+   are never read as one claim. */
+.review-node__account { margin-top: var(--sp-2); }
+.inspector__branch-line { margin: 0 0 var(--sp-1); font-size: var(--t-xs); color: var(--fg-3); }
+.inspector__repository { font-weight: 400; color: var(--fg-3); }
+/* M85. The vault: the navigator's fourth pane, and a note's links. */
+.vault-pane__filter { margin: var(--sp-2); padding: var(--sp-1) var(--sp-2); min-height: 24px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font: inherit; font-size: var(--t-sm); }
+.vault-pane__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.vault-pane__where { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-4); margin-right: var(--sp-1); }
+/* M150. Tags: the section under the notes, and the chip in a note — the LINK
+   family (iris, no underline: a tag is a filter, a link is a door), never a
+   colour of its own (`verify:styles tags.1`). */
+.vault-pane__tags-title { padding: var(--sp-3) var(--sp-3) var(--sp-1); }
+.vault-pane__tag .rail-row__label { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--iris); }
+.file-node__tag { padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; font: inherit; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--iris); cursor: pointer; }
+.file-node__tag:hover { background: var(--s-3); }
+.file-node__wikilink-verb { color: var(--fg-4); text-decoration: none; font-size: var(--t-xs); }
+.vault-pane__empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-3); }
+.vault-pane__verb { min-height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-xs); cursor: pointer; }
+/* A link inside a note reads as text with a mark, never as a button: the body
+   is a well, and a row of buttons in prose would be a form. */
+.file-node__wikilink { padding: 0; border: 0; background: none; font: inherit; color: var(--iris); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.file-node__wikilink--unresolved { color: var(--fg-3); text-decoration-style: dashed; }
+.file-node__backlinks { border-top: 1px solid var(--line); padding-top: var(--sp-2); margin-top: var(--sp-2); }
+.file-node__backlinks-head { margin: 0 0 var(--sp-1); font-family: var(--font-ui); font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-4); }
+.file-node__backlinks-list { margin: 0; padding: 0; list-style: none; }
+.file-node__backlink { display: flex; align-items: baseline; gap: var(--sp-2); }
+.file-node__backlink-verb { padding: 0; border: 0; background: none; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--iris); cursor: pointer; }
+.file-node__backlink-line { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-4); }
+/* M84. The watcher node: a command line, a capped output tail in the mono
+   well every body on this canvas uses, and one line saying how the last run
+   ended. No scrollback — the durable record is the run ledger. */
+.watcher-node__body { display: flex; flex-direction: column; min-height: 0; gap: var(--sp-2); padding: var(--sp-3); }
+/* Provenance, not content: the loudest text in a watcher's well is the run's
+   own output, never the invocation that produced it (M84's critic). */
+.watcher-node__command { margin: 0; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watcher-node__tail { flex: 1 1 auto; min-height: 0; margin: 0; padding: var(--sp-2); overflow: auto; background: var(--well); border-radius: var(--r-sm); font-family: var(--font-mono); font-size: var(--t-xs); line-height: 1.5; color: var(--fg-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Plain lower case: this line is a sentence about the last run, not a state
+   label, and shouting it made it compete with the pill (M84's critic). */
+.watcher-node__last { margin: 0; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); }
+.watcher-node__when { font-family: var(--font-ui); }
+/* M84. The one kind glyph that carries a state tone — see RailPanelRow. */
+.rail-row__kind--stateful { color: var(--tone); }
+.memory-node__body { display: flex; flex-direction: column; min-height: 0; gap: var(--sp-2); padding: var(--sp-3); }
+.memory-node__root { margin: 0; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memory-node__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+/* The last row carries no rule: a hairline over the empty half of a short
+   list reads as a table that was cut off (M83's critic). */
+.memory-node__entry { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--sp-2); padding: var(--sp-1) 0; border-bottom: 1px solid var(--line); }
+.memory-node__entry:last-child { border-bottom: 0; }
+.memory-node__kind { font-family: var(--font-ui); font-size: var(--t-xs); line-height: 1.6; letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-4); }
+/* M83 (critic). The entries are a WELL, like every other body on this canvas
+   (terminal output, the chat transcript, a file's text) — the UI face made
+   the list read as a settings pane beside its peers. */
+.memory-node__text { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); }
+.memory-node__at { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.memory-node__redacted { grid-column: 2; font-size: var(--t-xs); color: var(--amber); }
+/* 5.2 (D12). Provenance is contextual density: a quiet word under the text,
+   a button because it moves the camera to the source conversation. */
+.memory-node__source { grid-column: 2; justify-self: start; padding: 0; border: 0; background: none; font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); cursor: pointer; text-align: left; }
+.memory-node__source:hover:not(:disabled) { color: var(--fg); text-decoration: underline; }
+.memory-node__source:disabled { cursor: default; }
+.memory-node__add { display: flex; align-items: center; gap: var(--sp-2); }
+.memory-node__select { min-height: 24px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-xs); }
+.memory-node__input { flex: 1 1 auto; min-width: 0; min-height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font: inherit; font-size: var(--t-sm); }
+.memory-node__verb { flex: none; min-height: 24px; padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--s-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-xs); cursor: pointer; }
+/* M80. A template's parameter: its name above its field, never truncated into
+   the sheet's fixed label column. */
+.sheet__field--hole { flex-direction: column; align-items: stretch; gap: var(--sp-1); }
+.sheet__field--hole .sheet__label { width: auto; text-align: left; align-self: flex-start; }
+.sheet__field--hole .sheet__input { width: 100%; flex: none; }
+/* M149 (audit F.10). A routine's status line: the missed badge and the
+   last-run sentence wrap between each other, never mid-phrase (`· last` /
+   `run 07:28` was the golden). A refusal's reason may still wrap inside its
+   own span — a sentence that long is better broken than clipped. */
+.teammates-pane__last { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.teammates-pane__last-run { white-space: normal; }
+.teammates-pane__last .badge { white-space: nowrap; }
+/* M79. A run row in the Workspaces pane: name, facts in mono, the outcome word, Run again. */
+.rail-row--heading { margin-top: var(--sp-3); }
+.rail-run { flex-wrap: wrap; }
+.rail-run__main { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 1 1 100%; padding: 0 var(--sp-2); }
+.rail-run__name { flex: 1 1 100%; min-width: 0; padding: 0 var(--sp-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-run__facts { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.rail-run__word { flex: none; font-size: var(--t-xs); color: var(--tone); }
+.rail-run .rail-row__verb { flex: none; white-space: nowrap; }
+.inspector__run { display: flex; flex-direction: column; gap: var(--sp-1); }
+.inspector__run-name { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); }
+.inspector__run-facts { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.inspector__run-facts [data-tone] { color: var(--tone); }
+.inspector__run .inspector__action { align-self: flex-start; }
+.rail-run__note { flex: 1 1 100%; padding: 0 var(--sp-2) var(--sp-1); font-size: var(--t-xs); color: var(--fg-2); }

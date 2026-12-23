@@ -44,6 +44,7 @@ buildSync({
 const R = require(OUT)
 
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 // A panel as panels.ts builds one, trimmed to the fields rail-rows reads.
 // `rect` is carried in full BECAUSE it is what check 10 moves: a signature
@@ -4336,7 +4337,7 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
   const row = fs.readFileSync(join(__dirname, '..', 'src', 'renderer', 'shell', 'RailPanelRow.tsx'), 'utf8')
   ok('strip-scroll.1 a selected strip scrolls itself into view (nearest, so a visible strip does not jump) and follows the list while it settles',
     /scrollIntoView\?\.\(\{\s*block:\s*'nearest'\s*\}\)/.test(row) && /new ResizeObserver\(show\)/.test(row))
-  const css = fs.readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8')
+  const css = readStyles()
   ok('menu-row.1 a worded verb in the canvas context menu is a plain row, not a bordered pill',
     /\.canvas-context__item\.pf__verb--word\s*\{[^}]*border-color:\s*transparent/.test(css))
 }
@@ -4357,7 +4358,7 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
 
 {
   // M749. A board card in the scrolling column keeps its height and stacks.
-  const css = require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = readStyles().replace(/\/\*[\s\S]*?\*\//g, '')
   const noShrink = /\.rail-list--board\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/.test(css)
   const grid = /\.board-pane \.board-row\s*\{[^}]*display:\s*grid/.test(css)
   const facts = /\.board-pane \.board-row__facts,\s*\.board-pane \.board-row__note\s*\{[^}]*flex:\s*0 0 auto/.test(css)
@@ -4367,7 +4368,7 @@ ok('presence.1 an absence of AWAY_MS or more returns the last-seen time as the b
 
 {
   // M751. An inspector link row wraps its controls under the name.
-  const css = require('node:fs').readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = readStyles().replace(/\/\*[\s\S]*?\*\//g, '')
   const wrap = /\.inspector__link\s*\{[^}]*flex-wrap:\s*wrap/.test(css)
   const line = /\.inspector__link-title\s*\{[^}]*flex:\s*1 1 calc\(100%/.test(css)
   ok('inspector-link.1 an inspector link row gives the linked panel\'s name its own line and wraps the controls under it, so the name is never clipped to a letter',

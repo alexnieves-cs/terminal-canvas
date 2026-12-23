@@ -1,0 +1,78 @@
+/* ── st:MV ── */
+/* M920. The back of the window. `.mv` covers the page UNDER the shell while the
+   shell turns over it (MovementStage writes z-index 1 on the shell and takes it
+   off again); its own controls stand over both. Colour of a state is only ever
+   data-tone's dot. */
+/* M923. Dark in both themes (tokens.css binds the colours to [data-theme] here too). */
+.mv { color-scheme: dark; color: var(--fg); font-family: var(--font-ui); }
+.mv:not([data-movement-on]) { pointer-events: none; }
+.mv__canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.mv__canvas:active { cursor: grabbing; }
+.mv__loading { position: fixed; left: 50%; bottom: var(--sp-8); z-index: 3; margin: 0; padding: var(--sp-3) var(--sp-5); transform: translateX(-50%); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-1); color: var(--fg-2); font-size: var(--t-md); transition: opacity var(--dur-2) var(--dur-spring); }
+/* Said only when the wait is long enough to notice. */
+@starting-style { .mv__loading { opacity: 0; } }
+.mv__ui { position: fixed; inset: 0; z-index: 2; pointer-events: none; outline: none; opacity: 0; transition: opacity var(--dur-2) var(--ease); }
+.mv__ui[data-movement-ready] { opacity: 1; }
+.mv[data-movement-on] .mv__ui > :is(.mv__bar, .mv__card, .mv__list, .mv__wind) { pointer-events: auto; }
+/* Reduce Motion: the back fades in over a front that never moves. */
+.mv[data-calm] .mv__canvas { z-index: 2; opacity: 0; transition: opacity var(--dur-2) linear; }
+.mv[data-calm][data-movement-on] .mv__canvas[data-shown] { opacity: 1; }
+.mv[data-calm] .mv__ui { z-index: 3; }
+/* M923. No bar: the title and the controls each stand on the scene. */
+.mv__bar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: var(--sp-3); box-sizing: border-box; min-height: 52px; padding: var(--sp-4) var(--sp-5) var(--sp-4) calc(var(--titlebar-inset) + var(--sp-8) + var(--sp-5)); -webkit-app-region: drag; }
+.mv__bar .decide__button:not(.decide__button--primary, [aria-pressed="true"]) { background: var(--s-1); }
+.mv__bar button { -webkit-app-region: no-drag; }
+.mv__bar-title { display: flex; flex: 1; align-items: baseline; gap: var(--sp-5); min-width: 0; }
+.mv__ui > .mv__bar h1 { max-width: 24ch; }
+.mv__ui > .mv__bar .mv__bar-title { flex: 0 1 auto; margin-right: auto; padding: var(--sp-1) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); }
+.mv__bar-title h1 { flex: none; max-width: 40%; margin: 0; overflow: hidden; font-family: var(--font-display); font-size: var(--t-xl); font-weight: 400; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.mv__bar-title p { margin: 0; overflow: hidden; color: var(--fg-2); font-size: var(--t-md); text-overflow: ellipsis; white-space: nowrap; }
+.mv .decide__button[aria-pressed="true"] { background: var(--s-5); border-color: var(--fg-3); }
+/* A real button under every balance. It takes the keyboard; the pointer goes through to the scene, which knows the whole movement and not just its balance. */
+.mv__spot { position: absolute; top: 0; left: 0; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: none; }
+.mv__spot:focus-visible { outline: 2px solid var(--iris); outline-offset: 5px; }
+.mv__tag, .mv__part { position: absolute; top: 0; left: 0; display: grid; gap: var(--sp-1); max-width: 300px; margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--s-1); font-size: var(--t-sm); color: var(--fg-2); pointer-events: none; }
+.mv__tag strong, .mv__part strong { color: var(--fg); font-size: var(--t-md); font-weight: 500; }
+.mv__tag span { line-height: 1.45; }
+.mv__tag .decide__dot { display: inline-block; margin-right: var(--sp-3); }
+.mv__part { margin: calc(-1 * var(--sp-6)) 0 0 var(--sp-6); }
+.mv__card { position: absolute; top: 60px; right: var(--sp-5); bottom: var(--sp-5); display: flex; flex-direction: column; width: 420px; max-width: 60%; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); outline: none; }
+.mv__card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-4) var(--sp-5); padding: var(--sp-6); border-bottom: 1px solid var(--line); }
+.mv__card-name { margin: 0; font-size: var(--t-xl); font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.mv__card-line { margin: var(--sp-3) 0 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.45; }
+.mv__card-line .decide__dot { display: inline-block; margin-right: var(--sp-3); transform: translateY(-1px); }
+.mv__close { width: 28px; height: 28px; border: 0; border-radius: var(--r-md); background: none; color: var(--fg-2); font-size: var(--t-md); cursor: pointer; }
+.mv__close:hover { background: var(--s-3); }
+.mv__card-doors { display: flex; flex-wrap: wrap; gap: var(--sp-3); grid-column: 1 / -1; }
+.mv__card-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-6); }
+.mv__card-note { margin: 0; padding: var(--sp-5) var(--sp-6); color: var(--fg-2); font-size: var(--t-md); line-height: 1.55; }
+.mv__card-body .mv__card-note { padding: 0; }
+.mv__card .decide { flex: 1; }
+.mv__card .decide__scroll { padding: var(--sp-6); }
+.mv__card .decide__bar { padding: var(--sp-5) var(--sp-6); }
+.mv__card .receipt__section { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+.mv__list { position: absolute; top: 60px; left: var(--sp-5); max-height: calc(100% - 60px - var(--sp-5)); width: 300px; overflow-y: auto; box-sizing: border-box; padding: var(--sp-4) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); }
+.mv__list ul { margin: 0; padding: 0; list-style: none; }
+.mv__list-note { margin: 0; padding: var(--sp-3) var(--sp-3) var(--sp-5); color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; }
+.mv__row { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 1px var(--sp-4); align-items: baseline; width: 100%; padding: var(--sp-4) var(--sp-3); border: 0; border-radius: var(--r-md); background: none; color: var(--fg); font-family: var(--font-ui); text-align: left; cursor: pointer; }
+.mv__row:hover { background: var(--s-2); }
+.mv__row[aria-current] { background: var(--s-3); }
+.mv__row-name { overflow: hidden; font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mv__row-line { grid-column: 2; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; }
+.mv__wind { position: absolute; bottom: var(--sp-5); left: 50%; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); transform: translateX(-50%); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--s-1); font-size: var(--t-sm); }
+.mv__wind-label { color: var(--fg-2); }
+.mv__wind input { width: 220px; accent-color: var(--iris); }
+.mv__wind-at { min-width: 130px; font-variant-numeric: tabular-nums; }
+.mv__ui:has(.mv__card) .mv__wind { left: calc((100% - 432px) / 2); }
+.mv__ui:has(.mv__list) .mv__wind { left: calc((100% + 320px) / 2); }
+.mv__ui:has(.mv__list):has(.mv__card) .mv__wind { left: calc((100% - 120px) / 2); }
+/* No WebGL: the same back as a page. */
+.mv__flat { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--bg); outline: none; }
+.mv__flat .mv__bar, .mv__flat .mv__list, .mv__flat .mv__card, .mv__flat .mv__wind { position: static; transform: none; }
+.mv__flat-body { display: flex; flex: 1; min-height: 0; }
+.mv__flat .mv__list { flex: 1; width: auto; background: none; }
+.mv__flat .mv__list, .mv__flat .mv__card { max-height: none; border-width: 0; border-radius: 0; }
+.mv__flat .mv__card { flex: none; border-left-width: 1px; }
+.mv__flat .mv__bar { border-bottom: 1px solid var(--line); }
+.mv__flat .mv__wind { justify-content: center; border-width: 1px 0 0; border-radius: 0; }
+/* ── /st:MV ── */
