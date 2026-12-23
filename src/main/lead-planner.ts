@@ -39,13 +39,17 @@ export function tokensOf(stdout: string): Record<string, TokenTotals> | undefine
   const models: unknown = typeof raw === 'object' && raw !== null ? (raw as { modelUsage?: unknown }).modelUsage : undefined
   if (typeof models !== 'object' || models === null) return undefined
   const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
-  const rows = Object.entries(models).flatMap(([model, v]: [string, unknown]): [string, TokenTotals][] => {
-    if (typeof v !== 'object' || v === null) return []
+  const rows: Record<string, TokenTotals> = {}
+  for (const [named, v] of Object.entries(models) as [string, unknown][]) {
+    if (typeof v !== 'object' || v === null) continue
     const u = v as Record<string, unknown>
     const t = { input: n(u['inputTokens']), output: n(u['outputTokens']), cacheWrite: n(u['cacheCreationInputTokens']), cacheRead: n(u['cacheReadInputTokens']) }
-    return t.input + t.output + t.cacheWrite + t.cacheRead > 0 ? [[model.replace(/\[1m\]$/, ''), t]] : []
-  })
-  return rows.length === 0 ? undefined : Object.fromEntries(rows)
+    if (t.input + t.output + t.cacheWrite + t.cacheRead === 0) continue
+    // One model can be there under both of its names.
+    const model = named.replace(/\[1m\]$/, ''), had = Object.hasOwn(rows, model) ? rows[model] : undefined
+    rows[model] = had === undefined ? t : { input: had.input + t.input, output: had.output + t.output, cacheWrite: had.cacheWrite + t.cacheWrite, cacheRead: had.cacheRead + t.cacheRead }
+  }
+  return Object.keys(rows).length === 0 ? undefined : rows
 }
 
 /** No tools, and none of the person's MCP servers either: each would be started for a run that cannot call it. */
