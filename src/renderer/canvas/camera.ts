@@ -19,7 +19,9 @@ import { easeInOut, flightDuration, interpolateViewport } from './flight'
  *                                       took the camera first)
  *   camera.flyTo(viewport, opts)        the same, to an exact viewport
  *   camera.framing(rect, opts)          the viewport flyToRect would fly to
- *   camera.interrupt()                  stop here; a gesture does this by itself
+ *   camera.interrupt()                  stop here. `move` and `place` do this by
+ *                                       themselves; call it on a press, before
+ *                                       anything has moved
  *   camera.subscribe(fn)                after each frame in which it moved
  *   camera.onFlight(fn)                 a flight began, or settled
  *
@@ -27,7 +29,8 @@ import { easeInOut, flightDuration, interpolateViewport } from './flight'
  * here is shared between two. The 7.x canvas makes its own (useLateRefs.ts) and
  * hands it down as a prop; another world makes another. What a world gives its
  * camera: `attach({ size, still })` once it is mounted (until then the size is a
- * guess of 800 by 600), an element or two to write to (`paintCamera`), and, if its
+ * guess of 800 by 600), an element or two to write to (`paintCamera`, once they are mounted: it
+ * writes when it is called and then only when the camera moves), and, if its
  * position should be kept, somewhere to save it (`keepCamera`). `TierScale` in
  * useCamera.ts is the one thing here that belongs to the 7.x canvas alone.
  *
@@ -47,16 +50,22 @@ import { easeInOut, flightDuration, interpolateViewport } from './flight'
  * interrupted. A rectangle too large for the lowest zoom still resolves true,
  * framed as well as that zoom can.
  *
- * None of these leave an entry on the camera trail (⌘[ and ⌘]). For a jump a
- * person should be able to undo, hand `framing`'s answer to `useViewport`'s
- * `goToViewport`, which leaves one.
+ * None of these leave an entry on the camera trail (⌘[ and ⌘]). On the 7.x canvas
+ * a jump a person should be able to undo goes through `useViewport`'s
+ * `goToViewport`, handed `framing`'s answer. That trail, those keys and that hook
+ * belong to the 7.x canvas and move its camera: another world keeps its own list
+ * of `view()`s and flies to `framing()`.
+ *
+ * THE WORLD ELEMENT needs `transform-origin: 0 0`. All the maths assumes it, and
+ * the browser's default is the centre: a framing lands wrong with no error.
  *
  * `move` coalesces: a frame may bring several wheel events and paints once, so
  * `view()` can be a frame ahead of the page. `place` and a flight's own frame
  * reach the page at once. A flight and a framing stay within the camera's limits.
  * `move` and `place` take the viewport as given: hand `camera.limits` to `zoomAt`.
  *
- * Pure but for the clock it is handed: `verify:camera` runs it in plain node.
+ * `createCamera` is pure but for the clock it is handed, and `verify:camera` runs it in plain
+ * node. `keepCamera` below uses timers and the window.
  */
 export interface CameraClock {
   request: (fn: (now: number) => void) => number
@@ -73,7 +82,8 @@ export interface FlightOptions {
 }
 
 export interface FlyToRectOptions extends FlightOptions {
-  /** Screen boxes the rectangle must end up clear of: `chromeObstacles(host, { minimap })`, where the minimap is
+  /** Screen boxes the rectangle must end up clear of. A world lists its own chrome: `chromeObstacles(host, { minimap })`
+      finds the 7.x canvas's and no other's. There the minimap is
       reserved `'always'` unless everything will be in view (useViewport's `safely` has the rule). */
   clearOf?: readonly ScreenRect[]
   /** Never closer than this. It only lowers the fit: a rectangle is never zoomed past what fits. */
@@ -187,6 +197,14 @@ export function createCamera(initial: Viewport = INITIAL_VIEWPORT, options: Came
     return true
   }
 
+  /** A flight's end. It settles even if a reader throws, or everything waiting on it (tiering, a caller) waits for good. */
+  const land = (target: Viewport, done: () => void): void => {
+    view = target
+    try { publish() } finally {
+      try { say({ flying: false, landed: true }) } finally { done() }
+    }
+  }
+
   const camera: Camera = {
     view: () => view,
     ref: { get current() { return view } },
@@ -212,9 +230,7 @@ export function createCamera(initial: Viewport = INITIAL_VIEWPORT, options: Came
       const target = zoomAt(asked, about, clampScale(asked.scale, limits) / asked.scale, limits)
       const ms = deps.still() ? 0 : opts.ms ?? flightDuration(from, target, size, false)
       if (ms <= 0 || same(from, target)) {
-        view = target
-        publish()
-        say({ flying: false, landed: true })
+        land(target, () => {})
         return Promise.resolve(true)
       }
       const ease = opts.ease ?? easeInOut
@@ -224,10 +240,7 @@ export function createCamera(initial: Viewport = INITIAL_VIEWPORT, options: Came
           const t = Math.min(1, Math.max(0, (now - started) / ms))
           if (t >= 1) {
             flight = null
-            view = target
-            publish()
-            say({ flying: false, landed: true })
-            done(true)
+            land(target, () => done(true))
             return
           }
           view = interpolateViewport(from, target, ease(t), about, limits)
@@ -261,8 +274,10 @@ export function createCamera(initial: Viewport = INITIAL_VIEWPORT, options: Came
 
 /**
  * Save a moving camera at most every `ms`, its last position always, and at once
- * when the window goes away. `hold` puts a save off while it says so. Returns the
- * stop, which saves what is still owed.
+ * when the page goes away (a reload, a closed window). Not on ⌘Q: main writes the
+ * file before the page hears of it, so up to the last `ms` of a movement is lost.
+ * `hold` puts a save off while it says so, and drops one owed as the page goes.
+ * Returns the stop, which saves what is still owed.
  */
 export function keepCamera(camera: Camera, save: () => void, ms: number, hold: () => boolean = () => false): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null

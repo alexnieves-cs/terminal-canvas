@@ -230,7 +230,7 @@ loop with `scrollIntoView` that fails in both directions and is silent in both:
 
 **`centreOn` is the third narrow camera verb (`useViewport.ts`).** A move a person asked for
 goes by name and not through the camera store, so it can be undone: `resetViewport` (Cmd+0's INITIAL), `worldCentre` (a read, for menu-driven spawns), and
-now `centreOn(rect)` for the panel switcher. Exposing the setter instead would make every
+now `centreOn(rect)` for the panel switcher. Writing the store from there instead would make every
 future caller a camera owner, and the coordinate math would stop being something
 `verify:viewport` can pin. `centreOn` deliberately does not change the scale (`verify:viewport`
 49–50): zooming to frame a panel would reflow nothing (the world transform is scale-blind to

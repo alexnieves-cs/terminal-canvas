@@ -11,7 +11,7 @@
 // every hook of this folder that Canvas calls is either put back exactly once or
 // named in NOT_PUT_BACK; anything else throws, because a body that is quietly
 // missing turns a "must not contain" check green for no reason.
-const { readFileSync, existsSync } = require('node:fs')
+const { readFileSync, existsSync, readdirSync } = require('node:fs')
 const { join } = require('node:path')
 
 const DIR = join(__dirname, '../../src/renderer/canvas')
@@ -20,7 +20,7 @@ const DIR = join(__dirname, '../../src/renderer/canvas')
    The checks that need one read its file by name. A new hook lifted out of
    Canvas does not belong here: give it the header the others have. */
 const NOT_PUT_BACK = new Set([
-  'useAnnotations', 'useAttentionModels', 'useBoardVerbs', 'useCamera', 'useCameraPaint', 'useCanvasClipboard', 'useCanvasContextMenu', 'useCanvasPointer', 'useCanvasTestHooks',
+  'useAnnotations', 'useAttentionModels', 'useBoardVerbs', 'useCamera', 'useCanvasClipboard', 'useCanvasContextMenu', 'useCanvasPointer', 'useCanvasTestHooks',
   'useChatSwapVerbs', 'useCreationVerbs', 'useDiagnostics', 'useDropVerbs', 'useForkVerb', 'useHandoff', 'useHistoryVerbs', 'useLateRefs',
   'useMainRows', 'useNavigatorModels', 'useObjectVerbs', 'usePaletteActions', 'usePanelGestures', 'usePreviewVerbs', 'useRestartVerbs',
   'useReviewVerbs', 'useRunRows', 'useRunningSessions', 'useRuns', 'useShellReads', 'useShellSettings', 'useShellTail', 'useSkillsPane',
@@ -59,7 +59,9 @@ function canvasSource() {
   // Asked of the calls and not of the match above, so a call that match misses is not missed twice.
   const called = [...canvas.matchAll(/(?:^ {2}|= )(use[A-Z]\w*)(?:<[^\n]*?>)?\(/gm)].map((m) => m[1])
     .filter((name) => existsSync(join(DIR, `${name}.ts`)) || existsSync(join(DIR, `${name}.tsx`)))
-  const wrong = [...new Set(called)].filter((name) => !NOT_PUT_BACK.has(name) && put.filter((p) => p === name).length !== 1)
+  // And of the files, so a lifted hook Canvas no longer calls is not left out in silence.
+  const lifted = readdirSync(DIR).filter((f) => /^use.*\.tsx?$/.test(f) && /\(M1\d{3}\), with one destructured Deps object/.test(readFileSync(join(DIR, f), 'utf8'))).map((f) => f.replace(/\.tsx?$/, ''))
+  const wrong = [...new Set([...called, ...lifted])].filter((name) => !NOT_PUT_BACK.has(name) && put.filter((p) => p === name).length !== 1)
   if (put.length === 0 || wrong.length > 0) throw new Error(`canvas-source: not put back exactly once: ${wrong.join(', ') || 'no lifted hook found'}`)
   return imports.join('\n') + inlined
 }

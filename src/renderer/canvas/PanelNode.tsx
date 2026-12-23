@@ -510,7 +510,7 @@ export type PanelNodes = (panels: readonly Panel[], ctx: PanelNodeContext) => Ar
  * while rendering. The three that are not: `version` also counts tier changes, which are
  * one panel's news (`registry.statusVersion` is the rest of it), `rimCovered` is
  * a new set whenever any rim changes, and `firstTaskStrip` draws live facts for
- * one chat, which is drawn every time while it shows. All are asked per panel,
+ * one chat, which is drawn every time while it shows and once more when it goes. All are asked per panel,
  * and so is the text two kinds read as they are drawn (`wordsOf`).
  */
 export function createPanelNodes(): PanelNodes {
@@ -528,10 +528,11 @@ export function createPanelNodes(): PanelNodes {
       const tier = ctx.registry.get(id)?.tier
       const rim = ctx.rimCovered.has(id)
       const words = wordsOf(panel, ctx)
-      const had = usable && ctx.firstTaskStrip(id) === undefined ? kept.get(id) : undefined
-      const same = had !== undefined && had.panel === panel && had.tier === tier && had.rim === rim && had.words === words
+      const had = usable ? kept.get(id) : undefined
+      const same = had !== undefined && ctx.firstTaskStrip(id) === undefined && had.panel === panel && had.tier === tier && had.rim === rim && had.words === words
       const node = same ? had.node : renderPanelNode(panel, ctx)
-      next.set(id, { panel, tier, rim, words, node })
+      // Never kept with its strip on: the next render would hand the strip back after it was dismissed.
+      if (ctx.firstTaskStrip(id) === undefined) next.set(id, { panel, tier, rim, words, node })
       return node
     })
     kept = next

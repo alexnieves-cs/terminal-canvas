@@ -261,7 +261,7 @@ export function useViewport(
   // The live camera in a ref's shape: the reads below are all at call time.
   const viewportRef = camera.ref
 
-  // `rects` is mirrored into a ref for the same reason `viewport` is: it is a
+  // `rects` is mirrored into a ref: it is a
   // fresh array on every setPanelRect, and setPanelRect now runs on every
   // frame of a drag or resize. Keeping it in the keydown effect's dep list
   // would tear the window listener down and reinstall it at 60Hz for the

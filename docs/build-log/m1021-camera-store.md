@@ -9,7 +9,8 @@ plain store now (`canvas/camera.ts`). A gesture writes it, one write a frame rea
 Leaves that draw the camera: the minimap, the off-screen pips, the readout, lane headers, other people's
 cursors. Each sits in a `CameraView`, and nothing above it renders. `Canvas` itself renders when an answer it
 asked for changes: a panel going live or resting, ports hidden, the chrome that would sit over a panel's rim. In
-the check below, sixty frames of a pan render it zero times.
+the check below, sixty frames of a pan rendered it zero times here; the check allows twelve, for a session's own
+news, and fails at one a frame.
 
 When it does, a panel's element is reused unless something that panel reads changed (`createPanelNodes`). That
 needed the hooks whose results reach a panel to keep their identity: `usePalette`, `useLinkMode`, the flip and

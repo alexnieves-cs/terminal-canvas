@@ -85,10 +85,11 @@ async function panels() {
   const got = {
     nothing: after({}), rebuilt: after({ palette: { ...ctx.palette }, shared: { ...ctx.shared }, version: 9 }),
     handoff: after({ handoffsVersion: {} }), words: (account = 'done', after({})), tail: (tail = ['$ make', 'ok'], after({})),
-    tier: (session.tier = 'live', after({})), status: (status = 1, after({})), rim: after({ rimCovered: new Set(['w1']) }), chosen: after({ selectedIds: new Set(['t1']) })
+    tier: (session.tier = 'live', after({})), status: (status = 1, after({})), rim: after({ rimCovered: new Set(['w1']) }), chosen: after({ selectedIds: new Set(['t1']) }),
+    strip: after({ firstTaskStrip: (id) => (id === 'w1' ? 'the strip' : undefined) }), stripStays: after({}), stripGone: after({ firstTaskStrip: never }), stripWent: after({})
   }
-  ok('camera.panels.1 a render of Canvas draws no panel again when nothing changed, and the right ones for a new handoff, an agent\'s words, a terminal\'s last lines, its detail, a session\'s status, a rim, a selection',
-    J(got) === J({ nothing: '', rebuilt: '', handoff: all, words: 'r1', tail: 't1', tier: 't1', status: all, rim: 'w1', chosen: all }), J(got))
+  ok('camera.panels.1 a render of Canvas draws no panel again when nothing changed, and the right ones for a new handoff, an agent\'s words, a terminal\'s last lines, its detail, a session\'s status, a rim, a selection, the first task\'s strip coming and going',
+    J(got) === J({ nothing: '', rebuilt: '', handoff: all, words: 'r1', tail: 't1', tier: 't1', status: all, rim: 'w1', chosen: all, strip: 'w1', stripStays: 'w1', stripGone: 'w1', stripWent: '' }), J(got))
 }
 
 async function main() {
@@ -212,6 +213,16 @@ async function main() {
       atOnce === 0 && once === '3' && during === '3' && after === '3,4' && saved.join() === '3,4,5', J({ atOnce, once, during, after, saved }))
   }
   {
+    // A reader that throws on the last frame: whoever waits on the flight is still told.
+    const { clock, camera, flights } = make()
+    let answer = 'waiting', threw = false
+    camera.flyTo({ x: 300, y: 0, scale: 1 }, { ms: 100 }).then((v) => { answer = v })
+    camera.subscribe((v) => { if (v.x === 300) throw new Error('a reader') })
+    for (let i = 0; i < 20 && !threw; i++) { try { clock.frame() } catch { threw = true } }
+    await Promise.resolve(); await Promise.resolve()
+    ok('camera.throw.1 a flight settles though a reader throws on its last frame', threw && answer === true && camera.flying() === false && J(flights.at(-1)) === J({ flying: false, landed: true }), J({ threw, answer, flights }))
+  }
+  {
     // No frame ever comes (a covered window): the page still hears of it. The real clock, with a dead requestAnimationFrame.
     globalThis.requestAnimationFrame = () => 1
     globalThis.cancelAnimationFrame = () => {}
@@ -258,9 +269,9 @@ async function main() {
     const text = (p) => readFileSync(p, 'utf8')
     const paints = files.filter((p) => /\.onPaint\(/.test(text(p))).map((p) => p.slice(DIR.length + 1))
     const whole = files.filter((p) => /useCamera\(\s*\w+,\s*\(?(\w+)\)?\s*=>\s*\1\s*[,)]/.test(text(p))).map((p) => p.slice(DIR.length + 1))
-    const state = /useState<Viewport>|useState\(INITIAL_VIEWPORT/.test(text(join(DIR, 'canvas/useViewport.ts')) + text(join(DIR, 'canvas/Canvas.tsx')))
+    const state = files.filter((p) => /useState<Viewport\b|useState\(\s*(?:\(\)\s*=>\s*)?(?:INITIAL_VIEWPORT|INITIAL|initialViewport|camera\.view\(\)|camera\.ref\.current)\b/.test(text(p))).map((p) => p.slice(DIR.length + 1))
     ok('camera.door.1 one module writes the camera to the page, the viewport is no component\'s state, and no hook asks for the whole viewport by an inline selector',
-      J(paints) === J(['canvas/camera-paint.ts']) && whole.length === 0 && !state, J({ paints, whole, state }))
+      J(paints) === J(['canvas/camera-paint.ts']) && whole.length === 0 && state.length === 0, J({ paints, whole, state }))
   }
   const failed = results.filter((r) => !r.pass)
   console.log(`${results.length - failed.length}/${results.length} passed`)

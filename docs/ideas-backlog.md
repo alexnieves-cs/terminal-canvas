@@ -970,11 +970,11 @@ everything else the user can turn on.
   minimap sees it — so scrolling over the map pans the world underneath, which is not what
   the user meant. Whatever `shouldYieldWheel` grows into has to know about chrome as well
   as panels, and this is the entry that forces the question.
-- **Constraint: dragging the viewport frame is camera movement, and the camera setter is
-  private on purpose.** `useViewport.ts` keeps its setter private precisely so nothing
-  outside can move the camera. A minimap is a legitimate second driver of the camera and
+- **Constraint: dragging the viewport frame is camera movement, and only a named verb
+  may move the camera.** Since M1021 the camera is a store anything can be handed, and a jump
+  written straight to it leaves no trail. A minimap is a legitimate second driver of the camera and
   therefore needs an intentional, named intent (`panTo`/`centerOn`) alongside the existing
-  ones — not an exported setter, which is the shortcut that would quietly end that rule.
+  ones — not a write to the store, which is the shortcut that would quietly end that rule.
 - **Constraint: it is chrome and lives outside `.world`.** Same rule #3's sidebar and #11's
   pane follow. A minimap inside the transformed layer would scale with the camera, which is
   the one thing a minimap must never do.

@@ -3373,7 +3373,8 @@ so `handoffsVersion` stands for it, and `wordsOf` for the two texts with no stat
 (`verify-camera.cjs` `camera.panels.1`). `verify-camera-app.cjs` counts the renders in the real
 app; React must also never set the world's transform again after mount (`mounted` in `Canvas.tsx`),
 or a render puts an old camera back. The saved camera is written at most every 150 ms
-(`usePersistLayout.ts`) and once more on `pagehide`, and never while a workspace switch is under
+(`usePersistLayout.ts`) and once more on `pagehide` (a reload or a closed window; ⌘Q writes the
+file first and can lose the last 150 ms), and never while a workspace switch is under
 way: main has already changed the active workspace, so that save would write the old panels into it.
 
 **Every DISCRETE camera jump is a flight through one path, no gesture ever is, and tiering
@@ -3459,9 +3460,8 @@ watched at before the harness wired its own.
 tracking it (`canvas/MinimapOverlay.tsx`, `canvas/minimap.ts`).** The minimap has the camera
 store in hand since M1021 and still must not write it: it moves by the public verb. A click
 flies there (one trail entry, `Cmd+[` returns), a drag draws the camera's rectangle under the
-pointer and flies on release. A live-tracking drag would have needed the setter, and the
-obvious way to get it is to export it, after which the next control wants it too and the trail
-stops being complete. The projection is pure (`verify:viewport minimap.1–.3`): one uniform
+pointer and flies on release. A live-tracking drag would write the store itself, after
+which the next control does too and the trail stops being complete. The projection is pure (`verify:viewport minimap.1–.3`): one uniform
 scale over every rect AND the camera's own world rectangle, so the camera is always inside the
 map even when it is far from every panel — the case a map fitted to panels alone gets wrong
 silently, drawing the rectangle off its edge.

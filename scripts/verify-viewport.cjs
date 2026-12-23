@@ -1014,7 +1014,7 @@ ok('70 a single-entry queue keeps returning that entry',
 //     above), which deliberately leaves scale untouched so framing a panel
 //     never discards the zoom the user chose — restoreCamera exists because
 //     a workspace's saved zoom is instead part of what it means to come back
-//     to it. The hook (useViewport.ts) that wires this into setViewport
+//     to it. The hook (useViewport.ts) that hands this to the camera
 //     cannot run outside React, so the one property that matters — nothing
 //     here is dropped or coerced — is pinned as pure math instead.
 {
