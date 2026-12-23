@@ -56,9 +56,11 @@ async function hush(engine: OneEngine, room: Room | undefined, itemIds: readonly
   if (room === undefined) return null
   const rooms = engine.rooms.get() ?? [], plan = room.plan.map((w) => w.itemId)
   const folders = await inFolders(engine, itemIds === 'all' ? plan : itemIds)
+  // Before anybody is stopped: a no must not have cost them their turn. Stopping everybody goes on, blind or not.
+  if (folders === null && itemIds !== 'all') return 'The app could not list the folders of this work, so it cannot tell who is at work in them. Try again'
   const all = [...new Set([...(itemIds === 'all' ? seats(rooms, room, () => true, plan) : seatsFor(rooms, room, itemIds)), ...folders ?? []])]
   const on = (await Promise.all(all.map(async (panelId) => ({ panelId, ended: await still(panelId) })))).filter((x) => !x.ended)
-  if (on.length === 0) return folders === null ? 'The app could not see who else is at work in its folder. Try again' : null
+  if (on.length === 0) return folders === null ? 'Everybody the app could see has stopped. It could not list the folders of this work, so look whether another conversation is still going there' : null
   const names = [...new Set(on.map(({ panelId }) => {
     const chat = engine.panelsRef.current.filter(isChatPanel).find((p) => p.rect.id === panelId)?.chat.teammateId, seat = room.team.find((s) => s.panelId === panelId)?.agentId
     return engine.teammates?.find((t) => t.id === chat || `t:${t.id}` === seat)?.name ?? 'An agent'

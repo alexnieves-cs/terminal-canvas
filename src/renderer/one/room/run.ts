@@ -237,7 +237,7 @@ export function createRunner(hands: Hands): Runner {
     if (lane === null || stopped) return
     const r = await hands.update(lane)
     if (r.kind === 'current') return
-    if (r.kind === 'refused') { measured.delete(item.id); await block(room.id, item.id, `It is behind the branch it goes into, and could not be brought up to date: ${r.reason}. Then try again`); return }
+    if (r.kind === 'refused') { measured.delete(item.id); await block(room.id, item.id, `It is behind the branch it goes into, and could not be brought up to date: ${r.reason}. When that is sorted out, try again`); return }
     const change = await hands.identity(lane.path, r.base)
     if (change === null) { await block(room.id, item.id, NO_GIT); return }
     await broughtIn(room, item, r, change)
@@ -372,12 +372,15 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage === 'building' || s.stage === 'fixing') {
       const done = await hands.commit(lane, item.title)
       if (done !== null) { await stop(`What ${name} did could not be committed: ${done}`); return }
+      const idle = `${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`
       const left = s.settle === true && s.change !== undefined ? await hands.marks(lane, s.change.base, s.findings) : []
       if (left.length > 0) { await stop(`${name} left both versions in ${left.slice(0, 3).join(', ')}. ${saying(going.text)}. ${again}`); return }
+      // Counted from where it was first: the main folder may be on another branch now, and that is nobody's fix.
+      if (s.stage === 'fixing' && s.settle !== true && s.change !== undefined && sameReviewIdentity(await hands.identity(lane.path, s.change.base) ?? undefined, s.change)) { await stop(idle); return }
       // Asked again: the other branch may have come in without a step of its own, and what landed there is not this work's.
       const change = await hands.identity(lane.path, (s.stage === 'fixing' ? (await hands.lane(item.id, true))?.base : undefined) ?? s.change?.base ?? lane.base)
       if (change === null) { await stop(NO_GIT); return }
-      if (change.content === NO_CHANGE || (s.settle !== true && sameReviewIdentity(change, s.change))) { await stop(`${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`); return }
+      if (change.content === NO_CHANGE) { await stop(idle); return }
       await report(room.id, item.id, { kind: s.stage === 'building' ? 'built' : 'fixed', ...from, at: hands.now(), change, ...(going.text === '' ? {} : { said: going.text }) })
       return
     }

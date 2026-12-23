@@ -67,7 +67,8 @@ Checks: `verify:one-room-runner` (`stop.*`, `give.1`, `notes.1`, `behind.*`) ove
 ## The last look
 
 - Handing a piece over looks at it again after the wait. If it was finished and passed on meanwhile, the hand-over is refused, so two agents are never in one folder. If the app cannot list the folders, it refuses too.
-- A folder that holds both kept and ignored files is checked file by file before a merge replaces it.
-- A merge a hook refused is taken back path by path. Neither git's abort nor a hard reset is used: both can lose a file saved meanwhile. An edit the hook made to another file stays, because it cannot be told from yours, and is named.
+- The other branch is merged in a checkout of its own, with the repository's hooks, and the lane goes on to the result in one step. Merging in the lane needed a way back when a hook refused, and every way back could lose a file saved meanwhile: git's abort, a hard reset, and putting the paths back one by one. Now a refusal leaves the lane alone, and git itself refuses to write over a saved or an ignored file. A hook that needs files git ignores, such as `node_modules`, does not find them there and says no: bring the branch in yourself in the lane, and the room goes on from it.
 - A clash is not handed on while git's marks are still in the files, whatever the agent says.
 - Work sent back after the other branch had already done all of it is counted from the new base.
+- Sent back and nothing done is no fix, even when the main folder is on another branch by then.
+- Known: git's marks are looked for in the first 600 lines of a file's difference. Further down only the agent that checks the work would find them.

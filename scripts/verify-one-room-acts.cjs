@@ -119,8 +119,8 @@ async function main() {
     const no = await giving
     ok('one-acts.give.8 when it was finished and handed on while this waited, nobody else is put beside whoever has it now', /moved on/.test(String(no)) && w.state().agent === 't:bob', JSON.stringify([no, w.kinds()])) }
   { const w = await room(); globalThis.__blind = true
-    const no = await M.giveTo(w.engine, 'r', 't1', 't:bob'), kinds = w.kinds(); const no2 = await M.stopRoom(w.engine, 'r'); globalThis.__blind = false
-    ok('one-acts.give.9 when the app cannot see who is at work there it gives it to nobody and says so', /could not see who else/.test(String(no)) && kinds === 'assigned' && no2 !== null && order.some((x) => x[0] === 'interrupt'), JSON.stringify([no, no2, kinds])) }
+    const no = await M.giveTo(w.engine, 'r', 't1', 't:bob'), kinds = w.kinds(), untouched = !order.some((x) => x[0] === 'interrupt'); const no2 = await M.stopRoom(w.engine, 'r'); globalThis.__blind = false
+    ok('one-acts.give.9 when the app cannot see who is at work there it stops nobody, gives it to nobody and says so', /cannot tell who is at work/.test(String(no)) && untouched && kinds === 'assigned' && /Everybody the app could see/.test(String(no2)) && order.some((x) => x[0] === 'interrupt'), JSON.stringify([no, no2, kinds])) }
   { const w = await room(quiet); busyOld()
     const no = await M.stopRoom(w.engine, 'r')
     ok('one-acts.stop.9 stopping everybody ends that one as well, and no conversation of another folder', no === null && order.filter((x) => x[0] === 'interrupt').map((x) => x[1]).sort().join() === 'ann,old', JSON.stringify([no, order])) }

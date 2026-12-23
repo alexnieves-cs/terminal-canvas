@@ -1,26 +1,21 @@
-import { lstatSync, realpathSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   buildBranchArgs,
-  buildChangedPathsArgs,
   buildCommitArgs,
   buildCountAheadArgs,
   buildFullStatusArgs,
+  buildGoOnToArgs,
   buildHeadArgs,
   buildMergeAbortArgs,
-  buildIgnoredAtArgs,
   buildMergeArgs,
-  buildMergeQuitArgs,
-  buildMergingArgs,
-  buildNewPathsArgs,
-  buildPutBackArgs,
+  buildScratchAddArgs,
+  buildScratchRemoveArgs,
   buildStageEverythingArgs,
-  buildStagedPathsArgs,
   buildSymbolicHeadArgs,
-  buildTrackedAtArgs,
   buildTrackedStatusArgs,
   buildUnmergedArgs,
-  buildUnstageAllArgs,
   parseNulList
 } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
@@ -134,35 +129,33 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
   }
 }
 
-/** M1111. Bring the main tree's branch into a lane. See `LaneUpdateResult`. The main tree is only read. */
+/**
+ * M1111. Bring the main tree's branch into a lane. See `LaneUpdateResult`. The main tree is only read.
+ *
+ * The merge is made in a checkout of its own, with the repository's hooks, and the lane then goes on to it in one
+ * step. A merge made in the lane and refused by a hook had to be taken back there, and no way of doing that is safe:
+ * the hook, or a person, may have saved a file in it meanwhile. Here a no costs a folder nobody works in.
+ */
 export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promise<LaneUpdateResult> {
-  const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason })
-  /** What stands where this file would go: something of that name, or a file where one of its folders would be. */
-  const inTheWay = (lane: string, file: string): { at: string; folder: boolean } | null => {
-    const parts = file.split('/')
-    for (let n = 1; n <= parts.length; n += 1) {
-      const at = parts.slice(0, n).join('/')
-      try { const folder = lstatSync(join(lane, at)).isDirectory(); if (!folder || n === parts.length) return { at, folder } } catch { return null }
+  const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason: reason.replace(/[.\s]+$/, '') })
+
+  /** The merge as a commit, and what clashed in it; or why there is none. */
+  async function merge(at: string, into: string, base: string): Promise<{ sha: string; conflicts: string[] } | string> {
+    const message = `Bring in ${into}`
+    const merged = await deps.run(buildMergeArgs(at, base, message))
+    let conflicts: string[] = []
+    if (!merged.ok) {
+      const unmerged = await deps.run(buildUnmergedArgs(at))
+      conflicts = unmerged.ok ? parseNulList(unmerged.stdout) : []
+      if (conflicts.length === 0) return `${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}`
+      const staged = await deps.run(buildStageEverythingArgs(at))
+      const kept = staged.ok ? await deps.run(buildCommitArgs(at, message)) : staged
+      if (!kept.ok) return `${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}`
     }
-    return null
+    const sha = await deps.run(buildHeadArgs(at))
+    return sha.ok ? { sha: sha.stdout.trim(), conflicts } : `git could not read the merge: ${firstLine(sha.stderr)}`
   }
-  /**
-   * Takes back what the merge wrote and nothing else. Not git's own abort: that fails when a hook edited a file before
-   * it said no, and it drops whatever was staged. Not a hard reset either: a file somebody saved meanwhile is theirs.
-   */
-  async function undo(lane: string, was: string, bringing: string, wrote: readonly string[]): Promise<string> {
-    // Git said no before it began, as it does when somebody saved a file just now. There is nothing to take back.
-    const merging = await deps.run(buildMergingArgs(lane))
-    if (!merging.ok || merging.stdout.trim() !== bringing) return ''
-    const steps = [...Array.from({ length: Math.ceil(wrote.length / 500) }, (_, i) => buildPutBackArgs(lane, was, wrote.slice(i * 500, (i + 1) * 500))), buildMergeQuitArgs(lane), buildUnstageAllArgs(lane)]
-    for (const args of steps) {
-      const r = await deps.run(args)
-      if (!r.ok) return `. The folder is still in the middle of that merge: ${firstLine(r.stderr)}`
-    }
-    // Whose edit it is cannot be told, a hook's or somebody's save, so it stays and is named.
-    const left = await deps.run(buildChangedPathsArgs(lane)), files = left.ok ? parseNulList(left.stdout) : []
-    return files.length === 0 ? '' : `. ${files.slice(0, 3).join(', ')} changed while this was tried and ${files.length === 1 ? 'was' : 'were'} left alone`
-  }
+
   return async (lane) => {
     const branch = await deps.run(buildSymbolicHeadArgs(lane))
     if (!branch.ok) return no('the folder of this work is not on a branch, or git could not read it')
@@ -176,33 +169,28 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     if (dirty.stdout.trim() !== '') return no('there are changes in the folder of this work that are not committed')
     // The commit and not the name: it is what the change is counted from afterwards, whatever lands meanwhile.
     const base = tip.stdout.trim()
-    const behind = await deps.run(buildCountAheadArgs(lane, 'HEAD', base))
-    if (!behind.ok) return no(`git could not compare it with ${into}: ${firstLine(behind.stderr)}`)
+    const behind = await deps.run(buildCountAheadArgs(lane, 'HEAD', base)), head = await deps.run(buildHeadArgs(lane))
+    if (!behind.ok || !head.ok) return no(`git could not compare it with ${into}: ${firstLine(behind.stderr || head.stderr)}`)
     if (Number(behind.stdout.trim()) === 0) return { kind: 'current', into }
-    const head = await deps.run(buildHeadArgs(lane)), fresh = await deps.run(buildNewPathsArgs(lane, base))
-    if (!head.ok || !fresh.ok) return no(`git could not compare it with ${into}`)
-    const was = head.stdout.trim()
-    // The folder is clean, so what already stands at a new name and git does not keep is ignored, and a merge writes over that without a word.
-    const over: string[] = []
-    for (const [at, folder] of new Map(parseNulList(fresh.stdout).flatMap((f) => { const w = inTheWay(lane, f); return w === null ? [] : [[w.at, w.folder] as const] }))) {
-      // A folder can hold both, and what git ignores in it would go with it.
-      const seen = await deps.run(folder ? buildIgnoredAtArgs(lane, at) : buildTrackedAtArgs(lane, at))
-      if (!seen.ok) return no(`git could not read the folder of this work: ${firstLine(seen.stderr)}`)
-      if (folder) over.push(...parseNulList(seen.stdout)); else if (seen.stdout === '') over.push(at)
+
+    let dir: string
+    try { dir = mkdtempSync(join(tmpdir(), 'tc-bring-')) } catch (e) { return no(`there is no room to work it out in: ${e instanceof Error ? e.message : String(e)}`) }
+    const at = join(dir, 'work')
+    try {
+      const made = await deps.run(buildScratchAddArgs(root, at, head.stdout.trim()))
+      if (!made.ok) return no(`git could not make a folder to work it out in: ${firstLine(made.stderr)}`)
+      const done = await merge(at, into, base)
+      if (typeof done === 'string') return no(done)
+      const moved = await deps.run(buildGoOnToArgs(lane, done.sha))
+      if (moved.ok) return { kind: 'updated', into, base, conflicts: done.conflicts }
+      // Git names what it would have written over one to a line, after a tab.
+      const over = moved.stderr.split('\n').filter((l) => l.startsWith('\t')).map((l) => l.trim())
+      return no(over.length === 0
+        ? `git would not take ${into} into the folder of this work: ${firstLine(detailOf(moved))}`
+        : `the folder of this work has ${over.slice(0, 3).join(', ')}, and ${into} would write over ${over.length === 1 ? 'it' : 'them'}. Nothing was changed. Move ${over.length === 1 ? 'it' : 'them'} away, unless it is an edit you want in this work`)
+    } finally {
+      await deps.run(buildScratchRemoveArgs(root, at))
+      rmSync(dir, { recursive: true, force: true })
     }
-    if (over.length > 0) return no(`the folder of this work has ${over.slice(0, 3).join(', ')}, which git ignores, and ${into} would write over ${over.length === 1 ? 'it' : 'them'}. Move ${over.length === 1 ? 'it' : 'them'} away first`)
-    const message = `Bring in ${into}`
-    const merged = await deps.run(buildMergeArgs(lane, base, message))
-    if (merged.ok) return { kind: 'updated', into, base, conflicts: [] }
-    const written = await deps.run(buildStagedPathsArgs(lane)), wrote = written.ok ? parseNulList(written.stdout) : []
-    const unmerged = await deps.run(buildUnmergedArgs(lane))
-    const conflicts = unmerged.ok ? parseNulList(unmerged.stdout) : []
-    if (conflicts.length > 0) {
-      const staged = await deps.run(buildStageEverythingArgs(lane))
-      const kept = staged.ok ? await deps.run(buildCommitArgs(lane, message)) : staged
-      if (kept.ok) return { kind: 'updated', into, base, conflicts }
-      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}${await undo(lane, was, base, wrote)}`)
-    }
-    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}${await undo(lane, was, base, wrote)}`)
   }
 }

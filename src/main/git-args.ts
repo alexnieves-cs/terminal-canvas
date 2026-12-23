@@ -559,54 +559,29 @@ export function buildMergeArgs(root: string, branch: string, message: string): s
   return ['-C', root, 'merge', '--no-ff', '--commit', '--no-edit', '-m', message, branch]
 }
 
-/** M1111. Everything in a lane, for the commit that ends a merge the app began there. Never for a folder a person works in. */
+/** M1111. Everything in a checkout, for the commit that ends a merge. Only in a checkout the app made for it. */
 export function buildStageEverythingArgs(lane: string): string[] {
   return ['-C', lane, 'add', '-A']
 }
 
-/** M1111. What a commit has and this folder's branch does not. No renames: every name git would write is one it could write over. */
-export function buildNewPathsArgs(lane: string, sha: string): string[] {
-  return ['-C', lane, 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD', sha, '--']
+/** M1111. A checkout of its own at the commit a lane is at, on no branch, for a merge that must not happen in the lane. */
+export function buildScratchAddArgs(root: string, path: string, sha: string): string[] {
+  return ['-C', root, 'worktree', 'add', '--quiet', '--detach', path, sha]
 }
 
-/** M1111. Whether git keeps anything at this path. The path is a name, not a pattern. */
-export function buildTrackedAtArgs(lane: string, path: string): string[] {
-  return ['-C', lane, '--literal-pathspecs', 'ls-files', '-z', '--', path]
+/** M1111. Only ever for a checkout made by `buildScratchAddArgs`: nobody has worked in it, so nothing in it is lost by force. */
+export function buildScratchRemoveArgs(root: string, path: string): string[] {
+  return ['-C', root, 'worktree', 'remove', '--force', path]
 }
 
-/** M1111. The commit being merged in here, if a merge is under way. */
-export function buildMergingArgs(lane: string): string[] {
-  return ['-C', lane, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']
-}
-
-/** M1111. What git ignores at or under this path. */
-export function buildIgnoredAtArgs(lane: string, path: string): string[] {
-  return ['-C', lane, '--literal-pathspecs', 'ls-files', '-o', '-i', '--exclude-standard', '--directory', '-z', '--', path]
-}
-
-/** M1111. What a stopped merge has written: every path whose index entry is not the commit's. */
-export function buildStagedPathsArgs(lane: string): string[] {
-  return ['-C', lane, 'diff', '--cached', '--name-only', '-z', '--no-renames', 'HEAD', '--']
-}
-
-/** M1111. The tracked files that are not as the commit has them. */
-export function buildChangedPathsArgs(lane: string): string[] {
-  return ['-C', lane, 'diff', '--name-only', '-z', '--no-renames', 'HEAD', '--']
-}
-
-/** M1111. These paths as that commit has them, one it does not have being removed. Only a LANE, and only what the app's own merge wrote. */
-export function buildPutBackArgs(lane: string, sha: string, paths: readonly string[]): string[] {
-  return ['-C', lane, '--literal-pathspecs', 'restore', `--source=${sha}`, '--staged', '--worktree', '--', ...paths]
-}
-
-/** M1111. The merge is over and the files stay as they are. */
-export function buildMergeQuitArgs(lane: string): string[] {
-  return ['-C', lane, 'merge', '--quit']
-}
-
-/** M1111. The index as the commit has it; no file is touched. */
-export function buildUnstageAllArgs(lane: string): string[] {
-  return ['-C', lane, 'reset', '-q']
+/**
+ * M1111. A lane goes on to a commit made elsewhere. Git looks before it writes: a file saved meanwhile, or one it
+ * ignores, stops all of it and the folder stays as it was. `--no-overwrite-ignore` works for this kind of merge
+ * only, and without it an ignored file is written over in silence. `--no-autostash`, or a setting of the person's
+ * would put their edit away and back.
+ */
+export function buildGoOnToArgs(lane: string, sha: string): string[] {
+  return ['-C', lane, 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', '--quiet', sha]
 }
 
 /** M961. The checked-out branch by its FULL name; the short one changes when a tag is called the same. */
