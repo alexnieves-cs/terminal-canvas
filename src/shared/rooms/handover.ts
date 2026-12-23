@@ -128,7 +128,7 @@ function heldProblem(s: HandoverState, checks: readonly HandoverCheck[], require
 }
 
 /** One event on a state. `undone` is not here: it is about the list, not the state. */
-function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean, alias?: AgentId): RoomResult<HandoverState> {
+function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean, alias?: AgentId, newPanel = false): RoomResult<HandoverState> {
   if (!handoverOpen(s)) return no(s.stage === 'accepted' ? 'It is already merged' : 'It was dropped')
   const waits = s.stuck || s.blocked !== undefined
   switch (e.kind) {
@@ -149,8 +149,8 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
         if (e.agent === undefined && s.agent === undefined && s.builders.length === 0) return no('Nobody has started it')
         // The holder is meant to be changing it. Anybody else has just become a builder.
         if (s.agent !== undefined && (e.agent ?? s.agent) === s.agent) return no('It is being worked on, so of course it changes')
-        // Told again, it would only fill the record.
-        return who.every((a) => s.builders.includes(a)) ? no('That is already known') : yes({ ...s, ...sides })
+        // Told again, it would only fill the record. A panel nobody knew it had is news.
+        return !newPanel && who.every((a) => s.builders.includes(a)) ? no('That is already known') : yes({ ...s, ...sides })
       }
       if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was checked')
       const keep = s.stage === 'breaking' && s.agent !== undefined && !who.includes(s.agent)
@@ -241,7 +241,7 @@ function push(f: Fold, e: HandoverEvent): string | null {
     f.states[f.states.length - 1] = { ...was, builders: now.builders, breakers: now.breakers, readers: now.readers }
     return null
   }
-  let alias: AgentId | undefined
+  let alias: AgentId | undefined, newPanel = false
   if ('agent' in e && e.agent !== undefined) {
     for (const panel of [e.agent.startsWith('p:') ? e.agent.slice(2) : undefined, 'panelId' in e ? e.panelId : undefined]) {
       if (panel === undefined) continue
@@ -249,10 +249,11 @@ function push(f: Fold, e: HandoverEvent): string | null {
       // An edit has happened, whatever name it was made under: both names made it.
       if (owner !== e.agent && e.kind === 'changed') alias = owner
       else if (owner !== e.agent) return 'That conversation already worked on this under another name'
+      newPanel ||= !f.panels.has(panel)
       f.panels.set(panel, owner)
     }
   }
-  const next = step(now, e, (panel) => f.panels.has(panel) && f.panels.get(panel) !== now.agent, alias)
+  const next = step(now, e, (panel) => f.panels.has(panel) && f.panels.get(panel) !== now.agent, alias, newPanel)
   if (!next.ok) return next.reason
   f.states.push(next.value)
   f.live.push(e)

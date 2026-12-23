@@ -304,7 +304,9 @@ check('handover.waits.1 an agent\'s edit does not answer what waits for you; you
 check('handover.alias.2 an edit made from a panel counts for every name that panel has had', () => {
   const s = [E.give(BO, 1), { ...E.changed(5, 2, ADA), panelId: 'c3' }, E.built(BO, 1, 3)]
   const both = walk([{ ...E.give(ADA, 1), panelId: 'c1' }, E.built(ADA, 1, 2), { ...E.give(BO, 3), panelId: 'c2' }, { ...E.changed(2, 4, DEE), panelId: 'c2' }]).s
-  return { pass: refuses(s, E.give(CY, 4), 'another name') === true && both.agent === undefined && [BO, DEE].every((x) => both.builders.includes(x)) && refuses(TO_BREAK, { ...E.changed(2, 3), panelId: 'c1' }, 'missing something') === true, both }
+  // Already a builder, but not known to have been in that panel.
+  const moved = [{ ...E.give(ADA, 1), panelId: 'c1' }, E.back('you', 2), E.give(BO, 3), { ...E.changed(5, 4, ADA), panelId: 'c3' }]
+  return { pass: refuses([...moved, E.built(BO, 1, 5)], E.give(CY, 6), 'another name') === true && refuses(moved, { ...E.changed(5, 5, ADA), panelId: 'c3' }, 'already known') === true && refuses(s, E.give(CY, 4), 'another name') === true && both.agent === undefined && [BO, DEE].every((x) => both.builders.includes(x)) && refuses(TO_BREAK, { ...E.changed(2, 3), panelId: 'c1' }, 'missing something') === true, both }
 })
 check('handover.long.1 a long record is read back in time that grows with it, not with its square', () => {
   const events = [...TO_BREAK, ...Array.from({ length: 6000 }, (_, i) => E.changed(i + 2, 3 + i, ADA))], t0 = Date.now()
