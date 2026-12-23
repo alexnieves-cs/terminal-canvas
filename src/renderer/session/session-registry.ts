@@ -3,7 +3,7 @@ import type { AgentKind } from '@shared/cost'
 import type { Tier } from '@renderer/canvas/lod'
 import type { PanelSession, PanelSpecTemplate, SessionFactory, TerminalOptions } from './panel-session'
 import { createKeyedListeners } from './keyed-listeners'
-import { getAgentAsk, getAgentState, onAgentTransition } from './agent-state-store'
+import { getAgentAsk, getAgentState, onAgentAsk, onAgentTransition } from './agent-state-store'
 import { ANSWERED_AFTER_MS, isTerminalReply, unsentAfter, type Outgoing, type ReleaseAnswer } from './hands'
 import { FULL_SCROLLBACK, RATIONED_SCROLLBACK, rationPlan } from './memory-ration'
 
@@ -238,8 +238,9 @@ export function createRegistry(deps: RegistryDeps): Registry {
   // M1120. What is waiting to be put into each terminal, and the Enter still to press after a message.
   const outboxes = new Map<PanelId, Outgoing[]>()
   const enters = new Map<PanelId, { text: string; timer: ReturnType<typeof setTimeout>; press: () => void }>()
-  /** Agents that asked something nobody has answered yet. */
-  const questions = new Set<PanelId>()
+  /** Agents that asked something nobody has answered yet, and which question it was. */
+  const questions = new Map<PanelId, number>()
+  let asked = 0
   const undelivered = new Map<PanelId, string[]>()
   const NONE: readonly string[] = []
   const outputs = createKeyedListeners<PanelId>()
@@ -341,14 +342,20 @@ export function createRegistry(deps: RegistryDeps): Registry {
   onAgentTransition((id, state) => {
     const session = sessions.get(id)
     if (session === undefined) return
-    // Finished and waiting to be told something is not a question.
-    if (state === 'wants-you') { if (!/waiting for your input/i.test(getAgentAsk(id) ?? '')) questions.add(id) } else free(session)
+    if (state === 'wants-you') opened(id)
+    free(session)
   })
+  // A second question behind the first, with no moment between them.
+  onAgentAsk((id) => { if (sessions.has(id) && getAgentState(id) === 'wants-you') opened(id) })
+  function opened(id: PanelId): void {
+    // Finished and waiting to be told something is not a question.
+    if (!/waiting for your input/i.test(getAgentAsk(id) ?? '')) questions.set(id, ++asked)
+  }
   /**
    * Open until a person answers it. Main calls it over at the first byte written, an arrow in its
    * menu or the terminal telling its program where the cursor is, and at a glance from the canvas.
    */
-  const asking = (id: PanelId): boolean => questions.has(id) || getAgentState(id) === 'wants-you'
+  const asking = (id: PanelId): boolean => questions.has(id)
   /** Up and reading. An agent that has printed nothing yet has not set up its line, and would take a message apart. */
   const ready = (session: PanelSession): boolean => {
     const state = getAgentState(session.id)
@@ -356,7 +363,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
   }
   function typedInto(session: PanelSession, data: string): void {
     session.unsent = unsentAfter(session.unsent, data)
-    if (!questions.has(session.id)) return
+    const question = questions.get(session.id)
+    if (question === undefined) return
     if (data === '\r' || data === '\x1b' || data === '\x03') {
       questions.delete(session.id)
       session.unsent = 0
@@ -364,7 +372,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
       // A number picks an answer, unless it is the first letter of one in words.
       const now = session.unsent
       setTimeout(() => {
-        if (sessions.get(session.id) !== session || session.unsent !== now || !questions.delete(session.id)) return
+        if (sessions.get(session.id) !== session || session.unsent !== now || questions.get(session.id) !== question) return
+        questions.delete(session.id)
         session.unsent = 0
         free(session)
       }, ANSWERED_AFTER_MS)

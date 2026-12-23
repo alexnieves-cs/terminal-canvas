@@ -18,14 +18,14 @@ export * from './src/renderer/session/hands'
 export { applyAgentState } from './src/renderer/session/agent-state-store'
 export * from './src/renderer/terminal/picture'
 export * from './src/renderer/one/screen/moments'
-export { letterSize, readable } from './src/renderer/one/screen/paint'
+export { letterSize, readable, contrast } from './src/renderer/one/screen/paint'
 export { chatRows } from './src/renderer/chat/chat-model'`,
     resolveDir: ROOT, loader: 'ts'
   },
   outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
   alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
 })
-const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, applyAgentState, chatRows } = require(OUT)
+const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, contrast, applyAgentState, chatRows } = require(OUT)
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -166,9 +166,14 @@ const slot = { contains: () => true }
     ok('screen.ask.5 a number may be the first letter of an answer in words', t.registry.waiting('ask') === 1)
     await sleep(ANSWERED_AFTER_MS + 2 * ENTER_AFTER_MS)
     ok('screen.ask.6 and when nothing follows it was the answer', t.typed('ask').endsWith('2after\r'), JSON.stringify(t.typed('ask')))
-    applyAgentState('ask', 'wants-you', undefined, { ask: 'Claude is waiting for your input' }); applyAgentState('ask', 'idle')
-    ok('screen.ask.7 one that only finished is not asking', !t.registry.asking('ask'))
-    applyAgentState('ask', 'wants-you'); applyAgentState('ask', 'idle'); t.registry.tell('ask', 'forced'); t.registry.sendNow('ask'); await sleep(ENTER_AFTER_MS + 60)
+    applyAgentState('ask', 'wants-you', undefined, { ask: 'Claude is waiting for your input' })
+    ok('screen.ask.7 one that only finished is not asking', !t.registry.asking('ask') && t.registry.tell('ask', 'go on') === 'sent')
+    await sleep(ENTER_AFTER_MS + 60); applyAgentState('ask', 'idle')
+    applyAgentState('ask', 'wants-you'); t.registry.tell('ask', 'not this one'); h.input('2'); applyAgentState('ask', 'busy')
+    await sleep(100); applyAgentState('ask', 'wants-you', undefined, { ask: 'Do you want to push?' }); applyAgentState('ask', 'busy'); await sleep(ANSWERED_AFTER_MS + 100)
+    ok('screen.ask.9 the number that answered one question does not close the next', t.registry.asking('ask') && t.registry.waiting('ask') === 1, JSON.stringify(t.typed('ask')))
+    h.input('\r'); await sleep(ENTER_AFTER_MS + 60)
+    applyAgentState('ask', 'wants-you'); t.registry.tell('ask', 'forced'); t.registry.sendNow('ask'); await sleep(ENTER_AFTER_MS + 60)
     ok('screen.ask.8 a person can say that it may go in', t.typed('ask').endsWith('forced\r') && t.registry.waiting('ask') === 0)
   }
   {
@@ -244,7 +249,7 @@ const slot = { contains: () => true }
   ok('screen.moments.5 the line under a name is words, not marks', lineOf(did.slice(0, 2)) === 'Now' && lineOf([]) === '')
   ok('screen.moments.6 a passage that only grew keeps its ends', diffOf('a\na', 'a\na\na').map((l) => l.sign).join('') === '  +' && diffOf('', 'q').length === 1 && diffOf('q', '').length === 1)
   ok('screen.paint.1 letters never get smaller than can be read', letterSize({ width: 300, height: 200 }, 200) === 11 && letterSize({ width: 900, height: 200 }, 10) === 14)
-  ok('screen.paint.2 yellow on white is darkened until it can be read, and a colour that can be is left alone', readable('#ffff00', '#ffffff', '#1f2430') !== '#ffff00' && readable('#aa0000', '#ffffff', '#1f2430') === '#aa0000' && readable('#ffff00', '#000000', '#ffffff') === '#ffff00' && readable('#888888', '#cc0000', '#1f2430') === 'rgb(255,255,255)' || readable('#888888', '#cc0000', '#1f2430'))
+  ok('screen.paint.2 yellow on white is darkened until it can be read, and a colour that can be is left alone', readable('#ffff00', '#ffffff', '#1f2430') !== '#ffff00' && readable('#aa0000', '#ffffff', '#1f2430') === '#aa0000' && readable('#ffff00', '#000000', '#ffffff') === '#ffff00' && contrast(readable('#888888', '#cc0000', '#1f2430').match(/\d+/g).map(Number), [204, 0, 0]) >= 4.5)
 
   const failed = results.filter((r) => !r.pass)
   console.log(`\n${results.length - failed.length}/${results.length} passed`)
