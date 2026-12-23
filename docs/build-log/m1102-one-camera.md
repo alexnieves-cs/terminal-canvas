@@ -53,6 +53,9 @@ draws on the body, above this window and clear of the prompt bar. In the current
 
 - A room's layer writes on its card as it opens. Whatever takes the layer away must give the card back, or it stays blank.
 
+- Coming back from another app, the browser gives the keyboard to the card that had it, and that is a focus event like any
+  other. The floor does not scroll for it (`away` in `ZoomStage.tsx`), nor when the camera itself gives the keyboard back.
+
 ## Not done
 
 - A room added during a flight from one agent's screen to another room's shows the bare ground for a few frames.

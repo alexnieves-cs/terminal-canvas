@@ -197,6 +197,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   const origin = useRef<Place | null>(null)
   /** The keyboard put back by the camera, not moved by a person: where the floor stands was settled before it. */
   const giving = useRef(false)
+  /** What had the keyboard when the whole window lost it. The browser gives it back by itself, and the person may have scrolled since. */
+  const away = useRef<EventTarget | null>(null)
   const give = useCallback((el: HTMLElement | undefined): void => { giving.current = true; el?.focus({ preventScroll: true }); giving.current = false }, [])
   const land = useCallback((): void => {
     const at = now.current.place
@@ -502,12 +504,15 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   }
   return (
     <div ref={host} className="one-stage" tabIndex={-1} data-moving={moving || undefined}
+      onBlur={(e) => { away.current = document.activeElement === e.target ? e.target : null }}
       onFocus={(e) => {
+        const back = away.current === e.target
+        away.current = null
         lastSpot.current = e.target.closest(`[data-room-card], ${THINGS}`)
         // Along the floor with the keyboard: the card that has it is brought into the clear.
         const id = e.target.closest('[data-room-card]')?.getAttribute('data-room-card')
         const card = id == null ? undefined : cardOf(id)
-        if (giving.current || card === undefined || place.level !== 'floor' || hand.current !== null || flying.current !== null || !e.target.matches(':focus-visible')) return
+        if (giving.current || back || card === undefined || place.level !== 'floor' || hand.current !== null || flying.current !== null || !e.target.matches(':focus-visible')) return
         const to = floorTo(card, camera.view(), plan, size, clear)
         // Already in view: but the scroll to the card before it may still be under way, and would carry this one off.
         if (Math.abs(to.y - camera.view().y) <= 1) camera.interrupt()
