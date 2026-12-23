@@ -127,14 +127,17 @@ function Proof({ engine, item, rooms, room, close, shown }: { engine: OneEngine;
   now.current = item
   const [sending, setSending] = useState(false)
   const noBack = sendBackProblem(state)
-  // Said while the camera was already taking it away: nobody read it here.
+  // Said while the camera was taking it away, or a moment before: nobody read it here.
   const unread = useRef<(() => void) | null>(null)
-  const seen = useRef(false)
+  const [seen, setSeen] = useState<string | null>(null)
   useEffect(() => {
     const said = accept.outcome
-    seen.current = said !== null && (seen.current || shown)
-    unread.current = said === null || seen.current ? null : () => tellLate(said)
-  }, [accept.outcome, shown]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (said === null) setSeen(null)
+    unread.current = said === null || said === seen ? null : () => tellLate(said)
+    if (said === null || !shown) return undefined
+    const read = setTimeout(() => setSeen(said), READ_MS)
+    return () => clearTimeout(read)
+  }, [accept.outcome, seen, shown]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => unread.current?.(), [])
   const resting = useRef(shown)
   resting.current = shown
