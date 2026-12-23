@@ -6,6 +6,8 @@
 [data-eight] .one-layer[data-one-level="screen"] { box-sizing: border-box; padding: 58px var(--z-5) 128px; }
 /* The prompt bar grows upwards as it is written in. A screen's buttons go up with it, over the picture: to shrink the terminal would signal its program at every line. */
 [data-eight] .one-layer[data-one-level="screen"] :is(.zv-hud, .zv-ask) { translate: 0 calc(-1 * var(--z-one-grown, 0px)); z-index: 1; }
+/* A terminal drawn by the graphics card stacks its own layers, and on a Mac they were over those buttons and took the press. */
+[data-eight] .one-layer[data-one-level="screen"] .zv-term { isolation: isolate; }
 /* Only on the way: at rest a layer has no transform and its text is drawn at its true size. */
 [data-eight] .one-stage[data-moving] .one-layer { will-change: transform, opacity; pointer-events: none; }
 [data-eight] .one-stage[data-sliding] { cursor: grabbing; user-select: none; }

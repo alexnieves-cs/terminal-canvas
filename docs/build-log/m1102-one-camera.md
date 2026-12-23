@@ -34,7 +34,8 @@ any moment and comes back exactly.
   window's drag area, the bottom 128 the prompt bar. A screen is given what is between them.
 
 - A screen's buttons (`.zv-hud`, `.zv-ask`) rise with the prompt bar as it grows. They go over the terminal: making it
-  smaller would signal its program at every line typed.
+  smaller would signal its program at every line typed. The terminal is isolated (`isolation`): drawn by the graphics card it stacks
+  layers of its own, and on a Mac those were over the buttons and took the press.
 
 ## The app's toasts
 
@@ -55,6 +56,12 @@ draws on the body, above this window and clear of the prompt bar. In the current
 ## Not done
 
 - A room added during a flight from one agent's screen to another room's shows the bare ground for a few frames.
+- A question's box rises with the prompt with no upper limit. In a window of 800 by 560, with a trouble line, a draft of eight
+  lines and nine files, its answers are above the window until the draft is shorter.
+- A tall floor dragged with the mouse during the flight back to it returns to where it stood when it is let go. The wheel is ignored then.
+- A room dragged aside and back with the mouse leaves the keyboard on the room, not on the tile that had it. A pinch or a wheel gives it back.
+- The floor does not count a request the room's rule allows, also when the runner will not answer it: an agent whose folder is
+  outside its present work.
 
 ## Tested
 
