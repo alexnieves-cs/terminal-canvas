@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, type HTMLAttributes, type JSX, type ReactNode, type Ref } from 'react'
-import { useModalFocus } from '@renderer/primitives/useModalFocus'
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type JSX, type ReactNode, type Ref } from 'react'
+import { focusablesIn, useModalFocus } from '@renderer/primitives/useModalFocus'
 import { AgentShape, type AgentShapeProps } from './AgentShape'
 import { Button, IconButton } from './controls'
 import { CloseGlyph } from './glyphs'
@@ -23,19 +23,39 @@ export interface SheetProps {
   actions?: ReactNode
   /** Owns the window: a veil behind it, Tab kept inside, a click outside closes. */
   modal?: boolean
+  /** For a modal that shows work side by side, not one that asks a question. */
+  wide?: boolean
   className?: string
 }
+/** Open now, the top one last: only it answers. */
+const modals: HTMLElement[] = []
 /**
  * A sheet over the canvas. Mounted is open. It takes the keyboard when it arrives,
  * Escape closes it, and focus goes back to where it was. Without `modal` nothing
  * behind it is frozen, because the terminals behind it are still running.
  */
-export function Sheet({ title, onClose, children, actions, modal = false, className }: SheetProps): JSX.Element {
+export function Sheet({ title, onClose, children, actions, modal = false, wide, className }: SheetProps): JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const heading = useId()
+  // Read while rendering: by the time an effect runs, a field inside with autoFocus has the keyboard.
+  const [before] = useState(() => document.activeElement)
+  const close = useRef(onClose)
+  close.current = onClose
   useModalFocus(ref, modal)
+  // The keys a modal cannot hear from inside: the focused button went away, and the keyboard fell to the page.
   useEffect(() => {
-    const before = document.activeElement
+    const el = ref.current
+    if (!modal || el === null) return undefined
+    modals.push(el)
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (modals[modals.length - 1] !== el || event.defaultPrevented || event.isComposing || (event.target instanceof Node && el.contains(event.target))) return
+      if (event.key === 'Escape') { event.preventDefault(); close.current() }
+      else if (event.key === 'Tab') { event.preventDefault(); (focusablesIn(el)[0] ?? el).focus() }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('keydown', onKey); modals.splice(modals.indexOf(el), 1) }
+  }, [modal])
+  useEffect(() => {
     const el = ref.current
     if (el !== null && !el.contains(before)) el.focus({ preventScroll: true })
     return () => {
@@ -43,13 +63,13 @@ export function Sheet({ title, onClose, children, actions, modal = false, classN
       const now = document.activeElement
       if ((now === null || now === document.body || el?.contains(now)) && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
     }
-  }, [])
+  }, [before])
   return (
     <>
       {modal && <div className="z8-veil" onClick={onClose} />}
       <div
         ref={ref} role="dialog" aria-modal={modal || undefined} aria-labelledby={heading} tabIndex={-1}
-        className={`z8-sheet${className ? ` ${className}` : ''}`} data-modal={modal || undefined}
+        className={`z8-sheet${className ? ` ${className}` : ''}`} data-modal={modal || undefined} data-wide={wide || undefined}
         onKeyDown={(event) => {
           // A text field mid-composition uses Escape to drop the composition.
           if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
@@ -69,19 +89,21 @@ export interface BroughtCardProps {
   agent: Pick<AgentShapeProps, 'id' | 'name' | 'look'>
   /** What it is: the task's name, or the question itself. */
   title: string
+  /** It has a question, not a piece of work. */
+  asks?: boolean
   /** Why it is yours, in the agent's recorded words. Absent when it gave none. */
   why?: ReactNode
   /** The answers: one main Button, then soft ones. */
   children: ReactNode
 }
 /** What an agent has brought you. The one card that asks for an answer. */
-export function BroughtCard({ agent, title, why, children }: BroughtCardProps): JSX.Element {
+export function BroughtCard({ agent, title, asks = false, why, children }: BroughtCardProps): JSX.Element {
   const heading = useId()
   return (
     <article className="z8-brought" aria-labelledby={heading}>
       <AgentShape {...agent} mark="need" size={46} />
       <div>
-        <h3 id={heading}><span className="z8-brought__who">{agent.name} brought you</span>{title}</h3>
+        <h3 id={heading}><span className="z8-brought__who">{agent.name} {asks ? 'asks' : 'brought you'}</span>{title}</h3>
         {why !== undefined && <p>{why}</p>}
         <div className="z8-brought__acts">{children}</div>
       </div>

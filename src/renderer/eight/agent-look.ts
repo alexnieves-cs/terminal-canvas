@@ -47,7 +47,10 @@ export function lookOf(id: string): AgentLook {
 /** The first thing in a name a person would read as a letter, or a dot for a name with none. */
 export function letterOf(name: string): string {
   const found = name.match(/\p{L}|\p{N}/u)
-  return found === null ? '•' : found[0].toLocaleUpperCase()
+  if (found === null) return '•'
+  const big = found[0].toLocaleUpperCase()
+  // ß becomes SS, which is two letters on a shape with room for one.
+  return [...big].length === 1 ? big : found[0]
 }
 
 /** The ring as a dash pattern on a path of length 100. `null` is an amount nobody recorded. */

@@ -1,4 +1,4 @@
-import { useSyncExternalStore, useEffect, useState, type RefObject } from 'react'
+import { useSyncExternalStore, useLayoutEffect, useState, type RefObject } from 'react'
 import type { EightTheme } from './palette'
 
 const query = (q: string): { on: (l: () => void) => () => void; read: () => boolean } => {
@@ -21,7 +21,7 @@ export function themeAt(el: Element | null): EightTheme {
 }
 export function useThemeAt(ref: RefObject<Element | null>): EightTheme {
   const [theme, setTheme] = useState<EightTheme>('light')
-  useEffect(() => {
+  useLayoutEffect(() => {
     const read = (): void => setTheme(themeAt(ref.current))
     read()
     const seen = new MutationObserver(read)

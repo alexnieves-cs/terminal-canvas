@@ -144,14 +144,14 @@ function Parts(): JSX.Element {
       </Row>
       <Row title="Brought to you" stack>
         <BroughtCard agent={{ id: 'ada', name: 'Ada', look: { form: 0, hue: 0 } }} title="Export recipes to CSV" why="I built it, Bram broke it once and I fixed the cause. Cleo read it cold."><Button look="main">Accept</Button><Button>See the proof</Button></BroughtCard>
-        <BroughtCard agent={{ id: 'pia', name: 'Pia', look: { form: 0, hue: 7 } }} title="May I restart the staging database?"><Button look="main">Yes, once</Button><Button>No</Button></BroughtCard>
+        <BroughtCard agent={{ id: 'pia', name: 'Pia', look: { form: 0, hue: 7 } }} asks title="May I restart the staging database?"><Button look="main">Yes, once</Button><Button>No</Button></BroughtCard>
       </Row>
       <Row title="Card and sheet" stack>
         <Card needsYou><h3>A card with something for you</h3><p>Its paper warms. The words say it too.</p></Card>
         <Sheet title="What the lead has been doing" onClose={() => {}} actions={<><Button>Later</Button><Button look="main">Done</Button></>}><p>It hired Finn for Payments, because two people were waiting on a review.</p><p>It lent Cleo to Payments for one task.</p></Sheet>
         <Button onClick={() => setOpen(true)}>Open a sheet over everything</Button>
       </Row>
-      {open && <Sheet modal title="Export recipes to CSV" onClose={() => setOpen(false)} actions={<><Button onClick={() => setOpen(false)}>Send it back</Button><Button look="main" onClick={() => setOpen(false)}>Accept</Button></>}><p>Members can take every recipe they saved with them, photos included.</p></Sheet>}
+      {open && <Sheet modal title="Export recipes to CSV" onClose={() => setOpen(false)} actions={<><Button onClick={() => setOpen(false)}>Send it back</Button><Button look="main" onClick={() => setOpen(false)}>Accept</Button></>}><p>Members can take every recipe they saved with them, photos included.</p><label className="g-why">If you send it back, say why<input autoFocus /></label></Sheet>}
     </div>
   )
 }
@@ -161,9 +161,9 @@ const Plus = (): JSX.Element => <svg width="20" height="20" viewBox="0 0 24 24" 
 function Thirty(): JSX.Element {
   const ground = useRef<GroundHandle>(null)
   const panes = useRef<HTMLDivElement>(null)
-  const [lights] = useState<GroundLight[]>(() => Array.from({ length: 32 }, (_, i) => ({ id: String(i), x: (i % 8) * 190 + 60, y: Math.floor(i / 8) * 230 + 60, state: MARKS[i % 3]!, weight: 1 })))
+  const [lights, setLights] = useState<GroundLight[]>(() => Array.from({ length: 32 }, (_, i) => ({ id: String(i), x: (i % 8) * 190 + 60, y: Math.floor(i / 8) * 230 + 60, state: MARKS[i % 3]!, weight: 1 })))
   useEffect(() => {
-    Object.assign(window, { eightGround: ground.current })
+    Object.assign(window, { eightGround: ground.current, eightLights: setLights })
     if (ask.has('quiet')) return undefined
     let n = 0
     const timer = setInterval(() => { const at = n++ % 30; const pre = panes.current?.children[at]?.lastElementChild; if (pre) pre.textContent = Array.from({ length: 9 }, (_, i) => `${n + i}  const row = await list.next(${n * 7 + i})`).join('\n') }, 33)

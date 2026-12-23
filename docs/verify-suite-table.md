@@ -169,7 +169,11 @@ ids still start with `world.` because `docs/load-bearing.md` and older logs cite
 ## The movement (M920–M922)
 
 `verify:eight:material` is plain node. The One zoom switch, tokens, palette and faces: nothing leaks out of
-`[data-eight]`, WebGL and the stylesheet agree, and `eight.contrast.*` measures every allowed text and paper pair.
+`[data-eight]`, WebGL and the stylesheet agree, and `eight.contrast.*` measures every allowed text and paper pair, on the moving ground at its worst.
+`eight.css.*` is the color, size and token rule for every stylesheet of the new design, wherever it lives.
+
+`verify:eight:gallery` is real Electron: the parts driven by key, paste and drop, the ground counted to a
+stop, and the frame time of thirty panes, printed and judged on a Mac only.
 
 `verify:movement` is plain node. `movement.layout.*` and `seat.*` prove every solved plate clear of
 collisions and who sits where; `part.*`, `hold.*`, `past.*` that a part with no recorded fact is not

@@ -1,6 +1,6 @@
 /**
  * M1041. The numbers of the canvas ground, once: the shader is written from them
- * (ground.ts) and `verify:eight:material eight.contrast.2` runs the same sum to find
+ * (ground-painter.ts) and `verify:eight:material eight.contrast.2` runs the same sum to find
  * the brightest and deepest the ground can get, which is what text is measured on.
  */
 import type { EightTheme, Mark, Rgb } from './palette'

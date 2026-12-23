@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type Ref } from 'react'
-import { GroundPainter, type GroundCamera, type GroundLight } from './ground'
-import { useStill, useThemeAt } from './environment'
+import { GroundPainter, type GroundCamera, type GroundLight } from './ground-painter'
+import { themeAt, useStill, useThemeAt } from './environment'
 import './ground.css'
 
 export interface GroundHandle {
@@ -36,6 +36,8 @@ export function Ground({ lights, thinking = 0, ref }: GroundProps): JSX.Element 
     if (p === null) { setFlat(true); return }
     painter.current = p
     p.setCamera(camera.current)
+    // Before the first frame, which is drawn as soon as it has a size: a light one in the dark is a flash.
+    p.setTheme(themeAt(box))
     const fit = (): void => p.setSize(box.clientWidth, box.clientHeight, window.devicePixelRatio)
     fit()
     const seen = new ResizeObserver(fit)

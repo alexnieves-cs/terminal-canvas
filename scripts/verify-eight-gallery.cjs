@@ -68,18 +68,26 @@ app.whenReady().then(async () => {
     for (const c of 'the retry must never take a second charge from the same card today') { document.execCommand('insertText', false, c); await new Promise(requestAnimationFrame); if (f.dataset.tall !== was) { n++; was = f.dataset.tall } } return { n, tall: was }`)
   ok('eight.prompt.4 typing across the wrap changes the layout once and never flickers', flips.n === 1 && flips.tall === 'true', say(flips))
   await js(`const t = document.querySelector('.z8-prompt textarea'); t.select(); document.execCommand('delete')`)
+  await type('hi')
+  await key('Enter', { shift: true })
+  const broke = await bar()
+  await js(`const t = document.querySelector('.z8-prompt textarea'); t.select(); document.execCommand('delete')`)
+  const folded = await bar()
+  ok('eight.prompt.8 a line broken after two letters and then cleared folds the bar back', broke.tall && !folded.tall && folded.bar === one.bar, say({ broke: broke.bar, folded: folded.bar }))
   const chips = () => js(`return [...document.querySelectorAll('.z8-prompt__files li')].map((x) => x.textContent)`)
   await js(`const t = document.querySelector('.z8-prompt textarea'), d = new DataTransfer(); d.items.add(new File(['a'], 'shot.png', { type: 'image/png' })); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }))`)
   const pasted = await chips()
   const cell = await js(`const t = document.querySelector('.z8-prompt textarea'), d = new DataTransfer(); d.setData('text/plain', 'a cell'); d.items.add(new File(['a'], 'cell.png', { type: 'image/png' })); const e = new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }); t.dispatchEvent(e); return e.defaultPrevented`)
   const dropped = await js(`let leaked = 0; const count = () => leaked++; window.addEventListener('drop', count)
     const f = document.querySelector('.z8-prompt'), d = new DataTransfer(); d.items.add(new File(['a'], 'recipes.csv', { type: 'text/csv' }))
-    const fire = (n, el) => el.dispatchEvent(new DragEvent(n, { dataTransfer: d, bubbles: true, cancelable: true }))
+    const fire = (n, el, to) => el.dispatchEvent(new DragEvent(n, { relatedTarget: to, dataTransfer: d, bubbles: true, cancelable: true }))
     const wait = () => new Promise((r) => setTimeout(r, 40))
-    fire('dragenter', f); fire('dragenter', f.querySelector('textarea')); fire('dragleave', f); await wait(); const during = f.dataset.over === 'true'
+    fire('dragenter', f); fire('dragenter', f.querySelector('textarea')); fire('dragleave', f, f.querySelector('textarea')); await wait(); const during = f.dataset.over === 'true'
     fire('drop', f); await wait(); window.removeEventListener('drop', count); return { during, after: f.dataset.over === 'true', leaked }`)
   const both = await chips()
   ok('eight.prompt.5 a pasted picture and a dropped file attach, a pasted cell stays words, and the canvas behind never sees the drop', pasted.length === 1 && !cell && both.length === 2 && dropped.during && !dropped.after && dropped.leaked === 0, say({ pasted, cell, both, dropped }))
+  const stuck = await js(`const f = document.querySelector('.z8-prompt'), d = new DataTransfer(); d.items.add(new File(['a'], 'x.csv')); f.querySelector('.z8-btn').dispatchEvent(new DragEvent('dragenter', { dataTransfer: d, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 40)); const on = f.dataset.over === 'true'; await new Promise((r) => setTimeout(r, 900)); return { on, still: f.dataset.over === 'true' }`)
+  ok('eight.prompt.7 a drag that ends without saying so does not leave its overlay on the bar', stuck.on && !stuck.still, say(stuck))
   // Keyboard only: from the field, forward through every control, then remove a file, then send.
   await js(`document.querySelector('.z8-prompt__orb').focus()`)
   const order = []
@@ -102,9 +110,13 @@ app.whenReady().then(async () => {
   await sleep(500)
   const inside = []
   for (let i = 0; i < 6; i++) { await key('Tab'); inside.push(await js(`return document.activeElement.closest('.z8-sheet[data-modal]') !== null`)) }
+  // The button in use goes away: the keyboard falls to the page, and the sheet must still hear it.
+  const fell = await js(`const b = document.querySelector('.z8-sheet[data-modal] .z8-btn'); b.focus(); b.disabled = true; b.blur(); return document.activeElement === document.body`)
+  await key('Tab')
+  const caught = await js(`const at = document.activeElement.closest('.z8-sheet[data-modal]') !== null; document.activeElement.blur(); return at`)
   await key('Escape')
   const closed = await js(`return { open: document.querySelector('.z8-sheet[data-modal]') !== null, focus: document.activeElement.textContent }`)
-  ok('eight.sheet.1 a modal sheet keeps Tab inside, Escape closes it, and focus goes back to what opened it', inside.every(Boolean) && !closed.open && closed.focus === 'Open a sheet over everything', say({ inside, closed }))
+  ok('eight.sheet.1 a modal sheet keeps Tab inside, Escape closes it, and focus goes back to what opened it', inside.every(Boolean) && fell && caught && !closed.open && closed.focus === 'Open a sheet over everything', say({ inside, fell, caught, closed }))
 
   // ── the ground ────────────────────────────────────────────────────────────
   const drawn = async (ms) => { const a = await js('return window.eightGround.frames'); await sleep(ms); return (await js('return window.eightGround.frames')) - a }
@@ -123,6 +135,14 @@ app.whenReady().then(async () => {
   await js(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`)
   const back = await drawn(1200)
   ok('eight.ground.3 a hidden window stops it, and showing the window starts it again', hidden === 0 && back > 0, say({ hidden, back }))
+  // A bad number from a caller must not outlive the call that brought it.
+  await js(`window.eightLights([{ id: 'a', x: NaN, y: 10, state: 'build', weight: 1 }, { id: 'b', x: 10, y: 10, state: 'build', weight: NaN }])`)
+  await sleep(2500)
+  await js(`window.eightLights([])`)
+  await sleep(2500)
+  const poisoned = await drawn(900)
+  ok('eight.ground.5 a light with a bad number is left out, and the ground still comes to rest', poisoned === 0, say({ poisoned }))
+  await open('view=thirty')
   await media('reduce')
   await sleep(900)
   const still = await drawn(1200)
@@ -150,7 +170,8 @@ app.whenReady().then(async () => {
   gallery.close()
   clearTimeout(watchdog)
   const failed = results.filter((r) => !r.pass)
-  console.log(`\n${results.length - failed.length}/${results.length} passed`)
+  // The numbers go on the summary, the one line the Mac job's log keeps from a green run (verify-full.yml, `only`).
+  console.log(`\n${results.length - failed.length} of ${results.length} checks passed. Thirty panes on ${process.platform}, ms: working ${say(work)}, at rest ${say(rest)}, ${gpu}`)
   if (failed.length > 0) console.log(`FAILED: ${failed.map((r) => r.n).join(', ')}`)
   app.exit(failed.length > 0 ? 1 : 0)
 }).catch((error) => { console.log(`FAIL  eight.gallery threw: ${error?.stack ?? error}`); app.exit(1) })

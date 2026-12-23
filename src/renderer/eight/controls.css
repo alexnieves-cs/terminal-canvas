@@ -1,5 +1,7 @@
 /* M1042. Every property a 7.x rule could leave on a bare <button> is set again here.
    :where(), because :is() takes the weight of its heaviest line and beat every rule below. */
+/* The 7.x press shrinks every button (motion-polish.css). These answer in their own way. */
+[data-eight] :where(button, button:active) { transform: none; transition: none; }
 [data-eight] :where(.z8-btn, .z8-icon, button.z8-chip, .z8-choice > button) {
   appearance: none;
   margin: 0;
@@ -22,19 +24,22 @@
   align-items: center;
   justify-content: center;
   gap: var(--z-2);
-  height: 40px;
-  padding: 0 18px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 4px 18px;
   border-radius: 20px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-weight: 600;
   background: var(--z-tone-2);
   color: var(--z-ink);
   transition: border-radius var(--z-t-2) var(--z-spring), background-color var(--z-t-1);
 }
-[data-eight] .z8-btn[data-big] { height: 48px; padding: 0 22px; border-radius: 24px; font-size: var(--z-fs-body); }
+[data-eight] .z8-btn[data-big] { min-height: 48px; padding: 4px 22px; border-radius: 24px; font-size: var(--z-fs-body); }
 [data-eight] .z8-btn:hover { background: color-mix(in srgb, var(--z-tone-2) 90%, var(--z-ink)); }
 [data-eight] .z8-btn[data-look="main"] { background: var(--z-pri); color: var(--z-on-pri); }
 [data-eight] .z8-btn[data-look="main"]:hover { background: var(--z-pri-2); }
-[data-eight] .z8-btn[data-look="quiet"] { height: 32px; padding: 0 10px; border-radius: 16px; background: none; color: var(--z-pri); }
+[data-eight] .z8-btn[data-look="quiet"] { min-height: 32px; padding: 4px 10px; border-radius: 16px; background: none; color: var(--z-pri); }
 [data-eight] .z8-btn[data-look="quiet"]:hover { background: var(--z-tone); }
 [data-eight] .z8-btn[data-look="danger"] { background: var(--z-fail-bg); color: var(--z-fail-ink); }
 [data-eight] .z8-btn[data-look="danger"]:hover { background: color-mix(in srgb, var(--z-fail-bg) 92%, var(--z-fail)); }
@@ -59,6 +64,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  max-width: 100%;
   min-height: 28px;
   padding: 3px 12px;
   border-radius: 14px;
@@ -66,11 +72,11 @@
   color: var(--z-ink-2);
   font: 500 var(--z-fs-small)/1.3 var(--z-ui);
   font-variation-settings: var(--z-round);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 [data-eight] button.z8-chip { min-height: 40px; padding: 0 17px; border-radius: 20px; font-size: var(--z-fs-ui); font-weight: 600; box-shadow: var(--z-lift-1); }
 [data-eight] button.z8-chip:hover { filter: brightness(0.97); }
-[data-eight] .z8-chip__dot { width: 8px; height: 8px; border-radius: var(--z-r-full); background: var(--z-chip-mark, currentColor); }
+[data-eight] .z8-chip__dot { flex: none; width: 8px; height: 8px; border-radius: var(--z-r-full); background: var(--z-chip-mark, currentColor); }
 [data-eight] .z8-chip[data-mark="build"] { background: var(--z-build-bg); color: var(--z-build-ink); --z-chip-mark: var(--z-build); }
 [data-eight] .z8-chip[data-mark="check"] { background: var(--z-check-bg); color: var(--z-check-ink); --z-chip-mark: var(--z-check); }
 [data-eight] .z8-chip[data-mark="need"] { background: var(--z-need-bg); color: var(--z-need-ink); --z-chip-mark: var(--z-need); }
@@ -95,7 +101,7 @@
   width: var(--z-thumb-w, 0);
   transform: translateX(var(--z-thumb-x, 0));
   border-radius: var(--z-r-full);
-  background: var(--z-solid);
+  background: var(--z-thumb);
   box-shadow: var(--z-lift-0);
 }
 [data-eight] .z8-choice[data-thumb="live"]::before { transition: transform var(--z-t-2) var(--z-ease), width var(--z-t-2) var(--z-ease); }
@@ -108,4 +114,5 @@
 
 @media (forced-colors: active) {
   [data-eight] :is(.z8-btn, .z8-chip, .z8-choice) { border: 1px solid; }
+  [data-eight] :is(.z8-choice > button[aria-checked="true"], .z8-icon[aria-pressed="true"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }

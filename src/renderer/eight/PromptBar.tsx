@@ -43,6 +43,9 @@ export interface PromptBarProps {
 
 /** Room for about six lines, then it scrolls. */
 const MAX_HEIGHT = 168
+const ONE_LINE = 40
+/** Under this there is no room to say anything beside the buttons, so the words always go above them. */
+const TIGHT = 170
 
 /** The one place you say what you want. Enter sends, Shift and Enter breaks the line. */
 export function PromptBar({
@@ -51,10 +54,11 @@ export function PromptBar({
 }: PromptBarProps): JSX.Element {
   const text = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  /** One sweep of light along the ring for each send. */
+  const [sends, setSends] = useState(0)
   const [focused, setFocused] = useState(false)
-  // Enter and leave fire for every child a drag crosses, so they are counted.
   const [over, setOver] = useState(false)
-  const depth = useRef(0)
+  const quiet = useRef(0)
   const [tall, setTall] = useState(false)
   useImperativeHandle(ref, () => ({ focus: () => text.current?.focus({ preventScroll: true }) }), [])
 
@@ -62,35 +66,41 @@ export function PromptBar({
   const ready = !disabled && (value.trim() !== '' || good.length > 0)
   const stopping = thinking && onStop !== undefined && !ready
 
+  /** What the orb and the buttons take from the row while everything is on one line. */
+  const taken = useRef<number | null>(null)
   // Past one line the words take the bar's whole width and the buttons sit under them. That
-  // is wider, so the same words may fit one line again: the length that made it tall is kept,
-  // and only something shorter folds it back. Without that it would flip on every key.
-  const tallAt = useRef<number | null>(null)
+  // is wider, so the same words may fit one line again: whether to fold is always asked of the
+  // NARROW width, tall or not. Asked of the width it has, the bar would flip on every key.
   const grow = (): void => {
-    const el = text.current
-    if (el === null) return
+    const el = text.current, row = el?.closest<HTMLElement>('.z8-prompt__row')
+    if (el === null || row === null || row === undefined) return
+    if (!tall) taken.current = row.clientWidth - el.clientWidth
+    const narrow = row.clientWidth - (taken.current ?? 0)
     el.style.height = '0'
+    el.style.width = `${narrow}px`
+    const wraps = el.scrollHeight > ONE_LINE
+    el.style.width = ''
     const want = el.scrollHeight
     el.style.height = `${Math.min(MAX_HEIGHT, want)}px`
     el.style.overflowY = want > MAX_HEIGHT ? 'auto' : 'hidden'
-    const lines = want > 40
-    if (tallAt.current === null) { if (lines && el.value !== '') { tallAt.current = el.value.length; setTall(true) } }
-    else if (!lines && el.value.length < tallAt.current - 4) { tallAt.current = null; setTall(false) }
+    setTall(narrow < TIGHT || (el.value !== '' && wraps))
   }
   useLayoutEffect(grow, [value, tall])
+  const latestGrow = useRef(grow)
+  latestGrow.current = grow
   // A narrower window or a face that lands late wraps the same words differently.
   useEffect(() => {
     const el = text.current
     if (el === null) return
     let width = el.clientWidth
-    const seen = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; grow() } })
+    const seen = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; latestGrow.current() } })
     seen.observe(el)
-    void document.fonts?.ready.then(grow)
+    void document.fonts?.ready.then(() => latestGrow.current())
     return () => seen.disconnect()
   }, [])
 
   // With nothing to send the button puts you in the field: it is never dead, and never sends nothing.
-  const send = (): void => { if (ready) onSend(); else text.current?.focus({ preventScroll: true }) }
+  const send = (): void => { if (ready) { setSends((n) => n + 1); onSend() } else text.current?.focus({ preventScroll: true }) }
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // Enter picks a word in a Japanese or Chinese keyboard: that is not a send.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
@@ -120,12 +130,17 @@ export function PromptBar({
     }).catch(() => latest.current.onRefused?.('The picture could not be read from the clipboard.'))
   }), [pasteboard])
   const files = (event: DragEvent): boolean => onFiles !== undefined && !disabled && event.dataTransfer.types.includes('Files')
+  // Not a count of enters and leaves: a button that goes away under the file takes its leave with it.
+  // A drag that is still here says so many times a second, so silence means it has gone.
+  const hovering = (): void => { setOver(true); window.clearTimeout(quiet.current); quiet.current = window.setTimeout(() => setOver(false), 700) }
+  const gone = (): void => { window.clearTimeout(quiet.current); setOver(false) }
+  useEffect(() => () => window.clearTimeout(quiet.current), [])
   const drag = {
-    onDragEnter: (event: DragEvent) => { if (files(event)) { event.preventDefault(); depth.current += 1; setOver(true) } },
-    onDragOver: (event: DragEvent) => { if (files(event)) { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy' } },
-    onDragLeave: (event: DragEvent) => { if (files(event)) { depth.current = Math.max(0, depth.current - 1); if (depth.current === 0) setOver(false) } },
+    onDragEnter: (event: DragEvent) => { if (files(event)) { event.preventDefault(); hovering() } },
+    onDragOver: (event: DragEvent) => { if (files(event)) { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy'; hovering() } },
+    onDragLeave: (event: DragEvent) => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) gone() },
     onDrop: (event: DragEvent) => {
-      depth.current = 0; setOver(false)
+      gone()
       // Stopped here: the canvas behind opens a dropped file as a panel.
       if (files(event)) { event.preventDefault(); event.stopPropagation(); take(event.dataTransfer.files) }
     }
@@ -134,21 +149,21 @@ export function PromptBar({
 
   return (
     <form
-      className="z8-prompt" data-over={over || undefined} data-tall={tall || undefined} data-round={(!tall && attachments.length === 0) || undefined}
+      className="z8-prompt" data-over={(over && !disabled) || undefined} data-tall={tall || undefined} data-round={(!tall && attachments.length === 0) || undefined}
       data-lit={thinking || listening ? 'high' : focused ? 'on' : awake ? 'low' : undefined}
       onSubmit={(event) => { event.preventDefault(); send() }}
       onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}
       {...drag}
     >
       <span className="z8-prompt__glow" aria-hidden="true"><i /></span>
-      <span className="z8-prompt__ring" aria-hidden="true"><i /></span>
+      <span className="z8-prompt__ring" aria-hidden="true"><i />{sends > 0 && <b key={sends} />}</span>
       <div className="z8-prompt__paper">
         {attachments.length > 0 && (
           <ul className="z8-prompt__files" aria-label="Attached">
             {attachments.map((a) => (
-              <li key={a.id} data-problem={a.problem !== undefined || undefined} title={a.name}>
+              <li key={a.id} data-problem={a.problem !== undefined || undefined} title={a.problem === undefined ? a.name : `${a.name} ${a.problem}`}>
                 {a.kind === 'picture' ? <PictureGlyph /> : <FileGlyph />}
-                <span>{a.name}{a.problem !== undefined && <em>{a.problem}</em>}</span>
+                <span>{a.name}</span>{a.problem !== undefined && <em>{a.problem}</em>}
                 {onRemoveAttachment !== undefined && (
                   <button type="button" aria-label={`Remove ${a.name}`} onClick={() => { onRemoveAttachment(a.id); text.current?.focus({ preventScroll: true }) }}><CloseGlyph size={14} /></button>
                 )}
@@ -159,10 +174,14 @@ export function PromptBar({
         <div className="z8-prompt__row">
           {onLead === undefined ? <span className="z8-prompt__orb">{orb}</span>
             : <button type="button" className="z8-prompt__orb" aria-label="What the lead has been doing" aria-expanded={leadOpen} onClick={onLead}>{orb}</button>}
+          <div className="z8-prompt__field">
+          {/* Drawn, because a textarea cuts its own placeholder mid-letter instead of ending it with an ellipsis. */}
+          {value === '' && <span aria-hidden="true">{placeholder}</span>}
           <textarea
-            ref={text} rows={1} value={value} placeholder={placeholder} aria-label={placeholder} disabled={disabled} spellCheck
+            ref={text} rows={1} value={value} aria-label={placeholder} disabled={disabled} spellCheck
             onChange={(event) => onChange(event.target.value)} onKeyDown={onKey} onPaste={onPaste}
           />
+          </div>
           {onFiles !== undefined && (
             <>
               <input ref={picker} type="file" multiple hidden tabIndex={-1} onChange={(event) => { take(event.target.files); event.target.value = '' }} />
@@ -174,7 +193,7 @@ export function PromptBar({
             : <Button key="send" type="submit" look="main" big disabled={disabled}>{sendLabel}</Button>}
         </div>
       </div>
-      {over && <span className="z8-prompt__drop">Drop to attach</span>}
+      {over && !disabled && <span className="z8-prompt__drop">Drop to attach</span>}
     </form>
   )
 }

@@ -99,6 +99,9 @@ export function dotGrid(scale: number): { cell: number; between: number } {
   const t = Math.min(1, Math.max(0, (f - 0.25) / 0.7))
   return { cell: 30 * 2 ** f, between: t * t * (3 - 2 * t) }
 }
+const finite = (v: number, otherwise: number): number => Number.isFinite(v) ? v : otherwise
+/** Whose canvas it is now. React may hand the same one straight to a second painter. */
+const owner = new WeakMap<HTMLCanvasElement, GroundPainter>()
 const wrap = (v: number, by: number): number => v - Math.floor(v / by) * by
 
 export class GroundPainter {
@@ -128,7 +131,7 @@ export class GroundPainter {
   /** Null when this machine gives no WebGL: the caller leaves its CSS ground showing. */
   static on(canvas: HTMLCanvasElement): GroundPainter | null {
     const painter = new GroundPainter(canvas)
-    if (painter.boot()) return painter
+    if (painter.boot()) { owner.set(canvas, painter); return painter }
     painter.dispose()
     return null
   }
@@ -189,12 +192,13 @@ export class GroundPainter {
   }
   setCamera(camera: GroundCamera): void {
     if (camera.x === this.camera.x && camera.y === this.camera.y && camera.scale === this.camera.scale) return
+    if (![camera.x, camera.y, camera.scale].every(Number.isFinite)) return
     this.camera = { ...camera }
     this.wake()
   }
   setTheme(theme: EightTheme): void { if (theme !== this.theme) { this.theme = theme; this.wake() } }
   /** 0..1: the glow under the prompt rises while the lead is thinking. */
-  setThinking(v: number): void { if (v !== this.thinking) { this.thinking = Math.min(1, Math.max(0, v)); this.wake() } }
+  setThinking(value: number): void { const v = finite(value, 0); if (v !== this.thinking) { this.thinking = Math.min(1, Math.max(0, v)); this.wake() } }
   /** Reduce Motion: nothing drifts, glides or waves; a change is simply there. */
   setStill(still: boolean): void { if (still !== this.still) { this.still = still; this.wave = null; this.wake() } }
   /** One accepted piece of work, from a point in CSS pixels on the canvas. */
@@ -202,7 +206,10 @@ export class GroundPainter {
 
   setLights(list: readonly GroundLight[]): void {
     for (const s of this.shining.values()) s.to = null
-    list.forEach((light, i) => {
+    list.forEach((given, i) => {
+      // A number that is not one never settles: it would draw for ever, and stay after it was put right.
+      if (!Number.isFinite(given.x) || !Number.isFinite(given.y)) return
+      const light = { ...given, weight: finite(given.weight, 0), radius: finite(given.radius ?? 300, 300) }
       const key = light.id ?? `#${i}`
       const s = this.shining.get(key)
       if (s === undefined) {
@@ -331,7 +338,9 @@ export class GroundPainter {
     this.canvas.removeEventListener('webglcontextlost', this.onLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored)
     document.removeEventListener('visibilitychange', this.wake)
-    this.gpu?.gl.getExtension('WEBGL_lose_context')?.loseContext()
+    // Given back at once and not when the canvas is collected: the browser allows about sixteen.
+    const gl = this.gpu?.gl
+    setTimeout(() => { if (owner.get(this.canvas) === this) gl?.getExtension('WEBGL_lose_context')?.loseContext() }, 0)
     this.gpu = null
   }
 }

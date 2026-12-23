@@ -56,7 +56,8 @@ export function Choice<T extends string>({ label, value, options, onChange, look
     if (box === null) return
     const measure = (): void => {
       const on = box.querySelector<HTMLElement>('[aria-checked="true"]')
-      if (on === null || on.offsetWidth === 0) return
+      if (on === null) { box.style.setProperty('--z-thumb-w', '0px'); return }
+      if (on.offsetWidth === 0) return
       box.style.setProperty('--z-thumb-x', `${on.offsetLeft}px`)
       box.style.setProperty('--z-thumb-w', `${on.offsetWidth}px`)
       if (box.dataset.thumb === undefined) requestAnimationFrame(() => { box.dataset.thumb = 'live' })
@@ -70,7 +71,7 @@ export function Choice<T extends string>({ label, value, options, onChange, look
   const onKey = (event: KeyboardEvent): void => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
     const at = options.findIndex((o) => o.id === value)
-    const next = step !== undefined ? (at + step + options.length) % options.length : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : -1
+    const next = step !== undefined ? (at < 0 ? (step > 0 ? 0 : options.length - 1) : (at + step + options.length) % options.length) : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : -1
     if (next < 0 || event.metaKey || event.ctrlKey || event.altKey) return
     event.preventDefault()
     event.stopPropagation()

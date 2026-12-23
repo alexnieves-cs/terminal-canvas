@@ -18,14 +18,20 @@
 [data-eight] .z8-agent__helpers circle { stroke: var(--z-solid); stroke-width: 3; }
 [data-eight] .z8-agent__badge circle { fill: var(--z-mark-bg); stroke: var(--z-mark); stroke-width: 3; }
 [data-eight] .z8-agent__badge path { fill: none; stroke: var(--z-mark-ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Under 30px a rim and a tint are a smudge: the sign goes on solid dark, or solid pale in the dark. */
+[data-eight] .z8-agent[data-small] .z8-agent__badge circle { r: 21px; fill: var(--z-mark-ink); stroke: var(--z-solid); }
+[data-eight] .z8-agent[data-small] .z8-agent__badge path { stroke: var(--z-mark-bg); stroke-width: 3.4; }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The sign lands when it is earned. On the path and circle: the group's own transform is its place. */
+  [data-eight] .z8-agent__badge > * { animation: z8-land var(--z-t-3) var(--z-spring) backwards; }
   [data-eight] .z8-agent[data-mark="build"] .z8-agent__body { animation: z8-turn 14s linear infinite; }
   [data-eight] .z8-agent[data-mark="check"] .z8-agent__body { animation: z8-turn 7s linear infinite; }
   [data-eight] .z8-agent[data-mark="need"] .z8-agent__body { animation: z8-ask 1.8s ease-in-out infinite; }
   [data-eight] .z8-agent[data-unknown] .z8-agent__ring { animation: z8-turn-ring 9s linear infinite; }
   [data-eight] .z8-agent__helpers { animation: z8-turn 5s linear infinite; }
 }
+@keyframes z8-land { from { scale: 0; } }
 @keyframes z8-turn { to { transform: rotate(360deg); } }
 @keyframes z8-turn-ring { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
 @keyframes z8-ask { 50% { transform: scale(1.12); } }

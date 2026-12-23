@@ -16,7 +16,7 @@ html:has(.g-root) #root { height: auto; min-height: 100vh; }
 .g-floor .g-said { margin: 0 0 16px; }
 .g-said b { font-weight: 600; color: var(--z-ink); }
 .g-floor .g-said[data-need="true"], .g-floor .g-said[data-need="true"] b { color: var(--z-need-ink); }
-.g-floor > footer { left: 0; right: 0; bottom: 14px; display: grid; justify-items: center; gap: 8px; }
+.g-floor > footer { left: 0; right: 0; bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
 
 .g-parts { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1080px; margin: 0 auto; padding: 40px 24px 120px; }
 .g-row > div { display: flex; flex-wrap: wrap; gap: 18px 20px; align-items: center; margin-top: 18px; }
@@ -32,3 +32,5 @@ html:has(.g-root) #root { height: auto; min-height: 100vh; }
 .g-thirty section .z8-agent { position: absolute; right: 8px; bottom: 8px; }
 .g-thirty pre { margin: 8px 10px; font: 10px/14px var(--z-mono); }
 .g-thirty > footer { position: absolute; left: 0; right: 0; bottom: 18px; display: grid; justify-items: center; }
+.g-why { display: grid; gap: 6px; margin-top: 16px; }
+.g-why input { height: 40px; padding: 0 14px; border: 1px solid var(--z-rule); border-radius: 14px; background: var(--z-tone); color: var(--z-ink); font: inherit; }

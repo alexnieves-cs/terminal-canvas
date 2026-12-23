@@ -128,7 +128,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
     ...every.flatMap((t) => ['--z-solid', '--z-tone'].map((p) => [t, p])),
     ...['--z-ink', '--z-ink-2'].flatMap((t) => ['--z-ground', '--z-tone-2', ...P.MARKS.map((m) => `--z-${m}-bg`)].map((p) => [t, p])),
     ...P.MARKS.map((m) => [`--z-${m}-ink`, `--z-${m}-bg`]),
-    ['--z-on-pri', '--z-pri'], ['--z-on-sel', '--z-sel']
+    ['--z-on-pri', '--z-pri'], ['--z-on-sel', '--z-sel'], ['--z-ink', '--z-thumb']
   ]
   const low = ['light', 'dark'].flatMap((t) => pairs.map(([a, b]) => [`${t} ${a} on ${b}`, ratio(colour(a, t), colour(b, t))])).filter(([, r]) => r < 4.5)
   ok('eight.contrast.1 every text colour clears AA on every paper tokens.css says it may sit on', low.length === 0, low.map(([n, r]) => `${n} ${r.toFixed(2)}`).join(', '))
@@ -167,10 +167,13 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   // Said without colour: every state draws a different ring or a different badge.
   const rings = P.MARKS.map((m) => `${L.ringDash(m, m === 'build' || m === 'check' ? 0.5 : null)} ${/need|done|fail/.test(m) ? m : ''}`)
   ok('eight.agent.3 no two states draw the same ring and sign, so none is told by colour alone', new Set(rings).size === P.MARKS.length && L.ringDash('build', null) !== L.ringDash('build', 0.5), say(rings))
-  ok('eight.agent.4 a name in any script, or with none, still gives a letter', L.letterOf('ada') === 'A' && L.letterOf('  42 up') === '4' && L.letterOf('élan') === 'É' && L.letterOf('料理') === '料' && L.letterOf('...') === '•')
+  ok('eight.agent.4 a name in any script, or with none, still gives a letter', L.letterOf('ada') === 'A' && L.letterOf('  42 up') === '4' && L.letterOf('élan') === 'É' && L.letterOf('料理') === '料' && L.letterOf('...') === '•' && L.letterOf('ßen') === 'ß')
+  // A Mac's disk calls Ground and ground one name, so `./ground` finds the wrong file there and only there.
+  const stems = files.filter((f) => /\.tsx?$/.test(f)).map((f) => f.slice(EIGHT.length + 1).replace(/\.tsx?$/, '').toLowerCase())
+  ok('eight.case.1 no two modules here differ only by capitals, which builds on Linux and fails on a Mac', new Set(stems).size === stems.length, say(stems.filter((n, i) => stems.indexOf(n) !== i)))
   // The browser allows about sixteen GL contexts and every live terminal wants one: the parts may hold two.
   const contexts = files.filter((f) => /\.tsx?$/.test(f)).flatMap((f) => (readFileSync(f, 'utf8').match(/getContext\(\s*'webgl/g) ?? []).map(() => f.slice(EIGHT.length + 1)))
-  ok('eight.gl.1 the ground and the orb are the only two places that ask for a GL context', say(contexts.sort()) === say(['ground.ts', 'orb.ts']), say(contexts))
+  ok('eight.gl.1 the ground and the orb are the only two places that ask for a GL context', say(contexts.sort()) === say(['ground-painter.ts', 'orb.ts']), say(contexts))
 }
 
 // ── the faces ───────────────────────────────────────────────────────────────
