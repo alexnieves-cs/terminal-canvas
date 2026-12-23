@@ -84,8 +84,8 @@ const own = JSON.parse(read('docs/eight/ownership.json'))
   const waits = T.parseState('## Done\n## Next\n## Blocked\n- Nothing merges until ZS lands, so I wait.\n')
   const prose = T.parseState('## Done\n+ a\n## Next\n- b\n\nand then c\n**Blocked**\nWaiting on ZS.\nStill.\n')
   const inline = T.parseState('**Done:** M1, the split\n**Next:** nothing. The file is an import list.\n**Blocked**: waiting\n')
-  const empty = ['- Nothing right now.', '- Nothing blocked.', '- None\r', '---', '<!-- nothing\nhere -->', 'n/a', ''].filter((t) => T.parseState(`## Done\n## Next\n**Blocked**\n${t}\n`).blocked.length)
-  const real = ['## Blocked\n- Nothing merges until ZS.', '## Blocked\nNothing works without ZC.', '## Blocked\n- None of it runs.', '## Blocked on ZS', '**Blocked by ZC**', '## Blocked (waiting for Alex)']
+  const empty = ['- Nothing right now.', '- Nothing blocked.', '- None\r', '---', '<!-- nothing\nhere -->', 'n/a', '', '- No blockers.', '- Not blocked.', '- Nothing, all clear.', '- Nothing is blocking me right now.', '-', '* * *'].filter((t) => T.parseState(`## Done\n## Next\n**Blocked**\n${t}\n`).blocked.length)
+  const real = ['## Blocked\n- Nothing merges until ZS.', '## Blocked\nNothing works without ZC.', '## Blocked\n- None of it runs.', '## Blocked\n- Nothing from me. ZS must land first.', '## Blocked\n- Nothing. ZS must land first.', '## Blocked on ZS', '**Blocked by ZC**', '## Blocked (waiting for Alex)']
     .filter((t) => T.parseState(`## Done\n## Next\n${t}\n`).blocked.length !== 1)
   const heads = T.parseState('**Done**\n## Next up\n- real\n**Blocked (none)**\n')
   const short = T.parseState('## Done\n- a\n')
@@ -224,6 +224,18 @@ const says = (problems, ...words) => problems.length === words.length && words.e
     git('checkout', '-q', 'again'); put('src/own.ts', 'x'); const reviewed = commit('second'); git('merge', '-q', '--no-edit', 'dev3'); const tip = git('rev-parse', 'HEAD')
     git('checkout', '-q', 'dev3'); put('src/a.ts', 'later\n2\n3\n4\n5\n6\n7\n8\n9\n'); commit('dev edits it')
     got.reused = P.readGit('dev3', tip, dir).staleSince(reviewed)
+    // The reviewed commit edits a file dev deletes; the lane keeps it by hand. No
+    // new text, but a decision nobody read.
+    git('checkout', '-qb', 'dev4', root); git('rm', '-q', 'src/a.ts'); commit('gone')
+    git('checkout', '-qb', 'keeps', root); put('src/a.ts', 'edited\n'); const edited = commit('edit'); git('merge', '-q', '-s', 'ours', '--no-edit', 'dev4')
+    got.keeps = P.readGit('dev4', git('rev-parse', 'HEAD'), dir).staleSince(edited)
+    // Landed by a merge commit, then dev's own fix undone: two bases, and the
+    // comparison with one of them sees nothing.
+    git('checkout', '-qb', 'dev5', root); put('src/open.ts', 'fixed'); const fix = commit('fix')
+    git('checkout', '-qb', 'undoes', root); put('src/own.ts', 'x'); const seen5 = commit('work')
+    git('checkout', '-q', 'dev5'); git('merge', '-q', '--no-ff', '--no-edit', seen5)
+    git('checkout', '-q', 'undoes'); git('merge', '-q', '--no-ff', '-s', 'ours', '--no-edit', fix)
+    got.undoes = P.readGit('dev5', git('rev-parse', 'HEAD'), dir).staleSince(seen5)
     git('checkout', '-qb', 'rebased', 'dev'); put('src/a.ts', 'mine\n'); got.rebased = at(commit('again')).staleSince(seen)
   } catch (e) { err = e.message }
   rmSync(dir, { recursive: true, force: true })
@@ -231,7 +243,7 @@ const says = (problems, ...words) => problems.length === words.length && words.e
   ok('pr.git.1 over real commits: a later document or a clean merge of dev keeps the record, a merge finished by hand or a commit from before the work does not, a rebased or unknown commit is refused, a move shows both ends, two merge bases blame nobody for another\'s file, a conflict is known, and the map is dev\'s',
     err === null && got && is(got.fresh, []) && is(got.note, []) && is(got.clean, []) && got.before.includes('src/a.ts') && is(got.hand, ['src/a.ts']) &&
       /not in this repository/.test(got.lost) && /not in this branch/.test(got.rebased) && got.changed.includes('src/dev.ts') && got.changed.includes('src/moved é.ts') &&
-      !got.mergedChanged.includes('src/dev.ts') && got.bases === 2 && is(got.cross, ['src/own.ts']) && is(got.crossed, [[], []]) && is(got.reused, []) && got.conflict === true && got.clear === false && got.map === 'ZA,ZB',
+      !got.mergedChanged.includes('src/dev.ts') && got.bases === 2 && is(got.cross, ['src/own.ts']) && is(got.crossed, [[], []]) && is(got.reused, []) && /by hand/.test(got.keeps) && is(got.undoes, ['src/open.ts']) && got.conflict === true && got.clear === false && got.map === 'ZA,ZB',
     err || JSON.stringify(got))
 }
 

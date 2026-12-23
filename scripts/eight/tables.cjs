@@ -72,15 +72,17 @@ const withRows = (page, rows) => {
 /* A state file is three lists under Done, Next and Blocked, each heading either
    `## Next` or `**Next**`, with its first words on the same line or below it.
    "Nothing" (or "None") is an empty list, and so is no Blocked heading at all.
-   Only the endings listed here count: "Nothing merges until ZS." is a blocker. */
-const EMPTY = /^[(\s]*(nothing|none|n\/a)( (yet|now|right now|at the moment|else|blocked|is blocked))?\s*([.)]|$)/i
+   Only the endings listed here count: "Nothing merges until ZS." is a blocker.
+   Under Blocked the whole item must say so, because a lost blocker is silent and
+   an invented one is seen. */
+const EMPTY = /^[(\s]*(?:(?:nothing|none|n\/a)(?:,? (?:yet|now|right now|at the moment|else|blocked|is blocked|is blocking me|all clear)){0,2}|no blockers|not blocked)\s*(?:[.)]|$)/i
 const PARTS = ['done', 'next', 'blocked']
 const parseState = (text) => {
   const out = { done: null, next: null, blocked: null }
   let part = null
   let open = false
   for (const line of text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
-    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { open = false; continue }
+    if (/^\s*(?:-|(?:-\s*){3,}|(?:\*\s*){3,}|_{3,})\s*$/.test(line)) { open = false; continue }
     // `## Next up` is a heading with an extra word; what follows a colon or the
     // closing stars is the first item. After Blocked the extra words are the
     // blocker itself (`## Blocked on ZS`), so they are kept as one.
@@ -88,6 +90,7 @@ const parseState = (text) => {
     if (head) {
       part = head[1].toLowerCase()
       out[part] ??= []
+      if (line.trim().startsWith('**')) head[3] = head[3].replace(/\*\*$/, '')
       const extra = head[2].replace(/#+\s*$/, '').trim()
       if (part === 'blocked' && extra) out[part].push(extra)
       if (head[3]) out[part].push(head[3])
@@ -104,7 +107,7 @@ const parseState = (text) => {
     else if (text) out[part].push(text)
     open = text !== ''
   }
-  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !EMPTY.test(s))
+  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => { const m = EMPTY.exec(s); return !m || (p === 'blocked' && /\w/.test(s.slice(m[0].length))) })
   const missing = ['done', 'next'].filter((p) => out[p] === null)
   return { ...out, problem: missing.length ? `it has no ${missing.join(' or ')} list` : null }
 }

@@ -164,17 +164,22 @@ const readGit = (dev, head, cwd = ROOT) => {
       const full = git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd, allow: [0, 1, 128] }).out.trim()
       if (!full) return 'which is not in this repository'
       if (git(['merge-base', '--is-ancestor', full, head], { cwd, allow: [0, 1] }).status !== 0) return 'which is not in this branch. After a rebase or an amend the change must be looked at again; merging dev in keeps the record'
+      if (full === git(['rev-parse', head], { cwd }).out.trim()) return []
       // Two ways to ask what the branch holds beyond the reviewed commit, and
-      // either one finding nothing is proof there is nothing. A clean merge of dev
-      // passes both; new work, and a merge finished by hand, fails both. Each
-      // alone has a false alarm: the first when the reviewed commit no longer
-      // merges into today's dev, the second when there are two merge bases.
-      const inDev = names(mergedWith(full).tree, now.tree, cwd).filter(isSource)
-      if (inDev.length === 0) return inDev
-      const base = git(['merge-base', dev, head], { cwd }).out.trim()
-      const tree = git(['merge-tree', '--write-tree', full, base], { cwd, allow: [0, 1] }).out.split('\n')[0].trim()
-      const inBranch = names(tree, head, cwd).filter(isSource)
-      return inBranch.length === 0 ? inBranch : inDev
+      // either one finding nothing is proof there is nothing. Each alone has a
+      // false alarm: the first when the reviewed commit no longer merges into
+      // today's dev, the second when there are two merge bases. Neither is proof
+      // when its own merge had a conflict: git still writes a tree then, holding
+      // one side, and a lane that kept that side by hand would look untouched.
+      const before = mergedWith(full)
+      const inDev = names(before.tree, now.tree, cwd).filter(isSource)
+      if (!before.conflict && !now.conflict && inDev.length === 0) return []
+      const bases = git(['merge-base', '--all', dev, head], { cwd }).out.trim().split('\n')
+      if (bases.length === 1) {
+        const r = git(['merge-tree', '--write-tree', full, bases[0]], { cwd, allow: [0, 1] })
+        if (r.status === 0 && names(r.out.split('\n')[0].trim(), head, cwd).filter(isSource).length === 0) return []
+      }
+      return inDev.length ? inDev : 'after which a merge was finished by hand'
     }
   }
 }
