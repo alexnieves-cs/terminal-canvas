@@ -58,6 +58,10 @@ draws on the body, above this window and clear of the prompt bar. In the current
 
 ## Not done
 
+- A flight back to the floor that ends while another app is in front: on return the floor still scrolls to the card. `give()` gets no focus
+  event then. Setting `away` there when the page has no focus should do it.
+- `away` is cleared only by a focus inside the stage. If code moves the keyboard to the prompt while the window is away, the next Tab back
+  to a card does not scroll to it once.
 - A room added during a flight from one agent's screen to another room's shows the bare ground for a few frames.
 - A question's box rises with the prompt with no upper limit. In a window of 800 by 560, with a trouble line, a draft of eight
   lines and nine files, its answers are above the window until the draft is shorter.
