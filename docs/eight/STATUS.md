@@ -10,7 +10,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | ZF | Camera and Floor | | no state file yet | |
 | ZH | Room and handovers | | no state file yet | |
 | ZV | Live screens | | no state file yet | |
-| ZB | The lead | | no state file yet | |
+| [ZB](state/ZB.md) | The lead | 1 | M1131: the channel, and `lead/keeper.tsx`: open a room from a goal, keep looking, undo (with `removeWorkItem`) |  |
 | ZP | Proof | | no state file yet | |
 | [ZS](state/ZS.md) | Split the styling | 1 | finished | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |
 | [ZR](state/ZR.md) | Define a room | 2 | Nothing in wave 0. Wave 1 lanes build on both logs |  |
