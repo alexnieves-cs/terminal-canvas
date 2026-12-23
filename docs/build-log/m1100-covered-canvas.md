@@ -12,7 +12,8 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
   **So the new window listens on its own root, never on `window`.**
 - **`document` has the gate for what was put there before the cover.** Radix hears Escape there, and two menus of the
   current app stay mounted while closed. They took every Escape, so nobody could leave a room by the keyboard. What is
-  added while covered is the new window's own (its menus are Radix too) and is heard.
+  first added while covered is taken for the new window's own (its menus are Radix too) and is heard. One seen before
+  keeps its side, because Radix takes a closed menu's listener off while another menu is open and then puts it back.
 - **`keyup` goes through**, so a key held as the window opened is let go.
 - **Menus: main sends the command to the window that is open** (`src/main/bootstrap/one-window.ts`). With the switch
   on, a menu row, the menu-bar item or a clicked notification becomes `one:command`, and the new window acts on it or
@@ -26,9 +27,10 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
 ## What it does not do
 
 - `keyup` is not gated. With the workspace grid held open by ⌘G as the switch flips, letting go still changes workspace.
-- A `document` key listener the current app adds while it is covered is heard. The two of ours are named, with why
-  that is safe, in `one-floor-keys.gate.4`.
-- In the hosted tab, a file dialog that is already open when the new window opens loses the keyboard to it. A click
+- A `document` key listener the current app first adds while it is covered is heard. Our own are named, with why that is
+  safe, in `one-floor-keys.gate.4`. A Radix menu the current app mounts for the first time while covered is not
+  caught: we know of none.
+- In the hosted tab, a dialog that is already open when the new window opens loses the keyboard to it. A click
   still answers it.
 - With the switch on, a key no longer skips the startup splash early. A click still does.
 - If the new window has crashed, menu rows reach neither window until it is turned off.

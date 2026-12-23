@@ -51,7 +51,8 @@ const load = (entry) => {
     // What Radix does: a menu of the current app that stays mounted while closed, and one the new window opens.
     const page = new EventTarget(), got = []
     installCoverGate(page, 'earlier')
-    page.addEventListener('keydown', () => got.push('under'), { capture: true })
+    const under = () => got.push('under')
+    page.addEventListener('keydown', under, { capture: true })
     const un = cover()
     const own = () => got.push('own')
     page.addEventListener('keydown', own, { capture: true })
@@ -59,10 +60,14 @@ const load = (entry) => {
     const covered = got.splice(0).join()
     page.removeEventListener('keydown', own, { capture: true })
     page.dispatchEvent(new Event('keydown'))
+    // While the new window's menu was open Radix took the closed one's listener off. Now it goes back on, still covered.
+    page.removeEventListener('keydown', under, { capture: true })
+    page.addEventListener('keydown', under, { capture: true })
+    page.dispatchEvent(new Event('keydown'))
     const removed = got.splice(0).join()
     un()
     page.dispatchEvent(new Event('keydown'))
-    ok('one-floor-keys.gate.7 on the document, what was there before the cover hears nothing and what the new window adds is heard, until it is removed',
+    ok('one-floor-keys.gate.7 on the document, what was there before the cover hears nothing and what the new window adds is heard, until it is removed; taken off and put back while covered it keeps its side',
       covered === 'own' && removed === '' && got.join() === 'under' && /installCoverGate\(document, 'earlier'\)/.test(read('src/renderer/main.tsx')), JSON.stringify({ covered, removed, got }))
   }
   // First covered, so a `once` listener that was only skipped would show as lost below.

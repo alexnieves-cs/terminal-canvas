@@ -15,8 +15,9 @@
  * `document` has the gate too, for what was put there BEFORE the cover. Radix
  * hears Escape there, both windows use Radix, and two menus of the current app
  * stay mounted while they are closed: they took every Escape, so nobody could
- * leave a room by the keyboard. What is added while covered is the new
- * window's own and is heard.
+ * leave a room by the keyboard. What is FIRST added while covered is taken for
+ * the new window's own and is heard, so a Radix layer the current app mounts for
+ * the first time while covered still gets through.
  *
  * keyup goes through: a key held as the window opened (Space, to pan) must
  * still be let go. Two of ours do more on keyup, an open canvas context menu
@@ -56,7 +57,7 @@ export function heardByBoth<E extends Event>(listener: (event: E) => void): Even
 type Target = Pick<Window, 'addEventListener' | 'removeEventListener'>
 
 /**
- * Called once, before React and before any other listener is added, and after
+ * Called once for each target, before React and before any other listener is added, and after
  * `installLinuxKeys`, which only translates a key and must do it for both windows.
  */
 export function installCoverGate(target: Target = window, covered: 'all' | 'earlier' = 'all'): void {
@@ -64,7 +65,7 @@ export function installCoverGate(target: Target = window, covered: 'all' | 'earl
   const remove = target.removeEventListener.bind(target)
   // One wrapper per listener, or removing it (and adding it twice) would stop matching.
   const wrapped = new WeakMap<EventListenerOrEventListenerObject, EventListener>()
-  /** Added while the canvas was covered, so it is the new window's. */
+  /** First added while the canvas was covered, so taken for the new window's. */
   const later = new WeakSet<EventListenerOrEventListenerObject>()
   const gated = (listener: EventListenerOrEventListenerObject): EventListener => {
     let w = wrapped.get(listener)
@@ -79,7 +80,11 @@ export function installCoverGate(target: Target = window, covered: 'all' | 'earl
     return w
   }
   target.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void => {
-    if (listener !== null) { if (isCovered()) later.add(listener); else later.delete(listener) }
+    if (listener !== null && GATED.has(type)) {
+      if (!isCovered()) later.delete(listener)
+      // One seen before keeps its side: Radix takes a closed menu's listener off while another is open, and puts it back.
+      else if (!wrapped.has(listener)) later.add(listener)
+    }
     add(type, listener !== null && GATED.has(type) ? gated(listener) : listener as EventListener, options)
   }) as Window['addEventListener']
   target.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void => {
