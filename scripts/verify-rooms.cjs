@@ -115,7 +115,9 @@ check('handover.evidence.2 "it holds" needs a check that passed, on this change,
     refuses(breaking, E.held(BO, 1, 5, [run(1, 5)], ['npm test', 'npm run lint']), 'npm run lint has not been run'),
     refuses([E.give(ADA, 1), { ...E.built(ADA, 1, 2), panelId: 'c1' }, E.give(BO, 4)], E.held(BO, 1, 5, [run(1, 5, 0, 'npm test', { panelId: 'c1' })]), 'another agent')
   ]
-  return { pass: t.every((x) => x === true) && walk([...breaking, E.held(BO, 1, 6, [run(1, 6, 0)], [])]).s?.stage === 'reading', t }
+  return { pass: t.every((x) => x === true) && walk([...breaking, E.held(BO, 1, 6, [run(1, 6, 0)], [])]).s?.stage === 'reading' &&
+    // Its own panel is where a breaker usually runs them.
+    walk([...TO_BREAK, { ...E.give(BO, 4), panelId: 'c2' }, E.held(BO, 1, 6, [run(1, 6, 0, 'npm test', { panelId: 'c2' })])]).s?.stage === 'reading', t }
 })
 check('handover.evidence.3 a finding, a read, a sent-back and a drop each need words', () => {
   const t = [
@@ -211,7 +213,7 @@ check('handover.found.1 a finding is about this change, and a check beside it is
   const with_ = (more) => ({ ...E.found(BO, 1, 5), ...more })
   const t = [
     refuses(breaking, E.found(BO, 2, 5), 'different change'), refuses(breaking, with_({ check: run(1, 5, 0) }), 'does not show'), refuses(breaking, with_({ check: run(2, 5, 1) }), 'does not show'),
-    refuses(breaking, with_({ check: { command: 'x' } }), 'missing something')]
+    refuses(breaking, with_({ check: { command: 'x' } }), 'missing something'), refuses(breaking, with_({ on: 'x' }), 'missing something'), refuses(breaking, with_({ findings: Array(M.FINDINGS_MAX + 1).fill('x') }), 'missing something')]
   const own = walk([...breaking, with_({ on: change(7), check: run(7, 5, 1) })]).s
   return { pass: t.every((x) => x === true) && walk([...breaking, with_({ check: run(1, 5, 1) })]).s?.stage === 'fixing' && own?.change.content === change(7).content, t, own }
 })
@@ -228,7 +230,7 @@ check('handover.outside.1 work merged by something else is over, whatever step i
 check('handover.yours.1 a change you made yourself goes to be checked like any other', () => {
   const mine = (n, at) => ({ ...E.changed(n, at), by: 'you' })
   const s = walk([E.give(ADA, 1), mine(1, 2)]).s
-  return { pass: s.stage === 'breaking' && s.agent === undefined && s.builders.includes(ADA) && refuses([E.give(ADA, 1)], { ...mine(1, 2), change: EMPTY }, 'Nothing was changed') === true && refuses([...breaking, E.found(BO, 1, 5)], mine(1, 6), 'same change') === true, s }
+  return { pass: s.stage === 'breaking' && s.agent === undefined && s.builders.includes(ADA) && refuses(TO_BREAK, { ...mine(2, 3), agent: ADA }, 'missing something') === true && refuses([E.give(ADA, 1)], { ...mine(1, 2), change: EMPTY }, 'Nothing was changed') === true && refuses([...breaking, E.found(BO, 1, 5)], mine(1, 6), 'same change') === true, s }
 })
 check('handover.empty.1 work that came to nothing can be found wanting or accepted by you, never held, read or accepted by a rule', () => {
   const none = (e) => ({ ...e, change: EMPTY })
@@ -610,7 +612,9 @@ check('move.walk.1 1,500 random runs of moves: placements always agree, and taki
 
 const full = () => {
   let r = rooms()
-  for (const i of [0, 2, 3, 5, 6, 7, 9]) r = M.makeMove(r, i === 2 ? { ...ACTS[2], order: ['n1', 'w3', 'w1', 'w4', 'w2', 'n2'] } : ACTS[i], by('you')).value
+  for (const i of [0, 2, 3, 5, 6, 7, 8, 9]) r = M.makeMove(r, i === 2 ? { ...ACTS[2], order: ['n1', 'w3', 'w1', 'w4', 'w2', 'n2'] } : ACTS[i], by('you')).value
+  r = M.makeMove(r, { kind: 'remember', roomId: 'web', note: { id: 'k2', text: 'Search is slow', by: 'lead', at: 6 } }, by('lead')).value
+  r = M.makeMove(r, { kind: 'remember', roomId: 'web', note: { id: 'k3', text: 'Exports are big', by: CY, at: 7 } }, by('lead')).value
   r = M.undoMove(r, r[0].moves[2].id, { at: 99, by: 'you' }).value
   return [{ ...r[0], handovers: [{ itemId: 'w1', events: [...TO_DECIDE, E.back('you', 8), { ...E.give(CY, 8), panelId: 'c3' }, E.read(CY, 1, 9), E.rule(1, 10, 'go', 'low')] }, { itemId: 'w2', events: [...breaking, E.found(BO, 1, 5)] }] }, r[1]]
 }
@@ -636,6 +640,16 @@ check('saved.forged.1 a file cannot claim a stage it has no evidence for', () =>
     (h) => { h.events[3].agent = ADA }, (h) => { delete h.events[1].change }, (h) => { h.events.reverse() }].map((f) => edit((r) => f(r.handovers[0]))).filter((x) => x.rooms[0].handovers.some((h) => h.itemId === 'w1') || x.warnings.length !== 1)
   return { pass: bad.length === 0, bad: bad.map((b) => b.warnings) }
 })
+check('saved.count.1 a save count that is not one reads as none, and a memory kept twice is kept once', () => {
+  const twice = edit((r) => { r.memory.push(r.memory[0]) })
+  return { pass: [-1, 1.5, '3', null].every((v) => edit((r) => { r.rev = v }).rooms[0].rev === 0) && edit((r) => { r.rev = 4 }).rooms[0].rev === 4 && twice.rooms[0].memory.length === full()[0].memory.length && twice.warnings.length === 1 }
+})
+check('saved.loan.3 mending one broken loan leaves a good one alone', () => {
+  const x = edit((r, all) => { r.team.push({ agentId: 't:q', from: 'gone' }); all.push({ ...JSON.parse(JSON.stringify(all[1])), id: 'ops', plan: [], moves: [], team: [{ agentId: BO, from: 'web' }] }) })
+  const at = (i) => x.rooms[i].team.find((s) => s.agentId === BO)
+  const crossed = [base({ id: 'a', team: [{ agentId: ADA, lentTo: 'b' }, { agentId: BO }] }), base({ id: 'b', team: [{ agentId: BO, from: 'a' }] }), base({ id: 'c', team: [{ agentId: ADA, from: 'a' }] })]
+  return { pass: x.warnings.length === 2 && at(0).lentTo === 'pay' && at(1).from === 'web' && at(2) === undefined && M.roomsProblem(crossed) !== null && M.roomsProblem(crossed.slice(0, 2)) !== null && M.roomsProblem([crossed[0]]) !== null, w: x.warnings, x: x.rooms.map((r) => r.team) }
+})
 check('saved.rule.1 a rule that cannot be read is Ask me, and says so', () => { const x = edit((r) => { r.rule = 'Go ahead' }); return { pass: x.rooms[0].rule === 'ask' && x.warnings.length === 1, x: x.warnings } })
 check('saved.loan.1 a loan whose other half is gone comes home, and nobody is lost or in two places', () => {
   const a = edit((_r, all) => { all.pop() }), b = edit((r) => { r.team = r.team.filter((s) => s.agentId !== BO) }), c = edit((_r, all) => { all[1].team.push({ agentId: ADA }) })
@@ -647,7 +661,7 @@ check('import.1 a room from somebody else brings its goal and memory, asks, and 
   const f = { ...full()[0], reviewed: true }, { room } = M.importRoom(JSON.parse(JSON.stringify(f)), { id: 'new', at: 7 })
   const w = { ...room, team: [{ agentId: ADA }], plan: works(1) }
   const seen = M.reviewRoom(w)
-  return { pass: room.reviewed === false && room.rule === 'ask' && room.goal === f.goal && room.memory.length === 1 && [room.team, room.plan, room.handovers, room.moves].every((x) => x.length === 0) &&
+  return { pass: room.reviewed === false && room.rule === 'ask' && room.goal === f.goal && room.memory.length === 3 && [room.team, room.plan, room.handovers, room.moves].every((x) => x.length === 0) &&
     !M.recordHandover(w, 'w1', E.give(ADA, 9, 'you')).ok && M.recordHandover(seen, 'w1', E.give(ADA, 9, 'you')).ok && !('reviewed' in seen) && 'reason' in M.importRoom({}, { id: 'n', at: 1 }), room }
 })
 check('import.2 any stored mark at all reads as not looked at', () => ({ pass: [true, false, null, 'yes'].every((v) => edit((r) => { r.reviewed = v }).rooms[0].reviewed === false) && !('reviewed' in full()[0]) }))
@@ -660,7 +674,7 @@ check('saved.forged.2 a stored move that changes what its kind cannot, or that a
   const rule = { roomId: 'web', part: 'rule', before: 'go', after: 'ask' }, m = (o) => ({ id: 'z', kind: 'rule', by: 'you', at: 1, changes: [rule], ...o })
   const kept = (x) => edit((r) => { r.moves.push(x) }).rooms[0].moves.some((y) => y.id === 'z')
   const order = (before, after) => m({ kind: 'reorder', changes: [{ roomId: 'web', part: 'order', before, after }] })
-  const bad = [m({ kind: 'lend', by: 'lead' }), m({ by: 'lead' }), m({ kind: 'dance' }), m({ changes: [{ ...rule, before: 'yolo' }] }), order(['a', 'b'], ['a', 'c']), order(['a'], ['a', 'b']), order(['a', 'a'], ['a', 'a']),
+  const bad = [m({ kind: 'lend', by: 'lead' }), m({ by: 'lead' }), m({ kind: 'dance' }), m({ changes: [{ ...rule, before: 'yolo' }] }), order(['a', 'b'], ['a', 'c']), order(['a'], ['a', 'b']), order(['a', 'b'], ['a']), order(['a', 'a'], ['a', 'a']),
     m({ kind: 'hire', changes: [{ roomId: 'web', part: 'team', key: ADA, after: { at: -1, value: { agentId: ADA } } }] }), m({ kind: 'hire', changes: [{ roomId: 'web', part: 'team', key: ADA }] }), m({ at: null })]
   return { pass: kept(m({})) && kept(order(['a', 'b'], ['b', 'a'])) && bad.every((x) => !kept(x)), bad: bad.map(kept) }
 })
@@ -692,7 +706,7 @@ check('import.3 what came with a room is marked as somebody else\'s, never as yo
   const f = full()[0]
   f.memory.push({ id: 'mine', text: 'I said so', by: 'you', at: 1 })
   const { room } = M.importRoom(JSON.parse(JSON.stringify(f)), { id: 'new', at: 7 })
-  return { pass: room.memory.length === 2 && room.memory.every((n) => n.by === 'import') && eq(parse([JSON.parse(JSON.stringify(room))]).rooms, [room]), m: room.memory }
+  return { pass: room.memory.length === 4 && room.memory.every((n) => n.by === 'import') && eq(parse([JSON.parse(JSON.stringify(room))]).rooms, [room]), m: room.memory }
 })
 check('saved.fuzz.1 any one field of a saved room, spoilt any way: never a crash, never a silent loss, and what is kept reads back clean', () => {
   const src = full()

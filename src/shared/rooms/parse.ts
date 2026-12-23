@@ -202,7 +202,7 @@ export function renamePanels(rooms: readonly Room[], rename: ReadonlyMap<string,
   const agent = (id: AgentId): AgentId => (id.startsWith('p:') ? `p:${rename.get(id.slice(2)) ?? id.slice(2)}` : id)
   const walk = (v: unknown, key?: string): unknown => {
     if (Array.isArray(v)) return v.map((x) => walk(x))
-    if (isRecord(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, (k === 'key' || k === 'prev' || k === 'next') && typeof x === 'string' ? x : walk(x, k)]))
+    if (isRecord(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]))
     if (typeof v !== 'string') return v
     return key === 'panelId' ? rename.get(v) ?? v : key === 'agentId' || key === 'agent' || key === 'by' ? agent(v) : v
   }
