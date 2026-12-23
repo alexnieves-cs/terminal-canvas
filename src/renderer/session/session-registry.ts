@@ -258,6 +258,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
   const pauses = new Map<PanelId, ReturnType<typeof setTimeout>>()
   /** A message of more than one line, for an agent that would still read each as its own. */
   const inLines = new Set<PanelId>()
+  /** Pasted by a person into one that has not started. */
+  const early = new WeakMap<PanelSession, string[]>()
   const enters = new Map<PanelId, { text: string; timer: ReturnType<typeof setTimeout>; press: () => void }>()
   /** Agents that asked something nobody has answered yet: a new object for each question. `said` is false for a bell alone, and `line` is how much was typed when it opened. `keyed`: one key that may be its answer. */
   const questions = new Map<PanelId, { said: boolean; line: number; keyed?: boolean }>()
@@ -558,6 +560,9 @@ export function createRegistry(deps: RegistryDeps): Registry {
           // One that was running all along has its line up. An agent says something first; anything else may not.
           if (result.reattached) { settling.delete(session.id); free(session) } else if (session.spec.agent === undefined) settle(session)
         }
+        const pasted = early.get(session)
+        early.delete(session)
+        if (sessions.get(session.id) === session) for (const text of pasted ?? []) session.handle.pasteThrough(text, 'hand')
         bump()
       })
       .catch((error: unknown) => {
@@ -610,6 +615,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
         lent: false,
         lentSeq: 0,
         held: null,
+        refused: 0,
         unsent: 0
       }
       sessions.set(id, session)
@@ -815,8 +821,12 @@ export function createRegistry(deps: RegistryDeps): Registry {
 
     pasteByHand(id, text) {
       const session = sessions.get(id)
-      if (!session || (session.lent && session.held === null)) return false
+      if (!session) return false
+      // Only watched: whoever is watching is told why nothing happened.
+      if (session.lent && session.held === null) { session.refused += 1; bump(); return false }
       if (session.held !== null) session.held.typed = true
+      // Not started yet: main would drop it, and it would still count as words on a line that is empty.
+      if (session.status.kind === 'starting') { early.set(session, [...(early.get(session) ?? []), text]); return true }
       session.handle.pasteThrough(text, 'hand')
       return true
     },

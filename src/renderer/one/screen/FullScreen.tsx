@@ -60,6 +60,11 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
     return () => clearTimeout(t)
   }, [note])
 
+  // Pasted into a terminal that is only watched: the same answer as a letter.
+  const refused = agent.session?.refused ?? 0
+  const seen = useRef(refused)
+  useEffect(() => { if (refused > seen.current) setNote(NUDGE); seen.current = refused }, [refused])
+
   const whose = { rooms: engine.rooms, id: agent.id as AgentId, folder: folder ?? '' }
   const start = (): void => {
     setNote(null)

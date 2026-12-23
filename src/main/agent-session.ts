@@ -487,8 +487,8 @@ export class AgentSessionManager {
       this.enqueue(session, text, images, 'in-flight')
       return 'queued'
     }
-    // M1122. The canvas's budget was raised since: what a person changed is heard first.
-    if (session.queue[0]?.news !== undefined) {
+    // M1122. The canvas's budget was raised since: what a person changed, and what waited while they had it, is heard first.
+    if (session.queue[0]?.news !== undefined || session.queue[0]?.reason === 'with-you') {
       this.enqueue(session, text, images, 'in-flight')
       this.serveIfIdle(session)
       return 'queued'

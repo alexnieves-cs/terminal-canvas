@@ -44,8 +44,6 @@ knowing what is different.
 - A window that reloads while you have an agent has forgotten what its folder held, so the agent is told and the room
   is not.
 - A file edited in the same go as the ignore rule that covers it (`.env`) is not named: only `.gitignore` is.
-- What waited for an agent that was at rest stays waiting if the budget was crossed meanwhile, and a newer message can go
-  before it once the budget is raised.
 - Before anyone turns `labs.oneZoom` on, the room's runner must ask `handsOn` (`room/hands.ts`, `held`, lane ZH). Until it
   does, taking over a room's builder blocks its task, and half-finished edits can be committed.
 - Tried with stand-ins for the agents, not yet with a real Claude or Codex.

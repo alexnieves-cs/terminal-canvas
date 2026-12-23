@@ -97,6 +97,7 @@ const slot = { contains: () => true }
     h.paste('context')
     ok('screen.watch.3 watching: what the app pastes still goes', t.typed('a').endsWith('context'))
     ok('screen.watch.4 watching: the person\'s own paste is refused', t.registry.pasteByHand('a', 'mine') === false && !t.typed('a').includes('mine'))
+    ok('screen.watch.6 and whoever watches can see that it was', t.registry.get('a').refused === 1)
     back()
     h.input('y')
     ok('screen.watch.5 back in its panel, typing works as before', t.typed('a').endsWith('y'))
@@ -112,7 +113,10 @@ const slot = { contains: () => true }
     ok('screen.hold.3 and somebody else\'s broadcast does not reach it', t.typed('a') === 'ls' && t.typed('b') === 'z')
     h.paste('one'); ok('screen.hold.4 a message waits', t.registry.tell('a', 'two') === 'waiting' && t.registry.waiting('a') === 2 && t.typed('a') === 'ls')
     ok('screen.hold.5 handing back over unsent words asks first', JSON.stringify(t.registry.release('a')) === '{"kind":"unsent","waiting":2}' && t.registry.get('a').held !== null)
-    ok('screen.hold.6 the person\'s own paste goes in', t.registry.pasteByHand('a', ' -la') && t.typed('a') === 'ls -la')
+    ok('screen.hold.6 the person\'s own paste goes in, and counts as something they did', t.registry.pasteByHand('a', ' -la') && t.typed('a') === 'ls -la')
+    { const w = setup(); w.open('w'); await sleep(1); w.registry.hold('w'); const was = w.registry.get('w').held.typed; w.registry.pasteByHand('w', 'x'); ok('screen.hold.6b only pasting is enough to have touched it', was === undefined && w.registry.get('w').held.typed === true) }
+    { let go; const w = setup(new Promise((r) => { go = r })); w.open('w'); await sleep(1); const early = w.registry.pasteByHand('w', 'early'); const unsent = w.registry.get('w').unsent, sent = w.typed('w'); go(); await sleep(20); w.data('w', '$ '); await sleep(20)
+      ok('screen.hold.6c pasted while it is still starting: it is not lost, and does not count as words on an empty line', early && unsent === 0 && sent === '' && w.typed('w') === 'early', JSON.stringify([early, unsent, sent, w.typed('w')])) }
     h.input('\r')
     const answer = t.registry.release('a')
     ok('screen.hold.7 with the line sent it is handed back, and what waited goes in, in order: the message not onto the same line as what was only pasted', answer.kind === 'released' && answer.delivered === 1 && t.typed('a') === 'ls -la\rone' && t.registry.waiting('a') === 1, t.typed('a'))

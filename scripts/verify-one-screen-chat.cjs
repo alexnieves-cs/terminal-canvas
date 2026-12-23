@@ -11,10 +11,7 @@ const { ok, results } = require('./lib/checks.cjs').createChecks()
 
 const out = join(__dirname, '..', 'out', 'verify', 'one-screen-chat.cjs')
 buildSync({
-  stdin: { resolveDir: join(__dirname, '..'), contents: `export { AgentSessionManager } from './src/main/agent-session'
-export * from './src/main/agent-hands'
-export * from './src/main/folder-changes'
-export { belongs, findOrphans } from './src/main/orphans'` },
+  stdin: { resolveDir: join(__dirname, '..'), contents: ['src/main/agent-session.ts', 'src/main/agent-hands.ts', 'src/main/folder-changes.ts', 'src/main/orphans.ts'].map((f) => `export * from './${f}'`).join('\n') },
   bundle: true, platform: 'node', format: 'cjs', outfile: out, external: ['electron'], alias: { '@shared': join(__dirname, '..', 'src', 'shared') }
 })
 const { AgentSessionManager, belongs, findOrphans, busyWith, handBackNote, markFolder, changedSince } = require(out)
@@ -128,6 +125,12 @@ void (async () => {
     t.ends(); t.m.takeOver('a'); await tick(); budgetUsd = 1; t.m.send('a', 'meanwhile'); budgetUsd = 9
     ok('chat.budget.4 raised before it is handed back, it is told at once', (await t.m.handBack('a')).told === true)
   }
+  { // What waited, with nothing changed.
+    let budgetUsd = 9
+    const t = agent({ limits: () => ({ maxConcurrent: 0, budgetUsd }) }); t.m.send('a', 'go'); t.line({ type: 'result', subtype: 'success', is_error: false, result: '', usage: {}, total_cost_usd: 5 })
+    t.m.takeOver('a'); await tick(); t.m.send('a', 'waited'); budgetUsd = 1; await t.m.handBack('a'); budgetUsd = 9; t.m.send('a', 'newer'); t.ends()
+    ok('chat.budget.6 what waited while you had it goes before what is newer', t.heard().slice(1).join() === 'waited,newer', JSON.stringify(t.heard()))
+  }
   for (const how of ['ends by itself', 'is ended']) { // While the budget holds what you changed.
     let budgetUsd = 1
     const t = agent({ changes: [{ path: 'a.ts', what: 'changed' }], limits: () => ({ maxConcurrent: 0, budgetUsd }) })
@@ -146,6 +149,8 @@ void (async () => {
     ok('chat.auto.4 a run whose process had to be ended for you is not stuck', t.procs[0].killed && t.now().auto?.state === 'running', JSON.stringify(t.now().auto))
     const c = agent(); c.m.send('a', 'go'); c.m.takeOver('a'); c.ends(); await tick(); c.m.takeOver('a')
     const sent = c.interrupts(); const r = c.m.sendCorrection('a', 'no, this')
+    const d = agent(); d.m.send('a', 'go'); d.uses('1', 'npm test'); d.m.takeOver('a'); d.m.sendCorrection('a', 'no, this')
+    ok('chat.wait.4 nor does one that comes while it still finishes a command', d.interrupts() === 0 && d.now().withYou.busy === 'npm test')
     ok('chat.wait.3 a correction to one that is yours waits, and stops nothing', r.result === 'queued' && r.interrupted === false && c.interrupts() === sent, JSON.stringify(r))
     ok('chat.busy.4 a question that does not say which call it is about covers one call, not two', busyWith([{ id: '1', role: 'assistant', at: 1, blocks: [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'one' } }] }], [{ requestId: 'q' }]) === undefined && busyWith([{ id: '1', role: 'assistant', at: 1, blocks: [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'one' } }, { type: 'tool_use', id: 'b', name: 'Bash', input: { command: 'two' } }] }], [{ requestId: 'q' }]) !== undefined)
     const big = fs.mkdtempSync(join(tmpdir(), 'tc-big-')); for (let i = 0; i < 20_001; i++) fs.writeFileSync(join(big, `${i}`), '')
