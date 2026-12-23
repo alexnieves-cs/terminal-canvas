@@ -83,7 +83,7 @@ app.whenReady().then(async () => {
   ok('view.off.2 off over half-typed words, and then they are sent: the message comes after them', await run(`return s.wrote.map((w) => w.data).join('').endsWith('q\\rsecond\\r') && s.registry.get('t1').held === null`), JSON.stringify(await run('return s.wrote')))
   await run(`s.setLab(true); await sleep(300)`)
   await click('Take over'); await run(`s.registry.tell('t1', 'late'); s.exit('t1'); await sleep(200)`)
-  ok('view.hands.5 its program ended while you had it: it says so, and what did not go in', await run(`return $('.zv-ask[role=alert]')?.textContent.includes('1 message did not go in') && s.registry.get('t1').held === null && $('.zv-hud').textContent.includes('Start it again') && !$('.zv-hud').textContent.includes('Take over')`), await hud())
+  ok('view.hands.5 its program ended while you had it: it says so, and what did not go in', await run(`return $('.zv-ask[role=alert]')?.textContent.includes('1 message was not sent') && s.registry.get('t1').held === null && $('.zv-hud').textContent.includes('Start it again') && !$('.zv-hud').textContent.includes('Take over')`), await hud())
   await click('Dismiss')
   ok('view.hands.6 and it stays until somebody has seen it', await run(`return $('.zv-ask') === null && s.registry.undelivered('t1').length === 0`))
   await click('Next')

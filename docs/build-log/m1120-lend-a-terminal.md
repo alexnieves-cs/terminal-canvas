@@ -52,5 +52,9 @@ to show it bigger, let a person type into it, and give it back while the program
 leans towards asking: a line brought back from history counts as typed, and so does `q` in a pager, until Return,
 ^C or ^U. `pasteByHand` has no caller until the window's own paste is wired (`covered-edit.ts`, lane ZF).
 
+**Another:** a question is only known when main sees one (a hook, a bell, or the words `SCREEN_ASK` looks for in
+`src/main/agent-state.ts`). An agent that opens with "trust this folder?" and rings no bell can be told something
+there, and the Enter picks its first answer. To be tried with real agents before the lab is on for anyone.
+
 Checks: `scripts/verify-one-screen.cjs` (plain), `scripts/verify-one-screen-hands.cjs` (a real program in a real
 pty that prints every 4 ms and reads its keyboard: four trips, a command typed across three screens, every line kept).

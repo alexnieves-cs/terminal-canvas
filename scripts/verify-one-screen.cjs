@@ -214,8 +214,17 @@ const slot = { contains: () => true }
     ok('screen.ask.14 a word that ends in y is not a yes', t.registry.asking('q'))
     h.input('\r'); applyAgentState('q', 'idle'); applyAgentState('q', 'wants-you'); h.input('\x1b[A'); h.input('\x1b')
     ok('screen.ask.16 a bell may ring at a line: Up brought words back, and Escape may have left them', t.registry.tell('q', 'x') === 'half-typed')
+    h.input('\r'); h.input('half'); ask('Fourth?'); h.input('\r')
+    ok('screen.ask.17 the Return that answers a question does not send what was on the line before it', t.registry.tell('q', 'x') === 'half-typed')
+    h.input('\r'); h.input('half'); ask('Fifth?'); h.input('1'); await sleep(ANSWERED_AFTER_MS + 60)
+    ok('screen.ask.18 and a number still answers over it', !t.registry.asking('q') && t.registry.tell('q', 'x') === 'half-typed')
     h.input('\r'); ask('Second?'); h.input('\r'); ask('Third?')
     ok('screen.ask.15 a question right behind another, with nothing between, is a question', t.registry.asking('q'))
+  }
+  {
+    const t = setup(null, 0, 0, true); t.registry.ensure('n', { panelId: 'n', cwd: '/', args: [], agent: 'codex' }); t.registry.applyTiers({ n: 'live' }); t.registry.attachSlot('n'); await sleep(1)
+    t.registry.tell('n', 'a\nb'); t.registry.tell('n', 'c\nd'); t.registry.sendNow('n'); await sleep(2 * ENTER_AFTER_MS + 100)
+    ok('screen.start.14 a person can send them all the same', t.typed('n') === 'a\nb\rc\nd\r', JSON.stringify(t.typed('n')))
   }
   {
     const t = setup(null, 5000, 0, true); t.registry.ensure('r', { panelId: 'r', cwd: '/', args: [], agent: 'codex' }); t.registry.applyTiers({ r: 'live' }); t.registry.attachSlot('r'); await sleep(1)
@@ -237,6 +246,8 @@ const slot = { contains: () => true }
     t.registry.tell('m', 'one\ntwo'); await sleep(5100)
     ok('screen.start.12 and whoever tells it more is told that it waits', t.registry.tell('m', 'three\nfour') === 'waiting')
     ok('screen.start.9 one that never does is told things after five seconds, but not several lines it would read apart', t.registry.ready('m') && t.registry.inLines('m') && t.typed('m') === '')
+    t.registry.hold('m')
+    ok('screen.start.13 nor is it said to have gone in on handing back', t.registry.release('m').delivered === 0)
     t.data('m', '\x1b[?2004h'); await sleep(ENTER_AFTER_MS + 60)
     ok('screen.start.10 and those go in when it can take them', t.typed('m').startsWith('one\ntwo\r') && !t.registry.inLines('m'), JSON.stringify(t.typed('m')))
   }

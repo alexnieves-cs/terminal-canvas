@@ -257,8 +257,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
   /** A message of more than one line, for an agent that would still read each as its own. */
   const inLines = new Set<PanelId>()
   const enters = new Map<PanelId, { text: string; timer: ReturnType<typeof setTimeout>; press: () => void }>()
-  /** Agents that asked something nobody has answered yet: a new object for each question. `said` is false for a bell alone. */
-  const questions = new Map<PanelId, { said: boolean }>()
+  /** Agents that asked something nobody has answered yet: a new object for each question. `said` is false for a bell alone, and `line` is how much was typed when it opened. */
+  const questions = new Map<PanelId, { said: boolean; line: number }>()
   const undelivered = new Map<PanelId, string[]>()
   const NONE: readonly string[] = []
   const outputs = createKeyedListeners<PanelId>()
@@ -336,6 +336,9 @@ export function createRegistry(deps: RegistryDeps): Registry {
   }
   /** While what waits goes in: it is for this terminal, whoever else a broadcast would reach. */
   let onlyHere = false
+  /** Its agent would read each line of this as its own. */
+  const apart = (session: PanelSession, item: Outgoing): boolean =>
+    item.send && session.spec.agent !== undefined && item.text.includes('\n') && !session.handle.takesBlocks()
   function drain(session: PanelSession, anyway = false): void {
     const box = outboxes.get(session.id)
     inLines.delete(session.id)
@@ -343,7 +346,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     while (box !== undefined && box.length > 0 && ready(session) && session.held === null && !enters.has(session.id)) {
       // Its Enter would answer the question, or send somebody's half-typed words.
       if (box[0]?.send && (asking(session.id) || session.unsent > 0)) break
-      if (!anyway && box[0]?.send && session.spec.agent !== undefined && box[0].text.includes('\n') && !session.handle.takesBlocks()) { inLines.add(session.id); break }
+      if (!anyway && box[0] !== undefined && apart(session, box[0])) { inLines.add(session.id); break }
       const pause = (keyed.get(session.id) ?? -Infinity) + (deps.afterKeyMs ?? AFTER_KEY_MS) - now()
       if (pause > 0) {
         clearTimeout(pauses.get(session.id))
@@ -389,7 +392,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
   function opened(id: PanelId): void {
     // Finished and waiting to be told something is not a question.
     const text = getAgentAsk(id)
-    if (!/waiting for your input/i.test(text ?? '')) questions.set(id, { said: text !== undefined })
+    if (!/waiting for your input/i.test(text ?? '')) questions.set(id, { said: text !== undefined, line: sessions.get(id)?.unsent ?? 0 })
   }
   /**
    * Open until a person answers it. Main calls it over at the first byte written, an arrow in its
@@ -422,17 +425,19 @@ export function createRegistry(deps: RegistryDeps): Registry {
     if (!onlyHere) keyed.set(session.id, now())
     const question = questions.get(session.id)
     // In a menu an arrow picks an answer. On a line it brings back words from before, and a bell alone does not say which.
-    session.unsent = question?.said === true && before === 0 && /^\x1b[[O][AB]$/.test(data) ? 0 : unsentAfter(before, data)
+    session.unsent = question?.said === true && before === question.line && /^\x1b[[O][AB]$/.test(data) ? before : unsentAfter(before, data)
     if (question === undefined) return
     // Escape may leave the words that were on the line, so those still count.
+    // Return sends the answer, and not what was on the line before the question.
+    if (data === '\r' && question.said) session.unsent = question.line
     if (data === '\r' || data === '\x1b' || data === '\x03') questions.delete(session.id)
-    else if (before === 0 && /^[0-9yn]$/i.test(data)) {
+    else if (before === question.line && /^[0-9yn]$/i.test(data)) {
       // A number picks an answer, unless it is the first letter of one in words.
       const typed = session.unsent
       setTimeout(() => {
         if (sessions.get(session.id) !== session || session.unsent !== typed || questions.get(session.id) !== question) return
         questions.delete(session.id)
-        session.unsent = 0
+        session.unsent = question.line
         free(session)
       }, ANSWERED_AFTER_MS)
     }
@@ -761,7 +766,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
       // What goes in now, or behind an Enter that is on its way. The rest waits for you to answer, or to send the line.
       let delivered = 0
       for (const [i, item] of box.entries()) {
-        if (item.send && (asking(id) || session.unsent > 0 || box[i - 1]?.send === false)) break
+        if (item.send && (asking(id) || session.unsent > 0 || box[i - 1]?.send === false || apart(session, item))) break
         delivered += 1
       }
       drain(session)

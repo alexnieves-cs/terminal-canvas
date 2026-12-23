@@ -100,7 +100,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
       {agent.kind === 'chat' && <Asks engine={engine} panelId={panelId} />}
 
       {lost.length > 0 && <div className="zv-ask" role="alert">
-        <div><b>{messages(lost.length)} did not go in.</b><p>{running ? 'A question opened before it was sent.' : 'Its program ended first.'}</p></div>
+        <div><b>{messages(lost.length)} {lost.length === 1 ? 'was' : 'were'} not sent.</b><p>{running ? 'A question opened first. Look at the line before you paste it again.' : 'Its program ended first.'}</p></div>
         <Button onClick={copy}>Copy {lost.length === 1 ? 'it' : 'them'}</Button>
         <Button onClick={() => registry.forgetUndelivered(panelId)}>Dismiss</Button>
       </div>}
