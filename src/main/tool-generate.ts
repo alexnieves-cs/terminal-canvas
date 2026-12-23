@@ -17,10 +17,14 @@
  * without its page. `--` ends the options, so a description that starts
  * with a dash is a prompt, never a flag.
  *
+ * It RUNS in the person's home, not in that folder, for `team-draft.ts`'s reason:
+ * print mode asks no trust question, so a clone's own hooks would run.
+ *
  * Over an injected `AgentRunner`, so verify:tool counts spawns and kills with
  * a fake and the real `claudeCliRunner` is wired in index.ts.
  */
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import type { AgentRunner } from './agent-runner'
 import { TOOL_SCHEMA, TOOL_SYSTEM_PROMPT, parseToolReply, toolCapabilities, type ToolGenerateRequest, type ToolGenerateResult } from '../shared/tool-spec'
@@ -81,7 +85,7 @@ export function createToolGenerator(deps: ToolGeneratorDeps): ToolHandlers {
           clearTimeout(timer)
           settle(value)
         }
-        const proc = deps.runner({ command: deps.command(), args: toolArgs(description), cwd: folder, env: deps.env(), closeStdin: true })
+        const proc = deps.runner({ command: deps.command(), args: toolArgs(description), cwd: homedir(), env: deps.env(), closeStdin: true })
         const timer = setTimeout(() => {
           proc.kill()
           finish({ kind: 'refused', reason: `the agent took longer than ${waited(timeoutMs)}; it was stopped and nothing was made` })

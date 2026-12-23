@@ -125,11 +125,11 @@ function fakeRunner(stdout, opts = {}) {
     const r1 = can ? await gen(f1).generate({ description: 'a stopwatch', folder }) : null
     const args = f1.spawns[0]?.args ?? []
     const toolsAt = args.indexOf('--tools')
-    ok('tool.gen.1 ONE process, given NO tools (`--tools ""`), a JSON schema and print mode, stdin closed, in the tool\'s folder, with the description as its prompt',
+    ok('tool.gen.1 ONE process, given NO tools (`--tools ""`), a JSON schema and print mode, stdin closed, in the home folder so a clone\'s hooks never run, with the description as its prompt',
       can && f1.spawns.length === 1 && f1.spawns[0].command === '/usr/local/bin/claude' && args[0] === '-p' &&
         toolsAt >= 0 && args[toolsAt + 1] === '' && args.includes('--json-schema') &&
         args[args.indexOf('--output-format') + 1] === 'json' && args[args.length - 1] === 'a stopwatch' &&
-        f1.spawns[0].closeStdin === true && f1.spawns[0].cwd === folder,
+        f1.spawns[0].closeStdin === true && f1.spawns[0].cwd === require('node:os').homedir(),
       can ? JSON.stringify({ spawns: f1.spawns.length, args: args.map((a) => a.length > 40 ? a.slice(0, 40) + '…' : a) }) : 'createToolGenerator is not exported')
     const appRoot = join(folder, 'tools', 'stop-watch')
     const written = existsSync(appRoot) ? readdirSync(appRoot).sort() : []

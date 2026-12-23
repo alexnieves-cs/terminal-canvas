@@ -14,6 +14,10 @@
  * and commands, and the top-level entry names. Never a file's contents, and
  * nothing outside the folder.
  *
+ * It RUNS in the person's home, never in that folder (M1003). `claude -p` asks
+ * no trust question: started inside a clone, it obeys the clone's CLAUDE.md and
+ * runs the hooks in its `.claude/settings.json`, and `--tools ""` stops neither.
+ *
  * The answer is a DRAFT. Nothing here starts an agent or runs a check: the
  * renderer shows the plan, the person edits it, and only their Run moves it.
  * When no planner can answer (no `claude`, a timeout, a malformed reply) the
@@ -87,12 +91,11 @@ export function createTeamDrafter(deps: TeamDrafterDeps): TeamHandlers {
       if (goal === '') return { kind: 'refused', reason: 'say what you want done first; a sentence is enough' }
       if (goal.length > TEAM_GOAL_MAX) return { kind: 'refused', reason: `say it in under ${TEAM_GOAL_MAX} characters` }
       const check = typeof req?.check === 'string' && req.check.trim() !== '' ? req.check.trim() : undefined
-      let cwd = typeof req?.cwd === 'string' ? req.cwd : ''
+      const cwd = typeof req?.cwd === 'string' ? req.cwd : ''
       let isDir = false
       try { isDir = isAbsolute(cwd) && statSync(cwd).isDirectory() } catch { isDir = false }
       // No folder is still a plan: the planner just knows less about the project.
       const context = isDir ? readTeamContext(cwd) : undefined
-      if (!isDir) cwd = homedir()
 
       const outcome = await new Promise<{ kind: 'answered'; stdout: string } | { kind: 'refused'; reason: string }>((settle) => {
         let stdout = ''
@@ -105,7 +108,7 @@ export function createTeamDrafter(deps: TeamDrafterDeps): TeamHandlers {
         }
         let proc: ReturnType<AgentRunner>
         try {
-          proc = deps.runner({ command: deps.command(), args: teamArgs(teamPrompt(goal, context, check)), cwd, env: deps.env(), closeStdin: true })
+          proc = deps.runner({ command: deps.command(), args: teamArgs(teamPrompt(goal, context, check)), cwd: homedir(), env: deps.env(), closeStdin: true })
         } catch (error: unknown) {
           finish({ kind: 'refused', reason: `the planner could not start: ${error instanceof Error ? error.message : String(error)}` })
           return
