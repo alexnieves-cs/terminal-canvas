@@ -596,6 +596,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
 | M1000 | The One zoom run is set up. [Log](build-log/m1000-one-zoom-setup.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
+| M1030 | A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. [Log](build-log/m1030-room.md). | ✅ done |
 | M1040 | The One zoom switch, its tokens and its faces. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
 | M1050 | The CSS comment fences are no longer required. [Log](build-log/m1050-style-fences.md). | ✅ done |
 | M1051 | A check is a file, not a line in a shared one. [Log](build-log/m1051-checks-by-file.md). | ✅ done |
