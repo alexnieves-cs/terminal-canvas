@@ -28,18 +28,6 @@
     ".github/workflows/verify.yml"
   ],
   "lanes": {
-    "ZC": [
-      "src/renderer/canvas/**",
-      "scripts/verify-viewport.cjs",
-      "scripts/verify-camera.cjs"
-    ],
-    "ZM": [
-      "src/renderer/eight/**",
-      "src/shared/labs.ts",
-      "src/shared/settings-schema.ts",
-      "scripts/verify-eight-material.cjs",
-      "scripts/shot-scenes/eight-*.cjs"
-    ],
     "ZF": [
       "src/renderer/one/OneZoom.tsx",
       "src/renderer/one/one.css",
@@ -105,6 +93,18 @@
       "scripts/meta/0*.cjs",
       ".github/workflows/line.yml",
       ".github/workflows/roadmap.yml"
+    ],
+    "ZC": [
+      "src/renderer/canvas/**",
+      "scripts/verify-viewport.cjs",
+      "scripts/verify-camera.cjs"
+    ],
+    "ZM": [
+      "src/renderer/eight/**",
+      "src/shared/labs.ts",
+      "src/shared/settings-schema.ts",
+      "scripts/verify-eight-material.cjs",
+      "scripts/shot-scenes/eight-*.cjs"
     ]
   }
 }

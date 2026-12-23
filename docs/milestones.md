@@ -601,6 +601,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
 | M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
 | M1021 | The camera left React, and a pan or a zoom renders no panel. [Log](build-log/m1021-camera-store.md). | ✅ done |
+| M1022 | Your own paste goes into a terminal you took over, at once. [Log](build-log/m1022-paste-by-hand.md). | ✅ done |
 | M1030 | A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. [Log](build-log/m1030-room.md). | ✅ done |
 | M1031 | Rooms are saved in the layout, and the window has one way to change them. [Log](build-log/m1031-rooms-saved.md). | ✅ done |
 | M1040 | The One zoom switch, its tokens and its faces. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
@@ -618,7 +619,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1130 | The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. [Log](build-log/m1130-lead-judgment.md). | ✅ done |
 | M1131 | The lead's decisions are carried out. [Log](build-log/m1131-lead-desk.md). | ✅ done |
 | M1132 | The prompt bar, the lead and the plan, on screen. [Log](build-log/m1132-lead-surfaces.md). | ✅ done |
-| M1133 | The lead run once on a real goal with real agents, and what that showed. [Log](build-log/m1133-lead-live.md). | ✅ done |
+| M1133 | The lead run on real goals with real agents, and what that showed. [Log](build-log/m1133-lead-live.md). | ✅ done |
+| M1134 | Work the lead planned can be accepted by the room's rule. [Log](build-log/m1134-lead-accepts.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 

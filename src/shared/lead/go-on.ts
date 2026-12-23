@@ -15,7 +15,7 @@ export function whoGoesOn(room: Room, itemId: string): AgentId | undefined {
   const may = whoCouldTake(s, workingHere(room)).filter((agent) => recordHandover(room, itemId, { kind: 'assigned', at, agent, by: 'you' }, []).ok)
   if (s.stuck) return may.find((a) => !s.builders.includes(a)) ?? may[0]
   const had = lastGiven(room, itemId)
-  // Once more is worth trying. An agent you already sent back to it, and that stopped again, will say the same a third time.
+  // Once more is worth trying. An agent you gave it to yourself, and that stopped all the same, will likely stop again.
   if (had?.by === 'you') return may.find((a) => a !== had.agent) ?? may[0]
   return may.find((a) => a === had?.agent) ?? may[0]
 }
