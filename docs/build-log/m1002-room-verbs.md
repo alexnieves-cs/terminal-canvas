@@ -15,6 +15,13 @@ Two verbs the rooms needed from the canvas, on `paletteActions`, so `OneEngine` 
 
 Neither has a verb a plan line can name (`verb-table.ts` says why).
 
+## What it can still get wrong
+
+All three need a task a person was already working with, which a caller of this verb must not touch:
+a cloud lane is unknown until the list of lanes has loaded; a plan a person deleted while its agents were working no longer
+says so; and a step started by hand is written on the plan a moment after its chat opens. The chats survive in each case.
+
 ## Tested
 
-`verify:remove-task` (seen red with the start check taken out), `verify:verbs`, typecheck. A cloud lane is only known once the list of lanes has loaded. Not run in Electron: nothing calls either yet.
+`verify:remove-task` (seen red with the start check taken out), `verify:verbs`, typecheck. No check covers the cloud lane's wiring or
+where `starting` gets its answer. Not run in Electron: nothing calls either yet.
