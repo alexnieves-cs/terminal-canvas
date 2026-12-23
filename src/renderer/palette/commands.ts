@@ -565,6 +565,13 @@ export interface PaletteActions {
   toggleFlip(): void
   /** M113. Upsert a board record (the dedupe by key); returns the surviving id. */
   addWorkItem(item: Omit<PersistedWorkItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): string
+  /** M1002. Take a task nobody has started off the board; refused in a sentence for any other. */
+  removeWorkItem(id: string): { kind: 'ran' } | { kind: 'refused'; reason: string }
+  /**
+   * M1002. Who works in a folder: the teammate whose place holds it (`prefer` first), or a new one named after `agent`.
+   * `root` is the folder to hand `startWork`. Nothing is made on a refusal.
+   */
+  teammateForFolder(folder: string, prefer?: string, agent?: string): Promise<{ kind: 'teammate'; id: string; root: string } | { kind: 'refused' | 'not-a-repository'; reason: string }>
   /** M113. The typed door: the palette's text mode asks for a title. */
   beginNewWorkItem(): void
   /** M905. A goal in the palette's text mode: a task for it, opened on its plan, drafting a team. */
