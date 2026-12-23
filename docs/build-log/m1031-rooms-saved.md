@@ -43,7 +43,7 @@ it. The panel is now kept, so the same conversation cannot check the work later 
 - **An older version of the app drops them.** 7.0.0 does not know the field, so opening the layout there and
   letting it save loses every room, as with every field added before.
 - A panel moved to another workspace leaves its seat behind. Whoever moves it should release or reseat the agent.
-- In the browser preview (`npm run dev:web`) nothing is stored, so `load` rejects and `change` refuses.
+- In the browser preview (`npm run dev:web`) there are no rooms and nothing is stored: `change` answers with the preview's reason.
 
 ## Tested
 
