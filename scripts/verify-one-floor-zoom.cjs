@@ -117,8 +117,9 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const frames = await js(`window.__one.stop()`)
   // A slow machine paints too few frames of a flight to say anything: it flies again, and every frame of every flight counts.
   let most = frames.length
-  const grew = () => frames.some((f) => { const r = f.find((l) => l.level === 'room'); return r !== undefined && r.seen > 0.1 && r.w < W * 0.9 })
-  for (let i = 0; i < 4 && (most <= 12 || !grew()); i += 1) {
+  // The first flight alone: a room that jumps the first time it is opened, and never again, is a fault.
+  const first = [...frames], grew = first.some((f) => { const r = f.find((l) => l.level === 'room'); return r !== undefined && r.seen > 0.1 && r.w < W * 0.9 })
+  for (let i = 0; i < 4 && most <= 12; i += 1) {
     await press('0', { metaKey: true }); await rest('floor')
     await js(`window.__one.watch(); document.querySelector('[data-room-card="web"] .one-floor__card').click()`); await rest('room', 'Web app')
     const more = await js(`window.__one.stop()`)
@@ -127,7 +128,7 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const thin = frames.map((f) => Math.max(...f.map((l) => l.seen)))
   ok('zoom.in.1 pressing a room flies to it, and it rests at exactly its true size', exact(room), JSON.stringify(room))
   ok('zoom.in.2 on every painted frame of the way one level or the other is solid', most > 12 && Math.min(...thin) > 0.85, `${most} frames, thinnest ${Math.min(...thin)}`)
-  ok('zoom.in.3 the room is in the page before the first moment it can be seen, small and growing', frames.some((f) => f.length === 2 && f.find((l) => l.level === 'room').seen === 0) && grew())
+  ok('zoom.in.3 the room is in the page before the first moment it can be seen, small and growing', first.some((f) => f.length === 2 && f.find((l) => l.level === 'room').seen === 0) && grew)
   ok('zoom.in.4 the floor is neither read out nor reached by Tab while you are in a room', await js(`window.__one.layers().find((l) => l.level === 'floor').inert`))
   ok('zoom.in.5 the keyboard went in too', (await focused()) === 'room', await focused())
   await shot('3-room')
@@ -273,16 +274,18 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   // ── Reduce Motion ──
   await media('reduce')
   await sleep(100)
-  // A slow machine may paint nothing in the 200 ms of the fade, so it is kept, and put back to its middle to be looked at.
-  await js(`(() => { const had = Element.prototype.animate; window.__fades = []; Element.prototype.animate = function (...a) { const made = had.apply(this, a); if (this.matches('.one-layer')) window.__fades.push({ el: this, made }); return made }; window.__fadesOver = () => { Element.prototype.animate = had } })()`)
+  // A slow machine may paint nothing in the 200 ms of the fade, so it is kept: it must run its whole
+  // time by itself, and is then put back to its beginning, middle and end to be looked at.
+  await js(`(() => { const had = Element.prototype.animate; window.__fades = []; Element.prototype.animate = function (...a) { const made = had.apply(this, a); if (this.matches('.one-layer')) { const f = { el: this, made, from: performance.now(), ran: null }; window.__fades.push(f); made.finished.then(() => { f.ran = performance.now() - f.from }, () => { f.ran = -1 }) } return made }; window.__fadesOver = () => { Element.prototype.animate = had } })()`)
   await js(`window.__one.watch(); document.querySelector('[data-room-card="web"] .one-floor__card').click()`)
   await rest('room', 'Web app')
   // The fade is still running when the camera is already there.
   const still = await waitUntil(async () => { const a = await at(); return exact(a) ? a : null }, 3000) ?? await at()
   const cut = await js(`window.__one.stop()`)
   ok('zoom.still.1 with Reduce Motion nothing flies: no frame shows a level at any size but its own', exact(still) && cut.every((f) => f.every((l) => l.seen === 0 || Math.abs(l.w - W) < 1)), JSON.stringify(still) + JSON.stringify(cut.filter((f) => f.some((l) => l.seen > 0 && Math.abs(l.w - W) >= 1)).slice(0, 3)))
-  const fade = await js(`(() => { window.__fadesOver(); const all = window.__fades, f = all[0]; if (f === undefined) return { n: 0 }; const seen = [0, 0.5].map((k) => { f.made.pause(); f.made.currentTime = f.made.effect.getTiming().duration * k; return Number(getComputedStyle(f.el).opacity) }); f.made.cancel(); return { n: all.length, level: f.el.dataset.oneLevel, seen, after: Number(getComputedStyle(f.el).opacity) } })()`)
-  ok('zoom.still.2 it fades in instead', fade.n === 1 && fade.level === 'room' && fade.seen[0] < 0.02 && fade.seen[1] > 0.1 && fade.seen[1] < 0.98 && fade.after === 1, JSON.stringify(fade))
+  await waitUntil(() => js(`window.__fades.every((f) => f.ran !== null)`), 3000)
+  const fade = await js(`(() => { window.__fadesOver(); const all = window.__fades, f = all[0]; delete window.__fades; delete window.__fadesOver; if (f === undefined) return { n: 0 }; const ran = f.ran, seen = [0, 0.5, 0.99].map((k) => { f.made.pause(); f.made.currentTime = f.made.effect.getTiming().duration * k; return Number(getComputedStyle(f.el).opacity) }); f.made.cancel(); return { n: all.length, level: f.el.dataset.oneLevel, ran, seen, after: Number(getComputedStyle(f.el).opacity) } })()`)
+  ok('zoom.still.2 it fades in instead', fade.n === 1 && fade.level === 'room' && fade.ran > 100 && fade.seen[0] < 0.02 && fade.seen[1] > 0.1 && fade.seen[1] < 0.98 && fade.seen[2] > 0.95 && fade.after === 1, JSON.stringify(fade))
   await media('no-preference')
   await press('Escape'); await rest('floor')
 
