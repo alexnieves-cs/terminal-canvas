@@ -10,6 +10,11 @@ const EVERY_MS = 4000
 /** A conversation changes with every word an agent writes. */
 const SOON_MS = 250
 
+/** The runner before this one, while it finishes what it had begun. Two at once would each open an agent for the same step. */
+let winding: Promise<unknown> = Promise.resolve()
+/** A door that never answers must not keep the next one waiting for ever. */
+const WIND_MS = 30_000
+
 /**
  * M1110. Gives each piece of work to the next agent. Always mounted, draws
  * nothing. It is told when something moved and looks at everything again;
@@ -26,10 +31,13 @@ export default function RoomRunner({ engine }: { engine: OneEngine }): null {
 
   useEffect(() => {
     const mine = createRunner(handsOf(live, workspaceId, client))
-    runner.current = mine
-    const timer = setInterval(() => { void mine.look() }, EVERY_MS)
+    let gone = false
+    void Promise.race([winding, new Promise((r) => { setTimeout(r, WIND_MS) })]).then(() => { if (!gone) { runner.current = mine; void mine.look() } })
+    const timer = setInterval(() => { void runner.current?.look() }, EVERY_MS)
     return () => {
-      mine.stop()
+      gone = true
+      runner.current = null
+      winding = Promise.all([winding, mine.stop()])
       clearInterval(timer)
       if (soon.current !== null) clearTimeout(soon.current)
       soon.current = null

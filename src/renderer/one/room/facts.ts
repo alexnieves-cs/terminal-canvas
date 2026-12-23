@@ -11,19 +11,40 @@ import { insideDirectory } from '@shared/work-scope'
 /** Asked of the person, whatever the rule: these ARE questions. */
 export const isQuestion = (tool: string): boolean => tool === 'AskUserQuestion' || tool === 'ExitPlanMode'
 
-const PATH_KEYS = ['file_path', 'path', 'notebook_path', 'filePath'] as const
+/** What an agent writes or says, not where. Everything else it gives a tool may be a place, whatever the tool calls it. */
+const WORDS = new Set(['content', 'new_string', 'old_string', 'new_str', 'old_str', 'new_source', 'text', 'body', 'message', 'title', 'description', 'prompt', 'query', 'question', 'url', 'todos', 'command', 'cmd', 'script'])
+/** Tools whose `pattern` is words to look for, not files. */
+const LOOKS_FOR_WORDS = new Set(['Grep', 'grep', 'search'])
+/** Tools that change a file, and so must say which. */
+const EDITS = /^(edit|write|multiedit|notebookedit|apply_patch|patch|fileChange)$/i
 
-/** `~` is a home folder, and `..` may be anywhere: neither is inside. */
-export function reachesOutside(input: Record<string, unknown>, folder: string): boolean {
-  return PATH_KEYS.some((k) => {
-    const p = input[k]
-    if (typeof p !== 'string' || p === '') return false
-    if (p.startsWith('~')) return true
-    return p.startsWith('/') ? p.split('/').includes('..') || !insideDirectory(folder, p) : p.split('/').includes('..')
-  })
+const elsewhere = (p: string, folder: string): boolean => {
+  if (/^(~|file:|[A-Za-z]:[\\/]|\\\\)/.test(p) || p.split(/[\\/]/).includes('..')) return true
+  return p.startsWith('/') && !insideDirectory(folder, p)
 }
 
-const asRequest = (tool: string, input: Record<string, unknown>, folder: string | undefined): AgentRequest => ({ tool, input, ...(folder !== undefined && reachesOutside(input, folder) ? { outside: true as const } : {}) })
+/** Whether it names a place outside this folder. An edit that names none is asked about: nobody can say it is inside. */
+export function reachesOutside(input: Record<string, unknown>, folder: string, tool = ''): boolean {
+  const places: string[] = []
+  const walk = (v: unknown, key: string): void => {
+    if (WORDS.has(key) || (key === 'pattern' && LOOKS_FOR_WORDS.has(tool))) return
+    if (typeof v === 'string') { if (v !== '') places.push(v) }
+    else if (Array.isArray(v)) for (const x of v) walk(x, key)
+    else if (typeof v === 'object' && v !== null) for (const [k, x] of Object.entries(v)) walk(x, k)
+  }
+  walk(input, '')
+  return places.some((p) => elsewhere(p, folder)) || (EDITS.test(tool) && places.length === 0)
+}
+
+/** A command that sends the work somewhere. The runner tells every agent not to; the rule must not say yes to it either. */
+const SENDS = [/\bgit\b[^\n;&|]*\s(push|send-email|request-pull)\b/, /\b(gh|glab|hub)\s+(pr|mr|release|repo|api|workflow|issue|gist)\b/, /\b(npm|pnpm|yarn|bun|cargo|gem|twine|poetry)\s+publish\b/]
+export function sendsAway(input: Record<string, unknown>): boolean {
+  const c = input['command'] ?? input['cmd'] ?? input['script']
+  const words = typeof c === 'string' ? c : Array.isArray(c) ? c.join(' ') : ''
+  return SENDS.some((re) => re.test(words))
+}
+
+const asRequest = (tool: string, input: Record<string, unknown>, folder: string | undefined): AgentRequest => ({ tool, input, ...(folder === undefined || reachesOutside(input, folder, tool) || sendsAway(input) ? { outside: true as const } : {}) })
 
 export function roomFacts(room: Room, chatOf: typeof getChat = getChat): RoomFacts {
   const requests: (RoomFacts['requests'][number])[] = []

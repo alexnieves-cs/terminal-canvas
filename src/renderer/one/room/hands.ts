@@ -6,9 +6,16 @@ import { toolArgument } from '@renderer/chat/chat-model'
 import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
 import { watcherArgv } from '@shared/task-flow'
+import { BACKENDS } from '@shared/agent-backends'
 import type { OneEngine } from '../contract'
 import { roomFacts } from './facts'
-import type { CheckRun, Hands, Lane } from './run'
+import type { CheckRun, Hands, Lane, Loose } from './run'
+
+/**
+ * What everybody after the first is under. Its opening words are the ones main turns into the CLI's own
+ * deny list (`NO_PUBLISH_SENTENCE`), so for these commands it is a fact and not a request.
+ */
+const ROOM_PROMPT = 'You are one of several agents working on one piece of work, each in turn, in a git worktree of its own. Never push, never merge, and never open a pull request. Each message says what your part is this time: do that part and stop.'
 
 /**
  * M1110. The runner's hands in the app: the canvas's own verbs, and main's
@@ -57,20 +64,21 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
   }
 
   /** What is not committed, and the paths to name to git: a rename is both of its names. */
-  async function loose(l: Lane): Promise<string[]> {
+  async function loose(l: Lane): Promise<Loose[]> {
     const r = await window.canvas.review.at({ subjectId: '', repoRoot: l.path, baselineSha: 'HEAD', label: '' })
     if (r.kind === 'clean') return []
     if (r.kind !== 'changes' && r.kind !== 'shared') throw new Error('git could not read the folder')
-    return r.files.flatMap((f) => (f.renamedFrom === undefined ? [f.path] : [f.renamedFrom, f.path]))
+    return r.files.flatMap((f) => [...(f.renamedFrom === undefined ? [] : [{ path: f.renamedFrom, isNew: false }]), { path: f.path, isNew: f.untracked }])
   }
 
-  const watchers = (itemId: string): readonly { id: string; cwd: string; command: string; args: readonly string[] }[] => engine().taskContextFor(itemId)?.watchers ?? []
+  /** Only in the folder itself: the same words in a package inside it are another check. */
+  const watchers = (itemId: string, l: Lane): readonly { id: string; cwd: string; command: string; args: readonly string[] }[] => (engine().taskContextFor(itemId)?.watchers ?? []).filter((w) => w.cwd.replace(/(.)\/+$/, '$1') === l.path)
 
   return {
     now: () => Date.now(),
     rooms,
     item: (id) => engine().workItemsRef.current.find((i) => i.id === id),
-    mate: (id) => (engine().teammates ?? []).some((t) => t.id === id),
+    mate: (id) => (engine().teammates ?? []).find((t) => t.id === id)?.name,
     facts: (room) => roomFacts(room),
     lane,
     chats: () => engine().panelsRef.current.filter(isChatPanel).map((p) => ({ panelId: p.rect.id, cwd: p.chat.cwd, ...(p.chat.teammateId === undefined ? {} : { teammateId: p.chat.teammateId }) })),
@@ -79,12 +87,15 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     held: () => false,
     async start(itemId, teammateId) {
       const root = await rootFor(itemId, teammateId)
-      if (root === null) return { ok: false, reason: 'it works in several folders, and nothing here says which one this is for' }
+      if (root === null) return { ok: false, reason: 'it is not clear which repository this is for. Give the agent one folder to work in, then try again' }
       const r = await engine().paletteActions.startWork(itemId, teammateId, root)
       return r.kind === 'started' && r.panelId !== undefined ? { ok: true, panelId: r.panelId } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
-    async join(l, teammateId, title) {
-      const r = await engine().beginNewChat({ cwd: l.path, teammateId, title })
+    async join(l, teammateId, item) {
+      const backend = item.backend ?? 'claude'
+      // The canvas's own verb takes a standing order for the agent; the contract's type only names what most callers use.
+      const opts = { cwd: l.path, teammateId, title: item.title, ...(item.backend === undefined ? {} : { backend }), ...(BACKENDS[backend].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
+      const r = await engine().beginNewChat(opts)
       return r.kind === 'spawned' && r.id !== undefined ? { ok: true, panelId: r.id } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
     async send(panelId, text) {
@@ -95,23 +106,23 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     async commit(l, message) {
       const paths = await loose(l)
       if (paths.length === 0) return null
-      const r = await window.canvas.review.commit({ root: l.path, paths, message })
+      const r = await window.canvas.review.commit({ root: l.path, paths: paths.map((f) => f.path), message })
       if (r.kind === 'committed' || r.kind === 'nothing-to-commit') return null
       return 'detail' in r ? r.detail : 'its files were still changing'
     },
     loose: (l) => loose(l).catch(() => null),
-    async ahead(l) {
+    async head(l) {
       const s = await window.canvas.board.laneStatus({ path: l.path, root: l.root })
-      return s.kind === 'lane' ? s.ahead : null
+      return s.kind === 'lane' ? s.head ?? null : null
     },
-    async runs(itemId) {
+    async runs(itemId, l) {
       const by = new Map((await window.canvas.watcher.list()).map((s) => [s.id, s]))
-      const mine = watchers(itemId).flatMap((w) => { const s = by.get(w.id); return s === undefined ? [] : [{ ...s, ...w,} satisfies WatcherCheckInput] })
+      const mine = watchers(itemId, l).flatMap((w) => { const s = by.get(w.id); return s === undefined ? [] : [{ ...s, ...w } satisfies WatcherCheckInput] })
       return checksFromWatchers(mine, undefined).map((c): CheckRun => { const tail = by.get(c.panelId)?.tail; return tail === undefined ? c : { ...c, tail } })
     },
-    async run(itemId, command) {
+    async run(itemId, command, l) {
       const argv = watcherArgv(command)
-      const again = argv === null ? undefined : watchers(itemId).find((w) => w.command === argv.command && w.args.join('\0') === argv.args.join('\0'))
+      const again = argv === null ? undefined : watchers(itemId, l).find((w) => w.command === argv.command && w.args.join('\0') === argv.args.join('\0'))
       // The same check in the same folder is the same panel, run once more.
       if (again !== undefined && (await window.canvas.watcher.list()).some((s) => s.id === again.id)) { await window.canvas.watcher.run(again.id); return null }
       const on = engine().taskContextFor(itemId)?.onRunChecks

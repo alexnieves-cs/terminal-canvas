@@ -4,7 +4,8 @@
 
    A real repository, the app's own review engine, committer and check runner,
    and the real room record; the agents are scripts that edit files and answer.
-   So what is proved here is everything but the canvas and the CLI. What goes
+   So what is proved here is the runner; its hands in the app (hands.ts) are
+   tried by scripts/one-room-live.cjs, with the real CLI. What goes
    wrong silently: an agent told twice, a report believed, a restart that begins
    again, one that stops and says nothing. */
 const { buildSync } = require('esbuild')
@@ -21,7 +22,7 @@ buildSync({
     export { createRunner, isTestFile } from './src/renderer/one/room/run'
     export * from './src/renderer/one/room/words'
     export { goingOf } from './src/renderer/one/room/talk'
-    export { roomFacts, reachesOutside } from './src/renderer/one/room/facts'
+    export { roomFacts, reachesOutside, sendsAway } from './src/renderer/one/room/facts'
     export { checksFromWatchers } from './src/shared/check-evidence'
     export { watcherArgv } from './src/shared/task-flow'
     export { createRoomsClient } from './src/renderer/rooms/rooms-client'
@@ -67,6 +68,7 @@ function world(o = {}) {
   const chatOf = (p) => chats.get(p)?.state ?? { snapshot: null, turns: [], live: null, refusal: null }
   const open = (mate) => { const p = `c${(panels += 1)}`; chats.set(p, { panelId: p, teammateId: mate, cwd: lane, state: { snapshot: { id: p, status: 'not-started', cwd: lane, pending: [], queued: 0 }, turns: [], live: null, refusal: null } }); return p }
   const turn = (c, role, words, more = {}) => { c.state = { ...c.state, turns: [...c.state.turns, { id: `${c.state.turns.length}`, role, blocks: text(words), at: now(), ...more }] } }
+  const used = (c, name, input) => { c.state = { ...c.state, turns: [...c.state.turns, { id: `${c.state.turns.length}`, role: 'assistant', blocks: [{ type: 'tool_use', id: 'u', name, input }], at: now() }] } }
   const status = (c, s) => { c.state = { ...c.state, snapshot: { ...c.state.snapshot, status: s } } }
   async function send(p, words) {
     const c = chats.get(p)
@@ -77,7 +79,7 @@ function world(o = {}) {
       await sleep(5)
       if (step === undefined || step === 'hang') return
       let kind = 'ok', answer = ''
-      const r = await step({ lane, root, words, put: (f, t) => put(lane, f, t), git: (...a) => git(lane, ...a), chat: c, now })
+      const r = await step({ lane, root, words, put: (f, t) => { used(c, 'Write', { file_path: f }); put(lane, f, t) }, git: (...a) => { used(c, 'Bash', { command: 'git' }); return git(lane, ...a) }, chat: c, now })
       if (typeof r === 'object') { kind = r.kind; answer = r.text ?? '' } else answer = r
       if (kind === 'cut') { status(c, 'not-started'); return }
       if (kind === 'die') { c.state = { ...c.state, snapshot: { ...c.state.snapshot, status: 'exited', exitCode: 1 } }; return }
@@ -90,23 +92,25 @@ function world(o = {}) {
   const client = () => M.createRoomsClient(door, 'w')
   let rooms = client()
   const makeHands = () => ({
-    now, rooms, item: (i) => items.get(i), mate: () => true, facts: (r) => M.roomFacts(r, chatOf),
+    now, rooms, item: (i) => items.get(i), mate: (m) => m[0].toUpperCase() + m.slice(1), facts: (r) => M.roomFacts(r, chatOf),
     lane: async (i) => (laneMade && items.get(i).worktreeId ? { path: lane, root, base: git(lane, 'merge-base', 'HEAD', 'main') } : null),
     chats: () => [...chats.values()], chat: chatOf, held: (p) => o.held?.(p) === true,
     start: async (i, mate) => {
       log.push(`start ${mate}`)
+      if (!laneMade) git(root, 'worktree', 'add', '-q', '-b', `task-${id}`, lane)
+      laneMade = true; items.get(i).worktreeId = 'wt'
+      // As the canvas does it: the folder first, then its preparation, which may say no.
       if (o.start?.(mate)) return { ok: false, reason: o.start(mate) }
-      git(root, 'worktree', 'add', '-q', '-b', `task-${id}`, lane); laneMade = true
       const p = open(mate); Object.assign(items.get(i), { panelId: p, worktreeId: 'wt' })
       if (nextStart === 'crash') { nextStart = null; throw new Error('the window closed') }
       await send(p, `Add two numbers ${i}`)
       return { ok: true, panelId: p }
     },
-    join: async (_l, mate) => { log.push(`join ${mate}`); return { ok: true, panelId: open(mate) } },
+    join: async (_l, mate) => { log.push(`join ${mate}`); if (o.slowJoin) await sleep(o.slowJoin); return { ok: true, panelId: open(mate) } },
     send, identity: async (r, b) => (await engine.identityOf(r, b)) ?? null,
-    loose: async () => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); return r.kind === 'clean' ? [] : r.files.map((f) => f.path) },
+    loose: async () => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); return r.kind === 'clean' ? [] : r.files.map((f) => ({ path: f.path, isNew: f.untracked })) },
     commit: async (_l, message) => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); if (r.kind === 'clean') return null; const c = await commit({ root: lane, message, paths: r.files.map((f) => f.path) }); return c.kind === 'committed' ? null : c.detail ?? c.kind },
-    ahead: async () => Number(git(lane, 'rev-list', '--count', 'main..HEAD')),
+    head: async () => (await engine.laneStatus(lane, root)).head ?? null,
     runs: async () => M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
     run: async (_i, command) => { log.push(`run ${command}`); const a = M.watcherArgv(command); const w = `w${watchers.size + 1}`; watchers.set(w, a); watch.add({ id: w, cwd: lane, trigger: { kind: 'manual' }, ...a }); watch.fire(w); return null },
     allow: async (p, r) => { allowed.push(r); const c = chats.get(p); c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: c.state.snapshot.pending.filter((x) => x.requestId !== r) } } }
@@ -117,9 +121,9 @@ function world(o = {}) {
     room: () => stored[0], state: (i = 't1') => M.handoverState(stored[0].handovers.find((h) => h.itemId === i)), events: (i = 't1') => stored[0].handovers.find((h) => h.itemId === i)?.events ?? [], kinds: () => w.events().map((e) => e.kind).join(' '),
     pass: (ms) => { skew += ms }, crashNextStart: () => { nextStart = 'crash' },
     you: async (event, i = 't1') => { const r = await rooms.change((rs) => { const x = M.recordHandover(rs[0], i, { at: now(), ...event }, []); return x.ok ? { ok: true, value: [x.value] } : x }); if (!r.ok) throw new Error(r.reason) },
-    look: () => runner.look(),
+    look: () => runner.look(), stop: () => runner.stop(), next: () => { runner = M.createRunner(makeHands()) }, used,
     /** The app closed and opened: the record, the conversations and git are what is left. */
-    reopen: async () => { runner.stop(); await sleep(30); for (const c of chats.values()) { const { lastTurn: _l, ...rest } = c.state; c.state = { ...rest, snapshot: { ...rest.snapshot, status: 'not-started' } } } watchers = new Map(); rooms = client(); await rooms.load(); runner = M.createRunner(makeHands()); skew += 20_000 },
+    reopen: async () => { await runner.stop(); for (const c of chats.values()) { const { lastTurn: _l, ...rest } = c.state; c.state = { ...rest, snapshot: { ...rest.snapshot, status: 'not-started' } } } watchers = new Map(); rooms = client(); await rooms.load(); runner = M.createRunner(makeHands()); skew += 20_000 },
     until: async (test, tries = 150) => { for (let i = 0; i < tries; i += 1) { await runner.look(); if (test(w.state())) return true; await sleep(12) } return false }
   }
   return rooms.load().then(() => w)
@@ -191,23 +195,23 @@ check('one-room.proof.5 a task that names no check stops before anybody is asked
 check('one-room.proof.6 checks that write into the folder do not count, and it says what to do', async () => {
   const w = await world({ item: { checks: ['sh dirty.sh'] }, script: { ann: [(x) => { x.put('add.js', good); x.put('dirty.sh', 'date > out.txt\n'); return 'ok' }], bob: [() => V('held')] } })
   await w.until(blocked)
-  return { pass: /checks changes files|changed while it ran/.test(w.state().blocked ?? ''), s: w.state(), told: w.told.length }
+  return { pass: /changed while the checks ran.*git ignore/.test(w.state().blocked ?? ''), s: w.state(), told: w.told.length }
 })
 check('one-room.verdict.1 an answer with no verdict is asked for once, then it is yours', async () => {
   const w = await world({ script: { ann: [builds()], bob: [() => 'Looks fine to me', () => 'I said it looks fine'] } })
   await w.until(blocked)
-  return { pass: /did not say whether it holds.*I said it looks fine/.test(w.state().blocked ?? '') && w.told.filter((t) => t.mate === 'bob').length === 2, s: w.state() }
+  return { pass: /Bob did not say whether the work holds.*I said it looks fine/.test(w.state().blocked ?? '') && w.told.filter((t) => t.mate === 'bob').length === 2, s: w.state() }
 })
 check('one-room.verdict.2 the last verdict is the one that counts, in any wrapping, and broken without a reason is none', () => {
   const v = M.verdictIn
-  return v('{"verdict":"held","findings":[]} wait, no\n```json\n{"verdict":"broken","findings":["a } brace \\" in it"]}\n```', 'breaking').findings[0] === 'a } brace " in it' && v('{"verdict":"broken","findings":[]}', 'breaking') === null && v('{"verdict":"held"}', 'reading') === null && v('{{{{ {"verdict":"clean"} }', 'reading').good === true && v('', 'reading') === null && v(M.BREAK_ANSWER, 'breaking').good === true
+  return v('{"verdict":"held","findings":[]} wait, no\n```json\n{"verdict":"broken","findings":["a } brace \\" in it"]}\n```', 'breaking').findings[0] === 'a } brace " in it' && v('{"verdict":"broken","findings":[]}', 'breaking') === null && v('{"verdict":"held"}', 'reading') === null && v('{{{{ ```{"verdict":"clean"}\n```', 'reading').good === true && v('', 'reading') === null
 })
 
 /* ── It stops, dies, hangs ── */
 for (const [id, step, words] of [
-  ['one-room.end.1 an agent that dies', () => ({ kind: 'die' }), /error: its program closed with code 1/],
-  ['one-room.end.2 an agent whose turn fails', () => ({ kind: 'error', reason: 'overloaded' }), /error: overloaded/],
-  ['one-room.end.3 an agent that is stopped', () => ({ kind: 'interrupted' }), /stopped before it finished/]
+  ['one-room.end.1 an agent that dies', () => ({ kind: 'die' }), /Ann stopped with an error: its program closed with code 1\. Try again/],
+  ['one-room.end.2 an agent whose turn fails', () => ({ kind: 'error', reason: 'overloaded' }), /Ann stopped with an error: overloaded\. Try again/],
+  ['one-room.end.3 an agent that is stopped', () => ({ kind: 'interrupted' }), /Ann was stopped before the work was done\. Try again/]
 ]) check(`${id} ends in a sentence, and nobody is put in its place unasked`, async () => {
   const w = await world({ script: { ann: [step] } })
   await w.until(blocked)
@@ -233,7 +237,8 @@ check('one-room.end.5 a refused start and a refused message each say why, and tr
   no = ''
   await w.you({ kind: 'assigned', by: 'you', agent: 't:ann' })
   await w.until((s) => s.stage === 'breaking')
-  return { pass: /could not start: over the \$5.00 budget/.test(first) && w.state().stage === 'breaking', first, kinds: w.kinds() }
+  // Started again, not merely joined: the preparation that said no is run once more.
+  return { pass: /Ann could not start: over the \$5.00 budget/.test(first) && w.state().stage === 'breaking' && w.log.slice(0, 2).join() === 'start ann,start ann', first, kinds: w.kinds(), log: w.log }
 })
 check('one-room.end.6 a turn that ends while a person has the agent is nobody\'s answer', async () => {
   let held = true
@@ -306,6 +311,81 @@ check('one-room.plan.1 a task an older team plan is running is left to it', asyn
   return w.log.length === 0 && w.events().length === 0
 })
 
+/* ── What a breaker found by breaking this ── */
+check('one-room.proof.7 a breaker that empties a test that was there has edited the work: it is not a failing test', async () => {
+  const w = await world({ team: ['ann', 'bob', 'cat', 'dan'], script: { ann: [builds()], bob: [(x) => { x.put('ok.test.sh', 'exit 0\n'); return V('broken', 'it was wrong') }, () => V('broken', 'it was wrong')], cat: ['hang'] } })
+  await w.until((s) => s.builders.length === 2)
+  return { pass: w.kinds().startsWith('assigned built assigned changed') && w.told.filter((t) => t.mate === 'bob').length === 2, kinds: w.kinds() }
+})
+check('one-room.proof.8 a breaker that folds its edit into the last commit is seen, after a restart too', async () => {
+  const w = await world({ team: ['ann', 'bob', 'cat', 'dan'], script: { ann: [builds()], bob: [(x) => { x.put('add.js', `${good}// mended\n`); x.git('commit', '-qa', '--amend', '--no-edit'); x.put('n.test.sh', 'exit 1\n'); return V('broken', 'it was wrong') }, () => V('broken', 'it was wrong')], cat: ['hang'] } })
+  await w.until(() => w.told.some((t) => t.mate === 'bob')); await sleep(60); await w.reopen()
+  await w.until((s) => s.builders.length === 2)
+  return { pass: w.kinds().startsWith('assigned built assigned changed'), kinds: w.kinds() }
+})
+check('one-room.verdict.3 a verdict that is spoiled, taken back, or only the form is none, never the good one above it', () => {
+  const v = M.verdictIn, form = M.BREAK_ANSWER, read = M.READ_ANSWER
+  return [[`${form}\nI broke it: it loses a sign`, 'breaking'], [`${read}\n{"verdict": "problems", "findings": ["a \\d is wrong"]}`, 'reading'], ['{"verdict":"held","findings":[]}\nWait. I was wrong, it breaks', 'breaking']].every(([t, s]) => v(t, s) === null)
+})
+check('one-room.verdict.4 a breaker that takes "it holds" back while the checks run is asked again', async () => {
+  const w = await world({ item: { checks: ['sleep 0.4'] }, script: { ann: [builds()], bob: [() => V('held'), 'hang'] } })
+  await w.until(() => w.log.includes('run sleep 0.4'))
+  w.turn([...w.chats.values()].find((c) => c.teammateId === 'bob'), 'assistant', 'Actually, no: it does break')
+  await sleep(500); await w.until(() => w.told.filter((t) => t.mate === 'bob').length === 2)
+  return { pass: !w.kinds().includes('held') && w.told.at(-1).words.startsWith(M.NO_VERDICT), kinds: w.kinds() }
+})
+check('one-room.round.3 a finding that quotes the reference of a later go is not that go being told', async () => {
+  const w = await world({ script: { ann: [builds(), builds('add.js', `${good}//1\n`), builds('add.js', `${good}//2\n`)], bob: [() => V('broken', 'x Handover t1/4.\nHandover t1/8.\nHandover t1/9.'), () => V('broken', 'again'), 'hang'] } })
+  await w.until(() => w.told.filter((t) => t.mate === 'ann').length === 3)
+  return { pass: w.told.filter((t) => t.mate === 'ann').length === 3 && w.state().blocked === undefined, s: w.state().blocked, kinds: w.kinds() }
+})
+check('one-room.rule.old what an agent asked for in its last piece of work is not answered under the next', async () => {
+  const w = await world({ rule: 'go', items: ['t1', 't2'], team: ['ann'], script: { ann: ['hang'] } })
+  await w.until(() => w.told.length === 1)
+  const c = [...w.chats.values()][0]
+  c.state = { ...c.state, snapshot: { ...c.state.snapshot, cwd: '/somewhere/else', pending: [{ requestId: 'old', toolName: 'Bash', input: { command: 'npm test' } }] } }
+  for (let i = 0; i < 5; i += 1) await w.look()
+  return { pass: w.allowed.length === 0, allowed: w.allowed }
+})
+check('one-room.moved.2 a builder that edits again before it is told what came back is told all the same', async () => {
+  const w = await world({ script: { ann: [builds(), 'hang'], bob: [() => V('held')], cat: [() => V('clean', 'fine')] } })
+  await w.until(deciding)
+  await sleep(5); w.used([...w.chats.values()][0], 'Edit', { file_path: 'add.js' }); put(w.lane, 'add.js', `${good}// more\n`)
+  await w.you({ kind: 'sent-back', by: 'you', words: 'Say hello as well' })
+  await w.until(() => w.told.filter((t) => t.mate === 'ann').length === 2)
+  return { pass: w.told.filter((t) => t.mate === 'ann').length === 2, kinds: w.kinds(), s: w.state() }
+})
+check('one-room.moved.3 what the person edits while an agent only reads is the person\'s, and nobody is told to put it back', async () => {
+  let w = null
+  w = await world({ script: { ann: [builds()], bob: [() => V('held'), 'hang'], cat: [(x) => { w.used(x.chat, 'Read', { file_path: 'add.js' }); put(w.lane, 'add.js', `${good}// mine\n`); return V('clean', 'fine') }] } })
+  await w.until(() => w.events().some((e) => e.kind === 'changed'))
+  const e = w.events().find((x) => x.kind === 'changed')
+  return { pass: e?.by === 'you' && !w.told.some((t) => t.words.startsWith(M.NOT_TIDY)), e, kinds: w.kinds() }
+})
+check('one-room.again.5 a runner that was stopped starts nobody, and the next one waits for what it had begun', async () => {
+  const w = await world({ slowJoin: 60, script: { ann: [builds()], bob: ['hang'] } })
+  await w.until((s) => s.stage === 'breaking'); await sleep(5)
+  void w.look(); while (!w.log.includes('join bob')) { void w.look(); await sleep(5) }
+  await w.stop(); w.next()
+  await w.until(() => w.told.some((t) => t.mate === 'bob'))
+  const idle = await world({ script: { ann: ['hang'] } })
+  const l = idle.look(); void idle.stop(); await l
+  return { pass: w.log.filter((l) => l === 'join bob').length === 1 && idle.log.length === 0, logs: [w.log, idle.log] }
+})
+check('one-room.secret.1 what is cut short is scrubbed first, so no half of a key is kept', () => {
+  const key = `ghp_${'a1B2c3D4e5F6g7H8i9J0'.repeat(2).slice(0, 36)}`
+  const said = M.saying(`${'x'.repeat(70)} ${key} and more`), printed = M.endOf(`first\n${'y'.repeat(20)} ${key} z\nlast line`, 40)
+  return { pass: !/ghp_a1|a1B2c3|J0a1B2/.test(said + printed) && printed.endsWith('last line'), said, printed }
+})
+check('one-room.order.1 a task that comes after a dropped one says so, and starts when the person says', async () => {
+  const w = await world({ items: ['t1', 't2'], room: { plan: [{ itemId: 't1' }, { itemId: 't2', after: ['t1'] }] }, script: { ann: ['hang'] } })
+  await w.you({ kind: 'dropped', by: 'you', why: 'no' }, 't1')
+  for (let i = 0; i < 4; i += 1) await w.look()
+  const says = w.state('t2').blocked
+  await w.you({ kind: 'assigned', by: 'you', agent: 't:ann' }, 't2'); await w.until(() => w.told.length === 1)
+  return { pass: /comes after “Add two numbers t1”, which was dropped/.test(says ?? '') && w.told.length === 1, says }
+})
+
 /* ── Somebody else touches it ── */
 check('one-room.moved.1 work that changes while it waits for you goes back to be checked, as yours', async () => {
   const w = await world({ script: { ann: [builds()], bob: [() => V('held'), 'hang'], cat: [() => V('clean', 'fine')] } })
@@ -318,7 +398,12 @@ check('one-room.moved.1 work that changes while it waits for you goes back to be
 check('one-room.files.1 what a breaker may leave behind is a test and nothing else', () =>
   ['neg.test.sh', 'test/a.js', 'src/__tests__/x.ts', 'a_test.go', 'tests/x.py', 'src/FooTest.java', 'spec/a.rb'].every(M.isTestFile) && !['src/latest.ts', 'contest.js', 'src/attest/a.ts', 'package.json', 'inspect.ts'].some(M.isTestFile))
 check('one-room.outside.1 a request that names a file outside the folder is never the rule\'s, however it spells it', () =>
-  ['/a/lane2/x', '~/x', '../x', 'b/../../x', '/a/lane/../x', '/etc/passwd'].every((p) => M.reachesOutside({ file_path: p }, '/a/lane')) && !['/a/lane/x', 'x', 'b/c..d'].some((p) => M.reachesOutside({ path: p }, '/a/lane')))
+  ['/a/lane2/x', '~/x', '../x', 'b/../../x', '/a/lane/../x', '/etc/passwd'].every((p) => M.reachesOutside({ file_path: p }, '/a/lane')) && !['/a/lane/x', 'x', 'b/c..d'].some((p) => M.reachesOutside({ path: p }, '/a/lane'))
+  // Whatever the tool calls the place, however deep it is.
+  && [['edit', { grantRoot: '/' }], ['edit', {}], ['shell', { command: 'ls', cwd: '/etc' }], ['Glob', { pattern: '/etc/**' }], ['mcp__files__move', { from: 'a', destination: '/etc/a' }], ['MultiEdit', { edits: [{ path: '../b' }] }]].every(([t, i]) => M.reachesOutside(i, '/a/lane', t))
+  && ![['Write', { file_path: 'a', content: '/etc is a folder' }], ['Grep', { pattern: '/x/', path: 'src' }], ['Bash', { command: 'npm test', description: '/x' }]].some(([t, i]) => M.reachesOutside(i, '/a/lane', t)))
+check('one-room.outside.2 a command that pushes, publishes or opens a pull request is never the rule\'s', () =>
+  ['git push', 'git -C x push origin HEAD:main', 'cd a && gh pr create', 'npm publish', 'gh api repos/x -X POST'].every((command) => M.sendsAway({ command })) && !['git merge main', 'npm test', 'git log', 'git stash; echo push'].some((command) => M.sendsAway({ command })))
 
 ;(async () => {
   // Side by side: most of the time goes on waiting for git.

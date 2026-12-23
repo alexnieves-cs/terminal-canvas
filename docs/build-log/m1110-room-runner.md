@@ -24,14 +24,24 @@ the evidence, records it, and gives the work to the next one. What a step means 
 - **A report is never proof.** The app commits before `built`. "I could not break it" makes the app run every
   named check itself, one at a time, on that exact change. A failing one goes back to the builder as `found`, with
   the end of what it printed.
-- **A breaker may leave one thing: a new failing test.** The app commits it. Anything else it leaves, it is asked
-  once to put back; if it does not, it counts as a builder from then on, so it cannot check that work again.
+- **A breaker may leave one thing: a new failing test, in a new file.** The app commits it. A test that was there
+  does not count: emptied, it would pass for ever. Nor does anything it committed, an amend included: the message it
+  was given names the commit, so this can be seen after a restart too. Anything else it leaves, it is asked once to
+  put back; if it does not, it counts as a builder from then on, so it cannot check that work again.
+- **Only the verdict that ends the answer counts.** The form it is asked to fill in says "held" and "clean", so
+  falling back to an earlier one would turn a spoiled "it is broken" into the best answer there is.
+- **The first start is the canvas's `startWork` every time**, until its conversation exists. That verb also prepares the
+  folder and says no when that fails, so a retry that merely joined the folder would skip what had refused.
 - **What an agent wrote is quoted to the next**, every line behind a mark and under a sentence saying it is a
   report. The person's own words are not quoted. The reader is told nothing of what the breaker found.
-- **`changed` names somebody only when it can be only one agent.** Nobody wrote since: it was the person.
-- **A room's rule answers what it may.** It never answers a question, a high-risk request, or one that names a file
-  outside the folder of the work (`AgentRequest.outside`, new). A shell command's own paths are not read: that is
-  `approval-risk.ts`'s job.
+- **`changed` names an agent only when it can be only that one.** When nobody has used a tool that could change a
+  file since, it was the person. An agent that ran a command could have, so an edit of yours made while a breaker
+  runs commands is asked about, and counted as the agent's if it stays. Taking the screen over first avoids that.
+- **A room's rule answers what it may.** It never answers a question, a high-risk request, or one that names a place
+  outside the folder of the work, pushes, publishes or opens a pull request (`AgentRequest.outside`, new). Every
+  place a tool is given is looked at, whatever the tool calls it. The paths inside a shell command are not.
+- **Cut last.** What is kept of an agent's words or a check's output is scrubbed before it is cut.
+- **Work dropped here and merged elsewhere is merged.** `accepted` by `outside` may follow `dropped`.
 - **What it cannot do, it says**, in `blocked`, and then waits for the person. A task with no named check stops
   before a breaker is spent on it. A task an older team plan is running is left to that plan.
 
@@ -50,6 +60,8 @@ was closed twelve seconds into Ann's turn and opened again: Ann went on, and Bob
 
 ## Not here yet
 
+- The history says a person dispatched the first agent, because that is what `startWork` writes. The verb is the
+  canvas lane's.
 - Only the workspace that is open moves on, and only while the switch is on.
 - An agent a person has taken over is not told apart yet: `held` waits for the screen lane's hook.
 - Stopping everything at once, and changing who does what, come with the room's screen.

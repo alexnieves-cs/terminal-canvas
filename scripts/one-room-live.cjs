@@ -12,7 +12,7 @@
    planned task with one check) into a throwaway profile, turns the One zoom
    switch on and only watches. TC_LIVE_QUIT=<event kind> quits the app at that
    moment, waits, and opens it again: `assigned` (an agent is at work), `built`
-   or `broke`. TC_LIVE_RULE is the room's rule, TC_LIVE_MINUTES the longest it
+   or `found`. TC_LIVE_RULE is the room's rule, TC_LIVE_MINUTES the longest it
    waits, TC_LIVE_SHOT a file for a picture at the end. The agents' model is
    the CLI's own default unless ANTHROPIC_MODEL says otherwise. */
 'use strict'
@@ -53,7 +53,7 @@ async function open() {
 }
 
 /* What each agent is asking, for the person watching this run. */
-const asks = () => app.js(`(async () => { const out = []; for (const s of await window.canvas.agentSession.list()) for (const p of (s.pending ?? [])) out.push(s.panelId + ' ' + p.toolName + ' ' + JSON.stringify(p.input).slice(0, 160)); return out })()`).catch(() => [])
+const asks = () => app.js(`(async () => { const out = []; for (const s of await window.canvas.agentSession.list()) for (const p of (s.pending ?? [])) out.push(s.id + ' ' + p.toolName + ' ' + JSON.stringify(p.input).slice(0, 160)); return out })()`).catch(() => [])
 
 ;(async () => {
   // Once, plainly, so that the app writes its own file; then the room is put in it.
@@ -84,7 +84,7 @@ const asks = () => app.js(`(async () => { const out = []; for (const s of await 
 
   await open()
   say('the app is open; nothing is pressed from here on')
-  let seen = 0, asked = '', quit = QUIT === '', last = null
+  let seen = 0, asked = '', quit = QUIT === '', last = null, moved = Date.now()
   const until = Date.now() + MINUTES * 60000
   while (Date.now() < until) {
     await R.sleep(2000)
@@ -93,6 +93,7 @@ const asks = () => app.js(`(async () => { const out = []; for (const s of await 
       const { at: when, kind, ...rest } = e
       say(kind, JSON.stringify(rest).slice(0, 700))
       last = kind
+      moved = Date.now()
       if (!quit && kind === QUIT) {
         quit = true
         // A moment into the turn, so that there is a turn to lose.
@@ -105,7 +106,8 @@ const asks = () => app.js(`(async () => { const out = []; for (const s of await 
     const now = (await asks()).join('\n')
     if (now !== '' && now !== asked) say('asking:', now)
     asked = now
-    if (last === 'read' || last === 'blocked' || last === 'accepted') break
+    // Read and nobody given it: it is the person's now. Quiet for this long: it waits for them, or it is stuck.
+    if (last === 'blocked' || last === 'accepted' || (last !== 'assigned' && Date.now() - moved > 10000) || Date.now() - moved > 6 * 60000) break
   }
   if (process.env.TC_LIVE_SHOT) {
     const { data } = await app.page.send('Page.captureScreenshot', { format: 'png' })
@@ -117,5 +119,6 @@ const asks = () => app.js(`(async () => { const out = []; for (const s of await 
   console.log('      profile and repository:', userData)
   await app.quit()
   R.killTmux(SOCKET)
-  process.exit(last === 'read' || last === 'accepted' ? 0 : 1)
+  const read = events.filter((e) => e.kind === 'read').pop()
+  process.exit(last === 'read' && read.clean ? 0 : 1)
 })().catch(async (e) => { console.error(e); if (app) { console.error(app.out().slice(-1500)); await app.kill() } R.killTmux(SOCKET); process.exit(1) })
