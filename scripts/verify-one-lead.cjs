@@ -65,15 +65,19 @@ check('lead.check.5 a check that edits what it judges is not used, one that is n
   const s = { lint: 'eslint . --fix', test: 'jest', typecheck: 'tsc --noEmit || echo types', format: 'prettier --check .' }
   const r = M.repoChecks(['rm -rf dist && npm test', 'npm run lint', 'npm test', 'npm run typecheck'], s, (n) => `npm run ${n}`)
   const p = plan([T('a')], r)
-  return eq([r.always, r.more], [['npm test'], ['npm run test']]) && r.notes.length === 3 && eq(p.plan.notes, r.notes) && /no script called/.test(M.typedCheckProblem('npm run nope', s) ?? '') && M.typedCheckProblem('npm run nope', {}) === null && M.typedCheckProblem('eslint . --fix-dry-run', s) === null || [r, p]
+  return eq([r.always, r.more], [['npm test'], ['npm run test']]) && r.notes.length === 3 && eq(p.plan.notes, r.notes) && /push, publish/.test(M.typedCheckProblem('npm test -- -r x', { test: 'jest && git push' }) ?? '') && M.provesNothing('cd app && jest --watch') && /no script called/.test(M.typedCheckProblem('npm run nope', s) ?? '') && M.typedCheckProblem('npm run nope', {}) === null && M.typedCheckProblem('eslint . --fix-dry-run', s) === null || [r, p]
 })
 check('lead.check.6 a monorepo\'s own tests are its checks, and a script written to be slow to read is not', () => {
   const run = (n) => `pnpm ${n}`
   const mono = ['pnpm -r test', 'cd server && npm test'].map((test) => M.repoChecks(['pnpm test'], { test }, run).always)
   const at = Date.now()
   M.repoChecks(['npm test'], { test: 'npm test;'.repeat(400), 'test:a': 'npm '.repeat(40000), ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`check:${i}`, `npm run check:${i + 1};`.repeat(40)])) }, run)
+  const many = (n, body) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`check:c${i}`, `npm run check:c${i + 1}; ${body}`]))
+  const deep = M.repoChecks(['npm test'], { test: 'npm run check:c0', ...many(5000, 'x') }, run)
+  M.repoChecks(['npm test'], { test: 'npm run check:c0', ...many(240, 'npm '.repeat(950)) }, run)
   const ms = Date.now() - at
-  return eq(mono, [['pnpm test'], ['pnpm test']]) && ms < 1500 && ['yarn run jest', 'bun run check.ts', 'bun test'].every((c) => M.typedCheckProblem(c, { build: 'tsc' }) === null) || [mono, ms]
+  if (!/too long to read/.test(deep.notes[0])) return deep
+  return eq(mono, [['pnpm test'], ['pnpm test']]) && ms < 2500 && ['yarn run jest', 'bun run check.ts', 'bun test'].every((c) => M.typedCheckProblem(c, { build: 'tsc' }) === null) || [mono, ms]
 })
 check('lead.plan.1 every task runs the repository\'s checks, may add from the list, and an invented one is left out and said', () => {
   const r = plan([T('a', { checks: ['npm run lint', 'npm test', 'echo fine'] }), T('b')])
@@ -422,6 +426,8 @@ check('lead.main.3 checks: saved ones win, a guess needs the tests to be there, 
   ])
   const named = await planner(fake({ stdout: reply })).plan({ goal: 'g', cwd: dir({ 'package.json': PKG }), check: 'make sure' })
   const bad = await planner(fake({ stdout: reply })).plan({ goal: 'g', check: 'true' })
+  const list = await planner(fake({ code: 1 })).plan({ goal: '\n  - a cart\n  - a till\n' })
+  if (list.plan.tasks.length !== 2) return list
   return eq(got, [['make it so'], ['npm run lint', 'npm test'], [], ['python3 -m pytest'], [], ['make test'], [], ['go test ./...'], []]) && named.plan.tasks[0].checks[0] === 'make sure' && bad.kind === 'refused' || [got, named, bad]
 })
 check('lead.main.4 an empty goal or one too long is refused before anything is spent', async () => {

@@ -89,8 +89,8 @@ function readAnswer(answer: PlannerAnswer, checks: RepoChecks): LeadPlanResult {
 export function createLeadPlanner(deps: LeadPlannerDeps): LeadPlanner {
   return {
     async plan(req) {
-      const goal = typeof req?.goal === 'string' ? req.goal.trim() : ''
-      if (goal === '') return { kind: 'refused', reason: 'Say what you want done first. A sentence is enough' }
+      const goal = typeof req?.goal === 'string' ? req.goal.replace(/^(?:[^\S\n]*\n)+/, '').trimEnd() : '' // the first line keeps its indent: it may be a list's
+      if (goal.trim() === '') return { kind: 'refused', reason: 'Say what you want done first. A sentence is enough' }
       if (goal.length > LEAD_GOAL_MAX) return { kind: 'refused', reason: `Say it in under ${LEAD_GOAL_MAX} characters` }
       const cwd = typeof req.cwd === 'string' ? req.cwd : ''
       let isDir = false

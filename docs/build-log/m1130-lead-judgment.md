@@ -19,9 +19,10 @@ screen changes. Import from `@shared/lead` and nothing deeper.
   that can be merged alone and never for a tester or a reviewer: every task is broken and read anyway.
 - **A check is the repository's or yours, never the planner's.** Saved checks win, then what its own files name. One
   that always passes, always fails or never ends is not used (`npm init` writes such a `test`), nor one that pushes,
-  publishes or edits the files it judges, and package.json's scripts are followed to find out. It refuses only
-  what it can read from end to end: shell with an `if` or braces in it, and another package's script, pass for real
-  checks, because a check wrongly refused leaves somebody without their own tests. A saved or declared check that is left out is said in the notes.
+  publishes or edits the files it judges, and package.json's scripts are followed to find out, up to 50 of them and
+  4,000 characters each. Past that it is not used either, and says it was too long to read. It says a check
+  proves nothing only when it can read all of it: shell that decides for itself (an `if`, braces, a `cd`), and another package's script,
+  pass for real checks, because a check wrongly refused leaves somebody without their own tests. A saved or declared check that is left out is said in the notes.
   `detectSetup`'s guesses, `pytest` and `make test`, count only when the repository has such tests. With none, the
   room does not open until you name one.
 - **In a room that asks, the plan is a draft and the room's own plan is empty until you press Start.** Nothing can
