@@ -12,7 +12,7 @@ const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const out = join(ROOT, 'out/verify/one-lead-desk.cjs')
 buildSync({
-  stdin: { contents: "export * from './src/renderer/one/lead/desk'\nexport * from './src/renderer/one/lead/unsent'\nexport * as R from './src/shared/rooms'\nexport * as L from './src/shared/lead'\nexport { createRoomsClient } from './src/renderer/rooms/rooms-client'\nexport { upsertWorkItem, removeWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
+  stdin: { contents: "export * from './src/renderer/one/lead/desk'\nexport * from './src/renderer/one/lead/unsent'\nexport { nowLine, stepOf } from './src/renderer/one/lead/words'\nexport * as R from './src/shared/rooms'\nexport * as L from './src/shared/lead'\nexport { createRoomsClient } from './src/renderer/rooms/rooms-client'\nexport { upsertWorkItem, removeWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], tsconfig: join(ROOT, 'tsconfig.web.json')
 })
 const M = require(out)
@@ -180,6 +180,20 @@ check('desk.away.1 with another workspace open nothing is added, hired or taken 
   await w.desk.look(facts(w)); await w.settle()
   return !no.ok && eq(away, [0, 0, 0]) && w.items.length === 2 && w.room(roomId).plan.length === 2 && w.desk.get().drafts.length === 0 || [no, away, w.items, w.desk.get()]
 })
+check('desk.words.2 the plan says who waits for whom: an agent that asks you, and read work the rule takes or leaves to you', () => {
+  const at = (kind, more) => ({ kind, at: more.n, ...more }), change = { base: 'abc', content: '1'.repeat(32) }
+  const line = (events, waiting) => M.stepOf({ id: 'r', rule: 'go', team: [], plan: [{ itemId: 'x' }], handovers: [{ itemId: 'x', events }] }, { itemId: 'x' }, 'X', (a) => a.slice(2), () => 'X', waiting)
+  const going = [at('assigned', { n: 1, agent: 't:a', by: 'lead' })]
+  const read = [...going, at('built', { n: 2, agent: 't:a', change }), at('assigned', { n: 3, agent: 't:b', by: 'lead' }), at('held', { n: 5, agent: 't:b', change, required: ['npm test'], checks: [{ key: 'l:4', panelId: 'checks', command: 'npm test', exitCode: 0, startedAt: 4, at: 5, tested: change, change }] }), at('assigned', { n: 6, agent: 't:c', by: 'lead' }), at('read', { n: 7, agent: 't:c', change, clean: true, said: 'Fine' })]
+  const ask = (agentId) => [{ kind: 'request', requestId: 'q', agentId, why: '' }]
+  const got = [line(going, []), line(going, ask('t:a')), line(going, ask('t:b')), line(read, []), line(read, [{ kind: 'decide', itemId: 'x', since: 7, why: '' }])].map((s) => [s.line, s.mark])
+  return eq(got, [['a is building it', 'build'], ['a is asking you something, and waits for the answer', 'need'], ['a is building it', 'build'], ['Read and ready. Your rule is accepting it', 'check'], ['Waiting for your answer', 'need']]) || got
+})
+check('desk.words.3 after a start the line above the bar tells of the plan, not of the last one who was brought in', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' })
+  const moves = w.room(roomId).moves, now = M.nowLine(w.desk.get(), w.rooms.get(), roomId, w.clock, () => 'Ada')
+  return moves.at(-1).kind === 'hire' && /^Planned one task/.test(now?.line) && now.undo === moves.find((m) => m.kind === 'plan').id || [moves.map((m) => m.kind), now]
+})
 check('desk.words.1 what you add to a room reaches the agents in your own words', async () => {
   const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' })
   await w.desk.ask({ goal: 'Keep it under 2 seconds', folder: '/repo', roomId }); await w.settle()
@@ -226,8 +240,13 @@ check('desk.fail.4 in a room where nothing happens, a task you delete long after
 check('desk.fail.5 discarding a plan nobody could be sure of takes its tasks off the board', async () => {
   const w = await world().make(), { draftId } = await ask(w), list = w.door.list; w.failSave = 9; w.door.list = async () => { throw new Error('gone') }
   const r = await w.desk.begin(draftId), left = w.items.length
+  // One is taken out of the plan in between: it was put on the board all the same.
+  w.desk.edit(draftId, (p) => ({ ...p, tasks: p.tasks.slice(0, 1) }))
   w.failSave = 0; w.door.list = list; w.desk.drop(draftId); await w.settle()
-  return !r.ok && left === 2 && w.items.length === 0 || [r, left, w.items]
+  const gone = w.items.length, v = await world().make(), b = await ask(v), l2 = v.door.list; v.failSave = 9; v.door.list = async () => { throw new Error('gone') }
+  await v.desk.begin(b.draftId); v.desk.edit(b.draftId, (p) => ({ ...p, tasks: p.tasks.slice(0, 1) })); await v.desk.begin(b.draftId); v.failSave = 0; v.door.list = l2
+  const again = await v.desk.begin(b.draftId)
+  return !r.ok && left === 2 && gone === 0 && again.ok && v.items.length === 1 && v.room(b.roomId).plan.length === 1 || [r, left, gone, again, v.items]
 })
 check('desk.away.2 every plan that waited for its workspace starts, also when the first one cannot', async () => {
   const w = await world([planOf([T('a')]), planOf([T('b')])]).make(); w.open = false
@@ -267,7 +286,7 @@ check('unsent.1 what is written waits in its workspace, a send takes only what w
   return eq(left, [['/k/one.png'], 'Do it, and more', ['two.png'], '', true]) && u.get().text === 'Do it\nDo it, and more' && eq(u.get().files.map((a) => [a.name, a.kind]), [['one.png', 'picture'], ['two.png', 'picture']]) || [left, u.get()]
 })
 check('desk.name.1 a room is named by the first line, cut at a word', () =>
-  eq(['Fix it.\nNow', 'x'.repeat(60), 'Make the reports page export everything it shows as a file'].map(M.roomNameFrom), ['Fix it', 'x'.repeat(40), 'Make the reports page export everything']) || M.roomNameFrom('Make the reports page export everything it shows as a file'))
+  eq(['Fix it.\nNow', 'x'.repeat(60), 'Make the reports page export everything it shows as a file', 'Let a shopper use a discount code, and show the discount on the receipt', 'Give every page of the site a title and a description of it', 'Make it so that, when a payment fails, the order is kept', 'Update the U.S. site so prices show the tax', 'Fix the export. It loses the last row of every sheet'].map(M.roomNameFrom), ['Fix it', 'x'.repeat(40), 'Make the reports page export everything', 'Let a shopper use a discount code', 'Give every page of the site a title', 'Make it so that, when a payment fails', 'Update the U.S. site so prices show', 'Fix the export']) || M.roomNameFrom('Make it so that, when a payment fails, the order is kept'))
 
 ;(async () => {
   for (const { id, test } of tests) {
