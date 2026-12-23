@@ -1852,11 +1852,16 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
   const cut = files.filter((f) => {
     const t = fs.readFileSync(path.join(root, f), 'utf8')
     const b = t.replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/"[^"\n]*"|'[^'\n]*'/g, '')
     return /\/\*|\*\//.test(b) || (b.match(/\{/g) ?? []).length !== (b.match(/\}/g) ?? []).length || !t.endsWith('\n')
   })
   ok('split.whole.1', 'every style file is whole: no rule or comment is open at its end', cut.length === 0, cut.join(', '))
 
-  const main = fs.readFileSync(path.join(root, 'src', 'renderer', 'main.tsx'), 'utf8')
+  // An @import inside a split file ships its rules, and readStyles() never follows it.
+  const nested = [...files, 'src/renderer/tokens.css'].filter((f) => /@import\b/i.test(fs.readFileSync(path.join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')))
+  ok('split.nested.1', `only ${INDEX} imports a style file, so no rule ships unread`, nested.length === 0, nested.join(', '))
+
+  const main = fs.readFileSync(path.join(root, 'src', 'renderer', 'main.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   ok('split.order.1', 'main.tsx imports styles.css and then tokens.css, which wins by order', main.indexOf("import './styles.css'") >= 0 && main.indexOf("import './tokens.css'") > main.indexOf("import './styles.css'"), '')
 }
 

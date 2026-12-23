@@ -5,7 +5,8 @@
    For a change that only moves CSS between files: build before, copy
    out/renderer/assets aside, build after, compare. Both sides are PARSED and
    every rule, at-rule and declaration is listed with the at-rules around it,
-   so only comments and layout are ignored. Order counts, because it is the
+   so only comments and runs of whitespace are
+   ignored (inside a quoted string too). Order counts, because it is the
    cascade. Exits 1 on the first difference. postcss is the parser Vite brings. */
 'use strict'
 const { readFileSync, readdirSync, statSync } = require('node:fs')
@@ -29,8 +30,13 @@ const listing = (css) => {
 // A built file is `<chunk>-<hash>.css`: pair by chunk, since the hash is the content's.
 const load = (path) => {
   if (!statSync(path).isDirectory()) return new Map([['file', readFileSync(path, 'utf8')]])
-  return new Map(readdirSync(path).filter((f) => f.endsWith('.css')).sort()
-    .map((f) => [f.replace(/-[\w-]{8}\.css$/, ''), readFileSync(join(path, f), 'utf8')]))
+  const chunks = new Map()
+  for (const f of readdirSync(path).filter((n) => n.endsWith('.css')).sort()) {
+    const chunk = f.replace(/-[\w-]{8}\.css$/, '')
+    if (chunks.has(chunk)) { console.error(`${path} holds two ${chunk} files: compare them one by one`); process.exit(2) }
+    chunks.set(chunk, readFileSync(join(path, f), 'utf8'))
+  }
+  return chunks
 }
 
 const [before, after] = process.argv.slice(2)

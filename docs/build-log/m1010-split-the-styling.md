@@ -24,7 +24,8 @@ speed (`polish.tokens.1`), a removed contrast rule (`a11y.ink.1`), and a Command
 
 **New checks**, in `verify:styles`: no style file in `src` passes 1,500 lines (`split.size.1`); the list
 holds only imports (`split.index.1`); every file is imported exactly once (`split.index.2`); no file ends
-inside a rule or comment (`split.whole.1`); `tokens.css` still loads after the list (`split.order.1`).
+inside a rule or comment (`split.whole.1`); no split file imports
+another (`split.nested.1`); `tokens.css` still loads after the list (`split.order.1`).
 
 The `rd:` and `st:` comments stay in the files because several checks slice on them. `verify:meta` no
 longer needs them (lane ZL, #279).
