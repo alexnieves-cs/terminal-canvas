@@ -19,6 +19,11 @@ was rebuilt with them. The reuse has the opposite danger, a panel that shows an 
 one: a task's card kept its old readiness when only the git reading behind it had changed. `verify-camera.cjs`
 `camera.panels.1` names every kind of change that must draw a panel again.
 
+It had a second danger. Those objects were new on every render, so every hook that depended on one was rebuilt
+with it, and a hook whose list was incomplete still worked. The React lint rule was run once over `canvas/` and
+`palette/` for hooks that lost that help: one door the tests use was stale (`useTestDoors.ts`), and no verb of
+the app was. `camera.door.2` keeps the palette's list whole.
+
 ## For the level the four zoom levels are built on
 
 `camera.flyToRect(rect, { clearOf, maxScale })` frames a rectangle and says whether it arrived; `camera.framing`

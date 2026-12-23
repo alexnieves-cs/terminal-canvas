@@ -163,5 +163,7 @@ export function useTestDoors(deps: UseTestDoorsDeps): void {
     // action bar and the chrome buttons call.
     w.__m74OpenAsChat = (id: string): Promise<{ kind: string; reason?: string }> => openAsChatRef.current(id)
     w.__m74OpenInTerminal = (id: string): { kind: string; reason?: string } => openInTerminalRef.current(id)
-  }, [openFilePanel, worldCentre, dropPath])
+    // Every verb called above: since M1021 a verb keeps its identity while nothing it reads changed, so no other
+    // entry's churn re-binds a door left out of this list.
+  }, [openFilePanel, worldCentre, dropPath, spawnWorkCard, onClosePanel, openToolboxPanel, placer, selectOnly, commitHistory])
 }

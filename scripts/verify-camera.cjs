@@ -279,6 +279,18 @@ async function main() {
     ok('camera.door.1 one module writes the camera to the page, the viewport is no component\'s state, and no hook asks for the whole viewport by an inline selector',
       J(paints) === J(['canvas/camera-paint.ts']) && whole.length === 0 && state.length === 0, J({ paints, whole, state }))
   }
+  {
+    // The palette's verbs were rebuilt on every render until M1021, which hid any verb its memo did not name.
+    const text = readFileSync(join(ROOT, 'src/renderer/canvas/usePaletteActions.ts'), 'utf8')
+    const types = readFileSync(join(ROOT, 'src/renderer/canvas/palette-actions/types.ts'), 'utf8')
+    const from = types.indexOf('interface PaletteActionsDeps')
+    const members = [...types.slice(from, types.indexOf('\n}', from)).matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1])
+    const named = new Set(text.slice(text.indexOf('  }, [recheckEnvironment')).split('])')[0].match(/[A-Za-z_]\w*/g))
+    // Each of these is a callback over refs and setters, or a setter: it never changes.
+    const fixed = ['reloadTemplates', 'selectOnly', 'openToolboxPanel', 'openMemoryPanel', 'openWorkflowPanel', 'openGithubPanel', 'openReviewAcross', 'beginWatcher', 'instantiateTemplate', 'setPanels', 'setGroups', 'setBroadcastInput']
+    const loose = members.filter((n) => !n.endsWith('Ref') && !named.has(n) && !fixed.includes(n))
+    ok('camera.door.2 every value the palette\'s verbs read is in their memo\'s list, or is one that never changes', members.length > 60 && named.size > 40 && loose.length === 0, J({ members: members.length, named: named.size, loose }))
+  }
   const failed = results.filter((r) => !r.pass)
   console.log(`${results.length - failed.length}/${results.length} passed`)
   if (failed.length) { console.log('FAILED: ' + failed.map((f) => f.n).join(', ')); process.exit(1) }
