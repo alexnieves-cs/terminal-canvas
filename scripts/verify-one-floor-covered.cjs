@@ -196,11 +196,13 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   // Starting a chat from the new window selects its panel, and the current app's inspector mounts underneath with a menu of its own.
   await js(`window.__m50Select([])`); await settle()
   const inspector = () => js(`document.querySelector('[data-inspector-menu]') !== null || document.querySelector('.shell__inspector, .inspector') !== null`)
-  const menusBefore = await menus()
+  // By name: the inspector's own menu is new in the second look, so a count could hide one that was lost.
+  const names = () => js(`[...document.querySelectorAll('[role="menu"][data-state="closed"]')].map((m) => m.className)`)
+  const menusBefore = await names()
   await setOne(true)
   await spawn('started while covered'); await settle(); await sleep(300)
   const mounted = await inspector(), taken = await escapeTaken()
   await setOne(false)
-  const menusAfter = await menus()
-  ok('one-floor-covered.keys.4 nor after a panel is started while covered; closed again, every one of those menus is back', mounted && !taken && menusAfter >= menusBefore && menusBefore > 0, JSON.stringify({ mounted, taken, menusBefore, menusAfter }))
+  const menusAfter = await names()
+  ok('one-floor-covered.keys.4 nor after a panel is started while covered; closed again, every one of those menus is back', mounted && !taken && menusBefore.length > 0 && menusBefore.every((n) => menusAfter.includes(n)), JSON.stringify({ mounted, taken, menusBefore, menusAfter }))
 })

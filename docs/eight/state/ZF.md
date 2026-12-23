@@ -21,3 +21,5 @@ Lane ZF, camera and Floor. Only this lane writes here.
 - **Escape** steps out one level unless your part called `preventDefault`, or a terminal has the keyboard.
 - **Menu commands** arrive as `window.canvas.one.onCommand`; `OneZoom.tsx` is the one listener.
 - `shown` will be true only when the camera is at rest at true size (agreed with ZV).
+- **A tooltip in either window:** `primitives/Tooltip.tsx` keeps its content mounted, and Radix gives Escape to whatever
+  mounted last. Nothing uses it today. Whoever does first must check that Escape still goes out a level.

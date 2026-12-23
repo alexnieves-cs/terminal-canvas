@@ -31,7 +31,7 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
 
 - `keyup` is not gated. With the workspace grid held open by ⌘G as the switch flips, letting go still changes workspace.
 - A `document` key listener the current app first adds while it is covered is heard. Our own are named, with why that is
-  safe, in `one-floor-keys.gate.4`. A Radix layer that OPENS underneath while covered would take one Escape to close.
+  safe, in `one-floor-keys.gate.4`. A person cannot open one under there, but a Radix layer that the app itself OPENS underneath while covered would take one Escape to close.
 - In the hosted tab, a dialog that is already open when the new window opens loses the keyboard to it. A click
   still answers it.
 - With the switch on, a key no longer skips the startup splash early. A click still does.
