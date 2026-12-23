@@ -13,6 +13,38 @@ import { readPicture } from './picture'
 
 /** The letter size createTerminal starts with, for a session no setting has reached. */
 const BASE_FONT = 13
+/**
+ * M1123. The grid a panel of this size starts with. A panel draws with WebGL, whose cells are whole pixels, and
+ * without it they are not: on a screen of one pixel a point that is ten columns in a hundred. So a terminal nobody
+ * sees measures with a context, once for all that ask the same in one go. It is a new one each time: a used one is
+ * still as wide as its last text, and only a line of CSS (`panel-terminal.css`, min-width) would keep that out. Its context is given up at once and not left to be
+ * collected, because a window has 16 and the next one would push out one that is in use.
+ */
+const measured = new Map<string, { cols: number; rows: number }>()
+/** What decides a cell's size, and `scrollback` because without any the bar takes no room. */
+const MEASURED = ['fontSize', 'fontFamily', 'lineHeight', 'letterSpacing', 'scrollback']
+function gridIn(slot: HTMLElement, className: string, like: TerminalOptions): { cols: number; rows: number } {
+  const options = Object.fromEntries(MEASURED.filter((key) => like[key] !== undefined).map((key) => [key, like[key]]))
+  const asked = JSON.stringify([slot.clientWidth, slot.clientHeight, window.devicePixelRatio, options])
+  const known = measured.get(asked)
+  if (known !== undefined) return known
+  const handles = createTerminal()
+  Object.assign(handles.term.options, options)
+  const host = document.createElement('div')
+  host.className = className
+  slot.appendChild(host)
+  attachTerminal(handles, host)
+  const grid = { cols: handles.term.cols, rows: handles.term.rows }
+  for (const canvas of host.querySelectorAll('canvas')) canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+  host.remove()
+  // A moment later: xterm finishes opening in a timer of its own, and throws there if it is already gone.
+  setTimeout(() => disposeTerminal(handles), 100)
+  // Only for the ones that start together: a theme or a setting may change the room there is.
+  if (measured.size === 0) setTimeout(() => measured.clear(), 1000)
+  measured.set(asked, grid)
+  return grid
+}
+
 /** A shown terminal's letters: below this nobody reads them, above it a small grid shouts. */
 const SHOWN_FONT = { min: 6, max: 26 }
 /** Kept free at the right for xterm's own scrollbar, as FitAddon does. */
@@ -301,8 +333,11 @@ function createHandle(id: PanelId): SessionHandle {
       slot.className = 'pf__body panel__slot'
       away.appendChild(slot)
       document.body.appendChild(away)
+      const grid = gridIn(slot, host.className, h.term.options as TerminalOptions)
       slot.appendChild(host)
-      attachTerminal(h, host, { gpu: false })
+      // Opened here, where its letters can be measured; it draws nothing until somebody shows it.
+      attachTerminal(h, host, { fit: false, gpu: false })
+      h.term.resize(grid.cols, grid.rows)
       host.remove()
       away.remove()
     },
