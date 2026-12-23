@@ -105,7 +105,7 @@ export type RuleConsiderResult =
   /** No rule is about this change. */
   | { kind: 'none' }
   /** A rule is about it and something is missing; the sentence says what. */
-  | { kind: 'waiting'; ruleId: string; reason: string; /** M1140. Its branch no longer starts from the tip of yours, so it has to be brought up to date and checked again. */ behind?: true; /** M1140. The room itself leaves this one to the person and already shows it to them, so nothing is stuck. */ yours?: true }
+  | { kind: 'waiting'; ruleId: string; reason: string; /** M1140. Its branch no longer starts from the tip of yours, so it has to be brought up to date and checked again. */ behind?: true; /** M1140. A check is still running, which can take longer than anything else here. */ running?: true; /** M1140. The room itself leaves this one to the person and already shows it to them, so nothing is stuck. */ yours?: true }
 
 /* ── Paths ───────────────────────────────────────────────────────────────── */
 
@@ -289,7 +289,7 @@ export function runCovers(ran: string, check: string): boolean {
 /* ── The judge ───────────────────────────────────────────────────────────── */
 
 /** One path the change touches, with git's file modes on each side (`000000` for a side that is not there). */
-export interface ChangedPath { path: string; from: string; to: string }
+export interface ChangedPath { path: string; from: string; to: string; /** M1140. The content it ends with, by git's name. Absent for a file git does not track yet. */ blob?: string }
 
 /** A run THIS APP started, in the lane's own folder, and what it says about the content there now. */
 export interface RuleRun {
@@ -321,7 +321,7 @@ export type RuleVerdict =
   | { kind: 'accept' }
   /** Not about this change, or not in force. Nothing to tell the person. */
   | { kind: 'not-this' }
-  | { kind: 'stop'; reason: string; /** M1140. The branch moved on, and that is the reason. */ behind?: true }
+  | { kind: 'stop'; reason: string; /** M1140. The branch moved on, and that is the reason. */ behind?: true; /** M1140. A check has not ended yet, and that is the reason. */ running?: true }
 
 const REGULAR = new Set(['000000', '100644', '100755'])
 const stop = (reason: string): RuleVerdict => ({ kind: 'stop', reason })
@@ -379,7 +379,7 @@ function judgeChange(rule: { into: string; checks: readonly string[] }, f: RuleF
   const failed = r.checks.find((c) => c.outcome === 'failed')
   if (failed !== undefined) return stop(`${failed.command} failed`)
   const inFlight = r.checks.find((c) => c.outcome === 'running')
-  if (inFlight !== undefined) return stop(`${inFlight.command} is still running`)
+  if (inFlight !== undefined) return { kind: 'stop', reason: `${inFlight.command} is still running`, running: true }
   const brokeBefore = r.checks.find((c) => c.outcome === 'stale' && c.exitCode !== 0)
   if (brokeBefore !== undefined) return stop(`${brokeBefore.command} failed on an earlier version and has not run again`)
   // The receipt's own word last, so a reason above it is the clearer one. Only
@@ -392,7 +392,7 @@ function judgeChange(rule: { into: string; checks: readonly string[] }, f: RuleF
     // The newest run decides, whatever an earlier one said.
     const run = f.runs.filter((x) => x.command === command).sort((a, b) => b.at - a.at)[0]
     if (run === undefined) return stop(`${command} has not been run on it with Run checks since the app opened. A run in a terminal does not count`)
-    if (run.state === 'running') return stop(`${command} is still running`)
+    if (run.state === 'running') return { kind: 'stop', reason: `${command} is still running`, running: true }
     if (run.state === 'failed') return stop(`${command} failed`)
     if (run.state === 'stale') return stop(`${command} ran on an earlier version`)
     if (run.state !== 'passed') return stop(`${command} ended with no clear result`)

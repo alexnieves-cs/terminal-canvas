@@ -359,9 +359,11 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
           continue
         }
         if (!isRecord(parsed)) { damaged++; continue }
+        if (parsed.t === 'turn' && !isRecord(parsed.turn)) damaged++
         if (parsed.t === 'turn' && isRecord(parsed.turn)) {
           const turn = parsed.turn
           if (typeof turn.id !== 'string' || (turn.role !== 'user' && turn.role !== 'assistant')) { damaged++; continue }
+          if (!Array.isArray(turn.blocks) || !turn.blocks.every((b) => isRecord(b) && typeof b.type === 'string')) damaged++
           const stored: TranscriptTurn = {
             id: turn.id,
             role: turn.role,

@@ -14,6 +14,8 @@ export interface RoomWaiting {
   reason: string
   /** Its branch is behind yours. The builder brings it up to date and it is checked again; nothing else helps. */
   behind: boolean
+  /** The room leaves this one to you, because something risky or unrecorded was done. Show it as waiting for you: nothing else will, and it never becomes a block. */
+  yours: boolean
   /** When this reason was first given. */
   since: number
 }
@@ -22,15 +24,15 @@ const said = new Map<string, RoomWaiting>()
 const listeners = new Set<() => void>()
 
 /** Nothing, once there is nothing to say. The clock starts again when the reason changes. */
-export function noteRoom(itemId: string, now: { reason: string; behind?: true } | null, at: number = Date.now()): RoomWaiting | null {
+export function noteRoom(itemId: string, now: { reason: string; behind?: true; yours?: true } | null, at: number = Date.now()): RoomWaiting | null {
   const was = said.get(itemId)
   if (now === null) {
     if (said.delete(itemId)) for (const l of [...listeners]) l()
     return null
   }
-  const behind = now.behind === true
-  if (was?.reason === now.reason && was.behind === behind) return was
-  const next = { reason: now.reason, behind, since: at }
+  const behind = now.behind === true, yours = now.yours === true
+  if (was?.reason === now.reason && was.behind === behind && was.yours === yours) return was
+  const next = { reason: now.reason, behind, yours, since: at }
   said.set(itemId, next)
   for (const l of [...listeners]) l()
   return next

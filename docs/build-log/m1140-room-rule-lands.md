@@ -37,10 +37,12 @@ too.
   names no paths, and merging your branch into the lane is how the second of two pieces gets checked against the first.
 - **Of two pieces accepted at once one lands.** The other is told so (`behind`) and has to be brought up to date and go round again.
 - **A reason that stays becomes a block.** The room does not ask you about work its rule answers for, so a refusal would be
-  silence. After 5 minutes, or 20 when the branch is behind, it is recorded as `blocked`, and that waits for you. That covers
+  silence. After 5 minutes, or 20 when the branch is behind or a check is running, it is recorded as `blocked`, and that waits for you. That covers
   what could not be asked too: rules switched off, a rules file that will not open, no folder, changes or checks not read.
   Risky work is not blocked, because the room already shows it to you.
-- **A file that came and went in the lane's commits stops it.** It is not in the change anybody read, and it lands in history.
+- **A new file that came and went in the lane's commits stops it.** It is not in the change anybody read, and it lands in history.
+  Going round again does not clear it: rewrite the lane's history, or accept it yourself. A renamed file, and an edit to a file
+  your branch has that was put back, do not count.
 - **The app's own commit is not an edit.** When it commits a new file and the merge is then refused, git counts the change
   differently though no byte moved. The app remembers its own commit, for as long as it is open.
 - **The switch on the rules page stops this too,** and so does a rules file that cannot be read.
@@ -50,7 +52,9 @@ too.
 ## For other lanes
 
 `useRoomWaiting(itemId)` in `renderer/rules/ask-room.ts` says why a room's rule has not taken a piece. `behind: true` means only
-the builder can help: merge the main branch into the lane, report `changed`, and it is tried and read again.
+the builder can help: merge the main branch into the lane, report `changed`, and it is tried and read again. `yours: true` means
+the room leaves it to the person and no block will follow, so the room has to show it. Take it from here and do not judge it
+again: main counts more as "not recorded" than the window can see.
 
 ## What it does not do
 
@@ -59,6 +63,10 @@ the builder can help: merge the main branch into the lane, report `changed`, and
 - Look at the plan's order. A piece that names another it comes after lands when it is ready: the order is about who starts,
   and the check on both together is what the branch rule above is for.
 - Write down a merge of a piece you had already dropped. The room's record takes nothing after `dropped`.
+- Notice a line that came and went inside a file that stayed. Only whole new files are looked for, and such a line is in the
+  history that lands.
+- Credit the rule for a merge when, in the moment between the merge and its record, the piece was blocked or changed. The room
+  then has it as merged outside. The app's own list of what rules did still names the rule.
 - Notice a builder that weakened the check it is judged by. The reader is the one who can see that.
 - Prove how Codex reports a helper agent. The event's name has not been checked against a real session.
 - Check that the branch your repository has checked out is the one you meant. It lands where Accept would.

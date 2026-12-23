@@ -243,6 +243,30 @@ async function main() {
   const third = await slip.ask(edited)
   ok('one-proof.rule.14 and an edit made after that commit is an edit', third.kind === 'waiting' && /changed after it was read/.test(third.reason), say(third))
 
+  // The same, but something rewrites the file in the moment after the commit. That edit is nobody's to remember as read.
+  const hooked = world()
+  const swapped = await piece(hooked, 'n', { edit: (l) => put(l, 'src/new.ts', 'let n = 1\n') })
+  hooked.pieces.push(swapped)
+  const hook = join(hooked.root, '.git/hooks/post-commit')
+  put(hooked.root, '.git/hooks/post-commit', `#!/bin/sh\necho 'let unread = 1' > src/new.ts\nrm -f '${hook}'\n`)
+  fs.chmodSync(hook, 0o755)
+  const before = await hooked.ask(swapped)
+  g(swapped.lane, 'commit', '-qam', 'by the builder')
+  await swapped.prove('2')
+  const later = await hooked.ask(swapped)
+  ok('one-proof.rule.17 an edit made in the moment after the app\'s own commit is not remembered as the app\'s, so it never lands unread', before.kind === 'waiting' && later.kind === 'waiting' && /changed after it was read/.test(later.reason) && hooked.merges().length === 0, say([before, later]))
+  const asks = (name, input) => T.roomRequests([{ kind: 'assigned', at: 1, by: 'lead', agent: 'p:a' }], {}, () => [turn({ type: 'tool_use', id: 'u', name, input })])
+  const shells = ['codex exec "clean up"', 'cd x && claude -p hi', 'npx -y codex exec x', '/usr/local/bin/gemini -p x'].map((c) => asks('Bash', { command: c })), files = ['cat docs/claude', 'git log --author claude', 'npm test', 'ls codex'].map((c) => asks('Bash', { command: c }))
+  ok('one-proof.rule.19 an agent started from a shell is a helper, and a file with an agent\'s name is not', shells.every((r) => r === null) && files.every((r) => r?.length === 1), say([shells, files]))
+  // Work that goes round leaves these behind, and none of them holds a file nobody read.
+  const honest = await Promise.all([
+    one({ edit: (l) => { put(l, 'src/a.ts', 'let a = 9\n'); put(l, 'src/b.ts', 'let b = 2\n'); g(l, 'commit', '-qam', 'one'); put(l, 'src/a.ts', 'let a = 1\n'); g(l, 'commit', '-qam', 'leave a alone') } }),
+    one({ edit: (l) => { put(l, 'src/c.ts', 'x\n'); g(l, 'add', '-A'); g(l, 'commit', '-qm', 'one'); g(l, 'mv', 'src/c.ts', 'src/d.ts'); g(l, 'commit', '-qm', 'two') } }),
+    one({ edit: (l, root) => { put(l, 'src/a.ts', 'mine\n'); put(l, 'src/b.ts', 'let b = 2\n'); g(l, 'commit', '-qam', 'one'); put(root, 'src/a.ts', 'theirs\n'); g(root, 'commit', '-qam', 'theirs'); try { g(l, 'merge', '-q', '--no-edit', 'main') } catch { /* the conflict is the point */ } put(l, 'src/a.ts', 'theirs\n'); g(l, 'add', '-A'); g(l, 'commit', '-qm', 'took theirs') } })
+  ])
+  ok('one-proof.rule.20 an edit put back, a file renamed and a conflict settled your way all land', honest.every((s) => s.answer.kind === 'accepted'), say(honest.map((s) => s.answer.reason ?? s.answer.kind)))
+  ok('one-proof.rule.18 a call that takes no argument is recorded whole, and a shell with no command is not', asks('TaskList', {})?.length === 1 && asks('Bash', {}) === null && asks('execute', { command: ' ' }) === null, '')
+
   const secret = await one({ check: `test -f src/a.ts && echo 'sk-abcdefghijklmnopqrstuvwxyz'` })
   ok('one-proof.rule.15 a check with something like a token in it is scrubbed in the record and still lands', secret.answer.kind === 'accepted' && !JSON.stringify(secret.w.room().handovers).includes('sk-abcdef'), say(secret.answer.reason))
 

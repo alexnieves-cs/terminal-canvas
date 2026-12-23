@@ -118,10 +118,10 @@ export async function changedPaths(run: GitRunner, root: string, base: string, t
   const out: ChangedPath[] = []
   const parts = diff.stdout.split('\0')
   for (let i = 0; i + 1 < parts.length; i += 2) {
-    const m = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ [A-Z]\d*$/.exec(parts[i] as string)
+    const m = /^:(\d{6}) (\d{6}) [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*$/.exec(parts[i] as string)
     const path = parts[i + 1] as string
     if (m === null || path === '') return null
-    out.push({ path, from: m[1] as string, to: m[2] as string })
+    out.push({ path, from: m[1] as string, to: m[2] as string, blob: m[3] as string })
   }
   if (to === undefined) {
     const untracked = await run(buildUntrackedArgs(root))
@@ -349,9 +349,9 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     // identity is the one that no longer matches the receipt.
     const ends = await changedPaths(deps.run, lane, fork)
     const files = await about(ends, lane, fork, 'HEAD', byRoom === true)
-    const stray = byRoom === true ? strayOf(ends, files) : null
     const midway = (await line(lane, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) !== null
     const tree = await contentTree(deps.run, lane)
+    const stray = byRoom === true ? await strayOf(ends, files, lane, tree.kind === 'ok' ? tree.tree : null, tip) : null
     const touched = files === null ? Number.MAX_SAFE_INTEGER : await touchedAt(lane, files)
     const facts = async (grant: Grant): Promise<RuleFacts> => ({
       on: true, receipt, root, files, into: branch,
@@ -365,7 +365,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
       const mark = runsMark(lane, grant.checks)
       const judged = await facts(grant)
       const v = grant.judge(judged)
-      if (v.kind === 'stop' && waiting.kind === 'none') waiting = { kind: 'waiting', ruleId: grant.id, reason: v.reason, ...(v.behind === true && fork !== tip ? { behind: true as const } : {}) }
+      if (v.kind === 'stop' && waiting.kind === 'none') waiting = { kind: 'waiting', ruleId: grant.id, reason: v.reason, ...(v.behind === true && fork !== tip ? { behind: true as const } : {}), ...(v.running === true ? { running: true as const } : {}) }
       if (v.kind === 'accept' && tree.kind === 'ok') return land(grant, judged, { itemId, lane, root, tip, mark, tree: tree.tree, title: task.item.title })
     }
     return waiting
@@ -379,10 +379,24 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     return way === null ? null : [...ends, ...way]
   }
 
-  /** A room's rule names no files, so nobody was asked about one that came and went. It is in the branch's history all the same, a password included. */
-  const strayOf = (ends: readonly ChangedPath[] | null, all: readonly ChangedPath[] | null): string | null => {
+  /**
+   * A NEW file that came and went on the way, or null. A room's rule names no
+   * files, so nobody was asked about it, and it is in the branch's history all
+   * the same. Not one that is only called something else now, and not an edit
+   * to a file your branch has, put back later: work that goes round does that,
+   * and only rewriting history would clear it. What such an edit held is not
+   * looked at, and neither is a line that came and went in a file that stayed.
+   */
+  const strayOf = async (ends: readonly ChangedPath[] | null, all: readonly ChangedPath[] | null, lane: string, end: string | null, tip: string): Promise<string | null> => {
     const kept = new Set((ends ?? []).map((f) => f.path))
-    const stray = (all ?? []).find((f) => !kept.has(f.path))
+    const passing = (all ?? []).filter((f) => f.to !== '000000' && !kept.has(f.path))
+    if (passing.length === 0) return null
+    const [there, here] = await Promise.all([tip, end].map((t) => (t === null ? null : deps.run(['-C', lane, 'ls-tree', '-r', '-z', '--full-tree', t]))))
+    if (there?.ok !== true || here?.ok !== true) return 'what its commits hold could not be read'
+    const listed = (out: string): string[] => out.split('\0').filter((l) => l !== '')
+    const yours = new Set(listed(there.stdout).map((l) => l.slice(l.indexOf('\t') + 1)))
+    const contents = new Set(listed(here.stdout).map((l) => l.slice(0, l.indexOf('\t')).split(' ')[2] ?? ''))
+    const stray = passing.find((f) => !yours.has(f.path) && !contents.has(f.blob ?? ''))
     return stray === undefined ? null : `one of its commits holds ${stray.path}, which is not in the change that was read`
   }
 
@@ -413,7 +427,9 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
       head = done.sha
       const from = judged.receipt.change as ReviewIdentity
       const to = (await line(lane, 'rev-parse', '--verify', `${head}^{tree}`)) === at.tree ? await deps.identityOf(lane, from.base) : undefined
-      if (rule.room !== undefined && to !== undefined) committed.set(itemId, { from, to })
+      // The folder is looked at AFTER the identity is read: an edit a hook or an editor made in between is in the identity, and must not be remembered as ours.
+      const after = await contentTree(deps.run, lane)
+      if (rule.room !== undefined && to !== undefined && after.kind === 'ok' && after.tree === at.tree) committed.set(itemId, { from, to })
     }
 
     // Everything the first judgment rested on, over the commit that would land.
@@ -425,7 +441,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
       if (runsMark(lane, rule.checks) !== at.mark) return 'its check ran again while it was being accepted'
       const ends = await changedPaths(deps.run, lane, tip, head)
       const files = await about(ends, lane, tip, head, rule.room !== undefined)
-      const v = rule.judge({ ...judged, into: await branchOf(deps.run, root), files, stop: (rule.room === undefined ? null : strayOf(ends, files)) ?? taskStop(itemId, lane, rule.also) })
+      const v = rule.judge({ ...judged, into: await branchOf(deps.run, root), files, stop: (rule.room === undefined ? null : await strayOf(ends, files, lane, head, tip)) ?? taskStop(itemId, lane, rule.also) })
       return v.kind === 'accept' ? null : v.kind === 'stop' ? v.reason : 'it is no longer what the rule is about'
     }
 
