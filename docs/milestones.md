@@ -612,6 +612,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1053 | A pull request says whose it is, who broke it and who read it. [Log](build-log/m1053-the-line.md). | ✅ done |
 | M1054 | One command says where the run stands. [Log](build-log/m1054-npm-run-eight.md). | ✅ done |
 | M1130 | The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. [Log](build-log/m1130-lead-judgment.md). | ✅ done |
+| M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
