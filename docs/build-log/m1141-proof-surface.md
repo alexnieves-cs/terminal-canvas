@@ -1,6 +1,6 @@
 # M1141: a card opens into the proof: how it was made, who checked it, Accept and Send back
 
-`renderer/one/proof/`, behind `labs.oneZoom`. `go({ level: 'proof', roomId, itemId })` opens it from the card that was pressed.
+`renderer/one/proof/`, behind `labs.oneZoom`. `go({ level: 'proof', roomId, itemId })` opens it, and the camera brings it from the card with `data-proof-of={itemId}`.
 
 ## What is on it
 
@@ -33,6 +33,10 @@
 - **It opens on the last edit,** and *Play* starts from the beginning.
 - **The pure files are `hops.ts` and `steps.ts`, not `story.ts` and `walk.ts`.** Beside `Story.tsx` and `Walk.tsx` those are the
   same file on a Mac.
+
+- **It is a level, not a dialog.** A dimmed page flew in with the camera as a grey box, and then covered the lead's prompt bar.
+  It moves the keyboard only when it has it already, or when nobody does: you may be writing to the lead beside it.
+- **An answer that comes while the camera is taking it away is said again as a notice,** and stands on the proof when you are back.
 
 ## What it does not do
 
