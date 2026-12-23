@@ -1,5 +1,5 @@
 import type { LeadAsk } from '@shared/lead'
-import { handoverOpen, handoverState, orderProblem, type Room, type RoomMove, type RoomWork } from '@shared/rooms'
+import { handoverOpen, handoverState, orderProblem, type Room, type RoomMove, type RoomWork, type WaitingItem } from '@shared/rooms'
 import type { Mark } from '@renderer/eight'
 import type { DeskState, Draft } from './desk'
 
@@ -7,8 +7,8 @@ import type { DeskState, Draft } from './desk'
 
 export interface Step { work: RoomWork; title: string; line: string; mark: Mark; rank: number }
 
-/** One task of a running plan: what is happening to it now, in one line. */
-export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent: string) => string, titleOf: (itemId: string) => string | undefined): Step {
+/** One task of a running plan: what is happening to it now, in one line. `waiting` is `waitingFor`'s answer. */
+export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent: string) => string, titleOf: (itemId: string) => string | undefined, waiting: readonly WaitingItem[]): Step {
   const s = handoverState(room.handovers.find((h) => h.itemId === work.itemId))
   const who = s.agent === undefined ? undefined : nameOf(s.agent)
   const is = (line: string, mark: Mark, rank: number): Step => ({ work, title, line, mark, rank })
@@ -16,6 +16,10 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   if (s.stage === 'dropped') return is('Dropped', 'idle', 5)
   if (s.blocked !== undefined) return is(s.blocked, 'need', 0)
   if (s.stuck) return is(`Came back broken ${s.rounds} times. It waits for you`, 'need', 0)
+  // It is in the middle of its work and may not go on by itself: said here, or a room where nothing moves looks busy.
+  if (waiting.some((w) => (w.kind === 'request' || w.kind === 'question') && w.agentId === s.agent)) return is(`${who} is asking you something, and waits for the answer`, 'need', 0)
+  // It is read, and the room's rule may be about to take it: then nobody is waited for.
+  if (s.stage === 'deciding' && !waiting.some((w) => w.kind === 'decide' && w.itemId === work.itemId)) return is('Read and ready. Your rule is accepting it', 'check', 1)
   if (s.stage === 'deciding') return is('Waiting for your answer', 'need', 0)
   if (s.stage === 'building' && who === undefined) {
     if (orderProblem(room, work.itemId) === null) return is('Next', 'idle', 2)
@@ -63,7 +67,9 @@ export function nowLine(state: DeskState, rooms: readonly Room[], roomId: string
     const ready = state.drafts.find((d) => d.state !== 'thinking' && rooms.some((r) => r.id === d.roomId))
     if (ready !== undefined) return { line: ready.state === 'ready' ? `The plan for ${nameOf(ready.roomId)} is ready to read` : `There is no plan for ${nameOf(ready.roomId)} yet`, go: ready.roomId }
   }
-  const last = deedsOf(rooms, roomId).find((d) => d.move.undone === undefined)
+  const deeds = deedsOf(rooms, roomId).filter((d) => d.move.undone === undefined), newest = deeds[0]
+  // A start is one thing to a person: what was planned, not the last of those who were brought in for it.
+  const last = deeds.find((d) => d.room.id === newest?.room.id && d.move.at === newest.move.at && d.move.kind === 'plan') ?? newest
   if (last === undefined || at - last.move.at > RECENT_MS) return null
   return { line: deedLine(last, agentName), undo: last.move.id, until: last.move.at + RECENT_MS }
 }

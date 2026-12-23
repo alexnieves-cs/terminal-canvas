@@ -429,7 +429,7 @@ check does not, and should not, cover it.
   glass fill is a NEW name, never a re-spelling. `--panel-bg` aliases `--glass-1`, which is
   what keeps the card-ground check measuring the real fill. The ground is the SHELL's
   (`.shell__aura` at z-index -1 inside `isolation: isolate`; `.canvas` is transparent;
-  `.canvas__aura` follows the camera at 0.12) — `ground.1` reads all three. ONE resting shadow,
+  `.canvas__aura` follows the camera at `AURA_DRIFT`) — `ground.1` reads all three. ONE resting shadow,
   `--lift`, on the frame, its state rules, the wants-you keyframes and the launcher (`shadow.1`
   names the sites). Blur is paid at the near tiers only (`blur.1`). The state edge's glow is
   `.pf::before` reading `--tone-dim` — and that rule's existence is what turned on `tone.1`'s
@@ -849,8 +849,12 @@ src/renderer/canvas/
                     WheelEvent, so it stays a pure function.
   lod.ts            pure tier assignment — no DOM, no React. Bundled alongside viewport.ts
                     into the plain-node verify:viewport target.
-  useViewport.ts    React state + listener wiring — the only place the two meet. The
-                    setter stays private on purpose: nothing outside should move the camera.
+  camera.ts         the camera, a store outside React (M1021): where it is, fly to a rectangle,
+                    interrupt, subscribe. Its header is the guide for anything built on it.
+  camera-paint.ts   the one writer of the world's transform, the aura's and the counter-scales
+  useCamera.ts      React's way to read the camera: an answer, rendered when the answer changes
+  useViewport.ts    gestures, shortcuts and the camera's verbs, over that store. A jump a person
+                    can undo (⌘[) goes through a verb here, never the store directly.
   Canvas.tsx        clipping host + the single transformed world layer; owns the registry,
                     the tier-assignment effect, and the one Cmd+C/Cmd+V subscription
   CanvasHud.tsx     zoom % and world-space cursor — the fastest way to see the math misbehave

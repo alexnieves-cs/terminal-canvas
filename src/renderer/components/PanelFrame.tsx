@@ -1,5 +1,6 @@
 import { useCallback, useState, useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createContext, useContext, type CSSProperties, type JSX, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { countPanelRender } from './panel-renders'
 import { CardDetailContext } from './card-detail-context'
 import { farTitleParts, FAR_TITLE_SEPARATOR, type CardDetail } from '@renderer/canvas/card-detail'
 import { useTierFade } from '@renderer/canvas/tier-fade'
@@ -187,6 +188,8 @@ export function PanelFrame({
   id, kind, rect, z, selected, linkTarget, readOnly, className, rootAttrs, title, chrome, headerPath, headerPathTitle, headerBranch, agentGlyph, agentState, owner,
   close, motion, onSelect, onBeginDrag, onBeginLink, children, kindWord, state, far, onMore, menuDetail, titleHint, onRename
 }: PanelFrameProps): JSX.Element {
+  // M1021. Counted here because every kind draws one of these: a pan and a zoom must count none.
+  countPanelRender(id)
   // M405 (D2). The rim's rename field; null while the title is plain text.
   const [renaming, setRenaming] = useState<string | null>(null)
   // Ends the edit ONCE: Enter unmounts the field, and a blur arriving from that

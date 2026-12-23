@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 /**
  * The one-shot armed state behind "link this panel to…" (backlog #24, M13).
@@ -70,5 +70,6 @@ export function useLinkMode(): LinkMode {
     }
   }, [from])
 
-  return { from, arm, disarm, isArmed }
+  // One object until it changes: the palette's verbs are rebuilt with it (M1021).
+  return useMemo(() => ({ from, arm, disarm, isArmed }), [from, arm, disarm, isArmed])
 }

@@ -44,8 +44,8 @@ import type { Registry } from '@renderer/session/session-registry'
  * M507 (E4, the Canvas.tsx split). The menu's preset events (M65), the one
  * undo/redo step (M409) with the caption retirement it steps first (M407), the
  * edit:undo and edit:redo listeners, and the canvas reset. paletteActionsRef
- * is declared here, above the preset-event effect that reads it, and assigned
- * beside usePaletteActions further down. Lifted out of Canvas VERBATIM as one
+ * is created in useLateRefs, above the preset-event effect that reads it, and
+ * assigned beside usePaletteActions further down in Canvas. Lifted out of Canvas VERBATIM as one
  * contiguous run and called at exactly the position it occupied, with one
  * destructured Deps object so every dependency array names the same values.
  */

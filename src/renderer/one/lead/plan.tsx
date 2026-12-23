@@ -1,13 +1,15 @@
 import { useId, useRef, useState, type JSX } from 'react'
 import type { LeadTask } from '@shared/lead'
-import { openRoom } from '@shared/lead'
-import { handoverOpen, handoverState, type Room } from '@shared/rooms'
+import { openRoom, whoGoesOn, whoHad } from '@shared/lead'
+import { handoverOpen, handoverState, waitingFor, type Room } from '@shared/rooms'
 import { Button, Chip, IconButton } from '@renderer/eight'
+import { useApprovals } from '@renderer/chat/chat-store'
 import type { LeadPlanProps, OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
 import { folderOf, handOf, type Desk, type Draft } from './desk'
 import { deskFor, leadLimit, useDesk } from './desk-for'
 import { keyboardIsFree } from './say'
+import { roomFacts } from '../room/facts'
 import { asksOf, folderName, money, sentence, stepOf } from './words'
 import './lead.css'
 
@@ -20,13 +22,18 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
   const desk = deskFor(engine)
   const state = useDesk(desk)
   const rooms = useRooms(engine.rooms)
+  // Read below through `roomFacts`: what an agent asks changes nothing in the room itself.
+  const open = useApprovals()
   const room = rooms?.find((r) => r.id === roomId)
   if (rooms === null || room === undefined) return null
   const drafts = state.drafts.filter((d) => d.roomId === roomId)
   const teammates = engine.teammates ?? []
   const titleOf = (id: string): string | undefined => engine.workItems.find((w) => w.id === id)?.title
   const nameOf = (agent: string): string => teammates.find((t) => `t:${t.id}` === agent)?.name || 'An agent'
-  const steps = room.plan.map((w) => stepOf(room, w, titleOf(w.itemId) ?? 'A task that is gone', nameOf, titleOf)).sort((a, b) => a.rank - b.rank)
+  // One you have just answered is still in the facts until the agent has heard it.
+  const asked = (id: string): boolean => open.some((a) => a.requestId === id)
+  const waiting = waitingFor(room, roomFacts(room)).filter((w) => (w.kind === 'request' ? asked(w.requestId) : w.kind === 'question' ? asked(w.questionId) : true))
+  const steps = room.plan.map((w) => stepOf(room, w, titleOf(w.itemId) ?? 'A task that is gone', nameOf, titleOf, waiting)).sort((a, b) => a.rank - b.rank)
   const asks = asksOf(state.asks, roomId), cost = state.costs[roomId]
   const folder = state.folders[roomId] ?? folderOf(room, teammates)
   return (
@@ -36,7 +43,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
       {asks.map((a) => <p key={`${a.kind}${a.itemId}`} className="lead-plan__ask">{a.say}</p>)}
       {steps.length > 0 && (
         <ol className="lead-plan__steps">
-          {steps.map((s) => <li key={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span></li>)}
+          {steps.map((s) => <li key={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span><GoOn room={room} itemId={s.work.itemId} title={s.title} desk={desk} nameOf={nameOf} /></li>)}
         </ol>
       )}
       {steps.length === 0 && drafts.length === 0 && (
@@ -48,6 +55,14 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
       {cost !== undefined && cost > 0 && <p className="lead-plan__cost">The lead has spent {money(cost)} here</p>}
     </section>
   )
+}
+
+/** What waits for you, sent on by one press. It names who gets it, because that is what is being decided. */
+function GoOn({ room, itemId, title, desk, nameOf }: { room: Room; itemId: string; title: string; desk: Desk; nameOf: (agent: string) => string }): JSX.Element | null {
+  const to = whoGoesOn(room, itemId)
+  if (to === undefined) return null
+  const words = handoverState(room.handovers.find((h) => h.itemId === itemId)).stuck || to !== whoHad(room, itemId) ? `Give it to ${nameOf(to)}` : 'Try again'
+  return <Button aria-label={`${words}: ${title}`} onClick={(e) => { toHeading(e); void desk.goOn(room.id, itemId, to) }}>{words}</Button>
 }
 
 function DraftPlan({ draft: d, room, rooms, desk, engine }: { draft: Draft; room: Room; rooms: readonly Room[]; desk: Desk; engine: OneEngine }): JSX.Element {

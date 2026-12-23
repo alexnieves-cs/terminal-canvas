@@ -15,6 +15,7 @@ Behind `labs.oneZoom`, over M1131's desk and ZM's parts.
 - **Words are kept when something fails.** The bar empties only when they arrived, and only of what was sent. A
   picture or file that could not be taken stops the send and says which.
 - **What you wrote or attached and did not send stays with its workspace** (`unsent.ts`), also while it is being sent.
+  It is kept in memory: closing the window loses it.
 - **The keyboard goes somewhere when what it was on is gone**: from a task to the next one, from the plan's own buttons to
   its heading, from Undo to the list's heading, and from the bar's buttons to the bar.
 - **The question about a missing check stands first**, because it is why Start does nothing yet.

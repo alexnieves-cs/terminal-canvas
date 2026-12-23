@@ -67,6 +67,8 @@ export interface Registry {
    */
   wake(id: PanelId): void
   version(): number
+  /** version() without the tier changes: a tier is one panel's news, the rest may be anyone's (M1021). */
+  statusVersion(): number
   /**
    * M44. Fan a partial of xterm options across every session's terminal —
    * live and detached — and store it so sessions created later inherit it.
@@ -272,6 +274,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
   let fontOverrides: Record<string, number> = {}
   const effectiveFont = (id: string): number | null => fontOverrides[id] ?? fontGlobal
   let version = 0
+  let tierChanges = 0
 
   /**
    * One subscription for the whole canvas. One per panel would make every
@@ -575,6 +578,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     if (tier === 'live' || session.tier === 'live') session.seenAt = now()
     if (tier === 'live') restoreScrollback(session)
     session.tier = tier
+    tierChanges += 1
     bump()
   }
 
@@ -837,6 +841,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     },
 
     version: () => version,
+    statusVersion: () => version - tierChanges,
 
     bumpVersion: () => bump(),
 

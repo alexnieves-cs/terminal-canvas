@@ -18,6 +18,7 @@ import {
   LEAD_GOAL_MAX, LEAD_SCHEMA, LEAD_SYSTEM_PROMPT, leadPrompt, parseLeadReply, planFromWords, repoChecks, typedCheckProblem,
   type LeadContext, type LeadPlanRequest, type LeadPlanResult, type RepoChecks
 } from '../shared/lead'
+import type { TokenTotals } from '../shared/cost'
 import { askPlanner, readTeamContext, type PlannerAnswer, type TeamDrafterDeps } from './team-draft'
 
 export interface LeadPlanner { plan(req: LeadPlanRequest): Promise<LeadPlanResult> }
@@ -27,6 +28,24 @@ export const INERT_LEAD: LeadPlanner = { plan: async () => ({ kind: 'refused', r
 export interface LeadPlannerDeps extends Omit<TeamDrafterDeps, 'now'> {
   /** The checks a person saved for this folder's repository (M312), or null when nobody has. */
   savedChecks?: (cwd: string) => Promise<readonly string[] | null>
+  /** M1133. What a run read and wrote, for each model: counted where every agent's is, so the app's own totals hold it. */
+  spent?: (byModel: Record<string, TokenTotals>) => void
+}
+
+/** Tokens and no price, as the ledger keeps them: the window prices every row the same way, by the model's plain name. */
+export function tokensOf(stdout: string): Record<string, TokenTotals> | undefined {
+  let raw: unknown
+  try { raw = JSON.parse(stdout) } catch { return undefined }
+  const models: unknown = typeof raw === 'object' && raw !== null ? (raw as { modelUsage?: unknown }).modelUsage : undefined
+  if (typeof models !== 'object' || models === null) return undefined
+  const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
+  const rows = Object.entries(models).flatMap(([model, v]: [string, unknown]): [string, TokenTotals][] => {
+    if (typeof v !== 'object' || v === null) return []
+    const u = v as Record<string, unknown>
+    const t = { input: n(u['inputTokens']), output: n(u['outputTokens']), cacheWrite: n(u['cacheCreationInputTokens']), cacheRead: n(u['cacheReadInputTokens']) }
+    return t.input + t.output + t.cacheWrite + t.cacheRead > 0 ? [[model.replace(/\[1m\]$/, ''), t]] : []
+  })
+  return rows.length === 0 ? undefined : Object.fromEntries(rows)
 }
 
 /** No tools, and none of the person's MCP servers either: each would be started for a run that cannot call it. */
@@ -98,6 +117,9 @@ export function createLeadPlanner(deps: LeadPlannerDeps): LeadPlanner {
       // Never IN the folder: a run there reads its CLAUDE.md and obeys its `.claude/settings.json`, whose hooks
       // are commands, and this may be a clone nobody has looked at. All it may know is in the prompt.
       const answer = await askPlanner(deps, leadArgs(leadPrompt(goal, facts === undefined ? undefined : { ...facts.context, checks: known }, typeof req.about === 'string' ? req.about : '')), homedir())
+      // Paid for whether or not it made a plan.
+      const used = tokensOf(answer.stdout ?? '')
+      if (used !== undefined) deps.spent?.(used)
       const read = readAnswer(answer, known)
       if (read.kind === 'plan') return read
       const words = planFromWords(goal, known, read.reason)
