@@ -616,6 +616,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1131 | The lead's decisions are carried out. [Log](build-log/m1131-lead-desk.md). | ✅ done |
 | M1132 | The prompt bar, the lead and the plan, on screen. [Log](build-log/m1132-lead-surfaces.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
+| M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
