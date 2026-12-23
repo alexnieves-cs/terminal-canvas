@@ -13,8 +13,8 @@ sees only the edit tools; this also sees a file changed from the shell. The file
 refused too, because carrying one makes the next pull request conflict.
 
 **The record.** Needed when source changed; words and pictures under `docs/` need none, code there does. Two different reviewers, each on a
-commit after which no source changed. Merging `dev` in does not count as a change, unless the merge had to be
-finished by hand. After a second round, add a second line. A rebase or an amend loses the commit, so the change
+commit after which no source changed. Merging `dev` in does not count as a change, unless a source file
+conflicted and was settled by hand. After a second round, add a second line. A rebase or an amend loses the commit, so the change
 must be looked at again.
 
 **Who it is for.** A `claude/` branch in this repository. Work outside the run writes `Lane: none`, and still
