@@ -1464,8 +1464,9 @@ console.log('\n' + '='.repeat(60))
 
 // M435 — rd-own.1. Same-wave lanes must not own the same file. The hook is
 // file-grained, so a double owner in one wave is a merge conflict waiting to
-// happen, and styles.css is the one exception because each lane's writes are
-// fenced by its own markers. redesign-contracts.ts is lead-only.
+// happen. styles.css was the one exception while the run was live: each lane
+// wrote inside its own rd: markers. The run is finished, and styles.hook.1 below
+// pins what replaced the markers. redesign-contracts.ts is lead-only.
 {
   const own = JSON.parse(read('docs/redesign/ownership.json') || 'null')
   const lanes = own && own.lanes
@@ -1495,8 +1496,6 @@ console.log('\n' + '='.repeat(60))
       }
     }
   }
-  const css = read('src/renderer/styles.css') || ''
-  const missingMarkers = lanes ? Object.keys(lanes).filter((id) => !css.includes(`/* ── rd:${id} ── */`) || !css.includes(`/* ── /rd:${id} ── */`)) : ['no lanes']
   const contractsOwned = lanes ? Object.entries(lanes).filter(([, gs]) => gs.includes('src/shared/redesign-contracts.ts')).map(([id]) => id) : []
   const pkgScripts = JSON.parse(read('package.json') || '{}').scripts || {}
   const missingScripts = lanes ? Object.keys(lanes).filter((id) => typeof pkgScripts[`verify:rd-${id.toLowerCase()}`] !== 'string') : ['no lanes']
@@ -1510,9 +1509,9 @@ console.log('\n' + '='.repeat(60))
   ]
   const frozenNow = Array.isArray(own.frozen) && foundations.every((p) => own.frozen.includes(p)) &&
     Array.isArray(own.frozen_after_foundations) && own.frozen_after_foundations.length === 0
-  ok('rd-own.1 every redesign lane has markers, a verify script and a disjoint file set within its wave; the contracts file has no lane owner',
-    collisions.length === 0 && missingMarkers.length === 0 && contractsOwned.length === 0 && missingScripts.length === 0 && frozenNow,
-    JSON.stringify({ collisions, missingMarkers, contractsOwned, missingScripts, frozen: own && own.frozen, pending: own && own.frozen_after_foundations }))
+  ok('rd-own.1 every redesign lane has a verify script and a disjoint file set within its wave; the contracts file has no lane owner',
+    collisions.length === 0 && contractsOwned.length === 0 && missingScripts.length === 0 && frozenNow,
+    JSON.stringify({ collisions, contractsOwned, missingScripts, frozen: own && own.frozen, pending: own && own.frozen_after_foundations }))
 }
 
 // M190 — guide.1. THE GUIDE IS CHECKED AS A FILE, and the check is about the
@@ -1671,19 +1670,12 @@ console.log('\n' + '='.repeat(60))
       }
     }
   }
-  const css = read('src/renderer/styles.css') || ''
-  const fenced = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'N', 'O', 'P', 'U']
-  const badFences = fenced.filter((id) => {
-    const a = css.indexOf(`/* ── st:${id} ── */`)
-    const b = css.indexOf(`/* ── /st:${id} ── */`)
-    return a < 0 || b < a
-  })
   const hook = read('.claude/hooks/guard-paths.sh') || ''
   const hookReads = /docs\/streams\/ownership\.json/.test(hook) && /'tc-lane'/.test(hook)
-  ok('streams.own.1 lanes A–P own disjoint files, none claims a shared file, B–P have st: CSS fences, and the edit hook reads the map and .git/tc-lane',
+  ok('streams.own.1 lanes A–P own disjoint files, none claims a shared file, and the edit hook reads the map and .git/tc-lane',
     ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'N', 'O', 'P'].every((id) => Array.isArray(lanes[id]) && lanes[id].length > 0) &&
-      collisions.length === 0 && badFences.length === 0 && hookReads,
-    JSON.stringify({ lanes: ids, collisions, badFences, hookReads }))
+      collisions.length === 0 && hookReads,
+    JSON.stringify({ lanes: ids, collisions, hookReads }))
 }
 
 // M1000 — eight.own.1. The One zoom run has its own map, and the hook reads it
@@ -1711,6 +1703,36 @@ console.log('\n' + '='.repeat(60))
     JSON.stringify({ lanes: ids, collisions, unbriefed, hookReads }))
 }
 
+// M1050 — styles.hook.1. Until this run, a lane could edit styles.css only
+// between its own comment fences, and three checks here pinned the fences. The
+// file is being cut into src/renderer/styles/ (lane ZS) and one lane owns the
+// set whole, so the fences may go. What must not go with them is the refusal: a
+// finished run's lane id left in .git/tc-lane would find a file "nobody owns"
+// and edit it. So the hook itself is run, once per kind of lane.
+{
+  const { spawnSync } = require('node:child_process')
+  const sheets = ['src/renderer/styles.css', 'src/renderer/styles/any.css', 'src/renderer/tokens.css']
+  const exit = (lane, file) => spawnSync('bash', [join(ROOT, '.claude/hooks/guard-paths.sh')], {
+    input: JSON.stringify({ tool_input: { file_path: join(ROOT, file), old_string: 'a', new_string: 'b' } }),
+    env: { ...process.env, RD_LANE: lane, CLAUDE_PROJECT_DIR: ROOT }, encoding: 'utf8'
+  }).status
+  let own = null
+  try { own = JSON.parse(read('docs/eight/ownership.json') || '') } catch { own = null }
+  const wrong = []
+  // A redesign lane, its token owner, a streams lane, a user-ready lane.
+  for (const lane of ['L-A', 'F1', 'F', 'FR']) for (const f of sheets) if (exit(lane, f) !== 2) wrong.push(`${lane} may edit ${f}`)
+  // A live lane is judged by the live map: the holder may, another may not.
+  for (const [id, globs] of Object.entries((own && own.lanes) || {})) {
+    const holds = globs.includes('src/renderer/styles.css')
+    const holder = Object.values(own.lanes).some((g) => g.includes('src/renderer/styles.css'))
+    const want = holds || !holder ? 0 : 2
+    if (exit(id, sheets[0]) !== want) wrong.push(`${id} on styles.css: wanted exit ${want}`)
+  }
+  if (exit('lead', sheets[0]) !== 0) wrong.push('the lead is refused')
+  ok('styles.hook.1 the edit hook refuses every stylesheet to a finished run\'s lane, and gives styles.css to the live lane that owns it alone',
+    own !== null && wrong.length === 0, wrong.join('; '))
+}
+
 // ledger.1. CLAUDE.md's table is where a fresh session learns which run is
 // live, and it pointed at the M193–M224 ledger for a whole run after
 // m225-m243-ledger.md existed — a session following it planned against the
@@ -1733,11 +1755,10 @@ console.log('\n' + '='.repeat(60))
 }
 
 // M800 — user-ready.1. The user-ready run (docs/user-ready/) has eight lanes
-// on `dev` at once. Three things go wrong with nothing red: a lane that is
+// on `dev` at once. Two things go wrong with nothing red: a lane that is
 // not in the hook's map is treated as a REDESIGN lane and refused everywhere,
-// a registered lane with no CSS fence cannot edit styles.css at all, and an
-// item that is in the plan but not in the ledger is an item no thread ever
-// marks done. So the map, the fences and the ledger are read against the plan.
+// and an item that is in the plan but not in the ledger is an item no thread
+// ever marks done. So the map and the ledger are read against the plan.
 {
   let own = null
   try { own = JSON.parse(read('docs/streams/ownership.json') || '') } catch { own = null }
@@ -1749,12 +1770,6 @@ console.log('\n' + '='.repeat(60))
     const m = /^M(\d+)-M(\d+)$/.exec(ranges[id] || '')
     return !m || Number(m[1]) < 810 || Number(m[2]) > 889 || Number(m[2]) - Number(m[1]) !== 9
   })
-  const css = read('src/renderer/styles.css') || ''
-  const badFences = ['FR', 'AG', 'WF', 'RL', 'FB', 'IN'].filter((id) => {
-    const a = css.indexOf(`/* ── st:${id} ── */`)
-    const b = css.indexOf(`/* ── /st:${id} ── */`)
-    return a < 0 || b < a
-  })
   const plan = read('docs/user-ready/PLAN.md') || ''
   const ledger = read('docs/build-log/m800-m889-ledger.md') || ''
   const planItems = [...new Set([...plan.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d) \|/gm)].map((m) => m[1]))]
@@ -1762,9 +1777,9 @@ console.log('\n' + '='.repeat(60))
   const unledgered = planItems.filter((id) => !ledgerItems.has(id))
   const badStatus = [...ledger.matchAll(/^\| ((?:GD|ST|FR|AG|WF|RL|FB|IN)\d|M800) \|.*\| ([^|]+) \|$/gm)]
     .filter((m) => !/^(todo|open( #\d+)?|done( #\d+)?|held\b.*)$/.test(m[2].trim())).map((m) => `${m[1]}: ${m[2].trim()}`)
-  ok('user-ready.1 lanes GD–IN are in the hook\'s map with a ten inside M810–M889, the six fenced lanes have st: fences, and the ledger has a row with a known status for every item in the plan',
-    unregistered.length === 0 && badRanges.length === 0 && badFences.length === 0 && planItems.length >= 60 && unledgered.length === 0 && ledgerItems.has('M800') && badStatus.length === 0,
-    JSON.stringify({ unregistered, badRanges, badFences, planItems: planItems.length, unledgered, badStatus }))
+  ok('user-ready.1 lanes GD–IN are in the hook\'s map with a ten inside M810–M889, and the ledger has a row with a known status for every item in the plan',
+    unregistered.length === 0 && badRanges.length === 0 && planItems.length >= 60 && unledgered.length === 0 && ledgerItems.has('M800') && badStatus.length === 0,
+    JSON.stringify({ unregistered, badRanges, planItems: planItems.length, unledgered, badStatus }))
 }
 
 // M840 — agent-support.1 / .2. ONE SUPPORT TABLE (src/shared/agent-support.ts).
@@ -1886,7 +1901,10 @@ console.log('\n' + '='.repeat(60))
 {
   const affected = require('./affected.cjs')
   const glb = affected.select(['src/renderer/public/models/some-model.glb'])
-  const css = affected.select(['src/renderer/styles.css'])
+  // Any sheet the renderer has, so cutting styles.css up cannot strand this.
+  const { readdirSync } = require('node:fs')
+  const sheet = readdirSync(join(ROOT, 'src/renderer'), { recursive: true }).map(String).filter((f) => f.endsWith('.css'))
+  const css = affected.select([`src/renderer/${sheet.includes('styles.css') ? 'styles.css' : sheet[0]}`])
   ok('affected.glb.1 a changed .glb selects no suite and is UNMAPPED, while a changed stylesheet in the same tree still selects the suites that walk it',
     glb.picked.length === 0 && glb.unmapped.length === 1 && css.picked.some((p) => p.suite.name === 'verify:styles'),
     JSON.stringify({ glb: glb.picked.map((p) => p.suite.name), unmapped: glb.unmapped }))
