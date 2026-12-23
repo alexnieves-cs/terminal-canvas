@@ -22,6 +22,7 @@ const { join } = require('node:path')
 const os = require('node:os')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const R = require('./lib/real-app.cjs')
+const { FAKE_BIN, LOGIN_SHELL } = require('./lib/first-run-walk.cjs')
 
 // Too long for a Unix socket path, so tmux cannot start and the app takes its
 // direct backend (scripts/perf-stage1.cjs): nothing here is about tmux.
@@ -80,7 +81,8 @@ const edge = (r) => r.detail.length <= 1 && r.most <= 6
 
 ;(async () => {
   userData = R.scratchUserData('camera')
-  app = R.launchApp({ userData, socket: SOCKET })
+  // `new-chat` needs an agent on the PATH, and the Mac runner has none: the first-run walk's stand-in.
+  app = R.launchApp({ userData, socket: SOCKET, env: { SHELL: LOGIN_SHELL, PATH: `${FAKE_BIN}:${process.env.PATH}` } })
   await app.ready()
   await R.waitUntil(() => app.js(`!!document.querySelector('[data-onboard-skip]')`), 4000, 100)
   await app.js(`document.querySelector('[data-onboard-skip]')?.click(), true`)

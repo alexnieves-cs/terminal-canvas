@@ -96,7 +96,7 @@ function world(o = {}) {
   let rooms = client()
   const makeHands = () => ({
     now, rooms, item: (i) => items.get(i), mate: (m) => m[0].toUpperCase() + m.slice(1), facts: (r) => M.roomFacts(r, chatOf),
-    lane: async (i) => (laneMade && items.get(i).worktreeId ? { path: lane, root, base: git(lane, 'merge-base', 'HEAD', 'main') } : null),
+    lane: async (i) => (laneMade && items.get(i).worktreeId ? { path: lane, root, base: git(lane, 'merge-base', 'HEAD', git(root, 'rev-parse', 'HEAD')) } : null),
     chats: () => [...chats.values()], chat: chatOf, held: (p) => o.held?.(p) === true,
     start: async (i, mate) => {
       log.push(`start ${mate}`)

@@ -1,0 +1,19 @@
+/* M1102. The stage and its layers. The camera writes transform, opacity and visibility on each layer itself. */
+[data-eight] .one-stage { position: absolute; inset: 0; overflow: clip; outline: none; touch-action: none; } /* clip, not hidden: a hidden box is still scrolled by the browser when focus lands outside it */
+[data-eight] .one-layer { position: absolute; inset: 0; transform-origin: 0 0; outline: none; visibility: hidden; }
+[data-eight] .one-layer[data-one-level="floor"] { visibility: visible; }
+/* The levels and the prompt bar are drawn over every level. A screen fills its box to the edges, and its own buttons were under them. */
+[data-eight] .one-layer[data-one-level="screen"] { box-sizing: border-box; padding: 58px var(--z-5) 128px; }
+/* The prompt bar grows upwards as it is written in. A screen's buttons go up with it, over the picture: to shrink the terminal would signal its program at every line. */
+[data-eight] .one-layer[data-one-level="screen"] :is(.zv-hud, .zv-ask) { translate: 0 calc(-1 * var(--z-one-grown, 0px)); z-index: 1; }
+/* A terminal drawn by the graphics card stacks its own layers, and on a Mac they were over those buttons and took the press. */
+[data-eight] .one-layer[data-one-level="screen"] .zv-term { isolation: isolate; }
+/* Only on the way: at rest a layer has no transform and its text is drawn at its true size. */
+[data-eight] .one-stage[data-moving] .one-layer { will-change: transform, opacity; pointer-events: none; }
+[data-eight] .one-stage[data-sliding] { cursor: grabbing; user-select: none; }
+/* A room grows out of its card on the same paper, which thins to the bare ground by the time it fills the window. */
+[data-eight] .one-layer:not([data-one-level="floor"])::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--z-r-xl) / var(--z-one-shrunk, 1)); background: var(--z-ground); opacity: var(--z-one-paper, 0); }
+/* And the card's own words go as the room's come, or the two are read through each other. */
+[data-eight] [data-room-card] > * > * { opacity: calc(1 - var(--z-one-open, 0)); }
+/* A level takes the keyboard when you arrive. It is the whole window: a ring round it would say nothing. */
+[data-eight] .one-layer:focus-visible { outline: none; }

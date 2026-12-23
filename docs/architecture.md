@@ -76,7 +76,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        spawn:sheet / spawn:recent / spawn:recent-used
                        agent:create / agent:send / agent:interrupt / agent:dispose
                        agent:answer / agent:list / agent:transcript / agent:import
-                       agent:clipboard-image
+                       agent:clipboard-image / agent:take-over / agent:hand-back
                        attachment:clipboard-file
                        agent:grants / agent:revoke-grants
                        snapshot:list / snapshot:restore
@@ -122,6 +122,7 @@ renderer  <--send---   pty:data (batched ~16ms) / pty:exit                      
                        board:add
                        kits:changed / kit:add / kit:verb / kit:review (M702)
                        wire:ask (M703: `tc wire` asks the canvas, which owns the panels a wire lives on)
+                       one:command (M1100: a menu command, while the One zoom window covers the canvas)
                        pool:mint / pool:event / boot:progress / cloud:changed
 main      --send-->    edit:copy / edit:paste / edit:undo / edit:redo              -->  renderer
                        canvas:counts / canvas:model / canvas:reset / canvas:plan

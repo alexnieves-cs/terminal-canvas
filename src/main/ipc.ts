@@ -22,7 +22,7 @@ import { INERT_PANEL_KITS, registerPanelKitIpc, type PanelKitHandlers } from './
 import type { SealingDoor } from './bootstrap/sealing-door'
 import { confirm } from './bootstrap/dialogs'
 import type { WatcherCreateRequest, WatcherCreateResult, WatcherStateEvent, GithubListResult } from '@shared/ipc-contract'
-import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentImportRequest, AutoStartRequest, AutoStartResult, AgentImportResult, ChatAttachment, ClipboardImage, QueueEditRequest, CorrectionAnswer } from '../shared/agent-session'
+import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentImportRequest, AutoStartRequest, AutoStartResult, AgentImportResult, ChatAttachment, ClipboardImage, QueueEditRequest, CorrectionAnswer, HandedBack, WithYou } from '../shared/agent-session'
 import type { PermissionAnswer } from '../shared/transcript'
 import { IPC, IPC_EVENTS, type SpawnRequest, type SpawnResult } from '../shared/ipc-contract'
 import { INERT_ENV_REPORT, type EnvReport } from '../shared/env-report'
@@ -221,6 +221,9 @@ export interface AgentHandlers {
   /** M319. Optional so every harness that builds these handlers by hand still does; absent answers 0 / false. */
   cancelQueued?(id: string): number
   terminate?(id: string): boolean
+  /** M1122. Optional for the same reason; absent answers null. */
+  takeOver?(id: string, now: boolean): WithYou | null
+  handBack?(id: string): Promise<HandedBack | null>
   /** M351. A cap may have changed (a chat's record saved, a setting set): main re-reads every agent's caps. Optional, like terminate. */
   capsChanged?(): void
   /** M322. Optional for the same reason; absent answers false. */
@@ -1058,6 +1061,8 @@ export function registerIpcHandlers(deps: IpcDeps
   // M319. Cancel and terminate — the id is the only input, as for interrupt.
   ipcMain.handle(IPC.AGENT_CANCEL_QUEUED, (_event, id: unknown) => (typeof id === 'string' ? (agents.cancelQueued?.(id) ?? 0) : 0))
   ipcMain.handle(IPC.AGENT_TERMINATE, (_event, id: unknown) => (typeof id === 'string' ? (agents.terminate?.(id) ?? false) : false))
+  ipcMain.handle(IPC.AGENT_TAKE_OVER, (_event, id: unknown, now: unknown) => (typeof id === 'string' ? (agents.takeOver?.(id, now === true) ?? null) : null))
+  ipcMain.handle(IPC.AGENT_HAND_BACK, (_event, id: unknown) => (typeof id === 'string' ? (agents.handBack?.(id) ?? null) : null))
   // M322. The request is checked field by field: an op this version does not
   // know, or an edit without text, is no edit.
   ipcMain.handle(IPC.AGENT_QUEUE_EDIT, (_event, req: unknown) => {

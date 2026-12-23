@@ -613,14 +613,19 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1052 | The milestone table and the status page build themselves. [Log](build-log/m1052-built-tables.md). | ✅ done |
 | M1053 | A pull request says whose it is, who broke it and who read it. [Log](build-log/m1053-the-line.md). | ✅ done |
 | M1054 | One command says where the run stands. [Log](build-log/m1054-npm-run-eight.md). | ✅ done |
+| M1100 | The canvas under the One zoom window hears no key and gets no menu command. [Log](build-log/m1100-covered-canvas.md). | ✅ done |
+| M1101 | The floor of the One zoom window shows every room, who is in it, what each is doing and what waits for you. [Log](build-log/m1101-the-floor.md). | ✅ done |
+| M1102 | One camera goes through Floor, Room, Screen and Proof. [Log](build-log/m1102-one-camera.md). | ✅ done |
 | M1110 | A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. [Log](build-log/m1110-room-runner.md). | ✅ done |
 | M1120 | A running terminal can be lent to another screen, taken over, and handed back with nothing lost. [Log](build-log/m1120-lend-a-terminal.md). | ✅ done |
 | M1121 | An agent's live screen at every size, with the controls under the full one. [Log](build-log/m1121-live-screens.md). | ✅ done |
+| M1122 | A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. [Log](build-log/m1122-take-over-a-chat.md). | ✅ done |
 | M1130 | The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. [Log](build-log/m1130-lead-judgment.md). | ✅ done |
 | M1131 | The lead's decisions are carried out. [Log](build-log/m1131-lead-desk.md). | ✅ done |
 | M1132 | The prompt bar, the lead and the plan, on screen. [Log](build-log/m1132-lead-surfaces.md). | ✅ done |
 | M1133 | The lead run on real goals with real agents, and what that showed. [Log](build-log/m1133-lead-live.md). | ✅ done |
 | M1134 | Work the lead planned can be accepted by the room's rule. [Log](build-log/m1134-lead-accepts.md). | ✅ done |
+| M1135 | A pull request says when a new channel is not counted. [Log](build-log/m1135-ipc-count.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 

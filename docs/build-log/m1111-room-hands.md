@@ -36,11 +36,8 @@ The app does it because a room's agents are denied `git merge`.
 - Nothing clashed: it goes back to the same breaker and the same reader. Nobody wrote anything, so nobody loses a side.
 - Both changed the same lines: git's two versions are committed on the lane's own branch between their marks, and the
   builder is told which files to settle. An ordinary commit ends it, and so does keeping its own version.
-- The repository will not have that commit, or something else is in the way: the lane is put back as it was and the
-  room says why. A hook that edits files and then refuses makes git's own abort fail, so the lane is then reset to
-  the commit it was at, clean, a moment before. Only when that merge began: a file saved just now makes git refuse
-  before it, and is left alone.
-- A file git ignores is in the way of one that comes in: nothing is done, because a merge writes over it without a word.
+- The repository will not have that commit, or something else is in the way, such as a file git ignores where one comes
+  in: the lane is as it was and the room says why.
 - The other branch already does all of it: the room says so, and nobody checks an empty change.
 
 The commit brought in is the change's new `base`. Counted from the old one, the work would hold everything that

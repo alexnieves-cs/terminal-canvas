@@ -27,7 +27,7 @@ export type DoorShapes = Readonly<Record<string, DoorShape>>
  * is the camelCase boundary: `use` is a verb and `usage` is a read, `set` and
  * `setDefault` are writes and `settings` is not.
  */
-export const WRITE_VERB = /^(write|create|rename|remove|delete|set|spawn|mark|save|reveal|clear|add|choose|run|integrate|merge|start|stop|prepare|open|send|interrupt|cancel|terminate|queue|dispose|answer|import|auto|revoke|pool|restore|export|generate|recover|commit|discard|verify|login|logout|use|share|publish|comment|transition|put|lane$|deck|canvasPng|panelText|flowchart|clipboard|requestReset|movePanels|activate)(?![a-z])/
+export const WRITE_VERB = /^(write|create|rename|remove|delete|set|spawn|mark|save|reveal|clear|add|choose|run|integrate|merge|start|stop|prepare|open|send|interrupt|cancel|terminate|take|hand|queue|dispose|answer|import|auto|revoke|pool|restore|export|generate|recover|commit|discard|verify|login|logout|use|share|publish|comment|transition|put|lane$|deck|canvasPng|panelText|flowchart|clipboard|requestReset|movePanels|activate)(?![a-z])/
 
 /** What a refusal-shaped door says. Each union names its discriminant differently, so this carries both, and `refused` for SendAnswer's object form. */
 export const DEMO_REASON = 'This runs in the app. The browser demo has no Mac behind it.'

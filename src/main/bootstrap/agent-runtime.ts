@@ -33,6 +33,7 @@ import { effectiveCaps, type AgentCaps, type AgentSessionEvent } from '../../sha
 import { IPC_EVENTS, type PoolMintReply, type PoolMintRequest } from '../../shared/ipc-contract'
 import type { PanelTokens, MainState } from './context'
 import type { Stores } from './stores'
+import { changedSince, markFolder } from '../folder-changes'
 
 /**
  * M71/M76/M138. The agent runtime, its approval tracker and the pool caller —
@@ -167,6 +168,10 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     // M475. A gated auto run's check: the login shell, the session's folder.
     // M552. A sandboxed lane's check runs in its own fresh VM instead.
     runCheck: vmLanes.runCheck,
+    watchFolder: async (cwd) => {
+      const mark = await markFolder(stores.gitRunner, cwd)
+      return mark === null ? null : { changes: () => changedSince(stores.gitRunner, mark) }
+    },
     // M102. Each headless session gets the door and its OWN panel id and token
     // — the same block PtyManager gives a terminal — so `tc api` from a chat
     // is that chat's, never a claim.

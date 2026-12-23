@@ -22,6 +22,4 @@ Lane ZV, `src/renderer/one/screen/`.
 - `tell.ts` says something to an agent without taking it over: `sent`, `waiting`, or why not. It refuses while a
   terminal agent is asking something, and while words nobody sent are on its line.
 
-**Not here yet:** taking over a chat agent (M1122).
-
 Checks: `scripts/verify-one-screen.cjs` and `scripts/verify-one-screen-view.cjs` (a real window, and thirty at once).

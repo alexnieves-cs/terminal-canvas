@@ -10,7 +10,7 @@ import '../src/renderer/one/one.css'
 import { createRegistry } from '../src/renderer/session/session-registry'
 import { createSessionFactory } from '../src/renderer/terminal/session-factory'
 import { terminalTheme } from '../src/renderer/terminal/themes'
-import { applyChatEvent, seedChat } from '../src/renderer/chat/chat-store'
+import { applyChatEvent, clearChat, seedChat } from '../src/renderer/chat/chat-store'
 import { applyAgentState } from '../src/renderer/session/agent-state-store'
 import { AgentScreen } from '../src/renderer/one/screen'
 import ScreenPart from '../src/renderer/one/screen'
@@ -25,7 +25,14 @@ let emit: (c: Any) => void = () => {}
 let end: (c: Any) => void = () => {}
 ;(window as Any).canvas = {
   settings: { list: async () => [{ id: 'labs.oneZoom', value: lab }], onChanged: (l: () => void) => { labHeard.push(l); return () => {} } },
-  agentSession: { send: async () => 'sent' }, links: { open: async () => {} }
+  agentSession: {
+    send: async () => 'sent',
+    takeOver: async (id: string, now?: boolean) => { stage.took.push([id, now === true]); const withYou = { since: 1, state: 'stopping', ...(now ? {} : { busy: 'npm test' }) }; applyChatEvent({ id, type: 'with-you', withYou } as Any); return withYou },
+    // It moves again the moment it has been given back.
+    handBack: async (id: string) => { stage.gave.push(id); if (stage.refuses) throw new Error('no answer'); stage.identity = stage.itsOwn ?? stage.identity; applyChatEvent({ id, type: 'with-you', withYou: null }); return stage.back }
+  },
+  review: { identity: async () => { const now = stage.identity; await new Promise((r) => setTimeout(r, 30)); return now } },
+  links: { open: async () => {} }
 }
 const registry = createRegistry({
   factory: createSessionFactory(),
@@ -59,8 +66,8 @@ const say = (id: string, turns: Any[], status = 'streaming', pending: Any[] = []
   snapshot: { id, backend: 'claude', cwd: '/work/recipes', status, sessionId: 's', turns: 1, usage: {} as Any, pending, queued: 0, counters: {} as Any } as Any,
   turns
 })
-const rooms = [{ id: 'r', name: 'Recipes', goal: '', team, plan: [], handovers: [], memory: [], rule: 'ask', moves: [], createdAt: 0, rev: 0 }]
-const client: Any = { load: async () => rooms, get: () => rooms, subscribe: () => () => {}, change: async () => {} }
+const rooms = [{ id: 'r', name: 'Recipes', goal: '', team, plan: [] as Any[], handovers: [] as Any[], memory: [], rule: 'ask', moves: [], createdAt: 0, rev: 0 }]
+const client: Any = { load: async () => rooms, get: () => rooms, subscribe: () => () => {}, change: async (f: Any) => { const r = f(rooms); if (r.ok) rooms.splice(0, rooms.length, ...r.value); return r } }
 let approvals: Any[] = []
 let bump = (): void => {}
 
@@ -91,11 +98,12 @@ function Stage(): JSX.Element {
 }
 
 const stage: Any = {
+  rooms, took: [], gave: [], back: { changed: [], told: false, waited: 0 }, identity: null,
   registry, wrote, resized, answered: [], add, say, names,
   setLab: (on: boolean) => { lab = on; for (const l of labHeard) l() },
   data: (panelId: string, data: string) => emit({ panelId, data }),
   exit: (panelId: string) => end({ panelId, exitCode: 0 }),
-  state: (id: string, s: Any) => applyAgentState(id, s), event: applyChatEvent,
+  state: (id: string, s: Any) => applyAgentState(id, s), event: applyChatEvent, closeChat: clearChat,
   ask: (list: Any[]) => { approvals = list; bump() }, refresh: () => bump()
 }
 ;(window as Any).stage = stage

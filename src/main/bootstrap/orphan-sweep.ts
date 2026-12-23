@@ -1,5 +1,5 @@
 import { dialog } from 'electron'
-import { findOrphans, orphanPrompt } from '../orphans'
+import { belongs, findOrphans, orphanPrompt } from '../orphans'
 import { staleBaselineIds } from '../baseline-capture'
 import type { OrphanRow } from '../../shared/orphans'
 import type { Stores } from './stores'
@@ -53,7 +53,7 @@ export async function sweepOrphans(state: MainState, stores: Stores): Promise<Or
   for (const w of layoutStore.mergedWorkspaces()) for (const p of w.panels) if (p.kind === 'chat') surviving.push(p.id)
   const orphanIds = new Set(orphans.map((o) => o.panelId))
   for (const session of ptyManager.list()) {
-    if (known.has(session.panelId)) { surviving.push(session.panelId); continue }
+    if (belongs(session.panelId, known)) { surviving.push(session.panelId); continue }
     if (orphanIds.has(session.panelId) && restore) { surviving.push(session.panelId); continue }
     console.warn(
       `[tmux] orphan session ${session.panelId} (pid ${session.pid}) has no saved ` +
