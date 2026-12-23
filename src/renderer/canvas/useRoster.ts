@@ -39,10 +39,13 @@ export function useRoster(deps: UseRosterDeps) {
   const [teammates, setTeammates] = useState<PersistedTeammate[] | null>(null)
   const teammatesRef = useRef<PersistedTeammate[]>([])
   const [selectedTeammateId, setSelectedTeammateId] = useState<string | null>(null)
-  const reloadTeammates = useCallback(() => {
-    void window.canvas.teammate.list().then((rows) => { teammatesRef.current = rows; setTeammates(rows) })
+  // M1003. Answers when the mirror is current, so a caller that saves a teammate and starts it can wait.
+  const reloadTeammates = useCallback(async (): Promise<void> => {
+    const rows = await window.canvas.teammate.list()
+    teammatesRef.current = rows
+    setTeammates(rows)
   }, [])
-  useEffect(() => { reloadTeammates() }, [reloadTeammates])
+  useEffect(() => { void reloadTeammates() }, [reloadTeammates])
   // A teammate's display name: its own name, its id when that name is blank,
   // nothing when the roster does not hold it. ONE resolution for the rail's
   // rows and (M428) the back's cards, so the two cannot name one agent twice.

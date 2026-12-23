@@ -40,7 +40,7 @@ screen changes. Import from `@shared/lead` and nothing deeper.
 - **Every id in an opening comes from the draft's**, so carrying it out twice makes the same tasks and
   refuses the moves, and one that stopped halfway is finished by doing it again.
 - **The planner runs in the home folder, not in the repository.** There it would read `CLAUDE.md` and run the hooks in
-  `.claude/settings.json`, which may be a stranger's. M903's team draft still runs in the folder.
+  `.claude/settings.json`, which may be a stranger's. M903's team draft does the same since M1003.
 - **With no planner, only a list you wrote as a list is split**, and its parts go one after another, because nobody
   has looked at which files they touch.
 

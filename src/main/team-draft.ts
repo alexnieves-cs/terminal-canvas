@@ -5,7 +5,7 @@
  * same reason: this is a single question whose answer is DATA, not a
  * conversation. So:
  *
- *   claude -p --output-format json --tools "" --json-schema <schema>
+ *   claude -p --output-format json --tools "" --strict-mcp-config --json-schema <schema>
  *          --append-system-prompt <how to plan> -- <goal and context>
  *
  * `--tools ""` gives the planner NO tools: it cannot read, write or run
@@ -13,6 +13,12 @@
  * what main reads here and puts in the prompt: the package.json script names
  * and commands, and the top-level entry names. Never a file's contents, and
  * nothing outside the folder.
+ *
+ * It RUNS in the person's home, never in that folder (M1003). `claude -p` asks
+ * no trust question: started inside a clone, it obeys the clone's CLAUDE.md and
+ * runs the hooks in its `.claude/settings.json`, and `--tools ""` stops neither.
+ * `--tools ""` leaves the person's MCP servers on too, so `--strict-mcp-config`, with
+ * no config named, turns those off: the prompt carries text a stranger wrote.
  *
  * The answer is a DRAFT. Nothing here starts an agent or runs a check: the
  * renderer shows the plan, the person edits it, and only their Run moves it.
@@ -44,7 +50,7 @@ const SCRIPTS_MAX = 12
 const ENTRIES_MAX = 30
 
 export function teamArgs(prompt: string): string[] {
-  return ['-p', '--output-format', 'json', '--tools', '', '--json-schema', JSON.stringify(TEAM_SCHEMA), '--append-system-prompt', TEAM_SYSTEM_PROMPT, '--', prompt]
+  return ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--json-schema', JSON.stringify(TEAM_SCHEMA), '--append-system-prompt', TEAM_SYSTEM_PROMPT, '--', prompt]
 }
 
 /** What the planner is told about a folder: script lines and top-level names, never contents. */
@@ -120,14 +126,13 @@ export function createTeamDrafter(deps: TeamDrafterDeps): TeamHandlers {
       if (goal === '') return { kind: 'refused', reason: 'say what you want done first; a sentence is enough' }
       if (goal.length > TEAM_GOAL_MAX) return { kind: 'refused', reason: `say it in under ${TEAM_GOAL_MAX} characters` }
       const check = typeof req?.check === 'string' && req.check.trim() !== '' ? req.check.trim() : undefined
-      let cwd = typeof req?.cwd === 'string' ? req.cwd : ''
+      const cwd = typeof req?.cwd === 'string' ? req.cwd : ''
       let isDir = false
       try { isDir = isAbsolute(cwd) && statSync(cwd).isDirectory() } catch { isDir = false }
       // No folder is still a plan: the planner just knows less about the project.
       const context = isDir ? readTeamContext(cwd) : undefined
-      if (!isDir) cwd = homedir()
 
-      const outcome = await askPlanner(deps, teamArgs(teamPrompt(goal, context, check)), cwd)
+      const outcome = await askPlanner(deps, teamArgs(teamPrompt(goal, context, check)), homedir())
       if (outcome.kind === 'refused') return { kind: 'refused', reason: outcome.reason }
       return parseTeamReply(outcome.stdout, { goal, ...(check === undefined ? {} : { check }), now: now() })
     }
