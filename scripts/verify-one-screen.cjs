@@ -207,12 +207,14 @@ const slot = { contains: () => true }
   }
   {
     const t = setup(); const h = t.open('q'); await sleep(1); const ask = (text) => applyAgentState('q', 'wants-you', undefined, { ask: text })
-    ask('First?'); h.input('\x1b[B'); h.input('\x1b')
+    ask('First?'); h.input('\x1b[B'); applyAgentState('q', 'busy'); h.input('\x1b[B'); h.input('\x1b')
     ok('screen.ask.13 an arrow in a menu leaves no words on the line', t.registry.tell('q', 'one') === 'sent')
     await sleep(ENTER_AFTER_MS + 60)
     ask('Second?'); h.input('h'); h.input('e'); h.input('y'); await sleep(ANSWERED_AFTER_MS + 60)
     ok('screen.ask.14 a word that ends in y is not a yes', t.registry.asking('q'))
-    h.input('\r'); ask('Third?')
+    h.input('\r'); applyAgentState('q', 'idle'); applyAgentState('q', 'wants-you'); h.input('\x1b[A'); h.input('\x1b')
+    ok('screen.ask.16 a bell may ring at a line: Up brought words back, and Escape may have left them', t.registry.tell('q', 'x') === 'half-typed')
+    h.input('\r'); ask('Second?'); h.input('\r'); ask('Third?')
     ok('screen.ask.15 a question right behind another, with nothing between, is a question', t.registry.asking('q'))
   }
   {
@@ -233,9 +235,10 @@ const slot = { contains: () => true }
     t.data('m', 'banner'); await sleep(50)
     ok('screen.start.8 quiet after its first words is not ready, while it has not set up its line', !t.registry.ready('m'))
     t.registry.tell('m', 'one\ntwo'); await sleep(5100)
+    ok('screen.start.12 and whoever tells it more is told that it waits', t.registry.tell('m', 'three\nfour') === 'waiting')
     ok('screen.start.9 one that never does is told things after five seconds, but not several lines it would read apart', t.registry.ready('m') && t.registry.inLines('m') && t.typed('m') === '')
     t.data('m', '\x1b[?2004h'); await sleep(ENTER_AFTER_MS + 60)
-    ok('screen.start.10 and those go in when it can take them', t.typed('m') === 'one\ntwo\r' && !t.registry.inLines('m'), JSON.stringify(t.typed('m')))
+    ok('screen.start.10 and those go in when it can take them', t.typed('m').startsWith('one\ntwo\r') && !t.registry.inLines('m'), JSON.stringify(t.typed('m')))
   }
   {
     let go; const t = setup(new Promise((r) => { go = r })); t.open('s')

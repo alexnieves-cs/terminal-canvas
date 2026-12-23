@@ -257,9 +257,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
   /** A message of more than one line, for an agent that would still read each as its own. */
   const inLines = new Set<PanelId>()
   const enters = new Map<PanelId, { text: string; timer: ReturnType<typeof setTimeout>; press: () => void }>()
-  /** Agents that asked something nobody has answered yet, and which question it was. */
-  const questions = new Map<PanelId, number>()
-  let asked = 0
+  /** Agents that asked something nobody has answered yet: a new object for each question. `said` is false for a bell alone. */
+  const questions = new Map<PanelId, { said: boolean }>()
   const undelivered = new Map<PanelId, string[]>()
   const NONE: readonly string[] = []
   const outputs = createKeyedListeners<PanelId>()
@@ -369,7 +368,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
         void bridge.pty.write({ panelId: session.id, data: '\r' })
         setGate(session)
       }
-      enters.set(session.id, { text: item.text, press, timer: setTimeout(() => { press(); drain(session) }, ENTER_AFTER_MS) })
+      enters.set(session.id, { text: item.text, press, timer: setTimeout(() => { press(); drain(session, anyway) }, ENTER_AFTER_MS) })
     }
     if (box?.length === 0) outboxes.delete(session.id)
     setGate(session)
@@ -389,7 +388,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
   onAgentAsk((id) => { if (sessions.has(id) && getAgentState(id) === 'wants-you') opened(id) })
   function opened(id: PanelId): void {
     // Finished and waiting to be told something is not a question.
-    if (!/waiting for your input/i.test(getAgentAsk(id) ?? '')) questions.set(id, ++asked)
+    const text = getAgentAsk(id)
+    if (!/waiting for your input/i.test(text ?? '')) questions.set(id, { said: text !== undefined })
   }
   /**
    * Open until a person answers it. Main calls it over at the first byte written, an arrow in its
@@ -421,8 +421,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
     const before = session.unsent
     if (!onlyHere) keyed.set(session.id, now())
     const question = questions.get(session.id)
-    // In a menu an arrow picks an answer. On a line it brings back words from before.
-    session.unsent = question !== undefined && before === 0 && /^\x1b[[O][AB]$/.test(data) ? 0 : unsentAfter(before, data)
+    // In a menu an arrow picks an answer. On a line it brings back words from before, and a bell alone does not say which.
+    session.unsent = question?.said === true && before === 0 && /^\x1b[[O][AB]$/.test(data) ? 0 : unsentAfter(before, data)
     if (question === undefined) return
     // Escape may leave the words that were on the line, so those still count.
     if (data === '\r' || data === '\x1b' || data === '\x03') questions.delete(session.id)
@@ -778,7 +778,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
       if (session.held === null && session.unsent > 0 && !enters.has(id) && !asking(id)) return 'half-typed'
       const waits = session.held !== null || !ready(session) || asking(id)
       put(session, { text, send: true })
-      return waits ? 'waiting' : 'sent'
+      return waits || inLines.has(id) ? 'waiting' : 'sent'
     },
 
     asking,
