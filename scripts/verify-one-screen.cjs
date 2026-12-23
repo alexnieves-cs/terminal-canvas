@@ -18,6 +18,7 @@ export * from './src/renderer/session/hands'
 export { applyAgentState } from './src/renderer/session/agent-state-store'
 export * from './src/renderer/terminal/picture'
 export * from './src/renderer/one/screen/moments'
+export * as words from './src/renderer/one/room/words'
 export { letterSize, readable, contrast } from './src/renderer/one/screen/paint'
 export { chatRows } from './src/renderer/chat/chat-model'`,
     resolveDir: ROOT, loader: 'ts'
@@ -25,7 +26,7 @@ export { chatRows } from './src/renderer/chat/chat-model'`,
   outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
   alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
 })
-const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, contrast, applyAgentState, chatRows } = require(OUT)
+const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, contrast, applyAgentState, chatRows, words: M_WORDS } = require(OUT)
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -309,6 +310,16 @@ const slot = { contains: () => true }
   // What a chat agent did, from its transcript.
   const use = (id, name, input) => ({ type: 'tool_use', id, name, input })
   const turn = (role, ...blocks) => ({ id: `${role}${Math.random()}`, role, at: 1, blocks })
+  {
+    // M1005. The room's own orders are folded to a few words and the form at the end of a report is read, for every order the runner can give.
+    const W = M_WORDS, t = { id: 'i', title: 'Add two numbers', checks: ['npm test'] }, ref = W.refOf('i', 3)
+    const one = (role, text) => moments(chatRows([{ id: 'x', role, blocks: [{ type: 'text', text }], at: 1 }], null))[0]
+    const told = [W.buildOrder(t, ref), W.breakOrder(t, 'abc', null, ref), W.fixOrder(t, { findings: ['x'] }, false, ref), W.fixOrder(t, { findings: ['x'] }, true, ref), W.readOrder(t, 'abc', null, ref), W.settleOrder(t, 'main', ['a.js'], ref), W.goOn(ref), W.askVerdict('breaking', ref), W.askTidy('reading', ref)].map((x) => one('user', x))
+    ok('view.told.1 an order from the room is told apart from a person\'s words, and says what it asks for', told.every((m) => m?.kind === 'told') && told.slice(0, 6).map((m) => m.what.split(' ').pop()).join() === 'build,break,fix,fix,cold,settle' && one('user', 'Build this. Please').kind === 'you', JSON.stringify(told.map((m) => m?.what)))
+    const says = (x) => { const m = one('assistant', x); return [m?.text, m?.verdict] }
+    const got = [says('Done.\n\n{"verdict":"held","findings":[]}'), says('It fails.\n```json\n{"verdict": "broken", "findings": ["Zero {0} fails"]}\n```'), says('Half.\n\n{"verdict":"cle'), says('The form is {"verdict": "held"} and I am not done.'), says('Plain words')]
+    ok('view.told.2 a report shows its findings and its verdict in words, never the form', JSON.stringify(got) === JSON.stringify([['Done.', 'Could not break it'], ['It fails.\n\nZero {0} fails', 'Broke it'], ['Half.', undefined], ['The form is {"verdict": "held"} and I am not done.', undefined], ['Plain words', undefined]]), JSON.stringify(got))
+  }
   const did = moments(chatRows([
     turn('user', { type: 'text', text: 'Do it' }),
     turn('assistant', { type: 'thinking', text: 'secret plan' }, { type: 'text', text: '## Now\nstarting' }, use('1', 'Bash', { command: 'npm test' }), use('2', 'Edit', { file_path: '/w/a.ts', old_string: 'a\nb\nc', new_string: 'a\nB\nc' }), use('3', 'Write', { file_path: '/w/n.ts', content: 'x\ny\n' }), use('4', 'Read', { file_path: '/w/a.ts' }), use('5', 'Edit', { file_path: '/w/z.ts' })),

@@ -178,11 +178,11 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
             l.fault = 'shown'
           }
           await tests(l)
-          await say(`It breaks.\n\n${JSON.stringify({ verdict: 'broken', findings: [s.broken.finding] })}`)
+          await say(`It does not hold.\n\n${JSON.stringify({ verdict: 'broken', findings: [s.broken.finding] })}`)
         } else {
           await say('I will run it with nothing, with one, and with a great many.')
           await tests(l)
-          await say(`I could not break it.\n\n${JSON.stringify({ verdict: 'held', findings: [] })}`)
+          await say(`It held each time.\n\n${JSON.stringify({ verdict: 'held', findings: [] })}`)
         }
       } else if (text.startsWith('Read this change cold') || text.includes('"clean"')) {
         await use('Bash', { command: `git diff ${MAIN.slice(0, 7)}` }, `${l.files.size} files changed`, 1200)
@@ -205,7 +205,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
           await say(s.broken.fixed)
         } else {
           await say('I will write that down.')
-          await change(l, { path: 'docs/changes.md', isNew: true, lines: ['@@ -0,0 +1,3 @@', '+# Asked for after reading it', '+', ...(asked ?? 'What the last reader found').split('\n').map((x) => `+${x}`), `+${now()}`] })
+          await change(l, { path: 'docs/changes.md', isNew: true, lines: ['@@ -0,0 +1,3 @@', '+# Asked for after reading it', '+', ...(asked ?? 'What the last reader found').split('\n').map((x) => `+${x}`), `+Change ${l.commits + 1}`] })
           await tests(l)
           await save(l, 'What you asked for')
           await say('Done, and written down in docs/changes.md. A practice agent follows a script, so in the app this would be a real change.')

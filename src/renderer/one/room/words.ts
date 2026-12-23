@@ -112,6 +112,26 @@ export function verdictIn(text: string, stage: 'breaking' | 'reading'): Verdict 
   return null
 }
 
+/** An order the app wrote, by its last line, and what it asks for in a few words. Null for anything a person wrote. */
+export function orderIn(text: string): string | null {
+  if (!/\n\nHandover \S+\/\d+\.$/.test(text)) return null
+  const job = [['Build this.', 'to build'], ['Another agent built this.', 'to break'], ['The work in this folder has a problem.', 'to fix'], ['Read this change cold.', 'to read cold']].find(([opens]) => text.startsWith(opens!))
+  return job !== undefined ? `The room gave it this ${job[1]}` : /<<<<<<< and >>>>>>>/.test(text) ? 'The room gave it a clash to settle' : 'The room asked it to go on'
+}
+
+/** What a report says to a person: its words, then its findings, and the form it is filled in on left out. */
+export function reportOf(text: string): { text: string; verdict?: string } {
+  const at = text.lastIndexOf('{', text.lastIndexOf('"verdict"'))
+  if (at === -1 || !/^\{\s*"verdict"/.test(text.slice(at))) return { text }
+  const said = text.slice(0, at).replace(/```\w*\s*$/, '').trimEnd()
+  for (const stage of ['breaking', 'reading'] as const) {
+    const v = verdictIn(text, stage)
+    if (v !== null) return { text: [said, ...v.findings].filter((x) => x !== '').join('\n\n'), verdict: stage === 'breaking' ? (v.good ? 'Could not break it' : 'Broke it') : v.good ? 'Would keep it' : 'Found a problem' }
+  }
+  // Still being written, or it is in the middle of what is said.
+  return { text: text.includes('}', at) ? text : said }
+}
+
 /** Long enough for a reason. Under what a block may hold, so what follows it is never the part that is cut. */
 const SAID_MAX = 320
 /** The last thing an agent said, short enough to stand in a sentence. Scrubbed before it is cut: half a key matches no pattern. */
