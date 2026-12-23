@@ -273,22 +273,45 @@ export function createCamera(initial: Viewport = INITIAL_VIEWPORT, options: Came
 }
 
 /**
- * Save a moving camera at most every `ms`, its last position always. `hold` puts a
- * save off while it says so. Returns the stop, which saves what is still owed.
+ * Save a moving camera: as it starts, at most every `ms` after that, its last
+ * position always, and a flight's end the moment it lands. A hidden page may run
+ * its timers a second late, and a jump must not wait for one: whatever reads or
+ * replaces the saved layout after it would meet a save still on its way. `hold`
+ * puts a save off while it says so. Returns the stop, which saves what is owed.
  *
- * A page that goes away saves nothing, so up to the last `ms` of a movement is
- * lost. Do not add a `pagehide` save for it: a page is reloaded to read a layout
- * main has just written, and the old page's save would land on top of that.
+ * A page that goes away saves nothing, so up to the last `ms` of a pan is lost.
+ * Do not add a `pagehide` save for it: a page is reloaded to read a layout main
+ * has just written, and the old page's save would land on top of that.
  */
 export function keepCamera(camera: Camera, save: () => void, ms: number, hold: () => boolean = () => false): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null
-  const flush = (): void => {
-    if (timer === null) return
-    clearTimeout(timer)
-    timer = null
-    if (!hold()) save()
+  let owed = false
+  const settle = (): void => {
+    if (!owed || hold()) return
+    owed = false
+    save()
   }
-  const later = (): void => { timer = setTimeout(() => { if (hold()) later(); else flush() }, ms) }
-  const off = camera.subscribe(() => { if (timer === null) later() })
-  return () => { off(); flush() }
+  const wait = (): void => {
+    timer = setTimeout(() => {
+      timer = null
+      if (!owed) return
+      settle()
+      wait()
+    }, ms)
+  }
+  const offs = [
+    camera.subscribe(() => {
+      owed = true
+      if (timer !== null) return
+      settle()
+      wait()
+    }),
+    camera.onFlight((event) => { if (!event.flying) settle() })
+  ]
+  return () => {
+    for (const off of offs) off()
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+    settle()
+  }
 }

@@ -74,8 +74,8 @@ export function usePersistLayout(deps: UsePersistLayoutDeps) {
   // still live, so a Cmd+N while merged is persisted normally.
   //
   // M1021. The camera moves without a render, so it is saved by the subscription
-  // below: a moving camera at most every CAMERA_SAVE_MS, with the last position
-  // sent (quitting can lose the last CAMERA_SAVE_MS). Never while a workspace
+  // below: a moving camera at most every CAMERA_SAVE_MS, a landed flight at once
+  // (quitting can lose the last CAMERA_SAVE_MS of a pan). Never while a workspace
   // switch is under way: main has already changed the active workspace and these
   // panels are still the old one's, so the save would write them into the new
   // record. It waits, and saves whatever is on screen once the switch is over.

@@ -209,8 +209,14 @@ async function main() {
     await new Promise((r) => setTimeout(r, 60))
     const after = saved.join()
     camera.place({ x: 5, y: 0, scale: 1 }); stop()
-    ok('camera.keep.1 a moving camera is saved once a period with its last place, not while held, then once released, and what is owed when it stops',
-      atOnce === 0 && once === '3' && during === '3' && after === '3,4' && saved.join() === '3,4,5', J({ atOnce, once, during, after, saved }))
+    const jump = make(), jumps = []
+    const stopJump = C.keepCamera(jump.camera, () => jumps.push(jump.camera.view().x), 60_000)
+    jump.camera.flyTo({ x: 300, y: 0, scale: 1 }, { ms: 48 })
+    for (let i = 0; i < 5; i++) jump.clock.frame()
+    const landed = [jumps.length, jumps.at(-1)]
+    stopJump()
+    ok('camera.keep.1 a moving camera is saved as it starts and once a period with its last place, a flight the moment it lands, not while held, then once released, and what is owed when it stops',
+      atOnce === 1 && once === '1,3' && during === '1,3' && after === '1,3,4' && saved.join() === '1,3,4,5' && J(landed) === '[2,300]', J({ atOnce, once, during, after, saved, landed }))
   }
   {
     // A reader that throws on the last frame: whoever waits on the flight is still told.

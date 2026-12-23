@@ -3372,8 +3372,9 @@ fact a panel reads while rendering that is neither in the context nor counted by
 so `handoffsVersion` stands for it, and `wordsOf` for the two texts with no state behind them
 (`verify-camera.cjs` `camera.panels.1`). `verify-camera-app.cjs` counts the renders in the real
 app; React must also never set the world's transform again after mount (`mounted` in `Canvas.tsx`),
-or a render puts an old camera back. The saved camera is written at most every 150 ms
-(`usePersistLayout.ts`), never on `pagehide` (a page is reloaded to read a layout main has just
+or a render puts an old camera back. The saved camera is written as a movement starts, at most every 150 ms
+after that, and the moment a flight lands (`keepCamera`; a hidden page may run its timers a second late, so a jump
+may not wait for one), never on `pagehide` (a page is reloaded to read a layout main has just
 written, and the old page's save would land on top of it), and never while a workspace switch is under
 way: main has already changed the active workspace, so that save would write the old panels into it.
 

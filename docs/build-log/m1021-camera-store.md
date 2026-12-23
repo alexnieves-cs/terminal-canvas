@@ -32,7 +32,7 @@ that world owns, `keepCamera` if its position should be saved. The 7.x canvas is
 
 - The zoom buttons and ⌘+ / ⌘− now stop a flight in progress, as the wheel always did. Before, the two wrote
   over each other until the flight ended.
-- The camera is saved at most every 150 ms while it moves, and once more when it stops. It was handed to the
+- The camera is saved as it starts to move, at most every 150 ms while it moves, and once more when it stops. It was handed to the
   saver on every frame. Quitting or reloading within 150 ms of a movement loses that last stretch of it. It is not saved while a workspace switch is under way: that save used to be possible,
   and would have written the old workspace's panels into the new one.
 - A pinch measures where the canvas is when it starts, and again after a resize or 200 ms without an event.
@@ -50,4 +50,17 @@ that world owns, `keepCamera` if its position should be saved. The 7.x canvas is
 
 ## Before and after on a Mac
 
-NUMBERS
+Thirty terminals printing, five runs each of this change (35ab1a3) and `dev` before it, in one job on the CI
+runner's virtual M1. Milliseconds a frame; "slow" is the share of frames over 25 ms.
+
+| | p50 before | after | p95 before | after | slow before | after |
+|---|---|---|---|---|---|---|
+| nothing moving | 17.6 | 17.4 | 33.6 | 33.7 | 26.5% | 27.2% |
+| a flight | 17.8 | 17.3 | 34.3 | 33.7 | 29.1% | 27.6% |
+| a pan | 16.7 | 16.7 | 37.7 | 28.7 | 13.4% | 5.4% |
+| a zoom | 17.9 | 16.8 | 51.6 | 34.0 | 36.2% | 12.3% |
+| a pinch | 32.1 | 17.5 | 65.9 | 48.0 | 58.7% | 31.6% |
+
+Memory fell from about 1,160 MB to 1,060. A pan now drops fewer frames than the same terminals do with nothing
+moving. The slow frames left in a zoom and a pinch are style work, about 25 ms of each, and no longer React's;
+what asks for that style work was not traced. The commits after 35ab1a3 change nothing a pan or a zoom runs.
