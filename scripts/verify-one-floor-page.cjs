@@ -50,6 +50,7 @@ app.whenReady().then(async () => {
   await sleep(1300)
   ok('one.cross.3 and it crosses back when it goes home', home !== null && !(await look()).there, say({ home }))
   await media('reduce')
+  await js(`while (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((r) => setTimeout(r, 16))`)
   await js(`page.act({ kind: 'lend', roomId: 'web', agentId: 'p:a1', to: 'api' })`)
   await sleep(120)
   const still = await look()
@@ -84,8 +85,8 @@ app.whenReady().then(async () => {
   for (let i = 0; i < 4; i += 1) { await wheel('.one-stage', 60); await sleep(16) }
   await sleep(200)
   const before = await state()
-  // One you could press: how many columns fit is the machine's own.
-  const inView = await js(`const seen = [...document.querySelectorAll('[data-room-card]')].map((c) => { const r = c.getBoundingClientRect(); return [Math.min(r.bottom, innerHeight - 132) - Math.max(r.top, 186), c.dataset.roomCard] }).sort((a, b) => b[0] - a[0])[0]; return seen[0] > 40 ? seen[1] : null`)
+  // One you could press, and half under the headline if there is one: getting the keyboard back must not scroll it into view.
+  const inView = await js(`const seen = [...document.querySelectorAll('[data-room-card]')].map((c) => { const r = c.getBoundingClientRect(), clear = Math.min(r.bottom, innerHeight - 132) - Math.max(r.top, 186); return { clear, cut: clear < r.height - 2, id: c.dataset.roomCard } }).filter((c) => c.clear > 40).sort((a, b) => Number(b.cut) - Number(a.cut)); return seen[0]?.id ?? null`)
   await js(`page.go({ level: 'room', roomId: '${inView}' })`); await sleep(1500)
   await js(`page.go({ level: 'floor' })`); await sleep(1500)
   const after = await state()

@@ -195,6 +195,9 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   const kept = useRef<{ el: HTMLElement; key: string } | null>(null)
   /** Where the last trip set out from: going back out, the keyboard returns to the thing that was opened. */
   const origin = useRef<Place | null>(null)
+  /** The keyboard put back by the camera, not moved by a person: where the floor stands was settled before it. */
+  const giving = useRef(false)
+  const give = useCallback((el: HTMLElement | undefined): void => { giving.current = true; el?.focus({ preventScroll: true }); giving.current = false }, [])
   const land = useCallback((): void => {
     const at = now.current.place
     flying.current = null
@@ -209,8 +212,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
         : came.level === 'screen' ? layer?.querySelector(`[data-screen-of="${CSS.escape(came.panelId)}"]`)
           : came.level === 'proof' ? layer?.querySelector(`[data-proof-of="${CSS.escape(came.itemId)}"]`) : undefined
     const spot = thing?.matches('button, a[href], [tabindex]') === true ? thing : thing?.querySelector('button, a[href], [tabindex]')
-    ;(spot instanceof HTMLElement ? spot : layer)?.focus({ preventScroll: true })
-  }, [])
+    give(spot instanceof HTMLElement ? spot : layer)
+  }, [give])
   const fly = useCallback((to: Place, from: Place | null): void => {
     const mine = ++trip.current
     if (from !== null) origin.current = from
@@ -240,8 +243,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     if (moving) return
     const had = kept.current, has = document.activeElement
     kept.current = null
-    if (had !== null && had.key === keyOf(now.current.place) && had.el.isConnected && (has === null || has === document.body || has === host.current || has === layers.current.get(had.key))) had.el.focus({ preventScroll: true })
-  }, [moving])
+    if (had !== null && had.key === keyOf(now.current.place) && had.el.isConnected && (has === null || has === document.body || has === host.current || has === layers.current.get(had.key))) give(had.el)
+  }, [moving, give])
 
   const was = useRef<{ place: Place; size: Size; plan: FloorPlan; roomIds: readonly string[] } | null>(null)
   useLayoutEffect(() => {
@@ -504,7 +507,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
         // Along the floor with the keyboard: the card that has it is brought into the clear.
         const id = e.target.closest('[data-room-card]')?.getAttribute('data-room-card')
         const card = id == null ? undefined : cardOf(id)
-        if (card === undefined || place.level !== 'floor' || hand.current !== null || flying.current !== null || !e.target.matches(':focus-visible')) return
+        if (giving.current || card === undefined || place.level !== 'floor' || hand.current !== null || flying.current !== null || !e.target.matches(':focus-visible')) return
         const to = floorTo(card, camera.view(), plan, size, clear)
         // Already in view: but the scroll to the card before it may still be under way, and would carry this one off.
         if (Math.abs(to.y - camera.view().y) <= 1) camera.interrupt()

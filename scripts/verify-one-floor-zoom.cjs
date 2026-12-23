@@ -229,7 +229,7 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const cellsBefore = await cells()
   await draft('one\ntwo\nthree\nfour\nfive')
   await sleep(400)
-  const tall = await js(`(() => { const b = [...document.querySelectorAll('.one-layer[data-here] button')].find((x) => x.textContent === 'Take over'), r = b.getBoundingClientRect(); return { free: [0.1, 0.5, 0.9].every((k) => b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * k))), top: r.top, bar: document.querySelector('.lead .z8-prompt').getBoundingClientRect().top } })()`)
+  const tall = await js(`(() => { const b = [...document.querySelectorAll('.one-layer[data-here] button')].find((x) => x.textContent === 'Take over'), r = b.getBoundingClientRect(); return { free: [0.1, 0.5, 0.9].every((k) => b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * k))), top: r.top, bar: document.querySelector('.lead .z8-prompt').getBoundingClientRect().top, window: [innerWidth, innerHeight], over: [0.1, 0.5, 0.9].map((k) => { const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height * k); return e === null ? null : e.tagName + '.' + e.className }), lead: [...document.querySelectorAll('.lead > *')].map((e) => e.className + ' ' + e.getBoundingClientRect().top), grown: document.querySelector('.one')?.style.getPropertyValue('--z-one-grown') } })()`)
   await shot('7-draft')
   ok('zoom.terminal.5 a prompt of five lines does not cover them either, and the terminal keeps its size', tall.free && (await cells()) === cellsBefore, JSON.stringify(tall))
   await draft(''); await sleep(200)
