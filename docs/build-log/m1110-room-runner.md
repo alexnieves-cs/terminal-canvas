@@ -57,7 +57,8 @@ the evidence, records it, and gives the work to the next one. What a step means 
   needs a signed-in CLI and several minutes. What it found is below.
 
 With real agents: Claude Code 2.1.357 with its small model, Ann, Bob and Cat, a small Node library in a real
-repository, the room on *Go ahead*, and nobody pressing anything. Two runs of the code as it is here.
+repository, the room on *Go ahead*, and nobody pressing anything. Three runs; what
+changed in the code after them is what the last reviews asked for, each with a check of its own.
 
 1. **From asked to read, in three and a half minutes, with the app closed in the middle.** Ann built it. The app was
    closed as soon as that was recorded and opened again five seconds later; Bob got the work once. He found that
@@ -66,6 +67,8 @@ repository, the room on *Go ahead*, and nobody pressing anything. Two runs of th
    out as Infinity, and a test cited commits). Ann fixed that, Bob tried again, and Cat would keep it.
 2. **Stopped after three rounds, as it should.** Bob broke it three times, each time with a failing test and each
    time rightly. The room then waits for the person instead of going round for ever.
+3. **The same, with the app closed after the first find.** Ann was given it once and fixed it. The third find was a
+   number with 309 decimals, so a breaker is now told that input nobody would ever meet does not count.
 
 Two earlier runs, before the two reviews, stopped part of the way: one after three rounds, one because Bob asked to
 delete a folder, which is always the person's to answer. The prompts now say what counts as a fault and ask for no
