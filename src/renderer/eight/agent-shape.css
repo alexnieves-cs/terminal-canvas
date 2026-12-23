@@ -1,0 +1,39 @@
+/* M1041. An agent. Its colours are its own; its ring is the state's (palette.ts). */
+[data-eight] .z8-agent { display: block; position: relative; isolation: isolate; flex: none; width: 100%; aspect-ratio: 1; --z-mark: var(--z-idle); --z-mark-ink: var(--z-idle-ink); --z-mark-bg: var(--z-idle-bg); }
+[data-eight] .z8-agent[data-mark="build"] { --z-mark: var(--z-build); }
+[data-eight] .z8-agent[data-mark="check"] { --z-mark: var(--z-check); }
+[data-eight] .z8-agent[data-mark="need"] { --z-mark: var(--z-need); --z-mark-ink: var(--z-need-ink); --z-mark-bg: var(--z-need-bg); }
+[data-eight] .z8-agent[data-mark="done"] { --z-mark: var(--z-done); --z-mark-ink: var(--z-done-ink); --z-mark-bg: var(--z-done-bg); }
+[data-eight] .z8-agent[data-mark="fail"] { --z-mark: var(--z-fail); --z-mark-ink: var(--z-fail-ink); --z-mark-bg: var(--z-fail-bg); }
+[data-eight] .z8-agent__self { position: absolute; inset: 0; }
+[data-eight] .z8-agent svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+[data-eight] .z8-agent__track circle { fill: none; stroke: var(--z-tone-2); stroke-width: 5; }
+[data-eight] .z8-agent__ring { transform: rotate(-90deg); }
+[data-eight] .z8-agent__ring circle { fill: none; stroke: var(--z-mark); stroke-width: 6; stroke-linecap: round; transition: stroke var(--z-t-2), stroke-dasharray var(--z-t-4) var(--z-ease); }
+[data-eight] .z8-agent[data-mark="check"] .z8-agent__ring circle { stroke-width: 7; }
+[data-eight] .z8-agent text { font-family: var(--z-ui); font-weight: 600; font-variation-settings: var(--z-round); text-anchor: middle; user-select: none; }
+[data-eight] .z8-agent[data-mark="idle"] .z8-agent__body, [data-eight] .z8-agent[data-mark="idle"] .z8-agent__face { opacity: 0.62; }
+[data-eight] .z8-agent[data-away] .z8-agent__body path { stroke: var(--z-ink-3); stroke-width: 2.5; stroke-dasharray: 5 6; stroke-linecap: round; }
+
+[data-eight] .z8-agent__helpers circle { stroke: var(--z-solid); stroke-width: 3; }
+[data-eight] .z8-agent__badge circle { fill: var(--z-mark-bg); stroke: var(--z-mark); stroke-width: 3; }
+[data-eight] .z8-agent__badge path { fill: none; stroke: var(--z-mark-ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Under 30px a rim and a tint are a smudge: the sign goes on solid dark, or solid pale in the dark. */
+[data-eight] .z8-agent[data-small] .z8-agent__badge circle { r: 21px; fill: var(--z-mark-ink); stroke: var(--z-solid); }
+[data-eight] .z8-agent[data-small] .z8-agent__badge path { stroke: var(--z-mark-bg); stroke-width: 3.4; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The sign lands when it is earned. On the path and circle: the group's own transform is its place. */
+  [data-eight] .z8-agent__badge > * { animation: z8-land var(--z-t-3) var(--z-spring) backwards; }
+  [data-eight] .z8-agent[data-mark="build"]:not([data-calm]) .z8-agent__body { animation: z8-turn 14s linear infinite; }
+  [data-eight] .z8-agent[data-mark="check"]:not([data-calm]) .z8-agent__body { animation: z8-turn 7s linear infinite; }
+  /* Letter and sign with it: one moving picture. */
+  [data-eight] .z8-agent[data-mark="need"] .z8-agent__self { animation: z8-ask 1.8s ease-in-out infinite; }
+  [data-eight] .z8-agent[data-unknown] .z8-agent__ring { z-index: 1; animation: z8-turn-ring 9s linear infinite; }
+  [data-eight] .z8-agent:not([data-calm]) .z8-agent__helpers { animation: z8-turn 5s linear infinite; }
+}
+@keyframes z8-land { from { scale: 0; } }
+@keyframes z8-turn { to { transform: rotate(360deg); } }
+@keyframes z8-turn-ring { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@keyframes z8-ask { 50% { transform: scale(1.12); } }
