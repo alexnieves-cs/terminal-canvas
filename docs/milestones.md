@@ -613,6 +613,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1054 | One command says where the run stands. [Log](build-log/m1054-npm-run-eight.md). | ✅ done |
 | M1110 | A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. [Log](build-log/m1110-room-runner.md). | ✅ done |
 | M1130 | The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. [Log](build-log/m1130-lead-judgment.md). | ✅ done |
+| M1131 | The lead's decisions are carried out. [Log](build-log/m1131-lead-desk.md). | ✅ done |
+| M1132 | The prompt bar, the lead and the plan, on screen. [Log](build-log/m1132-lead-surfaces.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)

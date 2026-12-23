@@ -105,6 +105,8 @@ Ships as: 7.0.0.
 ## Recently shipped
 
 - **M1140** A room's rule lands finished work by itself. ([log](build-log/m1140-room-rule-lands.md))
+- **M1132** The prompt bar, the lead and the plan, on screen. ([log](build-log/m1132-lead-surfaces.md))
+- **M1131** The lead's decisions are carried out. ([log](build-log/m1131-lead-desk.md))
 - **M1130** The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. ([log](build-log/m1130-lead-judgment.md))
 - **M1110** A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. ([log](build-log/m1110-room-runner.md))
 - **M1054** One command says where the run stands. ([log](build-log/m1054-npm-run-eight.md))
@@ -114,7 +116,5 @@ Ships as: 7.0.0.
 - **M1050** The CSS comment fences are no longer required. ([log](build-log/m1050-style-fences.md))
 - **M1043** The gallery, and what measures it. ([log](build-log/m1043-the-gallery.md))
 - **M1042** The prompt bar, the controls and the surfaces. ([log](build-log/m1042-prompt-controls-surfaces.md))
-- **M1041** The ground, the agents and the lead. ([log](build-log/m1041-ground-agents-lead.md))
-- **M1040** The One zoom switch, its tokens and its faces. ([log](build-log/m1040-one-zoom-switch-and-tokens.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
