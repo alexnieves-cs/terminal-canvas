@@ -3,6 +3,7 @@ import type { AgentEvent, WorldConnection } from '@shared/world-events'
 import type { AgentStateUpdate, PtyCreateResult, PtyDataChunk, PtyExitInfo } from '@shared/types'
 import { EMPTY_MACHINE_COST } from '@shared/machine-cost'
 import { SETTINGS, resolveSetting, type SettingValue } from '@shared/settings-schema'
+import { saveRooms, type Room } from '@shared/rooms'
 import { buildCrashReport, FEEDBACK_REPO } from '@shared/feedback'
 import { startWorldSimulation, type WorldSim } from '../main/world-sim'
 import { demoCanvas, type Cast, type CastPanel } from './demo-layout'
@@ -82,6 +83,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
   const agentState = channel<AgentStateUpdate>()
   const settingsChanged = channel<string>()
   const preferences: Record<string, SettingValue> = {}
+  let rooms: Room[] = []
 
   // A recording per panel. A chunk that lands before the terminal attaches
   // waits here, so a panel the camera reaches late still shows its history.
@@ -184,6 +186,16 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
         settingsChanged.emit(id)
       },
       onChanged: settingsChanged.on
+    },
+    // M1001. Rooms live as long as the page does, through main's own rule for
+    // what may be saved, so a screen built here meets the refusals it will meet there.
+    room: {
+      async list() { return structuredClone(rooms) },
+      async save(_workspaceId, save) {
+        const answer = saveRooms(rooms, save)
+        if (answer.kind === 'saved') rooms = answer.rooms
+        return structuredClone(answer)
+      }
     },
     agent: {
       onState: agentState.on,

@@ -1,0 +1,31 @@
+import { Component, lazy, Suspense, type JSX, type ReactNode } from 'react'
+import type { OneEngine } from '../one/contract'
+
+// M1001. Lazy: with the switch off the current app loads none of the new window.
+const OneZoom = lazy(() => import('../one/OneZoom'))
+
+/**
+ * M1001. A failure in the new window costs the new window. Without this an
+ * error in any of its parts, or a chunk that did not load, takes the whole tree
+ * with it: the canvas, and every hook that is running an agent. And the switch
+ * is saved, so the next launch would do it again. This file is not in the lazy
+ * chunk for that reason.
+ */
+class Guard extends Component<{ children: ReactNode }, { why: string | null }> {
+  override state = { why: null as string | null }
+  static getDerivedStateFromError(e: unknown): { why: string } { return { why: e instanceof Error ? e.message : String(e) } }
+  override render(): ReactNode {
+    if (this.state.why === null) return this.props.children
+    return (
+      <div role="alert" style={{ position: 'fixed', insetInline: 0, bottom: 0, zIndex: 1000, padding: 16, background: 'var(--s-3)', color: 'var(--fg)' }}>
+        The new design stopped: {this.state.why}. Your agents are still running.{' '}
+        <button type="button" onClick={() => this.setState({ why: null })}>Try again</button>{' '}
+        <button type="button" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Turn it off</button>
+      </div>
+    )
+  }
+}
+
+export function OneZoomHost({ engine }: { engine: Omit<OneEngine, 'rooms'> }): JSX.Element {
+  return <Guard><Suspense fallback={null}><OneZoom engine={engine} /></Suspense></Guard>
+}
