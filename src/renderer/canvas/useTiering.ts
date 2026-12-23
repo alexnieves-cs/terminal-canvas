@@ -3,7 +3,8 @@ import { assignTiers, LIVE_BUDGET, type Tier } from './lod'
 import { DEMOTE_DELAY_MS } from './canvas-constants'
 import type { Registry } from '@renderer/session/session-registry'
 import type { Panel } from '@renderer/panels/panels'
-import type { Viewport, WorldRect } from './viewport'
+import type { Camera } from './camera'
+import type { Size, WorldRect } from './viewport'
 
 export interface TieringDiagnostics {
   liveCount: number
@@ -15,7 +16,7 @@ export interface TieringDeps {
   registry: Registry
   hostRef: RefObject<HTMLDivElement | null>
   terminalRects: WorldRect[]
-  viewport: Viewport
+  camera: Camera
   focusedId: string | null
   version: number
   dormantIds: ReadonlySet<string>
@@ -34,7 +35,7 @@ export interface TieringDeps {
  */
 export function useTiering(deps: TieringDeps): RefObject<TieringDiagnostics> {
   const {
-    registry, hostRef, terminalRects, viewport, focusedId, version, dormantIds,
+    registry, hostRef, terminalRects, camera, focusedId, version, dormantIds,
     collapsedPanelIds, panels, flying
   } = deps
 
@@ -57,28 +58,33 @@ export function useTiering(deps: TieringDeps): RefObject<TieringDiagnostics> {
 
   // The timer belongs to the component, not to this effect's dependency list:
   // arming it inside an effect whose cleanup clears it meant any change to
-  // [rects, viewport, focusedId, version] restarted the 250ms clock. `viewport`
+  // [rects, camera, focusedId, version] restarted the 250ms clock. The camera
   // changes on every wheel event, so a continuous trackpad pan plus its
   // momentum restarted it indefinitely and nothing ever demoted.
   useEffect(() => () => {
     if (demoteTimerRef.current !== null) clearTimeout(demoteTimerRef.current)
   }, [])
 
-  useEffect(() => {
+  // The canvas's size, held between camera frames: measuring it on each one makes
+  // the browser finish the restyling it owes (M940). A resize drops it.
+  const sizeRef = useRef<Size | null>(null)
+  const retierRef = useRef<() => void>(() => {})
+  retierRef.current = () => {
     const host = hostRef.current
     if (!host) return
     // M56. Not while a flight is in the air: every frame is a tiering
     // input, and a 300ms flight across the canvas would create and destroy a
     // dozen WebGL contexts for panels the user never stopped at. `flying` is
     // state, so this effect re-runs the moment the flight settles.
-    if (flying) return
-    const bounds = host.getBoundingClientRect()
+    if (flying || camera.flying()) return
+    const bounds = sizeRef.current ?? host.getBoundingClientRect()
+    sizeRef.current = { width: bounds.width, height: bounds.height }
     const tiers = assignTiers({
       // terminalRects, not rects: a review node has no tier at all, and this
       // is the one line that makes that structural. See terminalPanels above.
       rects: terminalRects,
-      viewport,
-      size: { width: bounds.width, height: bounds.height },
+      viewport: camera.view(),
+      size: sizeRef.current,
       focusedId,
       // M92. Pins, counted inside the budget by the tier function itself.
       pinnedIds: new Set(panels.filter((p) => p.pinned === true).map((p) => p.rect.id)),
@@ -141,7 +147,24 @@ export function useTiering(deps: TieringDeps): RefObject<TieringDiagnostics> {
       heldSinceRef.current.clear()
       registry.applyTiers(tiersRef.current)
     }, DEMOTE_DELAY_MS)
-  }, [terminalRects, viewport, focusedId, version, dormantIds, collapsedPanelIds, flying])
+  }
+  useEffect(() => { retierRef.current() }, [terminalRects, focusedId, version, dormantIds, collapsedPanelIds, flying])
+
+  // M1021. The camera moves without a render, so its frames ask for themselves.
+  // After React's own work for the frame, never inside it: NavigateTier's layout
+  // effect writes the far tiers' cards into `collapsedPanelIds`, and tiering
+  // first would give a card a WebGL context for one frame.
+  useEffect(() => {
+    let pending: ReturnType<typeof setTimeout> | null = null
+    const later = (): void => { if (pending === null) pending = setTimeout(() => { pending = null; retierRef.current() }, 0) }
+    const off = camera.subscribe(later)
+    const host = hostRef.current
+    // A resize is a tiering input of its own: a column opening in the same commit
+    // as the panels it uncovers is measured here, after the effect above ran.
+    const observer = host === null ? null : new ResizeObserver(() => { sizeRef.current = null; later() })
+    if (host !== null) observer?.observe(host)
+    return () => { off(); observer?.disconnect(); if (pending !== null) clearTimeout(pending) }
+  }, [camera, hostRef])
 
   return tieringDiagnosticsRef
 }

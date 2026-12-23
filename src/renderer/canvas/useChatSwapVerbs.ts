@@ -83,7 +83,7 @@ export function useChatSwapVerbs(deps: UseChatSwapVerbsDeps) {
     })
     selectOnly(newId)
     return { kind: 'opened' }
-  }, [commitHistory, onClosePanel, selectOnly, palette])
+  }, [commitHistory, onClosePanel, selectOnly, palette.openPalette])
   // M74. Chat → terminal. The chat leaves through its own close path (the
   // session disposed with its file — the CLI's transcript is the durable
   // one) and a terminal spawns at its rect with `claude --resume <id>`, the

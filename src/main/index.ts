@@ -441,7 +441,7 @@ app.whenReady().then(async () => {
     docx: createDocxHandlers(state),
     tools: createToolGeneratorWiring(state),
     team: createTeamDrafterWiring(state),
-    lead: createLeadPlannerWiring(state, kit.setupRead),
+    lead: createLeadPlannerWiring(state, kit.setupRead, stores.runLedger),
     pack: createPackWiring(state, stores, menu.afterPresetChange, which),
     publisher: createPublishHandlers(state, stores, control),
     // M300. The durable record's two doors, on the SAME ledger the M52 read

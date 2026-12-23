@@ -65,6 +65,9 @@ export interface UseFlowchartDeps {
   worldCentre: () => Point
 }
 
+/** Here and not inline: a new function each render rebuilt the export verb, and every palette verb after it (M1021). */
+const flowchartName = (p: Panel): string => (isShapePanel(p) ? railLabel(p, undefined) : panelLabel(p))
+
 export function useFlowchart(deps: UseFlowchartDeps) {
   const {
     activeWorkspaceId, addToSelection, annotating, commitHistory, connectorsRef, displayPanels, frameRects, hitOrderRef, hostRef, linkDraw, merged, mergedRef, nextGroupIdRef, nextIdRef, objectClipboardRef, onBeginDrag, onBeginPlaceholderDrag, onRemovePlaceholder, paletteActionsRef, panels, panelsRef, placer, selectedConnectorId, selectedIds, selectedIdsRef, selectOnly, setFocusedId, setGroups, setPanels, setSelectedConnectorId, shared, sharedRef, shouldIgnoreKeys, viewportRef, worldCentre
@@ -135,7 +138,7 @@ export function useFlowchart(deps: UseFlowchartDeps) {
   const flowchartIO = useFlowchartIO({
     setPanels, commitHistory, panelsRef, nextIdRef, setGroups, nextGroupIdRef, mergedRef, selectedIdsRef, selectOnly, addToSelection,
     worldCentre, frameRects, reducedMotion: prefersReducedMotion,
-    nameOf: (p) => (isShapePanel(p) ? railLabel(p, undefined) : panelLabel(p))
+    nameOf: flowchartName
   })
   // The palette slice reaches the connector verbs through the ref — the hook's
   // own object is new with every route, and a dep that changes per drag frame

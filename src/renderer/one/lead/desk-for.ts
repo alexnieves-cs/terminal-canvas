@@ -7,6 +7,7 @@ import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { getAgentState } from '@renderer/session/agent-state-store'
 import { getChat } from '@renderer/chat/chat-store'
 import type { OneEngine } from '../contract'
+import { roomFacts } from '../room/facts'
 import { createDesk, folderOf, handOf, type Desk, type DeskState } from './desk'
 
 /**
@@ -81,8 +82,7 @@ export function factsFor(engine: OneEngine, teammates: readonly PersistedTeammat
   const items = engine.workItemsRef.current ?? []
   const placeOf = (room: Room): string | undefined => deskFor(engine).get().folders[room.id] ?? folderOf(room, teammates)
   return {
-    // Requests and questions are not counted here: they hold back new work for a moment, and hiring can wait for the next look.
-    waiting: (room) => waitingFor(room, { requests: [], requestsOf: () => null }),
+    waiting: (room) => waitingFor(room, roomFacts(room)),
     task: (id) => { const w = items.find((i) => i.id === id); return w === undefined ? undefined : { title: w.title, checks: w.checks ?? [] } },
     roster: (room) => { const folder = placeOf(room); return teammates.slice(0, TEAMMATES_MAX).map((t) => handOf(t, folder)) },
     folder: placeOf,

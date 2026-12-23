@@ -228,10 +228,9 @@ question rather than an answer. That makes the pointer a first-class way to move
 the selection — which is fine, a hover IS the user moving it — but it closes a
 loop with `scrollIntoView` that fails in both directions and is silent in both:
 
-**`centreOn` is the third narrow camera verb (`useViewport.ts`).** The `setViewport` setter
-stays private — nothing outside should move the camera — so anything that needs to asks by
-name: `resetViewport` (Cmd+0's INITIAL), `worldCentre` (a read, for menu-driven spawns), and
-now `centreOn(rect)` for the panel switcher. Exposing the setter instead would make every
+**`centreOn` is the third narrow camera verb (`useViewport.ts`).** A move a person asked for
+goes by name and not through the camera store, so it can be undone: `resetViewport` (Cmd+0's INITIAL), `worldCentre` (a read, for menu-driven spawns), and
+now `centreOn(rect)` for the panel switcher. Writing the store from there instead would make every
 future caller a camera owner, and the coordinate math would stop being something
 `verify:viewport` can pin. `centreOn` deliberately does not change the scale (`verify:viewport`
 49–50): zooming to frame a panel would reflow nothing (the world transform is scale-blind to

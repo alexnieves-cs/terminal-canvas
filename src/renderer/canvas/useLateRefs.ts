@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Panel } from '@renderer/panels/panels'
 import type { PaletteActions } from '@renderer/palette/commands'
 import type { AgentPlanCaller } from '@shared/plan'
@@ -7,9 +7,10 @@ import type { AgentOptions } from '@shared/cost'
 import type { SpawnResult } from '@shared/ipc-contract'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ShellChrome } from '../shell/useShellChrome'
+import { createCamera } from './camera'
 import { EMPTY_SELECTION } from './canvas-constants'
 import type { TaskMembership } from './task-members'
-import { INITIAL_VIEWPORT, type Point, type Viewport } from './viewport'
+import type { Point, Viewport } from './viewport'
 
 /** What running one workflow node answers (useObjectVerbs' `runNodeNow`). */
 export type RunNode = (
@@ -19,22 +20,25 @@ export type RunNode = (
 ) => Promise<{ kind: 'ok'; output: string; ms: number } | { kind: 'failed'; reason: string; ms: number }>
 
 /**
- * M1020. THE LATE REFS: every ref some block of Canvas reads, from inside a
- * callback, ABOVE the line that fills it. While Canvas was one function those
- * reads were closures and the order did not matter; a block lifted into its own
- * hook is handed its values as an argument, and an argument that names a `const`
- * further down is a TDZ error. So the refs are created here, first, and nothing
- * else about them moved: each is still assigned at the line that always assigned
- * it, and each says there who does. (One reader got fresher: `setCenterView`
- * asks for a task's members with the current runs, not those of the last page
- * switch.)
+ * M1020. THE LATE REFS: refs a block of Canvas is HANDED above the line that
+ * fills them. While Canvas was one function those reads were closures and the
+ * order did not matter; a block lifted into its own hook is handed its values as
+ * an argument, and an argument that names a `const` further down is a TDZ error.
+ * So the refs are created here, first, and nothing else about them moved: each
+ * is still assigned at the line that always assigned it (search Canvas for
+ * `<name>.current =`). Other refs are filled late too and live in the hook that
+ * owns them, because nothing above that hook needs them. (One reader got
+ * fresher: `setCenterView` asks for a task's members with the current runs, not
+ * those of the last page switch.)
  *
  * Read `.current` when the event happens, never while rendering: during a render
  * a late ref still holds the LAST render's value until its own line runs.
  */
-export function useLateRefs(camera: Viewport | undefined) {
-  /** The camera as of now. Filled by Canvas after useViewport. */
-  const viewportRef = useRef<Viewport>(camera ?? INITIAL_VIEWPORT)
+export function useLateRefs(saved: Viewport | undefined) {
+  /** M1021. The camera, for the life of this canvas. It is not a late ref: it is right from the first line. */
+  const [camera] = useState(() => createCamera(saved))
+  /** The camera as of now, mid-gesture included. The store's own live view, so nothing fills it. */
+  const viewportRef = camera.ref
   /** Filled beside usePaletteActions. */
   const paletteActionsRef = useRef<PaletteActions | null>(null)
   /** Filled where addImageFromPath is made. */
@@ -56,7 +60,7 @@ export function useLateRefs(camera: Viewport | undefined) {
   /** Filled where the selection is made. */
   const selectedIdsRef = useRef<ReadonlySet<string>>(EMPTY_SELECTION)
   return {
-    viewportRef, paletteActionsRef, addImageRef, beginNewChatRef, runNodeRef, openRequestOfRef, chromeRef,
+    camera, viewportRef, paletteActionsRef, addImageRef, beginNewChatRef, runNodeRef, openRequestOfRef, chromeRef,
     chromeTransientRef, canvasCoveredRef, shellRef, taskMembershipsRef, selectedIdsRef
   }
 }

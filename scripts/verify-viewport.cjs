@@ -1014,7 +1014,7 @@ ok('70 a single-entry queue keeps returning that entry',
 //     above), which deliberately leaves scale untouched so framing a panel
 //     never discards the zoom the user chose — restoreCamera exists because
 //     a workspace's saved zoom is instead part of what it means to come back
-//     to it. The hook (useViewport.ts) that wires this into setViewport
+//     to it. The hook (useViewport.ts) that hands this to the camera
 //     cannot run outside React, so the one property that matters — nothing
 //     here is dropped or coerced — is pinned as pure math instead.
 {
@@ -3186,9 +3186,10 @@ console.log('\n' + '='.repeat(60))
     held = next
     worst = Math.max(worst, scale / held, held / scale)
   }
-  const fs = require('node:fs')
-  const canvas = require('./lib/canvas-source.cjs').canvasSource()
-  const stamped = /'--chrome-scale': [^\n]*1 \/ heldScale[^\n]*'--far-scale': String\(1 \/ heldScale\)/.test(canvas)
+  // The stamp itself is camera-paint.ts's since M1021: written from the held zoom, and only when that moves.
+  const paint = require('node:fs').readFileSync(join(__dirname, '../src/renderer/canvas/camera-paint.ts'), 'utf8')
+  const stamped = /if \(wrote === held\) return\n\s*wrote = held\n\s*world\.style\.setProperty\('--chrome-scale', style\.chromeScale\)\n\s*world\.style\.setProperty\('--far-scale', style\.farScale\)/.test(paint)
+    && /held = holdScale\(held, view\.scale\)/.test(paint) && /farScale: String\(1 \/ held\)/.test(paint)
   ok('held.scale.1 through 120 frames of a 2% zoom the counter-scale is written under a quarter of the time, is never a tenth out, and a jump past the ratio lands exactly; the world stamps the held one',
     have && writes > 0 && writes < 30 && worst < V.HOLD_RATIO + 1e-9 && V.holdScale(1, 0.5) === 0.5 && V.holdScale(1, 1.05) === 1 && stamped, JSON.stringify({ writes, worst, stamped }))
 }

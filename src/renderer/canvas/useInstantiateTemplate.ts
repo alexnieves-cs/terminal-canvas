@@ -41,10 +41,6 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
   const {
     addToSelection, commitHistory, hostRef, instantiateCountRef, instantiateTemplateRef, mergedRef, nextIdRef, poolTargetsRef, runNodeRef, runsApi, sayRef, selectOnly, setPanels, viewportRef
   } = deps
-  // M73. Mint a chat panel. The CLI session id is minted HERE so the panel
-  // record is complete before any invoke resolves; main's agent:create is
-  // asked FIRST so a refusal (no such directory, no claude) is answered by
-  // name with no panel minted, and the hook's later create is idempotent.
   /**
    * M80. INSTANTIATE a template: each node through the ordinary create path
    * (a terminal through the same `makePanel` a spawn uses, a chat through
