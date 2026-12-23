@@ -16,17 +16,9 @@ import { isAbsolute, join } from 'node:path'
 import { detectSetup } from '../shared/repo-setup'
 import {
   LEAD_GOAL_MAX, LEAD_SCHEMA, LEAD_SYSTEM_PROMPT, leadPrompt, parseLeadReply, planFromWords, repoChecks, typedCheckProblem,
-  type LeadContext, type LeadPlanResult, type RepoChecks
+  type LeadContext, type LeadPlanRequest, type LeadPlanResult, type RepoChecks
 } from '../shared/lead'
 import { askPlanner, readTeamContext, type PlannerAnswer, type TeamDrafterDeps } from './team-draft'
-
-export interface LeadPlanRequest {
-  goal: string
-  /** The repository the room works in. */
-  cwd?: string
-  /** A check the person named, for when the repository has none. Every task runs it. */
-  check?: string
-}
 
 export interface LeadPlanner { plan(req: LeadPlanRequest): Promise<LeadPlanResult> }
 
@@ -105,7 +97,7 @@ export function createLeadPlanner(deps: LeadPlannerDeps): LeadPlanner {
       const known = typed === '' ? checks : { ...checks, always: [...new Set([typed, ...checks.always])], more: checks.more.filter((c) => c !== typed) }
       // Never IN the folder: a run there reads its CLAUDE.md and obeys its `.claude/settings.json`, whose hooks
       // are commands, and this may be a clone nobody has looked at. All it may know is in the prompt.
-      const answer = await askPlanner(deps, leadArgs(leadPrompt(goal, facts === undefined ? undefined : { ...facts.context, checks: known })), homedir())
+      const answer = await askPlanner(deps, leadArgs(leadPrompt(goal, facts === undefined ? undefined : { ...facts.context, checks: known }, typeof req.about === 'string' ? req.about : '')), homedir())
       const read = readAnswer(answer, known)
       if (read.kind === 'plan') return read
       const words = planFromWords(goal, known, read.reason)

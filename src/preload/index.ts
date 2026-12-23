@@ -403,6 +403,9 @@ const bridge: CanvasBridge = {
   goalTeam: {
     draft: (req) => ipcRenderer.invoke(IPC.TEAM_DRAFT, req)
   },
+  lead: {
+    plan: (req) => ipcRenderer.invoke(IPC.LEAD_PLAN, req)
+  },
   // M320. The task doors.
   tasks: {
     evidence: (req) => ipcRenderer.invoke(IPC.TASK_EVIDENCE, req),

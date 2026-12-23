@@ -1,4 +1,4 @@
-import { agentIdOf, makeMove, ROOM_TEAM_MAX, type AgentId, type Room, type RoomAct, type RoomResult } from '../rooms'
+import { agentIdOf, handoverOpen, handoverState, makeMove, ROOM_TEAM_MAX, type AgentId, type Room, type RoomAct, type RoomResult } from '../rooms'
 import type { PersistedWorkItem } from '../work-items'
 import { emptyTeammate, TEAMMATES_MAX, type PersistedTeammate } from '../teammates'
 import { widthOf, type LeadPlan } from './plan'
@@ -63,12 +63,18 @@ export const teamSizeFor = (plan: LeadPlan, limit: number): number => Math.min(t
 
 export interface OpeningInput {
   roomId: string
+  /** The sentence this plan came from. In a room there already was, it is not the room's goal, and only here would an agent read it. */
+  words?: string
   /** Names this draft for good: every id below is made from it. */
   draftId: string
   /** The repository the work is in. New teammates may work there and nowhere else. */
   folder: string
   roster: readonly LeadHand[]
   limit: number
+  /** Files and pictures the person gave with their words, by path. Every task is told of them. */
+  files?: readonly string[]
+  /** False: the new tasks may start beside what is already under way. Otherwise they wait for it, because nobody has looked at whether the two touch the same files. */
+  wait?: boolean
 }
 
 const homeOf = (rooms: readonly Room[], agent: AgentId): Room | undefined => rooms.find((r) => r.team.some((s) => s.agentId === agent && s.from === undefined))
@@ -81,6 +87,18 @@ export function freeHands(rooms: readonly Room[], roster: readonly LeadHand[]): 
   return roster.filter((h) => h.here && homeOf(rooms, `t:${h.teammateId}`) === undefined)
 }
 
+/** The plan's tasks, as the board takes them. Their ids come from the draft, so asked again they are the same ones. */
+export function tasksOf(room: Room, plan: LeadPlan, input: Pick<OpeningInput, 'draftId' | 'words' | 'files'>): NewTask[] {
+  const given = (input.files ?? []).length === 0 ? '' : `\n\nGiven with it, to look at first:\n${(input.files ?? []).map((f) => `- ${f}`).join('\n')}`
+  const added = input.words === undefined || flat(input.words) === flat(room.goal) ? '' : `\n\nThis part was asked for later, in these words:\n${input.words}`
+  return plan.tasks.map((t): NewTask => ({
+    id: `${input.draftId}-${t.id}`, source: 'typed', title: t.title, checks: [...t.checks],
+    // The person's own words go with every part: the planner may have missed what they meant.
+    description: `${flat(t.detail) === flat(room.goal) ? room.goal : `${t.detail}\n\nThis is part of a goal, in the words of the person who set it:\n${room.goal}`}${added}${given}`,
+    ...(t.done === '' ? {} : { criteria: [t.done] })
+  }))
+}
+
 export function openRoom(rooms: readonly Room[], plan: LeadPlan, input: OpeningInput): RoomResult<Opening> {
   const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
   const room = rooms.find((r) => r.id === input.roomId)
@@ -89,13 +107,9 @@ export function openRoom(rooms: readonly Room[], plan: LeadPlan, input: OpeningI
   const bare = plan.tasks.find((t) => t.checks.length === 0)
   if (bare !== undefined) return no(`Nothing would show whether “${bare.title}” works. Name a command that fails when it is wrong`)
 
+  const open = input.wait === false ? [] : room.plan.filter((w) => handoverOpen(handoverState(room.handovers.find((h) => h.itemId === w.itemId)))).map((w) => w.itemId)
   const taskId = (id: string): string => `${input.draftId}-${id}`
-  const tasks = plan.tasks.map((t): NewTask => ({
-    id: taskId(t.id), source: 'typed', title: t.title, checks: [...t.checks],
-    // The person's own words go with every part: the planner may have missed what they meant.
-    description: flat(t.detail) === flat(room.goal) ? room.goal : `${t.detail}\n\nThis is part of a goal, in the words of the person who set it:\n${room.goal}`,
-    ...(t.done === '' ? {} : { criteria: [t.done] })
-  }))
+  const tasks = tasksOf(room, plan, input)
 
   const size = teamSizeFor(plan, input.limit)
   const missing = Math.max(0, size - room.team.length)
@@ -118,7 +132,7 @@ export function openRoom(rooms: readonly Room[], plan: LeadPlan, input: OpeningI
   }
   const already = room.team.length
   const moves: LeadMove[] = [
-    { id: `lead/${input.draftId}/plan`, why: plan.why, act: { kind: 'plan', roomId: room.id, work: plan.tasks.map((t) => ({ itemId: taskId(t.id), ...(t.after.length === 0 ? {} : { after: t.after.map(taskId) }) })) } },
+    { id: `lead/${input.draftId}/plan`, why: plan.why, act: { kind: 'plan', roomId: room.id, work: plan.tasks.map((t) => ({ itemId: taskId(t.id), ...(t.after.length > 0 ? { after: t.after.map(taskId) } : open.length > 0 ? { after: open } : {}) })) } },
     ...hands.map((h, i): LeadMove => {
       const why = already + i < TEAM_MIN
         ? `${h.known ? `${h.name} can already work in this folder. ` : ''}Whoever builds a task may not check it, so a room has three at least`

@@ -113,7 +113,8 @@ export type RepoStatus =
 
 /** M115. Where a dispatched lane stands against the root's branch. Three arms, never two. */
 export type LaneStatus =
-  | { kind: 'lane'; base: string; ahead: number; behind: number }
+  /** `head` (M1110): the commit the lane is at, absent when git could not say. A count of commits cannot see an amend. */
+  | { kind: 'lane'; base: string; ahead: number; behind: number; head?: string }
   | { kind: 'git-missing' }
   | { kind: 'unreadable'; detail: string }
 

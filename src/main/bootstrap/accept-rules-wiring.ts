@@ -3,6 +3,7 @@ import { join, sep } from 'node:path'
 import { createAcceptRules, type AcceptRuleDoors, type AcceptRulesDeps } from '../accept-rules'
 import { createAcceptRulesStore } from '../accept-rules-store'
 import { IPC_EVENTS } from '../../shared/ipc-contract'
+import { backendOf } from '../../shared/agent-backends'
 import type { Stores } from './stores'
 import { liveContents, type MainState } from './context'
 
@@ -14,7 +15,7 @@ const real = (p: string): string => { try { return realpathSync.native(p) } catc
  * this. Neither being there yet reads as "no", never as "nothing is running".
  */
 export function createAcceptRulesWiring(state: MainState, stores: Stores, userData: string, merge: AcceptRulesDeps['merge']): AcceptRuleDoors {
-  const { reviewEngine, gitRunner, layoutStore, reviewCommit, laneCompany } = stores
+  const { reviewEngine, gitRunner, layoutStore, reviewCommit, laneCompany, agentTranscripts } = stores
   return createAcceptRules({
     book: createAcceptRulesStore({ file: join(userData, 'accept-rules.json'), onChanged: () => liveContents(state)?.send(IPC_EVENTS.RULES_CHANGED) }),
     run: gitRunner,
@@ -28,6 +29,18 @@ export function createAcceptRulesWiring(state: MainState, stores: Stores, userDa
       const lane = item?.worktreeId === undefined ? undefined : snapshot.worktrees.find((w) => w.id === item.worktreeId)
       return item === undefined || lane === undefined ? undefined : { item, lane: lane.path }
     },
+    roomOf(itemId) {
+      // Behind the switch here as well: with it off, nothing a window sends can land a room's work.
+      if (layoutStore.getSetting('labs.oneZoom') !== true) return undefined
+      return layoutStore.current().workspaces.flatMap((w) => w.rooms ?? []).find((r) => r.plan.some((p) => p.itemId === itemId))
+    },
+    turnsOf(panelId) {
+      // Only Claude Code's stream is known to say everything the agent did. The other parsers drop calls they have no row for.
+      const chats = layoutStore.current().workspaces.flatMap((w) => w.panels).filter((p) => p.id === panelId)
+      if (chats.length === 0 || !chats.every((p) => p.kind === 'chat' && backendOf(p.chat) === 'claude')) return null
+      const read = agentTranscripts.read(panelId)
+      return read.unreadable === undefined && read.damaged === undefined ? read.turns : null
+    },
     watchers() {
       const runner = state.watchRunner
       return (runner?.ids() ?? []).flatMap((id) => {
@@ -35,9 +48,9 @@ export function createAcceptRulesWiring(state: MainState, stores: Stores, userDa
         return record === undefined || run === undefined ? [] : [{ record, state: run }]
       })
     },
-    occupied(lane, item) {
+    occupied(lane, item, also) {
       if (state.agents === null) return 'the app is still starting'
-      const own = new Set([item.panelId, ...(item.plan?.steps ?? []).map((s) => s.owner)])
+      const own = new Set([item.panelId, ...(item.plan?.steps ?? []).map((s) => s.owner), ...also])
       for (const a of state.agents.list()) {
         const at = real(a.cwd)
         if ((at !== lane && !at.startsWith(lane + sep)) || a.status === 'disposed') continue

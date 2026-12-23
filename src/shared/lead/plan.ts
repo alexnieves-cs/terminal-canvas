@@ -59,6 +59,16 @@ export interface LeadPlan {
   costUsd?: number
 }
 
+export interface LeadPlanRequest {
+  goal: string
+  /** The repository the room works in. */
+  cwd?: string
+  /** What the room is already about, when this adds to one. For the planner only: it is never a task. */
+  about?: string
+  /** A check the person named, for when the repository has none. Every task runs it. */
+  check?: string
+}
+
 export type LeadPlanResult = { kind: 'plan'; plan: LeadPlan } | { kind: 'refused'; reason: string; costUsd?: number }
 
 export const LEAD_SCHEMA = {
@@ -95,8 +105,9 @@ export const LEAD_SYSTEM_PROMPT = [
   'If the goal is unclear, plan what it most plainly says, and do not add work nobody asked for.'
 ].join(' ')
 
-export function leadPrompt(goal: string, context: LeadContext | undefined): string {
+export function leadPrompt(goal: string, context: LeadContext | undefined, about = ''): string {
   const lines = [`Goal: ${goal.trim()}`]
+  if (about.trim() !== '') lines.push(`This adds to work that is already planned, so do not plan that again. ${line(about, 4000)}`)
   if (context === undefined) return lines.join('\n')
   /** A file's name may hold a line break, and would then write a line of its own here. */
   const l = (s: string): string => line(s, s.length + 1)

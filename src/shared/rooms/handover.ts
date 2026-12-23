@@ -95,7 +95,7 @@ export function independenceProblem(s: HandoverState, agent: AgentId, stage: Han
 export const handoverOpen = (s: HandoverState): boolean => s.stage !== 'accepted' && s.stage !== 'dropped'
 
 const AT: Record<'built' | 'found' | 'held' | 'fixed' | 'read', HandoverStage> = { built: 'building', found: 'breaking', held: 'breaking', fixed: 'fixing', read: 'reading' }
-const LEFT: Record<HandoverStage, HandoverStage[]> = { building: ['building', 'breaking', 'reading'], breaking: ['breaking', 'reading'], fixing: ['fixing', 'breaking', 'reading'], reading: ['reading'], deciding: [], accepted: [], dropped: [] }
+const LEFT: Record<HandoverStage, HandoverStage[]> = { building: ['building', 'breaking', 'reading'], breaking: ['breaking', 'reading'], fixing: ['fixing', 'breaking', 'reading'], reading: ['reading'], deciding: [], accepted: [], /* How far it had come is gone, so nothing is claimed for it. */ dropped: ['breaking', 'reading'] }
 
 type Live = Exclude<HandoverEvent, { kind: 'undone' }>
 
@@ -129,7 +129,9 @@ function heldProblem(s: HandoverState, checks: readonly HandoverCheck[], require
 
 /** One event on a state. `undone` is not here: it is about the list, not the state. */
 function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean, alias?: AgentId, newPanel = false): RoomResult<HandoverState> {
-  if (!handoverOpen(s)) return no(s.stage === 'accepted' ? 'It is already merged' : 'It was dropped')
+  // Git was asked, not us: work that was dropped here and merged elsewhere is merged.
+  const mergedAnyway = s.stage === 'dropped' && e.kind === 'accepted' && e.by === 'outside'
+  if (!handoverOpen(s) && !mergedAnyway) return no(s.stage === 'accepted' ? 'It is already merged' : 'It was dropped')
   const waits = s.stuck || s.blocked !== undefined
   switch (e.kind) {
     case 'assigned': {
@@ -164,7 +166,7 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
       if (s.stage !== 'deciding') return no('It is not waiting for your decision')
       return e.words === '' ? no('Say what is wrong, so the builder knows what to fix') : yes(back(s, e.at, [e.words], 0))
     case 'accepted': {
-      const over = (): RoomResult<HandoverState> => yes(onTo(s, 'accepted', e.at, { accepted: { by: e.by, merged: { ...e.merged }, skipped: LEFT[s.stage] } }))
+      const over = (): RoomResult<HandoverState> => yes(onTo(s, 'accepted', e.at, { accepted: { by: e.by, merged: { ...e.merged }, skipped: s.stage === 'dropped' && s.change === undefined ? LEFT.building : LEFT[s.stage] } }))
       if (e.by === 'outside') return over()
       if (s.change === undefined) return no('Nothing has been built yet')
       if (!sameReviewIdentity(s.change, e.change)) return no('It changed after it was checked')
