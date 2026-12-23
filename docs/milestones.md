@@ -613,6 +613,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1052 | The milestone table and the status page build themselves. [Log](build-log/m1052-built-tables.md). | ✅ done |
 | M1053 | A pull request says whose it is, who broke it and who read it. [Log](build-log/m1053-the-line.md). | ✅ done |
 | M1054 | One command says where the run stands. [Log](build-log/m1054-npm-run-eight.md). | ✅ done |
+| M1100 | The canvas under the One zoom window hears no key and gets no menu command. [Log](build-log/m1100-covered-canvas.md). | ✅ done |
 | M1110 | A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. [Log](build-log/m1110-room-runner.md). | ✅ done |
 | M1120 | A running terminal can be lent to another screen, taken over, and handed back with nothing lost. [Log](build-log/m1120-lend-a-terminal.md). | ✅ done |
 | M1121 | An agent's live screen at every size, with the controls under the full one. [Log](build-log/m1121-live-screens.md). | ✅ done |

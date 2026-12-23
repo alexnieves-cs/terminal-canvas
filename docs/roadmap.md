@@ -114,7 +114,7 @@ Ships as: 7.0.0.
 - **M1121** An agent's live screen at every size, with the controls under the full one. ([log](build-log/m1121-live-screens.md))
 - **M1120** A running terminal can be lent to another screen, taken over, and handed back with nothing lost. ([log](build-log/m1120-lend-a-terminal.md))
 - **M1110** A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. ([log](build-log/m1110-room-runner.md))
+- **M1100** The canvas under the One zoom window hears no key and gets no menu command. ([log](build-log/m1100-covered-canvas.md))
 - **M1054** One command says where the run stands. ([log](build-log/m1054-npm-run-eight.md))
-- **M1053** A pull request says whose it is, who broke it and who read it. ([log](build-log/m1053-the-line.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
