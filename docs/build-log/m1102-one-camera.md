@@ -55,4 +55,14 @@ Reduce Motion, a window made smaller. Not tested: a real trackpad.
 
 ## Frame time
 
-`verify:one-floor-page` measures thirty agents in six rooms, at rest, flying and zooming by hand.
+`verify:one-floor-page` measures thirty agents in six rooms, with all their shapes moving. On the Mac CI runner, three rounds:
+
+| | median | p95 of each round | slowest frame |
+|---|---|---|---|
+| At rest | 16.7 ms | 18.7, 18.8, 18.7 | 39 ms |
+| Flying in and out | 16.7 ms | 18.7, 33.4, 19.3 | 99 ms |
+| Zooming by hand | 16.7 ms | 18.7, 18.7, 18.7 | 66 ms |
+
+There is no "before" for the floor, which is new. The nearest is the current app's canvas with thirty live terminals
+(M940), and it is not the same work: a card has shapes and words where a panel has a terminal. A room full of live
+screens has not been measured under the camera.

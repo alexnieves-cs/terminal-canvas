@@ -84,10 +84,12 @@ app.whenReady().then(async () => {
   for (let i = 0; i < 4; i += 1) { await wheel('.one-stage', 60); await sleep(16) }
   await sleep(200)
   const before = await state()
-  await js(`page.go({ level: 'room', roomId: 'mob8' })`); await sleep(1500)
+  // One you could press: how many columns fit is the machine's own.
+  const inView = await js(`return [...document.querySelectorAll('[data-room-card]')].find((c) => { const r = c.getBoundingClientRect(); return r.top >= 190 && r.bottom <= innerHeight - 136 })?.dataset.roomCard ?? null`)
+  await js(`page.go({ level: 'room', roomId: '${inView}' })`); await sleep(1500)
   await js(`page.go({ level: 'floor' })`); await sleep(1500)
   const after = await state()
-  ok('one.many.4 a floor scrolled part of the way is there again when you come back to it', before.transform.includes('-240px') && after.transform === before.transform && !after.moving, say({ before, after }))
+  ok('one.many.4 a floor scrolled part of the way is there again when you come back to it', inView !== null && before.transform.includes('-240px') && after.transform === before.transform && !after.moving, say({ inView, before, after }))
   // A wheel, or the keyboard, while it is still on its way back: something must still land.
   await js(`page.go({ level: 'room', roomId: 'mob' })`); await sleep(1500)
   await js(`page.go({ level: 'floor' })`); await sleep(250)
@@ -105,10 +107,10 @@ app.whenReady().then(async () => {
   await open()
   await js(`document.querySelector('[data-room-card="web"] .one-floor__card').focus()`)
   await sleep(300)
-  for (let i = 0; i < 6; i += 1) { await wheel('[data-room-card="ops"]', -60); await sleep(16) }
+  for (let i = 0; i < 6; i += 1) { await wheel('[data-room-card="pay"]', -16, ', ctrlKey: true'); await sleep(16) }
   await sleep(1800)
   const under = await state()
-  ok('one.aim.1 a push goes to the room under the pointer, whichever room has the keyboard', under.level === 'room' && under.name === 'Infrastructure', say(under))
+  ok('one.aim.1 a push goes to the room under the pointer, whichever room has the keyboard', under.level === 'room' && under.name === 'Payments', say(under))
   await open()
   await js(`page.go({ level: 'room', roomId: 'mob' })`); await sleep(500)
   for (let i = 0; i < 3; i += 1) { await wheel('.one-stage', -60); await sleep(30) }
