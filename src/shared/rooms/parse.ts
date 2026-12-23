@@ -209,14 +209,14 @@ export function importRoom(raw: unknown, as: { id: string; at: number }): { room
   return { room: { id: as.id, name, goal, team: [], plan: [], handovers: [], memory: memory.map((n) => ({ ...n, by: 'import' as const })), rule: 'ask', moves: [], createdAt: as.at, rev: 0, reviewed: false }, warnings }
 }
 
-/** Panels were given new ids (a restored workspace): the same agents, under the names they have now. */
-export function renamePanels(rooms: readonly Room[], rename: ReadonlyMap<string, string>): Room[] {
-  const agent = (id: AgentId): AgentId => (id.startsWith('p:') ? `p:${rename.get(id.slice(2)) ?? id.slice(2)}` : id)
+/** Panels were given new ids (a restored workspace): the same agents, under the names they have now. `rename` must keep different panels different. */
+export function renamePanels(rooms: readonly Room[], rename: (panelId: string) => string): Room[] {
+  const agent = (id: AgentId): AgentId => (id.startsWith('p:') ? `p:${rename(id.slice(2))}` : id)
   const walk = (v: unknown, key?: string): unknown => {
     if (Array.isArray(v)) return v.map((x) => walk(x))
     if (isRecord(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]))
     if (typeof v !== 'string') return v
-    return key === 'panelId' ? rename.get(v) ?? v : key === 'agentId' || key === 'agent' || key === 'by' ? agent(v) : v
+    return key === 'panelId' ? rename(v) : key === 'agentId' || key === 'agent' || key === 'by' ? agent(v) : v
   }
   const change = (c: RoomChange): RoomChange => {
     if (c.part !== 'team') return c

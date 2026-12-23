@@ -148,7 +148,7 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
         if (mine) return e.change.content === NO_CHANGE ? no('Nothing was changed') : sameReviewIdentity(s.change, e.change) ? no('It is the same change') : yes(onTo(s, 'breaking', e.at, { change: e.change, findings: [], rounds: 0 }))
         if (e.agent === undefined && s.agent === undefined && s.builders.length === 0) return no('Nobody has started it')
         // The holder is meant to be changing it. Anybody else has just become a builder.
-        if (s.agent !== undefined && (e.agent ?? s.agent) === s.agent) return no('It is being worked on, so of course it changes')
+        if (!newPanel && s.agent !== undefined && (e.agent ?? s.agent) === s.agent) return no('It is being worked on, so of course it changes')
         // Told again, it would only fill the record. A panel nobody knew it had is news.
         return !newPanel && who.every((a) => s.builders.includes(a)) ? no('That is already known') : yes({ ...s, ...sides })
       }

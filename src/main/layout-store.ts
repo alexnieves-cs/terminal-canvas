@@ -1,4 +1,5 @@
 import { carryWorkItem } from '../shared/work-items'
+import { saveRooms, type Room, type RoomsSave, type RoomsSaveResult } from '../shared/rooms'
 import { carryStarter } from '../shared/starter'
 import { carryOrchestrate } from '../shared/orchestrate-prefs'
 import type { TemplateSaveResult } from '../shared/templates'
@@ -178,6 +179,10 @@ export interface LayoutStore {
   applySharedLayout(id: string, change: { rects: Array<{ id: string; x: number; y: number; w: number; h: number; z: number }>; groups?: Array<{ id: string; label: string; colour: string; panelIds: string[]; collapsed?: boolean }> }): void
   /** M93. The layout as main holds it now — what a restore is computed against. */
   current(): LayoutSnapshot
+  /** M1031. A copy of one workspace's rooms; none for a workspace that is not here. */
+  rooms(workspaceId: string): Room[]
+  /** M1031. All or nothing: see `saveRooms` in shared/rooms. */
+  saveRooms(workspaceId: string, save: RoomsSave): RoomsSaveResult
   /** M93. Adds a fully-formed workspace record beside the others without activating it (the renderer switches, as it does for create). */
   addWorkspaceRecord(workspace: Workspace): void
   /** False when the id names nothing, like renamePreset. */
@@ -846,6 +851,18 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
     current() {
       return snapshot
     },
+    rooms: (id) => structuredClone(snapshot.workspaces.find((w) => w.id === id)?.rooms ?? []),
+    saveRooms(id, save) {
+      const w = snapshot.workspaces.find((x) => x.id === id)
+      if (w === undefined) return { kind: 'refused', reason: 'that workspace is not here' }
+      const r = saveRooms(w.rooms ?? [], save)
+      if (r.kind !== 'saved') return r
+      // Absent when empty, like the work items: a file with no rooms is the file it was.
+      if (r.rooms.length > 0) w.rooms = structuredClone(r.rooms)
+      else delete w.rooms
+      scheduleWrite()
+      return r
+    },
     addWorkspaceRecord(workspace) {
       snapshot.workspaces = [...snapshot.workspaces, workspace]
       scheduleWrite()
@@ -978,6 +995,8 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
       w.focusedId = null
       delete w.annotations
       delete w.workItems
+      // M1031. Rooms are about those tasks and those panels.
+      delete w.rooms
       delete w.retainedOutcomes
       // M181. A reset is a first run again: the starter may lay itself out once more.
       delete w.starter

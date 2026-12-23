@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseLayout, type LayoutSnapshot, type Workspace } from '@shared/layout-schema'
+import { renamePanels } from '@shared/rooms'
 import type { SnapshotMeta } from '@shared/ipc-contract'
 import { writeFileAtomic } from './atomic-file'
 export type { SnapshotMeta }
@@ -176,7 +177,11 @@ export function restoreFromSnapshot(current: LayoutSnapshot, bytes: string, at: 
     selectedId: source.selectedId === null ? null : re(source.selectedId),
     focusedId: source.focusedId === null ? null : re(source.focusedId),
     runs: source.runs.map((r) => ({ ...r, panelIds: r.panelIds.filter(known).map(re), entries: r.entries.filter((e) => { const ok = known(e.panelId); if (!ok) dropped += 1; return ok }).map((e) => ({ ...e, panelId: re(e.panelId) })) })),
-    ...(source.annotations === undefined ? {} : { annotations: source.annotations.filter((a) => a.anchor.kind === 'world' || known(a.anchor.panelId)).map((a) => (a.anchor.kind === 'panel' ? { ...a, anchor: { ...a.anchor, panelId: re(a.anchor.panelId) } } : a)) })
+    ...(source.annotations === undefined ? {} : { annotations: source.annotations.filter((a) => a.anchor.kind === 'world' || known(a.anchor.panelId)).map((a) => (a.anchor.kind === 'panel' ? { ...a, anchor: { ...a.anchor, panelId: re(a.anchor.panelId) } } : a)) }),
+    // M1031. A room keeps who did what after a panel is closed, so a panel the
+    // snapshot does not hold is renamed too, to a name no panel will ever
+    // have: left alone it could name a live one in the original workspace.
+    ...(source.rooms === undefined ? {} : { rooms: renamePanels(source.rooms, (id) => rename.get(id) ?? `closed-${wid}-${id}`) })
   }
   return { kind: 'restored', workspaceId: wid, dropped, layout: { ...current, activeWorkspaceId: wid, workspaces: [...current.workspaces, restored] } }
 }
