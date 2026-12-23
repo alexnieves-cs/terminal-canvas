@@ -293,8 +293,9 @@ export class GroundPainter {
     if (seen.length > MAX_LIGHTS) seen.sort((a, b) => b.w - a.w)
     this.lights.fill(0)
     seen.slice(0, MAX_LIGHTS).forEach((l, i) => {
-      // By the pace, so that it comes to rest at its brightest and not wherever the beat was.
-      const beat = l.s.state === 'need' ? 1 - this.pace * (0.2 - 0.2 * Math.sin(this.drift * 2.4)) : 1
+      // It comes to rest at its brightest, not wherever the beat was, and does so while others still work.
+      const fresh = Math.min(1, Math.max(0, (CALL_MS - (performance.now() - l.s.since)) / 2000))
+      const beat = l.s.state === 'need' ? 1 - this.pace * fresh * (0.2 - 0.2 * Math.sin(this.drift * 2.4)) : 1
       this.lights.set([l.x, l.y, l.r, l.w * beat], i * 4)
       this.colours.set(l.s.c, i * 3)
     })

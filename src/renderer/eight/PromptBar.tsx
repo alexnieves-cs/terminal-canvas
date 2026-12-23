@@ -66,16 +66,16 @@ export function PromptBar({
   const ready = !disabled && (value.trim() !== '' || good.length > 0)
   const stopping = thinking && onStop !== undefined && !ready
 
-  /** What the orb and the buttons take from the row while everything is on one line. */
-  const taken = useRef<number | null>(null)
   // Past one line the words take the bar's whole width and the buttons sit under them. That
   // is wider, so the same words may fit one line again: whether to fold is always asked of the
   // NARROW width, tall or not. Asked of the width it has, the bar would flip on every key.
   const grow = (): void => {
     const el = text.current, row = el?.closest<HTMLElement>('.z8-prompt__row')
     if (el === null || row === null || row === undefined) return
-    if (!tall) taken.current = row.clientWidth - el.clientWidth
-    const narrow = row.clientWidth - (taken.current ?? 0)
+    // Added up, not measured on the field: that only tells while the bar is folded. Two pixels for rounding.
+    const css = getComputedStyle(row)
+    const others = [...row.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.contains(el) && c.offsetWidth > 0)
+    const narrow = Math.floor(row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - others.reduce((sum, c) => sum + c.offsetWidth + parseFloat(css.columnGap), 0)) - 2
     el.style.height = '0'
     el.style.width = `${narrow}px`
     const wraps = el.scrollHeight > ONE_LINE
@@ -85,9 +85,7 @@ export function PromptBar({
     el.style.overflowY = want > MAX_HEIGHT ? 'auto' : 'hidden'
     setTall(narrow < TIGHT || (el.value !== '' && wraps))
   }
-  useLayoutEffect(grow, [value, tall])
-  // Other buttons take another width, and only one line shows how much. Folded again before it is painted.
-  useLayoutEffect(() => setTall(false), [onSpeak === undefined, onFiles === undefined])
+  useLayoutEffect(grow, [value, tall, onSpeak === undefined, onFiles === undefined, sendLabel, stopping])
   const latestGrow = useRef(grow)
   latestGrow.current = grow
   // A narrower window or a face that lands late wraps the same words differently.

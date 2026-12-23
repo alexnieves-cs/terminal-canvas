@@ -121,6 +121,7 @@ app.whenReady().then(async () => {
   const closed = await js(`return { open: document.querySelector('.z8-sheet[data-modal]') !== null, focus: document.activeElement.textContent }`)
   ok('eight.sheet.1 a modal sheet keeps Tab inside, Escape closes it, and focus goes back to what opened it', inside.every(Boolean) && fell && caught && !closed.open && closed.focus === 'Open a sheet over everything', say({ inside, fell, caught, closed }))
 
+  const drawn = async (ms) => { const a = await js('return window.eightGround.frames'); await sleep(ms); return (await js('return window.eightGround.frames')) - a }
   await open('edge&plain')
   await sleep(400)
   await js(`document.querySelector('[data-layer]').focus()`)
@@ -138,10 +139,10 @@ app.whenReady().then(async () => {
   await js(`window.go()`)
   await sleep(500)
   const resumed = await js(`return { flat: document.querySelector('.z8-ground').hasAttribute('data-flat'), canvases: document.querySelectorAll('.z8-ground > canvas').length }`)
-  ok('eight.ground.7 the ground comes back after React puts it away and shows it again', paused && !resumed.flat && resumed.canvases === 1, say({ paused, resumed }))
+  const lit = await drawn(1000)
+  ok('eight.ground.7 the ground comes back, lights and all, after React puts it away and shows it again', paused && !resumed.flat && resumed.canvases === 1 && lit > 3, say({ paused, resumed, lit }))
 
   // ── the ground ────────────────────────────────────────────────────────────
-  const drawn = async (ms) => { const a = await js('return window.eightGround.frames'); await sleep(ms); return (await js('return window.eightGround.frames')) - a }
   await open('view=thirty&quiet')
   await sleep(1500)
   const painted = await js('return window.eightGround.frames')

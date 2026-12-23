@@ -188,7 +188,7 @@ function Edge(): JSX.Element {
   }, [])
   return (
     <>
-      <Suspense fallback={<i>Waiting</i>}><Ground lights={[]} /><Pause /></Suspense>
+      <Suspense fallback={<i>Waiting</i>}><Ground ref={(g) => { Object.assign(window, { eightGround: g }) }} lights={[{ id: 'a', x: 300, y: 200, state: 'build', weight: 1 }]} /><Pause /></Suspense>
       <Sheet modal title="Outer" onClose={() => setClosed((c) => `${c}outer `)}>
         <Sheet modal title="Inner" onClose={() => setClosed((c) => `${c}inner `)}><Button>In the inner one</Button></Sheet>
       </Sheet>

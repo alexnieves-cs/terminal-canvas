@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type Ref } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type Ref } from 'react'
 import { GroundPainter, type GroundCamera, type GroundLight } from './ground-painter'
 import { themeAt, useStill, useThemeAt } from './environment'
 import './ground.css'
@@ -51,8 +51,9 @@ export function Ground({ lights, thinking = 0, ref }: GroundProps): JSX.Element 
   }, [])
   useLayoutEffect(() => { painter.current?.setTheme(theme) }, [theme])
   useLayoutEffect(() => { painter.current?.setStill(still) }, [still])
-  useEffect(() => { painter.current?.setLights(lights) }, [lights])
-  useEffect(() => { painter.current?.setThinking(thinking) }, [thinking])
+  // All before paint, and all of them: a remount makes a new painter, and one that was not told is bare.
+  useLayoutEffect(() => { painter.current?.setLights(lights) }, [lights])
+  useLayoutEffect(() => { painter.current?.setThinking(thinking) }, [thinking])
 
   useImperativeHandle(ref, () => ({
     setCamera: (c) => { camera.current = c; painter.current?.setCamera(c) },

@@ -29,13 +29,15 @@ export interface SheetProps {
 }
 /** Open now, the top one last: only it answers. */
 const modals: HTMLElement[] = []
-/** Where the keyboard was when each sheet opened. */
-const openers = new WeakMap<Element, Element | null>()
-/** `from`, or, when it went away with the sheet it was in, what opened that sheet. */
-function wayBack(from: Element | null): HTMLElement | null {
-  let at = from
-  while (at !== null && !at.isConnected) { const sheet = at.closest('.z8-sheet'); at = sheet === null ? null : openers.get(sheet) ?? null }
-  return at instanceof HTMLElement ? at : null
+/** Where the keyboard was when a sheet opened, and the sheet that was in, if any. */
+interface Way { at: Element | null; sheet: Element | null }
+const ways = new WeakMap<Element, Way>()
+/** Back to it, or to the sheet it was in when it is gone (a row its own question deleted), or on to what opened THAT. */
+function wayBack(way: Way | undefined): HTMLElement | null {
+  for (let w = way; w !== undefined; w = w.sheet === null ? undefined : ways.get(w.sheet)) {
+    for (const to of [w.at, w.sheet]) if (to instanceof HTMLElement && to.isConnected && to !== document.body) return to
+  }
+  return null
 }
 /**
  * A sheet over the canvas. Mounted is open. It takes the keyboard when it arrives,
@@ -46,7 +48,7 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
   const ref = useRef<HTMLDivElement>(null)
   const heading = useId()
   // Read while rendering: by the time an effect runs, a field inside with autoFocus has the keyboard.
-  const [before] = useState(() => document.activeElement)
+  const [before] = useState((): Way => ({ at: document.activeElement, sheet: document.activeElement?.closest('.z8-sheet') ?? null }))
   const close = useRef(onClose)
   close.current = onClose
   useModalFocus(ref, modal)
@@ -71,12 +73,12 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
   }, [modal])
   useEffect(() => {
     const el = ref.current
-    if (el !== null) openers.set(el, before)
+    if (el !== null) ways.set(el, before)
     if (el !== null && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
     return () => {
       // Only what this sheet took: focus somebody has since moved elsewhere is theirs.
       const now = document.activeElement
-      if ((now === null || now === document.body || el?.contains(now))) wayBack(before)?.focus({ preventScroll: true })
+      if (now === null || now === document.body || el?.contains(now)) wayBack(before)?.focus({ preventScroll: true })
     }
   }, [before])
   return (
