@@ -114,7 +114,8 @@ const PHOTOS: Story = {
 
 /** For a goal nobody wrote a story for: the steps are the same and the change is a small one. */
 const any = (goal: string): Story => ({
-  id: 'change', title: goal.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').slice(0, 80), done: '', detail: goal,
+  // Of its own for each sentence, or a second one in a room would be told as the first.
+  id: `asked${[...goal].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36)}`, title: [...goal.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '')].slice(0, 70).join('').trim() || 'A small sample change', done: '', detail: goal,
   looks: ['src/App.tsx', 'src/recipes/store.ts'],
   builds: [{ path: 'src/practice.ts', isNew: true, lines: ['@@ -0,0 +1,4 @@', '+// A practice agent wrote this. It follows a script, so it did not read your request.', '+// In the app, a real agent writes the change here, in a folder of its own.', '+export const practice = (n: number): number => 100 / n', ' '] }],
   said: 'I wrote a small sample change. A practice agent follows a script, so it is not what you asked for.',
@@ -129,12 +130,12 @@ const any = (goal: string): Story => ({
 })
 
 export const GOALS: Goal[] = [
-  { about: /\b(export|csv|download|spreadsheet)\b/i, why: 'The file has to exist before a button can offer it, so the button waits', stories: [CSV, EXPORT_BUTTON] },
-  { about: /\b(dark|theme|colou?rs?)\b/i, why: 'The switch needs dark colors to switch to, so it waits for them', stories: [THEME, SWITCH] },
-  { about: /\b(search|find|ingredients?)\b/i, why: 'What is found comes first, and what to say when nothing is comes after', stories: [SEARCH, EMPTY] },
-  { about: /\b(photos?|images?|slow|faster?|speed)\b/i, why: 'This is one change, so it is one task', stories: [PHOTOS] }
+  { about: /\bexport\b.*\brecipes?\b/i, why: 'The file has to exist before a button can offer it, so the button waits', stories: [CSV, EXPORT_BUTTON] },
+  { about: /\bdark (mode|theme)\b/i, why: 'The switch needs dark colors to switch to, so it waits for them', stories: [THEME, SWITCH] },
+  { about: /\brecipes?\b.*\bingredients?\b/i, why: 'What is found comes first, and what to say when nothing is comes after', stories: [SEARCH, EMPTY] },
+  { about: /\brecipe photos?\b.*\bfaster\b/i, why: 'This is one change, so it is one task', stories: [PHOTOS] }
 ]
 
-export const goalFor = (words: string): Goal => GOALS.find((g) => g.about.test(words)) ?? { about: /$^/, why: 'This is one change, so it is one task', stories: [any(words)] }
+export const goalFor = (words: string): Goal => GOALS.find((g) => g.about.test(words)) ?? { about: /$^/, why: 'Practice agents have no script for this. They will show how a room works with a small sample change, and not what you asked for', stories: [any(words)] }
 
 export const IDEAS = ['Let members export their recipes', 'Add a dark mode to Settings']

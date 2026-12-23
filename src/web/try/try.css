@@ -14,3 +14,6 @@
 }
 .tc-try button:hover { background: light-dark(#d9e5fc, #34466a); }
 .tc-try :is(summary, button):focus-visible { outline: 2px solid light-dark(#0b57d0, #a8c7fa); outline-offset: 2px; }
+/* A sentence begins a room only on the floor; in a room it would be added to that one. */
+body:has(.one .lead:not([data-level='floor'])) .tc-try button { display: none; }
+@media (max-width: 760px) { .tc-try { top: auto; bottom: 150px; } }

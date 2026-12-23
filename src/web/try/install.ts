@@ -16,7 +16,7 @@ void demo.bridge.settings.set('labs.oneZoom', true)
 /** Says what this is, and offers a sentence to begin with. Out of the way once you have begun. */
 const note = document.createElement('details')
 note.className = 'tc-try'
-note.open = true
+note.open = window.innerWidth > 760
 note.innerHTML = '<summary>Practice copy</summary><p>The agents follow a script, and nothing runs on your computer. The rest is the app. Try one of these, or say something of your own:</p>'
 for (const idea of IDEAS) {
   const b = document.createElement('button')
@@ -25,10 +25,11 @@ for (const idea of IDEAS) {
   b.addEventListener('click', () => {
     const field = document.querySelector<HTMLTextAreaElement>('.one .lead textarea')
     if (field === null) return
-    // The way a person's typing reaches React: through the element's own setter, then an input event.
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(field, idea)
-    field.dispatchEvent(new Event('input', { bubbles: true }))
     field.focus()
+    // As typing does it, so it reaches React and can be taken back with Undo.
+    field.select()
+    document.execCommand('insertText', false, idea)
+    note.open = false
   })
   note.append(b)
 }

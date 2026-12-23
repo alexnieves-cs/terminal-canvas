@@ -14,9 +14,9 @@ import { goalFor, type Change, type Story } from './stories'
 
 /**
  * M1004. A MAIN PROCESS FOR THE PRACTICE ROOM: agents that follow a script,
- * folders and git that are kept in memory, and checks that end the way the
- * story says. Everything above the bridge is the app's own, so the lead, the
- * runner, the camera and the proof do here exactly what they do on a Mac.
+ * folders and git that are kept in memory, checks that end the way the story
+ * says, and plans that are written already. Everything above the bridge is the
+ * app's own: the lead's moves, the runner, the camera and the proof.
  *
  * An agent reads what it is told the way a real one does: by the words of the
  * order. The runner's rules decide what happens next, never this file.
@@ -170,10 +170,13 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
         await say('I am a practice agent. I follow a script, so I can only show how a room works.')
       } else if (text.startsWith('Another agent built this') || (text.startsWith('Your answer did not end') && text.includes('"held"')) || (text.startsWith('The files in this folder') && text.includes('"held"'))) {
         await use('Bash', { command: `git diff ${MAIN.slice(0, 7)}` }, `${l.files.size} files changed`, 1200)
-        if (s.broken !== undefined && l.fault === 'unseen') {
-          await say(s.broken.tried)
-          await change(l, s.broken.test)
-          l.fault = 'shown'
+        if (s.broken !== undefined && l.fault !== 'fixed') {
+          // Shown already: this agent was stopped after it wrote the test, and is going on.
+          if (l.fault === 'unseen') {
+            await say(s.broken.tried)
+            await change(l, s.broken.test)
+            l.fault = 'shown'
+          }
           await tests(l)
           await say(`It breaks.\n\n${JSON.stringify({ verdict: 'broken', findings: [s.broken.finding] })}`)
         } else {
@@ -195,8 +198,13 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
           await tests(l)
           await save(l, 'Fix what the test found')
           await say(s.broken.fixed)
+        } else if (asked === undefined && s.broken !== undefined) {
+          // Stopped after the fix and before it was committed.
+          await tests(l)
+          await save(l, 'Fix what the test found')
+          await say(s.broken.fixed)
         } else {
-          await say('I will change that.')
+          await say('I will write that down.')
           await change(l, { path: 'docs/changes.md', isNew: true, lines: ['@@ -0,0 +1,3 @@', '+# Asked for after reading it', '+', ...(asked ?? 'What the last reader found').split('\n').map((x) => `+${x}`), `+${now()}`] })
           await tests(l)
           await save(l, 'What you asked for')
@@ -247,10 +255,10 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
   async function send(panelId: string, text: string): Promise<SendAnswer> {
     const a = agents.get(panelId)
     if (a === undefined) return 'no-session'
-    if (a.stop !== undefined) {
+    if (a.yours || a.stop !== undefined) {
       a.queue.push(text)
       a.snap.queued = a.queue.length
-      emit({ id: panelId, type: 'queued', text, reason: 'in-flight' })
+      emit({ id: panelId, type: 'queued', text, reason: a.yours ? 'with-you' : 'in-flight' })
       return 'queued'
     }
     tell(a, text)
@@ -283,11 +291,11 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
     if (r.kind !== 'plan') throw new Error(r.reason)
     return r.plan
   }
-  const goals = new Map<string, string>()
+  const goals = new Set<string>()
   /** The board's tasks carry the draft's id and the plan's; the goal says which story it is. */
   function storyOf(itemId: string): Story | undefined {
     const room = rooms.find((r) => r.plan.some((w) => w.itemId === itemId))
-    const words = [...goals.keys(), ...(room === undefined ? [] : [room.goal])]
+    const words = [...goals, ...(room === undefined ? [] : [room.goal])]
     for (const goal of words.reverse()) { const s = goalFor(goal).stories.find((x) => itemId.endsWith(`-${x.id}`)); if (s !== undefined) return s }
     return undefined
   }
@@ -306,7 +314,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
     if (!staffed.ok) throw new Error(staffed.reason)
     rooms = staffed.value
     teammates = [...teammates, ...opening.value.teammates]
-    goals.set(seed.goal, roomId)
+    goals.add(seed.goal)
     for (const t of opening.value.tasks) items.push({ ...t, state: 'todo', createdAt: at, updatedAt: at })
   }
 
@@ -324,7 +332,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
     lead: {
       async plan(req) {
         goals.delete(req.goal)
-        goals.set(req.goal, '')
+        goals.add(req.goal)
         await new Promise((r) => setTimeout(r, 3400 * pace))
         return { kind: 'plan', plan: planFor(req.goal) }
       }
@@ -395,6 +403,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
       }
     },
     rules: {
+      // In short: the app also reads the lane's own check and its changes again before it merges.
       async consider({ itemId, receipt }) {
         const room = rooms.find((r) => r.plan.some((w) => w.itemId === itemId)), l = [...lanes.values()].find((x) => x.itemId === itemId)
         if (room === undefined || l === undefined || room.rule === 'ask') return { kind: 'none' }
@@ -443,9 +452,9 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
         a.yours = false
         delete a.snap.withYou
         emit({ id: panelId, type: 'with-you', withYou: null })
-        const left = a.left
+        const left = a.left, waited = a.queue.length
         if (a.stop === undefined && left !== undefined) { a.left = undefined; void work(a, left) } else next(a)
-        return { changed: [], told: left !== undefined, waited: 0 }
+        return { changed: [], told: left !== undefined, waited }
       },
       async answer(req) {
         const a = agents.get(req.id)
