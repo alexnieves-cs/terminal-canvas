@@ -6,6 +6,7 @@ import { allPresets, templateOf } from '../presets'
 import { IPC_EVENTS, type ControlCanvasModel, type BoardControlReply, type BoardControlRequest } from '../../shared/ipc-contract'
 import type { AgentPlanReply, AgentPlanRequest } from '../../shared/plan'
 import { sendToRenderer } from './window'
+import { windowCommand } from './one-window'
 import { TEAMMATE_ROOT, teammateSlug, type Places } from './places'
 import type { Stores } from './stores'
 import type { MainState, PanelTokens } from './context'
@@ -212,7 +213,8 @@ export function createControlWiring(state: MainState, stores: Stores, places: Pl
     // says so in its note.
     focus: (id) => {
       if (!ptyManager.list().some((r) => r.panelId === id)) return false
-      sendToRenderer(state, stores, IPC_EVENTS.ATTENTION_JUMP, id)
+      const [channel, payload] = windowCommand(layoutStore, { kind: 'show', panelId: id }, IPC_EVENTS.ATTENTION_JUMP, id)
+      sendToRenderer(state, stores, channel, payload)
       return true
     }
   })

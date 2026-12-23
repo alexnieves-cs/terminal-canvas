@@ -4,6 +4,7 @@ import { isChatPanel, type Panel } from '@renderer/panels/panels'
 import { shellQuote } from '@renderer/shell/file-tree-model'
 import { REASON_NOT_STARTED } from '@renderer/palette/commands'
 import { serveDraftEdit } from './draft-focus'
+import { serveCoveredEdit } from '@renderer/covered-edit'
 import { taskSeedFromPaste, type PasteTaskSeed } from '@shared/paste-task'
 
 export interface CanvasClipboardDeps {
@@ -59,6 +60,7 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
 
   useEffect(() => {
     const copy = (): void => {
+      if (serveCoveredEdit(registry, 'copy')) return
       // With the palette open the user is looking at a text field, not a
       // terminal, and focusedId still names that terminal (rule 2 keeps it).
       // Copying its selection here would put text the user cannot see on the
@@ -79,6 +81,7 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
       if (selection) void navigator.clipboard.writeText(selection)
     }
     const paste = (text: string): void => {
+      if (serveCoveredEdit(registry, 'paste', text)) return
       // Rule 3. Without this the text lands in a running agent, invisibly,
       // while the user watches an empty text field (palette, verify:panels
       // 35) or an opaque grid overlay (nav grid) — and in the grid's case the

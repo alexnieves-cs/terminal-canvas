@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
 import '@renderer/eight'
 import './one.css'
+import type { OneCommand } from '@shared/ipc-contract'
+import { cover } from '@renderer/covered'
 import { roomsClient } from '@renderer/rooms/rooms-client'
 import { outOf, type OneEngine, type PartProps, type Place } from './contract'
 import Floor from './floor'
@@ -25,6 +27,17 @@ import RuleAccept from './proof/rule-accept'
  * end what its hooks run, and `display: none` would refit every terminal to
  * nothing and signal each running agent (orch-page.2).
  */
+/** What a menu command that belongs to the current app's canvas gets for an answer. Never silence: a dead menu row reads as a broken one. */
+const ELSEWHERE: Record<Exclude<OneCommand['kind'], 'show'>, string> = {
+  'new-task': 'New task is in the current app for now.',
+  'new-panel': 'New panel is in the current app.',
+  'spawn-saved': 'Nothing was started. Saved commands open in the current app.',
+  'save-command': 'Nothing was saved. Save a panel as a command in the current app.',
+  tidy: 'Tidy works in the current app.',
+  flip: 'Flip works in the current app.',
+  reset: 'Nothing was reset. The canvas can be reset in the current app.'
+}
+
 export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'rooms'> }): JSX.Element {
   const [place, setPlace] = useState<Place>({ level: 'floor' })
   const rooms = useMemo(() => roomsClient(window.canvas.room, lent.workspaceId), [lent.workspaceId])
@@ -39,12 +52,15 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
     return () => { gone = true }
   }, [rooms])
 
-  useEffect(() => {
+  // Before paint, so no key falls between this window appearing and the canvas going deaf (covered.ts).
+  useLayoutEffect(() => {
+    const uncover = cover()
     const app = document.querySelector<HTMLElement>('.app')
-    if (app === null) return undefined
+    if (app === null) return uncover
     const from = document.activeElement
     app.inert = true
     return () => {
+      uncover()
       app.inert = false
       if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true })
     }
@@ -55,18 +71,31 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => { if (root.current?.contains(document.activeElement) !== true) root.current?.focus() }, [place])
 
+  const [said, setSaid] = useState<string | null>(null)
+  useEffect(() => { setSaid(null) }, [place])
+  useEffect(() => window.canvas.one.onCommand((command) => {
+    if (command.kind !== 'show') { setSaid(ELSEWHERE[command.kind]); return }
+    const id = command.panelId
+    // No agent named is "whoever is waiting", and the floor is what shows that.
+    if (id === undefined) { setPlace({ level: 'floor' }); return }
+    const room = rooms.get()?.find((r) => r.team.some((s) => s.panelId === id || s.agentId === `p:${id}`))
+    if (room === undefined) setSaid('That agent is not in a room. It is in the current app.')
+    else setPlace({ level: 'screen', roomId: room.id, panelId: id })
+  }), [rooms])
+
   const engine: OneEngine = { ...lent, rooms }
   const part = (level: Place['level']): PartProps => ({ engine, place, go: setPlace, shown: place.level === level })
 
   return createPortal(
     <div className="one" ref={root} tabIndex={-1} data-eight data-level={place.level} onKeyDown={(e) => {
-      // Not `defaultPrevented`: the covered canvas listens on window, in capture, and has already
-      // marked every Escape as its own. Making it deaf while covered is ZF's first job (docs/eight/lanes/ZF.md).
-      if (e.key !== 'Escape' || place.level === 'floor') return
+      // A part that used the Escape itself (a menu it closed) has said so.
+      // In a terminal it is the program's.
+      if (e.key !== 'Escape' || e.defaultPrevented || (e.target instanceof Element && e.target.closest('.xterm') !== null) || place.level === 'floor') return
       e.preventDefault()
       setPlace(outOf(place))
     }}>
       {unread !== null && <p role="alert">The rooms could not be read: {unread}</p>}
+      <p className="one__said" role="status">{said}</p>
       <main className="one__stage">
         {place.level === 'floor' && <Floor {...part('floor')} />}
         {place.level === 'room' && <RoomPart {...part('room')} />}

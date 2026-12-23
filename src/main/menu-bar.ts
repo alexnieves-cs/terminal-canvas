@@ -1,6 +1,7 @@
 import { Menu, Tray, app, globalShortcut, nativeImage, type BrowserWindow } from 'electron'
 import { IPC_EVENTS } from '../shared/ipc-contract'
 import { needsYouCount } from '../shared/attention-words'
+import { windowCommand, type OneSettings } from './bootstrap/one-window'
 
 /**
  * The UX pass (notes/ux-proposals.md 5.1). THE APP OUTSIDE ITS WINDOW.
@@ -26,6 +27,7 @@ export const NEW_TASK_GLOBAL_CHORD = 'Control+Alt+Space'
 let tray: Tray | null = null
 let count = 0
 let windowOf: () => BrowserWindow | null = () => null
+let settings: OneSettings = { getSetting: () => undefined }
 
 /** The menu-bar title for a count: the number alone, or nothing at zero (never a bare "0"). */
 export function menuBarTitle(n: number): string {
@@ -42,7 +44,7 @@ function bringForward(): BrowserWindow | null {
 }
 
 function newTask(): void {
-  bringForward()?.webContents.send(IPC_EVENTS.SPAWN_OPEN_SHEET, 'task')
+  bringForward()?.webContents.send(...windowCommand(settings, { kind: 'new-task' }, IPC_EVENTS.SPAWN_OPEN_SHEET, 'task'))
 }
 
 function paint(): void {
@@ -54,7 +56,7 @@ function paint(): void {
       label: count > 0 ? `${needsYouCount(count)}: show the next` : 'Nothing needs you',
       enabled: count > 0,
       // The ⌘J path with no id: the renderer walks to the first that waits.
-      click: () => { bringForward()?.webContents.send(IPC_EVENTS.ATTENTION_JUMP, null) }
+      click: () => { bringForward()?.webContents.send(...windowCommand(settings, { kind: 'show' }, IPC_EVENTS.ATTENTION_JUMP, null)) }
     },
     { type: 'separator' },
     { label: 'New task…', accelerator: NEW_TASK_GLOBAL_CHORD, click: newTask },
@@ -70,8 +72,9 @@ export function menuBarCount(n: number): void {
   paint()
 }
 
-export function installMenuBar(getWindow: () => BrowserWindow | null): void {
+export function installMenuBar(getWindow: () => BrowserWindow | null, from: OneSettings): void {
   windowOf = getWindow
+  settings = from
   if (tray === null) {
     tray = new Tray(nativeImage.createEmpty())
     paint()
