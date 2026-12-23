@@ -5,26 +5,31 @@ import {
   buildBranchArgs,
   buildCommitArgs,
   buildCountAheadArgs,
+  buildDifferingArgs,
   buildFullStatusArgs,
   buildGoOnToArgs,
   buildHeadArgs,
   buildHooksPathArgs,
   buildLooseAtArgs,
   buildMergeAbortArgs,
+  buildMarkedArgs,
   buildMergeArgs,
+  buildMergesArgs,
+  buildMergingArgs,
   buildRepoRootArgs,
   buildScratchAddArgs,
   buildScratchRemoveArgs,
   buildStageEverythingArgs,
   buildSymbolicHeadArgs,
   buildTrackedStatusArgs,
+  buildTrialMergeArgs,
   buildUnmergedArgs,
   buildWorktreeListArgs,
   parseNulList,
   parseWorktreeList
 } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
-import type { LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '@shared/lane-merge'
+import type { LaneClashes, LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '@shared/lane-merge'
 
 // git answers the common root with symlinks resolved (/var is /private/var on a
 // Mac); the lane is the path it was given. Compare real folders (M867, as in
@@ -155,14 +160,27 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
 
   /**
    * A repository may keep its hooks in a folder git ignores, as Husky does. The checkout has none then, and git would
-   * ask nobody without a word. They are copied and not pointed at: a hook finds the files it works on from where it is.
+   * ask nobody without a word. What is missing is copied and not pointed at, links as they are written: a hook finds the
+   * files it works on from where it is.
    */
   async function bringHooks(lane: string, at: string): Promise<string | null> {
     const where = await deps.run(buildHooksPathArgs(lane)), top = await deps.run(buildRepoRootArgs(lane))
     if (!where.ok || !top.ok) return `git could not say where the hooks are: ${firstLine(where.stderr || top.stderr)}`
     const from = where.stdout.replace(/\r?\n$/, ''), inside = relative(top.stdout.replace(/\r?\n$/, ''), from)
-    if (inside === '' || isAbsolute(inside) || inside.split(sep)[0] === '..' || !existsSync(from) || existsSync(join(at, inside))) return null
-    try { cpSync(from, join(at, inside), { recursive: true }); return null } catch (e) { return `the hooks of this repository could not be copied: ${e instanceof Error ? e.message : String(e)}` }
+    if (inside === '' || isAbsolute(inside) || inside.split(sep)[0] === '..' || !existsSync(from)) return null
+    try { cpSync(from, join(at, inside), { recursive: true, force: false, verbatimSymlinks: true }); return null } catch (e) { return `the hooks of this repository could not be copied: ${e instanceof Error ? e.message : String(e)}` }
+  }
+
+  /**
+   * Where the merge is not what git alone makes of it and has one side's old version instead. A hook may tidy a file.
+   * One that works on another folder than the one it was called in puts back what the other branch changed, and once
+   * that is merged nothing would ever show it.
+   */
+  async function undone(at: string, tree: string, sha: string, ours: string, theirs: string): Promise<string[] | null> {
+    const [off, fromOurs, fromTheirs] = await Promise.all([buildDifferingArgs(at, tree, sha), buildDifferingArgs(at, ours, sha), buildDifferingArgs(at, theirs, sha)].map((a) => deps.run(a)))
+    if (off?.ok !== true || fromOurs?.ok !== true || fromTheirs?.ok !== true) return null
+    const a = new Set(parseNulList(fromOurs.stdout)), b = new Set(parseNulList(fromTheirs.stdout))
+    return parseNulList(off.stdout).filter((f) => !a.has(f) || !b.has(f))
   }
 
   /** The merge as a commit, and what clashed in it; or why there is none. */
@@ -172,6 +190,9 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     const plain = (args: string[]): Promise<GitResult> => deps.run(['-c', 'rerere.enabled=false', ...args])
     // A hook may want something only the lane has, and then no second try here helps.
     const byHand = `. You can also merge ${into} yourself in the folder of this work`
+    // What it has to give, by git alone. Asked from here, so that both name the sides of a clash alike.
+    const trial = await deps.run(buildTrialMergeArgs(at, 'HEAD', base)), was = await deps.run(buildHeadArgs(at))
+    if (!(trial.ok || trial.code === 1) || !was.ok) return `git could not work out what bringing in ${into} gives: ${ended(firstLine(trial.stderr || was.stderr))}${byHand}`
     const merged = await plain(buildMergeArgs(at, base, message))
     let conflicts: string[] = []
     if (!merged.ok) {
@@ -183,7 +204,11 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
       if (!kept.ok) return `${into} and this work changed the same lines, and git would not keep both versions side by side: ${ended(firstLine(detailOf(kept)))}${byHand}`
     }
     const sha = await deps.run(buildHeadArgs(at))
-    return sha.ok ? { sha: sha.stdout.trim(), conflicts } : `git could not read the merge: ${firstLine(sha.stderr)}`
+    if (!sha.ok) return `git could not read the merge: ${firstLine(sha.stderr)}`
+    const back = await undone(at, parseNulList(trial.stdout)[0] ?? '', sha.stdout.trim(), was.stdout.trim(), base)
+    if (back === null) return `git could not compare the merge with what it has to be${byHand}`
+    if (back.length > 0) return `a hook of this repository undid part of the merge, in ${back.slice(0, 3).join(', ')}${byHand}`
+    return { sha: sha.stdout.trim(), conflicts }
   }
 
   return async (lane) => {
@@ -234,5 +259,40 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     } finally {
       await clear(root, at)
     }
+  }
+}
+
+/** M1111. See `LaneClashes`. Each merge of the branch is worked out again, so it holds whoever made it and whatever was recorded. */
+export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promise<LaneClashes | null> {
+  /** grep says 1 for "none". */
+  const marked = async (lane: string, at: readonly string[], files: readonly string[]): Promise<string[] | null> => {
+    const out: string[] = []
+    for (let i = 0; i < files.length; i += 500) {
+      const r = await deps.run(buildMarkedArgs(lane, at, files.slice(i, i + 500)))
+      if (!r.ok && r.code !== 1) return null
+      out.push(...parseNulList(r.stdout))
+    }
+    return out
+  }
+  return async (lane) => {
+    const root = await deps.commonRootOf(lane)
+    const [merging, unmerged, tip] = await Promise.all([deps.run(buildMergingArgs(lane)), deps.run(buildUnmergedArgs(lane)), deps.run(buildHeadArgs(root))])
+    if (!unmerged.ok || !tip.ok) return null
+    const merges = await deps.run(buildMergesArgs(lane, tip.stdout.trim()))
+    if (!merges.ok) return null
+    const left = new Set<string>()
+    for (const line of merges.stdout.split('\n')) {
+      const [, ours, theirs] = line.trim().split(' ')
+      if (ours === undefined || theirs === undefined) continue
+      const trial = await deps.run(buildTrialMergeArgs(lane, ours, theirs))
+      if (!trial.ok && trial.code !== 1) return null
+      const files = trial.ok ? [] : [...new Set(parseNulList(trial.stdout).slice(1))]
+      const now = await marked(lane, [], files), before = await marked(lane, [ours, theirs], files)
+      if (now === null || before === null) return null
+      // A file that had such lines on one side already is about them, or was never settled there. It is not this merge's.
+      const had = new Set(before.map((f) => f.slice(f.indexOf(':') + 1)))
+      for (const f of now) if (!had.has(f)) left.add(f)
+    }
+    return { open: merging.ok || unmerged.stdout !== '', marked: [...left] }
   }
 }

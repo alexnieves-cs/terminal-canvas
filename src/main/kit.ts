@@ -1,4 +1,4 @@
-import type { LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '../shared/lane-merge'
+import type { LaneClashes, LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '../shared/lane-merge'
 import type { LanePublishRequest, LanePublishResult } from '../shared/lane-publish'
 import type { RadarLane, RadarReport } from '../shared/collision-radar'
 import type { CombineRunResult } from '../shared/combine'
@@ -46,6 +46,8 @@ export interface KitHandlers {
   learn?: LearnDoors
   /** M1111. Bring the main tree's branch into a lane (main/lane-merge.ts). Optional, like the M321 doors. */
   laneUpdate?: (lane: string) => Promise<LaneUpdateResult>
+  /** M1111. What a merge has left unsettled in a lane. Optional, like the M321 doors. */
+  laneClashes?: (lane: string) => Promise<LaneClashes | null>
   /** M858 (WF2). Commit, push and open the pull request (main/lane-publish.ts). Optional, like the M321 doors. */
   lanePublish?: (req: LanePublishRequest) => Promise<LanePublishResult>
   /** M960. The rules a person writes, and the step that accepts by one (main/accept-rules.ts). Optional, like the M321 doors: absent, no rule exists. */

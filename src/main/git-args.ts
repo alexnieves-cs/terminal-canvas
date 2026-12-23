@@ -574,6 +574,31 @@ export function buildScratchRemoveArgs(root: string, path: string): string[] {
   return ['-C', root, 'worktree', 'remove', '--force', '--force', path]
 }
 
+/** M1111. What a merge of these two gives, as a tree, with nothing written but objects. Exits 1 when files clash, and then names them. */
+export function buildTrialMergeArgs(root: string, ours: string, theirs: string): string[] {
+  return ['-C', root, 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs]
+}
+
+/** M1111. Every path that is not the same in the two. No renames: each name is asked about by itself. */
+export function buildDifferingArgs(root: string, a: string, b: string): string[] {
+  return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', a, b, '--']
+}
+
+/** M1111. The merges made on this branch that the other one does not have, each with its parents. */
+export function buildMergesArgs(root: string, notIn: string): string[] {
+  return ['-C', root, 'rev-list', '--merges', '--first-parent', '--parents', '--max-count=50', 'HEAD', `^${notIn}`]
+}
+
+/** M1111. Which of these files have a line that git writes around a clash: in the folder, or in `at`. As text whatever an attribute says, since a lock file is often called binary. */
+export function buildMarkedArgs(root: string, at: readonly string[], files: readonly string[]): string[] {
+  return ['-C', root, '--literal-pathspecs', 'grep', '-l', '-z', '-a', '-E', '-e', '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
+}
+
+/** M1111. The commit being merged in here, if a merge is under way. */
+export function buildMergingArgs(root: string): string[] {
+  return ['-C', root, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']
+}
+
 /** M1111. Where this folder's hooks are. A path of the person's may be relative and ignored, as Husky's is, so another checkout has none there. */
 export function buildHooksPathArgs(root: string): string[] {
   return ['-C', root, 'rev-parse', '--path-format=absolute', '--git-path', 'hooks']

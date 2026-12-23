@@ -12,7 +12,6 @@ import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { handsOn } from '../screen/hands'
 import { roomFacts } from './facts'
-import { filesWithMarks } from './marks'
 import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
 
@@ -117,7 +116,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       return 'detail' in r ? r.detail : 'its files were still changing'
     },
     loose: (l) => loose(l).catch(() => null),
-    marks: (l, base, only) => filesWithMarks(window.canvas.review, l.path, base, only),
+    clashes: (l) => window.canvas.lane.clashes(l.path),
     async head(l) {
       const s = await window.canvas.board.laneStatus({ path: l.path, root: l.root })
       return s.kind === 'lane' ? s.head ?? null : null

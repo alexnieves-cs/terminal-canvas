@@ -971,6 +971,7 @@ export function registerIpcHandlers(deps: IpcDeps
   })
   // M1111. Shape-checked here; the updater reads the repository itself.
   ipcMain.handle(IPC.LANE_UPDATE, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneUpdate !== undefined ? kit.laneUpdate(lane) : { kind: 'refused', reason: 'bringing a lane up to date names the lane' }))
+  ipcMain.handle(IPC.LANE_CLASHES, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneClashes !== undefined ? kit.laneClashes(lane) : null))
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
     const r = req as { lane?: unknown; title?: unknown; body?: unknown; receipt?: unknown; dryRun?: unknown; expectHead?: unknown; expectDirty?: unknown } | null

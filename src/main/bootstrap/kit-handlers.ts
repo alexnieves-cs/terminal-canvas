@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path'
 import { app, shell } from 'electron'
 import { whichFromEnv } from '../shell-env'
 import { createCombineRunner } from '../combine-runner'
-import { createLaneMerger, createLaneUpdater } from '../lane-merge'
+import { createClashReader, createLaneMerger, createLaneUpdater } from '../lane-merge'
 import { createLanePublisher } from '../lane-publish'
 import type { LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '../../shared/lane-merge'
 import { createAcceptRulesWiring } from './accept-rules-wiring'
@@ -156,6 +156,7 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     recipeDelete: (id) => recipes.remove(id),
     laneMerge: (req) => laneMerge(req),
     laneUpdate,
+    laneClashes: createClashReader({ run: gitRunner, commonRootOf: (p) => reviewEngine.commonRootOf(p) }),
     lanePublish,
     acceptRules: createAcceptRulesWiring(state, stores, userData, laneMerge),
     combineInputs: (req) => combine.inputs(req),

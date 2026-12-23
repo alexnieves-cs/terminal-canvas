@@ -62,6 +62,14 @@ export function laneMergeOutcome(result: LaneMergeResult): string {
   }
 }
 
+/** M1111. What merges have left behind in a lane, by asking git which files clashed in each and not by reading differences. */
+export interface LaneClashes {
+  /** A merge is under way in the folder, or files in it are still waiting to be settled. */
+  open: boolean
+  /** Files that clashed in a merge of this branch and still have git's marks in them. */
+  marked: string[]
+}
+
 /**
  * M1111. The other way round: the main tree's branch brought into a lane, so
  * that what is checked next is what a merge would give. Only the lane is written.

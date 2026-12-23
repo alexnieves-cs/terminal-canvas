@@ -68,6 +68,10 @@ Checks: `verify:one-room-runner` (`stop.*`, `give.1`, `notes.1`, `behind.*`) ove
 - A clash is not handed on while git's marks are still in the files, whatever the agent says.
 - Work sent back after the other branch had already done all of it is counted from the new base.
 - Sent back and nothing done is no fix, even when the main folder is on another branch by then.
-- Known: git's marks are looked for in the first 600 lines of a file's difference, and not in a difference git cannot show. There only the agent that checks the work would find them.
-- The app closed between that merge and its record: what clashed is found again by git's marks, and its builder gets it.
-  A file one side changed and the other removed has no marks, so there only the agent that checks the work can see it.
+- The merge is then compared with what git alone makes of the two sides. A hook may tidy a file. One that put back an
+  old version of it, because it works on another folder than the one it was called in, is refused and the file named.
+- Which files clashed is asked of git, for every merge on the lane's branch, and not read out of a difference. So it holds
+  after the app closed in between, for a merge you made by hand, and for a file git calls binary.
+- A merge you began there and did not finish is never committed for you.
+- Known: a file that already had lines like git's marks before the merge, or one that one side changed and the other
+  removed, is only seen by the agent that checks the work.

@@ -23,14 +23,13 @@ buildSync({
     export * from './src/renderer/one/room/words'
     export { headlessArgs, NO_PUBLISH_TOOLS } from './src/main/agent-session-args'
     export { goingOf } from './src/renderer/one/room/talk'
-    export { filesWithMarks } from './src/renderer/one/room/marks'
     export { roomFacts, reachesOutside, sendsAway } from './src/renderer/one/room/facts'
     export { checksFromWatchers } from './src/shared/check-evidence'
     export { watcherArgv } from './src/shared/task-flow'
     export { createRoomsClient } from './src/renderer/rooms/rooms-client'
     export { createReviewEngine } from './src/main/review-engine'
     export { createReviewCommitter } from './src/main/review-commit'
-    export { createLaneUpdater } from './src/main/lane-merge'
+    export { createClashReader, createLaneUpdater } from './src/main/lane-merge'
     export { createWatchRunner } from './src/main/watch-runner'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
 })
@@ -56,6 +55,7 @@ function world(o = {}) {
   const engine = M.createReviewEngine({ run: gitRun, baselineOf: () => undefined, peersInRepo: () => 0 })
   const commit = M.createReviewCommitter({ run: gitRun, tempIndexPath: () => join(base, `i${Math.random()}`), removeTempIndex: (p) => fs.rmSync(p, { force: true }), identityOf: (r, b) => engine.identityOf(r, b) })
   const updater = M.createLaneUpdater({ run: async (args, x) => { if (args.includes('merge')) o.beforeMerge?.(lane); return gitRun(args, x) }, commonRootOf: (p) => engine.commonRootOf(p) })
+  const clashes = M.createClashReader({ run: gitRun, commonRootOf: (p) => engine.commonRootOf(p) })
   const watch = M.createWatchRunner({ now, ledger: { append() {} }, onState() {}, identityOf: (c) => engine.identityAtHead(c), spawn: (spec, h) => { const c = execFile(spec.command, [...spec.args], { cwd: spec.cwd }); c.stdout.on('data', h.onData); c.on('exit', (code, sig) => h.onExit(code, sig)); return { kill() {} } } })
   const made = M.newRoom({ id: 'room', name: 'Adding', goal: 'Add', at: now() }).value
   let stored = M.makeMove([made], { kind: 'plan', roomId: 'room', work: (o.items ?? ['t1']).map((itemId) => ({ itemId })) }, { id: 'm1', at: now(), by: 'you' }).value
@@ -116,7 +116,7 @@ function world(o = {}) {
     send, identity: async (r, b) => (await engine.identityOf(r, b)) ?? null,
     loose: async () => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); return r.kind === 'clean' ? [] : r.files.map((f) => ({ path: f.path, isNew: f.untracked || git(lane, 'diff', '--name-only', '--diff-filter=A', 'HEAD').split('\n').includes(f.path) })) },
     commit: async (_l, message) => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); if (r.kind === 'clean') return null; const c = await commit({ root: lane, message, paths: r.files.map((f) => f.path) }); return c.kind === 'committed' ? null : c.detail ?? c.kind },
-    marks: (_l, b, only) => M.filesWithMarks({ at: (x) => engine.reviewAt({ root: x.repoRoot, sha: x.baselineSha }, x.subjectId), diff: (x) => engine.fileDiff(x) }, lane, b, only),
+    clashes: () => clashes(lane),
     head: async () => (await engine.laneStatus(lane, root)).head ?? null,
     runs: async () => o.lost ? [] : M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
     run: async (_i, command) => { log.push(`run ${command}`); const a = M.watcherArgv(command); const w = `w${watchers.size + 1}`; watchers.set(w, a); watch.add({ id: w, cwd: lane, trigger: { kind: 'manual' }, ...a }); watch.fire(w); return null },
@@ -395,6 +395,48 @@ check('one-room.behind.22 work that is about git marks is not taken for a clash'
   put(w.root, 'other.js', '// yours\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours'); await w.bring(); await w.reopen(); w.pass(31_000)
   await w.until((s) => s.stage === 'breaking' || s.stage === 'fixing')
   return { pass: w.state().stage === 'breaking' && w.kinds().includes('updated') && await w.until(deciding), kinds: w.kinds(), s: w.state() }
+})
+check('one-room.behind.23 whatever a hook works on, a merge that lost what the other branch did is never taken', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, 'b.txt', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'b'); await w.bring()
+  put(w.root, 'add.js', '// yours\n'); put(w.root, 'b.txt', '2\n'); put(w.root, 'z', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
+  // It goes to the lane by its name, and stages what is there.
+  fs.mkdirSync(join(w.root, '.git/hooks'), { recursive: true }); fs.writeFileSync(join(w.root, '.git/hooks/pre-commit'), `#!/bin/sh\ncd "${w.lane}" && GIT_WORK_TREE="${w.lane}" git add -A\n`, { mode: 0o755 })
+  const head = git(w.lane, 'rev-parse', 'HEAD'), r = await w.bring()
+  return { pass: r.kind === 'refused' && /undid part of the merge/.test(r.reason) && git(w.lane, 'rev-parse', 'HEAD') === head && git(w.lane, 'status', '--porcelain') === '', r }
+})
+check('one-room.behind.24 a clash is seen in a file git calls binary, and when only its last mark was taken out', async () => {
+  const out = []
+  for (const half of [false, true]) {
+    const w = await world({ script: team3({ ann: [(x) => { if (half) x.put('add.js', fs.readFileSync(join(w.lane, 'add.js'), 'utf8').split('\n').filter((l) => !l.startsWith('>>>')).join('\n')); return 'Settled it.' }] }) })
+    if (!half) fs.appendFileSync(join(w.root, '.git/info/attributes'), 'add.js -diff\n')
+    await w.until(deciding)
+    put(w.root, 'add.js', '// yours\n'); git(w.root, 'commit', '-qam', 'yours'); w.pass(31_000); w.behind = true
+    await w.until((s) => s.stage === 'fixing'); w.behind = false; await w.until((s) => blocked(s) || deciding(s))
+    out.push(w.state().blocked)
+  }
+  return { pass: out.every((x) => /left both versions in add.js/.test(x ?? '')), out }
+})
+check('one-room.behind.25 a merge you began there is not committed for you, and one you committed with its marks goes to the builder', async () => {
+  const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Settled.' }] }) })
+  await w.until(deciding)
+  put(w.root, 'add.js', '// yours\n'); git(w.root, 'commit', '-qam', 'yours')
+  try { git(w.lane, 'merge', 'main') } catch { /* it clashes */ }
+  const head = git(w.lane, 'rev-parse', 'HEAD'); w.pass(31_000); await w.until(blocked)
+  const why = w.state().blocked, same = git(w.lane, 'rev-parse', 'HEAD') === head
+  git(w.lane, 'commit', '-qam', 'by hand'); await w.you({ kind: 'undone', by: 'you' }); w.pass(31_000)
+  const went = await w.until((s) => s.stage === 'fixing')
+  return { pass: /a merge there is not finished/.test(why ?? '') && same && went && w.state().findings.includes('add.js') && await w.until(deciding), why, kinds: w.kinds(), s: w.state() }
+})
+check('one-room.behind.26 a hook that is a link out of its ignored folder works on the merge', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, 'scripts/pre-commit', '#!/bin/sh\ncd "$(dirname "$(readlink -f "$0")")/.." && git add -A\n'); fs.chmodSync(join(w.root, 'scripts/pre-commit'), 0o755); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'hook'); await w.bring()
+  fs.appendFileSync(join(w.root, '.git/info/exclude'), '.hooks\n'); git(w.root, 'config', 'core.hooksPath', '.hooks'); fs.mkdirSync(join(w.lane, '.hooks')); fs.symlinkSync('../scripts/pre-commit', join(w.lane, '.hooks/pre-commit'))
+  put(w.root, 'add.js', '// yours\n'); put(w.root, 'z', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
+  const r = await w.bring()
+  return { pass: r.kind === 'updated' && fs.existsSync(join(w.lane, 'z')) && fs.readFileSync(join(w.lane, 'add.js'), 'utf8').includes('<<<<<<<'), r }
 })
 check('one-room.behind.19 closed between a merge that clashed and its record: its builder gets the clash, nobody checks the marks', async () => {
   const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Settled.' }] }) })

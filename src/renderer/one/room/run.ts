@@ -2,7 +2,7 @@ import { agentIdOf, answerRequest, busyWith, handoverBegun, handoverCheckOf, han
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import type { CheckRecord } from '@shared/check-evidence'
-import type { LaneUpdateResult } from '@shared/lane-merge'
+import type { LaneClashes, LaneUpdateResult } from '@shared/lane-merge'
 import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
@@ -66,8 +66,8 @@ export interface Hands {
   commit(lane: Lane, message: string): Promise<string | null>
   /** The files that are not committed, or null when git could not say. */
   loose(lane: Lane): Promise<Loose[] | null>
-  /** Of these files, or of all that changed since `base`, those with the mark git left in them when `base` was brought in and clashed. */
-  marks(lane: Lane, base: string, files?: readonly string[]): Promise<string[]>
+  /** What merges have left unsettled there. Null when git could not say. */
+  clashes(lane: Lane): Promise<LaneClashes | null>
   /** The commit the lane is at. */
   head(lane: Lane): Promise<string | null>
   /** Of the task's checks, in the lane's own folder and nowhere under it. */
@@ -193,6 +193,13 @@ export function createRunner(hands: Hands): Runner {
     await record(room.id, item.id, { kind: 'assigned', at: hands.now(), agent: who, by: 'lead' })
   }
 
+  /** Never in the middle of a merge: a commit ends it as it stands, with whatever nobody has settled yet. */
+  async function commit(lane: Lane, message: string): Promise<string | null> {
+    const left = await hands.clashes(lane)
+    if (left === null) return 'git could not read the folder'
+    return left.open ? 'a merge there is not finished. Finish it or call it off' : hands.commit(lane, message)
+  }
+
   /**
    * The folder is not what was last recorded. Who did it: the one agent on this
    * work that has used anything since that could change a file, or nobody the app saw, which is the
@@ -207,8 +214,9 @@ export function createRunner(hands: Hands): Runner {
     // was, everything that landed there would be this work's, and somebody would be said to have written it.
     const at = s.stage === 'deciding' ? (await hands.lane(item.id, true))?.base : undefined
     if (at !== undefined && at !== s.change.base) {
-      const change = await hands.identity(lane.path, at)
-      if (change !== null) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, /* What clashed went with the record that was never made. The marks are still there. */ conflicts: await hands.marks(lane, at) }, change); return true }
+      const change = await hands.identity(lane.path, at), left = await hands.clashes(lane)
+      if (left === null) { await block(room.id, item.id, NO_GIT); return true }
+      if (change !== null && !left.open) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, /* What clashed went with the record that was never made. The marks are still there. */ conflicts: left.marked }, change); return true }
     }
     const wrote = new Map<AgentId, string>(), events = standingEvents(handoverOf(room, item.id)?.events ?? []), since = seenAt(events, s)
     for (const e of events) {
@@ -219,7 +227,7 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage === 'fixing' && wrote.size === 0) return false
     const only = wrote.size === 1 ? [...wrote][0] : undefined
     // Committed first and measured after: for git a new file is another change once it is committed.
-    const no = await hands.commit(lane, `As it was handed on: ${item.title}`)
+    const no = await commit(lane, `As it was handed on: ${item.title}`)
     if (no !== null) { await block(room.id, item.id, uncommitted(no)); return true }
     const kept = await hands.identity(lane.path, s.change.base)
     if (kept === null || sameReviewIdentity(kept, s.change)) return false
@@ -341,7 +349,7 @@ export function createRunner(hands: Hands): Runner {
    */
   async function handedOn(item: RunnerItem, lane: Lane, stop: (words: string) => Promise<string | null>): Promise<boolean> {
     if (stopped) return false
-    const no = await hands.commit(lane, `As it was handed on: ${item.title}`)
+    const no = await commit(lane, `As it was handed on: ${item.title}`)
     if (no !== null) await stop(uncommitted(no))
     return no === null
   }
@@ -370,11 +378,12 @@ export function createRunner(hands: Hands): Runner {
     const { room, item, s, agent, name, lane, going, stop } = g
     const from = { at: hands.now(), agent }
     if (s.stage === 'building' || s.stage === 'fixing') {
-      const done = await hands.commit(lane, item.title)
+      const done = await commit(lane, item.title)
       if (done !== null) { await stop(`What ${name} did could not be committed: ${done}`); return }
       const idle = `${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`
-      const left = s.settle === true && s.change !== undefined ? await hands.marks(lane, s.change.base, s.findings) : []
-      if (left.length > 0) { await stop(`${name} left both versions in ${left.slice(0, 3).join(', ')}. ${saying(going.text)}. ${again}`); return }
+      const left = await hands.clashes(lane)
+      if (left === null) { await stop(NO_GIT); return }
+      if (left.marked.length > 0) { await stop(`${name} left both versions in ${left.marked.slice(0, 3).join(', ')}. ${saying(going.text)}. ${again}`); return }
       // Counted from where it was first: the main folder may be on another branch now, and that is nobody's fix.
       if (s.stage === 'fixing' && s.settle !== true && s.change !== undefined && sameReviewIdentity(await hands.identity(lane.path, s.change.base) ?? undefined, s.change)) { await stop(idle); return }
       // Asked again: the other branch may have come in without a step of its own, and what landed there is not this work's.
@@ -406,14 +415,14 @@ export function createRunner(hands: Hands): Runner {
       if (!(stage === 'breaking' && !verdict.good && left.test)) {
         if (!going.told.some((t) => t.startsWith(NOT_TIDY))) { await g.say(askTidy(stage, g.ref)); return }
         // It has edited the work, so from here on it is one of its builders.
-        const done = await hands.commit(lane, item.title)
+        const done = await commit(lane, item.title)
         if (done !== null) { await stop(`What ${name} left in the folder could not be committed: ${done}`); return }
         const change = await hands.identity(lane.path, was.base)
         if (change === null) { await stop(NO_GIT); return }
         await report(room.id, item.id, { kind: 'changed', at: hands.now(), change, agent, panelId: g.panelId })
         return
       }
-      const done = await hands.commit(lane, `A failing test: ${item.title}`)
+      const done = await commit(lane, `A failing test: ${item.title}`)
       if (done !== null) { await stop(`${name}'s failing test could not be committed: ${done}`); return }
       const on = await hands.identity(lane.path, was.base)
       if (on === null) { await stop(NO_GIT); return }
