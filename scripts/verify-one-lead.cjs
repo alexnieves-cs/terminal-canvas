@@ -397,6 +397,19 @@ const fake = (answer) => {
 const planner = (f, more = {}) => M.P.createLeadPlanner({ runner: f.runner, command: () => 'claude', env: () => ({}), ...more })
 const reply = JSON.stringify({ type: 'result', structured_output: { why: 'w', tasks: [T('a')] }, total_cost_usd: 0.2 })
 
+check('lead.checks.9 names with stars are matched as they are written, quoted or not, and never hold the app up', () => {
+  const t0 = Date.now(), long = 'a'.repeat(200)
+  M.checkProblem(`run-s ${'*a'.repeat(12)}b*`, { [long]: 'x' })
+  const ms = Date.now() - t0
+  const sends = (c) => M.checkProblem(c, { 'rel:npm': 'npm publish', 'lint:js': 'eslint .' }) !== null
+  const said = ['run-s "rel:*"', "run-p 'rel:*'", 'run-s *npm', 'run-s r*:*m', 'npm exec -- npm run rel:npm', 'npm exec -- run-s "rel:*"'].map(sends).concat(['run-s "lint:*"', 'run-s rel:*x', 'run-s npm*'].map((c) => !sends(c)))
+  return ms < 200 && said.every(Boolean) || [ms, said]
+})
+check('lead.checks.10 a formatter is known however it is reached, and only looking is allowed', () => {
+  const no = ['npx black .', 'CI=1 black .', 'npx -y black .', 'A=1 B=2 npx isort .', 'jest && CI=1 black .'], yes = ['isort -c .', 'npx black --check .', 'pytest tests/black', 'pytest --ignore=x black']
+  const got = [no.map((c) => M.checkProblem(c, {}) !== null), yes.map((c) => M.checkProblem(c, {}) === null)]
+  return got.flat().every(Boolean) || got
+})
 check('lead.main.1 the planner has no tools, runs outside the folder, and is told names and script lines only', async () => {
   const f = fake({ stdout: reply }), d = dir({ 'package.json': PKG, 'CLAUDE.md': 'SECRET-WORDS', '.env': 'K=1' })
   const r = await planner(f).plan({ goal: '--help me', cwd: d })

@@ -117,10 +117,22 @@ export const provesNothing = (command: string, scripts: Scripts = {}): boolean =
 const SENDS_OUT = /\b(?:npm|pnpm|yarn|bun|cargo|lerna|changeset|vsce|poetry|twine)\b[^&|;]{0,300}\s(?:publish|upload)\b|\bgit\b(?!\s+stash)[^&|;]{0,300}\spush\b|\bdocker\b[^&|;]{0,300}\spush\b|\bgh\s+release\b|\bsemantic-release\b|\b(?:vercel|netlify|firebase|wrangler|fly|flyctl|serverless|sls)\b[^&|;]{0,300}\s(?:deploy|--prod)\b|\b(?:terraform|kubectl|helm)\b[^&|;]{0,300}\s(?:apply|destroy|delete|install|upgrade)\b/
 
 /** It edits the files it is judging, so what it says is about something else than what was built. */
-const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)|(?:^|[;&|(\n]\s*|\s(?:run|-m|exec)\s+)(?:cargo\s+fmt|go\s+fmt|black|isort|(?:ruff|deno|dotnet|swift|terraform)\s+(?:format|fmt))\b(?![^&|;]{0,300}\s(?:--check|--diff|--verify-no-changes|-check|--lint|lint)\b)/
+const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)|(?:^|[;&|(\n]\s*|\s(?:run|-m|exec|dlx)\s+)(?:\w+=\S*\s+)*(?:(?:npx|bunx|uvx)\s+(?:-\S+\s+)*)?(?:cargo\s+fmt|go\s+fmt|black|isort|(?:ruff|deno|dotnet|swift|terraform)\s+(?:format|fmt))\b(?![^&|;]{0,300}\s(?:--check|--diff|--verify-no-changes|-check|-c(?=\s|$)|--lint|lint)\b)/
 
-/** `lint:*` as npm-run-all reads it. */
-const glob = (w: string): RegExp => new RegExp(`^${w.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*')}$`)
+/** `lint:*` as npm-run-all reads it. Not a regular expression: a few stars in a stranger's package.json would hold the app up for minutes. */
+function matches(glob: string, name: string): boolean {
+  const parts = glob.split(/\*+/), first = parts[0] as string, last = parts[parts.length - 1] as string
+  if (parts.length === 1) return glob === name
+  if (name.length < first.length + last.length || !name.startsWith(first) || !name.endsWith(last)) return false
+  const end = name.length - last.length
+  let at = first.length
+  for (const p of parts.slice(1, -1)) {
+    const found = name.indexOf(p, at)
+    if (found < 0 || found + p.length > end) return false
+    at = found + p.length
+  }
+  return true
+}
 type Danger = 'sends' | 'rewrites' | 'unread'
 interface Read { danger?: Danger; next: string[] }
 
@@ -138,9 +150,11 @@ function dangers(scripts: Scripts): (command: string) => Danger | undefined {
     if (SENDS_OUT.test(line)) return { danger: 'sends', next: [] }
     if (REWRITES.test(line)) return { danger: 'rewrites', next: [] }
     // However the runner is reached (`time npm run x`, `{ npm run x; }`), what it is asked for is followed.
-    const named = line.split(/&&|\|\||[;|&\n(){}]/).flatMap((p) => {
+    // A quoted name is a name, and `npm exec -- x` is x.
+    const asked = unquoted(command.replace(/(["'])([\w:.*-]+)\1/g, '$2')).replace(/(^|\s)(?:npm|pnpm|yarn|bun)\s+(?:exec|x|dlx)\s+(?:-\S+\s+)*/g, '$1')
+    const named = asked.split(/&&|\|\||[;|&\n(){}]/).flatMap((p) => {
       const many = /(?:^|\s)(?:npm-run-all2?|run-s|run-p)\s+(.*)$/.exec(p)
-      if (many !== null) return (many[1] as string).split(/\s+/).flatMap((w) => (w.includes('*') ? names.filter((n) => glob(w).test(n)) : [w]))
+      if (many !== null) return (many[1] as string).split(/\s+/).flatMap((w) => (w.includes('*') ? names.filter((n) => matches(w, n)) : [w]))
       const one = /(?:^|\s)((?:npm|pnpm|yarn|bun)\s.*)$/.exec(p)
       // Flags are dropped first: one that means another package may as well be the script's own, and this is the side to doubt on.
       return one === null ? [] : scriptOf((one[1] as string).split(/\s--\s/)[0]?.replace(/\s(?:-F|-w|-C|--(?:filter|workspace|prefix|cwd|dir))[\s=]\S+|\s-\S+/g, '') as string) ?? []

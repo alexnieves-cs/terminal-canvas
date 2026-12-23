@@ -22,9 +22,10 @@ export interface Files {
   list: readonly Brought[]
   add: (files: File[]) => void
   remove: (id: string) => void
-  clear: () => void
-  /** The paths, once every one of them is known. */
-  ready: () => Promise<string[]>
+  /** These have arrived. One attached since then stays. */
+  sent: (gone: readonly Brought[]) => void
+  /** Every one of them, once it is known where it is or why it could not be taken. */
+  ready: () => Promise<readonly Brought[]>
 }
 export function useFiles(): Files {
   const [list, setList] = useState<readonly Brought[]>([])
@@ -43,8 +44,8 @@ export function useFiles(): Files {
       }
     },
     remove: (id) => change((l) => l.filter((a) => a.id !== id)),
-    clear: () => change(() => []),
-    ready: async () => { await Promise.all([...pending.current]); return [...new Set(latest.current.flatMap((a) => a.path ?? []))] }
+    sent: (gone) => change((l) => l.filter((a) => !gone.some((g) => g.id === a.id))),
+    ready: async () => { await Promise.all([...pending.current]); return latest.current }
   }), [list, change])
 }
 

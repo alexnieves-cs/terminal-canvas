@@ -27,18 +27,19 @@ const tick = () => new Promise((r) => setTimeout(r, 2))
 
 /** The world under a desk. `make()` again over the same world is the window opened again. */
 function world(answers = [planOf([T('a'), T('b', ['a'])])]) {
-  const w = { stored: [], team: [], items: [], text: null, asked: [], failSave: 0, n: 0, clock: 100 }
+  const w = { open: true, lose: 0, stored: [], team: [], items: [], text: null, asked: [], failSave: 0, n: 0, clock: 100 }
   const door = {
     list: async () => structuredClone(w.stored),
-    save: async (_id, s) => { if (w.failSave > 0) { w.failSave -= 1; return { kind: 'refused', reason: 'The disk is full' } } const r = R.saveRooms(w.stored, s); if (r.kind === 'saved') w.stored = r.rooms; return structuredClone(r) }
+    save: async (_id, s) => { if (w.failSave > 0) { w.failSave -= 1; return { kind: 'refused', reason: 'The disk is full' } } const r = R.saveRooms(w.stored, s); if (r.kind === 'saved') w.stored = r.rooms; if (w.lose > 0) { w.lose -= 1; throw new Error('gone') } return structuredClone(r) }
   }
+  w.list = async () => structuredClone(w.team)
   w.make = async () => {
     const rooms = M.createRoomsClient(door, 'w')
     await rooms.load()
     w.rooms = rooms
     w.desk = M.createDesk({
-      rooms, plan: async (req) => { w.asked.push(req); const a = answers[Math.min(w.asked.length - 1, answers.length - 1)]; return typeof a === 'function' ? a() : structuredClone(a) },
-      teammates: { list: async () => structuredClone(w.team), save: async (t) => { w.team = [...w.team.filter((x) => x.id !== t.id), t] } },
+      rooms, here: () => w.open, plan: async (req) => { w.asked.push(req); const a = answers[Math.min(w.asked.length - 1, answers.length - 1)]; return typeof a === 'function' ? a() : structuredClone(a) },
+      teammates: { list: () => w.list(), save: async (t) => { w.team = [...w.team.filter((x) => x.id !== t.id), t] } },
       addTask: (t) => { w.items = M.upsertWorkItem(w.items, { ...t, state: 'todo' }, 1) },
       removeTask: (id) => { const r = M.removeWorkItem(w.items, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; w.items = r.items; return { kind: 'ran' } },
       titleOf: (id) => w.items.find((i) => i.id === id)?.title, limit: () => 0,
@@ -159,6 +160,80 @@ check('desk.cost.1 what the planner cost is counted for its room, refused or not
   const said = w.desk.get().drafts[0]
   await w.make()
   return w.desk.get().costs[roomId] === 0.75 && said.state === 'stopped' && said.problem === 'no' || [w.desk.get(), said]
+})
+check('desk.where.1 a room keeps the folder it was given, and one that cannot be told is not guessed', async () => {
+  const w = await world().make(), a = await ask(w, { folder: '/one' })
+  w.desk.drop(a.draftId)
+  const b = await ask(w, { folder: '/two' })
+  await w.make()
+  const f = w.desk.get().folders, seat = (id) => ({ agentId: `t:${id}` }), t = (id, places) => ({ id, places })
+  const of = (places) => M.folderOf({ team: [seat('a'), seat('b')] }, places.map((p, i) => t('ab'[i], p)))
+  return f[a.roomId] === '/one' && f[b.roomId] === '/two' && of([['/x', '/y'], ['/y']]) === '/y' && of([['/x', '/y'], ['/x', '/y']]) === undefined && of([['/x'], ['/y']]) === undefined || f
+})
+check('desk.away.1 with another workspace open nothing is added, hired or taken back, and the plan starts when this one is open again', async () => {
+  const w = await world().make(); w.open = false
+  const { roomId, draftId } = await ask(w, { rule: 'go' })
+  const no = await w.desk.begin(draftId); await w.desk.look(facts(w))
+  const away = [w.items.length, w.team.length, w.room(roomId).plan.length]
+  await w.make(); w.open = true
+  await w.desk.look(facts(w)); await w.settle()
+  return !no.ok && eq(away, [0, 0, 0]) && w.items.length === 2 && w.room(roomId).plan.length === 2 && w.desk.get().drafts.length === 0 || [no, away, w.items, w.desk.get()]
+})
+check('desk.words.1 what you add to a room reaches the agents in your own words', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' })
+  await w.desk.ask({ goal: 'Keep it under 2 seconds', folder: '/repo', roomId }); await w.settle()
+  return w.items.length === 2 && w.items.every((i) => /Make it good/.test(i.description)) && w.items.filter((i) => /Keep it under 2 seconds/.test(i.description)).length === 1 || w.items
+})
+check('desk.fail.2 when the room was saved and only the answer was lost, its tasks stay on the board', async () => {
+  const w = await world().make(), { roomId, draftId } = await ask(w); w.lose = 1
+  const r = await w.desk.begin(draftId)
+  return w.lose === 0 && r.ok && w.room(roomId).plan.length === 2 && w.items.length === 2 && w.team.length === 3 && w.desk.get().drafts.length === 0 || [r, w.items, w.desk.get()]
+})
+check('desk.again.3 a kept plan with a piece missing is asked for again, never drawn', async () => {
+  const w = await world().make(); await ask(w)
+  const kept = JSON.parse(w.text), got = []
+  for (const bad of [{ tasks: [null, {}] }, { scripts: null }, { tasks: [] }, { notes: [1] }, { why: 3 }]) { w.text = JSON.stringify({ ...kept, drafts: [{ ...kept.drafts[0], plan: { ...kept.drafts[0].plan, ...bad } }] }); await w.make(); got.push(w.desk.get().drafts[0].state) }
+  return got.every((s) => s === 'stopped') || got
+})
+check('desk.rule.2 a room changed to Ask me while its plan was coming in does not start', async () => {
+  let give
+  const w = await world([() => new Promise((r) => { give = () => r(planOf([T('a')])) })]).make(), { roomId } = await ask(w, { rule: 'go' })
+  // Queued before the plan's own turn, as a look that is running would be.
+  let on; const list = w.list; w.list = () => new Promise((r) => { on = () => { w.list = list; r([]) } })
+  const looking = w.desk.look(facts(w)); await tick(); give(); await tick()
+  await w.rooms.change((rs) => R.makeMove(rs, { kind: 'rule', roomId, rule: 'ask' }, { id: 'mind', at: 5, by: 'you' }))
+  on(); await looking; await w.settle()
+  const d = w.desk.get().drafts[0]
+  return w.room(roomId).plan.length === 0 && w.items.length === 0 && d?.state === 'ready' && !d.starting && !d.problem || [w.room(roomId), w.desk.get()]
+})
+check('desk.fail.3 tasks lost between the rooms being kept and the board being kept are put back; one you delete is not', async () => {
+  const w = await world().make(), { draftId } = await ask(w), before = w.text
+  await w.desk.begin(draftId)
+  const after = w.text, all = w.items, out = []
+  for (const text of [before, after]) { w.text = text; w.items = []; await w.make(); await w.desk.look(facts(w)); await w.settle(); out.push(w.items.length, w.desk.get().drafts.length, w.team.length) }
+  // Another workspace was opened before this one's board was kept.
+  w.items = []; w.desk.back(); await w.desk.look(facts(w)); out.push(w.items.length)
+  w.items = all.slice(1); w.clock += 60000; await w.desk.look(facts(w)); w.desk.back(); await w.desk.look(facts(w)); out.push(w.items.length)
+  return eq(out, [2, 0, 3, 2, 0, 3, 2, 1]) || out
+})
+check('desk.lock.1 while it starts the plan cannot be changed or thrown away', async () => {
+  const w = await world().make(), { roomId, draftId } = await ask(w), p = w.desk.begin(draftId)
+  await Promise.resolve(); await Promise.resolve()
+  const locked = w.desk.get().drafts[0].starting
+  w.desk.edit(draftId, (x) => ({ ...x, tasks: x.tasks.slice(0, 1) })); w.desk.drop(draftId)
+  const kept = w.desk.get().drafts[0]?.plan.tasks.length, c = w.desk.setCheck(draftId, 'make test')
+  return locked && kept === 2 && !c.ok && (await p).ok && w.room(roomId).plan.length === 2 || [locked, kept, c]
+})
+check('desk.undo.9 when only the answer to an undo was lost, its tasks still leave the board', async () => {
+  const w = await world().make(), { roomId, draftId } = await ask(w); await w.desk.begin(draftId); w.lose = 1
+  const r = await w.desk.undo(`lead/${draftId}/plan`)
+  return w.lose === 0 && r.ok && w.items.length === 0 && w.room(roomId).plan.length === 0 || [r, w.items]
+})
+check('desk.look.9 what went wrong with a look is not said any more once one has worked', async () => {
+  const w = await world().make(); await ask(w, { rule: 'go' })
+  await w.desk.look(() => { throw new Error('boom') }); const said = w.desk.get().problem
+  await w.desk.look(facts(w))
+  return /boom/.test(said) && w.desk.get().problem === undefined || w.desk.get()
 })
 check('desk.name.1 a room is named by the first line, cut at a word', () =>
   eq(['Fix it.\nNow', 'x'.repeat(60), 'Make the reports page export everything it shows as a file'].map(M.roomNameFrom), ['Fix it', 'x'.repeat(40), 'Make the reports page export everything']) || M.roomNameFrom('Make the reports page export everything it shows as a file'))

@@ -3,7 +3,7 @@ import { onAgentTransition } from '@renderer/session/agent-state-store'
 import { onChatTurnEnd, onChatTurnStart } from '@renderer/chat/chat-store'
 import type { OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
-import { deskFor, factsFor } from './desk-for'
+import { deskFor, factsFor, opened } from './desk-for'
 
 /** Several things change at once when a piece moves on. One look answers them all. */
 const SETTLE_MS = 400
@@ -24,7 +24,9 @@ export default function LeadKeeper({ engine }: { engine: OneEngine }): null {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => { void desk.look((teammates) => factsFor(latest.current, teammates)) }, SETTLE_MS)
   }
-  const { workItems, teammates } = engine
+  const { workItems, teammates, workspaceId } = engine
+  // Before the look below, which asks whether this workspace is the open one.
+  useEffect(() => { desk.back(); return opened(workspaceId) }, [desk, workspaceId])
   useEffect(() => { if (rooms !== null) soon.current() }, [desk, rooms, workItems, teammates])
   // An agent that has just gone quiet may be the one another room is waiting for.
   useEffect(() => {

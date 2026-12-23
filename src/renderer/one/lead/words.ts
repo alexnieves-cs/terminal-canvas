@@ -51,7 +51,7 @@ export function deedLine({ move }: Deed, nameOf: (agent: string) => string): str
   return move.kind === 'plan' && n > 0 ? `Planned ${n === 1 ? 'one task' : `${n} tasks`}. ${why}` : why
 }
 
-export type Now = { line: string; undo?: string; go?: string; trouble?: true }
+export type Now = { line: string; undo?: string; go?: string; /** When it stops being news. */ until?: number; trouble?: true }
 
 /** The one line above the prompt bar. What went wrong comes first, then a plan on its way, then the last thing the lead did. */
 export function nowLine(state: DeskState, rooms: readonly Room[], roomId: string | undefined, at: number, agentName: (agent: string) => string): Now | null {
@@ -65,7 +65,7 @@ export function nowLine(state: DeskState, rooms: readonly Room[], roomId: string
   }
   const last = deedsOf(rooms, roomId).find((d) => d.move.undone === undefined)
   if (last === undefined || at - last.move.at > RECENT_MS) return null
-  return { line: deedLine(last, agentName), undo: last.move.id }
+  return { line: deedLine(last, agentName), undo: last.move.id, until: last.move.at + RECENT_MS }
 }
 export const RECENT_MS = 10 * 60_000
 

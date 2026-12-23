@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { LeadFacts } from '@shared/lead'
-import { busyWith, waitingFor, type AgentId } from '@shared/rooms'
+import { busyWith, waitingFor, type AgentId, type Room } from '@shared/rooms'
 import { TEAMMATES_MAX, type PersistedTeammate } from '@shared/teammates'
 import { WORK_ITEM_STATES, type PersistedWorkItem } from '@shared/work-items'
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
@@ -14,6 +14,13 @@ import { createDesk, folderOf, handOf, type Desk, type DeskState } from './desk'
  * keeper, the plan column and the prompt bar all reach the same one, whichever
  * is drawn. The engine is read when it is used: it is a new object every render.
  */
+/** The workspace whose board `workItemsRef` is now. The keeper says so, because it is mounted as long as this window is. */
+let open: string | undefined
+export function opened(workspaceId: string): () => void {
+  open = workspaceId
+  return () => { if (open === workspaceId) open = undefined }
+}
+
 const desks = new WeakMap<RoomsClient, { desk: Desk; engine: { current: OneEngine } }>()
 
 let limit = 0
@@ -39,6 +46,8 @@ export function deskFor(engine: OneEngine): Desk {
   const item = (id: string): PersistedWorkItem | undefined => ref.current.workItemsRef.current?.find((w) => w.id === id)
   const desk = createDesk({
     rooms: engine.rooms,
+    // Main first: during a switch it names the new workspace while this window still has the old one's board.
+    here: async () => (await window.canvas.workspace.list()).find((w) => w.active)?.id === engine.workspaceId && open === engine.workspaceId,
     plan: (req) => window.canvas.lead.plan(req),
     teammates: window.canvas.teammate,
     rosterChanged: () => ref.current.reloadTeammates(),
@@ -70,12 +79,13 @@ const inTurn = (panelId: string): boolean => {
 /** What the lead may know when it looks. */
 export function factsFor(engine: OneEngine, teammates: readonly PersistedTeammate[]): LeadFacts {
   const items = engine.workItemsRef.current ?? []
+  const placeOf = (room: Room): string | undefined => deskFor(engine).get().folders[room.id] ?? folderOf(room, teammates)
   return {
     // Requests and questions are not counted here: they hold back new work for a moment, and hiring can wait for the next look.
     waiting: (room) => waitingFor(room, { requests: [], requestsOf: () => null }),
     task: (id) => { const w = items.find((i) => i.id === id); return w === undefined ? undefined : { title: w.title, checks: w.checks ?? [] } },
-    roster: (room) => { const folder = folderOf(room, teammates); return teammates.slice(0, TEAMMATES_MAX).map((t) => handOf(t, folder)) },
-    folder: (room) => folderOf(room, teammates),
+    roster: (room) => { const folder = placeOf(room); return teammates.slice(0, TEAMMATES_MAX).map((t) => handOf(t, folder)) },
+    folder: placeOf,
     working: (agent) => panelsOf(engine, agent, teammates).some(inTurn) || (engine.rooms.get() ?? []).some((r) => busyWith(r, agent) !== undefined),
     nameOf: (agent) => teammates.find((t) => `t:${t.id}` === agent)?.name || 'An agent',
     limit

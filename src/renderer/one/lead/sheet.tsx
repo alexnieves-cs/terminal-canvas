@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import type { Room } from '@shared/rooms'
 import { Button, Choice, Sheet } from '@renderer/eight'
 import type { Place } from '../contract'
@@ -14,6 +14,9 @@ export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onClose }
   const [detail, setDetail] = useState<Detail>('short')
   const deeds = deedsOf(rooms, roomId), asks = asksOf(state.asks, roomId), now = Date.now()
   const cost = Object.entries(state.costs).reduce((sum, [id, usd]) => (roomId === undefined || id === roomId ? sum + usd : sum), 0)
+  const heading = useRef<HTMLHeadingElement>(null)
+  // The button goes once it has worked, and the keyboard with it: then Escape would no longer close this.
+  const undo = async (id: string): Promise<void> => { if ((await desk.undo(id)).ok) heading.current?.focus({ preventScroll: true }) }
   const nameOf = (id: string): string => rooms.find((r) => r.id === id)?.name ?? ''
   return (
     <Sheet title="Lead" onClose={onClose} className="lead__sheet">
@@ -30,13 +33,13 @@ export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onClose }
         </section>
       )}
       <section aria-label="What the lead did">
-        <h3>{deeds.length === 0 ? 'I have done nothing yet' : 'What I did on my own'}</h3>
+        <h3 ref={heading} tabIndex={-1}>{deeds.length === 0 ? 'I have done nothing yet' : 'What I did'}</h3>
         {deeds.length === 0 && <p className="lead__quiet">Say what you want done. I plan it, bring in who it needs, and tell you here what I change and why.</p>}
         <ul className="lead__deeds">
           {deeds.slice(0, SHOWN[detail]).map((d) => (
             <li key={d.move.id} data-undone={d.move.undone !== undefined || undefined}>
               <span>{deedLine(d, agentName)}{detail === 'full' && <small>{[roomId === undefined ? d.room.name : '', ago(d.move.at, now)].filter(Boolean).join(', ')}</small>}</span>
-              {d.move.undone !== undefined ? <em>{d.move.undone.by === 'you' ? 'You took it back' : 'Taken back'}</em> : <Button onClick={() => { void desk.undo(d.move.id) }}>Undo</Button>}
+              {d.move.undone !== undefined ? <em>{d.move.undone.by === 'you' ? 'You took it back' : 'Taken back'}</em> : <Button aria-label={`Undo: ${deedLine(d, agentName)}`} onClick={() => { void undo(d.move.id) }}>Undo</Button>}
             </li>
           ))}
         </ul>

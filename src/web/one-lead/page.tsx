@@ -28,7 +28,7 @@ const ask = new URLSearchParams(location.search)
 const scene = ask.get('scene') ?? 'empty'
 const theme = (ask.get('theme') === 'dark' ? 'dark' : 'light')
 document.documentElement.dataset.theme = theme
-const FOLDER = '/Users/alex/code/recipes'
+const FOLDER = '/Users/me/code/recipes'
 
 /** What the page did, for the suite that drives it. */
 const log = { plans: [] as unknown[], sent: [] as string[], puts: 0 }
@@ -57,9 +57,10 @@ Object.assign(window, { canvas: {
   lead: { plan },
   settings: { list: async () => [{ id: 'agents.maxConcurrent', value: 0 }], onChanged: never },
   teammate: { list: async () => structuredClone(team), save: async (t: PersistedTeammate) => { team = [...team.filter((x) => x.id !== t.id), t]; return t }, choosePlace: async () => FOLDER },
+  workspace: { list: async () => [{ id: `page-${scene}`, name: 'Recipes', panelIds: [], active: true }] },
   git: { root: async (dir: string) => (dir === FOLDER ? dir : null) },
-  file: { pathForFile: (f: File) => (f.name.startsWith('Pasted') ? '' : `/Users/alex/Desktop/${f.name}`) },
-  asset: { put: async () => { log.puts += 1; return { kind: 'stored', id: 'a1', path: '/Users/alex/.terminal-canvas/assets/a1.png', mediaType: 'image/png', bytes: 3, wrote: true, prunedCount: 0 } } },
+  file: { pathForFile: (f: File) => (f.name.startsWith('Pasted') ? '' : `/Users/me/Desktop/${f.name}`) },
+  asset: { put: async () => { log.puts += 1; return { kind: 'stored', id: 'a1', path: '/Users/me/.terminal-canvas/assets/a1.png', mediaType: 'image/png', bytes: 3, wrote: true, prunedCount: 0 } } },
   agentSession: { send: async (_id: string, text: string) => { log.sent.push(text); return 'sent' } }
 } })
 
