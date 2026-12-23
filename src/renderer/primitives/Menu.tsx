@@ -203,7 +203,7 @@ export function MenuContent({ children, forceMount: asked, ...rest }: MenuConten
   })
   return (
     <Radix.Content
-      key={forceMount === true ? opens.current : undefined}
+      key={asked === true ? opens.current : undefined}
       ref={markMenu}
       {...INERT_PLACEMENT}
       asChild

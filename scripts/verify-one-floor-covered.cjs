@@ -205,4 +205,19 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   await setOne(false)
   const menusAfter = await names()
   ok('one-floor-covered.keys.4 nor after a panel is started while covered; closed again, every one of those menus is back', mounted && !taken && menusBefore.length > 0 && menusBefore.every((n) => menusAfter.includes(n)), JSON.stringify({ mounted, taken, menusBefore, menusAfter }))
+
+  // The View menu open at the moment this window opens: it has to finish closing under there, and work again after.
+  const view = async () => {
+    const p = await js(`(() => { const r = document.querySelector('.shell__view-trigger').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } })()`)
+    for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, ...p, button: 'left', clickCount: 1 })
+    return (await waitUntil(() => js(`(() => { const m = document.querySelector('.shell__view-menu'); return m !== null && !m.hidden && m.getBoundingClientRect().height > 0 })()`), 2000)) === true
+  }
+  const viewOpen = await view()
+  await setOne(true)
+  const gone = await waitUntil(() => js(`document.querySelector('.shell__view-menu') === null`), 2000)
+  const stuck = await escapeTaken()
+  await setOne(false); await settle()
+  const word = await js(`document.querySelector('.shell__view-trigger').getAttribute('aria-expanded')`)
+  const again = await view()
+  ok('one-floor-covered.keys.5 a menu that was open when it opened is closed underneath, takes no Escape, and opens again after', viewOpen && gone === true && !stuck && word === 'false' && again, JSON.stringify({ viewOpen, gone, stuck, word, again }))
 })
