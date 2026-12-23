@@ -27,6 +27,7 @@
   --z-ink-3: light-dark(#5f646e, #a0a4b0);
   --z-rule: light-dark(rgb(30 50 90 / 0.11), rgb(255 255 255 / 0.09));
   --z-sheet: light-dark(rgb(255 255 255 / 0.8), rgb(27 29 37 / 0.84));
+  --z-sheet-need: light-dark(rgb(255 250 236 / 0.88), rgb(43 37 24 / 0.88));
   --z-solid: light-dark(#ffffff, #1f212a);
   --z-tone: light-dark(#e9eef9, #2b2e3a);
   --z-tone-2: light-dark(#dbe4f6, #363a49);
@@ -65,6 +66,7 @@
   --z-fs-title: 26px;
   --z-fs-head: 20px;
   --z-fs-lead: 17px;
+  --z-fs-sub: 16px;
   --z-fs-body: 15px;
   --z-fs-ui: 14px;
   --z-fs-small: 13px;
@@ -87,6 +89,21 @@
   --z-r-full: 999px;
 
   /* lift */
+  /* The parts' own light. A component never writes a colour (eight.css.1): a new one is named here first. */
+  --z-pri-2: color-mix(in srgb, var(--z-pri) 90%, #000);
+  --z-dot: light-dark(rgb(77 97 140 / 0.24), rgb(204 219 255 / 0.19));
+  --z-veil: light-dark(rgb(60 80 130 / 0.34), rgb(4 5 9 / 0.66));
+  /* Amber goes home through coral and violet: straight to blue it passes through grey. */
+  --z-ring: #2f7bf6, #22c3e6, #4c86f7, #8b5cf6, #ff7aa8, #f6b73c, #ff8f7d, #b56df2, #2f7bf6;
+  /* Large text on the bare ground: every stop clears 3 to 1 at the ground's worst (eight.contrast.2). */
+  --z-lit: linear-gradient(95deg, light-dark(#1f66dd, #8ab4ff), light-dark(#7a47ea, #b79bff) 55%, light-dark(#c03075, #ff9ec4));
+  --z-orb: radial-gradient(circle at 34% 26%, rgb(255 255 255 / 0.7), transparent 34%), radial-gradient(circle at 78% 74%, #ff7aa8, transparent 46%), radial-gradient(circle at 26% 70%, #2ed1fa, transparent 52%), linear-gradient(140deg, #1a6bff, #854dff);
+  --z-thumb: light-dark(#ffffff, #454a5c);
+  /* In the dark a shadow says nothing about where paper ends: a lit top edge does. */
+  /* Light passing over a colour: never the paper, which in the dark would be a gap. */
+  --z-glint: light-dark(#ffffff, #dbe7ff);
+  --z-edge: inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.08));
+  --z-lift-0: 0 1px 3px rgb(0 0 0 / 0.16);
   --z-lift-1: 0 1px 2px light-dark(rgb(30 60 120 / 0.1), rgb(0 0 0 / 0.4)), 0 12px 36px -10px light-dark(rgb(40 80 170 / 0.2), rgb(0 0 0 / 0.6));
   --z-lift-2: var(--z-lift-1), 0 30px 80px -20px light-dark(rgb(30 60 140 / 0.35), rgb(0 0 0 / 0.9));
 
@@ -113,6 +130,8 @@
 /* Said again for a forced theme inside the other one: the rules above tie, and order would decide. */
 :root[data-theme] [data-eight="light"] { color-scheme: light; }
 :root[data-theme] [data-eight="dark"] { color-scheme: dark; }
+/* A plain root inside a forced one follows the forced one, as themeAt does. */
+:root [data-eight] [data-eight=""] { color-scheme: inherit; }
 
 /* Settings, Increase contrast (M256): no see-through paper, and a rule you can see. */
 :root[data-contrast="high"] [data-eight], :root[data-contrast="high"][data-eight] {
@@ -120,6 +139,7 @@
   --z-ink-3: light-dark(#454953, #c3c7d1);
   --z-rule: light-dark(#6f7889, #858c9a);
   --z-sheet: var(--z-solid);
+  --z-sheet-need: light-dark(rgb(255 250 236), rgb(43 37 24));
 }
 
 @media (prefers-reduced-motion: reduce) {
