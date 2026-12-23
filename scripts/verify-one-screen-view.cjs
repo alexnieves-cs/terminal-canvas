@@ -28,6 +28,7 @@ app.whenReady().then(async () => {
   win.showInactive()
   const run = (code) => win.webContents.executeJavaScript(`(async () => { const s = window.stage, $ = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`)
   const press = (keyCode, modifiers = []) => { for (const type of ['keyDown', 'char', 'keyUp']) if (type !== 'char' || keyCode.length === 1) win.webContents.sendInputEvent({ type, keyCode, modifiers }) }
+  const soon = (that) => run(`for (const end = Date.now() + 5000; Date.now() < end && !(${that});) await sleep(20)`)
   const click = (words) => run(`const b = all('.zv-full button').find((x) => x.textContent.startsWith(${JSON.stringify(words)})); b?.click(); await sleep(150); return b !== undefined`)
   const hud = () => run(`return $('.zv-hud p')?.textContent`)
 
@@ -166,11 +167,15 @@ app.whenReady().then(async () => {
   ok('view.chat.13 your terminal ends with the conversation', there && await run(`return s.registry.get('hands-c1') === undefined`))
   await run(`s.add('t3', false, 'Kit'); s.refresh(); await sleep(300)`)
   for (const typed of [false, true]) {
-    await given(typed ? 'w5' : 'w4', 't3', typed ? '5' : '6'); await click('Take over'); await sleep(100)
-    if (typed) { press('x'); await sleep(50); press('Return'); await sleep(100) }
-    await run(`s.identity = { base: 'aaaa', content: '7'.repeat(32) }`); press('Escape', ['meta']); await sleep(300)
+    await given(typed ? 'w5' : 'w4', 't3', typed ? '5' : '6'); await click('Take over')
+    // Each step is waited for: on a slow runner a key can take longer than any fixed wait, and then the next one
+    // finds the terminal still held, or already given back.
+    await soon(`document.activeElement?.closest('.zv-term') != null`)
+    if (typed) { const n = await run('return s.wrote.length'); press('x'); press('Return'); await soon(`s.wrote.slice(${n}).map((w) => w.data).join('') === 'x\\r'`) }
+    await run(`s.identity = { base: 'aaaa', content: '7'.repeat(32) }`); press('Escape', ['meta'])
+    await soon(`s.registry.get('t3').held === null`); await sleep(300)
     const l = await last(typed ? 'w5' : 'w4')
-    ok(typed ? 'view.chat.15 typed into, it is told as yours' : 'view.chat.14 a terminal agent only watched: what changed there was not you', typed ? l.by === 'you' : l.kind === 'built', JSON.stringify(l))
+    ok(typed ? 'view.chat.15 typed into, it is told as yours' : 'view.chat.14 a terminal agent only watched: what changed there was not you', typed ? l.by === 'you' : l.kind === 'built', JSON.stringify([l, await run('return s.wrote.slice(-2)')]))
   }
 
   await run(`s.go({ level: 'screen', roomId: 'r', panelId: 't3' }); await sleep(400); s.registry.pasteByHand('t3', 'mine'); await sleep(100)`)
