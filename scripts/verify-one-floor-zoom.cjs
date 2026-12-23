@@ -20,7 +20,7 @@ const load = (entry) => {
   return mod.exports
 }
 const rooms = load('src/shared/rooms/index.ts')
-const WATCHDOG_MS = 90000
+const WATCHDOG_MS = 120000
 const SHOTS = process.env.TC_ONE_SHOTS
 
 runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
@@ -164,6 +164,16 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   }
   await drag(Math.round(W * 0.8))
   ok('zoom.slide.1 a room dragged most of the way aside brings in the one beside it', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
+  // Held, not let go: the room at the far edge must be there already.
+  const y = Math.round(H * 0.7), x0 = Math.round(W * 0.95)
+  wc.sendInputEvent({ type: 'mouseDown', x: x0, y, button: 'left', clickCount: 1 })
+  for (let i = 1; i <= 10; i += 1) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(x0 - (W * 0.7 * i) / 10), y, button: 'left', modifiers: ['leftButtonDown'] }); await sleep(20) }
+  await sleep(500)
+  const held = await js(`window.__one.layers()`)
+  await shot('5-aside')
+  for (let i = 10; i >= 0; i -= 1) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(x0 - (W * 0.7 * i) / 10), y, button: 'left', modifiers: ['leftButtonDown'] }); await sleep(10) }
+  wc.sendInputEvent({ type: 'mouseUp', x: x0, y, button: 'left', clickCount: 1 })
+  ok('zoom.slide.3 while a room is held aside the next one is already there', held.some((l) => l.name === 'Search API' && l.seen === 1 && l.x > 0 && l.x < W * 0.5) && exact(await rest('room', 'Payments')), JSON.stringify(held.map((l) => [l.name, l.seen, Math.round(l.x)])))
   await drag(40)
   await sleep(100)
   ok('zoom.slide.2 a small drag comes back', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
@@ -182,6 +192,16 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   ok('zoom.screen.4 and the keyboard to the small screen', (await focused()) === ids[4], await focused())
   await press('+')
   ok('zoom.screen.5 + goes in to what has the keyboard', exact(await rest('screen', 'Edda')))
+  // A push that has not been let go, and then a key: the key has the last word.
+  for (const [n, key, more, level] of [[6, 'Escape', {}, 'floor'], [2, 'Escape', {}, 'floor'], [8, '0', { metaKey: true }, 'floor']]) {
+    await press('0', { metaKey: true }); await rest('floor')
+    await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments'); await tile()
+    for (let i = 0; i < n; i += 1) { await js(`window.__one.wheel('[data-screen-of]', -60)`); await sleep(16) }
+    await press(key, more); await sleep(1600)
+    ok(`zoom.word.${n} ${n} steps of the wheel towards a screen and then ${key} ends where the key says`, exact(await rest(level)), JSON.stringify(await at()))
+  }
+  await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments'); await tile()
+  await js(`document.querySelector('[data-screen-of]').focus()`); await press('+'); await rest('screen', 'Edda')
   await press('0', { metaKey: true })
   ok('zoom.screen.6 ⌘0 goes all the way out', exact(await rest('floor')), JSON.stringify(await at()))
 
@@ -197,9 +217,15 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   ok('zoom.terminal.1 in a terminal you only watch, Escape goes out: nothing else would hear it', watching === true && exact(await rest('room', 'Payments')), JSON.stringify({ watching, at: await at() }))
   await press('0', { metaKey: true }); await rest('floor')
   await inTerminal()
+  const free = await js(`[...document.querySelectorAll('.one-layer[data-here] button')].map((b) => { const r = b.getBoundingClientRect(); return [b.textContent, [0.1, 0.5, 0.9].every((k) => b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * k)))] })`)
+  await shot('6-screen')
+  ok('zoom.terminal.0 no button of the screen is under the prompt bar or the levels', free.some(([t]) => t === 'Take over') && free.every(([, clear]) => clear), JSON.stringify(free))
   const took = await js(`(() => { const b = [...document.querySelectorAll('.one-layer[data-here] button')].find((x) => x.textContent === 'Take over'); b?.click(); return b !== undefined })()`)
   await sleep(200)
   await js(`document.querySelector('.one-layer[data-here] .xterm textarea').focus()`)
+  await js(`window.__one.wheel('.one-layer[data-here] .xterm', 4, { ctrlKey: true })`); await sleep(60)
+  await js(`window.__one.wheel('.one-layer[data-here] .xterm', -4, { ctrlKey: true })`); await sleep(500)
+  ok('zoom.terminal.4 a tiny pinch does not take the keyboard out of it', await js(`document.activeElement?.closest('.xterm') != null`), await focused())
   await press('Escape'); await sleep(300)
   ok('zoom.terminal.2 in one you have taken over, Escape is the program’s', took && (await at()).level === 'screen', JSON.stringify({ took, at: await at() }))
   await press('0', { metaKey: true })

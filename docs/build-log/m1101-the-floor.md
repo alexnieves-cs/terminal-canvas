@@ -9,7 +9,12 @@ what waits for you first, or the last thing that happened.
   panel's (`panel-state.ts`). Its WORK is the room's record of who holds what. They are said as two facts, so an agent
   that holds a task and is asleep says both. An agent or a task that is gone is said to be gone.
 - **What waits for you is `waitingFor`**, with the room lane's `roomFacts`, so the floor and the room cannot count
-  differently.
+  differently. **An agent whose own panel says it needs you counts too**, though the room has no record of what it asks:
+  without that the headline said "Nothing needs you" over an amber face. So does one in no room at all, by name.
+- **"Building X" is said only of an agent at work.** One that holds X and is idle is "idle, has X".
+- **No name or word beside a face is ever cut off.** Few agents in a tall card get a row each; more get their state in one
+  word; past that a card shows faces, and the list for a screen reader still has it all.
+- It is worked out again at most five times a second, whatever the conversations write.
 - **An agent crossing** is seen by comparing two looks at the rooms. It flies from where it was last drawn, and its
   seat in the other room stays empty until it lands. Its outline stays at home while it is on loan.
 - **The light on the ground comes from the agents**, at the edge of each card and dimmer the more there are: thirty at
@@ -20,7 +25,7 @@ what waits for you first, or the last thing that happened.
 
 ## What it does not do
 
-- A card shows an agent's work only where the names fit. With more agents it shows faces and states. The list for a
+- A card shows an agent's work only where the names fit. With more agents it shows faces with their state rings. The list for a
   screen reader always has both.
 - An agent that has crossed while the floor was not on screen is simply where it is now.
 - It says what an agent holds from the room's record. A panel doing something nobody gave it is only "working".

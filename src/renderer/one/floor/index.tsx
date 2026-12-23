@@ -3,7 +3,7 @@ import { AgentShape, Headline, isStill, type GroundLight } from '@renderer/eight
 import type { Room } from '@shared/rooms'
 import { stepFrom, type FloorPlan } from '../camera/levels'
 import type { Place } from '../contract'
-import { crossings, roomSentence, says, UNKNOWN_AGENT, type FloorAgent, type FloorRoom } from './facts'
+import { crossings, NOBODY, roomSentence, says, UNKNOWN_AGENT, type FloorAgent, type FloorRoom, type Outside } from './facts'
 import './floor.css'
 
 /**
@@ -15,6 +15,7 @@ import './floor.css'
  */
 export interface FloorProps {
   floor: FloorRoom[] | null
+  outside: Outside
   /** Why the rooms could not be read. */
   unread: string | null
   /** The records, to see who moved. */
@@ -28,14 +29,18 @@ export interface FloorProps {
 const CROSS_MS = 1150
 const partOfDay = (hour: number): string => (hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon')
 
-export function headline(floor: readonly FloorRoom[], hour: number): { hello: string; about: string; sub: string } {
-  const waits = floor.reduce((n, r) => n + r.needs, 0)
+/** What the floor has no card for, in one sentence that says where it is. */
+const elsewhere = ({ needs }: Outside): string => (needs.length === 0 ? '' : `${needs.length === 1 ? `${needs[0]} needs` : `${needs[0]} and ${needs.length - 1} more need`} you in the current app, outside any room`)
+
+export function headline(floor: readonly FloorRoom[], hour: number, outside: Outside = NOBODY): { hello: string; about: string; sub: string } {
+  const waits = floor.reduce((n, r) => n + r.needs, outside.needs.length)
   const at = floor.flatMap((r) => r.agents.filter((a) => a.lentTo === undefined))
   const busy = at.filter((a) => a.mark === 'build' || a.mark === 'check').length
+  const work = at.length === 0 ? 'No agents in your rooms yet' : busy === 0 ? 'No agent in a room is working right now' : `${busy} of ${at.length} ${at.length === 1 ? 'agent' : 'agents'} working`
   return {
     hello: `Good ${partOfDay(hour)}.`,
     about: waits === 0 ? 'Nothing needs you.' : `${waits} ${waits === 1 ? 'thing needs' : 'things need'} you.`,
-    sub: at.length === 0 ? 'No agents in your rooms yet' : busy === 0 ? 'No agent is working right now' : `${busy} of ${at.length} ${at.length === 1 ? 'agent' : 'agents'} working`
+    sub: outside.needs.length === 0 ? work : `${work}. ${elsewhere(outside)}`
   }
 }
 
@@ -67,12 +72,12 @@ function seating(card: { w: number; h: number }, count: number): { size: number;
   return { size, words: null, most: count > most ? Math.max(1, most - 1) : most }
 }
 
-export default function Floor({ floor, unread, rooms, plan, shown, go, hint }: FloorProps): JSX.Element {
+export default function Floor({ floor, outside, unread, rooms, plan, shown, go, hint }: FloorProps): JSX.Element {
   const [at, setAt] = useState<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
   if (floor === null) return <div className="one-floor__empty">{unread === null ? <p>Reading the rooms</p> : <p role="alert">The rooms could not be read. {unread}</p>}</div>
-  if (floor.length === 0) return <div className="one-floor__empty"><Headline sub="A room is a team of agents with one goal.">No rooms yet.</Headline></div>
-  const top = headline(floor, new Date().getHours())
+  if (floor.length === 0) return <div className="one-floor__empty"><Headline sub={outside.needs.length === 0 ? 'A room is a team of agents with one goal.' : elsewhere(outside)}>No rooms yet.</Headline></div>
+  const top = headline(floor, new Date().getHours(), outside)
   const tab = floor.some((r) => r.id === at) ? at : floor[0]?.id
   const onKey = (e: KeyboardEvent, i: number): void => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
@@ -99,17 +104,17 @@ export default function Floor({ floor, unread, rooms, plan, shown, go, hint }: F
                 onFocus={() => { setAt(room.id); hint(room.id) }} onPointerEnter={() => { hint(room.id) }} onPointerLeave={() => { hint(null) }}
               >
                 <span className="one-floor__name">
-                  <span>{room.name}</span>
+                  <span dir="auto">{room.name}</span>
                   {room.needs > 0
                     ? <span className="one-floor__count">{room.needs} for you{room.paused ? ', paused' : ''}</span>
                     : room.tasks.accepted > 0 && <span className="one-floor__count">{room.tasks.accepted} of {room.tasks.total} accepted</span>}
                 </span>
-                <span className="one-floor__goal">{room.unread ? 'From somewhere else. Look it over before anything starts.' : room.goal}</span>
+                <span className="one-floor__goal" dir="auto">{room.unread ? 'From somewhere else. Look it over before anything starts.' : room.goal}</span>
                 <span className="one-floor__crew" data-words={seats.words ?? undefined}>
                   {room.agents.slice(0, seats.most).map((a) => (
                     <span key={a.id} className="one-floor__seat">
                       <AgentShape id={a.id} name={a.name === UNKNOWN_AGENT ? '?' : a.name} mark={a.mark} size={seats.size} away={a.lentTo !== undefined} />
-                      {seats.words !== null && <span className="one-floor__who"><b>{a.name}</b><span>{says(a, seats.words)}</span></span>}
+                      {seats.words !== null && <span className="one-floor__who"><b dir="auto">{a.name}</b><span dir="auto">{says(a, seats.words)}</span></span>}
                     </span>
                   ))}
                   {over > 0 && <span className="one-floor__more">+{over}</span>}

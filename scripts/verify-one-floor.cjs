@@ -10,12 +10,12 @@ let failed = 0
 const ok = (name, pass, detail = '') => { if (!pass) failed += 1; console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${pass || !detail ? '' : ` — ${detail}`}`) }
 const say = (x) => JSON.stringify(x)
 const load = (entry) => {
-  const { outputFiles } = buildSync({ entryPoints: [join(ROOT, entry)], bundle: true, write: false, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty' } })
+  const { outputFiles } = buildSync({ entryPoints: [join(ROOT, entry)], bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty' } })
   const mod = { exports: {} }
   new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, require)
   return mod.exports
 }
-const R = load('src/shared/rooms/index.ts'), F = load('src/renderer/one/floor/facts.ts'), L = load('src/renderer/one/camera/levels.ts'), G = load('src/renderer/one/camera/gestures.ts')
+const R = load('src/shared/rooms/index.ts'), F = load('src/renderer/one/floor/facts.ts'), L = load('src/renderer/one/camera/levels.ts'), G = load('src/renderer/one/camera/gestures.ts'), H = load('src/renderer/one/floor/index.tsx')
 const { roomScene } = require('./one-floor-scene.cjs')
 
 /* ── What the floor says ── */
@@ -49,6 +49,11 @@ const { roomScene } = require('./one-floor-scene.cjs')
   ok('one-floor.facts.11 and one that asked through the room is one thing, not two', both.needs === both.agents.length && both.waiting.length === 1, say({ needs: both.needs, waiting: both.waiting }))
   const busy = see(before, { stateOf: () => ({ word: 'working', tone: 'working' }) })[0].agents[0]
   ok('one-floor.facts.12 beside a face, only an agent at work is "building X"; an idle one says it is idle and has it', F.says(ada) === 'asleep, has “Export”' && F.says(ada, 'short') === 'asleep' && F.says(busy) === 'building “Export”' && F.says(busy, 'short') === 'building', say([F.says(ada), F.says(busy)]))
+  const need = { word: 'needs you', tone: 'needs-you' }, work = { word: 'working', tone: 'working' }
+  const out = F.outsideRooms(before, [{ panelId: 'a6', name: 'Finn' }, { panelId: 'z1', name: 'Iris' }, { panelId: 'z2', name: 'Kit' }], (p) => (p === 'z2' ? work : need))
+  const calm = see(before, { stateOf: () => undefined }).map((r) => ({ ...r, waiting: [], needs: 0 }))
+  const told = H.headline(calm, 9, out)
+  ok('one-floor.facts.13 an agent in no room that needs you is counted once and named, with where it is', out.needs.length === 1 && out.needs[0] === 'Iris' && out.working === 1 && told.about === '1 thing needs you.' && told.sub.endsWith('. Iris needs you in the current app, outside any room') && H.headline(calm, 9).about === 'Nothing needs you.', say([out, told]))
   const strange = structuredClone(scene.now())[0]
   strange.reviewed = false
   ok('one-floor.facts.9 a room from somewhere else says that nobody has looked it over', /not looked over yet/.test(F.roomSentence(F.floorRoom(strange, source([strange])))))

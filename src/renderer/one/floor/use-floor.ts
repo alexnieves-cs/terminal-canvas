@@ -9,7 +9,7 @@ import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
 import { roomFacts } from '../room/facts'
 import { useRooms } from '../use-rooms'
-import { floorRoom, type FloorRoom, type FloorSource } from './facts'
+import { floorRoom, outsideRooms, NOBODY, type FloorRoom, type FloorSource, type Outside } from './facts'
 
 /** Agents change state in bursts: the floor reads them again at most this often. */
 const READ_MS = 200
@@ -42,14 +42,14 @@ function stateOf(engine: OneEngine, panelId: string): PanelStateWord | undefined
 }
 
 /** Every room as the floor shows it, or null while the rooms have not been read. */
-export function useFloor(engine: OneEngine): FloorRoom[] | null {
+export function useFloor(engine: OneEngine): { rooms: FloorRoom[] | null; outside: Outside } {
   const rooms = useRooms(engine.rooms)
-  const tick = useAgentTick(engine.registry, (rooms ?? []).flatMap((r) => r.team.flatMap((s) => (s.panelId === undefined ? [] : [s.panelId]))).join('\n'))
+  const tick = useAgentTick(engine.registry, engine.panels.filter((p) => isChatPanel(p) || isTerminalPanel(p)).map((p) => p.rect.id).join('\n'))
   const { panels, workItems, teammates } = engine
   return useMemo(() => {
     // Read so that a change reads the floor again: the values are in the stores.
     void tick
-    if (rooms === null) return null
+    if (rooms === null) return { rooms: null, outside: NOBODY }
     const from: FloorSource = {
       nameOf: (agentId, panelId) => {
         if (agentId.startsWith('t:')) return teammates?.find((t) => t.id === agentId.slice(2))?.name
@@ -61,6 +61,7 @@ export function useFloor(engine: OneEngine): FloorRoom[] | null {
       roomNameOf: (roomId) => rooms.find((r: Room) => r.id === roomId)?.name,
       factsOf: roomFacts
     }
-    return rooms.map((r) => floorRoom(r, from))
+    const agents = panels.filter((p) => isChatPanel(p) || isTerminalPanel(p)).map((p) => ({ panelId: p.rect.id, name: panelName(p) }))
+    return { rooms: rooms.map((r) => floorRoom(r, from)), outside: outsideRooms(rooms, agents, from.stateOf) }
   }, [rooms, tick, panels, workItems, teammates, engine.registry])
 }

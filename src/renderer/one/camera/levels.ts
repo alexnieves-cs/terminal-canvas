@@ -66,7 +66,7 @@ export const paperAt = (i: number, depth: number): number => (i === 0 ? 0 : 1 - 
 export const wordsAt = (depth: number): number => ramp(0.08, 0.4, depth)
 
 /** A gesture that changed the scale by this much meant to change level. */
-const MEANT = 1.1
+export const MEANT = 1.1
 
 /**
  * Which level a hand that has let go should come to rest at. The way it was going wins over

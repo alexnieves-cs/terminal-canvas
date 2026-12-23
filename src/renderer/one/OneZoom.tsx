@@ -129,7 +129,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
 
   const engine: OneEngine = { ...lent, rooms: client }
   const rooms = useRooms(client)
-  const floor = useFloor(engine)
+  const { rooms: floor, outside } = useFloor(engine)
   // By what they are, not by the array: the floor is worked out again on every agent's every change of state.
   const order = (floor ?? []).map((r) => r.id).join('\n')
   const roomIds = useMemo(() => (order === '' ? [] : order.split('\n')), [order])
@@ -163,7 +163,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
       <main className="one__stage">
         <ZoomStage
           ref={zoom} place={place} go={setPlace} roomIds={roomIds} clear={CLEAR} lightsOf={lightsOf} nameOf={nameOf}
-          floor={(plan, shown, hint) => <Floor floor={floor} unread={unread} rooms={rooms} plan={plan} shown={shown} go={setPlace} hint={hint} />}
+          floor={(plan, shown, hint) => <Floor floor={floor} outside={outside} unread={unread} rooms={rooms} plan={plan} shown={shown} go={setPlace} hint={hint} />}
           part={(p, shown) => {
             const props: PartProps = { engine, place: p, go: setPlace, shown }
             return p.level === 'room' ? <RoomPart {...props} /> : p.level === 'screen' ? <ScreenPart {...props} /> : p.level === 'proof' ? <ProofPart {...props} /> : null

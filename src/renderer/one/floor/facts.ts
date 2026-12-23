@@ -177,6 +177,24 @@ export function floorRoom(room: Room, from: FloorSource): FloorRoom {
   }
 }
 
+/** Agents at work in the app that are in no room. The floor has no card for them, and must not say nothing needs you while one does. */
+export interface Outside { needs: string[]; working: number }
+export const NOBODY: Outside = { needs: [], working: 0 }
+
+export function outsideRooms(rooms: readonly Room[], agents: readonly { panelId: string; name: string }[], stateOf: FloorSource['stateOf']): Outside {
+  const inside = new Set(rooms.flatMap((r) => r.team.flatMap((s) => [s.agentId, ...(s.panelId === undefined ? [] : [`p:${s.panelId}`])])))
+  const out: Outside = { needs: [], working: 0 }
+  for (const a of agents) {
+    if (inside.has(`p:${a.panelId}`)) continue
+    const state = stateOf(a.panelId)
+    if (state === undefined) continue
+    const mark = markOf(state.tone)
+    if (mark === 'need') out.needs.push(a.name)
+    else if (mark === 'build') out.working += 1
+  }
+  return out
+}
+
 /** How a room is read out in one breath: the plain list a screen reader gets. */
 export function roomSentence(room: FloorRoom): string {
   const here = room.agents.filter((a) => a.lentTo === undefined).length

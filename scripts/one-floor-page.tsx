@@ -9,7 +9,7 @@ import { ZoomStage, type ZoomHandle } from '@renderer/one/camera/ZoomStage'
 import { LevelBar } from '@renderer/one/camera/LevelBar'
 import type { FloorPlan } from '@renderer/one/camera/levels'
 import Floor, { floorLights } from '@renderer/one/floor'
-import { floorRoom, type FloorSource } from '@renderer/one/floor/facts'
+import { floorRoom, NOBODY, type FloorSource } from '@renderer/one/floor/facts'
 import type { Place } from '@renderer/one/contract'
 import { panelState } from '@renderer/panels/panel-state'
 import '@renderer/one/one.css'
@@ -53,18 +53,18 @@ function Page() {
   const [place, setPlace] = useState<Place>({ level: 'floor' })
   const zoom = useRef<ZoomHandle>(null)
   const floor = useMemo(() => { const from = source(rooms); return rooms.map((r) => floorRoom(r, from)) }, [rooms])
-  const ids = useMemo(() => ROOMS.map((r) => r[0]), [])
+  const order = rooms.map((r) => r.id).join(' '), ids = useMemo(() => order.split(' '), [order])
   const lightsOf = useCallback((plan: FloorPlan) => floorLights(floor, plan), [floor])
   const nameOf = (p: Place): string => (p.level === 'floor' ? 'The floor' : p.level === 'room' ? rooms.find((r) => r.id === p.roomId)?.name ?? '' : 'Screen')
   Object.assign(window, { page: {
     go: (p: Place) => { flushSync(() => { setPlace(p) }) }, step: (inward: boolean) => zoom.current?.step(inward),
-    act: (act: RoomAct) => { setRooms((r) => move(r, act)) }, tick: () => { setRooms((r) => [...r]) }, agents
+    act: (act: RoomAct) => { setRooms((r) => move(r, act)) }, drop: (id: string) => { setRooms((r) => r.filter((x) => x.id !== id)) }, tick: () => { setRooms((r) => [...r]) }, agents
   } })
   return (
     <div className="one" data-eight data-level={place.level}>
       <main className="one__stage">
         <ZoomStage ref={zoom} place={place} go={setPlace} roomIds={ids} clear={CLEAR} lightsOf={lightsOf} nameOf={nameOf}
-          floor={(plan, shown, hint) => <Floor floor={floor} unread={null} rooms={rooms} plan={plan} shown={shown} go={setPlace} hint={hint} />}
+          floor={(plan, shown, hint) => <Floor floor={floor} outside={NOBODY} unread={null} rooms={rooms} plan={plan} shown={shown} go={setPlace} hint={hint} />}
           part={(p) => (p.level !== 'room' ? <p style={{ padding: 80 }}>One screen</p> : (
             <div style={{ padding: '80px 60px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
               {floor.find((r) => r.id === p.roomId)?.agents.map((a) => <button key={a.id} data-screen-of={a.panelId} style={{ height: 240, borderRadius: 20, border: 0, background: 'var(--z-sheet)', color: 'var(--z-ink)', textAlign: 'left', padding: 20, overflow: 'hidden' }}>{a.name}<pre>{Array.from({ length: 12 }, (_, i) => `line ${i} of what ${a.name} is writing`).join('\n')}</pre></button>)}

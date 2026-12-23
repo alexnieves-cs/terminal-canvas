@@ -117,6 +117,14 @@ app.whenReady().then(async () => {
   ok('one.aim.2 pushed on during the flight in, it stops at that room and not in a screen', pushed.level === 'room' && pushed.name === 'Mobile' && !pushed.moving, say(pushed))
   await js(`page.go({ level: 'floor' })`); await sleep(1500)
 
+  // ── A room goes while you are on your way to another ──
+  await js(`page.go({ level: 'room', roomId: 'pay' })`); await sleep(200)
+  const steps = await js(`const seen = [], w = () => document.querySelector('.one-layer[data-one-level="room"]').getBoundingClientRect().width; seen.push(w()); page.drop('web'); for (let i = 0; i < 60; i += 1) { await new Promise(requestAnimationFrame); seen.push(w()) } return seen`)
+  await sleep(1500)
+  const lost = await state()
+  const leap = Math.max(...steps.slice(1).map((w, i) => w / steps[i]))
+  ok('one.gone.1 a flight goes on when some other room is removed, and still lands', leap < 1.7 && lost.name === 'Payments' && !lost.moving && lost.transform === 'none', say({ leap, lost, steps: steps.slice(0, 8).map(Math.round) }))
+
   // ── What a card shows ──
   for (const per of ['2', '4', '5']) {
     await open({ per })

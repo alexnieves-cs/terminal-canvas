@@ -14,6 +14,11 @@ any moment and comes back exactly.
   and when a room is pointed at or tabbed to. It is solid before the one it grows out of starts to go.
 - **The room or tile to go to is chosen when a push starts and kept**, so what you zoom into cannot change under your hand.
 - **A push is judged by its direction**: a clear one goes on to the next level, a nudge goes back.
+- **Whoever speaks last wins.** A key or a press during a push ends the push. A push during a flight in goes no further than
+  that flight was going. The room drawn ahead for the keyboard is never what a push under the pointer goes to.
+- **The floor comes back to where it was scrolled**, unless the room you come from is not in that view.
+- A room dragged aside has the next one drawn beside it before you let go.
+- **At the last level a small pinch moves nothing**: to move is to be in flight, and in flight a terminal you have taken over is put away.
 - A wheel over something that scrolls scrolls it, and at its end it does not turn into a zoom. A pinch always zooms.
 - **Keys**: Enter or + goes in to what has the keyboard, Escape or − goes out, ⌘0 goes to the floor. In a terminal you have taken over, every
   key without ⌘ is the program's. Going out, the keyboard returns to what you had opened.
@@ -25,7 +30,8 @@ any moment and comes back exactly.
 - `data-screen-of={panelId}` on a small screen and `data-proof-of={itemId}` on a card of work say where the next level
   grows from. Without them it grows from the middle.
 - `shown` is true only at rest at true size.
-- Your box is the window's size. Scroll inside it. The top 52 px are the breadcrumb and the window's drag area.
+- Your box is the window's size. Scroll inside it. The top 52 px are the levels and the
+  window's drag area, the bottom 128 the prompt bar. A screen is given what is between them.
 
 ## The app's toasts
 
@@ -33,6 +39,9 @@ The window makes `.app` inert, and the toasts were drawn in it: seen, not closab
 draws on the body, above this window and clear of the prompt bar. In the current app they are where they were.
 
 ## Traps
+
+- Whatever takes the camera from a flight must see that something still lands, or the window stays deaf to the pointer.
+- The browser blurs what becomes `visibility: hidden` and gives the keyboard to nobody. The stage takes it first.
 
 - `.one-stage` is `overflow: clip`. A `hidden` box is still scrolled by the browser when focus lands outside it, and
   the whole camera is then off by that much.

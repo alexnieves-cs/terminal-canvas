@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode, type Ref } from 'react'
 import { createCamera } from '@renderer/canvas/camera'
 import { panBy, zoomAt, type Point, type ScreenRect, type Size, type Viewport } from '@renderer/canvas/viewport'
-import { Ground, isStill, type GroundHandle, type GroundLight } from '@renderer/eight'
+import { Ground, isStill, useStill, type GroundHandle, type GroundLight } from '@renderer/eight'
 import type { Place } from '../contract'
 import { maySlide, scrollsUnder, wheelMeans } from './gestures'
 import {
-  boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
+  boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, MEANT, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
   type Box, type Clear, type FloorPlan
 } from './levels'
 import './camera.css'
@@ -156,6 +156,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       el.style.transform = drawn === null ? 'none' : `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.scale})`
       el.style.opacity = shown > 0.995 ? '1' : String(shown)
       // Kept in the page and out of the picture: it is drawn and measured before it is reached.
+      // The browser takes the keyboard from what is hidden and gives it to nobody: a key pressed now would be lost.
+      if (shown < 0.01 && el.contains(document.activeElement)) host.current?.focus({ preventScroll: true })
       el.style.visibility = shown < 0.01 ? 'hidden' : 'visible'
       if (p.level === 'floor') return
       el.style.setProperty('--z-one-paper', paperAt(levelOf(p), depth).toFixed(3))
@@ -227,6 +229,13 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   useLayoutEffect(() => {
     const before = was.current
     was.current = { place, size, plan }
+    // Somebody has said where to go, by a key, a press or the lead: a hand that was pushing has no more say. Left to
+    // settle, it took the person back the other way a moment later.
+    const pushed = hand.current, to = now.current.aim
+    if (pushed?.timer != null) clearTimeout(pushed.timer)
+    hand.current = null
+    // What it was pushing towards may be on screen: it stays until the flight is over.
+    if (to !== null && !samePlace(to, place)) { now.current.aim = null; setAim(null); setLeaving((l) => [...l.filter((p) => !samePlace(p, to)), to]) }
     if (before !== null && !samePlace(before.place, place)) {
       // Measured before it moves, and only on the way in: on the way out the camera stands on the old answer.
       if (levelOf(place) === 2 && levelOf(before.place) < 2) measure(place)
@@ -235,8 +244,10 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       fly(place, before.place)
       return
     }
-    // The window changed size, or a room came or went and the cards moved: the camera is put back over the same place.
     inner.current.clear()
+    // A room came or went during a flight: it goes on from where it is, to where its card is now.
+    if (before !== null && before.size === size && (flying.current !== null || pushed !== null)) { setMoving(true); fly(place, null); return }
+    // The window changed size, or the cards moved at rest: the camera is put back over the same place.
     trip.current += 1
     camera.place(homeFor(place))
     paint(camera.view())
@@ -294,10 +305,19 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   }, [camera, settle])
 
   const slide = useCallback((dx: number, dy: number, held = false): void => {
+    // From a screen or a proof there is nothing beside it to slide to.
+    if (levelOf(now.current.place) === 2 && hand.current === null && flying.current === null) return
     touch(held)
     const h = hand.current
     if (h !== null) h.slid = { x: h.slid.x + dx, y: h.slid.y + dy }
     camera.move((v) => panBy(v, dx, dy))
+    const { place: at, plan: f, size: s, roomIds: ids, mounted: m } = now.current
+    const far = h === null ? 0 : Math.hypot(h.slid.x, h.slid.y)
+    if (h === null || at.level !== 'room' || far < 8) return
+    // The room that is coming in at the far edge is drawn before it is there. The hand's own way says which.
+    const view = camera.view(), ahead = { x: s.width * (0.5 - (h.slid.x / far) * 0.75), y: s.height * (0.5 - (h.slid.y / far) * 0.75) }
+    const next = nearestTo(ids.map((id, i) => ({ id, rect: f.cards[i] as ScreenRect })), { x: (ahead.x - view.x) / view.scale, y: (ahead.y - view.y) / view.scale })
+    if (next !== undefined && next.id !== at.roomId && !m.rooms.some((r) => roomOf(r) === next.id)) setLeaving((l) => (l.some((p) => roomOf(p) === next.id) ? l : [...l, { level: 'room', roomId: next.id }]))
   }, [camera, touch])
 
   /** What zooming in here would go to. */
@@ -316,7 +336,17 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     const near = nearestTo(things, p)
     return near === undefined ? null : placeAt(near.el, roomId)
   }, [camera])
+  /** A push at the last level that has not yet meant anything. */
+  const faint = useRef({ factor: 1, at: 0 })
   const zoomBy = useCallback((p: Point, factor: number): void => {
+    // At the last level a small pinch moves nothing. To move is to be in flight, and in flight a terminal the
+    // person has taken over is put away, and what they type next went nowhere.
+    if (levelOf(now.current.place) === 2 && hand.current === null && flying.current === null) {
+      const f = faint.current, time = performance.now()
+      f.factor = Math.min(1, (time - f.at > REST_MS ? 1 : f.factor) * factor); f.at = time
+      if (f.factor * MEANT > 1) return
+      factor = f.factor; f.factor = 1
+    }
     touch()
     const at = now.current.place
     // Chosen at the start of a push and kept: what it grows towards must not change under the hand. Always chosen
@@ -354,6 +384,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     const onDown = (e: PointerEvent): void => {
       const target = e.target instanceof Element ? e.target : el
       if (e.button !== 0 && e.button !== 1) return
+      if (levelOf(now.current.place) === 2 && flying.current === null) return
       if (e.button === 0 && !maySlide(target, now.current.place.level === 'floor')) return
       press = { x: e.clientX, y: e.clientY, slid: false, id: e.pointerId }
     }
@@ -405,6 +436,10 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     hinting.current = setTimeout(() => { if (hand.current === null && flying.current === null && now.current.place.level === 'floor') setAim({ level: 'room', roomId }) }, HINT_MS)
   }, [])
   useEffect(() => () => { if (hinting.current !== null) clearTimeout(hinting.current) }, [])
+
+  // Reduce Motion asked for in the middle of a flight stops that one too.
+  const still = useStill()
+  useEffect(() => { if (still && flying.current !== null) fly(now.current.place, null) }, [still, fly])
 
   useImperativeHandle(ref, () => ({
     step: (inward) => {

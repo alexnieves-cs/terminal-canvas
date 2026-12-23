@@ -2,6 +2,8 @@
 [data-eight] .one-stage { position: absolute; inset: 0; overflow: clip; outline: none; touch-action: none; } /* clip, not hidden: a hidden box is still scrolled by the browser when focus lands outside it */
 [data-eight] .one-layer { position: absolute; inset: 0; transform-origin: 0 0; outline: none; visibility: hidden; }
 [data-eight] .one-layer[data-one-level="floor"] { visibility: visible; }
+/* The levels and the prompt bar are drawn over every level. A screen fills its box to the edges, and its own buttons were under them. */
+[data-eight] .one-layer[data-one-level="screen"] { box-sizing: border-box; padding: 58px var(--z-5) 128px; }
 /* Only on the way: at rest a layer has no transform and its text is drawn at its true size. */
 [data-eight] .one-stage[data-moving] .one-layer { will-change: transform, opacity; pointer-events: none; }
 [data-eight] .one-stage[data-sliding] { cursor: grabbing; user-select: none; }
