@@ -110,11 +110,11 @@ Ships as: 7.0.0.
 - **M1051** A check is a file, not a line in a shared one. ([log](build-log/m1051-checks-by-file.md))
 - **M1050** The CSS comment fences are no longer required. ([log](build-log/m1050-style-fences.md))
 - **M1040** The One zoom switch, its tokens and its faces. ([log](build-log/m1040-one-zoom-switch-and-tokens.md))
+- **M1030** A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. ([log](build-log/m1030-room.md))
 - **M1010** The stylesheet is split. ([log](build-log/m1010-split-the-styling.md))
 - **M1000** The One zoom run is set up. ([log](build-log/m1000-one-zoom-setup.md))
 - **M969** 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. ([log](build-log/m969-release-7-0-0.md))
 - **M960** Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". ([log](build-log/m960-accept-rules.md))
 - **M952** The World is gone: the back of the window replaces it. ([log](build-log/m952-remove-the-world.md))
-- **M951** The site, README and guide open on one sentence: agents do the work, and you merge only what is proven. The back of the window has its picture on both (`scripts/readme-shots.cjs` takes it). ([log](build-log/m950-m951-front-door.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
