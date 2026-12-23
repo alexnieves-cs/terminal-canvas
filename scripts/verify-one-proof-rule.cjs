@@ -19,6 +19,9 @@ buildSync({
     export { parseUse, roomWords, useOf } from './src/shared/accept-rules'
     export { watcherArgv } from './src/shared/task-flow'
     export { roomRequests } from './src/main/room-work'
+    export { createAgentTranscriptLog } from './src/main/agent-transcript-log'
+    export { parseAcpLine, freshAcpState } from './src/shared/acp-transcript'
+    export { parseCodexAppLine, freshCodexAppState } from './src/shared/codex-app-transcript'
     export { createLaneCompany } from './src/main/lane-company'
     export { createAcceptRulesWiring } from './src/main/bootstrap/accept-rules-wiring'
     export { createReviewEngine } from './src/main/review-engine'
@@ -89,7 +92,7 @@ function world(o = {}) {
     now: () => Date.now(), ledger: { append() {} }, onState() {}, identityOf: (cwd) => engine.identityAtHead(cwd),
     spawn: (spec, h) => { const c = execFile(spec.command, [...spec.args], { cwd: spec.cwd }, () => {}); c.on('exit', (code, sig) => h.onExit(code, sig)); return { kill() {} } }
   })
-  const w = { root, engine, runner, pieces: [], rule: 'go', turns: {}, agents: [], lab: true, ...o }
+  const w = { root, data: join(base, `ud${n}`), engine, runner, pieces: [], rule: 'go', turns: {}, agents: [], lab: true, ...o }
   const merger = T.createLaneMerger({ run: gitRun, commonRootOf: (p) => engine.commonRootOf(p) })
   const commit = T.createReviewCommitter({ run: gitRun, tempIndexPath: () => join(base, `index-${n}-${Math.random()}`), removeTempIndex: (p) => fs.rmSync(p, { force: true }), identityOf: (r, b) => engine.identityOf(r, b) })
   const company = T.createLaneCompany({ file: join(base, `company${n}.json`), real: (p) => p, exists: fs.existsSync })
@@ -150,6 +153,17 @@ async function main() {
   ok('one-proof.rule.5 a use read back keeps its room, and a room that cannot be read costs the use nothing else', say(back) === say(use) && spoiled !== null && spoiled.room === undefined && spoiled.sha === use.sha, say(spoiled?.room))
 
   const RISKY = { rule: 'ask-risky' }
+  // A real log, its second line cut short the way a crash leaves it.
+  const logs = join(base, 'logs'), log1 = T.createAgentTranscriptLog({ dir: logs })
+  for (const [id, c] of [['1', 'ls'], ['2', 'rm -rf build']]) log1.appendTurn('b1', { id, role: 'assistant', at: 1, blocks: [{ type: 'tool_use', id, name: 'Bash', input: { command: c } }] })
+  const whole = log1.read('b1'), kept = fs.readdirSync(logs).map((f) => join(logs, f))[0]
+  fs.writeFileSync(kept, fs.readFileSync(kept, 'utf8').trimEnd().slice(0, -9))
+  const torn = log1.read('b1')
+  ok('one-proof.rule.11 a line of a conversation that was cut off is counted, and a whole one counts none', whole.turns.length === 2 && whole.damaged === undefined && torn.turns.length === 1 && torn.damaged === 1, say([whole, torn]))
+  const blocks = (r) => r.events.flatMap((e) => e.blocks ?? [])
+  const titled = blocks(T.parseAcpLine(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's', update: { sessionUpdate: 'tool_call', toolCallId: '1', title: 'rm -rf /home/me', kind: 'execute', status: 'pending' } } }), T.freshAcpState()))
+  const helped = blocks(T.parseCodexAppLine(JSON.stringify({ method: 'item/started', params: { threadId: 't', turnId: 'n', item: { type: 'collabAgentToolCall', id: 'c', tool: 'spawnAgent', prompt: 'delete it' } } }), T.freshCodexAppState()))
+  if (titled.length === 0 || helped.length === 0) throw new Error('the two agents recorded nothing at all, so those scenes would prove nothing')
   const refused = {
     'the room asks': [{ world: { rule: 'ask' } }, null],
     'the switch is off': [{ world: { lab: false } }, null],
@@ -162,6 +176,16 @@ async function main() {
     'the reader did it': [{ world: { ...RISKY, turns: { b3: { turns: [bash('sudo x')] } } } }, /risky/],
     'an agent left no record': [{ world: { ...RISKY, turns: { b2: { turns: [] } } } }, /not recorded/],
     'part of a record cannot be opened': [{ world: { ...RISKY, turns: { b1: { turns: [bash('ls')], unreadable: 1 } } } }, /not recorded/],
+    'a record was cut off by a crash': [{ world: { ...RISKY, turns: { b1: torn } } }, /not recorded/],
+    'an agent sent a title in place of its command': [{ world: { ...RISKY, turns: { b1: { turns: [turn(...titled)] } } } }, /not recorded/],
+    'a shell ran something it did not say': [{ world: { ...RISKY, turns: { b1: { turns: [bash('')] } } } }, /not recorded/],
+    'a codex helper did part of it': [{ world: { ...RISKY, turns: { b1: { turns: [turn(...helped)] } } } }, /not recorded/],
+    'a helper under another spelling did part of it': [{ world: { ...RISKY, turns: { b1: { turns: [turn({ type: 'tool_use', id: 'u', name: 'task', input: { prompt: 'x' } })] } } } }, /not recorded/],
+    'a file came and went in its commits': [{ edit: (l) => { put(l, 'prod.env', 'PASSWORD=x\n'); g(l, 'add', '-A'); g(l, 'commit', '-qm', 'one'); g(l, 'rm', '-q', 'prod.env'); put(l, 'src/b.ts', 'let b = 2\n'); g(l, 'commit', '-qam', 'two') } }, /holds prod\.env/],
+    'its own merge commit slipped a file in and out': [{ edit: (l, root) => {
+      put(l, 'src/b.ts', 'let b = 2\n'); g(l, 'commit', '-qam', 'one'); put(root, 'src/a.ts', 'let a = 3\n'); g(root, 'commit', '-qam', 'theirs')
+      g(l, 'merge', '-q', '--no-ff', '--no-commit', 'main'); put(l, 'prod.env', 'PASSWORD=x\n'); g(l, 'add', '-A'); g(l, 'commit', '-qm', 'merge'); g(l, 'rm', '-q', 'prod.env'); g(l, 'commit', '-qm', 'two')
+    } }, /holds prod\.env/],
     'a helper did part of it': [{ world: { ...RISKY, turns: { b1: { turns: [turn({ type: 'tool_use', id: 'u', name: 'Task', input: {} })] } } } }, /not recorded/],
     'it moved after it was read': [{ late: (w, p) => put(p.lane, 'src/b.ts', 'let b = 9\n') }, /changed after/],
     'it moved, and the window says so honestly': [{ late: async (w, p) => { put(p.lane, 'src/b.ts', 'let b = 9\n'); await p.prove('2') } }, /changed after it was read/],
@@ -170,7 +194,10 @@ async function main() {
     'the person turns the rule back as it lands': [{ world: { beforeMerge: (w) => { w.rule = 'ask' } } }, /rule changed/],
     'the person stops it as it lands': [{ world: { beforeMerge: (w) => { w.pieces[0].events.push({ kind: 'blocked', at: Date.now(), why: 'wait' }) } } }, /rule changed/],
     'every rule is switched off as it lands': [{ world: { beforeMerge: (w) => w.rules.setOn(false) } }, /rule changed/],
-    'every rule is switched off': [{ late: (w) => w.rules.setOn(false) }, null],
+    'every rule is switched off': [{ late: (w) => w.rules.setOn(false) }, /switched off/],
+    'every rule is switched off, before its last step': [{ steps: 4, late: (w) => w.rules.setOn(false) }, null],
+    'the file with the rules is damaged': [{ late: (w) => { fs.mkdirSync(w.data, { recursive: true }); fs.writeFileSync(join(w.data, 'accept-rules.json'), '{bad') } }, /could not be read/],
+    'it has no folder of its own': [{ item: { worktreeId: undefined } }, /no folder of its own/],
     'a stranger is in the folder': [{ late: (w, p) => { w.agents.push({ id: 'x', cwd: p.lane, status: 'idle', pending: [], queued: 0 }) } }, /another agent/],
     'a stranger was there and left': [{ late: (w, p) => w.company.note('gone', p.lane) }, /worked in the same folder/],
     'its own agent is still typing': [{ late: (w, p) => { w.agents.push({ id: 'b3', cwd: p.lane, status: 'streaming', pending: [], queued: 0 }) } }, /still working/],
@@ -187,6 +214,32 @@ async function main() {
     if (s.answer.kind === 'accepted' || s.landed || (why === null ? s.answer.kind !== 'none' : !why.test(said))) wrong.push(`${name}: ${said}`)
   }))
   ok(`one-proof.rule.6 ${Object.keys(refused).length} things that stop it each merge nothing, leave no use, and say their own reason`, wrong.length === 0, say(wrong))
+
+  // What the room already shows you is not stuck; what it does not know about is.
+  const [yours, unsaid] = await Promise.all([one({ world: { ...RISKY, turns: { b1: { turns: [bash('rm -rf build')] } } } }), one({ late: (w) => w.rules.setOn(false) })])
+  ok('one-proof.rule.12 work left to you because it is risky says it is yours, and work held up by a switch does not', yours.answer.yours === true && unsaid.answer.kind === 'waiting' && unsaid.answer.yours === undefined, say([yours.answer, unsaid.answer]))
+
+  // Its reader is still typing at the last look, so the app has committed and nothing merged. Not a byte moved, so the next try lands.
+  const again = world({ beforeMerge: (x) => { if (x.held !== true) { x.held = true; x.agents.push({ id: 'n3', cwd: x.pieces[0].lane, status: 'streaming', pending: [], queued: 0 }) } } })
+  const fresh = await piece(again, 'n', { edit: (l) => put(l, 'src/new.ts', 'let n = 1\n') })
+  again.pieces.push(fresh)
+  const first = await again.ask(fresh)
+  again.agents.length = 0
+  await fresh.prove('2')
+  const second = await again.ask(fresh)
+  ok('one-proof.rule.13 a new file the app committed for a merge that was then refused still counts as the change that was read', first.kind === 'waiting' && /still working/.test(first.reason) && second.kind === 'accepted', say([first, second.reason ?? second.kind]))
+  const slip = world({ beforeMerge: again.beforeMerge })
+  const edited = await piece(slip, 'n', { edit: (l) => put(l, 'src/new.ts', 'let n = 1\n') })
+  slip.pieces.push(edited)
+  await slip.ask(edited)
+  slip.agents.length = 0
+  put(edited.lane, 'src/new.ts', 'let n = 2\n')
+  await edited.prove('2')
+  const third = await slip.ask(edited)
+  ok('one-proof.rule.14 and an edit made after that commit is an edit', third.kind === 'waiting' && /changed after it was read/.test(third.reason), say(third))
+
+  const secret = await one({ check: `test -f src/a.ts && echo 'sk-abcdefghijklmnopqrstuvwxyz'` })
+  ok('one-proof.rule.15 a check with something like a token in it is scrubbed in the record and still lands', secret.answer.kind === 'accepted' && !JSON.stringify(secret.w.room().handovers).includes('sk-abcdef'), say(secret.answer.reason))
 
   /* Two pieces, accepted at once. */
   const w = world()

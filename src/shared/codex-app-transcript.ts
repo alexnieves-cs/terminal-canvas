@@ -364,6 +364,11 @@ function item(method: 'item/started' | 'item/completed', it: Record<string, unkn
     const result: ContentBlock = { type: 'tool_result', toolUseId: id, content: toolOutput(kind, it), isError: status === 'failed' || status === 'declined' }
     return { events: [{ type: 'user', blocks: [result], replay: state.loading }], state }
   }
+  // M1140. It started or steered an agent of its own, whose work is not in this record. Kept, so a reader of the record can tell.
+  if (kind.startsWith('collab') && method === 'item/started') {
+    const flushed = flushText(state, undefined)
+    return { events: [...flushed.events, { type: 'assistant', messageId: `${id}:use`, blocks: [{ type: 'unknown', kind }], ...replay }], state: flushed.state }
+  }
   return { events: [{ type: 'ignored', kind: `${method}/${kind === '' ? 'missing' : kind}` }], state }
 }
 

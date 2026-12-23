@@ -1,4 +1,4 @@
-import type { RoomGrant } from '@shared/accept-rules'
+import type { RoomGrant, RuleConsiderResult } from '@shared/accept-rules'
 import type { ReviewIdentity } from '@shared/review-identity'
 import { handoverOpen, handoverState, recordHandover, type HandoverEvent, type HandoverMerge, type Room, type RoomResult } from '@shared/rooms'
 import { sameReviewIdentity } from '@shared/review-identity'
@@ -23,6 +23,14 @@ export const stateIn = (room: Room, itemId: string): ReturnType<typeof handoverS
 /** `waiting` only decides whether NEW work may be given out, and nothing here gives any. */
 const add = (room: Room, itemId: string, e: HandoverEvent): RoomResult<Room> => recordHandover(room, itemId, e, [])
 const put = (rooms: readonly Room[], room: Room): Room[] => rooms.map((r) => (r.id === room.id ? room : r))
+
+/** Long enough for an agent to finish its sentence, or for the builder to bring its branch up to date. */
+const GIVE_UP_MS = 5 * 60_000
+const GIVE_UP_BEHIND_MS = 20 * 60_000
+
+/** A reason nothing is taking care of. Not when it is yours: the room shows you that one already, and a block would outlive your setting it to Go ahead. */
+export const stays = (answer: RuleConsiderResult, said: { since: number; behind: boolean }, now: number): boolean => answer.kind === 'waiting'
+  && answer.yours !== true && now - said.since >= (said.behind ? GIVE_UP_BEHIND_MS : GIVE_UP_MS)
 
 export function recordEvent(rooms: Room[], itemId: string, e: HandoverEvent): RoomResult<Room[]> {
   const room = roomOf(rooms, itemId)

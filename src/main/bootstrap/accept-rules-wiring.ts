@@ -35,7 +35,7 @@ export function createAcceptRulesWiring(state: MainState, stores: Stores, userDa
     },
     turnsOf(panelId) {
       const read = agentTranscripts.read(panelId)
-      return read.unreadable === undefined ? read.turns : null
+      return read.unreadable === undefined && read.damaged === undefined ? read.turns : null
     },
     watchers() {
       const runner = state.watchRunner

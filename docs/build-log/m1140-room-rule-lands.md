@@ -26,13 +26,18 @@ The window's receipt can only stop a merge. It cannot start one.
 ## Decisions worth knowing
 
 - **"Not recorded" is asked about.** A terminal, a closed conversation, a sealed line that will not open, a helper agent, an edit
-  nobody was seen making: under *Ask if risky* each of these is yours. *Go ahead* lands it and writes `unknown` down.
+  nobody was seen making, a line a crash cut off, a call that sent a title in place of its command: under *Ask if risky* each of these is yours. *Go ahead* lands it and writes `unknown` down.
 - **The room's own agents may be in the lane.** Three of them worked there. Anybody else still stops it, as for a written rule.
 - **A merge commit in the lane is allowed.** For a written rule it is not, because its paths cannot be listed. A room's rule
   names no paths, and merging your branch into the lane is how the second of two pieces gets checked against the first.
 - **Of two pieces accepted at once one lands.** The other is told so (`behind`) and has to be brought up to date and go round again.
 - **A reason that stays becomes a block.** The room does not ask you about work its rule answers for, so a refusal would be
-  silence. After 5 minutes, or 20 when the branch is behind, it is recorded as `blocked`, and that waits for you.
+  silence. After 5 minutes, or 20 when the branch is behind, it is recorded as `blocked`, and that waits for you. That covers
+  what could not be asked too: rules switched off, a rules file that will not open, no folder, changes or checks not read.
+  Risky work is not blocked, because the room already shows it to you.
+- **A file that came and went in the lane's commits stops it.** It is not in the change anybody read, and it lands in history.
+- **The app's own commit is not an edit.** When it commits a new file and the merge is then refused, git counts the change
+  differently though no byte moved. The app remembers its own commit, for as long as it is open.
 - **The switch on the rules page stops this too,** and so does a rules file that cannot be read.
 - **The rule stays in the app's own layout.** M960 keeps written rules out of layouts because a layout can arrive from
   somebody else. A room that does is set to *Ask me* and to not looked over by `importRoom`, and main refuses both.
@@ -46,6 +51,10 @@ the builder can help: merge the main branch into the lane, report `changed`, and
 
 - A push, or a pull request.
 - Land a new program, a link or a nested repository. Those are yours whatever the rule.
+- Look at the plan's order. A piece that names another it comes after lands when it is ready: the order is about who starts,
+  and the check on both together is what the branch rule above is for.
+- Write down a merge of a piece you had already dropped. The room's record takes nothing after `dropped`.
+- Prove how Codex reports a helper agent. The event's name has not been checked against a real session.
 - Check that the branch your repository has checked out is the one you meant. It lands where Accept would.
 
 Checks: `verify-one-proof-rule.cjs` (real repositories), `verify-one-proof.cjs`.

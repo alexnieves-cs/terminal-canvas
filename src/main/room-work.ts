@@ -21,7 +21,13 @@ function panelsOf(e: HandoverEvent): string[] | null {
 }
 
 /** It hands work to an agent of its own, whose commands are not all in this record. */
-const HELPERS = new Set(['Task', 'Agent', 'Workflow'])
+const HELPERS = new Set(['task', 'agent', 'workflow', 'subagent', 'spawn_agent'])
+
+/** Every agent has its own spelling of these. */
+const SHELLS = new Set(['bash', 'shell', 'execute', 'exec_command', 'run_terminal_cmd', 'powershell'])
+/** A call whose record does not say what it asked for. Some agents send only a title, and a shell with no command reads as harmless. */
+const blank = (name: string, input: Record<string, unknown>): boolean => Object.keys(input).length === 0
+  || (SHELLS.has(name.toLowerCase()) && ![input.command, input.cmd].some((c) => (typeof c === 'string' && c.trim() !== '') || (Array.isArray(c) && c.length > 0)))
 
 /** Everything the agents on this work ran, over their whole conversations; null when any part of it was not recorded. */
 export function roomRequests(events: readonly HandoverEvent[], item: Pick<PersistedWorkItem, 'panelId' | 'plan'>, turnsOf: (panelId: string) => readonly TranscriptTurn[] | null): AgentRequest[] | null {
@@ -39,7 +45,7 @@ export function roomRequests(events: readonly HandoverEvent[], item: Pick<Persis
     // A terminal records nothing, and so does a conversation that was closed.
     if (turns === null || turns.length === 0) return null
     for (const b of turns.flatMap((t) => t.blocks)) {
-      if (b.type === 'unknown' || (b.type === 'tool_use' && HELPERS.has(b.name))) return null
+      if (b.type === 'unknown' || (b.type === 'tool_use' && (HELPERS.has(b.name.toLowerCase()) || blank(b.name, b.input)))) return null
       if (b.type === 'tool_use') out.push({ tool: b.name, input: b.input })
     }
   }

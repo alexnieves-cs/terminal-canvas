@@ -55,6 +55,8 @@ export interface AgentTranscriptRead {
    * none: a transcript that lost lines says so, never reads as shorter.
    */
   unreadable?: number
+  /** M1140. Lines that opened and are not one this app writes: cut off by a crash, or damaged. Absent when none. What they said is lost, so whoever judges by this record must not read it as whole. */
+  damaged?: number
 }
 
 /**
@@ -341,6 +343,7 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
       const byId = new Map<string, TranscriptTurn>()
       let meta: AgentTranscriptMeta | undefined
       let unreadable = 0
+      let damaged = 0
       const file = fileFor(deps.dir, panelId)
       let ordinal = -1
       for (const raw of text.split('\n')) {
@@ -352,12 +355,13 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
         try {
           parsed = JSON.parse(line)
         } catch {
+          damaged++
           continue
         }
-        if (!isRecord(parsed)) continue
+        if (!isRecord(parsed)) { damaged++; continue }
         if (parsed.t === 'turn' && isRecord(parsed.turn)) {
           const turn = parsed.turn
-          if (typeof turn.id !== 'string' || (turn.role !== 'user' && turn.role !== 'assistant')) continue
+          if (typeof turn.id !== 'string' || (turn.role !== 'user' && turn.role !== 'assistant')) { damaged++; continue }
           const stored: TranscriptTurn = {
             id: turn.id,
             role: turn.role,
@@ -387,7 +391,7 @@ export function createAgentTranscriptLog(deps: { dir: string; crypto?: Transcrip
           }
         }
       }
-      return { turns: order.map((id) => byId.get(id) as TranscriptTurn), ...(meta === undefined ? {} : { meta }), ...(unreadable === 0 ? {} : { unreadable }) }
+      return { turns: order.map((id) => byId.get(id) as TranscriptTurn), ...(meta === undefined ? {} : { meta }), ...(unreadable === 0 ? {} : { unreadable }), ...(damaged === 0 ? {} : { damaged }) }
     },
     drop(panelId) {
       const file = fileFor(deps.dir, panelId)

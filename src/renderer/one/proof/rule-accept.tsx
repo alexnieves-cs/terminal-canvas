@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { RunRow } from '@shared/run-ledger'
-import { useOf } from '@shared/accept-rules'
+import { useOf, type RuleConsiderResult } from '@shared/accept-rules'
 import { isTerminalPanel } from '@renderer/panels/panels'
 import { useLedgerRows, useReceipt } from '@renderer/decisions/useReceipt'
 import { askRoom, noteRoom, readUses } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
-import { askable, recordEvent, recordMerge, unrecorded } from './record'
+import { askable, recordEvent, recordMerge, stays, unrecorded } from './record'
 
 /**
  * M1140. LANDS WHAT A ROOM'S RULE ACCEPTS, always mounted, drawing nothing.
@@ -23,9 +23,6 @@ import { askable, recordEvent, recordMerge, unrecorded } from './record'
  * not gone away is written down as a block, and that does wait for you.
  */
 const ASK_AGAIN_MS = 60_000
-/** Long enough for an agent to finish its sentence, or for the builder to bring its branch up to date. */
-export const GIVE_UP_MS = 5 * 60_000
-export const GIVE_UP_BEHIND_MS = 20 * 60_000
 
 export default function RuleAccept({ engine }: { engine: OneEngine }): JSX.Element | null {
   const rooms = useRooms(engine.rooms)
@@ -73,6 +70,8 @@ function Asking({ engine, items }: { engine: OneEngine; items: PersistedWorkItem
   return <>{items.map((item) => <Ask key={item.id} item={item} engine={engine} rows={rows} token={token} refresh={refresh} />)}</>
 }
 
+const stuck = (reason: string): RuleConsiderResult => ({ kind: 'waiting', ruleId: '', reason })
+
 function Ask({ item, engine, rows, token, refresh }: { item: PersistedWorkItem; engine: OneEngine; rows: RunRow[] | null; token: number; refresh: () => void }): null {
   const context = engine.taskContextFor(item.id)
   const memberIds = engine.taskMemberships(engine.panels, [item])[0]?.members.map((m) => m.panelId) ?? []
@@ -85,9 +84,12 @@ function Ask({ item, engine, rows, token, refresh }: { item: PersistedWorkItem; 
   const unread = checks === null || context === undefined
   const said = useMemo(() => JSON.stringify([receipt, unread, token]), [receipt, unread, token])
   useEffect(() => {
-    if (unread) return undefined
     let live = true
-    void askRoom(item.id, receipt).then(async (r) => {
+    // What cannot be asked about is a reason like any other: left out, it would wait here for ever with nobody told.
+    const answer: Promise<RuleConsiderResult> = unread
+      ? Promise.resolve(stuck(context === undefined ? 'its changes have not been read' : 'its checks have not been read'))
+      : askRoom(item.id, receipt).catch((e: unknown) => stuck(`the app could not be asked: ${e instanceof Error ? e.message : String(e)}`))
+    void answer.then(async (r) => {
       // The merge happened whether or not this is still on screen. The room first, so nothing reads the task as merged by somebody else.
       if (r.kind === 'accepted') {
         const { use } = r
@@ -100,7 +102,7 @@ function Ask({ item, engine, rows, token, refresh }: { item: PersistedWorkItem; 
       }
       if (!live) return
       const w = noteRoom(item.id, r.kind === 'waiting' ? r : null)
-      if (w === null || Date.now() - w.since < (w.behind ? GIVE_UP_BEHIND_MS : GIVE_UP_MS)) return
+      if (w === null || !stays(r, w, Date.now())) return
       await engine.rooms.change((rs) => recordEvent(rs, item.id, { kind: 'blocked', at: Date.now(), why: `The room's rule could not accept this: ${w.reason}` }))
     }, () => undefined)
     return () => { live = false }

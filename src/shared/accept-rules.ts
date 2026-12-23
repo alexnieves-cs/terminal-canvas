@@ -105,7 +105,7 @@ export type RuleConsiderResult =
   /** No rule is about this change. */
   | { kind: 'none' }
   /** A rule is about it and something is missing; the sentence says what. */
-  | { kind: 'waiting'; ruleId: string; reason: string; /** M1140. Its branch no longer starts from the tip of yours, so it has to be brought up to date and checked again. */ behind?: true }
+  | { kind: 'waiting'; ruleId: string; reason: string; /** M1140. Its branch no longer starts from the tip of yours, so it has to be brought up to date and checked again. */ behind?: true; /** M1140. The room itself leaves this one to the person and already shows it to them, so nothing is stuck. */ yours?: true }
 
 /* ── Paths ───────────────────────────────────────────────────────────────── */
 

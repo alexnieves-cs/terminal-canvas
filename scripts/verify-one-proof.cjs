@@ -54,6 +54,9 @@ ok('one-proof.ask.1 main is asked only about work at its last step, in a room wh
 const blocked = must(T.recordEvent([room(6)], 't', { kind: 'blocked', at: 80, why: 'behind' }))
 ok('one-proof.ask.2 once it waits for you, or is merged or done, it is not asked about', T.askable(blocked, live).length === 0 && T.askable([room(6)], items).length === 0, '')
 ok('one-proof.ask.3 a reason that does not go away waits for you, though the room\'s rule would have answered', T.waitingFor(blocked[0], { requests: [], requestsOf: () => [] })[0]?.kind === 'blocked' && T.waitingFor(room(6), { requests: [], requestsOf: () => [] }).length === 0, '')
+const w = (more) => ({ kind: 'waiting', ruleId: 'room:r', reason: 'x', ...more }), MIN = 60_000
+const stays = [[w(), false, 4], [w(), false, 5], [w({ behind: true }), true, 19], [w({ behind: true }), true, 20], [w({ yours: true }), false, 99], [{ kind: 'none' }, false, 99]].map(([a, behind, m]) => T.stays(a, { since: 0, behind }, m * MIN))
+ok('one-proof.ask.4 a reason becomes a block after five minutes, or twenty when the branch is behind, and never when the room already shows it to you', say(stays) === '[false,true,false,true,false,false]', say(stays))
 
 const failed = results.filter((x) => !x.pass)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
