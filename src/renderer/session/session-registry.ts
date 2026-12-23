@@ -257,8 +257,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
   /** A message of more than one line, for an agent that would still read each as its own. */
   const inLines = new Set<PanelId>()
   const enters = new Map<PanelId, { text: string; timer: ReturnType<typeof setTimeout>; press: () => void }>()
-  /** Agents that asked something nobody has answered yet: a new object for each question. `said` is false for a bell alone, and `line` is how much was typed when it opened. */
-  const questions = new Map<PanelId, { said: boolean; line: number }>()
+  /** Agents that asked something nobody has answered yet: a new object for each question. `said` is false for a bell alone, and `line` is how much was typed when it opened. `keyed`: one key that may be its answer. */
+  const questions = new Map<PanelId, { said: boolean; line: number; keyed?: boolean }>()
   const undelivered = new Map<PanelId, string[]>()
   const NONE: readonly string[] = []
   const outputs = createKeyedListeners<PanelId>()
@@ -393,8 +393,10 @@ export function createRegistry(deps: RegistryDeps): Registry {
     // Finished and waiting to be told something is not a question.
     const text = getAgentAsk(id)
     if (!/waiting for your input/i.test(text ?? '')) {
-      // Right behind another, what was typed since is the answer to that one.
-      questions.set(id, { said: text !== undefined, line: questions.get(id)?.line ?? sessions.get(id)?.unsent ?? 0 })
+      const unsent = sessions.get(id)?.unsent ?? 0
+      const last = questions.get(id)
+      // Right behind another, that one key was its answer. Anything longer may be words somebody is writing.
+      questions.set(id, { said: text !== undefined, line: last?.keyed === true && unsent === last.line + 1 ? last.line : unsent })
     }
   }
   /**
@@ -437,6 +439,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     else if (before === question.line && /^[0-9yn]$/i.test(data)) {
       // A number picks an answer, unless it is the first letter of one in words.
       const typed = session.unsent
+      question.keyed = true
       setTimeout(() => {
         if (sessions.get(session.id) !== session || session.unsent !== typed || questions.get(session.id) !== question) return
         questions.delete(session.id)
