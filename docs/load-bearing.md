@@ -281,8 +281,7 @@ old `.panel__slot`-based test was subtly wrong even before other kinds existed.
 
 **Backlog #68's drag-pan lives inside `useViewport.ts`, next to the wheel listener's own pan
 logic, and never inside `Canvas.tsx` — the same "arbitrated in one place" rule the wheel
-predicate above states.** `beginPanDrag(originScreen)` is a sixth narrow verb (the setter
-stays private, as every entry on this camera already says); its document-level
+predicate above states.** `beginPanDrag(originScreen)` is a sixth narrow verb; its document-level
 `mousemove`/`mouseup` effect mirrors `usePanelDrag.ts`'s shape exactly — origin captured once,
 recomputed from that fixed origin every frame, a `buttons === 0` mid-gesture end for a missed
 mouseup — and calls the same `panBy(vp, dx, dy)` the wheel path already uses, screen-pixel
@@ -668,10 +667,10 @@ Same-named prompts from the two sources are never deduped — they stay two rows
 with its source, because pasting the wrong project's context into an agent is silent and
 expensive.
 
-**`centreOn`/`restoreCamera` are narrow camera verbs; the setter stays private
-(`useViewport.ts`).** Anything that needs to move the camera asks by name (`resetViewport`,
-`worldCentre`, `centreOn(rect)`, and M7's `restoreCamera(camera)`) rather than being handed the
-setter, which is what keeps the coordinate math something `verify:viewport` can pin purely.
+**`centreOn`/`restoreCamera` are narrow camera verbs (`useViewport.ts`).** The store has been
+readable by any module since M1021, but a move that belongs on the camera trail still goes through
+a verb: `camera.flyTo` leaves no entry for ⌘[. Anything that needs to move the camera asks by name (`resetViewport`,
+`worldCentre`, `centreOn(rect)`, and M7's `restoreCamera(camera)`) rather than writing the store, which is what keeps the coordinate math something `verify:viewport` can pin purely.
 `centreOn` deliberately does not change scale (framing a panel shouldn't discard the user's
 chosen zoom); `restoreCamera` is the one exception, setting `x`/`y` AND `scale` exactly, because
 a workspace's saved zoom level is part of what it means to come back to it.
@@ -1314,7 +1313,7 @@ hook is modelled line for line on `usePanelDrag` — a `depsRef` mirroring the
 callbacks so the document listeners install once and never tear down, move/up
 on `document` because the cursor leaves the port immediately — with ONE
 deviation. An earlier draft had no `gestureRef`: it mirrored `state` into a ref
-DURING RENDER, the pattern `focusedIdRef` and `viewportRef` use elsewhere in
+DURING RENDER, the pattern `focusedIdRef` uses elsewhere in
 this codebase, and had `onUp` read that mirror. **React 18 automatic batching
 puts a coalesced `mousemove` and the following `mouseup` in ONE JS task**, so
 the `setState` from `onMove` had not been committed by the time `onUp` ran:
@@ -3361,11 +3360,27 @@ is its reduced-motion rule. The settle (cleared by `usePanelDrag`'s timer) and t
 beacon (decoration) do take `none`, declared AFTER the rules they cancel — same specificity, so
 an earlier `@media` block loses on source order. `verify:styles revamp.motion.1`, `motion.2`.
 
+**The camera is a store, and Canvas must never render for it (M1021, `canvas/camera.ts`,
+`canvas/camera-paint.ts`, `canvas/useCamera.ts`, `canvas/PanelNode.tsx`'s `createPanelNodes`).**
+Put the viewport back in React state, or give Canvas a selector that returns it, and the canvas
+looks right and renders every panel on every frame of a pan. The element cache fails the same
+quiet way: a panel's element is reused while every field of `PanelNodeContext` is the same (three
+hook results are compared by member), so ONE inline function added to it, or to the dependencies of
+`usePaletteActions`, makes every panel render whenever Canvas does. The other direction is worse: a
+fact a panel reads while rendering that is neither in the context nor counted by
+`registry.statusVersion` goes stale on screen. `taskHandoffOf` is one: it reads a ref and never changes,
+so `handoffsVersion` stands for it, and `wordsOf` for the two texts with no state behind them
+(`verify-camera.cjs` `camera.panels.1`). `verify-camera-app.cjs` counts the renders in the real
+app; React must also never set the world's transform again after mount (`mounted` in `Canvas.tsx`),
+or a render puts an old camera back. The saved camera is written at most every 150 ms
+(`usePersistLayout.ts`) and once more on `pagehide`, and never while a workspace switch is under
+way: main has already changed the active workspace, so that save would write the old panels into it.
+
 **Every DISCRETE camera jump is a flight through one path, no gesture ever is, and tiering
 waits for the flight to land (`canvas/flight.ts`, `useViewport.ts`'s `flyTo`/`jump`,
-`Canvas.tsx`'s tier effect).** `centreOn`, `fitAll`, `resetViewport`, `goToViewport` and the
-trail all go through `jump` → `flyTo`; the wheel and the pan drag call `setViewport` directly
-and `cancelFlight()` first, landing their own math on the CURRENT frame — the user grabbed
+`useTiering.ts`).** `centreOn`, `fitAll`, `resetViewport`, `goToViewport` and the
+trail all go through `jump` → `flyTo`; the wheel and the pan drag call `camera.move`, which
+stops the flight first, landing their own math on the CURRENT frame — the user grabbed
 the camera mid-air and it must stay where it is, never snap to a target they can no longer
 see the reason for. Scale interpolates in LOG space and is CLAMPED at every frame: a linear
 scale tween lurches, and an unclamped intermediate is `verify:viewport` check 3's sideways
@@ -3441,9 +3456,8 @@ INERT default that answers `failed`, which is exactly the red `verify:panels exp
 watched at before the harness wired its own.
 
 **The minimap moves the camera only through `goToViewport`, and previews a drag rather than
-tracking it (`canvas/MinimapOverlay.tsx`, `canvas/minimap.ts`).** `useViewport` keeps the
-camera's setter private on purpose — nothing outside it should move the camera — and the
-minimap is the first control that wanted to. It got the public verb, not the setter: a click
+tracking it (`canvas/MinimapOverlay.tsx`, `canvas/minimap.ts`).** The minimap has the camera
+store in hand since M1021 and still must not write it: it moves by the public verb. A click
 flies there (one trail entry, `Cmd+[` returns), a drag draws the camera's rectangle under the
 pointer and flies on release. A live-tracking drag would have needed the setter, and the
 obvious way to get it is to export it, after which the next control wants it too and the trail

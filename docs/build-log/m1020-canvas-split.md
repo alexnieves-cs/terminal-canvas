@@ -11,8 +11,8 @@ moving and the TypeScript checker wrote each hook's inputs and outputs, so nothi
 
 Some refs were read inside a callback above the line that created them. That is legal in one function and an
 error once the ref is a hook's argument. `useLateRefs.ts` creates those together at the top; each is still
-filled where it always was. That, and `setHandoffResult` moving above the effect that calls it, are the only
-lines that changed place.
+filled where it always was. That, `panelsRef` and `groupsRef` joining the record they mirror, and
+`setHandoffResult` moving above the effect that calls it, are the only lines that changed place.
 
 One answer is fresher than it was. Going to Orchestrate with a whole task selected asks which task that is, and
 it used to ask with the workflow runs as they stood at the last page switch; it now asks with the current ones.
@@ -22,9 +22,9 @@ closure.
 ## The checks that read Canvas.tsx as text
 
 About twenty do. `scripts/lib/canvas-source.cjs` gives them the component with each hook's body back in
-place of its call, so they read what they always read, in the order it runs. A hook Canvas stops calling
-leaves that text, so a check cannot pass on code nothing runs. No check was loosened. Two that list files by
-name have the new names.
+place of its call, so they read what they always read, in the order it runs. A hook that
+is not put back exactly once stops the check with an error, so none can pass on code it no longer sees. No
+check was loosened. One that lists files by name has the new names.
 
 ## Which file has what
 

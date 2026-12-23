@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { normalizeWheel } from './canvas-input'
 import {
   centreOn as centreOnRect,
@@ -21,12 +21,13 @@ import {
   type Viewport,
   type WorldRect
 } from './viewport'
+import type { Camera } from './camera'
 import { minimapNeeded } from './minimap'
 import { LIVE_MIN_SCALE } from './lod'
 import { chromeObstacles, hostSize } from './safe-area'
 import {
-  bindTierFlight, chordCode, currentSelectionCentre, currentTierPointer, easeInOut, easeOut,
-  flightDuration, interpolateViewport, runFitTask, runTidyAll, setTierPointer, tierAnchor,
+  bindTierFlight, chordCode, currentSelectionCentre, currentTierPointer, easeOut,
+  runFitTask, runTidyAll, setTierPointer, tierAnchor,
   tierFlightMs, viewportAtScale
 } from './flight'
 import { TIER_TARGET } from './zoom-tier'
@@ -36,6 +37,9 @@ import { canRedo, canUndo, createHistory, pushHistory, redoHistory, undoHistory,
 import type { JumpDirection } from './attention'
 
 const KEYBOARD_ZOOM_STEP = 1.2
+
+/** Wheel events further apart than this are two gestures: the second measures the host again. */
+const GESTURE_GAP_MS = 200
 
 /**
  * The only shortcuts an OS auto-repeat may reach. Holding Cmd+- to zoom out
@@ -51,12 +55,9 @@ const KEYBOARD_ZOOM_STEP = 1.2
 const REPEATABLE_KEYS = new Set(['=', '+', '-'])
 
 export interface ViewportControls {
-  viewport: Viewport
   /**
    * Returns the camera to INITIAL — the same target Cmd+0 uses. Narrow and
-   * explicitly named on purpose: the general setter stays private (nothing
-   * outside this hook has a reason to move the camera arbitrarily), but
-   * Canvas.tsx's reset handler needs SOMETHING to call, because
+   * explicitly named on purpose: Canvas.tsx's reset handler needs this, because
    * layoutStore.reset() only clears the STORED camera. Leaving the live one
    * alone would strand the view whatever pan/zoom the user was at when they
    * asked for a reset — off in the distance from a first-run panel placed at
@@ -68,16 +69,14 @@ export interface ViewportControls {
    * The world point the camera is currently centred on — the same value
    * Cmd+N already computes one line above in the keydown handler. A menu-
    * driven spawn (no keyboard event, no `bounds` to hand) needs a way to ask
-   * "where is the user looking" without being handed the setter itself; the
-   * setter stays private on purpose (nothing outside this hook should move
-   * the camera), but a READ of where it already is is safe to expose.
+   * "where is the user looking" without knowing how it is measured.
    */
   worldCentre: () => Point
   /**
-   * Frame one panel without changing the zoom. The general setter stays
-   * private — nothing outside this hook should move the camera — and this is
-   * the third narrow verb that asks by name, after resetViewport and
-   * worldCentre.
+   * Frame one panel without changing the zoom. The third narrow
+   * verb, after resetViewport and worldCentre. A move a person asked for goes
+   * through one of these and not the store (camera.ts), because these leave the
+   * entry ⌘[ returns to.
    */
   centreOn: (rect: WorldRect) => void
   /**
@@ -91,9 +90,8 @@ export interface ViewportControls {
   /**
    * Multiply the scale about the viewport's centre — the fifth narrow verb,
    * after resetViewport, worldCentre, centreOn and restoreCamera. The top
-   * bar's +/- buttons need to zoom and the setter stays private: exposing it
-   * would make every future caller a camera owner and take the coordinate
-   * math out of verify:viewport's reach.
+   * bar's +/- buttons need to zoom by name, which keeps the
+   * coordinate math within verify:viewport's reach.
    *
    * It exists as a VERB rather than as arithmetic repeated in the top bar for
    * a second reason: Cmd+= and the + button must be the same gesture, and two
@@ -147,8 +145,7 @@ export interface ViewportControls {
   /**
    * Arms a camera drag-pan from a mousedown's screen coordinates — backlog
    * #68's middle-drag and space-drag. The seventh narrow verb, after
-   * resetViewport/worldCentre/centreOn/restoreCamera/zoomBy/fitAll: the
-   * setter stays private, so Canvas.tsx hands over only the originating
+   * resetViewport/worldCentre/centreOn/restoreCamera/zoomBy/fitAll: Canvas.tsx hands over only the originating
    * screen point and everything else — the document-level mousemove/mouseup,
    * the origin-recompute-every-frame arithmetic `panBy` already does for the
    * wheel path — lives here, next to the wheel listener's own pan logic,
@@ -165,10 +162,8 @@ export interface ViewportControls {
 }
 
 /**
- * Returns the current viewport plus the one reset verb Canvas.tsx needs. The
- * general setter stays private: nothing outside this hook has a reason to
- * move the camera, and exporting it would invite panel code to reach past
- * the gesture layer.
+ * The canvas's gestures and shortcuts, and the camera's verbs. The camera itself
+ * is the store it is handed (camera.ts); read it there or through `useCamera`.
  */
 /**
  * M56. prefers-reduced-motion, with a test override: the harness cannot set
@@ -209,7 +204,7 @@ export const prefersReducedMotion = (): boolean => {
 export function useViewport(
   hostRef: RefObject<HTMLElement | null>,
   rects: WorldRect[],
-  onSpawn?: (worldCentre: Point) => void,
+  onSpawn: ((worldCentre: Point) => void) | undefined,
   /**
    * The SOLE authority on wheel ownership: true means the camera stands down
    * and the event continues untouched to whatever is under the cursor. It
@@ -220,9 +215,9 @@ export function useViewport(
    *
    * Must be referentially stable: it sits in the wheel effect's dep array.
    */
-  shouldYieldWheel?: (event: WheelEvent) => boolean,
-  /** The restored camera. Reset zoom still returns to INITIAL; ⌘0 fits all. */
-  initialViewport?: Viewport,
+  shouldYieldWheel: ((event: WheelEvent) => boolean) | undefined,
+  /** The camera these gestures move. It holds the restored view; Reset zoom still returns to INITIAL. */
+  camera: Camera,
   /**
    * True while the command palette owns the keyboard. Every shortcut here is
    * Cmd-gated, and so is the palette's own text field — Cmd+N typed while
@@ -263,9 +258,8 @@ export function useViewport(
   /** ⌘N: open the New task sheet. Appended last so no positional caller shifts. Must be stable. */
   onNewTask?: () => void
 ): ViewportControls {
-  const [viewport, setViewport] = useState<Viewport>(initialViewport ?? INITIAL)
-  const viewportRef = useRef(viewport)
-  viewportRef.current = viewport
+  // The live camera in a ref's shape: the reads below are all at call time.
+  const viewportRef = camera.ref
 
   // `rects` is mirrored into a ref for the same reason `viewport` is: it is a
   // fresh array on every setPanelRect, and setPanelRect now runs on every
@@ -278,55 +272,39 @@ export function useViewport(
   // M56. One animated path behind every DISCRETE jump. A gesture cancels a
   // flight and lands its own math on the CURRENT frame, never on the target
   // — the user grabbed the camera mid-air and it must stay where it is.
+  // The camera flies itself (camera.ts); React is told only when a flight
+  // begins and when it settles. A flight replaced by another does not settle:
+  // counting it would cancel the landing the new jump is about to make.
   const [flying, setFlying] = useState(false)
-  const flightRef = useRef<number | null>(null)
   const [landing, setLanding] = useState({ seq: 0, landed: false })
-  const settle = useCallback((landed: boolean) => {
-    setLanding((l) => ({ seq: l.seq + 1, landed }))
-  }, [])
-  // `superseded`: flyTo replacing its own flight is not a settle — the new
-  // flight will settle — and counting it would cancel the landing the new
-  // jump is about to make.
-  const cancelFlight = useCallback((superseded = false) => {
-    if (flightRef.current !== null) {
-      cancelAnimationFrame(flightRef.current)
-      flightRef.current = null
-      setFlying(false)
-      if (!superseded) settle(false)
-    }
-  }, [settle])
-  const flyTo = useCallback((target: Viewport) => {
-    cancelFlight(true)
+  // The host's box, for a gesture: measured when the gesture starts and held
+  // while it goes on. Measuring makes the browser finish the restyling it owes,
+  // and once per wheel event that was half of a zoom frame (M940).
+  const gestureBoxRef = useRef<{ left: number; top: number; at: number } | null>(null)
+  useLayoutEffect(() => {
+    camera.attach({
+      size: () => {
+        const host = hostRef.current
+        return host === null ? { width: 800, height: 600 } : hostSize(host)
+      },
+      still: prefersReducedMotion
+    })
+    const off = camera.onFlight((event) => {
+      setFlying(event.flying)
+      if (event.landed !== undefined) { const landed = event.landed; setLanding((l) => ({ seq: l.seq + 1, landed })) }
+    })
     const host = hostRef.current
-    const bounds = host ? host.getBoundingClientRect() : { width: 800, height: 600 }
-    const size = { width: bounds.width, height: bounds.height }
-    const from = viewportRef.current
-    const duration = flightDuration(from, target, size, prefersReducedMotion())
-    if (duration === 0) { setViewport(target); settle(true); return }
-    const centre = { x: size.width / 2, y: size.height / 2 }
-    const started = performance.now()
-    setFlying(true)
-    const step = (now: number): void => {
-      const t = Math.min(1, (now - started) / duration)
-      if (t >= 1) {
-        flightRef.current = null
-        setViewport(target)
-        setFlying(false)
-        settle(true)
-        return
-      }
-      setViewport(interpolateViewport(from, target, easeInOut(t), centre))
-      flightRef.current = requestAnimationFrame(step)
-    }
-    flightRef.current = requestAnimationFrame(step)
-  }, [cancelFlight, hostRef, settle])
-  useEffect(() => () => { if (flightRef.current !== null) cancelAnimationFrame(flightRef.current) }, [])
+    const observer = host === null ? null : new ResizeObserver(() => { gestureBoxRef.current = null })
+    if (host !== null) observer?.observe(host)
+    return () => { off(); observer?.disconnect(); camera.interrupt() }
+  }, [camera, hostRef])
+  const flyTo = useCallback((target: Viewport) => { void camera.flyTo(target) }, [camera])
 
   // M56. The trail: a SECOND History<Viewport>, never the panels' — that
   // one's applyHistory reaches registry.dispose. Pushed on discrete jumps
   // only; `present` is re-read from the live camera at push time because
   // gestures move the camera without telling the trail.
-  const trailRef = useRef<History<Viewport>>(createHistory<Viewport>(initialViewport ?? INITIAL))
+  const trailRef = useRef<History<Viewport>>(createHistory<Viewport>(camera.view()))
   const [trail, setTrail] = useState({ back: false, forward: false })
   const syncTrail = useCallback((h: History<Viewport>): void => {
     trailRef.current = h
@@ -345,31 +323,11 @@ export function useViewport(
     const anchor = tierAnchor(size, currentTierPointer(), currentSelectionCentre())
     const from = viewportRef.current
     const target = viewportAtScale(from, TIER_TARGET[tier], anchor)
-    if (from.x === target.x && from.y === target.y && from.scale === target.scale) {
-      cancelFlight(true)
-      settle(true)
-      return
+    if (from.x !== target.x || from.y !== target.y || from.scale !== target.scale) {
+      syncTrail(pushHistory({ ...trailRef.current, present: from }, target))
     }
-    syncTrail(pushHistory({ ...trailRef.current, present: from }, target))
-    cancelFlight(true)
-    const duration = tierFlightMs(prefersReducedMotion())
-    if (duration === 0) { setViewport(target); settle(true); return }
-    const started = performance.now()
-    setFlying(true)
-    const step = (now: number): void => {
-      const t = Math.min(1, (now - started) / duration)
-      if (t >= 1) {
-        flightRef.current = null
-        setViewport(target)
-        setFlying(false)
-        settle(true)
-        return
-      }
-      setViewport(interpolateViewport(from, target, easeOut(t), anchor))
-      flightRef.current = requestAnimationFrame(step)
-    }
-    flightRef.current = requestAnimationFrame(step)
-  }, [cancelFlight, hostRef, settle, syncTrail])
+    void camera.flyTo(target, { ms: tierFlightMs(prefersReducedMotion()), ease: easeOut, about: anchor })
+  }, [camera, hostRef, syncTrail])
   useEffect(() => { bindTierFlight(flyToTier) }, [flyToTier])
   useEffect(() => {
     const host = hostRef.current
@@ -398,10 +356,10 @@ export function useViewport(
     // M315. …and it STOPS a flight still under way: the camera asked to stay
     // here must stay. Returning early left the earlier flight panning on, so a
     // Fill view pressed mid-flight sized its panel for a camera that then moved.
-    if (here.x === target.x && here.y === target.y && here.scale === target.scale) { cancelFlight(true); settle(true); return }
+    if (here.x === target.x && here.y === target.y && here.scale === target.scale) { flyTo(target); return }
     syncTrail(pushHistory({ ...trailRef.current, present: here }, target))
     flyTo(target)
-  }, [flyTo, syncTrail, settle, cancelFlight])
+  }, [flyTo, syncTrail])
   const cameraBack = useCallback(() => {
     if (!canUndo(trailRef.current)) return
     const h = undoHistory(trailRef.current)
@@ -457,29 +415,31 @@ export function useViewport(
       // not throw, it silently does nothing.
       event.preventDefault()
 
-      cancelFlight()
       const intent = normalizeWheel(event)
       // Only a zoom has an anchor. A pan used to measure the host too, on
       // every wheel event, and that read made the browser restyle the page in
       // the middle of the frame: over half of a slow pan frame (M940).
-      const bounds = intent.kind === 'zoom' ? host.getBoundingClientRect() : null
-      const anchor = { x: event.clientX - (bounds?.left ?? 0), y: event.clientY - (bounds?.top ?? 0) }
-
-      setViewport((vp) =>
-        intent.kind === 'zoom'
-          ? zoomAt(vp, anchor, intent.factor)
-          : panBy(vp, intent.dx, intent.dy)
-      )
+      // A zoom measures once per gesture (gestureBoxRef's note).
+      if (intent.kind !== 'zoom') { camera.move((vp) => panBy(vp, intent.dx, intent.dy)); return }
+      const now = performance.now()
+      let box = gestureBoxRef.current
+      if (box === null || now - box.at > GESTURE_GAP_MS) {
+        const bounds = host.getBoundingClientRect()
+        box = { left: bounds.left, top: bounds.top, at: now }
+        gestureBoxRef.current = box
+      }
+      box.at = now
+      const anchor = { x: event.clientX - box.left, y: event.clientY - box.top }
+      camera.move((vp) => zoomAt(vp, anchor, intent.factor))
     }
 
     // shouldYieldWheel must stay referentially stable (Canvas.tsx supplies it
     // via useCallback with an empty dep list) — it is in this effect's dep
     // array, and a non-memoized function here would tear the listener down
-    // and reinstall it on every render, i.e. at 60Hz during a pan/zoom
-    // gesture that itself triggers re-renders.
+    // and reinstall it on every render, in the middle of a gesture.
     host.addEventListener('wheel', onWheel, { passive: false, capture: true })
     return () => host.removeEventListener('wheel', onWheel, { capture: true })
-  }, [hostRef, shouldYieldWheel, cancelFlight])
+  }, [hostRef, shouldYieldWheel, camera])
 
   /**
    * Zoom about the CENTRE of the host, not about a pointer: there is no
@@ -499,8 +459,8 @@ export function useViewport(
     if (!host) return
     const bounds = host.getBoundingClientRect()
     const centre = { x: bounds.width / 2, y: bounds.height / 2 }
-    setViewport((vp) => zoomAt(vp, centre, factor))
-  }, [hostRef])
+    camera.move((vp) => zoomAt(vp, centre, factor))
+  }, [camera, hostRef])
 
   /**
    * M395. EVERY FRAMING LANDS IN THE SAFE AREA. A framing verb computes its
@@ -726,9 +686,8 @@ export function useViewport(
     zoomBy, fitAll, flyToTier, resetViewport, cameraBack, cameraForward
   ])
 
-  // The SETTER stays private — nothing outside should move the camera — but a
-  // READ of where the camera is looking is what a menu-driven spawn needs, and
-  // it is the same value Cmd+N already computes one line above.
+  // Where the camera is looking is what a menu-driven spawn needs, and it is the
+  // same value Cmd+N already computes one line above.
   const worldCentre = useCallback((): Point => {
     const host = hostRef.current
     const size = host
@@ -829,13 +788,12 @@ export function useViewport(
    * arrowing down three times, nudging the mouse, pressing Enter, and
    * running the wrong command.
    */
-  const restoreCamera = useCallback((camera: Viewport) => {
-    cancelFlight()
-    const exact = restoreCameraExact(camera)
-    setViewport(exact)
+  const restoreCamera = useCallback((saved: Viewport) => {
+    const exact = restoreCameraExact(saved)
+    camera.place(exact)
     // A workspace switch is a new trail, not a jump the old trail can undo.
     syncTrail(createHistory<Viewport>(exact))
-  }, [cancelFlight, syncTrail])
+  }, [camera, syncTrail])
 
   /**
    * Backlog #68: middle-drag and space-drag pan. `panDragRef` holds the
@@ -858,10 +816,10 @@ export function useViewport(
     // Brief #21. The pan takes the camera where it IS: a flight still running
     // would keep writing its own frames over the drag's, and the drag's origin
     // viewport would be one frame of a camera that is still moving.
-    cancelFlight()
+    camera.interrupt()
     panDragRef.current = { originScreen, originViewport: viewportRef.current }
     setPanning(true)
-  }, [cancelFlight])
+  }, [camera])
 
   // Brief #21. Camera travel is brief AND interruptible: any press on the
   // canvas stops a flight where it is, as the wheel already did. Capture, so
@@ -871,10 +829,10 @@ export function useViewport(
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
-    const onPointerDown = (): void => { cancelFlight() }
+    const onPointerDown = (): void => { camera.interrupt() }
     host.addEventListener('pointerdown', onPointerDown, { capture: true })
     return () => host.removeEventListener('pointerdown', onPointerDown, { capture: true })
-  }, [hostRef, cancelFlight])
+  }, [hostRef, camera])
 
   useEffect(() => {
     const endPanDrag = (): void => {
@@ -892,7 +850,7 @@ export function useViewport(
       // mouseup when the button goes up outside the window, and a gesture
       // that outlives its mouseup would resume on the next bare hover.
       if (event.buttons === 0) { endPanDrag(); return }
-      setViewport(panBy(
+      camera.move(panBy(
         state.originViewport,
         event.clientX - state.originScreen.x,
         event.clientY - state.originScreen.y
@@ -905,10 +863,10 @@ export function useViewport(
       document.removeEventListener('mousemove', onMove)
       document.removeEventListener('mouseup', endPanDrag)
     }
-  }, [])
+  }, [camera])
 
   return {
-    viewport, resetViewport, worldCentre, centreOn, restoreCamera, zoomBy, fitAll, fitSelection, frameRects, frameReadable,
+    resetViewport, worldCentre, centreOn, restoreCamera, zoomBy, fitAll, fitSelection, frameRects, frameReadable,
     beginPanDrag, panning,
     goToViewport, cameraBack, cameraForward, trail, flying, landing, reveal
   }

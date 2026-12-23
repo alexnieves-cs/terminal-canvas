@@ -15,7 +15,7 @@
  *
  * No DOM, no React: verify:viewport runs this under plain node.
  */
-import { clampScale, type Point, type Size, type Viewport } from './viewport'
+import { clampScale, SCALE_LIMITS, type ScaleLimits, type Point, type Size, type Viewport } from './viewport'
 import { CAMERA_MAX_MS, CAMERA_MIN_MS } from '../motion'
 import type { ZoomTier } from '@shared/redesign-contracts'
 import { electronAccelerator } from '@shared/shortcuts'
@@ -35,10 +35,10 @@ const worldAtCentre = (vp: Viewport, centre: Point): Point => ({
   y: (centre.y - vp.y) / vp.scale
 })
 
-export function interpolateViewport(from: Viewport, to: Viewport, t: number, centre: Point = { x: 400, y: 300 }): Viewport {
+export function interpolateViewport(from: Viewport, to: Viewport, t: number, centre: Point = { x: 400, y: 300 }, limits: ScaleLimits = SCALE_LIMITS): Viewport {
   if (t <= 0) return { x: from.x, y: from.y, scale: from.scale }
   if (t >= 1) return { x: to.x, y: to.y, scale: to.scale }
-  const scale = clampScale(Math.exp(Math.log(from.scale) + (Math.log(to.scale) - Math.log(from.scale)) * t))
+  const scale = clampScale(Math.exp(Math.log(from.scale) + (Math.log(to.scale) - Math.log(from.scale)) * t), limits)
   const a = worldAtCentre(from, centre)
   const b = worldAtCentre(to, centre)
   const w = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }

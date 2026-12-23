@@ -7,7 +7,7 @@ import type { EnvReport } from '@shared/env-report'
 import { useUpdateState } from '@renderer/session/update-store'
 import type { AdoptableSession } from '@shared/tmux-adopt'
 import { type StartupInput, splashMode, LAST_VERSION_KEY, PLAYED_KEY, type SplashMode } from './splash'
-import type { Viewport } from './viewport'
+import type { Camera } from './camera'
 import { attemptOf, type HintId } from './hints'
 import { prefersReducedMotion } from './useViewport'
 
@@ -35,12 +35,12 @@ export interface UseShellReadsDeps {
   setInspectorPinned: Dispatch<SetStateAction<boolean>>
   settingRows: SettingRow[]
   startup: StartupInput | undefined
-  viewport: Viewport
+  camera: Camera
 }
 
 export function useShellReads(deps: UseShellReadsDeps) {
   const {
-    globalFontSize, hostRef, initial, merged, palette, panels, panelsRef, setInspectorPinned, settingRows, startup, viewport, registry
+    globalFontSize, hostRef, initial, merged, palette, panels, panelsRef, setInspectorPinned, settingRows, startup, camera, registry
   } = deps
   const onToggleInspectorPinned = useCallback((): void => {
     setInspectorPinned((v) => { const next = !v; void window.canvas.settings.set('shell.inspectorPinned', next); return next })
@@ -200,15 +200,21 @@ export function useShellReads(deps: UseShellReadsDeps) {
       return next
     })
   }, [])
-  const hintBaseRef = useRef<{ x: number; y: number; scale: number; panels: number } | null>(null)
+  const hintBaseRef = useRef<number | null>(null)
   useEffect(() => {
     const base = hintBaseRef.current
-    if (!base) { hintBaseRef.current = { x: viewport.x, y: viewport.y, scale: viewport.scale, panels: panels.length }; return }
-    if (viewport.x !== base.x || viewport.y !== base.y) markHint('pan')
-    if (viewport.scale !== base.scale) markHint('zoom')
-    if (panels.length > base.panels) markHint('new-panel')
+    if (base === null) { hintBaseRef.current = panels.length; return }
+    if (panels.length > base) markHint('new-panel')
     if (palette.open) markHint('palette')
-  }, [viewport.x, viewport.y, viewport.scale, panels.length, palette.open, markHint])
+  }, [panels.length, palette.open, markHint])
+  // M1021. The camera's two hints, from the camera itself: it moves without a render.
+  useEffect(() => {
+    const base = camera.view()
+    return camera.subscribe((view) => {
+      if (view.x !== base.x || view.y !== base.y) markHint('pan')
+      if (view.scale !== base.scale) markHint('zoom')
+    })
+  }, [camera, markHint])
 
   // M41: read the SAME way, for the handoff hook's "scrollback is off" skip —
   // a handoff whose source recorded nothing says a different sentence when the

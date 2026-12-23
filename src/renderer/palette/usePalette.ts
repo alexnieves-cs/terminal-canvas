@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { focusLocked } from '@shared/shortcuts'
 import type { PaletteScope } from './palette-model'
 
@@ -235,5 +235,8 @@ export function usePalette(deps: {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [openPalette, closePalette])
 
-  return { open, capturedId, capturedDraft, openPalette, closePalette, dismissPalette, isOpen, scope, setScope, entryScope }
+  // One object until a member changes: verbs name `palette` in their dependency
+  // lists, and a new wrapper each render rebuilt every one of them (M1021).
+  return useMemo(() => ({ open, capturedId, capturedDraft, openPalette, closePalette, dismissPalette, isOpen, scope, setScope, entryScope }),
+    [open, capturedId, capturedDraft, openPalette, closePalette, dismissPalette, isOpen, scope, setScope, entryScope])
 }

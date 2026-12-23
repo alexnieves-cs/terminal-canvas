@@ -78,7 +78,7 @@ const FACTS = {
     // function three times too (its context's type, where it takes it, where
     // it hands it to PanelNode).
     const world = /\brenderWorldLayers\(\{/.test(canvas) ? src('renderer/canvas/WorldLayers.tsx') : ''
-    const node = /renderPanelNode\(panel, \{/.test(world) ? src('renderer/canvas/PanelNode.tsx') : ''
+    const node = /panelNodes\(displayPanels, \{/.test(world) ? src('renderer/canvas/PanelNode.tsx') : ''
     const usesIn = (text, name) => [...text.matchAll(new RegExp(`\\b${name}\\b`, 'g'))].length
     const uses = (name) => usesIn(canvas, name)
     const passedOnly = uses('markTemplateRead') === 2 && usesIn(world, 'markTemplateRead') === 3 && usesIn(world, 'markPreviewRead') === 3 && usesIn(node, 'markTemplateRead') === 3 && /onMarkRead=\{\(templateId\) => \{ void markTemplateRead\(templateId\) \}\}/.test(node) &&

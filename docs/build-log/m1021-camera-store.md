@@ -1,0 +1,52 @@
+# M1021: the camera left React, and a pan or a zoom renders no panel
+
+The viewport was `useViewport`'s state, so every wheel event rendered `Canvas` and every panel it draws. It is a
+plain store now (`canvas/camera.ts`). A gesture writes it, one write a frame reaches the page
+(`canvas/camera-paint.ts`), and React hears only the answers it asked for (`canvas/useCamera.ts`).
+
+## What still renders during a pan
+
+Leaves that draw the camera: the minimap, the off-screen pips, the readout, lane headers, other people's
+cursors. Each sits in a `CameraView`, and nothing above it renders. `Canvas` itself renders when an answer it
+asked for changes: a panel going live or resting, ports hidden, the chrome that would sit over a panel's rim. In
+the check below, sixty frames of a pan render it zero times.
+
+When it does, a panel's element is reused unless something that panel reads changed (`createPanelNodes`). That
+needed the hooks whose results reach a panel to keep their identity: `usePalette`, `useLinkMode`, the flip and
+the diagram's exporter each made a new object or function every render, and the palette's whole table of verbs
+was rebuilt with them. The reuse has the opposite danger, a panel that shows an old fact, and the reviewer found
+one: a task's card kept its old readiness when only the git reading behind it had changed. `verify-camera.cjs`
+`camera.panels.1` names every kind of change that must draw a panel again.
+
+## For the level the four zoom levels are built on
+
+`camera.flyToRect(rect, { clearOf, maxScale })` frames a rectangle and says whether it arrived; `camera.framing`
+answers where that is, for a jump that ⌘[ should undo.
+`camera.interrupt()`, `camera.subscribe(fn)`, `camera.onFlight(fn)`. The header of `camera.ts` is the guide.
+
+A camera is made, not shared: `createCamera(start, { limits })` once per world, `paintCamera` for the elements
+that world owns, `keepCamera` if its position should be saved. The 7.x canvas is the first user.
+
+## What is different
+
+- The zoom buttons and ⌘+ / ⌘− now stop a flight in progress, as the wheel always did. Before, the two wrote
+  over each other until the flight ended.
+- The camera is saved at most every 150 ms while it moves, and once more when it stops. It was handed to the
+  saver on every frame. Quitting within 150 ms of a movement loses that last stretch of it. It is not saved while a workspace switch is under way: that save used to be possible,
+  and would have written the old workspace's panels into the new one.
+- A pinch measures where the canvas is when it starts, and again after a resize or 200 ms without an event.
+- A window that is covered or hidden is given few frames. A camera move there is painted after 50 ms at the
+  latest, because an agent moves the camera too and what it asks next is measured on the page.
+- Which terminals are live is worked out just after the frame is painted, not inside it.
+
+## The checks
+
+- `scripts/verify-camera.cjs`: the store on its own.
+- `scripts/verify-camera-app.cjs`: the built app with six terminals, a chat, a note, a file and a browser. It
+  counts the renders of every panel, and of the canvas, through a pan, a pinch and a drag, and expects none from
+  a panel that did not change detail. It runs nightly, with the other checks that need a window.
+- `scripts/lib/canvas-source.cjs` now stops on any hook of Canvas it neither puts back nor names.
+
+## Before and after on a Mac
+
+NUMBERS

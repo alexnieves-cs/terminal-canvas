@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { PRESENCE_RENDER_HZ, type LocalPresence } from '@shared/presence'
-import { screenToWorld, type Viewport } from '../canvas/viewport'
+import type { Camera } from '../canvas/camera'
+import { screenToWorld } from '../canvas/viewport'
 import { localTextCursor, onLocalTextCursor } from '../shared-text/text-cursor'
 
 const FRAME_MS = 1000 / PRESENCE_RENDER_HZ
@@ -8,7 +9,7 @@ const FRAME_MS = 1000 / PRESENCE_RENDER_HZ
 export interface PresenceReportDeps {
   hostRef: RefObject<HTMLElement | null>
   workspaceId: string | undefined
-  viewport: Viewport
+  camera: Camera
   focusedId: string | null
   selectedIds: readonly string[]
   mode: string
@@ -23,10 +24,9 @@ export interface PresenceReportDeps {
  * zoom paints it on the same spot — and is tracked from its own passive
  * listener, so presence adds no work to Canvas's own mousemove handler.
  */
-export function usePresenceReport({ hostRef, workspaceId, viewport, focusedId, selectedIds, mode, currentTask }: PresenceReportDeps): void {
+export function usePresenceReport({ hostRef, workspaceId, camera, focusedId, selectedIds, mode, currentTask }: PresenceReportDeps): void {
   const cursorRef = useRef<{ x: number; y: number } | null>(null)
-  const vpRef = useRef(viewport)
-  vpRef.current = viewport
+  const vpRef = camera.ref
   const pendingRef = useRef<LocalPresence | null>(null)
   const lastSentRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -69,7 +69,8 @@ export function usePresenceReport({ hostRef, workspaceId, viewport, focusedId, s
   reportRef.current = report
 
   const selectionKey = selectedIds.join('\u0001')
-  useEffect(() => { reportRef.current() }, [workspaceId, viewport, focusedId, selectionKey, mode, currentTask])
+  useEffect(() => { reportRef.current() }, [workspaceId, focusedId, selectionKey, mode, currentTask])
+  useEffect(() => camera.subscribe(() => { reportRef.current() }), [camera])
   // A shared file's caret, from the editor's own listener (shared-text/binding.ts).
   useEffect(() => onLocalTextCursor(() => { reportRef.current() }), [])
 
@@ -89,5 +90,5 @@ export function usePresenceReport({ hostRef, workspaceId, viewport, focusedId, s
       host.removeEventListener('mouseleave', leave)
       if (timerRef.current !== null) { clearTimeout(timerRef.current); timerRef.current = null }
     }
-  }, [hostRef])
+  }, [hostRef, vpRef])
 }

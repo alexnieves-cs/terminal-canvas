@@ -1,10 +1,11 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { fromPanels } from '@renderer/panels/layout-adapt'
 import type { Annotation } from '@shared/annotations'
 import type { PersistedBookmark } from '@shared/layout-schema/types'
 import type { PersistedGroup } from '@shared/groups'
 import type { PersistedOrchestrate } from '@shared/orchestrate-prefs'
 import type { Panel } from '@renderer/panels/panels'
+import { keepCamera, type Camera } from './camera'
 import type { Viewport } from './viewport'
 import type { RetainedOutcome } from '@shared/retained-outcomes'
 import type { PersistedRun } from '@shared/runs'
@@ -22,6 +23,7 @@ import type { PersistedWorkItem } from '@shared/work-items'
 export interface UsePersistLayoutDeps {
   annotations: Annotation[]
   bookmarks: PersistedBookmark[]
+  camera: Camera
   focusedId: string | null
   groups: PersistedGroup[]
   merged: boolean
@@ -33,15 +35,19 @@ export interface UsePersistLayoutDeps {
   selectedId: string | null
   shared: SharedCanvas
   starter: PersistedStarter | undefined
-  viewport: Viewport
+  /** True while a workspace switch is under way (useWorkspaceVerbs). */
+  transitionRef: RefObject<boolean>
   workItems: PersistedWorkItem[]
 }
 
+/** How often a moving camera is saved. Everything else is saved at once. */
+const CAMERA_SAVE_MS = 150
+
 export function usePersistLayout(deps: UsePersistLayoutDeps) {
   const {
-    annotations, bookmarks, focusedId, groups, merged, orchestrate, panels, preMergeRef, retainedOutcomes, runs, selectedId, shared, starter, viewport, workItems
+    annotations, bookmarks, camera, focusedId, groups, merged, orchestrate, panels, preMergeRef, retainedOutcomes, runs, selectedId, shared, starter, transitionRef, workItems
   } = deps
-  // Persist on every change. Unthrottled on purpose, including the ~60/sec a
+  // Persist on every change of the record. Unthrottled on purpose, including the ~60/sec a
   // drag produces: main coalesces to one write per 500ms and keeps only the
   // newest, so one process owns the timing — and it is the one that has to
   // survive the other's death.
@@ -66,7 +72,15 @@ export function usePersistLayout(deps: UsePersistLayoutDeps) {
   // HERE too: every save issued while merged writes exactly what the save
   // issued one instant before the toggle would have written. `panels` is
   // still live, so a Cmd+N while merged is persisted normally.
-  useEffect(() => {
+  //
+  // M1021. The camera moves without a render, so it is saved by the subscription
+  // below: a moving camera at most every CAMERA_SAVE_MS, with the last position
+  // always sent, and at once when the window goes away. Never while a workspace
+  // switch is under way: main has already changed the active workspace and these
+  // panels are still the old one's, so the save would write them into the new
+  // record. It waits, and saves whatever is on screen once the switch is over.
+  const saveRef = useRef<() => void>(() => {})
+  saveRef.current = () => {
     // Read at call time rather than through a dep, because a ref cannot
     // trigger this effect and does not need to: it is written once, in the
     // same synchronous block that sets `merged`, so the render that flips the
@@ -75,7 +89,7 @@ export function usePersistLayout(deps: UsePersistLayoutDeps) {
     void window.canvas.layout.save({
       panels: fromPanels(panels),
       groups,
-      camera: merged && before ? before.camera : viewport,
+      camera: merged && before ? before.camera : camera.view(),
       selectedId: merged && before ? before.selectedId : selectedId,
       focusedId: merged && before ? before.focusedId : focusedId,
       bookmarks,
@@ -86,5 +100,7 @@ export function usePersistLayout(deps: UsePersistLayoutDeps) {
       ...(starter === undefined ? {} : { starter }),
       ...(orchestrate === undefined ? {} : { orchestrate })
     }, shared.saveMeta)
-  }, [panels, groups, viewport, selectedId, focusedId, merged, bookmarks, runs, annotations, workItems, retainedOutcomes, starter, orchestrate, shared.saveMeta])
+  }
+  useEffect(() => { saveRef.current() }, [panels, groups, selectedId, focusedId, merged, bookmarks, runs, annotations, workItems, retainedOutcomes, starter, orchestrate, shared.saveMeta])
+  useEffect(() => keepCamera(camera, () => saveRef.current(), CAMERA_SAVE_MS, () => transitionRef.current), [camera, transitionRef])
 }

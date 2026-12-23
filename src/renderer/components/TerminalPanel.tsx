@@ -146,7 +146,7 @@ export interface TerminalPanelProps {
   linkTarget: boolean
 }
 
-const CARD_LINES = 6
+export const CARD_LINES = 6
 
 /** How long a close stays armed before it forgets it was ever asked. */
 const CONFIRM_CLOSE_MS = 3000
