@@ -193,7 +193,7 @@
     "jszip": "3.10.2",
     "mammoth": "1.13.1",
     "monaco-editor": "0.52.2",
-    "motion": "^13.3.0",
+    "motion": "^15.0.3",
     "node-pty": "1.1.0",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0",
