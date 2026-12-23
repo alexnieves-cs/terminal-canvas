@@ -218,6 +218,11 @@ const slot = { contains: () => true }
     ok('screen.ask.17 the Return that answers a question does not send what was on the line before it', t.registry.tell('q', 'x') === 'half-typed')
     h.input('\r'); h.input('half'); ask('Fifth?'); h.input('1'); await sleep(ANSWERED_AFTER_MS + 60)
     ok('screen.ask.18 and a number still answers over it', !t.registry.asking('q') && t.registry.tell('q', 'x') === 'half-typed')
+    h.input('\r'); ask('Quick?'); h.input('2'); ask('And this?'); h.input('\r')
+    ok('screen.ask.19 two quick questions leave nothing on the line', t.registry.tell('q', 'two') === 'sent')
+    await sleep(ENTER_AFTER_MS + 60); h.input('half'); applyAgentState('q', 'idle'); applyAgentState('q', 'wants-you'); h.input('\r')
+    ok('screen.ask.20 Return at a bell alone sent the line', t.registry.tell('q', 'three') === 'sent')
+    await sleep(ENTER_AFTER_MS + 60)
     h.input('\r'); ask('Second?'); h.input('\r'); ask('Third?')
     ok('screen.ask.15 a question right behind another, with nothing between, is a question', t.registry.asking('q'))
   }

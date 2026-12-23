@@ -50,7 +50,8 @@ to show it bigger, let a person type into it, and give it back while the program
 
 **A limit:** what is on a line is an estimate. A program edits its own line, and the app only sees the keys. It
 leans towards asking: a line brought back from history counts as typed, and so does `q` in a pager, until Return,
-^C or ^U. `pasteByHand` has no caller until the window's own paste is wired (`covered-edit.ts`, lane ZF).
+^C or ^U. At a bell alone, Return is taken to have sent the line, since a bell does not say that it asks.
+`pasteByHand` has no caller until the window's own paste is wired (`covered-edit.ts`, lane ZF).
 
 **Another:** a question is only known when main sees one (a hook, a bell, or the words `SCREEN_ASK` looks for in
 `src/main/agent-state.ts`). An agent that opens with "trust this folder?" and rings no bell can be told something

@@ -392,7 +392,10 @@ export function createRegistry(deps: RegistryDeps): Registry {
   function opened(id: PanelId): void {
     // Finished and waiting to be told something is not a question.
     const text = getAgentAsk(id)
-    if (!/waiting for your input/i.test(text ?? '')) questions.set(id, { said: text !== undefined, line: sessions.get(id)?.unsent ?? 0 })
+    if (!/waiting for your input/i.test(text ?? '')) {
+      // Right behind another, what was typed since is the answer to that one.
+      questions.set(id, { said: text !== undefined, line: questions.get(id)?.line ?? sessions.get(id)?.unsent ?? 0 })
+    }
   }
   /**
    * Open until a person answers it. Main calls it over at the first byte written, an arrow in its
