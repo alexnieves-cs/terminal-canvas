@@ -51,13 +51,13 @@ function seats(rooms: readonly Room[], room: Room, which: (agent: AgentId) => bo
   return room.team.flatMap((s) => (s.panelId === undefined || s.lentTo !== undefined || !which(s.agentId) || elsewhere(s.agentId) ? [] : [s.panelId]))
 }
 
-/** Ends every turn on this work and waits until they are over. Null, or who has not stopped. It is not told why: whoever gets the work next is. */
-async function hush(engine: OneEngine, room: Room | undefined, itemIds: readonly string[] | 'all'): Promise<string | null> {
+/** Ends every turn on this work and waits until they are over. `next`: somebody else gets it then, so nobody may be missed. Null, or who has not stopped. It is not told why: whoever gets the work next is. */
+async function hush(engine: OneEngine, room: Room | undefined, itemIds: readonly string[] | 'all', next = false): Promise<string | null> {
   if (room === undefined) return null
   const rooms = engine.rooms.get() ?? [], plan = room.plan.map((w) => w.itemId)
   const folders = await inFolders(engine, itemIds === 'all' ? plan : itemIds)
-  // Before anybody is stopped: a no must not have cost them their turn. Stopping everybody goes on, blind or not.
-  if (folders === null && itemIds !== 'all') return 'The app could not list the folders of this work, so it cannot tell who is at work in them. Try again'
+  // Before anybody is stopped: a no must not have cost them their turn. Only stopping goes on, blind or not.
+  if (folders === null && next) return 'The app could not list the folders of this work, so it cannot tell who is at work in them. Try again'
   const all = [...new Set([...(itemIds === 'all' ? seats(rooms, room, () => true, plan) : seatsFor(rooms, room, itemIds)), ...folders ?? []])]
   const on = (await Promise.all(all.map(async (panelId) => ({ panelId, ended: await still(panelId) })))).filter((x) => !x.ended)
   if (on.length === 0) return folders === null ? 'Everybody the app could see has stopped. It could not list the folders of this work, so look whether another conversation is still going there' : null
@@ -102,7 +102,7 @@ export async function giveTo(engine: OneEngine, roomId: string, itemId: string, 
   if (no !== null) return no
   // First it stops, then the next begins: two agents never write in one folder at once.
   const step = (r: Room | undefined): string => { const h = r?.handovers.find((x) => x.itemId === itemId); return `${handoverState(h).stage}/${h?.events.filter((e) => e.kind === 'assigned').length ?? 0}` }
-  const was = step(room), late = await hush(engine, room, [itemId])
+  const was = step(room), late = await hush(engine, room, [itemId], true)
   if (late !== null) return late
   // It may have been finished and handed on while this waited. Then somebody else is at it, and you chose for a step that is over.
   return onRoom(engine, roomId, (now) => (step(now) === was ? recordHandover(now, itemId, { ...given, at: Date.now() }, waitingFor(now, roomFacts(now))) : { ok: false, reason: 'It has moved on while this waited. Look again' }))

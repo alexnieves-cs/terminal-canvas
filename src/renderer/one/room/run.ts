@@ -66,8 +66,8 @@ export interface Hands {
   commit(lane: Lane, message: string): Promise<string | null>
   /** The files that are not committed, or null when git could not say. */
   loose(lane: Lane): Promise<Loose[] | null>
-  /** Of these files, those with a mark git left in a clash still in them. */
-  marks(lane: Lane, base: string, files: readonly string[]): Promise<string[]>
+  /** Of these files, or of all that changed since `base`, those with a mark git left in a clash still in them. */
+  marks(lane: Lane, base: string, files?: readonly string[]): Promise<string[]>
   /** The commit the lane is at. */
   head(lane: Lane): Promise<string | null>
   /** Of the task's checks, in the lane's own folder and nowhere under it. */
@@ -208,7 +208,7 @@ export function createRunner(hands: Hands): Runner {
     const at = s.stage === 'deciding' ? (await hands.lane(item.id, true))?.base : undefined
     if (at !== undefined && at !== s.change.base) {
       const change = await hands.identity(lane.path, at)
-      if (change !== null) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, conflicts: [] }, change); return true }
+      if (change !== null) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, /* What clashed went with the record that was never made. The marks are still there. */ conflicts: await hands.marks(lane, at) }, change); return true }
     }
     const wrote = new Map<AgentId, string>(), events = standingEvents(handoverOf(room, item.id)?.events ?? []), since = seenAt(events, s)
     for (const e of events) {

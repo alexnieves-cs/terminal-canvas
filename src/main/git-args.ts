@@ -569,19 +569,29 @@ export function buildScratchAddArgs(root: string, path: string, sha: string): st
   return ['-C', root, 'worktree', 'add', '--quiet', '--detach', path, sha]
 }
 
-/** M1111. Only ever for a checkout made by `buildScratchAddArgs`: nobody has worked in it, so nothing in it is lost by force. */
+/** M1111. Only ever for a checkout made by `buildScratchAddArgs`: nobody has worked in it, so nothing in it is lost by force. Twice, or one a hook locked stays. */
 export function buildScratchRemoveArgs(root: string, path: string): string[] {
-  return ['-C', root, 'worktree', 'remove', '--force', path]
+  return ['-C', root, 'worktree', 'remove', '--force', '--force', path]
+}
+
+/** M1111. Where this folder's hooks are. A path of the person's may be relative and ignored, as Husky's is, so another checkout has none there. */
+export function buildHooksPathArgs(root: string): string[] {
+  return ['-C', root, 'rev-parse', '--path-format=absolute', '--git-path', 'hooks']
+}
+
+/** M1111. What stands under this path and git does not keep. The path is a name, not a pattern. */
+export function buildLooseAtArgs(lane: string, path: string): string[] {
+  return ['-C', lane, '--literal-pathspecs', 'ls-files', '-o', '-z', '--', path]
 }
 
 /**
  * M1111. A lane goes on to a commit made elsewhere. Git looks before it writes: a file saved meanwhile, or one it
  * ignores, stops all of it and the folder stays as it was. `--no-overwrite-ignore` works for this kind of merge
- * only, and without it an ignored file is written over in silence. `--no-autostash`, or a setting of the person's
- * would put their edit away and back.
+ * only, and without it an ignored file is written over in silence. `--no-squash` and `--no-autostash`, because a
+ * setting of the person's can ask for either: one leaves the lane where it was, the other puts their edit away and back.
  */
 export function buildGoOnToArgs(lane: string, sha: string): string[] {
-  return ['-C', lane, 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', '--quiet', sha]
+  return ['-C', lane, 'merge', '--ff-only', '--no-squash', '--no-autostash', '--no-overwrite-ignore', '--quiet', sha]
 }
 
 /** M961. The checked-out branch by its FULL name; the short one changes when a tag is called the same. */
