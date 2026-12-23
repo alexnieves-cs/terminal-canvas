@@ -1,0 +1,101 @@
+import { approvalRisk, type ApprovalRisk } from '../approval-risk'
+import { handoverState } from './handover'
+import type { AgentId, Room, RoomRule, WorkRisk } from './types'
+
+/**
+ * M1030. WHEN A ROOM ASKS YOU: its three rules, what counts as waiting, and
+ * the pause at two.
+ *
+ * "Risky" is `approval-risk.ts`'s `high` and nothing else. There is no list of
+ * risky things here.
+ *
+ * One line is not the rule's to move. A `high` request (delete, force push,
+ * publish, pipe the network into a shell) is asked every time in this app
+ * (M670), and a room's rule is a standing grant, so *Go ahead* does not answer
+ * one either. What *Go ahead* adds over *Ask if risky* is the finished work:
+ * it accepts it even when something risky, which you were asked about at the
+ * time, was done on the way.
+ *
+ * An answer of `rule` here says the ROOM would not ask. It is not a licence to
+ * merge: whoever lands the change still has to hold the facts `accept-rules.ts`
+ * demands (nobody working in the folder, the branch at its tip, the checks
+ * steady).
+ */
+
+export interface AgentRequest { tool: string; input?: Record<string, unknown> }
+
+export interface RuleAnswer { who: 'you' | 'rule'; risk: WorkRisk; why: string }
+
+const RANK: Record<ApprovalRisk, number> = { low: 0, medium: 1, high: 2 }
+
+/** The riskiest thing in the list. `null` is "not recorded", which is not "nothing". */
+export function workRisk(requests: readonly AgentRequest[] | null): WorkRisk {
+  if (requests === null) return 'unknown'
+  return requests.map((r) => approvalRisk(r.tool, r.input)).reduce<ApprovalRisk>((a, b) => (RANK[b] > RANK[a] ? b : a), 'low')
+}
+
+/** An agent asks to do something. Only permission requests: a question for a person is always the person's. */
+export function answerRequest(rule: RoomRule, request: AgentRequest): RuleAnswer {
+  const risk = approvalRisk(request.tool, request.input)
+  if (rule !== 'ask-risky' && rule !== 'go') return { who: 'you', risk, why: 'This room asks you' }
+  if (risk === 'high') return { who: 'you', risk, why: 'High risk is asked every time' }
+  return { who: 'rule', risk, why: 'Nothing risky in it' }
+}
+
+/** A finished piece of work: `requests` is everything the agents asked for or ran while making it. */
+export function answerWork(rule: RoomRule, requests: readonly AgentRequest[] | null): RuleAnswer {
+  const risk = workRisk(requests)
+  if (rule === 'go') return { who: 'rule', risk, why: 'This room goes ahead' }
+  if (rule !== 'ask-risky') return { who: 'you', risk, why: 'This room asks you' }
+  if (risk === 'high') return { who: 'you', risk, why: 'Something risky was done on the way' }
+  if (risk === 'unknown') return { who: 'you', risk, why: 'What was done on the way was not recorded' }
+  return { who: 'rule', risk, why: 'Nothing risky in it' }
+}
+
+/* ── Waiting, and the pause ──────────────────────────────────────────────── */
+
+export interface RoomFacts {
+  /** Permission requests open right now, from agents working in this room. */
+  requests: readonly (AgentRequest & { id: string; agentId: AgentId })[]
+  /** Questions an agent has asked the person. */
+  questions?: readonly { id: string; agentId: AgentId }[]
+  /** What was asked for or run while a piece of work was made; null when that was not recorded. */
+  requestsOf: (workId: string) => readonly AgentRequest[] | null
+}
+
+export type WaitingItem =
+  | { kind: 'decide'; workId: string; since: number; why: string }
+  /** Came back broken too often. */
+  | { kind: 'stuck'; workId: string; since: number; why: string }
+  | { kind: 'request'; requestId: string; agentId: AgentId; why: string }
+  | { kind: 'question'; questionId: string; agentId: AgentId }
+
+export const PAUSE_AT = 2
+
+/** Everything in the room that waits for you, oldest work first. */
+export function waitingFor(room: Room, facts: RoomFacts): WaitingItem[] {
+  const work: Extract<WaitingItem, { since: number }>[] = []
+  for (const h of room.handovers) {
+    const s = handoverState(h)
+    if (s.stage === 'deciding') {
+      const a = answerWork(room.rule, facts.requestsOf(h.workId))
+      if (a.who === 'you') work.push({ kind: 'decide', workId: h.workId, since: s.since, why: a.why })
+    } else if (s.stuck) work.push({ kind: 'stuck', workId: h.workId, since: s.since, why: `It came back broken ${s.rounds} times` })
+  }
+  const requests = facts.requests.flatMap((r): WaitingItem[] => {
+    const a = answerRequest(room.rule, r)
+    return a.who === 'you' ? [{ kind: 'request', requestId: r.id, agentId: r.agentId, why: a.why }] : []
+  })
+  return [...work.sort((a, b) => a.since - b.since), ...requests, ...(facts.questions ?? []).map((q): WaitingItem => ({ kind: 'question', questionId: q.id, agentId: q.agentId }))]
+}
+
+export const roomPaused = (waiting: readonly WaitingItem[]): boolean => waiting.length >= PAUSE_AT
+
+/**
+ * Why nothing new may start here, or null. A pause stops NEW work: what an
+ * agent already has it finishes, so a pause never strands half a change.
+ */
+export function startProblem(room: Room, waiting: readonly WaitingItem[]): string | null {
+  if (room.reviewed === false) return 'This room came from somewhere else. Look it over first'
+  return roomPaused(waiting) ? `${waiting.length} things wait for you, so nothing new starts` : null
+}

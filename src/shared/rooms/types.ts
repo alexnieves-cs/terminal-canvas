@@ -1,0 +1,177 @@
+import type { ApprovalRisk } from '../approval-risk'
+import type { ReviewIdentity } from '../review-identity'
+
+/**
+ * M1030. A ROOM: a goal, a team, a plan, the handovers between agents, what it
+ * remembers, and its rule for asking you.
+ *
+ * It REFERS to what exists and copies none of it. A plan entry names a task
+ * (`work-items.ts`) and maybe one step of its plan (`task-plan.ts`); a seat
+ * names a teammate or a conversation, and the panel it is in now. The task's
+ * title, the teammate's name and the receipt stay where they are, so a room
+ * can never disagree with them. A name that no longer resolves is shown as
+ * unknown.
+ *
+ * A room is not a workspace: a workspace holds rooms.
+ *
+ * Pure, like everything in this folder. `verify:rooms`.
+ */
+
+/**
+ * WHO an agent is, for the one question that matters here: did a different
+ * agent check this? `t:<teammate id>` for a teammate, whatever panel it is in
+ * today; `p:<panel id>` for a conversation that belongs to no teammate. Made
+ * by `agentIdOf` and never by hand, because two spellings of one agent would
+ * let it check its own work.
+ */
+export type AgentId = string
+
+export interface RoomSeat {
+  agentId: AgentId
+  /** The panel it is in now. Absent: it has no conversation open. */
+  panelId?: string
+  /** Its home is here and it is working in that room. */
+  lentTo?: string
+  /** It is on loan here, and that room is its home. */
+  from?: string
+}
+
+/** One piece of work. Its order in the list is the plan's order. */
+export interface RoomWork {
+  id: string
+  /** `PersistedWorkItem.id`. */
+  itemId: string
+  /** `PlanStep.id`, when this is one step of that task. */
+  stepId?: string
+}
+
+export interface RoomNote {
+  id: string
+  /** Scrubbed (`redact.ts`) before it is kept. */
+  text: string
+  by: 'you' | 'lead' | AgentId
+  at: number
+}
+
+/** *Ask me*, *Ask if risky*, *Go ahead*. */
+export type RoomRule = 'ask' | 'ask-risky' | 'go'
+export const ROOM_RULES: readonly RoomRule[] = ['ask', 'ask-risky', 'go']
+export const ROOM_RULE_WORDS: Record<RoomRule, string> = { ask: 'Ask me', 'ask-risky': 'Ask if risky', go: 'Go ahead' }
+
+/* ── The handover ────────────────────────────────────────────────────────── */
+
+/** A run this app watched end, and the content it ran on. The fields of `CheckRecord` a step relies on. */
+export interface HandoverCheck {
+  /** `CheckRecord.key`. */
+  key: string
+  command: string
+  exitCode: number
+  at: number
+  tested: ReviewIdentity
+  outputId?: string
+}
+
+/**
+ * What happened to one piece of work, in order, and never edited: taking a
+ * step back is itself an event (`undone`). Where the work stands is always
+ * worked out from these (`handoverState`), so a stored stage cannot disagree
+ * with the evidence for it.
+ */
+export type HandoverEvent =
+  | { kind: 'assigned'; at: number; agent: AgentId; by: 'lead' | 'you' }
+  | { kind: 'built'; at: number; agent: AgentId; change: ReviewIdentity; said?: string }
+  /** The breaker broke it. */
+  | { kind: 'found'; at: number; agent: AgentId; change: ReviewIdentity; finding: string; check?: HandoverCheck }
+  /** The breaker could not. */
+  | { kind: 'held'; at: number; agent: AgentId; change: ReviewIdentity; checks: HandoverCheck[]; said?: string }
+  | { kind: 'fixed'; at: number; agent: AgentId; change: ReviewIdentity; said?: string }
+  | { kind: 'read'; at: number; agent: AgentId; change: ReviewIdentity; clean: boolean; said: string }
+  /** The work is not what was checked any more. `agent` when it is known who changed it. */
+  | { kind: 'changed'; at: number; change: ReviewIdentity; agent?: AgentId }
+  | { kind: 'sent-back'; at: number; by: 'you'; words: string }
+  | { kind: 'accepted'; at: number; by: 'you'; change: ReviewIdentity; merged: HandoverMerge }
+  | { kind: 'accepted'; at: number; by: 'rule'; rule: RoomRule; risk: WorkRisk; change: ReviewIdentity; merged: HandoverMerge }
+  | { kind: 'dropped'; at: number; by: 'lead' | 'you'; why: string }
+  | { kind: 'undone'; at: number; by: 'lead' | 'you' }
+
+/** `PersistedWorkItem.merged`: the only proof that something was accepted. */
+export interface HandoverMerge { into: string; sha: string; at: number }
+
+/** Unknown when what the agents did was not recorded, and unknown is asked about. */
+export type WorkRisk = ApprovalRisk | 'unknown'
+
+export interface RoomHandover {
+  /** `RoomWork.id`: one piece of work, one handover. */
+  workId: string
+  events: HandoverEvent[]
+}
+
+export type HandoverStage = 'building' | 'breaking' | 'fixing' | 'reading' | 'deciding' | 'accepted' | 'dropped'
+
+/* ── The record of what was changed about the room ───────────────────────── */
+
+export type MoveKind =
+  | 'plan' | 'unplan' | 'reorder' | 'hire' | 'release' | 'lend' | 'return'
+  | 'remember' | 'forget' | 'goal' | 'rename' | 'rule'
+
+export interface Placed<T> { at: number; value: T }
+
+/** One thing that was changed: enough to put it back, and to see that nobody has changed it since. */
+export type RoomChange =
+  | { roomId: string; part: 'team'; key: string; before?: Placed<RoomSeat>; after?: Placed<RoomSeat> }
+  | { roomId: string; part: 'plan'; key: string; before?: Placed<RoomWork>; after?: Placed<RoomWork> }
+  | { roomId: string; part: 'memory'; key: string; before?: Placed<RoomNote>; after?: Placed<RoomNote> }
+  | { roomId: string; part: 'order'; before: string[]; after: string[] }
+  | { roomId: string; part: 'goal' | 'name' | 'rule'; before: string; after: string }
+
+export interface RoomMove {
+  id: string
+  kind: MoveKind
+  by: 'lead' | 'you'
+  /** One line. The lead always gives one; a person need not. */
+  why?: string
+  at: number
+  changes: RoomChange[]
+  undone?: { at: number; by: 'lead' | 'you' }
+}
+
+export interface Room {
+  id: string
+  name: string
+  goal: string
+  team: RoomSeat[]
+  plan: RoomWork[]
+  handovers: RoomHandover[]
+  memory: RoomNote[]
+  rule: RoomRule
+  /** Newest last. */
+  moves: RoomMove[]
+  createdAt: number
+  /** One more on every save, so two writers cannot overwrite each other unseen. */
+  rev: number
+  /** An imported room nobody has looked at: nothing in it starts. Absent is an ordinary room. */
+  reviewed?: false
+}
+
+export type RoomResult<T> = { ok: true; value: T } | { ok: false; reason: string }
+
+export const ROOMS_MAX = 50
+export const ROOM_TEAM_MAX = 24
+export const ROOM_PLAN_MAX = 200
+export const ROOM_MEMORY_MAX = 100
+export const ROOM_MOVES_MAX = 200
+export const HANDOVER_EVENTS_MAX = 200
+export const ROOM_NAME_MAX = 80
+export const ROOM_GOAL_MAX = 2000
+export const ROOM_LINE_MAX = 200
+export const ROOM_TEXT_MAX = 2000
+
+/** A teammate is itself in every panel; a conversation with no teammate is its panel. */
+export function agentIdOf(a: { teammateId?: string; panelId?: string }): AgentId | undefined {
+  if (a.teammateId !== undefined && a.teammateId !== '') return `t:${a.teammateId}`
+  return a.panelId !== undefined && a.panelId !== '' ? `p:${a.panelId}` : undefined
+}
+
+export function newRoom(input: { id: string; name: string; goal: string; at: number }): Room {
+  return { id: input.id, name: input.name.trim().slice(0, ROOM_NAME_MAX), goal: input.goal.trim().slice(0, ROOM_GOAL_MAX), team: [], plan: [], handovers: [], memory: [], rule: 'ask', moves: [], createdAt: input.at, rev: 0 }
+}

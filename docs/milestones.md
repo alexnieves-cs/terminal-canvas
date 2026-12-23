@@ -595,6 +595,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M960 | Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". None exists until written, none can arrive with a canvas or a repository, and unknown or stale evidence always leaves the task to the person. Accepts locally through the same doors as Decisions, and shows there as "by your rule" with a way to pause it. Accept also refuses when the main tree moved after the plan. [Log](build-log/m960-accept-rules.md), `verify:accept-rules` | ✅ done |
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
 | M1000 | The One zoom run is set up: run book, five wave 0 briefs, its own ownership map, the prototype ([log](build-log/m1000-one-zoom-setup.md)) | ✅ done |
+| M1030 | A room, as a record: the build, break, fix, read cold handover with its evidence, the three rules and the pause at two, and every move with an exact undo. Nothing shows in the app yet ([log](build-log/m1030-room.md)) | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
