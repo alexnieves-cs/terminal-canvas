@@ -16,6 +16,8 @@ const scene = (view, theme, intent) => ({
     opened ??= openGallery()
     const gallery = await opened
     const win = new BrowserWindow({ width: 1440, height: view === 'parts' ? 2500 : 900, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } })
+    // A hidden window is hardly drawn at all on Linux, and the picture is of its first frame.
+    win.showInactive()
     try {
       await win.loadURL(gallery.url(`plain&view=${view}&theme=${theme}`))
       await win.webContents.executeJavaScript('document.fonts.ready.then(() => true)')

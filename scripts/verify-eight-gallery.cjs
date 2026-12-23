@@ -41,6 +41,9 @@ app.whenReady().then(async () => {
   const type = async (text) => { await cdp('Input.insertText', { text }); await sleep(60) }
   const media = (value) => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
 
+  // Said, not assumed: the CI Mac has Reduce Motion on, and with it everything here rests and is fast.
+  const machine = await js(`return matchMedia('(prefers-reduced-motion: reduce)').matches`)
+  await media('no-preference')
   // ── the prompt bar ────────────────────────────────────────────────────────
   const bar = () => js(`const t = document.querySelector('.z8-prompt textarea'); return { value: t.value, height: t.offsetHeight, tall: t.closest('form').dataset.tall === 'true', scrolls: getComputedStyle(t).overflowY, bar: t.closest('form').offsetHeight, focus: document.activeElement === t }`)
   const line = () => js(`return document.querySelector('.z8-line').textContent`)
@@ -134,7 +137,7 @@ app.whenReady().then(async () => {
   const hidden = await drawn(1200)
   await js(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`)
   const back = await drawn(1200)
-  ok('eight.ground.3 a hidden window stops it, and showing the window starts it again', hidden === 0 && back > 0, say({ hidden, back }))
+  ok('eight.ground.3 a hidden window stops it, and showing the window starts it again', hidden === 0 && back > 3, say({ hidden, back }))
   // A bad number from a caller must not outlive the call that brought it.
   await js(`window.eightLights([{ id: 'a', x: NaN, y: 10, state: 'build', weight: 1 }, { id: 'b', x: 10, y: 10, state: 'build', weight: NaN }])`)
   await sleep(2500)
@@ -160,18 +163,19 @@ app.whenReady().then(async () => {
   const rest = await measure()
   await open('view=thirty')
   await sleep(1200)
-  const work = await measure()
+  const before = await js('return window.eightGround.frames')
+  const work = { ...(await measure()), ground: (await js('return window.eightGround.frames')) - before }
   const gpu = await js(`const g = document.createElement('canvas').getContext('webgl'), i = g?.getExtension('WEBGL_debug_renderer_info'); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : 'none'`)
   console.log(`MEASURED  thirty panes, frame time in ms, on ${gpu}\n  nothing moving ${say(rest)}\n  everything moving ${say(work)}`)
   // Linux runners draw GL on the processor, so only a Mac's number is a judgement.
-  ok('eight.speed.1 thirty panes over a fully lit ground keep the median frame under 34 ms on a Mac', process.platform !== 'darwin' || work.median < 34, say({ rest, work, gpu }))
+  ok('eight.speed.1 thirty panes over a fully lit ground keep the median frame under 34 ms on a Mac', work.ground > 20 && (process.platform !== 'darwin' || work.median < 34), say({ rest, work, gpu }))
 
   ok('eight.gallery.1 no part logged an error', errors.length === 0, say(errors.slice(0, 4)))
   gallery.close()
   clearTimeout(watchdog)
   const failed = results.filter((r) => !r.pass)
   // The numbers go on the summary, the one line the Mac job's log keeps from a green run (verify-full.yml, `only`).
-  console.log(`\n${results.length - failed.length} of ${results.length} checks passed. Thirty panes on ${process.platform}, ms: working ${say(work)}, at rest ${say(rest)}, ${gpu}`)
+  console.log(`\n${results.length - failed.length} of ${results.length} checks passed. Thirty panes on ${process.platform}, ms: working ${say(work)}, at rest ${say(rest)}, ${gpu}, Reduce Motion ${machine ? 'on' : 'off'} on this machine`)
   if (failed.length > 0) console.log(`FAILED: ${failed.map((r) => r.n).join(', ')}`)
   app.exit(failed.length > 0 ? 1 : 0)
 }).catch((error) => { console.log(`FAIL  eight.gallery threw: ${error?.stack ?? error}`); app.exit(1) })
