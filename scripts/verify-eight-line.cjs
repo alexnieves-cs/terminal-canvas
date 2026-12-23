@@ -84,13 +84,17 @@ const own = JSON.parse(read('docs/eight/ownership.json'))
   const waits = T.parseState('## Done\n## Next\n## Blocked\n- Nothing merges until ZS lands, so I wait.\n')
   const prose = T.parseState('## Done\n+ a\n## Next\n- b\n\nand then c\n**Blocked**\nWaiting on ZS.\nStill.\n')
   const inline = T.parseState('**Done:** M1, the split\n**Next:** nothing. The file is an import list.\n**Blocked**: waiting\n')
+  const empty = ['- Nothing right now.', '- Nothing blocked.', '- None\r', '---', '<!-- nothing\nhere -->', 'n/a', '', '- No blockers.', '- Not blocked.', '- Nothing, all clear.', '- Nothing is blocking me right now.', '-', '* * *'].filter((t) => T.parseState(`## Done\n## Next\n**Blocked**\n${t}\n`).blocked.length)
+  const real = ['## Blocked\n- Nothing merges until ZS.', '## Blocked\nNothing works without ZC.', '## Blocked\n- None of it runs.', '## Blocked\n- Nothing from me. ZS must land first.', '## Blocked\n- Nothing. ZS must land first.', '## Blockers\n- ZS', '# Blocked\n- ZS', 'Blocked: ZS', '## Blocked on ZS', '**Blocked by ZC**', '## Blocked (waiting for Alex)']
+    .filter((t) => T.parseState(`## Done\n## Next\n${t}\n`).blocked.length !== 1)
+  const heads = T.parseState('**Done**\n## Next up\n- real\n**Blocked (none)**\n')
   const short = T.parseState('## Done\n- a\n')
   ok('state.2 both heading styles, wrapped lines, numbers and checkboxes are read; words without a bullet are an item; "Nothing." is an empty list and a sentence that starts with Nothing is not; a missing list is named',
     JSON.stringify([s.done, s.next, s.blocked, s.problem]) === JSON.stringify([['one', 'two, carried on'], ['two', 'three'], [], null]) &&
       JSON.stringify([prose.done, prose.next, prose.blocked]) === JSON.stringify([['a'], ['b', 'and then c'], ['Waiting on ZS. Still.']]) &&
-      waits.blocked.length === 1 && /no next list/.test(short.problem || '') &&
+      waits.blocked.length === 1 && /no next list/.test(short.problem || '') && empty.length === 0 && real.length === 0 && JSON.stringify([heads.next, heads.blocked]) === JSON.stringify([['real'], []]) &&
       JSON.stringify([inline.done, inline.next, inline.blocked, inline.problem]) === JSON.stringify([['M1, the split'], [], ['waiting'], null]),
-    JSON.stringify({ s, waits, short }))
+    JSON.stringify({ s, waits, short, empty, real, heads }))
 }
 
 {
@@ -170,8 +174,9 @@ const says = (problems, ...words) => problems.length === words.length && words.e
 // branch, a merge that was clean and one that somebody had to finish by hand.
 {
   const dir = mkdtempSync(join(tmpdir(), 'tc-eight-git-'))
+  let when = ''
   const git = (...args) => {
-    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, encoding: 'utf8' })
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, encoding: 'utf8', env: when ? { ...process.env, GIT_COMMITTER_DATE: when } : process.env })
     if (r.status !== 0 && args[0] !== 'merge') throw new Error(`git ${args.join(' ')}: ${r.stderr}`)
     return r.stdout.trim()
   }
@@ -205,12 +210,40 @@ const says = (problems, ...words) => problems.length === words.length && words.e
     // branch's own file is its change.
     git('checkout', '-qb', 'cross', root); put('src/own.ts', 'x'); const c1 = commit('own')
     git('checkout', '-qb', 'dev2', 'dev'); put('src/b/y.ts', 'other lane'); const d1 = commit('other lane'); git('merge', '-q', '--no-edit', c1)
-    git('checkout', '-q', 'cross'); git('merge', '-q', '--no-edit', d1); put('src/own.ts', 'y'); const c2 = commit('more')
+    git('checkout', '-q', 'cross'); git('merge', '-q', '--no-edit', d1); const met = git('rev-parse', 'HEAD'); put('src/own.ts', 'y'); const c2 = commit('more')
     const cross = P.readGit('dev2', c2, dir)
     got.bases = git('merge-base', '--all', 'dev2', c2).split('\n').length
     got.cross = cross.changed
+    // Merging dev in is not work here either, whichever of the two bases git names.
+    got.crossed = [c1, d1].map((sha) => P.readGit('dev2', met, dir).staleSince(sha))
     // Not merged yet, and it cannot be: said as a conflict.
     got.conflict = at(seen).conflict; got.clear = at(kept).conflict
+    // The branch of a squashed pull request, used again. The reviewed commit clashes
+    // with what dev has since done to the squashed lines; the branch does not.
+    git('checkout', '-qb', 'dev3', root); git('checkout', '-qb', 'again', root); put('src/a.ts', 'one\n2\n3\n4\n5\n6\n7\n8\n9\n'); commit('first')
+    git('checkout', '-q', 'dev3'); put('src/a.ts', 'one\n2\n3\n4\n5\n6\n7\n8\n9\n'); commit('squashed')
+    git('checkout', '-q', 'again'); put('src/own.ts', 'x'); const reviewed = commit('second'); git('merge', '-q', '--no-edit', 'dev3'); const tip = git('rev-parse', 'HEAD')
+    git('checkout', '-q', 'dev3'); put('src/a.ts', 'later\n2\n3\n4\n5\n6\n7\n8\n9\n'); commit('dev edits it')
+    got.reused = P.readGit('dev3', tip, dir).staleSince(reviewed)
+    // The reviewed commit edits a file dev deletes; the lane keeps it by hand. No
+    // new text, but a decision nobody read.
+    git('checkout', '-qb', 'dev4', root); git('rm', '-q', 'src/a.ts'); commit('gone')
+    git('checkout', '-qb', 'keeps', root); put('src/a.ts', 'edited\n'); const edited = commit('edit'); git('merge', '-q', '-s', 'ours', '--no-edit', 'dev4')
+    got.keeps = P.readGit('dev4', git('rev-parse', 'HEAD'), dir).staleSince(edited)
+    // Both sides edit the same document: finished by hand, and no source in it.
+    git('checkout', '-qb', 'dev6', root); put('docs/n.md', 'theirs\n'); commit('note')
+    git('checkout', '-qb', 'words', root); put('docs/n.md', 'ours\n'); put('src/own.ts', 'x'); const seen6 = commit('work')
+    git('merge', '-q', '-s', 'ours', '--no-edit', 'dev6'); put('docs/n.md', 'both\n'); git('add', '-A'); git('commit', '-q', '--amend', '--no-edit')
+    got.words = P.readGit('dev6', git('rev-parse', 'HEAD'), dir).staleSince(seen6)
+    // Landed by a merge commit, then dev's own fix undone: two bases, and the
+    // comparison with one of them sees nothing.
+    git('checkout', '-qb', 'dev5', root); put('src/open.ts', 'fixed'); const fix = commit('fix')
+    git('checkout', '-qb', 'undoes', root); put('src/own.ts', 'x')
+    // git names the newer base first, and the case is about the reviewed one.
+    when = '2040-01-01T00:00:00Z'; const seen5 = commit('work'); when = ''
+    git('checkout', '-q', 'dev5'); git('merge', '-q', '--no-ff', '--no-edit', seen5)
+    git('checkout', '-q', 'undoes'); git('merge', '-q', '--no-ff', '-s', 'ours', '--no-edit', fix)
+    got.undoes = P.readGit('dev5', git('rev-parse', 'HEAD'), dir).staleSince(seen5)
     git('checkout', '-qb', 'rebased', 'dev'); put('src/a.ts', 'mine\n'); got.rebased = at(commit('again')).staleSince(seen)
   } catch (e) { err = e.message }
   rmSync(dir, { recursive: true, force: true })
@@ -218,7 +251,7 @@ const says = (problems, ...words) => problems.length === words.length && words.e
   ok('pr.git.1 over real commits: a later document or a clean merge of dev keeps the record, a merge finished by hand or a commit from before the work does not, a rebased or unknown commit is refused, a move shows both ends, two merge bases blame nobody for another\'s file, a conflict is known, and the map is dev\'s',
     err === null && got && is(got.fresh, []) && is(got.note, []) && is(got.clean, []) && got.before.includes('src/a.ts') && is(got.hand, ['src/a.ts']) &&
       /not in this repository/.test(got.lost) && /not in this branch/.test(got.rebased) && got.changed.includes('src/dev.ts') && got.changed.includes('src/moved é.ts') &&
-      !got.mergedChanged.includes('src/dev.ts') && got.bases === 2 && is(got.cross, ['src/own.ts']) && got.conflict === true && got.clear === false && got.map === 'ZA,ZB',
+      !got.mergedChanged.includes('src/dev.ts') && got.bases === 2 && is(got.cross, ['src/own.ts']) && is(got.crossed, [[], []]) && is(got.reused, []) && /by hand/.test(got.keeps) && is(got.undoes, ['src/open.ts']) && is(got.words, []) && got.conflict === true && got.clear === false && got.map === 'ZA,ZB',
     err || JSON.stringify(got))
 }
 
@@ -237,6 +270,15 @@ const says = (problems, ...words) => problems.length === words.length && words.e
     }
   }
   ok('pr.hook.1 the edit hook and the pull request check give one answer for one lane and file', differ.length === 0, differ.join('; ') || `${Object.keys(own.lanes || {}).length} live lanes`)
+}
+
+{
+  const flow = read('.github/workflows/line.yml')
+  const template = read('.github/pull_request_template.md')
+  ok('pr.wired.1 the line runs on every pull request into dev and again when its description changes, with dev\'s copy of the checker, read-only, nothing in it skipped or forgiven, and no description in a command; the template shows the record',
+    /types: \[opened, edited, synchronize, reopened\]/.test(flow) && /branches: \[dev\]/.test(flow) && /ref: dev\n/.test(flow) && /fetch-depth: 0/.test(flow) &&
+      /permissions:\n  contents: read\n/.test(flow) && !/write|continue-on-error|^\s*(- )?if:|\|\|/m.test(flow.replace(/#.*/g, '')) && !/\$\{\{[^}]*(body|title|head\.ref)/.test(flow) &&
+      /--event "\$GITHUB_EVENT_PATH"/.test(flow) && ['Lane:', 'Broke it:', 'Read it:'].every((w) => template.includes(w)))
 }
 
 /* ---- npm run eight (M1054) --------------------------------------------------- */

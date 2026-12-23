@@ -55,7 +55,10 @@
       "scripts/verify-eight-line.cjs",
       "scripts/verify-all.cjs",
       "scripts/affected.cjs",
-      "scripts/verify-meta.cjs"
+      "scripts/verify-meta.cjs",
+      "scripts/meta/0*.cjs",
+      ".github/workflows/line.yml",
+      ".github/workflows/roadmap.yml"
     ]
   },
   "finished": {}
