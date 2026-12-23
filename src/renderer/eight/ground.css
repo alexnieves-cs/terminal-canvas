@@ -1,0 +1,15 @@
+/* M1041. Behind the canvas is a plain dotted paper: what a machine with no WebGL keeps. */
+[data-eight] .z8-ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--z-ground);
+}
+[data-eight] .z8-ground[data-flat] {
+  background:
+    radial-gradient(circle, var(--z-dot) 1px, transparent 1.5px) 0 0 / 30px 30px,
+    var(--z-ground);
+}
+[data-eight] .z8-ground > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-eight] .z8-ground[data-flat] > canvas { display: none; }

@@ -1,0 +1,88 @@
+import { useId, type JSX, type Ref } from 'react'
+import { FORM_PATHS, HUES, letterOf, lookOf, ringDash, type AgentLook } from './agent-look'
+import type { Mark } from './palette'
+import './agent-shape.css'
+
+export interface AgentShapeProps {
+  /** Gives the look. The same id is the same shape and colour everywhere. */
+  id: string
+  name: string
+  mark: Mark
+  /** 0..1 from a record, or null when nobody counted: the ring then turns and claims no amount. */
+  progress?: number | null
+  /** Helpers it started. Two are drawn; the label says how many there are. */
+  helpers?: number
+  /** Its place while it is somewhere else: the outline stays, so what comes back knows where to land. */
+  away?: boolean
+  /**
+   * What a screen reader says after the name. The state WORD comes from
+   * panel-state.ts. Leave it out where the name and state are written beside the
+   * shape, and the shape is skipped.
+   */
+  word?: string
+  /** CSS pixels across. Leave it out to fill its box. */
+  size?: number
+  look?: AgentLook
+  ref?: Ref<HTMLSpanElement>
+}
+
+const BADGE: Partial<Record<Mark, JSX.Element>> = {
+  need: <path d="M0-5.2V1M0 5.1v.2" />,
+  done: <path d="M-4.6.4-1.4 3.6 4.8-3.4" />,
+  fail: <path d="M-3.7-3.7 3.7 3.7M3.7-3.7-3.7 3.7" />
+}
+
+/**
+ * An agent: the shape and letter say who, the ring says what it is doing and how far
+ * it has got. State never rests on colour: building is a line, checking is dotted, a
+ * failure is a broken ring, and the three that end or ask carry a sign as well.
+ */
+export function AgentShape({ id, name, mark, progress = null, helpers = 0, away = false, word, size, look, ref }: AgentShapeProps): JSX.Element {
+  const lit = `z8a${useId().replace(/[^\w-]/g, '')}`
+  const { form, hue } = look ?? lookOf(id)
+  const { fill, letter } = HUES[hue % HUES.length]!
+  const d = FORM_PATHS[form % FORM_PATHS.length]!
+  const said = word === undefined ? undefined : `${name}, ${word}${helpers > 0 ? `, with ${helpers} ${helpers === 1 ? 'helper' : 'helpers'}` : ''}${away ? ', handing over' : ''}`
+  const badge = away ? undefined : BADGE[mark]
+  return (
+    <span
+      ref={ref} className="z8-agent" data-mark={mark} data-small={(size !== undefined && size < 30) || undefined} data-calm={(size !== undefined && size < 40) || undefined} data-away={away || undefined}
+      data-unknown={(progress === null && (mark === 'build' || mark === 'check')) || undefined} data-agent-id={id}
+      style={size === undefined ? undefined : { width: size }}
+      {...(said === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': said })}
+    >
+      {/* Separate pictures, because a whole <svg> turns on the compositor and a <g> inside one repaints every frame.
+          And few of them: whatever lies still ON a moving one costs a second layer. Thirty letters on thirty turning
+          bodies took a Mac from 17 ms a frame to 20 to 80. So a small agent moves one thing (`data-calm`). */}
+      <svg viewBox="0 0 100 100" className="z8-agent__track"><circle cx="50" cy="50" r="46" /></svg>
+      {!away && mark !== 'idle' && <svg viewBox="0 0 100 100" className="z8-agent__ring"><circle cx="50" cy="50" r="46" pathLength={100} strokeDasharray={ringDash(mark, progress)} /></svg>}
+      {!away && helpers > 0 && (
+        <svg viewBox="0 0 100 100" className="z8-agent__helpers">
+          <circle cx="50" cy="-1" r="8" fill={fill} />
+          {helpers > 1 && <circle cx="50" cy="101" r="8" fill={fill} />}
+        </svg>
+      )}
+      <span className="z8-agent__self">
+      <svg viewBox="0 0 100 100" className="z8-agent__body">
+        <defs>
+          {/* The same all the way round, because this turns. The light, which must not, is in the face. */}
+          <radialGradient id={`${lit}b`}>
+            <stop offset=".6" stopColor={fill} />
+            <stop offset="1" style={{ stopColor: `color-mix(in srgb, ${fill} 90%, #20104a)` }} />
+          </radialGradient>
+        </defs>
+        <path d={d} fill={away ? 'none' : `url(#${lit}b)`} />
+      </svg>
+      {!away && (
+        <svg viewBox="0 0 100 100" className="z8-agent__face">
+          <defs><radialGradient id={lit}><stop offset="0" stopColor="#fff" stopOpacity=".44" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient></defs>
+          {/* Inside every form at every turn: it stands still while the body goes round under it. */}
+          <circle cx="41" cy="38" r="14.5" fill={`url(#${lit})`} />
+          <text x="50" y="61.5" fontSize="33" fill={letter}>{letterOf(name)}</text>
+          {badge !== undefined && <g key={mark} className="z8-agent__badge" transform="translate(83 83)"><circle r="15" /><g transform="scale(1.35)">{badge}</g></g>}
+        </svg>
+      )}
+      </span>
+    </span>
+  )
+}

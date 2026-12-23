@@ -827,7 +827,7 @@ export function Canvas({
         selectedId={selectedId} setOrchSelectedId={setOrchSelectedId} taskQueue={taskQueue}
         openFocusTask={openFocusTask} closeFocusTask={closeFocusTask} planViewsFor={planViewsFor}
         accounts={accounts} focusTask={focusTask} setFocusTask={setFocusTask} taskContextFor={taskContextFor}
-        teammates={teammates} moveSessionsToTask={moveSessionsToTask} pendingApprovals={pendingApprovals}
+        teammates={teammates} reloadTeammates={reloadTeammates} moveSessionsToTask={moveSessionsToTask} pendingApprovals={pendingApprovals}
         backendInfo={backendInfo} registry={registry} focusPanel={onFocusPanel}
       />
       <div

@@ -8,7 +8,7 @@ and what is known about the folder go in, and moves (`makeMove`) come out, each 
 
 **You decide; ZH starts the agents.** You add tasks (`paletteActions.addWorkItem`) and make moves. You start no agent and make no
 lane, so nothing is ever started twice. A `hire` names a teammate, which is an identity and not a running agent: pick from `engine.teammates`, or
-make one (`window.canvas.teammate.save`), and ZH opens its conversation when there is work for it. What must go on between looks lives in `lead/keeper.tsx`, always mounted.
+make one (`window.canvas.teammate.save`, then `await engine.reloadTeammates()`), and ZH opens its conversation when there is work for it. What must go on between looks lives in `lead/keeper.tsx`, always mounted.
 
 **Done when**
 - **One sentence becomes a planned, staffed, running room,** and you can read and change the plan before

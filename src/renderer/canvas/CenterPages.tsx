@@ -84,6 +84,8 @@ export interface CenterPagesProps {
   setFocusTask: (next: null) => void
   taskContextFor: (itemId: string | undefined) => ReviewTaskContext | undefined
   teammates: PersistedTeammate[] | null
+  /** M1003. Read the teammates again after saving one, and wait for it: `teammates` holds the new one a render later. */
+  reloadTeammates: () => Promise<void>
   moveSessionsToTask: (ids: readonly string[], taskId: string) => void
   pendingApprovals: ReturnType<typeof useApprovals>
   backendInfo: SessionBackendInfo | null
@@ -99,7 +101,7 @@ export function CenterPages({
   paletteActions, paletteActionsRef, orchestrate, setOrchestrate, patchWorkItem,
   taskHandoffOf, refreshTaskHandoffs, automationResult, presetRows, beginNewChat, workspaceRows,
   selectedId, setOrchSelectedId, taskQueue, openFocusTask, closeFocusTask, planViewsFor,
-  accounts, focusTask, setFocusTask, taskContextFor, teammates, moveSessionsToTask,
+  accounts, focusTask, setFocusTask, taskContextFor, teammates, reloadTeammates, moveSessionsToTask,
   pendingApprovals, backendInfo, registry, focusPanel
 }: CenterPagesProps): JSX.Element {
   // M570 (lane O). Mounted with the pages, which are always mounted, so a sent
@@ -123,7 +125,7 @@ export function CenterPages({
         <OneZoomHost engine={{
           workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.name,
           panels, panelsRef, workItems, workItemsRef, taskMemberships, taskQueue, taskContextFor, patchWorkItem,
-          beginNewChat, paletteActions, teammates, presetRows, pendingApprovals, registry
+          beginNewChat, paletteActions, teammates, reloadTeammates, presetRows, pendingApprovals, registry
         }} />
       )}
       {centerView === 'orchestration' && (

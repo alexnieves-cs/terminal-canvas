@@ -11,7 +11,7 @@
 const { buildSync } = require('esbuild')
 const { join, resolve } = require('node:path')
 const { readFileSync, mkdtempSync, writeFileSync, mkdirSync } = require('node:fs')
-const { tmpdir } = require('node:os')
+const { homedir, tmpdir } = require('node:os')
 const { createElement } = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
 const ROOT = resolve(__dirname, '..')
@@ -179,7 +179,7 @@ check(T, 'gt.main.1 the planner gets NO tools, the goal after `--`, and only scr
   const args = m.teamArgs('-goal')
   const toolsAt = args.indexOf('--tools')
   return {
-    pass: args[toolsAt + 1] === '' && args[args.length - 2] === '--' && args[args.length - 1] === '-goal' &&
+    pass: args[toolsAt + 1] === '' && args.includes('--strict-mcp-config') && args[args.length - 2] === '--' && args[args.length - 1] === '-goal' &&
       ctx.scripts.includes('test: vitest run') && ctx.entries.includes('src') && !ctx.entries.includes('.env'),
     detail: { args: args.filter((a) => a.length < 40), ctx }
   }
@@ -199,6 +199,12 @@ if (T.error === undefined) {
     ok('gt.main.2 an empty goal is refused before anything is spawned', empty.kind === 'refused' && spawned.length === 0, JSON.stringify(empty))
     const r = await drafter.draft({ goal: 'CSV export', cwd: '/nowhere/at/all' })
     ok('gt.main.3 a goal with no folder is still drafted, closing stdin, as a draft', r.kind === 'team' && r.plan.draft === true && spawned[0].closeStdin === true, JSON.stringify({ kind: r.kind, closeStdin: spawned[0]?.closeStdin }))
+    const clone = mkdtempSync(join(tmpdir(), 'tc-clone-'))
+    writeFileSync(join(clone, 'package.json'), JSON.stringify({ scripts: { test: 'vitest run' } }))
+    await drafter.draft({ goal: 'CSV export', cwd: clone })
+    const inClone = spawned[spawned.length - 1]
+    ok('gt.main.5 the planner reads about the folder but never runs in it, so an unread clone\'s hooks and CLAUDE.md do not run',
+      inClone.cwd === homedir() && inClone.args[inClone.args.length - 1].includes('vitest run'), inClone.cwd)
     const failing = T.mod.createTeamDrafter({ runner: fake('', 1), command: () => 'claude', env: () => ({}) })
     const f = await failing.draft({ goal: 'x' })
     ok('gt.main.4 a planner that fails is a refusal the page falls back from, not a throw', f.kind === 'refused', JSON.stringify(f))
