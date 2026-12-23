@@ -8,7 +8,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | [ZC](state/ZC.md) | Split the canvas, move the camera out of React | 1 | M1021: the camera leaves React. A store, one write to the page per frame, selectors, a flight you can interrupt, and a check that a pan and a zoom render no... |  |
 | [ZM](state/ZM.md) | Build the material | 4 | nothing listed |  |
 | ZF | Camera and Floor | | no state file yet | |
-| ZH | Room and handovers | | no state file yet | |
+| [ZH](state/ZH.md) | Room and handovers | 1 | M1111: leave alone an agent a person has taken over; follow a lane that falls behind; stop everything at once; change who does what |  |
 | ZV | Live screens | | no state file yet | |
 | [ZB](state/ZB.md) | The lead | 1 | M1131: the channel, and `lead/keeper.tsx`: open a room from a goal, keep looking, undo (with `removeWorkItem`) |  |
 | [ZP](state/ZP.md) | Proof | 1 | M1141: the proof surface: the receipt, the handover, the way back through it, Accept and Send back |  |
