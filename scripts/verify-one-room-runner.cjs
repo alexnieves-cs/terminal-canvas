@@ -115,6 +115,7 @@ function world(o = {}) {
     send, identity: async (r, b) => (await engine.identityOf(r, b)) ?? null,
     loose: async () => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); return r.kind === 'clean' ? [] : r.files.map((f) => ({ path: f.path, isNew: f.untracked || git(lane, 'diff', '--name-only', '--diff-filter=A', 'HEAD').split('\n').includes(f.path) })) },
     commit: async (_l, message) => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); if (r.kind === 'clean') return null; const c = await commit({ root: lane, message, paths: r.files.map((f) => f.path) }); return c.kind === 'committed' ? null : c.detail ?? c.kind },
+    marks: async (_l, _b, files) => files.filter((f) => fs.existsSync(join(lane, f)) && /^(<<<<<<<|>>>>>>>) /m.test(fs.readFileSync(join(lane, f), 'utf8'))),
     head: async () => (await engine.laneStatus(lane, root)).head ?? null,
     runs: async () => o.lost ? [] : M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
     run: async (_i, command) => { log.push(`run ${command}`); const a = M.watcherArgv(command); const w = `w${watchers.size + 1}`; watchers.set(w, a); watch.add({ id: w, cwd: lane, trigger: { kind: 'manual' }, ...a }); watch.fire(w); return null },
@@ -251,14 +252,14 @@ check('one-room.behind.3 when it cannot be brought in, the lane is as it was and
   return { pass: /no marks here/.test(w.state().blocked ?? '') && git(w.lane, 'rev-parse', 'HEAD') === head && git(w.lane, 'status', '--porcelain') === '' && !fs.existsSync(git(w.lane, 'rev-parse', '--git-path', 'MERGE_HEAD')), s: w.state() }
 })
 
-check('one-room.behind.4 a hook that edits a file and then says no leaves the lane as it was all the same', async () => {
+check('one-room.behind.4 a hook that edits a file and then says no: what the merge wrote is taken back, and the edit, which could be yours, stays and is named', async () => {
   const w = await world({ script: team3() })
   await w.until(deciding)
   put(w.root, 'other.js', '// yours\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
   fs.mkdirSync(join(w.root, '.git/hooks'), { recursive: true }); fs.writeFileSync(join(w.root, '.git/hooks/pre-merge-commit'), '#!/bin/sh\necho "// tidied" >> other.js\necho "// tidied" >> add.js\necho not today; exit 1\n', { mode: 0o755 })
   const head = git(w.lane, 'rev-parse', 'HEAD'); w.pass(31_000); w.behind = true
   await w.until(blocked)
-  return { pass: /not today/.test(w.state().blocked ?? '') && git(w.lane, 'rev-parse', 'HEAD') === head && git(w.lane, 'status', '--porcelain') === '' && !fs.existsSync(git(w.lane, 'rev-parse', '--git-path', 'MERGE_HEAD')), s: w.state(), at: git(w.lane, 'status', '--porcelain') }
+  return { pass: /not today.*add\.js changed while this was tried and was left alone/.test(w.state().blocked ?? '') && git(w.lane, 'rev-parse', 'HEAD') === head && git(w.lane, 'status', '--porcelain') === 'M add.js' && !fs.existsSync(join(w.lane, 'other.js')) && !fs.existsSync(git(w.lane, 'rev-parse', '--git-path', 'MERGE_HEAD')), s: w.state(), at: git(w.lane, 'status', '--porcelain') }
 })
 check('one-room.behind.5 a file git ignores in the lane is never written over, and it goes on once you have moved it', async () => {
   const w = await world({ script: team3() })
@@ -314,6 +315,47 @@ check('one-room.behind.10 keeping its own version is an answer to a clash, thoug
   await w.until((s) => s.stage === 'fixing'); w.behind = false
   const went = await w.until((s) => deciding(s) || blocked(s))
   return { pass: went && w.state().blocked === undefined && w.kinds().endsWith('updated assigned fixed assigned held assigned read'), kinds: w.kinds(), s: w.state() }
+})
+
+check('one-room.behind.11 what git ignores inside a folder the lane also keeps files in is safe too', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, 'd/x', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'd'); await w.bring()
+  fs.appendFileSync(join(w.root, '.git/info/exclude'), 'secret\n'); put(w.lane, 'd/secret', 'mine\n')
+  git(w.root, 'rm', '-rq', 'd'); fs.rmSync(join(w.root, 'd'), { recursive: true, force: true }); put(w.root, 'd', 'a file\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'now a file')
+  const r = await w.bring()
+  return { pass: r.kind === 'refused' && r.reason.includes('d/secret') && fs.readFileSync(join(w.lane, 'd/secret'), 'utf8') === 'mine\n', r }
+})
+check('one-room.behind.12 a file you save while a hook runs is still there after the hook edits another and says no, in a clean merge and in a clash', async () => {
+  const out = []
+  for (const clash of [false, true]) {
+    const w = await world({ script: team3() })
+    await w.until(deciding)
+    put(w.lane, 'b.txt', 'one\n'); git(w.lane, 'add', '-A'); git(w.lane, 'commit', '-qm', 'b')
+    if (clash) put(w.root, 'add.js', '// yours\n'); put(w.root, 'other.js', '// yours\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
+    fs.mkdirSync(join(w.root, '.git/hooks'), { recursive: true })
+    for (const h of ['pre-merge-commit', 'pre-commit']) fs.writeFileSync(join(w.root, '.git/hooks', h), '#!/bin/sh\necho "// tidied" >> other.js\necho mine > b.txt\necho no; exit 1\n', { mode: 0o755 })
+    const head = git(w.lane, 'rev-parse', 'HEAD'), add = fs.readFileSync(join(w.lane, 'add.js'), 'utf8'), r = await w.bring()
+    out.push({ ok: r.kind === 'refused' && fs.readFileSync(join(w.lane, 'b.txt'), 'utf8') === 'mine\n' && git(w.lane, 'status', '--porcelain') === 'M b.txt' && git(w.lane, 'rev-parse', 'HEAD') === head && fs.readFileSync(join(w.lane, 'add.js'), 'utf8') === add && !fs.existsSync(git(w.lane, 'rev-parse', '--git-path', 'MERGE_HEAD')), r, st: git(w.lane, 'status', '--porcelain') })
+  }
+  return { pass: out.every((x) => x.ok), out }
+})
+check('one-room.behind.13 a clash its builder did not settle is not handed on, whatever it says', async () => {
+  const w = await world({ script: team3({ ann: [() => 'I could not do this.'] }) })
+  await w.until(deciding)
+  put(w.root, 'add.js', 'module.exports = (a, b) => 0 // yours\n'); git(w.root, 'commit', '-qam', 'yours'); w.pass(31_000); w.behind = true
+  await w.until((s) => s.stage === 'fixing'); w.behind = false
+  await w.until(blocked)
+  return { pass: /left both versions in add.js.*I could not do this/.test(w.state().blocked ?? ''), s: w.state(), kinds: w.kinds() }
+})
+check('one-room.behind.14 sent back after the other branch had done it all, only what is new is this work', async () => {
+  const w = await world({ script: team3({ ann: [builds('more.js', '// more\n')] }) })
+  await w.until(deciding)
+  put(w.root, 'add.js', good); put(w.root, 'other.js', '// yours\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'the same'); w.pass(31_000); w.behind = true
+  await w.until(blocked); w.behind = false
+  await w.you({ kind: 'sent-back', by: 'you', words: 'more' })
+  const went = await w.until(deciding)
+  return { pass: went && git(w.lane, 'diff', '--name-only', w.state().change.base) === 'more.js', kinds: w.kinds(), s: w.state() }
 })
 
 /* ── A report is not proof ── */

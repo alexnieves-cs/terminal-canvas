@@ -34,7 +34,7 @@ async function main() {
   /** How each agent takes being stopped: `ms` it needs, `deaf` to a request (Codex, Copilot), `never` ends. */
   const ways = new Map()
   const end = (p, status) => { const w = ways.get(p) ?? {}; if (w.never) return; setTimeout(() => { const c = chats.get(p); order.push(['ended', p]); chats.set(p, { ...c, snapshot: { ...c.snapshot, status, pending: [] } }) }, w.ms ?? 0) }
-  globalThis.window = { canvas: { worktree: { list: async () => [{ id: 'wt1', path: '/w/one' }] }, agentSession: {
+  globalThis.window = { canvas: { worktree: { list: async () => { if (globalThis.__blind) throw new Error('no git'); return [{ id: 'wt1', path: '/w/one' }] } }, agentSession: {
     interrupt: async (p) => { order.push(['interrupt', p]); if (ways.get(p)?.deaf) return false; end(p, 'ready'); return true },
     terminate: async (p) => { order.push(['terminate', p]); end(p, 'exited'); return true },
     cancelQueued: async (p) => { order.push(['cancel', p]); const c = chats.get(p); chats.set(p, { ...c, snapshot: { ...c.snapshot, queued: 0 } }); return 1 }
@@ -55,7 +55,7 @@ async function main() {
       save: async (_w, s) => { order.push(['save']); const next = new Map(stored.map((r) => [r.id, r])); for (const r of s.rooms) { if (next.get(r.id)?.rev !== r.rev) return { kind: 'stale', rooms: structuredClone(stored) }; next.set(r.id, { ...r, rev: r.rev + 1 }) } stored = [...next.values()]; return { kind: 'saved', rooms: structuredClone(stored) } }
     }
     const rooms = M.createRoomsClient(door, 'w'); await rooms.load()
-    return { engine: { rooms, workItems: [], workItemsRef: { current: [{ id: 't1', worktreeId: 'wt1' }, { id: 't2' }] }, panelsRef: { current: (o.panels ?? []).map(([id, cwd, teammateId]) => ({ kind: 'chat', rect: { id }, chat: { cwd, teammateId } })) }, teammates: [{ id: 'ann', name: 'Ann' }, { id: 'bob', name: 'Bob' }] }, get: () => stored[0], all: () => stored, state: (i = 't1') => M.handoverState(stored[0].handovers.find((h) => h.itemId === i)), kinds: (i = 't1') => (stored[0].handovers.find((h) => h.itemId === i)?.events ?? []).map((e) => e.kind).join(' ') }
+    return { engine: { rooms, workItems: [], workItemsRef: { current: [{ id: 't1', worktreeId: 'wt1' }, { id: 't2' }] }, panelsRef: { current: (o.panels ?? []).map(([id, cwd, teammateId]) => ({ kind: 'chat', rect: { id }, chat: { cwd, teammateId } })) }, teammates: [{ id: 'ann', name: 'Ann' }, { id: 'bob', name: 'Bob' }] }, move: async (item, e) => { const t = tick(); await rooms.change((rs) => { const r = M.recordHandover(rs[0], item, { at: t, ...e }, []); return r.ok ? { ok: true, value: [r.value, ...rs.slice(1)] } : r }) }, get: () => stored[0], all: () => stored, state: (i = 't1') => M.handoverState(stored[0].handovers.find((h) => h.itemId === i)), kinds: (i = 't1') => (stored[0].handovers.find((h) => h.itemId === i)?.events ?? []).map((e) => e.kind).join(' ') }
   }
   const built = [['t1', { kind: 'assigned', agent: 't:ann', by: 'lead' }], ['t1', { kind: 'built', agent: 't:ann', change: change(1), said: 'Made it. {"verdict":"x"}' }]]
   const at = Date.now
@@ -113,6 +113,14 @@ async function main() {
   { const w = await room(quiet); busyOld()
     const no = await M.giveTo(w.engine, 'r', 't1', 't:bob')
     ok('one-acts.give.7 an agent that went quiet and got other work is stopped where it still writes, and not in its other work', no === null && order.filter((x) => x[0] === 'interrupt').map((x) => x[1]).join() === 'old' && order.at(-1)[0] === 'save', JSON.stringify([no, order])) }
+  { const w = await room(); ways.set('ann', { ms: 250 })
+    const giving = M.giveTo(w.engine, 'r', 't1', 't:cat'); await new Promise((r) => setTimeout(r, 60))
+    await w.move('t1', { kind: 'built', agent: 't:ann', change: change(1), said: 'done' }); await w.move('t1', { kind: 'assigned', agent: 't:bob', by: 'lead' })
+    const no = await giving
+    ok('one-acts.give.8 when it was finished and handed on while this waited, nobody else is put beside whoever has it now', /moved on/.test(String(no)) && w.state().agent === 't:bob', JSON.stringify([no, w.kinds()])) }
+  { const w = await room(); globalThis.__blind = true
+    const no = await M.giveTo(w.engine, 'r', 't1', 't:bob'), kinds = w.kinds(); const no2 = await M.stopRoom(w.engine, 'r'); globalThis.__blind = false
+    ok('one-acts.give.9 when the app cannot see who is at work there it gives it to nobody and says so', /could not see who else/.test(String(no)) && kinds === 'assigned' && no2 !== null && order.some((x) => x[0] === 'interrupt'), JSON.stringify([no, no2, kinds])) }
   { const w = await room(quiet); busyOld()
     const no = await M.stopRoom(w.engine, 'r')
     ok('one-acts.stop.9 stopping everybody ends that one as well, and no conversation of another folder', no === null && order.filter((x) => x[0] === 'interrupt').map((x) => x[1]).sort().join() === 'ann,old', JSON.stringify([no, order])) }

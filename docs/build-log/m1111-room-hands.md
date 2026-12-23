@@ -63,3 +63,11 @@ landed since, and nobody could read it.
 
 Checks: `verify:one-room-runner` (`stop.*`, `give.1`, `notes.1`, `behind.*`) over real repositories, `verify:one-room-acts`, and
 `verify:rooms`.
+
+## The last look
+
+- Handing a piece over looks at it again after the wait. If it was finished and passed on meanwhile, the hand-over is refused, so two agents are never in one folder. If the app cannot list the folders, it refuses too.
+- A folder that holds both kept and ignored files is checked file by file before a merge replaces it.
+- A merge a hook refused is taken back path by path. Neither git's abort nor a hard reset is used: both can lose a file saved meanwhile. An edit the hook made to another file stays, because it cannot be told from yours, and is named.
+- A clash is not handed on while git's marks are still in the files, whatever the agent says.
+- Work sent back after the other branch had already done all of it is counted from the new base.

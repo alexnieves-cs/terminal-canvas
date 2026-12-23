@@ -116,6 +116,13 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       return 'detail' in r ? r.detail : 'its files were still changing'
     },
     loose: (l) => loose(l).catch(() => null),
+    async marks(l, base, files) {
+      const has = await Promise.all(files.map(async (path) => {
+        const d = await window.canvas.review.diff({ repoRoot: l.path, baselineSha: base, path, untracked: false })
+        return d.kind === 'diff' && d.lines.some((x) => x.kind === 'add' && /^\+?(<<<<<<<|>>>>>>>) /.test(x.text))
+      }))
+      return files.filter((_, i) => has[i])
+    },
     async head(l) {
       const s = await window.canvas.board.laneStatus({ path: l.path, root: l.root })
       return s.kind === 'lane' ? s.head ?? null : null

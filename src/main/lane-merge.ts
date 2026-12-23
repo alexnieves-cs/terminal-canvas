@@ -2,20 +2,25 @@ import { lstatSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   buildBranchArgs,
+  buildChangedPathsArgs,
   buildCommitArgs,
   buildCountAheadArgs,
   buildFullStatusArgs,
   buildHeadArgs,
   buildMergeAbortArgs,
+  buildIgnoredAtArgs,
   buildMergeArgs,
+  buildMergeQuitArgs,
   buildMergingArgs,
   buildNewPathsArgs,
   buildPutBackArgs,
   buildStageEverythingArgs,
+  buildStagedPathsArgs,
   buildSymbolicHeadArgs,
   buildTrackedAtArgs,
   buildTrackedStatusArgs,
   buildUnmergedArgs,
+  buildUnstageAllArgs,
   parseNulList
 } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
@@ -133,22 +138,30 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
 export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promise<LaneUpdateResult> {
   const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason })
   /** What stands where this file would go: something of that name, or a file where one of its folders would be. */
-  const inTheWay = (lane: string, file: string): string | null => {
+  const inTheWay = (lane: string, file: string): { at: string; folder: boolean } | null => {
     const parts = file.split('/')
     for (let n = 1; n <= parts.length; n += 1) {
       const at = parts.slice(0, n).join('/')
-      try { if (!lstatSync(join(lane, at)).isDirectory() || n === parts.length) return at } catch { return null }
+      try { const folder = lstatSync(join(lane, at)).isDirectory(); if (!folder || n === parts.length) return { at, folder } } catch { return null }
     }
     return null
   }
-  /** A hook that edits a file and then says no leaves a merge that git will not abort. The folder was clean at `was`, so that is where it goes back to. */
-  async function undo(lane: string, was: string, bringing: string): Promise<string> {
-    // Git said no before it began, as it does when somebody saved a file just now. There is nothing to take back, and that file is theirs.
+  /**
+   * Takes back what the merge wrote and nothing else. Not git's own abort: that fails when a hook edited a file before
+   * it said no, and it drops whatever was staged. Not a hard reset either: a file somebody saved meanwhile is theirs.
+   */
+  async function undo(lane: string, was: string, bringing: string, wrote: readonly string[]): Promise<string> {
+    // Git said no before it began, as it does when somebody saved a file just now. There is nothing to take back.
     const merging = await deps.run(buildMergingArgs(lane))
     if (!merging.ok || merging.stdout.trim() !== bringing) return ''
-    if ((await deps.run(buildMergeAbortArgs(lane))).ok) return ''
-    const back = await deps.run(buildPutBackArgs(lane, was))
-    return back.ok ? '' : `. The folder is still in the middle of that merge: ${firstLine(back.stderr)}`
+    const steps = [...Array.from({ length: Math.ceil(wrote.length / 500) }, (_, i) => buildPutBackArgs(lane, was, wrote.slice(i * 500, (i + 1) * 500))), buildMergeQuitArgs(lane), buildUnstageAllArgs(lane)]
+    for (const args of steps) {
+      const r = await deps.run(args)
+      if (!r.ok) return `. The folder is still in the middle of that merge: ${firstLine(r.stderr)}`
+    }
+    // Whose edit it is cannot be told, a hook's or somebody's save, so it stays and is named.
+    const left = await deps.run(buildChangedPathsArgs(lane)), files = left.ok ? parseNulList(left.stdout) : []
+    return files.length === 0 ? '' : `. ${files.slice(0, 3).join(', ')} changed while this was tried and ${files.length === 1 ? 'was' : 'were'} left alone`
   }
   return async (lane) => {
     const branch = await deps.run(buildSymbolicHeadArgs(lane))
@@ -171,23 +184,25 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     const was = head.stdout.trim()
     // The folder is clean, so what already stands at a new name and git does not keep is ignored, and a merge writes over that without a word.
     const over: string[] = []
-    for (const at of new Set(parseNulList(fresh.stdout).flatMap((f) => inTheWay(lane, f) ?? []))) {
-      const kept = await deps.run(buildTrackedAtArgs(lane, at))
-      if (!kept.ok) return no(`git could not read the folder of this work: ${firstLine(kept.stderr)}`)
-      if (kept.stdout === '') over.push(at)
+    for (const [at, folder] of new Map(parseNulList(fresh.stdout).flatMap((f) => { const w = inTheWay(lane, f); return w === null ? [] : [[w.at, w.folder] as const] }))) {
+      // A folder can hold both, and what git ignores in it would go with it.
+      const seen = await deps.run(folder ? buildIgnoredAtArgs(lane, at) : buildTrackedAtArgs(lane, at))
+      if (!seen.ok) return no(`git could not read the folder of this work: ${firstLine(seen.stderr)}`)
+      if (folder) over.push(...parseNulList(seen.stdout)); else if (seen.stdout === '') over.push(at)
     }
     if (over.length > 0) return no(`the folder of this work has ${over.slice(0, 3).join(', ')}, which git ignores, and ${into} would write over ${over.length === 1 ? 'it' : 'them'}. Move ${over.length === 1 ? 'it' : 'them'} away first`)
     const message = `Bring in ${into}`
     const merged = await deps.run(buildMergeArgs(lane, base, message))
     if (merged.ok) return { kind: 'updated', into, base, conflicts: [] }
+    const written = await deps.run(buildStagedPathsArgs(lane)), wrote = written.ok ? parseNulList(written.stdout) : []
     const unmerged = await deps.run(buildUnmergedArgs(lane))
     const conflicts = unmerged.ok ? parseNulList(unmerged.stdout) : []
     if (conflicts.length > 0) {
       const staged = await deps.run(buildStageEverythingArgs(lane))
       const kept = staged.ok ? await deps.run(buildCommitArgs(lane, message)) : staged
       if (kept.ok) return { kind: 'updated', into, base, conflicts }
-      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}${await undo(lane, was, base)}`)
+      return no(`${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}${await undo(lane, was, base, wrote)}`)
     }
-    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}${await undo(lane, was, base)}`)
+    return no(`${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason'}${await undo(lane, was, base, wrote)}`)
   }
 }

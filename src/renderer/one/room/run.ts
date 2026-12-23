@@ -66,6 +66,8 @@ export interface Hands {
   commit(lane: Lane, message: string): Promise<string | null>
   /** The files that are not committed, or null when git could not say. */
   loose(lane: Lane): Promise<Loose[] | null>
+  /** Of these files, those with a mark git left in a clash still in them. */
+  marks(lane: Lane, base: string, files: readonly string[]): Promise<string[]>
   /** The commit the lane is at. */
   head(lane: Lane): Promise<string | null>
   /** Of the task's checks, in the lane's own folder and nowhere under it. */
@@ -370,7 +372,10 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage === 'building' || s.stage === 'fixing') {
       const done = await hands.commit(lane, item.title)
       if (done !== null) { await stop(`What ${name} did could not be committed: ${done}`); return }
-      const change = await hands.identity(lane.path, s.change?.base ?? lane.base)
+      const left = s.settle === true && s.change !== undefined ? await hands.marks(lane, s.change.base, s.findings) : []
+      if (left.length > 0) { await stop(`${name} left both versions in ${left.slice(0, 3).join(', ')}. ${saying(going.text)}. ${again}`); return }
+      // Asked again: the other branch may have come in without a step of its own, and what landed there is not this work's.
+      const change = await hands.identity(lane.path, (s.stage === 'fixing' ? (await hands.lane(item.id, true))?.base : undefined) ?? s.change?.base ?? lane.base)
       if (change === null) { await stop(NO_GIT); return }
       if (change.content === NO_CHANGE || (s.settle !== true && sameReviewIdentity(change, s.change))) { await stop(`${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`); return }
       await report(room.id, item.id, { kind: s.stage === 'building' ? 'built' : 'fixed', ...from, at: hands.now(), change, ...(going.text === '' ? {} : { said: going.text }) })

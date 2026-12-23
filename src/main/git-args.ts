@@ -579,9 +579,34 @@ export function buildMergingArgs(lane: string): string[] {
   return ['-C', lane, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']
 }
 
-/** M1111. A LANE put back to a commit it was at, clean, a moment ago. Never for a folder a person works in. */
-export function buildPutBackArgs(lane: string, sha: string): string[] {
-  return ['-C', lane, 'reset', '--hard', '-q', sha]
+/** M1111. What git ignores at or under this path. */
+export function buildIgnoredAtArgs(lane: string, path: string): string[] {
+  return ['-C', lane, '--literal-pathspecs', 'ls-files', '-o', '-i', '--exclude-standard', '--directory', '-z', '--', path]
+}
+
+/** M1111. What a stopped merge has written: every path whose index entry is not the commit's. */
+export function buildStagedPathsArgs(lane: string): string[] {
+  return ['-C', lane, 'diff', '--cached', '--name-only', '-z', '--no-renames', 'HEAD', '--']
+}
+
+/** M1111. The tracked files that are not as the commit has them. */
+export function buildChangedPathsArgs(lane: string): string[] {
+  return ['-C', lane, 'diff', '--name-only', '-z', '--no-renames', 'HEAD', '--']
+}
+
+/** M1111. These paths as that commit has them, one it does not have being removed. Only a LANE, and only what the app's own merge wrote. */
+export function buildPutBackArgs(lane: string, sha: string, paths: readonly string[]): string[] {
+  return ['-C', lane, '--literal-pathspecs', 'restore', `--source=${sha}`, '--staged', '--worktree', '--', ...paths]
+}
+
+/** M1111. The merge is over and the files stay as they are. */
+export function buildMergeQuitArgs(lane: string): string[] {
+  return ['-C', lane, 'merge', '--quit']
+}
+
+/** M1111. The index as the commit has it; no file is touched. */
+export function buildUnstageAllArgs(lane: string): string[] {
+  return ['-C', lane, 'reset', '-q']
 }
 
 /** M961. The checked-out branch by its FULL name; the short one changes when a tag is called the same. */

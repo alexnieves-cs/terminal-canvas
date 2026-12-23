@@ -32,10 +32,12 @@ const record = (engine: OneEngine, roomId: string, itemId: string, event: Handov
  * Every conversation that writes in the folders of this work, whoever it belongs to now. By folder and not by seat: an
  * agent that went quiet may have been given something else since, and sit there, while its first turn goes on here.
  */
-async function inFolders(engine: OneEngine, itemIds: readonly string[]): Promise<string[]> {
+async function inFolders(engine: OneEngine, itemIds: readonly string[]): Promise<string[] | null> {
   const lanes = new Set(engine.workItemsRef.current.filter((i) => itemIds.includes(i.id)).flatMap((i) => i.worktreeId ?? []))
   if (lanes.size === 0) return []
-  const paths = (await window.canvas.worktree.list().catch(() => [])).filter((w) => lanes.has(w.id)).map((w) => w.path)
+  const all = await window.canvas.worktree.list().catch(() => null)
+  if (all === null) return null
+  const paths = all.filter((w) => lanes.has(w.id)).map((w) => w.path)
   return engine.panelsRef.current.filter(isChatPanel).filter((p) => paths.some((path) => inside(path, p.chat.cwd))).map((p) => p.rect.id)
 }
 
@@ -53,9 +55,10 @@ function seats(rooms: readonly Room[], room: Room, which: (agent: AgentId) => bo
 async function hush(engine: OneEngine, room: Room | undefined, itemIds: readonly string[] | 'all'): Promise<string | null> {
   if (room === undefined) return null
   const rooms = engine.rooms.get() ?? [], plan = room.plan.map((w) => w.itemId)
-  const all = [...new Set([...(itemIds === 'all' ? seats(rooms, room, () => true, plan) : seatsFor(rooms, room, itemIds)), ...await inFolders(engine, itemIds === 'all' ? plan : itemIds)])]
+  const folders = await inFolders(engine, itemIds === 'all' ? plan : itemIds)
+  const all = [...new Set([...(itemIds === 'all' ? seats(rooms, room, () => true, plan) : seatsFor(rooms, room, itemIds)), ...folders ?? []])]
   const on = (await Promise.all(all.map(async (panelId) => ({ panelId, ended: await still(panelId) })))).filter((x) => !x.ended)
-  if (on.length === 0) return null
+  if (on.length === 0) return folders === null ? 'The app could not see who else is at work in its folder. Try again' : null
   const names = [...new Set(on.map(({ panelId }) => {
     const chat = engine.panelsRef.current.filter(isChatPanel).find((p) => p.rect.id === panelId)?.chat.teammateId, seat = room.team.find((s) => s.panelId === panelId)?.agentId
     return engine.teammates?.find((t) => t.id === chat || `t:${t.id}` === seat)?.name ?? 'An agent'
@@ -96,7 +99,11 @@ export async function giveTo(engine: OneEngine, roomId: string, itemId: string, 
   const no = room === undefined ? 'That room is not here' : said(recordHandover(room, itemId, given, waitingFor(room, roomFacts(room))))
   if (no !== null) return no
   // First it stops, then the next begins: two agents never write in one folder at once.
-  return await hush(engine, room, [itemId]) ?? record(engine, roomId, itemId, { ...given, at: Date.now() })
+  const step = (r: Room | undefined): string => { const h = r?.handovers.find((x) => x.itemId === itemId); return `${handoverState(h).stage}/${h?.events.filter((e) => e.kind === 'assigned').length ?? 0}` }
+  const was = step(room), late = await hush(engine, room, [itemId])
+  if (late !== null) return late
+  // It may have been finished and handed on while this waited. Then somebody else is at it, and you chose for a step that is over.
+  return onRoom(engine, roomId, (now) => (step(now) === was ? recordHandover(now, itemId, { ...given, at: Date.now() }, waitingFor(now, roomFacts(now))) : { ok: false, reason: 'It has moved on while this waited. Look again' }))
 }
 
 /** Whether the last thing said about it is what blocks it. A full record blocks by itself, and taking a step back would then take back what an agent said. */
