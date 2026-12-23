@@ -460,7 +460,9 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
     if (gitMissing) return { kind: 'git-missing' }
     const parsed = counts.ok ? parseAheadOf(counts.stdout) : null
     if (parsed === null) return { kind: 'unreadable', detail: firstLine(counts.stderr) || 'rev-list gave no counts' }
-    return { kind: 'lane', base, ...parsed }
+    const at = await run(buildHeadArgs(path))
+    const head = at.ok ? trimmed(at.stdout) : null
+    return { kind: 'lane', base, ...parsed, ...(head === null ? {} : { head }) }
   }
 
   /**

@@ -25,6 +25,8 @@ const bare = (part: string): string => part.replace(/^(?:(?:npx\s+)?cross-env\s+
 /** A package.json may be a stranger's, so how much of it is read for one check has an end. */
 const BODY_MAX = 4000
 const FOLLOW_MAX = 50
+/** Names with stars, times scripts they could mean. */
+const MATCH_MAX = 20_000
 
 /** It runs in another package, so a script of that name HERE says nothing about it. */
 const ELSEWHERE = /\s(?:-r|-F|-w|-ws|-C|--(?:recursive|filter|workspaces?|prefix|cwd|dir))(?=[\s=]|$)|^yarn\s+workspaces?\b/
@@ -117,9 +119,22 @@ export const provesNothing = (command: string, scripts: Scripts = {}): boolean =
 const SENDS_OUT = /\b(?:npm|pnpm|yarn|bun|cargo|lerna|changeset|vsce|poetry|twine)\b[^&|;]{0,300}\s(?:publish|upload)\b|\bgit\b(?!\s+stash)[^&|;]{0,300}\spush\b|\bdocker\b[^&|;]{0,300}\spush\b|\bgh\s+release\b|\bsemantic-release\b|\b(?:vercel|netlify|firebase|wrangler|fly|flyctl|serverless|sls)\b[^&|;]{0,300}\s(?:deploy|--prod)\b|\b(?:terraform|kubectl|helm)\b[^&|;]{0,300}\s(?:apply|destroy|delete|install|upgrade)\b/
 
 /** It edits the files it is judging, so what it says is about something else than what was built. */
-const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)|\b(?:cargo\s+fmt|black|(?:ruff|deno|dotnet|swift|terraform)\s+(?:format|fmt))\b(?![^&|;]{0,300}\s(?:--check|--diff|--verify-no-changes|-check|--lint|lint)\b)/
+const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)|(?:^|[;&|(\n]\s*|\s(?:run|-m|exec|dlx)\s+)(?:(?:\w+=\S*|-\S+|time|env|nice|nohup|command|xvfb-run|npx|bunx|uvx)\s+)*(?:cargo\s+fmt|go\s+fmt|black|isort|(?:ruff|deno|dotnet|swift|terraform)\s+(?:format|fmt))\b(?![^&|;]{0,300}\s(?:--check|--diff|--verify-no-changes|-check|-c(?=\s|$)|--lint|lint)\b)/
 
-const RUNNER = /(?:^|\s)(?:npm|pnpm|yarn|bun|npm-run-all2?|run-s|run-p)\s/
+/** `lint:*` as npm-run-all reads it. Not a regular expression: a few stars in a stranger's package.json would hold the app up for minutes. */
+function matches(glob: string, name: string): boolean {
+  const parts = glob.split(/\*+/), first = parts[0] as string, last = parts[parts.length - 1] as string
+  if (parts.length === 1) return glob === name
+  if (name.length < first.length + last.length || !name.startsWith(first) || !name.endsWith(last)) return false
+  const end = name.length - last.length
+  let at = first.length
+  for (const p of parts.slice(1, -1)) {
+    const found = name.indexOf(p, at)
+    if (found < 0 || found + p.length > end) return false
+    at = found + p.length
+  }
+  return true
+}
 type Danger = 'sends' | 'rewrites' | 'unread'
 interface Read { danger?: Danger; next: string[] }
 
@@ -130,14 +145,27 @@ interface Read { danger?: Danger; next: string[] }
  * program's own, so the script here is looked at anyway.
  */
 function dangers(scripts: Scripts): (command: string) => Danger | undefined {
-  const seen = new Map<string, Read>()
+  const seen = new Map<string, Read>(), names = Object.keys(scripts)
   const read = (command: string): Read => {
     if (command.length > BODY_MAX) return { danger: 'unread', next: [] }
     const line = unquoted(command)
     if (SENDS_OUT.test(line)) return { danger: 'sends', next: [] }
     if (REWRITES.test(line)) return { danger: 'rewrites', next: [] }
-    // However the runner is reached (`time npm run x`, `npx npm-run-all x y`), a script named after it is followed.
-    const named = line.split(/&&|\|\||[;|&\n(){}]/).filter((p) => RUNNER.test(p)).flatMap((p) => p.trim().split(/\s+/).map((w) => (w === 't' || w === 'tst' ? 'test' : w)))
+    // However the runner is reached (`time npm run x`, `{ npm run x; }`), what it is asked for is followed.
+    // A quoted name is a name, and `npm exec -- x` is x.
+    const asked = unquoted(command.replace(/(["'])([\w:.*-]+)\1/g, '$2')).replace(/(^|\s)(?:npm|pnpm|yarn|bun)\s+(?:exec|x|dlx)\s+(?:-\S+\s+)*/g, '$1')
+    const stars = new Set(asked.split(/\s+/).filter((w) => w.includes('*'))).size
+    if (stars * names.length > MATCH_MAX) return { danger: 'unread', next: [] }
+    const named = asked.split(/&&|\|\||[;|&\n(){}]/).flatMap((p) => {
+      const many = /(?:^|\s)(?:npm-run-all2?|run-s|run-p)\s+(.*)$/.exec(p)
+      if (many !== null) return [...new Set((many[1] as string).split(/\s+/))].flatMap((w) => (w.includes('*') ? names.filter((n) => matches(w, n)) : [w]))
+      const one = /(?:^|\s)((?:npm|pnpm|yarn|bun)\s.*)$/.exec(p)
+      // Flags are dropped first: one that means another package may as well be the script's own, and this is the side to doubt on.
+      if (one === null) return []
+      // `npm --loglevel warn run x`: which flags take a word of their own is not known here, and `run` says it anyway.
+      const run = /\srun(?:-script)?\s+(?:-\S+\s+)*([\w:.-]+)/.exec(one[1] as string)?.[1]
+      return run !== undefined && Object.hasOwn(scripts, run) ? run : scriptOf((one[1] as string).split(/\s--\s/)[0]?.replace(/\s(?:-F|-w|-C|--(?:filter|workspace|prefix|cwd|dir))[\s=]\S+|\s-\S+/g, '') as string) ?? []
+    })
     return { next: [...new Set(named)].filter((n) => Object.hasOwn(scripts, n)).flatMap((n) => [`pre${n}`, n, `post${n}`]).filter((n) => Object.hasOwn(scripts, n)) }
   }
   return (command) => {

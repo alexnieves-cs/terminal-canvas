@@ -212,11 +212,12 @@ check('handover.alias.1 one conversation under two names cannot be on both sides
     refuses([{ ...E.give(ADA, 1), panelId: 'c1' }, E.built(ADA, 1, 2)], { ...E.give(BO, 3), panelId: 'c1' }, 'another name')]
   return { pass: t.every((x) => x === true), t }
 })
-check('handover.over.1 nothing follows a merge but the record of it, and only taking it back follows a drop', () => {
+check('handover.over.1 nothing follows a merge; a drop can be taken back, and followed only by a merge that happened outside the room', () => {
   const all = [E.give(DEE, 9), E.built(ADA, 2, 9), E.held(BO, 1, 9), E.read(CY, 1, 9), E.changed(2, 9), E.blocked(9), E.mine(1, 9), E.rule(1, 9, 'go', 'low'), E.outside(9), E.drop('you', 9), { kind: 'sent-back', by: 'you', at: 9, words: 'no' }]
-  const bad = all.filter((e) => refuses([...TO_DECIDE, E.mine(1, 8)], e, 'already merged') !== true || refuses([...TO_DECIDE, E.drop('you', 8)], e, 'was dropped') !== true)
+  const bad = all.filter((e) => refuses([...TO_DECIDE, E.mine(1, 8)], e, 'already merged') !== true || (e.by !== 'outside' && refuses([...TO_DECIDE, E.drop('you', 8)], e, 'was dropped') !== true))
+  const merged = walk([...TO_DECIDE, E.drop('you', 8), E.outside(9)]).s
   const back = walk([...TO_DECIDE, E.drop('you', 8), E.back('you', 9)]).s
-  return { pass: bad.length === 0 && back.stage === 'deciding', bad, back }
+  return { pass: bad.length === 0 && back.stage === 'deciding' && merged.stage === 'accepted' && merged.accepted.skipped.length === 2, bad, back }
 })
 check('handover.back.1 only finished work is sent back, with your words on it and the count started again', () => {
   const back = { kind: 'sent-back', by: 'you', at: 20, words: 'Wrong file' }
@@ -377,6 +378,10 @@ check('handover.walk.1 4,000 random walks: nobody checks their own work, and no 
 check('rule.request.1 Ask me asks everything; the other two answer what is not high risk; nothing ever answers high risk for you', () => {
   const who = (rule, r) => M.answerRequest(rule, r).who
   return { pass: who('ask', ls) === 'you' && who('ask-risky', ls) === 'rule' && who('go', ls) === 'rule' && M.ROOM_RULES.every((r) => who(r, rm) === 'you') && who('nonsense', ls) === 'you' }
+})
+check('rule.request.2 a request that reaches outside the folder of the work is yours under every rule', () => {
+  const who = (rule, r) => M.answerRequest(rule, r).who
+  return { pass: M.ROOM_RULES.every((r) => who(r, { ...ls, outside: true }) === 'you') && who('go', ls) === 'rule' }
 })
 check('rule.work.1 finished work: Ask me asks, Go ahead does not, Ask if risky asks for a high-risk command and for work nobody recorded', () => {
   const who = (rule, r) => M.answerWork(rule, r).who

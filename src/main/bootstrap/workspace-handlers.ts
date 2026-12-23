@@ -11,6 +11,8 @@ import { parsePublishRequest, publish } from '../github-publish'
 import { createPackHandlers } from '../pack-handlers'
 import { createToolGenerator } from '../tool-generate'
 import { createTeamDrafter } from '../team-draft'
+import { createLeadPlanner } from '../lead-planner'
+import type { SetupRead } from '../repo-setup-store'
 import { claudeCliRunner } from '../claude-cli-runner'
 import { putAsset } from '../asset-store'
 import { importDocx } from '../docx-import'
@@ -311,4 +313,12 @@ export function createToolGeneratorWiring(state: MainState) {
 /** M903. Draft a team: the same claude binary and login environment, one run with no tools. */
 export function createTeamDrafterWiring(state: MainState) {
   return createTeamDrafter({ runner: claudeCliRunner, command: () => state.claudePath ?? 'claude', env: () => state.loginEnv })
+}
+
+/** M1131. Plan a room. Only checks a person SAVED count as chosen: an offered setup file came with a clone (M854). */
+export function createLeadPlannerWiring(state: MainState, setupRead: (cwd: string) => Promise<SetupRead>) {
+  return createLeadPlanner({
+    runner: claudeCliRunner, command: () => state.claudePath ?? 'claude', env: () => state.loginEnv,
+    savedChecks: async (cwd) => { const r = await setupRead(cwd); return r.kind === 'saved' ? r.setup.checks : null }
+  })
 }

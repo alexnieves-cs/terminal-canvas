@@ -48,6 +48,8 @@ const ACCEPTED = [
     why: "lane N's browser demo: the renderer's own CSP, unchanged, for the same xterm reason; the page is static and has no preload or Node" },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/web/eight/index.html', sample: "content=\"default-src 'self'",
     why: "lane ZM's gallery (M1043): the demo page's own CSP, unchanged; the parts set sizes with inline styles. A development page, in no build that ships, with no preload or Node" },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/one-lead/index.html', sample: "content=\"default-src 'self'",
+    why: "lane ZB's page (M1132): the same CSP as ZM's gallery, for the same inline sizes. A development page, in no build that ships, with no preload or Node" },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/host-web/index.html', sample: "content=\"default-src 'self'",
     why: "lane Q's hosted page: the renderer's own CSP, unchanged; the WebSocket and /host-info.js are same-origin, so 'self' covers both" },
   /* SANDBOX_JS_CHECK left this list at M891: the main window is sandboxed

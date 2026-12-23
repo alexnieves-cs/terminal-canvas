@@ -1,6 +1,7 @@
 import type { Receipt } from './receipt'
-import { sameReviewIdentity, type ReviewIdentity } from './review-identity'
+import { parseReviewIdentity, sameReviewIdentity, type ReviewIdentity } from './review-identity'
 import { isRecord } from './guards'
+import { ROOM_RULE_WORDS, type RoomRule, type WorkRisk } from './rooms/types'
 
 /**
  * M960. RULES A PERSON WRITES — "Documentation changes may merge into main
@@ -74,9 +75,17 @@ export interface RuleUse {
   /** What was merged into what, written before the merge, so one that was cut short can be found again. */
   tip?: string
   head?: string
+  /** M1140. A room's own rule did it, not one from the rules page: the rule and the risk as they stood. */
+  room?: RoomGrant
   /** The merge commit. Absent when the app stopped between starting the merge and writing this down. */
   sha?: string
 }
+
+/** M1140. What a room's rule was when it accepted: which room, what it was set to, how risky the work was, and the exact change its handover ended on. */
+export interface RoomGrant { id: string; name: string; rule: RoomRule; risk: WorkRisk; change: ReviewIdentity }
+
+/** The room's rule as one sentence, the same job `ruleWords` does for a written one. */
+export const roomWords = (g: Pick<RoomGrant, 'name' | 'rule'>): string => `${g.name} is set to "${ROOM_RULE_WORDS[g.rule]}", so work that was built, tried and read here lands by itself.`
 
 export interface AcceptRules {
   /** The one switch. False stops every rule, whatever each says. */
@@ -96,7 +105,7 @@ export type RuleConsiderResult =
   /** No rule is about this change. */
   | { kind: 'none' }
   /** A rule is about it and something is missing; the sentence says what. */
-  | { kind: 'waiting'; ruleId: string; reason: string }
+  | { kind: 'waiting'; ruleId: string; reason: string; /** M1140. Its branch no longer starts from the tip of yours, so it has to be brought up to date and checked again. */ behind?: true; /** M1140. A check is still running, which can take longer than anything else here. */ running?: true; /** M1140. The room leaves this one to the person. Nothing is stuck and no block follows, so the room has to show it. */ yours?: true }
 
 /* ── Paths ───────────────────────────────────────────────────────────────── */
 
@@ -234,7 +243,17 @@ export function parseUse(raw: unknown): RuleUse | null {
   if (!isRecord(raw) || !isRecord(raw.receipt) || !Array.isArray(raw.files)) return null
   for (const k of ['id', 'ruleId', 'words', 'itemId', 'title', 'root', 'into'] as const) if (typeof raw[k] !== 'string') return null
   if (typeof raw.at !== 'number' || (raw.sha !== undefined && typeof raw.sha !== 'string')) return null
-  return raw as unknown as RuleUse
+  const { room, ...use } = raw
+  const grant = parseGrant(room)
+  return { ...use, ...(grant === undefined ? {} : { room: grant }) } as unknown as RuleUse
+}
+
+/** A grant that cannot be read costs the use its room, never the record of the merge. */
+function parseGrant(raw: unknown): RoomGrant | undefined {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.name !== 'string') return undefined
+  const change = parseReviewIdentity(raw.change)
+  if (change === undefined || !(raw.rule === 'ask-risky' || raw.rule === 'go') || !['low', 'medium', 'high', 'unknown'].includes(raw.risk as string)) return undefined
+  return { id: raw.id, name: raw.name, rule: raw.rule, risk: raw.risk as WorkRisk, change }
 }
 
 export const NO_RULES: AcceptRules = { on: true, rules: [], uses: [] }
@@ -270,7 +289,7 @@ export function runCovers(ran: string, check: string): boolean {
 /* ── The judge ───────────────────────────────────────────────────────────── */
 
 /** One path the change touches, with git's file modes on each side (`000000` for a side that is not there). */
-export interface ChangedPath { path: string; from: string; to: string }
+export interface ChangedPath { path: string; from: string; to: string; /** M1140. The content it ends with, by git's name. Absent for a file git does not track yet. */ blob?: string }
 
 /** A run THIS APP started, in the lane's own folder, and what it says about the content there now. */
 export interface RuleRun {
@@ -302,7 +321,7 @@ export type RuleVerdict =
   | { kind: 'accept' }
   /** Not about this change, or not in force. Nothing to tell the person. */
   | { kind: 'not-this' }
-  | { kind: 'stop'; reason: string }
+  | { kind: 'stop'; reason: string; /** M1140. The branch moved on, and that is the reason. */ behind?: true; /** M1140. A check has not ended yet, and that is the reason. */ running?: true }
 
 const REGULAR = new Set(['000000', '100644', '100755'])
 const stop = (reason: string): RuleVerdict => ({ kind: 'stop', reason })
@@ -317,7 +336,27 @@ export function judgeRule(rule: AcceptRule, f: RuleFacts): RuleVerdict {
   const outside = f.files.filter((c) => !covered(c.path))
   if (outside.length === f.files.length) return { kind: 'not-this' }
   if (outside.length > 0) return stop(`it also changes ${outside[0]?.path}${outside.length > 1 ? ` and ${outside.length - 1} more` : ''}, which the rule does not name`)
+  return judgeChange(rule, f, f.files)
+}
 
+/**
+ * M1140. Whether a room's rule may land this change. The room has no paths and
+ * names no branch: what it may take is decided by its handover
+ * (`ruleAccepts`), and it lands where Accept would, on the branch that is
+ * checked out. Everything else a written rule has to hold, it has to hold too.
+ */
+export function judgeRoom(room: { checks: readonly string[]; into: string; change: ReviewIdentity }, f: RuleFacts): RuleVerdict {
+  if (!f.on) return { kind: 'not-this' }
+  if (f.files === null) return stop('the list of changed files could not be read')
+  if (f.files.length === 0) return stop('there is no change in its folder')
+  if (room.checks.length === 0) return stop('the task names no check, so nothing can show it holds')
+  // The one its handover ended on: what was tried and read, not what the receipt says was.
+  if (!sameReviewIdentity(f.now, room.change)) return stop('it changed after it was read')
+  return judgeChange(room, f, f.files)
+}
+
+/** The half of the judging that is about the change itself, whoever wrote the rule. */
+function judgeChange(rule: { into: string; checks: readonly string[] }, f: RuleFacts, files: readonly ChangedPath[]): RuleVerdict {
   if (f.into === null) return stop('your repository is not on a branch')
   if (f.into !== rule.into) return stop(`your repository has ${f.into} checked out, and the rule is for ${rule.into}`)
   const r = f.receipt
@@ -328,11 +367,11 @@ export function judgeRule(rule: AcceptRule, f: RuleFacts): RuleVerdict {
   if (r.changed === null || r.change === undefined) return stop('git could not say exactly what the change is')
   if (r.changed.shared === true) return stop('another agent worked in the same folder')
   if (!sameReviewIdentity(f.now, r.change)) return stop('the files changed after the receipt was made')
-  if (!f.onTip) return stop(`${rule.into} has moved on since this task started, so nothing has checked the two together`)
+  if (!f.onTip) return { kind: 'stop', reason: `${rule.into} has moved on since this task started, so nothing has checked the two together`, behind: true }
 
   // A link or a nested repository is not the text file its name says it is,
   // and a file that becomes a program is a different kind of change.
-  const odd = f.files.find((c) => !REGULAR.has(c.from) || !REGULAR.has(c.to) || (c.to === '100755' && c.from !== '100755'))
+  const odd = files.find((c) => !REGULAR.has(c.from) || !REGULAR.has(c.to) || (c.to === '100755' && c.from !== '100755'))
   if (odd !== undefined) return stop(`${odd.path} is a link, a nested repository or a new program, which a rule never accepts`)
 
   const unmet = r.asked.criteria.filter((c) => c.met !== true)
@@ -340,7 +379,7 @@ export function judgeRule(rule: AcceptRule, f: RuleFacts): RuleVerdict {
   const failed = r.checks.find((c) => c.outcome === 'failed')
   if (failed !== undefined) return stop(`${failed.command} failed`)
   const inFlight = r.checks.find((c) => c.outcome === 'running')
-  if (inFlight !== undefined) return stop(`${inFlight.command} is still running`)
+  if (inFlight !== undefined) return { kind: 'stop', reason: `${inFlight.command} is still running`, running: true }
   const brokeBefore = r.checks.find((c) => c.outcome === 'stale' && c.exitCode !== 0)
   if (brokeBefore !== undefined) return stop(`${brokeBefore.command} failed on an earlier version and has not run again`)
   // The receipt's own word last, so a reason above it is the clearer one. Only
@@ -353,7 +392,7 @@ export function judgeRule(rule: AcceptRule, f: RuleFacts): RuleVerdict {
     // The newest run decides, whatever an earlier one said.
     const run = f.runs.filter((x) => x.command === command).sort((a, b) => b.at - a.at)[0]
     if (run === undefined) return stop(`${command} has not been run on it with Run checks since the app opened. A run in a terminal does not count`)
-    if (run.state === 'running') return stop(`${command} is still running`)
+    if (run.state === 'running') return { kind: 'stop', reason: `${command} is still running`, running: true }
     if (run.state === 'failed') return stop(`${command} failed`)
     if (run.state === 'stale') return stop(`${command} ran on an earlier version`)
     if (run.state !== 'passed') return stop(`${command} ended with no clear result`)

@@ -9,3 +9,4 @@ export { answerRequest, answerWork, PAUSE_AT, roomPaused, startProblem, waitingF
 export { busyWith, closeRoom, makeMove, newRoom, orderProblem, recordHandover, reviewRoom, roomsProblem, ruleAccepts, seatPanel, undoMove, workingHere, type MoveStamp, type RoomAct } from './moves'
 export { saveRooms, type RoomsSave, type RoomsSaveResult } from './save'
 export { importRoom, parseRooms, renamePanels } from './parse'
+export { ROOM_PROMPT, roomPromptFor } from './prompt'

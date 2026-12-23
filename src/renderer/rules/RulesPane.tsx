@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type JSX } from 'react'
 import { DOCUMENTATION_PATHS, patternRefusal, ruleWords, type AcceptRule } from '@shared/accept-rules'
 import { formatAgo } from '@renderer/shell/format-ago'
+import { useLab } from '@renderer/labs/useLabs'
 import { useRules } from './rules-store'
 
 /**
@@ -20,15 +21,17 @@ const USES_SHOWN = 10
 export function RulesPane({ purpose }: { purpose: string }): JSX.Element {
   const { on, rules, uses, problem } = useRules()
   const [editing, setEditing] = useState<Blanks | null>(null)
+  // M1140. A room's rule is stopped by the same switch, so it shows wherever a room could have one.
+  const rooms = useLab('oneZoom')
   return (
     <div className="rd-settings__host" data-rules-pane>
       <p className="rd-settings__lead" data-settings-purpose>{purpose}</p>
       {problem !== undefined && <p className="rules__problem" role="alert">{problem} Write a rule to start again; the old file is kept.</p>}
-      {(rules.length > 0 || !on) && problem === undefined && (
+      {(rules.length > 0 || !on || rooms || uses.some((u) => u.room !== undefined)) && problem === undefined && (
         <ul className="rd-settings__rows">
           <li className="rd-settings__row">
             <span className="rd-settings__name">Use my rules
-              <span className="rd-settings__hint">{on ? 'Turn this off to stop every rule at once.' : 'Every rule is stopped. Nothing is accepted without you.'}</span>
+              <span className="rd-settings__hint">{on ? rooms ? 'Turn this off to stop every rule at once, the rooms’ included.' : 'Turn this off to stop every rule at once.' : 'Every rule is stopped. Nothing is accepted without you.'}</span>
             </span>
             <button type="button" className="rd-settings__switch" role="switch" aria-checked={on} aria-label={`Use my rules, ${on ? 'On' : 'Off'}`} data-rules-switch onClick={() => void window.canvas.rules.setOn(!on)}>{on ? 'On' : 'Off'}</button>
           </li>
@@ -36,7 +39,7 @@ export function RulesPane({ purpose }: { purpose: string }): JSX.Element {
       )}
       <section className="rd-settings__section" aria-label="Your rules">
         <h2 className="rd-settings__section-title">Your rules</h2>
-        {rules.length === 0 && editing === null && <p className="rules__none">You have no rules. You accept everything yourself.</p>}
+        {rules.length === 0 && editing === null && <p className="rules__none">{rooms ? 'You have not written any rules. A room can still accept work by its own rule, which you set in the room.' : 'You have no rules. You accept everything yourself.'}</p>}
         <ul className="rd-settings__rows">
           {rules.map((r) => editing?.id === r.id ? <li key={r.id}><RuleForm start={editing} onDone={() => setEditing(null)} /></li> : (
             <li key={r.id} className="rd-settings__row" data-rule={r.id}>
