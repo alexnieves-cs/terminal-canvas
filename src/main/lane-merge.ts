@@ -20,6 +20,7 @@ import {
   buildRepoRootArgs,
   buildScratchAddArgs,
   buildScratchRemoveArgs,
+  buildScratchResetArgs,
   buildStageEverythingArgs,
   buildSymbolicHeadArgs,
   buildTrackedStatusArgs,
@@ -205,8 +206,10 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     }
     const sha = await deps.run(buildHeadArgs(at))
     if (!sha.ok) return `git could not read the merge: ${firstLine(sha.stderr)}`
-    // What it has to give, by git alone. After the merge and in the same checkout: with the repository's attributes, and a driver that writes to a file can no longer be in the way.
-    const trial = await deps.run(buildTrialMergeArgs(at, was.stdout.trim(), base))
+    // What it has to give, by git alone: in the same checkout, put back to where the merge began, so that the attributes
+    // are the same and the sides have the same names. After the merge, since a driver that writes to a file would be in its way.
+    const again = await deps.run(buildScratchResetArgs(at, was.stdout.trim()))
+    const trial = again.ok ? await deps.run(buildTrialMergeArgs(at, 'HEAD', base)) : again
     if (!trial.ok && trial.code !== 1) return `git could not work out what bringing in ${into} has to give: ${ended(firstLine(trial.stderr))}${byHand}`
     const back = await undone(at, parseNulList(trial.stdout)[0] ?? '', sha.stdout.trim(), was.stdout.trim(), base)
     if (back === null) return `git could not compare the merge with what it has to be${byHand}`

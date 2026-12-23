@@ -581,6 +581,11 @@ export function buildTrialMergeArgs(root: string, ours: string, theirs: string, 
   return ['-C', root, ...(gitDir === undefined ? [] : [`--git-dir=${gitDir}`, `--work-tree=${root}`]), 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs]
 }
 
+/** M1111. Puts a checkout the app made for itself back to a commit. Never for a folder somebody works in: it keeps nothing. */
+export function buildScratchResetArgs(at: string, sha: string): string[] {
+  return ['-C', at, 'reset', '-q', '--hard', sha]
+}
+
 /** M1111. Where git keeps what it knows of this one checkout. */
 export function buildGitDirArgs(root: string): string[] {
   return ['-C', root, 'rev-parse', '--absolute-git-dir']

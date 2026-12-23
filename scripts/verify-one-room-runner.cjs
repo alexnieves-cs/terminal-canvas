@@ -476,6 +476,15 @@ check('one-room.behind.30 a file the repository says to keep as it is, or not to
   const r = await w.bring()
   return { pass: r.kind === 'updated' && r.conflicts.sort().join() === 'lock,made' && fs.readFileSync(join(w.lane, 'keep'), 'utf8') === 'ours\n', r }
 })
+check('one-room.behind.31 nor is a file that became a folder on the other side, or a rule for a file that went away there', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, '.gitattributes', 'lock merge=ours\n'); git(w.root, 'config', 'merge.ours.driver', 'true'); put(w.root, 'lock', '0\n'); put(w.root, 'utils', '0\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'both'); await w.bring()
+  put(w.lane, 'lock', 'ours\n'); put(w.lane, 'utils', 'ours\n'); git(w.lane, 'commit', '-qam', 'ours')
+  fs.rmSync(join(w.root, 'utils')); fs.rmSync(join(w.root, '.gitattributes')); put(w.root, 'utils/index', '0\n'); put(w.root, 'lock', 'theirs\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'theirs')
+  const r = await w.bring()
+  return { pass: r.kind === 'updated' && fs.existsSync(join(w.lane, 'utils/index')) && fs.readFileSync(join(w.lane, 'lock'), 'utf8') === 'ours\n', r }
+})
 check('one-room.behind.19 closed between a merge that clashed and its record: its builder gets the clash, nobody checks the marks', async () => {
   const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Settled.' }] }) })
   await w.until(deciding)
