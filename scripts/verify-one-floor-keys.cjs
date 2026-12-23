@@ -108,7 +108,8 @@ const load = (entry) => {
   // What the app puts on the body itself, outside `.app`. A new one must be covered by name, or said to be above.
   const ON_BODY = {
     'movement/MovementStage.tsx': '.mv', 'shell/SkillsPane.tsx': '.skills-ws', 'settings/mount.tsx': '[data-rd-settings-host]',
-    'canvas/StartupSplash.tsx': null // the splash is above both windows and goes by itself
+    'canvas/StartupSplash.tsx': null, // the splash is above both windows and goes by itself
+    'terminal/session-factory.ts': null // a hidden box to measure a terminal in, on and off within one call
   }
   const files = readdirSync(join(ROOT, 'src/renderer'), { recursive: true }).map((f) => f.split('\\').join('/')).filter((f) => /\.tsx?$/.test(f) && !/^(?:one|eight)\//.test(f))
   const found = files.filter((f) => /\bcreatePortal\(|document\.body\.append/.test(read(`src/renderer/${f}`))).sort()
