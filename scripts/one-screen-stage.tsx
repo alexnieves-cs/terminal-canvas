@@ -31,7 +31,7 @@ let end: (c: Any) => void = () => {}
     // It moves again the moment it has been given back.
     handBack: async (id: string) => { stage.gave.push(id); if (stage.refuses) throw new Error('no answer'); stage.identity = stage.itsOwn ?? stage.identity; applyChatEvent({ id, type: 'with-you', withYou: null }); return stage.back }
   },
-  review: { identity: async () => { const now = stage.identity; await new Promise((r) => setTimeout(r, 30)); return now } },
+  review: { identity: async () => { const now = stage.identity; await new Promise((r) => setTimeout(r, stage.gitTakes)); return now } },
   links: { open: async () => {} }
 }
 const registry = createRegistry({
@@ -98,7 +98,7 @@ function Stage(): JSX.Element {
 }
 
 const stage: Any = {
-  rooms, took: [], gave: [], back: { changed: [], told: false, waited: 0 }, identity: null,
+  rooms, took: [], gave: [], back: { changed: [], told: false, waited: 0 }, identity: null, gitTakes: 30,
   registry, wrote, resized, answered: [], add, say, names,
   setLab: (on: boolean) => { lab = on; for (const l of labHeard) l() },
   data: (panelId: string, data: string) => emit({ panelId, data }),

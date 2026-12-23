@@ -53,8 +53,13 @@ draws on the body, above this window and clear of the prompt bar. In the current
 
 - A room's layer writes on its card as it opens. Whatever takes the layer away must give the card back, or it stays blank.
 
+- Coming back from another app, the browser gives the keyboard to the card that had it, and that is a focus event like any
+  other. The floor does not scroll for it (`away` in `ZoomStage.tsx`), nor when the camera itself gives the keyboard back.
+
 ## Not done
 
+- `away` is cleared only by a focus inside the stage. If code moves the keyboard to the prompt while the window is away, the next Tab back
+  to a card does not scroll to it once.
 - A room added during a flight from one agent's screen to another room's shows the bare ground for a few frames.
 - A question's box rises with the prompt with no upper limit. In a window of 800 by 560, with a trouble line, a draft of eight
   lines and nine files, its answers are above the window until the draft is shorter.

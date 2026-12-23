@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type JSX, type KeyboardEvent, type RefObject } from 'react'
 import { ROOM_TEXT_MAX, handoverBegun, handoverState, type AgentId, type Room } from '@shared/rooms'
 import { openComments } from '@shared/review-comments'
 import type { PersistedWorkItem } from '@shared/work-items'
@@ -19,7 +18,6 @@ import { recordEvent, recordYourAccept } from './record'
 import { Story } from './Story'
 import { hopsOf, leftWords, offerOf, sendBackProblem, standing, stepsLeft } from './hops'
 import { commentsThatFit } from './send-back'
-import { useUnfold } from './unfold'
 import { Walk } from './Walk'
 import { pricedFor } from './steps'
 import './proof.css'
@@ -32,19 +30,26 @@ import './proof.css'
  * record, and Accept is the door Decisions uses (`useDecisionAccept`), with
  * every refusal it has. What this adds is that all three are on one sheet, and
  * that an answer given here is written into the room.
+ *
+ * It is a level, not a dialog: the camera brings it here and takes it away, and
+ * the way out and the lead's prompt bar stay in reach round it.
  */
 export default function ProofPart({ engine, place, go, shown }: PartProps): JSX.Element | null {
   const rooms = useRooms(engine.rooms)
-  // Not at rest when it is first drawn: the camera is bringing it here, in its own box, and moves it back too. Otherwise it goes over the window and moves itself.
-  const [host] = useState(() => (shown ? document.querySelector('.one') : null))
   if (place.level !== 'proof') return null
   const item = engine.workItems.find((w) => w.id === place.itemId)
   const room = rooms?.find((r) => r.id === place.roomId)
   const close = (): void => go(outOf(place))
-  const sheet = item === undefined
-    ? <Sheet title="This work is gone" modal onClose={close}><p>The task was removed, and its receipt with it.</p></Sheet>
-    : <Proof key={item.id} engine={engine} item={item} rooms={rooms ?? NO_ROOMS} room={room} close={close} still={!shown} />
-  return host === null ? sheet : createPortal(sheet, host)
+  return item === undefined
+    ? <Level title="This work is gone" onClose={close}><p>The task was removed, and its receipt with it.</p></Level>
+    : <Proof key={item.id} engine={engine} item={item} rooms={rooms ?? NO_ROOMS} room={room} close={close} shown={shown} />
+}
+
+/** A sheet takes the keyboard as it is drawn. Out of the hands of somebody writing outside the levels, to the lead, it is given back. */
+function Level(props: Omit<ComponentProps<typeof Sheet>, 'className'>): JSX.Element {
+  const [had] = useState(() => document.activeElement)
+  useEffect(() => { if (had instanceof HTMLElement && had.isConnected && had.closest('.one') !== null && !had.matches('.one') && had.closest('.one-stage') === null && had !== document.activeElement) had.focus({ preventScroll: true }) }, [had])
+  return <Sheet {...props} className="proof" />
 }
 
 const NO_ROOMS: readonly Room[] = []
@@ -58,7 +63,10 @@ const late = new Map<string, string>()
 /** Enter held down from the card that opened this would press Accept, and then the Accept that confirms it. */
 const once = (e: KeyboardEvent): void => { if (e.repeat) e.preventDefault() }
 
-function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void; still: boolean }): JSX.Element {
+/** Whether the keyboard is this sheet's to move: in it, or with the camera or nobody. Not when the person is writing to the lead. */
+const holds = (sheet: HTMLElement | null): boolean => { const has = document.activeElement; return sheet !== null && (has === null || has.contains(sheet) || sheet.contains(has)) }
+
+function Proof({ engine, item, rooms, room, close, shown }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void; shown: boolean }): JSX.Element {
   const [token, setToken] = useState(0)
   const again = useCallback(() => setToken((n) => n + 1), [])
   const context = engine.taskContextFor(item.id)
@@ -99,13 +107,15 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
   const line = standing(receipt, state, handoverBegun(handover), left, room === undefined || room.rule === 'ask' || waiting?.yours === true, room !== undefined)
   const offer = offerOf(receipt, state, left)
 
-  const body = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLElement | null>(null)
-  const [landed, setLanded] = useState<string | null>(() => late.get(item.id) ?? null)
-  useEffect(() => { late.delete(item.id) }, [item.id])
+  const [landed, setLanded] = useState<string | null>(null)
+  const [before, setBefore] = useState(() => late.get(item.id) ?? null)
+  // Read once it is in front of you: a pinch that is let go draws it and takes it away again.
+  useEffect(() => { if (shown) late.delete(item.id) }, [item.id, shown])
+  const tellLate = (said: string): void => { late.set(item.id, said); notifyRefused(`${item.title} was not accepted`, said) }
   const accept = useDecisionAccept({
     context, receipt, files, refresh, onLanded: setLanded,
-    onLate: (said) => { late.set(item.id, said); notifyRefused(`${item.title} was not accepted`, said) },
+    onLate: tellLate,
     onMerged: async (r, change) => {
       if (room === undefined) return
       const kept = await engine.rooms.change((rs) => recordYourAccept(rs, item.id, change, r, Date.now()))
@@ -117,14 +127,27 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
   now.current = item
   const [sending, setSending] = useState(false)
   const noBack = sendBackProblem(state)
-  const leave = useUnfold(sheet, still)
-  const away = (): void => leave(close)
+  // Said while the camera was taking it away, or a moment before: nobody read it here.
+  const unread = useRef<(() => void) | null>(null)
+  const [seen, setSeen] = useState<string | null>(null)
+  useEffect(() => {
+    const said = accept.outcome
+    if (said === null) setSeen(null)
+    unread.current = said === null || said === seen ? null : () => tellLate(said)
+    if (said === null || !shown) return undefined
+    const read = setTimeout(() => setSeen(said), READ_MS)
+    return () => clearTimeout(read)
+  }, [accept.outcome, seen, shown]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => unread.current?.(), [])
+  const resting = useRef(shown)
+  resting.current = shown
   // The button that confirms stands where the first one was. A second press that was already on its way has not read the plan.
   const planned = accept.armed !== null && offer.offer && !accepted
-  // Taken while drawing: an effect can run after the second press.
-  const drawn = useRef({ planned, at: 0 })
-  if (drawn.current.planned !== planned) drawn.current = { planned, at: performance.now() }
-  const confirm = (): void => { if (performance.now() - drawn.current.at > READ_MS) accept.confirm() }
+  // Taken while drawing: an effect can run after the second press. A plan that came on the way here can be read from when it is here.
+  const readable = planned && shown
+  const drawn = useRef({ readable, at: 0 })
+  if (drawn.current.readable !== readable) drawn.current = { readable, at: performance.now() }
+  const confirm = (): void => { if (readable && performance.now() - drawn.current.at > READ_MS) accept.confirm() }
   // Dropped, or accepted by the rule, while the plan was open.
   useEffect(() => { if (accept.armed !== null && !planned) accept.cancel() }, [accept.armed !== null, planned]) // eslint-disable-line react-hooks/exhaustive-deps
   const main = useRef<HTMLButtonElement>(null)
@@ -132,25 +155,25 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
   // A button that was off while it was busy has lost the keyboard, and Escape with it, so it is given back.
   // While it is busy the sheet has it.
   useEffect(() => {
-    if (sending) return
+    if (!shown || sending || !holds(sheet.current)) return
     if (!accept.busy) main.current?.focus({ preventScroll: true })
     // The button that was just turned off still says it has the keyboard, for a moment.
     if (accept.busy || document.activeElement === null || document.activeElement === document.body) sheet.current?.focus({ preventScroll: true })
-  }, [planned, accepted, accept.busy, sending]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [planned, accepted, accept.busy, sending, shown]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopped = room !== undefined && !accepted && noBack !== null && (state.blocked !== undefined || state.stuck) ? `Send back is off: ${noBack}.` : null
-  const note = accept.outcome === null ? landed ?? stopped : room !== undefined && noBack !== null ? `${accept.outcome} Send back is off: ${noBack}.` : accept.outcome
+  const note = accept.outcome === null ? landed ?? (accepted ? null : before) ?? stopped : room !== undefined && noBack !== null ? `${accept.outcome} Send back is off: ${noBack}.` : accept.outcome
   const open = [...openPoints(receipt), ...missing].length
   const anyway = accept.behind !== null || (offer.offer && offer.anyway)
   const actions = sending ? (
-    <SendBack item={item} onCancel={() => setSending(false)} onSend={async (words, commented) => {
+    <SendBack item={item} resting={resting} onCancel={() => setSending(false)} onSend={async (words, commented) => {
       const r = await engine.rooms.change((rs) => recordEvent(rs, item.id, { kind: 'sent-back', at: Date.now(), by: 'you', words }))
       if (!r.ok) return r.reason
       drafts.delete(item.id)
       const at = Date.now()
       if (commented.length > 0) context?.onComments?.(item.id, (now.current.comments ?? []).map((c) => (commented.includes(c.id) ? { ...c, sentAt: at } : c)))
       return null
-    }} onSent={away} />
+    }} onSent={() => { setSending(false); if (resting.current) close() }} />
   ) : (
     <>
       {note !== null && <p className="proof__note" role="status" data-proof-outcome>{note}</p>}
@@ -164,9 +187,9 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
         <>
           {!accepted && !offer.offer && note === null && <p className="proof__note">Accept is off: {offer.reason}.</p>}
           {receipt.change !== undefined && <span className="proof__change" title="The first letters of what the change is. Any edit gives it another.">Change {receipt.change.content.slice(0, 7)}</span>}
-          <Button big ref={accepted ? main : undefined} onClick={away}>{accepted ? 'Close' : 'Later'}</Button>
+          <Button big ref={accepted ? main : undefined} onClick={close}>{accepted ? 'Close' : 'Later'}</Button>
           {!accepted && room !== undefined && <Button big data-proof-send-back disabled={noBack !== null || accept.busy} title={noBack === null ? undefined : `Not now: ${noBack}`} onClick={() => setSending(true)}>Send back</Button>}
-          {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={accept.arm}>
+          {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={() => { setBefore(null); accept.arm() }}>
             {accept.busy ? 'Reading…' : offer.offer && offer.anyway ? 'Accept anyway' : 'Accept'}
           </Button>}
         </>
@@ -175,8 +198,8 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
   )
 
   return (
-    <Sheet title={item.title} modal wide className="proof" onClose={away} actions={actions}>
-      <div ref={(el) => { body.current = el; sheet.current = el?.closest<HTMLElement>('.z8-sheet') ?? null }} data-proof={item.id} data-proof-verdict={receipt.verdict} data-proof-stage={state.stage}>
+    <Level title={item.title} onClose={close} actions={actions}>
+      <div ref={(el) => { sheet.current = el?.closest<HTMLElement>('.z8-sheet') ?? null }} data-proof={item.id} data-proof-verdict={receipt.verdict} data-proof-stage={state.stage}>
         <p className="proof__standing" data-mark={line.mark} role="status">{line.word}</p>
         <RuleNote item={item} noSettings />
         {!accepted && waiting !== null && <p className="rule-note" data-proof-waiting>The room's rule has not accepted this: {waiting.reason}.</p>}
@@ -184,12 +207,12 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
         <ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} missing={missing}
           {...(room === undefined ? {} : { story: <Story hops={hopsOf(events, receipt.change ?? state.change)} nameOf={nameOf} /> })} />
       </div>
-    </Sheet>
+    </Level>
   )
 }
 
 /** Your words go in the room's record, and its runner hands them to whoever builds it again. The line comments you have not sent go with them. */
-function SendBack({ item, onCancel, onSend, onSent }: { item: PersistedWorkItem; onCancel: () => void; onSent: () => void; onSend: (words: string, commented: readonly string[]) => Promise<string | null> }): JSX.Element {
+function SendBack({ item, resting, onCancel, onSend, onSent }: { item: PersistedWorkItem; resting: RefObject<boolean>; onCancel: () => void; onSent: () => void; onSend: (words: string, commented: readonly string[]) => Promise<string | null> }): JSX.Element {
   const [words, setText] = useState(() => drafts.get(item.id) ?? '')
   const setWords = (w: string): void => { drafts.set(item.id, w); setText(w) }
   const [busy, setBusy] = useState(false)
@@ -210,10 +233,11 @@ function SendBack({ item, onCancel, onSend, onSent }: { item: PersistedWorkItem;
     setBusy(true)
     form.current?.closest<HTMLElement>('.z8-sheet')?.focus({ preventScroll: true })
     void onSend(whole, comments.map((c) => c.id)).catch((e: unknown) => `It was not sent back: ${String(e)}`).then((refused) => {
-      // Closed while it was being saved: what is open now is something else, and stays.
-      if (!here.current) { if (refused !== null) notifyRefused(`${item.title} was not sent back`, refused); return }
+      // Closed while it was being saved, or on its way out: what is open now is something else, and stays.
+      if (refused !== null && (!here.current || !resting.current)) notifyRefused(`${item.title} was not sent back`, refused)
+      if (!here.current) return
       if (refused === null) onSent()
-      else { setBusy(false); setNote(refused); box.current?.focus({ preventScroll: true }) }
+      else { setBusy(false); setNote(refused); if (holds(form.current)) box.current?.focus({ preventScroll: true }) }
     })
   }
   return (
