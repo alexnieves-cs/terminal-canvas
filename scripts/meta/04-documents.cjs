@@ -219,9 +219,12 @@ console.log('\n' + '='.repeat(60))
   const rows = [...readme.matchAll(/^\| M(\d+)[a-z]? \|/gm)].map((m) => Number(m[1]))
   const rowSet = new Set(rows)
   const logSet = new Set(logs)
-  const missingRows = [...logSet].filter((n) => !rowSet.has(n))
+  // M1052: from M1000 on a pull request brings the log and no row; the row is
+  // built from the log on dev (scripts/eight/tables.cjs), and verify:eight-line
+  // table.1 checks that it can be.
+  const missingRows = [...logSet].filter((n) => n < 1000 && !rowSet.has(n))
   const missingLogs = [...rowSet].filter((n) => n >= 36 && !logSet.has(n))
-  ok('milestones.1 every build log has a milestone row in docs/milestones.md, and every row from M36 on has a build log',
+  ok('milestones.1 every build log before M1000 has a milestone row in docs/milestones.md, and every row from M36 on has a build log',
     logs.length >= 25 && missingRows.length === 0 && missingLogs.length === 0 && strayRows === 0,
     JSON.stringify({ logs: logs.length, rows: rowSet.size, missingRows, missingLogs, strayRows }))
 }

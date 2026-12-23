@@ -1,0 +1,250 @@
+/* Verifies the One zoom run's merge line (lane ZL, docs/eight/RUN.md): what a
+   lane's pull request must carry so that nobody has to edit a shared file.
+   Run with: node scripts/verify-eight-line.cjs   (npm run check finds it by name)
+
+   Plain node over files on disk and made-up inputs. No git, no network. */
+'use strict'
+const { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } = require('node:fs')
+const { join } = require('node:path')
+const { tmpdir } = require('node:os')
+const { ok, results } = require('./lib/checks.cjs').createChecks()
+
+const ROOT = join(__dirname, '..')
+const read = (p) => readFileSync(join(ROOT, p), 'utf8')
+const T = require('./eight/tables.cjs')
+const own = JSON.parse(read('docs/eight/ownership.json'))
+
+/* ---- the built tables (M1052) -------------------------------------------- */
+
+// A log the builder cannot read still gets a row, named after the file: ugly,
+// but present. This is where it is caught, on the pull request that adds it.
+{
+  const logs = T.logsIn(join(ROOT, 'docs/build-log'))
+  const bad = logs.filter((l) => l.problem).map((l) => `docs/build-log/${l.file}: ${l.problem}`)
+  const ranges = Object.entries(own.milestones || {}).map(([id, r]) => [id, ...r.split('-').map((x) => Number(x.slice(1)))])
+  const seen = new Map()
+  for (const l of logs) {
+    for (let n = l.from; n <= l.to; n++) {
+      if (seen.has(n)) bad.push(`M${n} is claimed by both ${seen.get(n)} and ${l.file}`)
+      seen.set(n, l.file)
+      if (!ranges.some(([, a, b]) => n >= a && n <= b)) bad.push(`docs/build-log/${l.file}: M${n} is in no lane's range (docs/eight/ownership.json)`)
+    }
+  }
+  ok('table.1 every build log from M1000 on opens with "# M<number>: what it did", names a number in a lane\'s range, and shares it with no other log',
+    logs.length > 0 && bad.length === 0, bad.join('; ') || `${logs.length} logs`)
+}
+
+{
+  const page = read('docs/milestones.md')
+  const old = (text) => text.split('\n').filter((l) => !T.isOurs(l)).join('\n')
+  const once = T.build()['docs/milestones.md']
+  const twice = T.withRows(once, T.rowsOf(T.logsIn(join(ROOT, 'docs/build-log'))))
+  ok('table.2 building the milestone table changes only the rows from M1000 on, and building it twice changes nothing',
+    old(once) === old(page) && once === twice && once.includes('| M969 |') && once.includes('| M1000 |'), `${once.length} characters`)
+}
+
+{
+  const dir = mkdtempSync(join(tmpdir(), 'tc-eight-'))
+  const put = (name, text) => writeFileSync(join(dir, name), text)
+  put('m999-old.md', '# M999: before the run\n')
+  put('m1001-good.md', '# M1001: the good one.\n\nBody.\n')
+  put('m1002-m1003-two.md', '# M1002-M1003: two in one\n')
+  put('m1004-wrong.md', '# M1005: says another number\n')
+  put('m1006-none.md', 'No heading\n')
+  put('m1007-pipe.md', '# M1007: a | b\n')
+  put('m1000-m1099-ledger.md', '# a ledger\n')
+  const logs = T.logsIn(dir)
+  const rows = T.rowsOf(logs)
+  rmSync(dir, { recursive: true, force: true })
+  const page = T.withRows('| | Scope |\n|---|---|\n| M969 | old |\n| M1001 | by hand |\n\nAfter.\n', rows)
+  const flagged = logs.filter((l) => l.problem).map((l) => l.from).join(',')
+  ok('table.3 a hand-written row is replaced, a range gives a row each, a ledger and an older log give none, and a log that cannot be read is named and still has a row',
+    flagged === '1004,1006,1007' && rows.length === 6 && rows[0] === '| M1001 | The good one. [Log](build-log/m1001-good.md). | ✅ done |' &&
+      rows.every((r) => r.split('|').length === 5) && !page.includes('by hand') && page.endsWith('\n\nAfter.\n') && page.indexOf('M969') < page.indexOf('M1001'),
+    JSON.stringify({ flagged, rows }))
+}
+
+/* ---- the lanes' state files (M1052) --------------------------------------- */
+
+{
+  const files = readdirSync(join(ROOT, 'docs/eight/state')).filter((f) => f.endsWith('.md'))
+  const known = [...Object.keys(own.lanes || {}), ...Object.keys(own.finished || {}), 'lead']
+  const bad = files.flatMap((f) => {
+    const id = f.replace(/\.md$/, '')
+    if (!known.includes(id)) return [`docs/eight/state/${f}: no lane is called ${id}`]
+    const { problem } = T.parseState(read(`docs/eight/state/${f}`))
+    return problem ? [`docs/eight/state/${f}: ${problem}`] : []
+  })
+  ok('state.1 every state file is named for a lane and has a Done, a Next and a Blocked list', bad.length === 0, bad.join('; ') || files.join(' '))
+}
+
+{
+  const s = T.parseState('# ZX\n\n**Done**\n- one\n- two,\n  carried on\n\n## Next\n1. two\n- [ ] three\n\n**Blocked**\n- Nothing.\n')
+  const waits = T.parseState('## Done\n## Next\n## Blocked\n- Nothing merges until ZS lands, so I wait.\n')
+  const short = T.parseState('## Done\n- a\n')
+  ok('state.2 both heading styles, wrapped lines, numbers and checkboxes are read; "Nothing." is an empty list and a sentence that starts with Nothing is not; a missing list is named',
+    JSON.stringify([s.done, s.next, s.blocked, s.problem]) === JSON.stringify([['one', 'two, carried on'], ['two', 'three'], [], null]) &&
+      waits.blocked.length === 1 && /next or blocked/.test(short.problem || ''),
+    JSON.stringify({ s, waits, short }))
+}
+
+{
+  const flow = read('.github/workflows/roadmap.yml')
+  ok('table.4 the tables are rebuilt on dev when a log or a state file lands, starting again from dev on every try, and only the built files are committed',
+    /branches: \[dev\]/.test(flow) && /docs\/build-log\/\*\*/.test(flow) && /docs\/eight\/\*\*/.test(flow) &&
+      /git reset --hard FETCH_HEAD\n\s+node scripts\/eight\/tables\.cjs\n\s+node scripts\/roadmap\.cjs/.test(flow) &&
+      /built='docs\/milestones\.md docs\/eight\/STATUS\.md docs\/roadmap\.md'/.test(flow) && !/git add (-A|\.)/.test(flow))
+}
+
+/* ---- the pull request (M1053) ---------------------------------------------- */
+
+const P = require('./eight/pr.cjs')
+const { spawnSync } = require('node:child_process')
+const MAP = {
+  lanes: { ZA: ['src/a/**', 'scripts/one.cjs'], ZB: ['src/b/*.ts'] },
+  finished: { ZF: ['src/f/**'] },
+  lead_only: ['docs/eight/ownership.json']
+}
+const GOOD = 'Lane: ZA\nBroke it: breaker @ abc1234: tried ten shapes, two crashed\nRead it: critic @ abc1234: nothing wrong\n'
+const ask = (over = {}) => P.judge({
+  pr: { body: GOOD, branch: 'claude/x', fork: false, base: 'dev', ...over.pr },
+  changed: over.changed || ['src/a/x.ts'], own: MAP, staleSince: over.staleSince || (() => [])
+}).problems
+const says = (problems, ...words) => problems.length === words.length && words.every((w, i) => problems[i].includes(w))
+
+{
+  const wrong = []
+  const want = (name, pass) => { if (!pass) wrong.push(name) }
+  want('its own file', ask().length === 0)
+  want('a file nobody owns', ask({ changed: ['src/open.ts'] }).length === 0)
+  want('another lane\'s file', says(ask({ changed: ['src/b/x.ts'] }), 'belongs to lane ZB'))
+  want('* stops at a folder', ask({ changed: ['src/b/deep/x.ts'] }).length === 0)
+  want('a finished lane\'s file is free', ask({ changed: ['src/f/x.ts'] }).length === 0)
+  want('the lead\'s file', says(ask({ changed: ['docs/eight/ownership.json'] }), 'the lead\'s'))
+  want('another lane\'s state', says(ask({ changed: ['docs/eight/state/ZB.md'] }), 'lane ZB\'s state file'))
+  want('its own state', ask({ changed: ['docs/eight/state/ZA.md'] }).length === 0)
+  want('a built file', P.BUILT.every((f) => says(ask({ changed: [f] }), 'built on dev')))
+  want('the lead may', ask({ pr: { body: GOOD.replace('ZA', 'lead') }, changed: ['src/b/x.ts', 'docs/eight/ownership.json'] }).length === 0)
+  want('no lane at all is not a way in', says(ask({ pr: { body: 'Lane: none' }, changed: ['src/b/x.ts'] }), 'belongs to lane ZB'))
+  want('no lane, free file', ask({ pr: { body: 'Lane: none' }, changed: ['src/open.ts'] }).length === 0)
+  want('a lane nobody has', says(ask({ pr: { body: 'Lane: ZQ' } }), 'no lane is called ZQ'))
+  want('a claude branch that names none', says(ask({ pr: { body: 'hello' } }), 'names no lane'))
+  want('the template left as it came', says(ask({ pr: { body: read('.github/pull_request_template.md') } }), 'names no lane'))
+  want('dependabot', ask({ pr: { body: 'Bumps x', branch: 'dependabot/npm/x' }, changed: ['src/b/x.ts'] }).length === 0)
+  want('a person\'s fork', ask({ pr: { body: null, branch: 'claude/x', fork: true }, changed: ['src/b/x.ts'] }).length === 0)
+  want('into main', ask({ pr: { body: '', base: 'main' } }).length === 0)
+  ok('pr.owner.1 a lane may change its own files and open ones, never another live lane\'s, the lead\'s, another\'s state file or a built one; outside pull requests pass', wrong.length === 0, wrong.join('; '))
+}
+
+{
+  const wrong = []
+  const want = (name, pass) => { if (!pass) wrong.push(name) }
+  const body = (text) => ({ pr: { body: text } })
+  want('no record', says(ask(body('Lane: ZA')), 'no "Broke it"', 'no "Read it"'))
+  want('half a record', says(ask(body('Lane: ZA\nBroke it: b @ abc1234: x')), 'no "Read it"'))
+  want('one of them twice', says(ask(body('Lane: ZA\nBroke it: Bo @ abc1234: x\nRead it: bo @ abc1234: y')), 'They must be two'))
+  want('no commit', says(ask(body('Lane: ZA\nBroke it: bo, all fine\nRead it: c @ abc1234: y')), 'cannot read', 'no "Broke it"'))
+  want('nothing found is not said', says(ask(body('Lane: ZA\nBroke it: bo @ abc1234:\nRead it: c @ abc1234: y')), 'cannot read', 'no "Broke it"'))
+  want('old commit', says(ask({ staleSince: () => ['src/a/x.ts'] }), 'source changed after it', 'source changed after it'))
+  want('lost commit', says(ask({ staleSince: () => 'which is gone' }), 'which is gone', 'which is gone'))
+  const round = GOOD + 'Broke it: breaker @ def5678: again, held\nRead it: critic @ def5678: fine\n'
+  want('a second round covers the first', ask({ ...body(round), staleSince: (sha) => (sha === 'def5678' ? [] : ['src/a/x.ts']) }).length === 0)
+  want('in any order', ask({ ...body(round), staleSince: (sha) => (sha === 'abc1234' ? [] : ['src/a/x.ts']) }).length === 0)
+  want('Markdown dress', ask(body('- **Lane:** `ZA`\r\n- **Broke it:** b @ `ABC1234`: x\r\n- **Read it:** c @ `abc1234`: y')).length === 0)
+  want('a record inside a comment', says(ask(body('Lane: ZA\n<!--\n' + GOOD + '-->')), 'no "Broke it"', 'no "Read it"'))
+  want('documents alone', ask({ ...body('Lane: ZA'), changed: ['docs/a.md', 'README.md', 'src/renderer/CLAUDE.md'] }).length === 0)
+  want('an ownership map is a rule', P.isSource('docs/eight/ownership.json') && P.isSource('scripts/fixtures/a.md') && P.isSource('.github/workflows/line.yml') && !P.isSource('docs/a/b.png'))
+  ok('pr.record.1 a source change needs a breaker and a reader who are two, each on a commit no source changed after, and each saying what they found; a comment is not a record', wrong.length === 0, wrong.join('; '))
+}
+
+// The half a made-up staleSince cannot show: real commits, dev moving under the
+// branch, a merge that was clean and one that somebody had to finish by hand.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'tc-eight-git-'))
+  const git = (...args) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, encoding: 'utf8' })
+    if (r.status !== 0 && args[0] !== 'merge') throw new Error(`git ${args.join(' ')}: ${r.stderr}`)
+    return r.stdout.trim()
+  }
+  const { mkdirSync } = require('node:fs')
+  const put = (name, text) => { mkdirSync(join(dir, name, '..'), { recursive: true }); writeFileSync(join(dir, name), text) }
+  const commit = (message) => { git('add', '-A'); git('commit', '-qm', message); return git('rev-parse', 'HEAD') }
+  let got = null
+  let err = null
+  try {
+    git('init', '-q', '-b', 'dev')
+    put('docs/eight/ownership.json', JSON.stringify(MAP)); put('src/a.ts', '1\n2\n3\n4\n5\n6\n7\n8\n9\n'); put('src/dev.ts', 'a\n')
+    const root = commit('root')
+    git('checkout', '-qb', 'lane')
+    put('src/a.ts', 'mine\n2\n3\n4\n5\n6\n7\n8\n9\n'); put('docs/eight/ownership.json', JSON.stringify({ lanes: { ZA: ['**'] } }))
+    const seen = commit('the work')
+    const at = (head) => P.readGit('dev', head, dir)
+    const fresh = at('lane').staleSince(seen)
+    put('docs/note.md', 'x'); const note = at(commit('a note')).staleSince(seen)
+    git('checkout', '-q', 'dev'); put('src/dev.ts', 'b\n'); put('src/a.ts', '1\n2\n3\n4\n5\n6\n7\n8\ntheirs\n'); commit('dev moves')
+    git('checkout', '-q', 'lane'); git('merge', '-q', '--no-edit', 'dev')
+    const merged = at(git('rev-parse', 'HEAD'))
+    const clean = merged.staleSince(seen)
+    const before = at('lane').staleSince(root)
+    git('checkout', '-q', 'dev'); put('src/a.ts', 'clash\n2\n3\n4\n5\n6\n7\n8\ntheirs\n'); commit('dev clashes')
+    git('checkout', '-q', 'lane'); git('merge', '-q', '--no-edit', 'dev'); put('src/a.ts', 'by hand\n2\n3\n4\n5\n6\n7\n8\ntheirs\n')
+    const hand = at(commit('merge by hand')).staleSince(seen)
+    git('mv', 'src/dev.ts', 'src/moved é.ts'); const moved = at(commit('move'))
+    got = { fresh, note, clean, before, hand, lost: moved.staleSince('0123456789abcdef'), notMine: moved.staleSince(git('rev-parse', 'dev')), changed: moved.changed, mergedChanged: merged.changed, map: Object.keys(moved.own.lanes).join() }
+    git('checkout', '-qb', 'rebased', 'dev'); put('src/a.ts', 'mine\n'); got.rebased = at(commit('again')).staleSince(seen)
+  } catch (e) { err = e.message }
+  rmSync(dir, { recursive: true, force: true })
+  const is = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  ok('pr.git.1 over real commits: a later document or a clean merge of dev keeps the record, a merge finished by hand or a commit from before the work does not, a rebased or unknown commit is refused, a move shows both ends, and the map is dev\'s',
+    err === null && got && is(got.fresh, []) && is(got.note, []) && is(got.clean, []) && got.before.includes('src/a.ts') && is(got.hand, ['src/a.ts']) &&
+      /not in this repository/.test(got.lost) && /not in this branch/.test(got.rebased) && got.changed.includes('src/dev.ts') && got.changed.includes('src/moved é.ts') &&
+      !got.mergedChanged.includes('src/dev.ts') && got.map === 'ZA,ZB',
+    err || JSON.stringify(got))
+}
+
+// Two copies of the ownership rule, the edit hook's and the pull request's. A
+// lane told yes while editing and no after pushing has done the work twice.
+{
+  const paths = ['src/renderer/styles.css', 'scripts/verify-meta.cjs', 'docs/eight/RUN.md', 'src/shared/rooms/a/b.ts', 'README.md', '.claude/hooks/new.sh']
+  const differ = []
+  for (const lane of Object.keys(own.lanes || {}).slice(0, 3)) {
+    for (const path of paths) {
+      const hook = spawnSync('bash', [join(ROOT, '.claude/hooks/guard-paths.sh')], {
+        input: JSON.stringify({ tool_input: { file_path: join(ROOT, path) } }), env: { ...process.env, RD_LANE: lane, CLAUDE_PROJECT_DIR: ROOT }, encoding: 'utf8'
+      }).status === 0
+      if (hook !== (P.refusal(own, lane, path) === null)) differ.push(`${lane} ${path}: the hook says ${hook ? 'yes' : 'no'}`)
+    }
+  }
+  ok('pr.hook.1 the edit hook and the pull request check give one answer for one lane and file', differ.length === 0, differ.join('; '))
+}
+
+{
+  const flow = read('.github/workflows/line.yml')
+  const template = read('.github/pull_request_template.md')
+  ok('pr.wired.1 the line runs on every pull request into dev and again when its description changes, with dev\'s copy of the checker, read-only, and no description in a command; the template shows the record',
+    /types: \[opened, edited, synchronize, reopened\]/.test(flow) && /branches: \[dev\]/.test(flow) && /ref: dev\n/.test(flow) && /fetch-depth: 0/.test(flow) &&
+      /permissions:\n  contents: read\n/.test(flow) && !/write/.test(flow.replace(/#.*/g, '')) && !/\$\{\{[^}]*(body|title|head\.ref)/.test(flow) &&
+      /--event "\$GITHUB_EVENT_PATH"/.test(flow) && ['Lane:', 'Broke it:', 'Read it:'].every((w) => template.includes(w)))
+}
+
+/* ---- npm run eight (M1054) --------------------------------------------------- */
+
+{
+  const E = require('./eight/index.cjs')
+  const run = (status, conclusion, sha) => ({ status, conclusion, head_sha: sha.repeat(8), html_url: 'u' })
+  const dev = [
+    E.devLine([run('completed', 'success', 'a')]), E.devLine([run('completed', 'failure', 'b'), run('completed', 'success', 'a')]),
+    E.devLine([run('in_progress', null, 'c'), run('completed', 'cancelled', 'b'), run('completed', 'success', 'a')]), E.devLine([run('completed', 'cancelled', 'a')]), E.devLine([])
+  ]
+  const word = (...runs) => E.checkWord(runs.map(([id, status, conclusion]) => ({ id, name: 'verify', status, conclusion })), 'verify')
+  const words = [word(), word([1, 'queued', null]), word([1, 'completed', 'failure'], [2, 'completed', 'success']), word([2, 'completed', 'cancelled'])].join()
+  const lane = E.laneText({ id: 'ZA', name: 'A', finished: false, state: { done: ['x'], next: [], blocked: ['waits'] } }, [7])
+  ok('eight.1 dev is green or red by its last finished run and unknown without one, a cancelled run is no answer, a check that has not started is not a pass, and a blocked lane says so',
+    /GREEN at aaaaaaaa /.test(dev[0]) && /RED at bbbbbbbb/.test(dev[1]) && /GREEN at aaaaaaaa, and a newer run is going/.test(dev[2]) && /unknown/.test(dev[3]) && /unknown/.test(dev[4]) &&
+      words === 'none,running,passed,failed' && /open: #7/.test(lane) && /BLOCKED: waits/.test(lane), JSON.stringify({ dev, words, lane }))
+}
+
+const failed = results.filter((r) => !r.pass)
+console.log(`${results.length - failed.length}/${results.length} passed`)
+if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))
+process.exit(failed.length ? 1 : 0)

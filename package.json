@@ -43,6 +43,7 @@
     "agents:bench": "node scripts/agent-bench.cjs",
     "agents:record": "node scripts/agent-bench.cjs --record",
     "guide:keys": "node scripts/guide-keys.cjs --write",
+    "eight": "node scripts/eight/index.cjs",
     "affected": "node scripts/affected.cjs",
     "event-report": "node scripts/event-report.cjs",
     "collect-week": "node scripts/collect-week.cjs",
