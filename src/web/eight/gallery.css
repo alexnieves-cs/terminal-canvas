@@ -1,0 +1,36 @@
+html:has(.g-root), html:has(.g-root) body { margin: 0; height: auto; min-height: 100%; overflow: auto; background: none; }
+html:has(.g-root) #root { height: auto; min-height: 100vh; }
+.g-root { min-height: 100vh; background: var(--z-ground); color: var(--z-ink); }
+.g-tools { position: fixed; left: 12px; bottom: 12px; z-index: 40; display: grid; gap: 6px; justify-items: start; }
+.g-fixed { position: fixed; inset: 0; }
+
+.g-floor { position: relative; height: 100vh; min-height: 760px; overflow: hidden; }
+.g-floor > :not(.z8-ground) { position: absolute; }
+.g-floor > header { inset: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px 14px 8px 26px; font-size: 17px; }
+.g-floor > header > :last-child { justify-self: end; }
+.g-floor > .z8-headline { top: 78px; left: 0; right: 0; }
+.g-floor > main { inset: 180px 44px 140px; display: grid; grid-template: 1fr 1fr / repeat(3, 1fr); gap: 26px; }
+.g-floor .z8-card { min-height: 0; padding: 24px; display: flex; flex-direction: column; }
+.g-floor .z8-card p { font-size: 14px; letter-spacing: -0.01em; }
+.g-team { display: flex; gap: 13px; margin: auto 0; }
+.g-floor .g-said { margin: 0 0 16px; }
+.g-said b { font-weight: 600; color: var(--z-ink); }
+.g-floor .g-said[data-need="true"], .g-floor .g-said[data-need="true"] b { color: var(--z-need-ink); }
+.g-floor > footer { left: 0; right: 0; bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
+
+.g-parts { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1080px; margin: 0 auto; padding: 40px 24px 120px; }
+.g-row > div { display: flex; flex-wrap: wrap; gap: 18px 20px; align-items: center; margin-top: 18px; }
+.g-row > div[data-stack] { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 34px 44px; align-items: start; }
+.g-row figure { display: grid; justify-items: center; gap: 12px; margin: 0; max-width: 100%; }
+.g-row [data-stack] figure { width: 100%; }
+.g-row figcaption { color: var(--z-ink-2); font-size: 13px; text-align: center; }
+.g-row figure:has(.z8-agent) { width: 104px; }
+
+.g-thirty { position: relative; height: 100vh; overflow: hidden; }
+.g-thirty > main { position: absolute; inset: 14px 14px 110px; display: grid; grid-template: repeat(5, 1fr) / repeat(6, 1fr); gap: 14px; }
+.g-thirty section { position: relative; overflow: hidden; border-radius: 14px; background: #17191f; color: #dfe2ea; }
+.g-thirty section .z8-agent { position: absolute; right: 8px; bottom: 8px; }
+.g-thirty pre { margin: 8px 10px; font: 10px/14px var(--z-mono); }
+.g-thirty > footer { position: absolute; left: 0; right: 0; bottom: 18px; display: grid; justify-items: center; }
+.g-why { display: grid; gap: 6px; margin-top: 16px; }
+.g-why input { height: 40px; padding: 0 14px; border: 1px solid var(--z-rule); border-radius: 14px; background: var(--z-tone); color: var(--z-ink); font: inherit; }

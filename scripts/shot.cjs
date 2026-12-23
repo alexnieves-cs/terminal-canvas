@@ -2288,6 +2288,8 @@ app.whenReady().then(async () => {
   }
   const kit = {
     js,
+    // Where the pictures go, for a scene that opens a window of its own (eight-gallery).
+    out: OUT,
     // M345. The shared-workspace scenes turn the share on through these.
     shared: { state: shotShared, store: layoutStore, share: SHOT_SHARE, sam: SHOT_SAM, org: SHOT_ORG, me: SHOT_ME, events: SHOT_EVENTS },
     // M149. The window's webContents, for the scenes that set a REAL
@@ -2535,7 +2537,7 @@ app.whenReady().then(async () => {
     const { readdirSync } = require('node:fs')
     const dir = join(__dirname, 'shot-scenes')
     if (existsSync(dir)) {
-      for (const name of readdirSync(dir).filter((n) => /^rd-.*\.cjs$/.test(n)).sort()) {
+      for (const name of readdirSync(dir).filter((n) => /^(?:rd|eight)-.*\.cjs$/.test(n)).sort()) {
         for (const scene of require(join(dir, name))) {
           if (scene && typeof scene.run === 'function') rdScenes.push(scene)
         }
