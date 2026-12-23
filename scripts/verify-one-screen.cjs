@@ -264,6 +264,13 @@ const slot = { contains: () => true }
     ok('screen.start.4 and goes in when it has started', t.typed('s') === 'hi\r', JSON.stringify(t.typed('s')))
   }
   {
+    const t = setup(); t.open('v'); await sleep(1); const all = t.registry.version(), news = t.registry.statusVersion()
+    t.registry.applyTiers({ v: 'card' })
+    ok('screen.news.1 a panel that only went further away is a change, and no news about its program', t.registry.version() > all && t.registry.statusVersion() === news)
+    t.exit('v')
+    ok('screen.news.2 a program that ended is', t.registry.statusVersion() > news)
+  }
+  {
     const t = setup(); t.open('a'); await sleep(1)
     let n = 0
     t.data('a', 'x'); const off = t.registry.onOutput('a', () => { n++ }); t.data('a', 'y'); off(); t.data('a', 'z')
