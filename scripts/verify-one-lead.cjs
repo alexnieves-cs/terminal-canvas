@@ -151,7 +151,8 @@ check('lead.open.1 a plan becomes a room of at least three with every task in it
   const items = o.value.tasks.reduce((xs, t) => M.upsertWorkItem(xs, { ...t, state: 'queued' }, 1), [])
   return made.ok && made.value[0].team.length === 3 && eq(made.value[0].plan.map((w) => w.itemId), o.value.tasks.map((t) => t.id)) && eq(made.value[0].plan[1].after, ['d1-a']) &&
     o.value.teammates.every((t) => eq(t.places, ['/repo']) && t.services.length === 0 && !t.scheduling) && made.value[0].moves.every((m) => m.why && m.by === 'lead') &&
-    o.value.tasks.every((t) => t.description.includes('Make it good')) && items.length === 2 && items[0].checks[0] === 'npm test' &&
+    // A criterion is a person's to confirm, and the rule waits for it: made by the lead, no room would ever accept its work.
+    o.value.tasks.every((t) => t.description.includes('Make it good') && /It is done when: \w+ is done/.test(t.description) && t.criteria === undefined) && items.length === 2 && items[0].checks[0] === 'npm test' &&
     eq(bare(back), bare(rooms)) && !M.makeLeadMoves(made.value, o.value.moves, 6).ok || [o, made]
 })
 check('lead.open.2 it uses teammates who are free and may work here, and makes only the rest', () => {
@@ -453,12 +454,12 @@ check('lead.main.2 no claude, a failure, a hang or nonsense still gives a plan, 
 })
 check('lead.main.6 what a run used is counted by model, a failed one too, and nothing is counted from nothing', async () => {
   const out = [], spent = (x) => out.push(x)
-  const said = { type: 'result', modelUsage: { 'm1[1m]': { inputTokens: 5, outputTokens: 7, cacheReadInputTokens: 2, cacheCreationInputTokens: 3, costUSD: 1 }, m2: { inputTokens: 0 }, m3: null, m4: { outputTokens: 'x' } } }
+  const said = { type: 'result', modelUsage: { 'm1[1m]': { inputTokens: 5, outputTokens: 7, cacheReadInputTokens: 2, cacheCreationInputTokens: 3, costUSD: 1 }, m1: { inputTokens: 100 }, m2: { inputTokens: 0 }, m3: null, m4: { outputTokens: 'x' } } }
   await planner(fake({ code: 0, stdout: JSON.stringify({ ...said, structured_output: { why: 'w', tasks: [T('a')] } }) }), { spent }).plan({ goal: 'g' })
   await planner(fake({ code: 1, stdout: JSON.stringify({ ...said, is_error: true }) }), { spent }).plan({ goal: 'g' })
   await planner(fake({ code: 0, stdout: reply }), { spent }).plan({ goal: 'g' })
   await planner(fake({ code: 0, stdout: 'null' }), { spent }).plan({ goal: 'g' })
-  const row = { m1: { input: 5, output: 7, cacheWrite: 3, cacheRead: 2 } }
+  const row = { m1: { input: 105, output: 7, cacheWrite: 3, cacheRead: 2 } }
   return eq(out, [row, row]) || out
 })
 check('lead.main.5 a run that failed still says why, and what it cost, when its reply does', async () => {

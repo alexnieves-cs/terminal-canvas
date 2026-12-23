@@ -1,4 +1,4 @@
-# M1133: the lead run once on a real goal with real agents, and what that showed
+# M1133: the lead run on real goals with real agents, and what that showed
 
 `scripts/one-lead-live.cjs` types one sentence into the prompt bar of the built app, over a small repository it makes, and
 watches. It presses only what waits for a person, and answers no when an agent asks leave. It costs money and is not a suite.
@@ -28,4 +28,7 @@ Also here:
 change is in. Each plan counts as one session in the week's total. Undo beside the plan's line takes back the plan and not
 the agents who came for it. Finished work whose merge was blocked has no button here. An agent's request is answered on its screen, not in the plan.
 
-Checked by `verify:one-lead` (`lead.go.1`, `lead.main.6`), `verify:one-lead-desk` (`desk.words.2`) and `lead.bar.13`.
+No run here ended with everything accepted; M1134 says why. That the desk hands its count to the usage ledger has no check:
+it was seen in the ledger's file after a run.
+
+Checked by `verify:one-lead` (`lead.go.1`, `lead.main.6`), `verify:one-lead-desk` (`desk.words.2`, `desk.words.3`), `lead.bar.13` and `lead.bar.14`.
