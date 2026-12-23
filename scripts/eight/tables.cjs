@@ -71,7 +71,9 @@ const withRows = (page, rows) => {
 
 /* A state file is three lists under Done, Next and Blocked, each heading either
    `## Next` or `**Next**`, with its first words on the same line or below it.
-   "Nothing" (or "None") is an empty list, and so is no Blocked heading at all. */
+   "Nothing" (or "None") is an empty list, and so is no Blocked heading at all.
+   Only the endings listed here count: "Nothing merges until ZS." is a blocker. */
+const EMPTY = /^[(\s]*(nothing|none|n\/a)( (yet|now|right now|at the moment|else|blocked|is blocked))?\s*([.)]|$)/i
 const PARTS = ['done', 'next', 'blocked']
 const parseState = (text) => {
   const out = { done: null, next: null, blocked: null }
@@ -79,14 +81,17 @@ const parseState = (text) => {
   let open = false
   for (const line of text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
     if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { open = false; continue }
-    // `## Next up` and `**Blocked (none)**` are headings with extra words; only
-    // what follows a colon or the closing stars is the first item.
-    const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b[^:*]*[:*\s]*(.*)$/i.exec(line.trim())
+    // `## Next up` is a heading with an extra word; what follows a colon or the
+    // closing stars is the first item. After Blocked the extra words are the
+    // blocker itself (`## Blocked on ZS`), so they are kept as one.
+    const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b([^:*]*)[:*\s]*(.*)$/i.exec(line.trim())
     if (head) {
       part = head[1].toLowerCase()
       out[part] ??= []
-      if (head[2]) out[part].push(head[2])
-      open = head[2] !== ''
+      const extra = head[2].replace(/#+\s*$/, '').trim()
+      if (part === 'blocked' && extra) out[part].push(extra)
+      if (head[3]) out[part].push(head[3])
+      open = head[3] !== ''
       continue
     }
     if (/^#{1,4} /.test(line) || part === null) { if (/^#{1,4} /.test(line)) part = null; continue }
@@ -99,7 +104,7 @@ const parseState = (text) => {
     else if (text) out[part].push(text)
     open = text !== ''
   }
-  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !/^(nothing|none|n\/a)(\s+\w+){0,3}(\.|$)/i.test(s))
+  for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !EMPTY.test(s))
   const missing = ['done', 'next'].filter((p) => out[p] === null)
   return { ...out, problem: missing.length ? `it has no ${missing.join(' or ')} list` : null }
 }

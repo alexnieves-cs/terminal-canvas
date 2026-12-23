@@ -85,14 +85,16 @@ const own = JSON.parse(read('docs/eight/ownership.json'))
   const prose = T.parseState('## Done\n+ a\n## Next\n- b\n\nand then c\n**Blocked**\nWaiting on ZS.\nStill.\n')
   const inline = T.parseState('**Done:** M1, the split\n**Next:** nothing. The file is an import list.\n**Blocked**: waiting\n')
   const empty = ['- Nothing right now.', '- Nothing blocked.', '- None\r', '---', '<!-- nothing\nhere -->', 'n/a', ''].filter((t) => T.parseState(`## Done\n## Next\n**Blocked**\n${t}\n`).blocked.length)
+  const real = ['## Blocked\n- Nothing merges until ZS.', '## Blocked\nNothing works without ZC.', '## Blocked\n- None of it runs.', '## Blocked on ZS', '**Blocked by ZC**', '## Blocked (waiting for Alex)']
+    .filter((t) => T.parseState(`## Done\n## Next\n${t}\n`).blocked.length !== 1)
   const heads = T.parseState('**Done**\n## Next up\n- real\n**Blocked (none)**\n')
   const short = T.parseState('## Done\n- a\n')
   ok('state.2 both heading styles, wrapped lines, numbers and checkboxes are read; words without a bullet are an item; "Nothing." is an empty list and a sentence that starts with Nothing is not; a missing list is named',
     JSON.stringify([s.done, s.next, s.blocked, s.problem]) === JSON.stringify([['one', 'two, carried on'], ['two', 'three'], [], null]) &&
       JSON.stringify([prose.done, prose.next, prose.blocked]) === JSON.stringify([['a'], ['b', 'and then c'], ['Waiting on ZS. Still.']]) &&
-      waits.blocked.length === 1 && /no next list/.test(short.problem || '') && empty.length === 0 && JSON.stringify([heads.next, heads.blocked]) === JSON.stringify([['real'], []]) &&
+      waits.blocked.length === 1 && /no next list/.test(short.problem || '') && empty.length === 0 && real.length === 0 && JSON.stringify([heads.next, heads.blocked]) === JSON.stringify([['real'], []]) &&
       JSON.stringify([inline.done, inline.next, inline.blocked, inline.problem]) === JSON.stringify([['M1, the split'], [], ['waiting'], null]),
-    JSON.stringify({ s, waits, short, empty, heads }))
+    JSON.stringify({ s, waits, short, empty, real, heads }))
 }
 
 {
@@ -207,10 +209,12 @@ const says = (problems, ...words) => problems.length === words.length && words.e
     // branch's own file is its change.
     git('checkout', '-qb', 'cross', root); put('src/own.ts', 'x'); const c1 = commit('own')
     git('checkout', '-qb', 'dev2', 'dev'); put('src/b/y.ts', 'other lane'); const d1 = commit('other lane'); git('merge', '-q', '--no-edit', c1)
-    git('checkout', '-q', 'cross'); git('merge', '-q', '--no-edit', d1); put('src/own.ts', 'y'); const c2 = commit('more')
+    git('checkout', '-q', 'cross'); git('merge', '-q', '--no-edit', d1); const met = git('rev-parse', 'HEAD'); put('src/own.ts', 'y'); const c2 = commit('more')
     const cross = P.readGit('dev2', c2, dir)
     got.bases = git('merge-base', '--all', 'dev2', c2).split('\n').length
     got.cross = cross.changed
+    // Merging dev in is not work here either, whichever of the two bases git names.
+    got.crossed = [c1, d1].map((sha) => P.readGit('dev2', met, dir).staleSince(sha))
     // Not merged yet, and it cannot be: said as a conflict.
     got.conflict = at(seen).conflict; got.clear = at(kept).conflict
     // The branch of a squashed pull request, used again. The reviewed commit clashes
@@ -227,7 +231,7 @@ const says = (problems, ...words) => problems.length === words.length && words.e
   ok('pr.git.1 over real commits: a later document or a clean merge of dev keeps the record, a merge finished by hand or a commit from before the work does not, a rebased or unknown commit is refused, a move shows both ends, two merge bases blame nobody for another\'s file, a conflict is known, and the map is dev\'s',
     err === null && got && is(got.fresh, []) && is(got.note, []) && is(got.clean, []) && got.before.includes('src/a.ts') && is(got.hand, ['src/a.ts']) &&
       /not in this repository/.test(got.lost) && /not in this branch/.test(got.rebased) && got.changed.includes('src/dev.ts') && got.changed.includes('src/moved é.ts') &&
-      !got.mergedChanged.includes('src/dev.ts') && got.bases === 2 && is(got.cross, ['src/own.ts']) && is(got.reused, []) && got.conflict === true && got.clear === false && got.map === 'ZA,ZB',
+      !got.mergedChanged.includes('src/dev.ts') && got.bases === 2 && is(got.cross, ['src/own.ts']) && is(got.crossed, [[], []]) && is(got.reused, []) && got.conflict === true && got.clear === false && got.map === 'ZA,ZB',
     err || JSON.stringify(got))
 }
 
@@ -251,9 +255,9 @@ const says = (problems, ...words) => problems.length === words.length && words.e
 {
   const flow = read('.github/workflows/line.yml')
   const template = read('.github/pull_request_template.md')
-  ok('pr.wired.1 the line runs on every pull request into dev and again when its description changes, with dev\'s copy of the checker, read-only, and no description in a command; the template shows the record',
+  ok('pr.wired.1 the line runs on every pull request into dev and again when its description changes, with dev\'s copy of the checker, read-only, nothing in it skipped or forgiven, and no description in a command; the template shows the record',
     /types: \[opened, edited, synchronize, reopened\]/.test(flow) && /branches: \[dev\]/.test(flow) && /ref: dev\n/.test(flow) && /fetch-depth: 0/.test(flow) &&
-      /permissions:\n  contents: read\n/.test(flow) && !/write/.test(flow.replace(/#.*/g, '')) && !/\$\{\{[^}]*(body|title|head\.ref)/.test(flow) &&
+      /permissions:\n  contents: read\n/.test(flow) && !/write|continue-on-error|^\s*(- )?if:|\|\|/m.test(flow.replace(/#.*/g, '')) && !/\$\{\{[^}]*(body|title|head\.ref)/.test(flow) &&
       /--event "\$GITHUB_EVENT_PATH"/.test(flow) && ['Lane:', 'Broke it:', 'Read it:'].every((w) => template.includes(w)))
 }
 
