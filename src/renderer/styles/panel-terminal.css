@@ -62,6 +62,9 @@
 .panel__slot > .panel__terminal {
   flex: 1;
   min-height: 0;
+  /* M1123: without it the box is never narrower than the letters in it, and a panel made narrow lost two columns
+     a fit and stood cut off at its edge. */
+  min-width: 0;
 }
 
 /* xterm sizes itself in cols/rows against this box; it must fill it exactly. */
