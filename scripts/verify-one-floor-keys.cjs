@@ -17,7 +17,7 @@ const load = (entry) => {
 }
 
 {
-  const { installCoverGate, cover, isCovered } = load('src/renderer/covered.ts')
+  const { installCoverGate, cover, isCovered, heardByBoth } = load('src/renderer/covered.ts')
   const t = new EventTarget()
   installCoverGate(t)
   const heard = []
@@ -34,6 +34,19 @@ const load = (entry) => {
   for (const type of ['keypress', 'keyup', 'blur', 'mousemove']) on(type)
   const fire = () => { heard.length = 0; for (const type of ['keydown', 'keypress', 'keyup', 'blur', 'mousemove']) t.dispatchEvent(new Event(type)); return heard.join(' ') }
   const rest = 'keyup blur mousemove'
+  {
+    const page = new EventTarget(), got = []
+    installCoverGate(page)
+    page.addEventListener('keydown', heardByBoth(() => got.push('page')))
+    page.addEventListener('keydown', () => got.push('canvas'))
+    const un = cover()
+    page.dispatchEvent(new Event('keydown'))
+    un()
+    // Read as text too: bound after the gate and unmarked, the hosted tab's copy, undo and menu keys are dead in the new window.
+    const host = [...read('src/host-web/host-chrome.ts').matchAll(/window\.addEventListener\('key\w+', (\w+)/g)].map((m) => m[1])
+    ok('one-floor-keys.gate.6 the hosted tab\'s own keys, which stand in for the Mac menu, are heard by both windows',
+      got.join() === 'page' && host.length > 0 && host.every((h) => h === 'heardByBoth'), JSON.stringify({ got, host }))
+  }
   // First covered, so a `once` listener that was only skipped would show as lost below.
   const a = cover(), b = cover()
   const both = fire()
@@ -78,14 +91,14 @@ const load = (entry) => {
 
   // Read as text, because what fails is a NEW row that sends straight to the canvas.
   const main = readdirSync(join(ROOT, 'src/main'), { recursive: true }).map((f) => f.split('\\').join('/')).filter((f) => f.endsWith('.ts'))
-  const canvasOnly = /(?:\.send\(|sendToRenderer\([^)]*?,\s*)IPC_EVENTS\.(?:SPAWN_OPEN_SHEET|CANVAS_TIDY|CANVAS_FLIP|ATTENTION_JUMP)\b/
+  const canvasOnly = /(?:\.send\(|sendToRenderer\([^)]*?,\s*)IPC_EVENTS\.(?:SPAWN_OPEN_SHEET|CANVAS_TIDY|CANVAS_FLIP|CANVAS_FEEDBACK|ATTENTION_JUMP)\b/
   const straight = main.filter((f) => canvasOnly.test(read(`src/main/${f}`)))
   ok('one-floor-keys.menu.2 nothing in main sends a canvas command except through windowCommand', straight.length === 0, straight.join(', '))
 
   const actions = read('src/main/bootstrap/menu-actions.ts')
   const built = actions.slice(actions.indexOf('buildAppMenu({'), actions.indexOf('const afterPresetChange'))
   // Every row's act, and what it does under the new window. A row not here is one nobody decided.
-  const ROWS = { onReset: 'unlessOne', onSpawnPreset: 'unlessOne', onSavePreset: 'unlessOne', onOpenSheet: 'send', onNewTask: 'send', onTidy: 'send', onFlip: 'send', onToggleSetting: null, onTcOnPath: null, onFeedback: null }
+  const ROWS = { onReset: 'unlessOne', onSpawnPreset: 'unlessOne', onSavePreset: 'unlessOne', onOpenSheet: 'send', onNewTask: 'send', onTidy: 'send', onFlip: 'send', onToggleSetting: null, onTcOnPath: null, onFeedback: 'send' }
   const rows = [...new Set([...read('src/main/menu.ts').matchAll(/options\.(on\w+)\(/g)].map((m) => m[1]))].sort()
   const wrong = Object.entries(ROWS).filter(([row, how]) => how !== null && !new RegExp(`${row}: \\([^)]*\\) => \\{\\s*${how}\\(\\{ kind:`).test(built)).map(([row]) => row)
   ok('one-floor-keys.menu.3 every menu row that acts on the canvas is handed to the new window, and every row is one of the decided ones',

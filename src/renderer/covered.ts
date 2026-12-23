@@ -12,9 +12,9 @@
  * Radix, xterm and the new window's own keys are. The new window
  * therefore listens on its own root, never on `window`.
  *
- * keyup goes through. Every one of ours lets go of something a keydown took
- * hold of, so with the keydown stopped there is nothing for it to do, and one
- * held as the window opened must still be let go.
+ * keyup goes through: a key held as the window opened (Space, to pan) must
+ * still be let go. The one listener that does more with it, an open canvas
+ * context menu, swallows it; nothing opens this window from there.
  */
 const GATED = new Set(['keydown', 'keypress'])
 
@@ -33,6 +33,17 @@ export function cover(): () => void {
   }
 }
 
+const forBoth = new WeakSet<EventListenerOrEventListenerObject>()
+
+/**
+ * A listener that is the PAGE's and not the canvas's, so it hears keys whichever window is open. The hosted
+ * tab's stand-in for the Mac menu is one (host-web/host-chrome.ts): gated, its ⌘C would copy nothing.
+ */
+export function heardByBoth<E extends Event>(listener: (event: E) => void): EventListener {
+  forBoth.add(listener as EventListener)
+  return listener as EventListener
+}
+
 type Target = Pick<Window, 'addEventListener' | 'removeEventListener'>
 
 /**
@@ -48,7 +59,7 @@ export function installCoverGate(target: Target = window): void {
     let w = wrapped.get(listener)
     if (w === undefined) {
       w = function (this: unknown, event: Event): void {
-        if (isCovered()) return
+        if (isCovered() && !forBoth.has(listener)) return
         if (typeof listener === 'function') listener.call(this as EventTarget, event)
         else listener.handleEvent(event)
       }

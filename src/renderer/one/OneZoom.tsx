@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
 import '@renderer/eight'
 import './one.css'
@@ -15,6 +15,21 @@ import RoomRunner from './room/runner'
 import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
 
+/** Long enough to read twice, and gone before it is old news. */
+const SAID_MS = 8000
+
+/** What a menu command that belongs to the current app's canvas gets for an answer. Never silence: a dead menu row reads as a broken one. */
+const ELSEWHERE: Record<Exclude<OneCommand['kind'], 'show'>, string> = {
+  'new-task': 'New task is in the current app for now.',
+  'new-panel': 'New panel is in the current app.',
+  'spawn-saved': 'Nothing was started. Saved commands open in the current app.',
+  'save-command': 'Nothing was saved. Save a panel as a command in the current app.',
+  tidy: 'Tidy works in the current app.',
+  flip: 'Flip works in the current app.',
+  feedback: 'Prepare feedback works in the current app.',
+  reset: 'Nothing was reset. The canvas can be reset in the current app.'
+}
+
 /**
  * M1001. THE ONE ZOOM WINDOW, behind `labs.oneZoom`. It covers the 7.x shell
  * and leaves it running underneath: that is where the agents live. This is the
@@ -27,17 +42,6 @@ import RuleAccept from './proof/rule-accept'
  * end what its hooks run, and `display: none` would refit every terminal to
  * nothing and signal each running agent (orch-page.2).
  */
-/** What a menu command that belongs to the current app's canvas gets for an answer. Never silence: a dead menu row reads as a broken one. */
-const ELSEWHERE: Record<Exclude<OneCommand['kind'], 'show'>, string> = {
-  'new-task': 'New task is in the current app for now.',
-  'new-panel': 'New panel is in the current app.',
-  'spawn-saved': 'Nothing was started. Saved commands open in the current app.',
-  'save-command': 'Nothing was saved. Save a panel as a command in the current app.',
-  tidy: 'Tidy works in the current app.',
-  flip: 'Flip works in the current app.',
-  reset: 'Nothing was reset. The canvas can be reset in the current app.'
-}
-
 export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'rooms'> }): JSX.Element {
   const [place, setPlace] = useState<Place>({ level: 'floor' })
   const rooms = useMemo(() => roomsClient(window.canvas.room, lent.workspaceId), [lent.workspaceId])
@@ -71,17 +75,41 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => { if (root.current?.contains(document.activeElement) !== true) root.current?.focus() }, [place])
 
-  const [said, setSaid] = useState<string | null>(null)
+  // Counted, so that the same answer twice is said twice.
+  const [said, setSaid] = useState<{ n: number; words: string } | null>(null)
+  const say = useCallback((words: string) => { setSaid((was) => ({ n: (was?.n ?? 0) + 1, words })) }, [])
   useEffect(() => { setSaid(null) }, [place])
-  useEffect(() => window.canvas.one.onCommand((command) => {
-    if (command.kind !== 'show') { setSaid(ELSEWHERE[command.kind]); return }
-    const id = command.panelId
-    // No agent named is "whoever is waiting", and the floor is what shows that.
-    if (id === undefined) { setPlace({ level: 'floor' }); return }
-    const room = rooms.get()?.find((r) => r.team.some((s) => s.panelId === id || s.agentId === `p:${id}`))
-    if (room === undefined) setSaid('That agent is not in a room. It is in the current app.')
-    else setPlace({ level: 'screen', roomId: room.id, panelId: id })
-  }), [rooms])
+  useEffect(() => {
+    if (said === null) return
+    const over = setTimeout(() => { setSaid(null) }, SAID_MS)
+    return () => { clearTimeout(over) }
+  }, [said])
+
+  const asked = useRef(0)
+  const { panelsRef } = lent
+  useEffect(() => {
+    const stop = window.canvas.one.onCommand((command) => {
+      const mine = ++asked.current
+      if (command.kind !== 'show') { say(ELSEWHERE[command.kind]); return }
+      const id = command.panelId
+      // No agent named is "whoever is waiting", and the floor is what shows that.
+      if (id === undefined) { setPlace({ level: 'floor' }); return }
+      const show = (): void => {
+        if (mine !== asked.current) return
+        const all = rooms.get()
+        const room = all?.find((r) => r.team.some((s) => s.panelId === id || s.agentId === `p:${id}`))
+        if (room !== undefined) setPlace({ level: 'screen', roomId: room.id, panelId: id })
+        // Null is "not read", which is not "in no room". And only this workspace's rooms are held.
+        else if (all == null) say('The rooms could not be read, so that agent was not found.')
+        else if (panelsRef.current.some((p) => p.rect.id === id)) say('That agent is not in a room. It is in the current app.')
+        else say('That agent is in another workspace. Open it in the current app.')
+      }
+      if (rooms.get() === null) rooms.load().then(show, show)
+      else show()
+    })
+    // An answer still on its way belongs to the workspace that was left.
+    return () => { asked.current += 1; stop() }
+  }, [rooms, say, panelsRef])
 
   const engine: OneEngine = { ...lent, rooms }
   const part = (level: Place['level']): PartProps => ({ engine, place, go: setPlace, shown: place.level === level })
@@ -95,7 +123,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
       setPlace(outOf(place))
     }}>
       {unread !== null && <p role="alert">The rooms could not be read: {unread}</p>}
-      <p className="one__said" role="status">{said}</p>
+      <p className="one__said" role="status">{said !== null && <span key={said.n}>{said.words}</span>}</p>
       <main className="one__stage">
         {place.level === 'floor' && <Floor {...part('floor')} />}
         {place.level === 'room' && <RoomPart {...part('room')} />}

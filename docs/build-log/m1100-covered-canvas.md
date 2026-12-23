@@ -17,6 +17,7 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
   command" stop before their dialog.
 - **Copy, paste, undo and redo go to what has the keyboard** (`src/renderer/covered-edit.ts`): a field, a terminal of
   the new window, or nothing. The canvas's own four listeners ask it first.
+- The hosted tab's own keys stand in for the Mac menu, so they are marked `heardByBoth` and reach either window.
 - `tc open`, routines and what an agent asks for still reach the canvas: that is work, and the canvas runs it.
 
 ## What it does not do
@@ -24,6 +25,7 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
 - `document` listeners are not gated. The two of ours are named, with the reason, in `one-floor-keys.gate.4`.
 - With the switch on, a key no longer skips the startup splash early. A click still does.
 - If the new window has crashed, menu rows reach neither window until it is turned off.
+- A notification for an agent in another workspace says so. It does not switch workspace, as the current app does.
 - "New task" only says where it works. The lead lane gives it a real answer.
 
 ## Tested

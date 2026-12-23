@@ -152,15 +152,22 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
     moved === true && got.length === 1 && got[0].includes('for-this-one') && got[0].includes(other) && (await count()) === before + 1, JSON.stringify({ moved, got, other, aimed }))
 
   const answers = {}
-  for (const kind of ['new-task', 'new-panel', 'spawn-saved', 'save-command', 'tidy', 'flip', 'reset']) {
+  for (const kind of ['new-task', 'new-panel', 'spawn-saved', 'save-command', 'tidy', 'flip', 'reset', 'feedback']) {
     wc.send(IPC_EVENTS.ONE_COMMAND, { kind })
     await sleep(60)
     answers[kind] = await js(`document.querySelector('.one [role="status"]').textContent`)
   }
   wc.send(IPC_EVENTS.ONE_COMMAND, { kind: 'show', panelId: aimed }); await sleep(60)
   answers.show = await js(`document.querySelector('.one [role="status"]').textContent`)
+  wc.send(IPC_EVENTS.ONE_COMMAND, { kind: 'show', panelId: 'elsewhere' }); await sleep(60)
+  answers.elsewhere = await js(`document.querySelector('.one [role="status"]').textContent`)
+  const first = await js(`(window.__said = document.querySelector('.one [role="status"]').firstChild) !== null`)
+  wc.send(IPC_EVENTS.ONE_COMMAND, { kind: 'show', panelId: 'elsewhere' }); await sleep(60)
+  const again = first && await js(`document.querySelector('.one [role="status"]').firstChild !== window.__said`)
+  ok('one-floor-covered.menu.2 the same answer twice is new to a screen reader, and an agent this workspace does not hold is not called roomless',
+    again && /another workspace/.test(answers.elsewhere) && /not in a room/.test(answers.show), JSON.stringify({ again, answers }))
   ok('one-floor-covered.menu.1 a menu command that belongs to the canvas gets an answer of its own in the new window, never silence',
-    new Set(Object.values(answers)).size === 8 && Object.values(answers).every((a) => a !== ''), JSON.stringify(answers))
+    new Set(Object.values(answers)).size === 10 && Object.values(answers).every((a) => a !== ''), JSON.stringify(answers))
 
   const closed = await setOne(false)
   await js(`window.__m50Select([])`)

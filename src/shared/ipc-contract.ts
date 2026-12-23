@@ -1254,7 +1254,7 @@ export interface BootProgressEvent {
  * agent that called": no `panelId` means whichever is waiting.
  */
 export type OneCommand =
-  | { kind: 'new-task' | 'new-panel' | 'spawn-saved' | 'save-command' | 'tidy' | 'flip' | 'reset' }
+  | { kind: 'new-task' | 'new-panel' | 'spawn-saved' | 'save-command' | 'tidy' | 'flip' | 'reset' | 'feedback' }
   | { kind: 'show'; panelId?: string }
 
 export const IPC_EVENTS = {

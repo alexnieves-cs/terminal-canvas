@@ -211,7 +211,7 @@ export function createMenuActions(
       // other sheet" would be a contract row for one string.
       onNewTask: () => { send({ kind: 'new-task' }, IPC_EVENTS.SPAWN_OPEN_SHEET, 'task') },
       onTidy: () => { send({ kind: 'tidy' }, IPC_EVENTS.CANVAS_TIDY) },
-      onFeedback: () => { state.window?.webContents.send(IPC_EVENTS.CANVAS_FEEDBACK) },
+      onFeedback: () => { send({ kind: 'feedback' }, IPC_EVENTS.CANVAS_FEEDBACK) },
       onFlip: () => { send({ kind: 'flip' }, IPC_EVENTS.CANVAS_FLIP) },
       onSavePreset: () => {
         unlessOne({ kind: 'save-command' }, () => { void savePresetFromFocusedPanel() })
