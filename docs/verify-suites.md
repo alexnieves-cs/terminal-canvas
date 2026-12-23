@@ -15,6 +15,12 @@ suite's real coverage and calls out only the handful of checks that teach someth
 engineer could get wrong; for the full blow-by-blow of any suite, read that suite's own
 `scripts/verify-*.cjs` — the comments live there too.
 
+**Adding a check (M1051).** A suite is a file: `scripts/verify-<name>.cjs` runs as `verify:<name>`
+because it exists, with no `package.json` line. It is plain node unless it
+has the line `// suite: electron` or `// suite: electron-node`. Run it alone with
+`npm run affected -- scripts/verify-<name>.cjs`. A new `verify:meta` check goes in its own file
+under `scripts/meta/`, which exports one synchronous function taking `{ ok, read, ROOT, pkg, ... }`.
+
 | Script | Runtime | Covers |
 |---|---|---|
 | `verify:layout` (M182 rows) | plain node | `edit.1–.4` pin the six pure operations (`nextNodeKey` never reuses a removed key; `addNode`'s cwd/width refusals; `moveNode` absolute; `configureNode` patches only the kind's own fields and refuses `kind`/`key`; `removeNode` drops its edges; `addEdge` refuses a missing end, a self edge, a duplicate and a CYCLE), `edit.5` the `revision`/`nextKey` record rules (absent stays absent; a bad value drops THAT template), `edit.6` `templateBinding` through parse, `carryMarks` and both adapters, `store.edit.1` the real store's `saved`/`stale` arms over a temp file (a mismatched expectation writes nothing — the file is re-read). `verify:panels:product workflow.edit.1` is a real drag on a diagram block (the draft moves, the panel reads dirty, disk is unchanged, Delete removes the block) and `workflow.edit.2` the agent door over the same draft (set, add, a refused remove, a refused cycle). |
@@ -454,8 +460,9 @@ body and asserting `threw === null`; copy that shape.
 ledger row and the guide checkbox were all written and the suite still failed — the milestone
 table (in `README.md` then, in `docs/milestones.md` since M632) had no M196 row, and that table
 is the roadmap contract. It is the FIRST check in
-the chain, so a missing row costs a full re-run of everything after it. Write the milestone row when
-the build log is written, not at the end.
+the chain, so a missing row costs a full re-run of everything after it. From M1000 on there
+is no row to forget: it is built from the log's first line (M1052), and `verify:eight-line` `table.1`
+fails when that line cannot be read.
 
 ## The v10 run, D03 (M195)
 

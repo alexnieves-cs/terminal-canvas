@@ -1,6 +1,6 @@
 # Milestones
 
-The roadmap contract: one row per milestone, pinned against `docs/build-log/` by `verify:meta` `milestones.1`. Moved here from the README in M632.
+The roadmap contract: one row per milestone, pinned against `docs/build-log/` by `verify:meta` `milestones.1`. Rows from M1000 on are built from the logs' first lines on `dev`; do not write them by hand. Moved here from the README in M632.
 
 ## The table
 
