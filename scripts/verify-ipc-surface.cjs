@@ -386,7 +386,12 @@ app.whenReady().then(() => {
   // -1: git:shape (M952), read only by the World, which is gone.
   // +2: room:list / room:save (M1031) — a workspace's rooms, saved all or
   // nothing and refused when they moved on since they were read.
-  const EXPECTED_CHANNELS = 238
+  // +1: lead:plan (M1131), one sentence becomes a room's plan: a run with no
+  // tools, given names and script lines only.
+  // +2: agent:take-over / agent:hand-back (M1122), a chat agent's folder held
+  // by the person, and given back with what they changed.
+  // `verify:meta` ipc-count.1 checks this number on every pull request.
+  const EXPECTED_CHANNELS = 241
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
