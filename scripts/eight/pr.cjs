@@ -151,10 +151,14 @@ const names = (a, b, cwd) => git(['diff', '--name-only', '--no-renames', '-z', a
    when the branch and dev had merged each other twice (two bases, one picked),
    and for a built file the bot had since rewritten. */
 const readGit = (dev, head, cwd = ROOT) => {
-  const mergedWith = (commit) => {
-    const r = git(['merge-tree', '--write-tree', dev, commit], { cwd, allow: [0, 1] })
-    return { tree: r.out.split('\n')[0].trim(), conflict: r.status === 1 }
+  // `clash` is a conflict in source; one in a document leaves the source proven.
+  const merge = (a, b) => {
+    const r = git(['merge-tree', '--write-tree', '--name-only', '-z', a, b], { cwd, allow: [0, 1] })
+    const [tree, ...rest] = r.out.split('\0')
+    const paths = r.status === 1 ? rest.slice(0, rest.indexOf('')) : []
+    return { tree, conflict: r.status === 1, clash: paths.some(isSource) }
   }
+  const mergedWith = (commit) => merge(dev, commit)
   const now = mergedWith(head)
   return {
     conflict: now.conflict,
@@ -164,10 +168,22 @@ const readGit = (dev, head, cwd = ROOT) => {
       const full = git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd, allow: [0, 1, 128] }).out.trim()
       if (!full) return 'which is not in this repository'
       if (git(['merge-base', '--is-ancestor', full, head], { cwd, allow: [0, 1] }).status !== 0) return 'which is not in this branch. After a rebase or an amend the change must be looked at again; merging dev in keeps the record'
-      // The reviewed commit put into dev, against the whole branch put into dev.
-      // A clean merge of dev makes no difference between them; new work, and a
-      // merge somebody finished by hand, does.
-      return names(mergedWith(full).tree, now.tree, cwd).filter(isSource)
+      if (full === git(['rev-parse', head], { cwd }).out.trim()) return []
+      // Two ways to ask what the branch holds beyond the reviewed commit, and
+      // either one finding nothing is proof there is nothing. Each alone has a
+      // false alarm: the first when the reviewed commit no longer merges into
+      // today's dev, the second when there are two merge bases. Neither is proof
+      // when its own merge had a conflict in source: git still writes a tree then, holding
+      // one side, and a lane that kept that side by hand would look untouched.
+      const before = mergedWith(full)
+      const inDev = names(before.tree, now.tree, cwd).filter(isSource)
+      if (!before.clash && !now.clash && inDev.length === 0) return []
+      const bases = git(['merge-base', '--all', dev, head], { cwd }).out.trim().split('\n')
+      if (bases.length === 1) {
+        const r = merge(full, bases[0])
+        if (!r.clash && names(r.tree, head, cwd).filter(isSource).length === 0) return []
+      }
+      return inDev.length ? inDev : 'after which a merge was finished by hand'
     }
   }
 }
