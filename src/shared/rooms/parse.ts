@@ -1,6 +1,6 @@
 import { isRecord } from '../guards'
 import { replay } from './handover'
-import { YOURS, roomsProblem } from './moves'
+import { YOURS, roomsProblem, waitsForItself } from './moves'
 import { roomLine, roomText } from './text'
 import {
   ROOMS_MAX, ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
@@ -80,14 +80,14 @@ function roomChange(raw: unknown): RoomChange | null {
 
 /** Whole or not at all: half a move cannot be taken back. */
 function move(raw: unknown): RoomMove | null {
-  if (!isRecord(raw) || !isRoomId(raw.id) || !KINDS.includes(raw.kind as MoveKind) || !isWho(raw.by) || !isTime(raw.at) || !Array.isArray(raw.changes)) return null
+  if (!isRecord(raw) || !isRoomId(raw.id) || !KINDS.includes(raw.kind as MoveKind) || !isWho(raw.by) || !isTime(raw.at) || !Number.isInteger(raw.seq) || !Array.isArray(raw.changes)) return null
   const changes = raw.changes.map(roomChange)
   const kind = raw.kind as MoveKind
   if (changes.some((c) => c === null || !REACH[kind].includes(c.part)) || (raw.by === 'lead' && YOURS.includes(kind))) return null
   const u = raw.undone
   // A mark that cannot be read still says it was taken back: undoing twice would be worse.
   const undone = u === undefined ? {} : { undone: isRecord(u) && isTime(u.at) && isWho(u.by) ? { at: u.at, by: u.by } : { at: raw.at, by: raw.by } }
-  return { id: raw.id, kind: raw.kind as MoveKind, by: raw.by, ...(isStr(raw.why) ? { why: roomLine(raw.why, ROOM_LINE_MAX) } : {}), at: raw.at, changes: changes as RoomChange[], ...undone }
+  return { id: raw.id, kind: raw.kind as MoveKind, by: raw.by, ...(isStr(raw.why) ? { why: roomLine(raw.why, ROOM_LINE_MAX) } : {}), at: raw.at, seq: raw.seq as number, changes: changes as RoomChange[], ...undone }
 }
 
 function parseOne(raw: unknown, warnings: string[]): { room: Room } | { reason: string } {
@@ -134,7 +134,8 @@ function parseOne(raw: unknown, warnings: string[]): { room: Room } | { reason: 
 
 /**
  * What no longer agrees across rooms: a loan whose other half is gone comes
- * home, an agent keeps its first home and a task its first plan. Every pass
+ * home, an agent keeps its first home, a task its first plan and its first
+ * handover, and tasks that wait for each other stop waiting. Every pass
  * only takes something away, and taking one half of a loan away can strand
  * another, so it goes round until nothing moves.
  */
@@ -143,12 +144,23 @@ function settle(rooms: Room[], warnings: string[]): Room[] {
   const homes = new Set<AgentId>(), tasks = new Set<string>()
   const panels = new Map<string, AgentId>()
   const drop = (r: Room, s: RoomSeat, why: string): false => { warnings.push(`room ${r.id}: dropped the seat of ${s.agentId}, ${why}`); return false }
+  const worked = new Map<string, Room>()
+  for (const r of rooms) r.handovers = r.handovers.filter((h) => {
+    if (worked.has(h.itemId)) { warnings.push(`room ${r.id}: dropped the handover of ${h.itemId}, which was worked on in another room`); return false }
+    worked.set(h.itemId, r)
+    return true
+  })
   for (const r of rooms) {
     r.plan = r.plan.filter((w) => {
+      if ((worked.get(w.itemId) ?? r) !== r) { warnings.push(`room ${r.id}: dropped task ${w.itemId}, which was worked on in another room`); return false }
       if (tasks.has(w.itemId)) { warnings.push(`room ${r.id}: dropped task ${w.itemId}, which is in another room's plan`); return false }
       tasks.add(w.itemId)
       return true
     })
+    for (let id = waitsForItself(r.plan); id !== undefined; id = waitsForItself(r.plan)) {
+      r.plan = r.plan.map((w) => (w.itemId === id ? { itemId: w.itemId } : w))
+      warnings.push(`room ${r.id}: task ${id} no longer waits for others, because one of them waits for it`)
+    }
     r.team = r.team.filter((s) => {
       if (s.panelId !== undefined && (panels.get(s.panelId) ?? s.agentId) !== s.agentId) return drop(r, s, 'whose conversation is another agent\'s')
       if (s.from === undefined && homes.has(s.agentId)) return drop(r, s, 'which has a home in another room')

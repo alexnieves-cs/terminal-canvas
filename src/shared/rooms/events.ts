@@ -1,6 +1,6 @@
 import type { CheckRecord } from '../check-evidence'
 import { isRecord } from '../guards'
-import { parseReviewIdentity } from '../review-identity'
+import { parseReviewIdentity, sameReviewIdentity, type ReviewIdentity } from '../review-identity'
 import { roomLine, roomText } from './text'
 import {
   FINDINGS_MAX, ROOM_LINE_MAX, ROOM_RULES, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
@@ -20,13 +20,13 @@ const RISKS: readonly WorkRisk[] = ['low', 'medium', 'high', 'unknown']
 
 function check(raw: unknown): HandoverCheck | null {
   if (!isRecord(raw)) return null
-  const tested = parseReviewIdentity(raw.tested)
-  if (tested === undefined || !isRoomId(raw.panelId) || !isStr(raw.key) || !isStr(raw.command) || !Number.isInteger(raw.exitCode) || !isTime(raw.startedAt) || !isTime(raw.at)) return null
-  return { key: raw.key, panelId: raw.panelId, command: roomText(raw.command, ROOM_TEXT_MAX), exitCode: raw.exitCode as number, startedAt: raw.startedAt, at: raw.at, tested, ...(isStr(raw.outputId) ? { outputId: raw.outputId } : {}) }
+  const tested = parseReviewIdentity(raw.tested), change = parseReviewIdentity(raw.change)
+  if (tested === undefined || change === undefined || !isRoomId(raw.panelId) || !isStr(raw.key) || !isStr(raw.command) || !Number.isInteger(raw.exitCode) || !isTime(raw.startedAt) || !isTime(raw.at)) return null
+  return { key: raw.key, panelId: raw.panelId, command: roomText(raw.command, ROOM_TEXT_MAX), exitCode: raw.exitCode as number, startedAt: raw.startedAt, at: raw.at, tested, change, ...(isStr(raw.outputId) ? { outputId: raw.outputId } : {}) }
 }
 
 function merge(raw: unknown): HandoverMerge | null {
-  return isRecord(raw) && isStr(raw.into) && isStr(raw.sha) && isTime(raw.at) ? { into: raw.into, sha: raw.sha, at: raw.at } : null
+  return isRecord(raw) && isStr(raw.into) && isStr(raw.sha) && isTime(raw.at) ? { into: roomLine(raw.into, ROOM_LINE_MAX), sha: roomLine(raw.sha, ROOM_LINE_MAX), at: raw.at } : null
 }
 
 const texts = (raw: unknown, max: number): string[] | null =>
@@ -39,8 +39,8 @@ export function parseHandoverEvent(raw: unknown): HandoverEvent | null {
   const text = (v: unknown): string => (typeof v === 'string' ? roomText(v, ROOM_TEXT_MAX) : '')
   switch (raw.kind) {
     case 'changed':
-      if (change === undefined || (raw.agent !== undefined && !isAgentId(raw.agent)) || (raw.by !== undefined && raw.by !== 'you') || (raw.agent !== undefined && raw.by !== undefined)) return null
-      return { kind: 'changed', at, change, ...(raw.agent === undefined ? {} : { agent: raw.agent as string }), ...(raw.by === undefined ? {} : { by: 'you' as const }) }
+      if (change === undefined || (raw.agent !== undefined && !isAgentId(raw.agent)) || (raw.panelId !== undefined && (!isRoomId(raw.panelId) || raw.agent === undefined)) || (raw.by !== undefined && raw.by !== 'you') || (raw.agent !== undefined && raw.by !== undefined)) return null
+      return { kind: 'changed', at, change, ...(raw.agent === undefined ? {} : { agent: raw.agent as string }), ...(raw.panelId === undefined ? {} : { panelId: raw.panelId as string }), ...(raw.by === undefined ? {} : { by: 'you' as const }) }
     case 'blocked': return { kind: 'blocked', at, why: roomLine(text(raw.why), ROOM_LINE_MAX) }
     case 'sent-back': return raw.by === 'you' ? { kind: 'sent-back', at, by: 'you', words: text(raw.words) } : null
     case 'dropped': return isWho(raw.by) ? { kind: 'dropped', at, by: raw.by, why: roomLine(text(raw.why), ROOM_LINE_MAX) } : null
@@ -78,12 +78,22 @@ export function parseHandoverEvent(raw: unknown): HandoverEvent | null {
   }
 }
 
+/** What was asked for: a command with a mark of the shell's in it is run as `/bin/sh -c <command>` (`watcherArgv`), and recorded that way. */
+const asked = (command: string): string => /^\/bin\/sh -c ([\s\S]*[&|;<>$`*?(){}"'\\][\s\S]*)$/.exec(command)?.[1] ?? command
+
 /**
- * A `CheckRecord` as evidence, or null when it is not any: no exit code, no
- * content it is known to have run on, or no start time. The start is read from
- * the record's key, the only place it is kept.
+ * A `CheckRecord` as evidence about `now.change`, or null when it is not any:
+ * no exit code, no content it is known to have run on, no start time, or the
+ * folder has moved since. The start is read from the record's key, the only
+ * place it is kept.
+ *
+ * `now` is what the folder holds as this is said, read twice: `change` from
+ * where the lane began, and `here` from the commit the run was stamped
+ * against (`r.tested.base`, the question `bindCheckFreshness` asks). A record
+ * whose freshness nobody has read is not evidence, so `here` has no default.
  */
-export function handoverCheckOf(r: CheckRecord): HandoverCheck | null {
+export function handoverCheckOf(r: CheckRecord, now: { change: ReviewIdentity; here: ReviewIdentity | undefined }): HandoverCheck | null {
   const startedAt = Number(/:(\d+)$/.exec(r.key)?.[1] ?? 0)
-  return startedAt === 0 || r.observed === 'running' ? null : check({ ...r, startedAt })
+  if (startedAt === 0 || r.observed === 'running' || !sameReviewIdentity(r.tested, now.here)) return null
+  return check({ ...r, command: asked(r.command), startedAt, change: now.change })
 }

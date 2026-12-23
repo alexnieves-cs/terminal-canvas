@@ -63,7 +63,16 @@ export const ROOM_RULE_WORDS: Record<RoomRule, string> = { ask: 'Ask me', 'ask-r
 
 /* ── The handover ────────────────────────────────────────────────────────── */
 
-/** A run this app watched end, and the content it ran on: the fields of `CheckRecord` a step relies on (`handoverCheckOf`). */
+/**
+ * A run this app watched end: the fields of `CheckRecord` a step relies on.
+ *
+ * TWO identities, because they have different bases. The app stamps a run
+ * against the folder's HEAD at that moment (`tested`), and a change is measured
+ * from where the lane began. Once the agent commits, those never match, and
+ * comparing them would refuse every run. `change` is the change the folder held
+ * when `tested` was read again and had not moved: `handoverCheckOf` is the only
+ * thing that says so.
+ */
 export interface HandoverCheck {
   /** `CheckRecord.key`. */
   key: string
@@ -74,6 +83,8 @@ export interface HandoverCheck {
   /** When it ENDED, which is what `CheckRecord.at` is. */
   at: number
   tested: ReviewIdentity
+  /** The change this run was found to be about. */
+  change: ReviewIdentity
   outputId?: string
 }
 
@@ -97,9 +108,12 @@ export type HandoverEvent =
   | (FromAgent & { kind: 'read'; change: ReviewIdentity; clean: boolean; said: string })
   /**
    * The work is not what it was. `agent` when it is known which one did it;
-   * `by: 'you'` when you did, in its terminal or your editor.
+   * `by: 'you'` when you did, in its terminal or your editor. With neither, it
+   * may have been anybody who has had the work, so none of them can check it
+   * again: say who it was whenever you know. A breaker that leaves a failing
+   * test behind did not change the work; that is `found` with `on`.
    */
-  | { kind: 'changed'; at: number; change: ReviewIdentity; agent?: AgentId; by?: 'you' }
+  | { kind: 'changed'; at: number; change: ReviewIdentity; agent?: AgentId; panelId?: string; by?: 'you' }
   /** It cannot go on: its agent died, nothing can check it, the merge failed. It waits for you. */
   | { kind: 'blocked'; at: number; why: string }
   | { kind: 'sent-back'; at: number; by: 'you'; words: string }
@@ -148,6 +162,8 @@ export interface RoomMove {
   /** One line. The lead always gives one; a person need not. */
   why?: string
   at: number
+  /** Its place among the moves of every room, because one move can be about two. The clock cannot say it: it ties, and it is set back. */
+  seq: number
   changes: RoomChange[]
   undone?: { at: number; by: 'lead' | 'you' }
 }

@@ -1,3 +1,4 @@
+import { runCovers } from '../accept-rules'
 import { sameReviewIdentity, type ReviewIdentity } from '../review-identity'
 import { parseHandoverEvent } from './events'
 import { HANDOVER_EVENTS_MAX, isAgentId, type AgentId, type HandoverCheck, type HandoverEvent, type HandoverMerge, type HandoverStage, type RoomHandover, type RoomResult } from './types'
@@ -14,7 +15,8 @@ import { HANDOVER_EVENTS_MAX, isAgentId, type AgentId, type HandoverCheck, type 
  *   GIVEN the work, not when it reports, and keeps it for the life of the
  *   piece. Taking a step back does not give the side back: it may have
  *   written half of it. An agent known to have edited the work is a builder,
- *   whatever it was before.
+ *   whatever it was before. When nobody knows who edited it, everybody who has
+ *   had it is one.
  * - **No evidence, no step.** A build needs a change git can see. "I could not
  *   break it" needs every check the task declares, and at least one, started
  *   after the breaker took it and passed on exactly this change. A read needs
@@ -28,9 +30,10 @@ import { HANDOVER_EVENTS_MAX, isAgentId, type AgentId, type HandoverCheck, type 
  *   never guesses, and never skips. The same function reads a stored handover
  *   back, so a hand-edited file cannot claim a stage it has no evidence for.
  *
- * What it cannot see: who typed in the lane. A breaker that edits the work and
- * says nothing is caught only because the change is no longer the one it was
- * given. Whoever runs the agents reports `changed` with the agent they saw.
+ * What it cannot see: who typed in the lane, or that anybody did. Whoever runs
+ * the agents reports `changed`, with the agent they saw when they saw one.
+ * While a builder has the work every edit is taken for the builder's, unless
+ * the report names another agent.
  */
 
 /** Times a piece may come back broken before the room stops and asks you. */
@@ -104,22 +107,26 @@ function onTo(s: HandoverState, stage: HandoverStage, at: number, more: Partial<
 
 const back = (s: HandoverState, at: number, findings: string[], rounds = s.rounds + 1): HandoverState => onTo(s, 'fixing', at, { findings, rounds, stuck: rounds >= ROUNDS_MAX })
 
+/** Whether the run was about this change. Two identities from one commit are comparable, so there they must also agree. */
+const isAbout = (c: HandoverCheck, change: ReviewIdentity | undefined): boolean =>
+  sameReviewIdentity(c.change, change) && (c.tested.base !== c.change.base || sameReviewIdentity(c.tested, c.change))
+
 /** Why these runs do not show that it holds, or null. */
 function heldProblem(s: HandoverState, checks: readonly HandoverCheck[], required: readonly string[], at: number, notTheirs: (panelId: string) => boolean): string | null {
   if (checks.length === 0) return 'Nothing was run, so nothing shows it holds'
   for (const c of checks) {
-    if (!sameReviewIdentity(c.tested, s.change)) return `${c.command} ran on a different change`
+    if (!isAbout(c, s.change)) return `${c.command} ran on a different change`
     if (c.startedAt < s.since) return `${c.command} was started before the breaker had it`
     if (c.at < c.startedAt || c.at > at) return `${c.command} has not ended yet`
     if (notTheirs(c.panelId)) return `${c.command} was run by another agent on this work`
     if (c.exitCode !== 0) return `${c.command} failed, so it does not hold`
   }
-  const missing = required.find((r) => !checks.some((c) => c.command === r))
+  const missing = required.find((r) => !checks.some((c) => runCovers(c.command, r.split(/\s+/).join(' ')) || c.command === r))
   return missing === undefined ? null : `${missing} has not been run, and the task asks for it`
 }
 
 /** One event on a state. `undone` is not here: it is about the list, not the state. */
-function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean): RoomResult<HandoverState> {
+function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean, alias?: AgentId): RoomResult<HandoverState> {
   if (!handoverOpen(s)) return no(s.stage === 'accepted' ? 'It is already merged' : 'It was dropped')
   const waits = s.stuck || s.blocked !== undefined
   switch (e.kind) {
@@ -131,16 +138,21 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
       return yes(onTo(s, s.stage, e.at, { agent: e.agent, [side]: plus(s[side], e.agent), ...(e.by === 'you' ? { rounds: 0 } : {}) }))
     }
     case 'changed': {
-      const builders = e.agent === undefined ? s.builders : plus(s.builders, e.agent)
-      const sides = { builders, breakers: s.breakers.filter((a) => a !== e.agent), readers: s.readers.filter((a) => a !== e.agent) }
+      const mine = e.by === 'you'
+      // Nobody was seen doing it: it may have been anybody who has had it.
+      const who = mine ? [] : e.agent === undefined ? [...s.breakers, ...s.readers] : alias === undefined ? [e.agent] : [e.agent, alias]
+      const sides = { builders: who.reduce(plus, s.builders), breakers: s.breakers.filter((a) => !who.includes(a)), readers: s.readers.filter((a) => !who.includes(a)) }
       if (s.stage === 'building' || s.stage === 'fixing') {
-        if (e.by === 'you') return e.change.content === NO_CHANGE ? no('Nothing was changed') : sameReviewIdentity(s.change, e.change) ? no('It is the same change') : yes(onTo(s, 'breaking', e.at, { change: e.change, findings: [] }))
+        if (mine) return e.change.content === NO_CHANGE ? no('Nothing was changed') : sameReviewIdentity(s.change, e.change) ? no('It is the same change') : yes(onTo(s, 'breaking', e.at, { change: e.change, findings: [], rounds: 0 }))
+        if (e.agent === undefined && s.agent === undefined && s.builders.length === 0) return no('Nobody has started it')
         // The holder is meant to be changing it. Anybody else has just become a builder.
-        return e.agent === undefined || e.agent === s.agent ? no('It is being worked on, so of course it changes') : yes({ ...s, ...sides })
+        return (e.agent ?? s.agent) === s.agent && s.agent !== undefined ? no('It is being worked on, so of course it changes') : yes({ ...s, ...sides })
       }
       if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was checked')
-      const keep = s.stage === 'breaking' && s.agent !== undefined && s.agent !== e.agent
-      return yes(onTo(s, 'breaking', e.at, { change: e.change, ...sides, ...(e.agent === undefined ? {} : { builder: e.agent }), ...(keep ? { agent: s.agent } : {}) }))
+      const keep = s.stage === 'breaking' && s.agent !== undefined && !who.includes(s.agent)
+      // Only you answer what waits for you: an edit by an agent leaves it waiting.
+      const waiting = mine ? { rounds: 0 } : { stuck: s.stuck, ...(s.blocked === undefined ? {} : { blocked: s.blocked }) }
+      return yes(onTo(s, 'breaking', e.at, { change: e.change, ...sides, ...waiting, ...(e.agent === undefined ? {} : { builder: e.agent }), ...(keep ? { agent: s.agent } : {}) }))
     }
     case 'blocked':
       return e.why === '' ? no('Say what is in the way') : yes(onTo(s, s.stage, s.since, { blocked: e.why, stuck: s.stuck }))
@@ -173,7 +185,7 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
       if (!sameReviewIdentity(s.change, e.change)) return no('That is about a different change from the one handed over')
       if (e.kind === 'found') {
         if (e.findings.length === 0) return no('Say how it breaks')
-        if (e.check !== undefined && (e.check.exitCode === 0 || !(sameReviewIdentity(e.check.tested, s.change) || sameReviewIdentity(e.check.tested, e.on)))) return no('That check does not show it breaking')
+        if (e.check !== undefined && (e.check.exitCode === 0 || !(isAbout(e.check, s.change) || isAbout(e.check, e.on)))) return no('That check does not show it breaking')
         return yes({ ...back(s, e.at, [...e.findings]), change: e.on ?? e.change })
       }
       if (e.change.content === NO_CHANGE) return no('There is nothing in it to check')
@@ -208,71 +220,94 @@ export function undoProblem(events: readonly HandoverEvent[], by: 'lead' | 'you'
 /** Every panel this work was done from, and the one agent it belongs to. */
 type Panels = Map<string, AgentId>
 
-interface Fold { state: HandoverState; panels: Panels }
+/** A record as it is walked: the state after each event that still stands, those events, and whose each panel is. */
+interface Fold { states: HandoverState[]; live: Live[]; panels: Panels }
 
-function fold(events: readonly HandoverEvent[]): RoomResult<Fold> {
-  const stack = [START]
-  const panels: Panels = new Map()
-  for (const e of events) {
-    const now = stack[stack.length - 1] as HandoverState
-    if (e.kind === 'undone') {
-      if (stack.length < 2) return no('Nothing has happened to take back')
-      stack.pop()
-      const { agent: _a, ...was } = stack[stack.length - 1] as HandoverState
-      // Back to the step, but to nobody's hands, and every side taken since is still taken.
-      stack[stack.length - 1] = { ...was, builders: now.builders, breakers: now.breakers, readers: now.readers }
-      continue
-    }
-    if ('agent' in e && e.agent !== undefined) {
-      for (const panel of [e.agent.startsWith('p:') ? e.agent.slice(2) : undefined, 'panelId' in e ? e.panelId : undefined]) {
-        if (panel === undefined) continue
-        if ((panels.get(panel) ?? e.agent) !== e.agent) return no('That conversation already worked on this under another name')
-        panels.set(panel, e.agent)
-      }
-    }
-    const holder = now.agent
-    const next = step(now, e, (panel) => panels.has(panel) && panels.get(panel) !== holder)
-    if (!next.ok) return next
-    stack.push(next.value)
+const top = (f: Fold): HandoverState => f.states[f.states.length - 1] as HandoverState
+
+/** The next event, on a fold the caller drops when it is refused. */
+function push(f: Fold, e: HandoverEvent): string | null {
+  const now = top(f)
+  if (e.kind === 'undone') {
+    if (f.live.length === 0) return 'Nothing has happened to take back'
+    f.live.pop()
+    f.states.pop()
+    const { agent: _a, ...was } = top(f)
+    // Back to the step, but to nobody's hands, and every side taken since is still taken.
+    f.states[f.states.length - 1] = { ...was, builders: now.builders, breakers: now.breakers, readers: now.readers }
+    return null
   }
-  return yes({ state: stack[stack.length - 1] as HandoverState, panels })
+  let alias: AgentId | undefined
+  if ('agent' in e && e.agent !== undefined) {
+    for (const panel of [e.agent.startsWith('p:') ? e.agent.slice(2) : undefined, 'panelId' in e ? e.panelId : undefined]) {
+      if (panel === undefined) continue
+      const owner: AgentId = f.panels.get(panel) ?? e.agent
+      // An edit has happened, whatever name it was made under: both names made it.
+      if (owner !== e.agent && e.kind === 'changed') alias = owner
+      else if (owner !== e.agent) return 'That conversation already worked on this under another name'
+      f.panels.set(panel, owner)
+    }
+  }
+  const next = step(now, e, (panel) => f.panels.has(panel) && f.panels.get(panel) !== now.agent, alias)
+  if (!next.ok) return next.reason
+  f.states.push(next.value)
+  f.live.push(e)
+  return null
 }
+
+function fold(events: readonly HandoverEvent[]): Fold | null {
+  const f: Fold = { states: [START], live: [], panels: new Map() }
+  return events.every((e) => push(f, e) === null) ? f : null
+}
+
+const FULL = 'This has gone back and forth too long. Drop it, or accept it yourself'
 
 /** Where the work stands. The events were accepted one by one, so they fold; a list that does not is read as not started. */
 export function handoverState(h: Pick<RoomHandover, 'events'> | undefined): HandoverState {
-  const r = fold(h?.events ?? [])
-  return r.ok ? r.value.state : START
+  const f = fold(h?.events ?? [])
+  if (f === null) return START
+  const s = top(f)
+  if (h === undefined || h.events.length < HANDOVER_EVENTS_MAX || s.blocked !== undefined || !handoverOpen(s)) return s
+  // Nobody can report on it or be given it again, so it waits for you, says so, and is in nobody's hands.
+  return { ...onTo(s, s.stage, s.since), stuck: s.stuck, blocked: FULL }
+}
+
+/** Somebody was given it, or you did it. An agent seen editing a task nobody started has not started it. */
+export function handoverBegun(h: Pick<RoomHandover, 'events'> | undefined): boolean {
+  return handoverState(h).stage !== 'building' || standingEvents(h?.events ?? []).some((e) => e.kind === 'assigned')
 }
 
 /** Said however long the record is: facts about the world, and the ways out. */
 const ALWAYS: readonly HandoverEvent['kind'][] = ['accepted', 'dropped', 'undone', 'changed', 'blocked']
 
+function admit(f: Fold, count: number, raw: HandoverEvent): RoomResult<HandoverEvent> {
+  // Kept at the time it was said, even when the clock was set back: the order of the record is the order things
+  // happened, and a check run since then is dated by the same clock.
+  const e = parseHandoverEvent(raw)
+  if (e === null) return no('That report is missing something')
+  if (count >= HANDOVER_EVENTS_MAX && !ALWAYS.includes(e.kind)) return no(FULL)
+  const why = (e.kind === 'undone' ? undoProblem(f.live, e.by) : null) ?? push(f, e)
+  return why === null ? yes(e) : no(why)
+}
+
 /** The only way an event joins a handover. */
 export function applyEvent(h: RoomHandover, raw: HandoverEvent): RoomResult<RoomHandover> {
-  const read = parseHandoverEvent(raw)
-  if (read === null) return no('That report is missing something')
-  const last = h.events[h.events.length - 1]
-  // A clock that was set back must not freeze the piece: the order of the record is the order things happened.
-  const e: HandoverEvent = last !== undefined && read.at < last.at ? { ...read, at: last.at } : read
-  if (h.events.length >= HANDOVER_EVENTS_MAX && !ALWAYS.includes(e.kind)) return no('This has gone back and forth too long. Drop it, or accept it yourself')
-  if (e.kind === 'undone') {
-    const why = undoProblem(h.events, e.by)
-    if (why !== null) return no(why)
-  }
-  const events = [...h.events, e]
-  const r = fold(events)
-  return r.ok ? yes({ itemId: h.itemId, events }) : r
+  const f = fold(h.events)
+  if (f === null) return no('Its record cannot be read')
+  const e = admit(f, h.events.length, raw)
+  return e.ok ? yes({ itemId: h.itemId, events: [...h.events, e.value] }) : e
 }
 
 /** A stored list, event by event through the same door; the reason when one could not have happened. */
-export function replay(itemId: string, events: readonly HandoverEvent[]): RoomResult<RoomHandover> {
-  let h: RoomHandover = { itemId, events: [] }
-  for (const e of events) {
-    const r = applyEvent(h, e)
-    if (!r.ok) return r
-    h = r.value
+export function replay(itemId: string, stored: readonly HandoverEvent[]): RoomResult<RoomHandover> {
+  const f = fold([]) as Fold
+  const events: HandoverEvent[] = []
+  for (const raw of stored) {
+    const e = admit(f, events.length, raw)
+    if (!e.ok) return e
+    events.push(e.value)
   }
-  return yes(h)
+  return yes({ itemId, events })
 }
 
 /** Who in this list could be given it now: whoever built it first when it came back, then those who have not seen it. */

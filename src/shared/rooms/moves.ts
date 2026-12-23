@@ -1,5 +1,5 @@
 import type { ReviewIdentity } from '../review-identity'
-import { applyEvent, handoverOpen, handoverState, standingEvents, type HandoverState } from './handover'
+import { applyEvent, handoverBegun, handoverOpen, handoverState, type HandoverState } from './handover'
 import { answerWork, startProblem, type AgentRequest, type WaitingItem } from './rule'
 import { roomLine, roomText } from './text'
 import {
@@ -37,7 +37,7 @@ export function newRoom(input: { id: string; name: string; goal: string; at: num
 }
 
 export type RoomAct =
-  /** `after` names tasks already in the plan or earlier in this list, so no two can wait for each other. `at`: where in the order; absent is last. */
+  /** `after` names tasks already in the plan or earlier in this list. `at`: where in the order; absent is last. */
   | { kind: 'plan'; roomId: string; work: RoomWork[]; at?: number }
   | { kind: 'unplan'; roomId: string; itemId: string }
   | { kind: 'reorder'; roomId: string; order: string[] }
@@ -73,15 +73,30 @@ const stateOf = (room: Room, itemId: string): HandoverState => handoverState(roo
 
 /** Started and not over. */
 const underWay = (room: Room, itemId: string): boolean =>
-  standingEvents(room.handovers.find((h) => h.itemId === itemId)?.events ?? []).length > 0 && handoverOpen(stateOf(room, itemId))
+  handoverBegun(room.handovers.find((h) => h.itemId === itemId)) && handoverOpen(stateOf(room, itemId))
 
-/** What does not fit together across all the rooms, or null: one home and one place for an agent, one plan for a task. */
+/** A task that waits, by way of others in this plan, for itself. */
+export function waitsForItself(plan: readonly RoomWork[]): string | undefined {
+  const left = new Map(plan.map((w) => [w.itemId, w.after ?? []]))
+  // Take out whatever waits for nothing that is left, until nothing moves.
+  for (let before = -1; before !== left.size;) {
+    before = left.size
+    for (const [id, after] of [...left]) if (!after.some((x) => left.has(x))) left.delete(id)
+  }
+  return [...left.keys()][0]
+}
+
+/** What does not fit together across all the rooms, or null: one home and one place for an agent, one plan for a task, and no two tasks that wait for each other. */
 export function roomsProblem(rooms: readonly Room[]): string | null {
   const tasks = new Set<string>()
   for (const r of rooms) for (const w of r.plan) {
     if (tasks.has(w.itemId)) return 'That task is already in a plan'
     tasks.add(w.itemId)
+    // Starting it clean here would forget who built it.
+    const was = rooms.find((x) => x !== r && x.handovers.some((h) => h.itemId === w.itemId))
+    if (was !== undefined) return `It was worked on in ${was.name}, so it is planned there`
   }
+  if (rooms.some((r) => waitsForItself(r.plan) !== undefined)) return 'Then two tasks would wait for each other, and neither could start'
   const homes = new Map<AgentId, Room>()
   const panels = new Map<string, AgentId>()
   for (const r of rooms) for (const s of r.team) {
@@ -117,9 +132,6 @@ function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you'): string | null {
       const known = new Set(room.plan.map((w) => w.itemId))
       for (const w of a.work) {
         if (!isRoomId(w.itemId)) return 'That is not a task'
-        const was = rooms.find((r) => r !== room && r.handovers.some((h) => h.itemId === w.itemId))
-        // Starting it clean here would forget who built it.
-        if (was !== undefined) return `It was worked on in ${was.name}, so it is planned there`
         if ((w.after ?? []).some((x) => !known.has(x))) return 'It waits for a task that is not in the plan before it'
         known.add(w.itemId)
       }
@@ -228,7 +240,7 @@ export function makeMove(rooms: readonly Room[], a: RoomAct, stamp: MoveStamp): 
   const stranded = strandedBy(rooms, changes)
   if (stranded !== null) return no(stranded)
   const room = next.find((r) => r.id === a.roomId) as Room
-  room.moves = [...room.moves, { id: stamp.id, kind: a.kind, by: stamp.by, ...(why === '' ? {} : { why }), at: stamp.at, changes }].slice(-ROOM_MOVES_MAX)
+  room.moves = [...room.moves, { id: stamp.id, kind: a.kind, by: stamp.by, ...(why === '' ? {} : { why }), at: stamp.at, seq: 1 + Math.max(0, ...rooms.flatMap((r) => r.moves.map((m) => m.seq))), changes }].slice(-ROOM_MOVES_MAX)
   return yes(next)
 }
 
@@ -326,7 +338,7 @@ export function undoMove(rooms: readonly Room[], moveId: string, stamp: { at: nu
   if (move === undefined) return no('That is too long ago to take back')
   if (move.undone !== undefined) return no('It was already taken back')
   if (stamp.by === 'lead' && move.by !== 'lead') return no('The lead only takes back its own moves')
-  const later = rooms.flatMap((r) => { const at = r.moves.indexOf(move); return r.moves.filter((m, i) => m !== move && m.undone === undefined && (at === -1 ? m.at >= move.at : i > at)) })
+  const later = rooms.flatMap((r) => r.moves).filter((m) => m !== move && m.undone === undefined && m.seq >= move.seq)
   if (later.some((m) => m.changes.some((c) => move.changes.some((d) => touches(c, d))))) return no(CHANGED)
   const next = clone(rooms as Room[])
   for (const id of new Set(move.changes.map((c) => c.roomId))) {
@@ -335,6 +347,7 @@ export function undoMove(rooms: readonly Room[], moveId: string, stamp: { at: nu
     const why = putBack(room, move.changes.filter((c) => c.roomId === id))
     if (why !== null) return no(why)
   }
+  seatWhereItIs(next, move)
   const gone = move.changes.find((c) => c.part === 'plan' && c.before === undefined && underWay(rooms.find((r) => r.id === c.roomId) as Room, c.key))
   if (gone !== undefined) return no('Work on it has started. Drop it first')
   const problem = strandedBy(rooms, move.changes) ?? roomsProblem(next) ?? capProblem(next)
@@ -342,6 +355,19 @@ export function undoMove(rooms: readonly Room[], moveId: string, stamp: { at: nu
   const kept = next.flatMap((r) => r.moves).find((m) => m.id === moveId) as RoomMove
   kept.undone = { at: stamp.at, by: stamp.by }
   return yes(next)
+}
+
+/** A seat put back is taken by the agent as it is now: in the panel it has moved to, or in none when somebody else has its old one. */
+function seatWhereItIs(rooms: readonly Room[], move: RoomMove): void {
+  const back = move.changes.filter((c) => c.part === 'team' && c.after === undefined) as Extract<RoomChange, { part: 'team' }>[]
+  for (const c of back) {
+    const seat = rooms.find((r) => r.id === c.roomId)?.team.find((s) => s.agentId === c.key)
+    if (seat === undefined || seat.agentId.startsWith('p:')) continue
+    const others = rooms.flatMap((r) => r.team).filter((s) => s !== seat)
+    const self = others.find((s) => s.agentId === seat.agentId)
+    if (self !== undefined ? self.panelId === undefined : others.some((s) => s.panelId === seat.panelId)) delete seat.panelId
+    else if (self?.panelId !== undefined) seat.panelId = self.panelId
+  }
 }
 
 const capProblem = (rooms: readonly Room[]): string | null =>
@@ -356,6 +382,26 @@ export function seatPanel(rooms: readonly Room[], agentId: AgentId, panelId: str
   return why === null ? yes(next) : no(why)
 }
 
+/**
+ * The rooms without this one. Not a move: its own record goes with it, so
+ * there is nothing left to take it back from. Agents on loan here go home;
+ * its own team is let go wherever it is. Never by leaving a room out of the
+ * list: the other half of a loan would then stop every move in every room.
+ */
+export function closeRoom(rooms: readonly Room[], roomId: string): RoomResult<Room[]> {
+  const room = rooms.find((r) => r.id === roomId)
+  if (room === undefined) return no('That room is not here')
+  if (room.handovers.some((h) => underWay(room, h.itemId))) return no('Work here has started. Accept it or drop it first')
+  const next = clone(rooms.filter((r) => r !== room) as Room[])
+  for (const r of next) {
+    const theirs = r.team.find((s) => s.from === roomId && busyWith(r, s.agentId) !== undefined)
+    if (theirs !== undefined) return no(`One of its agents has work in its hands in ${r.name}. Give that to somebody else first`)
+    r.team = r.team.filter((s) => s.from !== roomId)
+    for (const s of r.team) if (s.lentTo === roomId) delete s.lentTo
+  }
+  return yes(next)
+}
+
 /** You looked over an imported room. The only thing that lets it start. */
 export function reviewRoom(room: Room): Room {
   const { reviewed: _r, ...rest } = clone(room)
@@ -367,9 +413,10 @@ export function reviewRoom(room: Room): Room {
 /**
  * Something happened to a piece of work in this room. `waiting` is
  * `waitingFor`'s answer: a paused room gives nobody new work, but what is
- * under way still moves.
+ * under way still moves. It has no default, because leaving it out would skip
+ * the pause and say nothing.
  */
-export function recordHandover(room: Room, itemId: string, event: HandoverEvent, waiting: readonly WaitingItem[] = []): RoomResult<Room> {
+export function recordHandover(room: Room, itemId: string, event: HandoverEvent, waiting: readonly WaitingItem[]): RoomResult<Room> {
   if (!room.plan.some((w) => w.itemId === itemId)) return no('That is not in the plan')
   const h: RoomHandover = room.handovers.find((x) => x.itemId === itemId) ?? { itemId, events: [] }
   if (event.kind === 'assigned') {
@@ -378,12 +425,14 @@ export function recordHandover(room: Room, itemId: string, event: HandoverEvent,
     const has = busyWith(room, event.agent)
     if (has !== undefined && has !== itemId) return no('It already has work in its hands')
     // Only the first step is new work, and you may start it whatever is waiting.
-    const why = event.by === 'you' || standingEvents(h.events).length > 0 ? null : startProblem(room, waiting) ?? orderProblem(room, itemId)
+    const why = event.by === 'you' || handoverBegun(h) ? null : startProblem(room, waiting) ?? orderProblem(room, itemId)
     if (why !== null) return no(why)
   }
   // The rule it was given under, even if you have changed it since: the merge has happened.
-  if (event.kind === 'accepted' && event.by === 'rule' && !rulesEver(room).includes(event.rule)) return no('This room never had that rule')
-  const at = 'agent' in event && event.agent !== undefined && event.kind !== 'changed' ? room.team.find((s) => s.agentId === event.agent)?.panelId : undefined
+  if (event.kind === 'accepted' && event.by === 'rule' && !rulesSince(room, handoverState(h).since).includes(event.rule)) return no('This room did not have that rule once this was ready')
+  // Where its team sits now is known only here; `applyEvent` knows where the work was done from.
+  if (event.kind === 'held' && event.checks.some((c) => room.team.some((s) => s.panelId === c.panelId && s.agentId !== event.agent))) return no('One of those runs is another agent\'s')
+  const at = 'agent' in event && event.agent !== undefined ? room.team.find((s) => s.agentId === event.agent)?.panelId : undefined
   const r = applyEvent(h, at === undefined ? event : { ...event, panelId: at } as HandoverEvent)
   if (!r.ok) return r
   const next = clone(room)
@@ -392,7 +441,9 @@ export function recordHandover(room: Room, itemId: string, event: HandoverEvent,
   return yes(next)
 }
 
-const rulesEver = (room: Room): string[] => [room.rule, ...room.moves.flatMap((m) => m.changes.flatMap((c) => (c.part === 'rule' && c.roomId === room.id ? [c.before, c.after] : [])))]
+/** Every rule the room has had since then. */
+const rulesSince = (room: Room, since: number): string[] => [room.rule, ...room.moves.flatMap((m) => m.changes.flatMap((c) =>
+  c.part !== 'rule' || c.roomId !== room.id ? [] : [...(m.at >= since ? [c.before, c.after] : []), ...(m.undone !== undefined && m.undone.at >= since ? [c.after] : [])]))]
 
 /** Why this task may not start yet, or null: what it comes after is not accepted. One that left the plan is not waited for. */
 export function orderProblem(room: Room, itemId: string): string | null {

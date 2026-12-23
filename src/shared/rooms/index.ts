@@ -4,7 +4,7 @@
  */
 export * from './types'
 export { handoverCheckOf } from './events'
-export { applyEvent, handoverOpen, handoverState, independenceProblem, NO_CHANGE, ROUNDS_MAX, STAGE_NEEDS, standingEvents, undoProblem, whoCouldTake, type HandoverState } from './handover'
+export { applyEvent, handoverBegun, handoverOpen, handoverState, independenceProblem, NO_CHANGE, ROUNDS_MAX, STAGE_NEEDS, standingEvents, undoProblem, whoCouldTake, type HandoverState } from './handover'
 export { answerRequest, answerWork, PAUSE_AT, roomPaused, startProblem, waitingFor, workRisk, type AgentRequest, type RoomFacts, type RuleAnswer, type WaitingItem } from './rule'
-export { busyWith, makeMove, newRoom, orderProblem, recordHandover, reviewRoom, roomsProblem, ruleAccepts, seatPanel, undoMove, workingHere, type MoveStamp, type RoomAct } from './moves'
+export { busyWith, closeRoom, makeMove, newRoom, orderProblem, recordHandover, reviewRoom, roomsProblem, ruleAccepts, seatPanel, undoMove, workingHere, type MoveStamp, type RoomAct } from './moves'
 export { importRoom, parseRooms, renamePanels } from './parse'

@@ -23,12 +23,15 @@ const check = (id, test) => {
   try { const r = test(); ok(id, r === true || r.pass === true, r === true ? '' : JSON.stringify(r)?.slice(0, 1500)) } catch (error) { ok(id, false, error.stack) }
 }
 const eq = require('node:util').isDeepStrictEqual
+const parse = (raw) => { const warnings = []; return { rooms: M.parseRooms(raw, warnings), warnings } }
 const rnd = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const pick = (r, xs) => xs[Math.floor(r() * xs.length)]
 
 const change = (n) => ({ base: 'abc123', content: n.toString(16).padStart(32, '0') })
 const EMPTY = { base: 'abc123', content: EMPTY_REVIEW_CONTENT }
-const run = (n, at, exitCode = 0, command = 'npm test', more = {}) => ({ key: `ledger:p:${at}`, panelId: 'checks', command, exitCode, startedAt: at, at, tested: change(n), ...more })
+const run = (n, at, exitCode = 0, command = 'npm test', more = {}) => ({ key: `ledger:p:${at}`, panelId: 'checks', command, exitCode, startedAt: at, at, tested: change(n), change: change(n), ...more })
+/* Nothing waits unless a check says so; the app has to say it every time. */
+const rec = (room, id, event, waiting = []) => M.recordHandover(room, id, event, waiting)
 const merged = { into: 'main', sha: 'f00d', at: 90 }
 const [ADA, BO, CY, DEE] = ['t:ada', 't:bo', 'p:c3', 't:dee']
 
@@ -56,6 +59,11 @@ const TO_BREAK = [E.give(ADA, 1), E.built(ADA, 1, 2)]
 const TO_READ = [...TO_BREAK, E.give(BO, 3), E.held(BO, 1, 5)]
 const TO_DECIDE = [...TO_READ, E.give(CY, 6), E.read(CY, 1, 7)]
 const refuses = (before, event, words) => { const r = walk([...before, event]); return (r.refused !== undefined && r.at === event.kind && (words === undefined || r.refused.includes(words))) || { got: r.refused ?? r.s, wanted: words } }
+
+const ls = { tool: 'Bash', input: { command: 'npm test' } }, rm = { tool: 'Bash', input: { command: 'cd x && rm -rf y' } }
+const base = (over = {}) => ({ ...M.newRoom({ id: 'web', name: 'Web app', goal: 'Members can take their recipes with them', at: 1 }).value, ...over })
+const works = (n, p = 'w') => Array.from({ length: n }, (_, i) => ({ itemId: `${p}${i + 1}` }))
+const facts = (over = {}) => ({ requests: [], requestsOf: () => [ls], ...over })
 
 /* ── The handover ─────────────────────────────────────────────────────── */
 
@@ -137,9 +145,9 @@ check('handover.stale.1 work that changes after a check goes back to be checked,
   return { pass: a.stage === 'breaking' && b.stage === 'breaking' && b.change.content === change(2).content && b.agent === undefined, a, b }
 })
 check('handover.stale.2 a change during the breaking makes the earlier run worthless and leaves the breaker on it', () => {
-  const s = [...breaking, E.changed(2, 6)]
+  const s = [...breaking, E.changed(2, 6, DEE)]
   const a = walk(s).s, b = refuses(s, E.held(BO, 2, 7, [run(2, 5)]), 'before the breaker')
-  return { pass: a.agent === BO && a.since === 6 && b === true && !('agent' in walk([...TO_BREAK, E.changed(2, 6)]).s) && walk([...TO_READ, E.give(CY, 6), E.changed(2, 7)]).s.agent === undefined, a, b }
+  return { pass: walk([...breaking, { ...E.changed(2, 6), by: 'you' }]).s.agent === BO && a.agent === BO && a.since === 6 && b === true && !('agent' in walk([...TO_BREAK, E.changed(2, 6)]).s) && walk([...TO_READ, E.give(CY, 6), E.changed(2, 7)]).s.agent === undefined, a, b }
 })
 check('handover.stale.3 whoever changed it is a builder now: the breaker that edited it can no longer break or read it', () => {
   const s = [...breaking, E.changed(2, 6, BO)]
@@ -182,7 +190,7 @@ check('handover.undo.2 a merge and a change to the work cannot be taken back, an
 check('handover.side.1 an agent takes its side when it is given the work: taking that back, or giving it to another, does not free it to check', () => {
   const undone = [E.give(ADA, 1), E.back('you', 2), E.give(DEE, 3), E.built(DEE, 1, 4)]
   const passed = [E.give(ADA, 1), E.give(DEE, 3), E.built(DEE, 1, 4)]
-  const reader = [...TO_READ, E.give(CY, 6), E.back('lead', 7), E.changed(2, 8)]
+  const reader = [...TO_READ, E.give(CY, 6), E.back('lead', 7), E.changed(2, 8, DEE)]
   const t = [refuses(undone, E.give(ADA, 5), 'built this'), refuses(passed, E.give(ADA, 5), 'built this'), refuses(reader, E.give(CY, 9), 'read this')]
   return { pass: t.every((x) => x === true), t }
 })
@@ -235,7 +243,7 @@ check('handover.yours.1 a change you made yourself goes to be checked like any o
 check('handover.empty.1 work that came to nothing can be found wanting or accepted by you, never held, read or accepted by a rule', () => {
   const none = (e) => ({ ...e, change: EMPTY })
   const s = [...TO_BREAK, none(E.changed(1, 3)), E.give(BO, 4)]
-  const t = [refuses(s, { ...none(E.held(BO, 1, 5)), checks: [run(1, 5, 0, 'npm test', { tested: EMPTY })] }, 'nothing in it')]
+  const t = [refuses(s, { ...none(E.held(BO, 1, 5)), checks: [run(1, 5, 0, 'npm test', { tested: EMPTY, change: EMPTY })] }, 'nothing in it')]
   return { pass: t.every((x) => x === true) && walk([...s, none(E.found(BO, 1, 5))]).s?.stage === 'fixing' && walk([...s, none(E.mine(1, 5))]).s?.stage === 'accepted', t }
 })
 check('handover.undo.3 the lead takes back only what the lead did', () => {
@@ -243,23 +251,72 @@ check('handover.undo.3 the lead takes back only what the lead did', () => {
   return { pass: t.every((x) => x === true) && walk([...TO_BREAK, E.drop('lead', 3), E.back('lead', 4)]).s?.stage === 'breaking', t }
 })
 check('handover.could.1 who could take it: nobody on the wrong side, no bad ids, and the ones who have not seen it first', () => {
-  const s = walk([E.give(DEE, 1), E.give(ADA, 2), E.built(ADA, 1, 3), E.give(BO, 4), E.changed(2, 5)]).s
+  const s = walk([E.give(DEE, 1), E.give(ADA, 2), E.built(ADA, 1, 3), E.give(BO, 4), E.changed(2, 5, ADA)]).s
   const back = walk([...breaking, E.found(BO, 1, 5)]).s
   return { pass: eq(M.whoCouldTake(s, [ADA, BO, 'nobody', DEE, CY]), [CY, BO]) && eq(M.whoCouldTake(back, [CY, ADA, BO]), [ADA, CY]) && eq(M.whoCouldTake(walk(TO_DECIDE).s, [DEE]), []), s: M.whoCouldTake(s, [ADA, BO, DEE, CY]) }
 })
 check('handover.check.1 a check record becomes evidence only with an exit code, the content it ran on, and a start', () => {
   const rec = { key: 'ledger:c1:40', panelId: 'c1', command: 'npm test', exitCode: 0, at: 60, tested: change(1), source: 'ledger', observed: 'observed' }
-  const a = M.handoverCheckOf(rec), { exitCode: _e, ...open } = rec, { tested: _t, ...blind } = rec
-  return { pass: a?.startedAt === 40 && a.at === 60 && a.panelId === 'c1' && M.handoverCheckOf(open) === null && M.handoverCheckOf(blind) === null && M.handoverCheckOf({ ...rec, key: 'ledger' }) === null && M.handoverCheckOf({ ...rec, observed: 'running' }) === null, a }
+  const of = (r, now = { change: change(1), here: change(1) }) => M.handoverCheckOf(r, now)
+  const a = of(rec), { exitCode: _e, ...open } = rec, { tested: _t, ...blind } = rec
+  return { pass: a?.startedAt === 40 && a.at === 60 && a.panelId === 'c1' && of(open) === null && of(blind) === null && of({ ...rec, key: 'ledger' }) === null && of({ ...rec, observed: 'running' }) === null, a }
 })
-check('handover.time.1 a clock set back does not freeze the piece: it is recorded at the last known time', () => {
-  const r = walk([...TO_BREAK, E.give(BO, 1)])
-  return { pass: r.h.events[2].at === 2 && refuses(TO_BREAK, E.give(BO, NaN), 'missing something') === true && refuses(TO_BREAK, E.give(BO, Infinity), 'missing something') === true, r }
+check('handover.time.1 a clock set back does not freeze the piece: it is kept as it was said, and a check run since then counts', () => {
+  const late = [E.give(ADA, 1000), E.built(ADA, 1, 1001), E.give(BO, 100)]
+  const r = walk([...late, E.held(BO, 1, 300, [run(1, 200)])])
+  return { pass: r.s?.stage === 'reading' && r.h.events[2].at === 100 && refuses(late, E.held(BO, 1, 300, [run(1, 90)]), 'before the breaker') === true && refuses(TO_BREAK, E.give(BO, NaN), 'missing something') === true && refuses(TO_BREAK, E.give(BO, Infinity), 'missing something') === true, r }
+})
+/* What the app really has: a change measured from where the lane began, and runs stamped against the HEAD of the moment. */
+const HEAD = (n) => ({ base: 'def456', content: n.toString(16).padStart(32, '0') })
+const watched = (command, more = {}) => ({ key: 'watcher:v:5', panelId: 'v', command, exitCode: 0, at: 6, tested: HEAD(9), source: 'watcher', observed: 'passed', outcome: 'passed', context: { cwd: '/w' }, ...more })
+check('handover.base.1 work its agent has committed can pass: the run is judged at its own commit and the change from where the lane began', () => {
+  const c = M.handoverCheckOf(watched('npm test'), { change: change(1), here: HEAD(9) })
+  const own = M.handoverCheckOf(watched('npm test', { exitCode: 1 }), { change: change(7), here: HEAD(9) })
+  const t = [
+    refuses(breaking, E.held(BO, 1, 7, [M.handoverCheckOf(watched('npm test'), { change: change(2), here: HEAD(9) })]), 'different change'),
+    // One commit for both: then what it ran on is what was built, or it is not.
+    refuses(breaking, E.held(BO, 1, 7, [{ ...c, tested: change(2) }]), 'different change'), refuses(breaking, E.held(BO, 1, 7, [{ ...c, change: undefined }]), 'missing something')]
+  return { pass: eq(c.tested, HEAD(9)) && walk([...breaking, E.held(BO, 1, 7, [c])]).s?.stage === 'reading' && walk([...breaking, { ...E.found(BO, 1, 7), on: change(7), check: own }]).s?.stage === 'fixing' && t.every((x) => x === true), c, t }
+})
+check('handover.base.2 a run is not evidence when the folder has moved since, or when nobody could read it again', () =>
+  M.handoverCheckOf(watched('npm test'), { change: change(1), here: HEAD(8) }) === null && M.handoverCheckOf(watched('npm test'), { change: change(1), here: undefined }) === null && M.handoverCheckOf(watched('npm test'), { change: change(1), here: change(9) }) === null)
+check('handover.command.1 a check the app ran through the shell, or joined to the others, is the check the task asks for', () => {
+  const via = (command) => M.handoverCheckOf(watched(command), { change: change(1), here: HEAD(9) })
+  const held = (command, required) => walk([...breaking, E.held(BO, 1, 7, [via(command)], required)])
+  const odd = 'npm test -- "a b" > out.txt'
+  return { pass: via(`/bin/sh -c ${odd}`).command === odd && held(`/bin/sh -c ${odd}`, [odd]).s?.stage === 'reading' && held('/bin/sh -c npm test && npm run lint', ['npm test', 'npm run lint']).s?.stage === 'reading' && held('npm run lint', ['npm  run lint']).s?.stage === 'reading' &&
+    // A failure thrown away is not a pass, and neither is a word in a quote.
+    held('/bin/sh -c npm test || true', ['npm test']).refused?.includes('has not been run') && held('/bin/sh -c echo "x && npm test"', ['npm test']).refused?.includes('has not been run') && via('/bin/sh -c npm test').command === '/bin/sh -c npm test', got: held(`/bin/sh -c ${odd}`, [odd]) }
+})
+check('handover.unseen.1 an edit nobody was seen making takes the work from the breaker, and nobody who has had it can check it again', () => {
+  const a = [...breaking, E.changed(2, 6)], b = [...TO_DECIDE, E.changed(2, 8)], c = [...breaking, E.found(BO, 1, 5), E.changed(2, 6)]
+  const t = [refuses(a, E.held(BO, 2, 7, [run(2, 7)]), 'Nobody has been given'), refuses(a, E.give(BO, 7), 'built this'), refuses(b, E.give(BO, 9), 'built this'), refuses(b, E.give(CY, 9), 'built this'), refuses([...c, E.give(ADA, 7), E.fixed(ADA, 3, 8)], E.give(BO, 9), 'built this'), refuses([], E.changed(1, 1), 'Nobody has started')]
+  return { pass: t.every((x) => x === true) && walk([...b, E.give(DEE, 9)]).s?.agent === DEE, t }
+})
+check('handover.waits.1 an agent\'s edit does not answer what waits for you; your own does, and starts the count again', () => {
+  const s = [...TO_BREAK, E.blocked(3, 'No check')], mine = (n, at) => ({ ...E.changed(n, at), by: 'you' })
+  const stuck = [...TO_BREAK]
+  let at = 3
+  for (let n = 1; n <= M.ROUNDS_MAX; n += 1) { stuck.push(E.give(BO, at++), E.found(BO, n, at++)); if (n < M.ROUNDS_MAX) stuck.push(E.give(ADA, at++), E.fixed(ADA, n + 1, at++)) }
+  const a = walk([...s, E.changed(2, 4, ADA)]).s, b = walk([...s, mine(2, 4)]).s, c = walk([...stuck, mine(8, 40), E.give(BO, 41), E.found(BO, 8, 42)]).s
+  return { pass: a.blocked === 'No check' && refuses([...s, E.changed(2, 4, ADA)], E.give(BO, 5), 'waits for you') === true && b.blocked === undefined && c.rounds === 1 && !c.stuck && walk([...stuck, E.changed(8, 40, DEE)]).s.stuck, a, b, c }
+})
+check('handover.alias.2 an edit made from a panel counts for every name that panel has had', () => {
+  const s = [E.give(BO, 1), { ...E.changed(5, 2, ADA), panelId: 'c3' }, E.built(BO, 1, 3)]
+  const both = walk([{ ...E.give(ADA, 1), panelId: 'c1' }, E.built(ADA, 1, 2), { ...E.give(BO, 3), panelId: 'c2' }, { ...E.changed(2, 4, DEE), panelId: 'c2' }]).s
+  return { pass: refuses(s, E.give(CY, 4), 'another name') === true && both.agent === undefined && [BO, DEE].every((x) => both.builders.includes(x)) && refuses(TO_BREAK, { ...E.changed(2, 3), panelId: 'c1' }, 'missing something') === true, both }
+})
+check('handover.long.1 a long record is read back in time that grows with it, not with its square', () => {
+  const events = [...TO_BREAK, ...Array.from({ length: 6000 }, (_, i) => E.changed(i + 2, 3 + i, ADA))], t0 = Date.now()
+  const { rooms: r } = parse([base({ plan: works(1), handovers: [{ itemId: 'w1', events }] })]), ms = Date.now() - t0
+  return { pass: r[0].handovers[0]?.events.length === events.length && ms < 4000, ms }
 })
 check('handover.full.1 a record that is full still takes a merge and a drop', () => {
   const h = { itemId: 'w', events: [...TO_BREAK, ...Array.from({ length: M.HANDOVER_EVENTS_MAX }, (_, i) => E.give(BO, 3 + i))] }
   const at = 999
-  return { pass: !M.applyEvent(h, E.give(CY, at)).ok && M.applyEvent(h, E.mine(1, at)).ok && [E.drop('you', at), E.back('you', at), E.blocked(at), E.changed(2, at), E.outside(at)].every((e) => M.applyEvent(h, e).ok) }
+  return { pass: !M.applyEvent(h, E.give(CY, at)).ok && M.applyEvent(h, E.mine(1, at)).ok && [E.drop('you', at), E.back('you', at), E.blocked(at), E.changed(2, at), E.outside(at)].every((e) => M.applyEvent(h, e).ok) &&
+    // And it says so where you will see it.
+    eq(M.waitingFor(base({ plan: works(1), handovers: [{ ...h, itemId: 'w1' }] }), facts()).map((x) => [x.kind, x.why.includes('too long')]), [['blocked', true]]) }
 })
 check('handover.walk.1 4,000 random walks: nobody checks their own work, and no stage is reached without its evidence', () => {
   const agents = [ADA, BO, CY, DEE]
@@ -304,7 +361,6 @@ check('handover.walk.1 4,000 random walks: nobody checks their own work, and no 
 
 /* ── When it asks you ─────────────────────────────────────────────────── */
 
-const ls = { tool: 'Bash', input: { command: 'npm test' } }, rm = { tool: 'Bash', input: { command: 'cd x && rm -rf y' } }
 check('rule.request.1 Ask me asks everything; the other two answer what is not high risk; nothing ever answers high risk for you', () => {
   const who = (rule, r) => M.answerRequest(rule, r).who
   return { pass: who('ask', ls) === 'you' && who('ask-risky', ls) === 'rule' && who('go', ls) === 'rule' && M.ROOM_RULES.every((r) => who(r, rm) === 'you') && who('nonsense', ls) === 'you' }
@@ -318,9 +374,6 @@ check('rule.risk.1 risky is approval-risk.ts and the rule file keeps no list of 
   return { pass: /approvalRisk\(/.test(src) && !/RegExp|\/\\b|\brm\b|sudo|publish/.test(src) && M.workRisk([]) === 'low' && M.workRisk(null) === 'unknown' && M.workRisk([ls, rm]) === 'high' }
 })
 
-const base = (over = {}) => ({ ...M.newRoom({ id: 'web', name: 'Web app', goal: 'Members can take their recipes with them', at: 1 }).value, ...over })
-const works = (n, p = 'w') => Array.from({ length: n }, (_, i) => ({ itemId: `${p}${i + 1}` }))
-const facts = (over = {}) => ({ requests: [], requestsOf: () => [ls], ...over })
 const two = [{ itemId: 'w1', events: TO_DECIDE }, { itemId: 'w2', events: TO_DECIDE }]
 check('pause.1 one waiting item goes on, two pause the room, and answering one starts it again', () => {
   const one = base({ plan: works(3), handovers: two.slice(0, 1) }), both = base({ plan: works(3), handovers: two })
@@ -336,7 +389,7 @@ check('pause.2 work the rule will accept is not waiting for you; a request, a qu
 check('pause.3 a paused room gives the lead no new work, still moves what is under way, and never stops you', () => {
   const room = base({ team: [{ agentId: ADA }, { agentId: BO }, { agentId: CY, panelId: 'c3' }, { agentId: DEE }], plan: works(4), handovers: [...two, { itemId: 'w3', events: TO_BREAK }] })
   const w = M.waitingFor(room, facts())
-  const lead = M.recordHandover(room, 'w4', E.give(ADA, 9), w), under = M.recordHandover(room, 'w3', E.give(BO, 9), w), you = M.recordHandover(room, 'w4', E.give(ADA, 9, 'you'), w)
+  const lead = rec(room, 'w4', E.give(ADA, 9), w), under = rec(room, 'w3', E.give(BO, 9), w), you = rec(room, 'w4', E.give(ADA, 9, 'you'), w)
   return { pass: !lead.ok && lead.reason.includes('2 things') && under.ok && you.ok, lead, under: under.ok, you: you.ok }
 })
 check('ruleaccepts.1 asked before the merge, it answers with the change to merge and what it saw', () => {
@@ -409,8 +462,8 @@ check('move.alias.1 one conversation cannot be hired under a second name', () =>
 check('move.hands.1 nobody is lent, released or unhired with work in their hands, and started work stays in the plan', () => {
   const s = by('lead')
   let r = M.makeMove(rooms(), { kind: 'hire', roomId: 'web', agentId: 't:eve' }, s).value
-  r = [M.recordHandover(r[0], 'w1', E.give('t:eve', 60)).value, r[1]]
-  const p = by('lead'), planned = M.makeMove(rooms(), ACTS[0], p).value, started = [M.recordHandover(planned[0], 'n1', E.give(ADA, 60)).value, planned[1]]
+  r = [rec(r[0], 'w1', E.give('t:eve', 60)).value, r[1]]
+  const p = by('lead'), planned = M.makeMove(rooms(), ACTS[0], p).value, started = [rec(planned[0], 'n1', E.give(ADA, 60)).value, planned[1]]
   const t = [M.makeMove(r, { kind: 'lend', roomId: 'web', agentId: 't:eve', to: 'pay' }, by('lead')), M.makeMove(r, { kind: 'release', roomId: 'web', agentId: 't:eve' }, by('lead')), M.undoMove(r, s.id, { at: 99, by: 'you' }), M.makeMove(r, { kind: 'unplan', roomId: 'web', itemId: 'w1' }, by('you')), M.undoMove(started, p.id, { at: 99, by: 'you' })]
   return { pass: t.every((x) => !x.ok), t: t.map((x) => x.reason) }
 })
@@ -433,13 +486,13 @@ check('move.scrub.1 a key in a memory, a reason, a finding or a goal is gone bef
   let r = M.makeMove(rooms(), { kind: 'remember', roomId: 'web', note: { id: 'k', text: `use ${key}`, by: ADA, at: 5 } }, by('lead', `it said ${key}`)).value
   r = M.makeMove(r, { kind: 'goal', roomId: 'web', goal: `ship ${key}` }, by('you')).value
   let room = r[0]
-  for (const e of [E.give(ADA, 60), E.built(ADA, 1, 61), E.give(BO, 62), { ...E.found(BO, 1, 63), findings: [`prints ${key}`], check: run(1, 63, 1, `curl ${key}`) }]) room = M.recordHandover(room, 'w1', e).value
+  for (const e of [E.give(ADA, 60), E.built(ADA, 1, 61), E.give(BO, 62), { ...E.found(BO, 1, 63), findings: [`prints ${key}`], check: run(1, 63, 1, `curl ${key}`) }]) room = rec(room, 'w1', e).value
   const padded = M.makeMove(rooms(), { kind: 'remember', roomId: 'web', note: { id: 'k', text: `${'x'.repeat(M.ROOM_TEXT_MAX - 12)} ${key}`, by: ADA, at: 5 } }, by('lead')).value
   return { pass: !JSON.stringify([r, room, padded]).includes('ghp_') && room.handovers[0].events.length === 4, text: r[0].memory }
 })
 check('record.1 only an agent working in the room, with free hands, is given a piece in the plan', () => {
-  const [room] = rooms(), busy = M.recordHandover(room, 'w1', E.give(ADA, 9)).value
-  return { pass: !M.recordHandover(room, 'w1', E.give(DEE, 9)).ok && !M.recordHandover(room, 'nope', E.give(ADA, 9)).ok && !M.recordHandover(busy, 'w2', E.give(ADA, 10)).ok && M.recordHandover(busy, 'w2', E.give(BO, 10)).ok && room.handovers.length === 0 }
+  const [room] = rooms(), busy = rec(room, 'w1', E.give(ADA, 9)).value
+  return { pass: !rec(room, 'w1', E.give(DEE, 9)).ok && !rec(room, 'nope', E.give(ADA, 9)).ok && !rec(busy, 'w2', E.give(ADA, 10)).ok && rec(busy, 'w2', E.give(BO, 10)).ok && room.handovers.length === 0 }
 })
 check('room.new.1 a new room is scrubbed, asks you, and needs a name, an id and a time', () => {
   const mk = (over) => M.newRoom({ id: 'r', name: ' My\nroom ', goal: `use ghp_${'a'.repeat(36)}`, at: 1, ...over })
@@ -456,7 +509,7 @@ check('move.plan.1 one task is in one plan once, waits only for what is before i
 check('move.after.1 a task waits until what it comes after is accepted; you may start it anyway, and one that left the plan is not waited for', () => {
   const [w] = rooms(), room = { ...w, plan: [{ itemId: 'w1' }, { itemId: 'w2', after: ['w1', 'gone'] }] }
   const done = { ...room, handovers: [{ itemId: 'w1', events: [...TO_DECIDE, E.mine(1, 8)] }] }, dropped = { ...room, handovers: [{ itemId: 'w1', events: [...TO_BREAK, E.drop('you', 8)] }] }
-  const go = (r, who) => M.recordHandover(r, 'w2', E.give(ADA, 9, who))
+  const go = (r, who) => rec(r, 'w2', E.give(ADA, 9, who))
   return { pass: !go(room, 'lead').ok && go(room, 'you').ok && go(done, 'lead').ok && !go(dropped, 'lead').ok, r: go(room, 'lead') }
 })
 check('move.reorder.1 an order names every task once, and is a change', () =>
@@ -500,7 +553,7 @@ check('move.undo.4 a later move that touched the same thing is in the way, even 
   r = M.makeMove(r, { kind: 'rule', roomId: 'web', rule: 'ask' }, by('you')).value
   r = M.makeMove(r, { kind: 'rule', roomId: 'web', rule: 'go' }, by('you')).value
   const l = by('you'), home = M.makeMove(M.makeMove(rooms(), ACTS[5], l).value, { kind: 'return', roomId: 'pay', agentId: BO }, by('you')).value
-  // The return is written in the other room's list, so only its time says which came first.
+  // The return is written in the other room's list, so only its place among all the moves says which came first.
   const a = M.undoMove(r, s.id, { at: 99, by: 'you' }), b = M.undoMove(M.makeMove(home, ACTS[5], by('you')).value, l.id, { at: 99, by: 'you' })
   return { pass: !a.ok && a.reason.includes('changed since') && !b.ok && b.reason.includes('changed since'), a, b }
 })
@@ -510,16 +563,74 @@ check('move.undo.5 an agent let go and hired elsewhere since is not put in two h
   return { pass: !back.ok && back.reason.includes('already works in'), back }
 })
 check('record.2 the record keeps which panel each agent was in, so a teammate and its bare panel are one', () => {
-  const [w] = rooms(), a = M.recordHandover(w, 'w1', E.give(ADA, 9)).value, b = M.recordHandover(a, 'w1', E.built(ADA, 1, 10)).value
+  const [w] = rooms(), a = rec(w, 'w1', E.give(ADA, 9)).value, b = rec(a, 'w1', E.built(ADA, 1, 10)).value
   // Ada's teammate is taken off the panel, and the panel is hired bare.
   const bare = { ...b, team: [...b.team.filter((s) => s.agentId !== ADA), { agentId: 'p:c1', panelId: 'c1' }] }
-  const r = M.recordHandover(bare, 'w1', E.give('p:c1', 11))
+  const r = rec(bare, 'w1', E.give('p:c1', 11))
   return { pass: b.handovers[0].events[0].panelId === 'c1' && !r.ok && r.reason.includes('another name'), r }
 })
 check('record.3 a merge by a rule is refused when the room never had that rule, and kept when you have changed it since', () => {
   const r = M.makeMove(M.makeMove(rooms(), ACTS[9], by('you')).value, { kind: 'rule', roomId: 'web', rule: 'ask' }, by('you')).value
-  const at = (room, rule) => M.recordHandover({ ...room, handovers: [{ itemId: 'w1', events: TO_DECIDE }] }, 'w1', E.rule(1, 9, rule, 'low'))
-  return { pass: at(r[0], 'go').ok && !at(r[0], 'ask-risky').ok && !at(rooms()[0], 'go').ok, r: at(rooms()[0], 'go') }
+  const at = (room, rule) => rec({ ...room, handovers: [{ itemId: 'w1', events: TO_DECIDE }] }, 'w1', E.rule(1, 9, rule, 'low'))
+  // Before this work was ready it is no answer to it, however it was given.
+  const early = { ...r[0], moves: r[0].moves.map((m) => ({ ...m, at: 3 })) }
+  return { pass: !at(early, 'go').ok && at(r[0], 'go').ok && !at(r[0], 'ask-risky').ok && !at(rooms()[0], 'go').ok, r: at(rooms()[0], 'go') }
+})
+check('record.5 a run in another agent\'s conversation is not the breaker\'s, even in a panel that agent moved to since', () => {
+  let rs = rooms()
+  for (const e of [E.give(ADA, 9), E.built(ADA, 1, 10), E.give(BO, 11)]) rs = [rec(rs[0], 'w1', e).value, rs[1]]
+  const [room] = M.seatPanel(rs, ADA, 'c8').value, held = (panelId) => rec(room, 'w1', E.held(BO, 1, 13, [run(1, 12, 0, 'npm test', { panelId })]))
+  return { pass: !held('c8').ok && !held('c1').ok && held('checks').ok, r: held('c8') }
+})
+check('record.6 an agent seen editing a task nobody started has not started it: the pause and the order still hold, and it can leave the plan', () => {
+  const [w, p] = rooms(), room = rec({ ...w, plan: [{ itemId: 'w1' }, { itemId: 'w2', after: ['w1'] }] }, 'w2', E.changed(3, 9, BO)).value
+  const wait = [{ kind: 'question', questionId: '1', agentId: BO }, { kind: 'question', questionId: '2', agentId: BO }]
+  const a = rec(room, 'w2', E.give(ADA, 10)), b = rec({ ...room, plan: [{ itemId: 'w2' }] }, 'w2', E.give(ADA, 10), wait)
+  return { pass: !a.ok && a.reason.includes('starts after') && !b.ok && b.reason.includes('2 things') && M.makeMove([room, p], { kind: 'unplan', roomId: 'web', itemId: 'w2' }, by('lead')).ok, a, b }
+})
+check('move.cycle.1 two tasks never wait for each other, whether by a plan, an undo or a file', () => {
+  const un = by('lead'), go = (r, a, s = by('lead')) => M.makeMove(r, { roomId: 'web', ...a }, s)
+  let r = go(rooms(), { kind: 'plan', work: [{ itemId: 'a' }, { itemId: 'b', after: ['a'] }] }).value
+  r = go(r, { kind: 'unplan', itemId: 'a' }, un).value
+  const ring = go(r, { kind: 'plan', work: [{ itemId: 'a', after: ['b'] }] })
+  const read = parse([base({ plan: [{ itemId: 'a', after: ['b'] }, { itemId: 'b', after: ['a'] }, { itemId: 'c', after: ['c'] }, { itemId: 'd', after: ['b'] }] })])
+  return { pass: !ring.ok && ring.reason.includes('wait for each other') && go(r, { kind: 'plan', work: [{ itemId: 'a' }] }).ok && M.undoMove(r, un.id, { at: 99, by: 'you' }).ok && read.warnings.length === 2 && M.roomsProblem(read.rooms) === null && read.rooms[0].plan.length === 4 && eq(read.rooms[0].plan[3].after, ['b']), ring, read }
+})
+check('move.undo.8 taking a task back into a plan does not start it clean when another room has worked on it', () => {
+  const un = by('you'), away = by('you')
+  let r = M.makeMove(rooms(), { kind: 'unplan', roomId: 'web', itemId: 'w1' }, un).value
+  r = M.makeMove(r, { kind: 'plan', roomId: 'pay', work: [{ itemId: 'w1' }] }, away).value
+  for (const e of [E.give(DEE, 60), E.built(DEE, 1, 61), E.drop('you', 62)]) r = [r[0], rec(r[1], 'w1', e).value]
+  r = M.undoMove(r, away.id, { at: 98, by: 'you' }).value
+  const back = M.undoMove(r, un.id, { at: 99, by: 'you' })
+  const twice = parse([{ ...r[0], plan: works(1), handovers: r[1].handovers }, r[1]])
+  return { pass: !back.ok && back.reason.includes('worked on in Payments') && twice.warnings.length === 1 && twice.rooms[1].handovers.length === 0, back, w: twice.warnings }
+})
+check('move.undo.9 two moves about the same agent said in two rooms come back newest first, whatever the clock said', () => {
+  const bad = [[20, 20], [20, 19]].filter(([a, b]) => {
+    const l = { ...by('you'), at: a }, h = { ...by('you'), at: b }
+    const r = M.makeMove(M.makeMove(rooms(), ACTS[5], l).value, { kind: 'return', roomId: 'pay', agentId: BO }, h).value
+    const early = M.undoMove(r, l.id, { at: 30, by: 'you' }), one = M.undoMove(r, h.id, { at: 30, by: 'you' }), two_ = one.ok && M.undoMove(one.value, l.id, { at: 31, by: 'you' })
+    return early.ok || !two_.ok || !eq(body(two_.value), body(rooms()))
+  })
+  return { pass: bad.length === 0, bad }
+})
+check('move.undo.10 a seat put back is where the agent is now, and never in a panel somebody else has', () => {
+  const s = by('you'), g = by('you')
+  let r = M.makeMove(rooms(), { kind: 'lend', roomId: 'web', agentId: ADA, to: 'pay' }, by('you')).value
+  r = M.seatPanel(M.makeMove(r, { kind: 'return', roomId: 'web', agentId: ADA }, s).value, ADA, 'c8').value
+  const back = M.undoMove(r, s.id, { at: 99, by: 'you' }), seats = back.value?.flatMap((x) => x.team.filter((y) => y.agentId === ADA).map((y) => y.panelId))
+  const off = M.undoMove(M.seatPanel(r, ADA, undefined).value, s.id, { at: 99, by: 'you' })
+  const gone = M.makeMove(M.makeMove(rooms(), ACTS[4], g).value, { kind: 'hire', roomId: 'web', agentId: 'p:c1' }, by('you')).value, taken = M.undoMove(gone, g.id, { at: 99, by: 'you' })
+  return { pass: eq(seats, ['c8', 'c8']) && off.ok && !off.value.some((x) => x.team.some((y) => y.agentId === ADA && 'panelId' in y)) && taken.ok && !('panelId' in taken.value[0].team.find((y) => y.agentId === ADA)), seats, taken }
+})
+check('room.close.1 closing a room sends loans home and lets its team go, leaves the others working, and waits for work in hand', () => {
+  let r = M.makeMove(rooms(), ACTS[5], by('you')).value
+  r = M.makeMove(r, { kind: 'lend', roomId: 'pay', agentId: DEE, to: 'web' }, by('you')).value
+  const web = M.closeRoom(r, 'web'), pay = M.closeRoom(r, 'pay')
+  const lent = [r[0], rec(r[1], 'x1', E.give(BO, 60)).value], own = [rec(r[0], 'w1', E.give(ADA, 60)).value, r[1]]
+  const t = [M.closeRoom(lent, 'web'), M.closeRoom(lent, 'pay'), M.closeRoom(own, 'web'), M.closeRoom(r, 'nope')]
+  return { pass: web.ok && web.value.length === 1 && eq(web.value[0].team, [{ agentId: DEE }]) && pay.ok && pay.value[0].team.every((s) => s.lentTo === undefined && s.from === undefined) && pay.value[0].team.length === 3 && M.makeMove(pay.value, ACTS[7], by('you')).ok && t.every((x) => !x.ok) && t[0].reason.includes('in its hands in Payments') && M.closeRoom(own, 'pay').ok && r.length === 2, web, t }
 })
 check('move.walk.2 800 random runs undone in random order: each undo is refused in words or leaves rooms that agree and read back the same', () => {
   let done = 0, refused = 0
@@ -579,10 +690,10 @@ check('move.undo.7 a memory put back into a full room is refused', () => {
 })
 check('record.4 leaving a panel, your own change and a merge by you are all recorded as they are', () => {
   const [w, p] = rooms(), off = M.seatPanel([w, p], ADA, undefined).value[0]
-  const a = M.recordHandover(off, 'w1', E.give(ADA, 9)).value
-  const b = M.recordHandover(M.recordHandover(w, 'w1', E.give(ADA, 9)).value, 'w1', { ...E.changed(1, 10), by: 'you' })
-  const c = b.ok && M.recordHandover(b.value, 'w1', E.changed(2, 11, ADA)), d = c && c.ok && M.recordHandover(c.value, 'w1', E.mine(2, 12))
-  return { pass: !('panelId' in off.team[0]) && !('panelId' in a.handovers[0].events[0]) && c.ok && !('panelId' in c.value.handovers[0].events[2]) && d.ok && M.recordHandover(a, 'w1', E.give(ADA, 10)).ok, c, d }
+  const a = rec(off, 'w1', E.give(ADA, 9)).value
+  const b = rec(rec(w, 'w1', E.give(ADA, 9)).value, 'w1', { ...E.changed(1, 10), by: 'you' })
+  const c = b.ok && rec(b.value, 'w1', E.changed(2, 11, ADA)), d = c && c.ok && rec(c.value, 'w1', E.mine(2, 12))
+  return { pass: !('panelId' in off.team[0]) && !('panelId' in a.handovers[0].events[0]) && c.ok && c.value.handovers[0].events[2].panelId === 'c1' && d.ok && rec(a, 'w1', E.give(ADA, 10)).ok, c, d }
 })
 check('move.walk.1 1,500 random runs of moves: placements always agree, and taking them all back newest first restores the start exactly', () => {
   for (let seed = 1; seed <= 1500; seed += 1) {
@@ -618,7 +729,7 @@ const full = () => {
   r = M.undoMove(r, r[0].moves[2].id, { at: 99, by: 'you' }).value
   return [{ ...r[0], handovers: [{ itemId: 'w1', events: [...TO_DECIDE, E.back('you', 8), { ...E.give(CY, 8), panelId: 'c3' }, E.read(CY, 1, 9), E.rule(1, 10, 'go', 'low')] }, { itemId: 'w2', events: [...breaking, E.found(BO, 1, 5)] }] }, r[1]]
 }
-const parse = (raw) => { const warnings = []; return { rooms: M.parseRooms(raw, warnings), warnings } }
+
 const edit = (fn) => { const r = JSON.parse(JSON.stringify(full())); fn(r[0], r); return parse(r) }
 check('saved.round.1 goal, team, plan, handovers, memory, rule and moves come back exactly, twice over', () => {
   const f = full(), a = parse(JSON.parse(JSON.stringify(f))), b = parse(JSON.parse(JSON.stringify(a.rooms)))
@@ -662,7 +773,7 @@ check('import.1 a room from somebody else brings its goal and memory, asks, and 
   const w = { ...room, team: [{ agentId: ADA }], plan: works(1) }
   const seen = M.reviewRoom(w)
   return { pass: room.reviewed === false && room.rule === 'ask' && room.goal === f.goal && room.memory.length === 3 && [room.team, room.plan, room.handovers, room.moves].every((x) => x.length === 0) &&
-    !M.recordHandover(w, 'w1', E.give(ADA, 9, 'you')).ok && M.recordHandover(seen, 'w1', E.give(ADA, 9, 'you')).ok && !('reviewed' in seen) && 'reason' in M.importRoom({}, { id: 'n', at: 1 }), room }
+    !rec(w, 'w1', E.give(ADA, 9, 'you')).ok && rec(seen, 'w1', E.give(ADA, 9, 'you')).ok && !('reviewed' in seen) && 'reason' in M.importRoom({}, { id: 'n', at: 1 }), room }
 })
 check('import.2 any stored mark at all reads as not looked at', () => ({ pass: [true, false, null, 'yes'].every((v) => edit((r) => { r.reviewed = v }).rooms[0].reviewed === false) && !('reviewed' in full()[0]) }))
 check('saved.bad.3 two rooms with one id, too many rooms, and lists that are too long keep the first and say so', () => {
@@ -671,11 +782,11 @@ check('saved.bad.3 two rooms with one id, too many rooms, and lists that are too
   return { pass: twin.rooms.length === 1 && twin.warnings.some((w) => w.includes('has that id')) && many.rooms.length === M.ROOMS_MAX && many.warnings.length === 2 && long.rooms[0].plan.length === M.ROOM_PLAN_MAX && long.warnings.length === 3, w: twin.warnings }
 })
 check('saved.forged.2 a stored move that changes what its kind cannot, or that a lead could not make, is dropped', () => {
-  const rule = { roomId: 'web', part: 'rule', before: 'go', after: 'ask' }, m = (o) => ({ id: 'z', kind: 'rule', by: 'you', at: 1, changes: [rule], ...o })
+  const rule = { roomId: 'web', part: 'rule', before: 'go', after: 'ask' }, m = (o) => ({ id: 'z', kind: 'rule', by: 'you', at: 1, seq: 1, changes: [rule], ...o })
   const kept = (x) => edit((r) => { r.moves.push(x) }).rooms[0].moves.some((y) => y.id === 'z')
   const order = (before, after) => m({ kind: 'reorder', changes: [{ roomId: 'web', part: 'order', before, after }] })
   const bad = [m({ kind: 'lend', by: 'lead' }), m({ by: 'lead' }), m({ kind: 'dance' }), m({ changes: [{ ...rule, before: 'yolo' }] }), order(['a', 'b'], ['a', 'c']), order(['a'], ['a', 'b']), order(['a', 'b'], ['a']), order(['a', 'a'], ['a', 'a']),
-    m({ kind: 'hire', changes: [{ roomId: 'web', part: 'team', key: ADA, after: { at: -1, value: { agentId: ADA } } }] }), m({ kind: 'hire', changes: [{ roomId: 'web', part: 'team', key: ADA }] }), m({ at: null })]
+    m({ kind: 'hire', changes: [{ roomId: 'web', part: 'team', key: ADA, after: { at: -1, value: { agentId: ADA } } }] }), m({ kind: 'hire', changes: [{ roomId: 'web', part: 'team', key: ADA }] }), m({ at: null }), m({ seq: undefined })]
   return { pass: kept(m({})) && kept(order(['a', 'b'], ['b', 'a'])) && bad.every((x) => !kept(x)), bad: bad.map(kept) }
 })
 check('saved.undone.1 a mark that cannot be read still means taken back', () => {
