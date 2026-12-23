@@ -88,6 +88,7 @@ const load = (entry) => {
   // A 7.x key listener that goes on `document` while the canvas is covered is taken for the new window's, so each one is named with why it may.
   const MAY = {
     'primitives/useModalFocus.ts': 'answers only a Tab pressed inside its own container, which is inert',
+    'eight/surfaces.tsx': 'the new window\'s own sheet, opened while the canvas is covered',
     'pack/PackPreview.tsx': 'open only inside the palette, which cannot be open under the new window'
   }
   const files = readdirSync(join(ROOT, 'src/renderer'), { recursive: true }).map((f) => f.split('\\').join('/')).filter((f) => /\.tsx?$/.test(f))
