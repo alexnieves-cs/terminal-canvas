@@ -5,7 +5,7 @@
 - M1141: the proof: the receipt, the handover, the steps back through it, Accept and Send back.
 
 **Next**
-- Nothing.
+- Try the proof inside the camera once it is on dev: Escape, the keyboard, where the sheet stands. The last small fixes wait on the branch for the same pull request.
 
 **Blocked**
 - Nothing. Asked of ZH: let a merge by something else close a piece that was already dropped.

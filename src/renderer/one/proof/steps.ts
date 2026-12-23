@@ -92,7 +92,7 @@ export function safe(text: string): string {
   const all = outward(text, 'an agent').text
   if (!all.includes('PRIVATE KEY-----')) return all
   return all.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]')
-    .replace(/(?:^[ \t]*[A-Za-z0-9+/=]{16,}[ \t]*\r?\n){0,200}(?:^[ \t]*[A-Za-z0-9+/=]+[ \t]*\r?\n)?^.*-----END [A-Z ]*PRIVATE KEY-----/gm, '[redacted private key]')
+    .replace(/(?:^(?:[ \t]*\d{1,6}[ \t:|]+|[-+ \t]{0,8})(?:[A-Za-z0-9+/=]{16,})?[ \t]*\r?\n){0,200}(?:^(?:[ \t]*\d{1,6}[ \t:|]+|[-+ \t]{0,8})[A-Za-z0-9+/=]+[ \t]*\r?\n(?:[ \t]*\r?\n){0,3})?^.*-----END [A-Z ]*PRIVATE KEY-----/gm, '[redacted private key]')
 }
 /** The end of what a command printed, where it says how it went. */
 export const outputOf = (output: string): string => safe(output).slice(-OUTPUT_MAX)
@@ -100,9 +100,9 @@ export const outputOf = (output: string): string => safe(output).slice(-OUTPUT_M
 const lines = (sign: Line['sign'], text: string | undefined): Line[] => (text === undefined || text === '' ? [] : safe(text).replace(/\n$/, '').split('\n').map((t) => ({ sign, text: t })))
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** A patch or a unified diff, without its headers. A header has a space after it: `------BEGIN` is a line of a key that was taken out. */
+/** A patch or a unified diff, without its headers. A header has a space after it: `------BEGIN` is a line of a key that was taken out. The two that name the file come together: alone, `--- ` is a comment that was taken out. */
 const diffLines = (text: string): Line[] => scrubbed(text.split('\n')
-  .filter((l) => l !== '' && !/^(\*\*\* |--- |\+\+\+ |@@|diff |index )/.test(l))
+  .filter((l, i, all) => l !== '' && !/^(\*\*\* |@@|diff |index )/.test(l) && !(l.startsWith('--- ') && all[i + 1]?.startsWith('+++ ')) && !(l.startsWith('+++ ') && all[i - 1]?.startsWith('--- ')))
   .map((l) => (l[0] === '+' || l[0] === '-' ? { sign: l[0], text: l.slice(1) } : { sign: ' ', text: l[0] === ' ' ? l.slice(1) : l })))
 
 /** What went out and what came in are scrubbed apart, so a key that became one line never moves a sign. For one that runs across them the signs go. */

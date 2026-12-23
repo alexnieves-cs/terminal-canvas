@@ -101,7 +101,8 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
 
   const body = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLElement | null>(null)
-  const [landed, setLanded] = useState<string | null>(() => late.get(item.id) ?? null)
+  const [landed, setLanded] = useState<string | null>(null)
+  const [before, setBefore] = useState(() => late.get(item.id) ?? null)
   useEffect(() => { late.delete(item.id) }, [item.id])
   const accept = useDecisionAccept({
     context, receipt, files, refresh, onLanded: setLanded,
@@ -139,7 +140,7 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
   }, [planned, accepted, accept.busy, sending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopped = room !== undefined && !accepted && noBack !== null && (state.blocked !== undefined || state.stuck) ? `Send back is off: ${noBack}.` : null
-  const note = accept.outcome === null ? landed ?? stopped : room !== undefined && noBack !== null ? `${accept.outcome} Send back is off: ${noBack}.` : accept.outcome
+  const note = accept.outcome === null ? landed ?? (accepted ? null : before) ?? stopped : room !== undefined && noBack !== null ? `${accept.outcome} Send back is off: ${noBack}.` : accept.outcome
   const open = [...openPoints(receipt), ...missing].length
   const anyway = accept.behind !== null || (offer.offer && offer.anyway)
   const actions = sending ? (
@@ -166,7 +167,7 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
           {receipt.change !== undefined && <span className="proof__change" title="The first letters of what the change is. Any edit gives it another.">Change {receipt.change.content.slice(0, 7)}</span>}
           <Button big ref={accepted ? main : undefined} onClick={away}>{accepted ? 'Close' : 'Later'}</Button>
           {!accepted && room !== undefined && <Button big data-proof-send-back disabled={noBack !== null || accept.busy} title={noBack === null ? undefined : `Not now: ${noBack}`} onClick={() => setSending(true)}>Send back</Button>}
-          {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={accept.arm}>
+          {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={() => { setBefore(null); accept.arm() }}>
             {accept.busy ? 'Reading…' : offer.offer && offer.anyway ? 'Accept anyway' : 'Accept'}
           </Button>}
         </>
