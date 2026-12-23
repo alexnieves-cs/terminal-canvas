@@ -1,0 +1,457 @@
+import { agentIdOf, answerRequest, busyWith, handoverBegun, handoverCheckOf, handoverOpen, handoverState, NO_CHANGE, recordHandover, seatPanel, standingEvents, waitingFor, whoCouldTake, workingHere, type AgentId, type HandoverCheck, type HandoverEvent, type HandoverState, type Room, type RoomFacts, type RoomHandover } from '@shared/rooms'
+import type { RoomsClient } from '@renderer/rooms/rooms-client'
+import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
+import type { CheckRecord } from '@shared/check-evidence'
+import type { PersistedWorkItem } from '@shared/work-items'
+import type { ChatState } from '@renderer/chat/chat-store'
+import { goingOf, type Going } from './talk'
+import { askTidy, askVerdict, breakOrder, buildOrder, fixOrder, goOn, NO_VERDICT, NOT_TIDY, readOrder, refOf, saying, verdictIn, type Task } from './words'
+
+/**
+ * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
+ *
+ * It decides nothing about what a step means: `@shared/rooms` does, and refuses
+ * what has no evidence. This looks at the record and at the world, and does the
+ * one thing that comes next. It works from what is on disk (the record, the
+ * agents' conversations, git), so closing the app in the middle loses nothing
+ * and repeats nothing: each look starts again from the facts.
+ *
+ * Three rules keep it so.
+ *
+ * - **Write it down, then do it.** An agent is recorded as having the work before
+ *   it is started. Found again after a crash, an agent that has the work and was
+ *   never told is told.
+ * - **One hand on a piece at a time** (`busy`). A look that comes while an earlier
+ *   one is still working on the same piece does nothing.
+ * - **What it cannot do, it says.** Everything that stops a piece ends in
+ *   `blocked` with a sentence, and `blocked` waits for the person.
+ *
+ * `Hands` is everything it touches, so `verify:one-room-runner` runs it over a
+ * real repository with agents that are scripts.
+ */
+
+export interface Lane { path: string; root: string; /** The commit it began from. */ base: string }
+export interface RunnerItem extends Task, Pick<PersistedWorkItem, 'panelId' | 'plan' | 'merged'> {}
+export interface AgentChat { panelId: string; teammateId?: string; cwd: string }
+export type Got = { ok: true; panelId: string } | { ok: false; reason: string }
+export interface CheckRun extends CheckRecord { /** The end of what it printed. */ tail?: string }
+
+export interface Hands {
+  now(): number
+  rooms: Pick<RoomsClient, 'get' | 'change'>
+  item(itemId: string): RunnerItem | undefined
+  /** Is this a teammate that still exists? */
+  mate(teammateId: string): boolean
+  facts(room: Room): RoomFacts
+  /** The work's own folder, or null when it has none. */
+  lane(itemId: string): Promise<Lane | null>
+  chats(): readonly AgentChat[]
+  chat(panelId: string): ChatState
+  /** A person has taken this agent over: a turn that ends now is not the agent's answer. */
+  held(panelId: string): boolean
+  /** The first agent on it: makes the folder and the conversation, and sends the task. */
+  start(itemId: string, teammateId: string): Promise<Got>
+  /** A new conversation in a folder that exists. */
+  join(lane: Lane, teammateId: string, title: string): Promise<Got>
+  /** Null when it went, or the sentence that says why not. */
+  send(panelId: string, text: string): Promise<string | null>
+  identity(folder: string, base: string): Promise<ReviewIdentity | null>
+  /** Commits everything in the folder. Null when it is all committed now, or why not. */
+  commit(lane: Lane, message: string): Promise<string | null>
+  /** The files that are not committed, or null when git could not say. */
+  loose(lane: Lane): Promise<string[] | null>
+  /** Commits on the lane that its repository does not have. */
+  ahead(lane: Lane): Promise<number | null>
+  runs(itemId: string): Promise<CheckRun[]>
+  run(itemId: string, command: string): Promise<string | null>
+  /** Allow it, on the word of the room's rule. */
+  allow(panelId: string, requestId: string, itemId: string): Promise<void>
+}
+
+/** An agent that has written nothing for this long is not working any more. */
+export const QUIET_MS = 30 * 60_000
+/** A check that has run for this long is not going to end. */
+export const CHECK_MS = 30 * 60_000
+/** The app stamps what a run tested a moment after it ends. */
+const STAMP_MS = 20_000
+/** How long a message may take to show in the conversation it was sent to. */
+const SHOWN_MS = 60_000
+/** How long nobody being able to take a piece is left to the lead, which may be hiring. */
+export const HIRE_MS = 60_000
+/** Restored conversations take a moment to come back after a launch. */
+const SETTLE_MS = 15_000
+/** How often finished work is measured again while it waits for a decision. */
+const LOOK_MS = 30_000
+const FAILS_MAX = 5
+/** The end of what a failed check printed, for whoever fixes it. */
+const TAIL_MAX = 1200
+
+/** Whether a breaker could have written this file as its failing test. */
+export const isTestFile = (path: string): boolean => /(^|[/\\._-])(tests?|specs?|__tests__|__snapshots__|fixtures?)([/\\._-]|$)/i.test(path) || /(Test|Spec)s?\.\w+$/.test(path)
+
+const handoverOf = (room: Room, itemId: string): RoomHandover | undefined => room.handovers.find((h) => h.itemId === itemId)
+const why = (e: unknown): string => (e instanceof Error ? e.message : String(e))
+
+export interface Runner {
+  /** Look at everything once. Resolves when all it began has settled. */
+  look(): Promise<void>
+  stop(): void
+}
+
+export function createRunner(hands: Hands): Runner {
+  const began = hands.now()
+  let stopped = false
+  const busy = new Set<string>()
+  const fails = new Map<string, number>()
+  /** By reference: when this window told an agent, how far the branch was, and whether the folder was seen untouched. */
+  const sent = new Map<string, number>(), aheadAt = new Map<string, number | null>(), clean = new Set<string>()
+  /** Since when nobody could take it, when finished work was last measured, and the requests already answered. */
+  const alone = new Map<string, number>(), measured = new Map<string, number>(), answered = new Set<string>()
+
+  const roomNow = (roomId: string): Room | undefined => hands.rooms.get()?.find((r) => r.id === roomId)
+  const settling = (): boolean => hands.now() - began < SETTLE_MS
+
+  /** Null when it was kept, or why not. Judged again on what is stored, so a person who got there first wins. */
+  async function record(roomId: string, itemId: string, event: HandoverEvent): Promise<string | null> {
+    if (stopped) return 'This window has moved on'
+    const r = await hands.rooms.change((rooms) => {
+      const room = rooms.find((x) => x.id === roomId)
+      if (room === undefined) return { ok: false, reason: 'That room is not here' }
+      const next = recordHandover(room, itemId, event, waitingFor(room, hands.facts(room)))
+      return next.ok ? { ok: true, value: rooms.map((x) => (x === room ? next.value : x)) } : next
+    })
+    return r.ok ? null : r.reason
+  }
+  const block = (roomId: string, itemId: string, words: string): Promise<string | null> => record(roomId, itemId, { kind: 'blocked', at: hands.now(), why: words })
+
+  /** Said as evidence: if the room will not have it, that must not pass in silence. */
+  async function report(roomId: string, itemId: string, event: HandoverEvent): Promise<void> {
+    const no = await record(roomId, itemId, event)
+    if (no === null || stopped) return
+    const room = roomNow(roomId)
+    const s = room === undefined ? undefined : handoverState(handoverOf(room, itemId))
+    // Somebody moved it on in the meantime: then this was about a step that is over.
+    if (s === undefined || !handoverOpen(s) || s.blocked !== undefined || ('agent' in event && event.agent !== s.agent)) return
+    await block(roomId, itemId, no)
+  }
+
+  /* ── Who gets it next ──────────────────────────────────────────────────── */
+
+  /**
+   * Whoever already took this side has it again, so a room of three can go
+   * round as often as it needs to: a second breaker would leave nobody to read.
+   */
+  function pick(room: Room, s: HandoverState): AgentId | 'wait' | 'nobody' {
+    const team = workingHere(room).filter((a) => a.startsWith('t:') && hands.mate(a.slice(2)))
+    const side = (s.stage === 'fixing' ? (s.builder === undefined ? s.builders : [s.builder]) : s.stage === 'breaking' ? s.breakers : s.stage === 'reading' ? s.readers : []).filter((a) => team.includes(a))
+    const pool = side.length > 0 ? whoCouldTake(s, side) : whoCouldTake(s, team)
+    if (pool.length === 0) return 'nobody'
+    const all = hands.rooms.get() ?? []
+    const load = (a: AgentId): number => room.handovers.filter((h) => { const x = handoverState(h); return x.builders.includes(a) || x.breakers.includes(a) || x.readers.includes(a) }).length
+    const free = pool.filter((a) => all.every((r) => busyWith(r, a) === undefined))
+    return [...free].sort((a, b) => load(a) - load(b))[0] ?? 'wait'
+  }
+
+  async function give(room: Room, item: RunnerItem, s: HandoverState): Promise<void> {
+    if (s.stage === 'breaking' && (item.checks ?? []).length === 0) { await block(room.id, item.id, 'The task names no check, so nothing can show that it holds. Add one to the task, then try again'); return }
+    const who = pick(room, s)
+    if (who === 'wait') return
+    if (who === 'nobody') {
+      const since = alone.get(item.id) ?? hands.now()
+      alone.set(item.id, since)
+      // Work nobody has begun is the lead's to staff. What is under way would otherwise stand still and say nothing.
+      if (handoverBegun(handoverOf(room, item.id)) && hands.now() - since >= HIRE_MS) await block(room.id, item.id, s.stage === 'building' || s.stage === 'fixing' ? 'Nobody in this room can build this. Hire an agent, then try again' : `Everybody here has already had a hand in this, so nobody can ${s.stage === 'breaking' ? 'try to break' : 'read'} it fairly. Hire another agent, then try again`)
+      return
+    }
+    alone.delete(item.id)
+    if (s.stage !== 'building' && await moved(room, item, s)) return
+    // Refused here is not a failure: the room is paused, or it comes after something, or somebody else got there first.
+    await record(room.id, item.id, { kind: 'assigned', at: hands.now(), agent: who, by: 'lead' })
+  }
+
+  /**
+   * The folder is not what was last recorded. Who did it: the one agent on this
+   * work that has written anything since, or nobody the app saw, which is the
+   * person. More than one, and it may have been any of them.
+   */
+  async function moved(room: Room, item: RunnerItem, s: HandoverState): Promise<boolean> {
+    const lane = await hands.lane(item.id)
+    if (lane === null || s.change === undefined) return false
+    const now = await hands.identity(lane.path, s.change.base)
+    if (now === null || sameReviewIdentity(now, s.change)) return false
+    const wrote = new Map<AgentId, string>()
+    for (const e of standingEvents(handoverOf(room, item.id)?.events ?? [])) {
+      if (!('agent' in e) || e.agent === undefined || e.panelId === undefined) continue
+      if (hands.chat(e.panelId).turns.some((t) => t.role === 'assistant' && t.at > s.since)) wrote.set(e.agent, e.panelId)
+    }
+    const only = wrote.size === 1 ? [...wrote][0] : undefined
+    await record(room.id, item.id, { kind: 'changed', at: hands.now(), change: now, ...(wrote.size === 0 ? { by: 'you' as const } : only === undefined ? {} : { agent: only[0], panelId: only[1] }) })
+    return true
+  }
+
+  /* ── The agent that has it ─────────────────────────────────────────────── */
+
+  async function follow(room: Room, item: RunnerItem, s: HandoverState, agent: AgentId): Promise<void> {
+    const events = handoverOf(room, item.id)?.events ?? []
+    const at = events.map((e) => e.kind).lastIndexOf('assigned')
+    const ref = refOf(item.id, at)
+    const lane = await hands.lane(item.id)
+    const mate = agent.startsWith('t:') ? agent.slice(2) : undefined
+    const stop = (words: string): Promise<string | null> => block(room.id, item.id, words)
+
+    if (lane === null) {
+      if (settling() && item.panelId !== undefined) return
+      if (s.stage !== 'building' || s.change !== undefined) { await stop('The folder this was built in is gone'); return }
+      if (mate === undefined) { await stop('That conversation works in a folder of its own, so it cannot start this. Give it to a hired agent'); return }
+      sent.set(ref, hands.now())
+      const r = await hands.start(item.id, mate).catch((e: unknown) => { sent.delete(ref); throw e })
+      if (!r.ok) { sent.delete(ref); await stop(`It could not start: ${r.reason}`); return }
+      await seat(agent, r.panelId)
+      return
+    }
+
+    const seated = room.team.find((x) => x.agentId === agent)?.panelId
+    const here = hands.chats().filter((c) => inside(lane.path, c.cwd) && agentIdOf(mate === undefined ? { panelId: c.panelId } : c) === agent)
+    let panelId = (here.find((c) => c.panelId === seated) ?? here[0])?.panelId
+    if (panelId === undefined) {
+      if (settling()) return
+      if (mate === undefined) { await stop('That conversation works in another folder. Give this to a hired agent'); return }
+      // It was given a seat during this go, and what sat there is gone. Opening it again would undo what the person did.
+      const given = events[at]
+      if (seated !== undefined && given?.kind === 'assigned' && given.panelId !== seated && !hands.chats().some((c) => c.panelId === seated)) { await stop('Its conversation was closed before it finished'); return }
+      const r = await hands.join(lane, mate, item.title)
+      if (!r.ok) { await stop(`It could not start: ${r.reason}`); return }
+      panelId = r.panelId
+    }
+    if (panelId !== seated) { const no = await seat(agent, panelId); if (no !== null) { await stop(`It could not take its seat: ${no}`); return } }
+    if (hands.held(panelId)) return
+
+    const chat = hands.chat(panelId)
+    if (chat.refusal !== null) { await stop(`It could not start: ${chat.refusal}`); return }
+    if (chat.snapshot === null) return
+    // The one message without a reference is the one `start` sends, which opens the conversation. Older than this go, it was about another.
+    const first = s.stage === 'building' && panelId === item.panelId && (chat.turns.find((t) => t.role === 'user')?.at ?? 0) >= (events[at]?.at ?? 0)
+    const going = goingOf(chat, ref, first, sent.get(ref))
+    const say = async (text: string): Promise<void> => {
+      sent.set(ref, hands.now())
+      const no = await hands.send(panelId, text)
+      if (no !== null) { sent.delete(ref); await stop(`It could not be told: ${no}`) }
+    }
+    switch (going.kind) {
+      case 'untold':
+        // It was sent a moment ago, and the conversation has not shown it yet.
+        if (hands.now() - (sent.get(ref) ?? -Infinity) < SHOWN_MS) return
+        if (s.stage === 'breaking' || s.stage === 'reading') {
+          if (await moved(room, item, s)) return
+          clean.delete(ref)
+          aheadAt.set(ref, await hands.ahead(lane))
+        }
+        await say(orderFor(item, s, events, lane, ref))
+        return
+      case 'working':
+        if (!going.waits && hands.now() - going.quietSince >= QUIET_MS) await stop('It has written nothing for half an hour. Look at its screen, then try again or give it to somebody else')
+        return
+      case 'cut-off': await say(goOn(ref)); return
+      case 'stopped': await stop('It was stopped before it finished'); return
+      case 'failed': await stop(`It stopped with an error${going.why === '' ? '' : `: ${going.why}`}`); return
+      case 'ended': await ended({ room, item, s, agent, panelId, lane, ref, going, say, stop })
+    }
+  }
+
+  function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, ref: string): string {
+    const base = s.change?.base ?? lane.base
+    if (s.stage === 'building') return buildOrder(item, ref)
+    if (s.stage === 'breaking') return breakOrder(item, base, ref)
+    if (s.stage === 'reading') return readOrder(item, base, ref)
+    const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back').pop()
+    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref)
+  }
+
+  async function seat(agent: AgentId, panelId: string): Promise<string | null> {
+    if (stopped) return 'This window has moved on'
+    const r = await hands.rooms.change((rooms) => seatPanel(rooms, agent, panelId))
+    return r.ok ? null : r.reason
+  }
+
+  /* ── What it did, by the evidence ──────────────────────────────────────── */
+
+  interface Go { room: Room; item: RunnerItem; s: HandoverState; agent: AgentId; panelId: string; lane: Lane; ref: string; going: Extract<Going, { kind: 'ended' }>; say: (text: string) => Promise<void>; stop: (words: string) => Promise<string | null> }
+
+  async function ended(g: Go): Promise<void> {
+    const { room, item, s, agent, lane, going, stop } = g
+    const from = { at: hands.now(), agent }
+    if (s.stage === 'building' || s.stage === 'fixing') {
+      const done = await hands.commit(lane, item.title)
+      if (done !== null) { await stop(`Its work could not be committed: ${done}`); return }
+      const change = await hands.identity(lane.path, s.change?.base ?? lane.base)
+      if (change === null) { await stop('Git could not read what it did'); return }
+      if (change.content === NO_CHANGE || sameReviewIdentity(change, s.change)) { await stop(`It finished without changing anything. ${saying(going.text)}`); return }
+      await report(room.id, item.id, { kind: s.stage === 'building' ? 'built' : 'fixed', ...from, at: hands.now(), change, ...(going.text === '' ? {} : { said: going.text }) })
+      return
+    }
+    if (s.stage !== 'breaking' && s.stage !== 'reading') return
+    const stage = s.stage, was = s.change as ReviewIdentity
+    // The work moved after it answered, so that answer was about something else.
+    if (going.at < s.since) { await g.say(stage === 'breaking' ? breakOrder(item, was.base, g.ref) : readOrder(item, was.base, g.ref)); return }
+    const verdict = going.all.map((t) => verdictIn(t, stage)).find((v) => v !== null) ?? null
+    if (verdict === null) {
+      if (going.told.some((t) => t.startsWith(NO_VERDICT))) await stop(`It did not say whether it ${stage === 'breaking' ? 'holds' : 'is right'}. ${saying(going.text)}`)
+      else await g.say(askVerdict(stage, g.ref))
+      return
+    }
+    const now = await hands.identity(lane.path, was.base)
+    if (now === null) { await stop('Git could not read the folder'); return }
+
+    if (!sameReviewIdentity(now, was)) {
+      // Seen untouched after the agent was done, and different now: a check wrote into the folder.
+      if (clean.has(g.ref)) { await stop('Running the checks changes files in the folder, so they cannot show that this change holds. Have git ignore what they write'); return }
+      const left = await leftBehind(g)
+      if (!(stage === 'breaking' && !verdict.good && left.test)) {
+        if (!going.told.some((t) => t.startsWith(NOT_TIDY))) { await g.say(askTidy(stage, g.ref)); return }
+        // It has edited the work, so from here on it is one of its builders.
+        const done = await hands.commit(lane, item.title)
+        if (done !== null) { await stop(`What it left behind could not be committed: ${done}`); return }
+        const change = await hands.identity(lane.path, was.base)
+        if (change === null) { await stop('Git could not read the folder'); return }
+        await report(room.id, item.id, { kind: 'changed', at: hands.now(), change, agent, panelId: g.panelId })
+        return
+      }
+      const done = await hands.commit(lane, `A failing test: ${item.title}`)
+      if (done !== null) { await stop(`Its failing test could not be committed: ${done}`); return }
+      const on = await hands.identity(lane.path, was.base)
+      if (on === null) { await stop('Git could not read the folder'); return }
+      await report(room.id, item.id, { kind: 'found', ...from, at: hands.now(), change: was, findings: verdict.findings.slice(0, 20), on })
+      return
+    }
+    clean.add(g.ref)
+    if (stage === 'reading') {
+      await report(room.id, item.id, { kind: 'read', ...from, at: hands.now(), change: was, clean: verdict.good, said: verdict.findings.join('\n') || 'It read the change and found nothing wrong' })
+      return
+    }
+    if (!verdict.good) { await report(room.id, item.id, { kind: 'found', ...from, at: hands.now(), change: was, findings: verdict.findings.slice(0, 20) }); return }
+    await prove(g, was)
+  }
+
+  /** Whether all a breaker left is a test of its own, not committed. */
+  async function leftBehind(g: Go): Promise<{ test: boolean }> {
+    const before = aheadAt.get(g.ref), after = await hands.ahead(g.lane)
+    // Unknown after a restart. Then only what is not committed can be judged, and an empty list says it was.
+    if (before !== undefined && before !== null && after !== before) return { test: false }
+    const paths = await hands.loose(g.lane)
+    return { test: paths !== null && paths.length > 0 && paths.every(isTestFile) }
+  }
+
+  /**
+   * It says it could not break it. That is not proof: the checks are, each run
+   * by the app, on its own, after the breaker had it, on exactly this change.
+   */
+  async function prove(g: Go, was: ReviewIdentity): Promise<void> {
+    const { room, item, s, agent, lane, stop } = g
+    const required = item.checks ?? []
+    if (required.length === 0) { await stop('The task names no check, so nothing can show that it holds. Add one to the task, then try again'); return }
+    const runs = (await hands.runs(item.id)).filter((r) => startedAt(r) >= s.since)
+    const checks: HandoverCheck[] = []
+    for (const command of required) {
+      const r = runs.filter((x) => said(x.command) === flat(command)).sort((a, b) => startedAt(b) - startedAt(a))[0]
+      if (r === undefined) {
+        const no = await hands.run(item.id, command)
+        if (no !== null) await stop(`${command} could not be run: ${no}`)
+        return
+      }
+      if (r.observed === 'running') {
+        if (hands.now() - startedAt(r) >= CHECK_MS) await stop(`${command} has been running for half an hour`)
+        return
+      }
+      if (r.tested === undefined) {
+        if (hands.now() - r.at >= STAMP_MS) await stop(`The app could not tell what ${command} ran on`)
+        return
+      }
+      const here = await hands.identity(lane.path, r.tested.base)
+      const c = handoverCheckOf(r, { change: was, here: here ?? undefined })
+      if (c === null) { await stop(`${command} did not leave a result that counts. ${r.exitCode === null || r.exitCode === undefined ? 'It was stopped' : 'The folder changed while it ran'}`); return }
+      if (c.exitCode !== 0) {
+        await report(room.id, item.id, { kind: 'found', at: hands.now(), agent, change: was, check: c, findings: [`\`${command}\` fails, with code ${c.exitCode}.${(r.tail ?? '').trim() === '' ? '' : ` It ends with:\n${(r.tail ?? '').trim().slice(-TAIL_MAX)}`}`] })
+        return
+      }
+      checks.push(c)
+    }
+    await report(room.id, item.id, { kind: 'held', at: hands.now(), agent, change: was, checks, required, ...(g.going.text === '' ? {} : { said: g.going.text }) })
+  }
+
+  /* ── What the room's rule answers ──────────────────────────────────────── */
+
+  async function answer(room: Room): Promise<void> {
+    if (room.reviewed === false) return
+    for (const h of room.handovers) {
+      const s = handoverState(h)
+      if (s.agent === undefined || !handoverOpen(s) || !room.plan.some((w) => w.itemId === h.itemId)) continue
+      const panelId = room.team.find((x) => x.agentId === s.agent)?.panelId
+      if (panelId === undefined || hands.held(panelId)) continue
+      for (const p of hands.facts(room).requests.filter((r) => r.agentId === s.agent)) {
+        const key = `${panelId}/${p.id}`
+        if (answered.has(key) || answerRequest(room.rule, p).who !== 'rule') continue
+        answered.add(key)
+        await hands.allow(panelId, p.id, h.itemId).catch(() => { answered.delete(key) })
+      }
+    }
+  }
+
+  /* ── One look ──────────────────────────────────────────────────────────── */
+
+  async function advance(roomId: string, itemId: string): Promise<void> {
+    const room = roomNow(roomId), item = hands.item(itemId)
+    if (room === undefined || room.reviewed === false || item === undefined) return
+    const s = handoverState(handoverOf(room, itemId))
+    if (!handoverOpen(s)) return
+    // Landed by something that is not this room. A minute, because whoever lands it for the room records that itself.
+    if (item.merged !== undefined) {
+      if (hands.now() - item.merged.at > 60_000) await record(roomId, itemId, { kind: 'accepted', at: hands.now(), by: 'outside', merged: { into: item.merged.into, sha: item.merged.sha, at: item.merged.at } })
+      return
+    }
+    if (s.stuck || s.blocked !== undefined) return
+    if (item.plan?.run !== undefined && item.plan.run.doneAt === undefined) {
+      if (handoverBegun(handoverOf(room, itemId))) await block(roomId, itemId, 'An older team plan is running this task as well. Stop that plan, then try again')
+      return
+    }
+    if (s.stage === 'deciding') {
+      if (hands.now() - (measured.get(itemId) ?? 0) < LOOK_MS) return
+      measured.set(itemId, hands.now())
+      await moved(room, item, s)
+      return
+    }
+    await (s.agent === undefined ? give(room, item, s) : follow(room, item, s, s.agent))
+  }
+
+  async function one(roomId: string, itemId: string): Promise<void> {
+    if (busy.has(itemId)) return
+    busy.add(itemId)
+    try {
+      await advance(roomId, itemId)
+      fails.delete(itemId)
+    } catch (e) {
+      if (stopped) return
+      const n = (fails.get(itemId) ?? 0) + 1
+      fails.set(itemId, n)
+      console.error('the room could not take its next step', e)
+      if (n >= FAILS_MAX) { fails.delete(itemId); await block(roomId, itemId, `The app could not take the next step: ${why(e)}`).catch(() => undefined) }
+    } finally {
+      busy.delete(itemId)
+    }
+  }
+
+  return {
+    async look() {
+      if (stopped) return
+      const rooms = hands.rooms.get() ?? []
+      await Promise.all(rooms.flatMap((r) => [answer(r), ...r.plan.map((w) => one(r.id, w.itemId))]))
+    },
+    stop() { stopped = true }
+  }
+}
+
+const flat = (command: string): string => command.trim().split(/\s+/).join(' ')
+/** A command with a mark of the shell's in it was run through `/bin/sh -c` (`watcherArgv`). */
+const said = (command: string): string => flat(command.replace(/^\/bin\/sh -c /, ''))
+const startedAt = (r: CheckRecord): number => Number(/:(\d+)$/.exec(r.key)?.[1] ?? 0)
+
+const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)

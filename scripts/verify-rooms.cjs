@@ -378,6 +378,10 @@ check('rule.request.1 Ask me asks everything; the other two answer what is not h
   const who = (rule, r) => M.answerRequest(rule, r).who
   return { pass: who('ask', ls) === 'you' && who('ask-risky', ls) === 'rule' && who('go', ls) === 'rule' && M.ROOM_RULES.every((r) => who(r, rm) === 'you') && who('nonsense', ls) === 'you' }
 })
+check('rule.request.2 a request that reaches outside the folder of the work is yours under every rule', () => {
+  const who = (rule, r) => M.answerRequest(rule, r).who
+  return { pass: M.ROOM_RULES.every((r) => who(r, { ...ls, outside: true }) === 'you') && who('go', ls) === 'rule' }
+})
 check('rule.work.1 finished work: Ask me asks, Go ahead does not, Ask if risky asks for a high-risk command and for work nobody recorded', () => {
   const who = (rule, r) => M.answerWork(rule, r).who
   return { pass: who('ask', [ls]) === 'you' && who('go', null) === 'rule' && who('ask-risky', [ls]) === 'rule' && who('ask-risky', [ls, rm, ls]) === 'you' && who('ask-risky', null) === 'you' && who('nonsense', [ls]) === 'you' }
