@@ -23,7 +23,7 @@
  * and the plain-node suites all read the same list.
  */
 
-export type LabId = 'accounts' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork' | 'agents'
+export type LabId = 'accounts' | 'toolbox' | 'tournament' | 'flowcharts' | 'film' | 'fork' | 'agents' | 'oneZoom'
 
 /**
  * M642 (lane W). SIMPLE AND FULL. One boolean, off by default, that the
@@ -89,7 +89,13 @@ export const LABS: readonly LabDef[] = [
   // hand-off read it through `backendAvailable`. No palette row names an owed
   // row (none has a read-only mode, so new-panel-rows skips them), so like
   // `fork` the lab hides no rows.
-  { id: 'agents', setting: 'labs.agents', shown: false, rows: [] }
+  { id: 'agents', setting: 'labs.agents', shown: false, rows: [] },
+  // M1040. The One zoom run (docs/eight/RUN.md): everything Terminal Canvas 8 is
+  // made of waits behind this one switch until wave 1 passes. Not `full`, on
+  // purpose: Full is every extra of the app that shipped, and every harness runs
+  // in Full, so a `full` lab would put the unfinished app in front of both. Read
+  // it with `useLab('oneZoom')`. It hides no rows because it has minted none.
+  { id: 'oneZoom', setting: 'labs.oneZoom', shown: false, rows: [] }
 ]
 
 /** The lab whose doors include this palette row, or undefined for a row no lab hides. */

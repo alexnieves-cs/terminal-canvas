@@ -1,0 +1,132 @@
+/* M1040. THE TOKENS OF THE ONE ZOOM DESIGN (docs/eight/RUN.md).
+   Every value a new surface may use, under one attribute: `data-eight` on the
+   surface's root element. Nothing here matches an element outside such a root, and
+   every name starts `--z-`, so the 7.x app cannot change by a pixel
+   (verify:eight:material eight.scope.1).
+
+     <div data-eight>          follows the app's theme (data-theme on :root)
+     <div data-eight="light">  always light        <div data-eight="dark">  always dark
+
+   A colour is one light-dark() pair, so one name works in both. The same numbers
+   are in palette.ts for WebGL, which cannot read a custom property (eight.palette.1).
+
+   WHERE TEXT MAY SIT (eight.contrast.*, AA against the ground at its brightest):
+     on the bare ground      --z-ink and --z-ink-2 only
+     on --z-sheet or --z-solid, and on --z-tone    every text colour
+     on a state's own --z-<state>-bg               --z-ink, --z-ink-2, --z-<state>-ink
+   A state's plain colour (--z-build, --z-need) is for rings, marks and light. It is
+   never text. */
+
+[data-eight] {
+  color-scheme: light dark;
+
+  /* ink and paper */
+  --z-ground: light-dark(#f7f9fe, #0e0f13);
+  --z-ink: light-dark(#1b1c20, #e6e8ee);
+  --z-ink-2: light-dark(#494d56, #bcc0cb);
+  --z-ink-3: light-dark(#5f646e, #a0a4b0);
+  --z-rule: light-dark(rgb(30 50 90 / 0.11), rgb(255 255 255 / 0.09));
+  --z-sheet: light-dark(rgb(255 255 255 / 0.8), rgb(27 29 37 / 0.84));
+  --z-solid: light-dark(#ffffff, #1f212a);
+  --z-tone: light-dark(#e9eef9, #2b2e3a);
+  --z-tone-2: light-dark(#dbe4f6, #363a49);
+
+  /* the one action colour, and what is selected */
+  --z-pri: light-dark(#0b57d0, #a8c7fa);
+  --z-on-pri: light-dark(#ffffff, #062e6f);
+  --z-sel: light-dark(#d3e3fd, #1f3f73);
+  --z-on-sel: light-dark(#0a3a86, #d3e3fd);
+
+  /* what an agent is doing: the mark, the text that says so, and its paper */
+  --z-build: light-dark(#2f7bf6, #7cacf8);
+  --z-build-ink: light-dark(#1a5fd0, #a8c7fa);
+  --z-build-bg: light-dark(#e6effe, #1c2c4a);
+  --z-check: light-dark(#8b5cf6, #b69cff);
+  --z-check-ink: light-dark(#6a3fd0, #cdbcff);
+  --z-check-bg: light-dark(#f0eafe, #302650);
+  --z-need: light-dark(#f2a100, #fbc02d);
+  --z-need-ink: light-dark(#7d4d00, #ffd98a);
+  --z-need-bg: light-dark(#fff3d4, #3d2f10);
+  --z-done: light-dark(#1fa463, #5fd39a);
+  --z-done-ink: light-dark(#14703f, #7fe0ae);
+  --z-done-bg: light-dark(#dff6e8, #193526);
+  --z-fail: light-dark(#dc3b30, #ff8a80);
+  --z-fail-ink: light-dark(#b3261e, #ffb4ab);
+  --z-fail-bg: light-dark(#fde7e5, #3f2224);
+  --z-idle: light-dark(#a3abbd, #6b7182);
+  --z-idle-ink: var(--z-ink-3);
+  --z-idle-bg: var(--z-tone);
+
+  /* type */
+  --z-ui: "Google Sans Flex", system-ui, -apple-system, sans-serif;
+  --z-mono: "Google Sans Code", ui-monospace, Menlo, monospace;
+  --z-round: "ROND" 100;
+  --z-fs-hero: clamp(27px, 3.5vw, 48px);
+  --z-fs-title: 26px;
+  --z-fs-head: 20px;
+  --z-fs-lead: 17px;
+  --z-fs-body: 15px;
+  --z-fs-ui: 14px;
+  --z-fs-small: 13px;
+
+  /* space, in fours */
+  --z-1: 4px;
+  --z-2: 8px;
+  --z-3: 12px;
+  --z-4: 16px;
+  --z-5: 20px;
+  --z-6: 28px;
+  --z-7: 44px;
+
+  /* corners */
+  --z-r-s: 12px;
+  --z-r-m: 16px;
+  --z-r-l: 22px;
+  --z-r-xl: 28px;
+  --z-r-xxl: 32px;
+  --z-r-full: 999px;
+
+  /* lift */
+  --z-lift-1: 0 1px 2px light-dark(rgb(30 60 120 / 0.1), rgb(0 0 0 / 0.4)), 0 12px 36px -10px light-dark(rgb(40 80 170 / 0.2), rgb(0 0 0 / 0.6));
+  --z-lift-2: var(--z-lift-1), 0 30px 80px -20px light-dark(rgb(30 60 140 / 0.35), rgb(0 0 0 / 0.9));
+
+  /* motion. Reduce Motion takes the time out below, so a part that spells its
+     durations with these names needs no media query of its own. */
+  --z-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --z-spring: cubic-bezier(0.3, 1.45, 0.5, 1);
+  --z-t-1: 160ms;
+  --z-t-2: 260ms;
+  --z-t-3: 420ms;
+  --z-t-4: 700ms;
+
+  color: var(--z-ink);
+  font-family: var(--z-ui);
+  font-size: var(--z-fs-ui);
+  font-variation-settings: var(--z-round);
+  line-height: 1.42;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The app stamps the RESOLVED theme on :root (canvas/useTheme.ts), system included. */
+:root[data-theme="light"] [data-eight], :root[data-theme="light"][data-eight], :root [data-eight="light"] { color-scheme: light; }
+:root[data-theme="dark"] [data-eight], :root[data-theme="dark"][data-eight], :root [data-eight="dark"] { color-scheme: dark; }
+/* Said again for a forced theme inside the other one: the rules above tie, and order would decide. */
+:root[data-theme] [data-eight="light"] { color-scheme: light; }
+:root[data-theme] [data-eight="dark"] { color-scheme: dark; }
+
+/* Settings, Increase contrast (M256): no see-through paper, and a rule you can see. */
+:root[data-contrast="high"] [data-eight], :root[data-contrast="high"][data-eight] {
+  --z-ink-2: light-dark(#33363d, #dcdfe7);
+  --z-ink-3: light-dark(#454953, #c3c7d1);
+  --z-rule: light-dark(#6f7889, #858c9a);
+  --z-sheet: var(--z-solid);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-eight] {
+    --z-t-1: 0.01ms;
+    --z-t-2: 0.01ms;
+    --z-t-3: 0.01ms;
+    --z-t-4: 0.01ms;
+  }
+}

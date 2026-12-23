@@ -168,6 +168,9 @@ ids still start with `world.` because `docs/load-bearing.md` and older logs cite
 
 ## The movement (M920–M922)
 
+`verify:eight:material` is plain node. The One zoom switch, tokens, palette and faces: nothing leaks out of
+`[data-eight]`, WebGL and the stylesheet agree, and `eight.contrast.*` measures every allowed text and paper pair.
+
 `verify:movement` is plain node. `movement.layout.*` and `seat.*` prove every solved plate clear of
 collisions and who sits where; `part.*`, `hold.*`, `past.*` that a part with no recorded fact is not
 drawn; `turn.*` runs the real camera matrix; `face.*`, `size.1` and `inert.1` read the source for the
