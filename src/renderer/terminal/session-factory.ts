@@ -289,6 +289,7 @@ function createHandle(id: PanelId): SessionHandle {
       try { term.paste(data) } finally { pasting = false }
     },
     gatePaste(next) { gate = next },
+    takesBlocks: () => handles?.term.modes.bracketedPasteMode ?? false,
     measureIn(box) {
       const h = ensure()
       // The panel's own frame and slot, borders and all: one column too many is a resize when it is next on the canvas.

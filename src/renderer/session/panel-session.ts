@@ -108,6 +108,8 @@ export interface SessionHandle {
   gatePaste(gate: ((text: string) => void) | null): void
   /** M1120. Paste past the gate: what was waiting, or what the person pasted themselves. */
   pasteThrough(data: string, by: 'hand' | 'program'): void
+  /** M1120. Has its program said that it reads a paste as one piece? If not, every line of one is sent on its own. */
+  takesBlocks(): boolean
   /** M1121. The bottom of the screen with its colours, for a small picture. Null before there is a buffer. */
   picture(rows: number): TerminalPicture | null
   focus(): void

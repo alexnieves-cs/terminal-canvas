@@ -25,16 +25,16 @@ export { chatRows } from './src/renderer/chat/chat-model'`,
   outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
   alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
 })
-const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, WORKING_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, contrast, applyAgentState, chatRows } = require(OUT)
+const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, contrast, applyAgentState, chatRows } = require(OUT)
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-function setup(slow, settleMs = 0) {
+function setup(slow, settleMs = 0, afterKeyMs = 0, reattached = false) {
   const calls = { create: [], write: [], resize: [] }
   let onData, onExit
   const handles = new Map()
   const bridge = { pty: {
-    async create(spec) { calls.create.push(spec); return { panelId: spec.panelId, pid: 1, command: 'x', cwd: '/', reattached: false } },
+    async create(spec) { calls.create.push(spec); return { panelId: spec.panelId, pid: 1, command: 'x', cwd: '/', reattached } },
     async write(r) { calls.write.push(r) }, async resize(r) { calls.resize.push(r) }, async kill() {},
     onData(l) { onData = l; return () => {} }, onExit(l) { onExit = l; return () => {} }
   } }
@@ -44,17 +44,18 @@ function setup(slow, settleMs = 0) {
       attach() { h.attached++; h.at = 'panel' }, detach() { h.detached++; h.at = null },
       measureIn(box) { h.measured = box; h.cols = Math.floor(box.width / 8); h.rows = Math.floor(box.height / 16) },
       present(slot) { h.at = slot }, withdraw() { h.at = null }, setTypable(on) { h.typable = on },
+      takesBlocks: () => h.blocks === true,
       gatePaste(g) { h.gate = g },
       paste(t) { if (h.gate) h.gate(t); else h.pasteThrough(t, 'program') },
       pasteThrough(t, by) { h.input(t, by === 'program') },
-      write(d, drawn) { h.seen.push(d); if (drawn) drawn() },
+      write(d, drawn) { h.seen.push(d); if (d.includes('\x1b[?2004h')) h.blocks = true; if (drawn) drawn() },
       size: () => ({ cols: h.cols, rows: h.rows }), refit() { h.refits = (h.refits ?? 0) + 1 }, tail: () => [], focus() { h.focused++ },
       onInput(l) { h.input = l }, configure(o) { Object.assign(h.options_, o) }, options: () => h.options_, dispose() {}
     }
     handles.set(id, h)
     return h
   } }
-  const registry = createRegistry({ bridge, factory, settleMs })
+  const registry = createRegistry({ bridge, factory, settleMs, afterKeyMs })
   if (slow) bridge.pty.create = async (spec) => { calls.create.push(spec); await slow; return { panelId: spec.panelId, pid: 1, command: 'x', cwd: '/', reattached: false } }
   const open = (id) => { registry.ensure(id, { panelId: id, cwd: '/', args: [] }); registry.applyTiers(Object.fromEntries(registry.all().map((s) => [s.id, 'live']))); registry.attachSlot(id); return handles.get(id) }
   const typed = (id) => calls.write.filter((w) => w.panelId === id).map((w) => w.data).join('')
@@ -175,8 +176,10 @@ const slot = { contains: () => true }
     h.input('\r'); await sleep(ENTER_AFTER_MS + 60)
     h.input('half'); applyAgentState('ask', 'wants-you'); h.input('\x1b')
     ok('screen.ask.10 Escape closes a question, and words that were on the line still count', !t.registry.asking('ask') && t.registry.tell('ask', 'x') === 'half-typed')
-    h.input('\r'); applyAgentState('ask', 'idle'); applyAgentState('ask', 'wants-you'); t.registry.tell('ask', 'other way'); applyAgentState('ask', 'busy'); await sleep(WORKING_AFTER_MS + ENTER_AFTER_MS + 100)
-    ok('screen.ask.11 one that has long gone on was answered some other way', t.typed('ask').endsWith('other way\r'), JSON.stringify(t.typed('ask')))
+    h.input('\r'); applyAgentState('ask', 'idle'); applyAgentState('ask', 'wants-you'); t.registry.tell('ask', 'other way'); applyAgentState('ask', 'busy'); await sleep(ENTER_AFTER_MS + 100)
+    ok('screen.ask.11 one nobody was seen to answer stays open, however busy its agent looks', !t.typed('ask').includes('other way'))
+    t.registry.sendNow('ask'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.ask.12 until a person says to send it', t.typed('ask').endsWith('other way\r'), JSON.stringify(t.typed('ask')))
     applyAgentState('ask', 'wants-you'); t.registry.tell('ask', 'forced'); t.registry.sendNow('ask'); await sleep(ENTER_AFTER_MS + 60)
     ok('screen.ask.8 a person can say that it may go in', t.typed('ask').endsWith('forced\r') && t.registry.waiting('ask') === 0)
   }
@@ -201,6 +204,38 @@ const slot = { contains: () => true }
     ok('screen.start.6 nor while it is still setting up its line', t.typed('g') === '' && !t.registry.ready('g'))
     await sleep(100 + ENTER_AFTER_MS)
     ok('screen.start.7 and hears it once it is quiet', t.typed('g') === 'early\r', JSON.stringify(t.typed('g')))
+  }
+  {
+    const t = setup(); const h = t.open('q'); await sleep(1); const ask = (text) => applyAgentState('q', 'wants-you', undefined, { ask: text })
+    ask('First?'); h.input('\x1b[B'); h.input('\x1b')
+    ok('screen.ask.13 an arrow in a menu leaves no words on the line', t.registry.tell('q', 'one') === 'sent')
+    await sleep(ENTER_AFTER_MS + 60)
+    ask('Second?'); h.input('h'); h.input('e'); h.input('y'); await sleep(ANSWERED_AFTER_MS + 60)
+    ok('screen.ask.14 a word that ends in y is not a yes', t.registry.asking('q'))
+    h.input('\r'); ask('Third?')
+    ok('screen.ask.15 a question right behind another, with nothing between, is a question', t.registry.asking('q'))
+  }
+  {
+    const t = setup(null, 5000, 0, true); t.registry.ensure('r', { panelId: 'r', cwd: '/', args: [], agent: 'codex' }); t.registry.applyTiers({ r: 'live' }); t.registry.attachSlot('r'); await sleep(1)
+    ok('screen.start.11 one that was running all along is ready at once', t.registry.ready('r') && t.registry.tell('r', 'hi') === 'sent' && t.typed('r') === 'hi')
+  }
+  {
+    const t = setup(null, 0, 200); const h = t.open('k'); await sleep(1)
+    applyAgentState('k', 'wants-you'); t.registry.tell('k', 'Message'); h.input('\x1b'); await sleep(100)
+    ok('screen.key.1 a message does not come right behind a key, where a program would read the two as one', t.typed('k') === '\x1b')
+    await sleep(120 + ENTER_AFTER_MS + 60)
+    ok('screen.key.2 it comes a moment later', t.typed('k') === '\x1bMessage\r', JSON.stringify(t.typed('k')))
+    applyAgentState('k', 'idle'); await sleep(200); t.registry.tell('k', 'between'); await sleep(ENTER_AFTER_MS / 2); applyAgentState('k', 'wants-you'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.key.3 a question that opens before its Enter is not answered by it, and the words are kept to copy', t.typed('k').endsWith('between') && t.registry.undelivered('k').join() === 'between', JSON.stringify(t.typed('k')))
+  }
+  {
+    const t = setup(); t.registry.ensure('m', { panelId: 'm', cwd: '/', args: [], agent: 'codex' }); t.registry.applyTiers({ m: 'live' }); t.registry.attachSlot('m'); await sleep(1)
+    t.data('m', 'banner'); await sleep(50)
+    ok('screen.start.8 quiet after its first words is not ready, while it has not set up its line', !t.registry.ready('m'))
+    t.registry.tell('m', 'one\ntwo'); await sleep(5100)
+    ok('screen.start.9 one that never does is told things after five seconds, but not several lines it would read apart', t.registry.ready('m') && t.registry.inLines('m') && t.typed('m') === '')
+    t.data('m', '\x1b[?2004h'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.start.10 and those go in when it can take them', t.typed('m') === 'one\ntwo\r' && !t.registry.inLines('m'), JSON.stringify(t.typed('m')))
   }
   {
     let go; const t = setup(new Promise((r) => { go = r })); t.open('s')

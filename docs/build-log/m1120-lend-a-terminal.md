@@ -29,9 +29,13 @@ to show it bigger, let a person type into it, and give it back while the program
 
 - Believing `wants-you` about a question. Main ends it at the first byte written, an arrow in the menu or the
   terminal reporting its cursor, and at a glance from the canvas. `asking` stays true until Return, Escape, ^C, or a
-  number with nothing typed after it, or until its agent has been at work for five seconds. `screen.ask.3`, `.11`.
+  number with nothing typed after it. One closed any other way stays open here, and *Send now* sends what waits. A
+  busy agent is no proof: some redraw while they ask. `screen.ask.3`, `.11`.
+- Sending right behind a key. Escape and a letter arrive as Option and that letter. Half a second passes first, and
+  the Enter is not pressed if a question opened after the words went in. `screen.key.1`, `.3`.
 - Telling an agent something at its first output. It prints before it sets up its line, and reads a message of two
-  lines as two. It is `ready` after half a second of quiet, or five seconds of printing. `screen.start.6`.
+  lines as two. It is `ready` when it has turned bracketed paste on and is quiet, or after five seconds. Several
+  lines wait for bracketed paste however long that takes. `screen.start.6`, `.8`, `.9`.
 - Clearing the count of typed words on Escape. Some programs keep them. `screen.ask.10`.
 - Telling listeners before a key is written. One of them hands back, and the message overtakes the key. `screen.line.4`.
 - Fitting in `present`. It looks right, and signals the agent twice per visit. `hands.resize.1`.

@@ -79,7 +79,7 @@ app.whenReady().then(async () => {
   ok('view.hands.4 handed back with the keyboard, and what waited went in', await run(`return s.registry.get('t1').held === null && s.wrote.map((w) => w.data).join('') === 'ls\\rhi\\r'`), JSON.stringify(await run('return s.wrote')))
   ok('view.hands.8 and the keyboard is on Take over again', await run(`return document.activeElement.textContent === 'Take over'`))
   await click('Take over'); press('q'); await run(`s.registry.tell('t1', 'second'); s.setLab(false); await sleep(400)`)
-  await run(`$('.zv-term textarea').focus()`); press('Return'); await sleep(400)
+  await run(`$('.zv-term textarea').focus()`); press('Return'); await sleep(900)
   ok('view.off.2 off over half-typed words, and then they are sent: the message comes after them', await run(`return s.wrote.map((w) => w.data).join('').endsWith('q\\rsecond\\r') && s.registry.get('t1').held === null`), JSON.stringify(await run('return s.wrote')))
   await run(`s.setLab(true); await sleep(300)`)
   await click('Take over'); await run(`s.registry.tell('t1', 'late'); s.exit('t1'); await sleep(200)`)

@@ -12,8 +12,6 @@ export interface Held { since: number }
 
 /** After a single key that may have answered a question: longer than anyone takes between two letters of a word. */
 export const ANSWERED_AFTER_MS = 1000
-/** An agent busy this long since it asked has gone on: it was answered without a key this app could recognise. */
-export const WORKING_AFTER_MS = 5000
 
 /** Something to put into a terminal. `send` presses Enter after it. */
 export interface Outgoing { text: string; send: boolean }

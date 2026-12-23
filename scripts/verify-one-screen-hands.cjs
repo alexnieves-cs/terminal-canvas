@@ -118,6 +118,7 @@ app.whenReady().then(async () => {
   key('\r')
   ok('hands.type.1 a command typed across three screens arrives whole, and nothing got into it', await until(() => log().some((l) => l.line === 'first half second half')), JSON.stringify(log()))
   const released = await run('return registry.release("p")')
+  await until(() => run('return registry.waiting("p") === 0'))
   ok('hands.release.1 what waited goes in after it, and is on the line until somebody sends it', released.kind === 'released' && await run('return registry.tell("p", "told")') === 'half-typed')
   await run('registry.hold("p"); registry.get("p").handle.focus()'); key('\r')
   await until(() => log().some((l) => l.line === '<waits>'))
