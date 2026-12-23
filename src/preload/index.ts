@@ -15,6 +15,7 @@ import {
   IPC,
   IPC_EVENTS,
   type CanvasBridge,
+  type OneCommand,
   type PresetTemplate,
   type CapturedPanel,
   type SpawnRequest,
@@ -211,6 +212,10 @@ const bridge: CanvasBridge = {
     save: (teammate, cwd) => ipcRenderer.invoke(IPC.TEAMMATE_SAVE, teammate, cwd),
     remove: (id: string) => ipcRenderer.invoke(IPC.TEAMMATE_DELETE, id),
     choosePlace: () => ipcRenderer.invoke(IPC.TEAMMATE_CHOOSE_PLACE)
+  },
+  // M1100. Menu commands for the One zoom window.
+  one: {
+    onCommand: (listener) => subscribe<OneCommand>(IPC_EVENTS.ONE_COMMAND, listener)
   },
   room: {
     list: (workspaceId: string) => ipcRenderer.invoke(IPC.ROOM_LIST, workspaceId),

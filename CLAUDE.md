@@ -168,6 +168,7 @@ auth:changed text:remote world:events world:connection vm:lanes-changed watcher:
 vault:changed session:live session:host session:recover subagent:state file:changed usage:panel
 routine:fire canvas:tidy canvas:feedback canvas:flip board:add canvas:plan pool:mint pool:event
 boot:progress cloud:changed rules:changed kits:changed kit:add kit:verb kit:review wire:ask
+one:command
 ```
 <!-- /ipc:channels -->
 

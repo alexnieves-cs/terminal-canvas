@@ -7,6 +7,7 @@ import type { OpenIntent } from './useOpenIntent'
 import { INERT_PLACEMENT } from './popper'
 import { MotionSurface } from './MotionSurface'
 import { useFocusGuardStops } from './focus-guard-stops'
+import { useForceMount } from './useForceMount'
 
 /**
  * THE POPOVER PRIMITIVE — a transient surface with arbitrary content, as
@@ -89,8 +90,9 @@ export interface PopoverContentProps extends ComponentPropsWithoutRef<'div'> {
  * column to it. Tab from the trigger reaches the content in DOM order anyway,
  * because it is rendered in place rather than portalled.
  */
-export function PopoverContent({ children, forceMount, ...rest }: PopoverContentProps): JSX.Element {
+export function PopoverContent({ children, forceMount: asked, ...rest }: PopoverContentProps): JSX.Element {
   const { intent, open, onExitComplete } = usePopover()
+  const forceMount = useForceMount(asked, open)
   useFocusGuardStops(open)
   const focus = contentProps(intent)
   // The same trap Menu.tsx documents at length: with `forceMount` the

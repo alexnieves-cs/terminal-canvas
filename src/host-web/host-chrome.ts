@@ -4,6 +4,7 @@ import type { HostLink } from './ipc-renderer'
 import { appChordOf, type KeyFacts } from '@shared/hosted-keys'
 import { keyOf, parseAccelerator, type Combo } from './keys'
 import './host.css'
+import { heardByBoth } from '../renderer/covered'
 
 /**
  * Lane Q (M591, M593). What the browser has to do that the Mac's window
@@ -206,7 +207,8 @@ export function bindKeys(link: HostLink): void {
     event.preventDefault()
     event.stopImmediatePropagation()
   }
-  window.addEventListener('keydown', (event) => {
+  // The app's own page put its gate on `window` before this runs (M1100), and these are the keys of both its windows.
+  window.addEventListener('keydown', heardByBoth((event: KeyboardEvent) => {
     // A key this listener sent on is the page's now.
     if (!event.isTrusted || event.isComposing || document.querySelector('.tc-host-scrim') !== null) return
     const raw: KeyFacts = { meta: event.metaKey, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, key: keyOf(event) }
@@ -227,7 +229,7 @@ export function bindKeys(link: HostLink): void {
       key: event.key, code: event.code, location: event.location, repeat: event.repeat,
       metaKey: k.meta, ctrlKey: k.ctrl, altKey: k.alt, shiftKey: k.shift, bubbles: true, cancelable: true, composed: true
     }))
-  }, true)
+  }), true)
   window.addEventListener('paste', (event) => {
     if (document.querySelector('.tc-host-scrim') !== null) return
     const text = event.clipboardData?.getData('text/plain') ?? ''

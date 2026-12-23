@@ -11,6 +11,7 @@ import { NO_DATA_COLLECTION } from '@shared/telemetry-collection'
 import { App } from './App'
 import { installDropGuard } from './drop-guard'
 import { installLinuxKeys } from './linux-keys'
+import { installCoverGate } from './covered'
 import { LAST_VERSION_KEY, type StartupInput } from './canvas/splash'
 import { stampBootTheme } from './canvas/useTheme'
 import { noteBootIssue } from './session/boot-issues'
@@ -26,6 +27,10 @@ installDropGuard()
 // shared/linux-keys.ts has the decision. Before the first listener, for the
 // same reason as the drop guard: it is the page's, not a component's.
 installLinuxKeys()
+
+// M1100. After the translation above and before every other key listener.
+installCoverGate()
+installCoverGate(document, 'earlier')
 
 const container = document.getElementById('root')
 if (!container) throw new Error('#root missing from index.html')

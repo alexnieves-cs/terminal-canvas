@@ -1252,6 +1252,14 @@ export interface BootProgressEvent {
   optionHeld?: boolean
 }
 
+/**
+ * M1100. What a menu can ask of the One zoom window. `show` is "take me to the
+ * agent that called": no `panelId` means whichever is waiting.
+ */
+export type OneCommand =
+  | { kind: 'new-task' | 'new-panel' | 'spawn-saved' | 'save-command' | 'tidy' | 'flip' | 'reset' | 'feedback' }
+  | { kind: 'show'; panelId?: string }
+
 export const IPC_EVENTS = {
   PTY_DATA: 'pty:data',
   PTY_EXIT: 'pty:exit',
@@ -1487,7 +1495,9 @@ export const IPC_EVENTS = {
   /** M702. `tc kit on <name>` opens that kit's review sheet; it never turns the kit on. */
   KIT_REVIEW: 'kit:review',
   /** M703. `tc wire list | add | rm` asks the RENDERER, which owns the panels a wire lives on. */
-  WIRE_ASK: 'wire:ask'
+  WIRE_ASK: 'wire:ask',
+  /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
+  ONE_COMMAND: 'one:command'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2154,6 +2164,10 @@ export interface CanvasBridge {
     remove(id: string): Promise<boolean>
     /** The folder dialog; null when cancelled. */
     choosePlace(): Promise<string | null>
+  }
+  /** M1100. A menu command while the One zoom window covers the canvas. */
+  one: {
+    onCommand(listener: (command: OneCommand) => void): () => void
   }
   /** M1031. A workspace's rooms. The window goes through `renderer/rooms/rooms-client.ts`, which does a change again when it was `stale`. */
   room: {
