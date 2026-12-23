@@ -467,6 +467,15 @@ check('one-room.behind.29 a merge you finished there with its marks in goes to t
   const went = await w.until((s) => s.stage === 'fixing')
   return { pass: went && w.state().findings.includes('add.js') && await w.until(deciding), kinds: w.kinds(), s: w.state() }
 })
+check('one-room.behind.30 a file the repository says to keep as it is, or not to merge, is no hook that undid something', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, '.gitattributes', 'keep merge=ours\nlock binary\nmade -merge\n'); git(w.root, 'config', 'merge.ours.driver', 'true')
+  const all = (at, text) => { for (const f of ['keep', 'lock', 'made']) put(at, f, `${text}\n`); git(at, 'add', '-A'); git(at, 'commit', '-qm', text) }
+  all(w.root, '0'); await w.bring(); all(w.lane, 'ours'); all(w.root, 'theirs')
+  const r = await w.bring()
+  return { pass: r.kind === 'updated' && r.conflicts.sort().join() === 'lock,made' && fs.readFileSync(join(w.lane, 'keep'), 'utf8') === 'ours\n', r }
+})
 check('one-room.behind.19 closed between a merge that clashed and its record: its builder gets the clash, nobody checks the marks', async () => {
   const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Settled.' }] }) })
   await w.until(deciding)
