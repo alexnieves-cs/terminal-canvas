@@ -70,7 +70,7 @@ function Page() {
               {floor.find((r) => r.id === p.roomId)?.agents.map((a) => <button key={a.id} data-screen-of={a.panelId} style={{ height: 240, borderRadius: 20, border: 0, background: 'var(--z-sheet)', color: 'var(--z-ink)', textAlign: 'left', padding: 20, overflow: 'hidden' }}>{a.name}<pre>{Array.from({ length: 12 }, (_, i) => `line ${i} of what ${a.name} is writing`).join('\n')}</pre></button>)}
             </div>))} />
       </main>
-      <LevelBar place={place} go={setPlace} nameOf={nameOf} />
+      <LevelBar place={place} go={setPlace} nameOf={nameOf} inward={() => zoom.current?.step(true)} />
     </div>
   )
 }

@@ -42,6 +42,13 @@ const { roomScene } = require('./one-floor-scene.cjs')
   ok('one-floor.facts.7 it is counted once, where it is', F.roomSentence(lender).startsWith('Web app: 2 agents') && F.roomSentence(borrower).startsWith('Search API: 3 agents'), say([F.roomSentence(lender), F.roomSentence(borrower)]))
   const over = F.crossings(before, scene.now())
   ok('one-floor.facts.8 lending is seen as one agent crossing, and the first look at the rooms is not a move', over.length === 1 && over[0].fromRoom === 'web' && over[0].toRoom === 'api' && F.crossings(null, before).length === 0 && F.crossings(before, before).length === 0, say(over))
+  const [, asks] = see(before, { stateOf: (p) => (p === 'a6' ? { word: 'needs you', tone: 'needs-you' } : states[p]) })
+  const quiet = see(before, { stateOf: (p) => (p === 'a8' ? { word: 'needs you', tone: 'needs-you' } : undefined) })[2]
+  ok('one-floor.facts.10 an agent whose own panel needs you counts, beside what the room recorded, and is the line when nothing else waits', asks.needs === 2 && asks.asking[0].name === 'Finn' && quiet.needs === 1 && quiet.line.who === 'Hugo' && quiet.line.text === 'needs you' && /1 thing waits for you/.test(F.roomSentence(quiet)), say([asks.needs, asks.asking, quiet.line]))
+  const both = see(before, { stateOf: () => ({ word: 'needs you', tone: 'needs-you' }), factsOf: (r) => ({ requests: [], questions: r.id === 'api' ? [{ id: 'q1', agentId: 'p:a8' }] : [] }) })[2]
+  ok('one-floor.facts.11 and one that asked through the room is one thing, not two', both.needs === both.agents.length && both.waiting.length === 1, say({ needs: both.needs, waiting: both.waiting }))
+  const busy = see(before, { stateOf: () => ({ word: 'working', tone: 'working' }) })[0].agents[0]
+  ok('one-floor.facts.12 beside a face, only an agent at work is "building X"; an idle one says it is idle and has it', F.says(ada) === 'asleep, has “Export”' && F.says(ada, 'short') === 'asleep' && F.says(busy) === 'building “Export”' && F.says(busy, 'short') === 'building', say([F.says(ada), F.says(busy)]))
   const strange = structuredClone(scene.now())[0]
   strange.reviewed = false
   ok('one-floor.facts.9 a room from somewhere else says that nobody has looked it over', /not looked over yet/.test(F.roomSentence(F.floorRoom(strange, source([strange])))))
@@ -76,6 +83,9 @@ const { roomScene } = require('./one-floor-scene.cjs')
     const inside = c.every((a) => a.x >= 0 && a.x + a.w <= stage.width && a.y >= clear.top && a.y + a.h <= f.height - clear.bottom + 1e-6)
     ok(`one-floor.plan.${count} ${count} rooms: no card over another, all clear of the headline and the prompt bar`, c.length === count && apart && inside, say(c.slice(0, 3)))
   }
+  const tallF = L.planFloor(20, stage, clear), mid = tallF.cards[tallF.columns * 2]
+  const to2 = (y) => L.floorTo(mid, { x: 0, y, scale: 1 }, tallF, stage, clear).y
+  ok('one-floor.plan.scroll a card already in the clear is not moved, and one that is not is moved just enough', to2(-240) === -240 && near(to2(0), stage.height - clear.bottom - mid.y - mid.h) && near(to2(-900), clear.top - mid.y), say([mid, to2(-240), to2(0), to2(-900)]))
   const walk = (keys, i = 0) => keys.reduce((n, k) => L.stepFrom(n, k, 8, 3), i)
   ok('one-floor.keys.1 the arrows walk the cards as they lie, stop at the edges, and down from above a short row lands on its last card', walk(['ArrowRight', 'ArrowDown']) === 4 && walk(['ArrowLeft']) === 0 && walk(['ArrowUp']) === 0 && walk(['ArrowDown'], 5) === 7 && walk(['ArrowDown'], 7) === 7 && walk(['End']) === 7 && walk(['Home'], 5) === 0)
 }

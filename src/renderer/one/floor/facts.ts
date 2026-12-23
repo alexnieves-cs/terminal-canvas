@@ -34,8 +34,12 @@ export interface FloorAgent {
   mark: Mark
   /** The state word, from panel-state.ts. */
   word: string
-  /** The task in its hands, as a phrase: `building “Refunds”`. */
+  /** The task in its hands, as a phrase: `building “Refunds”`. Said alone only while it is at it: see `says`. */
   work?: string
+  /** The same without the task, where there is no room for it. */
+  doing?: string
+  /** The task alone. */
+  holds?: string
   itemId?: string
   /** It is in another room now; its outline stays so you can see who is out. */
   lentTo?: string
@@ -52,6 +56,10 @@ export interface FloorRoom {
   goal: string
   agents: FloorAgent[]
   waiting: WaitingItem[]
+  /** Agents whose own panel says they need you, for something the room has no record of: a terminal's question, say. */
+  asking: FloorAgent[]
+  /** Everything here that needs you: both of the above. */
+  needs: number
   paused: boolean
   /** What waits for you first, or the last thing that happened. */
   line: FloorLine
@@ -83,11 +91,22 @@ export function floorAgents(room: Room, from: FloorSource): FloorAgent[] {
       name: from.nameOf(seat.agentId, seat.panelId) ?? UNKNOWN_AGENT,
       mark: state === undefined ? 'idle' : markOf(state.tone, at?.job),
       word: state?.word ?? 'no conversation open',
-      ...(itemId === undefined || at === undefined ? {} : { itemId, work: `${at.doing} ${quoted(from.titleOf(itemId))}` }),
+      ...(itemId === undefined || at === undefined ? {} : { itemId, doing: at.doing, holds: quoted(from.titleOf(itemId)), work: `${at.doing} ${quoted(from.titleOf(itemId))}` }),
       ...(seat.lentTo === undefined ? {} : { lentTo: from.roomNameOf(seat.lentTo) ?? 'another room' }),
       ...(seat.from === undefined ? {} : { from: from.roomNameOf(seat.from) ?? 'another room' })
     }
   })
+}
+
+/**
+ * What an agent is doing, in the words beside its face. It is "building X" only while its panel is at work. One that
+ * holds X and is idle, or waits for you, says THAT first: the record of who holds what does not say anybody is at it.
+ */
+export function says(a: FloorAgent, room: 'full' | 'short' = 'full'): string {
+  if (a.lentTo !== undefined) return `in ${a.lentTo}`
+  if (a.work === undefined) return a.word
+  if (a.mark === 'build' || a.mark === 'check') return room === 'full' ? a.work : a.doing ?? a.word
+  return room === 'full' ? `${a.word}, has ${a.holds}` : a.word
 }
 
 /** What one waiting item asks of you. */
@@ -142,10 +161,14 @@ export function floorRoom(room: Room, from: FloorSource): FloorRoom {
   const name = (id: AgentId): string => names.get(id) ?? from.nameOf(id, id.startsWith('p:') ? id.slice(2) : undefined) ?? UNKNOWN_AGENT
   const waiting = waitingFor(room, from.factsOf(room))
   const first = waiting[0]
+  // One that asked through the room is in `waiting` already, and is one thing.
+  const asked = new Set(waiting.flatMap((w) => ('agentId' in w ? [w.agentId] : [])))
+  const asking = agents.filter((a) => a.lentTo === undefined && a.mark === 'need' && !asked.has(a.id))
+  const line = first !== undefined ? waitingLine(first, name, from.titleOf) : asking[0] !== undefined ? { who: asking[0].name, text: asking[0].word } : lastLine(room, name, from.titleOf)
   return {
-    id: room.id, name: room.name, goal: room.goal, agents, waiting,
+    id: room.id, name: room.name, goal: room.goal, agents, waiting, asking, needs: waiting.length + asking.length,
     paused: roomPaused(waiting),
-    line: sentence(first === undefined ? lastLine(room, name, from.titleOf) : waitingLine(first, name, from.titleOf)),
+    line: sentence(line),
     tasks: {
       accepted: room.plan.filter((w) => handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'accepted').length,
       total: room.plan.length
@@ -159,7 +182,7 @@ export function roomSentence(room: FloorRoom): string {
   const here = room.agents.filter((a) => a.lentTo === undefined).length
   const parts = [`${here} ${here === 1 ? 'agent' : 'agents'}`]
   if (room.unread) parts.push('from somewhere else, not looked over yet')
-  if (room.waiting.length > 0) parts.push(`${room.waiting.length} ${room.waiting.length === 1 ? 'thing waits' : 'things wait'} for you`)
+  if (room.needs > 0) parts.push(`${room.needs} ${room.needs === 1 ? 'thing waits' : 'things wait'} for you`)
   if (room.paused) parts.push('nothing new starts until you answer')
   if (room.tasks.total > 0) parts.push(`${room.tasks.accepted} of ${room.tasks.total} accepted`)
   return `${room.name}: ${parts.join(', ')}`

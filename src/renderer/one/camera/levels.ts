@@ -62,6 +62,9 @@ export function shownAt(i: number, depth: number): number {
 /** The paper under a level on its way in: whole while it is small, gone when it fills the window. */
 export const paperAt = (i: number, depth: number): number => (i === 0 ? 0 : 1 - ramp(i - 0.4, i - 0.02, depth))
 
+/** How far a card's own words have gone as its room opens. Ahead of the room's coming, or the two are read through each other. */
+export const wordsAt = (depth: number): number => ramp(0.08, 0.4, depth)
+
 /** A gesture that changed the scale by this much meant to change level. */
 const MEANT = 1.1
 
@@ -131,7 +134,7 @@ export function floorHome(view: Viewport, plan: FloorPlan, stage: Size): Viewpor
 
 /** Scroll the floor just enough that a card is in the clear. */
 export function floorTo(card: ScreenRect, view: Viewport, plan: FloorPlan, stage: Size, clear: Clear): Viewport {
-  const y = Math.min(clear.top - card.y, Math.max(stage.height - clear.bottom - card.y - card.h, view.y))
+  const y = Math.max(clear.top - card.y, Math.min(stage.height - clear.bottom - card.y - card.h, view.y))
   return floorHome({ x: 0, y: card.h > stage.height - clear.top - clear.bottom ? clear.top - card.y : y, scale: 1 }, plan, stage)
 }
 

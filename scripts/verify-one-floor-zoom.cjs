@@ -99,11 +99,13 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const said = await labels()
   ok('zoom.floor.1 each room is one button that says who is in it, what waits and what happened last, from the records', said.length === 3
     && said[0].startsWith('Web app: 3 agents, 1 thing waits for you, 0 of 2 accepted. “Export recipes to CSV” cannot go on. ')
-    && said[1] === 'Payments: 3 agents, 1 thing waits for you, 0 of 1 accepted. “Stop the double charge on retry” cannot go on. The test needs a clean database', JSON.stringify(said))
+    && said[1] === 'Payments: 3 agents, 2 things wait for you, 0 of 1 accepted. “Stop the double charge on retry” cannot go on. The test needs a clean database', JSON.stringify(said))
   const list = await js(`[...document.querySelectorAll('.one-floor__room .one-unseen li')].map((l) => l.textContent)`)
   ok('zoom.floor.2 a screen reader gets a plain list of every agent and its state', list.length === 8 && list[0] === 'Ada, working' && list[5] === 'Finn, needs you' && list[7] === 'Hugo, idle', JSON.stringify(list))
   const spills = await js(`[...document.querySelectorAll('.one-floor__card, .one-floor__crew')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.className + ' ' + e.textContent.slice(0, 40))`)
-  ok('zoom.floor.3 nothing in a card is cut off', spills.length === 0, JSON.stringify(spills))
+  const amber = await js(`({ cards: [...document.querySelectorAll('.one-floor__card[data-needs-you]')].map((c) => c.closest('[data-room-card]').dataset.roomCard), top: document.querySelector('.one-floor__head').textContent })`)
+  ok('zoom.floor.4 an agent whose own terminal says it needs you counts in the headline', amber.top.includes('3 things need you') && amber.cards.includes('pay'), JSON.stringify(amber))
+  ok('zoom.floor.3 nothing in a card spills out of it', spills.length === 0, JSON.stringify(spills))
 
   // ── A press flies in, and no frame is blank ──
   await js(`window.__one.watch(); document.querySelector('[data-room-card="web"] .one-floor__card').focus(); document.querySelector('[data-room-card="web"] .one-floor__card').click()`)
@@ -119,6 +121,9 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   await shot('3-room')
 
   // ── Back, and exactly back ──
+  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }))`)
+  await sleep(100)
+  ok('zoom.keys.0 Escape that puts away a half-written character does not leave the room', (await at()).level === 'room')
   await press('Escape')
   const floor = await rest('floor')
   ok('zoom.out.1 Escape goes out, to exactly where the floor was', exact(floor), JSON.stringify(floor))

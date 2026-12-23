@@ -6,7 +6,7 @@
 [data-eight] .one-stage[data-moving] .one-layer { will-change: transform, opacity; pointer-events: none; }
 [data-eight] .one-stage[data-sliding] { cursor: grabbing; user-select: none; }
 /* A room grows out of its card on the same paper, which thins to the bare ground by the time it fills the window. */
-[data-eight] .one-layer:not([data-one-level="floor"])::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--z-r-xl); background: var(--z-ground); opacity: var(--z-one-paper, 0); }
+[data-eight] .one-layer:not([data-one-level="floor"])::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--z-r-xl) / var(--z-one-shrunk, 1)); background: var(--z-ground); opacity: var(--z-one-paper, 0); }
 /* And the card's own words go as the room's come, or the two are read through each other. */
 [data-eight] [data-room-card] > * > * { opacity: calc(1 - var(--z-one-open, 0)); }
 /* A level takes the keyboard when you arrive. It is the whole window: a ring round it would say nothing. */

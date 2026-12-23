@@ -143,6 +143,8 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
     return room?.agents.find((a) => a.panelId === p.panelId)?.name ?? 'An agent’s screen'
   }
   const onKey = (e: KeyboardEvent): void => {
+    // Escape that puts away a half-written character is the keyboard's own.
+    if (e.nativeEvent.isComposing) return
     const el = e.target instanceof Element ? e.target : null
     // A part that used the key itself (a menu it closed) has said so. In a terminal the person has taken over every
     // key is the program's, except with ⌘, which no program hears: without that the keyboard could go in and never
@@ -168,7 +170,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
           }}
         />
       </main>
-      <LevelBar place={place} go={setPlace} nameOf={nameOf} />
+      <LevelBar place={place} go={setPlace} nameOf={nameOf} inward={() => { if (zoom.current?.step(true) !== true) say(place.level === 'floor' ? 'There is no room to go into yet.' : 'Nothing is open in this room yet.') }} />
       <p className="one__said" role="status">{said !== null && <span key={said.n}>{said.words}</span>}</p>
       <LeadPart engine={engine} place={place} go={setPlace} shown />
       {/* Never inside a level: they must go on when the person steps out of it. */}

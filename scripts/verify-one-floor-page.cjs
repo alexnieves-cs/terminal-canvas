@@ -13,7 +13,7 @@ const say = (x) => JSON.stringify(x)
 // A software GL on a runner without a GPU still draws the ground; without this Chromium gives none.
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
-const watchdog = setTimeout(() => { console.log('FAIL  one.page.watchdog did not finish in 120s'); app.exit(1) }, 120000)
+const watchdog = setTimeout(() => { console.log('FAIL  one.page.watchdog did not finish in 180s'); app.exit(1) }, 180000)
 
 app.whenReady().then(async () => {
   const page = buildFloorPage()
@@ -76,6 +76,53 @@ app.whenReady().then(async () => {
   await sleep(1500)
   const again = await js(`const r = document.activeElement.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, card: document.activeElement.closest('[data-room-card]')?.dataset.roomCard }`)
   ok('one.many.3 back from a room far down the floor, that room is in view', again.card === seen.card && again.top >= 180 && again.bottom <= seen.h - 120, say({ seen, again }))
+
+  // By mouse, scrolled part of the way: it comes back to exactly there.
+  const wheel = (sel, deltaY, more = '') => js(`const r = document.querySelector('${sel}').getBoundingClientRect(); document.querySelector('.one-stage').dispatchEvent(new WheelEvent('wheel', { deltaY: ${deltaY}, clientX: r.x + r.width / 2, clientY: r.y + 60, bubbles: true, cancelable: true${more} }))`)
+  const state = () => js(`const s = document.querySelector('.one-stage'), here = document.querySelector('.one-layer[data-here]'); return { level: here.dataset.oneLevel, name: here.getAttribute('aria-label'), moving: s.hasAttribute('data-moving'), transform: here.style.transform }`)
+  await open({ rooms: '20', per: '3' })
+  for (let i = 0; i < 4; i += 1) { await wheel('.one-stage', 60); await sleep(16) }
+  await sleep(200)
+  const before = await state()
+  await js(`page.go({ level: 'room', roomId: 'mob8' })`); await sleep(1500)
+  await js(`page.go({ level: 'floor' })`); await sleep(1500)
+  const after = await state()
+  ok('one.many.4 a floor scrolled part of the way is there again when you come back to it', before.transform.includes('-240px') && after.transform === before.transform && !after.moving, say({ before, after }))
+  // A wheel, or the keyboard, while it is still on its way back: something must still land.
+  await js(`page.go({ level: 'room', roomId: 'mob' })`); await sleep(1500)
+  await js(`page.go({ level: 'floor' })`); await sleep(250)
+  await wheel('.one-stage', 20); await sleep(2200)
+  const wheeled = await state()
+  await js(`page.go({ level: 'room', roomId: 'mob' })`); await sleep(1500)
+  await js(`page.go({ level: 'floor' })`); await sleep(250)
+  await js(`document.querySelectorAll('.one-floor__card')[7].focus()`)
+  await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 })
+  await sleep(1800)
+  const tabbed = await state()
+  ok('one.many.5 a wheel or an arrow key on the way back to a tall floor does not leave it stuck in mid-flight', !wheeled.moving && wheeled.level === 'floor' && !wheeled.transform.includes('scale(1.') && !tabbed.moving && tabbed.level === 'floor', say({ wheeled, tabbed }))
+
+  // ── What a push goes to ──
+  await open()
+  await js(`document.querySelector('[data-room-card="web"] .one-floor__card').focus()`)
+  await sleep(300)
+  for (let i = 0; i < 6; i += 1) { await wheel('[data-room-card="ops"]', -60); await sleep(16) }
+  await sleep(1800)
+  const under = await state()
+  ok('one.aim.1 a push goes to the room under the pointer, whichever room has the keyboard', under.level === 'room' && under.name === 'Infrastructure', say(under))
+  await open()
+  await js(`page.go({ level: 'room', roomId: 'mob' })`); await sleep(500)
+  for (let i = 0; i < 3; i += 1) { await wheel('.one-stage', -60); await sleep(30) }
+  await sleep(1800)
+  const pushed = await state()
+  ok('one.aim.2 pushed on during the flight in, it stops at that room and not in a screen', pushed.level === 'room' && pushed.name === 'Mobile' && !pushed.moving, say(pushed))
+  await js(`page.go({ level: 'floor' })`); await sleep(1500)
+
+  // ── What a card shows ──
+  for (const per of ['2', '4', '5']) {
+    await open({ per })
+    const cut = await js(`return [...document.querySelectorAll('.one-floor__who b, .one-floor__who span, .one-floor__name > span:first-child')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)`)
+    ok(`one.card.${per} ${per} agents in a card: no name and no word beside one is cut off`, cut.length === 0, say(cut))
+  }
 
   // ── Frame time ──
   await open()

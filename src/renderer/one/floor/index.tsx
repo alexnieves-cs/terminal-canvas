@@ -3,7 +3,7 @@ import { AgentShape, Headline, isStill, type GroundLight } from '@renderer/eight
 import type { Room } from '@shared/rooms'
 import { stepFrom, type FloorPlan } from '../camera/levels'
 import type { Place } from '../contract'
-import { crossings, roomSentence, UNKNOWN_AGENT, type FloorAgent, type FloorRoom } from './facts'
+import { crossings, roomSentence, says, UNKNOWN_AGENT, type FloorAgent, type FloorRoom } from './facts'
 import './floor.css'
 
 /**
@@ -29,7 +29,7 @@ const CROSS_MS = 1150
 const partOfDay = (hour: number): string => (hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon')
 
 export function headline(floor: readonly FloorRoom[], hour: number): { hello: string; about: string; sub: string } {
-  const waits = floor.reduce((n, r) => n + r.waiting.length, 0)
+  const waits = floor.reduce((n, r) => n + r.needs, 0)
   const at = floor.flatMap((r) => r.agents.filter((a) => a.lentTo === undefined))
   const busy = at.filter((a) => a.mark === 'build' || a.mark === 'check').length
   return {
@@ -54,16 +54,17 @@ export function floorLights(floor: readonly FloorRoom[], plan: FloorPlan): Groun
   }).sort((a, b) => b.weight - a.weight)
 }
 
-const said = (a: FloorAgent): string => `${a.name}, ${a.lentTo !== undefined ? `lent to ${a.lentTo}` : `${a.word}${a.work === undefined ? '' : `, ${a.work}`}${a.from === undefined ? '' : `, on loan from ${a.from}`}`}`
+const said = (a: FloorAgent): string => `${a.name}, ${a.lentTo !== undefined ? `lent to ${a.lentTo}` : `${says(a) === a.word || says(a).startsWith(`${a.word},`) ? says(a) : `${a.word}, ${says(a)}`}${a.from === undefined ? '' : `, on loan from ${a.from}`}`}`
 
-/** How many faces fit, and whether there is room for the words beside them. */
-function seating(card: { w: number; h: number }, count: number): { size: number; words: boolean; most: number } {
-  // A face with its name takes 150 across and 58 down; the headings and the last line take 148.
-  const wide = Math.max(1, Math.floor((card.w - 36) / 166)), tall = Math.max(1, Math.floor((card.h - 148) / 58))
-  if (count <= wide * tall) return { size: 44, words: true, most: count }
+/** How many faces fit, and how much can be said beside each without cutting it off. */
+function seating(card: { w: number; h: number }, count: number): { size: number; words: 'full' | 'short' | null; most: number } {
+  // A face with its name takes 58 down; the headings and the last line take 164.
+  const tall = Math.max(1, Math.floor((card.h - 164 + 14) / 58)), wide = Math.max(1, Math.floor((card.w - 48 + 16) / 156))
+  if (count <= tall) return { size: 44, words: 'full', most: count }
+  if (count <= wide * tall) return { size: 44, words: 'short', most: count }
   const size = count > 12 ? 30 : count > 6 ? 38 : 48
   const most = Math.max(1, Math.floor((card.w - 40) / (size + 16))) * Math.max(1, Math.floor((card.h - 150) / (size + 14)))
-  return { size, words: false, most: count > most ? Math.max(1, most - 1) : most }
+  return { size, words: null, most: count > most ? Math.max(1, most - 1) : most }
 }
 
 export default function Floor({ floor, unread, rooms, plan, shown, go, hint }: FloorProps): JSX.Element {
@@ -92,23 +93,23 @@ export default function Floor({ floor, unread, rooms, plan, shown, go, hint }: F
           return (
             <li key={room.id} className="one-floor__room" data-room-card={room.id} style={{ left: card.x, top: card.y, width: card.w, height: card.h }}>
               <button
-                type="button" className="one-floor__card" data-needs-you={room.waiting.length > 0 || undefined} tabIndex={room.id === tab ? 0 : -1}
+                type="button" className="one-floor__card" data-needs-you={room.needs > 0 || undefined} tabIndex={room.id === tab ? 0 : -1}
                 aria-label={`${roomSentence(room)}. ${room.line.who === undefined ? '' : `${room.line.who} `}${room.line.text}`}
                 onClick={() => { go({ level: 'room', roomId: room.id }) }} onKeyDown={(e) => { onKey(e, i) }}
                 onFocus={() => { setAt(room.id); hint(room.id) }} onPointerEnter={() => { hint(room.id) }} onPointerLeave={() => { hint(null) }}
               >
                 <span className="one-floor__name">
                   <span>{room.name}</span>
-                  {room.waiting.length > 0
-                    ? <span className="one-floor__count">{room.waiting.length} for you{room.paused ? ', paused' : ''}</span>
-                    : room.tasks.total > 0 && <span className="one-floor__count">{room.tasks.accepted} of {room.tasks.total} accepted</span>}
+                  {room.needs > 0
+                    ? <span className="one-floor__count">{room.needs} for you{room.paused ? ', paused' : ''}</span>
+                    : room.tasks.accepted > 0 && <span className="one-floor__count">{room.tasks.accepted} of {room.tasks.total} accepted</span>}
                 </span>
                 <span className="one-floor__goal">{room.unread ? 'From somewhere else. Look it over before anything starts.' : room.goal}</span>
-                <span className="one-floor__crew" data-words={seats.words || undefined}>
+                <span className="one-floor__crew" data-words={seats.words ?? undefined}>
                   {room.agents.slice(0, seats.most).map((a) => (
                     <span key={a.id} className="one-floor__seat">
                       <AgentShape id={a.id} name={a.name === UNKNOWN_AGENT ? '?' : a.name} mark={a.mark} size={seats.size} away={a.lentTo !== undefined} />
-                      {seats.words && <span className="one-floor__who"><b>{a.name}</b><span>{a.lentTo !== undefined ? `in ${a.lentTo}` : a.work ?? a.word}</span></span>}
+                      {seats.words !== null && <span className="one-floor__who"><b>{a.name}</b><span>{says(a, seats.words)}</span></span>}
                     </span>
                   ))}
                   {over > 0 && <span className="one-floor__more">+{over}</span>}
