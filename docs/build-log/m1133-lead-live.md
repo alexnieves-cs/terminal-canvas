@@ -7,7 +7,7 @@ What the runs showed, and what was done:
 
 - **A piece that came back broken three times could not be sent on.** The rooms let only a person do it and no button did.
   Its row in the plan has one now: *Give it to Cleo*, or *Try again* for a piece that is blocked. One
-  that stopped again after that is offered to somebody else: in a run the same agent answered ten times that it would not. `whoGoesOn` says who gets
+  that stopped again after that is offered to somebody else: in a run the same agent ended twelve times with nothing changed. `whoGoesOn` says who gets
   it (after three rounds somebody who has not built it, when there is one), `goOn` records it. It is refused when somebody
   else would get it by then than the one the button named.
 - **An agent that asked for permission looked busy.** Its task now reads that it waits for your answer. The plan listens to

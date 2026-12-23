@@ -8,15 +8,19 @@ rule never accepts work with one open, so a *Go ahead* room could not finish any
   criterion. A person can still add one to the task, and the rule then waits for them.
 - **A model that is listed under both of its names** (`…` and `…[1m]`) is counted once with both amounts.
 
-How the live runs ended, with real agents in the built app on a small repository:
+How the live runs ended, with real agents in the built app on a small repository, timed from the sentence being sent:
 
-- Before this change, none finished: two waited for a person after three rounds, one was stopped by a request for leave, and one was read clean and never accepted.
+- Before this change, the same goal and model as the next line: read clean at 79 seconds and never accepted.
+- Three runs before that, two of them known to use a smaller model, never got as far as the rule on any task, so this change
+  would not have helped them. One waited after three rounds, one stopped at a request for leave, and in one the last agent
+  changed nothing each time it was asked again.
 - With it, *Let a shopper use a discount code, and show the discount on the receipt*: one task, three agents, accepted and
-  merged by the rule at 79 seconds. Nothing was pressed. The repository's tests pass on the merged branch.
+  merged by the rule at 69 seconds. Nothing was pressed. The repository's tests pass on the merged branch.
 - With it, *Keep every sale in a file …, and then print a sales report for one day from it*: two tasks, the second started only
-  after the first was merged, both accepted at 271 seconds. One request for leave was answered no, and the agent went another way.
+  after the first was merged, both accepted at 261 seconds. One request for leave was answered no, and the agent went another way.
 
 **Limits.** Both runs used a mid-size model and a repository of a few files. In neither did the breaker find anything, so a round
 of break and fix that ends accepted has been seen in the suites and not yet live.
+A task an older build put on the board keeps its criterion, so a person confirms that one.
 
 Checked by `lead.open.1` and `lead.main.6` in `verify:one-lead`.
