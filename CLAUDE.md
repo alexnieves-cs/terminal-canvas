@@ -6,7 +6,7 @@ An index. Every rule in this repository exists because the obvious version fails
 | Doc | Open it when |
 |---|---|
 | [README.md](README.md) | New here. It is a front page and stays short (`verify:meta` `readme.1`): user how-to goes in [docs/guide/](docs/guide/README.md), which the Pages site publishes; the long feature list is [docs/features.md](docs/features.md). |
-| [docs/milestones.md](docs/milestones.md) | The roadmap contract — modules are shaped for milestones that have not landed; don't "simplify" those away. A new build log needs its row here (`verify:meta` `milestones.1`). |
+| [docs/milestones.md](docs/milestones.md) | The roadmap contract — modules are shaped for milestones that have not landed; don't "simplify" those away. From M1000 on its rows are built from the build logs' first lines: write the log, never the row (`docs/build-log/m1052-built-tables.md`). |
 | [docs/load-bearing.md](docs/load-bearing.md) (+ [-recovered](docs/load-bearing-recovered.md)) | Before changing any module. Both files are far too large to read whole; **search them, never scroll** — `npm run lb -- <module>` lists every entry naming it, as whole entries with a file:line. Entries are written from the CAUSE, so searching a symptom fails. |
 | [docs/architecture-map.md](docs/architecture-map.md) | You need to know what a seam is and who owns it. Module-by-module. |
 | [docs/product-rules.md](docs/product-rules.md) | You are touching UI, copy or tokens. The face/rest/path/metrics rules and what a restyle may not touch. |
@@ -72,14 +72,16 @@ never a zero-value statement), *contextual* (next action, blocker; opacity 0 →
 `package.json` lists the scripts; what it cannot tell you: **`npm run verify` is the whole
 verification story** — there is no unit-test runner and no linter. It's useful signal to run
 before merging, not a hard gate. It is `scripts/verify-all.cjs`, which **DERIVES** its suite
-list from package.json's `verify:*` keys rather than enumerating one, so a new suite runs by
-being written; `verify:packaged` is the only exclusion and it is
+list from package.json's `verify:*` keys rather than enumerating one, plus every
+`scripts/verify-*.cjs` no key names (M1051), so **a new suite runs by being written: do not add
+it to `package.json`** (an Electron one has the line `// suite: electron`; run one alone with `npm run affected -- scripts/verify-<name>.cjs`);
+`verify:packaged` is the only exclusion and it is
 named in the runner's `HAND_RUN` (`verify:meta` 19 pins all of that, and that `verify` still
 points at the runner). Three waves: the plain-node tier **concurrently**, then `npm run build`,
 then the Electron tier **serially** — the build is early so a type error costs seconds
 instead of minutes, but still ahead of `verify:canvas`/`xterm`/`panels`, the only suites that
 read `out/renderer`. No suite needs a display, and each exits non-zero on any failure; to add
-a check, append an `ok(...)` in the IIFE. `TC_ONLY=<id>` narrows what a suite *reports*, never
+a check, append an `ok(...)` in the IIFE; a new `verify:meta` check goes in a file of its own under `scripts/meta/`. `TC_ONLY=<id>` narrows what a suite *reports*, never
 what it runs (checks share state in-process; a filter matching nothing is red).
 `TC_VERIFY_ELECTRON_JOBS=N` runs the Electron tier N-wide — measured NOT yet reliable (fixed
 `settle()` windows overrun under contention), so never the gate. A panels part's `headroom.1` goes red at 90% of its watchdog — re-pin it then, not after a

@@ -1,6 +1,6 @@
 # Milestones
 
-The roadmap contract: one row per milestone, pinned against `docs/build-log/` by `verify:meta` `milestones.1`. Moved here from the README in M632.
+The roadmap contract: one row per milestone, pinned against `docs/build-log/` by `verify:meta` `milestones.1`. Rows from M1000 on are built from the logs' first lines on `dev`; do not write them by hand. Moved here from the README in M632.
 
 ## The table
 
@@ -601,6 +601,14 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1043 | A gallery of every One zoom part in every state, its shot scenes, and a suite that drives it with real keys and times it. [Log](build-log/m1043-the-gallery.md) | ✅ done |
 | M1050 | The CSS comment fences are no longer required; the edit hook refuses stylesheets to finished lanes ([log](build-log/m1050-style-fences.md)) | ✅ done |
 | M1010 | The stylesheet is split into files by surface, with the built CSS unchanged ([log](build-log/m1010-split-the-styling.md)) | ✅ done |
+| M1000 | The One zoom run is set up. [Log](build-log/m1000-one-zoom-setup.md). | ✅ done |
+| M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
+| M1040 | The One zoom switch, its tokens and its faces. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
+| M1050 | The CSS comment fences are no longer required. [Log](build-log/m1050-style-fences.md). | ✅ done |
+| M1051 | A check is a file, not a line in a shared one. [Log](build-log/m1051-checks-by-file.md). | ✅ done |
+| M1052 | The milestone table and the status page build themselves. [Log](build-log/m1052-built-tables.md). | ✅ done |
+| M1053 | A pull request says whose it is, who broke it and who read it. [Log](build-log/m1053-the-line.md). | ✅ done |
+| M1054 | One command says where the run stands. [Log](build-log/m1054-npm-run-eight.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

@@ -22,8 +22,8 @@ UNMAPPED rather than skipped, and `--list` shows the selection without running i
 `verify:meta affected.1`/`.2`.
 
 There is no unit-test runner and no linter. `npm run verify` is the whole verification
-story — `scripts/verify-all.cjs`, deriving its suite list from package.json rather than
-enumerating one — and it must be green before claiming work is done.
+story — `scripts/verify-all.cjs`, deriving its suite list from package.json and the
+`scripts/verify-*.cjs` files rather than enumerating one — and it must be green before claiming work is done.
 **A note on check numbering.** Check ids are not sequential across history —
 independent branches each appended "the next global integer" and collided on merge.
 New checks take a scoped string id (`kind-tail.1`), never the next integer; see

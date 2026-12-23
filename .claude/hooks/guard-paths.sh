@@ -33,6 +33,14 @@ let eight = null
 try { eight = JSON.parse(fs.readFileSync(path.join(root, 'docs/eight/ownership.json'), 'utf8')) } catch { eight = null }
 if (eight && eight.lanes && eight.lanes[lane]) {
   const mmE = (g, p) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$').test(p)
+  // The same two refusals as scripts/eight/pr.cjs, which checks the pull request;
+  // verify:eight-line pr.hook.1 compares the two.
+  if (['docs/milestones.md', 'docs/roadmap.md', 'docs/eight/STATUS.md'].includes(rel)) {
+    console.error(rel + ' is built on dev after a merge (docs/build-log/m1052-built-tables.md). Write your build log or your state file instead.')
+    process.exit(2)
+  }
+  const state = /^docs\/eight\/state\/(.+)\.md$/.exec(rel)
+  if (state && state[1] !== lane) { console.error(rel + ' is lane ' + state[1] + "'s state file."); process.exit(2) }
   if (eight.lanes[lane].some((g) => mmE(g, rel))) process.exit(0)
   if ((eight.lead_only || []).some((g) => mmE(g, rel))) {
     console.error(rel + ' is the lead\'s. Ask the lead for the change.')
