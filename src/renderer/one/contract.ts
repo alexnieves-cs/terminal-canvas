@@ -32,7 +32,7 @@ export function outOf(place: Place): Place {
 /** What the canvas underneath lends. Every name is the canvas's own, under the name it has there. */
 export type OneEngine = Pick<CenterPagesProps,
   | 'panels' | 'panelsRef' | 'workItems' | 'workItemsRef' | 'taskMemberships' | 'taskQueue'
-  | 'taskContextFor' | 'patchWorkItem' | 'beginNewChat' | 'paletteActions' | 'teammates'
+  | 'taskContextFor' | 'patchWorkItem' | 'beginNewChat' | 'paletteActions' | 'teammates' | 'reloadTeammates'
   | 'presetRows' | 'pendingApprovals' | 'registry'> & {
   workspaceId: string
   workspaceName: string
