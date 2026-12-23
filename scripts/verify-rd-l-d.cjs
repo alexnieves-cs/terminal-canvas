@@ -9,6 +9,7 @@ const { existsSync, mkdirSync, readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { buildSync } = require('esbuild')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 
 const ROOT = join(__dirname, '..')
 const read = (rel) => {
@@ -16,7 +17,7 @@ const read = (rel) => {
   return existsSync(p) ? readFileSync(p, 'utf8') : null
 }
 
-const css = read('src/renderer/styles.css') || ''
+const css = readStyles()
 const contracts = read('src/shared/redesign-contracts.ts') || ''
 const own = JSON.parse(read('docs/redesign/ownership.json'))
 const open = '/* ── rd:L-D ── */'
@@ -29,7 +30,7 @@ ok('rd-l-d.0 seam present',
   css.includes(open) && spanEnd > spanStart &&
   /export type StateTone/.test(contracts) &&
   Array.isArray(own.lanes['L-D']) && own.lanes['L-D'].some((g) => g.endsWith('verify-rd-l-d.cjs')),
-  'styles.css markers, redesign-contracts StateTone, ownership entry')
+  'stylesheet markers, redesign-contracts StateTone, ownership entry')
 
 const OUT = join(ROOT, 'out', 'verify', 'rd-l-d.cjs')
 mkdirSync(join(ROOT, 'out', 'verify'), { recursive: true })

@@ -8,6 +8,8 @@
 let runPanelsSuite
 try { ({ runPanelsSuite } = require('./panels-harness.cjs')) } catch (error) { console.error('FAIL  harness failed to load:', error); process.exit(1) }
 
+const { readStyles } = require('./lib/styles.cjs')
+
 const WATCHDOG_MS = 132000 // measured 2026-09-30 (M408 follow-up re-pin): ctx.dormant.1, group.slop.1 and reload.flight.1 (a reload and a re-seed) took the part to 104.5–105.5 s over five runs alone under the lock, 90–91% of the old 116000 (headroom.1 red) — 1.25x the slowest, to the next second. Before that: 116000, measured 2026-09-19 after M288 moved the Orchestrate blocks (orch-task.*, orch-bench.*) into verify:panels:orchestrate: 92.6 s green-but-for-detail.1 at load 7–9, against 101.6 s for the last run that still carried those blocks (M287); 1.25x the 92.6 s, to the next second. Was 168000.
 
 runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
@@ -1050,7 +1052,7 @@ runPanelsSuite('agents', WATCHDOG_MS, async (ctx) => {
 
         // frame.2. Source text first: the built stylesheet has no rule that
         //          both selects .pf__body and sets a transform.
-        const cssText = readFileSync(join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+        const cssText = readStyles().replace(/\/\*[\s\S]*?\*\//g, '')
         const bodyRules = [...cssText.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /\.pf__body/.test(m[1]))
         const transformed = bodyRules.filter((m) => /(^|[^-])transform\s*:/.test(m[2])).map((m) => m[1].trim())
         // Then the arithmetic. Wake fA, focus it, write a marker, zoom OUT

@@ -1,0 +1,275 @@
+/* M48. The launcher: a raised card, centred over an EMPTY canvas — a
+   sibling of .world so the camera never scales it, and a card rather than a
+   modal because the canvas behind it is the product. Its controls are the
+   palette's verbs; a disabled one says why and what to install. */
+/* M65. The launcher is a PANEL-shaped card — a chrome row and a well in the
+   frame family — not an onboarding modal (brief §5, The launcher). It keeps
+   .pf so the state edge and the chrome rules apply; `position` and the
+   centring transform are its own, and .pf::before is not involved. */
+.launcher {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, 86%);
+  z-index: 20;
+  padding: 0;
+  border: 1px solid var(--frame-line);
+  border-radius: var(--r-lg);
+  background: var(--glass-1);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--lift), var(--rim-top);
+  color: var(--fg-2);
+  overflow: hidden;
+}
+.launcher__chrome { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--line); background: var(--s-2); }
+.launcher__well { padding: var(--sp-6); background: var(--well); box-shadow: var(--rim-inner); }
+.launcher__title {
+  font-family: var(--font-ui);
+  font-size: var(--t-md);
+  font-weight: 600;
+  color: var(--fg);
+}
+.launcher__lead { margin: 0 0 var(--sp-6); font-size: var(--t-md); line-height: var(--lh-body); }
+.launcher__verbs { display: grid; grid-template-columns: 1fr; gap: var(--sp-1); }
+.launcher__verb {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+/* The prompt line: a `>` in the mono face before every verb. */
+.launcher__verb:hover:not(:disabled) { background: var(--s-4); border-color: var(--line-strong); }
+.launcher__verb:disabled { color: var(--fg-4); cursor: default; }
+.launcher__verb-name { font-family: var(--font-ui); font-size: var(--t-md); font-weight: 500; flex: none; }
+.launcher__verb-hint { font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* M91. A disabled verb's hint IS the fix: it wraps rather than ending in an
+   ellipsis mid-sentence (the critic saw `check the en…`). */
+.launcher__verb:disabled .launcher__verb-hint { color: var(--fg-4); white-space: normal; }
+/* M111. The launcher's moment. The wordmark is the brief's "launcher's one
+   heading" (--t-2xl, nowhere else in the chrome); the light behind it is the
+   aura's own tokens; the doors are cards in a row that step down from the
+   frame's radius; the list beneath stays the quiet prompt lines. */
+.launcher { width: min(720px, 90%); max-height: calc(100% - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.launcher__hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-7) var(--sp-6) var(--sp-6); text-align: center; }
+.launcher__hero::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(50% 80% at 50% 30%, var(--aura-1), transparent 70%); }
+.launcher__wordmark { font-family: var(--font-ui); font-size: var(--t-2xl); font-weight: 600; letter-spacing: var(--track-tight); color: var(--fg); }
+.launcher__tagline { font-size: var(--t-sm); color: var(--fg-3); }
+/* M180. Two or three door cards: the chat card steps down to a prompt line
+   while the primary is live, and the grid follows the count. */
+.launcher__doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-4); margin: 0 0 var(--sp-6); }
+/* M180. THE ONE START. The fill and ink are `.is-primary`'s (primary.1 names
+   this site) — never a second iris/ink pair here, which is what let the
+   generic verb hover repaint it grey under white ink (the critic). Only the
+   box is this rule's: full width, stacked name and hint, the frame's radius. */
+.launcher__onboarding { margin-bottom: var(--sp-6); }
+.launcher__start { width: 100%; align-items: flex-start; flex-direction: column; gap: var(--sp-2); padding: var(--sp-5); border-radius: var(--r-lg); }
+.launcher__start .launcher__verb-name { font-size: var(--t-lg); font-weight: 600; }
+.launcher__start .launcher__verb-hint { color: inherit; white-space: normal; line-height: var(--lh-body); }
+.launcher__readiness { margin-top: var(--sp-3); }
+.launcher__engine { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) 0; font-size: var(--t-sm); color: var(--fg-3); }
+.launcher__engine + .launcher__engine { border-top: 1px solid var(--line); }
+.launcher__engine--check { color: var(--fg-4); }
+/* M205 (D09). THE INTENT FORM: a sentence, a folder, one primary and one
+   alternative. The primary keeps `.launcher__start`'s fill through
+   `.is-primary` (primary.1); only its box changes here, from a full-width
+   card to the wider of two buttons on one row. */
+.launcher__intent { display: flex; flex-direction: column; gap: var(--sp-3); }
+.launcher__field { display: flex; flex-direction: column; gap: var(--sp-1); }
+.launcher__label { font-family: var(--font-ui); font-size: var(--t-sm); font-weight: 600; color: var(--fg-2); }
+.launcher__input { width: 100%; box-sizing: border-box; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-md); line-height: var(--lh-body); resize: vertical; }
+.launcher__input:focus { outline: none; border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-dim); }
+/* The face rule: a path is mono; the sentence is prose. */
+.launcher__input--path { font-family: var(--font-mono); font-size: var(--t-sm); }
+.launcher__folder-row { display: flex; align-items: center; gap: var(--sp-2); }
+.launcher__intent .launcher__recents { margin: 0; }
+.launcher__summary { margin: 0; font-size: var(--t-sm); color: var(--fg-3); line-height: var(--lh-body); }
+.launcher__refusal { margin: 0; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-md); background: var(--amber-dim); color: var(--fg-2); font-size: var(--t-sm); line-height: var(--lh-body); }
+.launcher__actions { display: flex; align-items: stretch; gap: var(--sp-3); }
+.launcher__actions .launcher__start { flex: 1 1 auto; width: auto; align-items: center; justify-content: center; padding: var(--sp-4) var(--sp-5); }
+.launcher__ask { flex: 0 0 auto; justify-content: center; padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--s-1); }
+/* Every other door, behind one native disclosure. */
+.launcher__more { margin-top: var(--sp-2); }
+.launcher__more-toggle { cursor: pointer; padding: var(--sp-2) 0; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-3); }
+.launcher__more-toggle:hover { color: var(--fg); }
+.launcher__more[open] .launcher__more-toggle { margin-bottom: var(--sp-4); }
+.launcher__verb--door { flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-3); box-shadow: inset 0 1px 0 var(--edge-light); }
+.launcher__verb--door .launcher__verb-name { font-family: var(--font-ui); font-size: var(--t-lg); font-weight: 600; }
+.launcher__verb--door .launcher__verb-hint { white-space: normal; line-height: var(--lh-body); }
+.launcher__verb--door:hover:not(:disabled) { border-color: var(--iris); background: var(--s-3); box-shadow: inset 0 1px 0 var(--edge-light), 0 0 0 3px var(--iris-dim); }
+.launcher__verb--door:disabled { background: var(--s-2); border-style: dashed; }
+.launcher__env { margin: var(--sp-5) 0 0; padding-top: var(--sp-4); border-top: 1px solid var(--line); font-size: var(--t-xs); color: var(--fg-3); font-family: var(--font-ui); }
+.launcher__env-hint { color: var(--iris); }
+.launcher__env-line { margin: 0; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.launcher__trouble { margin-top: var(--sp-2); }
+.launcher__trouble > summary { cursor: pointer; color: var(--fg-2); }
+.launcher__trouble p { margin: var(--sp-2) 0 0; line-height: 1.5; }
+.launcher__trouble-detail { color: var(--fg-3); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.launcher__check { margin-left: var(--sp-3); }
+
+
+/* M48. The probe banner: shown only when the login shell could not be read,
+   because that is the case where every panel says "command not found" with
+   no explanation anywhere. Amber — a fact to act on, not an error of ours. */
+.env-banner {
+  position: absolute;
+  top: var(--sp-4);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(720px, 92%);
+  z-index: 30;
+  padding: var(--sp-2) var(--sp-5);
+  border: 1px solid var(--amber);
+  border-radius: var(--r-md);
+  background: var(--amber-dim);
+  color: var(--fg);
+  font-size: var(--t-sm);
+  pointer-events: none;
+}
+
+/* Brief #20. The reopen notice: what came back running, what came back
+   stopped, what was lost. Bottom-left, the one canvas corner nothing else
+   rests in (the map is top-right, the zoom pill bottom-right, the command
+   pill bottom-centre), so it covers no panel's header. It stays until dealt
+   with, so it takes no arrival motion — a moment is for something that
+   passes. A problem line carries the amber rule on its edge, never a dimmed
+   text colour. */
+/* M316. The Reopened notice and Unfinished work share one corner, stacked:
+   two absolutely placed cards in one corner would sit on each other. The
+   stack owns the placement; each card inside it is a plain flex child. */
+.reopen-stack {
+  position: absolute;
+  left: var(--sp-5);
+  bottom: var(--sp-5);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: min(380px, 60%);
+  max-height: calc(100% - 2 * var(--sp-5));
+  overflow-y: auto;
+}
+.reopen-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-2);
+  color: var(--fg);
+  font-size: var(--t-sm);
+}
+.reopen-notice__kicker { color: var(--fg-3); font-size: var(--t-xs); text-transform: none; letter-spacing: var(--track-caps); }
+.reopen-notice__lines { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.reopen-notice__line { display: flex; flex-direction: column; gap: var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--line); }
+.reopen-notice__line[data-reopen-problem] { border-left-color: var(--amber); }
+.reopen-notice__verbs { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.reopen-notice__facts { margin: 0; color: var(--fg-3); font-size: var(--t-xs); }
+.reopen-notice__ack { align-self: flex-end; min-height: 24px; padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--fg-2); font: inherit; font-size: var(--t-xs); cursor: pointer; transition: background var(--dur-1) var(--ease); }
+.reopen-notice__ack:hover { background: var(--s-3); }
+.job-recovery__items { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; color: var(--fg-2); font-size: var(--t-xs); }
+.job-recovery__pick { display: inline-flex; align-items: center; gap: var(--sp-1); cursor: pointer; }
+.job-recovery__note { color: var(--fg-3); }
+
+/* Startup splash. The top screen-space layer, a sibling of .world, alive for
+   under three seconds. pointer-events is set INLINE per mode: Field Lines
+   covers the canvas (a click there is a skip, never a blind click on the
+   Launcher it hides); the ghost is pointer-events:none, so a click during it
+   lands on the panel it is tracing. */
+.startup-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000; /* over every shell layer: the splash is the whole window */
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Backlog #75. A sibling of .world like the HUD and the palette, so it never
+   pans or zooms with the panels it is reporting on. */
+.diagnostics-overlay {
+  position: absolute;
+  top: var(--sp-7);
+  right: var(--sp-7);
+  z-index: 1100;
+  width: min(480px, 90%);
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--s-3);
+  box-shadow: var(--e-3);
+  padding: var(--sp-5);
+  font-size: var(--t-sm);
+  font-family: var(--font-ui);
+  color: var(--fg);
+}
+
+.diagnostics-overlay__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: var(--t-md);
+  color: var(--fg);
+  margin-bottom: var(--sp-4);
+}
+
+.diagnostics-overlay__close {
+  flex: none;
+}
+
+.diagnostics-overlay__note {
+  color: var(--fg-3);
+}
+
+.diagnostics-overlay__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.diagnostics-overlay__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--sp-4);
+}
+
+.diagnostics-overlay__table th,
+.diagnostics-overlay__table td {
+  text-align: left;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.diagnostics-overlay__table th {
+  color: var(--fg-3);
+  font-weight: normal;
+}
+
+.diagnostics-overlay__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-top: var(--sp-5);
+}
+
+.diagnostics-overlay__export-result {
+  font-family: var(--font-mono); /* M162. The export's result is a file path (the path rule) */
+  color: var(--fg-3);
+  word-break: break-all;
+}
+

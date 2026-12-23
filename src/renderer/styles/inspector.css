@@ -1,0 +1,538 @@
+/* The context pane (M46): a PINNED identity header, a tab strip, ONE
+   scrolling body, and a PINNED action bar. Identity never scrolls away, so a
+   figure is never on screen without its subject. */
+.context { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.context__header {
+  flex: none;
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+.inspector__pid { margin-left: auto; color: var(--fg-3); font-size: var(--t-xs); }
+.tabs,
+.context__tabs {
+  flex: none;
+  display: flex;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.tab,
+.context__tab {
+  flex: 1;
+  min-height: 28px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--fg-3);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.tab:hover,
+.context__tab:hover { color: var(--fg); background: var(--s-4); }
+/* M279. The lit tab: the iris underline, and a faint lift of the same light
+   under the label so the strip reads as illuminated from below the line. */
+.tab--on,
+.context__tab--on { color: var(--fg); border-bottom-color: var(--iris); background: linear-gradient(to top, var(--iris-dim), transparent 70%); }
+.tab--on:hover,
+.context__tab--on:hover { background: linear-gradient(to top, var(--iris-dim), transparent 70%); }
+/* M61. `[hidden]` must beat the class: the UA's `[hidden] { display: none }`
+   loses to any authored `display`, and with it every tab body stacked into
+   one — a defect no attribute-reading check could see. */
+.context__panel { display: block; }
+.context__panel[hidden] { display: none; }
+/* The restrained 8px crossfade this redesign asked for. `[hidden]`
+   toggles instantly (a real Tab-order and `el.hidden` read both depend on
+   it — verify:panels agents 804 reads the property directly, so it cannot
+   become a CSS-only visibility trick), so only the INCOMING panel can
+   animate: the outgoing one is already `display: none` the same tick.
+   `animation-name` starts fresh every time `[hidden]` is removed and this
+   rule newly matches, which is what makes a plain keyframe (not a
+   transition, which needs both states visible) work here at all. */
+@keyframes context-panel-enter {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: none; }
+}
+.context__panel:not([hidden]) { animation: context-panel-enter var(--dur-2) var(--ease); }
+/* (this redesign) ONE primary control plus the ⋯ menu host — a flex row, not the old
+   two-column grid the disclosure-panel shape needed. Allow/Deny (a pending
+   chat) and Restart grow to fill the row; the menu host stays a fixed small
+   square beside them, never competing for the primary's width. */
+.inspector__actions.context__actions {
+  /* Both classes, so this beats `.inspector__actions`' flex column declared
+     later in the sheet on `display` — but NOT on `flex-direction`, which
+     that single-class rule is otherwise the only declaration touching:
+     CSS resolves conflicts per property, not per rule, so leaving this one
+     unset here let `column` win regardless of this selector's higher
+     specificity, stacking Restart above the ⋯ trigger instead of beside it
+     (caught in this redesign's shot review, `inspector-detail.png`). */
+  flex: none;
+  flex-direction: row;
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--line);
+  margin-top: 0;
+}
+.context__actions > [data-inspector-action] { flex: 1 1 auto; min-width: 0; }
+/* Three ranks. Primary keeps the full control; secondary shrinks to a text
+   chip; destructive sits at the right and goes red the moment it is armed. */
+/* M178 (F.1). No background here: at (0,2,1) this rule beat the primary's (0,1,0) iris fill, so an ENABLED Restart painted white on white since M46 — a latent 4.0 defect the second audit caught (`restart.paint.1`). */
+.context__actions [data-inspector-action="restart"] { font-weight: 600; }
+.inspector__action--secondary { font-size: var(--t-xs); padding: var(--sp-1) var(--sp-3); min-width: 0; white-space: nowrap; }
+.inspector__action--destructive { font-size: var(--t-xs); padding: var(--sp-1) var(--sp-3); }
+.inspector__action--destructive:hover { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+.inspector__action--armed { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+
+/* (this redesign) The ⋯ MENU: a fixed trigger and a floating dropdown, the same shape
+   PanelFrame's own `pf__menu`/`pf__menu-host` already use for its panel-wide
+   ⋯ — reused here rather than a second visual language for "more actions". */
+.inspector__menu-host { position: relative; flex: none; display: block; }
+.inspector__menu-open {
+  flex: none; width: 32px; height: 100%; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.inspector__menu {
+  position: absolute; bottom: calc(100% + var(--sp-2)); right: 0; z-index: 30;
+  width: max-content; min-width: 180px; max-width: 240px;
+  display: flex; flex-direction: column; gap: var(--sp-1);
+  padding: var(--sp-2); border-radius: var(--r-md);
+  /* No shadow: `--lift` is reserved for the panel frame and the launcher
+     alone (verify:styles shadow.1) — `.pf__menu`, the identical pattern this
+     is copied from, separates from the canvas with background + border only. */
+  background: var(--s-3); border: 1px solid var(--line);
+}
+.inspector__menu[hidden] { display: none; }
+.inspector__menu .inspector__action { width: 100%; text-align: left; }
+/* Item 7 of the redesigned anatomy: destructive actions, set off from the
+   rest of the menu by a rule rather than merely a colour. */
+.inspector__menu-divider { height: 1px; margin: var(--sp-1) 0; background: var(--line); }
+
+/* The pane's body. Bounded, never scrolling itself: a long cwd plus an
+   error message can exceed the pane's height, and a body that grew would
+   push the pinned action bar off screen — so each TAB scrolls on its own
+   below, and this host only clips. */
+.inspector__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+/* (this redesign) Each tab is its OWN scroll container, not a shared one: three tabs
+   sharing a single scrollTop meant scrolling Detail 300px down and
+   switching to Work showed Work already scrolled 300px, since there was
+   only ever one scrollable element under them. Independent overflow here
+   means the browser keeps each hidden panel's scrollTop while it is
+   `display: none` and simply shows it again on the next switch — no JS, no
+   stored position needed. */
+.context__panel {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-5) var(--sp-5);
+  box-sizing: border-box;
+}
+
+/* The pane's title — the third reader of M6a's honest chain. It must never
+   write back into PanelSpec: the pane renders the resolved command AND the
+   spec's own answer as separate fields, so a backfill would make them agree
+   and the one surface built to explain the chain would be the one that
+   misrepresents it. */
+.inspector__heading {
+  color: var(--fg);
+  font-weight: 600;
+  font-size: var(--t-lg);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
+  margin-bottom: var(--sp-4);
+  /* A resolved command is an absolute path and a title is user text; neither
+     is bounded, and the pane is 260px. Break rather than overflow: a path the
+     user cannot read at all defeats the one question this pane exists to
+     answer. */
+  overflow-wrap: anywhere;
+}
+
+.inspector__state {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+}
+
+.inspector__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.inspector__state-label { color: var(--muted); font-size: var(--t-sm); }
+
+.inspector__badge {
+  margin-left: auto;
+  padding: 1px var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+}
+
+.inspector__fields { margin: 0; }
+
+.inspector__field { margin-bottom: var(--sp-4); }
+/* M183. THE NODE EDITOR's fields: a block input the pane's width (an inline
+   one overflowed the 260 px column off the window's edge), the pane's
+   hairline material, the accent on focus; a refusal is one small sentence
+   under its field in the state tone. */
+.inspector__input { display: block; width: 100%; box-sizing: border-box; margin-top: var(--sp-1); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); }
+.inspector__input:focus { outline: none; border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-dim); }
+/* M352. An agent's caps on the Work tab: main's two lines (figure of cap, and whose),
+   a hold in amber, and cap-agent's fields. The fields are the inspector's own
+   input, narrowed to a figure; the lines use tabular figures so they align. */
+.inspector__caps { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-2); font-size: var(--t-xs); }
+.inspector__caps dt { color: var(--fg-3); }
+.inspector__caps dd { margin: 0; color: var(--fg); font-variant-numeric: tabular-nums; }
+/* The amber is mixed a quarter towards the text colour: plain --amber measured
+   ~4.2:1 on the light pane, under AA for this size (the M352 critic). The mix
+   darkens it on light and lightens it on dark, so it holds on both themes. */
+.inspector__caps-held { margin: 0 0 var(--sp-2); color: color-mix(in srgb, var(--amber) 75%, var(--fg)); font-size: var(--t-xs); }
+.inspector__caps-form { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-1) var(--sp-2); margin: 0 0 var(--sp-2); }
+.inspector__caps-field { grid-column: 1; display: flex; align-items: center; gap: var(--sp-1); color: var(--fg-3); font-size: var(--t-xs); white-space: nowrap; }
+.inspector__caps-name { min-width: 5.75em; color: var(--fg-3); }
+.inspector__caps-unit { width: 0.75em; text-align: right; }
+.inspector__caps-input { display: inline-block; width: 4.75em; margin-top: 0; font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+.inspector__caps-set { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.inspector__arm--refused { color: color-mix(in srgb, var(--amber) 75%, var(--fg)); }
+.inspector__input.inspector__value--mono { font-family: var(--font-mono); }
+.inspector__reason { color: var(--red); margin-top: var(--sp-1); }
+/* M183. The node editor is ITS OWN section, not another run of fields: the
+   heading carries the node's identity at the surface's weight and a hairline
+   closes it, so the pane reads "this node" then "this panel". */
+.inspector__section--node { border-bottom: 1px solid var(--border); padding-bottom: var(--sp-4); }
+.inspector__section-heading--node { color: var(--fg); font-size: var(--t-sm); font-weight: 600; letter-spacing: var(--track-tight); text-transform: none; }
+[data-inspector-node] .inspector__field { display: block; }
+/* M259. The node editor's GROUPS: a legend per question (Basics, What it
+   does, Where it works, Capacity), each field a sentence-case label, a
+   full-width input and a one-line hint — never a column of lower-case codes. */
+.inspector__node-group { margin: var(--sp-5) 0 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.inspector__node-legend { padding: 0; margin: 0 0 var(--sp-2); font-family: var(--font-ui); font-size: var(--t-xs); font-weight: 600; color: var(--fg-3); }
+[data-inspector-node] .inspector__node-field { display: flex; flex-direction: column; gap: var(--sp-2); }
+.inspector__node-field .inspector__label { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); text-transform: none; letter-spacing: normal; }
+.inspector__node-field .inspector__input { width: 100%; min-height: 28px; }
+.inspector__node-hint { font-family: var(--font-ui); font-size: var(--t-xs); line-height: var(--lh-tight); color: var(--fg-3); }
+[data-inspector-node-deselect] { margin-top: var(--sp-2); }
+
+.inspector__label {
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+}
+
+.inspector__value {
+  margin: 1px 0 0;
+  color: var(--fg);
+  font-size: var(--t-sm);
+  overflow-wrap: anywhere;
+}
+
+/* M45. A value that is a path, an argv or a pid is set in the mono face, so
+   a path in the inspector and the same path in the terminal resolve to the
+   same glyphs and read as the same kind of thing. */
+.inspector__value--mono {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The empty-state summary: the number is the subject, the label the caption.
+   The [data-summary] hook already existed on these three <dd>s (verify:panels
+   reads them by it), so this needs no markup change. tabular-nums stops the
+   column shifting as a count crosses from 9 to 10. */
+.inspector__value[data-summary] {
+  font-weight: 600;
+  font-size: var(--t-2xl);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--sp-1);
+}
+
+/* M279 (polish). The no-selection summary is a bare `.inspector__body`, which
+   only CLIPS — the tabs get their inset and their scroller from
+   `.context__panel`, and this body had neither: its figures sat flush on the
+   pane's edge under inset headings, and the canvas-wide feed below them was
+   cut off rather than scrolled. Same inset as a tab, its own scroller, and
+   the counts two-up so the feed starts above the fold. */
+.inspector__body[data-inspector-summary] {
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-5) var(--sp-5);
+  box-sizing: border-box;
+}
+[data-inspector-summary] .inspector__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--sp-4);
+}
+/* A gauge and a sentence are read across, not counted: the full row. */
+[data-inspector-summary] .inspector__field--gauge,
+[data-inspector-summary] .inspector__field:has([data-summary="history"]) { grid-column: 1 / -1; }
+/* `history` is a SENTENCE wearing the counts' hook; at the hero size it
+   wrapped to two lines and outweighed every number above it. */
+.inspector__value[data-summary="history"] {
+  font-size: var(--t-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Account-level usage windows on the no-selection summary — denser than the
+   big count fields above, because two bars + resets are a reading, not a hero. */
+.inspector__field--gauge .inspector__value {
+  font-weight: 400;
+  font-size: var(--t-sm);
+  line-height: var(--lh-tight);
+  letter-spacing: 0;
+  margin-top: var(--sp-2);
+}
+.inspector__rate-limit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.inspector__rate-limit-status {
+  color: var(--fg-2);
+  font-weight: 600;
+}
+.inspector__rate-limit li[data-rate-limit-window] {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto;
+  grid-template-rows: auto auto;
+  gap: var(--sp-1) var(--sp-2);
+  align-items: center;
+}
+.inspector__rate-limit-name { color: var(--fg-3); }
+.inspector__rate-limit-bar {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--border);
+  overflow: hidden;
+}
+.inspector__rate-limit-fill {
+  display: block;
+  height: 100%;
+  background: var(--fg-2);
+  border-radius: var(--r-full);
+}
+.inspector__rate-limit-pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  justify-self: end;
+}
+.inspector__rate-limit-reset {
+  grid-column: 1 / -1;
+  color: var(--fg-4);
+  font-size: var(--t-xs);
+}
+
+.inspector__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-5);
+}
+
+.inspector__action {
+  min-height: 24px;
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+}
+
+/* --s-4, the one hover fill. */
+.inspector__action:hover {
+  background: var(--s-4);
+  border-color: var(--line-strong);
+}
+.inspector__action:active { background: var(--s-5); }
+
+/* Disabled is the restart control's resting state on a panel that never
+   started. Kept visible rather than hidden, per the rule verify:palette 31
+   states: a control that disappears is indistinguishable from a feature that
+   is missing. */
+.inspector__action:disabled {
+  color: var(--fg-4);
+  cursor: default;
+}
+.inspector__action:disabled:hover { background: transparent; border-color: var(--border); }
+
+/* M9a's Changes section, following the existing .inspector__* rules above. */
+
+.inspector__section {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--border);
+}
+
+.inspector__section-heading {
+  margin: 0 0 var(--sp-3);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  letter-spacing: var(--track-caps);
+  text-transform: none;
+  font-weight: 600;
+}
+
+.inspector__review-summary {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg);
+  font-size: var(--t-sm);
+}
+
+/* The honest arms' explanation — never-started, git-missing, baseline-lost,
+   shared — reads as prose, not as a value, so it gets the muted colour the
+   labels use rather than the value colour the summary above uses. */
+.inspector__review-note {
+  margin: 0 0 var(--sp-4);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  overflow-wrap: anywhere;
+}
+
+.inspector__review-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.inspector__review-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: var(--t-xs);
+}
+
+.inspector__review-path {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* A long path truncates at its FRONT, not its end: rtl reverses which side
+     the ellipsis lands on, and text-align: left keeps the (now
+     right-to-left-flowing) glyphs reading normally rather than mirrored.
+     The filename — the informative end of a path — is what survives. */
+  direction: rtl;
+  text-align: left;
+}
+
+.inspector__review-counts {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector__review-more {
+  margin: var(--sp-2) 0 0;
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+/* The Cost section (M15). Same shapes as the Changes section immediately
+   above, reusing the identical tokens rather than introducing new ones. */
+.inspector__usage-note {
+  margin: 0 0 var(--sp-4);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  overflow-wrap: anywhere;
+}
+
+.inspector__usage-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.inspector__usage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: var(--t-xs);
+}
+
+.inspector__usage-label {
+  color: var(--fg);
+}
+
+.inspector__usage-tokens {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector__usage-turns {
+  margin: var(--sp-2) 0 0;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector__usage-cost {
+  margin: var(--sp-2) 0 0;
+  color: var(--fg);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector__usage-cost-suffix {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+/* The tree's own rows. Monospace and one line each: a filename is a path
+   fragment, and a proportional face makes two similar paths hard to tell
+   apart at a glance. Ellipsised rather than wrapped — a wrapped row breaks the
+   one-row-per-entry rhythm the indentation depends on to read as depth. */
+.file-row__twist {
+  display: inline-block;
+  width: var(--sp-4);
+  color: var(--muted);
+}
+.file-row .rail-row__label {
+  font-family: var(--font-ui);
+  font-size: var(--t-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* M279. The windowed tree's two spacers hold the scroll height of the rows
+   not in the DOM; no row minimum, no padding, nothing to read. */
+.file-row--spacer { flex: none; min-height: 0; padding: 0; margin: 0; list-style: none; }
+.file-row--note {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  padding: var(--sp-1) var(--sp-3);
+}
+

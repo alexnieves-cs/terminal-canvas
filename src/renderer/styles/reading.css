@@ -1,0 +1,142 @@
+/* M164. The measure: prose wraps at --measure, never at the panel's width. */
+.file-node__prose, .pf__note, .skill-node__line, .github-item__body, .work-node__title, .toolbox-node__detail { max-width: var(--measure); }
+
+/* M167. The markdown tree's material: prose at the measure, headings one
+   step up, lists indented, a fence in mono with its Copy verb, inline code as a
+   quiet chip, a link as text with its URL on the title (never navigable). */
+.chat__prose { white-space: normal; }
+.md__p { margin: 0 0 var(--sp-4); }
+.md__p:last-child { margin-bottom: 0; }
+.md__h { margin: var(--sp-5) 0 var(--sp-3); font-weight: 600; color: var(--fg); }
+.md__h--1 { font-size: var(--t-lg); }
+.md__h--2, .md__h--3 { font-size: var(--t-base); }
+/* M303. In a note (not a chat), the top two headings take the display serif
+   one step larger — a note is a page someone wrote, and its title should read
+   as one. Chat headings stay the UI face: a turn is talk, not a document. */
+.file-node__prose :is(.md__h--1, .md__h--2) { font-family: var(--font-display); font-weight: 400; letter-spacing: 0; }
+.file-node__prose .md__h--1 { font-size: var(--t-2xl); line-height: var(--lh-tight); }
+.file-node__prose .md__h--2 { font-size: var(--t-xl); }
+.md__list { margin: 0 0 var(--sp-4); padding-left: var(--sp-7); }
+.md__list li { margin: 0 0 var(--sp-1); }
+.md__fence { position: relative; margin: 0 0 var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--s-1); }
+.md__code { margin: 0; padding: var(--sp-4) var(--sp-5); font-family: var(--font-mono); font-size: var(--t-sm); line-height: var(--lh-body); white-space: pre; overflow-x: auto; color: var(--fg); }
+.md__copy { position: absolute; top: var(--sp-2); right: var(--sp-2); opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.md__fence:hover .md__copy, .md__fence:focus-within .md__copy { opacity: 1; }
+.md__code-inline { font-family: var(--font-mono); font-size: var(--t-sm); padding: 0 var(--sp-1); border-radius: var(--r-sm); background: var(--s-2); }
+.md__link { color: var(--iris); text-decoration: underline; text-decoration-color: var(--iris-dim); }
+
+/* M171/M257. THE RAIL AS PLACES. A quiet direct heading with its count (never a
+   `.rail-row`); the kind glyph in a soft tint on every row; the state a DOT
+   after the label with the word on the row's title — the tail keeps the word
+   for the checks, clipped; `start` rests at 0 and reveals with the row's hover
+   or focus-within (the rest rule — reveal.1 pinned it at 1 from M66 to M170);
+   the selected row a soft filled pill. */
+.rail-heading { display: flex; align-items: center; min-height: 24px; margin: var(--sp-3) 0 var(--sp-1); padding: 0 var(--sp-4); font-family: var(--font-ui); font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-4); }
+.rail-row__kind { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: var(--r-sm); background: var(--iris-dim); color: var(--iris); flex: 0 0 auto; }
+.rail-row__kind svg { width: 12px; height: 12px; }
+.rail-row__state-dot { flex: 0 0 auto; margin-left: auto; }
+/* SCOPED to the Panels list (the Act III critic): the same class carries a workspace row's `23 panels` and `1 waiting`, a teammate's facts and a routine's cadence — none a state word. */
+.rail-list--panels .rail-row__tail { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rail-row__start { opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.rail-row:hover .rail-row__start, .rail-row:focus-within .rail-row__start { opacity: 1; }
+.rail-row--selected { background: var(--iris-dim); border-radius: var(--r-md); }
+@media (prefers-reduced-motion: reduce) { .rail-row__start { transition: none; } }
+
+/* M172/M257. THE DOCK AND TOP BAR. A button's name is a tag beside it at
+   compact/standard and a persistent label at wide; the current place is a soft filled pill;
+   the capsules are gone (the metrics rule). The top bar's search reads as a
+   FIELD — a hairline and the pill radius — and stays a button (shell 78 opens
+   the palette through it). */
+.dock__button { position: relative; }
+.dock__label { position: absolute; left: calc(100% + var(--sp-2)); top: 50%; transform: translateY(-50%); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-3); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-xs); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease); z-index: 1; }
+.dock__button:hover .dock__label, .dock__button:focus-visible .dock__label { opacity: 1; }
+.dock__button--on { background: var(--iris-dim); color: var(--iris); border-radius: var(--r-md); box-shadow: inset 0 0 0 1px var(--iris-dim); }
+/* `.shell__top .shell__search`: the bar's generic button rule is (0,1,1) and won over a bare class — the first golden showed no field (the Act III critic). */
+.shell__top .shell__search { border: 1px solid var(--line); border-radius: var(--r-full); background: var(--s-1); padding: 0 var(--sp-5); color: var(--fg-3); font-family: var(--font-ui); transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+/* M279. A field lights its rim on hover rather than filling: the fill is a
+   button's answer, the ring is a field's. */
+.shell__top .shell__search:hover { color: var(--fg); background: var(--s-1); border-color: var(--line-strong); }
+.shell__top .shell__search svg { color: var(--fg-3); }
+.shell__top .shell__search:hover svg { color: var(--iris); }
+@media (prefers-reduced-motion: reduce) { .dock__label { transition: none; } }
+
+/* M257. One set of dock buttons serves two densities. Compact/Standard keeps
+   the learned icon strip and its tooltip; Wide exposes the names and groups. */
+.dock__product { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: var(--iris); flex: 0 0 auto; }
+.dock__group { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); width: 100%; }
+.dock__group--system { margin-top: auto; }
+.dock__group-label { display: none; }
+.dock__label kbd { margin-left: var(--sp-3); color: var(--fg-4); font: inherit; }
+.shell[data-dock="expanded"] .shell__dock { align-items: stretch; padding-inline: var(--sp-3); }
+.shell[data-dock="expanded"] .dock__product { margin-left: var(--sp-2); }
+.shell[data-dock="expanded"] .dock__group { align-items: stretch; }
+.shell[data-dock="expanded"] .dock__group-label { display: block; padding: var(--sp-3) var(--sp-3) var(--sp-1); color: var(--fg-4); font-size: var(--t-xs); font-weight: 600; }
+.shell[data-dock="expanded"] .dock__button { width: 100%; justify-content: flex-start; padding-inline: var(--sp-3); }
+.shell[data-dock="expanded"] .dock__label { position: static; transform: none; padding: 0; border: 0; background: transparent; opacity: 1; display: flex; flex: 1; align-items: center; }
+.shell[data-dock="expanded"] .dock__button--on::before { left: calc(-1 * var(--sp-3)); }
+.shell[data-dock="expanded"] .dock__badge { right: var(--sp-2); }
+
+/* The navigator's list filter is a view over the row's own live subscription;
+   no central state fan-out is introduced. */
+.navigator__filters { display: flex; gap: var(--sp-1); padding: var(--sp-2); overflow-x: auto; }
+.navigator__filter { flex: 0 0 auto; border: 1px solid transparent; border-radius: var(--r-full); background: transparent; color: var(--fg-3); padding: var(--sp-1) var(--sp-3); font: inherit; font-size: var(--t-xs); cursor: pointer; }
+.navigator__filter:hover { color: var(--fg); background: var(--s-3); }
+.navigator__filter--on { color: var(--iris); background: var(--iris-dim); border-color: var(--line); }
+.rail-list--panels[data-rail-filter="running"] .rail-row[data-running="false"],
+.rail-list--panels[data-rail-filter="needs-you"] .rail-row[data-needs-you="false"],
+.rail-list--panels[data-rail-filter="changed"] .rail-row[data-changed="false"],
+.rail-list--panels[data-rail-filter="asleep"] .rail-row[data-asleep="false"] { display: none; }
+.rail-row[hidden] { display: none; }
+.rail-heading { text-transform: none; letter-spacing: 0; }
+.rail-heading__button { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.rail-heading__button svg { width: 12px; height: 12px; }
+.rail-row__mark { opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.rail-row:hover .rail-row__mark, .rail-row:focus-within .rail-row__mark { opacity: 1; }
+.rail-row[data-needs-you="true"] { background: var(--amber-dim); }
+.rail-row[data-needs-you="true"].rail-row--selected { box-shadow: inset 3px 0 0 var(--amber); }
+@media (prefers-reduced-motion: reduce) { .rail-row__mark { transition: none; } }
+
+/* M173. The empty state's hints and the launcher's tmux banner: sentences in
+   the UI face where a person needs them; the strip that carried them is gone. */
+.rail-hints { list-style: none; margin: var(--sp-4) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); text-align: center; /* M179: one alignment under the centred empty state */ }
+.rail-hint { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-3); }
+.launcher__banner { display: flex; align-items: center; gap: var(--sp-4); margin: 0 0 var(--sp-5); padding: var(--sp-3) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--amber-dim); color: var(--fg-2); font-family: var(--font-ui); font-size: var(--t-sm); }
+.launcher__banner-dismiss { flex: 0 0 auto; margin-left: auto; }
+/* M399 (A5). The starter tip's own door sits at the end with its dismiss. */
+.launcher__banner-open { flex: 0 0 auto; margin-left: auto; }
+.launcher__banner-open + .launcher__banner-dismiss { margin-left: 0; }
+
+/* M174. THE LAUNCHER AS A WELCOME (the brief, finding 9): the wordmark in the
+   UI face; three large soft doors as cards; a recents row of folder chips; the
+   verbs as a quiet list in the UI face with mono on the COMMAND alone; the
+   environment line one calm sentence. No `>` prompt glyph before a verb. */
+.launcher__wordmark { font-family: var(--font-ui); font-weight: 600; letter-spacing: var(--track-tight); }
+.launcher__verb--door { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--s-1); padding: var(--sp-5) var(--sp-6); box-shadow: inset 0 1px 0 var(--edge-light); }
+.launcher__verb--door:hover:not(:disabled) { background: var(--s-3); border-color: var(--line-strong); }
+.launcher__verb--door .launcher__verb-name { font-family: var(--font-ui); font-size: var(--t-lg); font-weight: 600; }
+.launcher__verb-command { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); padding: 0 var(--sp-2); border-radius: var(--r-sm); background: var(--s-2); margin: 0 var(--sp-2); }
+.launcher__recents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-5); }
+.launcher__recents-label { font-family: var(--font-ui); font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-4); margin-right: var(--sp-2); }
+.launcher__recent { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-2); padding: var(--sp-1) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-full); background: var(--s-1); cursor: pointer; }
+.launcher__recent:hover { color: var(--fg); background: var(--s-3); }
+
+/* M175. PALETTE AND SHEETS: one material. The palette's state is a dot in its
+   tone; the word is clipped beside it (data-state-word and the title keep it). */
+.palette__state-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); margin-right: var(--sp-3); }
+.palette__state-dot[data-tone="asleep"], .palette__state-dot[data-tone="none"] { background: var(--fg-4); }
+.palette__state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* M177. EMPTY STATES AS PLACES: one shape — the kind's glyph, one sentence
+   saying what the surface is for, one verb where it has a door — centred, in
+   the UI face. A pane's inline `reading…` lines are not empty states. */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-5); text-align: center; font-family: var(--font-ui); color: var(--fg-3); }
+.empty-state__glyph { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border-radius: var(--r-md); background: var(--iris-dim); color: var(--iris); }
+.empty-state__glyph svg { width: 16px; height: 16px; }
+.empty-state__sentence { margin: 0; font-size: var(--t-sm); line-height: var(--lh-body); max-width: var(--measure); color: var(--fg-2); }
+.empty-state__verb { margin-top: var(--sp-1); }
+/* M256 (spec §19). Sentence-length content, not a label — the empty state's
+   guidance prose is the one thing on that surface a person actually READS,
+   so it keeps --t-sm rather than the --t-xs every label around it uses. */
+.empty-state__note { margin: 0; font-size: var(--t-sm); color: var(--fg-3); max-width: var(--measure); overflow-wrap: anywhere; }
+.rail-empty .empty-state { padding: var(--sp-4) 0; }
+

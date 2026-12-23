@@ -12,7 +12,7 @@ Review `git diff origin/redesign/main...HEAD` (or the wave base if `redesign/mai
 - Metrics rule as amended by docs/redesign/DECISIONS.md D3.
 - Words-not-codes empty states via EmptyState and empty-states.ts.
 - State words and tones only from panel-state.ts.
-- No state hex outside state-palette.ts and styles.css token blocks.
+- No state hex outside state-palette.ts and the token blocks (`src/renderer/styles/theme.css`, `tokens.css`).
 - New CSS tokens in BOTH theme blocks.
 - DOM aliases (`.panel__*`, `*-node__*`) not renamed.
 - `.pf__body` never transformed.

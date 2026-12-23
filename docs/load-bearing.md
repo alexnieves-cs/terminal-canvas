@@ -10,6 +10,9 @@
 > CLAUDE.md" about a specific invariant mean this file — every entry's bold
 > first sentence is unchanged, so `grep` still finds them.
 
+> **M1010.** An entry that cites `styles.css` with a selector means the rule, which now lives in one of
+> the files that list imports: `grep -rn '<selector>' src/renderer/styles/`.
+
 The tail of the old module tree, left here by the split (the whole tree is in
 [architecture-map.md](architecture-map.md)). Its opening fence was lost in the split, so the
 closing fence below was unmatched and every Markdown viewer rendered the rest of this file as
@@ -4877,6 +4880,16 @@ that was being looked for puts an attribute on its ancestor instead, in the comm
 the stylesheet never lags the DOM. The attributes are written outside React: spelling one in the
 ancestor's JSX would let a render clear it under a holder. `verify:styles marks.has.1`,
 `marks.names.1`, `marks.hold.1`.
+
+**The stylesheet is an ordered LIST, and the list is read through one helper (`styles.css`,
+`src/renderer/styles/`, `scripts/lib/styles.cjs`, M1010).** `styles.css` holds `@import` lines and
+nothing else, in cascade order; sorting them changes the app with no error, because a later rule wins
+a tie and many here are written to. The files were cut in place, so one surface can own two of them
+(`onboarding.css` and `first-run.css`): merging those moves rules past others. A text check that opens
+`styles.css` alone sees no rule, and "nothing here breaks it" then passes; `readStyles()` returns the
+joined text and throws on a missing file. `verify:styles` `split.*` holds the 1,500-line limit, that
+every file is imported once, and that no file ends inside a rule. To prove a move changed nothing, build
+before and after and run `scripts/compare-built-css.cjs` on the two.
 
 **The pill YIELDS to any open menu in the world, and Create lives in the HUD (`styles.css`'s
 `.canvas[data-world-menu]… > .command-pill`, `CanvasHud.tsx`'s `create`, M395).**

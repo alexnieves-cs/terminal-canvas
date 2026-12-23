@@ -1,0 +1,499 @@
+/* Switching places is a CROSSFADE, never a camera move: the canvas used to
+   shrink to .985 as Orchestrate rose 8px over it, which read as the camera
+   pulling back — and on the way home as the canvas zooming in on a view the
+   person had left exactly where it was. Its camera, selection and task are
+   kept (Canvas.tsx's setCenterView); only opacity changes here. */
+.canvas--behind-orch {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease);
+}
+.shell__orch--on { animation: orch-enter var(--dur-2) var(--ease) both; }
+@keyframes orch-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.orch__commands { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.orch__command {
+  font: inherit;
+  font-size: var(--t-sm);
+  padding: var(--sp-1) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--glass-2);
+  color: var(--fg);
+  cursor: pointer;
+}
+.orch__wp[data-orch-stage-current] {
+  box-shadow: 0 0 0 1px var(--iris);
+}
+.orch__wp[data-orch-stage-shift] {
+  animation: orch-stage-shift var(--dur-flow) var(--ease) 1;
+}
+@keyframes orch-stage-shift {
+  from { box-shadow: 0 0 0 1px var(--iris); }
+  to { box-shadow: 0 0 0 1px var(--iris), 0 0 18px color-mix(in srgb, var(--iris) 22%, transparent); }
+}
+@keyframes orch-needs-pulse {
+  0%, 100% { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--amber) 70%, transparent)); }
+  40% { filter: drop-shadow(0 0 26px var(--amber)); }
+}
+/* M275 busy-only micro-motion: breath on the top face, a shimmer on the rim, a
+   Y-bob on the lift; none runs on an idle cube and all stop under reduced motion. */
+@keyframes orch-breath {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+@keyframes orch-rim-shimmer {
+  0%, 100% { border-color: color-mix(in srgb, var(--orch-rim) 55%, var(--tone)); }
+  50% { border-color: color-mix(in srgb, var(--orch-rim) 80%, var(--fg)); }
+}
+@keyframes orch-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes orch-settle {
+  from { transform: scale(0.82) translateY(6px); }
+  to { transform: scale(1) translateY(0); }
+}
+@keyframes orch-beacon {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 3px var(--amber)); }
+  50% { transform: scale(1.5); filter: drop-shadow(0 0 8px var(--amber)); }
+}
+
+@keyframes panel-demote {
+  from { filter: none; }
+  to { filter: grayscale(1); }
+}
+@keyframes panel-wake {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.panel__motion--demoting { animation: panel-demote var(--dur-2) var(--ease) both; }
+.panel__motion--waking { animation: panel-wake var(--dur-spring) var(--ease) both; }
+
+@keyframes attention-pip {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.dock__badge[data-attention-new]:not([hidden]) { animation: attention-pip var(--dur-2) var(--ease) 2; }
+.edge-indicator[data-attention-new] { animation: attention-pip var(--dur-2) var(--ease) 2; }
+.orch__roster-row[data-attention-new] { animation: attention-pip var(--dur-2) var(--ease) 2; }
+
+.world[data-detail="summary"] .workflow-node__verbs,
+.world[data-detail="block"] .workflow-node__verbs,
+.world[data-detail="cluster"] .workflow-node__verbs,
+.world[data-detail="summary"] .workflow-node__refusal,
+.world[data-detail="block"] .workflow-node__refusal {
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+.panel:hover .workflow-node__verbs,
+.panel:focus-within .workflow-node__verbs,
+.panel:hover .workflow-node__refusal,
+.panel:focus-within .workflow-node__refusal,
+/* SELECTION reveals them too: a refusal is the object's blocker, and the
+   selected object is the one a person is acting on — it must not take a
+   mouse exploration to find why it will not run, nor what to press next. */
+.panel--selected .workflow-node__verbs,
+.panel--selected .workflow-node__refusal { opacity: 1; }
+
+/* A sheet arrives with its OWN keyframe, never `palette-enter`: that one
+   carries the palette's centring `translateX(-50%)`, and with `both` it held
+   every sheet shifted left by half its own width inside the palette's
+   `overflow: hidden` — labels and the left of every field cut off at every
+   window size (start-work.png). No DOM check sees a clip; a rise does not
+   need the translate, so none is here. */
+@keyframes sheet-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+.sheet { animation: sheet-enter var(--dur-2) var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas--behind-orch { transform: none; transition: none; }
+  .shell__orch--on { animation: none; }
+  /* The mesh's own motion is gated on reducedMotion in orchestration-cube-motion.ts;
+     the beacon is the only cube animation still in CSS. */
+  .orch__cube-beacon { animation: none; }
+  .orch__edge[data-edge-activity="firing"] { animation: none; stroke-dasharray: none; }
+  .orch__connector--lit { animation: none; }
+  .orch__wp[data-orch-stage-shift] { animation: none; }
+  .panel__motion--demoting, .panel__motion--waking { animation: none; }
+  .dock__badge[data-attention-new], .edge-indicator[data-attention-new], .orch__roster-row[data-attention-new] { animation: none; }
+  .sheet { animation: none; }
+}
+
+/* Upright projected billboards: only the cube faces rotate in 3D. */
+.orch__callout-host[data-ghost] { filter: opacity(20%); }
+.orch__callout-stem { stroke: var(--line-strong); stroke-width: 1; fill: none; }
+.orch__callout-slot { perspective: 700px; height: 100%; display: flex; align-items: flex-end; box-sizing: border-box; padding-bottom: calc(var(--sp-6) + var(--sp-3)); }
+.orch__callout-card { width: 100%; box-sizing: border-box; padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: color-mix(in srgb, var(--s-1) 90%, transparent); backdrop-filter: var(--blur); color: var(--fg); font: var(--t-sm) var(--font-ui); box-shadow: var(--e-3); animation: orch-callout-rise var(--dur-2) var(--ease); }
+.orch__callout-card > strong, .orch__callout-card > span, .orch__callout-detail > code { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 17px; }
+/* A card flipped under its cube grows downward from the stem, not up into it. */
+.orch__callout-slot[data-below] { align-items: flex-start; padding-bottom: 0; }
+.orch__callout-card[data-needs] { border-color: var(--amber); }
+.orch__callout-ask { color: var(--amber); }
+.orch__callout-work { color: var(--fg-2); }
+.orch__callout-detail > .orch__callout-tail { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 17px; color: var(--fg-2); font-style: italic; }
+.orch__callout-detail { opacity: 0; max-height: 0; overflow: hidden; transition: opacity var(--dur-1) var(--ease); }
+.orch__callout-card[data-expanded] .orch__callout-detail { opacity: 1; max-height: 100px; margin-top: var(--sp-4); border-top: 1px solid var(--line); padding-top: var(--sp-3); }
+.orch__callout-detail > code { font-family: var(--font-mono); }
+.orch__callout-actions { display: flex; gap: var(--sp-4); margin-top: var(--sp-3); }
+.orch__callout-card { transform-origin: center bottom; }
+.orch__callout-slot[data-below] .orch__callout-card { transform-origin: center top; }
+@keyframes orch-callout-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .orch__callout-card { animation: none; } .orch__callout-detail { transition: none; } }
+/* The card is the cube's other face: click selects, double-click jumps. */
+.orch__callout-card { cursor: pointer; }
+
+/* Lens (a metric card or roster filter): excluded cubes dim IN PLACE — removal
+   would re-derive the ring radius and reflow the stage. filter, never a
+   fractional opacity (styles check 3). Their callouts are not drawn at all. */
+.orch__callout-host[data-lensed] { filter: brightness(0.45) saturate(0.4); }
+.orch__callout-host[data-lensed] .orch__cube-beacon { display: none; }
+.orch__edge--lensed { stroke: color-mix(in srgb, var(--iris) 8%, transparent); filter: none; }
+
+/* `+N more`: the capped ring's last slot. Dashed like the synthetic hub (it is not
+   a panel), but lit by the most urgent state it holds, so amber still reads. */
+.orch__cube--overflow .orch__cube-label { fill: var(--fg-2); font-weight: 600; }
+
+/* Pipeline wash: a board stage change rims the moved task's member cubes, once,
+   in the stage's colour. Not a CI pipeline — it runs only on a real state change. */
+.orch__cube-wash { fill: none; stroke: var(--wash); pointer-events: none; animation: orch-stage-wash var(--dur-flow) var(--ease) 2; }
+.orch__cube-wash[data-stage="todo"] { --wash: var(--line-strong); }
+.orch__cube-wash[data-stage="working"] { --wash: var(--blue); }
+.orch__cube-wash[data-stage="review"] { --wash: var(--iris); --wash-glow: 0px; animation-iteration-count: 1; } /* Brief #18: an agent finishing is not the work finishing — no glow, one pass. */
+.orch__cube-wash[data-stage="done"] { --wash: var(--green); }
+@keyframes orch-stage-wash {
+  0% { stroke-width: 1px; stroke: color-mix(in srgb, var(--wash) 0%, transparent); filter: none; }
+  30% { stroke-width: 3px; stroke: var(--wash); filter: drop-shadow(0 0 var(--wash-glow, 6px) var(--wash)); }
+  100% { stroke-width: 1px; stroke: color-mix(in srgb, var(--wash) 0%, transparent); filter: none; }
+}
+/* Reduced motion: the rim holds still for the window, so the fact survives the motion. */
+@media (prefers-reduced-motion: reduce) { .orch__cube-wash { animation: none; stroke-width: 2px; } }
+
+/* ── Headless primitives (Radix) ────────────────────────────────────────────
+   THE ONE RULE THE PRIMITIVES ADD, and the only place the stylesheet knows
+   they exist. It declares no token, no colour and no literal length, so the
+   token contract and every lint in checks 1–8 are untouched.
+
+   Radix renders each floating overlay — Menu, Popover, Tooltip — inside a
+   wrapper div carrying INLINE `position: fixed` and a Floating UI
+   `transform: translate(...)`. This app places its overlays the other way:
+   from a positioned host, in CSS, with offsets in spacing tokens —
+   `.shell__view-menu` is `absolute; top: calc(100% + var(--sp-3)); right: 0`
+   under `.shell__view`, and `.inspector__menu` is PINNED to `position:
+   absolute` by verify:styles m207.context.1, so the rule cannot be given up
+   in favour of Floating UI. Nested inside a fixed, transformed wrapper those
+   offsets resolve against the WRAPPER rather than the host, and every
+   migrated menu lands somewhere else — with no error, no red suite, and only
+   a screenshot to see it.
+
+   `display: contents` deletes the wrapper's box entirely, so its child
+   participates in the host's layout directly and `position: absolute`
+   resolves against the host exactly as it did before Radix. `position:
+   static` is NOT enough: it leaves a flow box that becomes a zero-size flex
+   item in `.shell__view` and `.work-node__verbs` and opens their gaps.
+
+   `!important` is required because Radix writes those styles inline, and the
+   rule lives here rather than in a second stylesheet because verify:styles
+   reads this file alone — a rule it cannot see is a rule that drifts. */
+[data-radix-popper-content-wrapper] { display: contents !important; }
+
+/* Command deck: role light belongs to the topology; state remains on its dot.
+   A role NEVER wears a tone's hue. Terminals were green and watchers amber, which
+   are `idle` and `needs you` — a terminal read as idle whatever it was doing, and
+   a watcher as asking. Three families, none of them a state: agents in the
+   interface light, automation in violet, tools in steel. The mesh's `roleColor`
+   (OrchestrationView's cubeSpecs) names the same three tokens. */
+.orch [data-role="chat"], .orch [data-role="orchestrator"] { --role-light: var(--iris); }
+.orch [data-role="terminal"], .orch [data-role="file"] { --role-light: var(--deck-steel); }
+.orch [data-role="workflow"], .orch [data-role="work"], .orch [data-role="watcher"] { --role-light: var(--deck-violet); }
+.orch__graph-wrap { background: radial-gradient(ellipse at 50% 48%, color-mix(in srgb, var(--iris) 12%, transparent), transparent 65%), var(--deck-ground); }
+.orch__platform { fill: color-mix(in srgb, var(--role-light, var(--iris)) 9%, var(--deck-surface)); stroke: color-mix(in srgb, var(--role-light, var(--iris)) 48%, transparent); stroke-width: 1; transition: filter var(--dur-2) var(--ease), fill var(--dur-2) var(--ease); }
+/* The pool of light under a node answers what the agent is DOING. Working throws
+   its role's light on the ground; needs-you throws amber, the one place the
+   ground takes a tone, because it is the one state that is a call; idle is the
+   resting rim above; exited goes dark. No animation — the cube carries motion. */
+.orch__platform[data-lit="working"] { fill: color-mix(in srgb, var(--role-light, var(--iris)) 22%, var(--deck-surface)); stroke: var(--role-light, var(--iris)); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--role-light, var(--iris)) 70%, transparent)); }
+.orch__platform[data-lit="needs-you"] { fill: color-mix(in srgb, var(--amber) 18%, var(--deck-surface)); stroke: var(--amber); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--amber) 65%, transparent)); }
+.orch__platform[data-lit="exited"] { fill: var(--deck-surface); stroke: var(--line); }
+.orch__edge:not(.orch__edge--authored):not(.orch__edge--lensed) { stroke: color-mix(in srgb, var(--role-light, var(--iris)) 62%, transparent); stroke-width: 1.25; }
+.orch__edge[data-connected-live]:not(.orch__edge--authored):not(.orch__edge--lensed) { stroke: var(--role-light, var(--iris)); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--role-light, var(--iris)) 60%, transparent)); }
+.orch__cube-label { font-family: var(--font-mono); }
+.orch__cube-role { font: var(--t-xs) var(--font-ui); fill: var(--fg-3); }
+.orch__cube-state { fill: var(--tone); }
+/* The name plate (M279 diorama pass). A backing, because a bare name over the
+   grid and the spokes was half legible; the deck surface mixed toward the
+   ground rather than a glass token, since an SVG rect has no backdrop to blur.
+   The tile is lit in the node's ROLE light and the dot in its TONE — role says
+   what it is, tone says what it is doing, and they never share a mark. */
+.orch__plate { pointer-events: none; }
+.orch__plate-bg { fill: color-mix(in srgb, var(--deck-surface) 88%, transparent); stroke: color-mix(in srgb, var(--role-light, var(--iris)) 22%, var(--line)); stroke-width: 1; }
+.orch__plate-tile { fill: color-mix(in srgb, var(--role-light, var(--iris)) 16%, var(--deck-surface)); stroke: color-mix(in srgb, var(--role-light, var(--iris)) 42%, transparent); stroke-width: 1; }
+.orch__plate-glyph { color: var(--role-light, var(--iris)); }
+.orch__cube--on .orch__plate-bg { stroke: var(--iris); }
+.orch__cube--needs .orch__plate-bg { stroke: color-mix(in srgb, var(--amber) 70%, transparent); }
+.orch__cube[data-depth="far"] .orch__plate-bg { fill: color-mix(in srgb, var(--deck-surface) 72%, transparent); }
+.orch__cube--synthetic .orch__plate-bg, .orch__cube--overflow .orch__plate-bg { stroke-dasharray: 3 3; }
+/* M299: no underline bar — the tile's tone is its border and its action word (the reference). */
+.orch__side { background: var(--deck-surface); }
+.orch__event-chip { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--r-md); color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); grid-row: 1 / span 2; }
+
+
+.orch__edge[data-connected-live] { stroke-dasharray: 3 7; animation: edge-current var(--dur-flow) linear infinite; }
+@media (prefers-reduced-motion: reduce) { .orch__edge[data-connected-live] { animation: none; } }
+
+/* M279. The activity feed's arrival: the newest row rises once — a MOMENT
+   (an event landed), never a loop. Declared here, after the link layer's
+   reduced-motion block, because edge.flow.css.1 reads the FIRST
+   reduced-motion block in the file as the link layer's. */
+@keyframes activity-row-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.activity-row:first-child { animation: activity-row-in var(--dur-2) var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .activity-row:first-child { animation: none; } }
+
+/* M279 diorama pass: the platform's pool of light eases between tones. Appended
+   at the END — edge.flow.css.1 reads the FIRST reduced-motion block in this file
+   as the link layer's. */
+@media (prefers-reduced-motion: reduce) { .orch__platform { transition: none; } }
+
+/* ---------------------------------------------------------------------------
+   M280 step 4: the diorama's non-GL half — edges, atmosphere, card rows.
+   Appended at the END for the same reason the M279 block above is: edge.flow.css.1
+   reads the FIRST reduced-motion block in this file as the link layer's, so a new
+   one must never land above it.
+
+   Why these are CSS and not part of the bloom pass: the composer only reaches
+   pixels INSIDE the WebGL canvas, which paints cube meshes and their ground
+   pools and nothing else. Edges, the haze and the cards are SVG/HTML layered
+   over that canvas, so their glow is a filter here — a deliberate approximation
+   of bloom, not the real thing, and it will never match it exactly.
+   --------------------------------------------------------------------------- */
+
+/* Ribbons, not hairlines. A link between two working agents is the busiest
+   thing on the stage and was reading at 1.25px under cubes that now bloom. */
+.orch__edge:not(.orch__edge--authored):not(.orch__edge--lensed) {
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+.orch__edge[data-connected-live]:not(.orch__edge--authored):not(.orch__edge--lensed) {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--role-light, var(--iris)) 75%, transparent));
+}
+.orch__edge--authored { stroke-width: 3; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--fg-2) 40%, transparent)); }
+/* A lensed-out edge stays a hairline on purpose: the lens is a way of reading
+   the ring, so what it drops must not compete with what it keeps. */
+.orch__edge--lensed { stroke-width: 1; }
+
+/* Atmosphere. Two layers over the existing ground gradient: a warm-cool haze
+   lifting the horizon behind the ring, and a vignette closing the corners so
+   the stage reads as a lit volume rather than a flat panel. Both are
+   pointer-events: none and sit UNDER the interactive overlay — the SVG
+   hit-targets must keep every click they had. */
+.orch__graph-wrap::before,
+.orch__graph-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.orch__graph-wrap::before {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 38%, color-mix(in srgb, var(--iris) 16%, transparent), transparent 70%),
+    radial-gradient(ellipse 80% 30% at 50% 88%, color-mix(in srgb, var(--iris) 10%, transparent), transparent 72%);
+}
+.orch__graph-wrap::after {
+  background: radial-gradient(ellipse 78% 74% at 50% 50%, transparent 52%, color-mix(in srgb, var(--deck-ground) 78%, transparent) 100%);
+}
+
+/* The card's three rest-layer facts on three lines: name, kind, state — the
+   glyph in a role-tinted tile so the card and the plate under the cube agree
+   about what the panel looks like. */
+.orch__callout-head { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; }
+/* The card's own `> strong, > span` rule is DIRECT-CHILD scoped, so nesting the
+   title one level deeper dropped its block display AND its ellipsis — the kind
+   ran inline into the name ("claude - apiterminal"). Restated here for the
+   nested pair rather than loosening the original, which several other suites
+   read as text. */
+.orch__callout-names { min-width: 0; flex: 1; }
+.orch__callout-names > strong,
+.orch__callout-names > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 17px;
+}
+.orch__callout-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--role-light, var(--iris)) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--role-light, var(--iris)) 40%, transparent);
+  color: var(--role-light, var(--iris));
+}
+.orch__callout-kind {
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+  text-transform: lowercase;
+}
+
+/* M281: dark HUD glass stays local to Orchestrate; live edges retain M280's recipe. */
+[data-theme="dark"] .orch :is(.orch__roster, .orch__side, .orch__float, .orch__callout-card) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--iris) 9%, transparent), transparent 58%), color-mix(in srgb, var(--deck-surface) 88%, transparent);
+  border-color: color-mix(in srgb, var(--iris) 28%, var(--line));
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--iris) 18%, transparent), var(--e-2), 0 0 18px color-mix(in srgb, var(--iris) 5%, transparent);
+}
+[data-theme="dark"] .orch :is(.orch__float:hover, .orch__callout-card[data-expanded]) {
+  border-color: color-mix(in srgb, var(--iris) 58%, var(--line));
+}
+[data-theme="dark"] .orch .orch__callout-card[data-needs] { border-color: var(--amber); }
+[data-theme="dark"] .orch .orch__callout[data-depth="far"] .orch__callout-card:not([data-expanded]):not([data-needs]) {
+  border-color: color-mix(in srgb, var(--iris) 18%, var(--line));
+  box-shadow: inset 0 1px 0 var(--edge-light);
+}
+[data-theme="dark"] .orch .orch__roster-row--on,
+[data-theme="dark"] .orch .orch__bench-file--on {
+  background: linear-gradient(90deg, var(--iris-dim), transparent);
+  border-color: color-mix(in srgb, var(--iris) 42%, var(--line));
+}
+[data-theme="dark"] .orch .orch__graph-wrap {
+  border-color: color-mix(in srgb, var(--iris) 38%, var(--line));
+  box-shadow: inset 0 0 32px color-mix(in srgb, var(--iris) 7%, transparent);
+}
+[data-theme="dark"] .orch .orch__graph-wrap::before {
+  background: radial-gradient(ellipse 60% 40% at 50% 38%, color-mix(in srgb, var(--iris) 22%, transparent), transparent 70%), radial-gradient(ellipse 80% 30% at 50% 88%, color-mix(in srgb, var(--iris) 14%, transparent), transparent 72%);
+}
+.orch__task-jump { font-size: var(--t-xs); color: var(--iris); }
+
+/* M299. The chrome pass: the side column's two cards, the quiet limits row, the
+   criteria rows and the follow-up composer. The section hooks (`.orch__needs`,
+   `.orch__inspector`) keep their names — Phase A–C checks select on them. */
+/* The two cards' heads are mixed case (the reference); the pipeline/list section titles keep theirs. */
+.orch__needs > .orch__section-head .orch__section-title, .orch__inspector > .orch__section-head .orch__section-title { text-transform: none; letter-spacing: 0; font-size: var(--t-sm); color: var(--fg); }
+.orch__island-ambiguity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orch__brief-summary--quiet { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--fg-4); font-size: var(--t-xs); }
+.orch__needs-title { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.orch__inspector-id--card { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; margin-bottom: var(--sp-2); }
+.orch__inspector-glyph { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--r-md); color: var(--iris); border: 1px solid color-mix(in srgb, var(--iris) 35%, var(--line)); background: var(--iris-dim); }
+.orch__inspector-name { display: flex; flex-direction: column; min-width: 0; gap: 0; }
+.orch__inspector-name .orch__caption { margin: 0; }
+.orch__chip { font-size: var(--t-xs); padding: 0 var(--sp-2); line-height: 1.6; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); color: var(--green); background: color-mix(in srgb, var(--green) 10%, transparent); white-space: nowrap; }
+.orch__inspector-task { display: flex; flex-direction: column; gap: 0; margin: var(--sp-2) 0; min-width: 0; }
+.orch__inspector-task-title { font-size: var(--t-md); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orch__inspector-task .orch__caption { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orch__inspector-box { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border: 1px solid color-mix(in srgb, var(--tone, var(--iris)) 30%, var(--line)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--tone, var(--iris)) 6%, transparent); }
+.orch__inspector-box:empty { display: none; }
+.orch__inspector-box .orch__caption { margin: 0; }
+.orch__inspector-box .orch__inspector-next { color: var(--tone, var(--fg)); }
+.orch__criteria { margin: var(--sp-2) 0; }
+.orch__criteria-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__criterion { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--t-sm); color: var(--fg-2); }
+.orch__criterion-mark { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--fg-4); transform: translateY(1px); }
+.orch__followup { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; margin-top: var(--sp-3); }
+.orch__followup-input { min-width: 0; font: inherit; font-size: var(--t-sm); color: var(--fg); background: var(--s-1); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3); }
+.orch__followup-input:focus { outline: none; border-color: var(--iris); }
+.orch__followup-refusal { grid-column: 1 / -1; margin: 0; color: var(--amber); }
+
+/* M288–M290. Orchestrate Phase C: the island column, the dependency lens, the controls and limits. */
+.orch__islands { gap: var(--sp-2); max-width: 20rem; max-height: 60%; overflow: auto; }
+.orch__islands--static { display: flex; flex-direction: column; margin-bottom: var(--sp-3); }
+.orch__islands-head { margin-bottom: 0; }
+.orch__island-group { display: flex; flex-direction: column; gap: var(--sp-1); width: 100%; }
+.orch__island-group-label { margin: 0; font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orch__island-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1); align-items: start; }
+.orch__island-row .orch__island--static { margin-bottom: 0; }
+/* A column card may take a second line for its context (the count is the fact the line exists for);
+   the ONE floating card keeps Phase A's single line and height. */
+.orch__islands .orch__island-place { white-space: normal; overflow-wrap: anywhere; }
+.orch__islands--rest { display: contents; }
+/* The rest pill sits LEFT of the one card's top edge, never under it: the card keeps Phase A's footprint. */
+.orch__islands-toggle { position: absolute; top: 0; right: var(--sp-4); z-index: 1; background: var(--glass-3); }
+.orch__islands-head .orch__mini { padding: 0 var(--sp-1); }
+.orch__island-tools { display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__island-tools .orch__mini { padding: 0 var(--sp-1); line-height: 1.4; }
+.orch__island-ambiguity { color: var(--amber); }
+.orch__island[data-orch-island-ambiguous] .orch__island-place { color: var(--amber); }
+.orch__edge--grouping { stroke: color-mix(in srgb, var(--iris) 10%, transparent); stroke-dasharray: 2 6; filter: none; }
+/* M294. Connectors: faint light paths between platforms and along a plate's
+   stations, GROUPING (their title says so) and never a dependency — dotted and
+   quiet where an authored edge is solid amber and thick. A station chain lights
+   ONCE when either end changes state (the element is re-keyed per event, so the
+   one-shot animation restarts and nothing loops); the dependency lens dims them
+   to nothing so the focus stays on authored edges alone. */
+.orch__connector { stroke: color-mix(in srgb, var(--iris) 28%, transparent); stroke-width: 1.25; stroke-linecap: round; stroke-dasharray: 1 5; fill: none; pointer-events: none; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--iris) 40%, transparent)); }
+.orch__connector--platform { stroke: color-mix(in srgb, var(--iris) 42%, transparent); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.orch__connector--lit { stroke: var(--iris); stroke-dasharray: 10 6; animation: edge-current var(--dur-packet) ease-out 1; }
+/* Q-007. The reduced-motion stand-down for this rule lives in the orchestration
+   block far above, at the same specificity, so this later base rule won and
+   the lit connector still animated. Restated AFTER the base rule, where the
+   cascade lets it win. */
+@media (prefers-reduced-motion: reduce) { .orch__connector--lit { animation: none; } }
+.orch__connector--lensed { stroke: color-mix(in srgb, var(--iris) 6%, transparent); filter: none; animation: none; }
+/* The compact name tier (M294): two short lines cut to the station pitch, no glyph tile. */
+.orch__plate--compact .orch__cube-label { font-size: var(--t-xs); font-family: var(--font-mono); }
+.orch__plate--compact .orch__cube-role { font-size: var(--t-xs); }
+.orch__edge-label { font-family: var(--font-mono); font-size: var(--t-xs); fill: var(--fg-2); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; }
+.orch__edge-label--grouping { fill: var(--fg-4); }
+/* M291. The platform scene. The plate's label is screen-aligned SVG text over
+   a deck-surface backing, top-left of the plate's hit-target; it is the island
+   card Phase C floated over the ring, moved onto the platform it names. The
+   hit-target is the base plate's footprint and nothing but a footprint — the
+   meshes under it are decorative and expendable before this rect's accuracy. */
+.orch__graph--over .orch__platform-host { pointer-events: auto; }
+.orch__platform-hit { cursor: pointer; }
+.orch__pplate { cursor: pointer; }
+.orch__pplate-bg { fill: color-mix(in srgb, var(--deck-surface) 90%, transparent); stroke: color-mix(in srgb, var(--iris) 30%, var(--line)); stroke-width: 1; }
+.orch__platform-host[data-orch-platform-synthetic] .orch__pplate-bg { stroke: color-mix(in srgb, var(--deck-violet) 45%, var(--line)); stroke-dasharray: 3 3; }
+.orch__pplate--on .orch__pplate-bg, .orch__platform-host--on .orch__pplate-bg { stroke: var(--iris); }
+.orch__pplate:focus-visible .orch__pplate-bg { stroke: var(--iris); stroke-width: 2; }
+.orch__pplate-title { font: 600 var(--t-sm) var(--font-mono); fill: var(--fg); }
+.orch__pplate-sub { font: var(--t-xs) var(--font-ui); fill: var(--fg-3); }
+.orch__pplate-more { cursor: pointer; }
+.orch__pplate-more .orch__pplate-sub { fill: var(--fg-2); }
+.orch__pplate-beacon { pointer-events: none; }
+/* M293. No WebGL: the flat bodies. The plate keeps the deck surface and the
+   accent edge; an object is a block in its TONE with the same plate word beside
+   it — the shape (square, hexagon, tall tablet) still says the kind. */
+.orch__flat-plate { fill: var(--deck-surface); stroke: color-mix(in srgb, var(--iris) 55%, transparent); stroke-width: 1; }
+.orch__flat-plate--group { stroke: color-mix(in srgb, var(--deck-violet) 55%, transparent); stroke-dasharray: 4 4; }
+.orch__flat-plate[data-lit] { fill: color-mix(in srgb, var(--iris) 8%, var(--deck-surface)); }
+.orch__flat-object { fill: color-mix(in srgb, var(--tone, var(--fg-3)) 35%, var(--deck-surface)); stroke: var(--tone, var(--fg-3)); stroke-width: 1; }
+/* M292. Screen-aligned orientation in the scene's corner: breadcrumb, camera
+   buttons, minimap. HTML, outside the projection, so it never tilts or pans. */
+/* M298: the rail. Top-anchored, the scene's full height, its own column: the
+   breadcrumb stacks (one crumb per line, cut to the rail), then the camera
+   buttons, then the minimap; overflow clips rather than spills into the scene. */
+.orch__scene-tools { position: absolute; top: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); width: calc(var(--orch-rail-w, 8.5rem) - var(--sp-3) * 2); display: flex; flex-direction: column; gap: var(--sp-2); align-items: stretch; overflow: hidden; z-index: 1; }
+.orch__crumbs { display: flex; flex-direction: column; align-items: stretch; gap: 0; font-size: var(--t-xs); color: var(--fg-3); background: var(--glass-3); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); }
+.orch__crumb { background: none; border: 0; padding: 0; font: inherit; color: var(--fg-2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.orch__crumb:hover { color: var(--fg); }
+.orch__crumb--leaf { color: var(--fg); cursor: default; }
+.orch__crumb-sep::before { content: '\203A'; color: var(--fg-4); }
+.orch__scene-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.orch__scene-buttons > .orch__mini { flex: 1 1 auto; }
+.orch__webgl-notice { background: var(--glass-3); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); max-width: 24rem; }
+.orch__minimap { display: block; width: 100%; height: auto; margin-top: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--glass-3); cursor: crosshair; }
+.orch__minimap-plate { fill: color-mix(in srgb, var(--iris) 18%, var(--deck-surface)); stroke: color-mix(in srgb, var(--iris) 60%, transparent); stroke-width: 1; }
+.orch__minimap-plate--group { stroke: color-mix(in srgb, var(--deck-violet) 60%, transparent); stroke-dasharray: 2 2; }
+.orch__minimap-plate[data-lit] { fill: color-mix(in srgb, var(--iris) 40%, var(--deck-surface)); }
+.orch__minimap-plate[data-needs] { stroke: var(--amber); }
+.orch__minimap-view { fill: color-mix(in srgb, var(--fg) 6%, transparent); stroke: var(--fg-2); stroke-width: 1; pointer-events: none; }
+.orch__dep-blocked { color: var(--amber); }
+.orch__deps { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.orch__dep-list { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.orch__dep-row[data-orch-dep-status="skipped"] .orch__activity-detail { color: var(--amber); }
+.orch__dep-row[data-orch-dep-status="fired"] .orch__activity-detail { color: var(--green); }
+.orch__control-notes { list-style: none; margin: var(--sp-1) 0 0; padding: 0; }
+.orch__retry { margin-top: var(--sp-2); padding: var(--sp-2); border: 1px solid color-mix(in srgb, var(--amber) 40%, var(--line)); border-radius: var(--r-sm); }
+.orch__retry-prompt { max-height: 8rem; overflow: auto; white-space: pre-wrap; }

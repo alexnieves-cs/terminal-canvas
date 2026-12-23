@@ -1,0 +1,184 @@
+/* M97. The auto chip beside the chat's pill: the kind mark's face with the
+   state tone, a ring while running (a rotating hairline, reduced-motion
+   still), and a labelled dismiss once resolved. A projection of main's
+   count — nothing here decides. */
+/* M121. The chip GIVES before the chrome verbs clip: .pf__title's own rule (min-width 0, an ellipsis) and it may shrink — the verbs are flex 0 0 auto and never do (header.1). */
+.chat__auto { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat__auto-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat__auto-ring { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; border: 1px solid currentColor; border-top-color: transparent; /* M176: no spinner — the ring's colour is the state (the brief: a soft cursor, never a spinner) */ }
+.chat__auto-dismiss { margin-left: var(--sp-1); }
+
+/* M100. The Teammates pane: the roster as rail rows, one record open beneath
+   it. A place is a mono path with its remove beside it; the three
+   permissions are three separate controls. */
+/* M750. The pane's notes (loading, empty) sit at its own inset, not flush
+   against the rail's edge. */
+.teammates-pane > .pf__note { margin: 0; padding: var(--sp-2) var(--sp-3); }
+.teammates-pane__new { display: flex; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); align-items: center; }
+/* M397 (A11). The name field takes the panes' shared input look (the
+   inspector's field and the vault filter): `font: inherit` alone inherited
+   the document's 16px and the browser's own grey box. */
+.teammates-pane__name { flex: 1; min-width: 0; min-height: 24px; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--s-1); color: var(--fg); font-family: var(--font-ui); font-size: var(--t-sm); }
+.teammates-pane__name:focus { outline: none; border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-dim); }
+.teammates-pane__detail { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); }
+.teammates-pane__field { display: flex; flex-direction: column; gap: var(--sp-1); }
+.teammates-pane__label { font-size: var(--t-xs); text-transform: none; letter-spacing: normal; }
+.teammates-pane__brief { min-height: 72px; resize: vertical; font: inherit; font-size: var(--t-xs); }
+.teammates-pane__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.teammates-pane__item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.teammates-pane__path { font-family: var(--font-mono); font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.teammates-pane__flags { gap: var(--sp-2); }
+.teammates-pane__actions { flex-direction: row; gap: var(--sp-2); }
+.chat__teammate { font-weight: 600; }
+
+/* M101. A routine row and the form beneath the roster's detail. */
+.teammates-pane__routine { display: flex; flex-direction: column; gap: var(--sp-1); }
+.teammates-pane__routine-form { display: flex; flex-direction: column; gap: var(--sp-1); }
+.teammates-pane__minutes { width: 64px; font: inherit; }
+/* M116. The board pane: four columns stacked in the navigator's one column
+   (a 300px rail cannot hold four side by side), each a heading with its
+   state word and count over rail rows. A droppable column is marked by
+   `[data-board-drop]`, wears a dashed top edge and keeps room to drop on when empty. */
+.board-pane__columns { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) 0; min-height: 0; overflow: auto; }
+.board-pane__column { display: flex; flex-direction: column; gap: var(--sp-1); border-top: 1px solid var(--line); padding-top: var(--sp-2); }
+.board-pane__column[data-board-drop] { border-top-style: dashed; min-height: var(--sp-6); }
+.board-pane__heading { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding: 0 var(--sp-3); font-family: var(--font-ui); font-size: var(--t-xs); font-weight: normal; letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-3); }
+.board-pane__count { font-family: var(--font-mono); color: var(--fg-2); }
+.board-pane__empty { margin: var(--sp-3); }
+.board-row { flex-wrap: wrap; }
+.board-row__pr { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--iris); text-decoration: underline; padding: 0 var(--sp-2); }
+.board-row__note { flex: 1 0 100%; padding: 0 var(--sp-3) var(--sp-1); font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); }
+.board-row__facts { flex: 1 0 100%; padding: 0 var(--sp-3); font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-row__show { margin-left: var(--sp-3); }
+
+/* M127. The Skills pane: columns of cards over one inventory. The columns
+   scroll HORIZONTALLY — the shelf's whole shape is "several columns side by
+   side" — while each column's card list scrolls vertically inside it, so the
+   navigator's own column never scrolls sideways. */
+.skills-pane__tabs { display: flex; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3) 0; }
+.skills-pane__tab { font-family: var(--font-ui); font-size: var(--t-xs); text-transform: none; letter-spacing: var(--track-caps); color: var(--fg-3); background: none; border: none; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); }
+.skills-pane__tab[aria-selected="true"] { color: var(--fg); background: var(--glass-2); }
+.skills-pane__filters { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; padding: var(--sp-2) var(--sp-3); }
+.skills-pane__search { flex: 1 1 8rem; min-width: 0; font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); }
+.skills-pane__filter { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); background: none; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 var(--sp-2); }
+.skills-pane__filter[aria-pressed="true"] { color: var(--fg); border-color: var(--line-strong); }
+.skills-pane__columns { display: flex; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); min-height: 0; overflow-x: auto; overflow-y: hidden; }
+/* M127 fix. A FIXED width, not a flex basis, and min-width: 0 with it. The
+   navigator is ~300px (M46: the breakpoint owns its width), and a basis of
+   14rem lost every time to a heading whose two spelled-out verbs would not
+   shrink — the column rendered ~326px and the first one sat half off the left
+   edge with the second's title cut. 12rem leaves a whole column plus the edge
+   of the next in frame, which is what tells the reader the rack scrolls.
+   Pinned by verify:styles skills.1. */
+.skills-pane__column { display: flex; flex-direction: column; gap: var(--sp-1); flex: 0 0 auto; width: 12rem; min-width: 0; min-height: 0; border: 1px dashed var(--line); border-radius: var(--r-sm); padding: var(--sp-2) 0; }
+.skills-pane__column .rail-list { overflow-y: auto; min-height: var(--sp-6); }
+/* M106's ONE header rule, reaching the Skills column: the title gives (above),
+   every other child is flex: 0 0 auto, and the two column verbs live behind
+   one `…` control rather than sitting in the row. */
+.skills-pane__heading { display: flex; align-items: center; gap: var(--sp-2); margin: 0; padding: 0 var(--sp-2); font-family: var(--font-ui); font-size: var(--t-xs); font-weight: normal; letter-spacing: var(--track-caps); text-transform: none; color: var(--fg-3); }
+.skills-pane__heading > *:not(.skills-pane__column-title) { flex: 0 0 auto; }
+.skills-pane__column-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skills-pane__count { font-family: var(--font-mono); color: var(--fg-2); }
+.skills-pane__menu-host { position: relative; display: inline-flex; }
+.skills-pane__menu { position: absolute; top: 100%; right: 0; z-index: 30; margin-top: var(--sp-1); padding: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); background: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); text-transform: none; letter-spacing: normal; }
+.skills-pane__assign { max-width: 12rem; font-family: var(--font-ui); font-size: var(--t-xs); }
+.skills-pane__empty { margin: var(--sp-3); }
+.skill-card { flex-wrap: wrap; position: relative; }
+.skill-card[data-skill-installed="no"] .skill-card__name { color: var(--fg-3); }
+/* The card's NAME wraps rather than ellipsising, for the trail card's own
+   reason: a skill's name is its identity and half of one names nothing. */
+/* M397 (A11). --t-sm, the size every other rail row's label gets from .rail-row__main — a skill card's label sits in the <li> itself, so it had none and read at the document's 16px. */
+.skill-card__name { font-size: var(--t-sm); flex: 1 1 auto; min-width: 0; padding: 0 var(--sp-2); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; word-break: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.skill-card__menu-host { flex: 0 0 auto; margin-right: var(--sp-1); }
+/* Two lines, then an ellipsis. A description is a sentence, and a card that
+   let it run set the column's width — which is the defect this round fixes. */
+/* M256 (spec §19). A two-line CLAMPED PROSE description, not a label. */
+.skill-card__description { flex: 1 0 100%; padding: 0 var(--sp-2); font-family: var(--font-ui); font-size: var(--t-sm); color: var(--fg-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.skill-card__facts, .skill-card__note { flex: 1 0 100%; padding: 0 var(--sp-2); font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* M178 (F.15): the facts line (`3 resources · placed`) is words — the M162 opt-in is withdrawn; a path inside it would be its own span. */
+/* M127 critic wave. The resource SENTENCE, on its own line under the
+   provenance word. It wraps and clamps at two lines rather than ellipsising
+   on one: `no bundled fi…` cut a three-word fact mid-word, which teaches the
+   reader nothing and reads as a rendering fault. */
+/* The provenance line wraps too: a plugin id is a NAME, and `by plugin ·
+   documen…` cuts one exactly the way the resource sentence used to be cut. */
+.skill-card__facts { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+.skill-card__resources { flex: 1 0 100%; padding: 0 var(--sp-2); font-family: var(--font-ui); /* M178 (F.15): a COUNT sentence (`no bundled files`), never a path — the face rule */ font-size: var(--t-xs); color: var(--fg-3); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* The heading's provenance word: the dimmest tier, so the title still gives. */
+.skills-pane__origin { margin: 0; padding: 0 var(--sp-2); font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-4); text-transform: none; letter-spacing: normal; }
+
+/* M116. The work card: the board's row in the world. A short frame whose
+   body is a head line (key · the item's state word), the title, the facts
+   as an inline list and a verb row. The Assign menu is spanned UNDER the
+   verbs inside the body, never off a chrome button: `.panel` clips
+   overflow, so a menu hung off the chrome is cut at the frame's edge. */
+/* M181. THE IMAGE PANEL. The body is the picture's ground: the well's dark
+   (a photograph reads on dark, a light ground would halo it), the picture
+   letterboxed at its own aspect ratio and never stretched, no scrollbar; a
+   named arm is one sentence in the UI face at the reading inset. */
+.image-node__body { display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--well); padding: 0; }
+.image-node__img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; }
+.image-node__note { font-family: var(--font-ui); color: var(--fg-3); padding: var(--sp-5); text-align: center; }
+
+.work-node__body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); position: relative; }
+.work-node__head { display: flex; align-items: baseline; gap: var(--sp-2); }
+.work-node__key { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--iris); text-decoration: underline; cursor: pointer; }
+.work-node__key--plain { color: var(--fg-3); text-decoration: none; cursor: default; }
+.work-node__pill { color: var(--tone); flex: 0 0 auto; }
+.work-node__pill[data-tone="kind"] { color: var(--fg-3); }
+.work-node__summary { cursor: grab; }
+.work-node__remote { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); }
+.work-node__title { margin: 0; font-size: var(--t-sm); color: var(--fg); }
+.work-node__facts { margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-family: var(--font-ui); font-size: var(--t-xs); color: var(--fg-3); }
+.work-node__facts .work-node__key, .work-node__facts .work-node__remote { font-family: var(--font-mono); } /* M164 (the critic): a teammate's name and a lane's label are prose; the key and remote stay code */
+.work-node__facts dt { display: inline; }
+.work-node__facts dt::after { content: ': '; }
+.work-node__facts dd { display: inline; margin: 0; color: var(--fg-2); }
+.work-node__facts a { color: var(--iris); text-decoration: underline; }
+.work-node__note { margin: 0; }
+/* M479. The collision radar: a conflict borders in its tone (needs-you), an overlap stays quiet (idle). */
+.work-node__radar { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.work-node__radar li { margin: 0; padding-left: var(--sp-2); border-left: 2px solid var(--tone, var(--line)); }
+.work-node__blocker, .workflow-node__blocker { padding: var(--sp-2); border: 1px solid var(--tone, var(--line)); border-radius: var(--r-sm); }
+.work-node__blocker p, .workflow-node__blocker p { margin: 0; }
+.work-node__blocker-verbs, .workflow-node__blocker-verbs { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+/* M341. Wraps: the row grew a verb (Focus, M324) and its last one, Done, was
+   clipped at the card's edge in every scene with a work card. */
+.work-node__verbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); position: relative; }
+.work-node__menu { position: absolute; top: 100%; left: 0; z-index: 30; margin: var(--sp-1) 0 0; padding: var(--sp-2); list-style: none; min-width: 160px; display: flex; flex-direction: column; gap: var(--sp-1); background: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.work-node__menu-empty { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
+
+/* M128. The skill panel: a document body — the three doors, then six
+   sections in the order the model builds them. The verbatim blocks
+   (`SKILL.md` and `claude plugin details`) are the only pre-wrapped text on
+   the panel and scroll INSIDE their own box rather than widening the body,
+   the rule every wide block in this file follows. */
+.skill-node__body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3); }
+.skill-node__doors { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.skill-node__scope { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-3); flex: 0 0 auto; }
+.skill-node__section { display: flex; flex-direction: column; gap: var(--sp-1); }
+.skill-node__heading { margin: 0; font-size: var(--t-xs); text-transform: none; letter-spacing: normal; color: var(--fg-3); font-weight: 500; }
+.skill-node__line { margin: 0; font-size: var(--t-sm); color: var(--fg-2); }
+/* An unknown section is dimmer than a real answer and never hidden: a row
+   that disappears is indistinguishable from a feature that was never built. */
+.skill-node__section[data-skill-state="unknown"] .skill-node__line,
+.skill-node__section[data-skill-state="none"] .skill-node__line { color: var(--fg-3); }
+.skill-node__verbatim { margin: 0; padding: var(--sp-2); max-height: 240px; overflow: auto; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-sm); white-space: pre; }
+.skill-node__read-at { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--t-xs); color: var(--fg-3); }
+
+/* M129. The editor. The reason sentence beside read-only fields is TEXT and
+   not a tooltip: a field the user cannot type into with no visible
+   explanation is the dead control this repo refuses everywhere else. */
+.skill-node__tabs { display: flex; align-items: center; gap: var(--sp-2); }
+.skill-node__tabs .pf__verb[data-selected] { color: var(--fg-2); border-color: var(--line-strong); }
+.skill-editor { display: flex; flex-direction: column; gap: var(--sp-2); }
+.skill-editor__why { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }
+.skill-editor__field { display: flex; flex-direction: column; gap: var(--sp-1); }
+.skill-editor__label { font-size: var(--t-xs); text-transform: none; letter-spacing: normal; color: var(--fg-3); }
+.skill-editor__input { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); }
+.skill-editor__input:read-only { color: var(--fg-3); }
+.skill-editor__body { min-height: 160px; resize: vertical; font-family: var(--font-mono); font-size: var(--t-xs); color: var(--fg-2); background: var(--well); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-2); white-space: pre; }
+.skill-editor__bar { display: flex; align-items: center; gap: var(--sp-2); }
+.skill-editor__result { font-size: var(--t-xs); color: var(--fg-3); }
+.skill-editor__result[data-skill-edit-result="failed"] { color: var(--red); }
+.skill-editor__note { margin: 0; font-size: var(--t-xs); color: var(--fg-3); }

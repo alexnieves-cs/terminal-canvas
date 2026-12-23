@@ -12,6 +12,7 @@ const { join } = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { buildSync } = require('esbuild')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { readStyles } = require('./lib/styles.cjs')
 const { verifySocket } = require('./verify-socket.cjs')
 
 const ROOT = join(__dirname, '..')
@@ -20,7 +21,7 @@ const read = (rel) => {
   return existsSync(p) ? readFileSync(p, 'utf8') : ''
 }
 
-const css = read('src/renderer/styles.css')
+const css = readStyles()
 const contracts = read('src/shared/ipc-contract.ts')
 const redesign = read('src/shared/redesign-contracts.ts')
 const own = JSON.parse(read('docs/redesign/ownership.json') || '{}')
@@ -31,7 +32,7 @@ ok('rd-l-f.0 seam present',
   css.includes(open) && css.indexOf(close) > css.indexOf(open) &&
   /export type StateTone/.test(redesign) &&
   Array.isArray(own.lanes['L-F']) && own.lanes['L-F'].some((g) => g.endsWith('verify-rd-l-f.cjs')),
-  'styles.css markers, redesign-contracts StateTone, ownership entry')
+  'stylesheet markers, redesign-contracts StateTone, ownership entry')
 
 const OUT = join(ROOT, 'out', 'verify')
 mkdirSync(OUT, { recursive: true })

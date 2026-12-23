@@ -58,7 +58,7 @@ on hover over a scrim — when the object IS its content: a `terminal`, a `note`
 and frame forms, and a flowchart `shape` (M388). Every other kind **keeps its header**, because each header carries a fact the
 body does not repeat (a state word, a count, a path, an address). The test is not how much
 chrome there is, it is *does removing this hide information*. The full list lives beside the
-rules in `styles.css`; a rule that is silently per-kind is how the frame drifted before M47.
+rules in `src/renderer/styles/panel-rim.css`; a rule that is silently per-kind is how the frame drifted before M47.
 **A chromeless frame's chrome is ABSOLUTELY POSITIONED over the body, never a box that
 collapses** — a collapsing box refits xterm and fires a SIGWINCH into the running agent on
 every mouse-over, measured at 458→422→458px in M234, with no error and no red suite.
@@ -213,6 +213,10 @@ any of these when the change calls for it — just do so knowingly rather than b
   `ELECTRON_RUN_AS_NODE=1` (VS Code's extension host does). `dev`/`start` unset it; you only
   hit this invoking `electron-vite` directly. **`Error: Electron uninstall`** — run
   `node node_modules/electron/install.js`.
+- **`src/renderer/styles.css` holds no rules.** It is an ordered list of `@import`s, and the order is
+  the cascade (M1010). A rule goes in `src/renderer/styles/<surface>.css`, or beside its component
+  when it is new. No style file passes 1,500 lines, and a script that reads the CSS as text calls
+  `readStyles()` in `scripts/lib/styles.cjs`: opening the list alone passes every check vacuously.
 - The renderer's CSP is `default-src 'self'`: no CDN scripts, no remote assets, and an
   iframe is refused — a browser pane is a `<webview>` guest for that reason. The one exception
   (M702) is `frame-src tc-kit:`: a kit panel's frame, always `sandbox="allow-scripts"` (an opaque

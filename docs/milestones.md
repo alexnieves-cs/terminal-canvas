@@ -597,6 +597,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1000 | The One zoom run is set up: run book, five wave 0 briefs, its own ownership map, the prototype ([log](build-log/m1000-one-zoom-setup.md)) | ✅ done |
 | M1040 | The One zoom switch (`labs.oneZoom`, off), its tokens under `[data-eight]`, one mapping from the app's states to its colors, and Google Sans Flex and Code bundled with their licenses, which now ship in the built app for every bundled face. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
 | M1050 | The CSS comment fences are no longer required; the edit hook refuses stylesheets to finished lanes ([log](build-log/m1050-style-fences.md)) | ✅ done |
+| M1010 | The stylesheet is split into files by surface, with the built CSS unchanged ([log](build-log/m1010-split-the-styling.md)) | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

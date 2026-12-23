@@ -1,0 +1,130 @@
+/* The fixed viewport. Clips the world and catches every canvas event. */
+.canvas {
+  position: relative;
+  /* No height: 100% — as the grid's middle cell the canvas is sized by its
+     row track. Keeping the old declaration would resolve it against .app's
+     full height and push the canvas back out of the frame. */
+  overflow: hidden;
+  /* M67. FLAT: no dot grid — this canvas is for reading. M109: TRANSPARENT,
+     so the shell's aura is the ground, and the one thing under the panels is
+     .canvas__aura, a light that follows the camera at a fraction of its
+     speed — panning reads as movement through a lit space. */
+  background: transparent;
+  cursor: default;
+}
+/* M109. The camera's light: a sibling of .world, BEFORE it in the DOM so
+   the world paints over it; translated by Canvas.tsx at 0.12 of the
+   viewport's own translation (parallax — the ground is far away). Oversized
+   so the light never shows an edge. Never a click target. */
+/* M229. LIGHT THAT RESPONDS. The aura answered the camera and nothing else.
+   It now also answers what the canvas is DOING — a run in flight warms the
+   ground toward the working blue, a panel that needs you warms it toward
+   amber — and an idle canvas is byte-identical to before.
+
+   THE WHOLE COST IS ONE CUSTOM PROPERTY. No second layer, no per-panel
+   element, no layout read on any frame: Canvas stamps one attribute on the
+   element that already exists, and the rules below re-value the one gradient
+   already painting there. A beautiful aura that costs frames during a drag is
+   a net loss, so the budget was the design constraint rather than a check
+   applied afterwards.
+
+   --aura-now is registered with @property so the swap can CROSS-FADE. A
+   gradient cannot be transitioned and a custom property cannot either unless
+   it is registered with a type — a plain `transition: background` here does
+   nothing at all, silently, which is the failure this comment exists to stop
+   someone rediscovering. The colours are the app's own state vocabulary
+   (--blue is working, --amber is needs-you, everywhere else in this file), so
+   the ground says the same thing the panels say.
+
+   ground.1 reads this rule for a gradient, no pointer events and --aura-1,
+   and all three survive: --aura-1 is still what the resting canvas resolves
+   to, one indirection later. */
+@property --aura-now {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+/* The shell layer has TWO stops, so it needs two animatable slots. Both are
+   registered for the same reason the first is: an unregistered custom
+   property does not transition, silently. */
+@property --aura-now-2 {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+.canvas__aura {
+  position: absolute;
+  inset: -48%;
+  pointer-events: none;
+  --aura-now: var(--aura-1);
+  background:
+    radial-gradient(42% 38% at 44% 46%, var(--aura-now), transparent 72%),
+    radial-gradient(26% 34% at 72% 64%, var(--aura-now-2), transparent 74%),
+    linear-gradient(118deg, transparent 34%, color-mix(in srgb, var(--aura-2) 42%, transparent) 50%, transparent 68%);
+  transition: --aura-now var(--dur-2) var(--ease), --aura-now-2 var(--dur-2) var(--ease);
+}
+/* needs-you outranks working, the same order STATE_PRIORITY gives them: a
+   canvas where someone is being ASKED something outranks one merely busy.
+
+   The attribute's values are TONES — panel-state.ts's own words, exported as
+   TONE_WORKING and TONE_NEEDS_YOU and never spelled in a component. The
+   ground is answering the same fact a panel's edge answers, so it answers it
+   in the same vocabulary; verify:rail state.2 is what keeps that true. */
+[data-activity="working"] { --aura-now: var(--aura-working); --aura-now-2: var(--aura-working); }
+[data-activity="needs-you"] { --aura-now: var(--aura-needs-you); --aura-now-2: var(--aura-needs-you); }
+
+/* Backlog #68: space-drag and middle-drag pan cursor feedback. --panning
+   wins over --space-armed (space held mid-drag still shows grabbing), and it
+   overrides even a panel's own cursor underneath — a drag started inside a
+   panel's terminal body must still read as a camera pan, not a text caret. */
+.canvas--space-armed { cursor: grab; }
+.canvas--panning, .canvas--panning * { cursor: grabbing !important; }
+
+/* The single transformed layer. transform-origin 0 0 is load-bearing: it is
+   what makes world point w land at x + k*w, matching viewport.ts. */
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* M13. Every link on the canvas, as one SVG layer.
+
+   INSIDE .world, so it inherits the one translate()/scale() and pans and zooms
+   with the panels for free — the opposite of .edge-indicators, which is a
+   SIBLING of .world precisely because a viewport-pinned pip must not zoom
+   away.
+
+   ZERO-SIZED with overflow visible, and that pair is load-bearing. .world is
+   `position: absolute; top: 0; left: 0` with NO width or height — it is a
+   positioning origin, not a box — so `width: 100%` here would resolve to 0
+   and an svg's UA default `overflow: hidden` would then clip every link out
+   of existence, silently. World coordinates are also freely negative, which
+   no percentage size could ever cover.
+
+   z-index 0 puts it beneath every panel, and that IS Panel.z's scheme: nextZ
+   returns max(..., 0) + 1, so a minted panel is always >= 1.
+
+   pointer-events: none on the LAYER; exactly two descendants opt back in,
+   `.link-layer__hit` with `pointer-events: stroke` and `.link-layer__badge`
+   with `pointer-events: all`. The hit stroke's own handlers must never call
+   stopPropagation, so a mousedown on it still bubbles to Canvas's background
+   handler and clears focusedId exactly as a click on bare canvas does. See
+   verify:panels 127 and 178. */
+.link-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* 1px, not 0: a zero-sized SVG inside the world's `will-change: transform`
+     compositing layer painted NOTHING of its overflow (M78's graph scene —
+     the lines were in the DOM, at the right rects, with visible strokes, and
+     the screenshot showed bare canvas). One pixel gives the layer a box. */
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  z-index: 0;
+  pointer-events: none;
+}
+
