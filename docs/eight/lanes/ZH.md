@@ -9,8 +9,8 @@ evidence, records it, and gives the work to the next agent.
 
 **You start every agent.** ZB decides the plan and the team and writes them as moves; you see a task that may start and start it.
 `paletteActions.startWork` makes the lane, the chat and the first message in one go, so it fits the first builder. Breaker and reader join the
-lane it made, with `beginNewChat({ cwd })`. It needs a teammate for the folder, and the code that finds one is inside the canvas's
-`useBoardVerbs.ts`; ask for it to be lent through the engine.
+lane it made, with `beginNewChat({ cwd, teammateId })`: always pass the hired teammate, or the chat is a stranger to the room. `startWork` needs a teammate for
+the folder, and the code that finds one (`teammateFor`, in the canvas's `useCreationVerbs.ts`) is not lent yet: ask the lead of the run.
 
 **Done when**
 - **Real agents build, break, fix and read one task between them with nobody pressing a button,** in a real

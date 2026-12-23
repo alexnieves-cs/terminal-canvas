@@ -7,14 +7,15 @@ and what is known about the folder go in, and moves (`makeMove`) come out, each 
 `goal-team.ts` and `team-draft.ts`, which already ask a planner with no tools for a team as data.
 
 **You decide; ZH starts the agents.** You add tasks (`paletteActions.addWorkItem`) and make moves. You start no agent and make no
-lane, so nothing is ever started twice. What must go on between looks lives in `lead/keeper.tsx`, always mounted.
+lane, so nothing is ever started twice. A `hire` names a teammate, which is an identity and not a running agent: pick from `engine.teammates`, or
+make one (`window.canvas.teammate.save`), and ZH opens its conversation when there is work for it. What must go on between looks lives in `lead/keeper.tsx`, always mounted.
 
 **Done when**
 - **One sentence becomes a planned, staffed, running room,** and you can read and change the plan before
   anything runs if the room's rule is *Ask me*.
 - The lead keeps going: a piece came back broken three times, an agent is idle, one part waits on another. It replans, hires
   or lends, says why in one line, and **every move has Undo that puts the room back exactly.** There is no verb that removes a task
-  today: a task the lead added and nobody has started should go when its move is undone. Agree that verb with ZC (`canvas/palette-actions/`).
+  today: a task the lead added and nobody has started should go when its move is undone. Ask the lead of the run for that verb.
 - Every task in a plan names a check. A task without one cannot pass the breaking step, so the lead finds the
   repository's own, or asks you for one, and never makes one up that proves nothing.
 - A team is big enough for the work to be built, broken and read by different agents (three at least), and no
