@@ -83,8 +83,15 @@ export function waitsForItself(plan: readonly RoomWork[]): string | undefined {
     before = left.size
     for (const [id, after] of [...left]) if (!after.some((x) => left.has(x))) left.delete(id)
   }
-  return [...left.keys()][0]
+  // What is left is in a ring or waits for one: follow it round until it repeats.
+  const seen = new Set<string>()
+  let id: string | undefined = [...left.keys()][0]
+  while (id !== undefined && !seen.has(id)) { seen.add(id); id = left.get(id)?.find((x) => left.has(x)) }
+  return id
 }
+
+/** It waits for you, so the lead may not take it out of the plan either. */
+const waitsForYou = (room: Room, itemId: string): boolean => { const s = stateOf(room, itemId); return handoverOpen(s) && (s.stuck || s.blocked !== undefined) }
 
 /** What does not fit together across all the rooms, or null: one home and one place for an agent, one plan for a task, and no two tasks that wait for each other. */
 export function roomsProblem(rooms: readonly Room[]): string | null {
@@ -142,6 +149,7 @@ function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you'): string | null {
     case 'unplan':
       if (!room.plan.some((w) => w.itemId === a.itemId)) return 'That is not in the plan'
       if (underWay(room, a.itemId)) return 'Work on it has started. Drop it first'
+      if (by === 'lead' && waitsForYou(room, a.itemId)) return 'It waits for you, so only you can take it out'
       room.plan = room.plan.filter((w) => w.itemId !== a.itemId)
       return null
     case 'reorder': {
@@ -350,6 +358,7 @@ export function undoMove(rooms: readonly Room[], moveId: string, stamp: { at: nu
   seatWhereItIs(next, move)
   const gone = move.changes.find((c) => c.part === 'plan' && c.before === undefined && underWay(rooms.find((r) => r.id === c.roomId) as Room, c.key))
   if (gone !== undefined) return no('Work on it has started. Drop it first')
+  if (stamp.by === 'lead' && move.changes.some((c) => c.part === 'plan' && c.before === undefined && waitsForYou(rooms.find((r) => r.id === c.roomId) as Room, c.key))) return no('It waits for you, so only you can take it out')
   const problem = strandedBy(rooms, move.changes) ?? roomsProblem(next) ?? capProblem(next)
   if (problem !== null) return no(problem)
   const kept = next.flatMap((r) => r.moves).find((m) => m.id === moveId) as RoomMove
@@ -385,7 +394,8 @@ export function seatPanel(rooms: readonly Room[], agentId: AgentId, panelId: str
 /**
  * The rooms without this one. Not a move: its own record goes with it, so
  * there is nothing left to take it back from. Agents on loan here go home;
- * its own team is let go wherever it is. Never by leaving a room out of the
+ * its own team is let go wherever it is. Who built what was dropped here is
+ * forgotten with it, so work to be tried again starts as a new task. Never by leaving a room out of the
  * list: the other half of a loan would then stop every move in every room.
  */
 export function closeRoom(rooms: readonly Room[], roomId: string): RoomResult<Room[]> {

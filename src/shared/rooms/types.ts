@@ -103,7 +103,7 @@ export type HandoverEvent =
   | (FromAgent & { kind: 'fixed'; change: ReviewIdentity; said?: string })
   /** The breaker broke it. `on`: what the folder holds once the breaker's own failing test is in it. */
   | (FromAgent & { kind: 'found'; change: ReviewIdentity; findings: string[]; check?: HandoverCheck; on?: ReviewIdentity })
-  /** The breaker could not. `required`: the checks the task declares, every one of which must be among `checks`. */
+  /** The breaker could not. `required`: the checks the task declares, at least one, every one of which must be among `checks`. */
   | (FromAgent & { kind: 'held'; change: ReviewIdentity; checks: HandoverCheck[]; required: string[]; said?: string })
   | (FromAgent & { kind: 'read'; change: ReviewIdentity; clean: boolean; said: string })
   /**

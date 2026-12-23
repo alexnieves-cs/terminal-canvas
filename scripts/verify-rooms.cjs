@@ -123,7 +123,7 @@ check('handover.evidence.2 "it holds" needs a check that passed, on this change,
     refuses(breaking, E.held(BO, 1, 5, [run(1, 5)], ['npm test', 'npm run lint']), 'npm run lint has not been run'),
     refuses([E.give(ADA, 1), { ...E.built(ADA, 1, 2), panelId: 'c1' }, E.give(BO, 4)], E.held(BO, 1, 5, [run(1, 5, 0, 'npm test', { panelId: 'c1' })]), 'another agent')
   ]
-  return { pass: t.every((x) => x === true) && walk([...breaking, E.held(BO, 1, 6, [run(1, 6, 0)], [])]).s?.stage === 'reading' &&
+  return { pass: t.every((x) => x === true) && walk([...breaking, E.held(BO, 1, 6, [run(1, 6, 0)])]).s?.stage === 'reading' && refuses(breaking, E.held(BO, 1, 6, [run(1, 6, 0, 'ls')], []), 'names no check') === true &&
     // Its own panel is where a breaker usually runs them.
     walk([...TO_BREAK, { ...E.give(BO, 4), panelId: 'c2' }, E.held(BO, 1, 6, [run(1, 6, 0, 'npm test', { panelId: 'c2' })])]).s?.stage === 'reading', t }
 })
@@ -286,11 +286,11 @@ check('handover.command.1 a check the app ran through the shell, or joined to th
   const odd = 'npm test -- "a b" > out.txt'
   return { pass: via(`/bin/sh -c ${odd}`).command === odd && held(`/bin/sh -c ${odd}`, [odd]).s?.stage === 'reading' && held('/bin/sh -c npm test && npm run lint', ['npm test', 'npm run lint']).s?.stage === 'reading' && held('npm run lint', ['npm  run lint']).s?.stage === 'reading' &&
     // A failure thrown away is not a pass, and neither is a word in a quote.
-    held('/bin/sh -c npm test || true', ['npm test']).refused?.includes('has not been run') && held('/bin/sh -c echo "x && npm test"', ['npm test']).refused?.includes('has not been run') && via('/bin/sh -c npm test').command === '/bin/sh -c npm test', got: held(`/bin/sh -c ${odd}`, [odd]) }
+    held('/bin/sh -c npm test || true', ['npm test']).refused?.includes('has not been run') && held('/bin/sh -c npm test && npm run lint\ntrue', ['npm test']).refused?.includes('has not been run') && held('/bin/sh -c echo "x && npm test"', ['npm test']).refused?.includes('has not been run') && via('/bin/sh -c npm test').command === '/bin/sh -c npm test', got: held(`/bin/sh -c ${odd}`, [odd]) }
 })
 check('handover.unseen.1 an edit nobody was seen making takes the work from the breaker, and nobody who has had it can check it again', () => {
   const a = [...breaking, E.changed(2, 6)], b = [...TO_DECIDE, E.changed(2, 8)], c = [...breaking, E.found(BO, 1, 5), E.changed(2, 6)]
-  const t = [refuses(a, E.held(BO, 2, 7, [run(2, 7)]), 'Nobody has been given'), refuses(a, E.give(BO, 7), 'built this'), refuses(b, E.give(BO, 9), 'built this'), refuses(b, E.give(CY, 9), 'built this'), refuses([...c, E.give(ADA, 7), E.fixed(ADA, 3, 8)], E.give(BO, 9), 'built this'), refuses([], E.changed(1, 1), 'Nobody has started')]
+  const t = [refuses(a, E.held(BO, 2, 7, [run(2, 7)]), 'Nobody has been given'), refuses(a, E.give(BO, 7), 'built this'), refuses(b, E.give(BO, 9), 'built this'), refuses(b, E.give(CY, 9), 'built this'), refuses([...c, E.give(ADA, 7), E.fixed(ADA, 3, 8)], E.give(BO, 9), 'built this'), refuses([], E.changed(1, 1), 'Nobody has started'), refuses(c, E.changed(2, 7), 'already known'), refuses([...c, E.changed(4, 7, DEE)], E.changed(4, 8, DEE), 'already known')]
   return { pass: t.every((x) => x === true) && walk([...b, E.give(DEE, 9)]).s?.agent === DEE, t }
 })
 check('handover.waits.1 an agent\'s edit does not answer what waits for you; your own does, and starts the count again', () => {
@@ -314,7 +314,7 @@ check('handover.long.1 a long record is read back in time that grows with it, no
 check('handover.full.1 a record that is full still takes a merge and a drop', () => {
   const h = { itemId: 'w', events: [...TO_BREAK, ...Array.from({ length: M.HANDOVER_EVENTS_MAX }, (_, i) => E.give(BO, 3 + i))] }
   const at = 999
-  return { pass: !M.applyEvent(h, E.give(CY, at)).ok && M.applyEvent(h, E.mine(1, at)).ok && [E.drop('you', at), E.back('you', at), E.blocked(at), E.changed(2, at), E.outside(at)].every((e) => M.applyEvent(h, e).ok) &&
+  return { pass: !M.applyEvent(h, E.give(CY, at)).ok && !M.applyEvent(h, E.drop('lead', at)).ok && M.applyEvent(h, E.mine(1, at)).ok && [E.drop('you', at), E.back('you', at), E.blocked(at), E.changed(2, at), E.outside(at)].every((e) => M.applyEvent(h, e).ok) &&
     // And it says so where you will see it.
     eq(M.waitingFor(base({ plan: works(1), handovers: [{ ...h, itemId: 'w1' }] }), facts()).map((x) => [x.kind, x.why.includes('too long')]), [['blocked', true]]) }
 })
@@ -594,7 +594,14 @@ check('move.cycle.1 two tasks never wait for each other, whether by a plan, an u
   r = go(r, { kind: 'unplan', itemId: 'a' }, un).value
   const ring = go(r, { kind: 'plan', work: [{ itemId: 'a', after: ['b'] }] })
   const read = parse([base({ plan: [{ itemId: 'a', after: ['b'] }, { itemId: 'b', after: ['a'] }, { itemId: 'c', after: ['c'] }, { itemId: 'd', after: ['b'] }] })])
-  return { pass: !ring.ok && ring.reason.includes('wait for each other') && go(r, { kind: 'plan', work: [{ itemId: 'a' }] }).ok && M.undoMove(r, un.id, { at: 99, by: 'you' }).ok && read.warnings.length === 2 && M.roomsProblem(read.rooms) === null && read.rooms[0].plan.length === 4 && eq(read.rooms[0].plan[3].after, ['b']), ring, read }
+  // One that only waits for the ring keeps waiting.
+  const tail = parse([base({ plan: [{ itemId: 'd', after: ['a'] }, { itemId: 'a', after: ['b'] }, { itemId: 'b', after: ['a'] }] })])
+  return { pass: !ring.ok && ring.reason.includes('wait for each other') && go(r, { kind: 'plan', work: [{ itemId: 'a' }] }).ok && M.undoMove(r, un.id, { at: 99, by: 'you' }).ok && read.warnings.length === 2 && M.roomsProblem(read.rooms) === null && read.rooms[0].plan.length === 4 && eq(read.rooms[0].plan[3].after, ['b']) && eq(tail.rooms[0].plan[0].after, ['a']) && tail.warnings.length === 1, ring, read }
+})
+check('move.yours.2 the lead cannot take out of the plan what waits for you, by a move or by an undo', () => {
+  const p = by('lead'), planned = M.makeMove(rooms(), { kind: 'plan', roomId: 'web', work: [{ itemId: 'n' }] }, p).value, r = [rec(planned[0], 'n', E.blocked(60, 'No agent')).value, planned[1]]
+  const out = (who) => [M.makeMove(r, { kind: 'unplan', roomId: 'web', itemId: 'n' }, by(who)), M.undoMove(r, p.id, { at: 99, by: who })]
+  return { pass: out('lead').every((x) => !x.ok && x.reason.includes('only you')) && out('you').every((x) => x.ok), t: out('lead') }
 })
 check('move.undo.8 taking a task back into a plan does not start it clean when another room has worked on it', () => {
   const un = by('you'), away = by('you')

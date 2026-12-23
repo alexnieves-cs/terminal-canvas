@@ -97,7 +97,9 @@ ok('accept-rules.judge.3 off, paused, another repository, and a change the rule 
 const two = { ...rule, checks: ['npm test', 'npm run lint'] }
 ok('accept-rules.judge.4 every check the rule names has to pass', judge({}, two).kind === 'stop' && judge({ runs: [run(), run({ command: 'npm run lint' })] }, two).kind === 'accept', '')
 const joined = [['npm test && npm run lint', 'npm test', true], ['npm test && npm run lint', 'npm run lint', true], ['npm test', 'npm test', true],
-  ['npm test || true && x', 'x', false], ['npm test; true', 'npm test', false], ['echo npm test', 'npm test', false], ['npm test && a | b', 'npm test', false]]
+  ['npm test || true && x', 'x', false], ['npm test; true', 'npm test', false], ['echo npm test', 'npm test', false], ['npm test && a | b', 'npm test', false],
+  // The shell answers for the last line only.
+  ['npm test && npm run lint\ntrue', 'npm test', false]]
 const uncovered = joined.filter(([ran, c, want]) => T.runCovers(ran, c) !== want)
 ok('accept-rules.judge.5 checks joined by "&&" count for each, and nothing a shell could let fail does', uncovered.length === 0, say(uncovered))
 ok('accept-rules.use.1 a task is "by your rule" only for the very merge the rule made', T.useOf([{ itemId: 't', sha: 'x' }], { id: 't', merged: { sha: 'x' } }) !== undefined && T.useOf([{ itemId: 't', sha: 'x' }], { id: 't', merged: { sha: 'y' } }) === undefined && T.useOf([{ itemId: 't' }], { id: 't', merged: {} }) === undefined, '')

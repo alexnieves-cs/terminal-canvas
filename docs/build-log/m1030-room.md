@@ -17,6 +17,8 @@ it. Nothing in the app reads it yet. Import from `@shared/rooms` and nothing dee
 | What waits for the person, and whether that pauses the room | `waitingFor`, `roomPaused`, `startProblem` |
 | Whether the rule answers an agent's request | `answerRequest` |
 | Whether the rule accepts finished work, **before** merging it | `ruleAccepts`, then record `accepted` with its answer |
+| An agent's conversation moved to another panel | `seatPanel`, as it happens: one conversation under two names is caught by its panel |
+| A room from a file, or from somebody else | `parseRooms`; `importRoom`, then `reviewRoom` once you have looked |
 | An agent's id | `agentIdOf({ teammateId, panelId })`, never by hand |
 
 Everything returns `{ ok, value }` or `{ ok, reason }`, and the reason is a sentence to show.
@@ -54,19 +56,34 @@ Everything returns `{ ok, value }` or `{ ok, reason }`, and the reason is a sent
   agent they saw, or `by: 'you'`, whenever they know. With neither, no agent that has had the work can check it
   again, which soon uses up a small team. While a builder has the work, every edit is taken for the builder's.
 - A drop is not watched. If the folder changed while the work was dropped, report `changed` after undoing the drop.
+- **Run each of a task's checks on its own.** *Run checks* joins them with `&&`, and a joined run is taken apart
+  only when it is plain words. With a quote or a `$` in it nobody can say which part passed, so it is refused.
+- **Commit before you report `built`.** Committing a new file changes the change's identity though its bytes are
+  the same, and the work goes back to be checked. Record `accepted` with the change `ruleAccepts` answered.
+- Closing a room forgets who built what was dropped there. Start such work again as a new task. A move whose other
+  half was made in the closed room can no longer be taken back.
+- An agent's run is known by the panels it reported from and the one it is in, not one it only passed through.
+- If the clock was set back between a rule's yes and the merge and you changed the rule in between, the merge is
+  refused as the rule's. Record it as `outside`.
 - Lending is between the rooms of one list, which will be one workspace.
 - `rev` is there for saving, and nothing counts it yet (M1031).
 - Undo is exact newest first. Out of order, a thing goes back beside the neighbour it had.
 - A breaker may leave its own failing test behind: that is `found` with `on`, not `changed`. To say it holds it must leave the work as it was.
-- A task with no check cannot pass the breaking step. Report `blocked`; you can accept it early, and the
+- A task that names no check cannot pass the breaking step. Report `blocked`; you can accept it early, and the
   record says which steps never happened.
 
 ## Tested
 
 `verify:rooms`, in plain node: 4,000 random handovers judged from the raw events, 1,500 random runs of moves
 undone to the exact start, 800 undone in random order, and every field of a saved room spoilt twelve ways. Agents
-with no part in writing it tried to break it or read it cold, three times over, and found about forty-five
+with no part in writing it tried to break it or read it cold, four times over, and found about fifty-five
 problems; each that was fixed has a check now. Every guard of the second version was switched off in turn to see that a check fails, except where another guard
 catches the same thing.
 
 Not tested: anything in the running app, because nothing in the app uses a room yet.
+
+## One fix outside the room
+
+`runCovers` (`accept-rules.ts`), which the room shares with the accept rules, took a joined run apart across a
+line break. A shell answers for its last line only, so `npm test && npm run lint` with `true` on the next line
+counted as passed checks when they had failed. A line break is now one of the marks it stops at (`accept-rules.judge.5`).

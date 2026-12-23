@@ -113,6 +113,8 @@ const isAbout = (c: HandoverCheck, change: ReviewIdentity | undefined): boolean 
 
 /** Why these runs do not show that it holds, or null. */
 function heldProblem(s: HandoverState, checks: readonly HandoverCheck[], required: readonly string[], at: number, notTheirs: (panelId: string) => boolean): string | null {
+  // An unrelated green command would do, if this were let through.
+  if (required.length === 0) return 'The task names no check, so nothing can show it holds'
   if (checks.length === 0) return 'Nothing was run, so nothing shows it holds'
   for (const c of checks) {
     if (!isAbout(c, s.change)) return `${c.command} ran on a different change`
@@ -122,7 +124,7 @@ function heldProblem(s: HandoverState, checks: readonly HandoverCheck[], require
     if (c.exitCode !== 0) return `${c.command} failed, so it does not hold`
   }
   const missing = required.find((r) => !checks.some((c) => runCovers(c.command, r.split(/\s+/).join(' ')) || c.command === r))
-  return missing === undefined ? null : `${missing} has not been run, and the task asks for it`
+  return missing === undefined ? null : `${missing} has not been run on its own, and the task asks for it`
 }
 
 /** One event on a state. `undone` is not here: it is about the list, not the state. */
@@ -146,7 +148,9 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
         if (mine) return e.change.content === NO_CHANGE ? no('Nothing was changed') : sameReviewIdentity(s.change, e.change) ? no('It is the same change') : yes(onTo(s, 'breaking', e.at, { change: e.change, findings: [], rounds: 0 }))
         if (e.agent === undefined && s.agent === undefined && s.builders.length === 0) return no('Nobody has started it')
         // The holder is meant to be changing it. Anybody else has just become a builder.
-        return (e.agent ?? s.agent) === s.agent && s.agent !== undefined ? no('It is being worked on, so of course it changes') : yes({ ...s, ...sides })
+        if (s.agent !== undefined && (e.agent ?? s.agent) === s.agent) return no('It is being worked on, so of course it changes')
+        // Told again, it would only fill the record.
+        return who.every((a) => s.builders.includes(a)) ? no('That is already known') : yes({ ...s, ...sides })
       }
       if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was checked')
       const keep = s.stage === 'breaking' && s.agent !== undefined && !who.includes(s.agent)
@@ -286,6 +290,7 @@ function admit(f: Fold, count: number, raw: HandoverEvent): RoomResult<HandoverE
   const e = parseHandoverEvent(raw)
   if (e === null) return no('That report is missing something')
   if (count >= HANDOVER_EVENTS_MAX && !ALWAYS.includes(e.kind)) return no(FULL)
+  if (count >= HANDOVER_EVENTS_MAX && e.kind === 'dropped' && e.by === 'lead') return no('It waits for you, so only you can drop it')
   const why = (e.kind === 'undone' ? undoProblem(f.live, e.by) : null) ?? push(f, e)
   return why === null ? yes(e) : no(why)
 }

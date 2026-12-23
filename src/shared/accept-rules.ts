@@ -258,13 +258,13 @@ export function useOf(uses: readonly RuleUse[], item: { id: string; merged?: { s
  * Whether a run of `ran` is a run of the rule's `check`. Run checks joins a
  * repository's checks with `&&` into one command; when the whole passed each
  * part did. Only plain parts are taken apart: with any other mark of the
- * shell's in the line, a part may be a word in a quote or a failure ignored.
+ * shell's in the line, a line break included, a part may be a word in a quote or a failure ignored.
  */
 export function runCovers(ran: string, check: string): boolean {
   const line = ran.trim()
   if (line === check) return true
   const parts = line.split(' && ').map((p) => p.trim())
-  return parts.length > 1 && !/[&|;<>$`(){}"'\\#!~]/.test(parts.join(' ')) && parts.includes(check)
+  return parts.length > 1 && !/[&|;<>$`(){}"'\\#!~\n\r]/.test(parts.join(' ')) && parts.includes(check)
 }
 
 /* ── The judge ───────────────────────────────────────────────────────────── */
