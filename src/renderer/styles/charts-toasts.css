@@ -54,6 +54,8 @@
    attention is persistent state and a transient rectangle may never cover
    the list of things still waiting on a person. */
 .canvas-toaster { position: absolute; z-index: 940; font-family: var(--font-ui); }
+/* Over the One zoom window (1000), and clear of the lead's prompt bar at its foot. */
+body[data-one-zoom] .canvas-toaster[data-sonner-toaster] { z-index: 1010; bottom: 132px; }
 .canvas-toaster[data-sonner-toaster] {
   --normal-bg: var(--s-3);
   --normal-text: var(--fg);
