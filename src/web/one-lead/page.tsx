@@ -4,7 +4,7 @@
  * the app's own; only the bridge is played, and the planner answers with a
  * fixed plan, so every state can be looked at and driven without an agent.
  *
- *   ?scene=empty | draft | bare | running | refused     &theme=light|dark
+ *   ?scene=empty | draft | bare | running | stuck | refused     &theme=light|dark
  */
 import '@renderer/tokens.css'
 import '@renderer/styles.css'
@@ -26,6 +26,8 @@ import './page.css'
 
 const ask = new URLSearchParams(location.search)
 const scene = ask.get('scene') ?? 'empty'
+/** The scenes whose plan has started. */
+const live = scene === 'running' || scene === 'stuck'
 const theme = (ask.get('theme') === 'dark' ? 'dark' : 'light')
 document.documentElement.dataset.theme = theme
 const FOLDER = '/Users/me/code/recipes'
@@ -92,10 +94,10 @@ function Page(): JSX.Element {
     void rooms.load().then(async () => {
       if (scene === 'empty') return
       const desk = deskFor(latest.current)
-      const r = await desk.ask({ goal: 'Members can take their recipes with them', folder: FOLDER, name: 'Web app', ...(scene === 'running' ? { rule: 'ask-risky' as const } : {}) })
+      const r = await desk.ask({ goal: 'Members can take their recipes with them', folder: FOLDER, name: 'Web app', ...(live ? { rule: 'ask-risky' as const } : {}) })
       if (!r.ok) throw new Error(r.reason)
       setPlace({ level: 'room', roomId: r.value.roomId })
-      if (scene !== 'running') return
+      if (!live) return
       while (rooms.get()?.[0]?.plan.length === 0) await new Promise((x) => setTimeout(x, 40))
       const room = rooms.get()![0]!, [a, b] = room.team.map((s) => s.agentId), t = Date.now(), change = { base: 'abc', content: '1'.repeat(32) }
       await rooms.change((all) => {
@@ -104,7 +106,17 @@ function Page(): JSX.Element {
         tell(room.plan[0]!.itemId, { kind: 'assigned', agent: a!, at: t, by: 'lead' })
         tell(room.plan[0]!.itemId, { kind: 'built', agent: a!, at: t + 1, change })
         tell(room.plan[0]!.itemId, { kind: 'assigned', agent: b!, at: t + 2, by: 'lead' })
-        tell(room.plan[2]!.itemId, { kind: 'assigned', agent: a!, at: t + 3, by: 'lead' })
+        if (scene === 'running') tell(room.plan[2]!.itemId, { kind: 'assigned', agent: a!, at: t + 3, by: 'lead' })
+        if (scene === 'stuck') {
+          const it = room.plan[0]!.itemId, on = (n: number): typeof change => ({ base: 'abc', content: String(n).repeat(32) })
+          for (const n of [1, 2, 3]) {
+            tell(it, { kind: 'found', agent: b!, at: t + n * 10, change: on(n), findings: [`A quote in a title ends the row early, the ${n === 1 ? 'first' : n === 2 ? 'second' : 'third'} way`] })
+            if (n === 3) break
+            tell(it, { kind: 'assigned', agent: a!, at: t + n * 10 + 1, by: 'lead' })
+            tell(it, { kind: 'fixed', agent: a!, at: t + n * 10 + 2, change: on(n + 1) })
+            tell(it, { kind: 'assigned', agent: b!, at: t + n * 10 + 3, by: 'lead' })
+          }
+        }
         const pay = must(makeMove([now, must(newRoom({ id: 'pay', name: 'Payments', goal: 'No charge is ever taken twice', at: t }))], { kind: 'rule', roomId: 'pay', rule: 'go' }, { id: 'pay/rule', at: t, by: 'you' }))
         return { ok: true, value: pay }
       })

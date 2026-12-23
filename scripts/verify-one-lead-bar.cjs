@@ -77,6 +77,12 @@ app.whenReady().then(async () => {
     return { said: $('.lead__now').textContent, text: $('.z8-prompt textarea').value, asked: leadLog.plans.length - n }`)
   ok('lead.bar.12 a picture that could not be taken stops the send, and says so', /too large/.test(torn.said) && torn.text === 'Make it look like this' && torn.asked === 0, say(torn))
 
+  await open('scene=stuck')
+  const on = await js(`const b = await until(() => $('.lead-plan__steps .z8-btn')); const said = b.closest('li').textContent, name = b.getAttribute('aria-label'), many = all('.lead-plan__steps .z8-btn').length
+    b.click(); await until(() => $('.lead-plan__steps .z8-btn') === null); return { said, name, many, at: document.activeElement.tagName, now: $('.lead-plan__steps li').textContent }`)
+  const who = /^Give it to (\S+): Write a member/.exec(on.name)?.[1]
+  ok('lead.bar.13 a task that came back broken three times is sent on by one press, to the one the button names', who !== undefined && on.many === 1 && /broken 3 times/.test(on.said) && on.at === 'H2' && on.now.endsWith(`${who} is fixing it`), say(on))
+
   await open('scene=refused')
   const words = await js(`await until(() => $('.lead-plan__tasks')); return { note: $('.lead-plan').textContent, live: button('Start with 3 agents').ariaDisabled !== 'true' }`)
   ok('lead.bar.8 with no planner there is still a plan, and a sentence that says so', /Claude Code was not found/.test(words.note) && words.live, say(words))

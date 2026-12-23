@@ -235,6 +235,18 @@ check('lead.look.4 broken three times: what went wrong is written down as the ag
   return one.move.act.kind === 'remember' && /Bug 1[\s\S]*Bug 2[\s\S]*Bug 3/.test(one.move.act.note.text) && /words of the agents/.test(one.move.act.note.text) &&
     two.move.act.kind === 'hire' && /fresh eyes/.test(two.move.why) && M.look(all.value, facts()).move === undefined && !lead.ok && you.ok || [one, two]
 })
+check('lead.go.1 one press sends a stuck piece to somebody who has not built it, and a stopped one back to whoever had it', () => {
+  const stuck = after(newRoom('r', { team: seats('t:a', 't:b', 't:c'), plan: work('x', 'y') }), 'x', STUCK)
+  const on = M.goOn([stuck], 'r', 'x', 't:c', 90)
+  const only = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', STUCK)
+  const busy = after(stuck, 'y', [give('t:c', 80, 'you')])
+  const stopped = after(newRoom('r', { team: seats('t:a', 't:b', 't:c'), plan: work('x') }), 'x', [give('t:b', 2), { kind: 'blocked', at: 3, why: 'It stopped' }])
+  const again = M.goOn([stopped], 'r', 'x', 't:b', 4)
+  const s = R.handoverState(on.value?.[0].handovers[0])
+  return eq([M.whoGoesOn(stuck, 'x'), M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x'), M.whoGoesOn(stopped, 'x'), M.whoGoesOn(stuck, 'y')], ['t:c', 't:a', 't:a', 't:b', undefined]) &&
+    s.agent === 't:c' && s.stage === 'fixing' && !s.stuck && s.rounds === 0 && again.ok && R.handoverState(again.value[0].handovers[0]).blocked === undefined &&
+    !M.goOn([stuck], 'r', 'x', 't:a', 90).ok && !M.goOn(on.value, 'r', 'x', 't:c', 91).ok && M.whoGoesOn({ ...stuck, reviewed: false }, 'x') === undefined || [on, again, M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x')]
+})
 const TWO = () => [
   after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x', 'y') }), 'x', [give('t:a', 2)]),
   after(newRoom('q', { team: seats('t:c', 't:d', 't:e'), plan: work('z') }), 'z', [give('t:c', 2)])
@@ -370,7 +382,11 @@ function walk(seed) {
     at += 1
     if (x.s.stage === 'deciding') { tell(x.room, x.id, { kind: 'accepted', by: 'rule', rule: 'go', risk: 'low', at, change: x.s.change, merged: { into: 'main', sha: 'f00d', at } }); continue }
     if (x.s.agent === undefined) {
-      if (x.s.stuck) { const fresh = who.filter((a) => !x.s.builders.includes(a)); tell(x.room, x.id, give(fresh[0] ?? who[0], at, 'you')) } else tell(x.room, x.id, give(who[0], at))
+      if (x.s.stuck) {
+        const to = M.whoGoesOn(x.room, x.id), on = to === undefined ? undefined : M.goOn(rooms, x.room.id, x.id, to, at)
+        if (on !== undefined && !on.ok) return fail(`go on: ${on.reason}`)
+        if (on !== undefined) rooms = on.value
+      } else tell(x.room, x.id, give(who[0], at))
       continue
     }
     const a = x.s.agent, v = x.s.change?.content === undefined ? 0 : parseInt(x.s.change.content, 16)
@@ -402,14 +418,15 @@ check('lead.checks.9 names with stars are matched as they are written, quoted or
   M.checkProblem(`run-s ${'*a'.repeat(12)}b*`, { [long]: 'x' })
   const many = Object.fromEntries(Array.from({ length: 60000 }, (_, i) => [`z${i}`, 'x']))
   for (let i = 0; i < 8; i += 1) many[`test:${i}`] = `run-s${' z*'.repeat(1300 - i)}`
+  for (let i = 8; i < 48; i += 1) many[`test:${i}`] = 'run-s z* |'.repeat(380)
   const huge = M.repoChecks([], many, (n) => `npm run ${n}`).more.length
   const ms = Date.now() - t0
   const sends = (c) => M.checkProblem(c, { 'rel:npm': 'npm publish', 'lint:js': 'eslint .' }) !== null
-  const said = ['run-s "rel:*"', "run-p 'rel:*'", 'run-s *npm', 'run-s r*:*m', 'npm exec -- npm run rel:npm', 'npm --loglevel warn run rel:npm', 'npm exec -- run-s "rel:*"'].map(sends).concat(['run-s "lint:*"', 'run-s rel:*x', 'run-s npm*'].map((c) => !sends(c)))
+  const said = ['run-s "rel:*"', "run-p 'rel:*'", 'run-s *npm', 'run-s r*:*m', 'npm exec -- npm run rel:npm', 'npm --loglevel warn run rel:npm', 'npm run --loglevel warn rel:npm', 'npm exec -- run-s "rel:*"'].map(sends).concat(['run-s "lint:*"', 'run-s rel:*x', 'run-s npm*'].map((c) => !sends(c)))
   return ms < 1500 && huge === 0 && said.every(Boolean) || [ms, huge, said]
 })
 check('lead.checks.10 a formatter is known however it is reached, and only looking is allowed', () => {
-  const no = ['npx black .', 'CI=1 black .', 'npx -y black .', 'A=1 B=2 npx isort .', 'jest && CI=1 black .', 'time black .', 'env X=1 black .', 'xvfb-run -a black .'], yes = ['isort -c .', 'npx black --check .', 'pytest tests/black', 'pytest --ignore=x black']
+  const no = ['npx black .', 'CI=1 black .', 'npx -y black .', 'A=1 B=2 npx isort .', 'jest && CI=1 black .', 'time black .', 'env X=1 black .', 'xvfb-run -a black .', 'sudo black .', 'timeout 60 black .', 'cross-env A=1 black .'], yes = ['isort -c .', 'npx black --check .', 'pytest tests/black', 'pytest --ignore=x black']
   const got = [no.map((c) => M.checkProblem(c, {}) !== null), yes.map((c) => M.checkProblem(c, {}) === null)]
   return got.flat().every(Boolean) || got
 })
@@ -426,6 +443,16 @@ check('lead.main.2 no claude, a failure, a hang or nonsense still gives a plan, 
   const hung = fake({ hang: true })
   const rs = await Promise.all([planner(throws), planner(fake({ code: 1, stderr: 'no login' })), planner(hung, { timeoutMs: 20 }), planner(fake({ stdout: 'hm' })), planner(fake({ stdout: JSON.stringify({ type: 'result', total_cost_usd: 0.3 }) }))].map((p) => p.plan({ goal: 'Make it', cwd: d })))
   return rs.every((r) => r.kind === 'plan' && r.plan.from === 'words' && r.plan.notes.length > 0 && r.plan.tasks[0].checks.length === 2) && /Claude Code was not found/.test(rs[0].plan.notes[0]) && hung.calls.killed === true && rs[4].plan.costUsd === 0.3 || rs
+})
+check('lead.main.6 what a run used is counted by model, a failed one too, and nothing is counted from nothing', async () => {
+  const out = [], spent = (x) => out.push(x)
+  const said = { type: 'result', modelUsage: { m1: { inputTokens: 5, outputTokens: 7, cacheReadInputTokens: 2, cacheCreationInputTokens: 3, costUSD: 1 }, m2: { inputTokens: 0 }, m3: null, m4: { outputTokens: 'x' } } }
+  await planner(fake({ code: 0, stdout: JSON.stringify({ ...said, structured_output: { why: 'w', tasks: [T('a')] } }) }), { spent }).plan({ goal: 'g' })
+  await planner(fake({ code: 1, stdout: JSON.stringify({ ...said, is_error: true }) }), { spent }).plan({ goal: 'g' })
+  await planner(fake({ code: 0, stdout: reply }), { spent }).plan({ goal: 'g' })
+  await planner(fake({ code: 0, stdout: 'null' }), { spent }).plan({ goal: 'g' })
+  const row = { m1: { input: 5, output: 7, cacheWrite: 3, cacheRead: 2 } }
+  return eq(out, [row, row]) || out
 })
 check('lead.main.5 a run that failed still says why, and what it cost, when its reply does', async () => {
   const r = await planner(fake({ code: 1, stdout: JSON.stringify({ type: 'result', is_error: true, result: 'Credit is too low', total_cost_usd: 0.1 }) })).plan({ goal: 'g' })

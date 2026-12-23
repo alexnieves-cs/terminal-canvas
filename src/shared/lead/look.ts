@@ -114,7 +114,7 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
     // A full memory is not worth forgetting something for.
     if (text === '' || p.room.memory.length >= MEMORY_ROOM) continue
     const id = idOf('note', p.work.itemId, p.state.since)
-    yield { move: { id, why: `${said(p.title)} came back broken ${p.state.rounds} times, so what went wrong is written down for whoever takes it next`, act: { kind: 'remember', roomId: p.room.id, note: { id, by: 'lead', at: p.state.since, text } } } }
+    yield { move: { id, why: `${said(p.title)} came back broken ${p.state.rounds} times, so the room now keeps what went wrong`, act: { kind: 'remember', roomId: p.room.id, note: { id, by: 'lead', at: p.state.since, text } } } }
   }
 
   // 2. A piece that nobody here may take: its own agents come home, then a loan, then somebody new.

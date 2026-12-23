@@ -19,6 +19,8 @@ import './lead.css'
  */
 const pasteboard = typeof window === 'undefined' ? undefined : appPasteboard()
 
+/** What is asked when files are sent without a word. Never put back in the bar: nobody wrote it. */
+const ONLY_FILES = 'Do what the attached files ask for'
 const RULE_MEANS: Record<RoomRule, string> = {
   ask: 'You read the plan before anything starts',
   'ask-risky': 'It starts once every task has a check, and asks you about anything risky',
@@ -92,7 +94,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
       } else {
         const at = folder ?? await choose()
         if (at === undefined) return
-        const r = await desk.ask({ goal: words === '' ? 'Do what the attached files ask for' : words, folder: at, files: paths, ...(roomId === undefined ? { rule } : { roomId }) })
+        const r = await desk.ask({ goal: words === '' ? ONLY_FILES : words, folder: at, files: paths, ...(roomId === undefined ? { rule } : { roomId }) })
         if (!r.ok) { desk.say(r.reason); return }
         setOpen(false)
         if (here.current && place.level !== 'room') go({ level: 'room', roomId: r.value.roomId })
@@ -128,7 +130,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
         sendLabel={place.level === 'screen' ? 'Send' : roomId === undefined ? 'Start' : 'Add'}
         attachments={files} onFiles={unsent.add} onRemoveAttachment={unsent.remove} pasteboard={pasteboard} onRefused={desk.say}
         onLead={() => setOpen((o) => !o)} leadOpen={open}
-        thinking={thinking.length > 0} onStop={room !== undefined && place.level === 'room' && thinking.length > 0 ? () => { unsent.back(thinking.map((d) => d.goal), thinking.flatMap((d) => d.files)); for (const d of thinking) desk.drop(d.id); bar.current?.focus() } : undefined}
+        thinking={thinking.length > 0} onStop={room !== undefined && place.level === 'room' && thinking.length > 0 ? () => { unsent.back(thinking.flatMap((d) => (d.goal === ONLY_FILES ? [] : [d.goal])), thinking.flatMap((d) => d.files)); for (const d of thinking) desk.drop(d.id); bar.current?.focus() } : undefined}
         awake={rooms.some((r) => r.team.some((s) => busyWith(r, s.agentId) !== undefined))}
       />
     </div>

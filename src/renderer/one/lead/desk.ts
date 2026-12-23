@@ -1,5 +1,5 @@
-import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, tasksOf, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask } from '@shared/lead'
-import { makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
+import { freshName, goOn, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, tasksOf, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask } from '@shared/lead'
+import { type AgentId, makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
 
@@ -35,7 +35,7 @@ export interface Draft {
   /** It is being carried out: what is read now is what starts, so it cannot be changed. */
   starting?: true
   /** Its tasks may be on the board with no room that plans them: the room refused, and could not be read again to be sure. */
-  added?: true
+  added?: readonly string[]
   /** False: its tasks may start beside what is under way. */
   wait: boolean
   at: number
@@ -90,8 +90,12 @@ const LOOKS_MAX = 24
 export function roomNameFrom(goal: string): string {
   const first = (goal.trim().split('\n')[0] ?? '').replace(/[.:;,\s]+$/, '')
   if ([...first].length <= 40) return first
-  const cut = [...first].slice(0, 40).join('')
-  return cut.replace(/\s+\S*$/, '').slice(0, ROOM_NAME_MAX) || cut
+  const clause = /^(.{12,40}?)[,;:.]\s/u.exec(first)?.[1]
+  if (clause !== undefined) return clause
+  const cut = [...first].slice(0, 41).join('')
+  // Never ends on a word that only leads to the next one.
+  const whole = cut.replace(/\s+\S*$/, '').replace(/(?:[,;:]?\s+(?:and|or|but|the|a|an|to|of|for|in|on|with|so|that|when|from|by|as))+$/i, '')
+  return (whole.length <= 40 && whole !== '' ? whole : [...first].slice(0, 40).join('')).slice(0, ROOM_NAME_MAX)
 }
 
 export const handOf = (t: PersistedTeammate, folder: string | undefined): LeadHand =>
@@ -122,6 +126,8 @@ export interface Desk {
   look(facts: (teammates: readonly PersistedTeammate[]) => LeadFacts): Promise<void>
   /** Take a move back, and with it the tasks it added that nobody has started. */
   undo(moveId: string): Promise<Said>
+  /** Send a piece that waits for the person on its way, to this agent. */
+  goOn(roomId: string, itemId: string, agent: AgentId): Promise<Said>
   /** This workspace is open again, or for the first time: what was started just before it went may be missing from its board. */
   back(): void
   /** The person has read what went wrong. */
@@ -170,9 +176,10 @@ export function createDesk(doors: DeskDoors): Desk {
   let returned = true
   /** Once the board has been kept, a task that is missing from it is one you deleted. Without a clock, a quiet room would remember it until you did, and put it back. */
   function forgetSoon(): void {
+    if (state.begun.length === 0) return
     const timer: unknown = setTimeout(() => {
       void inTurn(async () => { if (!returned && await doors.here()) set({ begun: state.begun.filter((d) => doors.now() - d.at < BOARD_KEPT_MS) }) }).catch(() => undefined)
-    }, doors.keptMs ?? BOARD_KEPT_MS)
+    }, doors.keptMs ?? BOARD_KEPT_MS + 500)
     // In a check this would hold node open.
     ;(timer as { unref?: () => void }).unref?.()
   }
@@ -235,12 +242,15 @@ export function createDesk(doors: DeskDoors): Desk {
     const changed = await doors.rooms.change((rooms) => makeLeadMoves(rooms, opening.value.moves, doors.now()))
     if (!changed.ok) {
       // It may have been kept and only the answer lost. Until that is known the tasks stay: starting again finishes them.
-      try { await doors.rooms.load() } catch { patch(draftId, { added: true }); return stop(changed.reason) }
+      try { await doors.rooms.load() } catch { patch(draftId, { added: opening.value.tasks.map((t) => t.id) }); return stop(changed.reason) }
       if (started(draftId)) return finish(d)
       // Nothing in the room names them, so nobody would ever do them.
       if (await doors.here()) for (const t of opening.value.tasks) doors.removeTask(t.id)
       return stop(changed.reason)
     }
+    // Put on the board by a start that failed, and taken out of the plan since.
+    const planned = new Set(opening.value.tasks.map((t) => t.id))
+    for (const id of d.added ?? []) if (!planned.has(id)) doors.removeTask(id)
     return finish(d)
   }
 
@@ -293,8 +303,8 @@ export function createDesk(doors: DeskDoors): Desk {
       const d = draftOf(draftId)
       if (d === undefined || d.starting) return
       set({ drafts: state.drafts.filter((x) => x.id !== draftId) })
-      if (!d.added || d.plan === undefined) return
-      const ids = d.plan.tasks.map((t) => `${draftId}-${t.id}`)
+      const ids = d.added
+      if (ids === undefined) return
       // Unless the room took it after all: then they are its work, and Undo is how to take it back.
       void inTurn(async () => { await doors.rooms.load(); if (!started(draftId) && await doors.here()) for (const id of ids) doors.removeTask(id) })
         .catch((e: unknown) => set({ problem: `Its tasks may still be on the board: ${e instanceof Error ? e.message : String(e)}` }))
@@ -347,6 +357,14 @@ export function createDesk(doors: DeskDoors): Desk {
       const kept = move.changes.flatMap((c) => (c.part === 'plan' && c.before === undefined ? [doors.removeTask(c.key)] : [])).filter((r) => r.kind === 'refused')
       return kept.length === 0 ? done : no(`It is taken back, but ${kept.length === 1 ? 'one task stays' : `${kept.length} tasks stay`} on the board: ${(kept[0] as { reason: string }).reason}`)
     }),
+    goOn: (roomId, itemId, agent) => inTurn(async () => {
+      const no = (reason: string): Said => { set({ problem: reason }); return { ok: false, reason } }
+      if (!await doors.here()) return no(AWAY)
+      const r = await doors.rooms.change((rooms) => goOn(rooms, roomId, itemId, agent, doors.now()))
+      if (!r.ok) return no(r.reason)
+      if (state.problem !== undefined) set({ problem: undefined })
+      return done
+    }),
     back: () => { returned = true },
     clear: () => { if (state.problem !== undefined) set({ problem: undefined }) },
     say: (problem) => set({ problem }),
@@ -384,8 +402,8 @@ function load(store: DeskDoors['store']): DeskState {
     const read = (list: unknown): Draft[] => (Array.isArray(list) ? list as Partial<Draft>[] : []).flatMap((d): Draft[] => {
       if (typeof d?.id !== 'string' || typeof d.roomId !== 'string' || typeof d.goal !== 'string' || typeof d.folder !== 'string') return []
       const plan = keptPlan(d.plan)
-      const base = { id: d.id, roomId: d.roomId, goal: d.goal, folder: d.folder, files: Array.isArray(d.files) ? d.files.filter((f) => typeof f === 'string') : [], wait: d.wait !== false, at: typeof d.at === 'number' ? d.at : 0 }
-      return [plan === undefined ? { ...base, state: 'stopped', problem: typeof d.problem === 'string' ? d.problem : 'The window closed before the plan was ready' } : { ...base, state: 'ready', plan, ...(d.held === true ? { held: true } : {}), ...(d.added === true ? { added: true } : {}) }]
+      const base = { id: d.id, roomId: d.roomId, goal: d.goal, folder: d.folder, files: Array.isArray(d.files) ? d.files.filter((f) => typeof f === 'string') : [], wait: d.wait !== false, ...(texts(d.added) ? { added: d.added } : {}), at: typeof d.at === 'number' ? d.at : 0 }
+      return [plan === undefined ? { ...base, state: 'stopped', problem: typeof d.problem === 'string' ? d.problem : 'The window closed before the plan was ready' } : { ...base, state: 'ready', plan, ...(d.held === true ? { held: true } : {}) }]
     })
     const drafts = read(raw.drafts), begun = read(raw.begun).filter((d) => d.plan !== undefined)
     const costs = typeof raw.costs === 'object' && raw.costs !== null ? Object.fromEntries(Object.entries(raw.costs).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] >= 0)) : {}
