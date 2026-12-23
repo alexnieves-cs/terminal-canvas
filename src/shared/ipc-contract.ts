@@ -27,7 +27,7 @@ import type { TemplateSaveResult } from './templates'
 import type { WatchTrigger } from './watch-trigger'
 import type { EventRow, RunRow, TimelineFilter, TimelineRead, UsageRow } from './run-ledger'
 import type { ReviewIdentity } from './review-identity'
-import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentSessionEvent, AgentImportRequest, AgentImportResult, ChatAttachment, ClipboardImage, AutoStartRequest, AutoStartResult, QueueEditRequest, CorrectionAnswer } from './agent-session'
+import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentSessionEvent, AgentImportRequest, AgentImportResult, ChatAttachment, ClipboardImage, AutoStartRequest, AutoStartResult, QueueEditRequest, CorrectionAnswer, HandedBack, WithYou } from './agent-session'
 import type { PermissionAnswer } from './transcript'
 import type { OrphanRow } from './orphans'
 import type { HostState } from './exit-explain'
@@ -902,6 +902,14 @@ export const IPC = {
    */
   AGENT_CANCEL_QUEUED: 'agent:cancel-queued',
   AGENT_TERMINATE: 'agent:terminate',
+  /**
+   * M1122. A person takes a chat agent over, and hands it back. It is stopped
+   * where stopping breaks nothing (`now` does not wait for that), every message
+   * to it waits meanwhile, and handing back tells it which files are different.
+   * Held in main, because routines, workflows and `tc` send without the window.
+   */
+  AGENT_TAKE_OVER: 'agent:take-over',
+  AGENT_HAND_BACK: 'agent:hand-back',
   /**
    * M322. The waiting messages, one at a time: EDIT a message's text or
    * REMOVE it before it is sent, or DISCARD one the transcript marks not
@@ -2330,6 +2338,10 @@ export interface CanvasBridge {
     cancelQueued(id: string): Promise<number>
     /** M319. See AGENT_TERMINATE: false with no process to end. */
     terminate(id: string): Promise<boolean>
+    /** M1122. See AGENT_TAKE_OVER. Null for a session this app does not have. */
+    takeOver(id: string, now?: boolean): Promise<WithYou | null>
+    /** M1122. Null when nobody had it. */
+    handBack(id: string): Promise<HandedBack | null>
     /** M322. See AGENT_QUEUE_EDIT. */
     queueEdit(req: QueueEditRequest): Promise<boolean>
     /** M322. See AGENT_SEND_CORRECTION. */

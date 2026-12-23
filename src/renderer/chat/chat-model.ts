@@ -250,7 +250,7 @@ export function queueRows(snapshot: AgentSessionSnapshot | null): QueueRow[] {
     text: q.text,
     images: q.images.length,
     editable: q.auto !== true,
-    tag: q.correction === true ? 'next, after the stop' : q.auto === true ? 'auto run' : q.reason === 'concurrency' ? 'waiting for a free agent' : 'after this turn'
+    tag: q.correction === true ? 'next, after the stop' : q.auto === true ? 'auto run' : q.reason === 'concurrency' ? 'waiting for a free agent' : q.reason === 'with-you' ? 'when you hand it back' : 'after this turn'
   }))
 }
 

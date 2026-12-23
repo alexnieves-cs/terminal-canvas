@@ -8,7 +8,11 @@
  * order, when the person hands it back.
  */
 
-export interface Held { since: number }
+export interface Held {
+  since: number
+  /** M1122. They typed or pasted something, so what changed since may be theirs. */
+  typed?: true
+}
 
 /** After a single key that may have answered a question: longer than anyone takes between two letters of a word. */
 export const ANSWERED_AFTER_MS = 1000

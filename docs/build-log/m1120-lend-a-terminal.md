@@ -53,7 +53,7 @@ leans towards asking: a line brought back from history counts as typed, and so d
 ^C or ^U. In a menu, an arrow and then
 Escape is asked about though nothing was typed, and an arrow and then a number leaves the message waiting behind
 *Send anyway*: the keys are the same as at a line, where they bring old words back. At a bell alone, Return is taken to have sent the line, since a bell does not say that it asks.
-`pasteByHand` has no caller until the window's own paste is wired (`covered-edit.ts`, lane ZF).
+The window's own paste (`covered-edit.ts`, lane ZF) goes through `pasteByHand`.
 
 **Another:** a question is only known when main sees one (a hook, a bell, or the words `SCREEN_ASK` looks for in
 `src/main/agent-state.ts`). An agent that opens with "trust this folder?" and rings no bell can be told something

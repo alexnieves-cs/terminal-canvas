@@ -492,7 +492,10 @@ export function createRegistry(deps: RegistryDeps): Registry {
       if (session.lent && session.held === null && !pasted && !isTerminalReply(data)) return
       const reply = isTerminalReply(data)
       // Typed right behind a message: its Enter goes first, or the two become one line.
-      if (!pasted && !reply) enters.get(session.id)?.press()
+      if (!pasted && !reply) {
+        enters.get(session.id)?.press()
+        if (session.held !== null) session.held.typed = true
+      }
       const before = session.unsent
       // Broadcasting is armed only for a member of its target set. Clicking a
       // different terminal while the mode is visible must return that panel to
@@ -813,6 +816,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     pasteByHand(id, text) {
       const session = sessions.get(id)
       if (!session || (session.lent && session.held === null)) return false
+      if (session.held !== null) session.held.typed = true
       session.handle.pasteThrough(text, 'hand')
       return true
     },
