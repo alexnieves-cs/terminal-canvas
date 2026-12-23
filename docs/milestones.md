@@ -596,6 +596,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
 | M1000 | The One zoom run is set up. [Log](build-log/m1000-one-zoom-setup.md). | ✅ done |
 | M1001 | The frame of the One zoom window, and what its five parts agree on. [Log](build-log/m1001-one-window.md). | ✅ done |
+| M1002 | A room can take back a task nobody started, and ask who works in its folder. [Log](build-log/m1002-room-verbs.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
 | M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
 | M1030 | A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. [Log](build-log/m1030-room.md). | ✅ done |
