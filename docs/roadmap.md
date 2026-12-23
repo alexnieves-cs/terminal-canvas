@@ -109,12 +109,12 @@ Ships as: 7.0.0.
 - **M1052** The milestone table and the status page build themselves. ([log](build-log/m1052-built-tables.md))
 - **M1051** A check is a file, not a line in a shared one. ([log](build-log/m1051-checks-by-file.md))
 - **M1050** The CSS comment fences are no longer required. ([log](build-log/m1050-style-fences.md))
+- **M1043** The gallery, and what measures it. ([log](build-log/m1043-the-gallery.md))
+- **M1042** The prompt bar, the controls and the surfaces. ([log](build-log/m1042-prompt-controls-surfaces.md))
+- **M1041** The ground, the agents and the lead. ([log](build-log/m1041-ground-agents-lead.md))
 - **M1040** The One zoom switch, its tokens and its faces. ([log](build-log/m1040-one-zoom-switch-and-tokens.md))
 - **M1031** Rooms are saved in the layout, and the window has one way to change them. ([log](build-log/m1031-rooms-saved.md))
 - **M1030** A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. ([log](build-log/m1030-room.md))
 - **M1020** Canvas.tsx split by job. ([log](build-log/m1020-canvas-split.md))
-- **M1010** The stylesheet is split. ([log](build-log/m1010-split-the-styling.md))
-- **M1002** A room can take back a task nobody started, and ask who works in its folder. ([log](build-log/m1002-room-verbs.md))
-- **M1001** The frame of the One zoom window, and what its five parts agree on. ([log](build-log/m1001-one-window.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
