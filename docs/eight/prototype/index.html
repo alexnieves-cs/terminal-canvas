@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-lv="floor">
+<head>
+<meta charset="utf-8">
+<title>One zoom prototype</title>
+<meta name="claude:search" content="Interactive prototype of a desktop workspace for a team of coding agents. Zoom from a floor of rooms into one room where agents build, break and review each other's work on live screens, then into a single agent's screen or a task's proof. A lead agent plans goals, hires agents and moves them between rooms. Bright open canvas with soft moving colour where agents are working, big round shapes, light and dark. Sample data runs as a simulation; you can accept work and type a goal.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600&family=Google+Sans+Code:wght@400;500&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<canvas id="field" aria-hidden="true"></canvas>
+<header id="top">
+  <button id="home" class="ghost" aria-label="Whole floor"><b id="crumb">Fernhill</b></button>
+  <nav id="zoom" aria-label="Zoom level"><span id="thumb"></span>
+    <button data-lv="floor">Floor</button><button data-lv="room">Room</button><button data-lv="screen">Screen</button>
+  </nav>
+  <div id="right"><button id="theme" aria-label="Switch light and dark"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button><button id="needs" aria-expanded="false" aria-controls="tray"></button></div>
+</header>
+<main id="stage" aria-label="The floor"><div id="world"><svg id="wires" aria-hidden="true"></svg></div></main>
+<section id="hello"><h1 id="hi"></h1><p id="hisub"></p></section>
+<svg id="trail" aria-hidden="true"></svg><div id="air" aria-hidden="true"></div>
+<section id="now" aria-live="polite"><div><button id="nowt"></button><button id="undo" hidden>Undo</button></div></section>
+<section id="hud" aria-live="polite"></section>
+<aside id="tray" hidden aria-label="Needs you"></aside>
+<aside id="lead" hidden aria-label="Lead"></aside>
+<div id="veil" hidden></div>
+<section id="proof" hidden role="dialog" aria-modal="true" aria-labelledby="ptitle"></section>
+<footer id="bar">
+  <form id="ask">
+    <button type="button" id="orbbtn" aria-label="Talk to the Lead"><canvas id="orb" width="132" height="132"></canvas></button>
+    <input id="goal" autocomplete="off" placeholder="Say what you want done" aria-label="Say what you want done">
+    <button type="button" id="mic" aria-label="Speak"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7v10M20 10v4"/></svg></button>
+    <button id="go" aria-label="Send">Start</button>
+  </form>
+  <div id="fuel" aria-label="Plan use left"></div>
+</footer>
+<p id="note">Prototype with sample data. Scroll, pinch or click to zoom.</p>
+<script src="field.js"></script>
+<script src="data.js"></script>
+<script src="team.js"></script>
+<script src="app.js"></script>
+</body></html>
