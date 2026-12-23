@@ -1,0 +1,91 @@
+import { getChat } from '@renderer/chat/chat-store'
+import { handoverState, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
+import { insideDirectory } from '@shared/work-scope'
+
+/**
+ * M1110. What `@shared/rooms` has to be told about the world to say what waits
+ * for you: read from the conversations, in one place, so the runner, the room,
+ * the floor and whoever lands finished work can never count differently.
+ */
+
+/** Asked of the person, whatever the rule: these ARE questions. */
+export const isQuestion = (tool: string): boolean => tool === 'AskUserQuestion' || tool === 'ExitPlanMode'
+
+/** What an agent writes or says, not where. Everything else it gives a tool may be a place, whatever the tool calls it. */
+const WORDS = new Set(['content', 'new_string', 'old_string', 'new_str', 'old_str', 'new_source', 'text', 'body', 'message', 'title', 'description', 'prompt', 'query', 'question', 'url', 'todos', 'command', 'cmd', 'script'])
+/** Tools whose `pattern` is words to look for, not files. */
+const LOOKS_FOR_WORDS = new Set(['Grep', 'grep', 'search'])
+/** Tools that change a file, and so must say which. */
+const EDITS = /^(edit|write|multiedit|notebookedit|apply_patch|patch|fileChange)$/i
+
+const elsewhere = (p: string, folder: string): boolean => {
+  if (/^(~|file:|[A-Za-z]:[\\/]|\\\\)/.test(p) || p.split(/[\\/]/).includes('..')) return true
+  return p.startsWith('/') && !insideDirectory(folder, p)
+}
+
+/** Whether it names a place outside this folder. An edit that names none is asked about: nobody can say it is inside. */
+export function reachesOutside(input: Record<string, unknown>, folder: string, tool = ''): boolean {
+  const places: string[] = []
+  const walk = (v: unknown, key: string): void => {
+    if (WORDS.has(key) || (key === 'pattern' && LOOKS_FOR_WORDS.has(tool))) return
+    if (typeof v === 'string') { if (v !== '') places.push(v) }
+    else if (Array.isArray(v)) for (const x of v) walk(x, key)
+    else if (typeof v === 'object' && v !== null) for (const [k, x] of Object.entries(v)) walk(x, k)
+  }
+  walk(input, '')
+  return places.some((p) => elsewhere(p, folder)) || (EDITS.test(tool) && places.length === 0)
+}
+
+/**
+ * A command that sends the work somewhere, or lands it. The runner tells every agent not to; the rule must not say
+ * yes to it either. Every use of the GitHub and GitLab tools counts: which of them only read is not worth a mistake.
+ */
+const SENDS = [/\bgit\b[^\n;&|]*\s(push|merge|send-email|request-pull)(?![\w-])/, /(^|[\s;&|(/])(gh|glab|hub)(\s|$)/, /\b(npm|npx|pnpm|yarn|bun|cargo|gem|twine|poetry)\b[^\n;&|]*\s(publish|upload)(?![\w-])/]
+export function sendsAway(input: Record<string, unknown>): boolean {
+  const c = input['command'] ?? input['cmd'] ?? input['script']
+  // As the shell reads it: a quote inside a word, or a line that goes on, changes nothing.
+  // What a commit says about itself is not a command, unless the shell runs something inside it.
+  const words = (typeof c === 'string' ? c : Array.isArray(c) ? c.join(' ') : '').replace(/(\s-[a-z]*m|\s--message)[\s=]*('[^']*'|"[^"$`\\]*")/g, '$1 x').replace(/\\\n/g, ' ').replace(/["'\\]/g, '')
+  return SENDS.some((re) => re.test(words))
+}
+
+const asRequest = (tool: string, input: Record<string, unknown>, folder: string | undefined): AgentRequest => ({ tool, input, ...(folder === undefined || reachesOutside(input, folder, tool) || sendsAway(input) ? { outside: true as const } : {}) })
+
+export function roomFacts(room: Room, chatOf: typeof getChat = getChat): RoomFacts {
+  const requests: (RoomFacts['requests'][number])[] = []
+  const questions: { id: string; agentId: string }[] = []
+  for (const seat of room.team) {
+    if (seat.lentTo !== undefined || seat.panelId === undefined) continue
+    const snap = chatOf(seat.panelId).snapshot
+    for (const p of snap?.pending ?? []) {
+      if (isQuestion(p.toolName)) questions.push({ id: p.requestId, agentId: seat.agentId })
+      else requests.push({ id: p.requestId, agentId: seat.agentId, ...asRequest(p.toolName, p.input, snap?.cwd) })
+    }
+  }
+  return { requests, questions, requestsOf: (itemId) => requestsOf(room, itemId, chatOf) }
+}
+
+/**
+ * Everything the agents asked for or ran while they made it. Null when one of
+ * those conversations is not here to be read: not recorded is not "nothing".
+ */
+function requestsOf(room: Room, itemId: string, chatOf: typeof getChat): AgentRequest[] | null {
+  const h = room.handovers.find((x) => x.itemId === itemId)
+  if (h === undefined) return null
+  const s = handoverState(h)
+  const seen = new Map<string, number>(), known = new Set<string>()
+  for (const e of h.events) {
+    // Where it was when it said something. An `assigned` still names the panel it came from.
+    if (!('agent' in e) || e.agent === undefined || e.panelId === undefined || e.kind === 'assigned') continue
+    seen.set(e.panelId, Math.min(seen.get(e.panelId) ?? Infinity, h.events[0]?.at ?? e.at))
+    known.add(e.agent)
+  }
+  if (known.size === 0 || [...s.builders, ...s.breakers, ...s.readers].some((a) => !known.has(a))) return null
+  const out: AgentRequest[] = []
+  for (const [panelId, since] of seen) {
+    const chat = chatOf(panelId)
+    if (chat.snapshot === null || chat.turns.length === 0) return null
+    for (const t of chat.turns) if (t.role === 'assistant' && t.at >= since) for (const b of t.blocks) if (b.type === 'tool_use') out.push(asRequest(b.name, b.input, chat.snapshot.cwd))
+  }
+  return out
+}

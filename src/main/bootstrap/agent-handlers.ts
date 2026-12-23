@@ -19,6 +19,7 @@ import { parseTournament } from '../../shared/tournament'
 import { createTournamentRunner, readEntrantDiff } from '../tournament-runner'
 import { BACKENDS, backendOf, type AgentBackend } from '../../shared/agent-backends'
 import { customAcpCommand } from '../backend-adapters'
+import { roomPromptFor } from '../../shared/rooms'
 import { capSentence, type AgentCreateResult, type AutoStartResult, type AgentSessionSpec, type ChatAttachment, type SendAnswer, type SendResult } from '../../shared/agent-session'
 import type { AgentHandlers } from '../ipc'
 import type { Places } from './places'
@@ -121,7 +122,10 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       const mateText = mate !== undefined && (mate.brief.trim() !== '' || skillsLine !== '')
         ? `You are ${mate.name}.${mate.brief.trim() !== '' ? ` ${mate.brief.trim()}` : ''}${skillsLine}`
         : undefined
-      const brief = mateText !== undefined ? { appendSystemPrompt: [spec.appendSystemPrompt, mateText].filter((x): x is string => x !== undefined && x !== '').join('\n\n') } : {}
+      // M1110. An agent that works in a room, opened again after a relaunch: the window has no mark for it, the room does.
+      const { teammateId } = spec
+      const order = spec.appendSystemPrompt ?? (teammateId === undefined || places.laneRootOf(cwd) === undefined ? undefined : layoutStore.workspaces().map((w) => roomPromptFor(layoutStore.rooms(w.id), spec.id, teammateId)).find((x) => x !== undefined))
+      const brief = mateText !== undefined || order !== undefined ? { appendSystemPrompt: [order, mateText].filter((x): x is string => x !== undefined && x !== '').join('\n\n') } : {}
       let isDir = false
       try { isDir = statSync(cwd).isDirectory() } catch { isDir = false }
       if (!isDir) return { kind: 'refused', reason: `no such directory: ${spec.cwd}` }

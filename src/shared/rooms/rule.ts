@@ -22,7 +22,12 @@ import type { AgentId, Room, RoomRule, WorkRisk } from './types'
  * steady).
  */
 
-export interface AgentRequest { tool: string; input?: Record<string, unknown> }
+export interface AgentRequest {
+  tool: string
+  input?: Record<string, unknown>
+  /** M1110. It names a file outside the folder the work is in. Said by whoever knows the folder; a room is about its own work and nothing else. */
+  outside?: true
+}
 
 export interface RuleAnswer { who: 'you' | 'rule'; risk: WorkRisk; why: string }
 
@@ -39,6 +44,7 @@ export function answerRequest(rule: RoomRule, request: AgentRequest): RuleAnswer
   const risk = approvalRisk(request.tool, request.input)
   if (rule !== 'ask-risky' && rule !== 'go') return { who: 'you', risk, why: 'This room asks you' }
   if (risk === 'high') return { who: 'you', risk, why: 'High risk is asked every time' }
+  if (request.outside === true) return { who: 'you', risk, why: 'It reaches outside the folder this work is in' }
   return { who: 'rule', risk, why: 'Nothing risky in it' }
 }
 

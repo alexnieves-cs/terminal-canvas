@@ -1,0 +1,63 @@
+import type { ChatState } from '@renderer/chat/chat-store'
+import type { TranscriptTurn } from '@shared/transcript'
+
+/**
+ * M1110. WHERE ONE AGENT'S GO AT A PIECE OF WORK STANDS, read from its
+ * conversation. The conversation is on disk, so this answers the same after a
+ * restart as before it, and the runner keeps no memory of its own to lose.
+ */
+
+const textOf = (t: TranscriptTurn): string => t.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim()
+
+/** The app's own last line, never the words above it: a finding can quote any reference it likes. */
+const endsOn = (t: TranscriptTurn, ref: string): boolean => textOf(t).split('\n').pop()?.trim() === ref
+
+/** Tools that cannot have changed a file. Anything else could. */
+const LOOKS = new Set(['Read', 'NotebookRead', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'TodoRead', 'read', 'read_file', 'list_files', 'list_directory', 'search', 'grep', 'glob', 'view'])
+
+/** Whether an agent used anything since then that could have changed a file. */
+export const couldHaveWritten = (turns: readonly TranscriptTurn[], since: number): boolean => turns.some((t) => t.role === 'assistant' && t.at >= since && t.blocks.some((b) => b.type === 'tool_use' && !LOOKS.has(b.name)))
+
+/** An agent that has finished ends on words. A turn that asks for a tool is waiting for its answer. */
+const isLast = (t: TranscriptTurn): boolean => t.role === 'assistant' && textOf(t) !== '' && !t.blocks.some((b) => b.type === 'tool_use')
+
+export type Going =
+  /** It was never told, or the message did not reach it. */
+  | { kind: 'untold' }
+  /** `quietSince`: when it last wrote anything that was kept. `waits`: for an answer, or for its turn. */
+  | { kind: 'at-it'; quietSince: number; waits: boolean }
+  | { kind: 'ended'; text: string; /** Every message about this go, in order. */ told: string[]; at: number }
+  /** The app closed in the middle of it. */
+  | { kind: 'cut-off' }
+  | { kind: 'stopped' }
+  | { kind: 'failed'; why: string }
+
+/**
+ * `ref` names this go. `first` is for the one message that has no reference:
+ * the one `startWork` sends, which is the first in its conversation. `sentAt` is
+ * when this window last sent it something: until the runtime says it began,
+ * its old state is still showing and must not be read as an answer.
+ */
+export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>, ref: string, first: boolean, sentAt: number | undefined): Going {
+  const snap = chat.snapshot
+  if (snap === null) return { kind: 'untold' }
+  const mine = chat.turns.map((t, i) => ({ t, i })).filter(({ t }) => t.role === 'user' && t.delivery !== 'not-delivered' && endsOn(t, ref))
+  const opening = first && mine.length === 0 ? chat.turns.findIndex((t) => t.role === 'user' && t.delivery !== 'not-delivered' && textOf(t) !== '') : -1
+  const from = mine.length > 0 ? (mine[mine.length - 1] as { i: number }).i : opening
+  if (from === -1) return { kind: 'untold' }
+  const since = chat.turns.slice(from)
+  const toldAt = (since[0] as TranscriptTurn).at
+  const last = since[since.length - 1] as TranscriptTurn
+  if (snap.status === 'starting' || snap.status === 'streaming' || snap.queued > 0 || snap.pending.length > 0) return { kind: 'at-it', quietSince: Math.max(last.at, sentAt ?? 0), waits: snap.pending.length > 0 || snap.queued > 0 }
+  const end = chat.lastTurn !== undefined && chat.lastTurn.at >= Math.max(toldAt, sentAt ?? 0) ? chat.lastTurn : undefined
+  if (end?.kind === 'interrupted') return { kind: 'stopped' }
+  if (end?.kind === 'error' || end?.kind === 'aborted') return { kind: 'failed', why: end.reason ?? '' }
+  if (end?.kind === 'ok' || (isLast(last) && last.at >= (sentAt ?? 0))) {
+    const text = since.filter((t) => t.role === 'assistant').map(textOf).filter((t) => t !== '').pop() ?? ''
+    return { kind: 'ended', text, told: mine.map(({ t }) => textOf(t)), at: end?.at ?? last.at }
+  }
+  if (snap.status === 'exited') return { kind: 'failed', why: snap.resumeLost ?? (snap.exitCode === undefined || snap.exitCode === null ? 'its program closed' : `its program closed with code ${snap.exitCode}`) }
+  // It was told in this window and has not begun yet.
+  if (sentAt !== undefined) return { kind: 'at-it', quietSince: sentAt, waits: false }
+  return { kind: 'cut-off' }
+}
