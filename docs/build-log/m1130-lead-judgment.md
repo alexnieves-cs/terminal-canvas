@@ -19,8 +19,9 @@ screen changes. Import from `@shared/lead` and nothing deeper.
   that can be merged alone and never for a tester or a reviewer: every task is broken and read anyway.
 - **A check is the repository's or yours, never the planner's.** Saved checks win, then what its own files name. One
   that always passes, always fails or never ends is not used (`npm init` writes such a `test`), nor one that pushes,
-  publishes or edits the files it judges, and package.json's scripts are followed to find out. This reads the common
-  ways of writing a command, not all of the shell. A saved or declared check that is left out is said in the notes.
+  publishes or edits the files it judges, and package.json's scripts are followed to find out. It refuses only
+  what it can read from end to end: shell with an `if` or braces in it, and another package's script, pass for real
+  checks, because a check wrongly refused leaves somebody without their own tests. A saved or declared check that is left out is said in the notes.
   `detectSetup`'s guesses, `pytest` and `make test`, count only when the repository has such tests. With none, the
   room does not open until you name one.
 - **In a room that asks, the plan is a draft and the room's own plan is empty until you press Start.** Nothing can
@@ -28,7 +29,7 @@ screen changes. Import from `@shared/lead` and nothing deeper.
   (M1131).
 - **A move's id is the situation it answers**, so it is made once, in any window, before or after a restart.
 - **A move you took back stays taken back.** Take back somebody the lead hired and it hires nobody for that room until
-  you have; take back a loan and it lends nobody else for that task. It says what is missing instead. It knows this
+  you have; take back a loan and it lends and hires nobody else for that task. It says what is missing instead. It knows this
   from the room's record, which keeps the last 200 moves, so after 200 more it may offer the same thing again.
 - **A task behind a dropped one waits for what the dropped one waited for**, because they may be in the same files.
 - **The lead takes back only its own.** An agent you lent stays where you put it.

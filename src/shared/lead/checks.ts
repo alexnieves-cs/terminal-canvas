@@ -22,10 +22,18 @@ const unquoted = (command: string): string => command.replace(/"(?:\\.|[^"\\])*"
 /** Without what is set for it: `CI=1 npm test`. */
 const bare = (part: string): string => part.replace(/^(?:(?:npx\s+)?cross-env\s+)?(?:\w+=\S*\s+)*/, '')
 
-/** `npm test`, `npm -s run x`, `npm t`, `pnpm x`, `CI=1 yarn run x`: the script it runs. */
+/** Longer than this and nobody reads it, here or anywhere: a package.json may be a stranger's. */
+const BODY_MAX = 4000
+
+/** It runs in another package, so a script of that name HERE says nothing about it. */
+const ELSEWHERE = /\s(?:-r|-F|-w|-ws|-C|--(?:recursive|filter|workspaces?|prefix|cwd|dir))(?=[\s=]|$)|^yarn\s+workspaces?\b/
+
+/** `npm test`, `npm -s run x`, `npm t`, `pnpm x`, `yarn run x`: the script it runs here. `bun test` is Bun's own runner. */
 function scriptOf(part: string): string | undefined {
-  const name = /^(?:npm|pnpm|yarn|bun)(?:\s+-[\w-]+(?:=\S+)?)*\s+(?:(?:run|run-script)(?:\s+-[\w-]+(?:=\S+)?)*\s+)?([\w:.-]+)(?=\s|$)/.exec(part)?.[1]
-  return name === 't' || name === 'tst' ? 'test' : name
+  if (ELSEWHERE.test(part)) return undefined
+  const m = /^(npm|pnpm|yarn|bun)(?:\s+-[\w-]+(?:=\S+)?)*\s+((?:run|run-script)(?:\s+-[\w-]+(?:=\S+)?)*\s+)?([\w:.-]+)(?=\s|$)/.exec(part)
+  if (m === null || (m[1] === 'bun' && m[2] === undefined && m[3] === 'test')) return undefined
+  return m[2] === undefined && (m[3] === 't' || m[3] === 'tst') ? 'test' : m[3]
 }
 const bodyOf = (name: string | undefined, scripts: Scripts): string | undefined => (name !== undefined && Object.hasOwn(scripts, name) ? scripts[name] : undefined)
 
@@ -33,60 +41,72 @@ const bodyOf = (name: string | undefined, scripts: Scripts): string | undefined 
 type Ending = 'passes' | 'fails' | 'never' | 'depends'
 
 const WATCHES = /\s--watch(?:All)?(?!=false)(?=\s|=|$)|^(?:npx\s+)?(?:tsc|mocha|ava|vitest|rollup|webpack|tsup)\b.*\s-w(?=\s|$)|^(?:npx\s+)?nodemon\b/
+/** Shell that decides things for itself. It is not read, so it is given the benefit of the doubt. */
+const NOT_READ = /[{}]|(?:^|[;&|(\n]\s*)(?:if|for|while|until|case|function|set|trap|eval|cd|pushd)\b|\bexit\s+\$/
 
-function endOfOne(raw: string, scripts: Scripts, depth: number): Ending {
-  // A pipe ends as its last command does, and these end well whatever they are given.
-  const pipe = raw.split('|').map((p) => p.trim())
-  const last = pipe[pipe.length - 1] as string
-  if (pipe.some((p) => WATCHES.test(p))) return 'never'
-  if (pipe.length > 1 && /^(?:cat|tee|head|tail|sort|less|more|wc)\b/.test(last)) return 'passes'
-  const part = bare(last)
-  const group = /^@(passes|fails|never|depends)$/.exec(part)?.[1]
-  if (group !== undefined) return group as Ending
-  if (/^(?:true|:|exit(?:\s+0)?|(?:echo|printf)\b.*)?$/.test(part) || /[^&>]&$/.test(part)) return 'passes'
-  if (/^(?:false|exit\s+\S+)$/.test(part)) return 'fails'
-  const body = bodyOf(scriptOf(part), scripts)
-  if (body === undefined) return 'depends'
-  return depth >= 8 ? 'never' : ending(body, scripts, depth + 1)
-}
-
-/** The shell's own rules for `;`, `&&`, `||` and brackets, and no more of the shell than that. */
-function ending(command: string, scripts: Scripts, depth = 0): Ending {
-  let line = unquoted(command).replace(/\$\([^()]*\)/g, 'x').trim()
-  for (let i = 0; i < 20 && /\([^()]*\)/.test(line); i += 1) line = line.replace(/\(([^()]*)\)/, (_m, inner: string) => ` @${ending(inner, scripts, depth)} `).trim()
-  let lines = line.split(/;|\n/).map((s) => s.replace(/(^|\s)#.*$/, '').trim()).filter((s) => s !== '')
-  const out = lines.findIndex((l) => /^exit\b/.test(l))
-  if (out !== -1) lines = lines.slice(0, out + 1)
-  // A bare `exit` ends as whatever came before it did.
-  if (lines.length > 1 && lines[lines.length - 1] === 'exit') lines.pop()
-  const stops = /^set\s+-\w*e/.test(lines[0] ?? '')
-  const ends = lines.map((l) => {
-    const [first, ...rest] = l.split(/(&&|\|\|)/)
-    let now = endOfOne((first as string).trim(), scripts, depth)
-    for (let i = 0; i < rest.length; i += 2) {
-      const part = (rest[i + 1] ?? '').trim()
-      const next = part === 'exit' ? now : endOfOne(part, scripts, depth)
-      if (now === 'never' || next === 'never') return 'never'
-      if (rest[i] === '&&') now = now === 'passes' ? next : now === 'fails' || next === 'fails' ? 'fails' : 'depends'
-      else now = now === 'fails' ? next : now === 'passes' || next === 'passes' ? 'passes' : 'depends'
-    }
-    return now
-  })
-  if (ends.includes('never')) return 'never'
-  if (stops) return ends.includes('fails') ? 'fails' : ends.includes('depends') ? 'depends' : 'passes'
-  return ends[ends.length - 1] ?? 'passes'
+/** Judges a command, and each script it runs once. */
+function judge(scripts: Scripts): (command: string) => Ending {
+  const known = new Map<string, Ending>()
+  const one = (raw: string): Ending => {
+    // A pipe ends as its last command does, and these end well whatever they are given.
+    const pipe = raw.split('|').map((p) => p.trim())
+    if (pipe.some((p) => WATCHES.test(p))) return 'never'
+    const part = bare(pipe[pipe.length - 1] as string)
+    if (pipe.length > 1 && /^(?:cat|tee|head|tail|sort|less|more|wc)\b/.test(part)) return 'passes'
+    const group = /^@(passes|fails|never|depends)$/.exec(part)?.[1]
+    if (group !== undefined) return group as Ending
+    if (/^(?:true|:|exit(?:\s+0)?|(?:echo|printf)\b.*)?$/.test(part) || /[^&>]&$/.test(part)) return 'passes'
+    if (/^(?:false|exit\s+\S+)$/.test(part)) return 'fails'
+    const name = scriptOf(part), body = bodyOf(name, scripts)
+    if (name === undefined || body === undefined) return 'depends'
+    const before = known.get(name)
+    if (before !== undefined) return before
+    // Met again before it is known: it runs itself.
+    known.set(name, 'never')
+    const end = whole(body)
+    known.set(name, end)
+    return end
+  }
+  const whole = (command: string): Ending => {
+    if (command.length > BODY_MAX) return 'depends'
+    let line = unquoted(command).replace(/\$\([^()]*\)/g, 'x').replace(/(^|\s)#.*$/gm, '').trim()
+    if (NOT_READ.test(line)) return 'depends'
+    for (let i = 0; i < 20 && /\([^()]*\)/.test(line); i += 1) line = line.replace(/\(([^()]*)\)/, (_m, inner: string) => ` @${whole(inner)} `).trim()
+    const lines = line.split(/;|\n/).map((l) => l.trim()).filter((l) => l !== '')
+    // An `exit` anywhere but at the very end leaves early, and then what is after it does not decide.
+    if (/(?:^|[&|;\n])\s*exit\b[^&|;\n]*[&|;\n]/.test(lines.join(';'))) return 'depends'
+    // A bare `exit` at the end ends as whatever came before it did.
+    if (lines.length > 1 && lines[lines.length - 1] === 'exit') lines.pop()
+    const ends = lines.map((l) => {
+      const [first, ...rest] = l.split(/(&&|\|\|)/)
+      let now = one((first as string).trim())
+      for (let i = 0; i < rest.length; i += 2) {
+        const part = (rest[i + 1] ?? '').trim()
+        const next = part === 'exit' ? now : one(part)
+        if (now === 'never' || next === 'never') return 'never'
+        if (rest[i] === '&&') now = now === 'passes' ? next : now === 'fails' || next === 'fails' ? 'fails' : 'depends'
+        else now = now === 'fails' ? next : now === 'passes' || next === 'passes' ? 'passes' : 'depends'
+      }
+      return now
+    })
+    return ends.includes('never') ? 'never' : ends[ends.length - 1] ?? 'passes'
+  }
+  return whole
 }
 
 /**
  * Whether this command says the same thing whatever the work is like: it
  * always passes, always fails (what `npm init` writes for `test`), or watches
- * or calls itself and never ends. `scripts` is package.json's, so that `npm
- * test` is judged by what it runs. It reads the common ways of writing such a
- * command and cannot read them all: a program that does nothing looks like one
- * that does. Bare `vitest` counts, because a check runs without a terminal and
- * then it runs once.
+ * or runs itself and never ends. `scripts` is package.json's, so that `npm
+ * test` is judged by what it runs.
+ *
+ * It answers yes only for what it can read from end to end, because a check
+ * wrongly refused leaves somebody without their own tests. Shell with an `if`
+ * or braces in it, another package's script, or a program that does nothing
+ * all pass for real ones. Bare `vitest` does too: a check runs without a
+ * terminal, and then it runs once.
  */
-export const provesNothing = (command: string, scripts: Scripts = {}): boolean => ending(command, scripts) !== 'depends'
+export const provesNothing = (command: string, scripts: Scripts = {}): boolean => judge(scripts)(command) !== 'depends'
 
 const SENDS_OUT = /\b(?:npm|pnpm|yarn|bun|cargo|lerna|changeset|vsce|poetry|twine)\b[^&|;]*\s(?:publish|upload)\b|\bgit\b[^&|;]*\spush\b|\bdocker\b[^&|;]*\spush\b|\bgh\s+release\b|\bsemantic-release\b|\b(?:vercel|netlify|firebase|wrangler|fly|flyctl|serverless|sls)\b[^&|;]*\s(?:deploy|--prod)\b|\b(?:terraform|kubectl|helm)\b[^&|;]*\s(?:apply|destroy|delete|install|upgrade)\b/
 
@@ -95,6 +115,7 @@ const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!fa
 
 /** Whether running this would do such a thing. Follows scripts, and what npm runs before and after each. */
 function runs(command: string, what: RegExp, scripts: Scripts, seen: Set<string> = new Set()): boolean {
+  if (command.length > BODY_MAX) return true
   const line = unquoted(command)
   if (what.test(line)) return true
   return line.split(/&&|\|\||[;|&\n()]/).some((p) => {
@@ -105,10 +126,10 @@ function runs(command: string, what: RegExp, scripts: Scripts, seen: Set<string>
   })
 }
 
-/** `npm test` where package.json has scripts and no `test`: it fails whatever the work is like. */
+/** `npm test` where package.json has scripts and no `test`: it fails whatever the work is like. npm alone: the others run a program of that name too. */
 function noScript(command: string, scripts: Scripts): string | undefined {
   const part = bare(command.trim()), name = scriptOf(part)
-  return Object.keys(scripts).length > 0 && name !== undefined && (name === 'test' || /\srun(?:-script)?\s/.test(part)) && !Object.hasOwn(scripts, name) && !/\s(?:-C|-w|--prefix|--workspaces?|--filter|--cwd|--dir)\b/.test(part) ? name : undefined
+  return /^npm\s/.test(part) && Object.keys(scripts).length > 0 && name !== undefined && (name === 'test' || /\srun(?:-script)?\s/.test(part)) && !Object.hasOwn(scripts, name) ? name : undefined
 }
 
 /**
@@ -119,7 +140,7 @@ function noScript(command: string, scripts: Scripts): string | undefined {
 export function checkProblem(command: string, scripts: Scripts): string | null {
   const missing = noScript(command, scripts)
   return checkCommandRefusal(command) ?? (
-    runs(command, SENDS_OUT, scripts) ? 'what it runs would push, publish or deploy something'
+    runs(command, SENDS_OUT, scripts) ? 'what it runs may push, publish or deploy something'
       : runs(command, REWRITES, scripts) ? 'it changes the files it is checking'
         : missing !== undefined ? `package.json has no script called ${missing}`
           : provesNothing(command, scripts) ? 'it says the same thing whether the work is right or not' : null)
@@ -149,7 +170,7 @@ export function repoChecks(declared: readonly string[], scripts: Scripts, run: (
   const said = [...new Set(declared.map((c) => c.trim()))]
   const always = said.filter(good)
   const notes = said.filter((c) => c !== '' && !good(c)).map((c) => `The check ${c.length > 80 ? `${c.slice(0, 79)}…` : c} is not used, because ${checkProblem(c, scripts)}.`)
-  const more = Object.keys(scripts).filter((n) => SCRIPT.test(n) && !NOT_A_CHECK.test(n))
+  const more = Object.keys(scripts).filter((n) => SCRIPT.test(n) && !NOT_A_CHECK.test(n)).slice(0, 200)
     // The whole suite before its parts: the list is cut, and `test` says more than `test:one-file`.
     .sort((a, b) => a.split(':').length - b.split(':').length).map(run)
     .filter((c) => !always.includes(c) && good(c)).slice(0, CHECK_OFFERS_MAX)

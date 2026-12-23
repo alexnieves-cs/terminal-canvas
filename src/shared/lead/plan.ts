@@ -114,7 +114,8 @@ const line = (v: unknown, max: number): string => {
   return [...t].length > max ? `${[...t].slice(0, max - 1).join('').trimEnd()}…` : t
 }
 const cut = (v: unknown, max: number): boolean => typeof v === 'string' && line(v, max) !== line(v, v.length + 1)
-const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24)
+const words = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+const slug = (s: string): string => words(s).slice(0, 24)
 const upper = (s: string): string => (s === '' ? s : (s[0] as string).toUpperCase() + s.slice(1))
 const costOf = (v: unknown): { costUsd?: number } => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? { costUsd: v } : {})
 
@@ -138,7 +139,7 @@ export function readPlan(raw: unknown, checks: RepoChecks): LeadPlanResult {
   const named = new Map<string, string>()
   /** The same by how it reads: `Cart API`, `cart-api` or its title. */
   const alike = new Map<string, string>()
-  const find = (x: string): string | undefined => named.get(x) ?? alike.get(slug(x))
+  const find = (x: string): string | undefined => named.get(x) ?? alike.get(words(x))
   let blank = 0
   for (const t of raw.tasks) {
     const title = isRecord(t) ? upper(line(t.title, TITLE_MAX)) : ''
@@ -147,7 +148,7 @@ export function readPlan(raw: unknown, checks: RepoChecks): LeadPlanResult {
     let id = base
     for (let n = 2; all.some((x) => x.id === id); n += 1) id = `${base}-${n}`
     if (typeof t.id === 'string' && !named.has(t.id)) named.set(t.id, id)
-    for (const k of [base, slug(title)]) if (k !== '' && !alike.has(k)) alike.set(k, id)
+    for (const k of [base, words(typeof t.id === 'string' ? t.id : ''), words(title)]) if (k !== '' && !alike.has(k)) alike.set(k, id)
     const offered = Array.isArray(t.checks) ? t.checks.filter((c): c is string => typeof c === 'string').map((c) => c.trim()).filter((c) => c !== '') : []
     const extra = offered.filter((c) => checks.more.includes(c))
     if (offered.some((c) => !checks.more.includes(c) && !checks.always.includes(c))) notes.push(`A check the planner wrote for “${title}” is not one of this repository's, so it was left out.`)
@@ -166,7 +167,7 @@ export function readPlan(raw: unknown, checks: RepoChecks): LeadPlanResult {
   }
 
   const { order, freed } = inOrder(all)
-  for (const [a, b] of freed) notes.push(`“${a.title}” and “${b.title}” ended up waiting for each other, so “${a.title}” no longer waits.`)
+  for (const [a, b] of freed) notes.push(`“${a.title}” and “${b.title}” ended up waiting for each other, so “${a.title}” no longer waits for it.`)
   // Cut after ordering, so nothing that stays waits for something that went.
   const kept = order.slice(0, LEAD_TASKS_MAX)
   if (order.length > kept.length) notes.push(`The plan had ${order.length} tasks. The first ${kept.length} are here: ask for the rest when these are done.`)
@@ -219,7 +220,7 @@ export function planFromWords(goal: string, checks: RepoChecks, why: string): Le
   if (text === '') return { kind: 'refused', reason: 'Say what you want done first. A sentence is enough' }
   const items: { indent: number; lines: string[] }[] = []
   let intro = ''
-  for (const l of text.split('\n')) {
+  for (const l of goal.split('\n')) {
     const m = /^(\s*)(?:[-*•]|\d+[.)])\s+(\S.*)$/.exec(l)
     const top = items[0]?.indent ?? (m?.[1] ?? '').length
     if (m !== null && (m[1] as string).length <= top) items.push({ indent: (m[1] as string).length, lines: [m[2] as string] })

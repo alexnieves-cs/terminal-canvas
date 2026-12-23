@@ -36,8 +36,10 @@ const pick = (r, xs) => xs[Math.floor(r() * xs.length)]
 check('lead.check.1 a command that says the same whatever the work is like is not a check', () => {
   const s = { test: 'echo "Error: no test specified" && exit 1', a: 'true', b: 'npm run a', loop: 'npm run loop', good: 'jest', quiet: 'jest || true', w: 'jest --watch', said: 'jest || echo failed' }
   const nothing = ['npm test', 'npm run b', 'npm run quiet', 'npm run w', 'true', 'exit 0', ':', 'echo ok', "echo 'a && jest'", 'jest || true', 'jest; exit 0', 'jest || :', 'vitest --watch', 'jest --watchAll', 'npm run loop',
-    'npm run said', 'jest; echo done', '(jest || true)', 'jest && (lint || echo no)  ; true', 'jest | cat', 'jest | tee log', 'npm -s test', 'npm t', 'CI=1 npm run -s a', 'tsc -w', 'jest || exit 0', 'jest &', 'false', 'true # ok', 'exit 0; jest', '(true)', 'jest || npm run a', 'npm run --silent a']
-  const real = ['npm run good', 'jest', 'jest --watch=false', 'jest --watchAll=false', 'npm run missing', 'cargo test', 'echo start && jest', 'npm run good && true', 'set -e; jest; echo done', '(cd app && jest)', 'jest | tap-spec', 'jest 2>&1', 'jest -w 4', 'CI=1 npm run good', 'npm -w app test', 'vitest', 'false || jest', 'jest "$(cat x)"', 'echo a; jest', 'jest || exit', 'jest; exit', 'jest # all', 'printf x | diff - g']
+    'npm run said', 'jest; echo done', '(jest || true)', 'jest && (lint || echo no)  ; true', 'jest | cat', 'jest | tee log', 'npm -s test', 'npm t', 'CI=1 npm run -s a', 'tsc -w', 'jest || exit 0', 'jest &', 'false', 'true # ok', '(true)', 'jest || npm run a', 'npm run --silent a']
+  const real = ['npm run good', 'jest', 'jest --watch=false', 'jest --watchAll=false', 'npm run missing', 'cargo test', 'echo start && jest', 'npm run good && true', 'set -e; jest; echo done', '(cd app && jest)', 'jest | tap-spec', 'jest 2>&1', 'jest -w 4', 'CI=1 npm run good', 'npm -w app test', 'vitest', 'false || jest', 'jest "$(cat x)"', 'echo a; jest', 'jest || exit', 'jest; exit', 'jest # all', 'printf x | diff - g',
+    // Shell that decides for itself is not read, so it is not refused; nor is another package's script of the same name.
+    'jest || { echo bad; exit 1; }', 'npm test; exit $?', 'if ! jest; then echo bad; exit 1; fi', 'jest; code=$?; docker compose down; exit $code', 'jest || exit 1; echo done', 'set -o pipefail; jest | tee log', 'grep -rq x src && exit 1 || exit 0', 'exit 0; jest', 'pnpm -r test', 'pnpm --filter=web test', 'cd server && npm test', 'npm test --workspaces', 'yarn workspace a test', 'bun test']
   const wrong = [...nothing.filter((c) => !M.provesNothing(c, s)), ...real.filter((c) => M.provesNothing(c, s))]
   return wrong.length === 0 || wrong
 })
@@ -65,6 +67,14 @@ check('lead.check.5 a check that edits what it judges is not used, one that is n
   const p = plan([T('a')], r)
   return eq([r.always, r.more], [['npm test'], ['npm run test']]) && r.notes.length === 3 && eq(p.plan.notes, r.notes) && /no script called/.test(M.typedCheckProblem('npm run nope', s) ?? '') && M.typedCheckProblem('npm run nope', {}) === null && M.typedCheckProblem('eslint . --fix-dry-run', s) === null || [r, p]
 })
+check('lead.check.6 a monorepo\'s own tests are its checks, and a script written to be slow to read is not', () => {
+  const run = (n) => `pnpm ${n}`
+  const mono = ['pnpm -r test', 'cd server && npm test'].map((test) => M.repoChecks(['pnpm test'], { test }, run).always)
+  const at = Date.now()
+  M.repoChecks(['npm test'], { test: 'npm test;'.repeat(400), 'test:a': 'npm '.repeat(40000), ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`check:${i}`, `npm run check:${i + 1};`.repeat(40)])) }, run)
+  const ms = Date.now() - at
+  return eq(mono, [['pnpm test'], ['pnpm test']]) && ms < 1500 && ['yarn run jest', 'bun run check.ts', 'bun test'].every((c) => M.typedCheckProblem(c, { build: 'tsc' }) === null) || [mono, ms]
+})
 check('lead.plan.1 every task runs the repository\'s checks, may add from the list, and an invented one is left out and said', () => {
   const r = plan([T('a', { checks: ['npm run lint', 'npm test', 'echo fine'] }), T('b')])
   return r.kind === 'plan' && eq(r.plan.tasks.map((t) => t.checks), [['npm test', 'npm run lint'], ['npm test']]) && r.plan.notes.length === 1 && /Do a/.test(r.plan.notes[0]) || r
@@ -79,7 +89,7 @@ check('lead.plan.2 tasks come after what they wait for, a ring is broken and sai
 })
 check('lead.plan.6 only the ring gives way: what waits for it still waits, and the note names the wait that went', () => {
   const r = plan([T('c', { after: ['x'] }), T('x', { after: ['y'] }), T('y', { after: ['x'] })])
-  return eq(r.plan.tasks.map((t) => [t.id, t.after]), [['x', []], ['c', ['x']], ['y', ['x']]]) && eq(r.plan.notes, ['“Do x” and “Do y” ended up waiting for each other, so “Do x” no longer waits.']) || r
+  return eq(r.plan.tasks.map((t) => [t.id, t.after]), [['x', []], ['c', ['x']], ['y', ['x']]]) && eq(r.plan.notes, ['“Do x” and “Do y” ended up waiting for each other, so “Do x” no longer waits for it.']) || r
 })
 check('lead.plan.7 words that were cut are said to be, and the width is what can really go at once', () => {
   const r = plan([T('a', { detail: 'x'.repeat(2001) }), T('d'), T('b', { after: ['a'] }), T('c', { after: ['a'] })])
@@ -87,12 +97,14 @@ check('lead.plan.7 words that were cut are said to be, and the width is what can
 })
 check('lead.plan.8 a wait is found by the id, by how it reads, or by the title', () => {
   const r = plan([{ ...T('Cart API'), title: 'Build the cart' }, T('b', { after: ['cart-api'] }), T('c', { after: ['Build the cart'] })])
-  return eq(r.plan.tasks.map((t) => t.after), [[], ['cart-api'], ['cart-api']]) && r.plan.notes.length === 0 || r
+  const long = plan([{ ...T('one'), title: 'Update the settings screen layout' }, { ...T('two'), title: 'Update the settings screen tests' }, T('c', { after: ['Update the settings screen tests'] })])
+  return eq(r.plan.tasks.map((t) => t.after), [[], ['cart-api'], ['cart-api']]) && r.plan.notes.length === 0 && eq(long.plan.tasks[2].after, ['two']) || [r, long]
 })
 check('lead.words.2 a list of conditions is one task, what is under a line stays with it, and the reason is clean', () => {
   const one = M.planFromWords('Add login\n- must use OAuth\n- never store passwords', CHECKS, '\u001b[31mno\u202e login\u001b[0m\nnow')
   const two = M.planFromWords('- a cart\n  - with a total\n- a till', CHECKS, 'x')
-  return one.plan.tasks.length === 1 && one.plan.notes[0].endsWith('because no login now.') && eq(two.plan.tasks.map((t) => t.title), ['A cart', 'A till']) && /with a total/.test(two.plan.tasks[0].detail) || [one, two]
+  const deep = M.planFromWords('  - a cart\n  - a till', CHECKS, 'x')
+  return deep.plan.tasks.length === 2 && one.plan.tasks.length === 1 && one.plan.notes[0].endsWith('because no login now.') && eq(two.plan.tasks.map((t) => t.title), ['A cart', 'A till']) && /with a total/.test(two.plan.tasks[0].detail) || [one, two]
 })
 check('lead.plan.3 too many tasks are cut and said, and nothing waits for one that went', () => {
   const r = plan(Array.from({ length: 9 }, (_, i) => T(`t${i}`, { after: i === 0 ? ['t8'] : [] })))
@@ -397,7 +409,9 @@ check('lead.main.2 no claude, a failure, a hang or nonsense still gives a plan, 
 })
 check('lead.main.5 a run that failed still says why, and what it cost, when its reply does', async () => {
   const r = await planner(fake({ code: 1, stdout: JSON.stringify({ type: 'result', is_error: true, result: 'Credit is too low', total_cost_usd: 0.1 }) })).plan({ goal: 'g' })
-  return /Credit is too low/.test(r.plan.notes[0]) && r.plan.costUsd === 0.1 || r
+  const file = await planner(fake({ code: 1, stderr: 'ENOENT: no such file, open plugin.json' })).plan({ goal: 'g' })
+  const kept = await planner(fake({ code: 1, stdout: reply })).plan({ goal: 'g' })
+  return /Credit is too low/.test(r.plan.notes[0]) && r.plan.costUsd === 0.1 && !/not found/.test(file.plan.notes[0]) && kept.plan.from === 'planner' || [r, file, kept]
 })
 check('lead.main.3 checks: saved ones win, a guess needs the tests to be there, and one the person named goes first', async () => {
   const of = async (files, saved) => (await M.P.readFolder(dir(files), saved)).context.checks.always

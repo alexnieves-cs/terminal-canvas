@@ -82,8 +82,8 @@ export async function readFolder(cwd: string, savedChecks?: LeadPlannerDeps['sav
 function readAnswer(answer: PlannerAnswer, checks: RepoChecks): LeadPlanResult {
   if (answer.kind === 'answered') return parseLeadReply(answer.stdout, checks)
   const said = parseLeadReply(answer.stdout ?? '', checks)
-  if (said.kind === 'refused' && said.costUsd !== undefined) return said
-  return { kind: 'refused', reason: /\bENOENT\b/.test(answer.reason) ? 'Claude Code was not found on this computer' : answer.reason }
+  if (said.kind === 'plan' || said.costUsd !== undefined) return said
+  return { kind: 'refused', reason: /\bspawn\b.*\bENOENT\b/.test(answer.reason) ? 'Claude Code was not found on this computer' : answer.reason }
 }
 
 export function createLeadPlanner(deps: LeadPlannerDeps): LeadPlanner {

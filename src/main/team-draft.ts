@@ -128,7 +128,7 @@ export function createTeamDrafter(deps: TeamDrafterDeps): TeamHandlers {
       if (!isDir) cwd = homedir()
 
       const outcome = await askPlanner(deps, teamArgs(teamPrompt(goal, context, check)), cwd)
-      if (outcome.kind === 'refused') return outcome
+      if (outcome.kind === 'refused') return { kind: 'refused', reason: outcome.reason }
       return parseTeamReply(outcome.stdout, { goal, ...(check === undefined ? {} : { check }), now: now() })
     }
   }
