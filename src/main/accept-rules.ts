@@ -2,12 +2,16 @@ import { randomUUID } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { judgeRule, ruleWords, runCovers, type AcceptRule, type AcceptRulesRead, type ChangedPath, type RuleConsiderResult, type RuleFacts, type RuleRun, type RuleSaveResult, type RuleUse } from '../shared/accept-rules'
+import { judgeRoom, judgeRule, roomWords, ruleWords, runCovers, type AcceptRulesRead, type ChangedPath, type RuleConsiderResult, type RuleFacts, type RuleRun, type RuleSaveResult, type RuleUse, type RuleVerdict } from '../shared/accept-rules'
 import { openComments, proposedComments, unmetCriteria } from '../shared/review-comments'
 import { sameReviewIdentity, type ReviewIdentity } from '../shared/review-identity'
 import type { LaneMergeRequest, LaneMergeResult } from '../shared/lane-merge'
 import type { Receipt } from '../shared/receipt'
+import { ROOM_TEXT_MAX, answerWork, ruleAccepts, type AgentRequest, type Room } from '../shared/rooms'
+import { roomText } from '../shared/rooms/text'
+import { deciding, roomCompany, roomRequests } from './room-work'
 import type { ReviewCommitRequest, ReviewCommitResult } from '../shared/review'
+import type { TranscriptTurn } from '../shared/transcript'
 import type { PersistedWorkItem } from '../shared/work-items'
 import { buildUntrackedArgs, parseNulList } from './git-args'
 import type { AcceptRulesStore } from './accept-rules-store'
@@ -35,6 +39,18 @@ import { contentTree } from './proof-git'
  * a commit hook can take half a minute and may rewrite files: the tree that
  * was judged must be the tree of the commit. The last look, at the rule and at
  * the branch, happens inside the merge queue, right before git runs.
+ *
+ * M1140. A ROOM'S RULE lands through here too, asked for by name (`room`).
+ * What main proves here for itself: the change, the runs it watched on it, the
+ * tip of the branch, and what the panels named in the record ran, from its own
+ * transcripts. What it does NOT prove: the room, its rule and the handover are
+ * the WINDOW's word, kept in the layout the window saves, so "it was tried and
+ * read" and who belongs in the lane are only as good as the window. That gives
+ * the window nothing new, since Accept merges at its word too. Two things differ
+ * from a written rule: the room's own agents may have been in the lane (one
+ * built it, one tried to break it, one read it), and a merge commit in the lane
+ * is no reason to stop, because bringing the branch up to date is how the
+ * second of two pieces gets checked against the first.
  */
 export interface AcceptRulesDeps {
   book: AcceptRulesStore
@@ -48,8 +64,12 @@ export interface AcceptRulesDeps {
   taskOf: (itemId: string) => { item: PersistedWorkItem; lane: string } | undefined
   /** The runs main itself started. */
   watchers: () => { record: WatchRecord; state: WatchState }[]
-  /** A sentence when an agent in this folder is mid-turn, waiting, or not alone there. */
-  occupied: (lane: string, item: PersistedWorkItem) => string | null
+  /** A sentence when an agent in this folder is mid-turn, waiting, or not alone there. `also`: panels that belong there beside the task's own. */
+  occupied: (lane: string, item: PersistedWorkItem, also: readonly string[]) => string | null
+  /** M1140. The room whose plan holds this task, as last saved. Undefined when there is none, or the One zoom window is off. */
+  roomOf?: (itemId: string) => Room | undefined
+  /** What a panel's agent said and did, as main recorded it. Null when some of it cannot be read. */
+  turnsOf?: (panelId: string) => readonly TranscriptTurn[] | null
   now?: () => number
 }
 
@@ -59,7 +79,24 @@ export interface AcceptRuleDoors {
   remove(id: string): boolean
   pause(id: string, paused: boolean): boolean
   setOn(on: boolean): void
-  consider(req: { itemId: string; receipt: Receipt }): Promise<RuleConsiderResult>
+  /** `room`: ask the room's own rule, and no written one. */
+  consider(req: RuleConsiderRequest): Promise<RuleConsiderResult>
+}
+
+export interface RuleConsiderRequest { itemId: string; receipt: Receipt; room?: true }
+
+/** What may land this change: a rule somebody wrote, or a room's. One shape, so there is one way in. */
+interface Grant {
+  id: string
+  words: string
+  into: string
+  checks: readonly string[]
+  room?: RuleUse['room']
+  /** Panels that belong in the lane beside the task's own. */
+  also: readonly string[]
+  judge: (f: RuleFacts) => RuleVerdict
+  /** Read again: a sentence when it no longer stands exactly as it was judged. */
+  gone: () => string | null
 }
 
 /** A file's time comes from a coarser clock than `Date.now()`, a few milliseconds behind it. */
@@ -81,10 +118,10 @@ export async function changedPaths(run: GitRunner, root: string, base: string, t
   const out: ChangedPath[] = []
   const parts = diff.stdout.split('\0')
   for (let i = 0; i + 1 < parts.length; i += 2) {
-    const m = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ [A-Z]\d*$/.exec(parts[i] as string)
+    const m = /^:(\d{6}) (\d{6}) [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*$/.exec(parts[i] as string)
     const path = parts[i + 1] as string
     if (m === null || path === '') return null
-    out.push({ path, from: m[1] as string, to: m[2] as string })
+    out.push({ path, from: m[1] as string, to: m[2] as string, blob: m[3] as string })
   }
   if (to === undefined) {
     const untracked = await run(buildUntrackedArgs(root))
@@ -114,7 +151,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
   }
 
   /** What the saved task itself says, read as late as each call. */
-  const taskStop = (itemId: string, lane: string): string | null => {
+  const taskStop = (itemId: string, lane: string, also: readonly string[]): string | null => {
     const t = deps.taskOf(itemId)
     if (t === undefined || real(t.lane) !== lane) return 'the task or its lane is not saved yet'
     const { item } = t
@@ -126,7 +163,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
     if (proposedComments(item.comments).length > 0) return 'a reviewer\'s comment has not been read'
     const unmet = unmetCriteria(item.criteria, item.criteriaMet)
     if (unmet.length > 0) return `"${unmet[0]}" is not confirmed yet`
-    return deps.occupied(lane, item)
+    return deps.occupied(lane, item, also)
   }
 
   /**
@@ -192,18 +229,23 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
    * Every path the lane's own commits touch, on the way as well as at the end:
    * a file added in one commit and removed in the next is not in the change,
    * and still lands in the branch's history. Null when that cannot be said,
-   * which a merge commit in the lane is.
+   * which for a written rule a merge commit in the lane is. With `merges`, one
+   * counts for what it holds that neither side had.
    */
-  const pathsOnTheWay = async (lane: string, from: string, to: string): Promise<ChangedPath[] | null> => {
+  const pathsOnTheWay = async (lane: string, from: string, to: string, merges: boolean): Promise<ChangedPath[] | null> => {
     const log = await deps.run(['-C', lane, 'rev-list', '--parents', `${from}..${to}`])
     if (!log.ok) return null
     const commits = log.stdout.split('\n').filter((l) => l !== '').map((l) => l.split(' '))
-    if (commits.length > COMMITS_MAX || commits.some((c) => c.length !== 2)) return null
+    if (commits.length > COMMITS_MAX || commits.some((c) => c.length < 2 || (c.length > 2 && !merges))) return null
     const out: ChangedPath[] = []
-    for (const [sha, parent] of commits as [string, string][]) {
-      const files = await changedPaths(deps.run, lane, parent, sha)
-      if (files === null) return null
-      out.push(...files)
+    for (const [sha, ...parents] of commits as [string, ...string[]][]) {
+      const sides: ChangedPath[][] = []
+      for (const parent of parents) {
+        const files = await changedPaths(deps.run, lane, parent, sha)
+        if (files === null) return null
+        sides.push(files)
+      }
+      out.push(...(sides[0] ?? []).filter((f) => sides.every((s) => s.some((o) => o.path === f.path))))
     }
     return out
   }
@@ -226,59 +268,160 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
   /** A commit git refused, by what was refused. The same files are not offered to the same hook every minute. */
   const refusals = new Map<string, { key: string; reason: string }>()
 
-  const consider = async ({ itemId, receipt }: { itemId: string; receipt: Receipt }): Promise<RuleConsiderResult> => {
+  /** The written rules in force for this repository. */
+  const writtenGrants = (root: string): Grant[] => {
     const book = deps.book.read()
-    const live = book.on ? book.rules.filter((r) => r.paused !== true) : []
-    if (live.length === 0 || receipt.itemId !== itemId) return { kind: 'none' }
+    return (book.on ? book.rules : []).filter((r) => r.paused !== true && r.root === root).map((rule) => ({
+      id: rule.id, words: ruleWords(rule), into: rule.into, checks: rule.checks, also: [], judge: (f) => judgeRule(rule, f),
+      gone: () => {
+        const now = deps.book.read()
+        const same = now.on ? now.rules.find((r) => r.id === rule.id) : undefined
+        return same !== undefined && JSON.stringify(same) === JSON.stringify(rule) ? null : 'the rule was changed or turned off'
+      }
+    }))
+  }
+
+  /**
+   * This app's own commit, made on the way to a merge that then did not happen.
+   * A new file counts as another change once git tracks it, though no byte of it
+   * moved, so without this the next try would say an agent had edited it. Kept
+   * only when the commit held exactly the tree that was judged.
+   */
+  const committed = new Map<string, { from: ReviewIdentity; to: ReviewIdentity }>()
+
+  /** The room's rule about this task, a sentence when it leaves the task to the person, or null when it is not its turn. */
+  const roomGrant = (itemId: string, into: string | null): Grant | { id: string; reason: string; yours?: true } | null => {
+    const room = deps.roomOf?.(itemId)
+    if (room === undefined || room.rule === 'ask') return null
+    const id = `room:${room.id}`
+    // The one switch stops this too, and so does a book nobody can read or write. Said, because the room does not know of either.
+    const book = deps.book.read()
+    const item = deps.taskOf(itemId)?.item
+    const never = book.problem !== undefined ? 'the file with your rules could not be read' : !book.on ? 'rules are switched off in Settings' : item === undefined ? 'it has no folder of its own' : null
+    if (never !== null || item === undefined) return deciding(room, itemId) ? { id, reason: never ?? '' } : null
+    const events = room.handovers.find((h) => h.itemId === itemId)?.events ?? []
+    const also = roomCompany(events)
+    const requests: AgentRequest[] | null = roomRequests(events, item, deps.turnsOf ?? (() => null))
+    const answer = ruleAccepts(room, itemId, requests)
+    // Before the last step there is nothing to say: the room itself shows where the work is.
+    if (!answer.ok) return deciding(room, itemId) ? { id, reason: answer.reason, ...(answerWork(room.rule, requests).who === 'you' ? { yours: true as const } : {}) } : null
+    if (into === null) return { id, reason: 'your repository is not on a branch' }
+    // The record keeps a check with anything like a secret in it scrubbed, and nobody can run that: the task has it whole.
+    const own = item.checks ?? [], scrubbed = new Set(own.map((c) => roomText(c, ROOM_TEXT_MAX)))
+    const checks = [...new Set([...own, ...events.flatMap((e) => (e.kind === 'held' ? e.required.filter((r) => !scrubbed.has(r)) : []))].map((c) => c.trim()).filter((c) => c !== ''))]
+    const grant = { id: room.id, name: room.name, ...answer.value }
+    const stands = JSON.stringify([grant, checks])
+    return {
+      id, words: roomWords(grant), into, checks, also, room: grant,
+      judge: (f) => {
+        const ours = committed.get(itemId)
+        return judgeRoom({ checks, into, change: ours !== undefined && sameReviewIdentity(ours.from, grant.change) && sameReviewIdentity(ours.to, f.now) ? ours.to : grant.change }, f)
+      },
+      gone: () => {
+        const now = roomGrant(itemId, into)
+        return now !== null && 'judge' in now && JSON.stringify([now.room, now.checks]) === stands ? null : 'the room or its rule changed'
+      }
+    }
+  }
+
+  const consider = async ({ itemId, receipt, room: byRoom }: RuleConsiderRequest): Promise<RuleConsiderResult> => {
+    if (receipt.itemId !== itemId) return { kind: 'none' }
+    const book = deps.book.read()
+    if (byRoom !== true && (!book.on || !book.rules.some((r) => r.paused !== true))) return { kind: 'none' }
     const task = deps.taskOf(itemId)
-    if (task === undefined || task.item.merged !== undefined) return { kind: 'none' }
+    if (task?.item.merged !== undefined) return { kind: 'none' }
+    // A room does not ask about work its rule answers for, so for a room every way out of here is said.
+    const leave = (own: ReturnType<typeof roomGrant>, reason: string): RuleConsiderResult => (own === null ? { kind: 'none' } : { kind: 'waiting', ruleId: own.id, reason })
+    if (task === undefined) return leave(byRoom === true ? roomGrant(itemId, null) : null, 'it has no folder of its own')
     const lane = real(task.lane)
     const root = real(await deps.commonRootOf(lane))
-    if (root === lane) return { kind: 'none' }
-    const mine = live.filter((r) => r.root === root)
+    const branch = root === lane ? null : await branchOf(deps.run, root)
+    const own = byRoom === true ? roomGrant(itemId, branch) : null
+    if (root === lane) return leave(own, 'it has no folder of its own')
+    if (own !== null && !('judge' in own)) return { kind: 'waiting', ruleId: own.id, reason: own.reason, ...(own.yours === true ? { yours: true as const } : {}) }
+    const mine = byRoom !== true ? writtenGrants(root) : own === null ? [] : [own]
     if (mine.length === 0) return { kind: 'none' }
 
-    const branch = await branchOf(deps.run, root)
     const tip = await line(root, 'rev-parse', 'HEAD')
     const fork = tip === null ? null : await line(lane, 'merge-base', 'HEAD', tip)
-    if (tip === null || fork === null) return { kind: 'none' }
+    if (tip === null || fork === null) return leave(own, 'git could not compare it with your branch')
     // THE TREE FIRST, the identity after it: if the files move in between, the
     // identity is the one that no longer matches the receipt.
     const ends = await changedPaths(deps.run, lane, fork)
-    const way = await pathsOnTheWay(lane, fork, 'HEAD')
+    const files = await about(ends, lane, fork, 'HEAD', byRoom === true)
     const midway = (await line(lane, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) !== null
-    // No change at the end is no change, whatever happened on the way.
-    const files = ends === null || way === null ? null : ends.length === 0 ? ends : [...ends, ...way]
     const tree = await contentTree(deps.run, lane)
+    const stray = byRoom === true ? await strayOf(ends, files, lane, 'HEAD', tip) : null
     const touched = files === null ? Number.MAX_SAFE_INTEGER : await touchedAt(lane, files)
-    const facts = async (rule: AcceptRule): Promise<RuleFacts> => ({
+    const facts = async (grant: Grant): Promise<RuleFacts> => ({
       on: true, receipt, root, files, into: branch,
       onTip: fork === tip && receipt.change?.base === tip,
-      runs: await runsOf(lane, rule.checks, touched),
+      runs: await runsOf(lane, grant.checks, touched),
       now: receipt.change === undefined ? undefined : await deps.identityOf(lane, receipt.change.base),
-      stop: tree.kind === 'failed' ? 'the lane could not be read' : midway ? 'a merge is half done in its folder' : taskStop(itemId, lane)
+      stop: tree.kind === 'failed' ? 'the lane could not be read' : midway ? 'a merge is half done in its folder' : stray ?? taskStop(itemId, lane, grant.also)
     })
     let waiting: RuleConsiderResult = { kind: 'none' }
-    for (const rule of mine) {
-      const mark = runsMark(lane, rule.checks)
-      const judged = await facts(rule)
-      const v = judgeRule(rule, judged)
-      if (v.kind === 'stop' && waiting.kind === 'none') waiting = { kind: 'waiting', ruleId: rule.id, reason: v.reason }
-      if (v.kind === 'accept' && tree.kind === 'ok') return land(rule, judged, { itemId, lane, root, tip, mark, tree: tree.tree, title: task.item.title })
+    for (const grant of mine) {
+      const mark = runsMark(lane, grant.checks)
+      const judged = await facts(grant)
+      const v = grant.judge(judged)
+      if (v.kind === 'stop' && waiting.kind === 'none') waiting = { kind: 'waiting', ruleId: grant.id, reason: v.reason, ...(v.behind === true && fork !== tip ? { behind: true as const } : {}), ...(v.running === true ? { running: true as const } : {}) }
+      if (v.kind === 'accept' && tree.kind === 'ok') return land(grant, judged, { itemId, lane, root, tip, mark, tree: tree.tree, title: task.item.title })
     }
     return waiting
   }
 
-  const land = async (rule: AcceptRule, judged: RuleFacts, at: { itemId: string; lane: string; root: string; tip: string; mark: string; tree: string; title: string }): Promise<RuleConsiderResult> => {
+  /** The paths a grant is judged on: where the change ends, and everything its own commits touched on the way. */
+  const about = async (ends: ChangedPath[] | null, lane: string, from: string, to: string, merges: boolean): Promise<ChangedPath[] | null> => {
+    // No change at the end is no change, whatever happened on the way.
+    if (ends === null || ends.length === 0) return ends
+    const way = await pathsOnTheWay(lane, from, to, merges)
+    return way === null ? null : [...ends, ...way]
+  }
+
+  const listingOf = async (lane: string, commit: string): Promise<string | undefined> => {
+    const r = await deps.run(['-C', lane, 'ls-tree', '-r', '-z', '--full-tree', commit])
+    return r.ok ? r.stdout : undefined
+  }
+
+  /**
+   * A NEW file that came and went on the way, or null. A room's rule names no
+   * files, so nobody was asked about it, and it is in the branch's history all
+   * the same. Not one that is only called something else now, and not an edit
+   * to a file your branch has, put back later: work that goes round does that,
+   * and only rewriting history would clear it. What such an edit held is not
+   * looked at, and neither is a line that came and went in a file that stayed.
+   *
+   * `end` is a commit: the tree of a folder with uncommitted work is in no
+   * store git can list. What only that work takes away is seen in the second
+   * look, once it is committed and before anything is merged.
+   */
+  const strayOf = async (ends: readonly ChangedPath[] | null, all: readonly ChangedPath[] | null, lane: string, end: string, tip: string): Promise<string | null> => {
+    const kept = new Set((ends ?? []).map((f) => f.path))
+    const passing = (all ?? []).filter((f) => f.to !== '000000' && !kept.has(f.path))
+    if (passing.length === 0) return null
+    const [there, here] = await Promise.all([listingOf(lane, tip), listingOf(lane, end)])
+    if (there === undefined || here === undefined) return 'what its commits hold could not be read'
+    const listed = (out: string): string[] => out.split('\0').filter((l) => l !== '')
+    const yours = new Set(listed(there).map((l) => l.slice(l.indexOf('\t') + 1)))
+    const contents = new Set(listed(here).map((l) => l.slice(0, l.indexOf('\t')).split(' ')[2] ?? ''))
+    const stray = passing.find((f) => !yours.has(f.path) && !contents.has(f.blob ?? ''))
+    return stray === undefined ? null : `one of its commits holds ${stray.path}, which is not in the change that was read`
+  }
+
+  const land = async (rule: Grant, judged: RuleFacts, at: { itemId: string; lane: string; root: string; tip: string; mark: string; tree: string; title: string }): Promise<RuleConsiderResult> => {
     const { itemId, lane, root, tip, title } = at
     const wait = (reason: string): RuleConsiderResult => ({ kind: 'waiting', ruleId: rule.id, reason })
     const plan = await deps.merge({ lane, title, dryRun: true, planUncommitted: true })
     if (plan.kind !== 'ready') return wait(plan.kind === 'refused' ? plan.reason : 'the merge could not be planned')
     let head = plan.head
     if (plan.uncommitted === true) {
-      const key = JSON.stringify([rule, plan.head, at.tree])
+      const key = JSON.stringify([rule.id, rule.words, plan.head, at.tree])
       const before = refusals.get(itemId)
       if (before?.key === key) return wait(before.reason)
+      // Asked before the commit too: it is the one thing here that a refusal does not take back.
+      const early = rule.gone() ?? taskStop(itemId, lane, rule.also)
+      if (early !== null) return wait(early)
       const dirty = await changedPaths(deps.run, lane, plan.head)
       if (dirty === null) return wait('the list of changed files could not be read')
       const done = await deps.commit({ root: lane, message: title, expect: judged.receipt.change as ReviewIdentity, paths: dirty.map((f) => f.path) })
@@ -291,28 +434,32 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
       refusals.delete(itemId)
       if (done.sha === '') return wait('the commit could not be read back')
       head = done.sha
+      const from = judged.receipt.change as ReviewIdentity
+      const to = (await line(lane, 'rev-parse', '--verify', `${head}^{tree}`)) === at.tree ? await deps.identityOf(lane, from.base) : undefined
+      // The folder is looked at AFTER the identity is read: an edit a hook or an editor made in between is in the identity, and must not be remembered as ours.
+      const after = await contentTree(deps.run, lane)
+      if (rule.room !== undefined && to !== undefined && after.kind === 'ok' && after.tree === at.tree) committed.set(itemId, { from, to })
     }
 
     // Everything the first judgment rested on, over the commit that would land.
     const again = async (): Promise<string | null> => {
-      const book = deps.book.read()
-      const same = book.on ? book.rules.find((r) => r.id === rule.id) : undefined
-      if (same === undefined || JSON.stringify(same) !== JSON.stringify(rule)) return 'the rule was changed or turned off'
+      const gone = rule.gone()
+      if (gone !== null) return gone
       if ((await line(lane, 'rev-parse', '--verify', `${head}^{tree}`)) !== at.tree) return 'the commit is not what was checked'
       if ((await line(root, 'rev-parse', 'HEAD')) !== tip) return `${rule.into} moved while it was being accepted`
       if (runsMark(lane, rule.checks) !== at.mark) return 'its check ran again while it was being accepted'
       const ends = await changedPaths(deps.run, lane, tip, head)
-      const way = await pathsOnTheWay(lane, tip, head)
-      const v = judgeRule(rule, { ...judged, into: await branchOf(deps.run, root), files: ends === null || way === null ? null : [...ends, ...way], stop: taskStop(itemId, lane) })
+      const files = await about(ends, lane, tip, head, rule.room !== undefined)
+      const v = rule.judge({ ...judged, into: await branchOf(deps.run, root), files, stop: (rule.room === undefined ? null : await strayOf(ends, files, lane, head, tip)) ?? taskStop(itemId, lane, rule.also) })
       return v.kind === 'accept' ? null : v.kind === 'stop' ? v.reason : 'it is no longer what the rule is about'
     }
 
     // Set inside the guard, which runs only if its turn in the queue comes.
     const seen: { use?: RuleUse; why?: string } = {}
-    const merged = await deps.merge({ lane, title: `${title.slice(0, 95)} (accepted by a rule)`, expectHead: head, expectInto: rule.into, expectIntoHead: tip }, async () => {
+    const merged = await deps.merge({ lane, title: rule.room === undefined ? `${title.slice(0, 95)} (accepted by a rule)` : `${title.slice(0, 88)} (accepted by the room's rule)`, expectHead: head, expectInto: rule.into, expectIntoHead: tip }, async () => {
       const no = await again()
       if (no !== null) return (seen.why = no)
-      const use: RuleUse = { id: randomUUID(), ruleId: rule.id, words: ruleWords(rule), itemId, title, root, into: rule.into, at: now(), files: [...new Set((judged.files ?? []).map((f) => f.path))], tip, head, receipt: judged.receipt }
+      const use: RuleUse = { id: randomUUID(), ruleId: rule.id, words: rule.words, itemId, title, root, into: rule.into, at: now(), files: [...new Set((judged.files ?? []).map((f) => f.path))], tip, head, receipt: judged.receipt, ...(rule.room === undefined ? {} : { room: rule.room }) }
       try { deps.book.begin(use) } catch { return (seen.why = 'the record of it could not be written') }
       seen.use = use
       return null

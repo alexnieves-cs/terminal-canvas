@@ -1,7 +1,147 @@
-import type { JSX } from 'react'
-import type { LeadPlanProps } from '../contract'
+import { useId, useRef, useState, type JSX } from 'react'
+import type { LeadTask } from '@shared/lead'
+import { openRoom } from '@shared/lead'
+import { handoverOpen, handoverState, type Room } from '@shared/rooms'
+import { Button, Chip, IconButton } from '@renderer/eight'
+import type { LeadPlanProps, OneEngine } from '../contract'
+import { useRooms } from '../use-rooms'
+import { folderOf, handOf, type Desk, type Draft } from './desk'
+import { deskFor, leadLimit, useDesk } from './desk-for'
+import { keyboardIsFree } from './say'
+import { asksOf, folderName, money, sentence, stepOf } from './words'
+import './lead.css'
 
-/** M1001. The plan, drawn in the room's left side. A place for lane ZB to build in. */
-export function LeadPlan(_props: LeadPlanProps): JSX.Element | null {
-  return null
+/**
+ * M1132. The plan, on the room's left side. Before it runs it is a draft you can
+ * change: every task's title, what it asks for, its check, and whether it is there
+ * at all. Once it runs it says, in one line each, what is happening to every task.
+ */
+export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null {
+  const desk = deskFor(engine)
+  const state = useDesk(desk)
+  const rooms = useRooms(engine.rooms)
+  const room = rooms?.find((r) => r.id === roomId)
+  if (rooms === null || room === undefined) return null
+  const drafts = state.drafts.filter((d) => d.roomId === roomId)
+  const teammates = engine.teammates ?? []
+  const titleOf = (id: string): string | undefined => engine.workItems.find((w) => w.id === id)?.title
+  const nameOf = (agent: string): string => teammates.find((t) => `t:${t.id}` === agent)?.name || 'An agent'
+  const steps = room.plan.map((w) => stepOf(room, w, titleOf(w.itemId) ?? 'A task that is gone', nameOf, titleOf)).sort((a, b) => a.rank - b.rank)
+  const asks = asksOf(state.asks, roomId), cost = state.costs[roomId]
+  const folder = state.folders[roomId] ?? folderOf(room, teammates)
+  return (
+    <section className="lead-plan" aria-label="Plan">
+      <h2 tabIndex={-1}>Plan</h2>
+      {drafts.map((d) => <DraftPlan key={d.id} draft={d} room={room} desk={desk} engine={engine} rooms={rooms} />)}
+      {asks.map((a) => <p key={`${a.kind}${a.itemId}`} className="lead-plan__ask">{a.say}</p>)}
+      {steps.length > 0 && (
+        <ol className="lead-plan__steps">
+          {steps.map((s) => <li key={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span></li>)}
+        </ol>
+      )}
+      {steps.length === 0 && drafts.length === 0 && (
+        <div className="lead-plan__none">
+          <p>{folder === undefined ? 'Nothing is planned yet. Say below what you want done.' : `Nothing is planned yet. This room works in ${folderName(folder)}.`}</p>
+          {folder !== undefined && room.reviewed !== false && <Button look="main" onClick={(e) => { toHeading(e); void desk.ask({ goal: room.goal, folder, roomId }) }}>Plan “{room.name}”</Button>}
+        </div>
+      )}
+      {cost !== undefined && cost > 0 && <p className="lead-plan__cost">The lead has spent {money(cost)} here</p>}
+    </section>
+  )
+}
+
+function DraftPlan({ draft: d, room, rooms, desk, engine }: { draft: Draft; room: Room; rooms: readonly Room[]; desk: Desk; engine: OneEngine }): JSX.Element {
+  const again = <div className="lead-plan__acts"><Button look="main" onClick={(e) => { toHeading(e); desk.again(d.id) }}>Try again</Button><Button onClick={(e) => { toHeading(e); desk.drop(d.id) }}>Discard</Button></div>
+  const second = room.goal.trim() === d.goal ? null : <p className="lead-plan__goal">“{d.goal}”</p>
+  if (d.state === 'thinking') return <div className="lead-plan__draft" aria-busy="true">{second}<p>Reading what you asked for and how {folderName(d.folder)} is laid out.</p><i /><i /><i /></div>
+  if (d.state === 'stopped' || d.plan === undefined) return <div className="lead-plan__draft">{second}<p role="alert">There is no plan yet: {sentence(d.problem ?? 'it did not say why')}</p>{again}</div>
+  const plan = d.plan
+  const bare = plan.tasks.filter((t) => t.checks.length === 0)
+  const underWay = room.plan.some((w) => handoverOpen(handoverState(room.handovers.find((h) => h.itemId === w.itemId))))
+  // Asked of the same function that starts it, so what is promised is what happens. A plan with no check yet would be refused, so one is supposed.
+  const would = openRoom(rooms, { ...plan, tasks: plan.tasks.map((t) => ({ ...t, checks: ['x'] })) }, { roomId: room.id, draftId: d.id, folder: d.folder, roster: (engine.teammates ?? []).map((t) => handOf(t, d.folder)), limit: leadLimit() })
+  const joining = would.ok ? would.value.moves.filter((m) => m.act.kind === 'hire' || m.act.kind === 'lend').length : 0
+  const locked = d.starting === true
+  const ready = !locked && bare.length === 0 && plan.tasks.length > 0
+  const start = async (from: HTMLElement): Promise<void> => {
+    if (!ready) return
+    const top = headingOf(from)
+    if ((await desk.begin(d.id)).ok && keyboardIsFree(from)) top?.focus({ preventScroll: true })
+  }
+  return (
+    <div className="lead-plan__draft">
+      {second}
+      <p>{sentence(plan.why)}</p>
+      <p title={d.folder}>The work is in <b>{folderName(d.folder)}</b>.</p>
+      {/* First, because it is why Start does nothing yet. */}
+      {bare.length > 0 && <CheckField desk={desk} draftId={d.id} some={bare.length < plan.tasks.length} />}
+      <ol className="lead-plan__tasks">{plan.tasks.map((t) => <DraftTask key={t.id} task={t} tasks={plan.tasks} desk={desk} draftId={d.id} locked={locked} />)}</ol>
+      {plan.notes.map((n) => <p key={n} className="lead-plan__note">{n}</p>)}
+      {underWay && <label className="lead-plan__wait"><input type="checkbox" checked={d.wait} disabled={locked} onChange={(e) => desk.setWait(d.id, e.target.checked)} />Wait for what is under way</label>}
+      {would.ok ? would.value.notes.map((n) => <p key={n} className="lead-plan__note">{n}</p>) : plan.tasks.length > 0 && <p className="lead-plan__note" role="alert">{would.reason}</p>}
+      {d.problem !== undefined && <p role="alert" className="lead-plan__problem">{d.problem}</p>}
+      <div className="lead-plan__acts">
+        <Button look="main" aria-disabled={!ready} onClick={(e) => { void start(e.currentTarget) }}>{locked ? 'Starting' : joining === 0 ? 'Start' : `Start with ${joining} ${room.team.length > 0 ? 'more agents' : 'agents'}`.replace('1 more agents', '1 more agent')}</Button>
+        <Button aria-disabled={locked} onClick={(e) => { if (locked) return; toHeading(e); desk.drop(d.id) }}>Discard</Button>
+      </div>
+    </div>
+  )
+}
+
+/** Where the keyboard goes when what it was on is gone. On nothing at all, Escape would reach nobody. */
+const headingOf = (from: HTMLElement): HTMLElement | null => from.closest('.lead-plan')?.querySelector('h2') ?? null
+const toHeading = (e: { currentTarget: HTMLElement }): void => headingOf(e.currentTarget)?.focus({ preventScroll: true })
+
+function DraftTask({ task: t, tasks, desk, draftId, locked }: { task: LeadTask; tasks: readonly LeadTask[]; desk: Desk; draftId: string; locked: boolean }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  // Kept here while it is typed: an empty title would take the task out of the plan in the middle of a word.
+  const [title, setTitle] = useState(t.title)
+  // What it was called when you began to type: what is left on the way to nothing is not a title.
+  const was = useRef(t.title)
+  const more = useId()
+  const change = (p: Partial<LeadTask>): void => desk.edit(draftId, (plan) => ({ ...plan, tasks: plan.tasks.map((x) => (x.id === t.id ? { ...x, ...p } : x)) }))
+  const after = t.after.flatMap((id) => tasks.find((x) => x.id === id)?.title ?? [])
+  return (
+    <li>
+      <div className="lead-plan__row">
+        <textarea aria-label="Task" rows={1} value={title} readOnly={locked} onFocus={() => { was.current = t.title }} maxLength={80} onChange={(e) => { const next = e.target.value.replace(/\n/g, ' '); setTitle(next); if (next.trim() !== '') change({ title: next.trim() }) }} onBlur={() => { if (title.trim() === '') { setTitle(was.current); change({ title: was.current }) } }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur() } }} />
+        <IconButton label={`Take “${t.title}” out of the plan`} aria-disabled={locked} onClick={(e) => {
+          if (locked) return
+          const row = e.currentTarget.closest('li'), next = row?.nextElementSibling ?? row?.previousElementSibling
+          ;(next?.querySelector<HTMLElement>('.z8-icon') ?? headingOf(e.currentTarget))?.focus({ preventScroll: true })
+          desk.edit(draftId, (plan) => ({ ...plan, tasks: plan.tasks.filter((x) => x.id !== t.id) }))
+        }}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></IconButton>
+      </div>
+      {after.length > 0 && <small>After {after.map((x) => `“${x}”`).join(' and ')}</small>}
+      <div className="lead-plan__checks">
+        {t.checks.map((c) => <code key={c}>{c}</code>)}
+        {t.checks.length === 0 && <Chip mark="need">No check</Chip>}
+        <Button look="quiet" aria-expanded={open} aria-controls={more} onClick={() => setOpen(!open)}>{open ? 'Less' : 'What it asks for'}</Button>
+      </div>
+      <div id={more} hidden={!open}>
+        <textarea aria-label={`What “${t.title}” asks for`} rows={5} maxLength={2000} readOnly={locked} value={t.detail} onChange={(e) => change({ detail: e.target.value })} />
+        {t.done !== '' && <p className="lead-plan__note">Done when: {t.done}</p>}
+      </div>
+    </li>
+  )
+}
+
+/** The reason stands above the fixed buttons. Not `scrollIntoView`: that moves the page around the plan as well. */
+function showWhole(el: HTMLElement | null): void {
+  const plan = el?.closest('.lead-plan'), acts = plan?.querySelector('.lead-plan__acts')
+  if (el && plan && acts) plan.scrollTop += Math.max(0, el.getBoundingClientRect().bottom + 16 - acts.getBoundingClientRect().top)
+}
+
+/** Asked for, never made up: a check that proves nothing is worse than none. */
+function CheckField({ desk, draftId, some }: { desk: Desk; draftId: string; some: boolean }): JSX.Element {
+  const [command, setCommand] = useState('')
+  const [why, setWhy] = useState<string>()
+  const id = useId()
+  return (
+    <form className="lead-plan__check" onSubmit={(e) => { e.preventDefault(); const from = e.currentTarget, r = desk.setCheck(draftId, command); setWhy(r.ok ? undefined : r.reason); if (r.ok) headingOf(from)?.focus({ preventScroll: true }) }}>
+      <label htmlFor={id}>{some ? 'Some of these have no check.' : 'I found no check in this project.'} Which command fails when the work is wrong?</label>
+      <div><input id={id} value={command} placeholder="npm test" spellCheck={false} aria-invalid={why !== undefined} onChange={(e) => { setCommand(e.target.value); setWhy(undefined) }} /><Button type="submit" disabled={command.trim() === ''}>Use it</Button></div>
+      {why !== undefined && <p role="alert" ref={showWhole}>{sentence(why)}</p>}
+    </form>
+  )
 }

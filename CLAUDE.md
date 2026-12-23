@@ -141,7 +141,7 @@ canvas:shared-view workspace:share workspace:shares workspace:open-share workspa
 workspace:share-members text:open text:close text:update github:list broker:audit file:open
 file:read file:close fs:list toolbox:read toolbox:permissions file:write file:create
 diagnostics:sample diagnostics:export diagnostics:preview export:panel-text export:canvas-png
-export:flowchart film:night export:night-film tool:generate team:draft env:report
+export:flowchart film:night export:night-film tool:generate team:draft lead:plan env:report
 tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event check:output
 combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:publish
 lane:radar learn:read learn:record learn:propose learn:decide learn:prove sealing:status
