@@ -49,7 +49,10 @@
       exactly that by re-deriving the list and comparing. Here the runner
       derives the list itself, so the two can no longer disagree — a new
       `verify:*` script is picked up by writing it, and 19 now pins the
-      derivation instead of policing a copy. `verify:packaged` remains a NAMED
+      derivation instead of policing a copy. (M1051 went one step further: a
+      suite FILE nobody declared in package.json is derived too, below, so
+      twelve lanes adding suites do not all edit one line of one file.)
+      `verify:packaged` remains a NAMED
       exclusion (a hand-run gate that reaches outside the repository), which
       19 pins by name.
 
@@ -105,7 +108,7 @@
    against a slowest-observed suite of ~73 seconds) so that it can only ever
    catch a real hang, never a slow machine. */
 'use strict'
-const { readFileSync } = require('node:fs')
+const { readFileSync, readdirSync } = require('node:fs')
 const { join } = require('node:path')
 const { spawn } = require('node:child_process')
 const { cpus } = require('node:os')
@@ -140,12 +143,51 @@ const tierOf = (body) => {
   return 'unclassified'
 }
 
+/* M1051. A suite is also a FILE: any scripts/verify-<name>.cjs that no
+   package.json script mentions runs as verify:<name>, because it exists. A new
+   suite needs no package.json line; run it alone with
+   `node scripts/verify-<name>.cjs`. It is a plain-node suite unless one of its
+   first lines says otherwise:
+
+     // suite: electron        a real app window (process.versions.electron, app)
+     // suite: electron-node   Electron's own Node (node-pty's ABI)
+
+   A word that is neither is an error, never a guess: a guess would run an
+   Electron suite as plain node and blame the suite. NOT_SUITES are the two
+   files with a suite's name that are not one, pinned by verify:meta 19. */
+const NOT_SUITES = ['verify-all.cjs', 'verify-socket.cjs']
+const ELECTRON = 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'
+const RUNTIMES = {
+  plain: (f) => `node scripts/${f}`,
+  electron: (f) => `unset ELECTRON_RUN_AS_NODE && ${ELECTRON} scripts/${f}`,
+  'electron-node': (f) => `ELECTRON_RUN_AS_NODE=1 ${ELECTRON} scripts/${f}`,
+}
+const discovered = (scripts = pkg.scripts, files = readdirSync(__dirname), readScript = (f) => readFileSync(join(__dirname, f), 'utf8')) => {
+  const declared = Object.values(scripts).join('\n')
+  const found = files
+    .filter((f) => /^verify-[\w.-]+\.cjs$/.test(f) && !NOT_SUITES.includes(f))
+    .filter((f) => !new RegExp(`scripts/${f.replace(/[.]/g, '\\.')}(?![\\w.-])`).test(declared))
+    .sort()
+  return found.map((f) => {
+    const name = `verify:${f.slice('verify-'.length, -'.cjs'.length)}`
+    if (scripts[name] !== undefined) throw new Error(`scripts/${f} would run as ${name}, but package.json has that name for another command: rename the file`)
+    const head = readScript(f).split('\n').slice(0, 12).join('\n')
+    const word = (/^\/\/ suite:[ \t]*(.*?)[ \t]*$/m.exec(head) || [null, 'plain'])[1]
+    if (!Object.hasOwn(RUNTIMES, word)) throw new Error(`scripts/${f} says "suite: ${word}"; it must be one of ${Object.keys(RUNTIMES).join(', ')}`)
+    const body = RUNTIMES[word](f)
+    return { name, body, tier: tierOf(body) }
+  })
+}
+
 /* The derived list, exported so verify:meta 19 can pin it against
    package.json rather than against a copy of it. */
-const suites = () => Object.keys(pkg.scripts)
-  .filter((k) => k.startsWith('verify:') && !HAND_RUN.includes(k))
-  .filter((k) => !isAggregate(pkg.scripts[k]))
-  .map((name) => ({ name, body: pkg.scripts[name], tier: tierOf(pkg.scripts[name]) }))
+const suites = () => [
+  ...Object.keys(pkg.scripts)
+    .filter((k) => k.startsWith('verify:') && !HAND_RUN.includes(k))
+    .filter((k) => !isAggregate(pkg.scripts[k]))
+    .map((name) => ({ name, body: pkg.scripts[name], tier: tierOf(pkg.scripts[name]) })),
+  ...discovered(),
+]
 
 /* Note 4's width. Absent or blank is 1 — serial, every run that existed
    before the knob. A whole number of at least 1 is that many; anything else
@@ -338,7 +380,7 @@ const finish = (results, started, note) => {
 // runOne/report/runConcurrently/finish are exported for scripts/affected.cjs,
 // so a narrowed run executes, prints and summarises suites exactly as the gate
 // does rather than through a second copy that could drift from it.
-module.exports = { suites, HAND_RUN, isAggregate, tierOf, electronJobs, jobEnv, runOne, report, runConcurrently, finish }
+module.exports = { suites, discovered, HAND_RUN, NOT_SUITES, isAggregate, tierOf, electronJobs, jobEnv, runOne, report, runConcurrently, finish }
 
 if (require.main === module) {
   main().catch((error) => {

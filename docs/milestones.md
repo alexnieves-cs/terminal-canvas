@@ -596,6 +596,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
 | M1000 | The One zoom run is set up: run book, five wave 0 briefs, its own ownership map, the prototype ([log](build-log/m1000-one-zoom-setup.md)) | ✅ done |
 | M1050 | The CSS comment fences are no longer required; the edit hook refuses stylesheets to finished lanes ([log](build-log/m1050-style-fences.md)) | ✅ done |
+| M1051 | A check is a file, not a line in a shared one: suites run because they exist, and verify:meta is split into parts ([log](build-log/m1051-checks-by-file.md)) | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

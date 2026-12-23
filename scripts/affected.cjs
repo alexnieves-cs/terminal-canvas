@@ -145,6 +145,8 @@ const scriptRefs = (scriptRel) => {
   return refs
 }
 
+const META_PARTS = 'scripts/meta'
+
 /* Everything a suite depends on: its scripts (recursively), the src files
    and directories they name, and the import closure of those src files. */
 const sourcesOf = (body) => {
@@ -155,7 +157,13 @@ const sourcesOf = (body) => {
   while (stack.length) {
     const r = stack.pop()
     if (files.has(r) || dirs.has(r)) continue
-    if (isDir(r)) { dirs.add(r); continue }
+    if (isDir(r)) {
+      dirs.add(r)
+      // verify:meta loads every file in here by name (M1051), so each is one of
+      // its scripts, not a directory it only reads.
+      if (r === META_PARTS) for (const f of walk(r)) stack.push(f)
+      continue
+    }
     files.add(r)
     if (/^scripts\/.*\.cjs$/.test(r)) for (const d of scriptRefs(r)) stack.push(d)
   }

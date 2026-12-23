@@ -15,6 +15,11 @@ suite's real coverage and calls out only the handful of checks that teach someth
 engineer could get wrong; for the full blow-by-blow of any suite, read that suite's own
 `scripts/verify-*.cjs` — the comments live there too.
 
+**Adding a check (M1051).** A suite is a file: `scripts/verify-<name>.cjs` runs as `verify:<name>`
+because it exists, with no `package.json` line. It is plain node unless one of its first twelve lines
+is `// suite: electron` or `// suite: electron-node`. A new `verify:meta` check goes in its own file
+under `scripts/meta/`, which exports one synchronous function taking `{ ok, read, ROOT, pkg, ... }`.
+
 | Script | Runtime | Covers |
 |---|---|---|
 | `verify:layout` (M182 rows) | plain node | `edit.1–.4` pin the six pure operations (`nextNodeKey` never reuses a removed key; `addNode`'s cwd/width refusals; `moveNode` absolute; `configureNode` patches only the kind's own fields and refuses `kind`/`key`; `removeNode` drops its edges; `addEdge` refuses a missing end, a self edge, a duplicate and a CYCLE), `edit.5` the `revision`/`nextKey` record rules (absent stays absent; a bad value drops THAT template), `edit.6` `templateBinding` through parse, `carryMarks` and both adapters, `store.edit.1` the real store's `saved`/`stale` arms over a temp file (a mismatched expectation writes nothing — the file is re-read). `verify:panels:product workflow.edit.1` is a real drag on a diagram block (the draft moves, the panel reads dirty, disk is unchanged, Delete removes the block) and `workflow.edit.2` the agent door over the same draft (set, add, a refused remove, a refused cycle). |

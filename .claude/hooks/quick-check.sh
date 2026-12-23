@@ -11,7 +11,7 @@ process.stdout.write(f)
 ')
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 case "$FILE" in
-  *styles.css)            npm run -s verify:styles ;;
+  *styles.css|*src/renderer/styles/*.css) npm run -s verify:styles ;;
   *panel-state.ts|*rail*) npm run -s verify:rail ;;
   */feed/*)               npm run -s verify:feed ;;
   */palette/*)            npm run -s verify:palette ;;
