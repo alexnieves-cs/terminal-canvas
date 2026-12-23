@@ -46,7 +46,7 @@ function canvasSource() {
     return own.body
   })
   const lifted = readdirSync(DIR).filter((f) => /^use.*\.tsx?$/.test(f))
-    .filter((f) => /Lifted out of Canvas[\s\S]{0,40}\(M1020\)/.test(readFileSync(join(DIR, f), 'utf8'))).map((f) => f.replace(/\.tsx?$/, ''))
+    .filter((f) => /Lifted out of Canvas[\s\S]{0,160}\(M1020\)/.test(readFileSync(join(DIR, f), 'utf8'))).map((f) => f.replace(/\.tsx?$/, ''))
   const wrong = lifted.filter((name) => put.filter((p) => p === name).length !== 1)
   if (lifted.length === 0 || wrong.length > 0) throw new Error(`canvas-source: not put back exactly once: ${wrong.join(', ') || 'no lifted hook found'}`)
   return imports.join('\n') + inlined
