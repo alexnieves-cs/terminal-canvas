@@ -16,9 +16,9 @@ import { isAbsolute, join } from 'node:path'
 import { detectSetup } from '../shared/repo-setup'
 import {
   LEAD_GOAL_MAX, LEAD_SCHEMA, LEAD_SYSTEM_PROMPT, leadPrompt, parseLeadReply, planFromWords, repoChecks, typedCheckProblem,
-  type LeadContext, type LeadPlanResult
+  type LeadContext, type LeadPlanResult, type RepoChecks
 } from '../shared/lead'
-import { askPlanner, readTeamContext, type TeamDrafterDeps } from './team-draft'
+import { askPlanner, readTeamContext, type PlannerAnswer, type TeamDrafterDeps } from './team-draft'
 
 export interface LeadPlanRequest {
   goal: string
@@ -78,6 +78,14 @@ export async function readFolder(cwd: string, savedChecks?: LeadPlannerDeps['sav
   return { context: { ...readTeamContext(cwd), checks: repoChecks(saved !== null && saved.length > 0 ? saved : detected, scripts, run) }, scripts }
 }
 
+/** A run that failed may still have said why, and what it cost, in the reply it printed. */
+function readAnswer(answer: PlannerAnswer, checks: RepoChecks): LeadPlanResult {
+  if (answer.kind === 'answered') return parseLeadReply(answer.stdout, checks)
+  const said = parseLeadReply(answer.stdout ?? '', checks)
+  if (said.kind === 'refused' && said.costUsd !== undefined) return said
+  return { kind: 'refused', reason: /\bENOENT\b/.test(answer.reason) ? 'Claude Code was not found on this computer' : answer.reason }
+}
+
 export function createLeadPlanner(deps: LeadPlannerDeps): LeadPlanner {
   return {
     async plan(req) {
@@ -90,15 +98,15 @@ export function createLeadPlanner(deps: LeadPlannerDeps): LeadPlanner {
       const facts = isDir ? await readFolder(cwd, deps.savedChecks) : undefined
       const typed = typeof req.check === 'string' ? req.check.trim() : ''
       if (typed !== '') {
-        const why = typedCheckProblem(typed, facts?.scripts)
+        const why = typedCheckProblem(typed, facts?.scripts ?? {})
         if (why !== null) return { kind: 'refused', reason: why }
       }
-      const checks = facts?.context.checks ?? { always: [], more: [] }
-      const known = typed === '' ? checks : { always: [...new Set([typed, ...checks.always])], more: checks.more.filter((c) => c !== typed) }
+      const checks = facts?.context.checks ?? { always: [], more: [], notes: [], scripts: {} }
+      const known = typed === '' ? checks : { ...checks, always: [...new Set([typed, ...checks.always])], more: checks.more.filter((c) => c !== typed) }
       // Never IN the folder: a run there reads its CLAUDE.md and obeys its `.claude/settings.json`, whose hooks
       // are commands, and this may be a clone nobody has looked at. All it may know is in the prompt.
       const answer = await askPlanner(deps, leadArgs(leadPrompt(goal, facts === undefined ? undefined : { ...facts.context, checks: known })), homedir())
-      const read: LeadPlanResult = answer.kind === 'answered' ? parseLeadReply(answer.stdout, known) : answer
+      const read = readAnswer(answer, known)
       if (read.kind === 'plan') return read
       const words = planFromWords(goal, known, read.reason)
       return words.kind === 'plan' && read.costUsd !== undefined ? { kind: 'plan', plan: { ...words.plan, costUsd: read.costUsd } } : words

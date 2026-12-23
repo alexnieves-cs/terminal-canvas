@@ -10,41 +10,125 @@ import { checkCommandRefusal } from '../goal-team'
 /** Checks a planner may add to a task: enough to choose from, few enough to read. */
 export const CHECK_OFFERS_MAX = 12
 
-const SCRIPT = /^(?:test|verify|check|lint|typecheck|build)(?::[\w.-]+)*$/
-/** Same family of name, but it waits for a person, changes files, or never ends. */
-const NOT_A_CHECK = /:(?:watch|fix|write|update|dev|ui|open|debug|headed|serve|start)\b/
+type Scripts = Readonly<Record<string, string>>
 
-/** `npm test`, `npm run x`, `pnpm x`, `yarn run x`, `bun run x`: the script it runs. */
+const SCRIPT = /^(?:test|verify|check|lint|typecheck|build)(?::[\w.-]+)*$/
+/** Same family of name, but it waits for a person, changes files, sends something out, or never ends. */
+const NOT_A_CHECK = /:(?:watch|fix|write|update|dev|ui|open|debug|headed|serve|start|release|publish|deploy)\b/
+
+/** What is inside quotes is an argument, never a command of its own here. */
+const unquoted = (command: string): string => command.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, 'x')
+
+/** Without what is set for it: `CI=1 npm test`. */
+const bare = (part: string): string => part.replace(/^(?:(?:npx\s+)?cross-env\s+)?(?:\w+=\S*\s+)*/, '')
+
+/** `npm test`, `npm -s run x`, `npm t`, `pnpm x`, `CI=1 yarn run x`: the script it runs. */
 function scriptOf(part: string): string | undefined {
-  return /^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([\w:.-]+)(?=\s|$)/.exec(part)?.[1]
+  const name = /^(?:npm|pnpm|yarn|bun)(?:\s+-[\w-]+(?:=\S+)?)*\s+(?:(?:run|run-script)(?:\s+-[\w-]+(?:=\S+)?)*\s+)?([\w:.-]+)(?=\s|$)/.exec(part)?.[1]
+  return name === 't' || name === 'tst' ? 'test' : name
+}
+const bodyOf = (name: string | undefined, scripts: Scripts): string | undefined => (name !== undefined && Object.hasOwn(scripts, name) ? scripts[name] : undefined)
+
+/** How a command ends: always well, always badly, not on its own, or it depends, which is the only one that shows anything. */
+type Ending = 'passes' | 'fails' | 'never' | 'depends'
+
+const WATCHES = /\s--watch(?:All)?(?!=false)(?=\s|=|$)|^(?:npx\s+)?(?:tsc|mocha|ava|vitest|rollup|webpack|tsup)\b.*\s-w(?=\s|$)|^(?:npx\s+)?nodemon\b/
+
+function endOfOne(raw: string, scripts: Scripts, depth: number): Ending {
+  // A pipe ends as its last command does, and these end well whatever they are given.
+  const pipe = raw.split('|').map((p) => p.trim())
+  const last = pipe[pipe.length - 1] as string
+  if (pipe.some((p) => WATCHES.test(p))) return 'never'
+  if (pipe.length > 1 && /^(?:cat|tee|head|tail|sort|less|more|wc)\b/.test(last)) return 'passes'
+  const part = bare(last)
+  const group = /^@(passes|fails|never|depends)$/.exec(part)?.[1]
+  if (group !== undefined) return group as Ending
+  if (/^(?:true|:|exit(?:\s+0)?|(?:echo|printf)\b.*)?$/.test(part) || /[^&>]&$/.test(part)) return 'passes'
+  if (/^(?:false|exit\s+\S+)$/.test(part)) return 'fails'
+  const body = bodyOf(scriptOf(part), scripts)
+  if (body === undefined) return 'depends'
+  return depth >= 8 ? 'never' : ending(body, scripts, depth + 1)
 }
 
-const EMPTY = /^(?:true|:|exit(?:\s+\d+)?|(?:echo|printf)\b.*)?$/
+/** The shell's own rules for `;`, `&&`, `||` and brackets, and no more of the shell than that. */
+function ending(command: string, scripts: Scripts, depth = 0): Ending {
+  let line = unquoted(command).replace(/\$\([^()]*\)/g, 'x').trim()
+  for (let i = 0; i < 20 && /\([^()]*\)/.test(line); i += 1) line = line.replace(/\(([^()]*)\)/, (_m, inner: string) => ` @${ending(inner, scripts, depth)} `).trim()
+  let lines = line.split(/;|\n/).map((s) => s.replace(/(^|\s)#.*$/, '').trim()).filter((s) => s !== '')
+  const out = lines.findIndex((l) => /^exit\b/.test(l))
+  if (out !== -1) lines = lines.slice(0, out + 1)
+  // A bare `exit` ends as whatever came before it did.
+  if (lines.length > 1 && lines[lines.length - 1] === 'exit') lines.pop()
+  const stops = /^set\s+-\w*e/.test(lines[0] ?? '')
+  const ends = lines.map((l) => {
+    const [first, ...rest] = l.split(/(&&|\|\|)/)
+    let now = endOfOne((first as string).trim(), scripts, depth)
+    for (let i = 0; i < rest.length; i += 2) {
+      const part = (rest[i + 1] ?? '').trim()
+      const next = part === 'exit' ? now : endOfOne(part, scripts, depth)
+      if (now === 'never' || next === 'never') return 'never'
+      if (rest[i] === '&&') now = now === 'passes' ? next : now === 'fails' || next === 'fails' ? 'fails' : 'depends'
+      else now = now === 'fails' ? next : now === 'passes' || next === 'passes' ? 'passes' : 'depends'
+    }
+    return now
+  })
+  if (ends.includes('never')) return 'never'
+  if (stops) return ends.includes('fails') ? 'fails' : ends.includes('depends') ? 'depends' : 'passes'
+  return ends[ends.length - 1] ?? 'passes'
+}
 
 /**
- * Whether this command says the same thing whatever the work is like: it only
- * prints, always passes, always fails (what `npm init` writes for `test`), or
- * watches, or calls itself, and never ends. `scripts` is package.json's, so that `npm test` is
- * judged by what it runs.
+ * Whether this command says the same thing whatever the work is like: it
+ * always passes, always fails (what `npm init` writes for `test`), or watches
+ * or calls itself and never ends. `scripts` is package.json's, so that `npm
+ * test` is judged by what it runs. It reads the common ways of writing such a
+ * command and cannot read them all: a program that does nothing looks like one
+ * that does. Bare `vitest` counts, because a check runs without a terminal and
+ * then it runs once.
  */
-export function provesNothing(command: string, scripts: Readonly<Record<string, string>> = {}, depth = 0): boolean {
-  // What is inside quotes is an argument, never a command of its own here.
-  const line = command.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, 'x').trim()
-  if (/\s--watch(?:All)?(?!=false)(?=\s|=|$)/.test(line)) return true
-  if (/(?:\|\||;)\s*(?:true|:|exit\s+0)\s*$/.test(line)) return true
-  return line.split(/&&|\|\||;|\n/).map((p) => p.trim()).every((part) => {
-    if (EMPTY.test(part)) return true
-    const name = scriptOf(part)
-    const body = name !== undefined && Object.hasOwn(scripts, name) ? scripts[name] : undefined
-    return body !== undefined && (depth >= 8 || provesNothing(body, scripts, depth + 1))
+export const provesNothing = (command: string, scripts: Scripts = {}): boolean => ending(command, scripts) !== 'depends'
+
+const SENDS_OUT = /\b(?:npm|pnpm|yarn|bun|cargo|lerna|changeset|vsce|poetry|twine)\b[^&|;]*\s(?:publish|upload)\b|\bgit\b[^&|;]*\spush\b|\bdocker\b[^&|;]*\spush\b|\bgh\s+release\b|\bsemantic-release\b|\b(?:vercel|netlify|firebase|wrangler|fly|flyctl|serverless|sls)\b[^&|;]*\s(?:deploy|--prod)\b|\b(?:terraform|kubectl|helm)\b[^&|;]*\s(?:apply|destroy|delete|install|upgrade)\b/
+
+/** It edits the files it is judging, so what it says is about something else than what was built. */
+const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]*\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]*\s-u(?=\s|$)/
+
+/** Whether running this would do such a thing. Follows scripts, and what npm runs before and after each. */
+function runs(command: string, what: RegExp, scripts: Scripts, seen: Set<string> = new Set()): boolean {
+  const line = unquoted(command)
+  if (what.test(line)) return true
+  return line.split(/&&|\|\||[;|&\n()]/).some((p) => {
+    const name = scriptOf(bare(p.trim()))
+    if (name === undefined || seen.has(name)) return false
+    seen.add(name)
+    return [`pre${name}`, name, `post${name}`].some((n) => { const b = bodyOf(n, scripts); return b !== undefined && runs(b, what, scripts, seen) })
   })
 }
 
-/** Why a check the person typed cannot be used, or null. */
-export function typedCheckProblem(command: string, scripts: Readonly<Record<string, string>> = {}): string | null {
-  const why = checkCommandRefusal(command)
-  if (why !== undefined) return `That check cannot be used, because ${why}`
-  return provesNothing(command, scripts) ? 'That check says the same thing whether the work is right or not. Name one that fails when it is wrong' : null
+/** `npm test` where package.json has scripts and no `test`: it fails whatever the work is like. */
+function noScript(command: string, scripts: Scripts): string | undefined {
+  const part = bare(command.trim()), name = scriptOf(part)
+  return Object.keys(scripts).length > 0 && name !== undefined && (name === 'test' || /\srun(?:-script)?\s/.test(part)) && !Object.hasOwn(scripts, name) && !/\s(?:-C|-w|--prefix|--workspaces?|--filter|--cwd|--dir)\b/.test(part) ? name : undefined
+}
+
+/**
+ * Why a check cannot be used, or null. A check is run again and again, by
+ * agents, with nobody asked, so it may not send anything out or edit what it
+ * judges. `scripts` is not optional: without it `npm test` is judged by its name.
+ */
+export function checkProblem(command: string, scripts: Scripts): string | null {
+  const missing = noScript(command, scripts)
+  return checkCommandRefusal(command) ?? (
+    runs(command, SENDS_OUT, scripts) ? 'what it runs would push, publish or deploy something'
+      : runs(command, REWRITES, scripts) ? 'it changes the files it is checking'
+        : missing !== undefined ? `package.json has no script called ${missing}`
+          : provesNothing(command, scripts) ? 'it says the same thing whether the work is right or not' : null)
+}
+
+/** The same, as the sentence for whoever typed it. */
+export function typedCheckProblem(command: string, scripts: Scripts): string | null {
+  const why = checkProblem(command, scripts)
+  return why === null ? null : `That check cannot be used, because ${why}. Name one that fails when the work is wrong`
 }
 
 /** What the repository says decides whether work is done. */
@@ -53,15 +137,21 @@ export interface RepoChecks {
   always: string[]
   /** More of the repository's own, which a planner may add to a task. */
   more: string[]
+  /** Declared, and not used: a sentence for each, because whoever saved one thinks it decides. */
+  notes: string[]
+  /** package.json's scripts, so that what a person types is judged by what it runs. */
+  scripts: Record<string, string>
 }
 
 /** `declared`: the checks saved for the repository, or those its own files name. `run`: how it runs a script. */
-export function repoChecks(declared: readonly string[], scripts: Readonly<Record<string, string>>, run: (name: string) => string): RepoChecks {
-  const good = (c: string): boolean => typedCheckProblem(c, scripts) === null
-  const always = [...new Set(declared.map((c) => c.trim()))].filter(good)
+export function repoChecks(declared: readonly string[], scripts: Scripts, run: (name: string) => string): RepoChecks {
+  const good = (c: string): boolean => checkProblem(c, scripts) === null
+  const said = [...new Set(declared.map((c) => c.trim()))]
+  const always = said.filter(good)
+  const notes = said.filter((c) => c !== '' && !good(c)).map((c) => `The check ${c.length > 80 ? `${c.slice(0, 79)}…` : c} is not used, because ${checkProblem(c, scripts)}.`)
   const more = Object.keys(scripts).filter((n) => SCRIPT.test(n) && !NOT_A_CHECK.test(n))
     // The whole suite before its parts: the list is cut, and `test` says more than `test:one-file`.
     .sort((a, b) => a.split(':').length - b.split(':').length).map(run)
     .filter((c) => !always.includes(c) && good(c)).slice(0, CHECK_OFFERS_MAX)
-  return { always, more }
+  return { always, more, notes, scripts: { ...scripts } }
 }

@@ -73,6 +73,9 @@ export interface OpeningInput {
 
 const homeOf = (rooms: readonly Room[], agent: AgentId): Room | undefined => rooms.find((r) => r.team.some((s) => s.agentId === agent && s.from === undefined))
 
+/** A plan's words are on one line and a goal may not be. */
+const flat = (s: string): string => s.replace(/\s+/g, ' ').trim()
+
 /** Teammates allowed in this folder whom no room has. */
 export function freeHands(rooms: readonly Room[], roster: readonly LeadHand[]): LeadHand[] {
   return roster.filter((h) => h.here && homeOf(rooms, `t:${h.teammateId}`) === undefined)
@@ -90,23 +93,29 @@ export function openRoom(rooms: readonly Room[], plan: LeadPlan, input: OpeningI
   const tasks = plan.tasks.map((t): NewTask => ({
     id: taskId(t.id), source: 'typed', title: t.title, checks: [...t.checks],
     // The person's own words go with every part: the planner may have missed what they meant.
-    description: t.detail.trim() === room.goal.trim() ? t.detail : `${t.detail}\n\nThis is part of a goal, in the words of the person who set it:\n${room.goal}`,
+    description: flat(t.detail) === flat(room.goal) ? room.goal : `${t.detail}\n\nThis is part of a goal, in the words of the person who set it:\n${room.goal}`,
     ...(t.done === '' ? {} : { criteria: [t.done] })
   }))
 
   const size = teamSizeFor(plan, input.limit)
   const missing = Math.max(0, size - room.team.length)
-  const known = freeHands(rooms, input.roster).slice(0, missing)
+  // The window may have closed after these were saved and before the moves were made: they are this draft's still.
+  const mine = (id: string): boolean => id.startsWith(`${input.draftId}-hand-`)
+  const known = freeHands(rooms, input.roster).filter((h) => !mine(h.teammateId)).slice(0, missing)
   const made = Math.max(0, missing - known.length)
   // Saving one more than the roster holds drops the oldest, and it may be somebody's.
-  if (input.roster.length + made > TEAMMATES_MAX) return no(`There are already ${input.roster.length} agent profiles, and ${TEAMMATES_MAX} is the most there can be. Remove one you do not need`)
+  const unsaved = Array.from({ length: made }, (_, i) => `${input.draftId}-hand-${i + 1}`).filter((id) => !input.roster.some((h) => h.teammateId === id)).length
+  if (input.roster.length + unsaved > TEAMMATES_MAX) return no(`There are already ${input.roster.length} agent profiles, and ${TEAMMATES_MAX} is the most there can be. Remove one you do not need`)
   const names = input.roster.map((h) => h.name)
-  const teammates = Array.from({ length: made }, (_, i) => {
-    const name = freshName(names)
-    names.push(name)
-    return newTeammate(`${input.draftId}-hand-${i + 1}`, name, input.folder)
-  })
-  const hands = [...known.map((h) => ({ id: h.teammateId, name: h.name, known: true })), ...teammates.map((t) => ({ id: t.id, name: t.name, known: false }))]
+  const teammates: PersistedTeammate[] = []
+  const hands = known.map((h) => ({ id: h.teammateId, name: h.name, known: true }))
+  for (let i = 1; i <= made; i += 1) {
+    const id = `${input.draftId}-hand-${i}`
+    const saved = input.roster.find((h) => h.teammateId === id)
+    const name = saved?.name ?? freshName(names)
+    if (saved === undefined) { names.push(name); teammates.push(newTeammate(id, name, input.folder)) }
+    hands.push({ id, name, known: false })
+  }
   const already = room.team.length
   const moves: LeadMove[] = [
     { id: `lead/${input.draftId}/plan`, why: plan.why, act: { kind: 'plan', roomId: room.id, work: plan.tasks.map((t) => ({ itemId: taskId(t.id), ...(t.after.length === 0 ? {} : { after: t.after.map(taskId) }) })) } },

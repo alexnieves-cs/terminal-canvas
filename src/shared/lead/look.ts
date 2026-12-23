@@ -16,7 +16,10 @@ import { freeHands, freshName, newTeammate, growCap, type LeadHand, type LeadMov
  * - **A move's id is the situation it answers.** `lead/hire/<task>/read/2` is
  *   made once, in this window or any other, before or after a restart.
  * - **A move you undid stays undone.** The lead does not do the same thing
- *   again for the same task under a new name. It says what is missing instead.
+ *   again under a new name: after you take back somebody it hired, it hires
+ *   nobody for that room until you have, and it lends nobody else for that
+ *   task. It says what is missing instead. (It knows this from the room's own
+ *   record, which keeps the last `ROOM_MOVES_MAX` moves.)
  * - **It takes back only its own.** An agent you lent stays where you put it.
  * - **What waits for you waits for you.** A piece that came back broken three
  *   times is yours to restart. The lead makes that easy: it writes down what
@@ -138,7 +141,7 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
     const roster = facts.roster(p.room)
     const known = freeHands(rooms, roster).find((h) => may(`t:${h.teammateId}`))
     const folder = facts.folder(p.room)
-    const cannot = undidLike(idOf('hire', p.work.itemId, step, '')) ? 'You took back the last one I brought in, so bring in whoever you like'
+    const cannot = tookBackHire(p.room) || undidLike(idOf('hire', p.work.itemId, step, '')) || undidLend(undid, p) ? 'You took back the last one I brought in, so bring in whoever you like'
       : made(id) ? 'The one I brought in is not here any more, so bring in whoever you like'
         : here.length >= growCap(facts.limit) ? `The room already has ${here.length} agents, which is the most it may have`
           : known !== undefined ? null
@@ -173,10 +176,18 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
     if (lender !== undefined) yield { move: lend(lender, p, `${facts.nameOf(lender.agent)} has nothing to do in ${clip(lender.from.name, 40)}, and ${said(p.title)} waits for somebody free`) }
   }
 
-  // 5. A task that waits for one that was dropped would wait for ever.
+  // 5. A task that waits for one that was dropped would wait for ever. But the
+  // dropped one may have been waiting too, and what it waited for may be in the
+  // same files: it is let go only when the dropped one could have started.
+  const settled = (p: Piece): boolean => (p.work.after ?? []).every((x) => {
+    const w = p.room.plan.find((y) => y.itemId === x)
+    if (w === undefined) return true
+    const stage = stateOf(p.room, x).stage
+    return stage === 'accepted' || (stage === 'dropped' && settled({ ...p, work: w }))
+  })
   for (const p of all) {
-    if (p.state.stage !== 'dropped') continue
-    const behind = all.find((x) => x.room === p.room && x.work.after?.includes(p.work.itemId) === true && !handoverBegun(handoverOf(x.room, x.work.itemId)))
+    if (p.state.stage !== 'dropped' || !settled(p)) continue
+    const behind = all.find((x) => x.room === p.room && x.work.after?.includes(p.work.itemId) === true && handoverOpen(x.state) && !handoverBegun(handoverOf(x.room, x.work.itemId)))
     if (behind === undefined) continue
     const prefix = idOf('unplan', p.work.itemId, '')
     // In a room that asks, whether it still makes sense without the other is the person's to say.
@@ -216,9 +227,19 @@ function lenders(rooms: readonly Room[], wanting: readonly Piece[], p: Piece, fa
     !wanting.some((x) => x.room === from && whoCouldTake(x.state, [s.agentId]).length > 0) ? [{ from, agent: s.agentId }] : []))
 }
 
+type Undid = (is: (m: RoomMove) => boolean) => boolean
+/** You took back a loan the lead made for this task: another agent in its place would be the same move. */
+const undidLend = (undid: Undid, p: Piece): boolean =>
+  undid((m) => m.kind === 'lend' && m.changes.some((c) => c.part === 'team' && c.roomId === p.room.id && m.id === idOf('lend', c.key, p.work.itemId)))
+/** You took back somebody the lead hired for this room, and have hired nobody since. */
+function tookBackHire(room: Room): boolean {
+  const back = Math.max(-1, ...room.moves.flatMap((m) => (m.kind === 'hire' && m.by === 'lead' && m.undone?.by === 'you' ? [m.undone.at] : [])))
+  return back !== -1 && !room.moves.some((m) => m.kind === 'hire' && m.by === 'you' && m.undone === undefined && m.at >= back)
+}
+
 /** Once for a task: an agent that was sent home is not sent back for the same thing. */
-const canLend = (moves: readonly RoomMove[], undid: (is: (m: RoomMove) => boolean) => boolean, l: Lender, p: Piece): boolean =>
-  !moves.some((m) => m.id === idOf('lend', l.agent, p.work.itemId)) && !undid((m) => m.kind === 'lend' && m.changes.some((c) => c.part === 'team' && c.key === l.agent && c.roomId === p.room.id))
+const canLend = (moves: readonly RoomMove[], undid: Undid, l: Lender, p: Piece): boolean =>
+  !undidLend(undid, p) && !moves.some((m) => m.id === idOf('lend', l.agent, p.work.itemId)) && !undid((m) => m.kind === 'lend' && m.changes.some((c) => c.part === 'team' && c.key === l.agent && c.roomId === p.room.id))
 
 const lend = (l: Lender, p: Piece, why: string): LeadMove =>
   ({ id: idOf('lend', l.agent, p.work.itemId), why, act: { kind: 'lend', roomId: l.from.id, agentId: l.agent, to: p.room.id } })

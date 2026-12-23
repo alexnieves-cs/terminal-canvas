@@ -78,7 +78,7 @@ export interface TeamDrafterDeps {
   now?: () => number
 }
 
-export type PlannerAnswer = { kind: 'answered'; stdout: string } | { kind: 'refused'; reason: string }
+export type PlannerAnswer = { kind: 'answered'; stdout: string } | { kind: 'refused'; reason: string; /** What it said before it failed. */ stdout?: string }
 
 /** One headless run, from start to its whole answer. It never rejects, and it is stopped when it takes too long. Shared with `lead-planner.ts` (M1130). */
 export function askPlanner(deps: Omit<TeamDrafterDeps, 'now'>, args: string[], cwd: string): Promise<PlannerAnswer> {
@@ -107,7 +107,7 @@ export function askPlanner(deps: Omit<TeamDrafterDeps, 'now'>, args: string[], c
     proc.onData((chunk) => { stdout += chunk })
     proc.onExit((info) => {
       if (info.code === 0) finish({ kind: 'answered', stdout })
-      else finish({ kind: 'refused', reason: `the planner could not answer: ${info.stderr?.trim().slice(0, 200) || `it exited with ${info.code ?? info.signal ?? 'no code'}`}` })
+      else finish({ kind: 'refused', reason: `the planner could not answer: ${info.stderr?.trim().slice(0, 200) || `it exited with ${info.code ?? info.signal ?? 'no code'}`}`, stdout })
     })
   })
 }

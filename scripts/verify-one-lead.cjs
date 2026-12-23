@@ -26,33 +26,45 @@ const tests = []
 /* TC_SEEDS=2000 TC_SEED=1 walks further by hand; the suite stays short. */
 const SEEDS = Number(process.env.TC_SEEDS ?? 150), FROM = Number(process.env.TC_SEED ?? 1)
 const check = (id, test) => tests.push({ id, test })
-const NONE = { always: [], more: [] }
-const CHECKS = { always: ['npm test'], more: ['npm run lint'] }
+const NONE = { always: [], more: [], notes: [], scripts: {} }
+const CHECKS = { always: ['npm test'], more: ['npm run lint'], notes: [], scripts: {} }
 const rnd = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const pick = (r, xs) => xs[Math.floor(r() * xs.length)]
 
 /* ── Checks ──────────────────────────────────────────────────────────────── */
 
 check('lead.check.1 a command that says the same whatever the work is like is not a check', () => {
-  const s = { test: 'echo "Error: no test specified" && exit 1', a: 'true', b: 'npm run a', loop: 'npm run loop', good: 'jest', quiet: 'jest || true', w: 'jest --watch' }
-  const nothing = ['npm test', 'npm run b', 'npm run quiet', 'npm run w', 'true', 'exit 0', ':', 'echo ok', "echo 'a && jest'", 'jest || true', 'jest; exit 0', 'jest || :', 'vitest --watch', 'jest --watchAll', 'npm run loop']
-  const real = ['npm run good', 'jest', 'jest --watch=false', 'jest --watchAll=false', 'npm run missing', 'cargo test', 'echo start && jest', 'npm run good && true']
+  const s = { test: 'echo "Error: no test specified" && exit 1', a: 'true', b: 'npm run a', loop: 'npm run loop', good: 'jest', quiet: 'jest || true', w: 'jest --watch', said: 'jest || echo failed' }
+  const nothing = ['npm test', 'npm run b', 'npm run quiet', 'npm run w', 'true', 'exit 0', ':', 'echo ok', "echo 'a && jest'", 'jest || true', 'jest; exit 0', 'jest || :', 'vitest --watch', 'jest --watchAll', 'npm run loop',
+    'npm run said', 'jest; echo done', '(jest || true)', 'jest && (lint || echo no)  ; true', 'jest | cat', 'jest | tee log', 'npm -s test', 'npm t', 'CI=1 npm run -s a', 'tsc -w', 'jest || exit 0', 'jest &', 'false', 'true # ok', 'exit 0; jest', '(true)', 'jest || npm run a', 'npm run --silent a']
+  const real = ['npm run good', 'jest', 'jest --watch=false', 'jest --watchAll=false', 'npm run missing', 'cargo test', 'echo start && jest', 'npm run good && true', 'set -e; jest; echo done', '(cd app && jest)', 'jest | tap-spec', 'jest 2>&1', 'jest -w 4', 'CI=1 npm run good', 'npm -w app test', 'vitest', 'false || jest', 'jest "$(cat x)"', 'echo a; jest', 'jest || exit', 'jest; exit', 'jest # all', 'printf x | diff - g']
   const wrong = [...nothing.filter((c) => !M.provesNothing(c, s)), ...real.filter((c) => M.provesNothing(c, s))]
   return wrong.length === 0 || wrong
 })
 check('lead.check.2 the repository\'s own checks: every declared one that shows something, and a list to add from', () => {
   const s = { test: 'jest', lint: 'eslint .', 'lint:fix': 'eslint --fix .', 'test:watch': 'jest --watch', 'test:unit': 'jest unit', deploy: 'x', dev: 'vite', build: 'tsc', 'verify:none': 'true', postinstall: 'x' }
   const r = M.repoChecks(['npm test', 'npm test', ' npm run lint ', 'true', 'git push --force'], s, (n) => `npm run ${n}`)
-  return eq(r, { always: ['npm test', 'npm run lint'], more: ['npm run test', 'npm run build', 'npm run test:unit'] }) || eq(r.always, ['npm test', 'npm run lint']) && !r.more.some((c) => /fix|watch|deploy|dev|none/.test(c)) || r
+  return eq([r.always, r.more, r.notes.length], [['npm test', 'npm run lint'], ['npm run test', 'npm run build', 'npm run test:unit'], 2]) || r
+})
+check('lead.check.4 a check whose script pushes, publishes or deploys is neither used nor offered, and clearing its own folder is fine', () => {
+  const s = { test: 'jest && git push --force', 'build:npm': 'vite build && npm publish', 'build:all': 'npm run build:npm', 'check:a': 'eslint .', 'postcheck:a': 'docker push x', build: 'rm -rf dist && tsc', lint: 'eslint publish', loop: 'npm run loop' }
+  const r = M.repoChecks(['npm test'], s, (n) => `npm run ${n}`)
+  return eq([r.always, r.more], [[], ['npm run build', 'npm run lint']]) && /publish/.test(M.typedCheckProblem('npm run build:all', s) ?? '') || r
 })
 check('lead.check.3 a typed check is refused in a sentence when it is empty, dangerous or shows nothing', () =>
-  ['', 'rm -rf / && npm test', 'true', 'a\nb'].every((c) => /\w/.test(M.typedCheckProblem(c) ?? '')) && M.typedCheckProblem('make test') === null)
+  ['', 'rm -rf / && npm test', 'true', 'a\nb'].every((c) => /\w/.test(M.typedCheckProblem(c, {}) ?? '')) && M.typedCheckProblem('make test', {}) === null)
 
 /* ── A plan ──────────────────────────────────────────────────────────────── */
 
 const T = (id, more = {}) => ({ id, title: `Do ${id}`, detail: `How to do ${id}`, done: `${id} is done`, after: [], checks: [], ...more })
 const plan = (tasks, checks = CHECKS) => M.readPlan({ why: 'Because', tasks }, checks)
 
+check('lead.check.5 a check that edits what it judges is not used, one that is not there is refused, and a saved one left out is said', () => {
+  const s = { lint: 'eslint . --fix', test: 'jest', typecheck: 'tsc --noEmit || echo types', format: 'prettier --check .' }
+  const r = M.repoChecks(['rm -rf dist && npm test', 'npm run lint', 'npm test', 'npm run typecheck'], s, (n) => `npm run ${n}`)
+  const p = plan([T('a')], r)
+  return eq([r.always, r.more], [['npm test'], ['npm run test']]) && r.notes.length === 3 && eq(p.plan.notes, r.notes) && /no script called/.test(M.typedCheckProblem('npm run nope', s) ?? '') && M.typedCheckProblem('npm run nope', {}) === null && M.typedCheckProblem('eslint . --fix-dry-run', s) === null || [r, p]
+})
 check('lead.plan.1 every task runs the repository\'s checks, may add from the list, and an invented one is left out and said', () => {
   const r = plan([T('a', { checks: ['npm run lint', 'npm test', 'echo fine'] }), T('b')])
   return r.kind === 'plan' && eq(r.plan.tasks.map((t) => t.checks), [['npm test', 'npm run lint'], ['npm test']]) && r.plan.notes.length === 1 && /Do a/.test(r.plan.notes[0]) || r
@@ -61,9 +73,26 @@ check('lead.plan.2 tasks come after what they wait for, a ring is broken and sai
   const a = plan([T('b', { after: ['a', 'nobody', 'b'] }), T('a')])
   const ring = plan([T('x', { after: ['y'] }), T('y', { after: ['x'] })])
   const twin = plan([T('same'), T('same'), T('z', { after: ['same'] })])
-  return eq(a.plan.tasks.map((t) => [t.id, t.after]), [['a', []], ['b', ['a']]]) && a.plan.notes.length === 0 &&
+  return eq(a.plan.tasks.map((t) => [t.id, t.after]), [['a', []], ['b', ['a']]]) && a.plan.notes.length === 1 && /Do b.*not in the plan/.test(a.plan.notes[0]) &&
     eq(ring.plan.tasks.map((t) => [t.id, t.after]), [['x', []], ['y', ['x']]]) && ring.plan.notes.length === 1 &&
     eq(twin.plan.tasks.map((t) => [t.id, t.after]), [['same', []], ['same-2', []], ['z', ['same']]]) || [a, ring, twin]
+})
+check('lead.plan.6 only the ring gives way: what waits for it still waits, and the note names the wait that went', () => {
+  const r = plan([T('c', { after: ['x'] }), T('x', { after: ['y'] }), T('y', { after: ['x'] })])
+  return eq(r.plan.tasks.map((t) => [t.id, t.after]), [['x', []], ['c', ['x']], ['y', ['x']]]) && eq(r.plan.notes, ['“Do x” and “Do y” ended up waiting for each other, so “Do x” no longer waits.']) || r
+})
+check('lead.plan.7 words that were cut are said to be, and the width is what can really go at once', () => {
+  const r = plan([T('a', { detail: 'x'.repeat(2001) }), T('d'), T('b', { after: ['a'] }), T('c', { after: ['a'] })])
+  return r.plan.notes.length === 1 && /cut/.test(r.plan.notes[0]) && M.widthOf(r.plan.tasks) === 3 && M.widthOf(plan([T('a'), T('b', { after: ['a'] }), T('c', { after: ['b'] })]).plan.tasks) === 1 || r
+})
+check('lead.plan.8 a wait is found by the id, by how it reads, or by the title', () => {
+  const r = plan([{ ...T('Cart API'), title: 'Build the cart' }, T('b', { after: ['cart-api'] }), T('c', { after: ['Build the cart'] })])
+  return eq(r.plan.tasks.map((t) => t.after), [[], ['cart-api'], ['cart-api']]) && r.plan.notes.length === 0 || r
+})
+check('lead.words.2 a list of conditions is one task, what is under a line stays with it, and the reason is clean', () => {
+  const one = M.planFromWords('Add login\n- must use OAuth\n- never store passwords', CHECKS, '\u001b[31mno\u202e login\u001b[0m\nnow')
+  const two = M.planFromWords('- a cart\n  - with a total\n- a till', CHECKS, 'x')
+  return one.plan.tasks.length === 1 && one.plan.notes[0].endsWith('because no login now.') && eq(two.plan.tasks.map((t) => t.title), ['A cart', 'A till']) && /with a total/.test(two.plan.tasks[0].detail) || [one, two]
 })
 check('lead.plan.3 too many tasks are cut and said, and nothing waits for one that went', () => {
   const r = plan(Array.from({ length: 9 }, (_, i) => T(`t${i}`, { after: i === 0 ? ['t8'] : [] })))
@@ -122,7 +151,19 @@ check('lead.open.4 a task with no check opens nothing until the person names one
   const p = plan([T('a'), T('b')], NONE)
   const no = open([newRoom('r')], p)
   const typed = M.withTypedCheck(p.plan, 'make test')
-  return !no.ok && /Do a/.test(no.reason) && open([newRoom('r')], typed).ok && typed.plan.tasks.every((t) => eq(t.checks, ['make test'])) && M.withTypedCheck(p.plan, 'true').kind === 'refused' || [no, typed]
+  return !no.ok && /Do a/.test(no.reason) && open([newRoom('r')], typed).ok && typed.plan.tasks.every((t) => eq(t.checks, ['make test'])) && M.withTypedCheck(p.plan, 'true').kind === 'refused' && M.withTypedCheck(plan([T('a')], { ...NONE, scripts: { test: 'exit 1' } }).plan, 'npm test').kind === 'refused' || [no, typed]
+})
+check('lead.open.6 an opening that stopped after its teammates were saved is finished by doing it again', () => {
+  const rooms = [newRoom('r')], p = plan([T('a')])
+  const one = open(rooms, p, { roster: [HAND('mine')] })
+  const saved = one.value.teammates.map((t) => ({ teammateId: t.id, name: t.name, here: true }))
+  const at = (n) => open(rooms, p, { roster: [HAND('mine'), ...saved.slice(0, n)] })
+  return [1, 2].every((n) => eq(at(n).value.moves, one.value.moves) && eq(at(n).value.teammates, one.value.teammates.slice(n)) && M.makeLeadMoves(rooms, at(n).value.moves, 1).ok) || [one, at(1)]
+})
+check('lead.open.7 a goal of several lines is in the task once, as it was written', () => {
+  const goal = 'Make it good.\nKeep the case.'
+  const o = open([newRoom('r', { goal })], M.planFromWords(goal, CHECKS, 'x'))
+  return o.value.tasks[0].description === goal || o
 })
 check('lead.open.5 it never pushes a teammate off a full roster', () => {
   const o = open([newRoom('r')], plan([T('a')]), { roster: Array.from({ length: M.TEAMMATES_MAX }, (_, i) => HAND(`x${i}`, false)) })
@@ -212,6 +253,25 @@ check('lead.look.8 a task behind a dropped one is let go, but in a room that ask
   const go = M.look([base('go')], facts()), ask = M.look([base('ask')], facts())
   const next = does([base('go')], go)
   return go.move?.act.kind === 'unplan' && next.ok && R.orderProblem(next.value[0], 'y') === null && ask.move === undefined && ask.asks[0]?.kind === 'dropped' || [go, ask]
+})
+check('lead.look.13 what waited behind a dropped task does not start while what THAT waited for is still being built', () => {
+  const r = after(after(newRoom('r', { rule: 'go', team: seats('t:a', 't:b', 't:c'), plan: [{ itemId: 'x' }, { itemId: 'y', after: ['x'] }, { itemId: 'z', after: ['y'] }] }), 'x', [give('t:a', 2)]), 'y', [{ kind: 'dropped', by: 'you', at: 3, why: 'No' }])
+  const wait = M.look([r], facts()), go = M.look([after(r, 'x', [outside(9)])], facts())
+  return eq(wait, { asks: [] }) && go.move?.act.kind === 'unplan' && go.move.act.itemId === 'y' || [wait, go]
+})
+check('lead.look.14 somebody you took back is not hired again for the next task, nor anybody else, until you hire', () => {
+  const base = newRoom('r', { team: seats('t:a', 't:b'), plan: work('x', 'y') })
+  const both = [['x', 1], ['y', 10]].reduce((r, [id, n]) => after(r, id, [give('t:a', n), built('t:a', n, n + 1), give('t:b', n + 2), held('t:b', n, n + 3)]), base)
+  const l = M.look([both], facts()), back = undo(does([both], l).value, l.move.id)
+  const f = facts({ roster: hands('a', 'b', l.move.act.agentId.slice(2)) })
+  const again = M.look(back.value, f)
+  const yours = R.makeMove(back.value, { kind: 'hire', roomId: 'r', agentId: 't:z' }, { id: 'h', at: 70, by: 'you' }).value
+  return again.move === undefined && again.asks.filter((a) => a.kind === 'hands' && /took back/.test(a.say)).length === 2 && M.look(yours, f).move === undefined || [l, again]
+})
+check('lead.look.15 a loan you took back does not bring the next idle agent', () => {
+  const rooms = TWO(), f = facts({ working: (a) => a === 't:b', roster: hands('a', 'b', 'c', 'd', 'e') })
+  const l = M.look(rooms, f), again = M.look(undo(does(rooms, l).value, l.move.id).value, f)
+  return l.move?.act.kind === 'lend' && again.move === undefined || [l, again]
 })
 check('lead.look.9 a task with no check is asked about, and nobody is brought in to break it', () => {
   const r = after(newRoom('r', { team: seats('t:a'), plan: work('x') }), 'x', [give('t:a', 2), built('t:a', 1, 3)])
@@ -331,8 +391,13 @@ check('lead.main.1 the planner has no tools, runs outside the folder, and is tol
 check('lead.main.2 no claude, a failure, a hang or nonsense still gives a plan, and a sentence saying so', async () => {
   const d = dir({ 'package.json': PKG })
   const throws = { runner: () => { throw new Error('spawn claude ENOENT') } }
-  const rs = await Promise.all([planner(throws), planner(fake({ code: 1, stderr: 'no login' })), planner(fake({ hang: true }), { timeoutMs: 20 }), planner(fake({ stdout: 'hm' })), planner(fake({ stdout: JSON.stringify({ type: 'result', total_cost_usd: 0.3 }) }))].map((p) => p.plan({ goal: 'Make it', cwd: d })))
-  return rs.every((r) => r.kind === 'plan' && r.plan.from === 'words' && r.plan.notes.length > 0 && r.plan.tasks[0].checks.length === 2) && /ENOENT/.test(rs[0].plan.notes[0]) && rs[4].plan.costUsd === 0.3 || rs
+  const hung = fake({ hang: true })
+  const rs = await Promise.all([planner(throws), planner(fake({ code: 1, stderr: 'no login' })), planner(hung, { timeoutMs: 20 }), planner(fake({ stdout: 'hm' })), planner(fake({ stdout: JSON.stringify({ type: 'result', total_cost_usd: 0.3 }) }))].map((p) => p.plan({ goal: 'Make it', cwd: d })))
+  return rs.every((r) => r.kind === 'plan' && r.plan.from === 'words' && r.plan.notes.length > 0 && r.plan.tasks[0].checks.length === 2) && /Claude Code was not found/.test(rs[0].plan.notes[0]) && hung.calls.killed === true && rs[4].plan.costUsd === 0.3 || rs
+})
+check('lead.main.5 a run that failed still says why, and what it cost, when its reply does', async () => {
+  const r = await planner(fake({ code: 1, stdout: JSON.stringify({ type: 'result', is_error: true, result: 'Credit is too low', total_cost_usd: 0.1 }) })).plan({ goal: 'g' })
+  return /Credit is too low/.test(r.plan.notes[0]) && r.plan.costUsd === 0.1 || r
 })
 check('lead.main.3 checks: saved ones win, a guess needs the tests to be there, and one the person named goes first', async () => {
   const of = async (files, saved) => (await M.P.readFolder(dir(files), saved)).context.checks.always
