@@ -14,8 +14,10 @@ export function useByRule(item: Pick<PersistedWorkItem, 'id' | 'merged'> | undef
  * M962. What a rule did with this task, in one line: the rule that accepted it,
  * in the words it had then, with the way to pause it; or why a rule about it
  * left it to the person. Nothing when no rule is about it.
+ *
+ * `noSettings`: where the Settings page cannot be seen, so a way to it would do nothing (M1141, the One zoom window).
  */
-export function RuleNote({ item }: { item: Pick<PersistedWorkItem, 'id' | 'merged'> }): JSX.Element | null {
+export function RuleNote({ item, noSettings = false }: { item: Pick<PersistedWorkItem, 'id' | 'merged'>; noSettings?: boolean }): JSX.Element | null {
   const rules = useRules()
   const use = useOf(rules.uses, item)
   if (use === undefined) {
@@ -35,7 +37,7 @@ export function RuleNote({ item }: { item: Pick<PersistedWorkItem, 'id' | 'merge
       {rule === undefined ? <p className="rule-note__quiet">You have deleted this rule since.</p>
         : rule.paused === true ? <p className="rule-note__quiet">This rule is paused.</p>
           : <button type="button" className="decide__button" data-rule-pause onClick={() => void window.canvas.rules.pause(rule.id, true)}>Pause this rule</button>}
-      <button type="button" className="decide__button" onClick={() => openSettingsPage('rules')}>See your rules</button>
+      {!noSettings && <button type="button" className="decide__button" onClick={() => openSettingsPage('rules')}>See your rules</button>}
     </div>
   )
 }

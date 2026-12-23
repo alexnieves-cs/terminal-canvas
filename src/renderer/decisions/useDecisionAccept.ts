@@ -24,9 +24,13 @@ import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
  */
 const MOVED = 'The change moved while you were reading it, so nothing was accepted. This is the new version.'
 
+const RECORD_MS = 5000
+
 export interface DecisionAccept {
   /** The plan sentence while armed. */
   armed: string | null
+  /** M1141. The branch it would land on, when that has commits this change was never checked with. */
+  behind: string | null
   busy: boolean
   /** What happened, when it was not an acceptance. */
   outcome: string | null
@@ -43,8 +47,12 @@ export function useDecisionAccept(input: {
   files: readonly ReviewFile[] | null
   refresh: () => void
   onLanded: (sentence: string) => void
+  /** M1141. It merged, at this change: told before the task is, so a room can write down who accepted it before anything reads the task as merged by somebody else. */
+  onMerged?: (merged: Extract<LaneMergeResult, { kind: 'merged' }>, change: ReviewIdentity) => Promise<void>
+  /** M1141. It did not merge, and whoever pressed it has left the receipt. */
+  onLate?: (said: string) => void
 }): DecisionAccept {
-  const { context, receipt, files, refresh, onLanded } = input
+  const { context, receipt, files, refresh, onLanded, onMerged, onLate } = input
   const [plan, setPlan] = useState<Plan | null>(null)
   const [busy, setBusy] = useState(false)
   const [outcome, setOutcome] = useState<string | null>(null)
@@ -82,6 +90,8 @@ export function useDecisionAccept(input: {
     }
     const r = await window.canvas.lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head, expectInto: p.into, ...(p.intoHead === undefined ? {} : { expectIntoHead: p.intoHead }) })
     if (r.kind !== 'merged') return { said: laneMergeOutcome(r), merged: false }
+    // It is merged whatever becomes of this record, so neither a failure here nor a save that never answers stops the task from being told.
+    if (onMerged !== undefined) await Promise.race([onMerged(r, p.change), new Promise<never>((_, no) => { setTimeout(() => no(new Error('no answer')), RECORD_MS) })]).catch((e: unknown) => { console.warn(`the merge could not be recorded: ${String(e)}`) })
     // Recorded only once it landed: a cancelled or refused press read nothing into the record.
     const sig = ctx.handoff.changes?.signature
     if (sig !== undefined) ctx.onMarkReviewed(ctx.itemId, sig, ctx.paths.length, p.change)
@@ -94,6 +104,7 @@ export function useDecisionAccept(input: {
     setBusy(true)
     void land(plan, context).catch((e: unknown) => ({ said: `Nothing was accepted: ${String(e)}`, merged: false })).then((r) => {
       if (r.merged) onLanded(r.said)
+      else if (!mounted.current) onLate?.(r.said)
       if (!mounted.current) return
       setBusy(false)
       setPlan(null)
@@ -102,5 +113,6 @@ export function useDecisionAccept(input: {
     })
   }
 
-  return { armed: plan === null ? null : laneMergePlanSentence(plan), busy, outcome, arm, confirm, cancel: () => setPlan(null) }
+  const behind = plan !== null && plan.intoHead !== undefined && plan.intoHead !== plan.change.base ? plan.into : null
+  return { armed: plan === null ? null : laneMergePlanSentence(plan), behind, busy, outcome, arm, confirm, cancel: () => setPlan(null) }
 }
