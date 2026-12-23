@@ -114,7 +114,7 @@ Ships as: 7.0.0.
 - **M1030** A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. ([log](build-log/m1030-room.md))
 - **M1020** Canvas.tsx split by job. ([log](build-log/m1020-canvas-split.md))
 - **M1010** The stylesheet is split. ([log](build-log/m1010-split-the-styling.md))
+- **M1002** A room can take back a task nobody started, and ask who works in its folder. ([log](build-log/m1002-room-verbs.md))
 - **M1001** The frame of the One zoom window, and what its five parts agree on. ([log](build-log/m1001-one-window.md))
-- **M1000** The One zoom run is set up. ([log](build-log/m1000-one-zoom-setup.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

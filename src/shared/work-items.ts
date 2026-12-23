@@ -338,6 +338,33 @@ export function upsertWorkItem(
   return list.map((i, n) => (n === index ? updated : i))
 }
 
+/**
+ * M1002. TAKING A TASK OFF THE BOARD, for a plan's draft nobody started. A task
+ * that has been worked on is history (its lane, chat, merge and receipt point
+ * at it by id), so it is refused, never tidied. `around` is what only the
+ * canvas knows: a start already under way writes its lane seconds later, and
+ * would write it onto a task that is gone.
+ */
+export function removeWorkItem(
+  list: readonly PersistedWorkItem[],
+  id: string,
+  around: { starting: boolean; onCanvas: boolean; inCloud: boolean }
+): { kind: 'removed'; items: PersistedWorkItem[] } | { kind: 'refused'; reason: string } {
+  const item = list.find((i) => i.id === id)
+  if (item === undefined) return { kind: 'refused', reason: `there is no task ${id} on the board` }
+  const no = (why: string): { kind: 'refused'; reason: string } => ({ kind: 'refused', reason: `"${item.title}" stays: ${why}` })
+  if (item.merged !== undefined) return no('its work was merged')
+  if (item.pr !== undefined) return no('it has a pull request')
+  if (item.worktreeId !== undefined || item.panelId !== undefined) return no('an agent has worked on it')
+  // A plan's team is written on its steps, never on the task, which stays "to do" while they work.
+  if (item.plan?.run !== undefined || item.plan?.steps.some((s) => s.owner !== undefined || s.startedAt !== undefined) === true) return no('its plan has been started')
+  if (around.starting) return no('an agent is starting on it')
+  if (around.inCloud) return no('it was sent to a cloud agent')
+  if (item.state !== 'todo') return no('work on it has already begun')
+  if (around.onCanvas) return no('its card is on the canvas, so close the card first')
+  return { kind: 'removed', items: list.filter((i) => i.id !== id) }
+}
+
 /** `owner/repo#12` → `owner/repo`; a Jira key (`PROJ-12`) or anything else → null. Shared: the renderer decides whether a lane has a repository to find. */
 export function repoOfKey(key: string): string | null {
   const m = /^([^/\s#]+\/[^/\s#]+)#\d+$/.exec(key)
