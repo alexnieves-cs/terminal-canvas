@@ -35,12 +35,13 @@ export interface ReceiptRead {
 }
 
 /** The chats that worked on a task and what each one's own CLI reported spending. */
-export function receiptAgents(panels: readonly Panel[], item: Pick<PersistedWorkItem, 'panelId'>, memberIds: readonly string[]): ReceiptAgent[] {
+export function receiptAgents(panels: readonly Panel[], item: Pick<PersistedWorkItem, 'panelId'>, memberIds: readonly string[], sharedIds: readonly string[] = []): ReceiptAgent[] {
   return panels.filter(isChatPanel)
-    .filter((p) => p.rect.id === item.panelId || memberIds.includes(p.rect.id))
+    .filter((p) => p.rect.id === item.panelId || memberIds.includes(p.rect.id) || sharedIds.includes(p.rect.id))
     .map((p) => {
       const chat = getChat(p.rect.id)
-      const cost = chat.snapshot?.costUsd ?? chat.meta?.costUsd
+      // One conversation, one number. Spent on several pieces, it is not this one's cost.
+      const cost = sharedIds.includes(p.rect.id) ? undefined : chat.snapshot?.costUsd ?? chat.meta?.costUsd
       return { name: panelName(p), tool: BACKENDS[backendOf(p.chat)].label, ...(cost === undefined ? {} : { costUsd: cost }) }
     })
 }
@@ -70,6 +71,10 @@ export function useReceipt(input: {
   handoff: ReviewHandoff | undefined
   context: ReviewTaskContext | undefined
   memberIds: readonly string[]
+  /** M1141. Conversations that also did other work: named, and never counted as this task's cost. */
+  sharedIds?: readonly string[]
+  /** M1141. Who worked on it with nothing to read a cost from. Named, so what the others spent never reads as all of it. */
+  unpriced?: readonly ReceiptAgent[]
   panels: readonly Panel[]
   rows: RunRow[] | null
   /** The page's re-read, so the rows and the change are read again together. */
@@ -78,7 +83,7 @@ export function useReceipt(input: {
   /** The list wants a verdict, not a file list. */
   withFiles?: boolean
 }): ReceiptRead {
-  const { item, handoff, context, memberIds, panels, rows, token, onRefresh: refreshPage, withFiles = true } = input
+  const { item, handoff, context, memberIds, sharedIds, unpriced, panels, rows, token, onRefresh: refreshPage, withFiles = true } = input
   const onRefresh = context?.onRefresh
   const refresh = useCallback((): void => { refreshPage(); onRefresh?.() }, [onRefresh, refreshPage])
 
@@ -100,8 +105,8 @@ export function useReceipt(input: {
   }, [lanePath, change?.base, change?.content, token]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const chatsVersion = useChatsVersion()
-  const agents = useMemo(() => receiptAgents(panels, item, memberIds), [panels, item.panelId, memberIds.join(' '), chatsVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+  const agents = useMemo(() => receiptAgents(panels, item, memberIds, sharedIds), [panels, item.panelId, memberIds.join(' '), sharedIds?.join(' '), chatsVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const receipt = useMemo(() => receiptOf({ item, ...(handoff === undefined ? {} : { handoff }), checks, agents }), [item, handoff, checks, agents])
+  const receipt = useMemo(() => receiptOf({ item, ...(handoff === undefined ? {} : { handoff }), checks, agents: [...agents, ...(unpriced ?? [])] }), [item, handoff, checks, agents, unpriced])
   return { receipt, checks, files: listed !== null && listed.content === change?.content ? listed.files : null, refresh }
 }

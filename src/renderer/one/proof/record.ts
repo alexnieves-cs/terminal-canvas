@@ -60,6 +60,10 @@ export function recordMerge(rooms: Room[], itemId: string, how: How, merged: Han
   return last as { ok: false; reason: string }
 }
 
+/** Your Accept on the proof, of the change that was on it. */
+export const recordYourAccept = (rooms: Room[], itemId: string, change: ReviewIdentity, r: { into: string; sha: string }, at: number): RoomResult<Room[]> =>
+  recordMerge(rooms, itemId, { by: 'you', change }, { into: r.into, sha: r.sha, at }, at)
+
 /** Merged tasks whose room does not know it yet: accepted on another page, by a pull request, or just before the app closed. */
 export function unrecorded<T extends { id: string; merged?: HandoverMerge }>(rooms: readonly Room[] | null, items: readonly T[]): (T & { merged: HandoverMerge })[] {
   return items.filter((i): i is T & { merged: HandoverMerge } => {
