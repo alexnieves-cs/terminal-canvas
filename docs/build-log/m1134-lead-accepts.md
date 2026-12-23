@@ -19,8 +19,11 @@ How the live runs ended, with real agents in the built app on a small repository
 - With it, *Keep every sale in a file …, and then print a sales report for one day from it*: two tasks, the second started only
   after the first was merged, both accepted at 261 seconds. One request for leave was answered no, and the agent went another way.
 
-**Limits.** Both runs used a mid-size model and a repository of a few files. In neither did the breaker find anything, so a round
-of break and fix that ends accepted has been seen in the suites and not yet live.
+- With it, a goal a first try was likely to get wrong (read typed prices into exact cents, then split a total so the cents add
+  up): two tasks. The breaker found that `Rs.50` was read as 50 paise and left a failing test, the builder fixed it, the breaker
+  held it, a third agent read it and the rule merged it. Both tasks accepted at 351 seconds, with nothing pressed.
+
+**Limits.** These runs used a mid-size model and a repository of a few files.
 A task an older build put on the board keeps its criterion, so a person confirms that one.
 
 Checked by `lead.open.1` and `lead.main.6` in `verify:one-lead`.
