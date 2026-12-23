@@ -31,4 +31,5 @@ const Surface = lazy(() => import('./Surface'))   // Surface imports from '@rend
   from the camera's own frame. On the floor put a light at its room's edge, not under the paper.
 - `<PromptBar pasteboard={appPasteboard()}>`, with the pasteboard made once and outside render. Text paste
   needs `serveDraftEdit` mounted, as the canvas has it today.
+- Give `<AgentShape>` its `size`. Under 40px it moves one layer, which is what keeps thirty of them fast.
 - `progress={null}` when no amount was recorded. Never make one up.

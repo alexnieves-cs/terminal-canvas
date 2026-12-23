@@ -29,8 +29,17 @@ Known and left: a hairline in the prompt bar's glow at a page zoom like 67%, whi
 ## Speed
 
 On the Mac CI runner, thirty panes all writing over a lit, moving ground: a typical frame takes 16.7 ms and 95 of
-100 take under 18 ms. The suite holds the typical frame under 34 ms there. The runner has Reduce Motion on, so the
-suite turns it off for itself; measured with it on, everything rests and any number looks good.
+100 take under 20 ms. The suite holds the typical frame under 34 ms there.
+
+It was not so at first: about half the runs were at 20 to 100 ms. Turning one thing off at a time, in turns on one
+Mac, showed that the ground and the prompt bar's ring are cheap, and so are thirty turning bodies. The cost was the
+letter lying still ON each of them, which makes the compositor keep and blend a second layer per agent. Agents under
+40px now move one layer (`data-calm`): the ring when the amount is unknown, the whole shape when it waits for you.
+From 40px up the body still turns under its letter, so do not put thirty large working agents on one screen
+without measuring.
+
+The runner has Reduce Motion on, so the suite turns it off for itself: with it on, everything rests and any number
+looks good. And one machine differs from the next, so compare two versions in turns on the same one.
 
 Left for later, from the critic: who built, broke and read a piece of work, shown on the brought-to-you
 card; and an agent's or a room's name tinted as you type it.
