@@ -28,8 +28,9 @@ export function noteRoom(itemId: string, now: { reason: string; behind?: true } 
     if (said.delete(itemId)) for (const l of [...listeners]) l()
     return null
   }
-  if (was?.reason === now.reason) return was
-  const next = { reason: now.reason, behind: now.behind === true, since: at }
+  const behind = now.behind === true
+  if (was?.reason === now.reason && was.behind === behind) return was
+  const next = { reason: now.reason, behind, since: at }
   said.set(itemId, next)
   for (const l of [...listeners]) l()
   return next

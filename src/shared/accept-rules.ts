@@ -321,7 +321,7 @@ export type RuleVerdict =
   | { kind: 'accept' }
   /** Not about this change, or not in force. Nothing to tell the person. */
   | { kind: 'not-this' }
-  | { kind: 'stop'; reason: string }
+  | { kind: 'stop'; reason: string; /** M1140. The branch moved on, and that is the reason. */ behind?: true }
 
 const REGULAR = new Set(['000000', '100644', '100755'])
 const stop = (reason: string): RuleVerdict => ({ kind: 'stop', reason })
@@ -367,7 +367,7 @@ function judgeChange(rule: { into: string; checks: readonly string[] }, f: RuleF
   if (r.changed === null || r.change === undefined) return stop('git could not say exactly what the change is')
   if (r.changed.shared === true) return stop('another agent worked in the same folder')
   if (!sameReviewIdentity(f.now, r.change)) return stop('the files changed after the receipt was made')
-  if (!f.onTip) return stop(`${rule.into} has moved on since this task started, so nothing has checked the two together`)
+  if (!f.onTip) return { kind: 'stop', reason: `${rule.into} has moved on since this task started, so nothing has checked the two together`, behind: true }
 
   // A link or a nested repository is not the text file its name says it is,
   // and a file that becomes a program is a different kind of change.

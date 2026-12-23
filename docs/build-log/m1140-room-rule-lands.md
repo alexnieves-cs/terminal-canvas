@@ -15,7 +15,6 @@ Behind `labs.oneZoom`, which main checks for itself. With it off, nothing asks a
 
 | Fact | From |
 |---|---|
-| The room, its rule, where the work is | the layout main saved |
 | What the agents ran | the transcripts main wrote, for every panel in the handover |
 | The change | git, and it must be the one the reader read |
 | The checks | runs main started, on this content, since the app opened |
@@ -23,10 +22,16 @@ Behind `labs.oneZoom`, which main checks for itself. With it off, nothing asks a
 
 The window's receipt can only stop a merge. It cannot start one.
 
+**What it takes the window's word for:** the room, its rule and the handover. They are in the layout, and the window saves it.
+So "tried" and "read" are as good as the window that recorded them. It gives the window no new power: Accept merges at its word
+too.
+
 ## Decisions worth knowing
 
 - **"Not recorded" is asked about.** A terminal, a closed conversation, a sealed line that will not open, a helper agent, an edit
   nobody was seen making, a line a crash cut off, a call that sent a title in place of its command: under *Ask if risky* each of these is yours. *Go ahead* lands it and writes `unknown` down.
+- **Only Claude Code's record counts as whole.** The parsers for the other agents leave out calls they have no row for, a helper
+  or a file change among them. So under *Ask if risky* work one of those touched is yours.
 - **The room's own agents may be in the lane.** Three of them worked there. Anybody else still stops it, as for a written rule.
 - **A merge commit in the lane is allowed.** For a written rule it is not, because its paths cannot be listed. A room's rule
   names no paths, and merging your branch into the lane is how the second of two pieces gets checked against the first.
@@ -54,6 +59,7 @@ the builder can help: merge the main branch into the lane, report `changed`, and
 - Look at the plan's order. A piece that names another it comes after lands when it is ready: the order is about who starts,
   and the check on both together is what the branch rule above is for.
 - Write down a merge of a piece you had already dropped. The room's record takes nothing after `dropped`.
+- Notice a builder that weakened the check it is judged by. The reader is the one who can see that.
 - Prove how Codex reports a helper agent. The event's name has not been checked against a real session.
 - Check that the branch your repository has checked out is the one you meant. It lands where Accept would.
 

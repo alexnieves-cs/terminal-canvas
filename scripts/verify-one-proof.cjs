@@ -10,6 +10,7 @@ const out = join(ROOT, 'out/verify/one-proof.cjs')
 buildSync({
   stdin: { resolveDir: ROOT, loader: 'ts', contents: `
     export * from './src/shared/rooms'
+    export { noteRoom } from './src/renderer/rules/ask-room'
     export * from './src/renderer/one/proof/record'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
 })
@@ -53,10 +54,12 @@ const asked = [[room(6)], [room(6, { rule: 'ask' })], [room(4)], [room(6, { revi
 ok('one-proof.ask.1 main is asked only about work at its last step, in a room whose rule may answer and that you have looked over', say(asked) === '[1,0,0,0,0]', say(asked))
 const blocked = must(T.recordEvent([room(6)], 't', { kind: 'blocked', at: 80, why: 'behind' }))
 ok('one-proof.ask.2 once it waits for you, or is merged or done, it is not asked about', T.askable(blocked, live).length === 0 && T.askable([room(6)], items).length === 0, '')
-ok('one-proof.ask.3 a reason that does not go away waits for you, though the room\'s rule would have answered', T.waitingFor(blocked[0], { requests: [], requestsOf: () => [] })[0]?.kind === 'blocked' && T.waitingFor(room(6), { requests: [], requestsOf: () => [] }).length === 0, '')
+ok('one-proof.ask.3 work written down as stuck waits for you, though the room\'s rule would have answered', T.waitingFor(blocked[0], { requests: [], requestsOf: () => [] })[0]?.kind === 'blocked' && T.waitingFor(room(6), { requests: [], requestsOf: () => [] }).length === 0, '')
 const w = (more) => ({ kind: 'waiting', ruleId: 'room:r', reason: 'x', ...more }), MIN = 60_000
 const stays = [[w(), false, 4], [w(), false, 5], [w({ behind: true }), true, 19], [w({ behind: true }), true, 20], [w({ yours: true }), false, 99], [{ kind: 'none' }, false, 99]].map(([a, behind, m]) => T.stays(a, { since: 0, behind }, m * MIN))
 ok('one-proof.ask.4 a reason becomes a block after five minutes, or twenty when the branch is behind, and never when the room already shows it to you', say(stays) === '[false,true,false,true,false,false]', say(stays))
+const since = [[{ reason: 'a' }, 1], [{ reason: 'a' }, 2], [{ reason: 'a', behind: true }, 3], [{ reason: 'b' }, 4], [null, 5], [{ reason: 'b' }, 6]].map(([n, t]) => T.noteRoom('t', n, t)?.since ?? null)
+ok('one-proof.ask.5 the clock runs from when a reason was first given, and starts again only when it changes or goes away', say(since) === '[1,1,3,4,null,6]', say(since))
 
 const failed = results.filter((x) => !x.pass)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)

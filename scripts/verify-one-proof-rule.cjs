@@ -109,7 +109,7 @@ function world(o = {}) {
     agentTranscripts: { read: (id) => w.turns[id] ?? { turns: [bash('npm test')] } },
     layoutStore: {
       getSetting: (id) => (id === 'labs.oneZoom' ? w.lab : undefined),
-      current: () => ({ workspaces: [{ workItems: w.pieces.map((p) => p.item), rooms: w.noRoom ? [] : [w.room()] }], worktrees: w.pieces.map((p) => ({ id: `wt-${p.id}`, path: p.lane })) }),
+      current: () => ({ workspaces: [{ panels: w.pieces.flatMap((p) => [1, 2, 3].map((k) => ({ id: `${p.id}${k}`, kind: 'chat', chat: { cwd: p.lane, sessionId: 's', ...(w.backends?.[`${p.id}${k}`] ? { backend: w.backends[`${p.id}${k}`] } : {}) } }))), workItems: w.pieces.map((p) => p.item), rooms: w.noRoom ? [] : [w.room()] }], worktrees: w.pieces.map((p) => ({ id: `wt-${p.id}`, path: p.lane })) }),
       baselineIds: () => w.pieces.flatMap((p) => [1, 2, 3].map((k) => `${p.id}${k}`)), baseline: (id) => ({ root: w.pieces.find((p) => id.startsWith(p.id))?.lane })
     }
   }, join(base, `ud${n}`), async (q, guard) => {
@@ -180,6 +180,9 @@ async function main() {
     'an agent sent a title in place of its command': [{ world: { ...RISKY, turns: { b1: { turns: [turn(...titled)] } } } }, /not recorded/],
     'a shell ran something it did not say': [{ world: { ...RISKY, turns: { b1: { turns: [bash('')] } } } }, /not recorded/],
     'a codex helper did part of it': [{ world: { ...RISKY, turns: { b1: { turns: [turn(...helped)] } } } }, /not recorded/],
+    'an agent whose record is not known to be whole': [{ world: { ...RISKY, backends: { b2: 'codex' } } }, /not recorded/],
+    ...Object.fromEntries(['Agent', 'Workflow'].map((name) => [`a ${name} call did part of it`, [{ world: { ...RISKY, turns: { b1: { turns: [turn({ type: 'tool_use', id: 'u', name, input: { prompt: 'x' } })] } } } }, /not recorded/]])),
+    'its check runs again as it lands': [{ world: { beforeMerge: async (w) => { w.runner.fire('w-b'); await wait(150) } } }, /ran again/],
     'a helper under another spelling did part of it': [{ world: { ...RISKY, turns: { b1: { turns: [turn({ type: 'tool_use', id: 'u', name: 'task', input: { prompt: 'x' } })] } } } }, /not recorded/],
     'a file came and went in its commits': [{ edit: (l) => { put(l, 'prod.env', 'PASSWORD=x\n'); g(l, 'add', '-A'); g(l, 'commit', '-qm', 'one'); g(l, 'rm', '-q', 'prod.env'); put(l, 'src/b.ts', 'let b = 2\n'); g(l, 'commit', '-qam', 'two') } }, /holds prod\.env/],
     'its own merge commit slipped a file in and out': [{ edit: (l, root) => {
@@ -217,6 +220,8 @@ async function main() {
 
   // What the room already shows you is not stuck; what it does not know about is.
   const [yours, unsaid] = await Promise.all([one({ world: { ...RISKY, turns: { b1: { turns: [bash('rm -rf build')] } } } }), one({ late: (w) => w.rules.setOn(false) })])
+  const talk = await one({ item: { comments: [{ id: 'c', path: 'src/b.ts', side: 'new', line: 1, quote: 'x', body: 'why?', at: 1 }] }, late: (w) => { put(w.root, 'src/a.ts', 'let a = 3\n'); g(w.root, 'commit', '-qam', 'other') } })
+  ok('one-proof.rule.16 only the branch having moved on is "behind": an open comment on a branch that is also behind is yours to answer', /comment/.test(talk.answer.reason) && talk.answer.behind === undefined, say(talk.answer))
   ok('one-proof.rule.12 work left to you because it is risky says it is yours, and work held up by a switch does not', yours.answer.yours === true && unsaid.answer.kind === 'waiting' && unsaid.answer.yours === undefined, say([yours.answer, unsaid.answer]))
 
   // Its reader is still typing at the last look, so the app has committed and nothing merged. Not a byte moved, so the next try lands.

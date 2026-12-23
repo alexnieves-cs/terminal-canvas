@@ -3,6 +3,7 @@ import { join, sep } from 'node:path'
 import { createAcceptRules, type AcceptRuleDoors, type AcceptRulesDeps } from '../accept-rules'
 import { createAcceptRulesStore } from '../accept-rules-store'
 import { IPC_EVENTS } from '../../shared/ipc-contract'
+import { backendOf } from '../../shared/agent-backends'
 import type { Stores } from './stores'
 import { liveContents, type MainState } from './context'
 
@@ -34,6 +35,9 @@ export function createAcceptRulesWiring(state: MainState, stores: Stores, userDa
       return layoutStore.current().workspaces.flatMap((w) => w.rooms ?? []).find((r) => r.plan.some((p) => p.itemId === itemId))
     },
     turnsOf(panelId) {
+      // Only Claude Code's stream is known to say everything the agent did. The other parsers drop calls they have no row for.
+      const chats = layoutStore.current().workspaces.flatMap((w) => w.panels).filter((p) => p.id === panelId)
+      if (chats.length === 0 || !chats.every((p) => p.kind === 'chat' && backendOf(p.chat) === 'claude')) return null
       const read = agentTranscripts.read(panelId)
       return read.unreadable === undefined && read.damaged === undefined ? read.turns : null
     },

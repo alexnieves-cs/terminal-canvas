@@ -40,9 +40,13 @@ import { contentTree } from './proof-git'
  * was judged must be the tree of the commit. The last look, at the rule and at
  * the branch, happens inside the merge queue, right before git runs.
  *
- * M1140. A ROOM'S RULE lands through here too, asked for by name (`room`). The
- * room is read from the layout main saved, and what its agents ran from the
- * transcripts main wrote, so the window cannot say either. Two things differ
+ * M1140. A ROOM'S RULE lands through here too, asked for by name (`room`).
+ * What main proves here for itself: the change, the runs it watched on it, the
+ * tip of the branch, and what the panels named in the record ran, from its own
+ * transcripts. What it does NOT prove: the room, its rule and the handover are
+ * the WINDOW's word, kept in the layout the window saves, so "it was tried and
+ * read" and who belongs in the lane are only as good as the window. That gives
+ * the window nothing new, since Accept merges at its word too. Two things differ
  * from a written rule: the room's own agents may have been in the lane (one
  * built it, one tried to break it, one read it), and a merge commit in the lane
  * is no reason to stop, because bringing the branch up to date is how the
@@ -361,7 +365,7 @@ export function createAcceptRules(deps: AcceptRulesDeps): AcceptRuleDoors {
       const mark = runsMark(lane, grant.checks)
       const judged = await facts(grant)
       const v = grant.judge(judged)
-      if (v.kind === 'stop' && waiting.kind === 'none') waiting = { kind: 'waiting', ruleId: grant.id, reason: v.reason, ...(fork === tip ? {} : { behind: true as const }) }
+      if (v.kind === 'stop' && waiting.kind === 'none') waiting = { kind: 'waiting', ruleId: grant.id, reason: v.reason, ...(v.behind === true && fork !== tip ? { behind: true as const } : {}) }
       if (v.kind === 'accept' && tree.kind === 'ok') return land(grant, judged, { itemId, lane, root, tip, mark, tree: tree.tree, title: task.item.title })
     }
     return waiting
