@@ -116,7 +116,7 @@ const slot = { contains: () => true }
     ok('screen.hold.6 the person\'s own paste goes in, and counts as something they did', t.registry.pasteByHand('a', ' -la') && t.typed('a') === 'ls -la')
     { const w = setup(); w.open('w'); await sleep(1); w.registry.hold('w'); const was = w.registry.get('w').held.typed; w.registry.pasteByHand('w', 'x'); ok('screen.hold.6b only pasting is enough to have touched it', was === undefined && w.registry.get('w').held.typed === true) }
     { let go; const w = setup(new Promise((r) => { go = r })); w.open('w'); await sleep(1); const early = w.registry.pasteByHand('w', 'early'); const unsent = w.registry.get('w').unsent, sent = w.typed('w'); go(); await sleep(20); w.data('w', '$ '); await sleep(20)
-      ok('screen.hold.6c pasted while it is still starting: it is not lost, and does not count as words on an empty line', early && unsent === 0 && sent === '' && w.typed('w') === 'early', JSON.stringify([early, unsent, sent, w.typed('w')])) }
+      ok('screen.hold.6c pasted while it is still starting: it goes nowhere, then or later, and does not count as words on an empty line', !early && unsent === 0 && sent === '' && w.typed('w') === '', JSON.stringify([early, unsent, sent, w.typed('w')])) }
     h.input('\r')
     const answer = t.registry.release('a')
     ok('screen.hold.7 with the line sent it is handed back, and what waited goes in, in order: the message not onto the same line as what was only pasted', answer.kind === 'released' && answer.delivered === 1 && t.typed('a') === 'ls -la\rone' && t.registry.waiting('a') === 1, t.typed('a'))
