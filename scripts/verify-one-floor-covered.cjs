@@ -212,12 +212,15 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
     for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, ...p, button: 'left', clickCount: 1 })
     return (await waitUntil(() => js(`(() => { const m = document.querySelector('.shell__view-menu'); return m !== null && !m.hidden && m.getBoundingClientRect().height > 0 })()`), 2000)) === true
   }
+  // A window on a build machine has no focus, and without it no focus event is sent: the menu would not hear that the keyboard left.
+  if (!wc.debugger.isAttached()) wc.debugger.attach('1.3')
+  await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
   const viewOpen = await view()
   await setOne(true)
   const gone = await waitUntil(() => js(`document.querySelector('.shell__view-menu') === null`), 2000)
   const stuck = await escapeTaken()
   await setOne(false); await settle()
   const word = await js(`document.querySelector('.shell__view-trigger').getAttribute('aria-expanded')`)
-  const again = await view()
-  ok('one-floor-covered.keys.5 a menu that was open when it opened is closed underneath, takes no Escape, and opens again after', viewOpen && gone === true && !stuck && word === 'false' && again, JSON.stringify({ viewOpen, gone, stuck, word, again }))
+  const viewAgain = await view()
+  ok('one-floor-covered.keys.5 a menu that was open when it opened is closed underneath, takes no Escape, and opens again after', viewOpen && gone === true && !stuck && word === 'false' && viewAgain, JSON.stringify({ viewOpen, gone, stuck, word, viewAgain }))
 })

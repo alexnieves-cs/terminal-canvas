@@ -13,7 +13,7 @@ import { isCovered } from './covered'
  * True means it is answered and the canvas must not have it. Undo in a terminal
  * is nobody's: the canvas's would close a panel.
  */
-export function serveCoveredEdit(registry: Pick<Registry, 'get'>, verb: 'copy' | 'paste' | 'undo' | 'redo', text?: string): boolean {
+export function serveCoveredEdit(registry: Pick<Registry, 'get' | 'pasteByHand'>, verb: 'copy' | 'paste' | 'undo' | 'redo', text?: string): boolean {
   if (!isCovered()) return false
   if (serveDraftEdit(verb, text)) return true
   if (verb === 'undo' || verb === 'redo') return true
@@ -26,10 +26,11 @@ export function serveCoveredEdit(registry: Pick<Registry, 'get'>, verb: 'copy' |
     return true
   }
   if (id === undefined || session === undefined || !session.spawned) return true
-  if (text) { session.handle.paste(text); return true }
+  // By hand: `handle.paste` is the app's own door, and waits while a person has the terminal (hands.ts).
+  if (text) { registry.pasteByHand(id, text); return true }
   // No text: a picture on the clipboard is handed over as its path, as on the canvas (useCanvasClipboard).
   void window.canvas.agentSession.clipboardFile().then((file) => {
-    if (file.kind === 'ok') registry.get(id)?.handle.paste(shellQuote(file.path))
+    if (file.kind === 'ok') registry.pasteByHand(id, shellQuote(file.path))
   })
   return true
 }
