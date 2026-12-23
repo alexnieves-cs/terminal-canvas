@@ -983,9 +983,9 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.RULES_PAUSE, (_event, id: unknown, paused: unknown) => (typeof id === 'string' && typeof paused === 'boolean' ? rules?.pause(id, paused) ?? false : false))
   ipcMain.handle(IPC.RULES_SWITCH, (_event, on: unknown) => { if (typeof on === 'boolean') rules?.setOn(on) })
   ipcMain.handle(IPC.RULES_CONSIDER, (_event, req: unknown) => {
-    const r = req as { itemId?: unknown; receipt?: unknown } | null
+    const r = req as { itemId?: unknown; receipt?: unknown; room?: unknown } | null
     const receipt = receiptFromBridge(r?.receipt)
-    return rules === undefined || typeof r?.itemId !== 'string' || receipt === undefined ? { kind: 'none' } : rules.consider({ itemId: r.itemId, receipt })
+    return rules === undefined || typeof r?.itemId !== 'string' || receipt === undefined ? { kind: 'none' } : rules.consider({ itemId: r.itemId, receipt, ...(r.room === true ? { room: true as const } : {}) })
   })
   // M479. Shape-checked here; the radar reads each lane's repository itself.
   ipcMain.handle(IPC.LANE_RADAR, (_event, raw: unknown) => {

@@ -24,6 +24,10 @@ export function RuleNote({ item }: { item: Pick<PersistedWorkItem, 'id' | 'merge
       <p className="rule-note" data-rule-note="waiting">Your rule left this to you: {why}.</p>
     )
   }
+  // M1140. A room's rule is changed in its room: there is nothing to pause or delete here.
+  if (use.room !== undefined) {
+    return <div className="rule-note" data-rule-note="accepted"><p><strong>Accepted by its room's rule.</strong> {use.words}</p></div>
+  }
   const rule = rules.rules.find((r) => r.id === use.ruleId)
   return (
     <div className="rule-note" data-rule-note="accepted">

@@ -2287,7 +2287,8 @@ export interface CanvasBridge {
     remove(id: string): Promise<boolean>
     pause(id: string, paused: boolean): Promise<boolean>
     setOn(on: boolean): Promise<void>
-    consider(req: { itemId: string; receipt: Receipt }): Promise<RuleConsiderResult>
+    /** M1140. `room` asks the rule of the room the task is in, and no written one. */
+    consider(req: { itemId: string; receipt: Receipt; room?: true }): Promise<RuleConsiderResult>
     onChanged(listener: () => void): () => void
   }
   ledger: {
