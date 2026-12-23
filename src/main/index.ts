@@ -641,7 +641,7 @@ app.whenReady().then(async () => {
   // The UX pass (5.1). The menu-bar count and the system-wide New task chord,
   // on the winning side of the lock only, like the control door above. The
   // window is read at use (rule 1): it can be closed and remade.
-  installMenuBar(() => state.window)
+  installMenuBar(() => state.window, stores.layoutStore)
   installTmuxAdopt(() => state.loginEnv)
   // M543. Cloud lanes: beside registerIpcHandlers like tmux:adopt, since they
   // need the control wiring's broker, which is built after it. The origin is read per dispatch, at use.

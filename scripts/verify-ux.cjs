@@ -217,7 +217,7 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
   ok('ux.door.1 New task is a door of its own: ⌘N in the one registry (the default agent moved to ⌘⌥N), the File menu\'s FIRST row, and the menu\'s ask reaches the start sheet, not the panel sheet',
     /id: 'new-task', chord: '⌘N'/.test(shortcuts) && /'new-task': 'beginStartWork'/.test(shortcuts) && /id: 'new-agent', chord: '⌘⌥N'/.test(shortcuts) &&
       fileMenu.indexOf("'New task…'") !== -1 && fileMenu.indexOf("'New task…'") < fileMenu.indexOf("'New panel…'") && /accel\('new-task'\)/.test(fileMenu) &&
-      /onNewTask: \(\) => \{ state\.window\?\.webContents\.send\(IPC_EVENTS\.SPAWN_OPEN_SHEET, 'task'\) \}/.test(actions) &&
+      /onNewTask: \(\) => \{ send\(\{ kind: 'new-task' \}, IPC_EVENTS\.SPAWN_OPEN_SHEET, 'task'\) \}/.test(actions) &&
       /which === 'task' \? 'task' : undefined/.test(preload) && /if \(which === 'task'\) paletteActionsRef\.current\?\.beginStartWork\(\)/.test(canvas),
     fileMenu.slice(0, 200))
 }
@@ -261,8 +261,8 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
   const index = read('src/main/index.ts')
   ok('ux.reach.2 a menu-bar item shows the dock badge\'s own count and opens New task; a system-wide chord opens it too, yielding when another app holds it',
     /badge: \(count\) => \{ app\.dock\?\.setBadge\([^}]*\); menuBarCount\(count\) \}/.test(stores) &&
-      /installMenuBar\(\(\) => state\.window\)/.test(index) &&
-      /send\(IPC_EVENTS\.SPAWN_OPEN_SHEET, 'task'\)/.test(bar) && /globalShortcut\.register\(NEW_TASK_GLOBAL_CHORD, newTask\)/.test(bar) &&
+      /installMenuBar\(\(\) => state\.window, stores\.layoutStore\)/.test(index) &&
+      /send\(\.\.\.windowCommand\(settings, \{ kind: 'new-task' \}, IPC_EVENTS\.SPAWN_OPEN_SHEET, 'task'\)\)/.test(bar) && /globalShortcut\.register\(NEW_TASK_GLOBAL_CHORD, newTask\)/.test(bar) &&
       /if \(!ok\) console\.warn/.test(bar) && /n > 0 \? String\(n\) : ''/.test(bar) &&
       /if \(typeof id === 'string'\) attentionJumpRef\.current\(id\)\s*else jumpAttentionImplRef\.current\(1\)/.test(canvas),
     '')

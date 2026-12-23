@@ -1,3 +1,4 @@
+import { isCovered } from '@renderer/covered'
 import { panelState, type StateInput } from '@renderer/panels/panel-state'
 import { parseCommandQuery } from './command-panel'
 import { SpawnSheet, type SpawnSheetModel } from './SpawnSheet'
@@ -535,7 +536,8 @@ export function Palette(props: PaletteProps): JSX.Element {
   // verify:panels 35 is the paste half.
   useEffect(() => {
     const offPaste = window.canvas.edit.onPaste((text) => {
-      if (!text) return
+      // M1100. Left open under the One zoom window, it is not what the person is typing in.
+      if (!text || isCovered()) return
       const input = inputRef.current
       const start = input?.selectionStart ?? null
       const end = input?.selectionEnd ?? null
@@ -548,7 +550,7 @@ export function Palette(props: PaletteProps): JSX.Element {
     })
     const offCopy = window.canvas.edit.onCopy(() => {
       const input = inputRef.current
-      if (!input) return
+      if (!input || isCovered()) return
       // NOT window.getSelection(): a selection inside an <input> is not part
       // of the document selection in Chromium, so that reads as empty here.
       const { selectionStart: start, selectionEnd: end } = input
