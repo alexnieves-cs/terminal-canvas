@@ -15,6 +15,8 @@ export interface KeyedListeners<K> {
   subscribe(key: K, listener: () => void): () => void
   /** Calls every listener on `key`, none when nobody listens. */
   notify(key: K): void
+  /** Does anybody listen on `key`? For a caller that would do work only to notify. */
+  has(key: K): boolean
   /** How many keys have a listener now. For checks. */
   keys(): number
 }
@@ -39,6 +41,7 @@ export function createKeyedListeners<K>(): KeyedListeners<K> {
       if (set === undefined) return
       for (const listener of [...set]) listener()
     },
+    has: (key) => byKey.has(key),
     keys: () => byKey.size
   }
 }
