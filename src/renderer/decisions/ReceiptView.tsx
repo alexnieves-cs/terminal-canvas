@@ -44,12 +44,16 @@ export function pointWords(point: string): string {
   return said[point] ?? `${point.charAt(0).toUpperCase()}${point.slice(1)}.`
 }
 
-export function ReceiptView({ receipt, checks, files, context, onChecksStarted }: {
+export function ReceiptView({ receipt, checks, files, context, onChecksStarted, story, missing = [] }: {
   receipt: Receipt
   checks: readonly CheckRecord[] | null
   files: readonly ReviewFile[] | null
   context?: ReviewTaskContext
   onChecksStarted: () => void
+  /** M1141. How it was made, from a room's record. After what was asked and before what came of it. */
+  story?: React.ReactNode
+  /** M1141. What a room knows did not happen, as sentences. Said after an acceptance too: it stays true. */
+  missing?: readonly string[]
 }): JSX.Element {
   const points = openPoints(receipt)
   const accepted = receipt.verdict === 'accepted'
@@ -72,6 +76,8 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted }
         )}
       </Section>
 
+      {story !== undefined && <Section name="How it got here" id="story">{story}</Section>}
+
       <Section name="Changed" id="changed">
         {receipt.changed === null
           ? <p className="receipt__none">{accepted ? 'Its branch has already been merged.' : context === undefined ? 'This task has no branch of its own, so its changes cannot be told apart from yours.' : 'No changes yet.'}</p>
@@ -93,13 +99,15 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted }
         )}
       </Section>
 
+      {/* In a room every line is always there, so what nobody measured is said and not left out. */}
+      {receipt.agents.length === 0 && story !== undefined && <Section name="Cost" id="cost"><p className="receipt__none">Not measured.</p></Section>}
       {receipt.agents.length > 0 && (
         <Section name="Cost" id="cost">
           <ul className="receipt__rows">
             {receipt.agents.map((a, i) => (
               <li key={`${a.name}:${i}`} className="receipt__row">
-                <span className="receipt__row-name">{a.name}<span className="receipt__quiet">{a.tool}</span></span>
-                <span className="receipt__row-end">{a.costUsd === undefined ? <span className="receipt__quiet">not reported</span> : money(a.costUsd)}</span>
+                <span className="receipt__row-name">{a.name}{a.tool !== '' && <span className="receipt__quiet">{a.tool}</span>}</span>
+                <span className="receipt__row-end">{a.costUsd === undefined ? <span className="receipt__quiet">{story === undefined ? 'not reported' : 'not measured'}</span> : money(a.costUsd)}</span>
               </li>
             ))}
             {receipt.agents.length > 1 && receipt.costUsd !== undefined && (
@@ -109,11 +117,11 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted }
         </Section>
       )}
 
-      {!accepted && (
-        <Section name="Still unproven" id="unproven">
-          {points.length === 0
+      {(!accepted || missing.length > 0) && (
+        <Section name={accepted ? 'Never happened' : 'Still unproven'} id="unproven">
+          {(accepted || points.length === 0) && missing.length === 0
             ? <p className="receipt__none" data-receipt-clear>Nothing.</p>
-            : <ul className="receipt__points">{points.map((p) => <li key={p}>{pointWords(p)}</li>)}</ul>}
+            : <ul className="receipt__points">{(accepted ? [] : points.map(pointWords)).concat(missing).map((p) => <li key={p}>{p}</li>)}</ul>}
         </Section>
       )}
       {receipt.accepted !== undefined && (
