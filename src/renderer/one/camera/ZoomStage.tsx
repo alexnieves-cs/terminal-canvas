@@ -199,7 +199,11 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   const giving = useRef(false)
   /** What had the keyboard when the whole window lost it. The browser gives it back by itself, and the person may have scrolled since. */
   const away = useRef<EventTarget | null>(null)
-  const give = useCallback((el: HTMLElement | undefined): void => { giving.current = true; el?.focus({ preventScroll: true }); giving.current = false }, [])
+  const give = useCallback((el: HTMLElement | undefined): void => {
+    giving.current = true; el?.focus({ preventScroll: true }); giving.current = false
+    // With another app in front the page hears no focus now. It hears it when the window is back.
+    if (!document.hasFocus()) away.current = el ?? null
+  }, [])
   const land = useCallback((): void => {
     const at = now.current.place
     flying.current = null

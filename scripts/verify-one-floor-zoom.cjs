@@ -85,9 +85,8 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   // ── The app's toasts ──
   refusePicture()
   await waitUntil(() => js(`document.querySelector('[data-sonner-toast] [data-close-button]') !== null`), 3000)
-  // It slides up into place: measured once it has stopped.
-  let low = null
-  await waitUntil(async () => { const was = low; low = await js(`document.querySelector('[data-sonner-toast]')?.getBoundingClientRect().bottom ?? null`); await sleep(120); return low !== null && low === was }, 4000)
+  // It slides up into place: measured once that is over. Two looks at the same height are not enough: a slow machine paints nothing between them.
+  await waitUntil(() => js(`(() => { const t = document.querySelector('[data-sonner-toast]'); return t !== null && t.dataset.mounted === 'true' && t.getAnimations().length === 0 })()`), 6000)
   const toast = await js(`(() => { const t = document.querySelector('[data-sonner-toast]'); if (!t) return null; const c = t.querySelector('[data-close-button]').getBoundingClientRect(), r = t.getBoundingClientRect(); const x = c.x + c.width / 2, y = c.y + c.height / 2; return { x, y, bottom: r.bottom, h: innerHeight, onTop: t.contains(document.elementFromPoint(x, y)), inert: t.closest('[inert]') !== null, bar: document.querySelector('.lead .z8-prompt, .lead form')?.getBoundingClientRect().top ?? null } })()`)
   await shot('0-toast')
   if (toast !== null) for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: Math.round(toast.x), y: Math.round(toast.y), button: 'left', clickCount: 1 })
