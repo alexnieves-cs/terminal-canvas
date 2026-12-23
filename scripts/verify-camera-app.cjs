@@ -74,6 +74,9 @@ const during = (n, step) => app.js(`new Promise((resolve) => {
    cursor; once a frame is the regression, and the panels' own counts would not show it. */
 const STILL = 12
 const none = (o) => Object.keys(o).length === 0
+/* One terminal lies across the view's edge, so a small gesture takes it out and back: that is
+   one render a crossing, two for each of the three swings. Any more panels, or renders, is not. */
+const edge = (r) => r.detail.length <= 1 && r.most <= 6
 
 ;(async () => {
   userData = R.scratchUserData('camera')
@@ -97,10 +100,10 @@ const none = (o) => Object.keys(o).length === 0
   await quiet()
   // The panels are ten and overlapping rows of them; a small pan keeps the same ones live.
   const pan = await during(60, `(i, wheel) => wheel(i % 20 < 10 ? { deltaX: 6, deltaY: 3 } : { deltaX: -6, deltaY: -3 })`)
-  ok('camera.app.pan.1 sixty frames of a pan move the world and render no panel', pan.positions > 10 && pan.canvas <= STILL && pan.detail.length === 0 && none(pan.others), JSON.stringify(pan))
+  ok('camera.app.pan.1 sixty frames of a pan move the world and render no panel but one crossing the view\'s edge', pan.positions > 10 && pan.canvas <= STILL && edge(pan) && none(pan.others), JSON.stringify(pan))
 
   const zoom = await during(60, `(i, wheel) => wheel({ ctrlKey: true, deltaY: i % 20 < 10 ? -1.5 : 1.5 })`)
-  ok('camera.app.zoom.1 sixty frames of a pinch change the scale and render no panel', zoom.positions > 10 && zoom.levels.length === 1 && zoom.canvas <= STILL && zoom.detail.length === 0 && none(zoom.others), JSON.stringify(zoom))
+  ok('camera.app.zoom.1 sixty frames of a pinch change the scale and render no panel but one crossing the view\'s edge', zoom.positions > 10 && zoom.levels.length === 1 && zoom.canvas <= STILL && edge(zoom) && none(zoom.others), JSON.stringify(zoom))
 
   const far = await during(60, `(i, wheel) => wheel({ deltaX: i < 30 ? 90 : -90, deltaY: 0 })`)
   ok('camera.app.pan.2 a pan that takes terminals off the view and back renders only those', far.positions > 30 && far.detail.length > 0 && far.most <= 4 && none(far.others), JSON.stringify(far))
@@ -111,7 +114,7 @@ const none = (o) => Object.keys(o).length === 0
     else if (i === 39) document.dispatchEvent(e('mouseup', at.x + 20, at.y))
     else document.dispatchEvent(e('mousemove', at.x + (i < 20 ? i : 40 - i) * 4, at.y))
   }`)
-  ok('camera.app.drag.1 a middle-button drag moves the world and renders no panel, though the cursor changes', drag.positions > 10 && drag.canvas <= STILL && drag.detail.length === 0 && none(drag.others), JSON.stringify(drag))
+  ok('camera.app.drag.1 a middle-button drag moves the world and renders no panel but one crossing the view\'s edge, though the cursor changes', drag.positions > 10 && drag.canvas <= STILL && edge(drag) && none(drag.others), JSON.stringify(drag))
 
   await line('zoom-reset')
   await quiet()

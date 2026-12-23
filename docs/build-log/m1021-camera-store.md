@@ -69,9 +69,9 @@ runner's virtual M1. Milliseconds a frame; "slow" is the share of frames over 25
 
 Memory fell from about 1,160 MB to 1,060. A pan now drops fewer frames than the same terminals do with nothing
 moving. There are fewer slow frames in a zoom and a pinch, and the ones that remain are style work, about 25 ms
-of each, where before they were half that and React's; what asks for it was not traced.
+of each, where before they were half that, and the rest was React's and the wheel's measuring; what asks for it was not traced.
 
 The same job again, on a machine that was having a better hour (e387ac6): slow frames went from 4.7% to 1.4% in a
 pan, 19.5% to 10.3% in a zoom and 43.9% to 27.7% in a pinch; p95 from 20.8 to 18.8, 36.3 to 33.4 and 50.4 to 47.8.
-So every moving phase is better in both, and how much better depends on the machine. The zoom and the pinch still
-miss 16.7 ms at p95. How the camera is saved changed once more after that, and was not measured apart.
+So every moving phase is better in both, and how much better depends on the machine. Every
+phase still misses 16.7 ms at p95. How the camera is saved changed once more after that, and was not measured apart.
