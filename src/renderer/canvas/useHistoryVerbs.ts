@@ -49,6 +49,7 @@ import type { Registry } from '@renderer/session/session-registry'
  * destructured Deps object so every dependency array names the same values.
  */
 export interface UseHistoryVerbsDeps {
+  paletteActionsRef: RefObject<PaletteActions | null>
   registry: Registry
   applyHistory: (previousPresent: Panel[], next: History<Panel[]>) => void
   commitHistory: (next: Panel[]) => void
@@ -80,17 +81,13 @@ export interface UseHistoryVerbsDeps {
 
 export function useHistoryVerbs(deps: UseHistoryVerbsDeps) {
   const {
-    applyHistory, commitHistory, defaultTemplateRef, dormantIdsRef, focusedIdRef, markLaneClosed, nextIdRef, onSpawn, panelsRef, resetViewport, runsRef, selectOnly, setAnnotating, setAnnotations, setDormantIds, setEditingAnnotation, setEnteringPanelIds, setFocusedId, setGroups, setHistory, setPanels, setSelectedAnnotation, setStarter, shouldIgnoreKeys, stepCaptionHistory, worldCentre, registry
+    paletteActionsRef, applyHistory, commitHistory, defaultTemplateRef, dormantIdsRef, focusedIdRef, markLaneClosed, nextIdRef, onSpawn, panelsRef, resetViewport, runsRef, selectOnly, setAnnotating, setAnnotations, setDormantIds, setEditingAnnotation, setEnteringPanelIds, setFocusedId, setGroups, setHistory, setPanels, setSelectedAnnotation, setStarter, shouldIgnoreKeys, stepCaptionHistory, worldCentre, registry
   } = deps
   // The three preset events main pushes (see main/index.ts's menu handlers).
   // Routed through onSpawn/commitHistory rather than a second spawn path so a
   // preset spawn inherits the SAME undo behaviour as Cmd+N: undo removing a
   // panel must dispose its session, and that guarantee lives in applyHistory,
   // reachable only by going through the ordinary history stack.
-  // Declared here, above the preset-event effect that reads it (M65's
-  // ⌘⇧N subscription), and assigned beside usePaletteActions far below —
-  // the create-then-assign shape M28's hook split records.
-  const paletteActionsRef = useRef<PaletteActions | null>(null)
   useEffect(() => {
     const spawnPushed = (template: PresetTemplate): void => {
       // M65. A template from the sheet carries its title and asks for focus;
@@ -384,5 +381,5 @@ export function useHistoryVerbs(deps: UseHistoryVerbsDeps) {
     }
   }, [resetCanvas])
 
-  return { paletteActionsRef, redoCanvas, resetCanvas, undoCanvas, undoCanvasRef }
+  return { redoCanvas, resetCanvas, undoCanvas, undoCanvasRef }
 }

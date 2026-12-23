@@ -595,7 +595,12 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M960 | Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". None exists until written, none can arrive with a canvas or a repository, and unknown or stale evidence always leaves the task to the person. Accepts locally through the same doors as Decisions, and shows there as "by your rule" with a way to pause it. Accept also refuses when the main tree moved after the plan. [Log](build-log/m960-accept-rules.md), `verify:accept-rules` | ✅ done |
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
 | M1000 | The One zoom run is set up. [Log](build-log/m1000-one-zoom-setup.md). | ✅ done |
+| M1001 | The frame of the One zoom window, and what its five parts agree on. [Log](build-log/m1001-one-window.md). | ✅ done |
+| M1002 | A room can take back a task nobody started, and ask who works in its folder. [Log](build-log/m1002-room-verbs.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
+| M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
+| M1030 | A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. [Log](build-log/m1030-room.md). | ✅ done |
+| M1031 | Rooms are saved in the layout, and the window has one way to change them. [Log](build-log/m1031-rooms-saved.md). | ✅ done |
 | M1040 | The One zoom switch, its tokens and its faces. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
 | M1050 | The CSS comment fences are no longer required. [Log](build-log/m1050-style-fences.md). | ✅ done |
 | M1051 | A check is a file, not a line in a shared one. [Log](build-log/m1051-checks-by-file.md). | ✅ done |

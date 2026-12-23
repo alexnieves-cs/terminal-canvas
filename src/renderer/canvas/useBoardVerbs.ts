@@ -64,6 +64,8 @@ export type VerbOutcome = { kind: 'ran'; note?: string } | { kind: 'refused'; re
  * name (`?.` then a refusal sentence) rather than throwing.
  */
 export interface BoardVerbs {
+  /** M1002. True from the moment a start is asked for until it lands or is refused; the task names no lane yet. */
+  starting?: (itemId: string) => boolean
   dispatch?: (itemId: string, teammateId: string, root?: string) => Promise<StartWorkOutcome>
   swarm?: (itemId: string, teammateId: string, root: string, preset: SwarmPresetId) => Promise<StartWorkOutcome>
   openPr?: (itemId: string) => void
@@ -422,6 +424,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     })
     return attempt
   }, [dispatchWorkItemAttempt])
+  boardVerbsRef.current.starting = (itemId) => dispatchAttemptsRef.current.has(itemId)
   boardVerbsRef.current.dispatch = (itemId, teammateId, root) => dispatchWorkItem(itemId, teammateId, root)
   /**
    * M275. START A SWARM — the arrangement, on top of the dispatch above and

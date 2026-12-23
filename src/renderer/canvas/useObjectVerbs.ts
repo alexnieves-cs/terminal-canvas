@@ -1,9 +1,10 @@
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useMemo, useState } from 'react'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { ChecklistView } from '@shared/checklist'
 import type { ImportedNote } from '@shared/imported-note'
 import type { InputMode } from '@renderer/palette/Palette'
 import type { PaletteActions } from '@renderer/palette/commands'
+import type { RunNode } from './useLateRefs'
 import { type Panel, makeNotePanel, isNotePanel, isImagePanel, makeBrowserPanel, makeMemoryPanel, cascadeCentre, nextZ } from '@renderer/panels/panels'
 import { type PersistedTemplate, allTemplates } from '@shared/templates'
 import { fromPanels, toPanels } from '@renderer/panels/layout-adapt'
@@ -30,6 +31,7 @@ import type { PackPreviewState } from '../pack/PackPreview'
  * every dependency array names the same values.
  */
 export interface UseObjectVerbsDeps {
+  runNodeRef: RefObject<RunNode>
   commitHistory: (next: Panel[]) => void
   focusedIdRef: RefObject<string | null>
   hostRef: RefObject<HTMLDivElement | null>
@@ -55,7 +57,7 @@ export interface UseObjectVerbsDeps {
 
 export function useObjectVerbs(deps: UseObjectVerbsDeps) {
   const {
-    commitHistory, focusedIdRef, hostRef, nextIdRef, noteRootRef, openFilePanel, palette, paletteActionsRef, panelsRef, placer, reloadPresets, reloadTemplates, reloadWorkspacesRef, selectOnly, setDormantIds, setInputMode, setPanels, switchWorkspace, templateRowsRef, viewportRef, worldCentre
+    runNodeRef, commitHistory, focusedIdRef, hostRef, nextIdRef, noteRootRef, openFilePanel, palette, paletteActionsRef, panelsRef, placer, reloadPresets, reloadTemplates, reloadWorkspacesRef, selectOnly, setDormantIds, setInputMode, setPanels, switchWorkspace, templateRowsRef, viewportRef, worldCentre
   } = deps
   const beginNewNote = useCallback(() => {
     const root = noteRootRef.current
@@ -377,7 +379,6 @@ export function useObjectVerbs(deps: UseObjectVerbsDeps) {
     // fault in a shape that is correct.
     return { kind: 'failed', reason: `a ${node.kind} node runs as part of the workflow, not on its own. Run the workflow to start it`, ms: Date.now() - started }
   }, [])
-  const runNodeRef = useRef(runNodeNow)
   runNodeRef.current = runNodeNow
   /**
    * M188. Test this node: ONE node, with its input and its answer, running no
@@ -451,5 +452,5 @@ export function useObjectVerbs(deps: UseObjectVerbsDeps) {
     return { kind: 'ran', note: `${tint} note` }
   }, [commitHistory])
 
-  return { addNote, addPack, beginNewNote, exportCanvas, exportPack, feedbackSheet, importCanvas, importPack, importSamplePack, markPresetRead, openBrowserPanel, openMemoryPanel, packPreview, prepareFeedback, runNodeNow, runNodeRef, setNoteText, setNoteTint, setPackPreview, testNode }
+  return { addNote, addPack, beginNewNote, exportCanvas, exportPack, feedbackSheet, importCanvas, importPack, importSamplePack, markPresetRead, openBrowserPanel, openMemoryPanel, packPreview, prepareFeedback, runNodeNow, setNoteText, setNoteTint, setPackPreview, testNode }
 }

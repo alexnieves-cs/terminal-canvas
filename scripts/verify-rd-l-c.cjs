@@ -31,7 +31,7 @@ ok('rd-l-c.0 seam present',
   'stylesheet markers, redesign-contracts StateTone, ownership entry')
 
 const span = css.slice(css.indexOf(open), css.indexOf(close))
-const canvasOwn = read('src/renderer/canvas/Canvas.tsx') || ''
+const canvasOwn = require('./lib/canvas-source.cjs').canvasSource()
 // M507. The world layer's JSX (TierLayer, NavigateTier) moved to
 // WorldLayers.tsx, which Canvas calls; read it there while Canvas calls it.
 const canvas = /\brenderWorldLayers\(\{/.test(canvasOwn) ? read('src/renderer/canvas/WorldLayers.tsx') || '' : canvasOwn

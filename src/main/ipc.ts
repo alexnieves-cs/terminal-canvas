@@ -48,6 +48,7 @@ import type {
 import type { CanvasState } from '../shared/layout-schema'
 import type { PersistedTemplate } from '../shared/templates'
 import type { PersistedTeammate } from '../shared/teammates'
+import type { RoomsSave } from '../shared/rooms'
 import type { PersistedRoutine } from '../shared/routines'
 import type { Shelf } from '../shared/skills'
 import type { PresetTemplate, SessionBackendInfo, PresetListRow, CapturedPanel, MergedWorkspace, FileReadRequest, FileWriteRequest, FileCreateRequest, ToolboxReadRequest, ToolboxPermissionsRequest, WorktreeListRow, WorktreeRemoveResult } from '../shared/ipc-contract'
@@ -1321,6 +1322,8 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.TEAMMATE_SAVE, (_event, teammate: PersistedTeammate, cwd?: string) => palette.saveTeammate(teammate, cwd))
   ipcMain.handle(IPC.TEAMMATE_DELETE, (_event, id: string) => palette.removeTeammate(id))
   ipcMain.handle(IPC.TEAMMATE_CHOOSE_PLACE, () => palette.choosePlace())
+  ipcMain.handle(IPC.ROOM_LIST, (_event, workspaceId: string) => layoutStore.rooms(workspaceId))
+  ipcMain.handle(IPC.ROOM_SAVE, (_event, workspaceId: string, save: RoomsSave) => layoutStore.saveRooms(workspaceId, save))
   ipcMain.handle(IPC.ROUTINE_LIST, () => palette.listRoutines())
   ipcMain.handle(IPC.ROUTINE_SAVE, (_event, routine: PersistedRoutine) => palette.saveRoutine(routine))
   ipcMain.handle(IPC.ROUTINE_DELETE, (_event, id: string) => palette.removeRoutine(id))

@@ -31,6 +31,8 @@ import { planSummary, type planView } from '@shared/task-plan'
 import { portableCwd } from '@shared/recipe-portability'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { SessionBackendInfo, SpawnResult } from '@shared/ipc-contract'
+import { useLab } from '../labs/useLabs'
+import { OneZoomHost } from './OneZoomHost'
 
 /**
  * M498 (E4, the Canvas.tsx split). The pages that cover the canvas's grid
@@ -70,7 +72,7 @@ export interface CenterPagesProps {
   automationResult: OrchestrationViewProps['automationResults']
   presetRows: PresetRow[]
   beginNewChat: (opts?: { cwd?: string; title?: string; message?: string; backend?: AgentBackend; teammateId?: string }) => Promise<SpawnResult>
-  workspaceRows: readonly { name: string; active: boolean }[]
+  workspaceRows: readonly { id: string; name: string; active: boolean }[]
   selectedId: string | null
   setOrchSelectedId: NonNullable<OrchestrationViewProps['onSelectionChange']>
   taskQueue: ReturnType<typeof useTaskQueue>
@@ -112,8 +114,18 @@ export function CenterPages({
     patchPlan: (id, plan) => patchWorkItem(id, { plan }),
     spawnChat: (opts) => beginNewChat(opts)
   })
+  const oneZoom = useLab('oneZoom')
+  const activeWorkspace = workspaceRows.find((w) => w.active)
   return (
     <>
+      {/* M1001. The One zoom window covers the shell; everything that runs the agents stays mounted under it. */}
+      {oneZoom && activeWorkspace !== undefined && (
+        <OneZoomHost engine={{
+          workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.name,
+          panels, panelsRef, workItems, workItemsRef, taskMemberships, taskQueue, taskContextFor, patchWorkItem,
+          beginNewChat, paletteActions, teammates, presetRows, pendingApprovals, registry
+        }} />
+      )}
       {centerView === 'orchestration' && (
         <div className="shell__orch shell__orch--on" data-center-view="orchestration" role="presentation">
           <OrchestrationView

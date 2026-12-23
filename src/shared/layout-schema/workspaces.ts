@@ -17,6 +17,7 @@ import { parseAnnotations } from '../annotations'
 import { parseStarter } from '../starter'
 import { parseOrchestrate } from '../orchestrate-prefs'
 import { parseWorkItems } from '../work-items'
+import { parseRooms } from '../rooms'
 import { parseRetainedOutcomes } from '../retained-outcomes'
 import { GROUP_COLOURS, type PersistedGroup } from '../groups'
 import { RUNS_MAX, type PersistedRun, type RunEntry } from '../runs'
@@ -385,6 +386,8 @@ function parseWorkspace(raw: unknown, index: number, warnings: string[]): Worksp
     ...(() => { const s = parseStarter(raw.starter, warnings); return s === undefined ? {} : { starter: s } })(),
     // M287. Orchestrate's per-workspace layout: the same rules.
     ...(() => { const o = parseOrchestrate(raw.orchestrate, warnings); return o === undefined ? {} : { orchestrate: o } })(),
+    // M1031. A room that cannot be read costs that room, never the canvas.
+    ...(() => { const r = parseRooms(raw.rooms, warnings); return r === undefined ? {} : { rooms: r } })(),
     // The shared canvas: absent stays absent; a malformed share is dropped by
     // name, and its doc with it — a doc with no room to belong to is bytes
     // that can only ever be re-seeded from `panels` anyway.

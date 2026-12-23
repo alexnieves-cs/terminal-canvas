@@ -60,6 +60,7 @@ renderer --invoke--> agent:grants / agent:revoke-grants                         
 renderer --invoke--> agent:pool-start / agent:pool-stop                          --> main
 renderer --invoke--> teammate:list / teammate:save / teammate:delete             --> main
 renderer --invoke--> teammate:choose-place                                       --> main
+renderer --invoke--> room:list / room:save                                       --> main
 renderer --invoke--> routine:list / routine:save / routine:delete / routine:run   --> main
 renderer --invoke--> snapshot:list / snapshot:restore                            --> main
 renderer --invoke--> browser:read                                                --> main
@@ -343,6 +344,11 @@ check does not, and should not, cover it.
   Act I spec — no ACP-speaking CLI on this machine to measure. M112 re-read that premise (an
   ACP agent is now one `npx` away) and diffed ACP's methods against the table in
   `docs/archive/acp-registry-diff.md`; no field added.
+- `src/shared/rooms/` — M1030, M1031. A room: a goal, a team, a plan, the handovers between agents, its
+  memory, its rule and its moves, as plain data and pure functions behind one `index.ts`. Rooms are saved on
+  the WORKSPACE, not in the canvas state, so a canvas save never touches them; `layout-store.ts` holds them,
+  `room:save` is all or nothing with a `rev` per room, and `src/renderer/rooms/rooms-client.ts` is the
+  window's one way in. How to use it: [m1030](build-log/m1030-room.md), [m1031](build-log/m1031-rooms-saved.md).
 - `src/shared/teammates.ts` / `src/shared/places.ts` / `src/main/places.ts` — M100. A teammate
   is a record saved top level with the record rules (`parseTeammates`; `carryTeammate` at every
   by-name copy); a chat carries `teammateId` and MAIN appends the brief from its own roster on
@@ -876,6 +882,10 @@ src/renderer/canvas/
                          orderings; also owns deleteWorkspaceRef and reloadWorkspacesRef
   useCanvasPointer.ts    the host's mouse gestures. Four handlers stay PLAIN functions —
                          memoizing them would be a behaviour change, not a cleanup
+  (M1020)                twenty-six more runs, lifted the same way; which file has which
+                         job is a table in build-log/m1020-canvas-split.md. useLateRefs.ts
+                         creates the refs read above the line that fills them. A check that
+                         reads Canvas.tsx as text reads scripts/lib/canvas-source.cjs
   useRailModels.ts       the built/signature/useMemo triples that freeze rail and inspector
                          row identity against a drag's 60Hz rect churn
   useFileTree.ts         the tree column. Roots on SELECTED, pastes into FOCUSED

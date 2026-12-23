@@ -1,0 +1,23 @@
+/* M1001. The frame of the One zoom window. Each part's rules sit beside the part. */
+[data-eight].one {
+  position: fixed;
+  inset: 0;
+  outline: none; /* it takes focus only so that Escape has somewhere to land */
+  z-index: 1000; /* over the shell and its menus, under the startup splash */
+  background: var(--z-ground);
+  color: var(--z-ink);
+  font-family: var(--z-ui);
+  font-size: var(--z-fs-body);
+}
+
+[data-eight] .one__stage {
+  position: absolute;
+  inset: 0;
+  padding: var(--z-7);
+}
+
+[data-eight] .one__leave {
+  position: absolute;
+  right: var(--z-4);
+  top: var(--z-3);
+}
