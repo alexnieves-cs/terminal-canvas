@@ -77,7 +77,7 @@
 [data-eight] .zv-diff span[data-sign="-"] { background: var(--z-fail-bg); color: var(--z-fail-ink); }
 
 /* Full size. */
-[data-eight] .zv-full { height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--z-4); }
+[data-eight] .zv-full { container: zv-full / inline-size; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--z-4); }
 [data-eight] .zv-full > .zv-screen { flex: 1; border-radius: var(--z-r-xl); }
 [data-eight] .zv-head { flex: none; display: flex; align-items: center; gap: var(--z-3); padding: var(--z-3) var(--z-5); background: var(--z-tone); font-size: var(--z-fs-small); color: var(--z-ink-2); }
 [data-eight] .zv-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-family: var(--z-mono); color: var(--z-ink); }
@@ -93,6 +93,14 @@
 [data-eight] .zv-feed .zv-said { font-size: var(--z-fs-body); }
 [data-eight] .zv-feed .zv-said :is(p, ul, ol, h3, h4, h5) { margin: 0 0 var(--z-2); font-size: var(--z-fs-body); color: var(--z-ink); }
 [data-eight] .zv-feed .zv-win pre { max-height: 380px; }
+
+/* A chat you took over: what it did on the left, your own terminal in its folder on the right. */
+[data-eight] .zv-beside { flex: 1; min-height: 0; display: flex; }
+[data-eight] .zv-beside > .zv-feed { flex: 1 1 0; min-width: 0; }
+[data-eight] .zv-own { flex: 1.3 1 0; min-width: 0; display: flex; border-left: 1px solid var(--z-tone); }
+[data-eight] .zv-own > .zv-term { min-width: 0; }
+@container zv-full (max-width: 900px) { [data-eight] .zv-beside { flex-direction: column; } [data-eight] .zv-own { border-left: 0; border-top: 1px solid var(--z-tone); } }
+[data-eight] .zv-hud code { font-family: var(--z-mono); font-size: var(--z-fs-small); }
 
 [data-eight] .zv-hud, [data-eight] .zv-ask { flex: none; max-width: 100%; display: flex; align-items: center; gap: var(--z-3); padding: var(--z-2) var(--z-2) var(--z-2) var(--z-3); border-radius: var(--z-r-xxl); background: var(--z-solid); box-shadow: var(--z-lift-1); }
 [data-eight] .zv-hud p { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--z-ink-2); }

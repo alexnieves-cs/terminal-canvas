@@ -27,7 +27,7 @@ import type { TemplateSaveResult } from './templates'
 import type { WatchTrigger } from './watch-trigger'
 import type { EventRow, RunRow, TimelineFilter, TimelineRead, UsageRow } from './run-ledger'
 import type { ReviewIdentity } from './review-identity'
-import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentSessionEvent, AgentImportRequest, AgentImportResult, ChatAttachment, ClipboardImage, AutoStartRequest, AutoStartResult, QueueEditRequest, CorrectionAnswer } from './agent-session'
+import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnapshot, AgentTranscriptResult, AgentSessionEvent, AgentImportRequest, AgentImportResult, ChatAttachment, ClipboardImage, AutoStartRequest, AutoStartResult, QueueEditRequest, CorrectionAnswer, HandedBack, WithYou } from './agent-session'
 import type { PermissionAnswer } from './transcript'
 import type { OrphanRow } from './orphans'
 import type { HostState } from './exit-explain'
@@ -903,6 +903,14 @@ export const IPC = {
   AGENT_CANCEL_QUEUED: 'agent:cancel-queued',
   AGENT_TERMINATE: 'agent:terminate',
   /**
+   * M1122. A person takes a chat agent over, and hands it back. It is stopped
+   * where stopping breaks nothing (`now` does not wait for that), every message
+   * to it waits meanwhile, and handing back tells it which files are different.
+   * Held in main, because routines, workflows and `tc` send without the window.
+   */
+  AGENT_TAKE_OVER: 'agent:take-over',
+  AGENT_HAND_BACK: 'agent:hand-back',
+  /**
    * M322. The waiting messages, one at a time: EDIT a message's text or
    * REMOVE it before it is sent, or DISCARD one the transcript marks not
    * delivered. Each answers false once the message has reached the agent —
@@ -1252,6 +1260,14 @@ export interface BootProgressEvent {
   optionHeld?: boolean
 }
 
+/**
+ * M1100. What a menu can ask of the One zoom window. `show` is "take me to the
+ * agent that called": no `panelId` means whichever is waiting.
+ */
+export type OneCommand =
+  | { kind: 'new-task' | 'new-panel' | 'spawn-saved' | 'save-command' | 'tidy' | 'flip' | 'reset' | 'feedback' }
+  | { kind: 'show'; panelId?: string }
+
 export const IPC_EVENTS = {
   PTY_DATA: 'pty:data',
   PTY_EXIT: 'pty:exit',
@@ -1487,7 +1503,9 @@ export const IPC_EVENTS = {
   /** M702. `tc kit on <name>` opens that kit's review sheet; it never turns the kit on. */
   KIT_REVIEW: 'kit:review',
   /** M703. `tc wire list | add | rm` asks the RENDERER, which owns the panels a wire lives on. */
-  WIRE_ASK: 'wire:ask'
+  WIRE_ASK: 'wire:ask',
+  /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
+  ONE_COMMAND: 'one:command'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2155,6 +2173,10 @@ export interface CanvasBridge {
     /** The folder dialog; null when cancelled. */
     choosePlace(): Promise<string | null>
   }
+  /** M1100. A menu command while the One zoom window covers the canvas. */
+  one: {
+    onCommand(listener: (command: OneCommand) => void): () => void
+  }
   /** M1031. A workspace's rooms. The window goes through `renderer/rooms/rooms-client.ts`, which does a change again when it was `stale`. */
   room: {
     list(workspaceId: string): Promise<Room[]>
@@ -2330,6 +2352,10 @@ export interface CanvasBridge {
     cancelQueued(id: string): Promise<number>
     /** M319. See AGENT_TERMINATE: false with no process to end. */
     terminate(id: string): Promise<boolean>
+    /** M1122. See AGENT_TAKE_OVER. Null for a session this app does not have. */
+    takeOver(id: string, now?: boolean): Promise<WithYou | null>
+    /** M1122. Null when nobody had it. */
+    handBack(id: string): Promise<HandedBack | null>
     /** M322. See AGENT_QUEUE_EDIT. */
     queueEdit(req: QueueEditRequest): Promise<boolean>
     /** M322. See AGENT_SEND_CORRECTION. */

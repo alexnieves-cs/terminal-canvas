@@ -186,6 +186,8 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
     interrupt: (id) => state.agents?.interrupt(id) ?? false,
     cancelQueued: (id) => state.agents?.cancelQueued(id) ?? 0,
     terminate: (id) => state.agents?.terminate(id) ?? false,
+    takeOver: (id, now) => state.agents?.takeOver(id, now) ?? null,
+    handBack: (id) => state.agents?.handBack(id) ?? Promise.resolve(null),
     capsChanged: () => { state.agents?.capsChanged() },
     dispose: ({ id, drop }) => {
       // M560 (lane K). A closed chat's turn snapshots go with it; the cwd is

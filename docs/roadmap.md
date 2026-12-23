@@ -111,10 +111,10 @@ Ships as: 7.0.0.
 - **M1132** The prompt bar, the lead and the plan, on screen. ([log](build-log/m1132-lead-surfaces.md))
 - **M1131** The lead's decisions are carried out. ([log](build-log/m1131-lead-desk.md))
 - **M1130** The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. ([log](build-log/m1130-lead-judgment.md))
+- **M1122** A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. ([log](build-log/m1122-take-over-a-chat.md))
 - **M1121** An agent's live screen at every size, with the controls under the full one. ([log](build-log/m1121-live-screens.md))
 - **M1120** A running terminal can be lent to another screen, taken over, and handed back with nothing lost. ([log](build-log/m1120-lend-a-terminal.md))
 - **M1110** A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. ([log](build-log/m1110-room-runner.md))
-- **M1054** One command says where the run stands. ([log](build-log/m1054-npm-run-eight.md))
-- **M1053** A pull request says whose it is, who broke it and who read it. ([log](build-log/m1053-the-line.md))
+- **M1100** The canvas under the One zoom window hears no key and gets no menu command. ([log](build-log/m1100-covered-canvas.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

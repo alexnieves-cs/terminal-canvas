@@ -1,15 +1,17 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { AgentShape, Button } from '@renderer/eight'
+import type { AgentId } from '@shared/rooms'
 import { approvalHeadline } from '@renderer/chat/chat-model'
 import { panelPath, shortPath } from '@renderer/palette/panel-name'
-import type { Registry } from '@renderer/session/session-registry'
 import type { PartProps, Place } from '../contract'
 import { useRooms } from '../use-rooms'
 import { PACE, useScreenAgent, type ScreenAgent } from './agent'
 import { MomentView } from './ChatWork'
 import { Contents, Nothing, useStarted } from './Contents'
-import { paperOf } from './TerminalPicture'
-import { handBack, takeOver, useHands } from './hands'
+import { LentTerminal } from './LentTerminal'
+import { OwnTerminal } from './OwnTerminal'
+import { handBack, handBackChat, takeOver, takeOverChat, useHands } from './hands'
+import { began } from './tell-room'
 
 type AtScreen = PartProps & { place: Extract<Place, { level: 'screen' }> }
 
@@ -34,7 +36,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
 
   const running = agent.session?.status.kind === 'running'
   const over = agent.session?.status.kind === 'exited' || agent.session?.status.kind === 'error'
-  const waiting = registry.waiting(panelId)
+  const waiting = agent.kind === 'chat' ? (hands === null ? 0 : agent.queued) : registry.waiting(panelId)
   const lost = registry.undelivered(panelId)
   const next = useNext(engine, place)
   // The question is about the line as it is now: send the words, and it answers itself.
@@ -44,6 +46,13 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   useEffect(() => { if (shown && (document.activeElement === document.body || document.activeElement?.classList.contains('one'))) take.current?.focus({ preventScroll: true }) }, [shown])
   useEffect(() => { if (back.current && hands === null) { back.current = false; take.current?.focus({ preventScroll: true }) } })
   useEffect(() => { if (ask) keep.current?.focus({ preventScroll: true }) }, [ask])
+  // The button that had the keyboard went: it goes to the one there now, not to nowhere, where ⌘ esc is not heard.
+  useEffect(() => { if (shown && hands?.state === 'stopping' && document.activeElement === document.body) take.current?.focus({ preventScroll: true }) })
+  // What the folder holds now is the agent's. From here on, what changes in it is the person's.
+  const chat = agent.kind === 'chat'
+  const folder = chat ? agent.folder : agent.session?.status.kind === 'running' ? agent.session.status.cwd : undefined
+  const yours = hands?.state === 'yours'
+  useEffect(() => { if (yours && folder !== undefined && folder !== '') began(engine.rooms, panelId, agent.id as AgentId, folder) }, [yours, folder, panelId, agent.id, engine.rooms])
   // What just happened is said, and then what the agent is doing again.
   useEffect(() => {
     if (note === null) return undefined
@@ -51,16 +60,38 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
     return () => clearTimeout(t)
   }, [note])
 
+  // Pasted into a terminal that is only watched: the same answer as a letter.
+  const refused = agent.session?.refused ?? 0
+  const seen = useRef(refused)
+  useEffect(() => { if (refused > seen.current) setNote(NUDGE); seen.current = refused }, [refused])
+
+  const whose = { rooms: engine.rooms, id: agent.id as AgentId, folder: folder ?? '' }
   const start = (): void => {
     setNote(null)
     setAsked(false)
+    if (chat) { void takeOverChat(panelId, whose).then((ok) => { if (!ok) setNote(`is not running, so there is nothing to take over`) }); return }
     if (takeOver(registry, panelId)) registry.get(panelId)?.handle.focus()
   }
   const give = (anyway = false): void => {
+    if (chat) {
+      const stopping = !yours
+      void handBackChat(panelId).then((got) => {
+        if (got === null) return
+        const n = got.changed?.length
+        const files = n === 1 ? '1 file' : `${n} files`
+        setNote(stopping && n === 0 ? 'carries on'
+          : got.told === 'later' ? 'has it again. It is over its budget, and hears what changed first when it runs again.'
+          : n === undefined ? `has it again${got.told ? ', and was told to look for what changed' : ''}`
+          : n === 0 ? 'has it again. No file changed, outside folders git ignores.'
+          : got.told ? `has it again, and knows which ${n === 1 ? 'file' : files} changed` : `has it again. ${files} changed.`)
+        back.current = true
+      }, () => setNote('could not be handed back. Try again.'))
+      return
+    }
     const answer = handBack(registry, panelId, { anyway })
     if (answer.kind === 'unsent') { setAsked(true); return }
     setAsked(false)
-    if (answer.kind === 'released' && answer.delivered > 0) setNote(`${agent.name} has it again, with ${messages(answer.delivered)} that waited.`)
+    if (answer.kind === 'released' && answer.delivered > 0) setNote(`has it again, with ${messages(answer.delivered)} that waited.`)
     back.current = true
   }
 
@@ -94,7 +125,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
           ? <div className="zv-nothing"><p>{agent.name} is asleep.</p><Button look="main" onClick={() => engine.paletteActions.startPanel(panelId)}>Wake it</Button></div>
           : agent.kind === 'terminal' && shown && agent.session?.spawned === true
             ? <LentTerminal registry={registry} panelId={panelId} session={agent.session} />
-            : agent.kind === 'chat' ? <Feed agent={agent} /> : <Contents engine={engine} panelId={panelId} live={false} agent={agent} />}
+            : chat ? <div className="zv-beside"><Feed agent={agent} />{shown && yours && folder !== undefined && folder !== '' && <OwnTerminal registry={registry} panelId={panelId} cwd={folder} />}</div> : <Contents engine={engine} panelId={panelId} live={false} agent={agent} />}
       </div>
 
       {agent.kind === 'chat' && <Asks engine={engine} panelId={panelId} />}
@@ -116,13 +147,21 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
           : <Fragment key="hud">
               {/* Said aloud: who has it, and what just happened. Not what it is doing, which changes all the time. */}
               <p>
-                <b role="status">{hands !== null ? 'You have the controls' : agent.name}</b>{' '}
-                {hands === null && note === null && waiting === 0
+                <b role="status">{hands === null ? agent.name : yours ? 'You have the controls' : `${agent.name} is stopping for you`}</b>{' '}
+                {hands?.state === 'stopping' ? <span role="status">{hands.busy === undefined ? hands.cut ? 'One moment' : 'It finishes its turn first' : <>It finishes this first: <code>{hands.busy}</code></>}</span> : hands === null && note === null && waiting === 0
                   ? <span>{doing}</span>
                   : <span role="status" data-nudge={note === NUDGE || undefined}>{note ?? (waiting === 0 ? `${agent.name} is waiting` : hands !== null ? `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} for you to hand it back` : `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} ${registry.asking(panelId) ? 'until you answer its question' : !registry.ready(panelId) ? 'until it has started' : registry.inLines(panelId) ? 'until it can take several lines' : 'until the words on its line are sent'}`)}</span>}
               </p>
               {agent.kind === 'terminal' && hands === null && running && waiting > 0 && agent.mark !== 'need' && registry.ready(panelId) && <Button onClick={() => registry.sendNow(panelId)}>{registry.asking(panelId) ? 'Send anyway' : 'Send now'}</Button>}
-              {next !== null && <Button onClick={() => go({ ...place, panelId: next })}>Next</Button>}
+              {next !== null && hands?.state !== 'stopping' && <Button onClick={() => go({ ...place, panelId: next })}>Next</Button>}
+              {chat && (hands === null
+                ? agent.folder !== undefined && <Button key="take" ref={take} look="main" onClick={start}>Take over</Button>
+                : yours
+                  ? <Button key="give" ref={take} look="main" onClick={() => give()} aria-keyshortcuts="Meta+Escape">Hand back <kbd>⌘ esc</kbd></Button>
+                  : <Fragment key="stopping">
+                      <Button ref={hands.cut ? take : undefined} onClick={() => give()}>Never mind</Button>
+                      {!hands.cut && <Button ref={take} look="main" onClick={() => { void takeOverChat(panelId, whose, true) }}>Stop it now</Button>}
+                    </Fragment>)}
               {agent.kind === 'terminal' && (hands !== null
                 ? <Button key="give" ref={take} look="main" onClick={() => give()} aria-keyshortcuts="Meta+Escape">Hand back <kbd>⌘ esc</kbd></Button>
                 : running
@@ -143,21 +182,6 @@ function useNext(engine: PartProps['engine'], place: AtScreen['place']): string 
   const open = (room?.team ?? []).flatMap((s) => (s.panelId !== undefined && s.lentTo === undefined && engine.panels.some((p) => p.rect.id === s.panelId) ? [s.panelId] : []))
   const next = open[(open.indexOf(place.panelId) + 1) % Math.max(1, open.length)]
   return next === undefined || next === place.panelId ? null : next
-}
-
-/** The panel's own terminal, here while this is mounted. */
-function LentTerminal({ registry, panelId, session }: { registry: Registry; panelId: string; session: NonNullable<ScreenAgent['session']> }): JSX.Element {
-  const slot = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = slot.current
-    if (el === null) return undefined
-    const giveBack = registry.lend(panelId, el)
-    const sized = new ResizeObserver(() => registry.resize(panelId, el))
-    sized.observe(el)
-    return () => { sized.disconnect(); giveBack?.() }
-    // The session, not only its id: a restart makes a new terminal under the same one.
-  }, [registry, panelId, session])
-  return <div ref={slot} className="zv-term" style={{ background: paperOf(registry, panelId).ground }} />
 }
 
 const PAGE = 60
