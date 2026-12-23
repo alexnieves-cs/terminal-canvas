@@ -12,12 +12,6 @@ import type { ShellChrome } from '@renderer/shell/useShellChrome'
 import type { JumpDirection } from './attention'
 import type { PaletteActions } from '@renderer/palette/commands'
 
-// How long an attention landing stays lit. Matches `.landing-halo`'s
-// animation in styles.css: the timer only unmounts what the CSS has already
-// faded, and under reduced motion (animation forced off) it is the whole
-// signal — a still ring shown for this long, then gone.
-const LANDING_LIT_MS = 900
-
 /**
  * Everything a running session reports that the canvas keeps: its state, its
  * trail, its subagents, its files and its usage, and the jump to one that waits.
@@ -31,6 +25,7 @@ export interface UseSessionFeedsDeps {
   displayPanelsRef: RefObject<Panel[]>
   jumpAttentionImplRef: RefObject<(direction: JumpDirection) => void>
   landing: { seq: number; landed: boolean; }
+  LANDING_LIT_MS: number
   landingTargetRef: RefObject<string | null>
   openRequestOfRef: RefObject<(panelId: string) => void>
   paletteActionsRef: RefObject<PaletteActions | null>
@@ -39,7 +34,7 @@ export interface UseSessionFeedsDeps {
 
 export function useSessionFeeds(deps: UseSessionFeedsDeps) {
   const {
-    chromeRef, displayPanelsRef, jumpAttentionImplRef, landing, landingTargetRef, openRequestOfRef, paletteActionsRef, terminalPanels
+    chromeRef, displayPanelsRef, jumpAttentionImplRef, landing, LANDING_LIT_MS, landingTargetRef, openRequestOfRef, paletteActionsRef, terminalPanels
   } = deps
   // ONE subscription for the whole canvas, not one per panel: the payload
   // names its own panel, and the store fans it out to exactly the panel that

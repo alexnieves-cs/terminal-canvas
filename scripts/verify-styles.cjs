@@ -1143,7 +1143,7 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
 {
   const dockSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'shell', 'Dock.tsx'), 'utf8')
   const hook = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'shell', 'useDockExpanded.ts'), 'utf8')
-  const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
+  const canvasSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'canvas', 'Canvas.tsx'), 'utf8')
   const control = /data-dock="expand"/.test(dockSrc) && /aria-label="Expand navigation"/.test(dockSrc) && /aria-pressed=\{expanded\}/.test(dockSrc)
   const remembered = /localStorage\.getItem\(KEY\)/.test(hook) && /localStorage\.setItem\(KEY/.test(hook) && /pref \?\? false/.test(hook) // M700: the icon column is the default at every width (was `pref ?? bp === 'wide'`)
   const stamped = /data-dock=\{dock\.expanded \? 'expanded' : 'icons'\}/.test(canvasSrc)
@@ -1619,7 +1619,7 @@ ok('frame.1', 'the five duplicated panel-kind families are declared once, on the
 // for the panel under it.
 {
   const halo = all.find((r) => r.sel.trim() === '.landing-halo')
-  const canvasSrc = require('./lib/canvas-source.cjs').canvasSource()
+  const canvasSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'canvas', 'Canvas.tsx'), 'utf8')
   const timer = (canvasSrc.match(/const LANDING_LIT_MS = (\d+)/) || [])[1]
   const cssMs = halo && /animation:\s*landing-halo\s+var\(--dur-land\)/.test(halo.body) ? (bare.match(/--dur-land:\s*(\d+)ms/) || [])[1] : undefined
   ok('landing.1', 'the landing halo has a static ring, takes no pointer, and fades over exactly LANDING_LIT_MS',

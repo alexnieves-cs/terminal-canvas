@@ -102,6 +102,12 @@ import { MovementStage } from '../movement/MovementStage'
 import { isTurned, setTurned, useTurned } from '../movement/turn-toggle'
 import { useSharedCanvas } from '../shared-canvas/useSharedCanvas'
 
+// How long an attention landing stays lit. Matches `.landing-halo`'s
+// animation in styles.css: the timer only unmounts what the CSS has already
+// faded, and under reduced motion (animation forced off) it is the whole
+// signal — a still ring shown for this long, then gone.
+const LANDING_LIT_MS = 900
+
 const registry = createRegistry({
   bridge: window.canvas,
   factory: createSessionFactory()
@@ -254,7 +260,7 @@ export function Canvas({
 
   // M1020. The sessions' feeds: agent state, trails, live sessions, files, usage and the vault, lifted into useSessionFeeds.ts at exactly this position.
   const { jumpToAttention, goToPanelOrRequest, landingLit, attentionJumpRef, vaultReady, vault, vaultRootRef } = useSessionFeeds({
-    chromeRef, displayPanelsRef, jumpAttentionImplRef, landing, landingTargetRef, openRequestOfRef, paletteActionsRef, terminalPanels
+    chromeRef, displayPanelsRef, jumpAttentionImplRef, landing, LANDING_LIT_MS, landingTargetRef, openRequestOfRef, paletteActionsRef, terminalPanels
   })
 
   // M507. The preset menu's events, undo/redo and the reset, lifted into useHistoryVerbs.ts at exactly this position (paletteActionsRef is created with the late refs).
