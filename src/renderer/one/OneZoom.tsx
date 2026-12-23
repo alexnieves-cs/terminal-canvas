@@ -59,13 +59,15 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
   // Before paint, so no key falls between this window appearing and the canvas going deaf (covered.ts).
   useLayoutEffect(() => {
     const uncover = cover()
-    const app = document.querySelector<HTMLElement>('.app')
-    if (app === null) return uncover
     const from = document.activeElement
-    app.inert = true
+    // The app, and what it has open outside itself: the skills workspace and the turned-over window are
+    // portals on the body. Tab walked out of this window into them. One already inert is somebody else's to give back.
+    const under = [document.querySelector<HTMLElement>('.app'), ...document.querySelectorAll<HTMLElement>('body > :not(#root, .one, script, style)')]
+      .filter((el): el is HTMLElement => el instanceof HTMLElement && !el.inert)
+    for (const el of under) el.inert = true
     return () => {
       uncover()
-      app.inert = false
+      for (const el of under) el.inert = false
       if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true })
     }
   }, [])

@@ -13,8 +13,11 @@
  * therefore listens on its own root, never on `window`.
  *
  * keyup goes through: a key held as the window opened (Space, to pan) must
- * still be let go. The one listener that does more with it, an open canvas
- * context menu, swallows it; nothing opens this window from there.
+ * still be let go. Two of ours do more on keyup, an open canvas context menu
+ * and the workspace grid held open with ⌘G, and only when the switch is flipped
+ * with one of them open.
+ *
+ * A `once` key listener that fires while covered is used up. We have none.
  */
 const GATED = new Set(['keydown', 'keypress'])
 

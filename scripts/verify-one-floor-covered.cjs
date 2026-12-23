@@ -106,7 +106,12 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   const aimed = await spawn('has the keyboard underneath')
   await waitUntil(async () => (await js(`window.__m4aFocusedId()`)) === aimed, 5000)
   await select(object)
+  // Stand-ins for what the app keeps on the body: one open, one already inert by its owner.
+  const inert = () => js(`['.app', '#portal', '#owned'].map((q) => document.querySelector(q).inert)`)
+  await js(`(() => { for (const id of ['portal', 'owned']) { const d = document.createElement('div'); d.id = id; d.inert = id === 'owned'; d.append(document.createElement('button')); document.body.append(d) } return true })()`)
   const open = await setOne(true)
+  const under = await inert()
+  const holds = await js(`document.querySelector('.one').contains(document.activeElement)`)
   const still = await state()
   const aim = JSON.parse(still)
   written.length = 0
@@ -170,6 +175,10 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
     new Set(Object.values(answers)).size === 10 && Object.values(answers).every((a) => a !== ''), JSON.stringify(answers))
 
   const closed = await setOne(false)
+  const back = await inert()
+  await js(`(() => { document.getElementById('portal').remove(); document.getElementById('owned').remove(); return true })()`)
+  ok('one-floor-covered.inert.1 the app and what it has open on the body take no focus while covered, the new window has the keyboard, and closing gives back exactly what was taken',
+    under.every(Boolean) && holds && JSON.stringify(back) === '[false,false,true]', JSON.stringify({ under, holds, back }))
   await js(`window.__m50Select([])`)
   const scaleBack = await js(`window.__m4aScale()`)
   await press([more[1]]); await settle()

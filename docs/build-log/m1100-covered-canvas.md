@@ -22,6 +22,7 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
 
 ## What it does not do
 
+- `keyup` is not gated. With the workspace grid held open by ⌘G as the switch flips, letting go still changes workspace.
 - `document` listeners are not gated. The two of ours are named, with the reason, in `one-floor-keys.gate.4`.
 - With the switch on, a key no longer skips the startup splash early. A click still does.
 - If the new window has crashed, menu rows reach neither window until it is turned off.
