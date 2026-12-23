@@ -1,0 +1,361 @@
+/* Run with: node scripts/verify-one-lead.cjs
+   M1130. The lead's judgment: what counts as a check, a goal read into a plan,
+   a plan into a staffed room, and what the lead does as the work goes on.
+
+   Plain node. What these guard is SILENT in a running app: a task whose check
+   passes whatever the work is like, a room where nobody may read what was
+   built, a lead that does again what a person took back, two moves that undo
+   each other for ever. The walk at the end runs whole rooms to the end with
+   random luck; a failure prints its seed. */
+const { buildSync } = require('esbuild')
+const { join, resolve } = require('node:path')
+const { mkdtempSync, writeFileSync, mkdirSync } = require('node:fs')
+const { tmpdir, homedir } = require('node:os')
+const eq = require('node:util').isDeepStrictEqual
+const ROOT = resolve(__dirname, '..')
+const { ok, results } = require('./lib/checks.cjs').createChecks()
+const out = join(ROOT, 'out/verify/one-lead.cjs')
+buildSync({
+  stdin: { contents: "export * from './src/shared/lead'\nexport * as R from './src/shared/rooms'\nexport * as P from './src/main/lead-planner'\nexport { TEAMMATES_MAX } from './src/shared/teammates'\nexport { upsertWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
+  outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron']
+})
+const M = require(out)
+const R = M.R
+
+const tests = []
+/* TC_SEEDS=2000 TC_SEED=1 walks further by hand; the suite stays short. */
+const SEEDS = Number(process.env.TC_SEEDS ?? 150), FROM = Number(process.env.TC_SEED ?? 1)
+const check = (id, test) => tests.push({ id, test })
+const NONE = { always: [], more: [] }
+const CHECKS = { always: ['npm test'], more: ['npm run lint'] }
+const rnd = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+const pick = (r, xs) => xs[Math.floor(r() * xs.length)]
+
+/* ── Checks ──────────────────────────────────────────────────────────────── */
+
+check('lead.check.1 a command that says the same whatever the work is like is not a check', () => {
+  const s = { test: 'echo "Error: no test specified" && exit 1', a: 'true', b: 'npm run a', loop: 'npm run loop', good: 'jest', quiet: 'jest || true', w: 'jest --watch' }
+  const nothing = ['npm test', 'npm run b', 'npm run quiet', 'npm run w', 'true', 'exit 0', ':', 'echo ok', "echo 'a && jest'", 'jest || true', 'jest; exit 0', 'jest || :', 'vitest --watch', 'jest --watchAll', 'npm run loop']
+  const real = ['npm run good', 'jest', 'jest --watch=false', 'jest --watchAll=false', 'npm run missing', 'cargo test', 'echo start && jest', 'npm run good && true']
+  const wrong = [...nothing.filter((c) => !M.provesNothing(c, s)), ...real.filter((c) => M.provesNothing(c, s))]
+  return wrong.length === 0 || wrong
+})
+check('lead.check.2 the repository\'s own checks: every declared one that shows something, and a list to add from', () => {
+  const s = { test: 'jest', lint: 'eslint .', 'lint:fix': 'eslint --fix .', 'test:watch': 'jest --watch', 'test:unit': 'jest unit', deploy: 'x', dev: 'vite', build: 'tsc', 'verify:none': 'true', postinstall: 'x' }
+  const r = M.repoChecks(['npm test', 'npm test', ' npm run lint ', 'true', 'git push --force'], s, (n) => `npm run ${n}`)
+  return eq(r, { always: ['npm test', 'npm run lint'], more: ['npm run test', 'npm run build', 'npm run test:unit'] }) || eq(r.always, ['npm test', 'npm run lint']) && !r.more.some((c) => /fix|watch|deploy|dev|none/.test(c)) || r
+})
+check('lead.check.3 a typed check is refused in a sentence when it is empty, dangerous or shows nothing', () =>
+  ['', 'rm -rf / && npm test', 'true', 'a\nb'].every((c) => /\w/.test(M.typedCheckProblem(c) ?? '')) && M.typedCheckProblem('make test') === null)
+
+/* ── A plan ──────────────────────────────────────────────────────────────── */
+
+const T = (id, more = {}) => ({ id, title: `Do ${id}`, detail: `How to do ${id}`, done: `${id} is done`, after: [], checks: [], ...more })
+const plan = (tasks, checks = CHECKS) => M.readPlan({ why: 'Because', tasks }, checks)
+
+check('lead.plan.1 every task runs the repository\'s checks, may add from the list, and an invented one is left out and said', () => {
+  const r = plan([T('a', { checks: ['npm run lint', 'npm test', 'echo fine'] }), T('b')])
+  return r.kind === 'plan' && eq(r.plan.tasks.map((t) => t.checks), [['npm test', 'npm run lint'], ['npm test']]) && r.plan.notes.length === 1 && /Do a/.test(r.plan.notes[0]) || r
+})
+check('lead.plan.2 tasks come after what they wait for, a ring is broken and said, and ids that clash are kept apart', () => {
+  const a = plan([T('b', { after: ['a', 'nobody', 'b'] }), T('a')])
+  const ring = plan([T('x', { after: ['y'] }), T('y', { after: ['x'] })])
+  const twin = plan([T('same'), T('same'), T('z', { after: ['same'] })])
+  return eq(a.plan.tasks.map((t) => [t.id, t.after]), [['a', []], ['b', ['a']]]) && a.plan.notes.length === 0 &&
+    eq(ring.plan.tasks.map((t) => [t.id, t.after]), [['x', []], ['y', ['x']]]) && ring.plan.notes.length === 1 &&
+    eq(twin.plan.tasks.map((t) => [t.id, t.after]), [['same', []], ['same-2', []], ['z', ['same']]]) || [a, ring, twin]
+})
+check('lead.plan.3 too many tasks are cut and said, and nothing waits for one that went', () => {
+  const r = plan(Array.from({ length: 9 }, (_, i) => T(`t${i}`, { after: i === 0 ? ['t8'] : [] })))
+  const ids = new Set(r.plan.tasks.map((t) => t.id))
+  return r.plan.tasks.length === M.LEAD_TASKS_MAX && r.plan.tasks.every((t) => t.after.every((x) => ids.has(x))) && r.plan.notes.some((n) => /9 tasks/.test(n)) || r
+})
+check('lead.plan.4 an answer that is not a plan is refused by name, and what it cost is kept', () => {
+  const say = (o) => M.parseLeadReply(typeof o === 'string' ? o : JSON.stringify(o), CHECKS)
+  const bad = [say(''), say('hello'), say('[]'), say('null'), say({ type: 'result' }), say({ type: 'result', structured_output: { tasks: [] } }), say({ type: 'result', structured_output: { tasks: [null, 4, {}] } })]
+  const auth = say({ type: 'result', is_error: true, result: 'Not signed in', total_cost_usd: 0.1 })
+  const good = say({ type: 'result', total_cost_usd: 0.25, structured_output: { why: 'w', tasks: [T('a')] } })
+  return bad.every((r) => r.kind === 'refused' && r.reason !== '') && /Not signed in/.test(auth.reason) && auth.costUsd === 0.1 && good.plan.costUsd === 0.25 || [bad, auth, good]
+})
+check('lead.plan.5 what a person reads has no hidden characters in it', () => {
+  const r = plan([T('a', { title: 'do\u202e it\u200b\nnow', detail: 'x\u0007y' })])
+  return r.plan.tasks[0].title === 'Do it now' && r.plan.tasks[0].detail === 'xy' || r
+})
+check('lead.words.1 with no planner: only a written list is split, in order, and the sentence says why', () => {
+  const one = M.planFromWords('Search and replace in files. It must keep case.', CHECKS, 'there is no planner')
+  const list = M.planFromWords('For the shop:\n- a cart\n- a till\n2. a receipt', CHECKS, 'there is no planner')
+  return one.plan.tasks.length === 1 && one.plan.tasks[0].detail.includes('keep case') && one.plan.from === 'words' && /there is no planner/.test(one.plan.notes[0]) &&
+    eq(list.plan.tasks.map((t) => [t.title, t.after.length]), [['A cart', 0], ['A till', 1], ['A receipt', 1]]) && M.planFromWords('  ', CHECKS, 'x').kind === 'refused' || [one, list]
+})
+
+/* ── Opening a room ──────────────────────────────────────────────────────── */
+
+const newRoom = (id, more = {}) => ({ ...R.newRoom({ id, name: `Room ${id}`, goal: 'Make it good', at: 1 }).value, ...more })
+const HAND = (teammateId, here = true) => ({ teammateId, name: teammateId, here })
+const open = (rooms, p, more = {}) => M.openRoom(rooms, p.plan, { roomId: 'r', draftId: 'd1', folder: '/repo', roster: [], limit: 0, ...more })
+const bare = (rooms) => rooms.map(({ moves: _m, rev: _r, ...r }) => r)
+
+check('lead.open.1 a plan becomes a room of at least three with every task in it, and undoing every move leaves it as it was', () => {
+  const rooms = [newRoom('r')]
+  const p = plan([T('a'), T('b', { after: ['a'] })])
+  const o = open(rooms, p)
+  const made = M.makeLeadMoves(rooms, o.value.moves, 5)
+  let back = made.value
+  for (const m of [...o.value.moves].reverse()) { const r = R.undoMove(back, m.id, { at: 9, by: 'you' }); if (!r.ok) return r; back = r.value }
+  const items = o.value.tasks.reduce((xs, t) => M.upsertWorkItem(xs, { ...t, state: 'queued' }, 1), [])
+  return made.ok && made.value[0].team.length === 3 && eq(made.value[0].plan.map((w) => w.itemId), o.value.tasks.map((t) => t.id)) && eq(made.value[0].plan[1].after, ['d1-a']) &&
+    o.value.teammates.every((t) => eq(t.places, ['/repo']) && t.services.length === 0 && !t.scheduling) && made.value[0].moves.every((m) => m.why && m.by === 'lead') &&
+    o.value.tasks.every((t) => t.description.includes('Make it good')) && items.length === 2 && items[0].checks[0] === 'npm test' &&
+    eq(bare(back), bare(rooms)) && !M.makeLeadMoves(made.value, o.value.moves, 6).ok || [o, made]
+})
+check('lead.open.2 it uses teammates who are free and may work here, and makes only the rest', () => {
+  const rooms = [newRoom('r'), newRoom('q', { team: [{ agentId: 't:taken' }] })]
+  const o = open(rooms, plan([T('a')]), { roster: [HAND('taken'), HAND('far', false), HAND('mine')] })
+  return o.value.teammates.length === 2 && o.value.moves.filter((m) => m.act.kind === 'hire').map((m) => m.act.agentId).includes('t:mine') && !JSON.stringify(o.value.moves).includes('t:far') && M.makeLeadMoves(rooms, o.value.moves, 1).ok || o
+})
+check('lead.open.3 the team grows with what can go at once and stops at the limit in Settings, three at least', () => {
+  const wide = plan([T('a'), T('b'), T('c'), T('d'), T('e'), T('f')]).plan, thin = plan([T('a'), T('b', { after: ['a'] })]).plan
+  const few = open([newRoom('r')], { plan: wide }, { limit: 2 })
+  return eq([M.teamSizeFor(wide, 0), M.teamSizeFor(wide, 4), M.teamSizeFor(wide, 1), M.teamSizeFor(thin, 0), M.teamSizeFor(wide, 32)], [6, 4, 3, 3, 7]) && few.value.notes.length === 1 || few
+})
+check('lead.open.4 a task with no check opens nothing until the person names one, and theirs then goes on every task', () => {
+  const p = plan([T('a'), T('b')], NONE)
+  const no = open([newRoom('r')], p)
+  const typed = M.withTypedCheck(p.plan, 'make test')
+  return !no.ok && /Do a/.test(no.reason) && open([newRoom('r')], typed).ok && typed.plan.tasks.every((t) => eq(t.checks, ['make test'])) && M.withTypedCheck(p.plan, 'true').kind === 'refused' || [no, typed]
+})
+check('lead.open.5 it never pushes a teammate off a full roster', () => {
+  const o = open([newRoom('r')], plan([T('a')]), { roster: Array.from({ length: M.TEAMMATES_MAX }, (_, i) => HAND(`x${i}`, false)) })
+  const names = new Set(Array.from({ length: 60 }, () => 0).reduce((xs) => [...xs, M.freshName(xs)], []))
+  return !o.ok && names.size === 60 || o
+})
+
+/* ── Looking ─────────────────────────────────────────────────────────────── */
+
+const change = (n) => ({ base: 'abc123', content: n.toString(16).padStart(32, '0') })
+const facts = (more = {}) => ({
+  waiting: () => [], task: (id) => ({ title: `Task ${id}`, checks: ['npm test'] }), roster: () => [], folder: () => '/repo', working: () => false, nameOf: (a) => a.slice(2), limit: 0, ...more
+})
+const seats = (...ids) => ids.map((agentId) => ({ agentId }))
+const work = (...ids) => ids.map((itemId) => ({ itemId }))
+/** A room with this work done on `x`, event by event through the room's own door. */
+const after = (room, id, events) => events.reduce((r, e) => { const n = R.recordHandover(r, id, e, []); if (!n.ok) throw new Error(`${e.kind}: ${n.reason}`); return n.value }, room)
+const give = (agent, at, by = 'lead') => ({ kind: 'assigned', agent, at, by })
+const built = (agent, n, at) => ({ kind: 'built', agent, at, change: change(n) })
+const fixed = (agent, n, at) => ({ kind: 'fixed', agent, at, change: change(n) })
+const found = (agent, n, at, what = `Bug ${n}`) => ({ kind: 'found', agent, at, change: change(n), findings: [what] })
+const held = (agent, n, at) => ({ kind: 'held', agent, at, change: change(n), required: ['npm test'], checks: [{ key: `l:${at}`, panelId: 'checks', command: 'npm test', exitCode: 0, startedAt: at, at, tested: change(n), change: change(n) }] })
+const read = (agent, n, at, clean = true) => ({ kind: 'read', agent, at, change: change(n), clean, said: clean ? 'Fine' : `Hard to follow ${n}` })
+const outside = (at) => ({ kind: 'accepted', by: 'outside', at, merged: { into: 'main', sha: 'f00d', at } })
+const does = (rooms, look, at = 50) => R.makeMove(rooms, look.move.act, { id: look.move.id, at, by: 'lead', why: look.move.why })
+const undo = (rooms, id) => R.undoMove(rooms, id, { at: 60, by: 'you' })
+const STUCK = [give('t:a', 1), built('t:a', 1, 2), give('t:b', 3), found('t:b', 1, 4), give('t:a', 5), fixed('t:a', 2, 6), give('t:b', 7), found('t:b', 2, 8), give('t:a', 9), fixed('t:a', 3, 10), give('t:b', 11), found('t:b', 3, 12)]
+
+check('lead.look.1 nothing to do is nothing done: a staffed room at work, one nobody has read, a task that is gone', () => {
+  const busy = after(newRoom('r', { team: seats('t:a', 't:b', 't:c'), plan: work('x') }), 'x', [give('t:a', 2)])
+  const unread = newRoom('r', { plan: work('x'), reviewed: false })
+  return [busy, unread].every((r) => eq(M.look([r], facts()), { asks: [] })) && eq(M.look([newRoom('r', { plan: work('x') })], facts({ task: () => undefined })), { asks: [] })
+})
+check('lead.look.2 when nobody here may take the next step it brings somebody who may, once, and says why', () => {
+  const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', [give('t:a', 2), built('t:a', 1, 3), give('t:b', 4), held('t:b', 1, 5)])
+  const l = M.look([r], facts())
+  const next = does([r], l)
+  return l.move.act.kind === 'hire' && l.teammate !== undefined && l.move.act.agentId === `t:${l.teammate.id}` && /read “Task x”/.test(l.move.why) && next.ok && M.look(next.value, facts()).move === undefined || [l, next]
+})
+check('lead.look.3 what you take back stays taken back: it says what is missing instead', () => {
+  const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', [give('t:a', 2), built('t:a', 1, 3), give('t:b', 4), held('t:b', 1, 5)])
+  const l = M.look([r], facts())
+  const back = undo(does([r], l).value, l.move.id)
+  const again = M.look(back.value, facts())
+  return back.ok && eq(bare(back.value), bare([r])) && again.move === undefined && again.asks[0]?.kind === 'hands' && /took back/.test(again.asks[0].say) || again
+})
+check('lead.look.4 broken three times: what went wrong is written down as the agents\' words, fresh eyes join, and it stays yours to restart', () => {
+  const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', STUCK)
+  const one = M.look([r], facts()), two = M.look(does([r], one).value, facts())
+  const all = does(does([r], one).value, two)
+  const lead = R.recordHandover(all.value[0], 'x', give(two.move.act.agentId, 90), [])
+  const you = R.recordHandover(all.value[0], 'x', give(two.move.act.agentId, 90, 'you'), [])
+  return one.move.act.kind === 'remember' && /Bug 1[\s\S]*Bug 2[\s\S]*Bug 3/.test(one.move.act.note.text) && /words of the agents/.test(one.move.act.note.text) &&
+    two.move.act.kind === 'hire' && /fresh eyes/.test(two.move.why) && M.look(all.value, facts()).move === undefined && !lead.ok && you.ok || [one, two]
+})
+const TWO = () => [
+  after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x', 'y') }), 'x', [give('t:a', 2)]),
+  after(newRoom('q', { team: seats('t:c', 't:d', 't:e'), plan: work('z') }), 'z', [give('t:c', 2)])
+]
+const hands = (...ids) => () => ids.map((i) => HAND(i))
+check('lead.look.5 an idle agent is lent where work waits for somebody free, and never one who has work, is in a turn or may not work there', () => {
+  const rooms = TWO()
+  const busyB = facts({ working: (a) => a === 't:b' || a === 't:d', roster: hands('a', 'b', 'c', 'd', 'e') })
+  const l = M.look(rooms, busyB)
+  const far = M.look(rooms, { ...busyB, roster: () => [HAND('e', false)] })
+  return l.move?.act.kind === 'lend' && l.move.act.agentId === 't:e' && /nothing to do in Room q/.test(l.move.why) && does(rooms, l).ok && far.move === undefined || [l, far]
+})
+check('lead.look.6 a loan ends when the work does, and an agent you lent stays where you put it', () => {
+  const rooms = TWO()
+  const f = facts({ working: (a) => a === 't:b' || a === 't:d', roster: hands('a', 'b', 'c', 'd', 'e') })
+  const lent = does(rooms, M.look(rooms, f)).value
+  const over = [after(after(lent[0], 'x', [outside(20)]), 'y', [outside(21)]), lent[1]]
+  const home = M.look(over, f)
+  const yours = R.makeMove(rooms, { kind: 'lend', roomId: 'q', agentId: 't:e', to: 'r' }, { id: 'mine', at: 5, by: 'you' }).value
+  const kept = M.look([after(after(yours[0], 'x', [outside(20)]), 'y', [outside(21)]), yours[1]], f)
+  return home.move?.act.kind === 'return' && does(over, home).ok && kept.move === undefined || [home, kept]
+})
+check('lead.look.7 its own room gets it back when it is short', () => {
+  const rooms = [newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), newRoom('q', { team: seats('t:c', 't:d', 't:e'), plan: work('z') })]
+  let now = R.makeMove(rooms, { kind: 'lend', roomId: 'q', agentId: 't:e', to: 'r' }, { id: 'lead/lend/t:e/y', at: 5, by: 'lead', why: 'w' }).value
+  now = [after(now[0], 'x', [give('t:a', 2)]), after(now[1], 'z', [give('t:c', 2), built('t:c', 1, 3), give('t:d', 4), held('t:d', 1, 5)])]
+  const l = M.look(now, facts({ roster: hands('a', 'b', 'c', 'd', 'e') }))
+  return l.move?.act.kind === 'return' && does(now, l).ok || l
+})
+check('lead.look.8 a task behind a dropped one is let go, but in a room that asks it is asked', () => {
+  const base = (rule) => after(newRoom('r', { rule, team: seats('t:a', 't:b', 't:c'), plan: [{ itemId: 'x' }, { itemId: 'y', after: ['x'] }] }), 'x', [give('t:a', 2), { kind: 'dropped', by: 'you', at: 3, why: 'No' }])
+  const go = M.look([base('go')], facts()), ask = M.look([base('ask')], facts())
+  const next = does([base('go')], go)
+  return go.move?.act.kind === 'unplan' && next.ok && R.orderProblem(next.value[0], 'y') === null && ask.move === undefined && ask.asks[0]?.kind === 'dropped' || [go, ask]
+})
+check('lead.look.9 a task with no check is asked about, and nobody is brought in to break it', () => {
+  const r = after(newRoom('r', { team: seats('t:a'), plan: work('x') }), 'x', [give('t:a', 2), built('t:a', 1, 3)])
+  const l = M.look([r], facts({ task: () => ({ title: 'X', checks: [] }) }))
+  return l.move === undefined && eq(l.asks.map((a) => a.kind), ['check']) || l
+})
+check('lead.look.10 a paused room starts nothing new, so nobody is brought in for new work', () => {
+  const r = newRoom('r', { plan: work('x') })
+  return M.look([r], facts({ waiting: () => [{}, {}] })).move === undefined && M.look([r], facts()).move?.act.kind === 'hire'
+})
+check('lead.look.11 a full room is said, not overfilled', () => {
+  const r = after(newRoom('r', { team: seats('t:a', 't:b', 't:c'), plan: work('x') }), 'x', [give('t:a', 2), built('t:a', 1, 3), give('t:b', 4), held('t:b', 1, 5), give('t:c', 6), read('t:c', 1, 7, false), { kind: 'changed', at: 8, change: change(9) }])
+  const stage = R.handoverState(r.handovers[0]).stage
+  const l = M.look([after(r, 'x', [give('t:a', 9), fixed('t:a', 5, 10)])], facts({ limit: 3 }))
+  return l.move === undefined && l.asks[0]?.kind === 'hands' && /most it may have/.test(l.asks[0].say) || [stage, l]
+})
+check('lead.look.12 very long ids still give moves the rooms accept, each its own', () => {
+  const long = 'x'.repeat(190)
+  const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work(`${long}1`, `${long}2`) }), `${long}1`, STUCK)
+  const l = M.look([r], facts())
+  const back = undo(does([r], l).value, l.move.id)
+  return l.move.id.length <= 200 && does([r], l).ok && M.look(back.value, facts()).move?.act.kind !== 'remember' || l
+})
+
+/* ── Whole rooms, to the end ─────────────────────────────────────────────── */
+
+/** Goals to accepted with random luck and a runner that only does what the rooms allow. Returns what went wrong, or null. */
+function walk(seed) {
+  const r = rnd(seed)
+  const limit = pick(r, [0, 0, 1, 3, 5])
+  let at = 10, n = 0, team = []
+  let rooms = [], titles = new Map()
+  const fail = (why) => ({ seed, why, look: M.look(rooms, f), rooms: rooms.map((x) => ({ id: x.id, team: x.team, plan: x.plan, moves: x.moves.map((m) => m.id), states: x.plan.map((w) => R.handoverState(x.handovers.find((h) => h.itemId === w.itemId)).stage) })) })
+  const f = facts({ limit, task: (id) => titles.get(id), roster: () => team.map((t) => ({ teammateId: t.id, name: t.name, here: true })), nameOf: (a) => team.find((t) => `t:${t.id}` === a)?.name ?? a })
+  for (let i = 0; i < 1 + Math.floor(r() * 3); i += 1) {
+    rooms = [...rooms, { ...newRoom(`r${i}`), rule: 'go' }]
+    const size = 1 + Math.floor(r() * 5)
+    const p = plan(Array.from({ length: size }, (_, k) => T(`t${k}`, { after: Array.from({ length: k }, (_, j) => `t${j}`).filter(() => r() < 0.3) })))
+    const o = M.openRoom(rooms, p.plan, { roomId: `r${i}`, draftId: `d${i}`, folder: '/repo', roster: f.roster(), limit })
+    if (!o.ok) return fail(o.reason)
+    team = [...team, ...o.value.teammates]
+    for (const t of o.value.tasks) titles.set(t.id, { title: t.title, checks: t.checks })
+    const m = M.makeLeadMoves(rooms, o.value.moves, at++)
+    if (!m.ok) return fail(m.reason)
+    rooms = m.value
+  }
+  const put = (room) => { rooms = rooms.map((x) => (x.id === room.id ? room : x)) }
+  const free = (a) => rooms.every((x) => R.busyWith(x, a) === undefined)
+  const tell = (room, id, e) => { const x = R.recordHandover(rooms.find((y) => y.id === room.id), id, e, []); if (x.ok) put(x.value); return x }
+  for (let turn = 0; turn < 600; turn += 1) {
+    for (let k = 0; ; k += 1) {
+      const l = M.look(rooms, f)
+      if (l.move === undefined) break
+      if (k > 40) return fail(`the lead does not stop: ${l.move.id}`)
+      if (l.teammate !== undefined) team = [...team, l.teammate]
+      const before = rooms, d = does(rooms, l, at++)
+      if (!d.ok) return fail(`refused: ${d.reason}`)
+      const back = R.undoMove(d.value, l.move.id, { at, by: 'you' })
+      if (!back.ok || !eq(bare(back.value), bare(before))) return fail(`undo of ${l.move.id} is not exact`)
+      if (M.look(back.value, f).move?.id === l.move.id) return fail(`it does ${l.move.id} again after it was taken back`)
+      rooms = d.value
+      const hired = l.move.act.kind === 'hire' ? rooms.find((x) => x.id === l.move.act.roomId) : undefined
+      if (hired !== undefined && R.workingHere(hired).length > M.growCap(limit)) return fail('a room is over its limit')
+    }
+    const todo = rooms.flatMap((room) => room.plan.map((w) => ({ room, id: w.itemId, s: R.handoverState(room.handovers.find((h) => h.itemId === w.itemId)) }))).filter((x) => R.handoverOpen(x.s))
+    if (todo.length === 0) return null
+    const can = todo.filter((x) => x.s.agent !== undefined || x.s.stage === 'deciding' || (R.handoverBegun(x.room.handovers.find((h) => h.itemId === x.id)) || R.orderProblem(x.room, x.id) === null) && R.whoCouldTake(x.s, R.workingHere(x.room)).some(free))
+    if (can.length === 0) {
+      // Only the limit may stop it, it has to say so, and one more agent from you is all it takes.
+      const ask = M.look(rooms, f).asks.find((a) => a.kind === 'hands')
+      if (ask === undefined || !/most it may have/.test(ask.say)) return fail(`nobody can go on, and it says ${ask?.say}`)
+      const id = `you-${turn}`
+      team = [...team, { id, name: id }]
+      const h = R.makeMove(rooms, { kind: 'hire', roomId: ask.roomId, agentId: `t:${id}` }, { id, at, by: 'you' })
+      if (!h.ok) return fail(h.reason)
+      rooms = h.value
+      continue
+    }
+    const x = pick(r, can), who = R.whoCouldTake(x.s, R.workingHere(x.room)).filter(free)
+    at += 1
+    if (x.s.stage === 'deciding') { tell(x.room, x.id, { kind: 'accepted', by: 'rule', rule: 'go', risk: 'low', at, change: x.s.change, merged: { into: 'main', sha: 'f00d', at } }); continue }
+    if (x.s.agent === undefined) {
+      if (x.s.stuck) { const fresh = who.filter((a) => !x.s.builders.includes(a)); tell(x.room, x.id, give(fresh[0] ?? who[0], at, 'you')) } else tell(x.room, x.id, give(who[0], at))
+      continue
+    }
+    const a = x.s.agent, v = x.s.change?.content === undefined ? 0 : parseInt(x.s.change.content, 16)
+    const e = x.s.stage === 'building' ? built(a, ++n, at) : x.s.stage === 'fixing' ? fixed(a, ++n, at) : x.s.stage === 'breaking' ? (r() < 0.45 ? found(a, v, at) : held(a, v, at)) : read(a, v, at, r() > 0.2)
+    if (x.s.stage === 'breaking' && r() < 0.05) { tell(x.room, x.id, { kind: 'changed', at, change: change(++n), agent: a }); continue }
+    const t = tell(x.room, x.id, e)
+    if (!t.ok) return fail(`${e.kind}: ${t.reason}`)
+  }
+  return { ...fail('it did not finish'), open: rooms.flatMap((x) => x.handovers.map((h) => R.handoverState(h)).filter(R.handoverOpen)) }
+}
+check('lead.walk.1 random runs of up to three rooms all end accepted, every move exact to undo and none made twice', () => {
+  for (let seed = FROM; seed < FROM + SEEDS; seed += 1) { const bad = walk(seed); if (bad !== null) return bad }
+  return true
+})
+
+/* ── Main's planner ──────────────────────────────────────────────────────── */
+
+const dir = (files) => { const d = mkdtempSync(join(tmpdir(), 'tc-lead-')); for (const [n, c] of Object.entries(files)) { mkdirSync(join(d, n, '..'), { recursive: true }); writeFileSync(join(d, n), c) } return d }
+const PKG = JSON.stringify({ description: 'SECRET-WORDS', scripts: { test: 'jest', lint: 'eslint .' } })
+const fake = (answer) => {
+  const calls = []
+  return { calls, runner: (spawn) => { calls.push(spawn); let data, exit; setTimeout(() => { if (answer.stdout !== undefined) data(answer.stdout); if (!answer.hang) exit({ code: answer.code ?? 0, signal: null, stderr: answer.stderr }) }, 1); return { pid: 1, write() {}, onData: (f) => { data = f }, onExit: (f) => { exit = f }, kill() { calls.killed = true } } } }
+}
+const planner = (f, more = {}) => M.P.createLeadPlanner({ runner: f.runner, command: () => 'claude', env: () => ({}), ...more })
+const reply = JSON.stringify({ type: 'result', structured_output: { why: 'w', tasks: [T('a')] }, total_cost_usd: 0.2 })
+
+check('lead.main.1 the planner has no tools, runs outside the folder, and is told names and script lines only', async () => {
+  const f = fake({ stdout: reply }), d = dir({ 'package.json': PKG, 'CLAUDE.md': 'SECRET-WORDS', '.env': 'K=1' })
+  const r = await planner(f).plan({ goal: '--help me', cwd: d })
+  const [c] = f.calls, sent = c.args.join('\n')
+  return r.kind === 'plan' && r.plan.from === 'planner' && eq(r.plan.tasks[0].checks, ['npm run lint', 'npm test']) && c.args[c.args.indexOf('--tools') + 1] === '' && c.args.includes('--strict-mcp-config') &&
+    c.args[c.args.length - 2] === '--' && c.cwd === homedir() && !sent.includes('SECRET-WORDS') && !sent.includes('.env') && c.closeStdin === true || [r, c]
+})
+check('lead.main.2 no claude, a failure, a hang or nonsense still gives a plan, and a sentence saying so', async () => {
+  const d = dir({ 'package.json': PKG })
+  const throws = { runner: () => { throw new Error('spawn claude ENOENT') } }
+  const rs = await Promise.all([planner(throws), planner(fake({ code: 1, stderr: 'no login' })), planner(fake({ hang: true }), { timeoutMs: 20 }), planner(fake({ stdout: 'hm' })), planner(fake({ stdout: JSON.stringify({ type: 'result', total_cost_usd: 0.3 }) }))].map((p) => p.plan({ goal: 'Make it', cwd: d })))
+  return rs.every((r) => r.kind === 'plan' && r.plan.from === 'words' && r.plan.notes.length > 0 && r.plan.tasks[0].checks.length === 2) && /ENOENT/.test(rs[0].plan.notes[0]) && rs[4].plan.costUsd === 0.3 || rs
+})
+check('lead.main.3 checks: saved ones win, a guess needs the tests to be there, and one the person named goes first', async () => {
+  const of = async (files, saved) => (await M.P.readFolder(dir(files), saved)).context.checks.always
+  const got = await Promise.all([
+    of({ 'package.json': PKG }, async () => ['make it so']), of({ 'package.json': PKG }, async () => { throw new Error('x') }),
+    of({ 'requirements.txt': 'flask' }), of({ 'requirements.txt': 'flask', 'tests/test_a.py': '' }), of({ Makefile: 'all:\n\tx\n' }), of({ Makefile: 'test: all\n\tx\n' }),
+    of({ 'package.json': JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }) }), of({ 'go.mod': 'module x' }), of({})
+  ])
+  const named = await planner(fake({ stdout: reply })).plan({ goal: 'g', cwd: dir({ 'package.json': PKG }), check: 'make sure' })
+  const bad = await planner(fake({ stdout: reply })).plan({ goal: 'g', check: 'true' })
+  return eq(got, [['make it so'], ['npm run lint', 'npm test'], [], ['python3 -m pytest'], [], ['make test'], [], ['go test ./...'], []]) && named.plan.tasks[0].checks[0] === 'make sure' && bad.kind === 'refused' || [got, named, bad]
+})
+check('lead.main.4 an empty goal or one too long is refused before anything is spent', async () => {
+  const f = fake({ stdout: reply })
+  const rs = await Promise.all([{ goal: ' ' }, { goal: 'x'.repeat(2001) }, null].map((q) => planner(f).plan(q)))
+  return rs.every((r) => r.kind === 'refused') && f.calls.length === 0 || rs
+})
+
+;(async () => {
+  for (const { id, test } of tests) {
+    try { const r = await test(); ok(id, r === true, r === true ? '' : JSON.stringify(r)?.slice(0, 1800)) } catch (error) { ok(id, false, error.stack) }
+  }
+  const passed = results.filter((r) => r.pass).length
+  console.log(`\n${passed}/${results.length} passed`)
+  process.exit(passed === results.length ? 0 : 1)
+})()

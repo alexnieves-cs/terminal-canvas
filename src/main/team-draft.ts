@@ -78,8 +78,41 @@ export interface TeamDrafterDeps {
   now?: () => number
 }
 
-export function createTeamDrafter(deps: TeamDrafterDeps): TeamHandlers {
+export type PlannerAnswer = { kind: 'answered'; stdout: string } | { kind: 'refused'; reason: string }
+
+/** One headless run, from start to its whole answer. It never rejects, and it is stopped when it takes too long. Shared with `lead-planner.ts` (M1130). */
+export function askPlanner(deps: Omit<TeamDrafterDeps, 'now'>, args: string[], cwd: string): Promise<PlannerAnswer> {
   const timeoutMs = deps.timeoutMs ?? TEAM_TIMEOUT_MS
+  return new Promise((settle) => {
+    let stdout = ''
+    let done = false
+    const finish = (value: PlannerAnswer): void => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      settle(value)
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let proc: ReturnType<AgentRunner>
+    try {
+      proc = deps.runner({ command: deps.command(), args, cwd, env: deps.env(), closeStdin: true })
+    } catch (error: unknown) {
+      finish({ kind: 'refused', reason: `the planner could not start: ${error instanceof Error ? error.message : String(error)}` })
+      return
+    }
+    timer = setTimeout(() => {
+      proc.kill()
+      finish({ kind: 'refused', reason: `the planner took longer than ${Math.round(timeoutMs / 1000)}s and was stopped` })
+    }, timeoutMs)
+    proc.onData((chunk) => { stdout += chunk })
+    proc.onExit((info) => {
+      if (info.code === 0) finish({ kind: 'answered', stdout })
+      else finish({ kind: 'refused', reason: `the planner could not answer: ${info.stderr?.trim().slice(0, 200) || `it exited with ${info.code ?? info.signal ?? 'no code'}`}` })
+    })
+  })
+}
+
+export function createTeamDrafter(deps: TeamDrafterDeps): TeamHandlers {
   const now = deps.now ?? Date.now
   return {
     async draft(req) {
@@ -94,32 +127,7 @@ export function createTeamDrafter(deps: TeamDrafterDeps): TeamHandlers {
       const context = isDir ? readTeamContext(cwd) : undefined
       if (!isDir) cwd = homedir()
 
-      const outcome = await new Promise<{ kind: 'answered'; stdout: string } | { kind: 'refused'; reason: string }>((settle) => {
-        let stdout = ''
-        let done = false
-        const finish = (value: { kind: 'answered'; stdout: string } | { kind: 'refused'; reason: string }): void => {
-          if (done) return
-          done = true
-          clearTimeout(timer)
-          settle(value)
-        }
-        let proc: ReturnType<AgentRunner>
-        try {
-          proc = deps.runner({ command: deps.command(), args: teamArgs(teamPrompt(goal, context, check)), cwd, env: deps.env(), closeStdin: true })
-        } catch (error: unknown) {
-          finish({ kind: 'refused', reason: `the planner could not start: ${error instanceof Error ? error.message : String(error)}` })
-          return
-        }
-        const timer = setTimeout(() => {
-          proc.kill()
-          finish({ kind: 'refused', reason: `the planner took longer than ${Math.round(timeoutMs / 1000)}s and was stopped` })
-        }, timeoutMs)
-        proc.onData((chunk) => { stdout += chunk })
-        proc.onExit((info) => {
-          if (info.code === 0) finish({ kind: 'answered', stdout })
-          else finish({ kind: 'refused', reason: `the planner could not answer: ${info.stderr?.trim().slice(0, 200) || `it exited with ${info.code ?? info.signal ?? 'no code'}`}` })
-        })
-      })
+      const outcome = await askPlanner(deps, teamArgs(teamPrompt(goal, context, check)), cwd)
       if (outcome.kind === 'refused') return outcome
       return parseTeamReply(outcome.stdout, { goal, ...(check === undefined ? {} : { check }), now: now() })
     }
