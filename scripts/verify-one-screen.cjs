@@ -15,13 +15,16 @@ buildSync({
   stdin: {
     contents: `export * from './src/renderer/session/session-registry'
 export * from './src/renderer/session/hands'
-export * from './src/renderer/terminal/picture'`,
+export * from './src/renderer/terminal/picture'
+export * from './src/renderer/one/screen/moments'
+export { letterSize } from './src/renderer/one/screen/paint'
+export { chatRows } from './src/renderer/chat/chat-model'`,
     resolveDir: ROOT, loader: 'ts'
   },
   outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
   alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
 })
-const { createRegistry, ENTER_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor } = require(OUT)
+const { createRegistry, ENTER_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, chatRows } = require(OUT)
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -155,6 +158,22 @@ const slot = { contains: () => true }
   ok('screen.picture.2 runs are placed by their cell, so a wide letter pushes nothing', pic.rows[1][0].text === '你' && pic.rows[1][1].col === 2 && pic.rows[1][1].text === 'ab' && pic.rows[1][1].fg === '#f00')
   ok('screen.picture.3 hidden text stays hidden', !JSON.stringify(pic).includes('"s"'))
   ok('screen.picture.4 the 256 colours', paletteColor(16, {}) === '#000000' && paletteColor(196, {}) === '#ff0000' && paletteColor(231, {}) === '#ffffff' && paletteColor(232, {}) === '#080808' && paletteColor(255, {}) === '#eeeeee')
+
+  // What a chat agent did, from its transcript.
+  const use = (id, name, input) => ({ type: 'tool_use', id, name, input })
+  const turn = (role, ...blocks) => ({ id: `${role}${Math.random()}`, role, at: 1, blocks })
+  const did = moments(chatRows([
+    turn('user', { type: 'text', text: 'Do it' }),
+    turn('assistant', { type: 'thinking', text: 'secret plan' }, { type: 'text', text: '## Now\nstarting' }, use('1', 'Bash', { command: 'npm test' }), use('2', 'Edit', { file_path: '/w/a.ts', old_string: 'a\nb\nc', new_string: 'a\nB\nc' }), use('3', 'Write', { file_path: '/w/n.ts', content: 'x\ny\n' }), use('4', 'Read', { file_path: '/w/a.ts' }), use('5', 'Edit', { file_path: '/w/z.ts' })),
+    turn('user', { type: 'tool_result', toolUseId: '1', content: 'ok\n', isError: false }, { type: 'tool_result', toolUseId: '5', content: 'not found', isError: true })
+  ], null))
+  ok('screen.moments.1 a transcript as what happened, in order, without what it only thought', did.map((m) => m.kind).join() === 'you,said,ran,changed,changed,did,changed' && !JSON.stringify(did).includes('secret'), did.map((m) => m.kind).join())
+  ok('screen.moments.2 a command with its answer; a call nobody answered is not called done', did[2].output === 'ok' && did[2].state === 'done' && did[3].state === 'no result')
+  ok('screen.moments.3 a change says both sides once, and a new file is all added', did[3].lines.map((l) => l.sign + l.text).join() === ' a,-b,+B, c' && did[4].lines.map((l) => l.sign + l.text).join() === '+x,+y')
+  ok('screen.moments.4 a change that failed says why', did[6].problem === 'not found' && lineOf(did) === 'Could not change z.ts', lineOf(did))
+  ok('screen.moments.5 the line under a name is words, not marks', lineOf(did.slice(0, 2)) === 'Now' && lineOf([]) === '')
+  ok('screen.moments.6 a passage that only grew keeps its ends', diffOf('a\na', 'a\na\na').map((l) => l.sign).join('') === '  +' && diffOf('', 'q').length === 1 && diffOf('q', '').length === 1)
+  ok('screen.paint.1 letters never get smaller than can be read', letterSize({ width: 300, height: 200 }, 200) === 11 && letterSize({ width: 900, height: 200 }, 10) === 14)
 
   const failed = results.filter((r) => !r.pass)
   console.log(`\n${results.length - failed.length}/${results.length} passed`)

@@ -1,0 +1,107 @@
+/* M1121. The screens themselves, in a real window: what a tile paints and when
+   it stops, taking over and handing back by hand, what is asked, and thirty of
+   them at once with what a frame then costs. The numbers it prints are the
+   measurement; the limits are wide, because a hosted machine is not a Mac on a
+   desk (docs/build-log/m1123-thirty-screens.md has the Mac runner's). */
+// suite: electron
+'use strict'
+const { join } = require('node:path')
+const { app, BrowserWindow } = require('electron')
+const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { buildStage } = require('./lib/one-screen-stage.cjs')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const page = buildStage()
+app.on('window-all-closed', () => {})
+setTimeout(() => { console.log('FAIL view.watchdog the suite did not finish in 120s'); app.exit(1) }, 120_000).unref()
+
+/* Runs in the page, before anything is drawn: counts the paints of each tile. */
+const COUNT = `window.paints = 0
+const get = HTMLCanvasElement.prototype.getContext
+HTMLCanvasElement.prototype.getContext = function (...a) { if (this.classList.contains('zv-picture')) window.paints++; return get.apply(this, a) }`
+
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ show: false, width: 1440, height: 900, webPreferences: { backgroundThrottling: false } })
+  const errors = []
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
+  await win.loadFile(page)
+  win.showInactive()
+  const run = (code) => win.webContents.executeJavaScript(`(async () => { const s = window.stage, $ = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`)
+  const press = (keyCode, modifiers = []) => { for (const type of ['keyDown', 'char', 'keyUp']) if (type !== 'char' || keyCode.length === 1) win.webContents.sendInputEvent({ type, keyCode, modifiers }) }
+  const click = (words) => run(`const b = all('.zv-full button').find((x) => x.textContent.startsWith(${JSON.stringify(words)})); b?.click(); await sleep(150); return b !== undefined`)
+  const hud = () => run(`return $('.zv-hud p')?.textContent`)
+
+  await run(`${COUNT}
+    s.add('t1', false, 'Mara'); s.add('c1', true, 'Otto'); s.add('t2', false, 'Kit')
+    s.registry.ensure('t2').dormant = true
+    s.say('c1', [{ id: 'u', role: 'user', at: 1, blocks: [{ type: 'text', text: 'Add an export button.' }] },
+      { id: 'a', role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'Adding it.' }, { type: 'tool_use', id: 'x', name: 'Edit', input: { file_path: '/w/a.ts', old_string: 'one\\ntwo', new_string: 'one\\n2' } }, { type: 'tool_use', id: 'y', name: 'Bash', input: { command: 'npm test' } }] },
+      { id: 'r', role: 'user', at: 1, blocks: [{ type: 'tool_result', toolUseId: 'y', content: '3 passed', isError: false }] }])
+    s.refresh(); await sleep(300)`)
+  const grid = await run(`const h = s.registry.get('t1'); return { spawned: h.spawned, size: h.handle.size(), sent: s.resized.length }`)
+  ok('view.start.1 an agent off the canvas starts when its screen is seen, with a real grid; one asleep does not', grid.spawned && grid.size.cols > 60 && await run(`return !s.registry.get('t2').spawned && document.body.textContent.includes('Kit is asleep')`), JSON.stringify(grid))
+  const tile = await run(`s.data('t1', '\\x1b[31mhello\\x1b[0m\\r\\n'); await sleep(500)
+    const c = $('.zv-picture'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 120 && d[i + 2] < 120) red++
+    return red`)
+  ok('view.tile.1 a terminal\'s output is on its tile, in its colours', tile > 20, `${tile} red pixels`)
+  const work = await run(`return $('.zv-work').innerText`)
+  ok('view.tile.2 a chat\'s tile shows what it said, the file it changed and the command it ran', ['Adding it.', 'a.ts', '- two', '+ 2', 'npm test', '3 passed'].every((w) => work.includes(w)), JSON.stringify(work))
+
+  const count = (where) => run(`document.getElementById('root').style.transform = ${JSON.stringify(where)}; await sleep(300); window.paints = 0
+    for (let i = 0; i < 20; i++) { s.data('t1', 'line ' + i + '\\r\\n'); await sleep(50) } return window.paints`)
+  const near = await count(''), far = await count('translateX(-9000px)')
+  ok('view.quiet.1 a tile is painted a few times a second while its agent prints, and never while nobody can see it', near >= 2 && near <= 6 && far === 0, JSON.stringify({ near, far }))
+  await run(`document.getElementById('root').style.transform = ''; s.setLive(false); await sleep(300)`)
+  const still = await count('')
+  ok('view.quiet.2 a still tile is painted once in that time at most', still <= 1, String(still))
+
+  // By hand.
+  await run(`s.setLive(true); s.go({ level: 'screen', roomId: 'r', panelId: 't1' }); await sleep(400)`)
+  ok('view.full.1 at full size it is the real terminal, and the keyboard is on Take over', await run(`return $('.zv-term .xterm') !== null && document.activeElement.textContent === 'Take over'`))
+  await run(`$('.zv-term textarea').focus()`)
+  press('x'); await sleep(150)
+  ok('view.full.2 a key pressed while watching reaches nobody and says what it takes', (await hud()).includes('Take over to type') && await run('return s.wrote.length === 0'), await hud())
+  await click('Take over')
+  press('l'); press('s'); await run(`s.registry.tell('t1', 'hi'); await sleep(150)`)
+  ok('view.hands.1 taken over, the keys go in, everybody can see it, and a message waits', await run(`return s.wrote.map((w) => w.data).join('') === 'ls' && $('.zv-screen').hasAttribute('data-yours')`) && (await hud()) === 'You have the controls 1 message waits for you to hand it back', await hud())
+  press('Escape', ['meta']); await sleep(200)
+  ok('view.hands.2 handing back over unsent words asks', (await hud()).includes('You typed something you have not sent') && await run(`return s.registry.get('t1').held !== null && s.wrote.length === 2`), await hud())
+  await click('Keep the controls'); press('Return'); await sleep(100)
+  await run(`s.go({ level: 'room', roomId: 'r' }); await sleep(300)`)
+  ok('view.hands.3 stepping out keeps them, and the tile says so', await run(`return all('.zv-screen')[0].textContent.includes('You have the controls') && s.registry.get('t1').held !== null`))
+  await run(`s.go({ level: 'screen', roomId: 'r', panelId: 't1' }); await sleep(300); $('.zv-term textarea').focus()`)
+  press('Escape', ['meta']); await sleep(400)
+  ok('view.hands.4 handed back with the keyboard, and what waited went in', await run(`return s.registry.get('t1').held === null && s.wrote.map((w) => w.data).join('') === 'ls\\rhi\\r'`), JSON.stringify(await run('return s.wrote')))
+  await click('Take over'); await run(`s.registry.tell('t1', 'late'); s.exit('t1'); await sleep(200)`)
+  ok('view.hands.5 its program ended while you had it: it says so, and what did not go in', (await hud()).includes('ended before 1 message could go in') && await run(`return s.registry.get('t1').held === null`), await hud())
+  await click('Next')
+  ok('view.next.1 Next goes to the next agent in the room', await run(`return $('.zv-feed') !== null`) && (await hud()).startsWith('Otto'))
+  await run(`s.ask([{ id: 'c1', requestId: 'q', toolName: 'Bash', argument: 'rm x', action: 'rm x -r', actionIsCode: true }]); await sleep(150)`)
+  await click('Allow')
+  ok('view.ask.1 what it asks is on its screen whole, and is answered there', await run(`return $('.zv-ask').textContent.includes('rm x -r') && JSON.stringify(s.answered) === '[["c1","q",true]]'`))
+  await run(`s.ask([]); s.go({ level: 'screen', roomId: 'r', panelId: 't2' }); await sleep(200)`)
+  await click('Wake it'); await sleep(300)
+  ok('view.wake.1 one asleep is woken from its screen, and is then there', await run(`return s.registry.get('t2').spawned && $('.zv-term .xterm') !== null`))
+  ok('view.resize.1 no process heard of a resize in all of that', await run('return s.resized.length === 0'))
+
+  // Thirty at once, all working. `none` is the same output with no screen drawn, which is what the screens are measured against.
+  await run(`s.go({ level: 'room', roomId: 'r' }); for (let i = 0; i < 27; i++) s.add('n' + i, i % 3 === 0, s.names[i % 6]); s.refresh(); await sleep(800)`)
+  const frames = (setup) => run(`${setup}; await sleep(300)
+    let n = 0; const feed = setInterval(() => { n++
+      for (let i = 0; i < 27; i++) if (i % 3 !== 0) s.data('n' + i, '\\x1b[3' + (n % 7 + 1) + 'm' + n + '\\x1b[0m compiling src/part-' + i + '.ts, 12 warnings, 0 errors\\r\\n'); else s.say('n' + i, [{ id: 'a', role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'Working on part ' + i + '. ' + 'word '.repeat(n % 60) }] }])
+    }, 50)
+    const d = []; let last = performance.now(); const end = last + 3000
+    await new Promise((r) => { const f = (t) => { const now = performance.now(); d.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else r() }; requestAnimationFrame(f) })
+    clearInterval(feed); d.sort((a, b) => a - b); const at = (q) => Math.round(d[Math.floor(d.length * q)] * 10) / 10
+    return { frames: d.length, p50: at(.5), p95: at(.95), worst: at(.999) }`)
+  const none = await frames('s.setOn(false)'), thirty = await frames('s.setOn(true)'), away = await frames(`document.getElementById('root').style.transform = 'translateX(-9000px)'`)
+  console.log(`thirty screens, ms a frame: ${JSON.stringify({ none, thirty, away })}`)
+  ok('view.thirty.1 thirty working screens keep the frame rate the same output has with none of them', thirty.p50 <= none.p50 + 4 && thirty.p95 <= none.p95 + 17, JSON.stringify({ none, thirty }))
+  ok('view.thirty.2 thirty nobody can see cost nothing you can measure', away.p50 <= none.p50 + 2, JSON.stringify({ none, away }))
+  ok('view.errors.1 nothing went wrong in the page', errors.length === 0, errors.slice(0, 3).join(' | '))
+
+  const failed = results.filter((r) => !r.pass)
+  console.log(`\n${results.length - failed.length}/${results.length} passed`)
+  app.exit(failed.length === 0 ? 0 : 1)
+}).catch((e) => { console.log('FAIL view.crash', e); app.exit(1) })

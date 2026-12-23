@@ -54,7 +54,12 @@ function createHandle(id: PanelId): SessionHandle {
 
   /** Size the letters so the grid it HAS fills `slot`. Never fits: that would change the grid and signal the process. */
   const fillSlot = (h: TerminalHandles, slot: HTMLElement): void => {
-    const room = { w: slot.clientWidth - SCROLLBAR, h: slot.clientHeight }
+    const pad = getComputedStyle(slot)
+    const px = (v: string): number => parseFloat(v) || 0
+    const room = {
+      w: slot.clientWidth - px(pad.paddingLeft) - px(pad.paddingRight) - SCROLLBAR,
+      h: slot.clientHeight - px(pad.paddingTop) - px(pad.paddingBottom)
+    }
     const screen = screenOf(h)
     if (screen === null || room.w <= 0 || room.h <= 0) return
     const now = h.term.options.fontSize ?? BASE_FONT

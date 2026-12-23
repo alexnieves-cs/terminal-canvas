@@ -2,8 +2,8 @@
    A real program in a real pty, printing without stopping and reading its
    keyboard, in the app's own registry and xterm. Its terminal goes from its
    panel to a bigger screen and back four times. It must hear no resize, keep
-   every line it printed, and read every command whole.
-   suite: electron */
+   every line it printed, and read every command whole. */
+// suite: electron
 'use strict'
 const { buildSync } = require('esbuild')
 const { join } = require('node:path')
