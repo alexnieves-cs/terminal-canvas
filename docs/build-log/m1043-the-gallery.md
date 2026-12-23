@@ -28,8 +28,8 @@ Known and left: a hairline in the prompt bar's glow at a page zoom like 67%, whi
 
 ## Speed
 
-On the Mac CI runner, thirty panes all writing over a lit, moving ground: a typical frame takes 16.7 ms and 95 of
-100 take under 20 ms. The suite holds the typical frame under 34 ms there.
+On the Mac CI runner, thirty panes all writing over a lit, moving ground: a typical frame takes 16.7 ms in
+nine runs out of nine, and 95 of 100 take under 20 ms in eight of them (28 ms in the ninth). The suite holds the typical frame under 34 ms there.
 
 It was not so at first: about half the runs were at 20 to 100 ms. Turning one thing off at a time, in turns on one
 Mac, showed that the ground and the prompt bar's ring are cheap, and so are thirty turning bodies. The cost was the
