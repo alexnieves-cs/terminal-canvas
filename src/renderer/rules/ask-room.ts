@@ -1,0 +1,55 @@
+import { useSyncExternalStore } from 'react'
+import type { RuleConsiderResult, RuleUse } from '@shared/accept-rules'
+import type { Receipt } from '@shared/receipt'
+
+/**
+ * M1140. The window's side of a room's rule: ask main whether it accepts a
+ * piece of work, and keep what main said. It is here because this folder is the
+ * only one that may reach the rules' doors (`accept-rules.inert.2`).
+ *
+ * Why a room's rule has not taken a piece is kept apart from why a written one
+ * has not: both can be about the same task, and each clears only its own.
+ */
+export interface RoomWaiting {
+  reason: string
+  /** Its branch is behind yours. The builder brings it up to date and it is checked again; nothing else helps. */
+  behind: boolean
+  /** When this reason was first given. */
+  since: number
+}
+
+const said = new Map<string, RoomWaiting>()
+const listeners = new Set<() => void>()
+
+/** Nothing, once there is nothing to say. The clock starts again when the reason changes. */
+export function noteRoom(itemId: string, now: { reason: string; behind?: true } | null, at: number = Date.now()): RoomWaiting | null {
+  const was = said.get(itemId)
+  if (now === null) {
+    if (said.delete(itemId)) for (const l of [...listeners]) l()
+    return null
+  }
+  if (was?.reason === now.reason) return was
+  const next = { reason: now.reason, behind: now.behind === true, since: at }
+  said.set(itemId, next)
+  for (const l of [...listeners]) l()
+  return next
+}
+
+/** Why the room's rule has not accepted this, or null. */
+export function useRoomWaiting(itemId: string): RoomWaiting | null {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => said.get(itemId) ?? null)
+}
+
+export async function askRoom(itemId: string, receipt: Receipt): Promise<RuleConsiderResult> {
+  return window.canvas.rules.consider({ itemId, receipt, room: true })
+}
+
+/** What rules have done, read now. Null when it could not be read, which is not "nothing". */
+export async function readUses(): Promise<RuleUse[] | null> {
+  try {
+    const r = await window.canvas.rules.list()
+    return r.problem === undefined && Array.isArray(r.uses) ? r.uses : null
+  } catch {
+    return null
+  }
+}
