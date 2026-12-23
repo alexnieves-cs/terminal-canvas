@@ -7,6 +7,7 @@ import type { LeadPlanProps, OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
 import { folderOf, handOf, type Desk, type Draft } from './desk'
 import { deskFor, leadLimit, useDesk } from './desk-for'
+import { keyboardIsFree } from './say'
 import { asksOf, folderName, money, sentence, stepOf } from './words'
 import './lead.css'
 
@@ -41,7 +42,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
       {steps.length === 0 && drafts.length === 0 && (
         <div className="lead-plan__none">
           <p>{folder === undefined ? 'Nothing is planned yet. Say below what you want done.' : `Nothing is planned yet. This room works in ${folderName(folder)}.`}</p>
-          {folder !== undefined && room.reviewed !== false && <Button look="main" onClick={() => { void desk.ask({ goal: room.goal, folder, roomId }) }}>Plan “{room.name}”</Button>}
+          {folder !== undefined && room.reviewed !== false && <Button look="main" onClick={(e) => { toHeading(e); void desk.ask({ goal: room.goal, folder, roomId }) }}>Plan “{room.name}”</Button>}
         </div>
       )}
       {cost !== undefined && cost > 0 && <p className="lead-plan__cost">The lead has spent {money(cost)} here</p>}
@@ -50,7 +51,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
 }
 
 function DraftPlan({ draft: d, room, rooms, desk, engine }: { draft: Draft; room: Room; rooms: readonly Room[]; desk: Desk; engine: OneEngine }): JSX.Element {
-  const again = <div className="lead-plan__acts"><Button look="main" onClick={() => desk.again(d.id)}>Try again</Button><Button onClick={() => desk.drop(d.id)}>Discard</Button></div>
+  const again = <div className="lead-plan__acts"><Button look="main" onClick={(e) => { toHeading(e); desk.again(d.id) }}>Try again</Button><Button onClick={(e) => { toHeading(e); desk.drop(d.id) }}>Discard</Button></div>
   const second = room.goal.trim() === d.goal ? null : <p className="lead-plan__goal">“{d.goal}”</p>
   if (d.state === 'thinking') return <div className="lead-plan__draft" aria-busy="true">{second}<p>Reading what you asked for and how {folderName(d.folder)} is laid out.</p><i /><i /><i /></div>
   if (d.state === 'stopped' || d.plan === undefined) return <div className="lead-plan__draft">{second}<p role="alert">There is no plan yet: {sentence(d.problem ?? 'it did not say why')}</p>{again}</div>
@@ -65,22 +66,23 @@ function DraftPlan({ draft: d, room, rooms, desk, engine }: { draft: Draft; room
   const start = async (from: HTMLElement): Promise<void> => {
     if (!ready) return
     const top = headingOf(from)
-    if ((await desk.begin(d.id)).ok) top?.focus({ preventScroll: true })
+    if ((await desk.begin(d.id)).ok && keyboardIsFree(from)) top?.focus({ preventScroll: true })
   }
   return (
     <div className="lead-plan__draft">
       {second}
       <p>{sentence(plan.why)}</p>
       <p title={d.folder}>The work is in <b>{folderName(d.folder)}</b>.</p>
+      {/* First, because it is why Start does nothing yet. */}
+      {bare.length > 0 && <CheckField desk={desk} draftId={d.id} some={bare.length < plan.tasks.length} />}
       <ol className="lead-plan__tasks">{plan.tasks.map((t) => <DraftTask key={t.id} task={t} tasks={plan.tasks} desk={desk} draftId={d.id} locked={locked} />)}</ol>
       {plan.notes.map((n) => <p key={n} className="lead-plan__note">{n}</p>)}
-      {bare.length > 0 && <CheckField desk={desk} draftId={d.id} some={bare.length < plan.tasks.length} />}
-      {underWay && <label className="lead-plan__wait"><input type="checkbox" checked={d.wait} onChange={(e) => desk.setWait(d.id, e.target.checked)} />Wait for what is under way</label>}
+      {underWay && <label className="lead-plan__wait"><input type="checkbox" checked={d.wait} disabled={locked} onChange={(e) => desk.setWait(d.id, e.target.checked)} />Wait for what is under way</label>}
       {would.ok ? would.value.notes.map((n) => <p key={n} className="lead-plan__note">{n}</p>) : plan.tasks.length > 0 && <p className="lead-plan__note" role="alert">{would.reason}</p>}
       {d.problem !== undefined && <p role="alert" className="lead-plan__problem">{d.problem}</p>}
       <div className="lead-plan__acts">
         <Button look="main" aria-disabled={!ready} onClick={(e) => { void start(e.currentTarget) }}>{locked ? 'Starting' : joining === 0 ? 'Start' : `Start with ${joining} ${room.team.length > 0 ? 'more agents' : 'agents'}`.replace('1 more agents', '1 more agent')}</Button>
-        <Button aria-disabled={locked} onClick={(e) => { if (locked) return; headingOf(e.currentTarget)?.focus({ preventScroll: true }); desk.drop(d.id) }}>Discard</Button>
+        <Button aria-disabled={locked} onClick={(e) => { if (locked) return; toHeading(e); desk.drop(d.id) }}>Discard</Button>
       </div>
     </div>
   )
@@ -88,6 +90,7 @@ function DraftPlan({ draft: d, room, rooms, desk, engine }: { draft: Draft; room
 
 /** Where the keyboard goes when what it was on is gone. On nothing at all, Escape would reach nobody. */
 const headingOf = (from: HTMLElement): HTMLElement | null => from.closest('.lead-plan')?.querySelector('h2') ?? null
+const toHeading = (e: { currentTarget: HTMLElement }): void => headingOf(e.currentTarget)?.focus({ preventScroll: true })
 
 function DraftTask({ task: t, tasks, desk, draftId, locked }: { task: LeadTask; tasks: readonly LeadTask[]; desk: Desk; draftId: string; locked: boolean }): JSX.Element {
   const [open, setOpen] = useState(false)
@@ -135,7 +138,7 @@ function CheckField({ desk, draftId, some }: { desk: Desk; draftId: string; some
   const [why, setWhy] = useState<string>()
   const id = useId()
   return (
-    <form className="lead-plan__check" onSubmit={(e) => { e.preventDefault(); const r = desk.setCheck(draftId, command); setWhy(r.ok ? undefined : r.reason) }}>
+    <form className="lead-plan__check" onSubmit={(e) => { e.preventDefault(); const from = e.currentTarget, r = desk.setCheck(draftId, command); setWhy(r.ok ? undefined : r.reason); if (r.ok) headingOf(from)?.focus({ preventScroll: true }) }}>
       <label htmlFor={id}>{some ? 'Some of these have no check.' : 'I found no check in this project.'} Which command fails when the work is wrong?</label>
       <div><input id={id} value={command} placeholder="npm test" spellCheck={false} aria-invalid={why !== undefined} onChange={(e) => { setCommand(e.target.value); setWhy(undefined) }} /><Button type="submit" disabled={command.trim() === ''}>Use it</Button></div>
       {why !== undefined && <p role="alert" ref={showWhole}>{sentence(why)}</p>}

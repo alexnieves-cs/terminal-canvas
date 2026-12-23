@@ -3,6 +3,7 @@ import type { Room } from '@shared/rooms'
 import { Button, Choice, Sheet } from '@renderer/eight'
 import type { Place } from '../contract'
 import type { Desk, DeskState } from './desk'
+import { keyboardIsFree } from './say'
 import { ago, asksOf, deedLine, deedsOf, money } from './words'
 
 type Detail = 'line' | 'short' | 'full'
@@ -16,7 +17,7 @@ export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onClose }
   const cost = Object.entries(state.costs).reduce((sum, [id, usd]) => (roomId === undefined || id === roomId ? sum + usd : sum), 0)
   const heading = useRef<HTMLHeadingElement>(null)
   // The button goes once it has worked, and the keyboard with it: then Escape would no longer close this.
-  const undo = async (id: string): Promise<void> => { if ((await desk.undo(id)).ok) heading.current?.focus({ preventScroll: true }) }
+  const undo = async (id: string, from: Element): Promise<void> => { if ((await desk.undo(id)).ok && keyboardIsFree(from)) heading.current?.focus({ preventScroll: true }) }
   const nameOf = (id: string): string => rooms.find((r) => r.id === id)?.name ?? ''
   return (
     <Sheet title="Lead" onClose={onClose} className="lead__sheet">
@@ -39,7 +40,7 @@ export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onClose }
           {deeds.slice(0, SHOWN[detail]).map((d) => (
             <li key={d.move.id} data-undone={d.move.undone !== undefined || undefined}>
               <span>{deedLine(d, agentName)}{detail === 'full' && <small>{[roomId === undefined ? d.room.name : '', ago(d.move.at, now)].filter(Boolean).join(', ')}</small>}</span>
-              {d.move.undone !== undefined ? <em>{d.move.undone.by === 'you' ? 'You took it back' : 'Taken back'}</em> : <Button aria-label={`Undo: ${deedLine(d, agentName)}`} onClick={() => { void undo(d.move.id) }}>Undo</Button>}
+              {d.move.undone !== undefined ? <em>{d.move.undone.by === 'you' ? 'You took it back' : 'Taken back'}</em> : <Button aria-label={`Undo: ${deedLine(d, agentName)}`} onClick={(e) => { void undo(d.move.id, e.currentTarget) }}>Undo</Button>}
             </li>
           ))}
         </ul>

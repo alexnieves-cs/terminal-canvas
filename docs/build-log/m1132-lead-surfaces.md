@@ -14,10 +14,11 @@ Behind `labs.oneZoom`, over M1131's desk and ZM's parts.
   for ten minutes. What went wrong takes that line's place and is read whole.
 - **Words are kept when something fails.** The bar empties only when they arrived, and only of what was sent. A
   picture or file that could not be taken stops the send and says which.
-
-- **What you wrote and did not send stays with its workspace.** Attached files do not: they go when you switch.
-- **The keyboard is never left on nothing**: after a task is taken out it is on the next one, after Start or Discard on
-  the plan's heading, after Undo on the list's heading or the bar.
+- **What you wrote or attached and did not send stays with its workspace** (`unsent.ts`), also while it is being sent.
+- **The keyboard goes somewhere when what it was on is gone**: from a task to the next one, from the plan's own buttons to
+  its heading, from Undo to the list's heading, and from the bar's buttons to the bar.
+- **The question about a missing check stands first**, because it is why Start does nothing yet.
+- **Stop puts your words and files back in the bar.**
 
 **Limits.** An agent in a terminal cannot be told anything from the bar yet: that arrives with ZV's `tellAgent`
 (M1121), which replaces the one in `say.ts`. A name is not tinted while it is typed. There is no microphone.

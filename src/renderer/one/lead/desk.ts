@@ -34,6 +34,8 @@ export interface Draft {
   held?: true
   /** It is being carried out: what is read now is what starts, so it cannot be changed. */
   starting?: true
+  /** Its tasks may be on the board with no room that plans them: the room refused, and could not be read again to be sure. */
+  added?: true
   /** False: its tasks may start beside what is under way. */
   wait: boolean
   at: number
@@ -67,6 +69,8 @@ export interface DeskDoors {
   removeTask: (id: string) => { kind: 'ran' } | { kind: 'refused'; reason: string }
   /** The title of a task, for the planner to know what is planned already. */
   titleOf: (itemId: string) => string | undefined
+  /** For a check: how long until the board has surely been kept. */
+  keptMs?: number
   limit: () => number
   store: { read(): string | null; write(text: string): void }
   now: () => number
@@ -160,9 +164,18 @@ export function createDesk(doors: DeskDoors): Desk {
   }
   const finish = (d: Draft): Said => {
     set({ drafts: state.drafts.filter((x) => x.id !== d.id), begun: [...state.begun.filter((x) => x.id !== d.id), { ...d, starting: undefined, at: doors.now() }], problem: undefined })
+    forgetSoon()
     return done
   }
   let returned = true
+  /** Once the board has been kept, a task that is missing from it is one you deleted. Without a clock, a quiet room would remember it until you did, and put it back. */
+  function forgetSoon(): void {
+    const timer: unknown = setTimeout(() => {
+      void inTurn(async () => { if (!returned && await doors.here()) set({ begun: state.begun.filter((d) => doors.now() - d.at < BOARD_KEPT_MS) }) }).catch(() => undefined)
+    }, doors.keptMs ?? BOARD_KEPT_MS)
+    // In a check this would hold node open.
+    ;(timer as { unref?: () => void }).unref?.()
+  }
 
   async function think(draftId: string): Promise<void> {
     const d = draftOf(draftId)
@@ -222,7 +235,7 @@ export function createDesk(doors: DeskDoors): Desk {
     const changed = await doors.rooms.change((rooms) => makeLeadMoves(rooms, opening.value.moves, doors.now()))
     if (!changed.ok) {
       // It may have been kept and only the answer lost. Until that is known the tasks stay: starting again finishes them.
-      try { await doors.rooms.load() } catch { return stop(changed.reason) }
+      try { await doors.rooms.load() } catch { patch(draftId, { added: true }); return stop(changed.reason) }
       if (started(draftId)) return finish(d)
       // Nothing in the room names them, so nobody would ever do them.
       if (await doors.here()) for (const t of opening.value.tasks) doors.removeTask(t.id)
@@ -276,16 +289,25 @@ export function createDesk(doors: DeskDoors): Desk {
       return done
     },
     begin: (draftId) => start(draftId, false),
-    drop: (draftId) => { if (!draftOf(draftId)?.starting) set({ drafts: state.drafts.filter((d) => d.id !== draftId) }) },
+    drop(draftId) {
+      const d = draftOf(draftId)
+      if (d === undefined || d.starting) return
+      set({ drafts: state.drafts.filter((x) => x.id !== draftId) })
+      if (!d.added || d.plan === undefined) return
+      const ids = d.plan.tasks.map((t) => `${draftId}-${t.id}`)
+      // Unless the room took it after all: then they are its work, and Undo is how to take it back.
+      void inTurn(async () => { await doors.rooms.load(); if (!started(draftId) && await doors.here()) for (const id of ids) doors.removeTask(id) })
+        .catch((e: unknown) => set({ problem: `Its tasks may still be on the board: ${e instanceof Error ? e.message : String(e)}` }))
+    },
 
     look: (factsOf) => inTurn(async () => {
       if (doors.rooms.get() === null || !await doors.here()) return
-      if (returned) { returned = false; for (const d of state.begun) putBack(d); if (state.begun.length > 0) set({ begun: state.begun.map((d) => ({ ...d, at: doors.now() })) }) }
+      if (returned) { returned = false; for (const d of state.begun) putBack(d); if (state.begun.length > 0) set({ begun: state.begun.map((d) => ({ ...d, at: doors.now() })) }); forgetSoon() }
       else if (state.begun.some((d) => doors.now() - d.at > BOARD_KEPT_MS)) set({ begun: state.begun.filter((d) => doors.now() - d.at <= BOARD_KEPT_MS) })
       if (state.drafts.some((d) => roomOf(d.roomId) === undefined)) set({ drafts: state.drafts.filter((d) => roomOf(d.roomId) !== undefined) })
-      const held = state.drafts.find((d) => d.plan !== undefined && (d.held || started(d.id)))
+      const held = state.drafts.filter((d) => d.plan !== undefined && (d.held || started(d.id)))
       // Not waited for: it takes its own turn, after this one.
-      if (held !== undefined) { patch(held.id, { held: undefined }); void start(held.id, true) }
+      for (const d of held) { patch(d.id, { held: undefined }); void start(d.id, true) }
       for (let i = 0; i < LOOKS_MAX; i += 1) {
         const teammates = await doors.teammates.list()
         if (!await doors.here()) return
@@ -363,7 +385,7 @@ function load(store: DeskDoors['store']): DeskState {
       if (typeof d?.id !== 'string' || typeof d.roomId !== 'string' || typeof d.goal !== 'string' || typeof d.folder !== 'string') return []
       const plan = keptPlan(d.plan)
       const base = { id: d.id, roomId: d.roomId, goal: d.goal, folder: d.folder, files: Array.isArray(d.files) ? d.files.filter((f) => typeof f === 'string') : [], wait: d.wait !== false, at: typeof d.at === 'number' ? d.at : 0 }
-      return [plan === undefined ? { ...base, state: 'stopped', problem: typeof d.problem === 'string' ? d.problem : 'The window closed before the plan was ready' } : { ...base, state: 'ready', plan, ...(d.held === true ? { held: true } : {}) }]
+      return [plan === undefined ? { ...base, state: 'stopped', problem: typeof d.problem === 'string' ? d.problem : 'The window closed before the plan was ready' } : { ...base, state: 'ready', plan, ...(d.held === true ? { held: true } : {}), ...(d.added === true ? { added: true } : {}) }]
     })
     const drafts = read(raw.drafts), begun = read(raw.begun).filter((d) => d.plan !== undefined)
     const costs = typeof raw.costs === 'object' && raw.costs !== null ? Object.fromEntries(Object.entries(raw.costs).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] >= 0)) : {}

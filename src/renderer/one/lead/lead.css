@@ -12,7 +12,7 @@
 [data-eight] .lead__now[data-trouble] > span { white-space: normal; padding-block: 7px; }
 @keyframes lead-in { from { opacity: 0; transform: translateY(8px); } }
 
-[data-eight] .lead__where { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--z-2); max-width: 100%; padding: 5px; border-radius: var(--z-r-l); background: var(--z-solid); box-shadow: var(--z-lift-1), var(--z-edge); animation: lead-in var(--z-t-2) var(--z-ease); }
+[data-eight] .lead__where { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--z-2); max-width: min(620px, 100%); padding: 5px; border-radius: var(--z-r-l); background: var(--z-solid); box-shadow: var(--z-lift-1), var(--z-edge); animation: lead-in var(--z-t-2) var(--z-ease); }
 [data-eight] .lead__where small { flex: 1 0 100%; padding-bottom: 3px; text-align: center; font-size: var(--z-fs-small); color: var(--z-ink-3); }
 [data-eight] .lead__where .z8-chip { max-width: 260px; }
 [data-eight] .lead__where b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

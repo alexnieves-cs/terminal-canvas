@@ -42,7 +42,6 @@ app.whenReady().then(async () => {
     await press('Start with 3 agents'); await until(() => all('.lead-plan__steps li').length > 0); await until(() => document.activeElement.tagName === 'H2')
     return { kept, on: document.activeElement.tagName, steps: all('.lead-plan__steps li').map((l) => l.textContent), draft: $('.lead-plan__draft') !== null }`)
   ok('lead.bar.3 what you change in the plan is what starts', edited.steps.length === 2 && edited.steps[0].startsWith('Write the CSV') && /After “Write the CSV”/.test(edited.steps[1]) && !edited.draft, say(edited))
-  ok('lead.bar.11 the keyboard is never left on nothing: after a task is taken out, and after Start', /^Take “Put an Export button/.test(edited.kept) && edited.on === 'H2', say(edited))
   const undone = await js(`await press('What the lead has been doing'); const before = all('.lead__deeds li').map((l) => l.textContent)
     for (let i = 0; i < before.length; i++) { const b = all('.lead__deeds li:not([data-undone]) .z8-btn')[0]; if (!b) break; b.click(); await until(() => all('.lead__deeds li[data-undone]').length === i + 1) }
     return { before, left: all('.lead__deeds li:not([data-undone])').length, steps: all('.lead-plan__steps li').length, problem: $('.lead__problem')?.textContent }`)
@@ -52,8 +51,14 @@ app.whenReady().then(async () => {
   const bare = await js(`const f = await until(() => $('.lead-plan__check input')); const start = button('Start with 3 agents'), dead = start.ariaDisabled === 'true'
     type(f, 'true'); await press('Use it'); const why = $('.lead-plan__check [role="alert"]')?.textContent, seen = $('.lead-plan__check [role="alert"]').getBoundingClientRect().bottom <= $('.lead-plan__acts').getBoundingClientRect().top, still = button('Start with 3 agents').ariaDisabled === 'true'
     type(f, 'make test'); await press('Use it'); await until(() => $('.lead-plan__check') === null)
-    return { dead, why, seen, still, live: button('Start with 3 agents').ariaDisabled !== 'true', codes: all('.lead-plan code').map((c) => c.textContent) }`)
+    return { on: document.activeElement.tagName, dead, why, seen, still, live: button('Start with 3 agents').ariaDisabled !== 'true', codes: all('.lead-plan code').map((c) => c.textContent) }`)
   ok('lead.bar.5 with no check it cannot start, one that proves nothing is refused with the reason, and a real one opens it', bare.dead && bare.why && bare.seen && bare.still && bare.live && bare.codes.length === 3 && bare.codes.every((c) => c === 'make test'), say(bare))
+
+  await open('scene=draft&think=60000')
+  const stopped = await js(`const stop = await until(() => button('Stop')); await press('Stop'); const at = document.activeElement.tagName, kept = $('.z8-prompt textarea').value
+    window.canvas.lead.plan = async () => { throw new Error('no answer') }; await write('Again'); await press('Add'); await until(() => button('Try again')); await press('Try again')
+    return { stop: at, words: kept, again: document.activeElement.tagName }`)
+  ok('lead.bar.11 the keyboard goes somewhere when what it was on is gone: a task, Start, a check, Try again and Stop', /^Take “Put an Export button/.test(edited.kept) && edited.on === 'H2' && bare.on === 'H2' && stopped.again === 'H2' && stopped.stop === 'TEXTAREA' && /recipes/.test(stopped.words), say([edited.on, bare.on, stopped]))
 
   await open('scene=running')
   const screen = await js(`await until(() => $('.lead-plan__steps [data-mark="check"]')); const marks = all('.lead-plan__steps li').map((l) => l.dataset.mark), n = leadLog.plans.length

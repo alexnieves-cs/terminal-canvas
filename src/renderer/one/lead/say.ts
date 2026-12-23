@@ -1,53 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sendRefusalSentence } from '@shared/agent-session'
 import { isChatPanel } from '@renderer/panels/panels'
 import { panelPath } from '@renderer/palette/panel-name'
-import type { PromptAttachment } from '@renderer/eight'
 import type { OneEngine } from '../contract'
 
 /** M1132. What the prompt bar needs from the window: files by path, a folder, and the agent on the screen. */
 
-export interface Brought extends PromptAttachment { path?: string }
-
-/** A dropped file is on disk already. A pasted picture is not, so the app keeps it and says where. */
-async function pathOf(file: File): Promise<{ path: string } | { problem: string }> {
-  const path = window.canvas.file.pathForFile(file)
-  if (path !== '') return { path }
-  if (!file.type.startsWith('image/')) return { problem: 'could not be found on this computer' }
-  const kept = await window.canvas.asset.put({ bytes: new Uint8Array(await file.arrayBuffer()) })
-  return kept.kind === 'stored' ? { path: kept.path } : { problem: kept.reason }
-}
-
-export interface Files {
-  list: readonly Brought[]
-  add: (files: File[]) => void
-  remove: (id: string) => void
-  /** These have arrived. One attached since then stays. */
-  sent: (gone: readonly Brought[]) => void
-  /** Every one of them, once it is known where it is or why it could not be taken. */
-  ready: () => Promise<readonly Brought[]>
-}
-export function useFiles(): Files {
-  const [list, setList] = useState<readonly Brought[]>([])
-  const latest = useRef(list)
-  const pending = useRef(new Set<Promise<void>>())
-  const change = useCallback((fn: (l: readonly Brought[]) => readonly Brought[]) => { latest.current = fn(latest.current); setList(latest.current) }, [])
-  return useMemo(() => ({
-    list,
-    add: (files) => {
-      for (const file of files) {
-        const id = crypto.randomUUID()
-        change((l) => [...l, { id, name: file.name, kind: file.type.startsWith('image/') ? 'picture' : 'file' }])
-        const job = pathOf(file).catch((e: unknown) => ({ problem: e instanceof Error ? e.message : String(e) })).then((got) => { change((l) => l.map((a) => (a.id === id ? { ...a, ...got } : a))) })
-        pending.current.add(job)
-        void job.finally(() => pending.current.delete(job))
-      }
-    },
-    remove: (id) => change((l) => l.filter((a) => a.id !== id)),
-    sent: (gone) => change((l) => l.filter((a) => !gone.some((g) => g.id === a.id))),
-    ready: async () => { await Promise.all([...pending.current]); return latest.current }
-  }), [list, change])
-}
+/** After an await, the keyboard may be moved only if it is still on the button that was pressed, or on nothing: you may have gone on to write. */
+export const keyboardIsFree = (from: Element): boolean => document.activeElement === from || document.activeElement === document.body || document.activeElement === null
 
 /** The repository somebody most likely means: the one most of the canvas is already in. */
 export function useLikelyFolder(engine: OneEngine, wanted: boolean): string | undefined {

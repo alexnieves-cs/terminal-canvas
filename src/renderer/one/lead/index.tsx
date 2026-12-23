@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { agentIdOf, busyWith, ROOM_RULE_WORDS, ROOM_RULES, type RoomRule } from '@shared/rooms'
 import { appPasteboard, Button, Chip, Choice, PromptBar, type PromptHandle } from '@renderer/eight'
 import type { PartProps } from '../contract'
@@ -6,7 +6,8 @@ import { useRooms } from '../use-rooms'
 import { folderOf } from './desk'
 import { deskFor, useDesk } from './desk-for'
 import { LeadSheet } from './sheet'
-import { tellAgent, useFiles, useLikelyFolder } from './say'
+import { tellAgent, useLikelyFolder } from './say'
+import { unsentOf } from './unsent'
 import { folderName, nowLine } from './words'
 import './lead.css'
 
@@ -20,12 +21,9 @@ const pasteboard = typeof window === 'undefined' ? undefined : appPasteboard()
 
 const RULE_MEANS: Record<RoomRule, string> = {
   ask: 'You read the plan before anything starts',
-  'ask-risky': 'It starts by itself, and asks you about anything risky',
-  go: 'It starts by itself and accepts finished work. Only a risky request still asks you'
+  'ask-risky': 'It starts once every task has a check, and asks you about anything risky',
+  go: 'It starts once every task has a check, and accepts the work. What is risky or stuck still comes to you'
 }
-
-/** What was written and not sent, by workspace: it waits there for you, and does not follow you into another. */
-const unsent = new Map<string, string>()
 
 export default function LeadPart(props: PartProps): JSX.Element {
   return <Lead key={props.engine.workspaceId} {...props} />
@@ -35,15 +33,13 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   const desk = deskFor(engine)
   const state = useDesk(desk)
   const rooms = useRooms(engine.rooms)
-  const [text, write] = useState(() => unsent.get(engine.workspaceId) ?? '')
-  const setText = (next: string): void => { unsent.set(engine.workspaceId, next); write(next) }
+  const unsent = unsentOf(engine.workspaceId)
+  const { text, files } = useSyncExternalStore(unsent.subscribe, unsent.get)
   const here = useRef(true)
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const [rule, setRule] = useState<RoomRule>('ask')
   const [chosen, setChosen] = useState<string>()
   const [open, setOpen] = useState(false)
-  const [sending, setSending] = useState(false)
-  const files = useFiles()
   const bar = useRef<PromptHandle>(null)
 
   const teammates = engine.teammates ?? []
@@ -67,7 +63,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   const agent = place.level !== 'screen' ? undefined : teammates.find((t) => agentIdOf({ teammateId: t.id }) === seat?.agentId)?.name || 'this agent'
   const nameOf = (id: string): string => teammates.find((t) => `t:${t.id}` === id)?.name || 'an agent'
   const placeholder = agent !== undefined ? `Tell ${agent} something` : room !== undefined ? `Add something to “${room.name}”` : 'Say what you want done'
-  const writing = text.trim() !== '' || files.list.length > 0
+  const writing = text.trim() !== '' || files.length > 0
   const thinking = state.drafts.filter((d) => d.state === 'thinking' && (roomId === undefined || d.roomId === roomId))
 
   const choose = async (): Promise<string | undefined> => {
@@ -81,11 +77,11 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   }
 
   const send = async (): Promise<void> => {
-    if (sending) return
-    setSending(true)
+    if (unsent.get().sending) return
+    unsent.sending(true)
     try {
       desk.clear()
-      const brought = await files.ready()
+      const brought = await unsent.ready()
       const lost = brought.find((a) => a.path === undefined)
       if (lost !== undefined) { desk.say(`“${lost.name}” ${lost.problem ?? 'could not be read'}. Take it off, or attach it again`); return }
       const paths = [...new Set(brought.flatMap((a) => a.path ?? []))]
@@ -101,12 +97,10 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
         setOpen(false)
         if (here.current && place.level !== 'room') go({ level: 'room', roomId: r.value.roomId })
       }
-      // What was typed since is not what was sent.
-      if (unsent.get(engine.workspaceId) === text) setText('')
-      files.sent(brought)
+      unsent.sent(text, brought)
     } catch (e) {
       desk.say(e instanceof Error ? e.message : String(e))
-    } finally { setSending(false) }
+    } finally { unsent.sending(false) }
   }
 
   const asksWhere = writing && place.level !== 'screen' && (roomId === undefined || known === undefined)
@@ -114,8 +108,8 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
     <div className="lead" data-level={place.level}>
       {open && <LeadSheet desk={desk} state={state} rooms={rooms} roomId={roomId} go={go} agentName={nameOf} onClose={() => setOpen(false)} />}
       {/* There before its words are, or a screen reader does not hear them arrive. */}
-      <div className="lead__line" role="status">{!open && now !== null && (now.trouble || (place.level !== 'screen' && !asksWhere)) && (
-        <div className="lead__now" role={now.trouble ? 'alert' : undefined} data-trouble={now.trouble}>
+      <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{!open && now !== null && (now.trouble || (place.level !== 'screen' && !asksWhere)) && (
+        <div className="lead__now" data-trouble={now.trouble}>
           <span key={now.line} title={now.line}>{now.line}</span>
           {now.go !== undefined && <Button look="quiet" onClick={() => go({ level: 'room', roomId: now.go as string })}>Read it</Button>}
           {now.undo !== undefined && <Button look="quiet" onClick={() => { void desk.undo(now.undo as string); bar.current?.focus() }}>Undo</Button>}
@@ -130,11 +124,11 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
         </div>
       )}
       <PromptBar
-        ref={bar} value={text} onChange={setText} onSend={() => { void send() }} placeholder={placeholder}
+        ref={bar} value={text} onChange={unsent.write} onSend={() => { void send() }} placeholder={placeholder}
         sendLabel={place.level === 'screen' ? 'Send' : roomId === undefined ? 'Start' : 'Add'}
-        attachments={files.list} onFiles={files.add} onRemoveAttachment={files.remove} pasteboard={pasteboard} onRefused={desk.say}
+        attachments={files} onFiles={unsent.add} onRemoveAttachment={unsent.remove} pasteboard={pasteboard} onRefused={desk.say}
         onLead={() => setOpen((o) => !o)} leadOpen={open}
-        thinking={thinking.length > 0} onStop={room !== undefined && place.level === 'room' && thinking.length > 0 ? () => { setText(thinking[thinking.length - 1]?.goal ?? ''); for (const d of thinking) desk.drop(d.id) } : undefined}
+        thinking={thinking.length > 0} onStop={room !== undefined && place.level === 'room' && thinking.length > 0 ? () => { unsent.back(thinking.map((d) => d.goal), thinking.flatMap((d) => d.files)); for (const d of thinking) desk.drop(d.id); bar.current?.focus() } : undefined}
         awake={rooms.some((r) => r.team.some((s) => busyWith(r, s.agentId) !== undefined))}
       />
     </div>
