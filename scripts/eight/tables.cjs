@@ -86,9 +86,9 @@ const parseState = (text) => {
     // `## Next up` is a heading with an extra word; what follows a colon or the
     // closing stars is the first item. After Blocked the extra words are the
     // blocker itself (`## Blocked on ZS`), so they are kept as one.
-    const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b([^:*]*)[:*\s]*(.*)$/i.exec(line.trim())
+    const head = /^(?:#{1,4} +|\*\*|(?=\w+:))(Done|Next|Blocked|Blockers)\b([^:*]*)[:*\s]*(.*)$/i.exec(line.trim())
     if (head) {
-      part = head[1].toLowerCase()
+      part = head[1].toLowerCase().replace('blockers', 'blocked')
       out[part] ??= []
       if (line.trim().startsWith('**')) head[3] = head[3].replace(/\*\*$/, '')
       const extra = head[2].replace(/#+\s*$/, '').trim()
