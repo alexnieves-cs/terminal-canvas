@@ -65,7 +65,7 @@ check('lead.check.5 a check that edits what it judges is not used, one that is n
   const s = { lint: 'eslint . --fix', test: 'jest', typecheck: 'tsc --noEmit || echo types', format: 'prettier --check .' }
   const r = M.repoChecks(['rm -rf dist && npm test', 'npm run lint', 'npm test', 'npm run typecheck'], s, (n) => `npm run ${n}`)
   const p = plan([T('a')], r)
-  return eq([r.always, r.more], [['npm test'], ['npm run test']]) && r.notes.length === 3 && eq(p.plan.notes, r.notes) && /push, publish/.test(M.typedCheckProblem('npm test -- -r x', { test: 'jest && git push' }) ?? '') && ['npm run rel -- -w x', 'time npm run rel', '{ npm run rel; }', 'run-s lint rel', 'cargo fmt && cargo test'].every((c) => M.checkProblem(c, { rel: 'npm publish', lint: 'eslint .' }) !== null) && ['git stash push && jest', 'cargo fmt --check && cargo test', 'black --check . && pytest', 'run-s lint jest'].every((c) => M.checkProblem(c, { lint: 'eslint .' }) === null) && M.provesNothing('npm run noop -- -r x', { noop: 'true' }) && M.provesNothing('cd app && jest --watch') && /no script called/.test(M.typedCheckProblem('npm run nope', s) ?? '') && M.typedCheckProblem('npm run nope', {}) === null && M.typedCheckProblem('eslint . --fix-dry-run', s) === null || [r, p]
+  return eq([r.always, r.more], [['npm test'], ['npm run test']]) && r.notes.length === 3 && eq(p.plan.notes, r.notes) && /push, publish/.test(M.typedCheckProblem('npm test -- -r x', { test: 'jest && git push' }) ?? '') && ['npm run rel -- -w x', 'time npm run rel', '{ npm run rel; }', 'run-s lint rel', 'cargo fmt && cargo test'].every((c) => M.checkProblem(c, { rel: 'npm publish', lint: 'eslint .' }) !== null) && ['git stash push && jest', 'cargo fmt --check && cargo test', 'black --check . && pytest', 'run-s lint jest'].every((c) => M.checkProblem(c, { lint: 'eslint .' }) === null) && ['npm run lint -- fix', 'pnpm --filter docs test', 'pnpm exec prettier --check . && jest', 'pytest tests/black'].every((c) => M.checkProblem(c, { fix: 'eslint --fix .', docs: 'vercel deploy', prettier: 'prettier --write .', lint: 'eslint .', test: 'jest' }) === null) && ['run-p lint:*', 'go fmt ./... && go test ./...'].every((c) => M.checkProblem(c, { 'lint:fix': 'eslint --fix .' }) !== null) && M.provesNothing('npm run noop -- -r x', { noop: 'true' }) && M.provesNothing('cd app && jest --watch') && /no script called/.test(M.typedCheckProblem('npm run nope', s) ?? '') && M.typedCheckProblem('npm run nope', {}) === null && M.typedCheckProblem('eslint . --fix-dry-run', s) === null || [r, p]
 })
 check('lead.check.6 a monorepo\'s own tests are its checks, and a script written to be slow to read is not', () => {
   const run = (n) => `pnpm ${n}`
@@ -397,6 +397,22 @@ const fake = (answer) => {
 const planner = (f, more = {}) => M.P.createLeadPlanner({ runner: f.runner, command: () => 'claude', env: () => ({}), ...more })
 const reply = JSON.stringify({ type: 'result', structured_output: { why: 'w', tasks: [T('a')] }, total_cost_usd: 0.2 })
 
+check('lead.checks.9 names with stars are matched as they are written, quoted or not, and never hold the app up', () => {
+  const t0 = Date.now(), long = 'a'.repeat(200)
+  M.checkProblem(`run-s ${'*a'.repeat(12)}b*`, { [long]: 'x' })
+  const many = Object.fromEntries(Array.from({ length: 60000 }, (_, i) => [`z${i}`, 'x']))
+  for (let i = 0; i < 8; i += 1) many[`test:${i}`] = `run-s${' z*'.repeat(1300 - i)}`
+  const huge = M.repoChecks([], many, (n) => `npm run ${n}`).more.length
+  const ms = Date.now() - t0
+  const sends = (c) => M.checkProblem(c, { 'rel:npm': 'npm publish', 'lint:js': 'eslint .' }) !== null
+  const said = ['run-s "rel:*"', "run-p 'rel:*'", 'run-s *npm', 'run-s r*:*m', 'npm exec -- npm run rel:npm', 'npm --loglevel warn run rel:npm', 'npm exec -- run-s "rel:*"'].map(sends).concat(['run-s "lint:*"', 'run-s rel:*x', 'run-s npm*'].map((c) => !sends(c)))
+  return ms < 1500 && huge === 0 && said.every(Boolean) || [ms, huge, said]
+})
+check('lead.checks.10 a formatter is known however it is reached, and only looking is allowed', () => {
+  const no = ['npx black .', 'CI=1 black .', 'npx -y black .', 'A=1 B=2 npx isort .', 'jest && CI=1 black .', 'time black .', 'env X=1 black .', 'xvfb-run -a black .'], yes = ['isort -c .', 'npx black --check .', 'pytest tests/black', 'pytest --ignore=x black']
+  const got = [no.map((c) => M.checkProblem(c, {}) !== null), yes.map((c) => M.checkProblem(c, {}) === null)]
+  return got.flat().every(Boolean) || got
+})
 check('lead.main.1 the planner has no tools, runs outside the folder, and is told names and script lines only', async () => {
   const f = fake({ stdout: reply }), d = dir({ 'package.json': PKG, 'CLAUDE.md': 'SECRET-WORDS', '.env': 'K=1' })
   const r = await planner(f).plan({ goal: '--help me', cwd: d })
