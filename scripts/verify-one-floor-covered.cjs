@@ -109,6 +109,10 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   // Stand-ins for what the app keeps on the body: one open, one already inert by its owner.
   const inert = () => js(`['.app', '#portal', '#owned'].map((q) => document.querySelector(q).inert)`)
   await js(`(() => { for (const id of ['portal', 'owned']) { const d = document.createElement('div'); d.id = id; d.className = 'mv'; d.inert = id === 'owned'; d.append(document.createElement('button')); document.body.append(d) } return true })()`)
+  // Menus the current app keeps mounted while closed. Radix gives Escape to the layer mounted last, open or not.
+  const menus = () => js(`document.querySelectorAll('[role="menu"][data-state="closed"]').length`)
+  const escapeTaken = () => js(`(() => { const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); document.querySelector('.one').dispatchEvent(e); return e.defaultPrevented })()`)
+  const menusOpen = await menus()
   const open = await setOne(true)
   const under = await inert()
   const holds = await js(`document.querySelector('.one').contains(document.activeElement)`)
@@ -123,9 +127,7 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   ok('one-floor-covered.keys.1 with it open and an object selected underneath, no bare key changes anything there', open && aim.panels.some((p) => p[0] === object && p[5]) && still === afterBare, firstDiff(still, afterBare))
   ok(`one-floor-covered.keys.2 nor does any of the app's ${chords.length} shortcuts`, chords.length > 40 && open && afterBare === afterChords, firstDiff(afterBare, afterChords))
 
-  // Two menus of the current app stay mounted while closed, and Radix hears Escape on the document.
-  const escape = await js(`(() => { const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); document.querySelector('.one').dispatchEvent(e); return { taken: e.defaultPrevented, menus: document.querySelectorAll('.app [data-state="closed"][role="menu"], body > [data-radix-popper-content-wrapper] [role="menu"]').length } })()`)
-  ok('one-floor-covered.keys.3 Escape reaches the new window with nothing of the app underneath having taken it, or it could never leave a room', escape.menus > 0 && !escape.taken, JSON.stringify(escape))
+  ok('one-floor-covered.keys.3 Escape reaches the new window with nothing of the app underneath having taken it, or it could never leave a room', menusOpen > 0 && !(await escapeTaken()) && (await menus()) === 0, JSON.stringify({ menusOpen, covered: await menus() }))
 
   // The page may not write the clipboard of a window without focus, and this one has none on a build machine: what it asks to write is kept instead.
   await js(`(() => { window.__copied = []; navigator.clipboard.writeText = (t) => { window.__copied.push(t); return Promise.resolve() }; return true })()`)
@@ -190,4 +192,15 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   wc.send(IPC_EVENTS.EDIT_UNDO); await settle()
   ok('one-floor-covered.open.2 closed again, the canvas hears both the keys and the menu',
     closed && zoomedBack < scaleBack && (await count()) === before, JSON.stringify({ closed, scaleBack, zoomedBack, n: await count(), before }))
+
+  // Starting a chat from the new window selects its panel, and the current app's inspector mounts underneath with a menu of its own.
+  await js(`window.__m50Select([])`); await settle()
+  const inspector = () => js(`document.querySelector('[data-inspector-menu]') !== null || document.querySelector('.shell__inspector, .inspector') !== null`)
+  const menusBefore = await menus()
+  await setOne(true)
+  await spawn('started while covered'); await settle(); await sleep(300)
+  const mounted = await inspector(), taken = await escapeTaken()
+  await setOne(false)
+  const menusAfter = await menus()
+  ok('one-floor-covered.keys.4 nor after a panel is started while covered; closed again, every one of those menus is back', mounted && !taken && menusAfter >= menusBefore && menusBefore > 0, JSON.stringify({ mounted, taken, menusBefore, menusAfter }))
 })

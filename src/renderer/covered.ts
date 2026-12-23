@@ -12,12 +12,11 @@
  * window's own keys are. The new window therefore listens on its own root,
  * never on `window`.
  *
- * `document` has the gate too, for what was put there BEFORE the cover. Radix
- * hears Escape there, both windows use Radix, and two menus of the current app
- * stay mounted while they are closed: they took every Escape, so nobody could
- * leave a room by the keyboard. What is FIRST added while covered is taken for
- * the new window's own and is heard, so a Radix layer the current app mounts for
- * the first time while covered still gets through.
+ * `document` has the gate too, for what was put there BEFORE the cover: Radix
+ * hears Escape there, and both windows use Radix. What is FIRST added while
+ * covered is taken for the new window's own and is heard. So a menu that stays
+ * mounted while closed, and takes every Escape for it, must not be there at all
+ * while covered: `primitives/useForceMount.ts`.
  *
  * keyup goes through: a key held as the window opened (Space, to pan) must
  * still be let go. Two of ours do more on keyup, an open canvas context menu
@@ -29,17 +28,24 @@
 const GATED = new Set(['keydown', 'keypress'])
 
 let covers = 0
+const watchers = new Set<() => void>()
+const tell = (): void => { for (const w of [...watchers]) w() }
 
 export function isCovered(): boolean { return covers > 0 }
+
+/** Called when the canvas becomes covered, and when it no longer is. */
+export function onCoverChange(watcher: () => void): () => void { watchers.add(watcher); return () => { watchers.delete(watcher) } }
 
 /** The canvas is covered until the returned function is called. Calling it twice is once. */
 export function cover(): () => void {
   let done = false
   covers += 1
+  if (covers === 1) tell()
   return () => {
     if (done) return
     done = true
     covers -= 1
+    if (covers === 0) tell()
   }
 }
 

@@ -10,10 +10,13 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
   listener. While the canvas is covered, a `keydown` or `keypress` listener on `window` is not called, whoever
   added it and whenever. Listeners on an element are untouched: React, xterm and the new window are there.
   **So the new window listens on its own root, never on `window`.**
-- **`document` has the gate for what was put there before the cover.** Radix hears Escape there, and two menus of the
-  current app stay mounted while closed. They took every Escape, so nobody could leave a room by the keyboard. What is
-  first added while covered is taken for the new window's own (its menus are Radix too) and is heard. One seen before
-  keeps its side, because Radix takes a closed menu's listener off while another menu is open and then puts it back.
+- **`document` has the gate for what was put there before the cover.** Radix hears Escape there. What is first added
+  while covered is taken for the new window's own (its menus are Radix too) and is heard. One seen before keeps its
+  side, because Radix takes a menu's listener off while another menu is open and then puts it back.
+- **A closed menu of the current app is not mounted while covered** (`primitives/useForceMount.ts`). Three of them
+  always were, and Radix gives Escape to the layer mounted last, open or not. They took every Escape, so nobody could
+  leave a room by the keyboard. The gate alone was not enough: starting a chat from the new window mounts the
+  inspector's again, and that counts as added while covered. They are back when the new window closes.
 - **`keyup` goes through**, so a key held as the window opened is let go.
 - **Menus: main sends the command to the window that is open** (`src/main/bootstrap/one-window.ts`). With the switch
   on, a menu row, the menu-bar item or a clicked notification becomes `one:command`, and the new window acts on it or
@@ -28,8 +31,7 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
 
 - `keyup` is not gated. With the workspace grid held open by ⌘G as the switch flips, letting go still changes workspace.
 - A `document` key listener the current app first adds while it is covered is heard. Our own are named, with why that is
-  safe, in `one-floor-keys.gate.4`. A Radix menu the current app mounts for the first time while covered is not
-  caught. We have not seen one; the inspector's popover is the one to watch.
+  safe, in `one-floor-keys.gate.4`. A Radix layer that OPENS underneath while covered would take one Escape to close.
 - In the hosted tab, a dialog that is already open when the new window opens loses the keyboard to it. A click
   still answers it.
 - With the switch on, a key no longer skips the startup splash early. A click still does.
