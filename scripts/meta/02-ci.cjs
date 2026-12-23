@@ -261,7 +261,9 @@ module.exports = ({ ROOT, read, ok, pkg, README }) => {
   const { readdirSync } = require('node:fs')
   const notSuitesDrift = runner.NOT_SUITES.slice().sort().join(',') !== 'verify-all.cjs,verify-socket.cjs'
   const bodies = derived.map((s) => s.body).concat(runner.HAND_RUN.map((k) => pkg.scripts[k])).join('\n')
-  const unrun = readdirSync(join(ROOT, 'scripts')).filter((f) => /^verify-.*\.cjs$/.test(f) && !runner.NOT_SUITES.includes(f))
+  // .js and .mjs too: the runner finds .cjs only, so a suite spelled any other way
+  // would sit there unrun.
+  const unrun = readdirSync(join(ROOT, 'scripts')).filter((f) => /^verify-.*\.[cm]?[jt]s$/.test(f) && !runner.NOT_SUITES.includes(f))
     .filter((f) => !bodies.split(/\s+/).includes(`scripts/${f}`))
   ok('19 every verify suite is run by the derived runner, declared in package.json or found on disk, the one hand-run exclusion is verify:packaged, and every aggregate part is declared',
     derived.length > 10 && !handRunDrift && !notSuitesDrift && unrun.length === 0 && orphanParts.length === 0 &&

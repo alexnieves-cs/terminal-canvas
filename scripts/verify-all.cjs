@@ -174,7 +174,7 @@ const discovered = (scripts = pkg.scripts, files = readdirSync(__dirname), readS
   return found.map((f) => {
     const name = `verify:${f.slice('verify-'.length, -'.cjs'.length)}`
     if (scripts[name] !== undefined) throw new Error(`scripts/${f} would run as ${name}, but package.json has that name for another command: rename the file`)
-    const said = readScript(f).split('\n').filter((line) => /^[\s/*#-]*suite\s*:/i.test(line))
+    const said = readScript(f).split('\n').filter((line) => /^[\s/*#-]*suite\s*:\s*[A-Za-z]/i.test(line))
     const word = said.length === 0 ? 'plain' : (/^\/\/ suite: (\S+)\s*$/.exec(said[0]) || [null, null])[1]
     if (said.length > 1 || !Object.hasOwn(RUNTIMES, word)) {
       throw new Error(`scripts/${f} says ${JSON.stringify(said.join(' / '))}; it must be one line, exactly "// suite: " and one of ${Object.keys(RUNTIMES).join(', ')}`)

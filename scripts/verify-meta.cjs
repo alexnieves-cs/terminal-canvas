@@ -74,6 +74,8 @@ const channels = [...CONTRACT.matchAll(/^\s+[A-Z_]+: '([a-z]+:[a-z-]+)'/gm)].map
 const PARTS = join(__dirname, 'meta')
 const ctx = { ROOT, read, stripComments, ok, pkg, README, CONTRACT, channels }
 let loaded = 0
+// A part that broke fails the run even under TC_ONLY, which hides its line.
+let broken = 0
 for (const file of readdirSync(PARTS).filter((f) => f.endsWith('.cjs')).sort()) {
   const before = results.length
   try {
@@ -85,15 +87,18 @@ for (const file of readdirSync(PARTS).filter((f) => f.endsWith('.cjs')).sort()) 
     if (returned && typeof returned.then === 'function') throw new Error('a part must be synchronous')
     loaded++
   } catch (error) {
+    broken++
+    if (process.env.TC_ONLY) console.log(`scripts/meta/${file} broke: ${error && error.message}`)
     ok(`meta.part.${file.replace(/\.cjs$/, '')} the part runs to its end`, false, String((error && error.stack) || error))
   }
   // TC_ONLY hides what it does not name, so an empty part is judged only without it.
   if (!process.env.TC_ONLY && results.length === before) ok(`meta.part.${file.replace(/\.cjs$/, '')} the part holds at least one check`, false, 'it added none')
 }
-ok('meta.parts.1 the parts under scripts/meta were found and loaded', loaded >= 8, `${loaded} loaded`)
+const ignored = readdirSync(PARTS).filter((f) => !f.endsWith('.cjs'))
+ok('meta.parts.1 the parts under scripts/meta were loaded, and nothing else is in there to be passed over', loaded >= 8 && ignored.length === 0, `${loaded} loaded${ignored.length ? `, not a .cjs file: ${ignored.join(' ')}` : ''}`)
 
 
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)
 if (failed.length) console.log('FAILED: ' + failed.map((f) => f.n).join(', '))
-process.exit(failed.length ? 1 : 0)
+process.exit(failed.length || broken ? 1 : 0)
