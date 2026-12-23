@@ -1,6 +1,6 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
   buildBranchArgs,
   buildCommitArgs,
@@ -12,6 +12,7 @@ import {
   buildLooseAtArgs,
   buildMergeAbortArgs,
   buildMergeArgs,
+  buildRepoRootArgs,
   buildScratchAddArgs,
   buildScratchRemoveArgs,
   buildStageEverythingArgs,
@@ -138,34 +139,48 @@ const LEFT = /[\\/]tc-bring-[A-Za-z0-9]{6}[\\/]work$/
 /**
  * M1111. Bring the main tree's branch into a lane. See `LaneUpdateResult`. The main tree is only read.
  *
- * The merge is made in a checkout of its own, with the lane's own hooks, and the lane then goes on to it in one
+ * The merge is made in a checkout of its own, with the repository's hooks, and the lane then goes on to it in one
  * step. A merge made in the lane and refused by a hook had to be taken back there, and no way of doing that is safe:
  * the hook, or a person, may have saved a file in it meanwhile. Here a no costs a folder nobody works in.
  */
 export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promise<LaneUpdateResult> {
-  const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason: reason.replace(/[.\s]+$/, '') })
+  const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason: ended(reason) })
+  const ended = (words: string): string => words.replace(/[.\s]+$/, '')
 
   /** Never in the way of the answer: once the lane has moved, a folder that will not go must not read as a no. */
   async function clear(root: string, at: string): Promise<void> {
     await deps.run(buildScratchRemoveArgs(root, at))
-    try { rmSync(dirname(at), { recursive: true, force: true, maxRetries: 3 }) } catch { /* a hook still writes there; the next time takes it away */ }
+    try { rmSync(dirname(at), { recursive: true, force: true, maxRetries: 3 }) } catch { /* a hook still writes there; it is in the system's own temporary folder, which is cleared */ }
+  }
+
+  /**
+   * A repository may keep its hooks in a folder git ignores, as Husky does. The checkout has none then, and git would
+   * ask nobody without a word. They are copied and not pointed at: a hook finds the files it works on from where it is.
+   */
+  async function bringHooks(lane: string, at: string): Promise<string | null> {
+    const where = await deps.run(buildHooksPathArgs(lane)), top = await deps.run(buildRepoRootArgs(lane))
+    if (!where.ok || !top.ok) return `git could not say where the hooks are: ${firstLine(where.stderr || top.stderr)}`
+    const from = where.stdout.replace(/\r?\n$/, ''), inside = relative(top.stdout.replace(/\r?\n$/, ''), from)
+    if (inside === '' || isAbsolute(inside) || inside.split(sep)[0] === '..' || !existsSync(from) || existsSync(join(at, inside))) return null
+    try { cpSync(from, join(at, inside), { recursive: true }); return null } catch (e) { return `the hooks of this repository could not be copied: ${e instanceof Error ? e.message : String(e)}` }
   }
 
   /** The merge as a commit, and what clashed in it; or why there is none. */
-  async function merge(at: string, into: string, base: string, hooks: string): Promise<{ sha: string; conflicts: string[] } | string> {
+  async function merge(at: string, into: string, base: string): Promise<{ sha: string; conflicts: string[] } | string> {
     const message = `Bring in ${into}`
-    const hooked = (args: string[]): Promise<GitResult> => deps.run(['-c', `core.hooksPath=${hooks}`, '-c', 'rerere.enabled=false', ...args])
+    // An answer git remembers would leave nothing to settle and a merge it still calls unfinished.
+    const plain = (args: string[]): Promise<GitResult> => deps.run(['-c', 'rerere.enabled=false', ...args])
     // A hook may want something only the lane has, and then no second try here helps.
     const byHand = `. You can also merge ${into} yourself in the folder of this work`
-    const merged = await hooked(buildMergeArgs(at, base, message))
+    const merged = await plain(buildMergeArgs(at, base, message))
     let conflicts: string[] = []
     if (!merged.ok) {
       const unmerged = await deps.run(buildUnmergedArgs(at))
       conflicts = unmerged.ok ? parseNulList(unmerged.stdout) : []
-      if (conflicts.length === 0) return `${into} could not be brought in: ${firstLine(detailOf(merged)) || 'git gave no reason, or was not done in the time the app gives it'}${byHand}`
+      if (conflicts.length === 0) return `${into} could not be brought in: ${ended(firstLine(detailOf(merged))) || 'git gave no reason, or was not done in the time the app gives it'}${byHand}`
       const staged = await deps.run(buildStageEverythingArgs(at))
-      const kept = staged.ok ? await hooked(buildCommitArgs(at, message)) : staged
-      if (!kept.ok) return `${into} and this work changed the same lines, and git would not keep both versions side by side: ${firstLine(detailOf(kept))}${byHand}`
+      const kept = staged.ok ? await plain(buildCommitArgs(at, message)) : staged
+      if (!kept.ok) return `${into} and this work changed the same lines, and git would not keep both versions side by side: ${ended(firstLine(detailOf(kept)))}${byHand}`
     }
     const sha = await deps.run(buildHeadArgs(at))
     return sha.ok ? { sha: sha.stdout.trim(), conflicts } : `git could not read the merge: ${firstLine(sha.stderr)}`
@@ -188,9 +203,6 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     if (!behind.ok || !head.ok) return no(`git could not compare it with ${into}: ${firstLine(behind.stderr || head.stderr)}`)
     if (Number(behind.stdout.trim()) === 0) return { kind: 'current', into }
 
-    const hooks = await deps.run(buildHooksPathArgs(lane))
-    if (!hooks.ok) return no(`git could not say where the hooks are: ${firstLine(hooks.stderr)}`)
-
     // One the app was closed in the middle of. These run one at a time, so none of them is in use.
     const trees = await deps.run(buildWorktreeListArgs(root))
     for (const t of trees.ok ? parseWorktreeList(trees.stdout) : []) if (LEFT.test(t.path)) await clear(root, t.path)
@@ -200,10 +212,13 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     try {
       const made = await deps.run(buildScratchAddArgs(root, at, head.stdout.trim()))
       if (!made.ok) return no(`git could not make a folder to work it out in: ${firstLine(made.stderr)}`)
-      const done = await merge(at, into, base, hooks.stdout.replace(/\r?\n$/, ''))
+      const hooks = await bringHooks(lane, at)
+      if (hooks !== null) return no(hooks)
+      const done = await merge(at, into, base)
       if (typeof done === 'string') return no(done)
-      const still = await deps.run(buildSymbolicHeadArgs(lane))
+      const still = await deps.run(buildSymbolicHeadArgs(lane)), now = await deps.run(buildHeadArgs(lane))
       if (!still.ok || still.stdout.trim() !== branch.stdout.trim()) return no('the folder of this work was put on another branch while this was tried')
+      if (!now.ok || now.stdout.trim() !== head.stdout.trim()) return no('something was committed in the folder of this work, or taken back there, while this was tried')
       const moved = await deps.run(buildGoOnToArgs(lane, done.sha))
       if (moved.ok) return { kind: 'updated', into, base, conflicts: done.conflicts }
       // Git names what it would have written over one to a line, after a tab.
@@ -213,8 +228,6 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
         const loose = await deps.run(buildLooseAtArgs(lane, path)), files = loose.ok ? parseNulList(loose.stdout) : []
         over.push(...(files.length === 0 ? [path] : files))
       }
-      const now = await deps.run(buildHeadArgs(lane))
-      if (now.ok && now.stdout.trim() !== head.stdout.trim()) return no('something was committed in the folder of this work while this was tried')
       return no(over.length === 0
         ? `git would not take ${into} into the folder of this work: ${firstLine(detailOf(moved))}`
         : `the folder of this work has ${over.slice(0, 3).join(', ')}, and ${into} would write over ${over.length === 1 ? 'it' : 'them'}. Nothing was changed. Move ${over.length === 1 ? 'it' : 'them'} away, unless it is an edit you want in this work`)

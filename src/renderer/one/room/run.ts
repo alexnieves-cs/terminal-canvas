@@ -66,7 +66,7 @@ export interface Hands {
   commit(lane: Lane, message: string): Promise<string | null>
   /** The files that are not committed, or null when git could not say. */
   loose(lane: Lane): Promise<Loose[] | null>
-  /** Of these files, or of all that changed since `base`, those with a mark git left in a clash still in them. */
+  /** Of these files, or of all that changed since `base`, those with the mark git left in them when `base` was brought in and clashed. */
   marks(lane: Lane, base: string, files?: readonly string[]): Promise<string[]>
   /** The commit the lane is at. */
   head(lane: Lane): Promise<string | null>

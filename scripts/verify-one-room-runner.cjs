@@ -23,6 +23,7 @@ buildSync({
     export * from './src/renderer/one/room/words'
     export { headlessArgs, NO_PUBLISH_TOOLS } from './src/main/agent-session-args'
     export { goingOf } from './src/renderer/one/room/talk'
+    export { filesWithMarks } from './src/renderer/one/room/marks'
     export { roomFacts, reachesOutside, sendsAway } from './src/renderer/one/room/facts'
     export { checksFromWatchers } from './src/shared/check-evidence'
     export { watcherArgv } from './src/shared/task-flow'
@@ -115,7 +116,7 @@ function world(o = {}) {
     send, identity: async (r, b) => (await engine.identityOf(r, b)) ?? null,
     loose: async () => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); return r.kind === 'clean' ? [] : r.files.map((f) => ({ path: f.path, isNew: f.untracked || git(lane, 'diff', '--name-only', '--diff-filter=A', 'HEAD').split('\n').includes(f.path) })) },
     commit: async (_l, message) => { const r = await engine.reviewAt({ root: lane, sha: 'HEAD' }, ''); if (r.kind === 'clean') return null; const c = await commit({ root: lane, message, paths: r.files.map((f) => f.path) }); return c.kind === 'committed' ? null : c.detail ?? c.kind },
-    marks: async (_l, b, files = git(lane, 'diff', '--name-only', b).split('\n').filter(Boolean)) => files.filter((f) => fs.existsSync(join(lane, f)) && /^(<<<<<<<|>>>>>>>) /m.test(fs.readFileSync(join(lane, f), 'utf8'))),
+    marks: (_l, b, only) => M.filesWithMarks({ at: (x) => engine.reviewAt({ root: x.repoRoot, sha: x.baselineSha }, x.subjectId), diff: (x) => engine.fileDiff(x) }, lane, b, only),
     head: async () => (await engine.laneStatus(lane, root)).head ?? null,
     runs: async () => o.lost ? [] : M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
     run: async (_i, command) => { log.push(`run ${command}`); const a = M.watcherArgv(command); const w = `w${watchers.size + 1}`; watchers.set(w, a); watch.add({ id: w, cwd: lane, trigger: { kind: 'manual' }, ...a }); watch.fire(w); return null },
@@ -378,6 +379,22 @@ check('one-room.behind.18 a hook git finds by a path of its own, in a folder it 
   const head = git(w.lane, 'rev-parse', 'HEAD'); put(w.root, 'add.js', '// yours\n'); git(w.root, 'commit', '-qam', 'yours')
   const r = await w.bring()
   return { pass: r.kind === 'refused' && /husky says no.*merge main yourself/.test(r.reason) && git(w.lane, 'rev-parse', 'HEAD') === head, r }
+})
+check('one-room.behind.21 a kept hook that goes to its own folder works on the merge and not on the lane', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, '.githooks/pre-commit', '#!/bin/sh\ncd "$(dirname "$0")/.." && git add -A\n'); fs.chmodSync(join(w.root, '.githooks/pre-commit'), 0o755); put(w.root, 'b.txt', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'hooks'); await w.bring()
+  git(w.root, 'config', 'core.hooksPath', '.githooks')
+  put(w.root, 'add.js', '// yours\n'); put(w.root, 'b.txt', '2\n'); put(w.root, 'z', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
+  const r = await w.bring(), at = (f) => fs.existsSync(join(w.lane, f)) ? fs.readFileSync(join(w.lane, f), 'utf8') : null
+  return { pass: r.kind === 'updated' && r.conflicts.join() === 'add.js' && at('b.txt') === '2\n' && at('z') === '1\n' && at('add.js').includes('<<<<<<<') && git(w.lane, 'status', '--porcelain') === '', r, b: at('b.txt'), z: at('z') }
+})
+check('one-room.behind.22 work that is about git marks is not taken for a clash', async () => {
+  const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); x.put('guide.md', '<<<<<<< HEAD\na\n=======\nb\n>>>>>>> ' + 'a'.repeat(40) + '\n'); return 'Done.' }] }) })
+  await w.until(deciding)
+  put(w.root, 'other.js', '// yours\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours'); await w.bring(); await w.reopen(); w.pass(31_000)
+  await w.until((s) => s.stage === 'breaking' || s.stage === 'fixing')
+  return { pass: w.state().stage === 'breaking' && w.kinds().includes('updated') && await w.until(deciding), kinds: w.kinds(), s: w.state() }
 })
 check('one-room.behind.19 closed between a merge that clashed and its record: its builder gets the clash, nobody checks the marks', async () => {
   const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Settled.' }] }) })

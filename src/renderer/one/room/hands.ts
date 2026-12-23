@@ -12,11 +12,9 @@ import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { handsOn } from '../screen/hands'
 import { roomFacts } from './facts'
+import { filesWithMarks } from './marks'
 import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
-
-/** As git writes them for the app's own merge, so a file about such marks is not taken for one that has them. */
-const MARK = /^\+?(<<<<<<< HEAD|>>>>>>> [0-9a-f]{40})/
 
 /**
  * M1110. The runner's hands in the app: the canvas's own verbs, and main's
@@ -119,19 +117,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       return 'detail' in r ? r.detail : 'its files were still changing'
     },
     loose: (l) => loose(l).catch(() => null),
-    async marks(l, base, only) {
-      let files = only
-      if (files === undefined) {
-        const all = await window.canvas.review.at({ subjectId: '', repoRoot: l.path, baselineSha: base, label: '' })
-        if (all.kind !== 'clean' && all.kind !== 'changes' && all.kind !== 'shared') throw new Error('git could not read the folder')
-        files = all.kind === 'clean' ? [] : all.files.map((f) => f.path)
-      }
-      const has = await Promise.all(files.map(async (path) => {
-        const d = await window.canvas.review.diff({ repoRoot: l.path, baselineSha: base, path, untracked: false })
-        return d.kind === 'diff' && d.lines.some((x) => x.kind === 'add' && MARK.test(x.text))
-      }))
-      return files.filter((_, i) => has[i])
-    },
+    marks: (l, base, only) => filesWithMarks(window.canvas.review, l.path, base, only),
     async head(l) {
       const s = await window.canvas.board.laneStatus({ path: l.path, root: l.root })
       return s.kind === 'lane' ? s.head ?? null : null
