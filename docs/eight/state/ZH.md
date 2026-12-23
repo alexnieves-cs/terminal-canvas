@@ -6,8 +6,7 @@
 - M1112: the room's screen. `docs/build-log/m1112-room-screen.md`.
 
 **Next**
-- Leave alone an agent a person has taken over (`held` in `hands.ts`), once lane ZV's hands are on dev.
-- Use lane ZP's `eventWords` for the lines between the agents.
+- Try the room in the built app once the floor and the camera are on dev.
 
 **For other lanes**
 - `roomFacts(room)` in `src/renderer/one/room/facts.ts` is what `waitingFor` takes. Do not build a second one.

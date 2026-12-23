@@ -18,12 +18,12 @@ There is no board. A column of cards says where work stands and hides who is doi
 - Colour is never the only sign: each agent's part is written beside its name.
 - The camera finds things by `data-screen-of` and `data-proof-of`.
 
-See it with made-up work: `npm run dev:web`, then `/one-room/?scene=busy` (`brought`, `asks`, `stuck`, `nine`, `empty`,
+See it with made-up work: `npm run dev:web`, then `/one-room/?scene=busy` (`brought`, `asks`, `stuck`, `stopped`, `nine`, `empty`,
 with `&theme=dark`).
 
 ## Not done
 
-- The screens are the plain ones until M1120 lands.
+- In a narrow window the plan and the talk share the lower half and scroll.
 - Not tried with VoiceOver or on a Mac.
 
 Checks: `verify:one-room-acts`.

@@ -11,10 +11,21 @@ branch the work goes into moves while agents are on it.
   a moment later starts nothing. While it is set nothing starts, moves on, is answered or is accepted by the rule. It
   is kept in the layout, and a mark that cannot be read counts as stopped.
 - **Go on.** Whoever had work is given it again, on your word: a message is what starts the turn that was cut short.
-- **Give it to somebody else.** The one who had it stops first, so two agents never write in one folder. Those who may
+  Everybody means Codex and Copilot too, which have no way to be asked and are ended, an agent that is only starting,
+  which the runner stops the moment it has started, and one with a message waiting. `still.ts` waits until each has
+  really ended, and one that will not is named.
+- **Give it to somebody else.** The last one given it stops first, also when it went quiet and the work is blocked, so
+  two agents never write in one folder. A refusal is given before anybody is stopped. Those who may
   not have it are listed with the reason: whoever built it cannot check it.
 - **Send it back**, with your words, which the builder gets as yours and not as a quote.
 - **Drop it.**
+- **Try again**, on finished work that could not land. Finished work is nobody's, so there is no agent to give it to:
+  the block is taken back and the app tries its own step again.
+
+## What agents are told
+
+`room.memory` goes with every order: your notes as yours, everybody else's quoted. The one who reads cold gets only
+yours, because the lead writes down what went wrong before.
 
 ## Work that falls behind
 
@@ -26,7 +37,10 @@ The app does it because a room's agents are denied `git merge`.
 - Both changed the same lines: git's two versions are committed on the lane's own branch between their marks, and the
   builder is told which files to settle. An ordinary commit ends it.
 - The repository will not have that commit, or something else is in the way: the lane is put back as it was and the
-  room says why.
+  room says why. A hook that edits files and then refuses makes git's own abort fail, so the lane is then reset to
+  the commit it was at, clean, a moment before.
+- A file git ignores is in the way of one that comes in: nothing is done, because a merge writes over it without a word.
+- The other branch already does all of it: the room says so, and nobody checks an empty change.
 
 The commit brought in is the change's new `base`. Counted from the old one, the work would hold everything that
 landed since, and nobody could read it.
@@ -41,8 +55,10 @@ landed since, and nobody could read it.
 ## Not done
 
 - It is brought up to date only when a rule would land it. When the room asks you, your own Accept merges as before.
-- A person cannot take an agent's keyboard yet; that comes with the screens (M1120).
+- If the app closes in the instant between that merge and its record, the change is recorded as yours. It is checked
+  again all the same, but the line about it is wrong, and a clash then goes to the breaker first.
+- A terminal you have taken over is left alone. A chat agent follows with M1122.
 - Only the open workspace moves on, and only while the switch is on.
 
-Checks: `verify:one-room-runner` (`stop.1`, `behind.1` to `.3`) over real repositories, `verify:one-room-acts`, and
+Checks: `verify:one-room-runner` (`stop.*`, `give.1`, `notes.1`, `behind.*`) over real repositories, `verify:one-room-acts`, and
 `verify:rooms`.
