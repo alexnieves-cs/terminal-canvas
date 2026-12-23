@@ -1,0 +1,80 @@
+/* Run with: xvfb-run -a node_modules/electron/dist/electron --no-sandbox scripts/verify-one-lead-bar.cjs
+   (macOS: npm run affected -- scripts/verify-one-lead-bar.cjs)
+   M1132. The prompt bar, the lead's sheet and the plan column in a real window,
+   over src/web/one-lead/. What a source check cannot see: a sentence that goes
+   to the wrong place, a plan that starts before you said so, words lost when a
+   room could not be made. */
+// suite: electron
+'use strict'
+const { app, BrowserWindow } = require('electron')
+const { ok, results } = require('./lib/checks.cjs').createChecks()
+const { openGallery } = require('./lib/eight-gallery.cjs')
+const say = (x) => JSON.stringify(x)
+const watchdog = setTimeout(() => { console.log('FAIL  lead.bar.watchdog did not finish in 90s'); app.exit(1) }, 90000)
+
+app.whenReady().then(async () => {
+  const page = await openGallery('one-lead')
+  const win = new BrowserWindow({ width: 1280, height: 800, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false, contextIsolation: true } })
+  win.showInactive()
+  const errors = []
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
+  const js = (code) => win.webContents.executeJavaScript(`(async () => {
+    const $ = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)]
+    const until = async (f) => { for (let i = 0; i < 120; i++) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 25)) } return null }
+    const button = (t) => all('button').find((b) => b.textContent.trim() === t || b.getAttribute('aria-label') === t)
+    const press = async (t) => { const b = await until(() => button(t)); if (!b) throw new Error('no button: ' + t); b.click(); await new Promise((r) => setTimeout(r, 60)) }
+    const type = (el, t) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, t); el.dispatchEvent(new Event('input', { bubbles: true })) }
+    const write = async (t) => { type($('.z8-prompt textarea'), t); await new Promise((r) => setTimeout(r, 60)) }
+    const words = () => ({ ask: $('.z8-prompt textarea').getAttribute('aria-label'), send: all('.z8-prompt button').pop().textContent })
+    ${code} })()`, true)
+  const open = (q) => win.loadURL(page.url(q))
+
+  await open('scene=empty')
+  const quiet = await js(`await until(() => $('.z8-prompt')); return { ...words(), where: $('.lead__where') !== null }`)
+  const wrote = await js(`await write('Members can take their recipes with them'); return $('.lead__where').textContent`)
+  ok('lead.bar.1 on the floor the bar offers to start something, and says where and when it asks once you write', quiet.ask === 'Say what you want done' && quiet.send === 'Start' && !quiet.where && /In\s*recipes/.test(wrote) && /Ask me/.test(wrote), say({ quiet, wrote }))
+  const started = await js(`await press('Start'); await until(() => all('.lead-plan__tasks li').length === 3)
+    return { ...words(), text: $('.z8-prompt textarea').value, tasks: all('.lead-plan__tasks li').length, steps: all('.lead-plan__steps li').length, start: button('Start with 3 agents') !== undefined, plans: leadLog.plans }`)
+  ok('lead.bar.2 Start makes the room, takes you there and shows a plan that has not started', started.ask === 'Add something to “Members can take their recipes with them”' && started.send === 'Add' && started.text === '' && started.tasks === 3 && started.steps === 0 && started.start && started.plans[0].cwd === '/Users/alex/code/recipes', say(started))
+  const edited = await js(`const t = $('.lead-plan__row textarea'); t.focus(); type(t, 'Write the CSV'); await new Promise((r) => setTimeout(r, 40))
+    await press('Take “Say in the guide how to take your recipes with you” out of the plan')
+    await press('Start with 3 agents'); await until(() => all('.lead-plan__steps li').length > 0)
+    return { steps: all('.lead-plan__steps li').map((l) => l.textContent), draft: $('.lead-plan__draft') !== null }`)
+  ok('lead.bar.3 what you change in the plan is what starts', edited.steps.length === 2 && edited.steps[0].startsWith('Write the CSV') && /After “Write the CSV”/.test(edited.steps[1]) && !edited.draft, say(edited))
+  const undone = await js(`await press('What the lead has been doing'); const before = all('.lead__deeds li').map((l) => l.textContent)
+    for (let i = 0; i < before.length; i++) { const b = all('.lead__deeds li:not([data-undone]) .z8-btn')[0]; if (!b) break; b.click(); await until(() => all('.lead__deeds li[data-undone]').length === i + 1) }
+    return { before, left: all('.lead__deeds li:not([data-undone])').length, steps: all('.lead-plan__steps li').length, problem: $('.lead__problem')?.textContent }`)
+  ok('lead.bar.4 the sheet names who came and why, and taking each thing back empties the plan', undone.before.length === 4 && undone.before.some((t) => /^Brought in [A-Z]/.test(t)) && undone.before[3].startsWith('Planned 2 tasks') && undone.left === 0 && undone.steps === 0 && undone.problem === undefined, say(undone))
+
+  await open('scene=bare')
+  const bare = await js(`const f = await until(() => $('.lead-plan__check input')); const start = button('Start with 3 agents'), dead = start.disabled
+    type(f, 'true'); await press('Use it'); const why = $('.lead-plan__check [role="alert"]')?.textContent, still = button('Start with 3 agents').disabled
+    type(f, 'make test'); await press('Use it'); await until(() => $('.lead-plan__check') === null)
+    return { dead, why, still, live: !button('Start with 3 agents').disabled, codes: all('.lead-plan code').map((c) => c.textContent) }`)
+  ok('lead.bar.5 with no check it cannot start, one that proves nothing is refused with the reason, and a real one opens it', bare.dead && bare.why && bare.still && bare.live && bare.codes.length === 3 && bare.codes.every((c) => c === 'make test'), say(bare))
+
+  await open('scene=running')
+  const screen = await js(`await until(() => $('.lead-plan__steps [data-mark="check"]')); const marks = all('.lead-plan__steps li').map((l) => l.dataset.mark), n = leadLog.plans.length
+    await press('A screen'); const w = words()
+    const dt = new DataTransfer(); dt.items.add(new File(['x'], 'menu.pdf', { type: 'application/pdf' })); dt.items.add(new File([new Uint8Array(3)], 'Pasted picture.png', { type: 'image/png' }))
+    $('.z8-prompt').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); await until(() => all('.z8-prompt__files li').length === 2)
+    await write('Try it on a slow connection'); await press('Send'); await until(() => leadLog.sent.length > 0)
+    return { marks, w, sent: leadLog.sent, puts: leadLog.puts, planned: leadLog.plans.length - n, left: $('.z8-prompt textarea').value, files: all('.z8-prompt__files li').length }`)
+  ok('lead.bar.6 on a screen the words, a dropped file and a pasted picture go to that agent, and nothing is planned', screen.w.send === 'Send' && screen.sent.length === 1 && screen.sent[0] === 'Try it on a slow connection\n/Users/alex/Desktop/menu.pdf\n/Users/alex/.terminal-canvas/assets/a1.png' && screen.puts === 1 && screen.planned === 0 && screen.left === '' && screen.files === 0, say(screen))
+  ok('lead.bar.7 a running plan says what is happening to each task', screen.marks.join() === 'check,build,idle', say(screen.marks))
+
+  await open('scene=refused')
+  const words = await js(`await until(() => $('.lead-plan__tasks')); return { note: $('.lead-plan').textContent, live: !button('Start with 3 agents').disabled }`)
+  ok('lead.bar.8 with no planner there is still a plan, and a sentence that says so', /Claude Code was not found/.test(words.note) && words.live, say(words))
+
+  await open('scene=empty')
+  const lost = await js(`await until(() => $('.z8-prompt')); await write('x'.repeat(2001)); await press('Start'); await until(() => $('.lead__now[data-trouble]')); return { said: $('.lead__now').textContent, kept: $('.z8-prompt textarea').value.length }`)
+  ok('lead.bar.9 when it cannot be done the reason is on screen and your words are still there', /2000/.test(lost.said) && lost.kept === 2001, say(lost))
+  ok('lead.bar.10 none of it logged an error', errors.length === 0, say(errors.slice(0, 3)))
+
+  clearTimeout(watchdog)
+  page.close()
+  const passed = results.filter((r) => r.pass).length
+  console.log(`\n${passed}/${results.length} passed`)
+  app.exit(passed === results.length ? 0 : 1)
+}).catch((e) => { console.log(`FAIL  lead.bar.crash ${e.stack}`); app.exit(1) })

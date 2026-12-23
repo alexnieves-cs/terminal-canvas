@@ -117,9 +117,10 @@ export const provesNothing = (command: string, scripts: Scripts = {}): boolean =
 const SENDS_OUT = /\b(?:npm|pnpm|yarn|bun|cargo|lerna|changeset|vsce|poetry|twine)\b[^&|;]{0,300}\s(?:publish|upload)\b|\bgit\b(?!\s+stash)[^&|;]{0,300}\spush\b|\bdocker\b[^&|;]{0,300}\spush\b|\bgh\s+release\b|\bsemantic-release\b|\b(?:vercel|netlify|firebase|wrangler|fly|flyctl|serverless|sls)\b[^&|;]{0,300}\s(?:deploy|--prod)\b|\b(?:terraform|kubectl|helm)\b[^&|;]{0,300}\s(?:apply|destroy|delete|install|upgrade)\b/
 
 /** It edits the files it is judging, so what it says is about something else than what was built. */
-const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)|\b(?:cargo\s+fmt|black|(?:ruff|deno|dotnet|swift|terraform)\s+(?:format|fmt))\b(?![^&|;]{0,300}\s(?:--check|--diff|--verify-no-changes|-check|--lint|lint)\b)/
+const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)|(?:^|[;&|(\n]\s*|\s(?:run|-m|exec)\s+)(?:cargo\s+fmt|go\s+fmt|black|isort|(?:ruff|deno|dotnet|swift|terraform)\s+(?:format|fmt))\b(?![^&|;]{0,300}\s(?:--check|--diff|--verify-no-changes|-check|--lint|lint)\b)/
 
-const RUNNER = /(?:^|\s)(?:npm|pnpm|yarn|bun|npm-run-all2?|run-s|run-p)\s/
+/** `lint:*` as npm-run-all reads it. */
+const glob = (w: string): RegExp => new RegExp(`^${w.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*')}$`)
 type Danger = 'sends' | 'rewrites' | 'unread'
 interface Read { danger?: Danger; next: string[] }
 
@@ -130,14 +131,20 @@ interface Read { danger?: Danger; next: string[] }
  * program's own, so the script here is looked at anyway.
  */
 function dangers(scripts: Scripts): (command: string) => Danger | undefined {
-  const seen = new Map<string, Read>()
+  const seen = new Map<string, Read>(), names = Object.keys(scripts)
   const read = (command: string): Read => {
     if (command.length > BODY_MAX) return { danger: 'unread', next: [] }
     const line = unquoted(command)
     if (SENDS_OUT.test(line)) return { danger: 'sends', next: [] }
     if (REWRITES.test(line)) return { danger: 'rewrites', next: [] }
-    // However the runner is reached (`time npm run x`, `npx npm-run-all x y`), a script named after it is followed.
-    const named = line.split(/&&|\|\||[;|&\n(){}]/).filter((p) => RUNNER.test(p)).flatMap((p) => p.trim().split(/\s+/).map((w) => (w === 't' || w === 'tst' ? 'test' : w)))
+    // However the runner is reached (`time npm run x`, `{ npm run x; }`), what it is asked for is followed.
+    const named = line.split(/&&|\|\||[;|&\n(){}]/).flatMap((p) => {
+      const many = /(?:^|\s)(?:npm-run-all2?|run-s|run-p)\s+(.*)$/.exec(p)
+      if (many !== null) return (many[1] as string).split(/\s+/).flatMap((w) => (w.includes('*') ? names.filter((n) => glob(w).test(n)) : [w]))
+      const one = /(?:^|\s)((?:npm|pnpm|yarn|bun)\s.*)$/.exec(p)
+      // Flags are dropped first: one that means another package may as well be the script's own, and this is the side to doubt on.
+      return one === null ? [] : scriptOf((one[1] as string).split(/\s--\s/)[0]?.replace(/\s(?:-F|-w|-C|--(?:filter|workspace|prefix|cwd|dir))[\s=]\S+|\s-\S+/g, '') as string) ?? []
+    })
     return { next: [...new Set(named)].filter((n) => Object.hasOwn(scripts, n)).flatMap((n) => [`pre${n}`, n, `post${n}`]).filter((n) => Object.hasOwn(scripts, n)) }
   }
   return (command) => {

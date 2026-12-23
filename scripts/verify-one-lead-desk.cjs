@@ -1,0 +1,173 @@
+/* Run with: node scripts/verify-one-lead-desk.cjs
+   M1131. The lead's desk: what carries out what the lead decides.
+
+   Plain node, over the rooms' real client and a store in memory. What these
+   guard is SILENT in a running app: a plan that starts in a room that asks,
+   tasks left on the board for a room that never opened, a second team hired
+   because the first one was saved and the window closed. */
+const { buildSync } = require('esbuild')
+const { join, resolve } = require('node:path')
+const eq = require('node:util').isDeepStrictEqual
+const ROOT = resolve(__dirname, '..')
+const { ok, results } = require('./lib/checks.cjs').createChecks()
+const out = join(ROOT, 'out/verify/one-lead-desk.cjs')
+buildSync({
+  stdin: { contents: "export * from './src/renderer/one/lead/desk'\nexport * as R from './src/shared/rooms'\nexport * as L from './src/shared/lead'\nexport { createRoomsClient } from './src/renderer/rooms/rooms-client'\nexport { upsertWorkItem, removeWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
+  outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], tsconfig: join(ROOT, 'tsconfig.web.json')
+})
+const M = require(out)
+const { R, L } = M
+const tests = []
+const check = (id, test) => tests.push({ id, test })
+
+const CHECKS = { always: ['npm test'], more: [], notes: [], scripts: { test: 'jest' } }
+const T = (id, after = []) => ({ id, title: `Do ${id}`, detail: `How to do ${id}`, done: '', after, checks: [] })
+const planOf = (tasks, checks = CHECKS, costUsd) => { const r = L.readPlan({ why: 'Because', tasks }, checks); return { kind: 'plan', plan: { ...r.plan, ...(costUsd === undefined ? {} : { costUsd }) } } }
+const tick = () => new Promise((r) => setTimeout(r, 2))
+
+/** The world under a desk. `make()` again over the same world is the window opened again. */
+function world(answers = [planOf([T('a'), T('b', ['a'])])]) {
+  const w = { stored: [], team: [], items: [], text: null, asked: [], failSave: 0, n: 0, clock: 100 }
+  const door = {
+    list: async () => structuredClone(w.stored),
+    save: async (_id, s) => { if (w.failSave > 0) { w.failSave -= 1; return { kind: 'refused', reason: 'The disk is full' } } const r = R.saveRooms(w.stored, s); if (r.kind === 'saved') w.stored = r.rooms; return structuredClone(r) }
+  }
+  w.make = async () => {
+    const rooms = M.createRoomsClient(door, 'w')
+    await rooms.load()
+    w.rooms = rooms
+    w.desk = M.createDesk({
+      rooms, plan: async (req) => { w.asked.push(req); const a = answers[Math.min(w.asked.length - 1, answers.length - 1)]; return typeof a === 'function' ? a() : structuredClone(a) },
+      teammates: { list: async () => structuredClone(w.team), save: async (t) => { w.team = [...w.team.filter((x) => x.id !== t.id), t] } },
+      addTask: (t) => { w.items = M.upsertWorkItem(w.items, { ...t, state: 'todo' }, 1) },
+      removeTask: (id) => { const r = M.removeWorkItem(w.items, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; w.items = r.items; return { kind: 'ran' } },
+      titleOf: (id) => w.items.find((i) => i.id === id)?.title, limit: () => 0,
+      store: { read: () => w.text, write: (t) => { w.text = t } }, now: () => ++w.clock, newId: () => `n${++w.n}`
+    })
+    return w
+  }
+  w.settle = async () => { for (let i = 0; i < 6; i += 1) { await tick(); await w.desk.idle() } }
+  w.room = (id) => w.rooms.get().find((r) => r.id === id)
+  return w
+}
+const facts = (w, more = {}) => (team) => ({
+  waiting: () => [], task: (id) => { const i = w.items.find((x) => x.id === id); return i === undefined ? undefined : { title: i.title, checks: i.checks ?? [] } },
+  roster: (room) => team.map((t) => M.handOf(t, M.folderOf(room, team))), folder: (room) => M.folderOf(room, team), working: () => false, nameOf: (a) => a, limit: 0, ...more
+})
+const ask = async (w, more = {}) => { const r = await w.desk.ask({ goal: 'Make it good.\nAll of it', folder: '/repo', ...more }); await w.settle(); return r.value }
+const bare = (r) => { const { moves: _m, rev: _r, ...rest } = r; return rest }
+
+check('desk.ask.1 in a room that asks nothing is made until Start: no task, no agent, no plan in the room', async () => {
+  const w = await world().make(), { roomId, draftId } = await ask(w)
+  const before = [w.room(roomId).name, w.room(roomId).rule, w.room(roomId).plan.length, w.room(roomId).team.length, w.items.length, w.team.length, w.desk.get().drafts[0].state]
+  await w.desk.look(facts(w))
+  const still = w.room(roomId).team.length
+  const r = await w.desk.begin(draftId), room = w.room(roomId)
+  return eq(before, ['Make it good', 'ask', 0, 0, 0, 0, 'ready']) && still === 0 && r.ok && room.plan.length === 2 && room.team.length === 3 && w.team.length === 3 && w.team.every((t) => eq(t.places, ['/repo'])) && w.items.length === 2 && w.desk.get().drafts.length === 0 || [before, r, room]
+})
+check('desk.ask.2 in a room that may go ahead it starts by itself, unless a task has no check', async () => {
+  const w = await world().make(), a = await ask(w, { rule: 'go' })
+  const n = await world([planOf([T('a')], { ...CHECKS, always: [] })]).make(), b = await ask(n, { rule: 'go' })
+  const held = n.room(b.roomId).plan.length
+  const bad = n.desk.setCheck(b.draftId, 'true'), good = n.desk.setCheck(b.draftId, 'make test')
+  const go = await n.desk.begin(b.draftId)
+  return w.room(a.roomId).plan.length === 2 && w.room(a.roomId).moves[0].by === 'you' && held === 0 && !bad.ok && good.ok && go.ok && eq(n.items[0].checks, ['make test']) || [held, bad, good, go]
+})
+check('desk.ask.3 the rule is read when the plan is back, so changing your mind while it thinks is heard', async () => {
+  let give
+  const w = await world([() => new Promise((r) => { give = () => r(planOf([T('a')])) })]).make()
+  const { roomId } = await ask(w, { rule: 'go' })
+  await w.rooms.change((rs) => R.makeMove(rs, { kind: 'rule', roomId, rule: 'ask' }, { id: 'mind', at: 5, by: 'you' }))
+  give(); await w.settle()
+  return w.room(roomId).plan.length === 0 && w.desk.get().drafts[0].state === 'ready' || w.room(roomId)
+})
+check('desk.ask.4 nothing to say, or too much, makes no room', async () => {
+  const w = await world().make()
+  const rs = [await w.desk.ask({ goal: ' ', folder: '/r' }), await w.desk.ask({ goal: 'x'.repeat(2001), folder: '/r' }), await w.desk.ask({ goal: 'x', folder: '/r', roomId: 'nowhere' })]
+  return rs.every((r) => !r.ok) && w.stored.length === 0 && w.asked.length === 0 || rs
+})
+check('desk.more.1 a second sentence adds to the room: the planner is told what is planned, and the new tasks wait for it', async () => {
+  const w = await world([planOf([T('a')]), planOf([T('a'), T('b', ['a'])]), planOf([T('c')])]).make(), { roomId } = await ask(w, { rule: 'go' })
+  const first = w.room(roomId).plan[0].itemId
+  await w.desk.ask({ goal: 'And make it dark', folder: '/repo', roomId }); await w.settle()
+  const p = w.room(roomId).plan
+  await w.rooms.change((rs) => R.makeMove(rs, { kind: 'rule', roomId, rule: 'ask' }, { id: 'mind', at: 5, by: 'you' }))
+  const { value } = await w.desk.ask({ goal: 'And a sound', folder: '/repo', roomId }); await w.settle()
+  w.desk.setWait(value.draftId, false); await w.desk.begin(value.draftId)
+  return p.length === 3 && eq(p[1].after, [first]) && eq(p[2].after, [p[1].itemId]) && /Do a/.test(w.asked[1].about) && w.asked[0].about === undefined && w.room(roomId).goal.startsWith('Make it good') && w.room(roomId).plan[3].after === undefined && w.room(roomId).team.length === 3 || [p, w.asked]
+})
+check('desk.undo.1 taking back every move leaves the room as it was, and the board without its tasks', async () => {
+  const w = await world().make(), { roomId, draftId } = await ask(w), was = bare(w.room(roomId))
+  await w.desk.begin(draftId)
+  const all = []
+  for (const m of [...w.room(roomId).moves].reverse()) all.push(await w.desk.undo(m.id))
+  return all.length === 4 && all.every((r) => r.ok) && eq(bare(w.room(roomId)), was) && w.items.length === 0 || [all, w.room(roomId), w.items]
+})
+check('desk.undo.2 a task somebody has started stays on the board, and that is said', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' })
+  w.items = w.items.map((i) => ({ ...i, panelId: 'c1', state: 'working' }))
+  const r = await w.desk.undo(w.room(roomId).moves.find((m) => m.kind === 'plan').id)
+  return !r.ok && /stays on the board/.test(r.reason) && w.items.length === 1 || r
+})
+check('desk.fail.1 when the room cannot be saved its tasks are taken off again, the draft stays, and Start works later with the same team', async () => {
+  const w = await world().make(), { roomId, draftId } = await ask(w)
+  w.failSave = 1
+  const no = await w.desk.begin(draftId), left = w.items.length, draft = w.desk.get().drafts[0], team = w.team.map((t) => t.id)
+  const yes = await w.desk.begin(draftId)
+  return !no.ok && left === 0 && /disk is full/.test(draft.problem) && yes.ok && eq(w.team.map((t) => t.id), team) && w.room(roomId).team.length === 3 && w.items.length === 2 || [no, left, draft, yes, w.team]
+})
+check('desk.again.1 a window closed in the middle: a draft is kept, a finished one is not started twice, a plan that was still coming can be asked for again', async () => {
+  const w = await world().make(), { roomId, draftId } = await ask(w), text = w.text
+  await w.make()
+  const kept = w.desk.get().drafts[0]
+  await w.desk.begin(draftId)
+  w.text = text; await w.make()
+  const twice = await w.desk.begin(draftId)
+  const s = await world([() => new Promise(() => {}), planOf([T('a')])]).make(), one = await ask(s)
+  await s.make()
+  const stopped = s.desk.get().drafts[0]
+  s.desk.again(one.draftId); await s.settle()
+  return kept.state === 'ready' && kept.plan.tasks.length === 2 && twice.ok && w.room(roomId).team.length === 3 && w.items.length === 2 && w.desk.get().drafts.length === 0 && stopped.state === 'stopped' && /closed/.test(stopped.problem) && s.desk.get().drafts[0].state === 'ready' || [kept, twice, stopped, s.desk.get()]
+})
+check('desk.again.2 what is kept is read field by field: nonsense is no draft, not a window that will not open', async () => {
+  const got = []
+  for (const text of ['{', '[]', 'null', '{"drafts":[null,4,{"id":"x"}],"costs":{"r":"1","q":-1,"ok":2}}']) { const w = world(); w.text = text; await w.make(); got.push([w.desk.get().drafts.length, w.desk.get().costs]) }
+  return eq(got, [[0, {}], [0, {}], [0, {}], [0, { ok: 2 }]]) || got
+})
+check('desk.edit.1 a changed plan stays one that can start: nothing waits for a task that went or for a later one', async () => {
+  const w = await world([planOf([T('a'), T('b', ['a']), T('c', ['b'])])]).make(), { roomId, draftId } = await ask(w)
+  w.desk.edit(draftId, (p) => ({ ...p, tasks: [p.tasks[2], p.tasks[0]] }))
+  const after = w.desk.get().drafts[0].plan.tasks.map((t) => t.after)
+  w.desk.edit(draftId, (p) => ({ ...p, tasks: [] }))
+  const none = await w.desk.begin(draftId)
+  return eq(after, [[], []]) && !none.ok && w.room(roomId).plan.length === 0 || [after, none]
+})
+check('desk.look.1 the lead brings in who is missing, once, and what you take back it does not do again', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' })
+  for (const s of w.room(roomId).team.slice(1)) await w.rooms.change((rs) => R.makeMove(rs, { kind: 'release', roomId, agentId: s.agentId }, { id: `x${s.agentId}`, at: 9, by: 'you' }))
+  const id = w.items[0].id, agent = w.room(roomId).team[0].agentId, change = { base: 'abc', content: '1'.repeat(32) }
+  await w.rooms.change((rs) => { let r = rs.find((x) => x.id === roomId); for (const e of [{ kind: 'assigned', agent, at: 10, by: 'lead' }, { kind: 'built', agent, at: 11, change }]) { const n = R.recordHandover(r, id, e, []); if (!n.ok) return n; r = n.value } return { ok: true, value: rs.map((x) => (x.id === roomId ? r : x)) } })
+  await Promise.all([w.desk.look(facts(w)), w.desk.look(facts(w))])
+  const hires = w.room(roomId).moves.filter((m) => m.id.startsWith('lead/hire/')), team = w.team.length
+  const back = await w.desk.undo(hires[0]?.id)
+  await w.desk.look(facts(w))
+  return hires.length === 1 && w.room(roomId).team.length === 1 && back.ok && w.team.length === team && w.desk.get().asks.some((a) => a.kind === 'hands') || [hires, back, w.desk.get()]
+})
+check('desk.cost.1 what the planner cost is counted for its room, refused or not, and kept', async () => {
+  const w = await world([planOf([T('a')], CHECKS, 0.25), { kind: 'refused', reason: 'no', costUsd: 0.5 }]).make(), { roomId, draftId } = await ask(w)
+  w.desk.again(draftId); await w.settle()
+  const said = w.desk.get().drafts[0]
+  await w.make()
+  return w.desk.get().costs[roomId] === 0.75 && said.state === 'stopped' && said.problem === 'no' || [w.desk.get(), said]
+})
+check('desk.name.1 a room is named by the first line, cut at a word', () =>
+  eq(['Fix it.\nNow', 'x'.repeat(60), 'Make the reports page export everything it shows as a file'].map(M.roomNameFrom), ['Fix it', 'x'.repeat(40), 'Make the reports page export everything']) || M.roomNameFrom('Make the reports page export everything it shows as a file'))
+
+;(async () => {
+  for (const { id, test } of tests) {
+    try { const r = await test(); ok(id, r === true, r === true ? '' : JSON.stringify(r)?.slice(0, 1800)) } catch (error) { ok(id, false, error.stack) }
+  }
+  const passed = results.filter((r) => r.pass).length
+  console.log(`\n${passed}/${results.length} passed`)
+  process.exit(passed === results.length ? 0 : 1)
+})()

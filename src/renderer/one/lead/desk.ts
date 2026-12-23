@@ -1,0 +1,292 @@
+import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask } from '@shared/lead'
+import { makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
+import type { PersistedTeammate } from '@shared/teammates'
+import type { RoomsClient } from '@renderer/rooms/rooms-client'
+
+/**
+ * M1131. THE LEAD'S DESK: what it has been asked, the plan it has drafted, and
+ * the one place in the window that carries out what it decides.
+ *
+ * `@shared/lead` decides and touches nothing. This saves the teammates, adds
+ * the tasks and makes the moves, in that order, one thing at a time, so that
+ * whatever stops halfway is finished by doing it again.
+ *
+ * **In a room that asks, nothing is made until you press Start.** The plan
+ * waits here as a draft, kept in this window's storage, and the room's own
+ * plan stays empty, so no runner can begin it. `begin` is the only way out of
+ * a draft, and only `ask` skips it, in the two rules that say it may.
+ *
+ * No React and no `window` here, so `verify:one-lead` can walk it.
+ */
+
+export interface Draft {
+  id: string
+  roomId: string
+  /** The person's words, as they were typed. */
+  goal: string
+  folder: string
+  files: string[]
+  state: 'thinking' | 'ready' | 'stopped'
+  plan?: LeadPlan
+  /** Why there is no plan, or why it could not be started. */
+  problem?: string
+  /** False: its tasks may start beside what is under way. */
+  wait: boolean
+  at: number
+}
+
+export interface DeskState {
+  drafts: readonly Draft[]
+  /** What only the person can put right, from the last look. */
+  asks: readonly LeadAsk[]
+  /** What the lead's own runs cost, by room, in dollars. A room that never said is absent. */
+  costs: Readonly<Record<string, number>>
+  /** The folder last worked in: the next room starts from it. */
+  folder?: string
+  /** The last thing that went wrong, for the person to read. */
+  problem?: string
+}
+
+export interface DeskDoors {
+  rooms: RoomsClient
+  plan: (req: LeadPlanRequest) => Promise<LeadPlanResult>
+  teammates: { list(): Promise<PersistedTeammate[]>; save(t: PersistedTeammate): Promise<unknown> }
+  /** Somebody was hired, so whoever holds the profiles reads them again. */
+  rosterChanged?: () => unknown
+  addTask: (task: NewTask) => void
+  removeTask: (id: string) => { kind: 'ran' } | { kind: 'refused'; reason: string }
+  /** The title of a task, for the planner to know what is planned already. */
+  titleOf: (itemId: string) => string | undefined
+  limit: () => number
+  store: { read(): string | null; write(text: string): void }
+  now: () => number
+  newId: () => string
+}
+
+export interface Asked { goal: string; folder: string; /** Absent: a new room. */ roomId?: string; name?: string; rule?: RoomRule; files?: readonly string[] }
+
+export type Said<T = undefined> = { ok: true; value: T } | { ok: false; reason: string }
+const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
+const done: Said = { ok: true, value: undefined }
+
+/** One look makes one move. This many in a row and something is going round. */
+const LOOKS_MAX = 24
+
+/** A name for a room from the words that started it: the first line, cut at a word. */
+export function roomNameFrom(goal: string): string {
+  const first = (goal.trim().split('\n')[0] ?? '').replace(/[.:;,\s]+$/, '')
+  if ([...first].length <= 40) return first
+  const cut = [...first].slice(0, 40).join('')
+  return cut.replace(/\s+\S*$/, '').slice(0, ROOM_NAME_MAX) || cut
+}
+
+export const handOf = (t: PersistedTeammate, folder: string | undefined): LeadHand =>
+  ({ teammateId: t.id, name: t.name.trim() === '' ? t.id : t.name, here: folder !== undefined && t.places.includes(folder) })
+
+/** The folder a room works in: the one its own agents may all work in. A room keeps none itself. */
+export function folderOf(room: Room, teammates: readonly PersistedTeammate[]): string | undefined {
+  const own = room.team.filter((s) => s.from === undefined).flatMap((s) => teammates.filter((t) => `t:${t.id}` === s.agentId))
+  return own[0]?.places.find((p) => own.every((t) => t.places.includes(p))) ?? own[0]?.places[0]
+}
+
+export interface Desk {
+  get(): DeskState
+  subscribe(fn: () => void): () => void
+  /** A sentence from the person: a room and a plan for it, or more for a room there is. Answers once the room is there; the plan follows. */
+  ask(asked: Asked): Promise<Said<{ roomId: string; draftId: string }>>
+  /** Ask for the plan again, with the same words. */
+  again(draftId: string): void
+  /** The person changed the plan. */
+  edit(draftId: string, change: (plan: LeadPlan) => LeadPlan): void
+  setWait(draftId: string, wait: boolean): void
+  setCheck(draftId: string, command: string): Said
+  /** Start it. */
+  begin(draftId: string): Promise<Said>
+  drop(draftId: string): void
+  /** Look at the rooms and do what there is to do. */
+  look(facts: (teammates: readonly PersistedTeammate[]) => LeadFacts): Promise<void>
+  /** Take a move back, and with it the tasks it added that nobody has started. */
+  undo(moveId: string): Promise<Said>
+  /** The person has read what went wrong. */
+  clear(): void
+  /** Something the window could not do for the person: said where the lead's own trouble is. */
+  say(problem: string): void
+  /** Resolves when nothing is being carried out. For a check. */
+  idle(): Promise<unknown>
+}
+
+export function createDesk(doors: DeskDoors): Desk {
+  let state: DeskState = load(doors.store)
+  const listeners = new Set<() => void>()
+  const set = (patch: Partial<DeskState>): void => {
+    state = { ...state, ...patch }
+    try { doors.store.write(JSON.stringify({ drafts: state.drafts, costs: state.costs, folder: state.folder })) } catch { /* full or refused: the draft lives as long as the window */ }
+    for (const fn of [...listeners]) fn()
+  }
+  const draftOf = (id: string): Draft | undefined => state.drafts.find((d) => d.id === id)
+  const patch = (id: string, p: Partial<Draft>): void => set({ drafts: state.drafts.map((d) => (d.id === id ? { ...d, ...p } : d)) })
+  const roomOf = (id: string): Room | undefined => doors.rooms.get()?.find((r) => r.id === id)
+
+  /** One thing at a time: a look that ran between an opening's teammates and its moves would hire a second team. */
+  let last: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(job: () => Promise<T>): Promise<T> => {
+    const mine = last.then(job)
+    last = mine.catch(() => undefined)
+    return mine
+  }
+
+  async function think(draftId: string): Promise<void> {
+    const d = draftOf(draftId)
+    if (d === undefined) return
+    const room = roomOf(d.roomId)
+    // A plan that is still waiting for Start counts: the two would be the same work twice.
+    const planned = [...(room?.plan ?? []).flatMap((w) => doors.titleOf(w.itemId) ?? []), ...state.drafts.flatMap((o) => (o.roomId === d.roomId && o.id !== d.id ? o.plan?.tasks.map((t) => t.title) ?? [] : []))]
+    const about = room === undefined || planned.length === 0 ? '' : `The goal: ${room.goal}. Already planned: ${planned.join('; ')}`
+    let answer: LeadPlanResult
+    try { answer = await doors.plan({ goal: d.goal, cwd: d.folder, ...(about === '' ? {} : { about }) }) } catch (e) { answer = { kind: 'refused', reason: e instanceof Error ? e.message : String(e) } }
+    const cost = answer.kind === 'plan' ? answer.plan.costUsd : answer.costUsd
+    // Paid for, whether or not the draft is still wanted.
+    if (cost !== undefined) set({ costs: { ...state.costs, [d.roomId]: (state.costs[d.roomId] ?? 0) + cost } })
+    if (draftOf(draftId) === undefined) return
+    if (answer.kind === 'refused') { patch(draftId, { state: 'stopped', problem: answer.reason }); return }
+    patch(draftId, { state: 'ready', plan: answer.plan, problem: undefined })
+    // Read now, not when it was asked: the rule may have been changed while the planner was thinking.
+    const rule = roomOf(d.roomId)?.rule
+    if (rule !== undefined && rule !== 'ask' && answer.plan.tasks.every((t) => t.checks.length > 0)) await begin(draftId)
+  }
+
+  function begin(draftId: string): Promise<Said> {
+    return inTurn(async () => {
+      const d = draftOf(draftId)
+      if (d?.plan === undefined) return no('There is no plan to start')
+      const plan = d.plan
+      const stop = (reason: string): Said => { if (draftOf(draftId) !== undefined) patch(draftId, { problem: reason }); return no(reason) }
+      const made = (rooms: readonly Room[]): boolean => rooms.some((r) => r.moves.some((m) => m.id === `lead/${draftId}/plan`))
+      if (made(doors.rooms.get() ?? [])) { set({ drafts: state.drafts.filter((x) => x.id !== draftId) }); return done }
+      let teammates: PersistedTeammate[]
+      try { teammates = await doors.teammates.list() } catch (e) { return stop(`The agent profiles could not be read: ${e instanceof Error ? e.message : String(e)}`) }
+      const opening = openRoom(doors.rooms.get() ?? [], plan, {
+        roomId: d.roomId, draftId, folder: d.folder, roster: teammates.map((t) => handOf(t, d.folder)), limit: doors.limit(), files: d.files, wait: d.wait
+      })
+      if (!opening.ok) return stop(opening.reason)
+      try { for (const t of opening.value.teammates) await doors.teammates.save(t) } catch (e) { return stop(`A new agent could not be saved: ${e instanceof Error ? e.message : String(e)}`) }
+      if (opening.value.teammates.length > 0) await doors.rosterChanged?.()
+      for (const t of opening.value.tasks) doors.addTask(t)
+      const changed = await doors.rooms.change((rooms) => makeLeadMoves(rooms, opening.value.moves, doors.now()))
+      if (!changed.ok) {
+        // Nothing in the room names them, so nobody would ever do them.
+        for (const t of opening.value.tasks) doors.removeTask(t.id)
+        return stop(changed.reason)
+      }
+      set({ drafts: state.drafts.filter((x) => x.id !== draftId), problem: undefined })
+      return done
+    })
+  }
+
+  return {
+    get: () => state,
+    subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+
+    async ask(asked) {
+      const goal = asked.goal.trim()
+      if (goal === '') return no('Say what you want done first. A sentence is enough')
+      if (goal.length > LEAD_GOAL_MAX) return no(`Say it in under ${LEAD_GOAL_MAX} characters`)
+      const at = doors.now(), draftId = doors.newId()
+      let roomId = asked.roomId
+      if (roomId === undefined) {
+        const id = doors.newId(), rule = asked.rule ?? 'ask'
+        const made = await inTurn(() => doors.rooms.change((rooms) => {
+          const room = newRoom({ id, name: asked.name ?? roomNameFrom(goal), goal, at })
+          if (!room.ok) return room
+          const all = [...rooms, room.value]
+          return rule === 'ask' ? { ok: true, value: all } : makeMove(all, { kind: 'rule', roomId: id, rule }, { id: `${id}/rule`, at, by: 'you', why: `You chose ${ROOM_RULE_WORDS[rule]}` })
+        }))
+        if (!made.ok) return made
+        roomId = id
+      } else if (roomOf(roomId) === undefined) return no('That room is not here')
+      set({ drafts: [...state.drafts, { id: draftId, roomId, goal, folder: asked.folder, files: [...(asked.files ?? [])], state: 'thinking', wait: true, at }], folder: asked.folder, problem: undefined })
+      void think(draftId)
+      return { ok: true, value: { roomId, draftId } }
+    },
+    again(draftId) {
+      if (draftOf(draftId)?.state === 'thinking') return
+      patch(draftId, { state: 'thinking', plan: undefined, problem: undefined })
+      void think(draftId)
+    },
+    edit(draftId, change) {
+      const plan = draftOf(draftId)?.plan
+      if (plan !== undefined) patch(draftId, { plan: tidy(change(plan)), problem: undefined })
+    },
+    setWait: (draftId, wait) => patch(draftId, { wait }),
+    setCheck(draftId, command) {
+      const plan = draftOf(draftId)?.plan
+      if (plan === undefined) return no('There is no plan yet')
+      const r = withTypedCheck(plan, command)
+      if (r.kind === 'refused') return no(r.reason)
+      patch(draftId, { plan: r.plan, problem: undefined })
+      return done
+    },
+    begin,
+    drop: (draftId) => set({ drafts: state.drafts.filter((d) => d.id !== draftId) }),
+
+    look: (factsOf) => inTurn(async () => {
+      if (doors.rooms.get() === null) return
+      for (let i = 0; i < LOOKS_MAX; i += 1) {
+        const teammates = await doors.teammates.list()
+        const rooms = doors.rooms.get() ?? []
+        const facts = factsOf(teammates)
+        const seen = look(rooms, facts)
+        if (JSON.stringify(seen.asks) !== JSON.stringify(state.asks)) set({ asks: seen.asks })
+        const { move, teammate } = seen
+        if (move === undefined) return
+        if (teammate !== undefined) {
+          await doors.teammates.save({ ...teammate, name: teammates.some((t) => t.name === teammate.name) ? freshName(teammates.map((t) => t.name)) : teammate.name })
+          await doors.rosterChanged?.()
+        }
+        const made = await doors.rooms.change((now) => makeLeadMoves(now, [move], doors.now()))
+        // The rooms moved on under it. Whatever changed them brings the next look.
+        if (!made.ok) return
+      }
+      set({ problem: 'The lead stopped, because it kept changing the same rooms' })
+    }).catch((e: unknown) => set({ problem: `The lead could not look at the rooms: ${e instanceof Error ? e.message : String(e)}` })),
+
+    undo: (moveId) => inTurn(async () => {
+      const no = (reason: string): Said => { set({ problem: reason }); return { ok: false, reason } }
+      const move = doors.rooms.get()?.flatMap((r) => r.moves).find((m) => m.id === moveId)
+      if (move === undefined) return no('That move is not here any more')
+      const undone = await doors.rooms.change((rooms) => undoMove(rooms, moveId, { at: doors.now(), by: 'you' }))
+      if (!undone.ok) return no(undone.reason)
+      if (state.problem !== undefined) set({ problem: undefined })
+      if (move.by !== 'lead' || move.kind !== 'plan') return done
+      // Only what THIS move put on the board. One that will not go is said: it is no longer in the room, and still a task.
+      const kept = move.changes.flatMap((c) => (c.part === 'plan' && c.before === undefined ? [doors.removeTask(c.key)] : [])).filter((r) => r.kind === 'refused')
+      return kept.length === 0 ? done : no(`It is taken back, but ${kept.length === 1 ? 'one task stays' : `${kept.length} tasks stay`} on the board: ${(kept[0] as { reason: string }).reason}`)
+    }),
+    clear: () => { if (state.problem !== undefined) set({ problem: undefined }) },
+    say: (problem) => set({ problem }),
+    idle: () => last
+  }
+}
+
+/** After an edit: nothing waits for a task that went, for itself, or for one that comes later. */
+function tidy(plan: LeadPlan): LeadPlan {
+  const before = new Set<string>()
+  return { ...plan, tasks: plan.tasks.filter((t) => t.title.trim() !== '').map((t) => { const after = t.after.filter((x) => before.has(x)); before.add(t.id); return { ...t, after } }) }
+}
+
+/** What was kept, field by field. A plan that was still being thought about when the window closed is not coming: it says so, and asking again is one press. */
+function load(store: DeskDoors['store']): DeskState {
+  const none: DeskState = { drafts: [], asks: [], costs: {} }
+  try {
+    const raw = JSON.parse(store.read() ?? '{}') as { drafts?: unknown; costs?: unknown }
+    const drafts = (Array.isArray(raw.drafts) ? raw.drafts as Partial<Draft>[] : []).flatMap((d): Draft[] => {
+      if (typeof d?.id !== 'string' || typeof d.roomId !== 'string' || typeof d.goal !== 'string' || typeof d.folder !== 'string') return []
+      const plan = Array.isArray(d.plan?.tasks) && Array.isArray(d.plan.notes) && typeof d.plan.scripts === 'object' ? d.plan : undefined
+      const base = { id: d.id, roomId: d.roomId, goal: d.goal, folder: d.folder, files: Array.isArray(d.files) ? d.files.filter((f) => typeof f === 'string') : [], wait: d.wait !== false, at: typeof d.at === 'number' ? d.at : 0 }
+      return [plan === undefined ? { ...base, state: 'stopped', problem: d.problem ?? 'The window closed before the plan was ready' } : { ...base, state: 'ready', plan }]
+    })
+    const costs = typeof raw.costs === 'object' && raw.costs !== null ? Object.fromEntries(Object.entries(raw.costs).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] >= 0)) : {}
+    const folder = (raw as { folder?: unknown }).folder
+    return { ...none, drafts, costs, ...(typeof folder === 'string' && folder !== '' ? { folder } : {}) }
+  } catch { return none }
+}
