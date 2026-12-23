@@ -1,0 +1,36 @@
+import shapes from 'virtual:tc-door-shapes'
+import { createDemoBridge } from '../fake-bridge'
+import { createPractice } from './practice'
+import { IDEAS } from './stories'
+import './try.css'
+
+const HOME = '/Users/you'
+// What the lead kept is about rooms that ended with the last visit.
+try { for (const key of Object.keys(window.localStorage)) if (key.startsWith('tc-lead:')) window.localStorage.removeItem(key) } catch { /* nothing kept, nothing to clear */ }
+
+const practice = createPractice({ home: HOME })
+const demo = createDemoBridge({ cast: { workspace: 'Practice', tasks: [] }, shapes, notice: () => {}, home: HOME, appVersion: __TC_VERSION__, over: practice.doors, canvas: practice.canvas })
+window.canvas = demo.bridge
+void demo.bridge.settings.set('labs.oneZoom', true)
+
+/** Says what this is, and offers a sentence to begin with. Out of the way once you have begun. */
+const note = document.createElement('details')
+note.className = 'tc-try'
+note.open = true
+note.innerHTML = '<summary>Practice copy</summary><p>The agents follow a script, and nothing runs on your computer. The rest is the app. Try one of these, or say something of your own:</p>'
+for (const idea of IDEAS) {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.textContent = idea
+  b.addEventListener('click', () => {
+    const field = document.querySelector<HTMLTextAreaElement>('.one .lead textarea')
+    if (field === null) return
+    // The way a person's typing reaches React: through the element's own setter, then an input event.
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(field, idea)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.focus()
+  })
+  note.append(b)
+}
+document.addEventListener('pointerdown', (e) => { if (!note.contains(e.target as Node)) note.open = false }, true)
+document.body.append(note)

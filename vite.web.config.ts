@@ -31,8 +31,11 @@ function doorShapes(): Plugin {
  * `/<repo>/`, and every asset URL the renderer builds from
  * `import.meta.env.BASE_URL` has to follow it there.
  */
+// M1004. `TC_TRY=1`: the practice room (src/web/try) as a page of its own, in out/try. Never part of the site.
+const page = process.env.TC_TRY === '1' ? { root: 'src/web/try', out: 'out/try' } : { root: 'src/web', out: 'out/web' }
+
 export default defineConfig({
-  root: resolve(__dirname, 'src/web'),
+  root: resolve(__dirname, page.root),
   base: './',
   publicDir: false,
   plugins: [react(), doorShapes()],
@@ -42,9 +45,9 @@ export default defineConfig({
     'process.env': '{}'
   },
   build: {
-    outDir: resolve(__dirname, 'out/web'),
+    outDir: resolve(__dirname, page.out),
     emptyOutDir: true,
-    rollupOptions: { input: { index: resolve(__dirname, 'src/web/index.html') } }
+    rollupOptions: { input: { index: resolve(__dirname, page.root, 'index.html') } }
   },
   resolve: {
     alias: {

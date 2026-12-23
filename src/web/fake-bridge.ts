@@ -2,6 +2,7 @@ import type { CanvasBridge, SettingRow, WorkspaceRow } from '@shared/ipc-contrac
 import type { AgentEvent, WorldConnection } from '@shared/world-events'
 import type { AgentStateUpdate, PtyCreateResult, PtyDataChunk, PtyExitInfo } from '@shared/types'
 import { EMPTY_MACHINE_COST } from '@shared/machine-cost'
+import type { CanvasState } from '@shared/layout-schema'
 import { SETTINGS, resolveSetting, type SettingValue } from '@shared/settings-schema'
 import { saveRooms, type Room } from '@shared/rooms'
 import { buildCrashReport, FEEDBACK_REPO } from '@shared/feedback'
@@ -53,6 +54,10 @@ export interface DemoBridgeOptions {
   appVersion?: string
   /** Injected so verify:demo runs the world in fake time. */
   timers?: Pick<Parameters<typeof startWorldSimulation>[0], 'now' | 'setTimeout' | 'clearTimeout' | 'random'>
+  /** M1004. Doors another page answers itself (try/practice.ts), over this one's. */
+  over?: { [K in keyof CanvasBridge]?: Partial<CanvasBridge[K]> }
+  /** M1004. A last hand on the canvas the page opens with. */
+  canvas?: (from: CanvasState) => CanvasState
 }
 
 export interface DemoBridge {
@@ -71,7 +76,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
   const home = options.home ?? '/Users/you'
   const cwd = `${home}/fernhill`
   const { canvas: castCanvas, name } = demoCanvas(options.cast, cwd)
-  const canvas = withDecisions(castCanvas)
+  const canvas = (options.canvas ?? ((c) => c))(withDecisions(castCanvas))
   const decisions = decisionDoors(cwd, options.timers?.now ?? Date.now)
   const castPanels = new Map<string, CastPanel>()
   for (const task of options.cast.tasks) for (const panel of task.panels) castPanels.set(panel.id, panel)
@@ -379,7 +384,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
       if (key === 'then') return undefined
       let door = namespaces.get(key)
       if (door === undefined) {
-        door = stubNamespace(key, (real as Record<string, object | undefined>)[key] ?? {}, options.shapes, options.notice)
+        door = stubNamespace(key, { ...(real as Record<string, object | undefined>)[key], ...(options.over as Record<string, object | undefined> | undefined)?.[key] }, options.shapes, options.notice)
         namespaces.set(key, door)
       }
       return door
