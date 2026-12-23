@@ -89,6 +89,7 @@ const LOOK_MS = 30_000
 const FAILS_MAX = 5
 const RUNS_MAX = 3
 const again = 'Try again, or give it to somebody else'
+const uncommitted = (no: string): string => `What is in the folder could not be committed: ${no}. Try again`
 const NO_GIT = 'Git could not read the folder of this work. See that it is still there, then try again'
 /** The end of what a failed check printed, for whoever fixes it. */
 const TAIL_MAX = 1200
@@ -193,16 +194,21 @@ export function createRunner(hands: Hands): Runner {
     if (lane === null || s.change === undefined) return false
     const now = await hands.identity(lane.path, s.change.base)
     if (now === null || sameReviewIdentity(now, s.change)) return false
-    const wrote = new Map<AgentId, string>()
-    for (const e of standingEvents(handoverOf(room, item.id)?.events ?? [])) {
+    const wrote = new Map<AgentId, string>(), events = standingEvents(handoverOf(room, item.id)?.events ?? []), since = seenAt(events, s)
+    for (const e of events) {
       if (!('agent' in e) || e.agent === undefined || e.panelId === undefined) continue
-      if (hands.chat(e.panelId).turns.some((t) => t.role === 'assistant' && t.at > s.since) && couldHaveWritten(hands.chat(e.panelId).turns, s.since)) wrote.set(e.agent, e.panelId)
+      if (hands.chat(e.panelId).turns.some((t) => t.role === 'assistant' && t.at > since) && couldHaveWritten(hands.chat(e.panelId).turns, since)) wrote.set(e.agent, e.panelId)
     }
     // It is on its way back with something to fix. An edit of the person's does not answer that: whoever gets it sees both.
     if (s.stage === 'fixing' && wrote.size === 0) return false
     const only = wrote.size === 1 ? [...wrote][0] : undefined
+    // Committed first and measured after: for git a new file is another change once it is committed.
+    const no = await hands.commit(lane, `As it was handed on: ${item.title}`)
+    if (no !== null) { await block(room.id, item.id, uncommitted(no)); return true }
+    const kept = await hands.identity(lane.path, s.change.base)
+    if (kept === null || sameReviewIdentity(kept, s.change)) return false
     // Refused when it is nothing new, such as a builder already at it again: then there is no reason to wait.
-    return (await record(room.id, item.id, { kind: 'changed', at: hands.now(), change: now, ...(wrote.size === 0 ? { by: 'you' as const } : only === undefined ? {} : { agent: only[0], panelId: only[1] }) })) === null
+    return (await record(room.id, item.id, { kind: 'changed', at: hands.now(), change: kept, ...(wrote.size === 0 ? { by: 'you' as const } : only === undefined ? {} : { agent: only[0], panelId: only[1] }) })) === null
   }
 
   /* ── The agent that has it ─────────────────────────────────────────────── */
@@ -284,12 +290,12 @@ export function createRunner(hands: Hands): Runner {
 
   /**
    * What is in the folder is committed before anybody is given it, so what the next one leaves can be told
-   * from what was there: your own edit would otherwise look like theirs. It is the same change either way.
+   * from what was there: your own edit would otherwise look like theirs.
    */
   async function handedOn(item: RunnerItem, lane: Lane, stop: (words: string) => Promise<string | null>): Promise<boolean> {
     if (stopped) return false
     const no = await hands.commit(lane, `As it was handed on: ${item.title}`)
-    if (no !== null) await stop(`What is in the folder could not be committed: ${no}. Try again`)
+    if (no !== null) await stop(uncommitted(no))
     return no === null
   }
 
@@ -341,7 +347,7 @@ export function createRunner(hands: Hands): Runner {
       // Seen untouched after the agent was done, and different now: a check wrote into the folder.
       if (clean.has(g.ref)) { await stop('The folder changed while the checks ran, so they do not count. If you did not edit it, the checks write files there: have git ignore those. Then try again'); return }
       // It only looked, so it was somebody else: the person, in an editor.
-      if (!couldHaveWritten(hands.chat(g.panelId).turns, s.since) && await moved(room, item, s)) return
+      if (!couldHaveWritten(hands.chat(g.panelId).turns, seenAt(standingEvents(handoverOf(room, item.id)?.events ?? []), s)) && await moved(room, item, s)) return
       const left = await leftBehind(g)
       if (!(stage === 'breaking' && !verdict.good && left.test)) {
         if (!going.told.some((t) => t.startsWith(NOT_TIDY))) { await g.say(askTidy(stage, g.ref)); return }
@@ -496,6 +502,12 @@ export function createRunner(hands: Hands): Runner {
     async stop() { stopped = true; await Promise.allSettled([...looks]) }
   }
 }
+
+/**
+ * When the folder last held exactly the recorded change. Not when the work was last given out: somebody who
+ * edited it, was stopped, and got it again has edited it all the same.
+ */
+const seenAt = (events: readonly HandoverEvent[], s: HandoverState): number => [...events].reverse().find((e) => 'change' in e)?.at ?? s.since
 
 const flat = (command: string): string => command.trim().split(/\s+/).join(' ')
 /** The task's check as a run of it is recorded: with a mark of the shell's in it, it went through `/bin/sh -c`. */

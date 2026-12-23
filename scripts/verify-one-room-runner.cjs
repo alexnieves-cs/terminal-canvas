@@ -406,7 +406,7 @@ check('one-room.outside.1 a request that names a file outside the folder is neve
   && [['edit', { grantRoot: '/' }], ['edit', {}], ['shell', { command: 'ls', cwd: '/etc' }], ['Glob', { pattern: '/etc/**' }], ['mcp__files__move', { from: 'a', destination: '/etc/a' }], ['MultiEdit', { edits: [{ path: '../b' }] }]].every(([t, i]) => M.reachesOutside(i, '/a/lane', t))
   && ![['Write', { file_path: 'a', content: '/etc is a folder' }], ['Grep', { pattern: '/x/', path: 'src' }], ['Bash', { command: 'npm test', description: '/x' }]].some(([t, i]) => M.reachesOutside(i, '/a/lane', t)))
 check('one-room.outside.2 a command that pushes, publishes or opens a pull request is never the rule\'s', () =>
-  ['git push', 'git -C x push origin HEAD:main', 'cd a && gh pr create', 'npm publish', 'gh api repos/x -X POST', 'gh -R a/b pr create --fill', 'npm --workspace a publish', 'npx npm@latest publish', 'git "push"', 'git \\\n push origin main', 'git merge main', 'gh auth token', '/usr/bin/gh pr list'].every((command) => M.sendsAway({ command })) && !['git merge-base HEAD main', 'npm test', 'git log', 'git stash; echo push', 'cat docs/gh.md', 'npm run upload-test'].some((command) => M.sendsAway({ command })))
+  ['git push', 'git -C x push origin HEAD:main', 'cd a && gh pr create', 'npm publish', 'gh api repos/x -X POST', 'gh -R a/b pr create --fill', 'npm --workspace a publish', 'npx npm@latest publish', 'git "push"', 'git \\\n push origin main', 'git merge main', 'gh auth token', '/usr/bin/gh pr list', 'git commit -m "x $(git push)"', 'git commit -m "x" && git push'].every((command) => M.sendsAway({ command })) && !['git merge-base HEAD main', 'npm test', 'git log', 'git stash; echo push', 'cat docs/gh.md', 'git add -A && git commit -m "merge the two lists"', "git commit -qam 'Fix push'", 'npm run upload-test'].some((command) => M.sendsAway({ command })))
 
 /* ── What two reviews of this found ── */
 check('one-room.handed.1 what the person edited is committed before the next agent has it, so its finding is its own', async () => {
@@ -423,6 +423,23 @@ check('one-room.handed.2 a commit of the person\'s while the breaker works does 
   await w.until((s) => s.stage === 'fixing')
   return { pass: w.state().stage === 'fixing' && w.events().find((e) => e.kind === 'changed')?.by === 'you' && !w.state().builders.includes('t:bob'), kinds: w.kinds(), s: w.state() }
 })
+check('one-room.handed.4 a breaker that edited the work, was stopped and got it again has edited it all the same', async () => {
+  const w = await world({ script: { ann: [builds()], bob: [(x) => { x.put('add.js', `${good}// his\n`); return { kind: 'interrupted' } }, () => V('held')], cat: [() => V('clean', 'fine')] } })
+  await w.until(blocked)
+  await sleep(5); await w.you({ kind: 'assigned', agent: 't:bob', by: 'you' })
+  await w.until((s) => s.builders.includes('t:bob') || deciding(s))
+  const e = w.events().find((x) => x.kind === 'changed')
+  return { pass: w.state().builders.includes('t:bob') && e?.agent === 't:bob' && e.by === undefined, kinds: w.kinds(), s: w.state() }
+})
+check('one-room.handed.5 a new file of the person\'s is the person\'s, whatever the next agent runs', async () => {
+  let w = null
+  w = await world({ script: { ann: [builds()], bob: [() => V('held'), (x) => { w.used(x.chat, 'Bash', { command: 'node add.js' }); return V('held') }], cat: [() => V('clean', 'fine'), () => V('clean', 'fine')] } })
+  await w.until(deciding)
+  await sleep(5); put(w.lane, 'notes.js', '// mine\n'); w.pass(31_000)
+  await w.until((s) => s.stage !== 'deciding'); await w.until(deciding)
+  const by = w.events().filter((e) => e.kind === 'changed')
+  return { pass: deciding(w.state()) && by.length === 1 && by[0].by === 'you' && !w.state().builders.includes('t:bob') && !w.told.some((t) => t.words.startsWith(M.NOT_TIDY)), kinds: w.kinds(), by }
+})
 check('one-room.handed.3 a new failing test the breaker has staged is a new test', async () => {
   const w = await world({ script: { ann: [builds(), 'hang'], bob: [(x) => { x.put('neg.test.sh', 'exit 1\n'); x.git('add', '-A'); return V('broken', 'It is not right for -1') }], cat: [] } })
   await w.until((s) => s.stage === 'fixing')
@@ -438,9 +455,9 @@ check('one-room.proof.9 a check is found again however it is written, and one th
 check('one-room.prompt.1 a conversation of a room is told not to push again after a relaunch, and the command line forbids it', async () => {
   const w = await world({ script: { ann: [builds()], bob: ['hang'], cat: [] } })
   await w.until(() => w.told.some((t) => t.mate === 'bob'))
-  const bob = w.told.find((t) => t.mate === 'bob').p, order = M.roomPromptFor([w.room()], bob)
+  const bob = w.told.find((t) => t.mate === 'bob').p, order = M.roomPromptFor([w.room()], bob, 'bob')
   const argv = M.headlessArgs({ sessionId: 's', resume: true, appendSystemPrompt: order ?? '' })
-  return { pass: M.NO_PUBLISH_TOOLS.every((t) => argv.includes(t)) && M.roomPromptFor([w.room()], 'somebody') === undefined, order }
+  return { pass: M.NO_PUBLISH_TOOLS.every((t) => argv.includes(t)) && M.roomPromptFor([w.room()], 'somebody', 'bob') === undefined && M.roomPromptFor([w.room()], bob, 'cat') === undefined, order }
 })
 
 ;(async () => {

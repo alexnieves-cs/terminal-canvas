@@ -44,7 +44,8 @@ const SENDS = [/\bgit\b[^\n;&|]*\s(push|merge|send-email|request-pull)(?![\w-])/
 export function sendsAway(input: Record<string, unknown>): boolean {
   const c = input['command'] ?? input['cmd'] ?? input['script']
   // As the shell reads it: a quote inside a word, or a line that goes on, changes nothing.
-  const words = (typeof c === 'string' ? c : Array.isArray(c) ? c.join(' ') : '').replace(/\\\n/g, ' ').replace(/["'\\]/g, '')
+  // What a commit says about itself is not a command, unless the shell runs something inside it.
+  const words = (typeof c === 'string' ? c : Array.isArray(c) ? c.join(' ') : '').replace(/(\s-[a-z]*m|\s--message)[\s=]*('[^']*'|"[^"$`\\]*")/g, '$1 x').replace(/\\\n/g, ' ').replace(/["'\\]/g, '')
   return SENDS.some((re) => re.test(words))
 }
 

@@ -123,7 +123,8 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
         ? `You are ${mate.name}.${mate.brief.trim() !== '' ? ` ${mate.brief.trim()}` : ''}${skillsLine}`
         : undefined
       // M1110. An agent that works in a room, opened again after a relaunch: the window has no mark for it, the room does.
-      const order = spec.appendSystemPrompt ?? layoutStore.workspaces().map((w) => roomPromptFor(layoutStore.rooms(w.id), spec.id)).find((x) => x !== undefined)
+      const { teammateId } = spec
+      const order = spec.appendSystemPrompt ?? (teammateId === undefined || places.laneRootOf(cwd) === undefined ? undefined : layoutStore.workspaces().map((w) => roomPromptFor(layoutStore.rooms(w.id), spec.id, teammateId)).find((x) => x !== undefined))
       const brief = mateText !== undefined || order !== undefined ? { appendSystemPrompt: [order, mateText].filter((x): x is string => x !== undefined && x !== '').join('\n\n') } : {}
       let isDir = false
       try { isDir = statSync(cwd).isDirectory() } catch { isDir = false }
