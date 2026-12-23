@@ -6,7 +6,7 @@ An index. Every rule in this repository exists because the obvious version fails
 | Doc | Open it when |
 |---|---|
 | [README.md](README.md) | New here. It is a front page and stays short (`verify:meta` `readme.1`): user how-to goes in [docs/guide/](docs/guide/README.md), which the Pages site publishes; the long feature list is [docs/features.md](docs/features.md). |
-| [docs/milestones.md](docs/milestones.md) | The roadmap contract — modules are shaped for milestones that have not landed; don't "simplify" those away. A new build log needs its row here (`verify:meta` `milestones.1`). |
+| [docs/milestones.md](docs/milestones.md) | The roadmap contract — modules are shaped for milestones that have not landed; don't "simplify" those away. From M1000 on its rows are built from the build logs' first lines: write the log, never the row (`docs/build-log/m1052-built-tables.md`). |
 | [docs/load-bearing.md](docs/load-bearing.md) (+ [-recovered](docs/load-bearing-recovered.md)) | Before changing any module. Both files are far too large to read whole; **search them, never scroll** — `npm run lb -- <module>` lists every entry naming it, as whole entries with a file:line. Entries are written from the CAUSE, so searching a symptom fails. |
 | [docs/architecture-map.md](docs/architecture-map.md) | You need to know what a seam is and who owns it. Module-by-module. |
 | [docs/product-rules.md](docs/product-rules.md) | You are touching UI, copy or tokens. The face/rest/path/metrics rules and what a restyle may not touch. |

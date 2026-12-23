@@ -18,11 +18,12 @@ finished by hand. After a second round, add a second line. A rebase or an amend 
 must be looked at again.
 
 **Who it is for.** A `claude/` branch in this repository. Work outside the run writes `Lane: none`, and still
-may not touch a live lane's file. Dependabot, forks and people pass without a lane. So do pull requests into
+may not touch a live lane's file. A branch with another name and no `Lane:` line is taken for a person's. Dependabot, forks and people pass without a lane. So do pull requests into
 `main`.
 
 **What it does not prove.** It checks that a record is there and current. It cannot tell a true record from a
 false one. The check is not required by GitHub, so a lane that merges on red is stopped by nothing but the rule.
 
-It runs `dev`'s copy of the checker, so a pull request cannot loosen its own judge. Ask before CI does with
+It runs `dev`'s copy of the checker, so editing the checker does not change its own verdict. GitHub does run
+the pull request's copy of the workflow file, so a change to `line.yml` needs a reader's eye. Ask before CI does with
 `npm run eight -- pr <number>`.

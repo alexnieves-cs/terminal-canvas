@@ -127,6 +127,7 @@ const says = (problems, ...words) => problems.length === words.length && words.e
   want('the lead may', ask({ pr: { body: GOOD.replace('ZA', 'lead') }, changed: ['src/b/x.ts', 'docs/eight/ownership.json'] }).length === 0)
   want('no lane at all is not a way in', says(ask({ pr: { body: 'Lane: none' }, changed: ['src/b/x.ts'] }), 'belongs to lane ZB'))
   want('no lane, free file', ask({ pr: { body: 'Lane: none' }, changed: ['src/open.ts'] }).length === 0)
+  want('words after the lane', ask({ pr: { body: GOOD.replace('ZA', 'ZA (styling)') } }).length === 0)
   want('a lane nobody has', says(ask({ pr: { body: 'Lane: ZQ' } }), 'no lane is called ZQ'))
   want('a claude branch that names none', says(ask({ pr: { body: 'hello' } }), 'names no lane'))
   want('the template left as it came', says(ask({ pr: { body: read('.github/pull_request_template.md') } }), 'names no lane'))
@@ -205,17 +206,18 @@ const says = (problems, ...words) => problems.length === words.length && words.e
 // Two copies of the ownership rule, the edit hook's and the pull request's. A
 // lane told yes while editing and no after pushing has done the work twice.
 {
-  const paths = ['src/renderer/styles.css', 'scripts/verify-meta.cjs', 'docs/eight/RUN.md', 'src/shared/rooms/a/b.ts', 'README.md', '.claude/hooks/new.sh']
+  const paths = ['src/renderer/styles.css', 'scripts/verify-meta.cjs', 'docs/eight/RUN.md', 'src/shared/rooms/a/b.ts', 'README.md', '.claude/hooks/new.sh', 'docs/eight/state/ZL.md', ...P.BUILT]
   const differ = []
-  for (const lane of Object.keys(own.lanes || {}).slice(0, 3)) {
-    for (const path of paths) {
+  for (const lane of Object.keys(own.lanes || {})) {
+    // Its first claim too, so every lane is asked about a file it may change.
+    for (const path of [...paths, own.lanes[lane][0].replace(/\*+/g, 'x')]) {
       const hook = spawnSync('bash', [join(ROOT, '.claude/hooks/guard-paths.sh')], {
         input: JSON.stringify({ tool_input: { file_path: join(ROOT, path) } }), env: { ...process.env, RD_LANE: lane, CLAUDE_PROJECT_DIR: ROOT }, encoding: 'utf8'
       }).status === 0
       if (hook !== (P.refusal(own, lane, path) === null)) differ.push(`${lane} ${path}: the hook says ${hook ? 'yes' : 'no'}`)
     }
   }
-  ok('pr.hook.1 the edit hook and the pull request check give one answer for one lane and file', differ.length === 0, differ.join('; '))
+  ok('pr.hook.1 the edit hook and the pull request check give one answer for one lane and file', differ.length === 0, differ.join('; ') || `${Object.keys(own.lanes || {}).length} live lanes`)
 }
 
 {

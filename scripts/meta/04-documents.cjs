@@ -223,8 +223,11 @@ console.log('\n' + '='.repeat(60))
   // built from the log on dev (scripts/eight/tables.cjs), and verify:eight-line
   // table.1 checks that it can be.
   const missingRows = [...logSet].filter((n) => n < 1000 && !rowSet.has(n))
-  const missingLogs = [...rowSet].filter((n) => n >= 36 && !logSet.has(n))
-  ok('milestones.1 every build log before M1000 has a milestone row in docs/milestones.md, and every row from M36 on has a build log',
+  // The same from M1000 on, or reverting a milestone would go red: the row leaves
+  // only when dev rebuilds. A row written by hand there is refused by the line
+  // check and replaced by the rebuild.
+  const missingLogs = [...rowSet].filter((n) => n >= 36 && n < 1000 && !logSet.has(n))
+  ok('milestones.1 every build log before M1000 has a milestone row in docs/milestones.md, and every row from M36 to M999 has a build log',
     logs.length >= 25 && missingRows.length === 0 && missingLogs.length === 0 && strayRows === 0,
     JSON.stringify({ logs: logs.length, rows: rowSet.size, missingRows, missingLogs, strayRows }))
 }

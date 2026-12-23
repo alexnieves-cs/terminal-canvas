@@ -460,8 +460,9 @@ body and asserting `threw === null`; copy that shape.
 ledger row and the guide checkbox were all written and the suite still failed — the milestone
 table (in `README.md` then, in `docs/milestones.md` since M632) had no M196 row, and that table
 is the roadmap contract. It is the FIRST check in
-the chain, so a missing row costs a full re-run of everything after it. Write the milestone row when
-the build log is written, not at the end.
+the chain, so a missing row costs a full re-run of everything after it. From M1000 on there
+is no row to forget: it is built from the log's first line (M1052), and `verify:eight-line` `table.1`
+fails when that line cannot be read.
 
 ## The v10 run, D03 (M195)
 

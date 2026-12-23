@@ -45,7 +45,7 @@ const matches = (glob, path) => new RegExp('^' + glob.replace(/[.+^${}()|[\]\\]/
 /* Why `lane` may not change `path`, or null. */
 const refusal = (own, lane, path) => {
   if (lane === 'lead') return null
-  if (BUILT.includes(path)) return `${path} is built on dev after the merge. Take it out: git checkout origin/dev -- ${path}`
+  if (BUILT.includes(path)) return `${path} is built on dev after the merge. Put it back as your branch found it: git checkout $(git merge-base origin/dev HEAD) -- ${path} (or delete it, if it was not there)`
   const state = /^docs\/eight\/state\/(.+)\.md$/.exec(path)
   if (state && state[1] !== lane) return `${path} is lane ${state[1]}'s state file`
   if (((own.lanes || {})[lane] || []).some((g) => matches(g, path))) return null
@@ -62,7 +62,7 @@ const parseBody = (body) => {
   const text = String(body || '').replace(/<!--[\s\S]*?-->/g, '')
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^\s*(?:[-*]\s+)?/, '').replace(/[*`]/g, '').trim()
-    const lane = /^Lane:\s*([A-Za-z]+)\.?$/i.exec(line)
+    const lane = /^Lane:\s*([A-Za-z]+)\b/i.exec(line)
     if (lane) { out.lane ??= /^none$/i.test(lane[1]) ? 'none' : /^lead$/i.test(lane[1]) ? 'lead' : lane[1].toUpperCase(); continue }
     const kind = /^(Broke|Read) it:\s*(.*)$/i.exec(line)
     if (!kind || !kind[2]) continue

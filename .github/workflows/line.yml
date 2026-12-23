@@ -7,6 +7,8 @@
 #
 # The checker is dev's copy, run on the pull request's commits as data: a pull
 # request that edits the checker is still judged by the one already merged.
+# (This file itself is the pull request's copy, as GitHub always runs it. So a
+# pull request that changes it needs a reader's eye.)
 # The description is read from the event file, never put into a command.
 name: line
 

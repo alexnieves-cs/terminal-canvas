@@ -75,6 +75,10 @@ const show = () => {
   }
   const runs = api('actions/workflows/verify.yml/runs?branch=dev&event=push&per_page=20')
   console.log(`\n${runs.error ? `dev: not known: ${runs.error}` : devLine(runs.value.workflow_runs)}`)
+  // A rebuild that failed leaves the tables behind with nothing red on any pull request.
+  const built = api('actions/workflows/roadmap.yml/runs?branch=dev&per_page=10')
+  const last = built.value && built.value.workflow_runs.find((r) => r.status === 'completed' && r.conclusion !== 'cancelled')
+  if (last && last.conclusion !== 'success') console.log(`the built tables: the last rebuild FAILED  ${last.html_url}`)
   return 0
 }
 
