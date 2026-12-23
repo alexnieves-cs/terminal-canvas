@@ -195,7 +195,20 @@ app.whenReady().then(async () => {
   await sleep(300)
   ok('view.chat.18 taken while the camera is still moving: the keyboard is in the terminal when it arrives', await run(`return document.activeElement?.closest('.zv-term') != null`), await run('return document.activeElement?.className'))
   await run(`document.activeElement?.blur(); s.setShown(false); await sleep(100); s.setShown(true); await sleep(200)`)
-  ok('view.chat.19 back at one you still have: it is on Hand back, so a Return held too long does not reach the program', await run(`return document.activeElement?.textContent.startsWith('Hand back') === true`))
+  ok('view.chat.19 back at one you still have, the keyboard is on Hand back', await run(`return document.activeElement?.textContent.startsWith('Hand back') === true`))
+  // Return opened it somewhere else and is still down.
+  const again = () => { for (const type of ['keyDown', 'char']) win.webContents.sendInputEvent({ type, keyCode: 'Return', modifiers: ['isAutoRepeat'] }) }
+  const sent = await run('return s.wrote.length')
+  for (let i = 0; i < 4; i++) { again(); await sleep(80) }
+  const stay = await run(`return s.registry.get('t3').held !== null && s.wrote.length === ${sent}`)
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' }); press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`); await sleep(200)
+  // And Return on Take over, held: the terminal has the keyboard from then on, and none of it goes in.
+  for (const type of ['keyDown', 'char']) win.webContents.sendInputEvent({ type, keyCode: 'Return' })
+  await soon(`document.activeElement?.closest('.zv-term') != null`); for (let i = 0; i < 4; i++) { again(); await sleep(80) }
+  const unheard = await run(`return s.registry.get('t3').held !== null && s.wrote.length === ${sent}`)
+  press('a'); await soon(`s.wrote.length === ${sent} + 1`)
+  ok('view.chat.20 a Return held down goes on to no other button and not to the program, and the next key does', stay && unheard && await run(`return s.wrote.at(-1).data === 'a'`), JSON.stringify([stay, unheard, await run('return s.wrote.slice(-3)')]))
+  press('Return')
   press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`)
 
   await run(`s.go({ level: 'screen', roomId: 'r', panelId: 't3' }); await sleep(400); s.registry.pasteByHand('t3', 'mine'); await sleep(100)`)

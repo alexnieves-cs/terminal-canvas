@@ -36,13 +36,15 @@ made narrow went from 155 columns to 153 and stood cut off at its edge, and one 
 was cut off too. `min-width: 0` in `panel-terminal.css`: it goes to 46 at once. This one changes the app with
 `labs.oneZoom` off too: a program in such a panel hears one resize and then fits.
 
-**Two faults in taking over, found while looking at a check that failed once on the Mac** (`view.chat.15`, one round in
+**Three faults in taking over, found while looking at a check that failed once on the Mac** (`view.chat.15`, one round in
 two; never reproduced, and the check now waits for each step and not for a fixed time)
 
 - Handed back and taken over again before git had answered, the second time began from nothing, and the room was not
   told what the person changed. `handBack` now forgets the start at once; `ended` has already read it.
 - Taken over while the camera was still moving, the keyboard went to the Hand back button and what was typed was lost.
   Coming back to a terminal you still have, it is on Hand back as before.
+- A Return held a little long after it opened a screen or pressed Take over went on to the next button, and then to the
+  program. A held key now counts only where it was first pressed.
 
 **The room is still not told** when a command goes on changing files after the hand back, when a file changes before the
 first look at the folder is done, when git gives no answer at the take over or at the
@@ -52,4 +54,4 @@ hand back, or when the window was reloaded in between.
 
 The hands suite now draws with WebGL in software on Linux, so there too the measured grid is held against a WebGL panel's.
 
-Checks: `view.thirty.1`, `view.thirty.2`, `view.quiet.1`, `view.hands.9`, `view.chat.17`, `view.chat.18`, `view.chat.19`, `hands.start.3` to `hands.start.5`, `hands.narrow.1`, `hands.page.1`.
+Checks: `view.thirty.1`, `view.thirty.2`, `view.quiet.1`, `view.hands.9`, `view.chat.17`, `view.chat.18` to `view.chat.20`, `hands.start.3` to `hands.start.5`, `hands.narrow.1`, `hands.page.1`.
