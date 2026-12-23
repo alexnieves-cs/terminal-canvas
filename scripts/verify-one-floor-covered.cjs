@@ -108,7 +108,7 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   await select(object)
   // Stand-ins for what the app keeps on the body: one open, one already inert by its owner.
   const inert = () => js(`['.app', '#portal', '#owned'].map((q) => document.querySelector(q).inert)`)
-  await js(`(() => { for (const id of ['portal', 'owned']) { const d = document.createElement('div'); d.id = id; d.inert = id === 'owned'; d.append(document.createElement('button')); document.body.append(d) } return true })()`)
+  await js(`(() => { for (const id of ['portal', 'owned']) { const d = document.createElement('div'); d.id = id; d.className = 'mv'; d.inert = id === 'owned'; d.append(document.createElement('button')); document.body.append(d) } return true })()`)
   const open = await setOne(true)
   const under = await inert()
   const holds = await js(`document.querySelector('.one').contains(document.activeElement)`)
@@ -170,7 +170,7 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   wc.send(IPC_EVENTS.ONE_COMMAND, { kind: 'show', panelId: 'elsewhere' }); await sleep(60)
   const again = first && await js(`document.querySelector('.one [role="status"]').firstChild !== window.__said`)
   ok('one-floor-covered.menu.2 the same answer twice is new to a screen reader, and an agent this workspace does not hold is not called roomless',
-    again && /another workspace/.test(answers.elsewhere) && /not in a room/.test(answers.show), JSON.stringify({ again, answers }))
+    again && /not in this workspace/.test(answers.elsewhere) && /not in a room/.test(answers.show), JSON.stringify({ again, answers }))
   ok('one-floor-covered.menu.1 a menu command that belongs to the canvas gets an answer of its own in the new window, never silence',
     new Set(Object.values(answers)).size === 10 && Object.values(answers).every((a) => a !== ''), JSON.stringify(answers))
 

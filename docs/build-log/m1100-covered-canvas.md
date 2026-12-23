@@ -26,7 +26,7 @@ With `labs.oneZoom` on, the 7.x app keeps running under the new window. Its fort
 - `document` listeners are not gated. The two of ours are named, with the reason, in `one-floor-keys.gate.4`.
 - With the switch on, a key no longer skips the startup splash early. A click still does.
 - If the new window has crashed, menu rows reach neither window until it is turned off.
-- A notification for an agent in another workspace says so. It does not switch workspace, as the current app does.
+- A notification for an agent that is not in this workspace says so. It does not switch workspace, as the current app does.
 - "New task" only says where it works. The lead lane gives it a real answer.
 
 ## Tested

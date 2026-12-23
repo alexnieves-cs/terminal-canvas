@@ -15,6 +15,9 @@ import RoomRunner from './room/runner'
 import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
 
+/** What this window covers. By name: the startup splash and the web demo's strip are on the body too, and are above it. */
+const UNDER = '.app, body > .mv, body > .skills-ws, body > [data-rd-settings-host], body > [data-radix-portal]'
+
 /** Long enough to read twice, and gone before it is old news. */
 const SAID_MS = 8000
 
@@ -62,8 +65,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
     const from = document.activeElement
     // The app, and what it has open outside itself: the skills workspace and the turned-over window are
     // portals on the body. Tab walked out of this window into them. One already inert is somebody else's to give back.
-    const under = [document.querySelector<HTMLElement>('.app'), ...document.querySelectorAll<HTMLElement>('body > :not(#root, .one, script, style)')]
-      .filter((el): el is HTMLElement => el instanceof HTMLElement && !el.inert)
+    const under = [...document.querySelectorAll<HTMLElement>(UNDER)].filter((el) => !el.inert)
     for (const el of under) el.inert = true
     return () => {
       uncover()
@@ -104,7 +106,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
         // Null is "not read", which is not "in no room". And only this workspace's rooms are held.
         else if (all == null) say('The rooms could not be read, so that agent was not found.')
         else if (panelsRef.current.some((p) => p.rect.id === id)) say('That agent is not in a room. It is in the current app.')
-        else say('That agent is in another workspace. Open it in the current app.')
+        else say('That agent is not in this workspace.')
       }
       if (rooms.get() === null) rooms.load().then(show, show)
       else show()

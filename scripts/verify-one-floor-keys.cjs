@@ -43,7 +43,7 @@ const load = (entry) => {
     page.dispatchEvent(new Event('keydown'))
     un()
     // Read as text too: bound after the gate and unmarked, the hosted tab's copy, undo and menu keys are dead in the new window.
-    const host = [...read('src/host-web/host-chrome.ts').matchAll(/window\.addEventListener\('key\w+', (\w+)/g)].map((m) => m[1])
+    const host = [...read('src/host-web/host-chrome.ts').matchAll(/window\.addEventListener\('key\w+', ([^\s(]*)/g)].map((m) => m[1])
     ok('one-floor-keys.gate.6 the hosted tab\'s own keys, which stand in for the Mac menu, are heard by both windows',
       got.join() === 'page' && host.length > 0 && host.every((h) => h === 'heardByBoth'), JSON.stringify({ got, host }))
   }
@@ -78,6 +78,19 @@ const load = (entry) => {
     JSON.stringify(round.sort()) === JSON.stringify(Object.keys(MAY).sort()), JSON.stringify(round))
   const own = files.filter((f) => f.startsWith('one/') && /window\.addEventListener\(\s*['"]key/.test(read(`src/renderer/${f}`)))
   ok('one-floor-keys.gate.5 the new window listens on its own root: on `window` it would be deaf too', own.length === 0, own.join(', '))
+}
+
+{
+  // What the app puts on the body itself, outside `.app`. A new one must be covered by name, or said to be above.
+  const ON_BODY = {
+    'movement/MovementStage.tsx': '.mv', 'shell/SkillsPane.tsx': '.skills-ws', 'settings/mount.tsx': '[data-rd-settings-host]',
+    'canvas/StartupSplash.tsx': null // the splash is above both windows and goes by itself
+  }
+  const files = readdirSync(join(ROOT, 'src/renderer'), { recursive: true }).map((f) => f.split('\\').join('/')).filter((f) => /\.tsx?$/.test(f) && !/^(?:one|eight)\//.test(f))
+  const found = files.filter((f) => /\bcreatePortal\(|document\.body\.append/.test(read(`src/renderer/${f}`))).sort()
+  const under = /const UNDER = '([^']*)'/.exec(read('src/renderer/one/OneZoom.tsx'))?.[1] ?? ''
+  ok('one-floor-keys.under.1 everything the app draws outside its own root is covered too, or is named as above both windows',
+    JSON.stringify(found) === JSON.stringify(Object.keys(ON_BODY).sort()) && Object.values(ON_BODY).every((q) => q === null || under.includes(q)), JSON.stringify({ found, under }))
 }
 
 {
