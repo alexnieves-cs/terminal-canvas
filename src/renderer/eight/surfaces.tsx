@@ -29,6 +29,14 @@ export interface SheetProps {
 }
 /** Open now, the top one last: only it answers. */
 const modals: HTMLElement[] = []
+/** Where the keyboard was when each sheet opened. */
+const openers = new WeakMap<Element, Element | null>()
+/** `from`, or, when it went away with the sheet it was in, what opened that sheet. */
+function wayBack(from: Element | null): HTMLElement | null {
+  let at = from
+  while (at !== null && !at.isConnected) { const sheet = at.closest('.z8-sheet'); at = sheet === null ? null : openers.get(sheet) ?? null }
+  return at instanceof HTMLElement ? at : null
+}
 /**
  * A sheet over the canvas. Mounted is open. It takes the keyboard when it arrives,
  * Escape closes it, and focus goes back to where it was. Without `modal` nothing
@@ -46,9 +54,15 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
   useEffect(() => {
     const el = ref.current
     if (!modal || el === null) return undefined
-    modals.push(el)
+    // Two that arrive together: React runs the inner one first, and the inner one is on top.
+    const inner = modals.findIndex((m) => el.contains(m))
+    modals.splice(inner < 0 ? modals.length : inner, 0, el)
     const onKey = (event: globalThis.KeyboardEvent): void => {
-      if (modals[modals.length - 1] !== el || event.defaultPrevented || event.isComposing || (event.target instanceof Node && el.contains(event.target))) return
+      if (modals[modals.length - 1] !== el || event.defaultPrevented || event.isComposing) return
+      // From nowhere, or from a sheet under this one. Anything else that has the keyboard is a layer of its own.
+      const from = event.target instanceof Node ? event.target : null
+      const nowhere = from === null || from === document.body || from === document.documentElement
+      if (!nowhere && (el.contains(from) || !modals.some((m) => m.contains(from)))) return
       if (event.key === 'Escape') { event.preventDefault(); close.current() }
       else if (event.key === 'Tab') { event.preventDefault(); (focusablesIn(el)[0] ?? el).focus() }
     }
@@ -57,11 +71,12 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
   }, [modal])
   useEffect(() => {
     const el = ref.current
-    if (el !== null && !el.contains(before)) el.focus({ preventScroll: true })
+    if (el !== null) openers.set(el, before)
+    if (el !== null && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
     return () => {
       // Only what this sheet took: focus somebody has since moved elsewhere is theirs.
       const now = document.activeElement
-      if ((now === null || now === document.body || el?.contains(now)) && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+      if ((now === null || now === document.body || el?.contains(now))) wayBack(before)?.focus({ preventScroll: true })
     }
   }, [before])
   return (

@@ -86,6 +86,8 @@ export function PromptBar({
     setTall(narrow < TIGHT || (el.value !== '' && wraps))
   }
   useLayoutEffect(grow, [value, tall])
+  // Other buttons take another width, and only one line shows how much. Folded again before it is painted.
+  useLayoutEffect(() => setTall(false), [onSpeak === undefined, onFiles === undefined])
   const latestGrow = useRef(grow)
   latestGrow.current = grow
   // A narrower window or a face that lands late wraps the same words differently.

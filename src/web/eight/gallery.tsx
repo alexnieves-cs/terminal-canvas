@@ -13,7 +13,7 @@
 import '@renderer/tokens.css'
 import '@renderer/styles.css'
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import {
   AgentShape, BroughtCard, Button, Card, Chip, Choice, Ground, Headline, IconButton, LeadLine, LeadOrb, MARKS, PromptBar, Sheet,
   type EightTheme, type GroundHandle, type GroundLight, type Mark, type PromptAttachment
@@ -178,6 +178,27 @@ function Thirty(): JSX.Element {
   )
 }
 
+let pause: Promise<void> | null = null
+/** Not in the menu: arrangements the checks need and a person has no use for. */
+function Edge(): JSX.Element {
+  const [closed, setClosed] = useState('')
+  const [, again] = useState(0)
+  useEffect(() => {
+    Object.assign(window, { eightPause: () => { let go = (): void => {}; pause = new Promise<void>((r) => { go = () => { pause = null; r() } }); again((n) => n + 1); return () => go() } })
+  }, [])
+  return (
+    <>
+      <Suspense fallback={<i>Waiting</i>}><Ground lights={[]} /><Pause /></Suspense>
+      <Sheet modal title="Outer" onClose={() => setClosed((c) => `${c}outer `)}>
+        <Sheet modal title="Inner" onClose={() => setClosed((c) => `${c}inner `)}><Button>In the inner one</Button></Sheet>
+      </Sheet>
+      <input data-layer aria-label="A layer over the sheets" style={{ position: 'fixed', zIndex: 99 }} />
+      <output>{closed}</output>
+    </>
+  )
+}
+function Pause(): null { if (pause !== null) throw pause; return null }
+
 function Gallery(): JSX.Element {
   const [view, setView] = useState<View>((ask.get('view') as View | null) ?? 'parts')
   const [theme, setTheme] = useState<EightTheme>(ask.get('theme') === 'dark' ? 'dark' : 'light')
@@ -188,7 +209,7 @@ function Gallery(): JSX.Element {
         <Choice label="View" value={view} onChange={setView} options={[{ id: 'parts', label: 'Parts' }, { id: 'floor', label: 'Floor' }, { id: 'thirty', label: 'Thirty' }]} />
         <Choice label="Theme" value={theme} onChange={setTheme} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} />
       </nav>}
-      {view === 'floor' ? <Floor /> : view === 'thirty' ? <Thirty /> : <Parts />}
+      {ask.has('edge') ? <Edge /> : view === 'floor' ? <Floor /> : view === 'thirty' ? <Thirty /> : <Parts />}
     </div>
   )
 }

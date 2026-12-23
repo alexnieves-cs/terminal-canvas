@@ -73,7 +73,8 @@ export function AgentShape({ id, name, mark, progress = null, helpers = 0, away 
       {!away && (
         <svg viewBox="0 0 100 100" className="z8-agent__face">
           <defs><radialGradient id={lit}><stop offset="0" stopColor="#fff" stopOpacity=".44" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient></defs>
-          <circle cx="37" cy="30" r="21" fill={`url(#${lit})`} />
+          {/* Inside every form at every turn: it stands still while the body goes round under it. */}
+          <circle cx="41" cy="38" r="14.5" fill={`url(#${lit})`} />
           <text x="50" y="61.5" fontSize="33" fill={letter}>{letterOf(name)}</text>
           {badge !== undefined && <g key={mark} className="z8-agent__badge" transform="translate(83 83)"><circle r="15" /><g transform="scale(1.35)">{badge}</g></g>}
         </svg>

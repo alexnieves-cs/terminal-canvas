@@ -35,6 +35,8 @@ const SHRINK = 8
 const DRIFT_MS = 1000 / 24
 /** A wave has faded out by now. */
 const WAVE_S = 2.4
+/** Something waiting for you breathes this long, then glows steadily: it may wait all night. */
+const CALL_MS = 20_000
 
 const glsl = (c: Rgb): string => `vec3(${c.map((n) => n.toFixed(4)).join(',')})`
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
@@ -84,7 +86,7 @@ function program(gl: WebGLRenderingContext, fragment: string): WebGLProgram | nu
   return p
 }
 
-interface Shining { x: number; y: number; r: number; w: number; c: [number, number, number]; to: GroundLight | null; state: Mark; seen: boolean }
+interface Shining { x: number; y: number; r: number; w: number; c: [number, number, number]; to: GroundLight | null; state: Mark; since: number }
 interface Gpu {
   gl: WebGLRenderingContext
   colour: WebGLProgram; paper: WebGLProgram
@@ -100,8 +102,6 @@ export function dotGrid(scale: number): { cell: number; between: number } {
   return { cell: 30 * 2 ** f, between: t * t * (3 - 2 * t) }
 }
 const finite = (v: number, otherwise: number): number => Number.isFinite(v) ? v : otherwise
-/** Whose canvas it is now. React may hand the same one straight to a second painter. */
-const owner = new WeakMap<HTMLCanvasElement, GroundPainter>()
 const wrap = (v: number, by: number): number => v - Math.floor(v / by) * by
 
 export class GroundPainter {
@@ -128,10 +128,10 @@ export class GroundPainter {
   private readonly lights = new Float32Array(MAX_LIGHTS * 4)
   private readonly colours = new Float32Array(MAX_LIGHTS * 3)
 
-  /** Null when this machine gives no WebGL: the caller leaves its CSS ground showing. */
+  /** The canvas is this painter's for good. Null when this machine gives no WebGL: the caller leaves its CSS ground showing. */
   static on(canvas: HTMLCanvasElement): GroundPainter | null {
     const painter = new GroundPainter(canvas)
-    if (painter.boot()) { owner.set(canvas, painter); return painter }
+    if (painter.boot()) return painter
     painter.dispose()
     return null
   }
@@ -214,8 +214,8 @@ export class GroundPainter {
       const s = this.shining.get(key)
       if (s === undefined) {
         const c = LIGHT_RGB[light.state]
-        this.shining.set(key, { x: light.x, y: light.y, r: light.radius ?? 300, w: 0, c: [c[0], c[1], c[2]], to: light, state: light.state, seen: false })
-      } else { s.to = light; s.state = light.state }
+        this.shining.set(key, { x: light.x, y: light.y, r: light.radius ?? 300, w: 0, c: [c[0], c[1], c[2]], to: light, state: light.state, since: performance.now() })
+      } else { if (s.state !== light.state) s.since = performance.now(); s.to = light; s.state = light.state }
     })
     this.wake()
   }
@@ -246,7 +246,8 @@ export class GroundPainter {
 
   private get busy(): boolean {
     if (this.thinking > 0) return true
-    for (const s of this.shining.values()) if (s.to !== null && s.to.weight > 0 && (s.state === 'build' || s.state === 'check' || s.state === 'need')) return true
+    const calling = performance.now() - CALL_MS
+    for (const s of this.shining.values()) if (s.to !== null && s.to.weight > 0 && (s.state === 'build' || s.state === 'check' || (s.state === 'need' && s.since > calling))) return true
     return false
   }
 
@@ -292,7 +293,8 @@ export class GroundPainter {
     if (seen.length > MAX_LIGHTS) seen.sort((a, b) => b.w - a.w)
     this.lights.fill(0)
     seen.slice(0, MAX_LIGHTS).forEach((l, i) => {
-      const beat = l.s.state === 'need' && !this.still ? 0.8 + 0.2 * Math.sin(this.drift * 2.4) : 1
+      // By the pace, so that it comes to rest at its brightest and not wherever the beat was.
+      const beat = l.s.state === 'need' ? 1 - this.pace * (0.2 - 0.2 * Math.sin(this.drift * 2.4)) : 1
       this.lights.set([l.x, l.y, l.r, l.w * beat], i * 4)
       this.colours.set(l.s.c, i * 3)
     })
@@ -339,8 +341,7 @@ export class GroundPainter {
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored)
     document.removeEventListener('visibilitychange', this.wake)
     // Given back at once and not when the canvas is collected: the browser allows about sixteen.
-    const gl = this.gpu?.gl
-    setTimeout(() => { if (owner.get(this.canvas) === this) gl?.getExtension('WEBGL_lose_context')?.loseContext() }, 0)
+    this.gpu?.gl.getExtension('WEBGL_lose_context')?.loseContext()
     this.gpu = null
   }
 }

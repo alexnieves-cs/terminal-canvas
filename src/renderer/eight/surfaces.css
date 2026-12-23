@@ -11,7 +11,7 @@
 }
 [data-eight] .z8-card[data-needs-you] { background: var(--z-sheet-need); }
 [data-eight] .z8-card :is(h2, h3), [data-eight] .z8-sheet .z8-sheet__head h2 { margin: 0; font-family: var(--z-ui); font-weight: 600; font-size: var(--z-fs-head); letter-spacing: -0.02em; line-height: 1.15; color: var(--z-ink); min-width: 0; overflow-wrap: anywhere; }
-[data-eight] :is(.z8-card h2, .z8-sheet[data-modal] .z8-sheet__head h2) { font-size: var(--z-fs-title); }
+[data-eight] :is(.z8-card h2, .z8-sheet .z8-sheet__head h2) { font-size: var(--z-fs-title); }
 [data-eight] .z8-card p { margin: 6px 0 0; color: var(--z-ink-2); font-size: var(--z-fs-body); overflow-wrap: anywhere; }
 
 [data-eight] .z8-veil { position: fixed; inset: 0; z-index: 31; background: var(--z-veil); animation: z8-fade var(--z-t-2); }
@@ -37,7 +37,7 @@
 [data-eight] .z8-sheet__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--z-sheet-x) var(--z-5); color: var(--z-ink-2); font-size: var(--z-fs-body); }
 [data-eight] .z8-sheet__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--z-2); padding: 14px var(--z-sheet-x) 18px; border-top: 1px solid var(--z-rule); }
 
-[data-eight] .z8-brought { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 13px; padding: var(--z-4); border-radius: 24px; background: var(--z-need-bg); color: var(--z-ink); }
+[data-eight] .z8-brought { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 13px; padding: var(--z-4); border-radius: 24px; background: var(--z-need-bg); box-shadow: var(--z-edge); color: var(--z-ink); }
 [data-eight] .z8-brought h3 { margin: 0; font: 600 var(--z-fs-sub)/1.25 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.005em; overflow-wrap: anywhere; }
 [data-eight] .z8-brought__who { display: block; margin-bottom: 2px; font-weight: 500; font-size: var(--z-fs-small); color: var(--z-need-ink); }
 [data-eight] .z8-brought p { margin: 5px 0 0; color: var(--z-ink-2); font-size: var(--z-fs-ui); line-height: 1.42; overflow-wrap: anywhere; }

@@ -114,5 +114,5 @@
 
 @media (forced-colors: active) {
   [data-eight] :is(.z8-btn, .z8-chip, .z8-choice) { border: 1px solid; }
-  [data-eight] :is(.z8-choice > button[aria-checked="true"], .z8-icon[aria-pressed="true"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  [data-eight] :is(.z8-choice > button[aria-checked="true"], .z8-choice[data-look="sel"] > button[aria-checked="true"], .z8-icon[aria-pressed="true"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }

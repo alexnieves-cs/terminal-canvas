@@ -13,7 +13,7 @@ const say = (x) => JSON.stringify(x)
 // A software GL on a runner without a GPU still draws; without this Chromium gives none and the ground is never tested.
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
-const watchdog = setTimeout(() => { console.log('FAIL  eight.gallery.watchdog did not finish in 90s'); app.exit(1) }, 90000)
+const watchdog = setTimeout(() => { console.log('FAIL  eight.gallery.watchdog did not finish in 120s'); app.exit(1) }, 120000)
 
 app.whenReady().then(async () => {
   const gallery = await openGallery()
@@ -121,6 +121,25 @@ app.whenReady().then(async () => {
   const closed = await js(`return { open: document.querySelector('.z8-sheet[data-modal]') !== null, focus: document.activeElement.textContent }`)
   ok('eight.sheet.1 a modal sheet keeps Tab inside, Escape closes it, and focus goes back to what opened it', inside.every(Boolean) && fell && caught && !closed.open && closed.focus === 'Open a sheet over everything', say({ inside, fell, caught, closed }))
 
+  await open('edge&plain')
+  await sleep(400)
+  await js(`document.querySelector('[data-layer]').focus()`)
+  await key('Tab')
+  await js(`document.querySelector('[data-layer]').focus()`)
+  await key('Escape')
+  const layer = await js(`return document.querySelector('output').textContent`)
+  await js(`document.activeElement.blur()`)
+  await key('Escape')
+  const answered = await js(`return document.querySelector('output').textContent`)
+  ok('eight.sheet.2 of two sheets that open together the inner one answers, and neither takes keys from a layer above them', layer === '' && answered === 'inner ', say({ layer, answered }))
+  await js(`window.go = window.eightPause()`)
+  await sleep(300)
+  const paused = await js(`return document.querySelector('i')?.textContent === 'Waiting'`)
+  await js(`window.go()`)
+  await sleep(500)
+  const resumed = await js(`return { flat: document.querySelector('.z8-ground').hasAttribute('data-flat'), canvases: document.querySelectorAll('.z8-ground > canvas').length }`)
+  ok('eight.ground.7 the ground comes back after React puts it away and shows it again', paused && !resumed.flat && resumed.canvases === 1, say({ paused, resumed }))
+
   // ── the ground ────────────────────────────────────────────────────────────
   const drawn = async (ms) => { const a = await js('return window.eightGround.frames'); await sleep(ms); return (await js('return window.eightGround.frames')) - a }
   await open('view=thirty&quiet')
@@ -128,8 +147,9 @@ app.whenReady().then(async () => {
   const painted = await js('return window.eightGround.frames')
   const quiet = await drawn(1500)
   ok('eight.ground.1 with nobody at work the ground has been drawn and then draws nothing at all', painted > 0 && quiet === 0, say({ painted, quiet }))
+  // The lights fade in first, and a fade draws every frame.
   await open('view=thirty')
-  await sleep(600)
+  await sleep(3500)
   const busy = await drawn(2000)
   ok('eight.ground.2 with agents at work it drifts, and at no more than 26 frames a second', busy >= 4 && busy <= 54, say({ in2s: busy }))
   await js(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`)
@@ -145,6 +165,14 @@ app.whenReady().then(async () => {
   await sleep(2500)
   const poisoned = await drawn(900)
   ok('eight.ground.5 a light with a bad number is left out, and the ground still comes to rest', poisoned === 0, say({ poisoned }))
+  // Something can wait for a person all night. It breathes at first, and then it only glows.
+  await js(`window.eightLights([{ id: 'n', x: 200, y: 200, state: 'need', weight: 1 }])`)
+  await sleep(1500)
+  const calls = await drawn(1000)
+  await js(`const now = performance.now.bind(performance); performance.now = () => now() + 21000`)
+  await sleep(5000)
+  const waits = await drawn(900)
+  ok('eight.ground.6 something waiting for you breathes, and after 20 seconds the ground rests', calls > 3 && waits === 0, say({ calls, waits }))
   await open('view=thirty')
   await media('reduce')
   await sleep(900)

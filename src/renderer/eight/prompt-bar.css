@@ -6,7 +6,8 @@
 [data-eight] :is(.z8-prompt__ring, .z8-prompt__glow) { position: absolute; z-index: -1; overflow: hidden; pointer-events: none; }
 [data-eight] .z8-prompt__ring { inset: -3px; border-radius: calc(var(--z-pill) + 3px); opacity: 0.6; transition: opacity var(--z-t-3); }
 /* The glow falls away along the bar's own outline: four round corners and four straight sides that
-   share one fall. A blur looks the same and would be worked out again on every frame. */
+   share one fall. A blur looks the same and would be worked out again on every frame.
+   The eight tiles meet exactly at the zooms the app has. At a page zoom like 67% a hairline shows between them. */
 [data-eight] .z8-prompt__glow {
   --z-reach: 32px;
   --z-block: calc(var(--z-pill) + var(--z-reach));
@@ -44,8 +45,8 @@
 [data-eight] .z8-prompt[data-lit="high"] .z8-prompt__glow { opacity: 0.9; }
 [data-eight] .z8-prompt[data-lit="high"] :is(.z8-prompt__ring, .z8-prompt__glow) > i { animation-duration: 3s; }
 @keyframes z8-ring { to { transform: rotate(360deg); } }
-[data-eight] .z8-prompt__ring > b { position: absolute; top: 0; bottom: 0; right: 0; width: 45%; background: linear-gradient(90deg, transparent, var(--z-solid), transparent); animation: z8-sweep var(--z-t-4) var(--z-ease) both; }
-@keyframes z8-sweep { from { transform: translateX(60%); } to { transform: translateX(-240%); opacity: 0; } }
+[data-eight] .z8-prompt__ring > b { position: absolute; top: 0; bottom: 0; right: 0; width: 45%; background: linear-gradient(90deg, transparent, var(--z-glint), transparent); animation: z8-sweep var(--z-t-4) cubic-bezier(0.45, 0, 0.3, 1) both; }
+@keyframes z8-sweep { from { transform: translateX(60%); } 70% { opacity: 1; } to { transform: translateX(-240%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { [data-eight] .z8-prompt__ring > b { display: none; } [data-eight] :is(.z8-prompt__ring, .z8-prompt__glow) > i { animation: none; } }
 
 [data-eight] .z8-prompt__paper { border-radius: var(--z-pill); background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); }

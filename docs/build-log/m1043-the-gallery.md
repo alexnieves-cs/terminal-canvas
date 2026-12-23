@@ -19,6 +19,19 @@ worth knowing: a drag whose button disappeared under it never said it had left, 
 `NaN` in a light kept the ground drawing for ever; a modal went deaf to Escape when its focused button was
 disabled; the glow around the prompt bar had a hard outer edge and the ring lost its corners when tall.
 
+A second round found the agent's highlight leaking past its body and the send sweep painting a dark gap, both
+only in the dark; a ground that stayed flat after a React Suspense pause (a canvas keeps one context for life,
+so each mount now makes its own canvas); and two sheets opened together answering in the wrong order.
+Something waiting for you now breathes for 20 seconds and then glows steadily, so a night of waiting draws nothing.
+
+Known and left: a hairline in the prompt bar's glow at a page zoom like 67%, which the app has no way to set.
+
+## Speed
+
+On the Mac CI runner, thirty panes all writing over a lit, moving ground: a typical frame takes 16.7 ms and 95 of
+100 take under 18 ms. The suite holds the typical frame under 34 ms there. The runner has Reduce Motion on, so the
+suite turns it off for itself; measured with it on, everything rests and any number looks good.
+
 Left for later, from the critic: who built, broke and read a piece of work, shown on the brought-to-you
 card; and an agent's or a room's name tinted as you type it.
 

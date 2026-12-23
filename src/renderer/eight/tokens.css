@@ -100,6 +100,8 @@
   --z-orb: radial-gradient(circle at 34% 26%, rgb(255 255 255 / 0.7), transparent 34%), radial-gradient(circle at 78% 74%, #ff7aa8, transparent 46%), radial-gradient(circle at 26% 70%, #2ed1fa, transparent 52%), linear-gradient(140deg, #1a6bff, #854dff);
   --z-thumb: light-dark(#ffffff, #454a5c);
   /* In the dark a shadow says nothing about where paper ends: a lit top edge does. */
+  /* Light passing over a colour: never the paper, which in the dark would be a gap. */
+  --z-glint: light-dark(#ffffff, #dbe7ff);
   --z-edge: inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.08));
   --z-lift-0: 0 1px 3px rgb(0 0 0 / 0.16);
   --z-lift-1: 0 1px 2px light-dark(rgb(30 60 120 / 0.1), rgb(0 0 0 / 0.4)), 0 12px 36px -10px light-dark(rgb(40 80 170 / 0.2), rgb(0 0 0 / 0.6));
