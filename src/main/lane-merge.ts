@@ -190,7 +190,7 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     // An answer git remembers would leave nothing to settle and a merge it still calls unfinished.
     const plain = (args: string[]): Promise<GitResult> => deps.run(['-c', 'rerere.enabled=false', ...args])
     // A hook may want something only the lane has, and then no second try here helps.
-    const byHand = `. You can also merge ${into} yourself in the folder of this work`
+    const byHand = `. You can merge ${into} yourself in the folder of this work`
     // What it has to give, by git alone. Asked from here, so that both name the sides of a clash alike.
     const own = await deps.run(buildGitDirArgs(at)), empty = join(dirname(at), 'trial')
     mkdirSync(empty)
@@ -241,7 +241,7 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
       const made = await deps.run(buildScratchAddArgs(root, at, head.stdout.trim()))
       if (!made.ok) return no(`git could not make a folder to work it out in: ${firstLine(made.stderr)}`)
       const hooks = await bringHooks(lane, at)
-      if (hooks !== null) return no(`${hooks}. You can also merge ${into} yourself in the folder of this work`)
+      if (hooks !== null) return no(`${hooks}. You can merge ${into} yourself in the folder of this work`)
       const done = await merge(at, into, base)
       if (typeof done === 'string') return no(done)
       const still = await deps.run(buildSymbolicHeadArgs(lane)), now = await deps.run(buildHeadArgs(lane))

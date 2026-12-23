@@ -262,7 +262,7 @@ check('one-room.behind.4 a hook that edits a file and then says no leaves the la
   fs.mkdirSync(join(w.root, '.git/hooks'), { recursive: true }); fs.writeFileSync(join(w.root, '.git/hooks/pre-merge-commit'), '#!/bin/sh\necho "// tidied" >> other.js\necho "// tidied" >> add.js\necho not today; exit 1\n', { mode: 0o755 })
   const head = git(w.lane, 'rev-parse', 'HEAD'); w.pass(31_000); w.behind = true
   await w.until(blocked)
-  return { pass: /not today\. You can also merge main yourself.*When/.test(w.state().blocked ?? '') && git(w.lane, 'rev-parse', 'HEAD') === head && git(w.lane, 'status', '--porcelain') === '' && alone(w) && !fs.existsSync(git(w.lane, 'rev-parse', '--git-path', 'MERGE_HEAD')), s: w.state(), at: git(w.lane, 'status', '--porcelain') }
+  return { pass: /not today\. You can merge main yourself.*When/.test(w.state().blocked ?? '') && git(w.lane, 'rev-parse', 'HEAD') === head && git(w.lane, 'status', '--porcelain') === '' && alone(w) && !fs.existsSync(git(w.lane, 'rev-parse', '--git-path', 'MERGE_HEAD')), s: w.state(), at: git(w.lane, 'status', '--porcelain') }
 })
 check('one-room.behind.5 a file git ignores in the lane is never written over, and it goes on once you have moved it', async () => {
   const w = await world({ script: team3() })

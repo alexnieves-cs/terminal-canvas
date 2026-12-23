@@ -69,10 +69,11 @@ Checks: `verify:one-room-runner` (`stop.*`, `give.1`, `notes.1`, `behind.*`) ove
 - Work sent back after the other branch had already done all of it is counted from the new base.
 - Sent back and nothing done is no fix, even when the main folder is on another branch by then.
 - The merge is then compared with what git alone makes of the two sides. A hook may tidy a file. One that put back an
-  old version of it, because it works on another folder than the one it was called in, is refused and the file named.
+  old version of it, because it works on another folder than the one it was called in, is refused and the file named. So is
+  a formatter that takes back spacing that was all the other branch changed there. Merging by hand is offered.
 - Which files clashed is asked of git, for every merge on the lane's branch, and not read out of a difference. So it holds
   after the app closed in between, for a merge you made by hand, and for a file git calls binary.
 - A merge you began there and did not finish is never committed for you.
 - Known: a file that already had lines like git's marks before the merge, or one that one side changed and the other
   removed, is only seen by the agent that checks the work. The same goes for a clashed file that was then renamed with
-  its marks, and for a rebase made by hand with the marks left in.
+  its marks, for a rebase made by hand with the marks left in, and for a file where only the middle line, `=======`, is left.
