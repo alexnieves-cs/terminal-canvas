@@ -31,7 +31,7 @@ const ELSEWHERE = /\s(?:-r|-F|-w|-ws|-C|--(?:recursive|filter|workspaces?|prefix
 
 /** `npm test`, `npm -s run x`, `npm t`, `pnpm x`, `yarn run x`: the script it runs here. `bun test` is Bun's own runner. */
 function scriptOf(part: string): string | undefined {
-  if (ELSEWHERE.test(part)) return undefined
+  if (ELSEWHERE.test(part.split(' -- ')[0] as string)) return undefined
   const m = /^(npm|pnpm|yarn|bun)(?:\s+-[\w-]+(?:=\S+)?)*\s+((?:run|run-script)(?:\s+-[\w-]+(?:=\S+)?)*\s+)?([\w:.-]+)(?=\s|$)/.exec(part)
   if (m === null || (m[1] === 'bun' && m[2] === undefined && m[3] === 'test')) return undefined
   return m[2] === undefined && (m[3] === 't' || m[3] === 'tst') ? 'test' : m[3]
@@ -114,11 +114,12 @@ function judge(scripts: Scripts): (command: string) => Ending {
  */
 export const provesNothing = (command: string, scripts: Scripts = {}): boolean => judge(scripts)(command) !== 'depends'
 
-const SENDS_OUT = /\b(?:npm|pnpm|yarn|bun|cargo|lerna|changeset|vsce|poetry|twine)\b[^&|;]{0,300}\s(?:publish|upload)\b|\bgit\b[^&|;]{0,300}\spush\b|\bdocker\b[^&|;]{0,300}\spush\b|\bgh\s+release\b|\bsemantic-release\b|\b(?:vercel|netlify|firebase|wrangler|fly|flyctl|serverless|sls)\b[^&|;]{0,300}\s(?:deploy|--prod)\b|\b(?:terraform|kubectl|helm)\b[^&|;]{0,300}\s(?:apply|destroy|delete|install|upgrade)\b/
+const SENDS_OUT = /\b(?:npm|pnpm|yarn|bun|cargo|lerna|changeset|vsce|poetry|twine)\b[^&|;]{0,300}\s(?:publish|upload)\b|\bgit\b(?!\s+stash)[^&|;]{0,300}\spush\b|\bdocker\b[^&|;]{0,300}\spush\b|\bgh\s+release\b|\bsemantic-release\b|\b(?:vercel|netlify|firebase|wrangler|fly|flyctl|serverless|sls)\b[^&|;]{0,300}\s(?:deploy|--prod)\b|\b(?:terraform|kubectl|helm)\b[^&|;]{0,300}\s(?:apply|destroy|delete|install|upgrade)\b/
 
 /** It edits the files it is judging, so what it says is about something else than what was built. */
-const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)/
+const REWRITES = /\s--(?:fix|write|updateSnapshot|update-snapshots?)(?=\s|=(?!false)|$)|\b(?:prettier|gofmt)\b[^&|;]{0,300}\s-w(?=\s|$)|\b(?:jest|vitest)\b[^&|;]{0,300}\s-u(?=\s|$)|\b(?:cargo\s+fmt|black|(?:ruff|deno|dotnet|swift|terraform)\s+(?:format|fmt))\b(?![^&|;]{0,300}\s(?:--check|--diff|--verify-no-changes|-check|--lint|lint)\b)/
 
+const RUNNER = /(?:^|\s)(?:npm|pnpm|yarn|bun|npm-run-all2?|run-s|run-p)\s/
 type Danger = 'sends' | 'rewrites' | 'unread'
 interface Read { danger?: Danger; next: string[] }
 
@@ -135,11 +136,9 @@ function dangers(scripts: Scripts): (command: string) => Danger | undefined {
     const line = unquoted(command)
     if (SENDS_OUT.test(line)) return { danger: 'sends', next: [] }
     if (REWRITES.test(line)) return { danger: 'rewrites', next: [] }
-    return { next: [...new Set(line.split(/&&|\|\||[;|&\n(){}]/).flatMap((p) => {
-      const part = bare(p.trim().replace(/^(?:if|then|else|do|!)\s+/, ''))
-      const name = scriptOf(part)
-      return name !== undefined ? [name] : /^(?:npm|pnpm|yarn)\s/.test(part) ? part.split(/\s+/).slice(1) : []
-    }))].filter((n) => Object.hasOwn(scripts, n)).flatMap((n) => [`pre${n}`, n, `post${n}`]).filter((n) => Object.hasOwn(scripts, n)) }
+    // However the runner is reached (`time npm run x`, `npx npm-run-all x y`), a script named after it is followed.
+    const named = line.split(/&&|\|\||[;|&\n(){}]/).filter((p) => RUNNER.test(p)).flatMap((p) => p.trim().split(/\s+/).map((w) => (w === 't' || w === 'tst' ? 'test' : w)))
+    return { next: [...new Set(named)].filter((n) => Object.hasOwn(scripts, n)).flatMap((n) => [`pre${n}`, n, `post${n}`]).filter((n) => Object.hasOwn(scripts, n)) }
   }
   return (command) => {
     const first = read(command), met = new Set(first.next), queue = [...met]
