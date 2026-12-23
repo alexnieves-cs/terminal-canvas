@@ -47,7 +47,7 @@ one large one.
 ## Merging
 
 Merge your own pull request when **both `verify` and `line` are green**. GitHub does not require `line`, so this
-rule is what holds it. The branch name starts with `claude/`, and the description carries:
+rule is what holds it. The branch name starts with `claude/`, and the description carries these three lines as plain text (`line` ignores a code block):
 
 ```
 Lane: ZX
@@ -56,7 +56,8 @@ Read it: <who> @ <commit>: <what they found>
 ```
 
 Two different reviewers, neither of them the builder. Write only what they really said: `line` cannot tell a true record from an
-invented one. A pull request that changes only documents needs just the lane. After a review, bring `dev` in
+invented one. A pull request that changes only Markdown or pictures under
+`docs/` needs just the lane; the ownership map and the prototype count as code. After a review, bring `dev` in
 with a merge; a rebase or an amend loses the reviewed commit. `npm run eight` shows every lane and whether
 `dev` is green, and `npm run eight -- pr <number>` gives the `line` verdict early.
 
@@ -81,7 +82,8 @@ with a merge; a rebase or an amend loses the reviewed commit. `npm run eight` sh
 
 ### Wave 1 lanes
 
-Written in full when wave 0 is joined: [wave-1.md](lanes/wave-1.md).
+Written in full when wave 0 is joined: [wave-1.md](lanes/wave-1.md). A wave 1 lane cannot start before the
+lead has written its brief and added it to the ownership map; until then the hook and `line` refuse it.
 
 ## Start a lane
 
@@ -102,6 +104,7 @@ One thread runs one lane as a small team. **Use subagents**; Alex asked for swar
 
 1. **Scout.** `lb-scout` reports what a module's rules and checks are before you edit it.
 2. **Builders.** Up to three at once, each with files the others do not touch, in its own worktree.
+   The edit hook may not see a worktree, so tell each builder its files; `line` catches the rest.
 3. **Breaker.** A fresh subagent that did not write the change tries to break it by running it.
 4. **Critic.** A fresh subagent gets the diff, the brief and pictures, and nothing about how it was made.
    For anything visible it also gets the same screen of the prototype.
@@ -115,10 +118,11 @@ Rules:
 - **No shared ledger.** Your state is `docs/eight/state/<lane>.md`: done, next, blocked. Only you write it.
 - Each milestone gets a log in `docs/build-log/m<number>-<slug>.md`, whose first line is
   `# M<number>: what it did`. The rows in [milestones.md](../milestones.md) from M1000 on and
-  [STATUS.md](STATUS.md) are **built on `dev` after each merge**. Do not edit them or carry them in a
+  [STATUS.md](STATUS.md), and [roadmap.md](../roadmap.md), are **built on `dev` after each merge**. Do not edit them or carry them in a
   pull request; `line` fails if you do.
 - A new check is a new file, `scripts/verify-<name>.cjs`. It runs because it exists, with no `package.json`
-  line. A new `verify:meta` check goes in its own file under `scripts/meta/`.
+  line. A new `verify:meta` check goes in its own file under `scripts/meta/`,
+  named for your lane (`zc-camera.cjs`; names starting with 0 are ZL's).
 - New CSS for this run goes in files beside its component, imported by it. **Never in `styles.css`.**
 - Color is never the only signal. Every surface works from the keyboard and with Reduce Motion on.
 - Drive the real thing. Look at a picture before you call a surface done. Say what you did not test.
