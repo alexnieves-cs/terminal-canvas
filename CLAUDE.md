@@ -74,7 +74,7 @@ verification story** — there is no unit-test runner and no linter. It's useful
 before merging, not a hard gate. It is `scripts/verify-all.cjs`, which **DERIVES** its suite
 list from package.json's `verify:*` keys rather than enumerating one, plus every
 `scripts/verify-*.cjs` no key names (M1051), so **a new suite runs by being written: do not add
-it to `package.json`** (an Electron one says `// suite: electron` in its first lines);
+it to `package.json`** (an Electron one has the line `// suite: electron`; run one alone with `npm run affected -- scripts/verify-<name>.cjs`);
 `verify:packaged` is the only exclusion and it is
 named in the runner's `HAND_RUN` (`verify:meta` 19 pins all of that, and that `verify` still
 points at the runner). Three waves: the plain-node tier **concurrently**, then `npm run build`,

@@ -144,16 +144,17 @@ const tierOf = (body) => {
 }
 
 /* M1051. A suite is also a FILE: any scripts/verify-<name>.cjs that no
-   package.json script mentions runs as verify:<name>, because it exists. A new
-   suite needs no package.json line; run it alone with
-   `node scripts/verify-<name>.cjs`. It is a plain-node suite unless one of its
-   first lines says otherwise:
+   `verify:` script in package.json runs is run as verify:<name>, because it
+   exists. A new suite needs no package.json line; run it alone with
+   `npm run affected -- scripts/verify-<name>.cjs`. It is a plain-node suite
+   unless a line of its own, starting in the first column, says otherwise:
 
      // suite: electron        a real app window (process.versions.electron, app)
      // suite: electron-node   Electron's own Node (node-pty's ABI)
 
-   A word that is neither is an error, never a guess: a guess would run an
-   Electron suite as plain node and blame the suite. NOT_SUITES are the two
+   Anything that only looks like that line (indented, inside a block comment,
+   another word) is an error, never a guess: a guess would run an Electron suite
+   as plain node and blame the suite. NOT_SUITES are the two
    files with a suite's name that are not one, pinned by verify:meta 19. */
 const NOT_SUITES = ['verify-all.cjs', 'verify-socket.cjs']
 const ELECTRON = 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'
@@ -163,7 +164,9 @@ const RUNTIMES = {
   'electron-node': (f) => `ELECTRON_RUN_AS_NODE=1 ${ELECTRON} scripts/${f}`,
 }
 const discovered = (scripts = pkg.scripts, files = readdirSync(__dirname), readScript = (f) => readFileSync(join(__dirname, f), 'utf8')) => {
-  const declared = Object.values(scripts).join('\n')
+  // Only `verify:` scripts are in the gate. A suite some other script happens to
+  // run would otherwise be neither found here nor run there.
+  const declared = Object.keys(scripts).filter((k) => k.startsWith('verify:')).map((k) => scripts[k]).join('\n')
   const found = files
     .filter((f) => /^verify-[\w.-]+\.cjs$/.test(f) && !NOT_SUITES.includes(f))
     .filter((f) => !new RegExp(`scripts/${f.replace(/[.]/g, '\\.')}(?![\\w.-])`).test(declared))
@@ -171,9 +174,11 @@ const discovered = (scripts = pkg.scripts, files = readdirSync(__dirname), readS
   return found.map((f) => {
     const name = `verify:${f.slice('verify-'.length, -'.cjs'.length)}`
     if (scripts[name] !== undefined) throw new Error(`scripts/${f} would run as ${name}, but package.json has that name for another command: rename the file`)
-    const head = readScript(f).split('\n').slice(0, 12).join('\n')
-    const word = (/^\/\/ suite:[ \t]*(.*?)[ \t]*$/m.exec(head) || [null, 'plain'])[1]
-    if (!Object.hasOwn(RUNTIMES, word)) throw new Error(`scripts/${f} says "suite: ${word}"; it must be one of ${Object.keys(RUNTIMES).join(', ')}`)
+    const said = readScript(f).split('\n').filter((line) => /^[\s/*#-]*suite\s*:/i.test(line))
+    const word = said.length === 0 ? 'plain' : (/^\/\/ suite: (\S+)\s*$/.exec(said[0]) || [null, null])[1]
+    if (said.length > 1 || !Object.hasOwn(RUNTIMES, word)) {
+      throw new Error(`scripts/${f} says ${JSON.stringify(said.join(' / '))}; it must be one line, exactly "// suite: " and one of ${Object.keys(RUNTIMES).join(', ')}`)
+    }
     const body = RUNTIMES[word](f)
     return { name, body, tier: tierOf(body) }
   })

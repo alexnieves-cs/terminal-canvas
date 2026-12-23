@@ -260,7 +260,7 @@ module.exports = ({ ROOT, read, ok, pkg, README }) => {
   // disk must be reached by a suite's command, a declared one or a found one.
   const { readdirSync } = require('node:fs')
   const notSuitesDrift = runner.NOT_SUITES.slice().sort().join(',') !== 'verify-all.cjs,verify-socket.cjs'
-  const bodies = Object.values(pkg.scripts).concat(derived.map((s) => s.body)).join('\n')
+  const bodies = derived.map((s) => s.body).concat(runner.HAND_RUN.map((k) => pkg.scripts[k])).join('\n')
   const unrun = readdirSync(join(ROOT, 'scripts')).filter((f) => /^verify-.*\.cjs$/.test(f) && !runner.NOT_SUITES.includes(f))
     .filter((f) => !bodies.split(/\s+/).includes(`scripts/${f}`))
   ok('19 every verify suite is run by the derived runner, declared in package.json or found on disk, the one hand-run exclusion is verify:packaged, and every aggregate part is declared',
@@ -277,9 +277,16 @@ module.exports = ({ ROOT, read, ok, pkg, README }) => {
   const got = find({ 'verify:dee': 'node scripts/verify-d.cjs' })
   const prefix = find({ 'verify:a-b': 'node scripts/verify-a-b.cjs' })
   const clash = refuses({ 'verify:a': 'node scripts/else.cjs' }, { 'verify-a.cjs': '' })
-  const badWord = refuses({}, { 'verify-a.cjs': '// suite: chrome' })
-  ok('suite-found.1 a verify-*.cjs nobody declared runs under its file name in the tier it states, a declared one is not run twice, and a taken name or an unknown runtime is an error',
-    got === 'verify:a-b=electron verify:a=plain verify:c=electron' && prefix === 'verify:a=plain verify:c=electron verify:d=plain' && clash && badWord,
-    JSON.stringify({ got, prefix, clash, badWord }))
+  // Near misses are refused too. Read as plain node they would run an Electron
+  // suite in the wrong place and nobody would know why it failed.
+  const near = ['// suite: chrome', '   // suite: electron', '/* suite: electron */', '// Suite: electron', '   suite: electron', '// suite: electron\n// suite: plain']
+  const badWord = near.every((text) => refuses({}, { 'verify-a.cjs': text }))
+  // A mention outside the verify: scripts is not a run.
+  const elsewhere = find({ smoke: 'node scripts/verify-a.cjs' }, { 'verify-a.cjs': '' }) === 'verify:a=plain'
+  // Far down a long header still counts: house style opens with an essay.
+  const deep = find({}, { 'verify-a.cjs': '\n'.repeat(60) + '// suite: electron\n' }) === 'verify:a=electron'
+  ok('suite-found.1 a verify-*.cjs nobody declared runs under its file name in the tier it states, a declared one is not run twice, and a taken name, an unknown runtime or a near-miss marker is an error',
+    got === 'verify:a-b=electron verify:a=plain verify:c=electron' && prefix === 'verify:a=plain verify:c=electron verify:d=plain' && clash && badWord && elsewhere && deep,
+    JSON.stringify({ got, prefix, clash, badWord, elsewhere, deep }))
 }
 }

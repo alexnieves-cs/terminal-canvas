@@ -2,11 +2,12 @@
 
 Two files stopped every lane from adding a check without a conflict.
 
-**`package.json`.** `scripts/verify-all.cjs` now also runs any `scripts/verify-<name>.cjs` that no script
-mentions, as `verify:<name>`. It runs as plain node unless one of its first twelve lines is
-`// suite: electron` (a real window) or `// suite: electron-node` (Electron's own Node). Any other word, or a
+**`package.json`.** `scripts/verify-all.cjs` now also runs any `scripts/verify-<name>.cjs` that no `verify:`
+script runs, as `verify:<name>`. It runs as plain node unless it has the line `// suite: electron` (a real
+window) or `// suite: electron-node` (Electron's own Node). A line that only looks like one of those, or a
 file name whose suite name `package.json` already uses for something else, stops the run. Every
-`npm run verify:<name>` that existed still works; run a new one with `node scripts/verify-<name>.cjs`.
+`npm run verify:<name>` that existed still works; run a new one with
+`npm run affected -- scripts/verify-<name>.cjs`.
 
 **`verify-meta.cjs`.** Its checks moved, unchanged and in order, into eight files under `scripts/meta/`. The
 runner loads every file there, so a lane adds a check by adding a file. A part that throws, exports the wrong

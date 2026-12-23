@@ -16,8 +16,9 @@ engineer could get wrong; for the full blow-by-blow of any suite, read that suit
 `scripts/verify-*.cjs` — the comments live there too.
 
 **Adding a check (M1051).** A suite is a file: `scripts/verify-<name>.cjs` runs as `verify:<name>`
-because it exists, with no `package.json` line. It is plain node unless one of its first twelve lines
-is `// suite: electron` or `// suite: electron-node`. A new `verify:meta` check goes in its own file
+because it exists, with no `package.json` line. It is plain node unless it
+has the line `// suite: electron` or `// suite: electron-node`. Run it alone with
+`npm run affected -- scripts/verify-<name>.cjs`. A new `verify:meta` check goes in its own file
 under `scripts/meta/`, which exports one synchronous function taking `{ ok, read, ROOT, pkg, ... }`.
 
 | Script | Runtime | Covers |

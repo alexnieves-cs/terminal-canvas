@@ -14,7 +14,7 @@
 
    HOW A SUITE'S SOURCES ARE FOUND — derived, never a hand-written table, for
    the reason verify-all.cjs derives its suite list: a table is stale the day a
-   suite is added. From the script package.json names, follow:
+   suite is added. From the script a suite's command runs, follow:
      - require('./x.cjs'), and join(__dirname, 'x-entry.cjs') esbuild entries,
        recursively through scripts/ (the harness, lib/, the *-entry.cjs files);
      - require('../src/...') and every join(__dirname|ROOT, '..', 'src', ...)
