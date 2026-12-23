@@ -1,6 +1,6 @@
 /* M1121. A room's worth of agents with no app around them: the real registry,
    terminals and chat store, a fake bridge, and the real screens. Used by
-   verify-one-screen-view.cjs and bench-one-screens.cjs. `window.stage` drives it. */
+   verify-one-screen-view.cjs. `window.stage` drives it. */
 import '@xterm/xterm/css/xterm.css'
 import { useState, useSyncExternalStore, type JSX } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -18,10 +18,12 @@ import type { OneEngine, Place } from '../src/renderer/one/contract'
 type Any = any // eslint-disable-line @typescript-eslint/no-explicit-any
 const wrote: { panelId: string; data: string }[] = []
 const resized: unknown[] = []
+let lab = true
+const labHeard: (() => void)[] = []
 let emit: (c: Any) => void = () => {}
 let end: (c: Any) => void = () => {}
 ;(window as Any).canvas = {
-  settings: { list: async () => [{ id: 'labs.oneZoom', value: true }], onChanged: () => () => {} },
+  settings: { list: async () => [{ id: 'labs.oneZoom', value: lab }], onChanged: (l: () => void) => { labHeard.push(l); return () => {} } },
   agentSession: { send: async () => 'sent' }, links: { open: async () => {} }
 }
 const registry = createRegistry({
@@ -89,6 +91,7 @@ function Stage(): JSX.Element {
 
 const stage: Any = {
   registry, wrote, resized, answered: [], add, say, names,
+  setLab: (on: boolean) => { lab = on; for (const l of labHeard) l() },
   data: (panelId: string, data: string) => emit({ panelId, data }),
   exit: (panelId: string) => end({ panelId, exitCode: 0 }),
   state: (id: string, s: Any) => applyAgentState(id, s), event: applyChatEvent,

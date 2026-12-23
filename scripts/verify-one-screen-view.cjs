@@ -2,7 +2,7 @@
    it stops, taking over and handing back by hand, what is asked, and thirty of
    them at once with what a frame then costs. The numbers it prints are the
    measurement; the limits are wide, because a hosted machine is not a Mac on a
-   desk (docs/build-log/m1123-thirty-screens.md has the Mac runner's). */
+   desk. */
 // suite: electron
 'use strict'
 const { join } = require('node:path')
@@ -67,6 +67,10 @@ app.whenReady().then(async () => {
   ok('view.hands.1 taken over, the keys go in, everybody can see it, and a message waits', await run(`return s.wrote.map((w) => w.data).join('') === 'ls' && $('.zv-screen').hasAttribute('data-yours')`) && (await hud()) === 'You have the controls 1 message waits for you to hand it back', await hud())
   press('Escape', ['meta']); await sleep(200)
   ok('view.hands.2 handing back over unsent words asks', (await hud()).includes('You typed something you have not sent') && await run(`return s.registry.get('t1').held !== null && s.wrote.length === 2`), await hud())
+  ok('view.hands.7 with the keyboard on keeping them, so a second Return does not send it', await run(`return document.activeElement.textContent === 'Keep the controls'`))
+  await run(`s.setLab(false); await sleep(400)`)
+  ok('view.off.1 the window turned off over half-typed words: nothing is sent, and it is still theirs', await run(`return s.wrote.map((w) => w.data).join('') === 'ls' && s.registry.get('t1').held !== null`))
+  await run(`s.setLab(true); await sleep(400)`)
   await click('Keep the controls'); press('Return'); await sleep(100)
   await run(`s.go({ level: 'room', roomId: 'r' }); await sleep(300)`)
   ok('view.hands.3 stepping out keeps them, and the tile says so', await run(`return all('.zv-screen')[0].textContent.includes('You have the controls') && s.registry.get('t1').held !== null`))
@@ -74,7 +78,9 @@ app.whenReady().then(async () => {
   press('Escape', ['meta']); await sleep(400)
   ok('view.hands.4 handed back with the keyboard, and what waited went in', await run(`return s.registry.get('t1').held === null && s.wrote.map((w) => w.data).join('') === 'ls\\rhi\\r'`), JSON.stringify(await run('return s.wrote')))
   await click('Take over'); await run(`s.registry.tell('t1', 'late'); s.exit('t1'); await sleep(200)`)
-  ok('view.hands.5 its program ended while you had it: it says so, and what did not go in', (await hud()).includes('ended before 1 message could go in') && await run(`return s.registry.get('t1').held === null`), await hud())
+  ok('view.hands.5 its program ended while you had it: it says so, and what did not go in', await run(`return $('.zv-ask[role=alert]')?.textContent.includes('1 message did not go in') && s.registry.get('t1').held === null && $('.zv-hud').textContent.includes('Start it again') && !$('.zv-hud').textContent.includes('Take over')`), await hud())
+  await click('Dismiss')
+  ok('view.hands.6 and it stays until somebody has seen it', await run(`return $('.zv-ask') === null && s.registry.undelivered('t1').length === 0`))
   await click('Next')
   ok('view.next.1 Next goes to the next agent in the room', await run(`return $('.zv-feed') !== null`) && (await hud()).startsWith('Otto'))
   await run(`s.ask([{ id: 'c1', requestId: 'q', toolName: 'Bash', argument: 'rm x', action: 'rm x -r', actionIsCode: true }]); await sleep(150)`)
@@ -85,20 +91,33 @@ app.whenReady().then(async () => {
   ok('view.wake.1 one asleep is woken from its screen, and is then there', await run(`return s.registry.get('t2').spawned && $('.zv-term .xterm') !== null`))
   ok('view.resize.1 no process heard of a resize in all of that', await run('return s.resized.length === 0'))
 
+  // A chat with nothing in it yet, watched from the start.
+  await run(`s.add('c2', true, 'Noor'); s.say('c2', []); s.refresh(); s.go({ level: 'screen', roomId: 'r', panelId: 'c2' }); await sleep(200)
+    s.say('c2', Array.from({ length: 90 }, (_, i) => ({ id: 'm' + i, role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'Step ' + i + '.' }] }))); await sleep(700)`)
+  const feed = () => run(`const f = $('.zv-feed'); return { low: f.scrollHeight - f.scrollTop - f.clientHeight, tall: f.scrollHeight > f.clientHeight + 200 }`)
+  const followed = await feed()
+  ok('view.feed.1 opened empty, it follows the work as it comes', followed.tall && followed.low < 2, JSON.stringify(followed))
+  const kept = await run(`const f = $('.zv-feed'); f.scrollTop = 0; await sleep(100); const at = () => [...f.querySelectorAll('.zv-said')].find((e) => e.textContent.trim() === 'Step 30.').getBoundingClientRect().top
+    const before = at(); [...f.querySelectorAll('button')].find((b) => b.textContent === 'Show earlier').click(); await sleep(200); return [before, at()]`)
+  ok('view.feed.2 Show earlier leaves what is being read where it is', Math.abs(kept[0] - kept[1]) < 60, JSON.stringify(kept))
+  await run(`s.go({ level: 'room', roomId: 'r' }); await sleep(300)`)
+  ok('view.font.1 the letters are Geist Mono, not a fallback', await run(`await document.fonts.ready; return [...document.fonts].some((f) => f.family.includes('Geist Mono') && f.status === 'loaded')`))
+
   // Thirty at once, all working. `none` is the same output with no screen drawn, which is what the screens are measured against.
-  await run(`s.go({ level: 'room', roomId: 'r' }); for (let i = 0; i < 27; i++) s.add('n' + i, i % 3 === 0, s.names[i % 6]); s.refresh(); await sleep(800)`)
-  const frames = (setup) => run(`${setup}; await sleep(300)
+  await run(`s.go({ level: 'room', roomId: 'r' }); for (let i = 0; i < 26; i++) s.add('n' + i, i % 3 === 0, s.names[i % 6]); s.refresh(); await sleep(800)`)
+  const frames = (setup) => run(`${setup}; await sleep(300); window.paints = 0; let changes = 0
+    const watch = new MutationObserver((l) => { changes += l.length }); watch.observe(document.getElementById('root'), { subtree: true, childList: true, characterData: true, attributes: true })
     let n = 0; const feed = setInterval(() => { n++
-      for (let i = 0; i < 27; i++) if (i % 3 !== 0) s.data('n' + i, '\\x1b[3' + (n % 7 + 1) + 'm' + n + '\\x1b[0m compiling src/part-' + i + '.ts, 12 warnings, 0 errors\\r\\n'); else s.say('n' + i, [{ id: 'a', role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'Working on part ' + i + '. ' + 'word '.repeat(n % 60) }] }])
+      for (let i = 0; i < 26; i++) if (i % 3 !== 0) s.data('n' + i, '\\x1b[3' + (n % 7 + 1) + 'm' + n + '\\x1b[0m compiling src/part-' + i + '.ts, 12 warnings, 0 errors\\r\\n'); else s.say('n' + i, [{ id: 'a', role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'Working on part ' + i + '. ' + 'word '.repeat(n % 60) }] }])
     }, 50)
     const d = []; let last = performance.now(); const end = last + 3000
     await new Promise((r) => { const f = (t) => { const now = performance.now(); d.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else r() }; requestAnimationFrame(f) })
-    clearInterval(feed); d.sort((a, b) => a - b); const at = (q) => Math.round(d[Math.floor(d.length * q)] * 10) / 10
-    return { frames: d.length, p50: at(.5), p95: at(.95), worst: at(.999) }`)
+    clearInterval(feed); watch.disconnect(); d.sort((a, b) => a - b); const at = (q) => Math.round(d[Math.floor(d.length * q)] * 10) / 10
+    return { frames: d.length, p50: at(.5), p95: at(.95), worst: at(.999), paints: window.paints, changes }`)
   const none = await frames('s.setOn(false)'), thirty = await frames('s.setOn(true)'), away = await frames(`document.getElementById('root').style.transform = 'translateX(-9000px)'`)
   console.log(`thirty screens, ms a frame: ${JSON.stringify({ none, thirty, away })}`)
   ok('view.thirty.1 thirty working screens keep the frame rate the same output has with none of them', thirty.p50 <= none.p50 + 4 && thirty.p95 <= none.p95 + 17, JSON.stringify({ none, thirty }))
-  ok('view.thirty.2 thirty nobody can see cost nothing you can measure', away.p50 <= none.p50 + 2, JSON.stringify({ none, away }))
+  ok('view.thirty.2 thirty nobody can see draw nothing at all, pictures or words', thirty.paints > 100 && thirty.changes > 100 && away.paints === 0 && away.changes === 0, JSON.stringify({ thirty, away }))
   ok('view.errors.1 nothing went wrong in the page', errors.length === 0, errors.slice(0, 3).join(' | '))
 
   const failed = results.filter((r) => !r.pass)

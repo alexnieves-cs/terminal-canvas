@@ -1,4 +1,4 @@
-import { useRef, type JSX } from 'react'
+import { useLayoutEffect, useRef, useState, type JSX } from 'react'
 import type { PartProps, ScreenProps } from '../contract'
 import { PACE, useScreenAgent, useSeen } from './agent'
 import { Contents, useStarted } from './Contents'
@@ -14,12 +14,21 @@ import './screen.css'
 export function AgentScreen({ engine, panelId, live }: ScreenProps): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const seen = useSeen(box)
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (el === null) return undefined
+    setHeight(el.clientHeight)
+    const sized = new ResizeObserver(() => setHeight(el.clientHeight))
+    sized.observe(el)
+    return () => sized.disconnect()
+  }, [])
   const agent = useScreenAgent(engine, panelId, seen ? (live ? PACE.live : PACE.still) : null, true)
   const hands = useHands(panelId)
-  useStarted(engine.registry, agent)
+  useStarted(engine.registry, agent, seen)
   return (
     <div ref={box} className="zv-screen" data-kind={agent.kind} data-mark={agent.mark} data-yours={hands !== null || undefined}>
-      <Contents engine={engine} panelId={panelId} live={live} agent={agent} />
+      <Contents engine={engine} panelId={panelId} live={live} agent={agent} height={height} />
       {hands !== null && <span className="zv-yours">You have the controls</span>}
     </div>
   )

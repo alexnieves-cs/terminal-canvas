@@ -8,6 +8,7 @@ import { isChatPanel, isTerminalPanel, type Panel } from '@renderer/panels/panel
 import { panelState } from '@renderer/panels/panel-state'
 import { getAgentAsk, useAgentState } from '@renderer/session/agent-state-store'
 import type { PanelSession } from '@renderer/session/panel-session'
+import { supportRow } from '@shared/agent-support'
 import type { OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
 import { lineOf, moments, type Moment } from './moments'
@@ -22,6 +23,8 @@ export interface ScreenAgent {
   word: string
   mark: Mark
   line: string
+  /** What it is: "Claude Code", or the program it runs. */
+  tool: string
   moments: Moment[]
   session: PanelSession | undefined
 }
@@ -71,11 +74,21 @@ function useChatAt(id: string, pace: number | null): ChatState {
   return chat
 }
 
+/** What a person calls the program: "Claude Code", or the command as it is. */
+function toolName(id: string | undefined): string {
+  if (id === undefined) return 'terminal'
+  const name = id.split('/').pop() ?? id
+  return supportRow(name.replace(/^claude-code$/, 'claude').replace(/-(?:acp|app-server)$/, ''))?.label ?? name
+}
+
+const NEVER = (): (() => void) => () => {}
+
 /** `pace: null` while nobody can see it. `recent` reads only the end of a long conversation. */
 export function useScreenAgent(engine: OneEngine, panelId: string, pace: number | null, recent = false): ScreenAgent {
   const panel = engine.panels.find((p) => p.rect.id === panelId)
   const { registry } = engine
-  useSyncExternalStore(registry.subscribe, registry.version)
+  // Not while nobody can see it: every agent's every start, end and message says so here.
+  useSyncExternalStore(pace === null ? NEVER : registry.subscribe, registry.version)
   const session = registry.get(panelId)
   const chat = useChatAt(panelId, pace)
   const state = useAgentState(panelId)
@@ -91,6 +104,7 @@ export function useScreenAgent(engine: OneEngine, panelId: string, pace: number 
   return {
     panel, kind, id, session, moments: list,
     name: panel === undefined ? 'This agent' : teammate?.name ?? panelName(panel),
+    tool: panel === undefined ? '' : isChatPanel(panel) ? toolName(chat.snapshot?.backend) : isTerminalPanel(panel) ? toolName(panel.spec.agent ?? panel.spec.command) : '',
     word: shown.word, mark: markOf(shown.tone, job),
     line: kind === 'chat' ? lineOf(list) : getAgentAsk(panelId) ?? ''
   }

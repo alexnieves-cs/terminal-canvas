@@ -39,6 +39,7 @@ const bridge = { pty: {
 const registry = createRegistry({ bridge, factory: createSessionFactory() })
 window.registry = registry
 window.flushSync = flushSync
+window.measure = (w, h) => { const t = createSessionFactory().create('q'); t.measureIn({ width: w, height: h }); return t.size() }
 const none = () => {}
 const mount = (id) => registry.attachSlot(id), unmount = (id) => registry.detachSlot(id)
 function Canvas() {
@@ -88,6 +89,9 @@ app.whenReady().then(async () => {
   const grid = await run('return registry.get("p").handle.size()')
   const started = log().find((l) => l.started)?.started
   ok('hands.start.2 with the panel\'s grid', started?.[0] === grid.cols && started?.[1] === grid.rows, JSON.stringify([started, grid]))
+
+  const away = await run('return measure(700, 420)')
+  ok('hands.start.3 one measured out of sight gets the very grid its panel would give it, so its panel never resizes it', away.cols === grid.cols && away.rows === grid.rows, JSON.stringify([away, grid]))
 
   // Out to the screen, watched, taken over, typed into, and given back half way through a word.
   const lend = () => run('window.back = registry.lend("p", document.getElementById("screen")); await new Promise((r) => setTimeout(r, 300))')

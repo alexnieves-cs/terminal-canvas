@@ -210,6 +210,6 @@ export interface PanelSession {
   lentSeq: number
   /** M1120. Set while a person has taken it over. See session/hands.ts. */
   held: Held | null
-  /** When output last came, or null. */
-  outputAt: number | null
+  /** M1120. Letters a person typed here and has not sent, whoever has it now. See `unsentAfter`. */
+  unsent: number
 }

@@ -22,5 +22,6 @@ export async function tellAgent(engine: Pick<OneEngine, 'panelsRef' | 'registry'
   // An Enter would answer the question it is asking, with whatever is selected.
   if (getAgentState(panelId) === 'wants-you' && !engine.registry.get(panelId)?.held) return { refused: 'It is asking you something. Answer that first.' }
   const answer = engine.registry.tell(panelId, words)
+  if (answer === 'half-typed') return { refused: 'There are words on its line that were never sent. Take over, and send or clear them first.' }
   return answer === 'not-running' ? { refused: 'It is not running.' } : answer
 }

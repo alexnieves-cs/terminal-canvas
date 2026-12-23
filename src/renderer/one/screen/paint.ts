@@ -47,9 +47,47 @@ export function paint(canvas: HTMLCanvasElement, box: PaintBox, picture: Termina
       const want = run.bold ? `600 ${plain}` : plain
       if (want !== font) { g.font = want; font = want }
       g.globalAlpha = run.dim ? 0.6 : 1
-      g.fillStyle = run.fg ?? look.ink
+      g.fillStyle = run.fg === null ? look.ink : readable(run.fg, run.bg ?? look.ground, look.ink)
       g.fillText(run.text, x, top + step / 2)
     }
     g.globalAlpha = 1
   })
+}
+
+/** Letters this small need more than the 3:1 a program's yellow on white often gets. */
+const ENOUGH = 4.5
+const known = new Map<string, string>()
+
+/** A program's colour, moved towards the ink only as far as it takes to be read on what is behind it. */
+export function readable(colour: string, behind: string, ink: string): string {
+  const key = `${colour} ${behind} ${ink}`
+  const had = known.get(key)
+  if (had !== undefined) return had
+  const [from, back, to] = [rgb(colour), rgb(behind), rgb(ink)]
+  let answer = colour
+  if (from !== null && back !== null && to !== null && contrast(to, back) > contrast(from, back)) {
+    for (let k = 0; k <= 10; k += 1) {
+      const mixed = from.map((c, i) => Math.round(c + ((to[i] ?? 0) - c) * k / 10))
+      if (k > 0) answer = `rgb(${mixed.join(',')})`
+      if (contrast(mixed, back) >= ENOUGH) break
+    }
+  }
+  // A program can use any of sixteen million colours, and this must not keep them all.
+  if (known.size > 2000) known.clear()
+  known.set(key, answer)
+  return answer
+}
+function rgb(colour: string): number[] | null {
+  const short = /^#([\da-f])([\da-f])([\da-f])$/i.exec(colour)
+  const long = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(colour)
+  const parts = short?.slice(1).map((c) => c + c) ?? long?.slice(1)
+  return parts?.map((c) => parseInt(c, 16)) ?? null
+}
+const light = (c: number[]): number => c.reduce((sum, v, i) => {
+  const s = v / 255
+  return sum + (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4) * ([0.2126, 0.7152, 0.0722][i] ?? 0)
+}, 0)
+export const contrast = (a: number[], b: number[]): number => {
+  const [x, y] = [light(a), light(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }

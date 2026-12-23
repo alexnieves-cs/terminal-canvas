@@ -19,17 +19,18 @@ let watched: Registry | null = null
 function watch(registry: Registry): void {
   if (watched === registry) return
   watched = registry
-  registry.subscribe(() => {
+  let off = false
+  const look = (): void => {
     let changed = false
     for (const id of [...held.keys()]) if (!registry.get(id)?.held) { held.delete(id); changed = true }
     if (changed) tell()
-  })
-  // Turned off while somebody had the controls: the current app has no way to hand back, and what waits would wait for ever.
-  window.canvas.settings.onChanged(() => {
-    if (held.size === 0) return
-    // `labOn` re-reads on the same event, and answers a moment later.
-    setTimeout(() => { if (!labOn('oneZoom')) for (const id of [...held.keys()]) handBack(registry, id, { anyway: true }) }, 500)
-  })
+    // This window was turned off, and the current app has no way to hand back. Not over words that are
+    // not sent yet: it goes back when they are, which the registry says.
+    if (off) for (const id of [...held.keys()]) handBack(registry, id)
+  }
+  registry.subscribe(look)
+  // `labOn` re-reads on the same event and answers a moment later, however long that takes.
+  window.canvas.settings.onChanged(() => { void window.canvas.settings.list().then(() => setTimeout(() => { off = !labOn('oneZoom'); look() }, 50)) })
 }
 
 export function takeOver(registry: Registry, panelId: string): boolean {

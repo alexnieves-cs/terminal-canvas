@@ -4,15 +4,11 @@
  * the rest.
  *
  * While a person holds a terminal, nothing else types into it. What agents and
- * the app would have pasted waits in `outbox` and goes in, in order, when the
- * person hands it back.
+ * the app would have pasted waits in the registry's outbox and goes in, in
+ * order, when the person hands it back.
  */
 
-export interface Held {
-  since: number
-  /** How many letters the person typed and has not sent. An estimate: a program may edit its own line. */
-  unsent: number
-}
+export interface Held { since: number }
 
 /** Something to put into a terminal. `send` presses Enter after it. */
 export interface Outgoing { text: string; send: boolean }
@@ -21,8 +17,6 @@ export type ReleaseAnswer =
   | { kind: 'released'; delivered: number }
   /** Words are on the line, unsent, and `waiting` messages would land beside them. Ask, then release with `anyway`. */
   | { kind: 'unsent'; waiting: number }
-  /** The program ended meanwhile, so what was waiting had nowhere to go. */
-  | { kind: 'ended'; undelivered: string[] }
   | { kind: 'not-held' }
 
 /**
@@ -39,10 +33,17 @@ export function isPointerReport(data: string): boolean {
   return /^(?:\x1b\[<[\d;]+[Mm]|\x1b\[M[\s\S]{3})+$/.test(data)
 }
 
-/** How many unsent letters are on the line after `data`, given how many there were. */
+/**
+ * How many unsent letters are on the line after `data`, given how many there
+ * were. An estimate, since a program edits its own line, and one that would
+ * rather ask for nothing than let a message land beside somebody's words: a line
+ * brought back from history counts, and Option+Enter is a new line, not a send.
+ */
 export function unsentAfter(unsent: number, data: string): number {
   if (isTerminalReply(data) || isPointerReport(data)) return unsent
   let count = unsent
+  if (/^\x1b(?:\[|O)[AB]$/.test(data) || data === '\x10' || data === '\x0e' || data === '\x12') return Math.max(1, unsent)
+  if (data === '\x1b\r' || data === '\x1b\n') return unsent + 1
   // A pasted block keeps its line breaks on the line; its markers and the arrow keys are not letters.
   const block = data.startsWith('\x1b[200~')
   for (const ch of data.replace(/\x1b(?:\[[\d;?]*[ -/]*[@-~]|O.|.)?/g, '')) {

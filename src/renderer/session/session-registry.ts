@@ -3,6 +3,7 @@ import type { AgentKind } from '@shared/cost'
 import type { Tier } from '@renderer/canvas/lod'
 import type { PanelSession, PanelSpecTemplate, SessionFactory, TerminalOptions } from './panel-session'
 import { createKeyedListeners } from './keyed-listeners'
+import { getAgentState, onAgentTransition } from './agent-state-store'
 import { isTerminalReply, unsentAfter, type Outgoing, type ReleaseAnswer } from './hands'
 import { FULL_SCROLLBACK, RATIONED_SCROLLBACK, rationPlan } from './memory-ration'
 
@@ -163,14 +164,22 @@ export interface Registry {
    * of this size gives it. Never one that is dormant: a person wakes those.
    */
   start(id: PanelId, box: { width: number; height: number }): void
-  /** M1120. A person takes it over: from here only they type into it. False when nothing is running. */
+  /** M1120. A person takes it over: from here only they type into it. False when nothing is running yet, or any more. */
   hold(id: PanelId): boolean
   /** M1120. Hand it back, and put in what waited. `anyway` skips the question about unsent words. */
   release(id: PanelId, options?: { anyway?: boolean }): ReleaseAnswer
   /** M1120. How many messages wait for the person to hand it back. */
   waiting(id: PanelId): number
-  /** M1120. Paste a message and press Enter. While a person has the terminal it waits its turn. */
-  tell(id: PanelId, text: string): 'sent' | 'waiting' | 'not-running'
+  /**
+   * M1120. Paste a message to this one terminal and press Enter. It waits while
+   * a person has the terminal, while it is starting, and while its agent is
+   * asking something: that Enter would answer the question. `half-typed`:
+   * nobody has it, but unsent words are on its line and would be sent with it.
+   */
+  tell(id: PanelId, text: string): 'sent' | 'waiting' | 'half-typed' | 'not-running'
+  /** M1120. Messages that waited for a program that then ended or was closed. Kept until somebody has seen them. */
+  undelivered(id: PanelId): readonly string[]
+  forgetUndelivered(id: PanelId): void
   /** M1120. The person's own paste. False when the terminal is on screen only to be watched. */
   pasteByHand(id: PanelId, text: string): boolean
   /** M1121. Called after output for this panel is in its buffer. Costs nothing for a panel nobody listens to. */
@@ -225,6 +234,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
   // M1120. What is waiting to be put into each terminal, and the Enter still to press after a message.
   const outboxes = new Map<PanelId, Outgoing[]>()
   const enters = new Map<PanelId, { timer: ReturnType<typeof setTimeout>; press: () => void }>()
+  const undelivered = new Map<PanelId, string[]>()
+  const NONE: readonly string[] = []
   const outputs = createKeyedListeners<PanelId>()
   // M44. The current xterm options, accumulated across applyTerminalOptions
   // calls and applied to every session created afterwards — so the fan-out is
@@ -248,7 +259,6 @@ export function createRegistry(deps: RegistryDeps): Registry {
     // React does not draw.
     const session = sessions.get(chunk.panelId)
     if (!session) return
-    session.outputAt = now()
     if (outputs.has(chunk.panelId)) session.handle.write(chunk.data, () => outputs.notify(chunk.panelId))
     else session.handle.write(chunk.data)
   })
@@ -258,8 +268,15 @@ export function createRegistry(deps: RegistryDeps): Registry {
     if (!session) return
     session.status = { kind: 'exited', code: info.exitCode }
     session.handle.write(
-      `\r\n\x1b[38;5;244m[process exited with code ${info.exitCode}]\x1b[0m\r\n`
+      `\r\n\x1b[38;5;244m[process exited with code ${info.exitCode}]\x1b[0m\r\n`,
+      () => outputs.notify(info.panelId)
     )
+    // M1120. Nobody can have a program that is gone, and what waited for it is kept to be shown.
+    session.held = null
+    session.unsent = 0
+    session.handle.setTypable(!session.lent)
+    forget(info.panelId)
+    setGate(session)
     bump()
     for (const listener of exitListeners) listener(info)
   })
@@ -272,9 +289,9 @@ export function createRegistry(deps: RegistryDeps): Registry {
   const alive = (session: PanelSession | undefined): session is PanelSession =>
     session !== undefined && session.spawned && (session.status.kind === 'starting' || session.status.kind === 'running')
 
-  /** Pastes go straight in unless a person has the terminal or a message is still waiting for its Enter. */
+  /** Pastes go straight in unless a person has the terminal, or something is ahead of them. */
   function setGate(session: PanelSession): void {
-    const shut = session.held !== null || enters.has(session.id)
+    const shut = session.held !== null || enters.has(session.id) || outboxes.has(session.id)
     session.handle.gatePaste(shut ? (text) => { put(session, { text, send: false }) } : null)
   }
   function put(session: PanelSession, item: Outgoing): void {
@@ -282,28 +299,49 @@ export function createRegistry(deps: RegistryDeps): Registry {
     box.push(item)
     outboxes.set(session.id, box)
     drain(session)
-    if (session.held !== null) bump()
+    if (outboxes.has(session.id)) { setGate(session); bump() }
   }
+  /** While what waits goes in: it is for this terminal, whoever else a broadcast would reach. */
+  let onlyHere = false
   function drain(session: PanelSession): void {
     const box = outboxes.get(session.id)
-    while (box !== undefined && box.length > 0 && session.held === null && !enters.has(session.id)) {
+    // Not while it starts: main drops what is written before there is a process.
+    while (box !== undefined && box.length > 0 && session.status.kind === 'running' && session.held === null && !enters.has(session.id)) {
+      // Its Enter would answer the question, or send somebody's half-typed words.
+      if (box[0]?.send && (getAgentState(session.id) === 'wants-you' || session.unsent > 0)) break
       const item = box.shift() as Outgoing
-      session.handle.pasteThrough(item.text, 'program')
+      onlyHere = true
+      try { session.handle.pasteThrough(item.text, 'program') } finally { onlyHere = false }
       if (!item.send) continue
       const press = (): void => {
+        clearTimeout(enters.get(session.id)?.timer)
         enters.delete(session.id)
+        session.unsent = 0
         void bridge.pty.write({ panelId: session.id, data: '\r' })
+        setGate(session)
       }
-      enters.set(session.id, { press, timer: setTimeout(() => { press(); setGate(session); drain(session) }, ENTER_AFTER_MS) })
-      setGate(session)
+      enters.set(session.id, { press, timer: setTimeout(() => { press(); drain(session) }, ENTER_AFTER_MS) })
     }
     if (box?.length === 0) outboxes.delete(session.id)
+    setGate(session)
   }
+  // An answered question lets what waited behind it go.
+  onAgentTransition((id, state, before) => {
+    const session = sessions.get(id)
+    if (session === undefined || state === 'wants-you') return
+    // Its answer was a key, not words left on a line.
+    if (before === 'wants-you') session.unsent = 0
+    if (!outboxes.has(id)) return
+    drain(session)
+    bump()
+  })
   function forget(id: PanelId): void {
     const enter = enters.get(id)
     if (enter) clearTimeout(enter.timer)
     enters.delete(id)
+    const box = outboxes.get(id) ?? []
     outboxes.delete(id)
+    if (box.length > 0) undelivered.set(id, [...(undelivered.get(id) ?? []), ...box.map((o) => o.text)])
   }
 
   function restoreScrollback(session: PanelSession): void {
@@ -326,16 +364,18 @@ export function createRegistry(deps: RegistryDeps): Registry {
       // M1120. On screen only to be watched: a stray key or click goes nowhere. What the terminal
       // answers its program always goes, and so does what the app pasted.
       if (session.lent && session.held === null && !pasted && !isTerminalReply(data)) return
-      if (session.held !== null && !pasted) {
-        const before = session.held.unsent
-        session.held.unsent = unsentAfter(before, data)
-        if ((before === 0) !== (session.held.unsent === 0)) bump()
+      if (!pasted && !isTerminalReply(data)) {
+        // Typed right behind a message: its Enter goes first, or the two become one line.
+        enters.get(session.id)?.press()
+        const before = session.unsent
+        session.unsent = unsentAfter(before, data)
+        if (session.held !== null && (before === 0) !== (session.unsent === 0)) bump()
       }
       // Broadcasting is armed only for a member of its target set. Clicking a
       // different terminal while the mode is visible must return that panel to
       // ordinary, one-recipient typing instead of silently adding a sender.
       // M1120. Nor may a terminal a person took over be a sender or a receiver of it.
-      const targets = session.held === null && inputTargets.has(session.id) ? inputTargets : new Set([session.id])
+      const targets = !onlyHere && session.held === null && inputTargets.has(session.id) ? inputTargets : new Set([session.id])
       for (const id of targets) {
         const target = sessions.get(id)
         // A broadcast is never a wake/restart mechanism. `spawned` alone is
@@ -344,6 +384,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
         if (!alive(target) || (target !== session && target.held !== null)) continue
         void bridge.pty.write({ panelId: id, data })
       }
+      // The line was sent or cleared, so what waited for that goes in behind it.
+      if (!pasted && session.unsent === 0 && session.held === null && !enters.has(session.id) && outboxes.has(session.id)) { drain(session); bump() }
     })
 
     // THE FIFTH COPY SITE of the absent-stays-absent rule, built field by
@@ -382,10 +424,13 @@ export function createRegistry(deps: RegistryDeps): Registry {
           // an outcome to the inspector's three-state row.
           ...(result.worktree === undefined ? {} : { worktree: result.worktree })
         }
+        // Restarted meanwhile: what waits under this id is for the new one.
+        if (sessions.get(session.id) === session) drain(session)
         bump()
       })
       .catch((error: unknown) => {
         session.status = { kind: 'error', message: String(error) }
+        forget(session.id)
         bump()
       })
   }
@@ -432,7 +477,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
         lent: false,
         lentSeq: 0,
         held: null,
-        outputAt: null
+        unsent: 0
       }
       sessions.set(id, session)
       // Deliberately no bump(): ensure() is called while Canvas renders, and
@@ -580,12 +625,10 @@ export function createRegistry(deps: RegistryDeps): Registry {
 
     hold(id) {
       const session = sessions.get(id)
-      if (!alive(session)) return false
+      if (session?.status.kind !== 'running') return false
       if (session.held !== null) return true
-      // A message already on the line gets its Enter first, or the person starts typing after somebody else's words.
-      const enter = enters.get(id)
-      if (enter) { clearTimeout(enter.timer); enter.press() }
-      session.held = { since: now(), unsent: 0 }
+      // A message on the line without its Enter gets it on time, or before the first key: see onInput.
+      session.held = { since: now() }
       setGate(session)
       session.handle.setTypable(true)
       bump()
@@ -596,18 +639,15 @@ export function createRegistry(deps: RegistryDeps): Registry {
       const session = sessions.get(id)
       if (!session || session.held === null) return { kind: 'not-held' }
       const box = outboxes.get(id) ?? []
-      const living = alive(session)
-      if (living && !anyway && session.held.unsent > 0 && box.length > 0) return { kind: 'unsent', waiting: box.length }
+      if (!anyway && session.unsent > 0 && box.length > 0) return { kind: 'unsent', waiting: box.length }
       session.held = null
-      setGate(session)
+      if (anyway) session.unsent = 0
       session.handle.setTypable(!session.lent)
-      if (!living) forget(id)
-      const answer: ReleaseAnswer = living
-        ? { kind: 'released', delivered: box.length }
-        : { kind: 'ended', undelivered: box.map((o) => o.text) }
-      if (living) drain(session)
+      const asking = getAgentState(id) === 'wants-you'
+      const delivered = asking ? box.findIndex((o) => o.send) : box.length
+      drain(session)
       bump()
-      return answer
+      return { kind: 'released', delivered: delivered < 0 ? box.length : delivered }
     },
 
     waiting: (id) => outboxes.get(id)?.length ?? 0,
@@ -615,10 +655,14 @@ export function createRegistry(deps: RegistryDeps): Registry {
     tell(id, text) {
       const session = sessions.get(id)
       if (!alive(session)) return 'not-running'
-      const held = session.held !== null
+      if (session.held === null && session.unsent > 0) return 'half-typed'
+      const waits = session.held !== null || session.status.kind !== 'running' || getAgentState(id) === 'wants-you'
       put(session, { text, send: true })
-      return held ? 'waiting' : 'sent'
+      return waits ? 'waiting' : 'sent'
     },
+
+    undelivered: (id) => undelivered.get(id) ?? NONE,
+    forgetUndelivered(id) { if (undelivered.delete(id)) bump() },
 
     pasteByHand(id, text) {
       const session = sessions.get(id)

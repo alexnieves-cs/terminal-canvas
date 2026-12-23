@@ -15,20 +15,21 @@ buildSync({
   stdin: {
     contents: `export * from './src/renderer/session/session-registry'
 export * from './src/renderer/session/hands'
+export { applyAgentState } from './src/renderer/session/agent-state-store'
 export * from './src/renderer/terminal/picture'
 export * from './src/renderer/one/screen/moments'
-export { letterSize } from './src/renderer/one/screen/paint'
+export { letterSize, readable } from './src/renderer/one/screen/paint'
 export { chatRows } from './src/renderer/chat/chat-model'`,
     resolveDir: ROOT, loader: 'ts'
   },
   outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
   alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
 })
-const { createRegistry, ENTER_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, chatRows } = require(OUT)
+const { createRegistry, ENTER_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, applyAgentState, chatRows } = require(OUT)
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-function setup() {
+function setup(slow) {
   const calls = { create: [], write: [], resize: [] }
   let onData, onExit
   const handles = new Map()
@@ -54,6 +55,7 @@ function setup() {
     return h
   } }
   const registry = createRegistry({ bridge, factory })
+  if (slow) bridge.pty.create = async (spec) => { calls.create.push(spec); await slow; return { panelId: spec.panelId, pid: 1, command: 'x', cwd: '/', reattached: false } }
   const open = (id) => { registry.ensure(id, { panelId: id, cwd: '/', args: [] }); registry.applyTiers(Object.fromEntries(registry.all().map((s) => [s.id, 'live']))); registry.attachSlot(id); return handles.get(id) }
   const typed = (id) => calls.write.filter((w) => w.panelId === id).map((w) => w.data).join('')
   return { registry, calls, handles, open, typed, data: (panelId, data) => onData({ panelId, data }), exit: (panelId) => onExit({ panelId, exitCode: 0 }) }
@@ -123,16 +125,51 @@ const slot = { contains: () => true }
     t.registry.hold('a'); h.input('k')
     await sleep(ENTER_AFTER_MS + 60)
     ok('screen.tell.2 taking over sends the message already on the line first, once', t.typed('a') === 'hi\rk', JSON.stringify(t.typed('a')))
-    h.paste('late'); t.exit('a')
-    const r = t.registry.release('a')
-    ok('screen.tell.3 the program ended: what waited is returned, not lost', r.kind === 'ended' && r.undelivered[0] === 'late' && t.registry.waiting('a') === 0)
+    h.paste('late'); let drawn = 0; t.registry.onOutput('a', () => { drawn++ }); t.exit('a')
+    ok('screen.tell.3 the program ended: what waited is kept to be read, nobody has it any more, and its screen is drawn again',
+      t.registry.undelivered('a').join() === 'late' && t.registry.waiting('a') === 0 && t.registry.get('a').held === null && drawn === 1)
+    t.registry.forgetUndelivered('a')
+    ok('screen.tell.5 and is gone once somebody has seen it', t.registry.undelivered('a').length === 0)
     ok('screen.tell.4 nothing to tell or take over then', t.registry.tell('a', 'x') === 'not-running' && t.registry.hold('a') === false)
+  }
+  {
+    const t = setup(); const h = t.open('a'); t.open('b'); await sleep(1)
+    t.registry.setInputTargets(['a', 'b'])
+    t.registry.tell('a', 'only a'); t.registry.tell('a', 'next')
+    h.input('k')
+    ok('screen.tell.6 a message goes to the one it is for, with broadcast on, and a key typed behind it comes after its Enter', t.typed('a') === 'only a\rk' && t.typed('b') === 'k', JSON.stringify([t.typed('a'), t.typed('b')]))
+    await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.tell.7 the next one waits while words are on the line', t.typed('a') === 'only a\rk' && t.registry.waiting('a') === 1)
+    h.input('\r'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.tell.8 and goes in once they are sent', t.typed('a') === 'only a\rk\rnext\r' && t.registry.waiting('a') === 0, JSON.stringify(t.typed('a')))
+    h.input('half')
+    ok('screen.tell.9 words typed in its panel and never sent refuse a message', t.registry.tell('a', 'zzz') === 'half-typed' && !t.typed('a').includes('zzz'))
+    t.registry.hold('a'); h.paste('waits')
+    ok('screen.tell.10 taking over later still knows about them', t.registry.release('a').kind === 'unsent')
+    t.registry.release('a', { anyway: true })
+    ok('screen.tell.11 handed back anyway, it goes in', t.typed('a').endsWith('halfwaits'))
+  }
+  {
+    const t = setup(); const h = t.open('ask'); await sleep(1)
+    applyAgentState('ask', 'wants-you')
+    t.registry.hold('ask')
+    ok('screen.ask.1 a message for one that is asking waits', t.registry.tell('ask', 'hello') === 'waiting')
+    t.registry.release('ask'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.ask.2 handing back does not answer the question with it', t.typed('ask') === '' && t.registry.waiting('ask') === 1)
+    h.input('2'); applyAgentState('ask', 'working'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.ask.3 answered with a key, it goes in', t.typed('ask') === '2hello\r', JSON.stringify(t.typed('ask')))
+  }
+  {
+    let go; const t = setup(new Promise((r) => { go = r })); t.open('s')
+    ok('screen.start.3 one that is starting cannot be taken over, and a message waits for it', t.registry.hold('s') === false && t.registry.tell('s', 'hi') === 'waiting' && t.typed('s') === '')
+    go(); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.start.4 and goes in when it has started', t.typed('s') === 'hi\r', JSON.stringify(t.typed('s')))
   }
   {
     const t = setup(); t.open('a'); await sleep(1)
     let n = 0
     t.data('a', 'x'); const off = t.registry.onOutput('a', () => { n++ }); t.data('a', 'y'); off(); t.data('a', 'z')
-    ok('screen.output.1 a screen hears its own output while it listens, and only then', n === 1 && t.registry.get('a').outputAt > 0)
+    ok('screen.output.1 a screen hears its own output while it listens, and only then', n === 1)
     t.registry.applyTiers({ a: 'card' })
     const back = t.registry.lend('a', slot)
     const s = t.registry.get('a'); s.seenAt = 0; s.lastFocusedAt = 0
@@ -145,7 +182,8 @@ const slot = { contains: () => true }
   ok('screen.reply.2 keys are not answers', ['a', '\r', '\x1b', '\x1b[A', '\x1bOP', '\x1b[Z', '\x1b[200~c\x1b[201~', '\x1b[<0;1;1M', 'R'].every((k) => !isTerminalReply(k)) && isPointerReport('\x1b[<64;10;10M\x1b[<64;10;10M'))
   const line = (...keys) => keys.reduce(unsentAfter, 0)
   ok('screen.unsent.1 letters count, and Enter, ^C and ^U clear them', line('a', 'b') === 2 && line('a', '\r') === 0 && line('a', '\x03') === 0 && line('abc', '\x15') === 0 && line('a', '\r', 'b') === 1)
-  ok('screen.unsent.2 arrows and answers do not count, a backspace takes one off', line('\x1b[A', '\x1b[1;2R', '\x1bOB') === 0 && line('a', '\x7f', '\x7f') === 0)
+  ok('screen.unsent.2 sideways arrows and answers do not count, a backspace takes one off', line('\x1b[C', '\x1b[1;2R', '\x1bOD') === 0 && line('a', '\x7f', '\x7f') === 0)
+  ok('screen.unsent.4 a line from history is on the line, and Option+Enter does not send it', line('\x1b[A') === 1 && line('\x1bOA', '\x12') === 1 && line('a', '\x1b\r') === 2 && line('\x1b[A', '\r') === 0)
   ok('screen.unsent.3 a pasted block is on the line, line breaks and all', line('\x1b[200~a\rb\x1b[201~') === 3)
 
   // A picture from a buffer of plain cells.
@@ -174,6 +212,7 @@ const slot = { contains: () => true }
   ok('screen.moments.5 the line under a name is words, not marks', lineOf(did.slice(0, 2)) === 'Now' && lineOf([]) === '')
   ok('screen.moments.6 a passage that only grew keeps its ends', diffOf('a\na', 'a\na\na').map((l) => l.sign).join('') === '  +' && diffOf('', 'q').length === 1 && diffOf('q', '').length === 1)
   ok('screen.paint.1 letters never get smaller than can be read', letterSize({ width: 300, height: 200 }, 200) === 11 && letterSize({ width: 900, height: 200 }, 10) === 14)
+  ok('screen.paint.2 yellow on white is darkened until it can be read, and a colour that can be is left alone', readable('#ffff00', '#ffffff', '#1f2430') !== '#ffff00' && readable('#aa0000', '#ffffff', '#1f2430') === '#aa0000' && readable('#ffff00', '#000000', '#ffffff') === '#ffff00')
 
   const failed = results.filter((r) => !r.pass)
   console.log(`\n${results.length - failed.length}/${results.length} passed`)

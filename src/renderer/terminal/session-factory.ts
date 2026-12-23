@@ -89,9 +89,9 @@ function createHandle(id: PanelId): SessionHandle {
       const term = handles.term
       term.attachCustomKeyEventHandler((event) => {
         if (!typable) return false
-        // Cmd+Escape is the one chord out of a terminal (useKeyboardNav). xterm would send a bare
-        // Escape for it, which interrupts the agent the person is leaving.
-        return !(event.metaKey && event.key === 'Escape')
+        // On this screen Cmd+Escape hands it back. xterm would also send its program a bare Escape,
+        // which interrupts the agent. In its panel nothing changes.
+        return !(shownIn !== null && event.metaKey && event.key === 'Escape')
       })
       // M52. OSC 133 marks — emitted by the shell main decorated, never by
       // this app's own bytes. A marker per prompt (A), the command's own
@@ -290,12 +290,16 @@ function createHandle(id: PanelId): SessionHandle {
     gatePaste(next) { gate = next },
     measureIn(box) {
       const h = ensure()
+      // The panel's own frame and slot, borders and all: one column too many is a resize when it is next on the canvas.
       const away = document.createElement('div')
-      // The panel's own slot rules, so it measures what the panel will.
-      away.className = 'panel__slot'
-      away.style.cssText = `position:fixed;left:-100000px;top:0;width:${box.width}px;height:${box.height}px`
+      away.className = 'panel pf pf--kind-terminal'
+      away.dataset['liveSlot'] = ''
+      away.style.cssText = `position:fixed;visibility:hidden;left:-100000px;top:0;width:${box.width}px;height:${box.height}px`
+      const slot = document.createElement('div')
+      slot.className = 'pf__body panel__slot'
+      away.appendChild(slot)
       document.body.appendChild(away)
-      away.appendChild(host)
+      slot.appendChild(host)
       attachTerminal(h, host, { gpu: false })
       host.remove()
       away.remove()

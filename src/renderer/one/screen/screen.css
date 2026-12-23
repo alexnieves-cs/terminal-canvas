@@ -8,7 +8,6 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  container: zv-screen / size;
   border-radius: var(--z-r-m);
   background: var(--z-solid);
   --zv-mark: var(--z-idle);
@@ -61,6 +60,7 @@
 [data-eight] .zv-did { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-ink-2); font-size: var(--z-fs-small); }
 [data-eight] .zv-did b { font-weight: 600; color: var(--z-ink); }
 [data-eight] .zv-did span { font-family: var(--z-mono); }
+[data-eight] .zv-did em { margin-left: var(--z-2); font-style: normal; font-weight: 600; }
 [data-eight] .zv-did[data-state="error"] { color: var(--z-fail-ink); }
 [data-eight] .zv-thinking { margin: 0; color: var(--z-ink-2); }
 [data-eight] .zv-thinking i { display: inline-block; width: 8px; height: 16px; margin-left: var(--z-1); border-radius: var(--z-1); background: var(--z-build); vertical-align: -3px; }
@@ -83,8 +83,8 @@
 [data-eight] .zv-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-family: var(--z-mono); color: var(--z-ink); }
 [data-eight] .zv-head span { margin-left: auto; }
 
-/* The lent terminal sits in the middle at its own size: its grid is the panel's, so it rarely fills both ways. */
-[data-eight] .zv-term { flex: 1; min-height: 0; padding: var(--z-4); display: grid; place-content: center; overflow: hidden; }
+/* The lent terminal keeps its own size, since its grid is the panel's: it starts under the header's first letter, like any window. */
+[data-eight] .zv-term { flex: 1; min-height: 0; padding: var(--z-4) var(--z-5); display: grid; place-content: start; overflow: hidden; }
 [data-eight] .zv-term .xterm, [data-eight] .zv-term .xterm-viewport, [data-eight] .zv-term .xterm-screen { height: 100%; }
 [data-eight] .zv-term .xterm-viewport { scrollbar-width: thin; }
 
