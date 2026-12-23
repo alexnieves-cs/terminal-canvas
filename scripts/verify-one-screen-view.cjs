@@ -28,6 +28,7 @@ app.whenReady().then(async () => {
   win.showInactive()
   const run = (code) => win.webContents.executeJavaScript(`(async () => { const s = window.stage, $ = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`)
   const press = (keyCode, modifiers = []) => { for (const type of ['keyDown', 'char', 'keyUp']) if (type !== 'char' || keyCode.length === 1) win.webContents.sendInputEvent({ type, keyCode, modifiers }) }
+  const soon = async (that) => { if (!await run(`for (const end = Date.now() + 5000; Date.now() < end;) { if (${that}) return true; await sleep(20) }; return false`)) ok('view.wait.1 this came within 5 seconds', false, that) }
   const click = (words) => run(`const b = all('.zv-full button').find((x) => x.textContent.startsWith(${JSON.stringify(words)})); b?.click(); await sleep(150); return b !== undefined`)
   const hud = () => run(`return $('.zv-hud p')?.textContent`)
 
@@ -48,13 +49,13 @@ app.whenReady().then(async () => {
   const work = await run(`return $('.zv-work').innerText`)
   ok('view.tile.2 a chat\'s tile shows what it said, the file it changed and the command it ran', ['Adding it.', 'a.ts', '- two', '+ 2', 'npm test', '3 passed'].every((w) => work.includes(w)), JSON.stringify(work))
 
-  const count = (where) => run(`document.getElementById('root').style.transform = ${JSON.stringify(where)}; await sleep(300); window.paints = 0
-    for (let i = 0; i < 20; i++) { s.data('t1', 'line ' + i + '\\r\\n'); await sleep(50) } return window.paints`)
+  const count = (where) => run(`document.getElementById('root').style.transform = ${JSON.stringify(where)}; await sleep(300); window.paints = 0; const from = performance.now()
+    for (let i = 0; i < 20; i++) { s.data('t1', 'line ' + i + '\\r\\n'); await sleep(50) } return Math.round(window.paints * 1e4 / (performance.now() - from)) / 10`)
   const near = await count(''), far = await count('translateX(-9000px)')
-  ok('view.quiet.1 a tile is painted a few times a second while its agent prints, and never while nobody can see it', near >= 2 && near <= 6 && far === 0, JSON.stringify({ near, far }))
+  ok('view.quiet.1 a tile is painted a few times a second while its agent prints, and never while nobody can see it', near >= 2 && near <= 6 && far === 0, `a second: ${JSON.stringify({ near, far })}`)
   await run(`document.getElementById('root').style.transform = ''; s.setLive(false); await sleep(300)`)
   const still = await count('')
-  ok('view.quiet.2 a still tile is painted once in that time at most', still <= 1, String(still))
+  ok('view.quiet.2 a still tile is hardly ever painted', still <= 1, `a second: ${still}`)
 
   // By hand.
   await run(`s.setLive(true); s.go({ level: 'screen', roomId: 'r', panelId: 't1' }); await sleep(400)`)
@@ -166,12 +167,52 @@ app.whenReady().then(async () => {
   ok('view.chat.13 your terminal ends with the conversation', there && await run(`return s.registry.get('hands-c1') === undefined`))
   await run(`s.add('t3', false, 'Kit'); s.refresh(); await sleep(300)`)
   for (const typed of [false, true]) {
-    await given(typed ? 'w5' : 'w4', 't3', typed ? '5' : '6'); await click('Take over'); await sleep(100)
-    if (typed) { press('x'); await sleep(50); press('Return'); await sleep(100) }
-    await run(`s.identity = { base: 'aaaa', content: '7'.repeat(32) }`); press('Escape', ['meta']); await sleep(300)
+    await given(typed ? 'w5' : 'w4', 't3', typed ? '5' : '6'); await click('Take over')
+    // Each step is waited for: on a slow runner a key can take longer than any fixed wait, and then the next one
+    // finds the terminal still held, or already given back.
+    await soon(`document.activeElement?.closest('.zv-term') != null`)
+    if (typed) { const n = await run('return s.wrote.length'); press('x'); press('Return'); await soon(`s.wrote.slice(${n}).map((w) => w.data).join('') === 'x\\r'`) }
+    await run(`s.identity = { base: 'aaaa', content: '7'.repeat(32) }`); press('Escape', ['meta'])
+    await soon(`s.registry.get('t3').held === null`)
+    // Told: waited for. Not told: nothing to wait for, so a moment.
+    if (typed) await soon(`s.rooms[0].handovers.find((h) => h.itemId === 'w5').events.length > 2`); else await sleep(400)
     const l = await last(typed ? 'w5' : 'w4')
-    ok(typed ? 'view.chat.15 typed into, it is told as yours' : 'view.chat.14 a terminal agent only watched: what changed there was not you', typed ? l.by === 'you' : l.kind === 'built', JSON.stringify(l))
+    ok(typed ? 'view.chat.15 typed into, it is told as yours' : 'view.chat.14 a terminal agent only watched: what changed there was not you', typed ? l.by === 'you' : l.kind === 'built', JSON.stringify([l, await run('return s.wrote.slice(-2)')]))
   }
+  // Handed back and taken again before git has said what changed the first time. Three pieces of work are looked at, one by one.
+  await run(`s.gitTakes = 200`); await given('w6', 't3', '6')
+  for (const [k, now] of [['y', '6'], ['z', '8']]) {
+    await click('Take over'); await soon(`document.activeElement?.closest('.zv-term') != null`)
+    press(k); press('Return'); await soon(`s.wrote.slice(-2).map((w) => w.data).join('') === '${k}\\r'`)
+    if (now === '8') await sleep(1200)
+    await run(`s.identity = { base: 'aaaa', content: '${now}'.repeat(32) }`); press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`)
+  }
+  await sleep(1500)
+  ok('view.chat.17 taken again before git answered the first time: what you changed then is told', (await last('w6')).by === 'you', JSON.stringify(await last('w6')))
+  await run(`s.gitTakes = 30`)
+  // Taken while the camera still moves there: the terminal is not on the screen yet.
+  await run(`document.activeElement?.blur(); s.setShown(false); await sleep(100)`); await click('Take over'); await run('s.setShown(true)')
+  await sleep(300)
+  ok('view.chat.18 taken while the camera is still moving: the keyboard is in the terminal when it arrives', await run(`return document.activeElement?.closest('.zv-term') != null`), await run('return document.activeElement?.className'))
+  await run(`document.activeElement?.blur(); s.setShown(false); await sleep(100); s.setShown(true); await sleep(200)`)
+  ok('view.chat.19 back at one you still have, the keyboard is on Hand back', await run(`return document.activeElement?.textContent.startsWith('Hand back') === true`))
+  // Return opened it somewhere else and is still down.
+  const again = () => { for (const type of ['keyDown', 'char']) win.webContents.sendInputEvent({ type, keyCode: 'Return', modifiers: ['isAutoRepeat'] }) }
+  const sent = await run('return s.wrote.length')
+  for (let i = 0; i < 4; i++) { again(); await sleep(80) }
+  const stay = await run(`return s.registry.get('t3').held !== null && s.wrote.length === ${sent}`)
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' }); press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`); await sleep(200)
+  // And Return on Take over, held: the terminal has the keyboard from then on, and none of it goes in.
+  for (const type of ['keyDown', 'char']) win.webContents.sendInputEvent({ type, keyCode: 'Return' })
+  await soon(`document.activeElement?.closest('.zv-term') != null`); for (let i = 0; i < 4; i++) { again(); await sleep(80) }
+  const unheard = await run(`return s.registry.get('t3').held !== null && s.wrote.length === ${sent}`)
+  press('a'); await soon(`s.wrote.length === ${sent} + 1`)
+  ok('view.chat.20 a Return held down goes on to no other button and not to the program, and the next key does', stay && unheard && await run(`return s.wrote.at(-1).data === 'a'`), JSON.stringify([stay, unheard, await run('return s.wrote.slice(-3)')]))
+  press('Return')
+  press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`)
+
+  await run(`s.go({ level: 'screen', roomId: 'r', panelId: 't3' }); await sleep(400); s.registry.pasteByHand('t3', 'mine'); await sleep(100)`)
+  ok('view.hands.9 a paste into a terminal that is only watched is answered too', (await hud()).includes('Take over to type here'), await hud())
 
   // Thirty at once, all working. `none` is the same output with no screen drawn, which is what the screens are measured against.
   await run(`s.go({ level: 'room', roomId: 'r' }); for (let i = 0; i < 26; i++) s.add('n' + i, i % 3 === 0, s.names[i % 6]); s.refresh(); await sleep(800)`)

@@ -43,7 +43,18 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   const ask = asked && hands !== null && waiting > 0 && (agent.session?.unsent ?? 0) > 0
 
   // Arriving, the keyboard is on the one thing to do here. Not if something else already has it.
-  useEffect(() => { if (shown && (document.activeElement === document.body || document.activeElement?.classList.contains('one'))) take.current?.focus({ preventScroll: true }) }, [shown])
+  // Taken over while the camera was still moving, that is the terminal: it was not here yet to be given it. Coming
+  // back to one you have, it is Hand back.
+  const inFlight = useRef(false)
+  const pressedAt = useRef<EventTarget | null>(null)
+  useEffect(() => {
+    if (!shown) return
+    const taken = inFlight.current && hands !== null
+    inFlight.current = false
+    if (document.activeElement !== document.body && !document.activeElement?.classList.contains('one')) return
+    if (taken) registry.get(panelId)?.handle.focus()
+    else take.current?.focus({ preventScroll: true })
+  }, [shown])
   useEffect(() => { if (back.current && hands === null) { back.current = false; take.current?.focus({ preventScroll: true }) } })
   useEffect(() => { if (ask) keep.current?.focus({ preventScroll: true }) }, [ask])
   // The button that had the keyboard went: it goes to the one there now, not to nowhere, where ⌘ esc is not heard.
@@ -70,7 +81,9 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
     setNote(null)
     setAsked(false)
     if (chat) { void takeOverChat(panelId, whose).then((ok) => { if (!ok) setNote(`is not running, so there is nothing to take over`) }); return }
-    if (takeOver(registry, panelId)) registry.get(panelId)?.handle.focus()
+    if (!takeOver(registry, panelId)) return
+    inFlight.current = !shown
+    registry.get(panelId)?.handle.focus()
   }
   const give = (anyway = false): void => {
     if (chat) {
@@ -99,6 +112,12 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   const copy = (): void => {
     navigator.clipboard.writeText(lost.join('\n\n')).then(() => { registry.forgetUndelivered(panelId); setNote('Copied') }, () => setNote('It could not be copied'))
   }
+  // A key held down counts only where it was first pressed. The Return that opened this, or pressed Take over, would
+  // go on to the next button and then to the program, and answer what that asks. On the way down: xterm lets no key come back up.
+  const onRepeat = (e: KeyboardEvent): void => {
+    if (!e.repeat) pressedAt.current = e.target
+    else if (pressedAt.current !== e.target) { e.preventDefault(); e.stopPropagation() }
+  }
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && e.metaKey) {
       if (hands === null) return
@@ -115,7 +134,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   const doing = agent.mark === 'need' ? `needs you${agent.line === '' ? '' : `: ${agent.line}`}` : agent.kind === 'terminal' && agent.line === '' ? (agent.tool === 'terminal' ? agent.word : `${agent.tool}, ${agent.word}`) : agent.line || agent.word
 
   return (
-    <section className="zv-full" aria-label={`${agent.name}'s screen`} onKeyDown={onKey}>
+    <section className="zv-full" aria-label={`${agent.name}'s screen`} onKeyDownCapture={onRepeat} onKeyDown={onKey}>
       <div className="zv-screen" data-kind={agent.kind} data-mark={agent.mark} data-yours={hands !== null || undefined} data-full>
         <header className="zv-head">
           <b>{agent.panel === undefined ? '' : shortPath(panelPath(agent.panel) ?? '', 3)}</b>

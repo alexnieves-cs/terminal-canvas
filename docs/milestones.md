@@ -620,6 +620,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1120 | A running terminal can be lent to another screen, taken over, and handed back with nothing lost. [Log](build-log/m1120-lend-a-terminal.md). | ✅ done |
 | M1121 | An agent's live screen at every size, with the controls under the full one. [Log](build-log/m1121-live-screens.md). | ✅ done |
 | M1122 | A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. [Log](build-log/m1122-take-over-a-chat.md). | ✅ done |
+| M1123 | Thirty live screens in one room, measured on a Mac, and the size of a terminal that starts out of sight. [Log](build-log/m1123-thirty-screens.md). | ✅ done |
 | M1130 | The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. [Log](build-log/m1130-lead-judgment.md). | ✅ done |
 | M1131 | The lead's decisions are carried out. [Log](build-log/m1131-lead-desk.md). | ✅ done |
 | M1132 | The prompt bar, the lead and the plan, on screen. [Log](build-log/m1132-lead-surfaces.md). | ✅ done |

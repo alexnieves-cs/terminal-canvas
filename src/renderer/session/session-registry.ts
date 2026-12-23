@@ -822,7 +822,6 @@ export function createRegistry(deps: RegistryDeps): Registry {
       // Not started yet: main drops it, and it must not count as words on a line that is empty. Kept until the
       // process exists it would be worse: nothing has asked for bracketed paste yet, so every line would run.
       if (session.status.kind === 'starting') return false
-      if (session.held !== null) session.held.typed = true
       session.handle.pasteThrough(text, 'hand')
       return true
     },

@@ -33,6 +33,7 @@ const look = (): void => {
     held.delete(id)
     changed = true
     void ended(id, true).then((say) => say())
+    forget(id)
   }
   if (changed) tell()
   // This window was turned off, and the current app has no way to hand back. Not over words that are
@@ -81,6 +82,8 @@ export function handBack(registry: Registry, panelId: string, options?: { anyway
   }
   if (was !== undefined) {
     void ended(panelId, touched).then((say) => say())
+    // `ended` has its start already. Left here, taking it over again before git answers would begin from none.
+    forget(panelId)
     tell()
   }
   return answer
