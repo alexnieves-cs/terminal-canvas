@@ -1,0 +1,82 @@
+import type { LeadAsk } from '@shared/lead'
+import { handoverOpen, handoverState, orderProblem, type Room, type RoomMove, type RoomWork } from '@shared/rooms'
+import type { Mark } from '@renderer/eight'
+import type { DeskState, Draft } from './desk'
+
+/** M1132. What the lead's surfaces say about a room. No React, so a check can read every sentence. */
+
+export interface Step { work: RoomWork; title: string; line: string; mark: Mark; rank: number }
+
+/** One task of a running plan: what is happening to it now, in one line. */
+export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent: string) => string, titleOf: (itemId: string) => string | undefined): Step {
+  const s = handoverState(room.handovers.find((h) => h.itemId === work.itemId))
+  const who = s.agent === undefined ? undefined : nameOf(s.agent)
+  const is = (line: string, mark: Mark, rank: number): Step => ({ work, title, line, mark, rank })
+  if (s.stage === 'accepted') return is(s.accepted?.by === 'you' ? 'You accepted it' : s.accepted?.by === 'rule' ? 'Accepted under your rule' : 'It was merged outside this room', 'done', 4)
+  if (s.stage === 'dropped') return is('Dropped', 'idle', 5)
+  if (s.blocked !== undefined) return is(s.blocked, 'need', 0)
+  if (s.stuck) return is(`Came back broken ${s.rounds} times. It waits for you`, 'need', 0)
+  if (s.stage === 'deciding') return is('Waiting for your answer', 'need', 0)
+  if (s.stage === 'building' && who === undefined) {
+    if (orderProblem(room, work.itemId) === null) return is('Next', 'idle', 2)
+    const first = (work.after ?? []).find((id) => handoverOpen(handoverState(room.handovers.find((h) => h.itemId === id))))
+    const name = first === undefined ? undefined : titleOf(first)
+    return is(name === undefined ? 'Waits for another task' : `After “${name}”`, 'idle', 3)
+  }
+  if (s.stage === 'building') return is(`${who} is building it`, 'build', 1)
+  if (s.stage === 'fixing') return is(who === undefined ? 'It came back broken, and waits for somebody to fix it' : `${who} is fixing it`, 'build', 1)
+  if (s.stage === 'breaking') return is(who === undefined ? 'Waits for somebody to try to break it' : `${who} is trying to break it`, 'check', 1)
+  return is(who === undefined ? 'Waits for somebody who has not seen it' : `${who} is reading it cold`, 'check', 1)
+}
+
+export interface Deed { move: RoomMove; room: Room }
+
+/** What the lead did, newest first. One move can be recorded in two rooms, and is one deed. */
+export function deedsOf(rooms: readonly Room[], roomId?: string): Deed[] {
+  const seen = new Set<string>()
+  return rooms.filter((r) => roomId === undefined || r.id === roomId)
+    .flatMap((room) => room.moves.filter((m) => m.by === 'lead').map((move) => ({ move, room })))
+    .sort((a, b) => b.move.seq - a.move.seq)
+    .filter((d) => !seen.has(d.move.id) && seen.add(d.move.id) !== undefined)
+}
+
+const DID: Partial<Record<RoomMove['kind'], string>> = { hire: 'Brought in', lend: 'Lent out', return: 'Sent back', release: 'Let go of' }
+const tasksIn = (m: RoomMove): number => m.changes.filter((c) => c.part === 'plan' && 'after' in c && c.after !== undefined && c.before === undefined).length
+/** A reason that already names who it is about needs nothing before it. */
+export function deedLine({ move }: Deed, nameOf: (agent: string) => string): string {
+  const why = move.why ?? 'It did not say why'
+  const n = tasksIn(move)
+  const who = [...new Set(move.changes.flatMap((c) => (c.part === 'team' ? [nameOf(c.key)] : [])))][0]
+  if (who !== undefined && !why.includes(who) && DID[move.kind] !== undefined) return `${DID[move.kind]} ${who}. ${why}`
+  return move.kind === 'plan' && n > 0 ? `Planned ${n === 1 ? 'one task' : `${n} tasks`}. ${why}` : why
+}
+
+export type Now = { line: string; undo?: string; go?: string; /** When it stops being news. */ until?: number; trouble?: true }
+
+/** The one line above the prompt bar. What went wrong comes first, then a plan on its way, then the last thing the lead did. */
+export function nowLine(state: DeskState, rooms: readonly Room[], roomId: string | undefined, at: number, agentName: (agent: string) => string): Now | null {
+  if (state.problem !== undefined) return { line: state.problem, trouble: true }
+  const here = (d: Draft): boolean => roomId === undefined || d.roomId === roomId
+  const nameOf = (id: string): string => rooms.find((r) => r.id === id)?.name ?? 'a room'
+  if (state.drafts.some((d) => here(d) && d.state === 'thinking')) return { line: 'Reading what you asked for and how the project is laid out' }
+  if (roomId === undefined) {
+    const ready = state.drafts.find((d) => d.state !== 'thinking' && rooms.some((r) => r.id === d.roomId))
+    if (ready !== undefined) return { line: ready.state === 'ready' ? `The plan for ${nameOf(ready.roomId)} is ready to read` : `There is no plan for ${nameOf(ready.roomId)} yet`, go: ready.roomId }
+  }
+  const last = deedsOf(rooms, roomId).find((d) => d.move.undone === undefined)
+  if (last === undefined || at - last.move.at > RECENT_MS) return null
+  return { line: deedLine(last, agentName), undo: last.move.id, until: last.move.at + RECENT_MS }
+}
+export const RECENT_MS = 10 * 60_000
+
+export const asksOf = (asks: readonly LeadAsk[], roomId?: string): LeadAsk[] => asks.filter((a) => roomId === undefined || a.roomId === roomId)
+
+/** Ends in one full stop, whoever wrote it. */
+export const sentence = (s: string): string => `${s.trim().replace(/[.\s]+$/, '')}${/[!?]$/.test(s.trim()) ? '' : '.'}`
+export const money = (usd: number): string => (usd > 0 && usd < 0.01 ? 'less than $0.01' : `$${usd.toFixed(2)}`)
+export function ago(at: number, now: number): string {
+  const m = Math.floor((now - at) / 60_000)
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`
+}
+/** The last part of a folder's path: the name people know it by. */
+export const folderName = (path: string): string => path.split(/[/\\]/).filter(Boolean).pop() ?? path

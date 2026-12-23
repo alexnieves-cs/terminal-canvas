@@ -55,6 +55,7 @@ import type { PresetTemplate, SessionBackendInfo, PresetListRow, CapturedPanel, 
 import { INERT_EXPORTERS, type Exporters } from './export'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
 import { INERT_TEAM, type TeamHandlers } from './team-draft'
+import { INERT_LEAD, type LeadPlanner } from './lead-planner'
 import type { ReviewSubject, ReviewDiffRequest, ReviewCommitRequest, ReviewCommitResult, ReviewDiscardRequest, ReviewDiscardResult } from '../shared/review'
 import type { NightFilmExportRequest, NightFilmRecordRequest, PanelTextExportRequest } from '../shared/export'
 import type { PtyManager } from './pty-manager'
@@ -712,6 +713,8 @@ export interface IpcDeps {
   tools?: ToolHandlers;
   /** M903. The goal planner; inert by default, so a harness gets a named refusal. */
   team?: TeamHandlers;
+  /** M1131. */
+  lead?: LeadPlanner;
   /** M253. */
   pack?: PackHandlers;
   /** M255. */
@@ -823,6 +826,7 @@ export function registerIpcHandlers(deps: IpcDeps
     docx = INERT_DOCX,
     tools = INERT_TOOLS,
     team = INERT_TEAM,
+    lead = INERT_LEAD,
     pack = INERT_PACK,
     publisher = INERT_PUBLISH,
     ledgerTimeline = async () => ({ entries: [], reachedStart: false }),
@@ -1023,6 +1027,13 @@ export function registerIpcHandlers(deps: IpcDeps
   // M903. Only strings cross: a non-string goal is empty, a non-string cwd or check is absent.
   ipcMain.handle(IPC.TEAM_DRAFT, (_event, req: { goal?: unknown; cwd?: unknown; check?: unknown } | null) => team.draft({
     goal: typeof req?.goal === 'string' ? req.goal : '',
+    ...(typeof req?.cwd === 'string' ? { cwd: req.cwd } : {}),
+    ...(typeof req?.check === 'string' ? { check: req.check } : {})
+  }))
+  // M1131. The same: only strings cross.
+  ipcMain.handle(IPC.LEAD_PLAN, (_event, req: { goal?: unknown; cwd?: unknown; about?: unknown; check?: unknown } | null) => lead.plan({
+    goal: typeof req?.goal === 'string' ? req.goal : '',
+    ...(typeof req?.about === 'string' ? { about: req.about } : {}),
     ...(typeof req?.cwd === 'string' ? { cwd: req.cwd } : {}),
     ...(typeof req?.check === 'string' ? { check: req.check } : {})
   }))

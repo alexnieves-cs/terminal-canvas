@@ -1,0 +1,84 @@
+/* M1132. The lead: the prompt bar's place, the line above it, the sheet, and the plan column. */
+[data-eight] .lead { position: absolute; z-index: 20; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 var(--z-4) var(--z-4); pointer-events: none; }
+[data-eight] .lead > *:not(.lead__line), [data-eight] .lead__now { pointer-events: auto; }
+[data-eight] .lead__line { display: flex; justify-content: center; max-width: 100%; }
+[data-eight] .lead__line:empty { display: contents; }
+
+[data-eight] .lead__now { display: inline-flex; align-items: center; max-width: min(760px, 100%); min-height: 34px; padding: 0 5px 0 0; border-radius: 17px; background: var(--z-sheet); box-shadow: var(--z-edge); color: var(--z-ink-2); font-size: var(--z-fs-ui); }
+[data-eight] .lead__now > span { min-width: 0; padding: 0 10px 0 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: lead-in var(--z-t-3) var(--z-ease); }
+[data-eight] .lead__now .z8-btn { flex: none; min-height: 28px; padding-block: 2px; border-radius: 14px; }
+/* What went wrong is read whole, not cut at the end of a line. */
+[data-eight] .lead__now[data-trouble] { background: var(--z-fail-bg); color: var(--z-fail-ink); border-radius: var(--z-r-m); }
+[data-eight] .lead__now[data-trouble] > span { white-space: normal; padding-block: 7px; }
+@keyframes lead-in { from { opacity: 0; transform: translateY(8px); } }
+
+[data-eight] .lead__where { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--z-2); max-width: min(620px, 100%); padding: 5px; border-radius: var(--z-r-l); background: var(--z-solid); box-shadow: var(--z-lift-1), var(--z-edge); animation: lead-in var(--z-t-2) var(--z-ease); }
+[data-eight] .lead__where small { flex: 1 0 100%; padding-bottom: 3px; text-align: center; font-size: var(--z-fs-small); color: var(--z-ink-3); }
+[data-eight] .lead__where .z8-chip { max-width: 260px; }
+[data-eight] .lead__where b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+[data-eight] .lead__sheet { width: min(620px, 100%); max-height: min(560px, calc(100vh - 190px)); }
+[data-eight] .lead__sheet h3 { margin: var(--z-5) 0 var(--z-2); font-size: var(--z-fs-sub); font-weight: 600; color: var(--z-ink); }
+[data-eight] .lead__detail { display: flex; }
+[data-eight] .lead__sheet ul { list-style: none; margin: 0; padding: 0; }
+[data-eight] .lead__sheet li { display: flex; align-items: center; justify-content: space-between; gap: var(--z-3); padding: 9px 0; border-top: 1px solid var(--z-rule); }
+[data-eight] .lead__sheet li:first-child { border-top: 0; }
+[data-eight] .lead__sheet li > span { min-width: 0; overflow-wrap: anywhere; }
+[data-eight] .lead__sheet li > .z8-btn, [data-eight] .lead__sheet li > em { flex: none; }
+[data-eight] .lead__sheet li small { display: block; margin-top: 2px; font-size: var(--z-fs-small); color: var(--z-ink-3); }
+[data-eight] .lead__sheet li em { font-style: normal; font-size: var(--z-fs-small); color: var(--z-ink-3); }
+[data-eight] .lead__deeds li[data-undone] > span { color: var(--z-ink-3); text-decoration: line-through; }
+[data-eight] .lead__quiet { margin: var(--z-3) 0 0; color: var(--z-ink-3); font-size: var(--z-fs-ui); }
+[data-eight] .lead__problem { margin: var(--z-3) 0 0; padding: 10px 14px; border-radius: var(--z-r-s); background: var(--z-fail-bg); color: var(--z-fail-ink); }
+
+/* The plan. The Room gives it a box; it scrolls inside that. */
+[data-eight] .lead-plan { display: flex; flex-direction: column; gap: var(--z-3); min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; color: var(--z-ink-2); font-size: var(--z-fs-ui); }
+[data-eight] .lead-plan > * { flex: none; }
+[data-eight] .lead-plan p { margin: 0; overflow-wrap: anywhere; }
+[data-eight] .lead-plan h2 { margin: 0; font-size: var(--z-fs-lead); font-weight: 600; color: var(--z-ink); }
+[data-eight] .lead-plan ol { list-style: none; margin: 0; padding: 0; }
+[data-eight] .lead-plan small { display: block; font-size: var(--z-fs-small); color: var(--z-ink-3); overflow-wrap: anywhere; }
+
+[data-eight] .lead-plan__steps li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 10px; padding: 8px 0; animation: lead-in var(--z-t-3) var(--z-ease); }
+[data-eight] .lead-plan__steps i { width: 10px; height: 10px; margin-top: 5px; border-radius: var(--z-r-full); border: 2px solid var(--z-idle); }
+[data-eight] .lead-plan__steps [data-mark="build"] i { border-color: var(--z-build); background: var(--z-build); }
+[data-eight] .lead-plan__steps [data-mark="check"] i { border-color: var(--z-check); background: var(--z-check); }
+[data-eight] .lead-plan__steps [data-mark="need"] i { border-color: var(--z-need); background: var(--z-need); }
+[data-eight] .lead-plan__steps [data-mark="done"] i { border-color: var(--z-done); background: var(--z-done); }
+[data-eight] .lead-plan__steps b { display: block; font-weight: 600; color: var(--z-ink); overflow-wrap: anywhere; }
+[data-eight] .lead-plan__steps [data-mark="done"] b { font-weight: 500; color: var(--z-ink-3); }
+[data-eight] .lead-plan__steps [data-mark="need"] small { color: var(--z-need-ink); }
+
+[data-eight] .lead-plan__draft { display: flex; flex-direction: column; gap: var(--z-3); }
+[data-eight] .lead-plan__goal { color: var(--z-ink); font-weight: 500; }
+[data-eight] .lead-plan__draft[aria-busy] > i { height: 46px; border-radius: var(--z-r-s); background: var(--z-tone); animation: lead-wait 1.6s ease-in-out infinite alternate; }
+[data-eight] .lead-plan__draft[aria-busy] > i:nth-of-type(2) { animation-delay: 0.2s; }
+[data-eight] .lead-plan__draft[aria-busy] > i:nth-of-type(3) { animation-delay: 0.4s; }
+@keyframes lead-wait { to { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { [data-eight] .lead-plan__draft[aria-busy] > i { animation: none; } }
+
+[data-eight] .lead-plan__tasks { display: flex; flex-direction: column; gap: var(--z-2); }
+[data-eight] .lead-plan__tasks li { padding: 8px 8px 8px 12px; border-radius: var(--z-r-m); background: var(--z-tone); }
+[data-eight] .lead-plan__row { display: flex; align-items: flex-start; gap: var(--z-1); }
+[data-eight] .lead-plan :is(input:not([type="checkbox"]), textarea) { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; padding: 5px 8px; border: 0; border-radius: var(--z-r-s); background: none; color: var(--z-ink); font: inherit; outline: none; }
+[data-eight] .lead-plan :is(input:not([type="checkbox"]), textarea):hover { background: var(--z-tone-2); }
+[data-eight] .lead-plan :is(input, textarea):focus-visible { background: var(--z-solid); outline: 2px solid var(--z-pri); }
+[data-eight] .lead-plan textarea { margin-top: 6px; background: var(--z-solid); resize: vertical; field-sizing: content; }
+/* The whole title, however long: a plan you cannot read is not one you can agree to. */
+[data-eight] .lead-plan .lead-plan__row textarea { flex: 1; margin: 0 0 0 -8px; background: none; font-weight: 600; line-height: 1.35; resize: none; overflow: hidden; }
+[data-eight] .lead-plan .lead-plan__row textarea:hover { background: var(--z-tone-2); }
+[data-eight] .lead-plan .lead-plan__row textarea:focus-visible { background: var(--z-solid); }
+[data-eight] .lead-plan__checks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+[data-eight] .lead-plan code { max-width: 100%; padding: 2px 8px; border-radius: 8px; background: var(--z-check-bg); color: var(--z-check-ink); font-family: var(--z-mono); font-size: var(--z-fs-small); overflow-wrap: anywhere; }
+/* Always in reach: a long plan would hide the one button it is waiting for. */
+[data-eight] .lead-plan__acts { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--z-2); padding: 10px 0 2px; background: var(--z-solid); }
+[data-eight] .lead-plan__acts [aria-disabled="true"] { opacity: 0.5; cursor: default; }
+[data-eight] :is(.lead-plan h2, .lead__sheet h3):focus-visible { outline: none; }
+[data-eight] .lead-plan :is(.lead-plan__note, .lead-plan__cost) { color: var(--z-ink-3); font-size: var(--z-fs-small); }
+[data-eight] .lead-plan :is(.lead-plan__ask, .lead-plan__check) { padding: 10px 12px; border-radius: var(--z-r-m); background: var(--z-need-bg); color: var(--z-need-ink); }
+[data-eight] .lead-plan .lead-plan__problem { padding: 10px 12px; border-radius: var(--z-r-m); background: var(--z-fail-bg); color: var(--z-fail-ink); }
+[data-eight] .lead-plan__check > div { display: flex; gap: var(--z-2); margin-top: var(--z-2); }
+[data-eight] .lead-plan__check > p { margin-top: var(--z-2); }
+[data-eight] .lead-plan .lead-plan__check input { flex: 1; background: var(--z-solid); font-family: var(--z-mono); }
+[data-eight] .lead-plan__wait { display: flex; align-items: center; gap: var(--z-2); cursor: pointer; }
+[data-eight] .lead-plan__none { display: grid; gap: var(--z-3); justify-items: start; }
