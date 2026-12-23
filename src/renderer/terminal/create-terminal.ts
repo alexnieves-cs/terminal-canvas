@@ -81,14 +81,17 @@ export function createTerminal(theme: ITheme = LIGHT_TERMINAL_THEME): TerminalHa
 /**
  * Puts a terminal on screen: open once, take a WebGL context, fit.
  * The host must already be in the document.
+ *
+ * M1120. `fit: false` keeps the grid it has, for a terminal shown away from its
+ * panel; `gpu: false` skips the context, for one measured out of sight.
  */
-export function attachTerminal(handles: TerminalHandles, host: HTMLElement): void {
+export function attachTerminal(handles: TerminalHandles, host: HTMLElement, { fit = true, gpu = true } = {}): void {
   if (!handles.opened) {
     handles.term.open(host)
     handles.opened = true
   }
 
-  if (!handles.webglDisabled && !handles.webgl) {
+  if (gpu && !handles.webglDisabled && !handles.webgl) {
     // Browsers cap live WebGL contexts near 16, which is why lod.ts budgets
     // live panels at 8 and detachTerminal() gives the context back the moment a
     // panel is demoted. This DOM fallback is the last line of defence for the
@@ -114,7 +117,7 @@ export function attachTerminal(handles: TerminalHandles, host: HTMLElement): voi
     }
   }
 
-  handles.fitAddon.fit()
+  if (fit) handles.fitAddon.fit()
   // Task 1 (spike) proved this is load-bearing: under WebGL a fresh context on
   // re-attach does not repaint on its own. Do not "optimise" this away.
   handles.term.refresh(0, handles.term.rows - 1)
