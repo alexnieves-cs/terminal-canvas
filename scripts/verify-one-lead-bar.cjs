@@ -79,9 +79,17 @@ app.whenReady().then(async () => {
 
   await open('scene=stuck')
   const on = await js(`const b = await until(() => $('.lead-plan__steps .z8-btn')); const said = b.closest('li').textContent, name = b.getAttribute('aria-label'), many = all('.lead-plan__steps .z8-btn').length
-    b.click(); await until(() => $('.lead-plan__steps .z8-btn') === null); return { said, name, many, at: document.activeElement.tagName, now: $('.lead-plan__steps li').textContent }`)
+    b.click(); b.click(); await until(() => $('.lead-plan__steps .z8-btn') === null); await new Promise((r) => setTimeout(r, 200)); return { said, name, many, at: document.activeElement.tagName, now: $('.lead-plan__steps li').textContent, trouble: $('.lead__now[data-trouble]')?.textContent }`)
   const who = /^Give it to (\S+): Write a member/.exec(on.name)?.[1]
-  ok('lead.bar.13 a task that came back broken three times is sent on by one press, to the one the button names', who !== undefined && on.many === 1 && /broken 3 times/.test(on.said) && on.at === 'H2' && on.now.endsWith(`${who} is fixing it`), say(on))
+  ok('lead.bar.13 a task that came back broken three times is sent on by one press, to the one the button names', who !== undefined && on.many === 1 && /broken 3 times/.test(on.said) && on.at === 'H2' && on.now.endsWith(`${who} is fixing it`) && on.trouble === undefined, say(on))
+
+  await open('scene=running')
+  const asks = await js(`await until(() => $('.lead-plan__steps [data-mark="check"]')); const line = () => all('.lead-plan__steps li').map((l) => l.dataset.mark).join(), wait = () => new Promise((r) => setTimeout(r, 200)), said = [line()]
+    leadChat.seedChat('chat-a', { snapshot: { status: 'streaming', cwd: '/Users/me/code/recipes', pending: [], messages: [], sessionId: 's' } })
+    leadChat.applyChatEvent({ id: 'chat-a', type: 'permission-request', requestId: 'q1', toolName: 'Bash', input: { command: 'rm -rf /etc/x' }, request: { requestId: 'q1', toolName: 'Bash', input: { command: 'rm -rf /etc/x' } } }); await wait(); said.push(line())
+    const told = $('.lead-plan__steps [data-mark="need"] small')?.textContent
+    leadChat.markAnswered('chat-a', 'q1'); await wait(); said.push(line()); leadChat.applyChatEvent({ id: 'chat-a', type: 'permission-answered', requestId: 'q1', allow: true }); await wait(); said.push(line()); return { said, told }`)
+  ok('lead.bar.14 an agent that asks you something shows in the plan at once, and no longer than until you answer', asks.said.join(' ') === 'check,build,idle need,check,idle check,build,idle check,build,idle' && /asking you something/.test(asks.told), say(asks))
 
   await open('scene=refused')
   const words = await js(`await until(() => $('.lead-plan__tasks')); return { note: $('.lead-plan').textContent, live: button('Start with 3 agents').ariaDisabled !== 'true' }`)

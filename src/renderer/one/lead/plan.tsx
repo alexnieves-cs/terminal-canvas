@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type JSX } from 'react'
 import type { LeadTask } from '@shared/lead'
-import { openRoom, whoGoesOn } from '@shared/lead'
+import { openRoom, whoGoesOn, whoHad } from '@shared/lead'
 import { handoverOpen, handoverState, waitingFor, type Room } from '@shared/rooms'
 import { Button, Chip, IconButton } from '@renderer/eight'
 import { useApprovals } from '@renderer/chat/chat-store'
@@ -23,14 +23,16 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
   const state = useDesk(desk)
   const rooms = useRooms(engine.rooms)
   // Read below through `roomFacts`: what an agent asks changes nothing in the room itself.
-  useApprovals()
+  const open = useApprovals()
   const room = rooms?.find((r) => r.id === roomId)
   if (rooms === null || room === undefined) return null
   const drafts = state.drafts.filter((d) => d.roomId === roomId)
   const teammates = engine.teammates ?? []
   const titleOf = (id: string): string | undefined => engine.workItems.find((w) => w.id === id)?.title
   const nameOf = (agent: string): string => teammates.find((t) => `t:${t.id}` === agent)?.name || 'An agent'
-  const waiting = waitingFor(room, roomFacts(room))
+  // One you have just answered is still in the facts until the agent has heard it.
+  const asked = (id: string): boolean => open.some((a) => a.requestId === id)
+  const waiting = waitingFor(room, roomFacts(room)).filter((w) => (w.kind === 'request' ? asked(w.requestId) : w.kind === 'question' ? asked(w.questionId) : true))
   const steps = room.plan.map((w) => stepOf(room, w, titleOf(w.itemId) ?? 'A task that is gone', nameOf, titleOf, waiting)).sort((a, b) => a.rank - b.rank)
   const asks = asksOf(state.asks, roomId), cost = state.costs[roomId]
   const folder = state.folders[roomId] ?? folderOf(room, teammates)
@@ -59,7 +61,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
 function GoOn({ room, itemId, title, desk, nameOf }: { room: Room; itemId: string; title: string; desk: Desk; nameOf: (agent: string) => string }): JSX.Element | null {
   const to = whoGoesOn(room, itemId)
   if (to === undefined) return null
-  const words = handoverState(room.handovers.find((h) => h.itemId === itemId)).stuck ? `Give it to ${nameOf(to)}` : 'Try again'
+  const words = handoverState(room.handovers.find((h) => h.itemId === itemId)).stuck || to !== whoHad(room, itemId) ? `Give it to ${nameOf(to)}` : 'Try again'
   return <Button aria-label={`${words}: ${title}`} onClick={(e) => { toHeading(e); void desk.goOn(room.id, itemId, to) }}>{words}</Button>
 }
 

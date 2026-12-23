@@ -74,6 +74,7 @@ check('lead.check.6 a monorepo\'s own tests are its checks, and a script written
   M.repoChecks(['npm test'], { test: 'npm test;'.repeat(400), 'test:a': 'npm '.repeat(40000), ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`check:${i}`, `npm run check:${i + 1};`.repeat(40)])) }, run)
   const many = (n, body) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`check:c${i}`, `npm run check:c${i + 1}; ${body}`]))
   const deep = M.repoChecks(['npm test'], { test: 'npm run check:c0', ...many(5000, 'x') }, run)
+  for (const word of ['1=1 ', '1.5s ', 'A=1 ', 'timeout 1=1 ']) M.checkProblem('npm run ci', { ci: word.repeat(900) + 'jest' })
   M.repoChecks(['npm test'], { test: 'npm run check:c0', ...many(240, 'npm '.repeat(950)) }, run)
   const ms = Date.now() - at
   if (!/too long to read/.test(deep.notes[0])) return deep
@@ -243,9 +244,15 @@ check('lead.go.1 one press sends a stuck piece to somebody who has not built it,
   const stopped = after(newRoom('r', { team: seats('t:a', 't:b', 't:c'), plan: work('x') }), 'x', [give('t:b', 2), { kind: 'blocked', at: 3, why: 'It stopped' }])
   const again = M.goOn([stopped], 'r', 'x', 't:b', 4)
   const s = R.handoverState(on.value?.[0].handovers[0])
+  let long = stopped
+  for (let i = 5; i < 400; i += 2) { const r = M.goOn([long], 'r', 'x', M.whoGoesOn(long, 'x'), i), b = r.ok ? R.recordHandover(r.value[0], 'x', { kind: 'blocked', at: i + 1, why: 'It stopped' }, []) : r; if (!b.ok) { if (r.ok) long = r.value[0]; break } long = b.value }
+  const twice = R.recordHandover(again.value[0], 'x', { kind: 'blocked', at: 5, why: 'It stopped' }, []).value
+  const full = R.handoverState(long.handovers[0])
   return eq([M.whoGoesOn(stuck, 'x'), M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x'), M.whoGoesOn(stopped, 'x'), M.whoGoesOn(stuck, 'y')], ['t:c', 't:a', 't:a', 't:b', undefined]) &&
     s.agent === 't:c' && s.stage === 'fixing' && !s.stuck && s.rounds === 0 && again.ok && R.handoverState(again.value[0].handovers[0]).blocked === undefined &&
-    !M.goOn([stuck], 'r', 'x', 't:a', 90).ok && !M.goOn(on.value, 'r', 'x', 't:c', 91).ok && M.whoGoesOn({ ...stuck, reviewed: false }, 'x') === undefined || [on, again, M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x')]
+    !M.goOn([stuck], 'r', 'x', 't:a', 90).ok && M.whoGoesOn({ ...stuck, reviewed: false }, 'x') === undefined &&
+    // Pressed twice: the second finds it done. And a record that is full takes nobody, so nobody is offered.
+    M.goOn(on.value, 'r', 'x', 't:c', 91).ok && eq(M.goOn(on.value, 'r', 'x', 't:c', 91).value, on.value) && full.blocked !== undefined && M.whoGoesOn(long, 'x') === undefined && M.whoGoesOn(twice, 'x') === 't:a' && M.whoHad(stopped, 'x') === 't:b' || [on, again, M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x')]
 })
 const TWO = () => [
   after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x', 'y') }), 'x', [give('t:a', 2)]),
@@ -446,7 +453,7 @@ check('lead.main.2 no claude, a failure, a hang or nonsense still gives a plan, 
 })
 check('lead.main.6 what a run used is counted by model, a failed one too, and nothing is counted from nothing', async () => {
   const out = [], spent = (x) => out.push(x)
-  const said = { type: 'result', modelUsage: { m1: { inputTokens: 5, outputTokens: 7, cacheReadInputTokens: 2, cacheCreationInputTokens: 3, costUSD: 1 }, m2: { inputTokens: 0 }, m3: null, m4: { outputTokens: 'x' } } }
+  const said = { type: 'result', modelUsage: { 'm1[1m]': { inputTokens: 5, outputTokens: 7, cacheReadInputTokens: 2, cacheCreationInputTokens: 3, costUSD: 1 }, m2: { inputTokens: 0 }, m3: null, m4: { outputTokens: 'x' } } }
   await planner(fake({ code: 0, stdout: JSON.stringify({ ...said, structured_output: { why: 'w', tasks: [T('a')] } }) }), { spent }).plan({ goal: 'g' })
   await planner(fake({ code: 1, stdout: JSON.stringify({ ...said, is_error: true }) }), { spent }).plan({ goal: 'g' })
   await planner(fake({ code: 0, stdout: reply }), { spent }).plan({ goal: 'g' })

@@ -99,7 +99,7 @@ async function main() {
     // Still there at the second look, so the room's rule leaves it to a person. This one says no: nobody here reads what a stranger's command would do.
     else if (wait !== '') {
       await shot('asks')
-      await app.js(`window.canvas.agentSession.list().then((l) => Promise.all(l.flatMap((s) => (s.pending ?? []).map((p) => window.canvas.agentSession.answer({ id: s.id, requestId: p.requestId, answer: { allow: false, message: 'No. Leave that as it is and go on without it.' } }))))).then(() => true)`)
+      await app.js(`window.canvas.agentSession.list().then((l) => Promise.all(l.flatMap((s) => (s.pending ?? []).map((p) => window.canvas.agentSession.answer({ id: s.id, requestId: p.requestId, answer: { allow: false, message: p.toolName === 'AskUserQuestion' ? 'Decide that yourself: the simplest thing that does what the task asks.' : 'No. Leave that as it is and go on without it.' } }))))).then(() => true)`)
       say('ANSWERED no'); moved = Date.now()
     }
     asked = wait

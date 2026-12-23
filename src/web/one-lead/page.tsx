@@ -16,6 +16,7 @@ import { makeMove, newRoom, recordHandover, saveRooms, type HandoverEvent, type 
 import type { PersistedTeammate } from '@shared/teammates'
 import { removeWorkItem, upsertWorkItem, type PersistedWorkItem } from '@shared/work-items'
 import { createRoomsClient } from '@renderer/rooms/rooms-client'
+import { applyChatEvent, markAnswered, seedChat } from '@renderer/chat/chat-store'
 import type { OneEngine, Place } from '@renderer/one/contract'
 import LeadPart from '@renderer/one/lead'
 import LeadKeeper from '@renderer/one/lead/keeper'
@@ -34,7 +35,8 @@ const FOLDER = '/Users/me/code/recipes'
 
 /** What the page did, for the suite that drives it. */
 const log = { plans: [] as unknown[], sent: [] as string[], puts: 0 }
-Object.assign(window, { leadLog: log })
+/** An agent's chat, played: what it asks for, and that you answered it. */
+Object.assign(window, { leadLog: log, leadChat: { applyChatEvent, markAnswered, seedChat } })
 
 let stored: Room[] = []
 let team: PersistedTeammate[] = []
@@ -117,6 +119,7 @@ function Page(): JSX.Element {
             tell(it, { kind: 'assigned', agent: b!, at: t + n * 10 + 3, by: 'lead' })
           }
         }
+        now = { ...now, team: now.team.map((s) => (s.agentId === a ? { ...s, panelId: 'chat-a' } : s)) }
         const pay = must(makeMove([now, must(newRoom({ id: 'pay', name: 'Payments', goal: 'No charge is ever taken twice', at: t }))], { kind: 'rule', roomId: 'pay', rule: 'go' }, { id: 'pay/rule', at: t, by: 'you' }))
         return { ok: true, value: pay }
       })

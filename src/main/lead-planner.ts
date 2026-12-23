@@ -32,7 +32,7 @@ export interface LeadPlannerDeps extends Omit<TeamDrafterDeps, 'now'> {
   spent?: (byModel: Record<string, TokenTotals>) => void
 }
 
-/** Tokens and no price, as the ledger keeps them: the window prices every row the same way. */
+/** Tokens and no price, as the ledger keeps them: the window prices every row the same way, by the model's plain name. */
 export function tokensOf(stdout: string): Record<string, TokenTotals> | undefined {
   let raw: unknown
   try { raw = JSON.parse(stdout) } catch { return undefined }
@@ -43,7 +43,7 @@ export function tokensOf(stdout: string): Record<string, TokenTotals> | undefine
     if (typeof v !== 'object' || v === null) return []
     const u = v as Record<string, unknown>
     const t = { input: n(u['inputTokens']), output: n(u['outputTokens']), cacheWrite: n(u['cacheCreationInputTokens']), cacheRead: n(u['cacheReadInputTokens']) }
-    return t.input + t.output + t.cacheWrite + t.cacheRead > 0 ? [[model, t]] : []
+    return t.input + t.output + t.cacheWrite + t.cacheRead > 0 ? [[model.replace(/\[1m\]$/, ''), t]] : []
   })
   return rows.length === 0 ? undefined : Object.fromEntries(rows)
 }

@@ -6,7 +6,8 @@ import { useRooms } from '../use-rooms'
 import { folderOf } from './desk'
 import { deskFor, useDesk } from './desk-for'
 import { LeadSheet } from './sheet'
-import { tellAgent, useLikelyFolder } from './say'
+import { tellAgent } from '../screen/tell'
+import { useLikelyFolder } from './say'
 import { unsentOf } from './unsent'
 import { folderName, nowLine } from './words'
 import './lead.css'
@@ -89,8 +90,9 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
       const paths = [...new Set(brought.flatMap((a) => a.path ?? []))]
       const words = text.trim()
       if (place.level === 'screen') {
-        const why = await tellAgent(engine, place.panelId, paths.length === 0 ? words : [words, ...paths].join('\n').trim())
-        if (why !== undefined) { desk.say(`${agent === 'this agent' ? 'This agent' : agent} did not get that: ${why}`); return }
+        const told = await tellAgent(engine, place.panelId, paths.length === 0 ? words : [words, ...paths].join('\n').trim())
+        // It keeps nothing it refused, so the words stay here.
+        if (typeof told === 'object') { desk.say(`${agent === 'this agent' ? 'This agent' : agent} did not get that: ${told.refused}`); return }
       } else {
         const at = folder ?? await choose()
         if (at === undefined) return

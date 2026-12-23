@@ -7,7 +7,7 @@
 - M1133: one real goal with real agents, the button that sends a stuck piece on, the lead's tokens in the usage ledger: `scripts/one-lead-live.cjs`.
 
 **Next**
-- Swap `say.ts`'s `tellAgent` for ZV's when it is on dev.
+- When ZH's room is on dev: go on through its `giveTo` (it waits until the last agent has stopped), `unblock` for finished work that is blocked, and say "Stopped" in the rows of a stopped room.
 - A name tinted while it is typed: needs a change in ZM's `PromptBar.tsx`.
 
 **Blocked**

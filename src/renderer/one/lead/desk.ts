@@ -86,16 +86,18 @@ const done: Said = { ok: true, value: undefined }
 /** One look makes one move. This many in a row and something is going round. */
 const LOOKS_MAX = 24
 
-/** A name for a room from the words that started it: the first line, cut at a word. */
+/** A name never ends on a word that only leads to the next one. */
+const ended = (s: string): string => s.replace(/[,;:]+$/, '').replace(/(?:[,;:]?\s+(?:and|or|but|the|a|an|to|of|for|in|on|with|so|that|when|from|by|as))+$/i, '')
+
+/** A name for a room from the words that started it: the first line, to its first pause or cut at a word. */
 export function roomNameFrom(goal: string): string {
   const first = (goal.trim().split('\n')[0] ?? '').replace(/[.:;,\s]+$/, '')
   if ([...first].length <= 40) return first
-  const clause = /^(.{12,40}?)[,;:.]\s/u.exec(first)?.[1]
-  if (clause !== undefined) return clause
-  const cut = [...first].slice(0, 41).join('')
-  // Never ends on a word that only leads to the next one.
-  const whole = cut.replace(/\s+\S*$/, '').replace(/(?:[,;:]?\s+(?:and|or|but|the|a|an|to|of|for|in|on|with|so|that|when|from|by|as))+$/i, '')
-  return (whole.length <= 40 && whole !== '' ? whole : [...first].slice(0, 40).join('')).slice(0, ROOM_NAME_MAX)
+  // A full stop after two letters or fewer is an abbreviation's.
+  const clause = ended(/^(.{12,40}?)(?:[,;:]|(?<=\p{L}{3})\.)\s/u.exec(first)?.[1] ?? '')
+  if (clause.length >= 12) return clause
+  const cut = ended([...first].slice(0, 41).join('').replace(/\s+\S*$/, ''))
+  return (cut.length <= 40 && cut !== '' ? cut : [...first].slice(0, 40).join('')).slice(0, ROOM_NAME_MAX)
 }
 
 export const handOf = (t: PersistedTeammate, folder: string | undefined): LeadHand =>
@@ -242,7 +244,7 @@ export function createDesk(doors: DeskDoors): Desk {
     const changed = await doors.rooms.change((rooms) => makeLeadMoves(rooms, opening.value.moves, doors.now()))
     if (!changed.ok) {
       // It may have been kept and only the answer lost. Until that is known the tasks stay: starting again finishes them.
-      try { await doors.rooms.load() } catch { patch(draftId, { added: opening.value.tasks.map((t) => t.id) }); return stop(changed.reason) }
+      try { await doors.rooms.load() } catch { patch(draftId, { added: [...new Set([...(d.added ?? []), ...opening.value.tasks.map((t) => t.id)])] }); return stop(changed.reason) }
       if (started(draftId)) return finish(d)
       // Nothing in the room names them, so nobody would ever do them.
       if (await doors.here()) for (const t of opening.value.tasks) doors.removeTask(t.id)

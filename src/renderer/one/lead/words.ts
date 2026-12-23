@@ -19,7 +19,7 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   // It is in the middle of its work and may not go on by itself: said here, or a room where nothing moves looks busy.
   if (waiting.some((w) => (w.kind === 'request' || w.kind === 'question') && w.agentId === s.agent)) return is(`${who} is asking you something, and waits for the answer`, 'need', 0)
   // It is read, and the room's rule may be about to take it: then nobody is waited for.
-  if (s.stage === 'deciding' && !waiting.some((w) => w.kind === 'decide' && w.itemId === work.itemId)) return is('Read and ready. Your rule accepts it', 'check', 1)
+  if (s.stage === 'deciding' && !waiting.some((w) => w.kind === 'decide' && w.itemId === work.itemId)) return is('Read and ready. Your rule is accepting it', 'check', 1)
   if (s.stage === 'deciding') return is('Waiting for your answer', 'need', 0)
   if (s.stage === 'building' && who === undefined) {
     if (orderProblem(room, work.itemId) === null) return is('Next', 'idle', 2)
