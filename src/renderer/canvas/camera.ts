@@ -65,7 +65,7 @@ import { easeInOut, flightDuration, interpolateViewport } from './flight'
  * `move` and `place` take the viewport as given: hand `camera.limits` to `zoomAt`.
  *
  * `createCamera` is pure but for the clock it is handed, and `verify:camera` runs it in plain
- * node. `keepCamera` below uses timers and the window.
+ * node. `keepCamera` below uses timers.
  */
 export interface CameraClock {
   request: (fn: (now: number) => void) => number
@@ -273,11 +273,12 @@ export function createCamera(initial: Viewport = INITIAL_VIEWPORT, options: Came
 }
 
 /**
- * Save a moving camera at most every `ms`, its last position always, and at once
- * when the page goes away (a reload, a closed window). Not on ⌘Q: main writes the
- * file before the page hears of it, so up to the last `ms` of a movement is lost.
- * `hold` puts a save off while it says so, and drops one owed as the page goes.
- * Returns the stop, which saves what is still owed.
+ * Save a moving camera at most every `ms`, its last position always. `hold` puts a
+ * save off while it says so. Returns the stop, which saves what is still owed.
+ *
+ * A page that goes away saves nothing, so up to the last `ms` of a movement is
+ * lost. Do not add a `pagehide` save for it: a page is reloaded to read a layout
+ * main has just written, and the old page's save would land on top of that.
  */
 export function keepCamera(camera: Camera, save: () => void, ms: number, hold: () => boolean = () => false): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -289,6 +290,5 @@ export function keepCamera(camera: Camera, save: () => void, ms: number, hold: (
   }
   const later = (): void => { timer = setTimeout(() => { if (hold()) later(); else flush() }, ms) }
   const off = camera.subscribe(() => { if (timer === null) later() })
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', flush)
-  return () => { off(); if (typeof window !== 'undefined') window.removeEventListener('pagehide', flush); flush() }
+  return () => { off(); flush() }
 }

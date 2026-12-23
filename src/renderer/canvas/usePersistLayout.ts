@@ -75,8 +75,7 @@ export function usePersistLayout(deps: UsePersistLayoutDeps) {
   //
   // M1021. The camera moves without a render, so it is saved by the subscription
   // below: a moving camera at most every CAMERA_SAVE_MS, with the last position
-  // always sent, and at once on a reload or a closed window (⌘Q can lose the
-  // last CAMERA_SAVE_MS: main has written the file by then). Never while a workspace
+  // sent (quitting can lose the last CAMERA_SAVE_MS). Never while a workspace
   // switch is under way: main has already changed the active workspace and these
   // panels are still the old one's, so the save would write them into the new
   // record. It waits, and saves whatever is on screen once the switch is over.

@@ -3373,8 +3373,8 @@ so `handoffsVersion` stands for it, and `wordsOf` for the two texts with no stat
 (`verify-camera.cjs` `camera.panels.1`). `verify-camera-app.cjs` counts the renders in the real
 app; React must also never set the world's transform again after mount (`mounted` in `Canvas.tsx`),
 or a render puts an old camera back. The saved camera is written at most every 150 ms
-(`usePersistLayout.ts`) and once more on `pagehide` (a reload or a closed window; ⌘Q writes the
-file first and can lose the last 150 ms), and never while a workspace switch is under
+(`usePersistLayout.ts`), never on `pagehide` (a page is reloaded to read a layout main has just
+written, and the old page's save would land on top of it), and never while a workspace switch is under
 way: main has already changed the active workspace, so that save would write the old panels into it.
 
 **Every DISCRETE camera jump is a flight through one path, no gesture ever is, and tiering

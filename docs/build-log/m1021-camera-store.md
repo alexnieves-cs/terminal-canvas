@@ -33,7 +33,7 @@ that world owns, `keepCamera` if its position should be saved. The 7.x canvas is
 - The zoom buttons and ⌘+ / ⌘− now stop a flight in progress, as the wheel always did. Before, the two wrote
   over each other until the flight ended.
 - The camera is saved at most every 150 ms while it moves, and once more when it stops. It was handed to the
-  saver on every frame. Quitting within 150 ms of a movement loses that last stretch of it. It is not saved while a workspace switch is under way: that save used to be possible,
+  saver on every frame. Quitting or reloading within 150 ms of a movement loses that last stretch of it. It is not saved while a workspace switch is under way: that save used to be possible,
   and would have written the old workspace's panels into the new one.
 - A pinch measures where the canvas is when it starts, and again after a resize or 200 ms without an event.
 - A window that is covered or hidden is given few frames. A camera move there is painted after 50 ms at the
