@@ -1,9 +1,9 @@
 import type { ReviewIdentity } from '../review-identity'
-import { applyEvent, handoverOpen, handoverState, standingEvents } from './handover'
+import { applyEvent, handoverOpen, handoverState, standingEvents, type HandoverState } from './handover'
 import { answerWork, startProblem, type AgentRequest, type WaitingItem } from './rule'
 import { roomLine, roomText } from './text'
 import {
-  ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX,
+  ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
   type AgentId, type HandoverEvent, type Placed, type Room, type RoomChange, type RoomHandover, type RoomMove, type RoomNote, type RoomResult, type RoomRule, type RoomSeat, type RoomWork, type WorkRisk
 } from './types'
 
@@ -16,8 +16,10 @@ import {
  * of move cannot forget half of one.
  *
  * `undoMove` puts back what the move changed and nothing else. It works on an
- * old move too, as long as nothing it touched has changed since; when
- * something has, it says so and changes nothing.
+ * old move too, as long as no later move that still stands touched the same
+ * thing; when one has, it says so and changes nothing. Taken back newest
+ * first, the rooms are exactly what they were. Out of order, a thing goes back
+ * beside the neighbour it had.
  *
  * Every function takes the whole list of rooms, because lending an agent is
  * one move in two of them. An agent has one home and works in one place.
@@ -26,9 +28,18 @@ import {
  * are yours alone: a lead that could set its own rule would have none.
  */
 
+/** Nothing is kept until it has been scrubbed, the first goal included. */
+export function newRoom(input: { id: string; name: string; goal: string; at: number }): RoomResult<Room> {
+  const name = roomLine(input.name, ROOM_NAME_MAX)
+  if (name === '') return no('Give the room a name')
+  if (!isRoomId(input.id) || !isTime(input.at)) return no('A room needs an id and a time')
+  return yes({ id: input.id, name, goal: roomText(input.goal, ROOM_GOAL_MAX), team: [], plan: [], handovers: [], memory: [], rule: 'ask', moves: [], createdAt: input.at, rev: 0 })
+}
+
 export type RoomAct =
-  | { kind: 'plan'; roomId: string; work: RoomWork[]; /** Where in the order; absent is last. */ at?: number }
-  | { kind: 'unplan'; roomId: string; workId: string }
+  /** `after` names tasks already in the plan or earlier in this list, so no two can wait for each other. `at`: where in the order; absent is last. */
+  | { kind: 'plan'; roomId: string; work: RoomWork[]; at?: number }
+  | { kind: 'unplan'; roomId: string; itemId: string }
   | { kind: 'reorder'; roomId: string; order: string[] }
   | { kind: 'hire'; roomId: string; agentId: AgentId; panelId?: string }
   | { kind: 'release'; roomId: string; agentId: AgentId }
@@ -42,7 +53,7 @@ export type RoomAct =
 
 export interface MoveStamp { id: string; at: number; by: 'lead' | 'you'; why?: string }
 
-const YOURS: readonly RoomAct['kind'][] = ['goal', 'rename', 'rule']
+export const YOURS: readonly RoomAct['kind'][] = ['goal', 'rename', 'rule']
 
 const yes = <T>(value: T): RoomResult<T> => ({ ok: true, value })
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
@@ -55,21 +66,27 @@ export function workingHere(room: Room): AgentId[] {
 
 /** The piece of work this agent has in its hands here, if any. */
 export function busyWith(room: Room, agentId: AgentId): string | undefined {
-  return room.handovers.find((h) => { const s = handoverState(h); return handoverOpen(s) && s.agent === agentId })?.workId
+  return room.handovers.find((h) => { const s = handoverState(h); return handoverOpen(s) && s.agent === agentId })?.itemId
 }
+
+const stateOf = (room: Room, itemId: string): HandoverState => handoverState(room.handovers.find((h) => h.itemId === itemId))
 
 /** Started and not over. */
-const underWay = (room: Room, workId: string): boolean => {
-  const h = room.handovers.find((x) => x.workId === workId)
-  return h !== undefined && standingEvents(h.events).length > 0 && handoverOpen(handoverState(h))
-}
+const underWay = (room: Room, itemId: string): boolean =>
+  standingEvents(room.handovers.find((h) => h.itemId === itemId)?.events ?? []).length > 0 && handoverOpen(stateOf(room, itemId))
 
-/** What is wrong with where people are, across all the rooms, or null. */
-export function placementProblem(rooms: readonly Room[]): string | null {
+/** What does not fit together across all the rooms, or null: one home and one place for an agent, one plan for a task. */
+export function roomsProblem(rooms: readonly Room[]): string | null {
+  const tasks = new Set<string>()
+  for (const r of rooms) for (const w of r.plan) {
+    if (tasks.has(w.itemId)) return 'That task is already in a plan'
+    tasks.add(w.itemId)
+  }
   const homes = new Map<AgentId, Room>()
   const panels = new Map<string, AgentId>()
   for (const r of rooms) for (const s of r.team) {
     if (r.team.filter((x) => x.agentId === s.agentId).length > 1) return 'An agent has one seat in a room'
+    if (s.agentId.startsWith('p:') && s.panelId !== s.agentId.slice(2)) return 'That conversation is its panel, so it cannot be in another one'
     if (s.panelId !== undefined) {
       const other = panels.get(s.panelId)
       // Two names for one conversation would let it check its own work.
@@ -90,39 +107,47 @@ export function placementProblem(rooms: readonly Room[]): string | null {
 /* ── Making one ──────────────────────────────────────────────────────────── */
 
 /** `rooms` is a copy the caller owns; the sentence says why nothing should be kept of it. */
-function act(rooms: Room[], a: RoomAct): string | null {
+function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you'): string | null {
   const room = rooms.find((r) => r.id === a.roomId)
   if (room === undefined) return 'That room is not here'
   switch (a.kind) {
     case 'plan': {
       if (a.work.length === 0) return 'There is nothing to add'
-      if (room.plan.length + a.work.length > ROOM_PLAN_MAX) return `A plan holds at most ${ROOM_PLAN_MAX} pieces of work`
-      const ids = new Set(room.plan.map((w) => w.id))
+      if (room.plan.length + a.work.length > ROOM_PLAN_MAX) return `A plan holds at most ${ROOM_PLAN_MAX} tasks`
+      const known = new Set(room.plan.map((w) => w.itemId))
       for (const w of a.work) {
-        if (w.id === '' || w.itemId === '' || ids.has(w.id)) return 'That is already in the plan'
-        ids.add(w.id)
+        if (!isRoomId(w.itemId)) return 'That is not a task'
+        const was = rooms.find((r) => r !== room && r.handovers.some((h) => h.itemId === w.itemId))
+        // Starting it clean here would forget who built it.
+        if (was !== undefined) return `It was worked on in ${was.name}, so it is planned there`
+        if ((w.after ?? []).some((x) => !known.has(x))) return 'It waits for a task that is not in the plan before it'
+        known.add(w.itemId)
       }
-      room.plan.splice(a.at ?? room.plan.length, 0, ...a.work.map((w) => ({ id: w.id, itemId: w.itemId, ...(w.stepId === undefined ? {} : { stepId: w.stepId }) })))
+      const at = a.at === undefined || !Number.isInteger(a.at) ? room.plan.length : Math.min(Math.max(a.at, 0), room.plan.length)
+      room.plan.splice(at, 0, ...a.work.map((w) => ({ itemId: w.itemId, ...(w.after === undefined || w.after.length === 0 ? {} : { after: [...new Set(w.after)] }) })))
       return null
     }
     case 'unplan':
-      if (!room.plan.some((w) => w.id === a.workId)) return 'That is not in the plan'
-      if (underWay(room, a.workId)) return 'Work on it has started. Drop it first'
-      room.plan = room.plan.filter((w) => w.id !== a.workId)
+      if (!room.plan.some((w) => w.itemId === a.itemId)) return 'That is not in the plan'
+      if (underWay(room, a.itemId)) return 'Work on it has started. Drop it first'
+      room.plan = room.plan.filter((w) => w.itemId !== a.itemId)
       return null
     case 'reorder': {
-      const by = new Map(room.plan.map((w) => [w.id, w]))
+      const by = new Map(room.plan.map((w) => [w.itemId, w]))
       if (a.order.length !== by.size || new Set(a.order).size !== by.size || a.order.some((id) => !by.has(id))) return 'The plan has changed. Look at it again before you reorder it'
-      if (a.order.every((id, i) => room.plan[i]?.id === id)) return 'It is already in that order'
+      if (a.order.every((id, i) => room.plan[i]?.itemId === id)) return 'It is already in that order'
       room.plan = a.order.map((id) => by.get(id) as RoomWork)
       return null
     }
-    case 'hire':
-      if (a.agentId === '') return 'Say who to hire'
+    case 'hire': {
+      if (!isAgentId(a.agentId)) return 'Say who to hire'
       if (room.team.some((s) => s.agentId === a.agentId)) return 'It already works here'
       if (room.team.length >= ROOM_TEAM_MAX) return `A room holds at most ${ROOM_TEAM_MAX} agents`
-      room.team.push({ agentId: a.agentId, ...(a.panelId === undefined ? {} : { panelId: a.panelId }) })
+      const panelId = a.panelId ?? (a.agentId.startsWith('p:') ? a.agentId.slice(2) : undefined)
+      if (panelId !== undefined && !isRoomId(panelId)) return 'That is not a panel'
+      room.team.push({ agentId: a.agentId, ...(panelId === undefined ? {} : { panelId }) })
       return null
+    }
     case 'release': {
       const s = room.team.find((x) => x.agentId === a.agentId)
       if (s === undefined) return 'It does not work here'
@@ -156,13 +181,17 @@ function act(rooms: Room[], a: RoomAct): string | null {
     case 'remember': {
       const text = roomText(a.note.text, ROOM_TEXT_MAX)
       if (text === '') return 'There is nothing to remember'
-      if (a.note.id === '' || room.memory.some((n) => n.id === a.note.id)) return 'The room already remembers that'
+      if (!isRoomId(a.note.id) || !isTime(a.note.at)) return 'That is not something to remember'
+      // Nobody writes in your name but you.
+      if (a.note.by !== by && !isAgentId(a.note.by)) return 'Say who learned that'
+      if (room.memory.some((n) => n.id === a.note.id)) return 'The room already remembers that'
       if (room.memory.length >= ROOM_MEMORY_MAX) return `A room remembers at most ${ROOM_MEMORY_MAX} things. Forget one first`
       room.memory.push({ id: a.note.id, text, by: a.note.by, at: a.note.at })
       return null
     }
     case 'forget':
       if (!room.memory.some((n) => n.id === a.noteId)) return 'The room does not remember that'
+      if (by === 'lead' && room.memory.some((n) => n.id === a.noteId && n.by === 'you')) return 'You wrote that, so only you can remove it'
       room.memory = room.memory.filter((n) => n.id !== a.noteId)
       return null
     case 'goal': {
@@ -190,9 +219,10 @@ export function makeMove(rooms: readonly Room[], a: RoomAct, stamp: MoveStamp): 
   if (stamp.by === 'lead' && YOURS.includes(a.kind)) return no('Only you can change that')
   const why = stamp.why === undefined ? '' : roomLine(stamp.why, ROOM_LINE_MAX)
   if (stamp.by === 'lead' && why === '') return no('The lead says why it does something')
-  if (stamp.id === '' || rooms.some((r) => r.moves.some((m) => m.id === stamp.id))) return no('That was already done')
+  if (!isRoomId(stamp.id) || !isTime(stamp.at)) return no('A move needs an id and a time')
+  if (rooms.some((r) => r.moves.some((m) => m.id === stamp.id))) return no('That was already done')
   const next = clone(rooms as Room[])
-  const problem = act(next, a) ?? placementProblem(next)
+  const problem = act(next, a, stamp.by) ?? roomsProblem(next)
   if (problem !== null) return no(problem)
   const changes = rooms.flatMap((r, i) => diffRoom(r, next[i] as Room))
   const stranded = strandedBy(rooms, changes)
@@ -216,7 +246,7 @@ function strandedBy(rooms: readonly Room[], changes: readonly RoomChange[]): str
 /* ── The difference between two rooms, and putting it back ───────────────── */
 
 type Keyed = { team: RoomSeat; plan: RoomWork; memory: RoomNote }
-const KEY: { [P in keyof Keyed]: (v: Keyed[P]) => string } = { team: (s) => s.agentId, plan: (w) => w.id, memory: (n) => n.id }
+const KEY: { [P in keyof Keyed]: (v: Keyed[P]) => string } = { team: (s) => s.agentId, plan: (w) => w.itemId, memory: (n) => n.id }
 
 /** A seat's panel is where the agent happens to be, not part of who sits here: it moves without anybody deciding anything. */
 const same = (part: keyof Keyed, a: unknown, b: unknown): boolean => {
@@ -225,7 +255,10 @@ const same = (part: keyof Keyed, a: unknown, b: unknown): boolean => {
 }
 
 function diffList<P extends keyof Keyed>(roomId: string, part: P, before: readonly Keyed[P][], after: readonly Keyed[P][]): RoomChange[] {
-  const index = (xs: readonly Keyed[P][]): Map<string, Placed<Keyed[P]>> => new Map(xs.map((value, at) => [KEY[part](value), { at, value: clone(value) }]))
+  const index = (xs: readonly Keyed[P][]): Map<string, Placed<Keyed[P]>> => new Map(xs.map((value, at) => {
+    const prev = xs[at - 1], next = xs[at + 1]
+    return [KEY[part](value), { at, ...(prev === undefined ? {} : { prev: KEY[part](prev) }), ...(next === undefined ? {} : { next: KEY[part](next) }), value: clone(value) }]
+  }))
   const a = index(before), b = index(after)
   return [...new Set([...a.keys(), ...b.keys()])].flatMap((key) => {
     const x = a.get(key), y = b.get(key)
@@ -241,7 +274,7 @@ export function diffRoom(before: Room, after: Room): RoomChange[] {
     ...diffList(roomId, 'plan', before.plan, after.plan),
     ...diffList(roomId, 'memory', before.memory, after.memory)
   ]
-  const was = before.plan.map((w) => w.id), is = after.plan.map((w) => w.id)
+  const was = before.plan.map((w) => w.itemId), is = after.plan.map((w) => w.itemId)
   const wasKept = was.filter((id) => is.includes(id)), isKept = is.filter((id) => was.includes(id))
   if (wasKept.some((id, i) => isKept[i] !== id)) out.push({ roomId, part: 'order', before: wasKept, after: isKept })
   for (const part of ['goal', 'name', 'rule'] as const) if (before[part] !== after[part]) out.push({ roomId, part, before: before[part], after: after[part] })
@@ -265,14 +298,17 @@ function putBack(room: Room, changes: readonly RoomChange[]): string | null {
     }
   }
   for (const c of keyed.filter((x) => x.after === undefined && x.before !== undefined).sort((a, b) => (a.before as Placed<unknown>).at - (b.before as Placed<unknown>).at)) {
-    (room[c.part] as unknown[]).splice(Math.min((c.before as Placed<unknown>).at, room[c.part].length), 0, clone((c.before as Placed<unknown>).value))
+    const list = room[c.part] as unknown[], was = c.before as Placed<unknown>
+    const beside = (key: string | undefined): number => (key === undefined ? -1 : list.findIndex((v) => (KEY[c.part] as (x: unknown) => string)(v) === key))
+    const prev = beside(was.prev), next = beside(was.next)
+    list.splice(prev !== -1 ? prev + 1 : next !== -1 ? next : Math.min(was.at, list.length), 0, clone(was.value))
   }
   for (const c of changes) {
     if (c.part === 'order') {
       // Work added since keeps its place; only the pieces that were moved go back.
-      const slots = room.plan.flatMap((w, i) => (c.after.includes(w.id) ? [i] : []))
-      if (slots.length !== c.after.length || slots.some((at, i) => room.plan[at]?.id !== c.after[i])) return CHANGED
-      const by = new Map(room.plan.map((w) => [w.id, w]))
+      const slots = room.plan.flatMap((w, i) => (c.after.includes(w.itemId) ? [i] : []))
+      if (slots.length !== c.after.length || slots.some((at, i) => room.plan[at]?.itemId !== c.after[i])) return CHANGED
+      const by = new Map(room.plan.map((w) => [w.itemId, w]))
       slots.forEach((at, i) => { room.plan[at] = by.get(c.before[i] as string) as RoomWork })
     } else if (c.part === 'goal' || c.part === 'name' || c.part === 'rule') {
       if (room[c.part] !== c.after) return CHANGED
@@ -282,11 +318,16 @@ function putBack(room: Room, changes: readonly RoomChange[]): string | null {
   return null
 }
 
+/** Whether two moves changed the same thing. Adding to a list is not touching its order. */
+const touches = (a: RoomChange, b: RoomChange): boolean => a.roomId === b.roomId && a.part === b.part && ('key' in a && 'key' in b ? a.key === b.key : true)
+
 export function undoMove(rooms: readonly Room[], moveId: string, stamp: { at: number; by: 'lead' | 'you' }): RoomResult<Room[]> {
   const move = rooms.flatMap((r) => r.moves).find((m) => m.id === moveId)
   if (move === undefined) return no('That is too long ago to take back')
   if (move.undone !== undefined) return no('It was already taken back')
   if (stamp.by === 'lead' && move.by !== 'lead') return no('The lead only takes back its own moves')
+  const later = rooms.flatMap((r) => { const at = r.moves.indexOf(move); return r.moves.filter((m, i) => m !== move && m.undone === undefined && (at === -1 ? m.at >= move.at : i > at)) })
+  if (later.some((m) => m.changes.some((c) => move.changes.some((d) => touches(c, d))))) return no(CHANGED)
   const next = clone(rooms as Room[])
   for (const id of new Set(move.changes.map((c) => c.roomId))) {
     const room = next.find((r) => r.id === id)
@@ -296,7 +337,7 @@ export function undoMove(rooms: readonly Room[], moveId: string, stamp: { at: nu
   }
   const gone = move.changes.find((c) => c.part === 'plan' && c.before === undefined && underWay(rooms.find((r) => r.id === c.roomId) as Room, c.key))
   if (gone !== undefined) return no('Work on it has started. Drop it first')
-  const problem = strandedBy(rooms, move.changes) ?? placementProblem(next) ?? capProblem(next)
+  const problem = strandedBy(rooms, move.changes) ?? roomsProblem(next) ?? capProblem(next)
   if (problem !== null) return no(problem)
   const kept = next.flatMap((r) => r.moves).find((m) => m.id === moveId) as RoomMove
   kept.undone = { at: stamp.at, by: stamp.by }
@@ -308,9 +349,10 @@ const capProblem = (rooms: readonly Room[]): string | null =>
 
 /** An agent's conversation moved to another panel. A fact, not a move: nothing to undo and nobody to ask why. */
 export function seatPanel(rooms: readonly Room[], agentId: AgentId, panelId: string | undefined): RoomResult<Room[]> {
+  if (panelId !== undefined && !isRoomId(panelId)) return no('That is not a panel')
   const next = clone(rooms as Room[])
   for (const r of next) for (const s of r.team) if (s.agentId === agentId) { if (panelId === undefined) delete s.panelId; else s.panelId = panelId }
-  const why = placementProblem(next)
+  const why = roomsProblem(next)
   return why === null ? yes(next) : no(why)
 }
 
@@ -322,41 +364,40 @@ export function reviewRoom(room: Room): Room {
 
 /* ── The work ────────────────────────────────────────────────────────────── */
 
-const scrubbed = (e: HandoverEvent): HandoverEvent => {
-  const text = <K extends string>(k: K, v: string | undefined): object => (v === undefined ? {} : { [k]: roomText(v, ROOM_TEXT_MAX) })
-  switch (e.kind) {
-    case 'built': case 'fixed': return { ...e, ...text('said', e.said) }
-    case 'held': return { ...e, ...text('said', e.said), checks: e.checks.map((c) => ({ ...c, command: roomText(c.command, ROOM_TEXT_MAX) })) }
-    case 'found': return { ...e, finding: roomText(e.finding, ROOM_TEXT_MAX), ...(e.check === undefined ? {} : { check: { ...e.check, command: roomText(e.check.command, ROOM_TEXT_MAX) } }) }
-    case 'read': return { ...e, said: roomText(e.said, ROOM_TEXT_MAX) }
-    case 'sent-back': return { ...e, words: roomText(e.words, ROOM_TEXT_MAX) }
-    case 'dropped': return { ...e, why: roomLine(e.why, ROOM_LINE_MAX) }
-    default: return e
-  }
-}
-
 /**
  * Something happened to a piece of work in this room. `waiting` is
  * `waitingFor`'s answer: a paused room gives nobody new work, but what is
  * under way still moves.
  */
-export function recordHandover(room: Room, workId: string, event: HandoverEvent, waiting: readonly WaitingItem[] = []): RoomResult<Room> {
-  if (!room.plan.some((w) => w.id === workId)) return no('That is not in the plan')
-  const h: RoomHandover = room.handovers.find((x) => x.workId === workId) ?? { workId, events: [] }
+export function recordHandover(room: Room, itemId: string, event: HandoverEvent, waiting: readonly WaitingItem[] = []): RoomResult<Room> {
+  if (!room.plan.some((w) => w.itemId === itemId)) return no('That is not in the plan')
+  const h: RoomHandover = room.handovers.find((x) => x.itemId === itemId) ?? { itemId, events: [] }
   if (event.kind === 'assigned') {
+    if (room.reviewed === false) return no('This room came from somewhere else. Look it over first')
     if (!workingHere(room).includes(event.agent)) return no('It does not work in this room now')
     const has = busyWith(room, event.agent)
-    if (has !== undefined && has !== workId) return no('It already has work in its hands')
-    // Only the first step is new work. You may start it even in a paused room; an unread import starts nothing.
-    const why = room.reviewed === false ? startProblem(room, []) : event.by === 'lead' && standingEvents(h.events).length === 0 ? startProblem(room, waiting) : null
+    if (has !== undefined && has !== itemId) return no('It already has work in its hands')
+    // Only the first step is new work, and you may start it whatever is waiting.
+    const why = event.by === 'you' || standingEvents(h.events).length > 0 ? null : startProblem(room, waiting) ?? orderProblem(room, itemId)
     if (why !== null) return no(why)
   }
-  const r = applyEvent(h, scrubbed(clone(event)))
+  // The rule it was given under, even if you have changed it since: the merge has happened.
+  if (event.kind === 'accepted' && event.by === 'rule' && !rulesEver(room).includes(event.rule)) return no('This room never had that rule')
+  const at = 'agent' in event && event.agent !== undefined && event.kind !== 'changed' ? room.team.find((s) => s.agentId === event.agent)?.panelId : undefined
+  const r = applyEvent(h, at === undefined ? event : { ...event, panelId: at } as HandoverEvent)
   if (!r.ok) return r
   const next = clone(room)
-  const at = next.handovers.findIndex((x) => x.workId === workId)
-  if (at === -1) next.handovers.push(r.value); else next.handovers[at] = r.value
+  const i = next.handovers.findIndex((x) => x.itemId === itemId)
+  if (i === -1) next.handovers.push(r.value); else next.handovers[i] = r.value
   return yes(next)
+}
+
+const rulesEver = (room: Room): string[] => [room.rule, ...room.moves.flatMap((m) => m.changes.flatMap((c) => (c.part === 'rule' && c.roomId === room.id ? [c.before, c.after] : [])))]
+
+/** Why this task may not start yet, or null: what it comes after is not accepted. One that left the plan is not waited for. */
+export function orderProblem(room: Room, itemId: string): string | null {
+  const open = (room.plan.find((w) => w.itemId === itemId)?.after ?? []).filter((x) => room.plan.some((w) => w.itemId === x) && stateOf(room, x).stage !== 'accepted')
+  return open.length === 0 ? null : `It starts after ${open.length} other ${open.length === 1 ? 'task is' : 'tasks are'} accepted`
 }
 
 /**
@@ -364,11 +405,11 @@ export function recordHandover(room: Room, workId: string, event: HandoverEvent,
  * The answer is what the `accepted` event then carries: the rule as it stood
  * and the risk it saw, so changing the rule later rewrites no history.
  */
-export function ruleAccepts(room: Room, workId: string, requests: readonly AgentRequest[] | null): RoomResult<{ rule: RoomRule; risk: WorkRisk; change: ReviewIdentity }> {
+export function ruleAccepts(room: Room, itemId: string, requests: readonly AgentRequest[] | null): RoomResult<{ rule: RoomRule; risk: WorkRisk; change: ReviewIdentity }> {
   if (room.reviewed === false) return no('This room came from somewhere else. Look it over first')
-  const h = room.handovers.find((x) => x.workId === workId)
-  const s = h === undefined ? undefined : handoverState(h)
-  if (s?.stage !== 'deciding' || s.change === undefined) return no('It has not been built, broken and read yet')
+  const s = stateOf(room, itemId)
+  if (s.stage !== 'deciding' || s.change === undefined || !room.plan.some((w) => w.itemId === itemId)) return no('It has not been built, broken and read yet')
+  if (s.blocked !== undefined) return no(s.blocked)
   const a = answerWork(room.rule, requests)
   return a.who === 'you' ? no(a.why) : yes({ rule: room.rule, risk: a.risk, change: s.change })
 }

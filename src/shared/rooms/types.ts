@@ -6,11 +6,10 @@ import type { ReviewIdentity } from '../review-identity'
  * remembers, and its rule for asking you.
  *
  * It REFERS to what exists and copies none of it. A plan entry names a task
- * (`work-items.ts`) and maybe one step of its plan (`task-plan.ts`); a seat
- * names a teammate or a conversation, and the panel it is in now. The task's
- * title, the teammate's name and the receipt stay where they are, so a room
- * can never disagree with them. A name that no longer resolves is shown as
- * unknown.
+ * (`work-items.ts`), which holds its own steps (`task-plan.ts`); a seat names a
+ * teammate or a conversation, and the panel it is in now. The task's title,
+ * the teammate's name and the receipt stay where they are, so a room can never
+ * disagree with them. A name that no longer resolves is shown as unknown.
  *
  * A room is not a workspace: a workspace holds rooms.
  *
@@ -28,7 +27,7 @@ export type AgentId = string
 
 export interface RoomSeat {
   agentId: AgentId
-  /** The panel it is in now. Absent: it has no conversation open. */
+  /** The panel it is in now. Absent: it has no conversation open. A `p:` agent is its panel, so it always has one. */
   panelId?: string
   /** Its home is here and it is working in that room. */
   lentTo?: string
@@ -36,20 +35,24 @@ export interface RoomSeat {
   from?: string
 }
 
-/** One piece of work. Its order in the list is the plan's order. */
+/**
+ * One piece of work IS one task: a handover is about one change in one lane,
+ * and so is a task. Two steps sharing a lane would each make the other's
+ * checks stale for ever. Its place in the list is the plan's order.
+ */
 export interface RoomWork {
-  id: string
-  /** `PersistedWorkItem.id`. */
+  /** `PersistedWorkItem.id`. A task is in one room's plan, once. */
   itemId: string
-  /** `PlanStep.id`, when this is one step of that task. */
-  stepId?: string
+  /** Tasks in this plan that are accepted before this one starts. */
+  after?: string[]
 }
 
 export interface RoomNote {
   id: string
   /** Scrubbed (`redact.ts`) before it is kept. */
   text: string
-  by: 'you' | 'lead' | AgentId
+  /** `import`: it came with a room from somebody else. */
+  by: 'you' | 'lead' | 'import' | AgentId
   at: number
 }
 
@@ -60,16 +63,22 @@ export const ROOM_RULE_WORDS: Record<RoomRule, string> = { ask: 'Ask me', 'ask-r
 
 /* ── The handover ────────────────────────────────────────────────────────── */
 
-/** A run this app watched end, and the content it ran on. The fields of `CheckRecord` a step relies on. */
+/** A run this app watched end, and the content it ran on: the fields of `CheckRecord` a step relies on (`handoverCheckOf`). */
 export interface HandoverCheck {
   /** `CheckRecord.key`. */
   key: string
+  panelId: string
   command: string
   exitCode: number
+  startedAt: number
+  /** When it ENDED, which is what `CheckRecord.at` is. */
   at: number
   tested: ReviewIdentity
   outputId?: string
 }
+
+/** An agent's report. `panelId` is where it was when it said so, which is how one conversation under two names is caught. */
+interface FromAgent { at: number; agent: AgentId; panelId?: string }
 
 /**
  * What happened to one piece of work, in order, and never edited: taking a
@@ -78,19 +87,26 @@ export interface HandoverCheck {
  * with the evidence for it.
  */
 export type HandoverEvent =
-  | { kind: 'assigned'; at: number; agent: AgentId; by: 'lead' | 'you' }
-  | { kind: 'built'; at: number; agent: AgentId; change: ReviewIdentity; said?: string }
-  /** The breaker broke it. */
-  | { kind: 'found'; at: number; agent: AgentId; change: ReviewIdentity; finding: string; check?: HandoverCheck }
-  /** The breaker could not. */
-  | { kind: 'held'; at: number; agent: AgentId; change: ReviewIdentity; checks: HandoverCheck[]; said?: string }
-  | { kind: 'fixed'; at: number; agent: AgentId; change: ReviewIdentity; said?: string }
-  | { kind: 'read'; at: number; agent: AgentId; change: ReviewIdentity; clean: boolean; said: string }
-  /** The work is not what was checked any more. `agent` when it is known who changed it. */
-  | { kind: 'changed'; at: number; change: ReviewIdentity; agent?: AgentId }
+  | (FromAgent & { kind: 'assigned'; by: 'lead' | 'you' })
+  | (FromAgent & { kind: 'built'; change: ReviewIdentity; said?: string })
+  | (FromAgent & { kind: 'fixed'; change: ReviewIdentity; said?: string })
+  /** The breaker broke it. `on`: what the folder holds once the breaker's own failing test is in it. */
+  | (FromAgent & { kind: 'found'; change: ReviewIdentity; findings: string[]; check?: HandoverCheck; on?: ReviewIdentity })
+  /** The breaker could not. `required`: the checks the task declares, every one of which must be among `checks`. */
+  | (FromAgent & { kind: 'held'; change: ReviewIdentity; checks: HandoverCheck[]; required: string[]; said?: string })
+  | (FromAgent & { kind: 'read'; change: ReviewIdentity; clean: boolean; said: string })
+  /**
+   * The work is not what it was. `agent` when it is known which one did it;
+   * `by: 'you'` when you did, in its terminal or your editor.
+   */
+  | { kind: 'changed'; at: number; change: ReviewIdentity; agent?: AgentId; by?: 'you' }
+  /** It cannot go on: its agent died, nothing can check it, the merge failed. It waits for you. */
+  | { kind: 'blocked'; at: number; why: string }
   | { kind: 'sent-back'; at: number; by: 'you'; words: string }
   | { kind: 'accepted'; at: number; by: 'you'; change: ReviewIdentity; merged: HandoverMerge }
   | { kind: 'accepted'; at: number; by: 'rule'; rule: RoomRule; risk: WorkRisk; change: ReviewIdentity; merged: HandoverMerge }
+  /** Merged by something that is not this room: a pull request, an accept rule, a terminal. */
+  | { kind: 'accepted'; at: number; by: 'outside'; merged: HandoverMerge }
   | { kind: 'dropped'; at: number; by: 'lead' | 'you'; why: string }
   | { kind: 'undone'; at: number; by: 'lead' | 'you' }
 
@@ -101,8 +117,8 @@ export interface HandoverMerge { into: string; sha: string; at: number }
 export type WorkRisk = ApprovalRisk | 'unknown'
 
 export interface RoomHandover {
-  /** `RoomWork.id`: one piece of work, one handover. */
-  workId: string
+  /** `RoomWork.itemId`: one task, one handover, kept when the task leaves the plan so that coming back does not start it clean. */
+  itemId: string
   events: HandoverEvent[]
 }
 
@@ -114,7 +130,8 @@ export type MoveKind =
   | 'plan' | 'unplan' | 'reorder' | 'hire' | 'release' | 'lend' | 'return'
   | 'remember' | 'forget' | 'goal' | 'rename' | 'rule'
 
-export interface Placed<T> { at: number; value: T }
+/** Where it was: its place, and what stood on either side. */
+export interface Placed<T> { at: number; prev?: string; next?: string; value: T }
 
 /** One thing that was changed: enough to put it back, and to see that nobody has changed it since. */
 export type RoomChange =
@@ -161,6 +178,7 @@ export const ROOM_PLAN_MAX = 200
 export const ROOM_MEMORY_MAX = 100
 export const ROOM_MOVES_MAX = 200
 export const HANDOVER_EVENTS_MAX = 200
+export const FINDINGS_MAX = 20
 export const ROOM_NAME_MAX = 80
 export const ROOM_GOAL_MAX = 2000
 export const ROOM_LINE_MAX = 200
@@ -172,6 +190,7 @@ export function agentIdOf(a: { teammateId?: string; panelId?: string }): AgentId
   return a.panelId !== undefined && a.panelId !== '' ? `p:${a.panelId}` : undefined
 }
 
-export function newRoom(input: { id: string; name: string; goal: string; at: number }): Room {
-  return { id: input.id, name: input.name.trim().slice(0, ROOM_NAME_MAX), goal: input.goal.trim().slice(0, ROOM_GOAL_MAX), team: [], plan: [], handovers: [], memory: [], rule: 'ask', moves: [], createdAt: input.at, rev: 0 }
-}
+/** What an id may be anywhere in a room: the same test when it is written and when it is read back. */
+export const isRoomId = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= 200
+export const isAgentId = (v: unknown): v is AgentId => isRoomId(v) && /^[tp]:./.test(v)
+export const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0

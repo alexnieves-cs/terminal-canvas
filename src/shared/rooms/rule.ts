@@ -60,13 +60,15 @@ export interface RoomFacts {
   /** Questions an agent has asked the person. */
   questions?: readonly { id: string; agentId: AgentId }[]
   /** What was asked for or run while a piece of work was made; null when that was not recorded. */
-  requestsOf: (workId: string) => readonly AgentRequest[] | null
+  requestsOf: (itemId: string) => readonly AgentRequest[] | null
 }
 
 export type WaitingItem =
-  | { kind: 'decide'; workId: string; since: number; why: string }
+  | { kind: 'decide'; itemId: string; since: number; why: string }
   /** Came back broken too often. */
-  | { kind: 'stuck'; workId: string; since: number; why: string }
+  | { kind: 'stuck'; itemId: string; since: number; why: string }
+  /** It cannot go on without you: no agent, no check, a merge that failed. */
+  | { kind: 'blocked'; itemId: string; since: number; why: string }
   | { kind: 'request'; requestId: string; agentId: AgentId; why: string }
   | { kind: 'question'; questionId: string; agentId: AgentId }
 
@@ -75,12 +77,16 @@ export const PAUSE_AT = 2
 /** Everything in the room that waits for you, oldest work first. */
 export function waitingFor(room: Room, facts: RoomFacts): WaitingItem[] {
   const work: Extract<WaitingItem, { since: number }>[] = []
-  for (const h of room.handovers) {
-    const s = handoverState(h)
-    if (s.stage === 'deciding') {
-      const a = answerWork(room.rule, facts.requestsOf(h.workId))
-      if (a.who === 'you') work.push({ kind: 'decide', workId: h.workId, since: s.since, why: a.why })
-    } else if (s.stuck) work.push({ kind: 'stuck', workId: h.workId, since: s.since, why: `It came back broken ${s.rounds} times` })
+  // By the plan, not by the handovers: a task that left the plan waits for nobody.
+  for (const { itemId } of room.plan) {
+    const s = handoverState(room.handovers.find((h) => h.itemId === itemId))
+    const item = { itemId, since: s.since }
+    if (s.blocked !== undefined) work.push({ kind: 'blocked', ...item, why: s.blocked })
+    else if (s.stuck) work.push({ kind: 'stuck', ...item, why: `It came back broken ${s.rounds} times` })
+    else if (s.stage === 'deciding') {
+      const a = answerWork(room.rule, facts.requestsOf(itemId))
+      if (a.who === 'you') work.push({ kind: 'decide', ...item, why: a.why })
+    }
   }
   const requests = facts.requests.flatMap((r): WaitingItem[] => {
     const a = answerRequest(room.rule, r)

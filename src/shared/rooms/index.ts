@@ -3,7 +3,8 @@
  * helper inside this folder stays inside it.
  */
 export * from './types'
-export { applyEvent, handoverOpen, handoverState, independenceProblem, ROUNDS_MAX, STAGE_NEEDS, standingEvents, undoProblem, whoCouldTake, type HandoverState } from './handover'
+export { handoverCheckOf } from './events'
+export { applyEvent, handoverOpen, handoverState, independenceProblem, NO_CHANGE, ROUNDS_MAX, STAGE_NEEDS, standingEvents, undoProblem, whoCouldTake, type HandoverState } from './handover'
 export { answerRequest, answerWork, PAUSE_AT, roomPaused, startProblem, waitingFor, workRisk, type AgentRequest, type RoomFacts, type RuleAnswer, type WaitingItem } from './rule'
-export { busyWith, makeMove, placementProblem, recordHandover, reviewRoom, ruleAccepts, seatPanel, undoMove, workingHere, type MoveStamp, type RoomAct } from './moves'
+export { busyWith, makeMove, newRoom, orderProblem, recordHandover, reviewRoom, roomsProblem, ruleAccepts, seatPanel, undoMove, workingHere, type MoveStamp, type RoomAct } from './moves'
 export { importRoom, parseRooms, renamePanels } from './parse'
