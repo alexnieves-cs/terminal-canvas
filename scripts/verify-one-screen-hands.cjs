@@ -111,6 +111,8 @@ app.whenReady().then(async () => {
   await run('window.back()'); await sleep(300)
   await run('document.querySelector("#canvas textarea").focus()')
   key('second half'); await sleep(100)
+  // It never stops printing, so what waits goes in once it has been up five seconds.
+  ok('hands.ready.1 a program that never goes quiet is ready all the same', await until(() => run('return registry.ready("p")')))
   await lend()
   await run('registry.get("p").handle.focus()')
   key('\r')

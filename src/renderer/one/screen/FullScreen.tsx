@@ -119,9 +119,9 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
                 <b role="status">{hands !== null ? 'You have the controls' : agent.name}</b>{' '}
                 {hands === null && note === null && waiting === 0
                   ? <span>{doing}</span>
-                  : <span role="status" data-nudge={note === NUDGE || undefined}>{note ?? (waiting === 0 ? `${agent.name} is waiting` : hands !== null ? `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} for you to hand it back` : `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} ${registry.asking(panelId) ? 'until you answer it' : running ? 'until the words on its line are sent' : 'until it has started'}`)}</span>}
+                  : <span role="status" data-nudge={note === NUDGE || undefined}>{note ?? (waiting === 0 ? `${agent.name} is waiting` : hands !== null ? `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} for you to hand it back` : `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} ${registry.asking(panelId) ? 'until you answer it' : registry.ready(panelId) ? 'until the words on its line are sent' : 'until it has started'}`)}</span>}
               </p>
-              {agent.kind === 'terminal' && hands === null && running && waiting > 0 && agent.mark !== 'need' && <Button onClick={() => registry.sendNow(panelId)}>Send now</Button>}
+              {agent.kind === 'terminal' && hands === null && running && waiting > 0 && agent.mark !== 'need' && registry.ready(panelId) && <Button onClick={() => registry.sendNow(panelId)}>Send now</Button>}
               {next !== null && <Button onClick={() => go({ ...place, panelId: next })}>Next</Button>}
               {agent.kind === 'terminal' && (hands !== null
                 ? <Button key="give" ref={take} look="main" onClick={() => give()} aria-keyshortcuts="Meta+Escape">Hand back <kbd>⌘ esc</kbd></Button>

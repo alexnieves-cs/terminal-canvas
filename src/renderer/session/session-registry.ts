@@ -3,8 +3,8 @@ import type { AgentKind } from '@shared/cost'
 import type { Tier } from '@renderer/canvas/lod'
 import type { PanelSession, PanelSpecTemplate, SessionFactory, TerminalOptions } from './panel-session'
 import { createKeyedListeners } from './keyed-listeners'
-import { getAgentAsk, getAgentState, onAgentAsk, onAgentTransition } from './agent-state-store'
-import { ANSWERED_AFTER_MS, isTerminalReply, unsentAfter, type Outgoing, type ReleaseAnswer } from './hands'
+import { getAgentAsk, getAgentSince, getAgentState, onAgentAsk, onAgentTransition } from './agent-state-store'
+import { ANSWERED_AFTER_MS, isTerminalReply, unsentAfter, WORKING_AFTER_MS, type Outgoing, type ReleaseAnswer } from './hands'
 import { FULL_SCROLLBACK, RATIONED_SCROLLBACK, rationPlan } from './memory-ration'
 
 /**
@@ -179,6 +179,8 @@ export interface Registry {
   tell(id: PanelId, text: string): 'sent' | 'waiting' | 'half-typed' | 'not-running'
   /** M1120. Is it asking something a person has not answered? A message told to it would answer it. */
   asking(id: PanelId): boolean
+  /** M1120. Has it started, and is it reading? What it is told before then waits. */
+  ready(id: PanelId): boolean
   /** M1120. A person says that what waits may go in now: nothing is being asked, and nothing is on its line. */
   sendNow(id: PanelId): void
   /** M1120. Messages that waited for a program that then ended or was closed. Kept until somebody has seen them. */
@@ -222,10 +224,16 @@ export interface RegistryDeps {
   bridge: Bridge
   factory: SessionFactory
   now?: () => number
+  /** M1120. How long a program that just started must be quiet before it is told anything. */
+  settleMs?: number
 }
 
 /** Between a pasted message and its Enter. An agent that reads both in one go takes the Enter as part of the paste. */
 export const ENTER_AFTER_MS = 120
+/** A starting program prints, then sets up its line, then waits. Told sooner, a message of two lines is read as two. */
+const SETTLE_MS = 500
+/** One that never stops printing is not waited for any longer than this. */
+const SETTLE_MOST_MS = 5000
 
 export function createRegistry(deps: RegistryDeps): Registry {
   const { bridge, factory } = deps
@@ -237,6 +245,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
   let inputTargets = new Set<PanelId>()
   // M1120. What is waiting to be put into each terminal, and the Enter still to press after a message.
   const outboxes = new Map<PanelId, Outgoing[]>()
+  const settling = new Map<PanelId, { timer?: ReturnType<typeof setTimeout>; since?: number }>()
   const enters = new Map<PanelId, { text: string; timer: ReturnType<typeof setTimeout>; press: () => void }>()
   /** Agents that asked something nobody has answered yet, and which question it was. */
   const questions = new Map<PanelId, number>()
@@ -266,6 +275,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     // React does not draw.
     const session = sessions.get(chunk.panelId)
     if (!session) return
+    if (settling.has(chunk.panelId)) settle(session)
     if (outputs.has(chunk.panelId)) session.handle.write(chunk.data, () => outputs.notify(chunk.panelId))
     else session.handle.write(chunk.data)
   })
@@ -343,6 +353,16 @@ export function createRegistry(deps: RegistryDeps): Registry {
     const session = sessions.get(id)
     if (session === undefined) return
     if (state === 'wants-you') opened(id)
+    const question = questions.get(id)
+    // Answered some other way. An arrow redraws a menu and is quiet again; this long at work is work.
+    if (state === 'busy' && question !== undefined) {
+      const since = getAgentSince(id)
+      setTimeout(() => {
+        if (getAgentState(id) !== 'busy' || getAgentSince(id) !== since || questions.get(id) !== question) return
+        questions.delete(id)
+        free(session)
+      }, WORKING_AFTER_MS)
+    }
     free(session)
   })
   // A second question behind the first, with no moment between them.
@@ -356,19 +376,31 @@ export function createRegistry(deps: RegistryDeps): Registry {
    * menu or the terminal telling its program where the cursor is, and at a glance from the canvas.
    */
   const asking = (id: PanelId): boolean => questions.has(id)
-  /** Up and reading. An agent that has printed nothing yet has not set up its line, and would take a message apart. */
-  const ready = (session: PanelSession): boolean => {
-    const state = getAgentState(session.id)
-    return session.status.kind === 'running' && state !== 'starting' && (session.spec.agent === undefined || state !== undefined)
+  /** Up and reading its line. */
+  const ready = (session: PanelSession): boolean => session.status.kind === 'running' && !settling.has(session.id)
+  /** It said something, or an unknown program is up: it is ready once nothing more comes for a moment. */
+  function settle(session: PanelSession): void {
+    const it = settling.get(session.id)
+    if (it === undefined || session.status.kind !== 'running') return
+    clearTimeout(it.timer)
+    it.since ??= now()
+    const left = Math.min(deps.settleMs ?? SETTLE_MS, it.since + SETTLE_MOST_MS - now())
+    const done = (): void => {
+      if (settling.get(session.id) !== it) return
+      settling.delete(session.id)
+      free(session)
+    }
+    if (left <= 0) done()
+    else it.timer = setTimeout(done, left)
   }
   function typedInto(session: PanelSession, data: string): void {
-    session.unsent = unsentAfter(session.unsent, data)
+    const before = session.unsent
+    session.unsent = unsentAfter(before, data)
     const question = questions.get(session.id)
     if (question === undefined) return
-    if (data === '\r' || data === '\x1b' || data === '\x03') {
-      questions.delete(session.id)
-      session.unsent = 0
-    } else if (/^[0-9yn]$/i.test(data)) {
+    // Escape may leave the words that were on the line, so those still count.
+    if (data === '\r' || data === '\x1b' || data === '\x03') questions.delete(session.id)
+    else if (before === 0 && /^[0-9yn]$/i.test(data)) {
       // A number picks an answer, unless it is the first letter of one in words.
       const now = session.unsent
       setTimeout(() => {
@@ -384,6 +416,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
     if (enter) clearTimeout(enter.timer)
     enters.delete(id)
     questions.delete(id)
+    clearTimeout(settling.get(id)?.timer)
+    settling.delete(id)
     // One that is on the line without its Enter was not read either.
     const lost = [...(enter === undefined ? [] : [enter.text]), ...(outboxes.get(id) ?? []).map((o) => o.text)]
     outboxes.delete(id)
@@ -405,6 +439,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     session.sentGrid = { cols, rows }
     session.spawned = true
     session.status = { kind: 'starting' }
+    settling.set(session.id, {})
     bump()
 
     session.handle.onInput((data, pasted = false) => {
@@ -472,7 +507,10 @@ export function createRegistry(deps: RegistryDeps): Registry {
           ...(result.worktree === undefined ? {} : { worktree: result.worktree })
         }
         // Restarted meanwhile: what waits under this id is for the new one.
-        if (sessions.get(session.id) === session && outboxes.has(session.id)) drain(session)
+        if (sessions.get(session.id) === session) {
+          // One that was running all along has its line up. An agent says something first; anything else may not.
+          if (result.reattached) { settling.delete(session.id); free(session) } else if (session.spec.agent === undefined) settle(session)
+        }
         bump()
       })
       .catch((error: unknown) => {
@@ -714,6 +752,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     },
 
     asking,
+    ready: (id) => { const session = sessions.get(id); return session !== undefined && ready(session) },
     sendNow(id) {
       const session = sessions.get(id)
       if (session === undefined || session.held !== null || !ready(session)) return

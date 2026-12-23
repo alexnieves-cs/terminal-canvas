@@ -1,5 +1,6 @@
 import { sendRefusalSentence } from '@shared/agent-session'
 import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
+import { getAgentState } from '@renderer/session/agent-state-store'
 import type { OneEngine } from '../contract'
 
 /** `sent`: it has it. `waiting`: it gets it after what it is doing, or when you hand it back. Anything else is why not. */
@@ -19,7 +20,7 @@ export async function tellAgent(engine: Pick<OneEngine, 'panelsRef' | 'registry'
   }
   if (!isTerminalPanel(panel)) return { refused: 'This is not an agent.' }
   // An Enter would answer the question it is asking, with whatever is selected.
-  if (engine.registry.asking(panelId) && !engine.registry.get(panelId)?.held) return { refused: 'It is asking you something. Answer that first.' }
+  if (engine.registry.asking(panelId) && getAgentState(panelId) === 'wants-you' && !engine.registry.get(panelId)?.held) return { refused: 'It is asking you something. Answer that first.' }
   const answer = engine.registry.tell(panelId, words)
   if (answer === 'half-typed') return { refused: 'There are words on its line that were never sent. Take over, and send or clear them first.' }
   return answer === 'not-running' ? { refused: 'It is not running.' } : answer

@@ -25,11 +25,11 @@ export { chatRows } from './src/renderer/chat/chat-model'`,
   outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
   alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
 })
-const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, contrast, applyAgentState, chatRows } = require(OUT)
+const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, WORKING_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, contrast, applyAgentState, chatRows } = require(OUT)
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-function setup(slow) {
+function setup(slow, settleMs = 0) {
   const calls = { create: [], write: [], resize: [] }
   let onData, onExit
   const handles = new Map()
@@ -54,7 +54,7 @@ function setup(slow) {
     handles.set(id, h)
     return h
   } }
-  const registry = createRegistry({ bridge, factory })
+  const registry = createRegistry({ bridge, factory, settleMs })
   if (slow) bridge.pty.create = async (spec) => { calls.create.push(spec); await slow; return { panelId: spec.panelId, pid: 1, command: 'x', cwd: '/', reattached: false } }
   const open = (id) => { registry.ensure(id, { panelId: id, cwd: '/', args: [] }); registry.applyTiers(Object.fromEntries(registry.all().map((s) => [s.id, 'live']))); registry.attachSlot(id); return handles.get(id) }
   const typed = (id) => calls.write.filter((w) => w.panelId === id).map((w) => w.data).join('')
@@ -173,6 +173,10 @@ const slot = { contains: () => true }
     await sleep(100); applyAgentState('ask', 'wants-you', undefined, { ask: 'Do you want to push?' }); applyAgentState('ask', 'busy'); await sleep(ANSWERED_AFTER_MS + 100)
     ok('screen.ask.9 the number that answered one question does not close the next', t.registry.asking('ask') && t.registry.waiting('ask') === 1, JSON.stringify(t.typed('ask')))
     h.input('\r'); await sleep(ENTER_AFTER_MS + 60)
+    h.input('half'); applyAgentState('ask', 'wants-you'); h.input('\x1b')
+    ok('screen.ask.10 Escape closes a question, and words that were on the line still count', !t.registry.asking('ask') && t.registry.tell('ask', 'x') === 'half-typed')
+    h.input('\r'); applyAgentState('ask', 'idle'); applyAgentState('ask', 'wants-you'); t.registry.tell('ask', 'other way'); applyAgentState('ask', 'busy'); await sleep(WORKING_AFTER_MS + ENTER_AFTER_MS + 100)
+    ok('screen.ask.11 one that has long gone on was answered some other way', t.typed('ask').endsWith('other way\r'), JSON.stringify(t.typed('ask')))
     applyAgentState('ask', 'wants-you'); t.registry.tell('ask', 'forced'); t.registry.sendNow('ask'); await sleep(ENTER_AFTER_MS + 60)
     ok('screen.ask.8 a person can say that it may go in', t.typed('ask').endsWith('forced\r') && t.registry.waiting('ask') === 0)
   }
@@ -190,11 +194,13 @@ const slot = { contains: () => true }
     ok('screen.line.4 handed back the moment the line is sent, the message still comes after it', t.typed('a').endsWith('rm\rhello\r'), JSON.stringify(t.typed('a')))
   }
   {
-    const t = setup(); t.registry.ensure('g', { panelId: 'g', cwd: '/', args: [], agent: 'claude-code' }); t.registry.applyTiers({ g: 'live' }); t.registry.attachSlot('g'); await sleep(1)
+    const t = setup(null, 150); t.registry.ensure('g', { panelId: 'g', cwd: '/', args: [], agent: 'claude-code' }); t.registry.applyTiers({ g: 'live' }); t.registry.attachSlot('g'); await sleep(1)
     t.registry.tell('g', 'early'); await sleep(ENTER_AFTER_MS + 60)
     ok('screen.start.5 an agent that has printed nothing yet is not ready to be told anything', t.typed('g') === '')
-    applyAgentState('g', 'busy'); await sleep(ENTER_AFTER_MS + 60)
-    ok('screen.start.6 and hears it once it has', t.typed('g') === 'early\r')
+    t.data('g', 'Welcome'); applyAgentState('g', 'busy'); await sleep(100); t.data('g', '\x1b[?2004h'); await sleep(100)
+    ok('screen.start.6 nor while it is still setting up its line', t.typed('g') === '' && !t.registry.ready('g'))
+    await sleep(100 + ENTER_AFTER_MS)
+    ok('screen.start.7 and hears it once it is quiet', t.typed('g') === 'early\r', JSON.stringify(t.typed('g')))
   }
   {
     let go; const t = setup(new Promise((r) => { go = r })); t.open('s')
