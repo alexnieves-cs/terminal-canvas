@@ -84,8 +84,8 @@ export interface CenterPagesProps {
   setFocusTask: (next: null) => void
   taskContextFor: (itemId: string | undefined) => ReviewTaskContext | undefined
   teammates: PersistedTeammate[] | null
-  /** M1003. Read the teammates again after saving one, so a new one can be started. */
-  reloadTeammates: () => void
+  /** M1003. Read the teammates again after saving one, and wait for it: `teammates` holds the new one a render later. */
+  reloadTeammates: () => Promise<void>
   moveSessionsToTask: (ids: readonly string[], taskId: string) => void
   pendingApprovals: ReturnType<typeof useApprovals>
   backendInfo: SessionBackendInfo | null

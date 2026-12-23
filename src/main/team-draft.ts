@@ -5,7 +5,7 @@
  * same reason: this is a single question whose answer is DATA, not a
  * conversation. So:
  *
- *   claude -p --output-format json --tools "" --json-schema <schema>
+ *   claude -p --output-format json --tools "" --strict-mcp-config --json-schema <schema>
  *          --append-system-prompt <how to plan> -- <goal and context>
  *
  * `--tools ""` gives the planner NO tools: it cannot read, write or run
@@ -17,6 +17,8 @@
  * It RUNS in the person's home, never in that folder (M1003). `claude -p` asks
  * no trust question: started inside a clone, it obeys the clone's CLAUDE.md and
  * runs the hooks in its `.claude/settings.json`, and `--tools ""` stops neither.
+ * `--tools ""` leaves the person's MCP servers on too, so `--strict-mcp-config`, with
+ * no config named, turns those off: the prompt carries text a stranger wrote.
  *
  * The answer is a DRAFT. Nothing here starts an agent or runs a check: the
  * renderer shows the plan, the person edits it, and only their Run moves it.
@@ -48,7 +50,7 @@ const SCRIPTS_MAX = 12
 const ENTRIES_MAX = 30
 
 export function teamArgs(prompt: string): string[] {
-  return ['-p', '--output-format', 'json', '--tools', '', '--json-schema', JSON.stringify(TEAM_SCHEMA), '--append-system-prompt', TEAM_SYSTEM_PROMPT, '--', prompt]
+  return ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--json-schema', JSON.stringify(TEAM_SCHEMA), '--append-system-prompt', TEAM_SYSTEM_PROMPT, '--', prompt]
 }
 
 /** What the planner is told about a folder: script lines and top-level names, never contents. */

@@ -6,7 +6,7 @@
  * tools and permission requests, and this is a single question whose answer
  * is DATA. So the argv is its own contract:
  *
- *   claude -p --output-format json --tools "" --json-schema <schema>
+ *   claude -p --output-format json --tools "" --strict-mcp-config --json-schema <schema>
  *          --append-system-prompt <how to answer> -- <the description>
  *
  * `--tools ""` gives the agent NO tools (measured against claude 2.1.268's
@@ -41,7 +41,7 @@ export const TOOL_TIMEOUT_MS = 180_000
 export const TOOL_DESCRIPTION_MAX = 2000
 
 export function toolArgs(description: string): string[] {
-  return ['-p', '--output-format', 'json', '--tools', '', '--json-schema', JSON.stringify(TOOL_SCHEMA), '--append-system-prompt', TOOL_SYSTEM_PROMPT, '--', description]
+  return ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--json-schema', JSON.stringify(TOOL_SCHEMA), '--append-system-prompt', TOOL_SYSTEM_PROMPT, '--', description]
 }
 
 export interface ToolGeneratorDeps {

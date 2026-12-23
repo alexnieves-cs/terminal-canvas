@@ -179,7 +179,7 @@ check(T, 'gt.main.1 the planner gets NO tools, the goal after `--`, and only scr
   const args = m.teamArgs('-goal')
   const toolsAt = args.indexOf('--tools')
   return {
-    pass: args[toolsAt + 1] === '' && args[args.length - 2] === '--' && args[args.length - 1] === '-goal' &&
+    pass: args[toolsAt + 1] === '' && args.includes('--strict-mcp-config') && args[args.length - 2] === '--' && args[args.length - 1] === '-goal' &&
       ctx.scripts.includes('test: vitest run') && ctx.entries.includes('src') && !ctx.entries.includes('.env'),
     detail: { args: args.filter((a) => a.length < 40), ctx }
   }
