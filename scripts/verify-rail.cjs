@@ -163,7 +163,7 @@ ok('4 nothing at all: "login shell"',
   const scoped = [names(wsA, ws), names(wsB, ws), names(both, mv), names(wsB, ws)]
   const one = new Map()
   const shared = [names(wsA, one), names(wsB, one), names(both, one), names(wsB, one)]
-  const canvasText = require('node:fs').readFileSync(join(__dirname, '../src/renderer/canvas/Canvas.tsx'), 'utf8')
+  const canvasText = require('./lib/canvas-source.cjs').canvasSource()
   const handed = /terminalNames\(displayPanels, ordinalBook\(inMergedView \? 'merged' : 'workspace'\)/.test(canvasText)
   ok('names.scope.1 one ordinal book per scope: a lone shell reads `home` in its workspace before AND after the merged view numbered it `home 2` (one shared book across the lists reproduces the renumbering), and Canvas hands the merged view its own book',
     ws !== mv && JSON.stringify(scoped) === JSON.stringify([['home'], ['home'], ['home', 'home 2'], ['home']]) &&
@@ -3074,7 +3074,7 @@ const session = (id, over = {}) => ({
   const workflow = read('src/renderer/workflow/WorkflowNode.tsx')
   const work = read('src/renderer/work/WorkNode.tsx')
   // M507. The per-panel render moved to PanelNode.tsx, which Canvas calls.
-  const canvasOwn = read('src/renderer/canvas/Canvas.tsx')
+  const canvasOwn = require('./lib/canvas-source.cjs').canvasSource()
   // M507. And the panel map that calls it moved to WorldLayers.tsx, which Canvas calls.
   const world = /\brenderWorldLayers\(\{/.test(canvasOwn) ? read('src/renderer/canvas/WorldLayers.tsx') : ''
   const canvas = /renderPanelNode\(panel, \{/.test(world) ? read('src/renderer/canvas/PanelNode.tsx') : ''

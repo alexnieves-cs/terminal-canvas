@@ -882,6 +882,10 @@ src/renderer/canvas/
                          orderings; also owns deleteWorkspaceRef and reloadWorkspacesRef
   useCanvasPointer.ts    the host's mouse gestures. Four handlers stay PLAIN functions —
                          memoizing them would be a behaviour change, not a cleanup
+  (M1020)                twenty-six more runs, lifted the same way; which file has which
+                         job is a table in build-log/m1020-canvas-split.md. useLateRefs.ts
+                         creates the refs read above the line that fills them. A check that
+                         reads Canvas.tsx as text reads scripts/lib/canvas-source.cjs
   useRailModels.ts       the built/signature/useMemo triples that freeze rail and inspector
                          row identity against a drag's 60Hz rect churn
   useFileTree.ts         the tree column. Roots on SELECTED, pastes into FOCUSED
