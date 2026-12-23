@@ -1,19 +1,29 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import '@renderer/eight'
+import { Button } from '@renderer/eight'
 import './one.css'
 import type { OneCommand } from '@shared/ipc-contract'
 import { cover } from '@renderer/covered'
 import { roomsClient } from '@renderer/rooms/rooms-client'
-import { outOf, type OneEngine, type PartProps, type Place } from './contract'
-import Floor from './floor'
+import type { OneEngine, PartProps, Place } from './contract'
+import type { FloorPlan } from './camera/levels'
+import { ZoomStage, type ZoomHandle } from './camera/ZoomStage'
+import { keyMeans } from './camera/gestures'
+import { LevelBar } from './camera/LevelBar'
+import Floor, { floorLights } from './floor'
+import { useFloor } from './floor/use-floor'
+import { useRooms } from './use-rooms'
 import RoomPart from './room'
 import ScreenPart from './screen'
+import { handsOn } from './screen/hands'
 import LeadPart from './lead'
 import ProofPart from './proof'
 import RoomRunner from './room/runner'
 import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
+
+/** Kept free of cards on the floor: the headline, and the lead's prompt bar. */
+const CLEAR = { top: 186, bottom: 132 }
 
 /** What this window covers. By name: the startup splash and the web demo's strip are on the body too, and are above it. */
 const UNDER = '.app, body > .mv, body > .skills-ws, body > [data-rd-settings-host], body > [data-radix-portal]'
@@ -36,8 +46,8 @@ const ELSEWHERE: Record<Exclude<OneCommand['kind'], 'show'>, string> = {
 /**
  * M1001. THE ONE ZOOM WINDOW, behind `labs.oneZoom`. It covers the 7.x shell
  * and leaves it running underneath: that is where the agents live. This is the
- * frame only, so that five lanes can build at once. Lane ZF replaces the plain
- * switch between levels with the camera.
+ * frame only, so that five lanes can build at once. The camera between the
+ * levels is `camera/ZoomStage.tsx` (M1102).
  *
  * `.app` is made `inert`, not `.shell`: turning the window over sets and clears
  * the shell's own (MovementStage), and two owners of one flag left the app dead.
@@ -47,7 +57,7 @@ const ELSEWHERE: Record<Exclude<OneCommand['kind'], 'show'>, string> = {
  */
 export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'rooms'> }): JSX.Element {
   const [place, setPlace] = useState<Place>({ level: 'floor' })
-  const rooms = useMemo(() => roomsClient(window.canvas.room, lent.workspaceId), [lent.workspaceId])
+  const client = useMemo(() => roomsClient(window.canvas.room, lent.workspaceId), [lent.workspaceId])
   const [unread, setUnread] = useState<string | null>(null)
 
   useEffect(() => {
@@ -55,9 +65,9 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
     setPlace({ level: 'floor' })
     setUnread(null)
     let gone = false
-    rooms.load().catch((e: unknown) => { if (!gone) setUnread(e instanceof Error ? e.message : String(e)) })
+    client.load().catch((e: unknown) => { if (!gone) setUnread(e instanceof Error ? e.message : String(e)) })
     return () => { gone = true }
-  }, [rooms])
+  }, [client])
 
   // Before paint, so no key falls between this window appearing and the canvas going deaf (covered.ts).
   useLayoutEffect(() => {
@@ -67,17 +77,19 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
     // portals on the body. Tab walked out of this window into them. One already inert is somebody else's to give back.
     const under = [...document.querySelectorAll<HTMLElement>(UNDER)].filter((el) => !el.inert)
     for (const el of under) el.inert = true
+    // The app's toasts draw over this window. charts-toasts.css lifts them clear of the prompt bar.
+    document.body.dataset.oneZoom = ''
     return () => {
       uncover()
       for (const el of under) el.inert = false
+      delete document.body.dataset.oneZoom
       if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true })
     }
   }, [])
 
-  // What was pressed to get here is gone with the level it was on, and focus falls to the body with it:
-  // Escape would then reach nobody. It lands on the window instead.
+  // It takes the keyboard when it opens, or Escape would reach nobody. After that the camera hands focus from level to level.
   const root = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (root.current?.contains(document.activeElement) !== true) root.current?.focus() }, [place])
+  useEffect(() => { if (root.current?.contains(document.activeElement) !== true) root.current?.focus() }, [])
 
   // Counted, so that the same answer twice is said twice.
   const [said, setSaid] = useState<{ n: number; words: string } | null>(null)
@@ -100,7 +112,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
       if (id === undefined) { setPlace({ level: 'floor' }); return }
       const show = (): void => {
         if (mine !== asked.current) return
-        const all = rooms.get()
+        const all = client.get()
         const room = all?.find((r) => r.team.some((s) => s.panelId === id || s.agentId === `p:${id}`))
         if (room !== undefined) setPlace({ level: 'screen', roomId: room.id, panelId: id })
         // Null is "not read", which is not "in no room". And only this workspace's rooms are held.
@@ -108,39 +120,63 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
         else if (panelsRef.current.some((p) => p.rect.id === id)) say('That agent is not in a room. It is in the current app.')
         else say('That agent is not in this workspace.')
       }
-      if (rooms.get() === null) rooms.load().then(show, show)
+      if (client.get() === null) client.load().then(show, show)
       else show()
     })
     // An answer still on its way belongs to the workspace that was left.
     return () => { asked.current += 1; stop() }
-  }, [rooms, say, panelsRef])
+  }, [client, say, panelsRef])
 
-  const engine: OneEngine = { ...lent, rooms }
-  const part = (level: Place['level']): PartProps => ({ engine, place, go: setPlace, shown: place.level === level })
+  const engine: OneEngine = { ...lent, rooms: client }
+  const rooms = useRooms(client)
+  const floor = useFloor(engine)
+  // By what they are, not by the array: the floor is worked out again on every agent's every change of state.
+  const order = (floor ?? []).map((r) => r.id).join('\n')
+  const roomIds = useMemo(() => (order === '' ? [] : order.split('\n')), [order])
+  const lightsOf = useCallback((plan: FloorPlan) => floorLights(floor ?? [], plan), [floor])
+  const zoom = useRef<ZoomHandle>(null)
+  const nameOf = (p: Place): string => {
+    if (p.level === 'floor') return 'The floor'
+    const room = floor?.find((r) => r.id === p.roomId)
+    if (p.level === 'room') return room?.name ?? 'A room that is gone'
+    if (p.level === 'proof') return `The proof for ${lent.workItems.find((w) => w.id === p.itemId)?.title ?? 'work that is gone'}`
+    return room?.agents.find((a) => a.panelId === p.panelId)?.name ?? 'An agent’s screen'
+  }
+  const onKey = (e: KeyboardEvent): void => {
+    const el = e.target instanceof Element ? e.target : null
+    // A part that used the key itself (a menu it closed) has said so. In a terminal the person has taken over every
+    // key is the program's, except with ⌘, which no program hears: without that the keyboard could go in and never
+    // out. In one they only watch, no key reaches the program, so Escape goes out from there as from anywhere.
+    const terminal = el?.closest('.xterm')?.closest<HTMLElement>('[data-panel-id]')?.dataset['panelId']
+    if (e.defaultPrevented || (terminal !== undefined && !e.metaKey && handsOn(terminal) !== null)) return
+    const step = keyMeans(e, el?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') != null)
+    if (step === null || (step !== 'in' && place.level === 'floor')) return
+    e.preventDefault()
+    if (step === 'floor') setPlace({ level: 'floor' })
+    else zoom.current?.step(step === 'in')
+  }
 
   return createPortal(
-    <div className="one" ref={root} tabIndex={-1} data-eight data-level={place.level} onKeyDown={(e) => {
-      // A part that used the Escape itself (a menu it closed) has said so.
-      // In a terminal it is the program's.
-      if (e.key !== 'Escape' || e.defaultPrevented || (e.target instanceof Element && e.target.closest('.xterm') !== null) || place.level === 'floor') return
-      e.preventDefault()
-      setPlace(outOf(place))
-    }}>
-      {unread !== null && <p role="alert">The rooms could not be read: {unread}</p>}
-      <p className="one__said" role="status">{said !== null && <span key={said.n}>{said.words}</span>}</p>
+    <div className="one" ref={root} tabIndex={-1} data-eight data-level={place.level} onKeyDown={onKey}>
       <main className="one__stage">
-        {place.level === 'floor' && <Floor {...part('floor')} />}
-        {place.level === 'room' && <RoomPart {...part('room')} />}
-        {place.level === 'screen' && <ScreenPart {...part('screen')} />}
-        {place.level === 'proof' && <ProofPart {...part('proof')} />}
+        <ZoomStage
+          ref={zoom} place={place} go={setPlace} roomIds={roomIds} clear={CLEAR} lightsOf={lightsOf} nameOf={nameOf}
+          floor={(plan, shown, hint) => <Floor floor={floor} unread={unread} rooms={rooms} plan={plan} shown={shown} go={setPlace} hint={hint} />}
+          part={(p, shown) => {
+            const props: PartProps = { engine, place: p, go: setPlace, shown }
+            return p.level === 'room' ? <RoomPart {...props} /> : p.level === 'screen' ? <ScreenPart {...props} /> : p.level === 'proof' ? <ProofPart {...props} /> : null
+          }}
+        />
       </main>
-      <LeadPart {...part(place.level)} />
+      <LevelBar place={place} go={setPlace} nameOf={nameOf} />
+      <p className="one__said" role="status">{said !== null && <span key={said.n}>{said.words}</span>}</p>
+      <LeadPart engine={engine} place={place} go={setPlace} shown />
       {/* Never inside a level: they must go on when the person steps out of it. */}
       <RoomRunner engine={engine} />
       <LeadKeeper engine={engine} />
       <RuleAccept engine={engine} />
       {/* The switch lives in Settings, and Settings is under this window. Without a way out here, turning it on is a trap. */}
-      <button type="button" className="one__leave" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Back to the current app</button>
+      <Button look="quiet" className="one__leave" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Back to the current app</Button>
     </div>,
     document.body
   )

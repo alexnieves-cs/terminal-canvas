@@ -1,0 +1,18 @@
+/* Builds scripts/one-floor-page.tsx into one folder a window can open as a file. Answers its index.html. */
+'use strict'
+const { join } = require('node:path')
+const { mkdirSync, writeFileSync } = require('node:fs')
+const { buildSync } = require('esbuild')
+const ROOT = join(__dirname, '../..')
+exports.buildFloorPage = () => {
+  const out = join(ROOT, 'out/one-floor-page')
+  mkdirSync(out, { recursive: true })
+  buildSync({
+    entryPoints: [join(ROOT, 'scripts/one-floor-page.tsx')], outfile: join(out, 'page.js'), bundle: true, format: 'iife', platform: 'browser', jsx: 'automatic', logLevel: 'error',
+    define: { 'process.env.NODE_ENV': '"production"' }, alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') },
+    loader: { '.woff2': 'file', '.svg': 'dataurl', '.png': 'dataurl' }
+  })
+  const page = join(out, 'index.html')
+  writeFileSync(page, '<!doctype html><meta charset="utf-8"><title>The floor</title><link rel="stylesheet" href="page.css"><style>html,body{margin:0;height:100%}</style><div id="root"></div><script src="page.js"></script>')
+  return page
+}

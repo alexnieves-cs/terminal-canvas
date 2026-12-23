@@ -1,0 +1,49 @@
+# M1102: one camera goes through Floor, Room, Screen and Proof
+
+Wheel, pinch, drag and keys move one camera. Zooming in on a thing goes to that thing, and a flight can be stopped at
+any moment and comes back exactly.
+
+## How it works
+
+- **Every level is drawn in a box of the window's own size** (`one/camera/levels.ts`, pure). The floor's box is the
+  world. A room's sits over its card, shrunk to it. A screen's or a proof's sits over its tile in the room. So a flight
+  never changes the size of anything and no terminal is refitted. **At rest the camera and the box cancel out**, and
+  the level has no transform at all: text is drawn at its true size.
+- **The camera is ZC's store**, an instance of its own. A frame of a flight writes transforms and renders nothing in React.
+- **Never a blank.** The next level is in the page before the camera moves: at a press, at the first turn of a wheel,
+  and when a room is pointed at or tabbed to. It is solid before the one it grows out of starts to go.
+- **The room or tile to go to is chosen when a push starts and kept**, so what you zoom into cannot change under your hand.
+- **A push is judged by its direction**: a clear one goes on to the next level, a nudge goes back.
+- A wheel over something that scrolls scrolls it, and at its end it does not turn into a zoom. A pinch always zooms.
+- **Keys**: Enter or + goes in to what has the keyboard, Escape or − goes out, ⌘0 goes to the floor. In a terminal you have taken over, every
+  key without ⌘ is the program's. Going out, the keyboard returns to what you had opened.
+- A level you are not at is `inert`: not read out, not reached by Tab.
+- **Reduce Motion**: no flight. The place changes and fades in over 200 ms.
+
+## For the parts inside it
+
+- `data-screen-of={panelId}` on a small screen and `data-proof-of={itemId}` on a card of work say where the next level
+  grows from. Without them it grows from the middle.
+- `shown` is true only at rest at true size.
+- Your box is the window's size. Scroll inside it. The top 52 px are the breadcrumb and the window's drag area.
+
+## The app's toasts
+
+The window makes `.app` inert, and the toasts were drawn in it: seen, not closable, not read out. `CanvasToaster` now
+draws on the body, above this window and clear of the prompt bar. In the current app they are where they were.
+
+## Traps
+
+- `.one-stage` is `overflow: clip`. A `hidden` box is still scrolled by the browser when focus lands outside it, and
+  the whole camera is then off by that much.
+- A card reached by keyboard that is already in view must still stop a scroll under way to the card before it.
+
+## Tested
+
+`verify:one-floor` (plain): the geometry and what each hand means. `verify:one-floor-zoom` (Electron, the real app):
+wheel, pinch, slide, keys, a flight stopped halfway, six changes of mind in a row, every painted frame of a flight,
+Reduce Motion, a window made smaller. Not tested: a real trackpad.
+
+## Frame time
+
+`verify:one-floor-page` measures thirty agents in six rooms, at rest, flying and zooming by hand.

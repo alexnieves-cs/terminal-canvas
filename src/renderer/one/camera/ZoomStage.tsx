@@ -1,0 +1,426 @@
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode, type Ref } from 'react'
+import { createCamera } from '@renderer/canvas/camera'
+import { panBy, zoomAt, type Point, type ScreenRect, type Size, type Viewport } from '@renderer/canvas/viewport'
+import { Ground, isStill, type GroundHandle, type GroundLight } from '@renderer/eight'
+import type { Place } from '../contract'
+import { maySlide, scrollsUnder, wheelMeans } from './gestures'
+import {
+  boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, WORLD,
+  type Box, type Clear, type FloorPlan
+} from './levels'
+import './camera.css'
+
+/**
+ * M1102. ONE CAMERA OVER THE FOUR LEVELS.
+ *
+ * Each level is a layer of the window's size (levels.ts says why). The camera is
+ * ZC's store, so a frame of a flight writes transforms and renders nothing in
+ * React. React hears three things: which layers must exist, which one is being
+ * looked at, and whether the camera is at rest.
+ *
+ * WHAT THE LEVELS OWE IT. A screen tile in the room carries `data-screen-of`
+ * with its panel's id, and the card of a piece of work `data-proof-of` with its
+ * task's: that is where the next level grows from. With neither it grows from
+ * the middle.
+ *
+ * WHAT IT PROMISES THEM. `shown` is true only at rest at true size. In flight, at
+ * another level, and while a hand is on the wheel, it is false.
+ */
+export interface ZoomHandle {
+  /** One level in, to what has the keyboard or is nearest the middle; one level out. */
+  step: (inward: boolean) => void
+  ripple: (x: number, y: number) => void
+}
+
+export interface ZoomStageProps {
+  place: Place
+  go: (place: Place) => void
+  /** The rooms, in the floor's order. */
+  roomIds: readonly string[]
+  clear: Clear
+  lightsOf: (plan: FloorPlan) => readonly GroundLight[]
+  floor: (plan: FloorPlan, shown: boolean, hint: (roomId: string | null) => void) => ReactNode
+  /** One level's own part, for a place that is not the floor. */
+  part: (place: Place, shown: boolean) => ReactNode
+  nameOf: (place: Place) => string
+  ref?: Ref<ZoomHandle>
+}
+
+/** A hand that has stopped for this long has let go. */
+const REST_MS = 170
+/** Past the last level and back: `restingLevel` brings it home. */
+const LIMITS = { min: 0.6, max: 600 }
+const HINT_MS = 90
+const FADE_MS = 200
+
+const levelOf = (p: Place): number => (p.level === 'floor' ? 0 : p.level === 'room' ? 1 : 2)
+export const keyOf = (p: Place): string => (p.level === 'floor' ? 'floor' : p.level === 'room' ? `room:${p.roomId}` : p.level === 'screen' ? `screen:${p.roomId}:${p.panelId}` : `proof:${p.roomId}:${p.itemId}`)
+const roomOf = (p: Place): string | undefined => (p.level === 'floor' ? undefined : p.roomId)
+const samePlace = (a: Place, b: Place): boolean => keyOf(a) === keyOf(b)
+const THINGS = '[data-screen-of], [data-proof-of]'
+const placeAt = (el: Element, roomId: string): Place => {
+  const panelId = el.getAttribute('data-screen-of')
+  return panelId !== null ? { level: 'screen', roomId, panelId } : { level: 'proof', roomId, itemId: el.getAttribute('data-proof-of') ?? '' }
+}
+
+export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, nameOf, ref }: ZoomStageProps): JSX.Element {
+  const host = useRef<HTMLDivElement>(null)
+  const ground = useRef<GroundHandle>(null)
+  const layers = useRef(new Map<string, HTMLElement>())
+  const [camera] = useState(() => createCamera({ x: 0, y: 0, scale: 1 }, { limits: LIMITS }))
+  const [size, setSize] = useState<Size>({ width: 1200, height: 800 })
+  const plan = useMemo(() => planFloor(roomIds.length, size, clear), [roomIds.length, size, clear])
+
+  // What a flight or a hand is on its way to, and what it is leaving. Both stay drawn until it is over.
+  const [aim, setAim] = useState<Place | null>(null)
+  const [last, setLast] = useState(place)
+  const [leaving, setLeaving] = useState<readonly Place[]>([])
+  const [moving, setMoving] = useState(false)
+  // While rendering, so the level being left is never unmounted for a frame, nor told it is at rest.
+  if (!samePlace(last, place)) { setLast(place); setLeaving([...leaving.filter((p) => !samePlace(p, place)), last]); setMoving(true) }
+
+  const mounted = useMemo(() => {
+    const rooms = new Map<string, Place>(), inner = new Map<string, Place>()
+    for (const p of [place, ...leaving, ...(aim === null ? [] : [aim])]) {
+      const roomId = roomOf(p)
+      if (roomId === undefined) continue
+      rooms.set(roomId, { level: 'room', roomId })
+      if (levelOf(p) === 2) inner.set(keyOf(p), p)
+    }
+    return { rooms: [...rooms.values()], inner: [...inner.values()] }
+  }, [place, leaving, aim])
+
+  // Everything the page's own listeners read, always this render's.
+  const now = useRef({ place, aim, plan, size, roomIds, go, mounted, clear })
+  now.current = { place, aim, plan, size, roomIds, go, mounted, clear }
+
+  /* ── Where things are ──────────────────────────────────────────────────── */
+
+  const inner = useRef(new Map<string, Box>())
+  const cardOf = useCallback((roomId: string): ScreenRect | undefined => now.current.plan.cards[now.current.roomIds.indexOf(roomId)], [])
+  const roomBox = useCallback((roomId: string): Box => {
+    const { size: s } = now.current
+    // A room that is gone grows out of the middle, so that a place that points at it still ends somewhere.
+    return boxOver(cardOf(roomId) ?? { x: s.width / 3, y: s.height / 3, w: s.width / 3, h: s.height / 3 }, s)
+  }, [cardOf])
+  /** Read where the thing is in its room, in the room's own sizes. The room may be scaled as it is read. */
+  const measure = useCallback((p: Place): void => {
+    const roomId = roomOf(p), { size: s } = now.current
+    if (roomId === undefined || p.level === 'floor' || p.level === 'room') return
+    const layer = layers.current.get(`room:${roomId}`)
+    const thing = layer?.querySelector(p.level === 'screen' ? `[data-screen-of="${CSS.escape(p.panelId)}"]` : `[data-proof-of="${CSS.escape(p.itemId)}"]`)
+    let rect: ScreenRect = { x: s.width / 3, y: s.height / 3, w: s.width / 3, h: s.height / 3 }
+    if (layer !== undefined && thing != null) {
+      const a = layer.getBoundingClientRect(), b = thing.getBoundingClientRect(), k = a.width / s.width
+      if (k > 0 && b.width > 0) rect = { x: (b.left - a.left) / k, y: (b.top - a.top) / k, w: b.width / k, h: b.height / k }
+    }
+    inner.current.set(keyOf(p), boxOver(rect, s, roomBox(roomId)))
+  }, [roomBox])
+  const boxOf = useCallback((p: Place): Box => {
+    const roomId = roomOf(p)
+    if (roomId === undefined) return WORLD
+    if (levelOf(p) === 1) return roomBox(roomId)
+    if (!inner.current.has(keyOf(p))) measure(p)
+    return inner.current.get(keyOf(p)) ?? roomBox(roomId)
+  }, [measure, roomBox])
+  const chainOf = useCallback((p: Place): Box[] => {
+    const roomId = roomOf(p)
+    return roomId === undefined ? [WORLD] : levelOf(p) === 1 ? [WORLD, roomBox(roomId)] : [WORLD, roomBox(roomId), boxOf(p)]
+  }, [boxOf, roomBox])
+  const homeFor = useCallback((p: Place): Viewport => {
+    if (p.level !== 'floor') return homeOf(boxOf(p))
+    const { plan: f, size: s } = now.current
+    return floorHome(camera.view(), f, s)
+  }, [boxOf, camera])
+
+  /* ── Drawing: one write per layer per frame ────────────────────────────── */
+
+  const paint = useCallback((view: Viewport): void => {
+    const { mounted: m, place: at, aim: to, size: s } = now.current
+    const deepest = to !== null && levelOf(to) > levelOf(at) ? to : m.inner[0] ?? m.rooms[0] ?? at
+    const draw = (p: Place, depth: number): void => {
+      const el = layers.current.get(keyOf(p))
+      if (el === undefined) return
+      const drawn = drawnAt(boxOf(p), view)
+      const off = drawn !== null && (drawn.x > s.width || drawn.y > s.height || drawn.x + s.width * drawn.scale < 0)
+      const shown = off && p.level !== 'floor' ? 0 : shownAt(levelOf(p), depth)
+      el.style.transform = drawn === null ? 'none' : `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.scale})`
+      el.style.opacity = shown > 0.995 ? '1' : String(shown)
+      // Kept in the page and out of the picture: it is drawn and measured before it is reached.
+      el.style.visibility = shown < 0.01 ? 'hidden' : 'visible'
+      if (p.level === 'floor') return
+      el.style.setProperty('--z-one-paper', paperAt(levelOf(p), depth).toFixed(3))
+      const card = p.level === 'room' ? layers.current.get('floor')?.querySelector<HTMLElement>(`[data-room-card="${CSS.escape(p.roomId)}"]`) : null
+      card?.style.setProperty('--z-one-open', shown.toFixed(3))
+    }
+    const depth = depthOf(view.scale, chainOf(deepest))
+    draw({ level: 'floor' }, depth)
+    for (const r of m.rooms) {
+      const mine = m.inner.find((p) => roomOf(p) === roomOf(r))
+      draw(r, depthOf(view.scale, chainOf(mine ?? r)))
+    }
+    for (const p of m.inner) draw(p, depthOf(view.scale, chainOf(p)))
+    host.current?.style.setProperty('--one-depth', depth.toFixed(3))
+    ground.current?.setCamera(view)
+  }, [boxOf, chainOf])
+  useLayoutEffect(() => camera.subscribe(paint), [camera, paint])
+  // A layer that has just been mounted has been drawn nowhere yet.
+  useLayoutEffect(() => { paint(camera.view()) }, [camera, paint, mounted, plan])
+
+  /* ── Going there ───────────────────────────────────────────────────────── */
+
+  const trip = useRef(0)
+  /** Where the last trip set out from: going back out, the keyboard returns to the thing that was opened. */
+  const origin = useRef<Place | null>(null)
+  const land = useCallback((): void => {
+    const at = now.current.place
+    setLeaving([]); setAim(null); setMoving(false)
+    for (const k of [...inner.current.keys()]) if (k !== keyOf(at)) inner.current.delete(k)
+    // The keyboard goes where the eye went, unless the person has put it somewhere since.
+    const active = document.activeElement
+    if (active !== null && active !== document.body && active !== host.current) return
+    const layer = layers.current.get(keyOf(at)), came = origin.current
+    const thing = came === null || levelOf(came) <= levelOf(at) ? undefined
+      : at.level === 'floor' ? layer?.querySelector(`[data-room-card="${CSS.escape(roomOf(came) ?? '')}"]`)
+        : came.level === 'screen' ? layer?.querySelector(`[data-screen-of="${CSS.escape(came.panelId)}"]`)
+          : came.level === 'proof' ? layer?.querySelector(`[data-proof-of="${CSS.escape(came.itemId)}"]`) : undefined
+    const spot = thing?.matches('button, a[href], [tabindex]') === true ? thing : thing?.querySelector('button, a[href], [tabindex]')
+    ;(spot instanceof HTMLElement ? spot : layer)?.focus({ preventScroll: true })
+  }, [])
+  const fly = useCallback((to: Place, from: Place | null): void => {
+    const mine = ++trip.current
+    if (from !== null) origin.current = from
+    const hop = (target: Viewport): Promise<boolean> => {
+      const start = camera.view(), about = pivotOf(start, target)
+      return camera.flyTo(target, { ms: flightMs(start, target), ...(about === undefined ? {} : { about }) })
+    }
+    void (async () => {
+      if (isStill()) {
+        // Reduce Motion: no journey. The place changes at once and fades in.
+        await hop(homeFor(to))
+        layers.current.get(keyOf(to))?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' })
+      } else {
+        // From deep in one room to deep in another there is nothing to see on the straight line: go out and in again.
+        const far = from !== null && roomOf(from) !== undefined && roomOf(to) !== undefined && roomOf(from) !== roomOf(to) && (levelOf(from) === 2 || levelOf(to) === 2)
+        if (far && !(await hop({ x: 0, y: camera.view().scale === 1 ? camera.view().y : 0, scale: 1 }))) return
+        if (mine !== trip.current || !(await hop(homeFor(to)))) return
+      }
+      if (mine === trip.current) land()
+    })()
+  }, [camera, homeFor, land])
+
+  const was = useRef<{ place: Place; size: Size; plan: FloorPlan } | null>(null)
+  useLayoutEffect(() => {
+    const before = was.current
+    was.current = { place, size, plan }
+    if (before !== null && !samePlace(before.place, place)) {
+      // Measured before it moves, and only on the way in: on the way out the camera stands on the old answer.
+      if (levelOf(place) === 2 && levelOf(before.place) < 2) measure(place)
+      // Focus was in a level that is being left, and a key pressed on the way must still reach the window.
+      if (host.current?.contains(document.activeElement) === true || document.activeElement === document.body) host.current?.focus({ preventScroll: true })
+      fly(place, before.place)
+      return
+    }
+    // The window changed size, or a room came or went and the cards moved: the camera is put back over the same place.
+    inner.current.clear()
+    trip.current += 1
+    camera.place(homeFor(place))
+    paint(camera.view())
+    land()
+  }, [place, size, plan, camera, fly, homeFor, land, measure, paint])
+
+  useLayoutEffect(() => {
+    const el = host.current
+    if (el === null) return undefined
+    const read = (): void => { setSize((s) => (s.width === el.clientWidth && s.height === el.clientHeight ? s : { width: el.clientWidth, height: el.clientHeight })) }
+    read()
+    camera.attach({ size: () => now.current.size, still: isStill })
+    const seen = new ResizeObserver(read)
+    seen.observe(el)
+    return () => { seen.disconnect() }
+  }, [camera])
+
+  /* ── Hands ─────────────────────────────────────────────────────────────── */
+
+  const hand = useRef<{ began: number; from: Viewport; timer: ReturnType<typeof setTimeout> | null; held: boolean } | null>(null)
+  const settle = useCallback((): void => {
+    const h = hand.current
+    if (h === null || h.held) return
+    hand.current = null
+    const { place: at, aim: to, plan: f, size: s, roomIds: ids } = now.current
+    const view = camera.view()
+    const target = to ?? at
+    let dest: Place = at
+    const level = restingLevel(levelOf(at), h.began, view, chainOf(levelOf(target) > levelOf(at) ? target : at))
+    if (level === 0) dest = { level: 'floor' }
+    else if (level === 1) dest = { level: 'room', roomId: roomOf(target) ?? roomOf(at) ?? '' }
+    else dest = target
+    if (level === 1 && levelOf(at) === 1 && samePlace(dest, at)) {
+      // Slid sideways out of a room: into the one that is now in the middle.
+      const mid = { x: (s.width / 2 - view.x) / view.scale, y: (s.height / 2 - view.y) / view.scale }
+      const near = nearestTo(ids.map((id, i) => ({ id, rect: f.cards[i] as ScreenRect })), mid)
+      if (near !== undefined && Math.hypot(view.x - h.from.x, view.y - h.from.y) > s.width * 0.3) dest = { level: 'room', roomId: near.id }
+    }
+    if (samePlace(dest, at)) fly(at, null)
+    else now.current.go(dest)
+  }, [camera, chainOf, fly])
+  const touch = useCallback((held = false): void => {
+    if (hand.current === null) { trip.current += 1; hand.current = { began: camera.view().scale, from: camera.view(), timer: null, held }; setMoving(true) }
+    const h = hand.current
+    h.held = held
+    if (h.timer !== null) clearTimeout(h.timer)
+    h.timer = held ? null : setTimeout(settle, REST_MS)
+  }, [camera, settle])
+
+  /** What zooming in here would go to. */
+  const aimAt = useCallback((p: Point): Place | null => {
+    const { place: at, plan: f, roomIds: ids } = now.current
+    const view = camera.view()
+    if (levelOf(at) === 0) {
+      const near = nearestTo(ids.map((id, i) => ({ id, rect: f.cards[i] as ScreenRect })), { x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale })
+      return near === undefined ? null : { level: 'room', roomId: near.id }
+    }
+    const roomId = roomOf(at)
+    if (levelOf(at) !== 1 || roomId === undefined) return null
+    const box = host.current?.getBoundingClientRect(), layer = layers.current.get(keyOf(at))
+    if (box === undefined || layer === undefined) return null
+    const things = [...layer.querySelectorAll(THINGS)].map((el) => { const r = el.getBoundingClientRect(); return { el, rect: { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height } } })
+    const near = nearestTo(things, p)
+    return near === undefined ? null : placeAt(near.el, roomId)
+  }, [camera])
+  const zoomBy = useCallback((p: Point, factor: number): void => {
+    touch()
+    const at = now.current.place
+    // Chosen at the start of a push and kept: what it grows towards must not change under the hand.
+    if (factor > 1 && now.current.aim === null) {
+      const to = aimAt(p)
+      if (to !== null) { if (levelOf(to) === 2) measure(to); now.current.aim = to; setAim(to) }
+    }
+    const chain = chainOf(now.current.aim ?? at), deepest = chain[chain.length - 1] as Box
+    camera.move((v) => zoomAt(v, p, factor, { min: 0.75, max: 1.25 / deepest.s }))
+  }, [aimAt, camera, chainOf, measure, touch])
+
+  useEffect(() => {
+    const el = host.current
+    if (el === null) return undefined
+    const at = (e: MouseEvent): Point => { const b = el.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top } }
+    const layerNow = (): Element | null => layers.current.get(keyOf(now.current.place)) ?? null
+    const onWheel = (e: WheelEvent): void => {
+      const target = e.target instanceof Element ? e.target : el
+      const { place: here, plan: f, size: s } = now.current
+      const means = wheelMeans(e, {
+        scrolls: scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
+        tall: here.level === 'floor' && hand.current === null && f.height > s.height + 1
+      })
+      if (means.do === 'leave') return
+      // Before the page scrolls or Chromium zooms it, and before a terminal hears a pinch as a scroll.
+      e.preventDefault(); e.stopPropagation()
+      if (means.do === 'zoom') { zoomBy(at(e), means.factor); return }
+      if (here.level === 'floor' && hand.current === null) { trip.current += 1; camera.move((v) => floorHome(panBy(v, 0, means.dy), f, s)); return }
+      touch()
+      camera.move((v) => panBy(v, means.dx, means.dy))
+    }
+    let press: { x: number; y: number; slid: boolean; id: number } | null = null
+    const onDown = (e: PointerEvent): void => {
+      const target = e.target instanceof Element ? e.target : el
+      if (e.button !== 0 && e.button !== 1) return
+      if (e.button === 0 && !maySlide(target, now.current.place.level === 'floor')) return
+      press = { x: e.clientX, y: e.clientY, slid: false, id: e.pointerId }
+    }
+    const onMove = (e: PointerEvent): void => {
+      if (press === null || e.pointerId !== press.id) return
+      const dx = e.clientX - press.x, dy = e.clientY - press.y
+      if (!press.slid) {
+        if (Math.hypot(dx, dy) < 6) return
+        press.slid = true
+        el.setPointerCapture(e.pointerId)
+        el.dataset.sliding = ''
+      }
+      press.x = e.clientX; press.y = e.clientY
+      touch(true)
+      camera.move((v) => panBy(v, dx, dy))
+    }
+    const onUp = (e: PointerEvent): void => {
+      if (press === null || e.pointerId !== press.id) return
+      const slid = press.slid
+      press = null
+      delete el.dataset.sliding
+      if (!slid) return
+      // The press that ends a slide is not a press on the card it ended over.
+      el.addEventListener('click', (c) => { c.preventDefault(); c.stopPropagation() }, { capture: true, once: true })
+      setTimeout(() => { el.dispatchEvent(new MouseEvent('click')) }, 0)
+      if (hand.current !== null) { hand.current.held = false; settle() }
+    }
+    el.addEventListener('wheel', onWheel, { passive: false, capture: true })
+    el.addEventListener('pointerdown', onDown)
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerup', onUp)
+    el.addEventListener('pointercancel', onUp)
+    return () => {
+      el.removeEventListener('wheel', onWheel, { capture: true })
+      el.removeEventListener('pointerdown', onDown)
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('pointercancel', onUp)
+      if (hand.current?.timer != null) clearTimeout(hand.current.timer)
+      camera.interrupt()
+    }
+  }, [camera, settle, touch, zoomBy])
+
+  // A room somebody points at or tabs to is drawn before they ask for it.
+  const hinting = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hint = useCallback((roomId: string | null): void => {
+    if (hinting.current !== null) clearTimeout(hinting.current)
+    hinting.current = null
+    if (roomId === null || now.current.place.level !== 'floor') return
+    hinting.current = setTimeout(() => { if (hand.current === null && now.current.place.level === 'floor') setAim({ level: 'room', roomId }) }, HINT_MS)
+  }, [])
+  useEffect(() => () => { if (hinting.current !== null) clearTimeout(hinting.current) }, [])
+
+  useImperativeHandle(ref, () => ({
+    ripple: (x, y) => { ground.current?.ripple(x, y) },
+    step: (inward) => {
+      const { place: at, size: s } = now.current
+      if (!inward) { if (at.level !== 'floor') now.current.go(at.level === 'room' ? { level: 'floor' } : { level: 'room', roomId: at.roomId }); return }
+      const active = document.activeElement
+      const card = active?.closest('[data-room-card]')?.getAttribute('data-room-card')
+      if (at.level === 'floor' && card != null) { now.current.go({ level: 'room', roomId: card }); return }
+      const thing = active?.closest(THINGS)
+      if (at.level === 'room' && thing != null) { now.current.go(placeAt(thing, at.roomId)); return }
+      const to = aimAt({ x: s.width / 2, y: s.height / 2 })
+      if (to !== null) now.current.go(to)
+    }
+  }), [aimAt])
+
+  const lights = useMemo(() => lightsOf(plan), [lightsOf, plan])
+  const layer = (p: Place, children: ReactNode): JSX.Element => {
+    const here = samePlace(p, place)
+    return (
+      <div
+        key={keyOf(p)} className="one-layer" data-one-level={p.level} data-here={here || undefined} tabIndex={-1} role="region" aria-label={nameOf(p)}
+        // A level you are not at takes no focus and is not read out, drawn or not.
+        inert={!here} ref={(el) => { if (el === null) layers.current.delete(keyOf(p)); else layers.current.set(keyOf(p), el) }}
+      >
+        {children}
+      </div>
+    )
+  }
+  return (
+    <div ref={host} className="one-stage" tabIndex={-1} data-moving={moving || undefined}
+      onFocus={(e) => {
+        // Along the floor with the keyboard: the card that has it is brought into the clear.
+        const id = e.target.closest('[data-room-card]')?.getAttribute('data-room-card')
+        const card = id == null ? undefined : cardOf(id)
+        if (card === undefined || place.level !== 'floor' || hand.current !== null || !e.target.matches(':focus-visible')) return
+        const to = floorTo(card, camera.view(), plan, size, clear)
+        // Already in view: but the scroll to the card before it may still be under way, and would carry this one off.
+        if (Math.abs(to.y - camera.view().y) <= 1) camera.interrupt()
+        else void camera.flyTo(to, { ms: 260 })
+      }}>
+      <Ground ref={ground} lights={lights} />
+      {layer({ level: 'floor' }, floor(plan, place.level === 'floor' && !moving, hint))}
+      {mounted.rooms.map((p) => layer(p, part(p, samePlace(p, place) && !moving)))}
+      {mounted.inner.map((p) => layer(p, part(p, samePlace(p, place) && !moving)))}
+    </div>
+  )
+}

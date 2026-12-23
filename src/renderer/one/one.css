@@ -13,8 +13,17 @@
 [data-eight] .one__stage {
   position: absolute;
   inset: 0;
-  padding: var(--z-7);
 }
+
+/* The top strip moves the window, as a title bar does. What is in it must say no, or it cannot be pressed. */
+[data-eight] .one-bar { position: absolute; inset: 0 0 auto; height: 52px; display: flex; align-items: center; padding: 0 var(--z-4) 0 92px; -webkit-app-region: drag; }
+[data-eight] .one-bar__path, [data-eight] .one__leave { -webkit-app-region: no-drag; }
+[data-eight] .one-bar__path ol { display: flex; align-items: center; list-style: none; margin: 0; padding: 3px; border-radius: var(--z-r-full); background: var(--z-sheet); box-shadow: var(--z-edge), var(--z-lift-0); }
+[data-eight] .one-bar__path li { display: flex; min-width: 0; }
+[data-eight] .one-bar__path button { all: unset; box-sizing: border-box; max-width: 260px; min-height: 28px; padding: 4px 14px; border-radius: var(--z-r-full); color: var(--z-ink-2); font-size: var(--z-fs-ui); font-weight: 500; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+[data-eight] .one-bar__path button:hover { color: var(--z-ink); }
+[data-eight] .one-bar__path button[aria-current] { background: var(--z-sel); color: var(--z-on-sel); cursor: default; }
+[data-eight] .one-bar__path button:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
 
 [data-eight] .one__leave {
   position: absolute;

@@ -109,6 +109,7 @@ const load = (entry) => {
   const ON_BODY = {
     'movement/MovementStage.tsx': '.mv', 'shell/SkillsPane.tsx': '.skills-ws', 'settings/mount.tsx': '[data-rd-settings-host]',
     'canvas/StartupSplash.tsx': null, // the splash is above both windows and goes by itself
+    'shell/CanvasToaster.tsx': null, // the app's toasts are above both windows, and must work over either
     'terminal/session-factory.ts': null // a hidden box to measure a terminal in, on and off within one call
   }
   const files = readdirSync(join(ROOT, 'src/renderer'), { recursive: true }).map((f) => f.split('\\').join('/')).filter((f) => /\.tsx?$/.test(f) && !/^(?:one|eight)\//.test(f))

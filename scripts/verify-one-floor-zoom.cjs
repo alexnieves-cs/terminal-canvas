@@ -1,0 +1,233 @@
+// suite: electron
+/* M1102. The One zoom window over the REAL app, driven the way a hand drives it:
+   the floor says what the rooms record, a wheel, a pinch, a slide and the keys
+   move between the levels, a flight can be stopped and comes back exactly, no
+   depth is ever blank, and at rest a level is drawn at exactly its true size.
+   Run with: npm run build, then this file under Electron. */
+let runPanelsSuite
+try { ({ runPanelsSuite } = require('./panels-harness.cjs')) } catch (error) { console.error('FAIL  harness failed to load:', error); process.exit(1) }
+const { ipcMain } = require('electron')
+const { join } = require('node:path')
+const { mkdirSync, writeFileSync } = require('node:fs')
+const { buildSync } = require('esbuild')
+const { roomScene } = require('./one-floor-scene.cjs')
+
+const ROOT = join(__dirname, '..')
+const load = (entry) => {
+  const { outputFiles } = buildSync({ entryPoints: [join(ROOT, entry)], bundle: true, write: false, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') } })
+  const mod = { exports: {} }
+  new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, require)
+  return mod.exports
+}
+const rooms = load('src/shared/rooms/index.ts')
+const WATCHDOG_MS = 90000
+const SHOTS = process.env.TC_ONE_SHOTS
+
+runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
+  const { IPC_EVENTS, requestFromRendererWith, attachPtyLifecycle, ok, ptyManager, settle, sleep, waitUntil, wc, win } = ctx
+  attachPtyLifecycle(win, () => ptyManager.detachAll())
+  win.showInactive()
+  const js = (code) => wc.executeJavaScript(code)
+  const shot = async (name) => { if (SHOTS === undefined) return; mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, `${name}.png`), (await wc.capturePage()).toPNG()) }
+
+  const names = ['Ada', 'Bram', 'Cleo', 'Dov', 'Edda', 'Finn', 'Gala', 'Hugo']
+  const ids = []
+  for (const title of names) {
+    const had = await js(`window.__m4aSessions().map((s) => s.id)`)
+    wc.send(IPC_EVENTS.PRESET_SPAWN, { command: '/bin/cat', cwd: require('node:os').tmpdir(), args: [], title, focus: false })
+    ids.push(await waitUntil(async () => (await js(`window.__m4aSessions().map((s) => s.id)`)).find((id) => !had.includes(id)) ?? null, 8000))
+  }
+  await settle()
+  const tasks = []
+  for (const title of ['Export recipes to CSV', 'Say when a plan expires', 'Stop the double charge on retry']) {
+    const r = await requestFromRendererWith(wc, IPC_EVENTS.BOARD_ADD, { op: 'add', title }, null, 4000)
+    if (r?.kind === 'ok') tasks.push(r.id)
+  }
+  ok('zoom.setup.1 eight agents and three tasks are really in the app', ids.length === 8 && tasks.length === 3, JSON.stringify(tasks))
+  const scene = roomScene(rooms, ids, tasks)
+  let stored = scene.rooms
+  for (const c of ['room:list', 'room:save']) ipcMain.removeHandler(c)
+  ipcMain.handle('room:list', () => stored)
+  ipcMain.handle('room:save', (_e, _w, save) => { const r = rooms.saveRooms(stored, save); if (r.kind === 'saved') stored = r.rooms; return r })
+  ids.forEach((id, i) => wc.send(IPC_EVENTS.AGENT_STATE, { panelId: id, state: i === 5 ? 'wants-you' : i === 7 ? 'idle' : 'busy' }))
+  const media = async (value) => { if (!wc.debugger.isAttached()) wc.debugger.attach('1.3'); await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] }) }
+  // The CI Mac asks for less motion: every flight below would be a jump there.
+  await media('no-preference')
+
+  // A picture of the canvas, asked for in the current app and refused once this window is over it: its toast must work here.
+  let refusePicture = () => {}
+  ipcMain.removeHandler('export:canvas-png')
+  ipcMain.handle('export:canvas-png', () => new Promise((done) => { refusePicture = () => done({ kind: 'failed', reason: 'the disk is full' }) }))
+  await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))`)
+  await waitUntil(() => js(`document.querySelector('.palette__input') !== null`), 2000)
+  const asked = await js(`(() => { const r = document.querySelector('[data-command-id="canvas.export-png"]'); r?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); return r != null })()`)
+  await js(`window.canvas.settings.set('labs.oneZoom', true)`)
+  wc.send(IPC_EVENTS.SETTINGS_CHANGED, 'labs.oneZoom')
+  await waitUntil(() => js(`document.querySelectorAll('.one-floor__card').length > 0`), 8000)
+
+  // In the page: what is at rest, a wheel as a hand sends it, and a watch on every painted frame.
+  await js(`window.__one = {
+    stage: () => document.querySelector('.one-stage'),
+    layers: () => [...document.querySelectorAll('.one-layer')].map((l) => { const r = l.getBoundingClientRect(); return { level: l.dataset.oneLevel, name: l.getAttribute('aria-label'), here: l.hasAttribute('data-here'), inert: l.inert, transform: l.style.transform, seen: getComputedStyle(l).visibility === 'visible' ? Number(getComputedStyle(l).opacity) : 0, x: r.x, y: r.y, w: r.width, h: r.height } }),
+    at: () => { const h = window.__one.layers().find((l) => l.here); return { ...h, moving: window.__one.stage().hasAttribute('data-moving') } },
+    wheel: (sel, deltaY, more = {}) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); el.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true, ...more })) },
+    watch: () => { const seen = []; let on = true; const step = () => { if (!on) return; seen.push(window.__one.layers().map((l) => ({ level: l.level, seen: l.seen, w: l.w }))); requestAnimationFrame(step) }; step(); window.__one.stop = () => { on = false; return seen } }
+  }; 0`)
+  const at = () => js(`window.__one.at()`)
+  const rest = async (level, name) => (await waitUntil(async () => { const a = await at(); return a.level === level && !a.moving && (name === undefined || a.name === name) ? a : null }, 6000)) ?? { ...(await at()), missed: true }
+  const { w: W, h: H } = await js(`(() => { const r = window.__one.stage().getBoundingClientRect(); return { w: r.width, h: r.height } })()`)
+  const exact = (a) => a.missed !== true && a.transform === 'none' && a.seen === 1 && a.x === 0 && a.y === 0 && a.w === W && a.h === H
+  const press = (key, more = {}) => js(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', ${JSON.stringify({ key, bubbles: true, cancelable: true, ...more })}))`)
+  const focused = () => js(`(() => { const e = document.activeElement; return e?.closest('[data-room-card]')?.dataset.roomCard ?? e?.dataset?.screenOf ?? e?.dataset?.oneLevel ?? e?.className ?? null })()`)
+
+  // ── The app's toasts ──
+  refusePicture()
+  await waitUntil(() => js(`document.querySelector('[data-sonner-toast] [data-close-button]') !== null`), 3000)
+  await sleep(500)
+  const toast = await js(`(() => { const t = document.querySelector('[data-sonner-toast]'); if (!t) return null; const c = t.querySelector('[data-close-button]').getBoundingClientRect(), r = t.getBoundingClientRect(); const x = c.x + c.width / 2, y = c.y + c.height / 2; return { x, y, bottom: r.bottom, onTop: t.contains(document.elementFromPoint(x, y)), inert: t.closest('[inert]') !== null, bar: document.querySelector('.lead .z8-prompt, .lead form')?.getBoundingClientRect().top ?? null } })()`)
+  await shot('0-toast')
+  if (toast !== null) for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: Math.round(toast.x), y: Math.round(toast.y), button: 'left', clickCount: 1 })
+  const closed = await waitUntil(() => js(`document.querySelector('[data-sonner-toast]') === null`), 2000)
+  ok('zoom.toast.1 a toast of the app is over this window, clear of the prompt bar, and its close button closes it', asked && toast !== null && toast.onTop && !toast.inert && closed === true && (toast.bar === null || toast.bottom <= toast.bar), JSON.stringify({ asked, toast, closed }))
+
+  // ── The floor ──
+  await sleep(500)
+  await shot('1-floor')
+  const labels = () => js(`[...document.querySelectorAll('.one-floor__card')].map((c) => c.getAttribute('aria-label'))`)
+  // The room lane's runner is running here. These agents are plain terminals, which it cannot hand work to, and it says so: the floor must say it too.
+  await waitUntil(async () => (await labels())[0]?.includes('cannot go on'), 5000)
+  const said = await labels()
+  ok('zoom.floor.1 each room is one button that says who is in it, what waits and what happened last, from the records', said.length === 3
+    && said[0].startsWith('Web app: 3 agents, 1 thing waits for you, 0 of 2 accepted. “Export recipes to CSV” cannot go on. ')
+    && said[1] === 'Payments: 3 agents, 1 thing waits for you, 0 of 1 accepted. “Stop the double charge on retry” cannot go on. The test needs a clean database', JSON.stringify(said))
+  const list = await js(`[...document.querySelectorAll('.one-floor__room .one-unseen li')].map((l) => l.textContent)`)
+  ok('zoom.floor.2 a screen reader gets a plain list of every agent and its state', list.length === 8 && list[0] === 'Ada, working' && list[5] === 'Finn, needs you' && list[7] === 'Hugo, idle', JSON.stringify(list))
+  const spills = await js(`[...document.querySelectorAll('.one-floor__card, .one-floor__crew')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.className + ' ' + e.textContent.slice(0, 40))`)
+  ok('zoom.floor.3 nothing in a card is cut off', spills.length === 0, JSON.stringify(spills))
+
+  // ── A press flies in, and no frame is blank ──
+  await js(`window.__one.watch(); document.querySelector('[data-room-card="web"] .one-floor__card').focus(); document.querySelector('[data-room-card="web"] .one-floor__card').click()`)
+  await sleep(330); await shot('2-between')
+  const room = await rest('room', 'Web app')
+  const frames = await js(`window.__one.stop()`)
+  const thin = frames.map((f) => Math.max(...f.map((l) => l.seen)))
+  ok('zoom.in.1 pressing a room flies to it, and it rests at exactly its true size', exact(room), JSON.stringify(room))
+  ok('zoom.in.2 on every painted frame of the way one level or the other is solid', frames.length > 12 && Math.min(...thin) > 0.85, `${frames.length} frames, thinnest ${Math.min(...thin)}`)
+  ok('zoom.in.3 the room is in the page before the first moment it can be seen, small and growing', frames.some((f) => f.length === 2 && f.find((l) => l.level === 'room').seen === 0) && frames.some((f) => { const r = f.find((l) => l.level === 'room'); return r !== undefined && r.seen > 0.1 && r.w < W * 0.9 }))
+  ok('zoom.in.4 the floor is neither read out nor reached by Tab while you are in a room', await js(`window.__one.layers().find((l) => l.level === 'floor').inert`))
+  ok('zoom.in.5 the keyboard went in too', (await focused()) === 'room', await focused())
+  await shot('3-room')
+
+  // ── Back, and exactly back ──
+  await press('Escape')
+  const floor = await rest('floor')
+  ok('zoom.out.1 Escape goes out, to exactly where the floor was', exact(floor), JSON.stringify(floor))
+  ok('zoom.out.2 the keyboard is back on the room you came from', (await focused()) === 'web', await focused())
+  ok('zoom.out.3 the room that was left is gone from the page', await waitUntil(() => js(`window.__one.layers().length === 1`), 2000))
+
+  // ── Stopped on the way ──
+  await js(`document.querySelector('[data-room-card="api"] .one-floor__card').click()`)
+  await sleep(300)
+  const half = await js(`window.__one.layers()`)
+  await press('Escape')
+  const back = await rest('floor')
+  ok('zoom.stop.1 a flight stopped halfway turns round, and ends exactly where it began', half.find((l) => l.level === 'floor').transform.includes('scale') && exact(back), JSON.stringify({ half: half.map((l) => l.transform), back }))
+  await js(`document.querySelector('[data-room-card="api"] .one-floor__card').click()`)
+  await sleep(120)
+  for (let i = 0; i < 6; i += 1) { await press(i % 2 === 0 ? 'Escape' : '+'); await sleep(60) }
+  await press('Escape')
+  ok('zoom.stop.2 six changes of mind in a row still end at rest and exact', exact(await rest('floor')), JSON.stringify(await at()))
+
+  // ── The wheel and the pinch ──
+  for (let i = 0; i < 6; i += 1) { await js(`window.__one.wheel('[data-room-card="pay"]', -60)`); await sleep(16) }
+  ok('zoom.wheel.1 zooming in over a room goes to that room', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
+  for (let i = 0; i < 6; i += 1) { await js(`window.__one.wheel('.one-layer[data-here]', 60)`); await sleep(16) }
+  ok('zoom.wheel.2 and back out to the floor', exact(await rest('floor')), JSON.stringify(await at()))
+  await js(`window.__one.wheel('[data-room-card="api"]', -10)`)
+  await sleep(40)
+  ok('zoom.wheel.3 a nudge moves the picture', (await js(`window.__one.layers().find((l) => l.level === 'floor').transform`)).includes('scale'))
+  ok('zoom.wheel.4 and goes back when it is let go', exact(await rest('floor')), JSON.stringify(await at()))
+  for (let i = 0; i < 6; i += 1) { await js(`window.__one.wheel('[data-room-card="api"]', -14, { ctrlKey: true })`); await sleep(16) }
+  ok('zoom.pinch.1 a pinch does the same', exact(await rest('room', 'Search API')), JSON.stringify(await at()))
+
+  // ── Sideways ──
+  const drag = async (dx) => {
+    const y = Math.round(H * 0.7), from = Math.round(W / 2 - dx / 2)
+    wc.sendInputEvent({ type: 'mouseDown', x: from, y, button: 'left', clickCount: 1 })
+    for (let i = 1; i <= 8; i += 1) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(from + (dx * i) / 8), y, button: 'left', modifiers: ['leftButtonDown'] }); await sleep(16) }
+    wc.sendInputEvent({ type: 'mouseUp', x: from + dx, y, button: 'left', clickCount: 1 })
+  }
+  await drag(Math.round(W * 0.8))
+  ok('zoom.slide.1 a room dragged most of the way aside brings in the one beside it', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
+  await drag(40)
+  await sleep(100)
+  ok('zoom.slide.2 a small drag comes back', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
+
+  // ── A screen, from its tile ──
+  // Stands in for the room's small screens until they are on dev. It goes when the room is left.
+  const tile = () => js(`(() => { const t = document.createElement('button'); t.dataset.screenOf = ${JSON.stringify(ids[4])}; t.textContent = 'Edda'; t.style.cssText = 'position:absolute;left:600px;top:300px;width:300px;height:180px'; document.querySelector('.one-layer[data-one-level="room"]').append(t) })()`)
+  await tile()
+  for (let i = 0; i < 6; i += 1) { await js(`window.__one.wheel('[data-screen-of]', -60)`); await sleep(16); if (i === 3) await js(`window.__grow = window.__one.layers().find((l) => l.level === 'screen')`) }
+  const screen = await rest('screen', 'Edda')
+  const grow = await js(`window.__grow`)
+  ok('zoom.screen.1 zooming in over an agent’s small screen goes to that screen, at its true size', exact(screen), JSON.stringify(screen))
+  ok('zoom.screen.2 it grew out of the small one', grow != null && grow.x > 100 && grow.w < W, JSON.stringify(grow))
+  await press('Escape')
+  ok('zoom.screen.3 Escape goes out one level, to the room', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
+  ok('zoom.screen.4 and the keyboard to the small screen', (await focused()) === ids[4], await focused())
+  await press('+')
+  ok('zoom.screen.5 + goes in to what has the keyboard', exact(await rest('screen', 'Edda')))
+  await press('0', { metaKey: true })
+  ok('zoom.screen.6 ⌘0 goes all the way out', exact(await rest('floor')), JSON.stringify(await at()))
+
+  // ── In an agent's own terminal ──
+  const inTerminal = async () => {
+    await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments')
+    await tile()
+    await js(`document.querySelector('[data-screen-of]').focus()`); await press('+'); await rest('screen', 'Edda')
+    return waitUntil(() => js(`(() => { const t = document.querySelector('.one-layer[data-here] .xterm textarea'); if (!t) return false; t.focus(); return document.activeElement === t })()`), 4000)
+  }
+  const watching = await inTerminal()
+  await press('Escape')
+  ok('zoom.terminal.1 in a terminal you only watch, Escape goes out: nothing else would hear it', watching === true && exact(await rest('room', 'Payments')), JSON.stringify({ watching, at: await at() }))
+  await press('0', { metaKey: true }); await rest('floor')
+  await inTerminal()
+  const took = await js(`(() => { const b = [...document.querySelectorAll('.one-layer[data-here] button')].find((x) => x.textContent === 'Take over'); b?.click(); return b !== undefined })()`)
+  await sleep(200)
+  await js(`document.querySelector('.one-layer[data-here] .xterm textarea').focus()`)
+  await press('Escape'); await sleep(300)
+  ok('zoom.terminal.2 in one you have taken over, Escape is the program’s', took && (await at()).level === 'screen', JSON.stringify({ took, at: await at() }))
+  await press('0', { metaKey: true })
+  ok('zoom.terminal.3 and ⌘0 still goes all the way out', exact(await rest('floor')), JSON.stringify(await at()))
+
+  // ── Only the keyboard ──
+  await js(`document.querySelector('[data-room-card="web"] .one-floor__card').focus()`)
+  await press('ArrowRight')
+  ok('zoom.keys.1 an arrow goes to the next room', (await focused()) === 'pay', await focused())
+  ok('zoom.keys.2 Tab stops at one room, not at all of them', (await js(`[...document.querySelectorAll('.one-floor__card')].filter((c) => c.tabIndex === 0).length`)) === 1)
+  await press('End')
+  ok('zoom.keys.3 End goes to the last', (await focused()) === 'api', await focused())
+  await press('-')
+  await sleep(150)
+  ok('zoom.keys.4 out from the floor goes nowhere', exact(await at()), JSON.stringify(await at()))
+
+  // ── Reduce Motion ──
+  await media('reduce')
+  await sleep(100)
+  await js(`window.__one.watch(); document.querySelector('[data-room-card="web"] .one-floor__card').click()`)
+  await rest('room', 'Web app')
+  // The fade is still running when the camera is already there.
+  const still = await waitUntil(async () => { const a = await at(); return exact(a) ? a : null }, 3000) ?? await at()
+  const cut = await js(`window.__one.stop()`)
+  ok('zoom.still.1 with Reduce Motion nothing flies: no frame shows a level at any size but its own', exact(still) && cut.every((f) => f.every((l) => l.seen === 0 || Math.abs(l.w - W) < 1)), JSON.stringify(still) + JSON.stringify(cut.filter((f) => f.some((l) => l.seen > 0 && Math.abs(l.w - W) >= 1)).slice(0, 3)))
+  ok('zoom.still.2 it fades in instead', cut.some((f) => { const r = f.find((l) => l.level === 'room'); return r !== undefined && r.seen > 0.02 && r.seen < 0.98 }))
+  await media('no-preference')
+  await press('Escape'); await rest('floor')
+
+  // ── Another window size ──
+  win.setContentSize(1000, 700)
+  await sleep(500)
+  const small = await at()
+  ok('zoom.size.1 a window made smaller keeps the floor exact, in its own size', small.transform === 'none' && small.w === (await js(`window.innerWidth`)) && small.w < W, JSON.stringify(small))
+  await shot('4-small')
+})

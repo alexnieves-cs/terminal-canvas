@@ -1,0 +1,180 @@
+import type { PanelStateWord } from '@renderer/panels/panel-state'
+import { markOf, type Job, type Mark } from '@renderer/eight/palette'
+import {
+  busyWith, handoverState, roomPaused, standingEvents, waitingFor,
+  type AgentId, type HandoverEvent, type HandoverStage, type Room, type RoomFacts, type WaitingItem
+} from '@shared/rooms'
+
+/**
+ * M1101. WHAT THE FLOOR SAYS ABOUT A ROOM, worked out from what the app recorded
+ * and nothing else.
+ *
+ * An agent's STATE is its panel's (`panel-state.ts`). Its WORK is the room's
+ * record of who holds what. They are two facts and are said as two: an agent
+ * that holds a task and is asleep holds a task and is asleep. Where a fact was
+ * not recorded the words say so; nothing here fills a gap with a guess.
+ *
+ * Pure: `verify-one-floor.cjs` runs it in plain node.
+ */
+export interface FloorSource {
+  /** The agent's name, or undefined when nobody by that id is known any more. */
+  nameOf: (agentId: AgentId, panelId: string | undefined) => string | undefined
+  /** Its panel's state, or undefined when it has no conversation open here. */
+  stateOf: (panelId: string) => PanelStateWord | undefined
+  titleOf: (itemId: string) => string | undefined
+  /** The name of the room it is lent to or from. */
+  roomNameOf: (roomId: string) => string | undefined
+  factsOf: (room: Room) => RoomFacts
+}
+
+export interface FloorAgent {
+  id: AgentId
+  panelId?: string
+  name: string
+  mark: Mark
+  /** The state word, from panel-state.ts. */
+  word: string
+  /** The task in its hands, as a phrase: `building “Refunds”`. */
+  work?: string
+  itemId?: string
+  /** It is in another room now; its outline stays so you can see who is out. */
+  lentTo?: string
+  /** It is on loan here. */
+  from?: string
+}
+
+/** One line: who, and what. `who` is set apart so a surface can weigh it. */
+export interface FloorLine { who?: string; text: string; at?: number }
+
+export interface FloorRoom {
+  id: string
+  name: string
+  goal: string
+  agents: FloorAgent[]
+  waiting: WaitingItem[]
+  paused: boolean
+  /** What waits for you first, or the last thing that happened. */
+  line: FloorLine
+  tasks: { accepted: number; total: number }
+  /** An imported room nobody has read yet. */
+  unread: boolean
+}
+
+export const UNKNOWN_AGENT = 'An agent no longer here'
+export const UNKNOWN_TASK = 'a task no longer on the board'
+
+const JOB: Partial<Record<HandoverStage, { job: Job; doing: string }>> = {
+  building: { job: 'build', doing: 'building' },
+  breaking: { job: 'break', doing: 'trying to break' },
+  fixing: { job: 'fix', doing: 'fixing' },
+  reading: { job: 'read', doing: 'reading' }
+}
+
+const quoted = (title: string | undefined): string => (title === undefined ? UNKNOWN_TASK : `“${title}”`)
+
+export function floorAgents(room: Room, from: FloorSource): FloorAgent[] {
+  return room.team.map((seat): FloorAgent => {
+    const state = seat.panelId === undefined ? undefined : from.stateOf(seat.panelId)
+    const itemId = seat.lentTo === undefined ? busyWith(room, seat.agentId) : undefined
+    const at = itemId === undefined ? undefined : JOB[handoverState(room.handovers.find((h) => h.itemId === itemId)).stage]
+    return {
+      id: seat.agentId,
+      ...(seat.panelId === undefined ? {} : { panelId: seat.panelId }),
+      name: from.nameOf(seat.agentId, seat.panelId) ?? UNKNOWN_AGENT,
+      mark: state === undefined ? 'idle' : markOf(state.tone, at?.job),
+      word: state?.word ?? 'no conversation open',
+      ...(itemId === undefined || at === undefined ? {} : { itemId, work: `${at.doing} ${quoted(from.titleOf(itemId))}` }),
+      ...(seat.lentTo === undefined ? {} : { lentTo: from.roomNameOf(seat.lentTo) ?? 'another room' }),
+      ...(seat.from === undefined ? {} : { from: from.roomNameOf(seat.from) ?? 'another room' })
+    }
+  })
+}
+
+/** What one waiting item asks of you. */
+export function waitingLine(item: WaitingItem, name: (id: AgentId) => string, titleOf: FloorSource['titleOf']): FloorLine {
+  switch (item.kind) {
+    case 'decide': return { text: `${quoted(titleOf(item.itemId))} is finished and yours to decide`, at: item.since }
+    case 'stuck': return { text: `${quoted(titleOf(item.itemId))} is stuck. ${item.why}`, at: item.since }
+    case 'blocked': return { text: `${quoted(titleOf(item.itemId))} cannot go on. ${item.why}`, at: item.since }
+    case 'request': return { who: name(item.agentId), text: 'asks for permission' }
+    case 'question': return { who: name(item.agentId), text: 'asks you a question' }
+  }
+}
+
+function eventLine(e: HandoverEvent, title: string, name: (id: AgentId) => string): FloorLine | null {
+  const said = 'said' in e && e.said !== undefined && e.said !== '' ? `: ${e.said}` : ''
+  switch (e.kind) {
+    case 'assigned': return { who: name(e.agent), text: `was given ${title}`, at: e.at }
+    case 'built': return { who: name(e.agent), text: `built ${title}${said}`, at: e.at }
+    case 'fixed': return { who: name(e.agent), text: `fixed ${title}${said}`, at: e.at }
+    case 'found': return { who: name(e.agent), text: `broke ${title}: ${e.findings[0] ?? 'no reason was recorded'}`, at: e.at }
+    case 'held': return { who: name(e.agent), text: `could not break ${title}${said}`, at: e.at }
+    case 'read': return { who: name(e.agent), text: `${e.clean ? 'read' : 'sent back'} ${title}${said}`, at: e.at }
+    case 'accepted': return { text: `${title} was merged into ${e.merged.into}`, at: e.at }
+    case 'sent-back': return { who: 'You', text: `sent back ${title}`, at: e.at }
+    case 'blocked': return { text: `${title} cannot go on. ${e.why}`, at: e.at }
+    case 'dropped': return { text: `${title} was dropped. ${e.why}`, at: e.at }
+    case 'changed': return { ...(e.by === 'you' ? { who: 'You' } : e.agent === undefined ? {} : { who: name(e.agent) }), text: e.by === 'you' || e.agent !== undefined ? `changed ${title}` : `${title} was changed, and nothing recorded by whom`, at: e.at }
+    case 'undone': return null
+  }
+}
+
+/** The last thing that happened here, from the handovers and the lead's moves. */
+export function lastLine(room: Room, name: (id: AgentId) => string, titleOf: FloorSource['titleOf']): FloorLine {
+  let best: FloorLine | null = null
+  const take = (line: FloorLine | null): void => { if (line !== null && (best === null || (line.at ?? 0) >= (best.at ?? 0))) best = line }
+  for (const move of room.moves) if (move.undone === undefined && move.why !== undefined) take({ who: move.by === 'lead' ? 'Lead:' : 'You:', text: move.why, at: move.at })
+  // An event that was taken back did not happen.
+  for (const h of room.handovers) {
+    const last = standingEvents(h.events).pop()
+    if (last !== undefined) take(eventLine(last, quoted(titleOf(h.itemId)), name))
+  }
+  return best ?? { text: room.plan.length === 0 ? 'Nothing planned yet' : 'Nothing has started yet' }
+}
+
+/** A line with nobody in front starts with a capital, whatever was put first in it. */
+const sentence = (line: FloorLine): FloorLine => (line.who === undefined ? { ...line, text: line.text.charAt(0).toUpperCase() + line.text.slice(1) } : line)
+
+export function floorRoom(room: Room, from: FloorSource): FloorRoom {
+  const agents = floorAgents(room, from)
+  const names = new Map(agents.map((a) => [a.id, a.name]))
+  // Somebody who has since left the room still did what they did.
+  const name = (id: AgentId): string => names.get(id) ?? from.nameOf(id, id.startsWith('p:') ? id.slice(2) : undefined) ?? UNKNOWN_AGENT
+  const waiting = waitingFor(room, from.factsOf(room))
+  const first = waiting[0]
+  return {
+    id: room.id, name: room.name, goal: room.goal, agents, waiting,
+    paused: roomPaused(waiting),
+    line: sentence(first === undefined ? lastLine(room, name, from.titleOf) : waitingLine(first, name, from.titleOf)),
+    tasks: {
+      accepted: room.plan.filter((w) => handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'accepted').length,
+      total: room.plan.length
+    },
+    unread: room.reviewed === false
+  }
+}
+
+/** How a room is read out in one breath: the plain list a screen reader gets. */
+export function roomSentence(room: FloorRoom): string {
+  const here = room.agents.filter((a) => a.lentTo === undefined).length
+  const parts = [`${here} ${here === 1 ? 'agent' : 'agents'}`]
+  if (room.unread) parts.push('from somewhere else, not looked over yet')
+  if (room.waiting.length > 0) parts.push(`${room.waiting.length} ${room.waiting.length === 1 ? 'thing waits' : 'things wait'} for you`)
+  if (room.paused) parts.push('nothing new starts until you answer')
+  if (room.tasks.total > 0) parts.push(`${room.tasks.accepted} of ${room.tasks.total} accepted`)
+  return `${room.name}: ${parts.join(', ')}`
+}
+
+export interface Crossing { agentId: AgentId; fromRoom: string; toRoom: string }
+
+/** Who changed rooms between two looks at the floor: lent out, or gone home. */
+export function crossings(before: readonly Room[] | null, after: readonly Room[]): Crossing[] {
+  // The first look is not a change: everybody would fly in from nowhere.
+  if (before === null) return []
+  const at = (rooms: readonly Room[]): Map<AgentId, string> => new Map(rooms.flatMap((r) => r.team.filter((s) => s.lentTo === undefined).map((s) => [s.agentId, r.id])))
+  const was = at(before)
+  return [...at(after)].flatMap(([agentId, toRoom]) => {
+    const fromRoom = was.get(agentId)
+    return fromRoom === undefined || fromRoom === toRoom ? [] : [{ agentId, fromRoom, toRoom }]
+  })
+}

@@ -1,0 +1,100 @@
+'use strict'
+/* M1101, M1102. What the floor says, and where the camera's levels are, in plain
+   node: only what was recorded is said, the geometry comes back exactly, and no
+   depth has nothing on it. The real window is verify-one-floor-zoom.cjs. */
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { buildSync } = require('esbuild')
+const ROOT = join(__dirname, '..')
+let failed = 0
+const ok = (name, pass, detail = '') => { if (!pass) failed += 1; console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${pass || !detail ? '' : ` — ${detail}`}`) }
+const say = (x) => JSON.stringify(x)
+const load = (entry) => {
+  const { outputFiles } = buildSync({ entryPoints: [join(ROOT, entry)], bundle: true, write: false, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty' } })
+  const mod = { exports: {} }
+  new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, require)
+  return mod.exports
+}
+const R = load('src/shared/rooms/index.ts'), F = load('src/renderer/one/floor/facts.ts'), L = load('src/renderer/one/camera/levels.ts'), G = load('src/renderer/one/camera/gestures.ts')
+const { roomScene } = require('./one-floor-scene.cjs')
+
+/* ── What the floor says ── */
+{
+  const ids = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8']
+  const names = Object.fromEntries('Ada Bram Cleo Dov Edda Finn Gala Hugo'.split(' ').map((n, i) => [`p:${ids[i]}`, n]))
+  const scene = roomScene(R, ids)
+  const states = { a1: { word: 'asleep', tone: 'asleep' }, a2: { word: 'working', tone: 'working' }, a4: { word: 'working', tone: 'working' } }
+  const source = (rooms, over = {}) => ({ nameOf: (id) => names[id], stateOf: (p) => states[p], titleOf: (id) => ({ w1: 'Export', p1: 'Refunds' })[id], roomNameOf: (id) => rooms.find((r) => r.id === id)?.name, factsOf: () => ({ requests: [], questions: [] }), ...over })
+  const see = (rooms, over) => rooms.map((r) => F.floorRoom(r, source(rooms, over)))
+  const [web, pay, api] = see(scene.now())
+  const ada = web.agents[0]
+  ok('one-floor.facts.1 an agent that holds a task and is asleep is said to do both: its state is its panel\'s, its work is the room\'s', ada.word === 'asleep' && ada.work === 'building “Export”' && ada.mark === 'idle', say(ada))
+  ok('one-floor.facts.2 an agent with nothing open is not called idle', web.agents[2].word === 'no conversation open' && web.agents[2].work === undefined, say(web.agents[2]))
+  ok('one-floor.facts.3 what waits for you comes before what happened last, and says why', pay.waiting.length === 1 && pay.line.text === '“Refunds” cannot go on. The test needs a clean database', say(pay.line))
+  ok('one-floor.facts.4 with nothing waiting, the line is the newest thing recorded', web.line.who === 'Ada' && web.line.text === 'was given “Export”' && api.line.who === 'Lead:', say([web.line, api.line]))
+  const [gone] = see(scene.now(), { nameOf: () => undefined, titleOf: () => undefined })
+  ok('one-floor.facts.5 an agent or a task that is gone is said to be gone, never guessed', gone.agents[0].name === F.UNKNOWN_AGENT && gone.agents[0].work === `building ${F.UNKNOWN_TASK}`, say(gone.agents[0]))
+
+  const before = structuredClone(scene.now())
+  scene.move({ kind: 'lend', roomId: 'web', agentId: scene.agents.b, to: 'api' }, 'Search is short of hands')
+  const [lender, , borrower] = see(scene.now())
+  ok('one-floor.facts.6 a lent agent is said to be away in one room and on loan in the other', lender.agents[1].lentTo === 'Search API' && lender.agents[1].work === undefined && borrower.agents[2].from === 'Web app' && borrower.agents[2].name === 'Bram', say([lender.agents[1], borrower.agents[2]]))
+  ok('one-floor.facts.7 it is counted once, where it is', F.roomSentence(lender).startsWith('Web app: 2 agents') && F.roomSentence(borrower).startsWith('Search API: 3 agents'), say([F.roomSentence(lender), F.roomSentence(borrower)]))
+  const over = F.crossings(before, scene.now())
+  ok('one-floor.facts.8 lending is seen as one agent crossing, and the first look at the rooms is not a move', over.length === 1 && over[0].fromRoom === 'web' && over[0].toRoom === 'api' && F.crossings(null, before).length === 0 && F.crossings(before, before).length === 0, say(over))
+  const strange = structuredClone(scene.now())[0]
+  strange.reviewed = false
+  ok('one-floor.facts.9 a room from somewhere else says that nobody has looked it over', /not looked over yet/.test(F.roomSentence(F.floorRoom(strange, source([strange])))))
+}
+
+/* ── Where the levels are ── */
+{
+  const near = (a, b, e = 1e-6) => Math.abs(a - b) < e
+  const stage = { width: 1440, height: 900 }, clear = { top: 186, bottom: 132 }
+  let worst = 0
+  for (const count of [1, 2, 3, 5, 6, 9, 20]) {
+    for (const card of L.planFloor(count, stage, clear).cards) {
+      const room = L.boxOver(card, stage), tile = L.boxOver({ x: 812.3, y: 301.7, w: 271, h: 170 }, stage, room)
+      for (const box of [room, tile]) worst = Math.max(worst, L.drawnAt(box, L.homeOf(box)) === null ? 0 : 1)
+    }
+  }
+  ok('one-floor.levels.1 over any card and any tile in it, the camera\'s home and the level\'s place cancel out exactly: it is drawn at its true size', worst === 0)
+  const room = L.boxOver({ x: 453, y: 186, w: 381, h: 265 }, stage), tile = L.boxOver({ x: 800, y: 300, w: 300, h: 180 }, stage, room), chain = [L.WORLD, room, tile]
+  let blank = 1, alone = 0
+  for (let d = 0; d <= 2.0001; d += 0.005) { const s = [0, 1, 2].map((i) => L.shownAt(i, d)); blank = Math.min(blank, Math.max(...s)); if (Number.isInteger(+d.toFixed(3))) alone = Math.max(alone, ...s.filter((_, i) => i !== Math.round(d))) }
+  ok('one-floor.levels.2 at every depth some level is solid, and at a level only that one shows', blank > 0.99 && alone === 0, say({ blank, alone }))
+  ok('one-floor.levels.3 depth is 0, 1 and 2 at the three homes and grows evenly between', chain.every((b, i) => near(L.depthOf(1 / b.s, chain), i, 1e-9)) && near(L.depthOf(Math.sqrt(1 / room.s), chain), 0.5))
+  const from = { x: 0, y: 0, scale: 1 }, to = L.homeOf(room), p = L.pivotOf(from, to)
+  const at = (v) => ({ x: (p.x - v.x) / v.scale, y: (p.y - v.y) / v.scale })
+  ok('one-floor.levels.4 a flight turns about the one point that does not move, so what you opened grows straight out of where it is', near(at(from).x, at(to).x, 1e-3) && near(at(from).y, at(to).y, 1e-3) && p.x > 453 && p.x < 453 + 381 && L.pivotOf(from, { x: 300, y: 0, scale: 1 }) === undefined, say(p))
+  const rest = (began, scale, was) => L.restingLevel(was, began, { x: 0, y: 0, scale }, chain)
+  const s1 = 1 / room.s, s2 = 1 / tile.s
+  ok('one-floor.levels.5 a clear push goes on to the next level, a nudge goes back, and one push can go two', rest(1, 1.3, 0) === 1 && rest(1, 1.05, 0) === 0 && rest(s1, s1 / 1.3, 1) === 0 && rest(s1, s1 / 1.05, 1) === 1 && rest(1, s2, 0) === 2 && rest(s2, s2 * 1.2, 2) === 2 && rest(1, 0.8, 0) === 0)
+  for (const count of [1, 4, 7, 12, 30]) {
+    const f = L.planFloor(count, stage, clear), c = f.cards
+    const apart = c.every((a, i) => c.every((b, j) => i === j || a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6))
+    const inside = c.every((a) => a.x >= 0 && a.x + a.w <= stage.width && a.y >= clear.top && a.y + a.h <= f.height - clear.bottom + 1e-6)
+    ok(`one-floor.plan.${count} ${count} rooms: no card over another, all clear of the headline and the prompt bar`, c.length === count && apart && inside, say(c.slice(0, 3)))
+  }
+  const walk = (keys, i = 0) => keys.reduce((n, k) => L.stepFrom(n, k, 8, 3), i)
+  ok('one-floor.keys.1 the arrows walk the cards as they lie, stop at the edges, and down from above a short row lands on its last card', walk(['ArrowRight', 'ArrowDown']) === 4 && walk(['ArrowLeft']) === 0 && walk(['ArrowUp']) === 0 && walk(['ArrowDown'], 5) === 7 && walk(['ArrowDown'], 7) === 7 && walk(['End']) === 7 && walk(['Home'], 5) === 0)
+}
+
+/* ── What a hand means ── */
+{
+  const w = (more, over = {}) => G.wheelMeans({ deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, ...more }, { scrolls: false, tall: false, ...over })
+  ok('one-floor.hand.1 a pinch zooms even over something that scrolls, and a wheel there scrolls', w({ deltaY: -5, ctrlKey: true }, { scrolls: true }).factor > 1 && w({ deltaY: -5 }, { scrolls: true }).do === 'leave' && w({ deltaY: -5 }).factor > 1 && w({ deltaY: 5 }).factor < 1)
+  ok('one-floor.hand.2 a mouse that counts in lines is not sixteen times slower', w({ deltaY: -3, deltaMode: 1 }).factor === w({ deltaY: -48 }).factor)
+  ok('one-floor.hand.3 sideways slides, and a floor taller than the window scrolls instead of zooming', w({ deltaX: 40, deltaY: 3 }).do === 'pan' && w({ deltaY: 40 }, { tall: true }).dy === -40)
+  const k = (key, more = {}, typing = false) => G.keyMeans({ key, metaKey: false, ctrlKey: false, altKey: false, ...more }, typing)
+  ok('one-floor.hand.4 in a field + is text and ⌘+ is the camera; Escape always goes out', k('+') === 'in' && k('+', {}, true) === null && k('=', { metaKey: true }, true) === 'in' && k('Escape', {}, true) === 'out' && k('0') === null && k('0', { metaKey: true }) === 'floor' && k('+', { altKey: true }) === null)
+}
+
+/* ── How it is put together ── */
+{
+  const css = ['floor/floor.css', 'camera/camera.css', 'one.css'].map((f) => readFileSync(join(ROOT, 'src/renderer/one', f), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+  const loose = [...css.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)].map((m) => m[1].trim()).filter((s) => s !== '' && !s.split(/,(?![^(]*\))/).every((one) => one.trim().startsWith('[data-eight]')))
+  ok('one-floor.css.1 every rule is under [data-eight], and no color is written by hand', loose.length === 0 && !/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(css), say(loose))
+}
+console.log(failed === 0 ? 'one-floor: all checks passed' : `one-floor: ${failed} failed`)
+process.exit(failed === 0 ? 0 : 1)
