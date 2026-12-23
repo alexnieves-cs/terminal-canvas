@@ -5,8 +5,13 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 
 | Lane | What | Done | Next | Blocked |
 |---|---|---|---|---|
-| [ZS](state/ZS.md) | Split the styling | 1 | nothing listed | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |
 | ZC | Split the canvas, move the camera out of React | | no state file yet | |
-| [ZR](state/ZR.md) | Define a room | 2 | Nothing in wave 0. Wave 1 lanes build on both logs |  |
 | [ZM](state/ZM.md) | Build the material | 1 | The ground (dots and drifting color), the agent shape, the lead orb |  |
+| ZF | Camera and Floor | | no state file yet | |
+| ZH | Room and handovers | | no state file yet | |
+| ZV | Live screens | | no state file yet | |
+| ZB | The lead | | no state file yet | |
+| ZP | Proof | | no state file yet | |
+| [ZS](state/ZS.md) | Split the styling | 1 | finished | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |
+| [ZR](state/ZR.md) | Define a room | 2 | Nothing in wave 0. Wave 1 lanes build on both logs |  |
 | [ZL](state/ZL.md) | Build the merge line | 5 | The lead updates RUN.md and the ownership map for the new files |  |
