@@ -43,7 +43,12 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   const ask = asked && hands !== null && waiting > 0 && (agent.session?.unsent ?? 0) > 0
 
   // Arriving, the keyboard is on the one thing to do here. Not if something else already has it.
-  useEffect(() => { if (shown && (document.activeElement === document.body || document.activeElement?.classList.contains('one'))) take.current?.focus({ preventScroll: true }) }, [shown])
+  // Taken over while the camera was still moving, that is the terminal: it was not here yet to be given it.
+  useEffect(() => {
+    if (!shown || (document.activeElement !== document.body && !document.activeElement?.classList.contains('one'))) return
+    if (hands !== null && agent.kind !== 'chat') registry.get(panelId)?.handle.focus()
+    else take.current?.focus({ preventScroll: true })
+  }, [shown])
   useEffect(() => { if (back.current && hands === null) { back.current = false; take.current?.focus({ preventScroll: true }) } })
   useEffect(() => { if (ask) keep.current?.focus({ preventScroll: true }) }, [ask])
   // The button that had the keyboard went: it goes to the one there now, not to nowhere, where ⌘ esc is not heard.

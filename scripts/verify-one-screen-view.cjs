@@ -28,7 +28,7 @@ app.whenReady().then(async () => {
   win.showInactive()
   const run = (code) => win.webContents.executeJavaScript(`(async () => { const s = window.stage, $ = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`)
   const press = (keyCode, modifiers = []) => { for (const type of ['keyDown', 'char', 'keyUp']) if (type !== 'char' || keyCode.length === 1) win.webContents.sendInputEvent({ type, keyCode, modifiers }) }
-  const soon = (that) => run(`for (const end = Date.now() + 5000; Date.now() < end && !(${that});) await sleep(20)`)
+  const soon = async (that) => { if (!await run(`for (const end = Date.now() + 5000; Date.now() < end;) { if (${that}) return true; await sleep(20) }; return false`)) ok('view.wait.1 this came within 5 seconds', false, that) }
   const click = (words) => run(`const b = all('.zv-full button').find((x) => x.textContent.startsWith(${JSON.stringify(words)})); b?.click(); await sleep(150); return b !== undefined`)
   const hud = () => run(`return $('.zv-hud p')?.textContent`)
 
@@ -173,10 +173,28 @@ app.whenReady().then(async () => {
     await soon(`document.activeElement?.closest('.zv-term') != null`)
     if (typed) { const n = await run('return s.wrote.length'); press('x'); press('Return'); await soon(`s.wrote.slice(${n}).map((w) => w.data).join('') === 'x\\r'`) }
     await run(`s.identity = { base: 'aaaa', content: '7'.repeat(32) }`); press('Escape', ['meta'])
-    await soon(`s.registry.get('t3').held === null`); await sleep(300)
+    await soon(`s.registry.get('t3').held === null`)
+    // Told: waited for. Not told: nothing to wait for, so a moment.
+    if (typed) await soon(`s.rooms[0].handovers.find((h) => h.itemId === 'w5').events.length > 2`); else await sleep(400)
     const l = await last(typed ? 'w5' : 'w4')
     ok(typed ? 'view.chat.15 typed into, it is told as yours' : 'view.chat.14 a terminal agent only watched: what changed there was not you', typed ? l.by === 'you' : l.kind === 'built', JSON.stringify([l, await run('return s.wrote.slice(-2)')]))
   }
+  // Handed back and taken again before git has said what changed the first time. Three pieces of work are looked at, one by one.
+  await run(`s.gitTakes = 200`); await given('w6', 't3', '6')
+  for (const [k, now] of [['y', '6'], ['z', '8']]) {
+    await click('Take over'); await soon(`document.activeElement?.closest('.zv-term') != null`)
+    press(k); press('Return'); await soon(`s.wrote.slice(-2).map((w) => w.data).join('') === '${k}\\r'`)
+    if (now === '8') await sleep(1200)
+    await run(`s.identity = { base: 'aaaa', content: '${now}'.repeat(32) }`); press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`)
+  }
+  await sleep(1500)
+  ok('view.chat.17 taken again before git answered the first time: what you changed then is told', (await last('w6')).by === 'you', JSON.stringify(await last('w6')))
+  await run(`s.gitTakes = 30`)
+  // Taken while the camera still moves there: the terminal is not on the screen yet.
+  await run(`document.activeElement?.blur(); s.setShown(false); await sleep(100)`); await click('Take over'); await run('s.setShown(true)')
+  await sleep(300)
+  ok('view.chat.18 taken while the camera is still moving: the keyboard is in the terminal when it arrives', await run(`return document.activeElement?.closest('.zv-term') != null`), await run('return document.activeElement?.className'))
+  press('Escape', ['meta']); await soon(`s.registry.get('t3').held === null`)
 
   await run(`s.go({ level: 'screen', roomId: 'r', panelId: 't3' }); await sleep(400); s.registry.pasteByHand('t3', 'mine'); await sleep(100)`)
   ok('view.hands.9 a paste into a terminal that is only watched is answered too', (await hud()).includes('Take over to type here'), await hud())
