@@ -45,7 +45,9 @@ import type { CardDetail } from './card-detail'
 import type { Connectors } from './useConnectors'
 import type { DragState } from './panel-interaction'
 import type { FocusSide } from '../focus/focus-model'
-import type { Point, Viewport } from './viewport'
+import type { Camera } from './camera'
+import { TierScale } from './useCamera'
+import type { Point } from './viewport'
 import type { SnapGuide } from './placement'
 import type { SpacingGuide } from './arrange'
 import type { TaskCluster } from './task-clusters'
@@ -57,7 +59,7 @@ import { SharedPlaceholderLayer } from '../shared-canvas/SharedPlaceholderLayer'
 import { SnapGuides } from './SnapGuides'
 import { SubagentLayer } from './SubagentLayer'
 import { TaskClusterLayer, TaskRegionLayer, TierLayer } from './TaskClusterLayer'
-import { renderPanelNode } from './PanelNode'
+import { type PanelNodes } from './PanelNode'
 import type { FlowchartVerbs } from './useFlowchartVerbs'
 import type { LinkDraw } from './useLinkDraw'
 import type { MergedLayout } from './merged-layout'
@@ -150,6 +152,7 @@ export interface RenderWorldLayersContext {
   palette: PaletteController
   paletteActions: PaletteActions
   paletteActionsRef: RefObject<PaletteActions | null>
+  panelNodes: PanelNodes
   panels: Panel[]
   panelsRef: RefObject<Panel[]>
   patchWorkItem: (itemId: string, fields: Partial<PersistedWorkItem> & { anchor?: PersistedWorkItem["anchor"]; note?: string; }) => void
@@ -200,6 +203,7 @@ export interface RenderWorldLayersContext {
   stopWorkflowRun: (templateId: string, runId?: string) => { kind: "ran"; note?: string; } | { kind: "refused"; reason: string; }
   taskContextFor: (itemId: string | undefined) => ReviewTaskContext | undefined
   taskHandoffOf: (itemId: string) => ReviewHandoff | undefined
+  handoffsVersion: object
   /** M479. The collision radar's last answer, for the work cards. */
   radar: RadarReport | null
   taskRegions: TaskRegion[]
@@ -210,7 +214,7 @@ export interface RenderWorldLayersContext {
   toggleGroupCollapsed: (id: string) => void
   vaultReady: boolean
   version: number
-  viewport: Viewport
+  camera: Camera
   wakingPanelIds: ReadonlySet<string>
   workItems: PersistedWorkItem[]
   workItemsRef: RefObject<PersistedWorkItem[]>
@@ -218,7 +222,7 @@ export interface RenderWorldLayersContext {
 
 export function renderWorldLayers(ctx: RenderWorldLayersContext): JSX.Element {
   const {
-    activeWorkspaceId, addGithubToBoard, agentLinksOn, annotating, annotations, annotationsRef, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, clusterHulls, collapsedPanelIds, commitAnnotation, connectors, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, displayPanels, docFocusId, edgeLabels, editingAnnotation, enteringPanelIds, firstTaskStrip, flipped, flowchart, focusedId, glowEnabled, goToPanelOrRequest, groups, hostRef, imageReloads, inkDraft, landingLit, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, mergedView, nameChat, noteVault, onBeginDrag, onBeginGroupDrag, onBeginLink, onBeginPlaceholderDrag, onBrowserNavigated, onClosePanel, onConnectorSelect, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onPeerShapePress, onPeerShapeRemove, onRemoveGroup, onRemovePlaceholder, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openDraftReview, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openSkillPanel, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, peerFlow, peerRemovable, pendingApprovals, presetRows, previewSubjectReason, railRows, registry, releaseFocusStable, reloadWorkflowDraft, removeLinkStable, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runFrames, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectLink, selectOnly, selectedAnnotation, selectedIds, selectedLink, setChecklistView, setEditingAnnotation, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setSelectedAnnotation, setWatcherArmed, shapeLive, shapePanels, shared, shelf, skillSources, snapGuides, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, taskRegions, teammates, templateRows, terminalNameOf, terminalPanels, toggleGroupCollapsed, vaultReady, version, viewport, wakingPanelIds, wires, workItems, workItemsRef
+    activeWorkspaceId, addGithubToBoard, agentLinksOn, annotating, annotations, annotationsRef, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, clusterHulls, collapsedPanelIds, commitAnnotation, connectors, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, displayPanels, docFocusId, edgeLabels, editingAnnotation, enteringPanelIds, firstTaskStrip, flipped, flowchart, focusedId, glowEnabled, goToPanelOrRequest, handoffsVersion, groups, hostRef, imageReloads, inkDraft, landingLit, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, mergedView, nameChat, noteVault, onBeginDrag, onBeginGroupDrag, onBeginLink, onBeginPlaceholderDrag, onBrowserNavigated, onClosePanel, onConnectorSelect, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onPeerShapePress, onPeerShapeRemove, onRemoveGroup, onRemovePlaceholder, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openDraftReview, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openSkillPanel, openingContexts, palette, paletteActions, paletteActionsRef, panelNodes, panels, panelsRef, patchWorkItem, peerFlow, peerRemovable, pendingApprovals, presetRows, previewSubjectReason, railRows, registry, releaseFocusStable, reloadWorkflowDraft, removeLinkStable, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runFrames, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectLink, selectOnly, selectedAnnotation, selectedIds, selectedLink, setChecklistView, setEditingAnnotation, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setSelectedAnnotation, setWatcherArmed, shapeLive, shapePanels, shared, shelf, skillSources, snapGuides, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, taskRegions, teammates, templateRows, terminalNameOf, terminalPanels, toggleGroupCollapsed, vaultReady, version, camera, wakingPanelIds, wires, workItems, workItemsRef
   } = ctx
   return (
     <>
@@ -244,8 +248,10 @@ export function renderWorldLayers(ctx: RenderWorldLayersContext): JSX.Element {
       : !merged && <TaskClusterLayer region clusters={clusterHulls.filter((c) => c.kind === 'task')} />}
     {!merged && <TaskRegionLayer regions={taskRegions} />}
     <TierLayer />
+    {/* M1021. Renders when the tier changes, never per frame of a zoom. */}
+    <TierScale camera={camera}>{(scale) => (
     <NavigateTier
-      scale={viewport.scale}
+      scale={scale}
       panels={displayPanels}
       railRows={railRows}
       terminalPanels={terminalPanels}
@@ -259,6 +265,7 @@ export function renderWorldLayers(ctx: RenderWorldLayersContext): JSX.Element {
       onAnswer={(id, requestId, allow) => paletteActions.answerApproval(id, requestId, allow)}
       onOpen={goToPanelOrRequest}
     />
+    )}</TierScale>
     {!merged && pendingApprovals.map((approval) => {
       const host = displayPanels.find((panel) => panel.rect.id === approval.id)
       if (host === undefined) return null
@@ -346,9 +353,9 @@ export function renderWorldLayers(ctx: RenderWorldLayersContext): JSX.Element {
       />
     ))}
     {/* M507. Each panel by kind, in PanelNode.tsx: a plain function called here, so the tree is unchanged. */}
-    {displayPanels.map((panel) => renderPanelNode(panel, {
-        activeWorkspaceId, addGithubToBoard, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, docFocusId, enteringPanelIds, firstTaskStrip, flipped, focusedId, glowEnabled, imageReloads, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, nameChat, noteVault, onBeginDrag, onBeginLink, onBrowserNavigated, onClosePanel, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, presetRows, previewSubjectReason, railRows, registry, reloadWorkflowDraft, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectOnly, selectedIds, setChecklistView, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setWatcherArmed, shared, skillSources, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, teammates, templateRows, terminalNameOf, vaultReady, version, wakingPanelIds, workItems, workItemsRef
-      }))}
+    {panelNodes(displayPanels, {
+        activeWorkspaceId, addGithubToBoard, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, docFocusId, enteringPanelIds, firstTaskStrip, flipped, focusedId, glowEnabled, handoffsVersion, imageReloads, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, nameChat, noteVault, onBeginDrag, onBeginLink, onBrowserNavigated, onClosePanel, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, presetRows, previewSubjectReason, railRows, registry, reloadWorkflowDraft, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectOnly, selectedIds, setChecklistView, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setWatcherArmed, shared, skillSources, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, teammates, templateRows, terminalNameOf, vaultReady, version, wakingPanelIds, workItems, workItemsRef
+      })}
     {/* M388. Every flowchart shape, in one memoised layer (ShapeLayer's
         header: why not PanelFrame). A fragment of boxes carrying
         Panel.z, so shapes interleave with panels by the one stacking rule. */}

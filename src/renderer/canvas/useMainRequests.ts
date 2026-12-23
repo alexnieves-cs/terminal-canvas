@@ -8,6 +8,7 @@ import { isWorkflowPanel, makeChatPanel, nextZ, type Panel, addLink, setLinkAuto
 import { viewCentre } from './safe-area'
 import type { PaletteActions } from '@renderer/palette/commands'
 import type { PlaceFn } from './place-new'
+import type { Camera } from './camera'
 import type { Viewport } from './viewport'
 
 /**
@@ -19,6 +20,7 @@ import type { Viewport } from './viewport'
  * dependency array names the same values.
  */
 export interface UseMainRequestsDeps {
+  camera: Camera
   commitHistory: (next: Panel[]) => void
   focusedIdRef: RefObject<string | null>
   hostRef: RefObject<HTMLDivElement | null>
@@ -27,14 +29,13 @@ export interface UseMainRequestsDeps {
   panelsRef: RefObject<Panel[]>
   placer: (opts?: { quiet?: true | undefined; lit?: true | undefined; exact?: boolean | undefined; }) => PlaceFn
   setPanels: Dispatch<SetStateAction<Panel[]>>
-  viewport: Viewport
   viewportRef: RefObject<Viewport>
   workItemsRef: RefObject<PersistedWorkItem[]>
 }
 
 export function useMainRequests(deps: UseMainRequestsDeps) {
   const {
-    commitHistory, focusedIdRef, hostRef, nextIdRef, paletteActionsRef, panelsRef, placer, setPanels, viewport, viewportRef, workItemsRef
+    camera, commitHistory, focusedIdRef, hostRef, nextIdRef, paletteActionsRef, panelsRef, placer, setPanels, viewportRef, workItemsRef
   } = deps
   // M57. The RENDER tier every card draws at — one value for the canvas,
   // since the scale is global — advanced through nextCardDetail's hysteresis
@@ -136,9 +137,19 @@ export function useMainRequests(deps: UseMainRequestsDeps) {
   }), [commitHistory, placer])
   /** M138. Stop a live pool: main's, through the one invoke. */
   const stopPool = useCallback((templateId: string, key: string) => { void window.canvas.agentSession.poolStop({ templateId, key }) }, [])
+  // M1021. Asked on every camera frame, told to React only when the answer changes: a setState that
+  // returns the same value can still render the canvas.
+  const cardDetailRef = useRef(cardDetail)
   useEffect(() => {
-    setCardDetail((current) => nextCardDetail(current, viewport.scale))
-  }, [viewport.scale])
+    const read = (scale: number): void => {
+      const next = nextCardDetail(cardDetailRef.current, scale)
+      if (next === cardDetailRef.current) return
+      cardDetailRef.current = next
+      setCardDetail(next)
+    }
+    read(camera.view().scale)
+    return camera.subscribe((view) => read(view.scale))
+  }, [camera])
 
   return { cardDetail, flipped, setFlipped, poolTargetsRef, stopPool }
 }

@@ -16,7 +16,6 @@ import { SCREEN_CONTROLS } from './screen-controls'
 
 export interface CanvasPointerDeps {
   hostRef: RefObject<HTMLDivElement | null>
-  viewport: Viewport
   viewportRef: RefObject<Viewport>
   panelsRef: RefObject<Panel[]>
   marqueeFromRef: RefObject<Point | null>
@@ -62,7 +61,7 @@ export interface CanvasPointer {
  *
  * FOUR OF THESE ARE PLAIN FUNCTIONS, NOT `useCallback`s, and that is
  * deliberate rather than an oversight this split should tidy up. They close
- * over `viewport`, `hitOrder`, `merged` and `palette` directly and are
+ * over `hitOrder`, `merged` and `palette` directly and are
  * rebuilt every render on purpose; wrapping them in `useCallback` here would
  * be a real behaviour change, not a cleanup, because a stale closure is
  * exactly what the memo would preserve.
@@ -75,7 +74,7 @@ export interface CanvasPointer {
  */
 export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
   const {
-    hostRef, viewport, viewportRef, panelsRef, marqueeFromRef, marqueeEndRef,
+    hostRef, viewportRef, panelsRef, marqueeFromRef, marqueeEndRef,
     navGridIsOpenRef, hitOrder, palette, linkMode, merged, spaceHeld,
     beginPanDrag, commitHistory, selectAndRaise, selectOnly, onSelectPanel,
     setPanels, setSelectedIds, setFocusedId, setMarquee
@@ -85,7 +84,7 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
     const host = hostRef.current
     if (!host) return null
     const bounds = host.getBoundingClientRect()
-    return screenToWorld({ x: event.clientX - bounds.left, y: event.clientY - bounds.top }, viewport)
+    return screenToWorld({ x: event.clientX - bounds.left, y: event.clientY - bounds.top }, viewportRef.current)
   }
 
   /**

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type JSX } from 'react'
+import { useCallback, useEffect, useState, useRef, type CSSProperties, type JSX } from 'react'
 import { TournamentBracket } from '@renderer/tournament/TournamentBracket'
 import { useHistoryVerbs } from './useHistoryVerbs'
 import { useRunningSessions } from './useRunningSessions'
@@ -8,6 +8,7 @@ import { useShellSettings } from './useShellSettings'
 import { useShellReads } from './useShellReads'
 import { usePanelGestures } from './usePanelGestures'
 import { useShellTail } from './useShellTail'
+import { countCanvasRender } from '../components/panel-renders'
 import { renderWorldLayers } from './WorldLayers'
 import { renderShellChrome } from './ShellChrome'
 import { useForkVerb } from './useForkVerb'
@@ -73,6 +74,9 @@ import { useCanvasClipboard } from './useCanvasClipboard'
 import { useCanvasContextMenu } from './useCanvasContextMenu'
 import { useTiering } from './useTiering'
 import { screenToWorld, type Point } from './viewport'
+import { cameraStyle, useCameraPaint } from './camera-paint'
+import { sameIds, useCamera } from './useCamera'
+import { createPanelNodes } from './PanelNode'
 import { PORT_MIN_SCALE } from '@renderer/components/PanelPorts'
 import { orchestratorTarget } from './command-pill'
 import { CommandPill, orchestratorCandidates } from './CommandPill'
@@ -166,13 +170,14 @@ export function Canvas({
    */
   allPanelIds: readonly string[]
 }): JSX.Element {
+  countCanvasRender()
   const hostRef = useRef<HTMLDivElement>(null)
   // M1020. THE LATE REFS: every ref a block below reads from inside a callback
   // before the line that fills it. Created here, together, so a run of hooks
   // can be lifted out and still be handed them (a ref named above its own
   // `const` is a TDZ error the moment it is a hook's argument rather than a
   // closure). Only the CREATION moved: each is still assigned where it always was.
-  const { viewportRef, paletteActionsRef, addImageRef, beginNewChatRef, runNodeRef, openRequestOfRef, chromeRef, chromeTransientRef, canvasCoveredRef, shellRef, taskMembershipsRef, selectedIdsRef } = useLateRefs(initial.camera)
+  const { camera, viewportRef, paletteActionsRef, addImageRef, beginNewChatRef, runNodeRef, openRequestOfRef, chromeRef, chromeTransientRef, canvasCoveredRef, shellRef, taskMembershipsRef, selectedIdsRef } = useLateRefs(initial.camera)
 
   // M1020. What the workspace's record holds (panels, groups, bookmarks, runs, captions, tasks) and the ref beside each, lifted into useCanvasRecords.ts at exactly this position.
   const { panels, setPanels, panelsRef, restoredTerminals, groups, setGroups, groupsRef, bookmarks, setBookmarks, runs, setRuns, runsCutOff, annotations, setAnnotations, starter, setStarter, orchestrate, setOrchestrate, orchestrateRef, starterRef, annotationsRef, workItems, setWorkItems, workItemsRef, retainedOutcomes, setRetainedOutcomes, retainedOutcomesRef, resumeDismissed, setResumeDismissed, resumeSummary, setResumeSummary, resumedNext, setResumedNext, boardVerbsRef, markLaneClosed, annotating, setAnnotating, selectedAnnotation, setSelectedAnnotation, editingAnnotation, setEditingAnnotation, editingAnnotationRef, annotationSeq, placeAnnotationRef, annotateTool, setAnnotateTool, inkDraft, setInkDraft, inkToolRef, commitInkRef, runsRef, forgetOpenRunsRef, forgetOpenRuns, instantiateTemplateRef, instantiateTemplateStable, instantiateCountRef, runTick, setRunTick, bookmarksRef, bookmarkRows, nextGroupIdRef } = useCanvasRecords({
@@ -216,22 +221,29 @@ export function Canvas({
     canvasCoveredRef, chromeTransientRef, focusedIdRef, navGridIsOpenRef, paletteActionsRef, registry
   })
   const {
-    viewport, resetViewport, worldCentre, centreOn, restoreCamera, zoomBy, fitAll, fitSelection, frameRects, frameReadable,
+    resetViewport, worldCentre, centreOn, restoreCamera, zoomBy, fitAll, fitSelection, frameRects, frameReadable,
     beginPanDrag, panning,
     goToViewport, cameraBack, cameraForward, trail, flying, landing, reveal
   } = useViewport(
-    hostRef, rects, onSpawn, shouldYieldWheel, initial.camera, shouldIgnoreKeys, onJumpAttention,
+    hostRef, rects, onSpawn, shouldYieldWheel, camera, shouldIgnoreKeys, onJumpAttention,
     onStepWorkspace, onToggleMerged, openNewTask
   )
   // M410. The terminals whose rim name a neighbour above would cover draw it
   // inside their frame instead (panels.ts's `rimCoveredIds`). The rim's WORLD
   // height follows the zoom (terminalRimAt); a boolean per panel, so a memo'd
   // TerminalPanel re-renders only when its own answer flips.
-  const rimWorld = terminalRimAt(viewport.scale)
-  const rimCovered = useMemo(() => rimCoveredIds(displayPanels, rimWorld), [displayPanels, rimWorld])
+  const rimCovered = useCamera(camera, (view) => rimCoveredIds(displayPanels, terminalRimAt(view.scale)), sameIds)
+  // M35. Below this zoom a port is under two screen pixels; a class on the host, so no panel hears of it.
+  const portsHidden = useCamera(camera, (view) => view.scale < PORT_MIN_SCALE)
+  const [panelNodes] = useState(createPanelNodes)
+  const worldRef = useRef<HTMLDivElement>(null)
+  const auraRef = useRef<HTMLDivElement>(null)
+  useCameraPaint(camera, worldRef, auraRef)
+  // What the page mounts with. The painter owns these properties from then on, and this never changes, so React never writes them again.
+  const [mounted] = useState(() => cameraStyle(camera.view(), camera.view().scale))
   // M1020. What main asks this canvas to do: flip, tidy, the editor, the board, the pool, lifted into useMainRequests.ts at exactly this position.
   const { cardDetail, flipped, setFlipped, poolTargetsRef, stopPool } = useMainRequests({
-    commitHistory, focusedIdRef, hostRef, nextIdRef, paletteActionsRef, panelsRef, placer, setPanels, viewport, viewportRef, workItemsRef
+    camera, commitHistory, focusedIdRef, hostRef, nextIdRef, paletteActionsRef, panelsRef, placer, setPanels, viewportRef, workItemsRef
   })
   // Backlog #68: space-drag and middle-drag pan for the mouse-only user. See
   // useSpaceHeld.ts for why this is gated on real DOM focus rather than the
@@ -267,12 +279,6 @@ export function Canvas({
   const { redoCanvas, resetCanvas, undoCanvas, undoCanvasRef } = useHistoryVerbs({
     paletteActionsRef, applyHistory, commitHistory, defaultTemplateRef, dormantIdsRef, focusedIdRef, markLaneClosed, nextIdRef, onSpawn, panelsRef, resetViewport, runsRef, selectOnly, setAnnotating, setAnnotations, setDormantIds, setEditingAnnotation, setEnteringPanelIds, setFocusedId, setGroups, setHistory, setPanels, setSelectedAnnotation, setStarter, shouldIgnoreKeys, stepCaptionHistory, worldCentre, registry
   })
-
-  // Same mirror-into-a-ref pattern, for the listeners below that need the
-  // current scale but must not resubscribe: `viewport` changes on every wheel
-  // event, and a document-level listener reinstalled at 60Hz mid-gesture would
-  // drop the drag state it is holding.
-  viewportRef.current = viewport
 
   // M1020. Drawing a link between two objects, lifted into useLinkDoors.ts at exactly this position.
   const { connectorsRef, linkDraw, onBeginLink } = useLinkDoors({
@@ -343,13 +349,13 @@ export function Canvas({
   // This remains after registry.ensure and at the former tiering-hook position.
   // The hook owns only card/live presentation; it never disposes a session.
   const tieringDiagnosticsRef = useTiering({
-    registry, hostRef, terminalRects, viewport, focusedId, version, dormantIds,
+    registry, hostRef, terminalRects, camera, focusedId, version, dormantIds,
     collapsedPanelIds, panels, flying
   })
 
   // M1020. Saving the layout, lifted into usePersistLayout.ts at exactly this position.
   usePersistLayout({
-    annotations, bookmarks, focusedId, groups, merged, orchestrate, panels, preMergeRef, retainedOutcomes, runs, selectedId, shared, starter, viewport, workItems
+    annotations, bookmarks, camera, focusedId, groups, merged, orchestrate, panels, preMergeRef, retainedOutcomes, runs, selectedId, shared, starter, transitionRef, workItems
   })
 
   // Every mouse gesture the canvas host owns, lifted into useCanvasPointer.ts.
@@ -359,7 +365,7 @@ export function Canvas({
   const {
     onCanvasMouseDownCapture, onMouseDown, onMouseDownCapture
   } = useCanvasPointer({
-    hostRef, viewport, viewportRef, panelsRef, marqueeFromRef, marqueeEndRef,
+    hostRef, viewportRef, panelsRef, marqueeFromRef, marqueeEndRef,
     // M395. pickOrder, not hitOrder: a frame's middle is ground to a press.
     navGridIsOpenRef, hitOrder: pickOrder, palette, linkMode, merged, spaceHeld,
     beginPanDrag, commitHistory, selectAndRaise, selectOnly, onSelectPanel,
@@ -389,12 +395,12 @@ export function Canvas({
   })
   // M507. What the shell reads once or on a settings change (font sizes, environment, update check, hints, recents), lifted into useShellReads.ts at exactly this position.
   const { adoptable, attemptedHint, clusterArrival, envBannerDismissed, envReport, envReportRef, firstTask, hintsLoaded, hintsSeen, hintsSeenRef, launcherPutAway, launcherRecentUsed, launcherRecents, markHint, onToggleInspectorPinned, recheckEnvironment, scrollbackPersist, scrollbackPersistRef, setAdoptable, setClusterArrival, setEnvBannerDismissed, setFirstTask, setLauncherPutAway, setSplash, splash, updateState } = useShellReads({
-    globalFontSize, hostRef, initial, merged, palette, panels, panelsRef, setInspectorPinned, settingRows, startup, viewport, registry
+    globalFontSize, hostRef, initial, merged, palette, panels, panelsRef, setInspectorPinned, settingRows, startup, camera, registry
   })
 
   // M1020. The shell's frame around the canvas: its breakpoint, its columns, and where focus goes when a page covers it, lifted into useShellFrame.ts at exactly this position.
-  const { chrome, dock, ctxResident, ctxFloatShown, heldScale, canvasCovered, lastHostFocusRef } = useShellFrame({
-    canvasCoveredRef, chromeRef, chromeTransientRef, hostRef, inspectorPinned, inspectorWidth, merged, navWidth, palette, panels, restoreCamera, selectedConnectorId, selectedIds, settingRows, shellRef, splash, viewport, workItems
+  const { chrome, dock, ctxResident, ctxFloatShown, canvasCovered, lastHostFocusRef } = useShellFrame({
+    canvasCoveredRef, chromeRef, chromeTransientRef, hostRef, inspectorPinned, inspectorWidth, merged, navWidth, palette, panels, restoreCamera, selectedConnectorId, selectedIds, settingRows, shellRef, splash, viewportRef, workItems
   })
   // M1020. The pages that open over the canvas, and the focused task, lifted into useCenterPages.ts at exactly this position.
   const { orchSelectedId, setOrchSelectedId, setCenterView, leaveForCanvas, focusTask, setFocusTask, openFocusTask, closeFocusTask, openFocusTaskRef } = useCenterPages({
@@ -511,7 +517,7 @@ export function Canvas({
 
   // M507. The layout marks, task membership and the related-item lens, lifted into useTaskLens.ts at exactly this position.
   const { approvalTaskOf, clusterHulls, lens, lockPanel, maximisePanel, navTask, panelMarks, pinPanel, relatedItemId, restorePanel, setRelatedItemId, taskMemberships, taskMenuRef, unlockPanel, unpinPanel } = useTaskLens({
-    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, viewport, viewportRef, workItems, workItemsRef, worktreeRows, registry
+    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, camera, viewportRef, workItems, workItemsRef, worktreeRows, registry
   })
   taskMembershipsRef.current = taskMemberships
   // M507. Annotations, ink and the time machine's rows, lifted into useAnnotations.ts at exactly this position.
@@ -618,6 +624,7 @@ export function Canvas({
   // (click | fire), so passing it straight through would hand the caller in as
   // a source. Stable, so the palette actions do not re-memo every render.
   const runWorkflowFromPlan = useCallback((templateId: string, caller?: AgentPlanCaller) => runWorkflow(templateId, 'click', caller), [runWorkflow])
+  const toggleFlip = useCallback(() => setFlipped((v) => !v), [])
   const paletteActions = usePaletteActions({
     createObjectNow: createObject,
     applyStarter,
@@ -664,7 +671,7 @@ export function Canvas({
     movePanelsToWorkspace, toggleMerged, reloadPresets, reloadPrompts,
     reloadSettings, reloadCredentials, reloadWorkspaces, reloadWorktrees, worktreeRows, setPanels, setGroups,
     setInputMode, setBroadcastInput, openBrowserPanel, openSkillPanel,
-    teammatesRef, chooseNavigator: chrome.chooseNavigator, setCenterView, toggleFlip: () => setFlipped((v) => !v),
+    teammatesRef, chooseNavigator: chrome.chooseNavigator, setCenterView, toggleFlip,
     workItemsRef, setWorkItems, boardVerbsRef
   })
   sayRef.current = paletteActions.say
@@ -802,7 +809,7 @@ export function Canvas({
       {/* M35 (Fix round 1). `canvas--ports-hidden` is a CLASS on the canvas
           host, never a `scale` prop threaded into every TerminalPanel. Ports
           are hidden below PORT_MIN_SCALE — a 14px dot is under two screen
-          pixels at MIN_SCALE (0.1) — but `viewport.scale` changes on every
+          pixels at MIN_SCALE (0.1) — but the zoom changes on every
           frame of a zoom (`zoomAt`), and a `scale` prop on a memoized panel
           component would be a changed prop on every one of those frames,
           defeating `memo` for every panel on every zoom gesture. See
@@ -840,7 +847,7 @@ export function Canvas({
         // never inferred from which panels happen to render summaries.
         data-flipped={flipped ? '' : undefined}
         data-cluster-arrival={clusterArrival ? '' : undefined}
-        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.held ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${viewport.scale < PORT_MIN_SCALE ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}`}
+        className={`canvas${annotating ? ' canvas--annotating' : ''}${panning ? ' canvas--panning' : spaceHeld.held ? ' canvas--space-armed' : ''}${linkDraw.state !== null ? ' canvas--linking' : ''}${portsHidden ? ' canvas--ports-hidden' : ''}${docFocusId !== null ? ' canvas--doc-focus' : ''}${chrome.centerView !== 'canvas' ? ' canvas--behind-orch' : ''}`}
         ref={hostRef}
         aria-hidden={canvasCovered ? true : undefined}
         // M283. Covered means out of the tab order and deaf to clicks and keys, not only
@@ -907,33 +914,24 @@ export function Canvas({
             gradient already painting on it. No second layer, no per-panel
             element, no layout read per frame — a light that cost frames
             during a drag would be a net loss whatever it looked like. */}
-        <div className="canvas__aura" data-screen-control="" aria-hidden="true" data-activity={canvasActivity} style={{ transform: `translate(${viewport.x * 0.09}px, ${viewport.y * 0.09}px)` }} />
+        <div className="canvas__aura" data-screen-control="" aria-hidden="true" data-activity={canvasActivity} ref={auraRef} style={{ transform: mounted.aura }} />
         <div
           className="world"
           data-detail={cardDetail}
-          // M144. `--chrome-scale`: the counter-scale every frame's chrome bar
-          // and resize handles read (backlog #60), clamped to [1, 2.5] — 1× at
-          // the working zoom and above, so nothing changes there; 2.5× at 0.4
-          // and below, where the panels are cards. ONE variable on the world,
-          // so no panel re-renders for a zoom; and a CSS transform on the
-          // chrome only, so no layout box moves and no agent is reflowed.
-          // M395. `--far-scale`: the UNCLAMPED 1/scale the far tiers set a
-          // card's name in (styles.css), so it holds a minimum SCREEN size
-          // where --chrome-scale has stopped growing; read only under
-          // .world[data-detail="summary"|"block"], never by a live body.
-          // M940. Both from heldScale, not the live zoom: writing them restyles every panel (held-scale.ts).
-          style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`, '--chrome-scale': String(Math.min(2.5, Math.max(1, 1 / heldScale))), '--far-scale': String(1 / heldScale) } as CSSProperties}
+          ref={worldRef}
+          // M1021. The transform and the counter-scales are camera-paint.ts's, once a frame; these are their values at mount.
+          style={{ transform: mounted.world, '--chrome-scale': mounted.chromeScale, '--far-scale': mounted.farScale } as CSSProperties}
         >
           {/* M507. What the world layer holds, in WorldLayers.tsx: a plain function called here, so the tree is unchanged. */}
           {renderWorldLayers({
-            activeWorkspaceId, addGithubToBoard, agentLinksOn, annotating, annotations, annotationsRef, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, clusterHulls, collapsedPanelIds, commitAnnotation, connectors, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, displayPanels, docFocusId, edgeLabels, editingAnnotation, enteringPanelIds, firstTaskStrip, flipped, flowchart, focusedId, glowEnabled, goToPanelOrRequest, groups, hostRef, imageReloads, inkDraft, landingLit, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, mergedView, nameChat, noteVault, onBeginDrag, onBeginGroupDrag, onBeginLink, onBeginPlaceholderDrag, onBrowserNavigated, onClosePanel, onConnectorSelect, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onPeerShapePress, onPeerShapeRemove, onRemoveGroup, onRemovePlaceholder, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openDraftReview, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openSkillPanel, openingContexts, palette, paletteActions, paletteActionsRef, panels, panelsRef, patchWorkItem, peerFlow, peerRemovable, pendingApprovals, presetRows, previewSubjectReason, railRows, registry, releaseFocusStable, reloadWorkflowDraft, removeLinkStable, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runFrames, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectLink, selectOnly, selectedAnnotation, selectedIds, selectedLink, setChecklistView, setEditingAnnotation, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setSelectedAnnotation, setWatcherArmed, shapeLive, shapePanels, shared, shelf, skillSources, snapGuides, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, taskRegions, teammates, templateRows, terminalNameOf, terminalPanels, toggleGroupCollapsed, vaultReady, version, viewport, wakingPanelIds, wires, workItems, workItemsRef
+            activeWorkspaceId, addGithubToBoard, agentLinksOn, annotating, annotations, annotationsRef, beginNewChatRef, beginWorkflowTrigger, bindPreview, boardKeys, buildWorkflowWithAi, capturePreviewNow, cardDetail, clusterHulls, collapsedPanelIds, commitAnnotation, connectors, credentialRows, deleteWorkflowTemplate, demotingPanelIds, discoverProject, displayPanels, docFocusId, edgeLabels, editingAnnotation, enteringPanelIds, firstTaskStrip, flipped, flowchart, focusedId, glowEnabled, handoffsVersion, goToPanelOrRequest, groups, hostRef, imageReloads, inkDraft, landingLit, linkDraw, liveRunFacts, markPreviewRead, markTemplateRead, merged, mergedView, nameChat, noteVault, onBeginDrag, onBeginGroupDrag, onBeginLink, onBeginPlaceholderDrag, onBrowserNavigated, onClosePanel, onConnectorSelect, onContextPasted, onDocFocus, onFocusPanel, onPanelEntryEnd, onPeerShapePress, onPeerShapeRemove, onRemoveGroup, onRemovePlaceholder, onReviewCommitted, onSelectPanel, onSlotMount, onSlotUnmount, openAsChatVoid, openCredentials, openDraftReview, openFileAtCentre, openFocusTask, openInTerminal, openPreview, openSkillPanel, openingContexts, palette, paletteActions, paletteActionsRef, panelNodes, panels, panelsRef, patchWorkItem, peerFlow, peerRemovable, pendingApprovals, presetRows, previewSubjectReason, railRows, registry, releaseFocusStable, reloadWorkflowDraft, removeLinkStable, renameSkillEverywhere, replaceImage, restoreFocus, retainedOutcomes, reviewTaskLane, rimCovered, runFrames, runWorkflow, runs, saveWorkflowCopy, saveWorkflowDraft, selectAndRaise, selectLink, selectOnly, selectedAnnotation, selectedIds, selectedLink, setChecklistView, setEditingAnnotation, setImportReviewed, setNoteText, setNoteTint, setPreviewWidth, setRetainedOutcomes, setSelectedAnnotation, setWatcherArmed, shapeLive, shapePanels, shared, shelf, skillSources, snapGuides, spawnGithubItem, startDevServer, stopWorkflowRun, radar, taskContextFor, taskHandoffOf, taskRegions, teammates, templateRows, terminalNameOf, terminalPanels, toggleGroupCollapsed, vaultReady, version, camera, wakingPanelIds, wires, workItems, workItemsRef
           })}
         </div>
         </PanelMarksContext.Provider>
         </CardDetailContext.Provider>
         {/* M507. What the host draws over the world (HUD, launcher, onboarding, palette…), in HostOverlays.tsx: a plain function called here. */}
         {renderHostOverlays({
-          activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, feedbackSheet, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, restoreSnapshot, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy, history
+          activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, feedbackSheet, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, restoreSnapshot, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, camera, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy, history
         })}
         {/* M702. The Kits review sheet, in screen space beside the palette. */}
         <KitsSheet />

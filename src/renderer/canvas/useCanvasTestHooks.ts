@@ -1,4 +1,5 @@
 import { useEffect, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { canvasRenders, forgetPanelRenders, panelRenders } from '../components/panel-renders'
 import { setReducedMotionOverride } from './useViewport'
 import type { Registry } from '@renderer/session/session-registry'
 import type { PanelSpecTemplate } from '@renderer/session/panel-session'
@@ -71,6 +72,8 @@ export function useCanvasTestHooks(deps: CanvasTestHooksDeps): void {
   // count had grown past a dozen).
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>
+    // M1021. How often each panel rendered since the last `forget`.
+    w.__panelRenders = { read: panelRenders, canvas: canvasRenders, forget: forgetPanelRenders }
     // M133. How many times M80's instantiation has been entered. The
     // workflow panel's whole claim is that Run reaches THAT function and not
     // a second copy, and only a count separates the two.

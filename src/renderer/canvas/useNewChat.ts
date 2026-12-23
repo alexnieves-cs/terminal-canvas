@@ -37,6 +37,10 @@ export function useNewChat(deps: UseNewChatDeps) {
   const {
     beginNewChatRef, commitHistory, focusedIdRef, hostRef, mergedRef, nextIdRef, panelsRef, placer, selectOnly, setPanels, viewportRef
   } = deps
+  // M73. Mint a chat panel. The CLI session id is minted HERE so the panel
+  // record is complete before any invoke resolves; main's agent:create is
+  // asked FIRST so a refusal (no such directory, no claude) is answered by
+  // name with no panel minted, and the hook's later create is idempotent.
   const beginNewChat = useCallback(async (opts?: { cwd?: string; title?: string; agentOptions?: AgentOptions; appendSystemPrompt?: string; message?: string; backend?: AgentBackend; teammateId?: string; sandbox?: true; routine?: true; at?: Point }): Promise<SpawnResult> => {
     if (mergedRef.current) return { kind: 'refused', reason: 'the merged view is read-only' }
     const focused = focusedIdRef.current

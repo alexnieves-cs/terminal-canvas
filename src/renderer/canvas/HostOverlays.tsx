@@ -31,6 +31,8 @@ import { panelName } from '@renderer/palette/panel-name'
 import { pinCount } from '@renderer/canvas/lod'
 import type { BoardVerbs } from './useBoardVerbs'
 import { type MarqueeScreenRect, Marquee } from './MarqueeLayer'
+import type { Camera } from './camera'
+import { CameraView } from './useCamera'
 import { type Point, type Viewport, type WorldRect, worldToScreen } from './viewport'
 import { CanvasHud } from './CanvasHud'
 import { DiagnosticsOverlay } from './DiagnosticsOverlay'
@@ -223,7 +225,7 @@ export interface RenderHostOverlaysContext {
   toggleBroadcastStable: () => void
   trail: { back: boolean; forward: boolean; }
   updateState: UpdateState
-  viewport: Viewport
+  camera: Camera
   waitingIds: string[]
   wakeTarget: (id: string) => void
   workItems: PersistedWorkItem[]
@@ -236,7 +238,7 @@ export interface RenderHostOverlaysContext {
 
 export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element {
   const {
-    activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, feedbackSheet, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, restoreSnapshot, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, viewport, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy
+    activeWorkspaceId, addPack, adoptable, agentLinksOn, annotateTool, annotating, annotationMarks, annotations, arrangeItem, askWithoutFolder, backendInfo, boardVerbsRef, bookmarkRows, briefing, broadcastInput, broadcastReady, broadcastTargetIds, canvasCoveredRef, capability, captionRedoRef, captionUndoRef, chatInFolder, chrome, commitHistory, completeOnboarding, connectedSpawn, createObject, credentialRows, diagnostics, endAnnotate, feedbackSheet, envBannerDismissed, envReport, finishOnboarding, fitAll, fitTaskContext, flying, frameItem, getDiagnosticsInput, globalFontSize, goToPanelStable, goToViewport, groups, hasSelection, hintsLoaded, hintsSeen, importCanvas, inputMode, jobRecovery, launcherPutAway, launcherRecentUsed, launcherRecents, lens, linkMode, linkSourceName, makeTaskRef, markHint, marquee, merged, mergedView, minimapEnabled, navGrid, noteRoot, onBroadcastStopMouseDown, onCapabilityQuery, onSearchQuery, onSpawn, onboardingDone, onboardingProbes, packPreview, palette, paletteActions, paletteActionsRef, paletteApprovals, paletteTemplates, panelRows, panels, panelsRef, pipsEnabled, presetRows, promptRows, railRows, rects, reopen, restoreFacts, restoreOpen, restoreSnapshot, resumeBanner, resumedNext, runResumeAction, scrollbackPersist, searchResults, selectedIds, selectedIdsRef, selectedPanelIds, setAdoptable, setAnnotateTool, setConnectedSpawn, setEnvBannerDismissed, setLauncherPutAway, setPackPreview, setPanels, setRelatedItemId, setRestoreLeft, setSplash, settingRows, shapeIdSet, shared, showOnboarding, splash, startFirstWork, starter, taskRegions, teammates, terminalNameOf, toggleAgentLinks, toggleBroadcastStable, trail, updateState, camera, waitingIds, wakeTarget, workItems, workSearch, workspaceRows, worktreeRows, worldCentre, zoomBy
     , history
   } = ctx
   // M833 (FR3). Nothing installed still works: setup closes and the sample
@@ -257,7 +259,9 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       <SampleStrip onClear={() => { for (const panel of panels) if (isSampleTitle(panel.title)) paletteActions.closePanel(panel.rect.id) }} />
     )}
     {pipsEnabled && (
-      <EdgeIndicators rects={rects} viewport={viewport} ids={waitingIds} onFly={goToPanelStable} labelOf={(id) => { const p = panels.find((x) => x.rect.id === id); return p === undefined ? id : panelName(p, undefined, { defaultName: terminalNameOf.get(id) }) }} />
+      <CameraView camera={camera}>{(viewport) => (
+        <EdgeIndicators rects={rects} viewport={viewport} ids={waitingIds} onFly={goToPanelStable} labelOf={(id) => { const p = panels.find((x) => x.rect.id === id); return p === undefined ? id : panelName(p, undefined, { defaultName: terminalNameOf.get(id) }) }} />
+      )}</CameraView>
     )}
     {/* M69. The overview: outside .world like the pips, in the top-right
         corner, hidden while merged (the merged view's geometry is not this
@@ -265,7 +269,9 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
     {/* An overview of nothing is noise beside the launcher: it appears
         with the first object. */}
     {minimapEnabled && !merged && panels.length > 0 && (
-      <Minimap rects={rects} rows={railRows} viewport={viewport} goTo={goToViewport} marks={annotationMarks} selected={selectedIds} shapeIds={shapeIdSet} flying={flying} regions={taskRegions.map((region) => region.bounds)} />
+      <CameraView camera={camera}>{(viewport) => (
+        <Minimap rects={rects} rows={railRows} viewport={viewport} goTo={goToViewport} marks={annotationMarks} selected={selectedIds} shapeIds={shapeIdSet} flying={flying} regions={taskRegions.map((region) => region.bounds)} />
+      )}</CameraView>
     )}
     {/* M66. Lane HEADERS in screen space — chrome, like the pips: a lane
         name inside .world scaled to 4px text at the zoom the merged view
@@ -273,7 +279,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         world rect through the viewport, so they ride a pan; the in-world
         .merged-lane__name stays for the checks that read it and is not
         painted. */}
-    {merged && mergedView && mergedView.lanes.map((lane) => {
+    {merged && mergedView && <CameraView camera={camera}>{(viewport) => mergedView.lanes.map((lane) => {
       const at = worldToScreen({ x: lane.bounds.x, y: lane.bounds.y - 56 }, viewport)
       // The header hangs UP from its anchor (translate -100%), so an
       // anchor above ~36px puts it outside the host: clamp, so a lane
@@ -284,7 +290,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
           {lane.active && <span className="lane-header__note">this workspace</span>}
         </div>
       )
-    })}
+    })}</CameraView>}
     {/* Beside the pips and outside .world for the same reason — see
         Marquee.tsx. It renders null at rest, so there is no "no marquee"
         element for anything to find. */}
@@ -310,7 +316,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       onMakeTask={() => makeTaskRef.current()}
       onPauseAll={() => { for (const id of selectedIds) void window.canvas.agentSession.interrupt(id) }}
     />
-    {connectedSpawn !== null && (() => {
+    {connectedSpawn !== null && <CameraView camera={camera}>{(viewport) => {
       const at = worldToScreen(connectedSpawn.at, viewport)
       const model = connectedSpawnMenu(connectedSpawn.name, presetRows)
       const from = connectedSpawn.from
@@ -342,11 +348,11 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
           }}
         />
       )
-    })()}
+    }}</CameraView>}
     {/* Presence: remote selections and cursors on their own 2D canvas, and
         the roster of who else is here. Siblings of .world like Marquee —
         screen-pinned, and a remote update repaints this layer only. */}
-    <PresenceLayer workspaceId={activeWorkspaceId} viewport={viewport} rects={rects} />
+    <CameraView camera={camera}>{(viewport) => <PresenceLayer workspaceId={activeWorkspaceId} viewport={viewport} rects={rects} />}</CameraView>
     {/* M348. One top-centre column: who is here, then — on a shared
         workspace that is offline or catching up — what its sync is doing. */}
     <div className="presence-top" data-screen-control="">
@@ -405,7 +411,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
     />
     <FeedbackSheet model={feedbackSheet} />
     {splash !== 'none' && !merged && (
-      <StartupSplash mode={splash} rects={rects} viewport={viewport} onDone={() => setSplash('none')} />
+      <StartupSplash mode={splash} rects={rects} viewport={camera.view()} onDone={() => setSplash('none')} />
     )}
     {restoreOpen && restoreFacts !== null && !merged && (
       <RestoreSplash
@@ -622,6 +628,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
         </div>
       )
     })()}
+    <CameraView camera={camera}>{(viewport) => (
     <CanvasHud
       viewport={viewport}
       onZoomBy={zoomBy}
@@ -634,6 +641,7 @@ export function renderHostOverlays(ctx: RenderHostOverlaysContext): JSX.Element 
       create={panels.length > 0 ? { onOpen: paletteActions.beginSpawnSheet, ...(merged ? { disabledReason: 'leave merged view to create an object' } : {}) } : undefined}
       empty={panels.length === 0}
     />
+    )}</CameraView>
     {packPreview !== null && (
       <PackPreview preview={packPreview} onAdd={addPack} onClose={() => setPackPreview(null)} />
     )}
