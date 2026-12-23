@@ -48,10 +48,10 @@ app.whenReady().then(async () => {
   const work = await run(`return $('.zv-work').innerText`)
   ok('view.tile.2 a chat\'s tile shows what it said, the file it changed and the command it ran', ['Adding it.', 'a.ts', '- two', '+ 2', 'npm test', '3 passed'].every((w) => work.includes(w)), JSON.stringify(work))
 
-  const count = (where) => run(`document.getElementById('root').style.transform = ${JSON.stringify(where)}; await sleep(300); window.paints = 0
-    for (let i = 0; i < 20; i++) { s.data('t1', 'line ' + i + '\\r\\n'); await sleep(50) } return window.paints`)
+  const count = (where) => run(`document.getElementById('root').style.transform = ${JSON.stringify(where)}; await sleep(300); window.paints = 0; const from = performance.now()
+    for (let i = 0; i < 20; i++) { s.data('t1', 'line ' + i + '\\r\\n'); await sleep(50) } return Math.round(window.paints * 1e4 / (performance.now() - from)) / 10`)
   const near = await count(''), far = await count('translateX(-9000px)')
-  ok('view.quiet.1 a tile is painted a few times a second while its agent prints, and never while nobody can see it', near >= 2 && near <= 6 && far === 0, JSON.stringify({ near, far }))
+  ok('view.quiet.1 a tile is painted a few times a second while its agent prints, and never while nobody can see it', near >= 2 && near <= 6 && far === 0, `a second: ${JSON.stringify({ near, far })}`)
   await run(`document.getElementById('root').style.transform = ''; s.setLive(false); await sleep(300)`)
   const still = await count('')
   ok('view.quiet.2 a still tile is painted once in that time at most', still <= 1, String(still))
@@ -172,6 +172,9 @@ app.whenReady().then(async () => {
     const l = await last(typed ? 'w5' : 'w4')
     ok(typed ? 'view.chat.15 typed into, it is told as yours' : 'view.chat.14 a terminal agent only watched: what changed there was not you', typed ? l.by === 'you' : l.kind === 'built', JSON.stringify(l))
   }
+
+  await run(`s.go({ level: 'screen', roomId: 'r', panelId: 't3' }); await sleep(400); s.registry.pasteByHand('t3', 'mine'); await sleep(100)`)
+  ok('view.hands.9 a paste into a terminal that is only watched is answered too', (await hud()).includes('Take over to type here'), await hud())
 
   // Thirty at once, all working. `none` is the same output with no screen drawn, which is what the screens are measured against.
   await run(`s.go({ level: 'room', roomId: 'r' }); for (let i = 0; i < 26; i++) s.add('n' + i, i % 3 === 0, s.names[i % 6]); s.refresh(); await sleep(800)`)

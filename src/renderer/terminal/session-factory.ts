@@ -13,6 +13,27 @@ import { readPicture } from './picture'
 
 /** The letter size createTerminal starts with, for a session no setting has reached. */
 const BASE_FONT = 13
+/**
+ * M1123. The grid a panel of this size has. A panel draws with WebGL, whose cells are whole pixels, and without it
+ * they are not: on a screen of one pixel a point that is ten columns in a hundred. So one terminal of its own
+ * measures, with a context, for all of them. A context each would push out the ones in use, since a window has 16.
+ */
+let gauge: { handles: TerminalHandles; host: HTMLDivElement } | null = null
+let gaugeRests: ReturnType<typeof setTimeout> | undefined
+function gaugeIn(slot: HTMLElement, className: string, like: TerminalOptions): { cols: number; rows: number } | null {
+  if (gauge === null) gauge = { handles: createTerminal(), host: document.createElement('div') }
+  const { handles, host } = gauge
+  host.className = className
+  for (const key of ['fontSize', 'fontFamily', 'lineHeight', 'letterSpacing', 'scrollback'] as const) if (like[key] !== undefined && handles.term.options[key] !== like[key]) Object.assign(handles.term.options, { [key]: like[key] })
+  slot.appendChild(host)
+  attachTerminal(handles, host)
+  const grid = handles.fitAddon.proposeDimensions() ?? null
+  host.remove()
+  clearTimeout(gaugeRests)
+  gaugeRests = setTimeout(() => detachTerminal(handles), 1000)
+  return grid
+}
+
 /** A shown terminal's letters: below this nobody reads them, above it a small grid shouts. */
 const SHOWN_FONT = { min: 6, max: 26 }
 /** Kept free at the right for xterm's own scrollbar, as FitAddon does. */
@@ -301,8 +322,10 @@ function createHandle(id: PanelId): SessionHandle {
       slot.className = 'pf__body panel__slot'
       away.appendChild(slot)
       document.body.appendChild(away)
+      const grid = gaugeIn(slot, host.className, h.term.options as TerminalOptions)
       slot.appendChild(host)
-      attachTerminal(h, host, { gpu: false })
+      attachTerminal(h, host, { fit: false, gpu: false })
+      if (grid !== null) h.term.resize(grid.cols, grid.rows)
       host.remove()
       away.remove()
     },

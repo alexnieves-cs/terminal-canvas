@@ -8,7 +8,6 @@ Lane ZV, live screens. Only this lane writes here.
 - M1122: taking over a chat agent, and telling it and the room what you changed.
 
 **Next**
-- M1123: thirty screens, measured on the Mac runner.
 
 **Blocked**
 - Nothing.
