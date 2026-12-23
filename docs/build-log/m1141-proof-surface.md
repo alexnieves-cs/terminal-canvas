@@ -45,4 +45,5 @@
 - Send more line comments than the room keeps in one message. The rest stay on the lines, unsent, and it says how many.
 - Record your acceptance when the room calls the piece dropped before the merge ends. Its record takes nothing after that.
 
-Checks: `verify-one-proof-walk.cjs` (what it says), `verify-one-proof-accept.cjs` (Accept on real repositories).
+Checks: `verify-one-proof-walk.cjs` (what it says), `verify-one-proof-accept.cjs` (Accept on real repositories). How it takes the keyboard, and what it says after a flight,
+no check covers: that was tried by hand in a browser, on the web build.
