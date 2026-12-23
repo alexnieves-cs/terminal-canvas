@@ -5,12 +5,12 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 
 | Lane | What | Done | Next | Blocked |
 |---|---|---|---|---|
-| ZC | Split the canvas, move the camera out of React | | no state file yet | |
-| [ZM](state/ZM.md) | Build the material | 1 | The ground (dots and drifting color), the agent shape, the lead orb |  |
+| [ZC](state/ZC.md) | Split the canvas, move the camera out of React | 1 | M1021: the camera leaves React. A store, one write to the page per frame, selectors, a flight you can interrupt, and a check that a pan and a zoom render no... |  |
+| [ZM](state/ZM.md) | Build the material | 4 | nothing listed |  |
 | ZF | Camera and Floor | | no state file yet | |
 | ZH | Room and handovers | | no state file yet | |
 | ZV | Live screens | | no state file yet | |
-| ZB | The lead | | no state file yet | |
+| [ZB](state/ZB.md) | The lead | 1 | M1131: the channel, and `lead/keeper.tsx`: open a room from a goal, keep looking, undo (with `removeWorkItem`) |  |
 | ZP | Proof | | no state file yet | |
 | [ZS](state/ZS.md) | Split the styling | 1 | finished | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |
 | [ZR](state/ZR.md) | Define a room | 2 | Nothing in wave 0. Wave 1 lanes build on both logs |  |

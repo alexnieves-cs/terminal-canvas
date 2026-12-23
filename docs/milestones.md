@@ -596,15 +596,22 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
 | M1000 | The One zoom run is set up. [Log](build-log/m1000-one-zoom-setup.md). | ✅ done |
 | M1001 | The frame of the One zoom window, and what its five parts agree on. [Log](build-log/m1001-one-window.md). | ✅ done |
+| M1002 | A room can take back a task nobody started, and ask who works in its folder. [Log](build-log/m1002-room-verbs.md). | ✅ done |
+| M1003 | Drafting a team or describing a tool no longer runs inside the folder it is about. [Log](build-log/m1003-planner-folder.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
+| M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
 | M1030 | A room: a team, a plan, handovers nobody can check for themselves, three rules, and an undo for every move. [Log](build-log/m1030-room.md). | ✅ done |
 | M1031 | Rooms are saved in the layout, and the window has one way to change them. [Log](build-log/m1031-rooms-saved.md). | ✅ done |
 | M1040 | The One zoom switch, its tokens and its faces. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
+| M1041 | The ground, the agents and the lead. [Log](build-log/m1041-ground-agents-lead.md). | ✅ done |
+| M1042 | The prompt bar, the controls and the surfaces. [Log](build-log/m1042-prompt-controls-surfaces.md). | ✅ done |
+| M1043 | The gallery, and what measures it. [Log](build-log/m1043-the-gallery.md). | ✅ done |
 | M1050 | The CSS comment fences are no longer required. [Log](build-log/m1050-style-fences.md). | ✅ done |
 | M1051 | A check is a file, not a line in a shared one. [Log](build-log/m1051-checks-by-file.md). | ✅ done |
 | M1052 | The milestone table and the status page build themselves. [Log](build-log/m1052-built-tables.md). | ✅ done |
 | M1053 | A pull request says whose it is, who broke it and who read it. [Log](build-log/m1053-the-line.md). | ✅ done |
 | M1054 | One command says where the run stands. [Log](build-log/m1054-npm-run-eight.md). | ✅ done |
+| M1130 | The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. [Log](build-log/m1130-lead-judgment.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
