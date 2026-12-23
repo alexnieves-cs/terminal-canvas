@@ -9,7 +9,8 @@ Lane ZV, `src/renderer/one/screen/`.
 - A small terminal is a PICTURE. xterm keeps the parsed grid whether or not it is on screen, so the picture is a
   read of that grid painted on a 2D canvas: no second terminal, no WebGL context, no resize. Letters are 11 to 14
   pixels, and a line too long for that is cut at its end.
-- A colour a program chose is moved towards the ink until it reads at 4.5:1 on its own paper, in the picture only.
+- In the picture only, a colour a program chose is moved until it reads at 4.5:1 on what is behind it. Text the
+  program asked to be dim is still drawn dimmer than that.
 - A screen draws at most four times a second, a still one (`live: false`) at most every three seconds, so it is
   never older than that and carries no age. One nobody can see (scrolled away, behind, a hidden window) stops
   listening, to its output, its conversation and the registry. Output draws a screen; time alone does not.

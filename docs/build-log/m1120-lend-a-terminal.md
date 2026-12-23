@@ -16,7 +16,8 @@ to show it bigger, let a person type into it, and give it back while the program
   counted for every terminal, held or not, so letting go and taking over again still asks.
 - `tell` pastes a message into that one terminal, broadcast or not, and presses Enter 120 ms later. A key typed in
   that gap presses the Enter first. The message waits while a person has the terminal, while it is starting, while
-  its agent is asking something (the Enter would answer it), and behind words that are not sent yet.
+  its agent is asking something (the Enter would answer it), and behind words that are not sent yet. A person can
+  say *Send now* instead.
 - A program that ends gives the controls up by itself. What was waiting for it is kept (`undelivered`) and shown
   with a Copy button until somebody has seen it.
 - On screen only to be watched, a key or a click reaches nobody. What xterm answers its program (cursor position,
@@ -26,6 +27,10 @@ to show it bigger, let a person type into it, and give it back while the program
 
 **What fails silently if you change it**
 
+- Believing `wants-you` about a question. Main ends it at the first byte written, an arrow in the menu or the
+  terminal reporting its cursor, and at a glance from the canvas. `asking` stays true until Return, Escape, ^C, or a
+  number with nothing typed after it. `screen.ask.3`.
+- Telling listeners before a key is written. One of them hands back, and the message overtakes the key. `screen.line.4`.
 - Fitting in `present`. It looks right, and signals the agent twice per visit. `hands.resize.1`.
 - `disableStdin`, or `disabled` on xterm's textarea, for a watched terminal. The first also silences the answers
   above, and a program that asked waits for ever. Keys are refused in the key handler and in the registry instead.
@@ -37,7 +42,8 @@ to show it bigger, let a person type into it, and give it back while the program
 `handle.write`, which draws on the screen and never reaches the program (`palette-actions/executor.ts`, lane ZC).
 
 **A limit:** what is on a line is an estimate. A program edits its own line, and the app only sees the keys. It
-leans towards asking: a line brought back from history counts as typed.
+leans towards asking: a line brought back from history counts as typed, and so does `q` in a pager, until Return,
+^C or ^U. `pasteByHand` has no caller until the window's own paste is wired (`covered-edit.ts`, lane ZF).
 
 Checks: `scripts/verify-one-screen.cjs` (plain), `scripts/verify-one-screen-hands.cjs` (a real program in a real
 pty that prints every 4 ms and reads its keyboard: four trips, a command typed across three screens, every line kept).

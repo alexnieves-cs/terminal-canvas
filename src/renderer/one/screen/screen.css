@@ -84,7 +84,7 @@
 [data-eight] .zv-head span { margin-left: auto; }
 
 /* The lent terminal keeps its own size, since its grid is the panel's: it starts under the header's first letter, like any window. */
-[data-eight] .zv-term { flex: 1; min-height: 0; padding: var(--z-4) var(--z-5); display: grid; place-content: start; overflow: hidden; }
+[data-eight] .zv-term { flex: 1; min-height: 0; padding: var(--z-4) var(--z-5); display: grid; grid-template: 100% / 100%; overflow: hidden; }
 [data-eight] .zv-term .xterm, [data-eight] .zv-term .xterm-viewport, [data-eight] .zv-term .xterm-screen { height: 100%; }
 [data-eight] .zv-term .xterm-viewport { scrollbar-width: thin; }
 

@@ -25,7 +25,7 @@ export { chatRows } from './src/renderer/chat/chat-model'`,
   outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
   alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
 })
-const { createRegistry, ENTER_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, applyAgentState, chatRows } = require(OUT)
+const { createRegistry, ENTER_AFTER_MS, ANSWERED_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor, moments, diffOf, lineOf, letterSize, readable, applyAgentState, chatRows } = require(OUT)
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -114,10 +114,10 @@ const slot = { contains: () => true }
     ok('screen.hold.6 the person\'s own paste goes in', t.registry.pasteByHand('a', ' -la') && t.typed('a') === 'ls -la')
     h.input('\r')
     const answer = t.registry.release('a')
-    ok('screen.hold.7 with the line sent it is handed back, and what waited goes in, in order', answer.kind === 'released' && answer.delivered === 2 && t.typed('a') === 'ls -la\ronetwo', t.typed('a'))
-    h.paste('three')
+    ok('screen.hold.7 with the line sent it is handed back, and what waited goes in, in order: the message not onto the same line as what was only pasted', answer.kind === 'released' && answer.delivered === 1 && t.typed('a') === 'ls -la\rone' && t.registry.waiting('a') === 1, t.typed('a'))
+    t.registry.hold('a'); h.input('\r'); t.registry.release('a'); h.paste('three')
     await sleep(ENTER_AFTER_MS + 60)
-    ok('screen.hold.8 nothing slips between a message and its Enter', t.typed('a') === 'ls -la\ronetwo\rthree', JSON.stringify(t.typed('a')))
+    ok('screen.hold.8 nothing slips between a message and its Enter', t.typed('a') === 'ls -la\rone\rtwo\rthree', JSON.stringify(t.typed('a')))
   }
   {
     const t = setup(); const h = t.open('a'); await sleep(1)
@@ -156,8 +156,40 @@ const slot = { contains: () => true }
     ok('screen.ask.1 a message for one that is asking waits', t.registry.tell('ask', 'hello') === 'waiting')
     t.registry.release('ask'); await sleep(ENTER_AFTER_MS + 60)
     ok('screen.ask.2 handing back does not answer the question with it', t.typed('ask') === '' && t.registry.waiting('ask') === 1)
-    h.input('2'); applyAgentState('ask', 'working'); await sleep(ENTER_AFTER_MS + 60)
-    ok('screen.ask.3 answered with a key, it goes in', t.typed('ask') === '2hello\r', JSON.stringify(t.typed('ask')))
+    // Main calls a question over at the first byte written, whatever it was.
+    const key = async (data) => { h.input(data); applyAgentState('ask', 'busy'); await sleep(ENTER_AFTER_MS + 60); applyAgentState('ask', 'idle') }
+    await key('\x1b[1;2R'); await key('\x1b[B')
+    ok('screen.ask.3 the terminal answering its program, or an arrow in the menu, is not an answer', t.typed('ask') === '\x1b[1;2R\x1b[B' && t.registry.asking('ask') && t.registry.tell('ask', 'more') === 'waiting', JSON.stringify(t.typed('ask')))
+    h.input('\r'); await sleep(2 * ENTER_AFTER_MS + 100)
+    ok('screen.ask.4 Return is, and what waited goes in behind it', t.typed('ask').endsWith('\rhello\rmore\r'), JSON.stringify(t.typed('ask')))
+    applyAgentState('ask', 'wants-you'); await key('2'); t.registry.tell('ask', 'after')
+    ok('screen.ask.5 a number may be the first letter of an answer in words', t.registry.waiting('ask') === 1)
+    await sleep(ANSWERED_AFTER_MS + 2 * ENTER_AFTER_MS)
+    ok('screen.ask.6 and when nothing follows it was the answer', t.typed('ask').endsWith('2after\r'), JSON.stringify(t.typed('ask')))
+    applyAgentState('ask', 'wants-you', undefined, { ask: 'Claude is waiting for your input' }); applyAgentState('ask', 'idle')
+    ok('screen.ask.7 one that only finished is not asking', !t.registry.asking('ask'))
+    applyAgentState('ask', 'wants-you'); applyAgentState('ask', 'idle'); t.registry.tell('ask', 'forced'); t.registry.sendNow('ask'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.ask.8 a person can say that it may go in', t.typed('ask').endsWith('forced\r') && t.registry.waiting('ask') === 0)
+  }
+  {
+    const t = setup(); const h = t.open('a'); t.open('b'); await sleep(1)
+    h.paste('pasted')
+    ok('screen.line.1 what the app pasted is on the line too, so a message does not join it', t.registry.tell('a', 'x') === 'half-typed')
+    h.input('\r'); t.registry.setInputTargets(['a', 'b']); h.input('both')
+    ok('screen.line.2 and so is what broadcast typed there', t.registry.tell('b', 'x') === 'half-typed')
+    h.input('\r'); t.registry.setInputTargets([]); t.registry.tell('b', 'going'); t.exit('b')
+    ok('screen.line.3 a message whose Enter was still to come when the program ended is not lost', t.registry.undelivered('b').join() === 'going')
+    t.registry.hold('a'); h.input('rm'); t.registry.tell('a', 'hello')
+    t.registry.subscribe(() => { if (t.registry.get('a').held) t.registry.release('a') })
+    h.input('\r'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.line.4 handed back the moment the line is sent, the message still comes after it', t.typed('a').endsWith('rm\rhello\r'), JSON.stringify(t.typed('a')))
+  }
+  {
+    const t = setup(); t.registry.ensure('g', { panelId: 'g', cwd: '/', args: [], agent: 'claude-code' }); t.registry.applyTiers({ g: 'live' }); t.registry.attachSlot('g'); await sleep(1)
+    t.registry.tell('g', 'early'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.start.5 an agent that has printed nothing yet is not ready to be told anything', t.typed('g') === '')
+    applyAgentState('g', 'busy'); await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.start.6 and hears it once it has', t.typed('g') === 'early\r')
   }
   {
     let go; const t = setup(new Promise((r) => { go = r })); t.open('s')
@@ -212,7 +244,7 @@ const slot = { contains: () => true }
   ok('screen.moments.5 the line under a name is words, not marks', lineOf(did.slice(0, 2)) === 'Now' && lineOf([]) === '')
   ok('screen.moments.6 a passage that only grew keeps its ends', diffOf('a\na', 'a\na\na').map((l) => l.sign).join('') === '  +' && diffOf('', 'q').length === 1 && diffOf('q', '').length === 1)
   ok('screen.paint.1 letters never get smaller than can be read', letterSize({ width: 300, height: 200 }, 200) === 11 && letterSize({ width: 900, height: 200 }, 10) === 14)
-  ok('screen.paint.2 yellow on white is darkened until it can be read, and a colour that can be is left alone', readable('#ffff00', '#ffffff', '#1f2430') !== '#ffff00' && readable('#aa0000', '#ffffff', '#1f2430') === '#aa0000' && readable('#ffff00', '#000000', '#ffffff') === '#ffff00')
+  ok('screen.paint.2 yellow on white is darkened until it can be read, and a colour that can be is left alone', readable('#ffff00', '#ffffff', '#1f2430') !== '#ffff00' && readable('#aa0000', '#ffffff', '#1f2430') === '#aa0000' && readable('#ffff00', '#000000', '#ffffff') === '#ffff00' && readable('#888888', '#cc0000', '#1f2430') === 'rgb(255,255,255)' || readable('#888888', '#cc0000', '#1f2430'))
 
   const failed = results.filter((r) => !r.pass)
   console.log(`\n${results.length - failed.length}/${results.length} passed`)

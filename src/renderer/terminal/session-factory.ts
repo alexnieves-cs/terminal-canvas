@@ -71,7 +71,8 @@ function createHandle(id: PanelId): SessionHandle {
       size -= 0.5
       h.term.options.fontSize = size
     }
-    host.style.width = `${screen.offsetWidth + SCROLLBAR}px`
+    // The whole width, so the scrollbar is at the edge and not where the last column ends.
+    host.style.width = '100%'
     host.style.height = `${screen.offsetHeight}px`
   }
 

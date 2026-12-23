@@ -27,6 +27,8 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   const [asked, setAsked] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const take = useRef<HTMLButtonElement>(null)
+  /** Handed back: the keyboard goes to the button that comes next, once it is there. */
+  const back = useRef(false)
   const keep = useRef<HTMLButtonElement>(null)
   useStarted(registry, agent, shown)
 
@@ -40,6 +42,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
 
   // Arriving, the keyboard is on the one thing to do here. Not if something else already has it.
   useEffect(() => { if (shown && (document.activeElement === document.body || document.activeElement?.classList.contains('one'))) take.current?.focus({ preventScroll: true }) }, [shown])
+  useEffect(() => { if (back.current && hands === null) { back.current = false; take.current?.focus({ preventScroll: true }) } })
   useEffect(() => { if (ask) keep.current?.focus({ preventScroll: true }) }, [ask])
   // What just happened is said, and then what the agent is doing again.
   useEffect(() => {
@@ -58,9 +61,13 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
     if (answer.kind === 'unsent') { setAsked(true); return }
     setAsked(false)
     if (answer.kind === 'released' && answer.delivered > 0) setNote(`${agent.name} has it again, with ${messages(answer.delivered)} that waited.`)
-    take.current?.focus({ preventScroll: true })
+    back.current = true
   }
 
+  // Only forgotten once it is really on the clipboard.
+  const copy = (): void => {
+    navigator.clipboard.writeText(lost.join('\n\n')).then(() => { registry.forgetUndelivered(panelId); setNote('Copied') }, () => setNote('It could not be copied'))
+  }
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && e.metaKey) {
       if (hands === null) return
@@ -94,7 +101,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
 
       {lost.length > 0 && <div className="zv-ask" role="alert">
         <div><b>{messages(lost.length)} did not go in.</b><p>Its program ended first.</p></div>
-        <Button onClick={() => { void navigator.clipboard.writeText(lost.join('\n\n')); registry.forgetUndelivered(panelId); setNote('Copied.') }}>Copy {lost.length === 1 ? 'it' : 'them'}</Button>
+        <Button onClick={copy}>Copy {lost.length === 1 ? 'it' : 'them'}</Button>
         <Button onClick={() => registry.forgetUndelivered(panelId)}>Dismiss</Button>
       </div>}
 
@@ -112,8 +119,9 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
                 <b role="status">{hands !== null ? 'You have the controls' : agent.name}</b>{' '}
                 {hands === null && note === null && waiting === 0
                   ? <span>{doing}</span>
-                  : <span role="status" data-nudge={note === NUDGE || undefined}>{note ?? (waiting === 0 ? `${agent.name} is waiting` : hands !== null ? `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} for you to hand it back` : `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} ${agent.mark === 'need' ? 'until you answer it' : running ? 'until the words on its line are sent' : 'until it has started'}`)}</span>}
+                  : <span role="status" data-nudge={note === NUDGE || undefined}>{note ?? (waiting === 0 ? `${agent.name} is waiting` : hands !== null ? `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} for you to hand it back` : `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} ${registry.asking(panelId) ? 'until you answer it' : running ? 'until the words on its line are sent' : 'until it has started'}`)}</span>}
               </p>
+              {agent.kind === 'terminal' && hands === null && running && waiting > 0 && <Button onClick={() => registry.sendNow(panelId)}>Send now</Button>}
               {next !== null && <Button onClick={() => go({ ...place, panelId: next })}>Next</Button>}
               {agent.kind === 'terminal' && (hands !== null
                 ? <Button key="give" ref={take} look="main" onClick={() => give()} aria-keyshortcuts="Meta+Escape">Hand back <kbd>⌘ esc</kbd></Button>

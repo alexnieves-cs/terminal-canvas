@@ -116,8 +116,11 @@ app.whenReady().then(async () => {
   key('\r')
   ok('hands.type.1 a command typed across three screens arrives whole, and nothing got into it', await until(() => log().some((l) => l.line === 'first half second half')), JSON.stringify(log()))
   const released = await run('return registry.release("p")')
-  await run('registry.tell("p", "told")')
-  ok('hands.release.1 what waited goes in after it, then the next message with its Enter', released.kind === 'released' && await until(() => log().some((l) => l.line === '<waits>told')), JSON.stringify([released, log()]))
+  ok('hands.release.1 what waited goes in after it, and is on the line until somebody sends it', released.kind === 'released' && await run('return registry.tell("p", "told")') === 'half-typed')
+  await run('registry.hold("p"); registry.get("p").handle.focus()'); key('\r')
+  await until(() => log().some((l) => l.line === '<waits>'))
+  await run('registry.release("p"); registry.tell("p", "told")')
+  ok('hands.release.2 then the next message, on a line of its own', await until(() => log().some((l) => l.line === 'told')) && log().some((l) => l.line === '<waits>'), JSON.stringify(log()))
 
   // Back and forth, once in one breath so React never sees the panel without it.
   await run('window.back()'); await sleep(200)

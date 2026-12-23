@@ -47,7 +47,7 @@ export function paint(canvas: HTMLCanvasElement, box: PaintBox, picture: Termina
       const want = run.bold ? `600 ${plain}` : plain
       if (want !== font) { g.font = want; font = want }
       g.globalAlpha = run.dim ? 0.6 : 1
-      g.fillStyle = run.fg === null ? look.ink : readable(run.fg, run.bg ?? look.ground, look.ink)
+      g.fillStyle = readable(run.fg ?? look.ink, run.bg ?? look.ground, look.ink)
       g.fillText(run.text, x, top + step / 2)
     }
     g.globalAlpha = 1
@@ -65,10 +65,12 @@ export function readable(colour: string, behind: string, ink: string): string {
   if (had !== undefined) return had
   const [from, back, to] = [rgb(colour), rgb(behind), rgb(ink)]
   let answer = colour
-  if (from !== null && back !== null && to !== null && contrast(to, back) > contrast(from, back)) {
-    for (let k = 0; k <= 10; k += 1) {
-      const mixed = from.map((c, i) => Math.round(c + ((to[i] ?? 0) - c) * k / 10))
-      if (k > 0) answer = `rgb(${mixed.join(',')})`
+  if (from !== null && back !== null && to !== null && contrast(from, back) < ENOUGH) {
+    // Towards the ink, and where the program painted a ground of its own that the ink is no better on, black or white.
+    const end = [to, [0, 0, 0], [255, 255, 255]].find((c) => contrast(c, back) >= ENOUGH) ?? to
+    for (let k = 1; k <= 10; k += 1) {
+      const mixed = from.map((c, i) => Math.round(c + ((end[i] ?? 0) - c) * k / 10))
+      answer = `rgb(${mixed.join(',')})`
       if (contrast(mixed, back) >= ENOUGH) break
     }
   }
