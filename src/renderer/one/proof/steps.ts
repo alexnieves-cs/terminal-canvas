@@ -74,9 +74,8 @@ export const walkPanels = (events: readonly HandoverEvent[]): string[] => [...ne
  */
 export function pricedFor(rooms: readonly Room[], events: readonly HandoverEvent[], itemId: string, chats: ReadonlySet<string>): { ours: string[]; shared: string[]; silent: AgentId[] } {
   const others = new Set(rooms.flatMap((r) => r.handovers).filter((h) => h.itemId !== itemId).flatMap((h) => walkPanels(h.events)))
-  const mine = goes(events, 0)
   const open = walkPanels(events).filter((p) => chats.has(p))
-  return { ours: open.filter((p) => !others.has(p)), shared: open.filter((p) => others.has(p)), silent: [...new Set(mine.filter((g) => !chats.has(g.panelId)).map((g) => g.agent))] }
+  return { ours: open.filter((p) => !others.has(p)), shared: open.filter((p) => others.has(p)), silent: [...new Set(events.flatMap((e) => (e.kind === 'assigned' && !chats.has(panelOf(e) ?? '') ? [e.agent] : [])))] }
 }
 
 /** Where the walk opens: the last thing that was made, or the end when nothing recorded was. */
@@ -86,18 +85,24 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : und
 
 /**
  * Scrubbed WHOLE, before anything is cut from it: half a key matches no
- * pattern. A key whose end was never recorded goes from where it starts.
+ * pattern. A key whose end was never recorded goes from where it starts, and
+ * one whose start was not goes with the lines of it that are there.
  */
-const safe = (text: string): string => outward(text, 'an agent').text.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]')
+export function safe(text: string): string {
+  const all = outward(text, 'an agent').text
+  if (!all.includes('PRIVATE KEY-----')) return all
+  return all.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]')
+    .replace(/(?:^[ \t]*[A-Za-z0-9+/=]{16,}[ \t]*\r?\n){0,200}(?:^[ \t]*[A-Za-z0-9+/=]+[ \t]*\r?\n)?^.*-----END [A-Z ]*PRIVATE KEY-----/gm, '[redacted private key]')
+}
 /** The end of what a command printed, where it says how it went. */
 export const outputOf = (output: string): string => safe(output).slice(-OUTPUT_MAX)
 
 const lines = (sign: Line['sign'], text: string | undefined): Line[] => (text === undefined || text === '' ? [] : safe(text).replace(/\n$/, '').split('\n').map((t) => ({ sign, text: t })))
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** A patch or a unified diff, without its headers. */
+/** A patch or a unified diff, without its headers. A header has a space after it: `------BEGIN` is a line of a key that was taken out. */
 const diffLines = (text: string): Line[] => scrubbed(text.split('\n')
-  .filter((l) => l !== '' && !/^(\*\*\*|---|\+\+\+|@@|diff |index )/.test(l))
+  .filter((l) => l !== '' && !/^(\*\*\* |--- |\+\+\+ |@@|diff |index )/.test(l))
   .map((l) => (l[0] === '+' || l[0] === '-' ? { sign: l[0], text: l.slice(1) } : { sign: ' ', text: l[0] === ' ' ? l.slice(1) : l })))
 
 /** What went out and what came in are scrubbed apart, so a key that became one line never moves a sign. For one that runs across them the signs go. */

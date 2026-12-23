@@ -82,7 +82,7 @@ export function stepsLeft(events: readonly HandoverEvent[], s: HandoverState, ch
 
 const LEFT_WORDS: Record<HandoverStage, [now: string, after: string]> = {
   building: ['No agent in this room has said it is built.', 'No agent in this room said it was built.'],
-  breaking: ['No second agent has failed to break this version.', 'No second agent tried and failed to break it before it was accepted.'],
+  breaking: ['No second agent has tried this version and failed to break it.', 'No second agent tried and failed to break it before it was accepted.'],
   fixing: ['What was found has not been answered.', 'What was found was not answered before it was accepted.'],
   reading: ['Nobody has read this version cold.', 'Nobody read it cold before it was accepted.'],
   deciding: ['', ''], accepted: ['', ''], dropped: ['', '']

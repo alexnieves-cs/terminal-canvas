@@ -26,8 +26,8 @@ const HELPERS = new Set(['task', 'agent', 'workflow', 'subagent', 'spawn_agent']
 /** Every agent has its own spelling of these. */
 const SHELLS = new Set(['bash', 'shell', 'execute', 'exec_command', 'run_terminal_cmd', 'powershell'])
 
-/** The same, started from a shell. What that agent then ran is in no record here. The usual spellings only: a script can start one and nothing here would know. */
-const STARTS_AGENT = /(?:^|[;&|(!\n"'`][ \t]*|\b(?:npx|bunx|pnpx|dlx|exec|env|nohup|time|timeout|xargs|sudo|then|do|else)\s+(?:(?:-\S+|\d+[smh]?|\w+=\S*)\s+)*)(?:\w+=\S*\s+)*(?:\S{0,200}\/)?(?:codex|claude|gemini|opencode|copilot|cursor-agent|aider|amp|@anthropic-ai\/claude-code|@openai\/codex|@google\/gemini-cli)(?:@\S+)?(?=[\s"'`;)]|$)/
+/** The same, started from a shell. What that agent then ran is in no record here. The usual spellings only: a script can start one and nothing here would know. Every part has a limit: this runs in the main process, over whole files written through a shell. */
+const STARTS_AGENT = /(?:^|[;&|(!\n"'`][ \t]*|\b(?:npx|bunx|pnpx|dlx|exec|env|nohup|nice|command|time|timeout|xargs|sudo|then|do|else)[ \t]+(?:(?:-\S{1,200}|\d{1,9}[smh]?|\w{1,80}=\S{0,200})[ \t]+){0,20})(?:\w{1,80}=\S{0,200}[ \t]+){0,20}(?:\S{0,200}\/)?(?:codex|claude|gemini|opencode|copilot|cursor-agent|aider|amp|@anthropic-ai\/claude-code|@openai\/codex|@google\/gemini-cli)(?:@\S{1,40})?(?=[\s"'`;)<>|&]|$)/
 const starts = (name: string, input: Record<string, unknown>): boolean => SHELLS.has(name.toLowerCase()) && [input.command, input.cmd].some((c) => STARTS_AGENT.test(Array.isArray(c) ? c.map(String).join(' ') : typeof c === 'string' ? c.trim() : ''))
 
 /** A shell whose record does not say what it ran, which would read as harmless. Other calls may have nothing to say: asking for the task list takes no argument. */

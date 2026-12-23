@@ -52,6 +52,8 @@ const NO_ROOMS: readonly Room[] = []
 const READ_MS = 600
 /** What you had typed to send back, by task, for when the sheet closes under it. */
 const drafts = new Map<string, string>()
+/** Why it did not merge, when that was only known after you had closed it. */
+const late = new Map<string, string>()
 
 /** Enter held down from the card that opened this would press Accept, and then the Accept that confirms it. */
 const once = (e: KeyboardEvent): void => { if (e.repeat) e.preventDefault() }
@@ -99,10 +101,11 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
 
   const body = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLElement | null>(null)
-  const [landed, setLanded] = useState<string | null>(null)
+  const [landed, setLanded] = useState<string | null>(() => late.get(item.id) ?? null)
+  useEffect(() => { late.delete(item.id) }, [item.id])
   const accept = useDecisionAccept({
     context, receipt, files, refresh, onLanded: setLanded,
-    onLate: (said) => { notifyRefused(`${item.title} was not accepted`, said) },
+    onLate: (said) => { late.set(item.id, said); notifyRefused(`${item.title} was not accepted`, said) },
     onMerged: async (r, change) => {
       if (room === undefined) return
       const kept = await engine.rooms.change((rs) => recordYourAccept(rs, item.id, change, r, Date.now()))
@@ -131,7 +134,8 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
   useEffect(() => {
     if (sending) return
     if (!accept.busy) main.current?.focus({ preventScroll: true })
-    if (document.activeElement === null || document.activeElement === document.body) sheet.current?.focus({ preventScroll: true })
+    // The button that was just turned off still says it has the keyboard, for a moment.
+    if (accept.busy || document.activeElement === null || document.activeElement === document.body) sheet.current?.focus({ preventScroll: true })
   }, [planned, accepted, accept.busy, sending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopped = room !== undefined && !accepted && noBack !== null && (state.blocked !== undefined || state.stuck) ? `Send back is off: ${noBack}.` : null
@@ -145,9 +149,8 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
       drafts.delete(item.id)
       const at = Date.now()
       if (commented.length > 0) context?.onComments?.(item.id, (now.current.comments ?? []).map((c) => (commented.includes(c.id) ? { ...c, sentAt: at } : c)))
-      away()
       return null
-    }} />
+    }} onSent={away} />
   ) : (
     <>
       {note !== null && <p className="proof__note" role="status" data-proof-outcome>{note}</p>}
@@ -186,7 +189,7 @@ function Proof({ engine, item, rooms, room, close, still }: { engine: OneEngine;
 }
 
 /** Your words go in the room's record, and its runner hands them to whoever builds it again. The line comments you have not sent go with them. */
-function SendBack({ item, onCancel, onSend }: { item: PersistedWorkItem; onCancel: () => void; onSend: (words: string, commented: readonly string[]) => Promise<string | null> }): JSX.Element {
+function SendBack({ item, onCancel, onSend, onSent }: { item: PersistedWorkItem; onCancel: () => void; onSent: () => void; onSend: (words: string, commented: readonly string[]) => Promise<string | null> }): JSX.Element {
   const [words, setText] = useState(() => drafts.get(item.id) ?? '')
   const setWords = (w: string): void => { drafts.set(item.id, w); setText(w) }
   const [busy, setBusy] = useState(false)
@@ -199,19 +202,28 @@ function SendBack({ item, onCancel, onSend }: { item: PersistedWorkItem; onCance
   const whole = [words.trim(), points].filter((s) => s !== '').join('\n\n')
   const over = whole.length - ROOM_TEXT_MAX
   const long = over > 0
+  const form = useRef<HTMLFormElement>(null)
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const send = (): void => {
     if (whole === '' || long || busy) return
     setBusy(true)
-    void onSend(whole, comments.map((c) => c.id)).catch((e: unknown) => `It was not sent back: ${String(e)}`).then((refused) => { if (refused !== null) { setBusy(false); setNote(refused); box.current?.focus({ preventScroll: true }) } })
+    form.current?.closest<HTMLElement>('.z8-sheet')?.focus({ preventScroll: true })
+    void onSend(whole, comments.map((c) => c.id)).catch((e: unknown) => `It was not sent back: ${String(e)}`).then((refused) => {
+      // Closed while it was being saved: what is open now is something else, and stays.
+      if (!here.current) { if (refused !== null) notifyRefused(`${item.title} was not sent back`, refused); return }
+      if (refused === null) onSent()
+      else { setBusy(false); setNote(refused); box.current?.focus({ preventScroll: true }) }
+    })
   }
   return (
-    <form className="proof__back" data-proof-back onSubmit={(e) => { e.preventDefault(); send() }}
+    <form ref={form} className="proof__back" data-proof-back onSubmit={(e) => { e.preventDefault(); send() }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onCancel() } }}>
       <label htmlFor="proof-words">What should change?</label>
       <textarea id="proof-words" ref={box} rows={3} value={words} onChange={(e) => setWords(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); send() } }} />
       {points !== '' && <details><summary>Goes with it: {comments.length === 1 ? 'the comment' : `${comments.length} comments`} you left on the lines</summary><pre>{points}</pre></details>}
-      {stay > 0 && <p className="proof__note" data-proof-stay>{stay === 1 ? 'One comment does' : `${stay} comments do`} not fit in one message. {stay === 1 ? 'It stays' : 'They stay'} on the lines, unsent.</p>}
+      {stay > 0 && <p className="proof__note" data-proof-stay>{stay === 1 ? 'One comment does' : `${stay} comments do`} not fit in one message. {stay === 1 ? 'It stays' : 'They stay'} on the lines, unsent.{whole === '' ? ' Say here what should change.' : ''}</p>}
       {(note !== null || long) && <p className="proof__note" role="status">{note ?? `That is ${over} ${over === 1 ? 'letter' : 'letters'} more than the room keeps.`}</p>}
       <div>
         <Button big onClick={onCancel}>Cancel</Button>

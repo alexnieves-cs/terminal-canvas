@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { HandoverEvent } from '@shared/rooms'
 import type { TranscriptTurn } from '@shared/transcript'
-import { outward } from '@shared/outward'
 import { replayPath, sinceStartWords } from '@shared/replay'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
 import { AgentShape, IconButton } from '@renderer/eight'
 import { agentIn, eventWords } from './hops'
 import { quoted, type NameOf } from './Story'
-import { opensAt, outputOf, trackOf, walkOf, walkPanels, type Step } from './steps'
+import { opensAt, outputOf, safe, trackOf, walkOf, walkPanels, type Step } from './steps'
 
 const STEP_MS = 650
 
@@ -76,7 +75,7 @@ function Pane({ step, lost, nameOf }: { step: Step; lost: 'gone' | 'unread' | nu
   // A command's end is where it says how it went.
   useEffect(() => { const el = box.current; if (el !== null && step.kind === 'run') el.scrollTop = el.scrollHeight }, [step])
   if (step.kind === 'run') {
-    return <pre ref={box} tabIndex={0} aria-label="What it ran"><b>$ {outward(step.command, 'an agent').text}</b>{'\n'}{outputOf(step.output)}</pre>
+    return <pre ref={box} tabIndex={0} aria-label="What it ran"><b>$ {safe(step.command)}</b>{'\n'}{outputOf(step.output)}</pre>
   }
   if (step.kind === 'edit') {
     if (step.lines.length === 0) return <p>The record has the name of the file and not what was typed in it.</p>
