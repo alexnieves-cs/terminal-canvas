@@ -10,10 +10,10 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 1440, height: 900, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false } }); win.showInactive()
   await win.loadURL(N.url('plain&view=floor')); win.webContents.debugger.attach('1.3')
   await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
-  const V = { base: [N, ''], still: [N, '.z8-agent *{animation:none!important}'], noface: [N, '.z8-agent__face{display:none}'], square: [N, '.g-thirty section{border-radius:0}'], noneed: [N, '.z8-agent[data-mark=need] *{animation:none!important}'], step20: [N, '.z8-agent[data-mark=build] .z8-agent__body{animation-timing-function:steps(280)!important}.z8-agent[data-mark=check] .z8-agent__body{animation-timing-function:steps(140)!important}.z8-agent[data-mark=need] .z8-agent__body{animation-timing-function:steps(18)!important}', 1], step10: [N, '.z8-agent[data-mark=build] .z8-agent__body{animation-timing-function:steps(140)!important}.z8-agent[data-mark=check] .z8-agent__body{animation-timing-function:steps(70)!important}.z8-agent[data-mark=need] .z8-agent__body{animation-timing-function:steps(9)!important}', 1], onlyturn1: [N, '.g-thirty section:nth-child(n+2) .z8-agent *{animation:none!important}'] }
+  const V = { base: [N, ''], still: [N, '.z8-agent *{animation:none!important}'], turning: [N, '', 1], tenturn: [N, '', 3] }
   const out = {}
   for (let r = 0; r < 6; r++) for (const [name, [g, css, line]] of Object.entries(V)) {
-    await win.loadURL(g.url('plain&view=thirty')); if (css) await win.webContents.insertCSS(css); if (line) await win.webContents.executeJavaScript('document.getAnimations().forEach((a)=>{if(a.effect.target.closest(".z8-agent"))a.startTime=0});1'); await sleep(2500)
+    await win.loadURL(g.url('plain&view=thirty')); if (css) await win.webContents.insertCSS(css); if (line) await win.webContents.executeJavaScript(`document.querySelectorAll('.z8-agent').forEach((a,i)=>{if(i%${line}===0)a.removeAttribute('data-calm')});1`); await sleep(2500)
     const m = await win.webContents.executeJavaScript(`(async()=>{const t=[];let l=performance.now();const e=l+3000;while(l<e){const a=await new Promise(requestAnimationFrame);t.push(a-l);l=a}const s=t.slice(3).sort((a,b)=>a-b);return [s[s.length>>1],s[Math.floor(s.length*.95)]].map(Math.round)})()`)
     ;(out[name] ??= []).push(m.join('/'))
   }

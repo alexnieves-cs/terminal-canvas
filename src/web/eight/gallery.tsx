@@ -172,7 +172,7 @@ function Thirty(): JSX.Element {
   return (
     <div className="g-thirty">
       <Ground ref={ground} lights={ask.has('quiet') ? [] : lights} />
-      <main ref={panes}>{Array.from({ length: 30 }, (_, i) => <section key={i}><AgentShape id={`p${i}`} name={String.fromCharCode(65 + i % 26)} mark={ask.has('quiet') ? 'idle' : MARKS[i % 3]!} progress={0.5} size={34} /><pre /></section>)}</main>
+      <main ref={panes}>{Array.from({ length: 30 }, (_, i) => <section key={i}><AgentShape id={`p${i}`} name={String.fromCharCode(65 + i % 26)} mark={ask.has('quiet') ? 'idle' : MARKS[i % 3]!} size={34} /><pre /></section>)}</main>
       <footer><Prompt awake={!ask.has('quiet')} /></footer>
     </div>
   )

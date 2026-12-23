@@ -46,12 +46,14 @@ export function AgentShape({ id, name, mark, progress = null, helpers = 0, away 
   const badge = away ? undefined : BADGE[mark]
   return (
     <span
-      ref={ref} className="z8-agent" data-mark={mark} data-small={(size !== undefined && size < 30) || undefined} data-away={away || undefined}
+      ref={ref} className="z8-agent" data-mark={mark} data-small={(size !== undefined && size < 30) || undefined} data-calm={(size !== undefined && size < 40) || undefined} data-away={away || undefined}
       data-unknown={(progress === null && (mark === 'build' || mark === 'check')) || undefined} data-agent-id={id}
       style={size === undefined ? undefined : { width: size }}
       {...(said === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': said })}
     >
-      {/* Four pictures, not one: a whole <svg> turns on the compositor, a <g> inside one repaints every frame. */}
+      {/* Separate pictures, because a whole <svg> turns on the compositor and a <g> inside one repaints every frame.
+          And few of them: whatever lies still ON a moving one costs a second layer. Thirty letters on thirty turning
+          bodies took a Mac from 17 ms a frame to 20 to 80. So a small agent moves one thing (`data-calm`). */}
       <svg viewBox="0 0 100 100" className="z8-agent__track"><circle cx="50" cy="50" r="46" /></svg>
       {!away && mark !== 'idle' && <svg viewBox="0 0 100 100" className="z8-agent__ring"><circle cx="50" cy="50" r="46" pathLength={100} strokeDasharray={ringDash(mark, progress)} /></svg>}
       {!away && helpers > 0 && (
@@ -60,6 +62,7 @@ export function AgentShape({ id, name, mark, progress = null, helpers = 0, away 
           {helpers > 1 && <circle cx="50" cy="101" r="8" fill={fill} />}
         </svg>
       )}
+      <span className="z8-agent__self">
       <svg viewBox="0 0 100 100" className="z8-agent__body">
         <defs>
           {/* The same all the way round, because this turns. The light, which must not, is in the face. */}
@@ -79,6 +82,7 @@ export function AgentShape({ id, name, mark, progress = null, helpers = 0, away 
           {badge !== undefined && <g key={mark} className="z8-agent__badge" transform="translate(83 83)"><circle r="15" /><g transform="scale(1.35)">{badge}</g></g>}
         </svg>
       )}
+      </span>
     </span>
   )
 }
