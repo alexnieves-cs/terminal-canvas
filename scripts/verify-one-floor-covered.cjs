@@ -123,6 +123,10 @@ runPanelsSuite('covered', WATCHDOG_MS, async (ctx) => {
   ok('one-floor-covered.keys.1 with it open and an object selected underneath, no bare key changes anything there', open && aim.panels.some((p) => p[0] === object && p[5]) && still === afterBare, firstDiff(still, afterBare))
   ok(`one-floor-covered.keys.2 nor does any of the app's ${chords.length} shortcuts`, chords.length > 40 && open && afterBare === afterChords, firstDiff(afterBare, afterChords))
 
+  // Two menus of the current app stay mounted while closed, and Radix hears Escape on the document.
+  const escape = await js(`(() => { const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); document.querySelector('.one').dispatchEvent(e); return { taken: e.defaultPrevented, menus: document.querySelectorAll('.app [data-state="closed"][role="menu"], body > [data-radix-popper-content-wrapper] [role="menu"]').length } })()`)
+  ok('one-floor-covered.keys.3 Escape reaches the new window with nothing of the app underneath having taken it, or it could never leave a room', escape.menus > 0 && !escape.taken, JSON.stringify(escape))
+
   // The page may not write the clipboard of a window without focus, and this one has none on a build machine: what it asks to write is kept instead.
   await js(`(() => { window.__copied = []; navigator.clipboard.writeText = (t) => { window.__copied.push(t); return Promise.resolve() }; return true })()`)
   const copiedNow = () => js(`window.__copied.splice(0)`)

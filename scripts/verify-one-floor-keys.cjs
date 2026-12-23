@@ -47,6 +47,24 @@ const load = (entry) => {
     ok('one-floor-keys.gate.6 the hosted tab\'s own keys, which stand in for the Mac menu, are heard by both windows',
       got.join() === 'page' && host.length > 0 && host.every((h) => h === 'heardByBoth'), JSON.stringify({ got, host }))
   }
+  {
+    // What Radix does: a menu of the current app that stays mounted while closed, and one the new window opens.
+    const page = new EventTarget(), got = []
+    installCoverGate(page, 'earlier')
+    page.addEventListener('keydown', () => got.push('under'), { capture: true })
+    const un = cover()
+    const own = () => got.push('own')
+    page.addEventListener('keydown', own, { capture: true })
+    page.dispatchEvent(new Event('keydown'))
+    const covered = got.splice(0).join()
+    page.removeEventListener('keydown', own, { capture: true })
+    page.dispatchEvent(new Event('keydown'))
+    const removed = got.splice(0).join()
+    un()
+    page.dispatchEvent(new Event('keydown'))
+    ok('one-floor-keys.gate.7 on the document, what was there before the cover hears nothing and what the new window adds is heard, until it is removed',
+      covered === 'own' && removed === '' && got.join() === 'under' && /installCoverGate\(document, 'earlier'\)/.test(read('src/renderer/main.tsx')), JSON.stringify({ covered, removed, got }))
+  }
   // First covered, so a `once` listener that was only skipped would show as lost below.
   const a = cover(), b = cover()
   const both = fire()
@@ -67,7 +85,7 @@ const load = (entry) => {
   ok('one-floor-keys.gate.3 the gate goes on before React and before any other key listener, after the Linux translation both windows need',
     at('\ninstallLinuxKeys()') !== -1 && at('\ninstallLinuxKeys()') < at('\ninstallCoverGate()') && at('\ninstallCoverGate()') < at('createRoot(container!)') && !/addEventListener\(\s*['"]key/.test(main))
 
-  // The gate is the page's `window`. A 7.x key listener on `document` walks round it, so each one is named with why it may.
+  // A 7.x key listener that goes on `document` while the canvas is covered is taken for the new window's, so each one is named with why it may.
   const MAY = {
     'primitives/useModalFocus.ts': 'answers only a Tab pressed inside its own container, which is inert',
     'pack/PackPreview.tsx': 'open only inside the palette, which cannot be open under the new window'

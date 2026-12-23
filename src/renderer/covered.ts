@@ -8,9 +8,15 @@
  * So the page's `window` has ONE gate. A key listener put on `window` is not
  * called while the canvas is covered, wherever it was added and whenever, so a
  * new shortcut in the current app is covered without being remembered.
- * Listeners on an element or on `document` are untouched: that is where React,
- * Radix, xterm and the new window's own keys are. The new window
- * therefore listens on its own root, never on `window`.
+ * Listeners on an element are untouched: that is where React, xterm and the new
+ * window's own keys are. The new window therefore listens on its own root,
+ * never on `window`.
+ *
+ * `document` has the gate too, for what was put there BEFORE the cover. Radix
+ * hears Escape there, both windows use Radix, and two menus of the current app
+ * stay mounted while they are closed: they took every Escape, so nobody could
+ * leave a room by the keyboard. What is added while covered is the new
+ * window's own and is heard.
  *
  * keyup goes through: a key held as the window opened (Space, to pan) must
  * still be let go. Two of ours do more on keyup, an open canvas context menu
@@ -53,16 +59,18 @@ type Target = Pick<Window, 'addEventListener' | 'removeEventListener'>
  * Called once, before React and before any other listener is added, and after
  * `installLinuxKeys`, which only translates a key and must do it for both windows.
  */
-export function installCoverGate(target: Target = window): void {
+export function installCoverGate(target: Target = window, covered: 'all' | 'earlier' = 'all'): void {
   const add = target.addEventListener.bind(target)
   const remove = target.removeEventListener.bind(target)
   // One wrapper per listener, or removing it (and adding it twice) would stop matching.
   const wrapped = new WeakMap<EventListenerOrEventListenerObject, EventListener>()
+  /** Added while the canvas was covered, so it is the new window's. */
+  const later = new WeakSet<EventListenerOrEventListenerObject>()
   const gated = (listener: EventListenerOrEventListenerObject): EventListener => {
     let w = wrapped.get(listener)
     if (w === undefined) {
       w = function (this: unknown, event: Event): void {
-        if (isCovered() && !forBoth.has(listener)) return
+        if (isCovered() && !forBoth.has(listener) && !(covered === 'earlier' && later.has(listener))) return
         if (typeof listener === 'function') listener.call(this as EventTarget, event)
         else listener.handleEvent(event)
       }
@@ -71,6 +79,7 @@ export function installCoverGate(target: Target = window): void {
     return w
   }
   target.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void => {
+    if (listener !== null) { if (isCovered()) later.add(listener); else later.delete(listener) }
     add(type, listener !== null && GATED.has(type) ? gated(listener) : listener as EventListener, options)
   }) as Window['addEventListener']
   target.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void => {

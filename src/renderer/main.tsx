@@ -30,6 +30,7 @@ installLinuxKeys()
 
 // M1100. After the translation above and before every other key listener.
 installCoverGate()
+installCoverGate(document, 'earlier')
 
 const container = document.getElementById('root')
 if (!container) throw new Error('#root missing from index.html')
