@@ -11,13 +11,18 @@
  */
 import type { OrphanRow } from '../shared/orphans'
 
+/** M1122. In a layout, or a person's own terminal beside a chat that is: `hands-<its id>`, which no layout names. */
+export function belongs(panelId: string, known: ReadonlySet<string>): boolean {
+  return known.has(panelId) || known.has(panelId.replace(/^hands-/, ''))
+}
+
 export function findOrphans(
   sessions: readonly { panelId: string; pid: number; command: string; cwd: string }[],
   known: Iterable<string>
 ): OrphanRow[] {
   const ids = new Set(known)
   return sessions
-    .filter((s) => !ids.has(s.panelId))
+    .filter((s) => !belongs(s.panelId, ids))
     .map((s) => ({ panelId: s.panelId, pid: s.pid, command: s.command, cwd: s.cwd }))
 }
 

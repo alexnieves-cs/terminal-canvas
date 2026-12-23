@@ -103,9 +103,10 @@ jobs:
           for i in $(seq 1 "$TIMES"); do
             for suite in $ONLY; do
               echo "=== round $i verify:$suite" | tee -a verify.log
-              # A suite written since M1051 has no key in package.json: it is run by its file.
-              if grep -q "\"verify:$suite\":" package.json; then run=(npm run "verify:$suite"); else run=(npm run affected -- "scripts/verify-${suite//:/-}.cjs"); fi
-              "${run[@]}" 2>&1 | tee -a verify.log | { grep -E '^FAIL|checks? (passed|failed)' || true; } || red=1
+              # A suite written since M1051 has no npm key; the runner starts it by its file.
+              run=(npm run "verify:$suite")
+              if [ -f "scripts/verify-$suite.cjs" ] && ! grep -q "\"verify:$suite\"" package.json; then run=(npm run affected -- "scripts/verify-$suite.cjs"); fi
+              "${run[@]}" 2>&1 | tee -a verify.log | { grep -E '^FAIL|checks? (passed|failed)|^[0-9]+/[0-9]+ passed|^thirty screens' || true; } || red=1
             done
           done
           exit $red

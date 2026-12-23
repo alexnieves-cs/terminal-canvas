@@ -85,7 +85,7 @@ app.whenReady().then(async () => {
   await sleep(200)
   const before = await state()
   // One you could press: how many columns fit is the machine's own.
-  const inView = await js(`return [...document.querySelectorAll('[data-room-card]')].find((c) => { const r = c.getBoundingClientRect(); return r.top >= 190 && r.bottom <= innerHeight - 136 })?.dataset.roomCard ?? null`)
+  const inView = await js(`const seen = [...document.querySelectorAll('[data-room-card]')].map((c) => { const r = c.getBoundingClientRect(); return [Math.min(r.bottom, innerHeight - 132) - Math.max(r.top, 186), c.dataset.roomCard] }).sort((a, b) => b[0] - a[0])[0]; return seen[0] > 40 ? seen[1] : null`)
   await js(`page.go({ level: 'room', roomId: '${inView}' })`); await sleep(1500)
   await js(`page.go({ level: 'floor' })`); await sleep(1500)
   const after = await state()

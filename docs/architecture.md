@@ -76,7 +76,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        spawn:sheet / spawn:recent / spawn:recent-used
                        agent:create / agent:send / agent:interrupt / agent:dispose
                        agent:answer / agent:list / agent:transcript / agent:import
-                       agent:clipboard-image
+                       agent:clipboard-image / agent:take-over / agent:hand-back
                        attachment:clipboard-file
                        agent:grants / agent:revoke-grants
                        snapshot:list / snapshot:restore

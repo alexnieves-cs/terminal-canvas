@@ -26,6 +26,9 @@ export interface ScreenAgent {
   /** What it is: "Claude Code", or the program it runs. */
   tool: string
   moments: Moment[]
+  /** A chat's folder, once main has it, and how many messages wait for it. */
+  folder: string | undefined
+  queued: number
   session: PanelSession | undefined
 }
 
@@ -102,7 +105,7 @@ export function useScreenAgent(engine: OneEngine, panelId: string, pace: number 
     : panelState({ kind: 'terminal', status: session?.status, dormant: session?.dormant ?? false }, state)
   const job = useMemo(() => jobOf(rooms, id), [rooms, id])
   return {
-    panel, kind, id, session, moments: list,
+    panel, kind, id, session, moments: list, folder: chat.snapshot?.cwd, queued: chat.snapshot?.queued ?? 0,
     name: panel === undefined ? 'This agent' : teammate?.name ?? panelName(panel),
     tool: panel === undefined ? '' : isChatPanel(panel) ? toolName(chat.snapshot?.backend) : isTerminalPanel(panel) ? toolName(panel.spec.agent ?? panel.spec.command) : '',
     word: shown.word, mark: markOf(shown.tone, job),

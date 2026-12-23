@@ -27,6 +27,8 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const { IPC_EVENTS, requestFromRendererWith, attachPtyLifecycle, ok, ptyManager, settle, sleep, waitUntil, wc, win } = ctx
   attachPtyLifecycle(win, () => ptyManager.detachAll())
   win.showInactive()
+  // A window behind another is drawn once a second, and every flight below would be over in one frame.
+  wc.setBackgroundThrottling(false)
   const js = (code) => wc.executeJavaScript(code)
   const shot = async (name) => { if (SHOTS === undefined) return; mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, `${name}.png`), (await wc.capturePage()).toPNG()) }
 
@@ -83,8 +85,10 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   // ── The app's toasts ──
   refusePicture()
   await waitUntil(() => js(`document.querySelector('[data-sonner-toast] [data-close-button]') !== null`), 3000)
-  await sleep(500)
-  const toast = await js(`(() => { const t = document.querySelector('[data-sonner-toast]'); if (!t) return null; const c = t.querySelector('[data-close-button]').getBoundingClientRect(), r = t.getBoundingClientRect(); const x = c.x + c.width / 2, y = c.y + c.height / 2; return { x, y, bottom: r.bottom, onTop: t.contains(document.elementFromPoint(x, y)), inert: t.closest('[inert]') !== null, bar: document.querySelector('.lead .z8-prompt, .lead form')?.getBoundingClientRect().top ?? null } })()`)
+  // It slides up into place: measured once it has stopped.
+  let low = null
+  await waitUntil(async () => { const was = low; low = await js(`document.querySelector('[data-sonner-toast]')?.getBoundingClientRect().bottom ?? null`); await sleep(120); return low !== null && low === was }, 4000)
+  const toast = await js(`(() => { const t = document.querySelector('[data-sonner-toast]'); if (!t) return null; const c = t.querySelector('[data-close-button]').getBoundingClientRect(), r = t.getBoundingClientRect(); const x = c.x + c.width / 2, y = c.y + c.height / 2; return { x, y, bottom: r.bottom, h: innerHeight, onTop: t.contains(document.elementFromPoint(x, y)), inert: t.closest('[inert]') !== null, bar: document.querySelector('.lead .z8-prompt, .lead form')?.getBoundingClientRect().top ?? null } })()`)
   await shot('0-toast')
   if (toast !== null) for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: Math.round(toast.x), y: Math.round(toast.y), button: 'left', clickCount: 1 })
   const closed = await waitUntil(() => js(`document.querySelector('[data-sonner-toast]') === null`), 2000)

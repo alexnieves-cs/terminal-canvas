@@ -29,7 +29,7 @@ export function AgentScreen({ engine, panelId, live }: ScreenProps): JSX.Element
   return (
     <div ref={box} className="zv-screen" data-kind={agent.kind} data-mark={agent.mark} data-yours={hands !== null || undefined}>
       <Contents engine={engine} panelId={panelId} live={live} agent={agent} height={height} />
-      {hands !== null && <span className="zv-yours">You have the controls</span>}
+      {hands !== null && <span className="zv-yours">{hands.state === 'yours' ? 'You have the controls' : 'Stopping for you'}</span>}
     </div>
   )
 }
