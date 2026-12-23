@@ -13,6 +13,7 @@ import { clearToolbox } from '@renderer/session/toolbox-store'
 import { clearUsage, getUsage } from '@renderer/session/usage-store'
 import { clearMachineCost } from '@renderer/session/machine-cost-store'
 import { clearScrollbackTail } from '@renderer/session/scrollback-store'
+import { serveCoveredEdit } from '@renderer/covered-edit'
 import { claimBootSpawns } from '@renderer/session/boot-spawns'
 import { recoverPanels, seedAfter } from '@renderer/panels/recover'
 import { createHistory, undoHistory, redoHistory } from '@renderer/panels/history'
@@ -43,8 +44,8 @@ import type { Registry } from '@renderer/session/session-registry'
  * M507 (E4, the Canvas.tsx split). The menu's preset events (M65), the one
  * undo/redo step (M409) with the caption retirement it steps first (M407), the
  * edit:undo and edit:redo listeners, and the canvas reset. paletteActionsRef
- * is declared here, above the preset-event effect that reads it, and assigned
- * beside usePaletteActions further down. Lifted out of Canvas VERBATIM as one
+ * is created in useLateRefs, above the preset-event effect that reads it, and
+ * assigned beside usePaletteActions further down in Canvas. Lifted out of Canvas VERBATIM as one
  * contiguous run and called at exactly the position it occupied, with one
  * destructured Deps object so every dependency array names the same values.
  */
@@ -216,12 +217,14 @@ export function useHistoryVerbs(deps: UseHistoryVerbsDeps) {
     // switch on release then carries the evidence off screen entirely.
     // verify:panels 123.
     const offUndo = window.canvas.edit.onUndo(() => {
+      if (serveCoveredEdit(registry, 'undo')) return
       if (shouldIgnoreKeys()) return
       // A draft's ⌘Z undoes its TYPING, never a panel spawn behind it.
       if (serveDraftEdit('undo')) return
       undoCanvas()
     })
     const offRedo = window.canvas.edit.onRedo(() => {
+      if (serveCoveredEdit(registry, 'redo')) return
       if (shouldIgnoreKeys()) return
       if (serveDraftEdit('redo')) return
       redoCanvas()

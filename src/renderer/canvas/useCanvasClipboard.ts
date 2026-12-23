@@ -4,6 +4,7 @@ import { isChatPanel, type Panel } from '@renderer/panels/panels'
 import { shellQuote } from '@renderer/shell/file-tree-model'
 import { REASON_NOT_STARTED } from '@renderer/palette/commands'
 import { serveDraftEdit } from './draft-focus'
+import { serveCoveredEdit } from '@renderer/covered-edit'
 import { taskSeedFromPaste, type PasteTaskSeed } from '@shared/paste-task'
 
 export interface CanvasClipboardDeps {
@@ -45,8 +46,8 @@ export interface CanvasClipboardDeps {
  * M408 (D1). The two routes as functions, for a door that is not the menu
  * accelerator — the context menu's Copy and Paste. They ARE the accelerator's
  * handlers (the subscriptions below call these same functions), so a menu
- * Paste into a terminal is `handle.paste()` through every gate above, never a
- * raw `write()`.
+ * Paste into a terminal is `registry.pasteByHand()` through every gate above,
+ * never a raw `write()`.
  */
 export interface CanvasEditRoutes { copy: () => void; paste: (text: string) => void }
 
@@ -59,6 +60,7 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
 
   useEffect(() => {
     const copy = (): void => {
+      if (serveCoveredEdit(registry, 'copy')) return
       // With the palette open the user is looking at a text field, not a
       // terminal, and focusedId still names that terminal (rule 2 keeps it).
       // Copying its selection here would put text the user cannot see on the
@@ -79,6 +81,7 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
       if (selection) void navigator.clipboard.writeText(selection)
     }
     const paste = (text: string): void => {
+      if (serveCoveredEdit(registry, 'paste', text)) return
       // Rule 3. Without this the text lands in a running agent, invisibly,
       // while the user watches an empty text field (palette, verify:panels
       // 35) or an opaque grid overlay (nav grid) — and in the grid's case the
@@ -100,7 +103,9 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
         if (seed !== null && start !== null) { start(seed); return }
       }
       const session = id ? registry.get(id) : undefined
-      if (text) { session?.handle.paste(text); return }
+      // By hand: `handle.paste` is the app's own door, and what goes through it
+      // waits while a person has taken the terminal over (M1120, hands.ts).
+      if (text) { if (id !== null) registry.pasteByHand(id, text); return }
       // M145 (backlog #13's bytes case). No TEXT on the clipboard: an image
       // there becomes a file main writes, and a spawned terminal is handed the
       // path — shell-quoted, bracketed, the drop's own rule — while a chat
@@ -133,7 +138,7 @@ export function useCanvasClipboard(deps: CanvasClipboardDeps): { sayRef: RefObje
       void window.canvas.agentSession.clipboardFile().then((file) => {
         if (file.kind === 'empty') return
         if (file.kind !== 'ok') { sayRef.current(`the image could not be written: ${file.why}`); return }
-        registry.get(id)?.handle.paste(shellQuote(file.path))
+        registry.pasteByHand(id, shellQuote(file.path))
       })
     }
     editRef.current = { copy, paste }

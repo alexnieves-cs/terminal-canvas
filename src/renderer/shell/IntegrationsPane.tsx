@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type JSX } from 'react'
 import { shellControl } from './shell-control'
 import { ChevronLeft, Refresh, Check, KindGithub } from '@renderer/icons'
+import { useNow } from '@renderer/components/useNow'
 import type { IntegrationRow } from './integration-model'
 import { describeCall } from './integration-model'
 
@@ -64,7 +65,7 @@ function permissionLine(grants: readonly { name: string; places: readonly string
 }
 
 function IntegrationsPaneImpl(props: IntegrationsPaneProps): JSX.Element {
-  const now = Date.now()
+  const now = useNow(true)
   return (
     <div className="shell__tree integrations-pane" aria-label="Connections" data-integrations-pane>
       <div className="shell__region-title shell__region-title--action navigator__header">

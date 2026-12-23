@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { createPortal } from 'react-dom'
 import { Toaster } from 'sonner'
 
 /**
@@ -25,11 +26,15 @@ import { Toaster } from 'sonner'
  * green, amber and red in the stylesheet, so a toast never introduces a sixth
  * accent nobody measured for contrast.
  *
+ * ON THE BODY, not in `.app` (M1102). The One zoom window makes `.app` inert, and a
+ * toast in there could be seen and not closed, and was not read out. `.app` is
+ * neither positioned nor a stacking context, so in the current app it draws the same.
+ *
  * NOT `expand`, and `visibleToasts` is small: a stack of nine is a second
  * inbox, and this layer is explicitly not an inbox — the attention system is.
  */
 export function CanvasToaster (): JSX.Element {
-  return (
+  return createPortal(
     <Toaster
       position="bottom-center"
       richColors
@@ -47,6 +52,7 @@ export function CanvasToaster (): JSX.Element {
       // Sonner's own container class, so the stylesheet has one named hook
       // rather than selecting on the library's internal attributes.
       className="canvas-toaster"
-    />
+    />,
+    document.body
   )
 }

@@ -104,17 +104,17 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1141** A card opens into the proof: how it was made, who checked it, Accept and Send back. ([log](build-log/m1141-proof-surface.md))
 - **M1140** A room's rule lands finished work by itself. ([log](build-log/m1140-room-rule-lands.md))
+- **M1135** A pull request says when a new channel is not counted. ([log](build-log/m1135-ipc-count.md))
+- **M1134** Work the lead planned can be accepted by the room's rule. ([log](build-log/m1134-lead-accepts.md))
+- **M1133** The lead run on real goals with real agents, and what that showed. ([log](build-log/m1133-lead-live.md))
 - **M1132** The prompt bar, the lead and the plan, on screen. ([log](build-log/m1132-lead-surfaces.md))
 - **M1131** The lead's decisions are carried out. ([log](build-log/m1131-lead-desk.md))
 - **M1130** The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. ([log](build-log/m1130-lead-judgment.md))
+- **M1122** A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. ([log](build-log/m1122-take-over-a-chat.md))
+- **M1121** An agent's live screen at every size, with the controls under the full one. ([log](build-log/m1121-live-screens.md))
+- **M1120** A running terminal can be lent to another screen, taken over, and handed back with nothing lost. ([log](build-log/m1120-lend-a-terminal.md))
 - **M1110** A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. ([log](build-log/m1110-room-runner.md))
-- **M1054** One command says where the run stands. ([log](build-log/m1054-npm-run-eight.md))
-- **M1053** A pull request says whose it is, who broke it and who read it. ([log](build-log/m1053-the-line.md))
-- **M1052** The milestone table and the status page build themselves. ([log](build-log/m1052-built-tables.md))
-- **M1051** A check is a file, not a line in a shared one. ([log](build-log/m1051-checks-by-file.md))
-- **M1050** The CSS comment fences are no longer required. ([log](build-log/m1050-style-fences.md))
-- **M1043** The gallery, and what measures it. ([log](build-log/m1043-the-gallery.md))
-- **M1042** The prompt bar, the controls and the surfaces. ([log](build-log/m1042-prompt-controls-surfaces.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

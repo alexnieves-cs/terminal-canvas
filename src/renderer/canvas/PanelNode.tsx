@@ -26,7 +26,7 @@ import { MemoryNode } from '@renderer/memory/MemoryNode'
 import { NoteNode } from '@renderer/note/NoteNode'
 import { ReviewNode, type ReviewTaskContext } from '@renderer/review/ReviewNode'
 import { SkillNode } from '@renderer/skills/SkillNode'
-import { TerminalPanel } from '@renderer/components/TerminalPanel'
+import { CARD_LINES, TerminalPanel } from '@renderer/components/TerminalPanel'
 import { ToolboxNode } from '@renderer/toolbox/ToolboxNode'
 import { WatcherNode } from '@renderer/watcher/WatcherNode'
 import { WorkNode } from '@renderer/work/WorkNode'
@@ -140,6 +140,8 @@ export interface PanelNodeContext {
   stopWorkflowRun: (templateId: string, runId?: string) => { kind: "ran"; note?: string; } | { kind: "refused"; reason: string; }
   taskContextFor: (itemId: string | undefined) => ReviewTaskContext | undefined
   taskHandoffOf: (itemId: string) => ReviewHandoff | undefined
+  /** New when any handoff was rebuilt. `taskHandoffOf` and `taskContextFor` read refs and never change, so this is what says a card is out of date. */
+  handoffsVersion: object
   /** M479. The collision radar's last answer, for the work cards. */
   radar: RadarReport | null
   teammates: PersistedTeammate[] | null
@@ -489,4 +491,78 @@ export function renderPanelNode(panel: Panel, ctx: PanelNodeContext): JSX.Elemen
       rimInset={rimCovered.has(panel.rect.id)}
     />
   )
+}
+
+export type PanelNodes = (panels: readonly Panel[], ctx: PanelNodeContext) => Array<JSX.Element | null>
+
+/**
+ * M1021. The panels' elements, kept between renders of Canvas.
+ *
+ * Canvas renders for reasons that are no panel's business: a pan began, a flight
+ * settled, one terminal of thirty went off screen. Most kinds take a fresh
+ * closure or two, so `memo` never stopped any of those reaching all of them.
+ * React skips an element it was handed before, so a panel's element is handed
+ * back until something it was drawn FROM changes: its record, its session's
+ * tier, a session's status, its rim, or any value in the context.
+ *
+ * Every field of the context is compared, so a value added to it is safe by
+ * default; what a REF in it holds is not, so read one in a handler and never
+ * while rendering. The three that are not: `version` also counts tier changes, which are
+ * one panel's news (`registry.statusVersion` is the rest of it), `rimCovered` is
+ * a new set whenever any rim changes, and `firstTaskStrip` draws live facts for
+ * one chat, which is drawn every time while it shows and once more when it goes. All are asked per panel,
+ * and so is the text two kinds read as they are drawn (`wordsOf`).
+ */
+export function createPanelNodes(): PanelNodes {
+  let last: PanelNodeContext | null = null
+  let status = -1
+  let kept = new Map<string, { panel: Panel; tier: string | undefined; rim: boolean; words: string | undefined; node: JSX.Element | null }>()
+  return (panels, ctx) => {
+    const statusNow = ctx.registry.statusVersion()
+    const usable = last !== null && status === statusNow && sameContext(last, ctx)
+    last = ctx
+    status = statusNow
+    const next: typeof kept = new Map()
+    const nodes = panels.map((panel) => {
+      const id = panel.rect.id
+      const tier = ctx.registry.get(id)?.tier
+      const rim = ctx.rimCovered.has(id)
+      const words = wordsOf(panel, ctx)
+      const had = usable ? kept.get(id) : undefined
+      const same = had !== undefined && ctx.firstTaskStrip(id) === undefined && had.panel === panel && had.tier === tier && had.rim === rim && had.words === words
+      const node = same ? had.node : renderPanelNode(panel, ctx)
+      // Never kept with its strip on: the next render would hand the strip back after it was dismissed.
+      if (ctx.firstTaskStrip(id) === undefined) next.set(id, { panel, tier, rim, words, node })
+      return node
+    })
+    kept = next
+    return nodes
+  }
+}
+
+/**
+ * Text that changes with no React state behind it: a resting terminal's last
+ * lines, and the agent's own words in the review of its task. Asked whenever
+ * Canvas renders, which is when they were read before.
+ */
+function wordsOf(panel: Panel, ctx: PanelNodeContext): string | undefined {
+  if (isReviewPanel(panel)) return ctx.taskContextFor(panel.subject.workItemId)?.account
+  const session = isTerminalPanel(panel) ? ctx.registry.get(panel.rect.id) : undefined
+  return session !== undefined && session.tier !== 'live' && session.spawned ? session.handle.tail(CARD_LINES).join('\n') : undefined
+}
+
+/** The three results a hook rebuilds every render around members that are not: compared by member. Everything else is compared by identity, `handoffsVersion` above all, which is nothing but one. */
+const BY_MEMBER: ReadonlySet<string> = new Set<keyof PanelNodeContext>(['linkDraw', 'palette', 'shared'])
+function sameMembers(a: object, b: object): boolean {
+  const keys = Object.keys(b)
+  return keys.length === Object.keys(a).length && keys.every((k) => Object.is(a[k as never], b[k as never]))
+}
+
+function sameContext(a: PanelNodeContext, b: PanelNodeContext): boolean {
+  for (const key of Object.keys(b) as Array<keyof PanelNodeContext>) {
+    if (key === 'version' || key === 'rimCovered' || key === 'firstTaskStrip') continue
+    if (Object.is(a[key], b[key])) continue
+    if (!BY_MEMBER.has(key) || !sameMembers(a[key] as object, b[key] as object)) return false
+  }
+  return true
 }

@@ -41,6 +41,7 @@ import { IPC_EVENTS } from '../../shared/ipc-contract'
 import { needsYouCount, needsYouNamed } from '../../shared/attention-words'
 import type { MainState } from './context'
 import { menuBarCount } from '../menu-bar'
+import { windowCommand } from './one-window'
 import { createTurnForks, type TurnForks } from '../turn-forks'
 import { resolveTranscript } from '../transcript-reader'
 import { homedir, tmpdir } from 'node:os'
@@ -394,7 +395,7 @@ export function createStores(state: MainState): Stores {
           if (win.isMinimized()) win.restore()
           win.focus()
           // The Cmd+J path, never a wake: frame the panel that called for you.
-          win.webContents.send(IPC_EVENTS.ATTENTION_JUMP, panelId)
+          win.webContents.send(...windowCommand(layoutStore, { kind: 'show', panelId }, IPC_EVENTS.ATTENTION_JUMP, panelId))
         }
       })
       n.show()

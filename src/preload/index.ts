@@ -15,6 +15,7 @@ import {
   IPC,
   IPC_EVENTS,
   type CanvasBridge,
+  type OneCommand,
   type PresetTemplate,
   type CapturedPanel,
   type SpawnRequest,
@@ -212,6 +213,10 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.TEAMMATE_DELETE, id),
     choosePlace: () => ipcRenderer.invoke(IPC.TEAMMATE_CHOOSE_PLACE)
   },
+  // M1100. Menu commands for the One zoom window.
+  one: {
+    onCommand: (listener) => subscribe<OneCommand>(IPC_EVENTS.ONE_COMMAND, listener)
+  },
   room: {
     list: (workspaceId: string) => ipcRenderer.invoke(IPC.ROOM_LIST, workspaceId),
     save: (workspaceId: string, save) => ipcRenderer.invoke(IPC.ROOM_SAVE, workspaceId, save)
@@ -338,6 +343,8 @@ const bridge: CanvasBridge = {
     interrupt: (id) => ipcRenderer.invoke(IPC.AGENT_INTERRUPT, id),
     cancelQueued: (id) => ipcRenderer.invoke(IPC.AGENT_CANCEL_QUEUED, id),
     terminate: (id) => ipcRenderer.invoke(IPC.AGENT_TERMINATE, id),
+    takeOver: (id, now) => ipcRenderer.invoke(IPC.AGENT_TAKE_OVER, id, now === true),
+    handBack: (id) => ipcRenderer.invoke(IPC.AGENT_HAND_BACK, id),
     queueEdit: (req) => ipcRenderer.invoke(IPC.AGENT_QUEUE_EDIT, req),
     sendCorrection: (id, text, attachments) => ipcRenderer.invoke(IPC.AGENT_SEND_CORRECTION, id, text, attachments ?? []),
     dispose: (req) => ipcRenderer.invoke(IPC.AGENT_DISPOSE, req),

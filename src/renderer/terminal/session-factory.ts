@@ -9,6 +9,14 @@ import {
   disposeTerminal,
   type TerminalHandles
 } from './create-terminal'
+import { readPicture } from './picture'
+
+/** The letter size createTerminal starts with, for a session no setting has reached. */
+const BASE_FONT = 13
+/** A shown terminal's letters: below this nobody reads them, above it a small grid shouts. */
+const SHOWN_FONT = { min: 6, max: 26 }
+/** Kept free at the right for xterm's own scrollbar, as FitAddon does. */
+const SCROLLBAR = 14
 
 /**
  * The real SessionHandle: xterm behind the interface the registry sees.
@@ -35,6 +43,39 @@ function createHandle(id: PanelId): SessionHandle {
   // existence just to set a font size.
   let pendingOptions: TerminalOptions = {}
 
+  // M1120. The slot it is shown in while it is away from its panel.
+  let shownIn: HTMLElement | null = null
+  let typable = true
+  let gate: ((text: string) => void) | null = null
+  let pasting = false
+
+  const baseFont = (): number => (typeof pendingOptions['fontSize'] === 'number' ? pendingOptions['fontSize'] : BASE_FONT)
+  const screenOf = (h: TerminalHandles): HTMLElement | null => h.term.element?.querySelector<HTMLElement>('.xterm-screen') ?? null
+
+  /** Size the letters so the grid it HAS fills `slot`. Never fits: that would change the grid and signal the process. */
+  const fillSlot = (h: TerminalHandles, slot: HTMLElement): void => {
+    const pad = getComputedStyle(slot)
+    const px = (v: string): number => parseFloat(v) || 0
+    const room = {
+      w: slot.clientWidth - px(pad.paddingLeft) - px(pad.paddingRight) - SCROLLBAR,
+      h: slot.clientHeight - px(pad.paddingTop) - px(pad.paddingBottom)
+    }
+    const screen = screenOf(h)
+    if (screen === null || room.w <= 0 || room.h <= 0) return
+    const now = h.term.options.fontSize ?? BASE_FONT
+    const guess = now * Math.min(room.w / (screen.offsetWidth || 1), room.h / (screen.offsetHeight || 1))
+    // Half sizes: a cell is a whole number of device pixels, so finer steps change nothing but the rounding.
+    let size = Math.min(SHOWN_FONT.max, Math.max(SHOWN_FONT.min, Math.floor(guess * 2) / 2 + 0.5))
+    h.term.options.fontSize = size
+    while (size > SHOWN_FONT.min && (screen.offsetWidth > room.w || screen.offsetHeight > room.h)) {
+      size -= 0.5
+      h.term.options.fontSize = size
+    }
+    // The whole width, so the scrollbar is at the edge and not where the last column ends.
+    host.style.width = '100%'
+    host.style.height = `${screen.offsetHeight}px`
+  }
+
   const ensure = (): TerminalHandles => {
     if (!handles) {
       handles = createTerminal()
@@ -47,6 +88,12 @@ function createHandle(id: PanelId): SessionHandle {
       // which is what verify:panels hover.1 reads to prove the corrected
       // hover landed on the cell it meant.
       const term = handles.term
+      term.attachCustomKeyEventHandler((event) => {
+        if (!typable) return false
+        // On this screen Cmd+Escape hands it back. xterm would also send its program a bare Escape,
+        // which interrupts the agent. In its panel nothing changes.
+        return !(shownIn !== null && event.metaKey && event.key === 'Escape')
+      })
       // M52. OSC 133 marks — emitted by the shell main decorated, never by
       // this app's own bytes. A marker per prompt (A), the command's own
       // marker at C, and on D a decoration on it: a gutter rib, --ok or
@@ -114,8 +161,8 @@ function createHandle(id: PanelId): SessionHandle {
       if (handles) detachTerminal(handles)
       host.remove()
     },
-    write(data) {
-      ensure().term.write(data)
+    write(data, drawn) {
+      ensure().term.write(data, drawn)
     },
     size() {
       // Deliberately NOT ensure(): a Terminal that has been constructed but
@@ -221,7 +268,7 @@ function createHandle(id: PanelId): SessionHandle {
       handles?.term.focus()
     },
     onInput(listener) {
-      ensure().term.onData(listener)
+      ensure().term.onData((data) => listener(data, pasting))
     },
     getSelection() {
       return handles?.term.getSelection() ?? ''
@@ -232,7 +279,64 @@ function createHandle(id: PanelId): SessionHandle {
       // normalises CRLF/LF to CR. Writing raw makes every newline in a
       // multi-line prompt submit as a separate Enter, so pasting a prompt
       // into `claude` fires off several partial prompts instead of one.
-      ensure().term.paste(data)
+      if (gate !== null) gate(data)
+      else this.pasteThrough(data, 'program')
+    },
+    pasteThrough(data, by) {
+      const { term } = ensure()
+      // term.paste reports its text through onData before it returns.
+      pasting = by === 'program'
+      try { term.paste(data) } finally { pasting = false }
+    },
+    gatePaste(next) { gate = next },
+    takesBlocks: () => handles?.term.modes.bracketedPasteMode ?? false,
+    measureIn(box) {
+      const h = ensure()
+      // The panel's own frame and slot, borders and all: one column too many is a resize when it is next on the canvas.
+      const away = document.createElement('div')
+      away.className = 'panel pf pf--kind-terminal'
+      away.dataset['liveSlot'] = ''
+      away.style.cssText = `position:fixed;visibility:hidden;left:-100000px;top:0;width:${box.width}px;height:${box.height}px`
+      const slot = document.createElement('div')
+      slot.className = 'pf__body panel__slot'
+      away.appendChild(slot)
+      document.body.appendChild(away)
+      slot.appendChild(host)
+      attachTerminal(h, host, { gpu: false })
+      host.remove()
+      away.remove()
+    },
+    present(slot) {
+      const h = ensure()
+      if (shownIn !== slot) {
+        shownIn = slot
+        slot.appendChild(host)
+        attachTerminal(h, host, { fit: false })
+      }
+      fillSlot(h, slot)
+    },
+    withdraw() {
+      if (shownIn === null) return
+      shownIn = null
+      if (handles) {
+        // While it is still in the document, so the cells are measured at the panel's size before it is fitted there.
+        handles.term.options.fontSize = baseFont()
+        handles.term.blur()
+        detachTerminal(handles)
+      }
+      host.style.width = ''
+      host.style.height = ''
+      host.remove()
+    },
+    setTypable(on) {
+      typable = on
+      const { textarea } = ensure().term
+      // Not `disabled` and not `disableStdin`: the first drops the selection's focus, the second also
+      // silences the answers a program asks its terminal for. Tab must not land where Tab cannot leave.
+      if (textarea) textarea.tabIndex = on ? 0 : -1
+    },
+    picture(rows) {
+      return handles === null ? null : readPicture(handles.term, rows)
     },
     locate(word) {
       if (!handles) return null
@@ -274,7 +378,9 @@ function createHandle(id: PanelId): SessionHandle {
       // live only if the terminal already exists.
       Object.assign(pendingOptions, options)
       if (handles) {
-        Object.assign(handles.term.options, options)
+        // M1120. Shown away from its panel its letters are sized to that slot; the new size waits for the way back.
+        const { fontSize, ...rest } = options
+        Object.assign(handles.term.options, shownIn !== null && fontSize !== undefined ? rest : options)
         // M45. A theme change on an OPENED terminal repaints explicitly, the
         // same refresh(0, rows - 1) attachTerminal carries for a re-attach:
         // under WebGL the option setter re-derives the palette but a fresh

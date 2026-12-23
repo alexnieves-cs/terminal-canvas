@@ -45,6 +45,7 @@
 [data-eight] .lead-plan__steps [data-mark="check"] i { border-color: var(--z-check); background: var(--z-check); }
 [data-eight] .lead-plan__steps [data-mark="need"] i { border-color: var(--z-need); background: var(--z-need); }
 [data-eight] .lead-plan__steps [data-mark="done"] i { border-color: var(--z-done); background: var(--z-done); }
+[data-eight] .lead-plan__steps li > .z8-btn { grid-column: 2; justify-self: start; }
 [data-eight] .lead-plan__steps b { display: block; font-weight: 600; color: var(--z-ink); overflow-wrap: anywhere; }
 [data-eight] .lead-plan__steps [data-mark="done"] b { font-weight: 500; color: var(--z-ink-3); }
 [data-eight] .lead-plan__steps [data-mark="need"] small { color: var(--z-need-ink); }

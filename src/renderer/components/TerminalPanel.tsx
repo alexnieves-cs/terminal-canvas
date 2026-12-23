@@ -146,7 +146,7 @@ export interface TerminalPanelProps {
   linkTarget: boolean
 }
 
-const CARD_LINES = 6
+export const CARD_LINES = 6
 
 /** How long a close stays armed before it forgets it was ever asked. */
 const CONFIRM_CLOSE_MS = 3000
@@ -157,7 +157,9 @@ function TerminalPanelImpl({
   onBeginLink, linkTarget, onOpenAsChat, rimInset
 }: TerminalPanelProps): JSX.Element {
   const slotRef = useRef<HTMLDivElement>(null)
-  const live = session.tier === 'live'
+  // M1120. Lent to another screen, its terminal is there; the panel draws its card and keeps its hands off.
+  const live = session.tier === 'live' && !session.lent
+  const { lentSeq } = session
   // Per-panel subscription, not registry.version(): a CPU reading changes
   // independently and must never redraw the rest of the canvas.
 
@@ -255,7 +257,7 @@ function TerminalPanelImpl({
       onSlotUnmount(session.id)
       if (session.handle.host.parentNode === slot) slot.removeChild(session.handle.host)
     }
-  }, [live, session.id, session.handle.host, onSlotMount, onSlotUnmount])
+  }, [live, lentSeq, session.id, session.handle.host, onSlotMount, onSlotUnmount])
 
   // M44. The honest label, computed once and used for BOTH the title span
   // below and the panel's screen-reader name — same chain, one source.

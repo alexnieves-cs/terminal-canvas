@@ -7,9 +7,10 @@ import { RESET_MARKER, relaunchArgs, resetDataDialog, resetMarkerText } from '..
 import { buildAppMenu } from '../menu'
 import { requestCanvasCounts, requestFromRenderer } from '../ipc'
 import { allPresets, presetFromCapture, pushDefaultPreset, resolveAvailability, templateOf, unreviewedPresetReason } from '../presets'
-import { IPC_EVENTS, type CapturedPanel } from '../../shared/ipc-contract'
+import { IPC_EVENTS, type CapturedPanel, type OneCommand } from '../../shared/ipc-contract'
 import type { Stores } from './stores'
 import type { MainState } from './context'
+import { oneZoomOpen, windowCommand } from './one-window'
 
 /**
  * The application menu and the four acts reachable only from it.
@@ -174,6 +175,18 @@ export function createMenuActions(
     rebuildMenu()
   }
 
+  // M1100. A row that acts on the canvas sends through here, never straight to
+  // the window (verify:one-floor-keys menu.1).
+  const send = (one: OneCommand, channel: string, payload?: unknown): void => {
+    state.window?.webContents.send(...windowCommand(layoutStore, one, channel, payload))
+  }
+  // And one that is more than a send does not begin: a dialog that asks about a
+  // canvas nobody can see, and then does nothing, is worse than a sentence.
+  const unlessOne = (one: OneCommand, act: () => void): void => {
+    if (oneZoomOpen(layoutStore)) send(one, '')
+    else act()
+  }
+
   function rebuildMenu(): void {
     buildAppMenu({
       settingValue: (id) => layoutStore.getSetting(id),
@@ -185,23 +198,23 @@ export function createMenuActions(
         state.window?.webContents.send(IPC_EVENTS.SETTINGS_CHANGED, id)
       },
       onReset: () => {
-        void confirmReset()
+        unlessOne({ kind: 'reset' }, () => { void confirmReset() })
       },
       onTcOnPath: () => {
         void confirmTcOnPath()
       },
       presets: resolveAvailability(allPresets(layoutStore.presets()), which),
-      onSpawnPreset,
+      onSpawnPreset: (id) => { unlessOne({ kind: 'spawn-saved' }, () => { onSpawnPreset(id) }) },
       // M65. The sheet is the renderer's; the menu only asks for it.
-      onOpenSheet: () => { state.window?.webContents.send(IPC_EVENTS.SPAWN_OPEN_SHEET) },
+      onOpenSheet: () => { send({ kind: 'new-panel' }, IPC_EVENTS.SPAWN_OPEN_SHEET) },
       // Same channel, with the sheet named: a second channel for "open the
       // other sheet" would be a contract row for one string.
-      onNewTask: () => { state.window?.webContents.send(IPC_EVENTS.SPAWN_OPEN_SHEET, 'task') },
-      onTidy: () => { state.window?.webContents.send(IPC_EVENTS.CANVAS_TIDY) },
-      onFeedback: () => { state.window?.webContents.send(IPC_EVENTS.CANVAS_FEEDBACK) },
-      onFlip: () => { state.window?.webContents.send(IPC_EVENTS.CANVAS_FLIP) },
+      onNewTask: () => { send({ kind: 'new-task' }, IPC_EVENTS.SPAWN_OPEN_SHEET, 'task') },
+      onTidy: () => { send({ kind: 'tidy' }, IPC_EVENTS.CANVAS_TIDY) },
+      onFeedback: () => { send({ kind: 'feedback' }, IPC_EVENTS.CANVAS_FEEDBACK) },
+      onFlip: () => { send({ kind: 'flip' }, IPC_EVENTS.CANVAS_FLIP) },
       onSavePreset: () => {
-        void savePresetFromFocusedPanel()
+        unlessOne({ kind: 'save-command' }, () => { void savePresetFromFocusedPanel() })
       }
     })
   }

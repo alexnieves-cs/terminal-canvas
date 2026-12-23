@@ -99,7 +99,7 @@ export interface AgentSessionSnapshot {
    */
   queue?: QueuedMessage[]
   /** M82. Why the last message queued: this session's turn, or the canvas's ceiling. */
-  queuedReason?: 'in-flight' | 'concurrency'
+  queuedReason?: 'in-flight' | 'concurrency' | 'with-you'
   counters: AgentSessionCounters
   /** M97. Present while an auto run is live or just resolved (until dismissed by a new start or a dispose). */
   auto?: AutoStatus
@@ -113,7 +113,23 @@ export interface AgentSessionSnapshot {
   awaitingHandshake?: true
   /** M350. This agent's own meter (spend across its processes, context, a cap's hold). Absent until main has measured anything. */
   meter?: NodeMeter
+  /** M1122. A person has taken it over, or is about to. Absent otherwise. */
+  withYou?: WithYou
 }
+
+/**
+ * M1122. A PERSON HAS THIS AGENT. While `stopping` it is getting to a place
+ * where stopping it breaks nothing, and `busy` is the command it is finishing;
+ * from `yours` on it is still, its folder is the person's, and every message
+ * from anyone waits.
+ */
+export interface WithYou { since: number; state: 'stopping' | 'yours'; busy?: string; /** It has been told to stop, and is about to. */ cut?: true }
+
+/** M1122. One file that is different after a person had the folder. */
+export interface FolderChange { path: string; what: 'added' | 'changed' | 'deleted' }
+
+/** M1122. `changed: null`: it could not be read. `told`: the agent was given a message about it, or will be before anything else it is sent (`later`: a limit holds it). */
+export interface HandedBack { changed: FolderChange[] | null; told: boolean | 'later'; waited: number }
 
 /**
  * M350. What stopped ONE agent at its own cap. M82's budget is the canvas's
@@ -350,7 +366,7 @@ export interface QueuedMessage {
   turnId: string
   text: string
   images: { mediaType: string; size: number }[]
-  reason: 'in-flight' | 'concurrency'
+  reason: 'in-flight' | 'concurrency' | 'with-you'
   /** Sent with Stop and send: first in line, served when the interrupted turn ends. */
   correction?: true
   /** An auto run's own continuation — shown, never edited, dropped with the run. */
@@ -394,7 +410,7 @@ export type AgentSessionEvent = { id: string; owner?: string } & (
   /** M350. `cap`: this node reached its own cap mid-turn (its context), and main stopped the turn. */
   | { type: 'turn-aborted'; reason: 'exited' | 'interrupt-timeout' | 'handshake-timeout' | 'budget' | 'cap' | 'terminated' }
   /** M82. `concurrency` is the second reason a send queues: the canvas's ceiling, not this session's turn. */
-  | { type: 'queued'; text: string; reason?: 'in-flight' | 'concurrency' }
+  | { type: 'queued'; text: string; reason?: 'in-flight' | 'concurrency' | 'with-you' }
   /** M82. The canvas crossed its budget: every turn in flight was interrupted. Once per crossing. */
   | { type: 'budget'; spent: number; limit: number; interrupted: number; unit?: 'usd' | 'window' }
   /** M350. This node's meter changed (its spend, its context, or a hold set or released) — the whole meter, each time. */
@@ -412,6 +428,8 @@ export type AgentSessionEvent = { id: string; owner?: string } & (
   | { type: 'auto'; mode: AutoModeId; turn: number; limit: number; state: AutoState; reason?: AutoStuckReason; check?: string; checking?: true; checkFailures?: number; verdict?: AutoVerdict; sandboxed?: true }
   /** M98. A request main answered `allow` itself, from a session grant: it was never pending, and attention never lit. */
   | { type: 'permission-auto-allowed'; requestId: string; toolName: string }
+  /** M1122. A person took it over, it came to rest, or they handed it back (null). */
+  | { type: 'with-you'; withYou: WithYou | null }
 )
 
 /**

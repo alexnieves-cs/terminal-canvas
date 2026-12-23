@@ -29,7 +29,7 @@ saves the teammates, adds the tasks and makes the moves.
   is called `fix`; `isort`, `go fmt` and `run-p lint:*` are known. Names with stars are
   matched without a regular expression: eleven stars in a stranger's package.json held the main process for a minute.
 
-**Limits.** The lead does not count requests an agent has open when it looks (`factsFor`), so it may bring somebody in a
-moment early. Stop drops the plan, but the planner's own run goes on to its end and is paid for. What the lead costs is not in the app's usage ledger yet, only on its own surfaces.
+**Limits.** Stop drops the plan, but the planner's own run goes on to its end and is paid for. A window switched off within
+ten seconds of a start puts back a task you delete before you switch it on again.
 
 Checked by `verify:one-lead-desk`, in plain node over the rooms' real client.

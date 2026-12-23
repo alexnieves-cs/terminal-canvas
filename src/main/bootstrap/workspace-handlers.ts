@@ -316,9 +316,10 @@ export function createTeamDrafterWiring(state: MainState) {
 }
 
 /** M1131. Plan a room. Only checks a person SAVED count as chosen: an offered setup file came with a clone (M854). */
-export function createLeadPlannerWiring(state: MainState, setupRead: (cwd: string) => Promise<SetupRead>) {
+export function createLeadPlannerWiring(state: MainState, setupRead: (cwd: string) => Promise<SetupRead>, ledger: Pick<Stores['runLedger'], 'append'>) {
   return createLeadPlanner({
     runner: claudeCliRunner, command: () => state.claudePath ?? 'claude', env: () => state.loginEnv,
-    savedChecks: async (cwd) => { const r = await setupRead(cwd); return r.kind === 'saved' ? r.setup.checks : null }
+    savedChecks: async (cwd) => { const r = await setupRead(cwd); return r.kind === 'saved' ? r.setup.checks : null },
+    spent: (byModel) => { void ledger.append({ kind: 'usage', panelId: 'lead', byModel, turns: 1, endedAt: Date.now() }) }
   })
 }

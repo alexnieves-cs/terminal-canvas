@@ -32,7 +32,7 @@ export type BlockOutcome =
   | 'finished' | 'failed' | 'skipped' | 'stopped' | 'wants-you'
 
 export type RunExecution = 'not-run' | 'queued' | 'running' | 'ended' | 'unknown'
-export type RunQueueReason = 'upstream' | 'in-flight' | 'concurrency'
+export type RunQueueReason = 'upstream' | 'in-flight' | 'concurrency' | 'with-you'
 export type RunExecutionResult = 'none' | 'turn-complete' | 'passed' | 'failed' | 'skipped' | 'stopped' | 'unknown'
 
 /**
@@ -52,7 +52,7 @@ export interface RunLiveFact {
   exitCode?: number | null
   exitSignal?: string
   queued?: number
-  queuedReason?: 'in-flight' | 'concurrency'
+  queuedReason?: 'in-flight' | 'concurrency' | 'with-you'
   attention?: boolean
   /** Arrival order; the first is the question every other attention surface shows. */
   approvals?: readonly RunLiveApproval[]
@@ -83,6 +83,7 @@ export function projectSession(panelId: string, fact: RunLiveFact): RunNodeSuper
     return { panelId, execution: 'queued', result: 'none', word: 'queued', tone: 'starting', queueReason: reason,
       detail: reason === 'concurrency'
         ? `queued: ${fact.queued} message${fact.queued === 1 ? '' : 's'} waiting for the canvas concurrency ceiling`
+        : reason === 'with-you' ? `queued: ${fact.queued} message${fact.queued === 1 ? '' : 's'} waiting for you to hand it back`
         : `queued: ${fact.queued} message${fact.queued === 1 ? '' : 's'} waiting for the current turn to end` }
   }
   if (fact.status === 'disposed') return { panelId, execution: 'ended', result: 'stopped', word: 'stopped', tone: 'asleep', detail: 'execution stopped; the task disposition is unchanged' }

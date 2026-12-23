@@ -272,6 +272,8 @@ export function useNavigatorModels(deps: UseNavigatorModelsDeps) {
   }, [reloadCredentials])
   useEffect(() => { if (chrome.navigator === 'integrations') reloadIntegrations() }, [chrome.navigator, reloadIntegrations])
   const integrationRows = useMemo(() => buildIntegrationRows(SERVICES, credentialRows, integrationAudit.rows), [credentialRows, integrationAudit.rows])
+  // `panelLabel` reads the panels and a session's status while the pane draws, so both are in the list below.
+  const statuses = registry.statusVersion()
   const integrationsPaneProps = useMemo(() => ({
     onToggle: chrome.toggleNavigator,
     rows: integrationRows,
@@ -290,7 +292,7 @@ export function useNavigatorModels(deps: UseNavigatorModelsDeps) {
     // granted the service but has nowhere yet to spend it (this redesign's permission
     // line: who may use it, and from which workspace).
     grants: Object.fromEntries(SERVICES.map((svc) => [svc.id, (teammates ?? []).filter((t) => t.services.includes(svc.id)).map((t) => ({ name: t.name, places: t.places }))]))
-  }), [chrome.toggleNavigator, integrationRows, integrationAudit.state, integrationAudit.failure, integrationAudit.skipped, openCredentials, paletteActions, reloadIntegrations, teammates])
+  }), [chrome.toggleNavigator, integrationRows, integrationAudit.state, integrationAudit.failure, integrationAudit.skipped, openCredentials, paletteActions, reloadIntegrations, teammates, panels, statuses])
 
   // M150. A note's chip asks the pane to filter: the request rides to the
   // pane as data (tag + a counter, so the same tag asked twice lands twice)

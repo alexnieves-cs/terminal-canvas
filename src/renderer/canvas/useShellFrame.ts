@@ -2,7 +2,6 @@ import { useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
 import { useShellBreakpoint } from '@renderer/shell/useShellBreakpoint'
 import { useShellChrome, type ShellChrome } from '@renderer/shell/useShellChrome'
 import { useDockExpanded } from '@renderer/shell/useDockExpanded'
-import { useHeldScale } from './held-scale'
 import { isTurned } from '@renderer/movement/turn-toggle'
 import type { PaletteController } from '@renderer/palette/usePalette'
 import type { Panel } from '@renderer/panels/panels'
@@ -36,13 +35,13 @@ export interface UseShellFrameDeps {
   settingRows: SettingRow[]
   shellRef: RefObject<HTMLDivElement | null>
   splash: SplashMode
-  viewport: Viewport
+  viewportRef: RefObject<Viewport>
   workItems: PersistedWorkItem[]
 }
 
 export function useShellFrame(deps: UseShellFrameDeps) {
   const {
-    canvasCoveredRef, chromeRef, chromeTransientRef, hostRef, inspectorPinned, inspectorWidth, merged, navWidth, palette, panels, restoreCamera, selectedConnectorId, selectedIds, settingRows, shellRef, splash, viewport, workItems
+    canvasCoveredRef, chromeRef, chromeTransientRef, hostRef, inspectorPinned, inspectorWidth, merged, navWidth, palette, panels, restoreCamera, selectedConnectorId, selectedIds, settingRows, shellRef, splash, viewportRef, workItems
   } = deps
   // Rail and inspector visibility, persisted through main's settings store and
   // chorded on Cmd+\ / ⇧Cmd+\. Sits beside glowEnabled and pipsEnabled above
@@ -110,9 +109,8 @@ export function useShellFrame(deps: UseShellFrameDeps) {
     const narrowed = (Number(chrome.navVisible) - Number(prev.nav)) * navWidth
       + (Number(ctxResident) - Number(prev.ctx)) * inspectorWidth
     if (narrowed === 0) return
-    restoreCamera({ ...viewport, x: viewport.x - narrowed / 2 })
-    // viewport is read at the flip, deliberately not a dependency: keyed on
-    // it this would re-run on every pan.
+    const at = viewportRef.current
+    restoreCamera({ ...at, x: at.x - narrowed / 2 })
   }, [firstWorkspaceNow, chrome.navVisible, ctxResident, chrome.bp, navWidth, inspectorWidth, restoreCamera])
   // A transient surface (a Compact drawer, the Attention popover) stands the
   // canvas's shortcuts down exactly as the palette does — ONE predicate,
@@ -125,7 +123,6 @@ export function useShellFrame(deps: UseShellFrameDeps) {
   // folded into chromeTransientRef — that one also arms the outside-click dismissal of
   // the drawers, and every mousedown on Orchestrate would trip it. Read by
   // shouldIgnoreKeys, declared above, only from handlers long after this assignment.
-  const heldScale = useHeldScale(viewport.scale)
   // M920. `useTurned` is a hook below the tail, so this READS the bit; that hook is what re-renders Canvas when it changes.
   const canvasCovered = chrome.centerView !== 'canvas' || isTurned()
   canvasCoveredRef.current = canvasCovered
@@ -193,5 +190,5 @@ export function useShellFrame(deps: UseShellFrameDeps) {
     return () => window.clearTimeout(later)
   }, [chrome.centerView, canvasCovered])
 
-  return { chrome, dock, ctxResident, ctxFloatShown, heldScale, canvasCovered, lastHostFocusRef }
+  return { chrome, dock, ctxResident, ctxFloatShown, canvasCovered, lastHostFocusRef }
 }

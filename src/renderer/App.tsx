@@ -51,9 +51,8 @@ export function App({
 
           It sits HERE rather than inside Canvas for one reason: it owns no
           canvas state and subscribes to nothing, so mounting it beside Canvas
-          keeps it out of the render path that a mousemove walks. It is not
-          portalled (sonner does not portal), so the Electron suites can still
-          address it as a descendant of `.app`. */}
+          keeps it out of the render path that a mousemove walks. It draws on
+          the body (M1102), so that it works over the One zoom window too. */}
       <CanvasToaster />
       {/* M834. Beside Canvas for the toaster's reason: it owns no canvas
           state, and it needs only the boot input main.tsx already read. */}

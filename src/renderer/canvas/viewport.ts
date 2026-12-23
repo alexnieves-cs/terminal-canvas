@@ -38,8 +38,12 @@ export const INITIAL_VIEWPORT: Viewport = { x: 120, y: 120, scale: 1 }
 export const MIN_SCALE = 0.1
 export const MAX_SCALE = 3
 
-export function clampScale(scale: number): number {
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale))
+/** How far out and in a world may be zoomed. A world other than the 7.x canvas brings its own (camera.ts). */
+export interface ScaleLimits { min: number; max: number }
+export const SCALE_LIMITS: ScaleLimits = { min: MIN_SCALE, max: MAX_SCALE }
+
+export function clampScale(scale: number, limits: ScaleLimits = SCALE_LIMITS): number {
+  return Math.min(limits.max, Math.max(limits.min, scale))
 }
 
 export function screenToWorld(p: Point, vp: Viewport): Point {
@@ -59,9 +63,9 @@ export function worldToScreen(p: Point, vp: Viewport): Point {
  * sideways while appearing frozen — the bug you only notice after holding a
  * pinch at the limit.
  */
-export function zoomAt(vp: Viewport, anchor: Point, factor: number): Viewport {
+export function zoomAt(vp: Viewport, anchor: Point, factor: number, limits: ScaleLimits = SCALE_LIMITS): Viewport {
   if (!Number.isFinite(factor) || factor <= 0) return vp
-  const scale = clampScale(vp.scale * factor)
+  const scale = clampScale(vp.scale * factor, limits)
   if (scale === vp.scale) return vp
   const world = screenToWorld(anchor, vp)
   return { scale, x: anchor.x - world.x * scale, y: anchor.y - world.y * scale }
@@ -261,7 +265,7 @@ export function clearFraming(
   rects: readonly { x: number; y: number; w: number; h: number }[],
   size: Size,
   obstacles: readonly ScreenRect[],
-  opts: { keepScale?: boolean; margin?: number; gap?: number } = {}
+  opts: { keepScale?: boolean; margin?: number; gap?: number; limits?: ScaleLimits } = {}
 ): Viewport {
   const gap = opts.gap ?? FRAME_CLEAR_GAP
   const real = obstacles.filter((o) => o.w > 0 && o.h > 0)
@@ -284,7 +288,7 @@ export function clearFraming(
   if (frames.length === 0 || !(bw > 0) || !(bh > 0)) return moved
   let best: { f: ScreenRect; s: number } | null = null
   for (const f of frames) {
-    const s = Math.min(target.scale, clampScale(Math.min(f.w / bw, f.h / bh)))
+    const s = Math.min(target.scale, clampScale(Math.min(f.w / bw, f.h / bh), opts.limits))
     if (best === null || s > best.s + 1e-9 || (Math.abs(s - best.s) <= 1e-9 && f.w * f.h > best.f.w * best.f.h)) best = { f, s }
   }
   const { f, s } = best!
@@ -420,7 +424,7 @@ export function edgeIndicator(
 }
 
 /** Largest clamped scale at which every rect fits with a margin, centred. */
-export function fitTo(rects: WorldRect[], size: Size, margin = 64): Viewport {
+export function fitTo(rects: WorldRect[], size: Size, margin = 64, limits: ScaleLimits = SCALE_LIMITS): Viewport {
   if (rects.length === 0) return { x: 0, y: 0, scale: 1 }
 
   let minX = Infinity
@@ -442,7 +446,7 @@ export function fitTo(rects: WorldRect[], size: Size, margin = 64): Viewport {
   // A degenerate box or a canvas smaller than its own margins would divide by
   // zero or go negative; fall back to 100% rather than emitting NaN.
   const fits = boxW > 0 && boxH > 0 && availW > 0 && availH > 0
-  const scale = fits ? clampScale(Math.min(availW / boxW, availH / boxH)) : 1
+  const scale = fits ? clampScale(Math.min(availW / boxW, availH / boxH), limits) : 1
 
   const centreX = (minX + maxX) / 2
   const centreY = (minY + maxY) / 2

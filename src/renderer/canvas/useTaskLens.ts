@@ -13,6 +13,7 @@ import { WORK_ITEM_STATES, type PersistedWorkItem } from '@shared/work-items'
 import type { CardDetail } from './card-detail'
 import type { FocusSide } from '../focus/focus-model'
 import { type TaskCluster, taskClusters } from './task-clusters'
+import type { Camera } from './camera'
 import type { Viewport } from './viewport'
 import { MAXIMISE_MARGIN } from './canvas-constants'
 import { advancedDoors, type AdvancedDoor, type AdvancedDoorId } from './advanced-doors'
@@ -63,7 +64,7 @@ export interface UseTaskLensDeps {
   shouldIgnoreKeys: () => boolean
   taskLaneOf: (itemId: string) => { path: string; root: string; panelId: string; branch: string; } | undefined
   version: number
-  viewport: Viewport
+  camera: Camera
   viewportRef: RefObject<Viewport>
   workItems: PersistedWorkItem[]
   workItemsRef: RefObject<PersistedWorkItem[]>
@@ -72,7 +73,7 @@ export interface UseTaskLensDeps {
 
 export function useTaskLens(deps: UseTaskLensDeps) {
   const {
-    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, viewport, viewportRef, workItems, workItemsRef, worktreeRows, registry
+    activeWorkspaceId, annotating, cardDetail, chrome, clusterHullsRef, commitHistory, displayPanels, displayPanelsRef, dormantIds, focusedId, focusedIdRef, goToViewport, groups, hostRef, merged, mergedRef, onFocusPanel, openFocusTaskRef, palette, paletteActionsRef, panels, panelsRef, runs, selectedId, selectedPanelIds, setPanels, setResumedNext, shouldIgnoreKeys, taskLaneOf, version, camera, viewportRef, workItems, workItemsRef, worktreeRows, registry
   } = deps
   // M92. Lock, pin and maximise are LAYOUT facts, each one history entry.
   // Absent stays absent: the field is deleted, never set to undefined, so the
@@ -183,7 +184,7 @@ export function useTaskLens(deps: UseTaskLensDeps) {
   }, [focusedId, panels, workItems])
   // M426: in the room, what a person is looking at is the robot they picked — teammates see that.
   usePresenceReport({
-    hostRef, workspaceId: activeWorkspaceId, viewport, focusedId, selectedIds: selectedPanelIds,
+    hostRef, workspaceId: activeWorkspaceId, camera, focusedId, selectedIds: selectedPanelIds,
     mode: annotating ? 'annotate' : merged ? 'merged' : chrome.centerView,
     currentTask: presenceTask
   })
