@@ -32,6 +32,9 @@ export interface WorldRect {
   h: number
 }
 
+/** Where a canvas that has never been moved looks: the target of Reset zoom. */
+export const INITIAL_VIEWPORT: Viewport = { x: 120, y: 120, scale: 1 }
+
 export const MIN_SCALE = 0.1
 export const MAX_SCALE = 3
 

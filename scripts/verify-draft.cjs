@@ -50,7 +50,7 @@ ok('draft.generic.6 the content hash is stable and sensitive to one byte', safe(
 // action nodes, or a person-only verb in a template runs with no person.
 // A source scan, because the run path is React: the node loop and the verb both pass it on.
 {
-  const canvas = require('node:fs').readFileSync(join(root, 'src/renderer/canvas/Canvas.tsx'), 'utf8')
+  const canvas = require('./lib/canvas-source.cjs').canvasSource()
   // The palette actions are a directory since the domain split — the executor's
   // `workflow-run` arm is in `palette-actions/executor.ts`. Read the module set.
   const paDir = join(root, 'src/renderer/canvas/palette-actions')
