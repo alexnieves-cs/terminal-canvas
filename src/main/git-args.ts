@@ -574,9 +574,15 @@ export function buildScratchRemoveArgs(root: string, path: string): string[] {
   return ['-C', root, 'worktree', 'remove', '--force', '--force', path]
 }
 
-/** M1111. What a merge of these two gives, as a tree, with nothing written but objects. Exits 1 when files clash, and then names them. */
-export function buildTrialMergeArgs(root: string, ours: string, theirs: string): string[] {
-  return ['-C', root, 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs]
+/** M1111. What a merge of these two gives, as a tree, with nothing written but objects. Exits 1 when files clash, and then names them.
+ * Worked out in an empty folder: a merge driver of the repository runs here too, and may write to the file by its name. */
+export function buildTrialMergeArgs(gitDir: string, empty: string, ours: string, theirs: string): string[] {
+  return ['-C', empty, `--git-dir=${gitDir}`, `--work-tree=${empty}`, 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs]
+}
+
+/** M1111. Where git keeps what it knows of this one checkout. */
+export function buildGitDirArgs(root: string): string[] {
+  return ['-C', root, 'rev-parse', '--absolute-git-dir']
 }
 
 /** M1111. Every path that is not the same in the two. No renames: each name is asked about by itself. */
@@ -591,7 +597,7 @@ export function buildMergesArgs(root: string, notIn: string): string[] {
 
 /** M1111. Which of these files have a line that git writes around a clash: in the folder, or in `at`. As text whatever an attribute says, since a lock file is often called binary. */
 export function buildMarkedArgs(root: string, at: readonly string[], files: readonly string[]): string[] {
-  return ['-C', root, '--literal-pathspecs', 'grep', '-l', '-z', '-a', '-E', '-e', '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
+  return ['-C', root, '--literal-pathspecs', 'grep', '--no-color', '-l', '-z', '-a', '-E', '-e', '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
 }
 
 /** M1111. The commit being merged in here, if a merge is under way. */

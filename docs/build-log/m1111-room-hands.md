@@ -74,4 +74,5 @@ Checks: `verify:one-room-runner` (`stop.*`, `give.1`, `notes.1`, `behind.*`) ove
   after the app closed in between, for a merge you made by hand, and for a file git calls binary.
 - A merge you began there and did not finish is never committed for you.
 - Known: a file that already had lines like git's marks before the merge, or one that one side changed and the other
-  removed, is only seen by the agent that checks the work.
+  removed, is only seen by the agent that checks the work. The same goes for a clashed file that was then renamed with
+  its marks, and for a rebase made by hand with the marks left in.

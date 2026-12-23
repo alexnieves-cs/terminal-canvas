@@ -212,11 +212,12 @@ export function createRunner(hands: Hands): Runner {
     if (now === null || sameReviewIdentity(now, s.change)) return false
     // The other branch is in it and the record does not say so: the app closed between the two. Counted from where it
     // was, everything that landed there would be this work's, and somebody would be said to have written it.
-    const at = s.stage === 'deciding' ? (await hands.lane(item.id, true))?.base : undefined
-    if (at !== undefined && at !== s.change.base) {
-      const change = await hands.identity(lane.path, at), left = await hands.clashes(lane)
+    // Or it was merged there by hand, with marks left in it.
+    if (s.stage === 'deciding') {
+      const at = (await hands.lane(item.id, true))?.base ?? s.change.base, left = await hands.clashes(lane)
+      const change = at === s.change.base ? now : await hands.identity(lane.path, at)
       if (left === null) { await block(room.id, item.id, NO_GIT); return true }
-      if (change !== null && !left.open) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, /* What clashed went with the record that was never made. The marks are still there. */ conflicts: left.marked }, change); return true }
+      if (change !== null && !left.open && (at !== s.change.base || left.marked.length > 0)) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, /* What clashed went with the record that was never made. The marks are still there. */ conflicts: left.marked }, change); return true }
     }
     const wrote = new Map<AgentId, string>(), events = standingEvents(handoverOf(room, item.id)?.events ?? []), since = seenAt(events, s)
     for (const e of events) {

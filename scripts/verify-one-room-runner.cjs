@@ -127,7 +127,7 @@ function world(o = {}) {
   // Past the moment restored conversations get to come back, or how fast this machine is decides what is seen.
   skew += 20_000
   const w = {
-    bring: () => updater(lane), behind: false, lane, root, items, chats, told, allowed, log, script, status, turn,
+    bring: () => updater(lane), clashes, behind: false, lane, root, items, chats, told, allowed, log, script, status, turn,
     room: () => stored[0], state: (i = 't1') => M.handoverState(stored[0].handovers.find((h) => h.itemId === i)), events: (i = 't1') => stored[0].handovers.find((h) => h.itemId === i)?.events ?? [], kinds: () => w.events().map((e) => e.kind).join(' '),
     pass: (ms) => { skew += ms }, crashNextStart: () => { nextStart = 'crash' },
     you: async (event, i = 't1') => { const r = await rooms.change((rs) => { const x = M.recordHandover(rs[0], i, { at: now(), ...event }, []); return x.ok ? { ok: true, value: [x.value] } : x }); if (!r.ok) throw new Error(r.reason) },
@@ -437,6 +437,35 @@ check('one-room.behind.26 a hook that is a link out of its ignored folder works 
   put(w.root, 'add.js', '// yours\n'); put(w.root, 'z', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'yours')
   const r = await w.bring()
   return { pass: r.kind === 'updated' && fs.existsSync(join(w.lane, 'z')) && fs.readFileSync(join(w.lane, 'add.js'), 'utf8').includes('<<<<<<<'), r }
+})
+check('one-room.behind.27 a merge driver that writes to the file by its name changes nothing anybody saved', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, 'lock', '0\n'); put(w.root, '.gitattributes', 'lock merge=again\n'); git(w.root, 'config', 'merge.again.driver', 'echo made again > %P; cp %P %A'); git(w.root, 'config', 'color.ui', 'always'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'lock'); await w.bring()
+  put(w.lane, 'lock', '1\n'); git(w.lane, 'commit', '-qam', 'ours'); put(w.root, 'lock', '2\n'); git(w.root, 'commit', '-qam', 'theirs')
+  const r = await w.bring()
+  put(w.lane, 'lock', 'saved\n')
+  const c = await w.clashes(w.lane)
+  return { pass: r.kind === 'updated' && c !== null && !c.open && fs.readFileSync(join(w.lane, 'lock'), 'utf8') === 'saved\n', r, c }
+})
+check('one-room.behind.28 a hooks folder in git with a link in it is no reason to refuse', async () => {
+  const w = await world({ script: team3() })
+  await w.until(deciding)
+  put(w.root, '.githooks/pre-commit', '#!/bin/sh\nexit 0\n'); fs.chmodSync(join(w.root, '.githooks/pre-commit'), 0o755); fs.symlinkSync('pre-commit', join(w.root, '.githooks/commit-msg')); git(w.root, 'config', 'core.hooksPath', '.githooks'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'hooks')
+  const first = await w.bring()
+  put(w.root, 'z', '1\n'); git(w.root, 'add', '-A'); git(w.root, 'commit', '-qm', 'z')
+  const r = await w.bring()
+  return { pass: first.kind === 'updated' && r.kind === 'updated', first, r }
+})
+check('one-room.behind.29 a merge you finished there with its marks in goes to the builder, also when nothing else shows it', async () => {
+  const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Settled.' }] }) })
+  await w.until(deciding)
+  put(w.root, 'add.js', '// yours\n'); git(w.root, 'commit', '-qam', 'yours')
+  try { git(w.lane, 'merge', 'main') } catch { /* it clashes */ }
+  git(w.lane, 'commit', '-qam', 'by hand'); git(w.root, 'commit', '--amend', '-qm', 'yours, said better')
+  w.pass(31_000)
+  const went = await w.until((s) => s.stage === 'fixing')
+  return { pass: went && w.state().findings.includes('add.js') && await w.until(deciding), kinds: w.kinds(), s: w.state() }
 })
 check('one-room.behind.19 closed between a merge that clashed and its record: its builder gets the clash, nobody checks the marks', async () => {
   const w = await world({ script: team3({ ann: [(x) => { x.put('add.js', good); return 'Settled.' }] }) })

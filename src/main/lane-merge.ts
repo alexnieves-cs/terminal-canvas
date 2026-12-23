@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
@@ -7,6 +7,7 @@ import {
   buildCountAheadArgs,
   buildDifferingArgs,
   buildFullStatusArgs,
+  buildGitDirArgs,
   buildGoOnToArgs,
   buildHeadArgs,
   buildHooksPathArgs,
@@ -168,7 +169,7 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     if (!where.ok || !top.ok) return `git could not say where the hooks are: ${firstLine(where.stderr || top.stderr)}`
     const from = where.stdout.replace(/\r?\n$/, ''), inside = relative(top.stdout.replace(/\r?\n$/, ''), from)
     if (inside === '' || isAbsolute(inside) || inside.split(sep)[0] === '..' || !existsSync(from)) return null
-    try { cpSync(from, join(at, inside), { recursive: true, force: false, verbatimSymlinks: true }); return null } catch (e) { return `the hooks of this repository could not be copied: ${e instanceof Error ? e.message : String(e)}` }
+    try { cpSync(from, join(at, inside), { recursive: true, verbatimSymlinks: true, filter: (_from, to) => { const there = lstatSync(to, { throwIfNoEntry: false }); return there === undefined || there.isDirectory() } }); return null } catch (e) { return `the hooks of this repository could not be copied: ${e instanceof Error ? e.message : String(e)}` }
   }
 
   /**
@@ -191,7 +192,9 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     // A hook may want something only the lane has, and then no second try here helps.
     const byHand = `. You can also merge ${into} yourself in the folder of this work`
     // What it has to give, by git alone. Asked from here, so that both name the sides of a clash alike.
-    const trial = await deps.run(buildTrialMergeArgs(at, 'HEAD', base)), was = await deps.run(buildHeadArgs(at))
+    const own = await deps.run(buildGitDirArgs(at)), empty = join(dirname(at), 'trial')
+    mkdirSync(empty)
+    const trial = own.ok ? await deps.run(buildTrialMergeArgs(own.stdout.replace(/\r?\n$/, ''), empty, 'HEAD', base)) : own, was = await deps.run(buildHeadArgs(at))
     if (!(trial.ok || trial.code === 1) || !was.ok) return `git could not work out what bringing in ${into} gives: ${ended(firstLine(trial.stderr || was.stderr))}${byHand}`
     const merged = await plain(buildMergeArgs(at, base, message))
     let conflicts: string[] = []
@@ -238,7 +241,7 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
       const made = await deps.run(buildScratchAddArgs(root, at, head.stdout.trim()))
       if (!made.ok) return no(`git could not make a folder to work it out in: ${firstLine(made.stderr)}`)
       const hooks = await bringHooks(lane, at)
-      if (hooks !== null) return no(hooks)
+      if (hooks !== null) return no(`${hooks}. You can also merge ${into} yourself in the folder of this work`)
       const done = await merge(at, into, base)
       if (typeof done === 'string') return no(done)
       const still = await deps.run(buildSymbolicHeadArgs(lane)), now = await deps.run(buildHeadArgs(lane))
@@ -280,11 +283,24 @@ export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promis
     if (!unmerged.ok || !tip.ok) return null
     const merges = await deps.run(buildMergesArgs(lane, tip.stdout.trim()))
     if (!merges.ok) return null
+    const marks = merges.stdout.trim() === '' ? [] : await inThese(lane, merges.stdout.split('\n'))
+    return marks === null ? null : { open: merging.ok || unmerged.stdout !== '', marked: marks }
+  }
+
+  async function inThese(lane: string, merges: readonly string[]): Promise<string[] | null> {
+    const own = await deps.run(buildGitDirArgs(lane))
+    if (!own.ok) return null
+    let empty: string
+    try { empty = mkdtempSync(join(tmpdir(), 'tc-clash-')) } catch { return null }
+    try { return await marksOf(lane, own.stdout.replace(/\r?\n$/, ''), empty, merges) } finally { try { rmSync(empty, { recursive: true, force: true }) } catch { /* the system clears its own folder */ } }
+  }
+
+  async function marksOf(lane: string, gitDir: string, empty: string, merges: readonly string[]): Promise<string[] | null> {
     const left = new Set<string>()
-    for (const line of merges.stdout.split('\n')) {
+    for (const line of merges) {
       const [, ours, theirs] = line.trim().split(' ')
       if (ours === undefined || theirs === undefined) continue
-      const trial = await deps.run(buildTrialMergeArgs(lane, ours, theirs))
+      const trial = await deps.run(buildTrialMergeArgs(gitDir, empty, ours, theirs))
       if (!trial.ok && trial.code !== 1) return null
       const files = trial.ok ? [] : [...new Set(parseNulList(trial.stdout).slice(1))]
       const now = await marked(lane, [], files), before = await marked(lane, [ours, theirs], files)
@@ -293,6 +309,6 @@ export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promis
       const had = new Set(before.map((f) => f.slice(f.indexOf(':') + 1)))
       for (const f of now) if (!had.has(f)) left.add(f)
     }
-    return { open: merging.ok || unmerged.stdout !== '', marked: [...left] }
+    return [...left]
   }
 }
