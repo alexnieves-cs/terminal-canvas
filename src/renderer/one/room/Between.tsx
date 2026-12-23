@@ -4,7 +4,8 @@ import { approvalAction } from '@renderer/chat/chat-model'
 import { getChat } from '@renderer/chat/chat-store'
 import { handoverState, roomPaused, type WaitingItem } from '@shared/rooms'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
-import { againBy, answerAsk, drop, giveTo, sendBack, unblock, unblockable } from './acts'
+import { whoGoesOn, whoHad } from '@shared/lead'
+import { answerAsk, drop, giveTo, sendBack, unblock, unblockable } from './acts'
 import type { InRoom } from './shared'
 import { bringerOf, plainly, storyOf, talkOf, type Line } from './view'
 
@@ -97,12 +98,13 @@ function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
       </BroughtCard>
     )
   }
-  const again = againBy(engine.rooms.get() ?? [], room, itemId)
+  // The plan offers the same one, so the two never disagree.
+  const again = whoGoesOn(room, itemId)
   const last = handoverState(room.handovers.find((h) => h.itemId === itemId)).findings[0]
   return (
     <BroughtCard agent={agent} title={title(itemId)} asks={false} why={`${ended(w.why)}${w.kind === 'stuck' && last !== undefined ? ` The last time: ${plainly(last, 180)}` : ''}`}>
-      {again !== undefined && <Button look="main" disabled={busy} onClick={() => { void act(giveTo(engine, room.id, itemId, again)) }}>{w.kind === 'stuck' ? 'Keep going' : 'Try again'} with {name(again)}</Button>}
-      <Button disabled={busy} onClick={() => onHand(itemId)}>Give it to…</Button>
+      {again !== undefined && <Button look="main" disabled={busy} onClick={() => { void act(giveTo(engine, room.id, itemId, again)) }}>{again !== whoHad(room, itemId) ? 'Give it to' : w.kind === 'stuck' ? 'Keep going with' : 'Try again with'} {name(again)}</Button>}
+      <Button disabled={busy} onClick={() => onHand(itemId)}>Somebody else…</Button>
       <Button look="quiet" disabled={busy} onClick={() => { void act(drop(engine, room.id, itemId)) }}>Drop it</Button>
     </BroughtCard>
   )

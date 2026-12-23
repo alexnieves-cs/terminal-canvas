@@ -88,13 +88,6 @@ export function takersOf(rooms: readonly Room[], room: Room, itemId: string): Ta
   return [...all.filter((t) => t.no === undefined), ...all.filter((t) => t.no !== undefined)]
 }
 
-/** Whoever had it when it stopped, if they may have it again; else the best of the rest. */
-export function againBy(rooms: readonly Room[], room: Room, itemId: string): AgentId | undefined {
-  const free = takersOf(rooms, room, itemId).filter((t) => t.no === undefined)
-  const last = [...(room.handovers.find((h) => h.itemId === itemId)?.events ?? [])].reverse().find((e) => e.kind === 'assigned')
-  return (free.find((t) => last?.kind === 'assigned' && t.agentId === last.agent) ?? free[0])?.agentId
-}
-
 /** On your word: it goes on even when it was stuck, or stopped, or more waits for you. */
 export async function giveTo(engine: OneEngine, roomId: string, itemId: string, agent: AgentId): Did {
   const room = engine.rooms.get()?.find((r) => r.id === roomId)
