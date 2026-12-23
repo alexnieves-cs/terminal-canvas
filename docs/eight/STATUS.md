@@ -5,8 +5,6 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 
 | Lane | What | Done | Next | Blocked |
 |---|---|---|---|---|
-| [ZC](state/ZC.md) | Split the canvas, move the camera out of React | 3 | Nothing in this wave. ZF builds the four levels on `src/renderer/canvas/camera.ts`; its header is the guide |  |
-| [ZM](state/ZM.md) | Build the material | 4 | nothing listed |  |
 | ZF | Camera and Floor | | no state file yet | |
 | [ZH](state/ZH.md) | Room and handovers | 1 | M1111: leave alone an agent a person has taken over; follow a lane that falls behind; stop everything at once; change who does what |  |
 | [ZV](state/ZV.md) | Live screens | 2 | M1122: taking over a chat agent, and telling it and the room what you changed |  |
@@ -15,3 +13,5 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | [ZS](state/ZS.md) | Split the styling | 1 | finished | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |
 | [ZR](state/ZR.md) | Define a room | 2 | Nothing in wave 0. Wave 1 lanes build on both logs |  |
 | [ZL](state/ZL.md) | Build the merge line | 5 | The lead updates RUN.md and the ownership map for the new files |  |
+| [ZC](state/ZC.md) | Split the canvas, move the camera out of React | 3 | Nothing in this wave. ZF builds the four levels on `src/renderer/canvas/camera.ts`; its header is the guide |  |
+| [ZM](state/ZM.md) | Build the material | 4 | finished |  |
