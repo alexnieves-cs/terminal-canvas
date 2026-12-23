@@ -5,7 +5,8 @@ layout is the file it was. Nothing on screen changes.
 
 ## What to call, from the window
 
-`createRoomsClient(window.canvas.room, workspaceId)` in `src/renderer/rooms/rooms-client.ts`:
+`roomsClient(window.canvas.room, workspaceId)` in `src/renderer/rooms/rooms-client.ts`. Everybody
+in the window gets the same one, so everybody hears about a change:
 
 | You want | Call |
 |---|---|
@@ -15,7 +16,7 @@ layout is the file it was. Nothing on screen changes.
 
 `change` takes a function, not a finished list. Agents report while a person drags, so the rooms may have moved
 on by the time a change reaches the file. Then it is made again on what is stored, up to three times, and refused
-in its own words if it no longer makes sense. Do not put side effects in it. `recordHandover` works on one room, so wrap it.
+in its own words if it no longer makes sense. A door that fails is a reason too, never a rejection. Do not put side effects in it. `recordHandover` works on one room, so wrap it.
 
 ## Decisions worth knowing
 
@@ -38,7 +39,11 @@ it. The panel is now kept, so the same conversation cannot check the work later 
 
 - An agent is lent between rooms of one workspace, not across workspaces.
 - Main does not tell a second window that rooms changed. The next change from there finds out (`stale`).
-- An exported canvas does not carry rooms.
+- An exported or shared canvas does not carry rooms.
+- **An older version of the app drops them.** 7.0.0 does not know the field, so opening the layout there and
+  letting it save loses every room, as with every field added before.
+- A panel moved to another workspace leaves its seat behind. Whoever moves it should release or reseat the agent.
+- In the browser preview (`npm run dev:web`) nothing is stored, so `load` rejects and `change` refuses.
 
 ## Tested
 

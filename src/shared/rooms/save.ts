@@ -27,6 +27,8 @@ export type RoomsSaveResult =
 export function saveRooms(stored: readonly Room[], save: RoomsSave): RoomsSaveResult {
   const removed = save?.removed ?? []
   if (!Array.isArray(save?.rooms) || !Array.isArray(removed)) return { kind: 'refused', reason: 'that is not a list of rooms' }
+  const named = [...save.rooms, ...removed].map((r) => r?.id)
+  if (new Set(named).size !== named.length) return { kind: 'refused', reason: 'that names a room twice' }
   const revOf = (id: string): number => stored.find((r) => r.id === id)?.rev ?? 0
   if (save.rooms.some((r) => revOf(r?.id) !== r?.rev) || removed.some((r) => revOf(r?.id) !== r?.rev)) return { kind: 'stale', rooms: structuredClone(stored as Room[]) }
   const gone = new Set(removed.map((r) => r.id))

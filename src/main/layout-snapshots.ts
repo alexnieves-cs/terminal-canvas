@@ -181,7 +181,7 @@ export function restoreFromSnapshot(current: LayoutSnapshot, bytes: string, at: 
     // M1031. A room keeps who did what after a panel is closed, so a panel the
     // snapshot does not hold is renamed too, to a name no panel will ever
     // have: left alone it could name a live one in the original workspace.
-    ...(source.rooms === undefined ? {} : { rooms: renamePanels(source.rooms, (id) => rename.get(id) ?? `closed-${wid}-${id}`) })
+    ...(source.rooms === undefined ? {} : { rooms: renamePanels(source.rooms, (id) => rename.get(id) ?? (id.startsWith('closed-') ? id : `closed-${wid}-${id}`)) })
   }
   return { kind: 'restored', workspaceId: wid, dropped, layout: { ...current, activeWorkspaceId: wid, workspaces: [...current.workspaces, restored] } }
 }

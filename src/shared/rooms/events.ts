@@ -16,13 +16,15 @@ import {
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 const isWho = (v: unknown): v is 'lead' | 'you' => v === 'lead' || v === 'you'
+/** A record's key is its panel's id with a source and a time round it. */
+const KEY_MAX = 300
 const RISKS: readonly WorkRisk[] = ['low', 'medium', 'high', 'unknown']
 
 function check(raw: unknown): HandoverCheck | null {
   if (!isRecord(raw)) return null
   const tested = parseReviewIdentity(raw.tested), change = parseReviewIdentity(raw.change)
-  if (tested === undefined || change === undefined || !isRoomId(raw.panelId) || !isStr(raw.key) || !isStr(raw.command) || !Number.isInteger(raw.exitCode) || !isTime(raw.startedAt) || !isTime(raw.at)) return null
-  return { key: raw.key, panelId: raw.panelId, command: roomText(raw.command, ROOM_TEXT_MAX), exitCode: raw.exitCode as number, startedAt: raw.startedAt, at: raw.at, tested, change, ...(isStr(raw.outputId) ? { outputId: raw.outputId } : {}) }
+  if (tested === undefined || change === undefined || !isRoomId(raw.panelId) || !isStr(raw.key) || raw.key.length > KEY_MAX || !isStr(raw.command) || !Number.isInteger(raw.exitCode) || !isTime(raw.startedAt) || !isTime(raw.at)) return null
+  return { key: roomLine(raw.key, KEY_MAX), panelId: raw.panelId, command: roomText(raw.command, ROOM_TEXT_MAX), exitCode: raw.exitCode as number, startedAt: raw.startedAt, at: raw.at, tested, change, ...(isStr(raw.outputId) && raw.outputId.length <= KEY_MAX ? { outputId: roomLine(raw.outputId, KEY_MAX) } : {}) }
 }
 
 function merge(raw: unknown): HandoverMerge | null {
