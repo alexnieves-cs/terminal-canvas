@@ -313,7 +313,7 @@ export const EXCLUDED_ACTIONS: Readonly<Record<string, string>> = {
   openFeedback: 'the feedback sheet, where only a person may add the usage summary; the feedback verb drafts without it',
   // M1002. Both belong to a room: its lead takes back a draft it planned, and
   // its runner asks who works in the room's folder before it starts a task.
-  removeWorkItem: 'a room\'s lead taking back a task nobody started; tasks a person made are theirs to remove, so no plan line may',
+  removeWorkItem: 'a room\'s lead taking back a task nobody started; the verb cannot tell who made a task, so its caller must, and no plan line may',
   teammateForFolder: 'a step inside starting a task, which the start verbs already take; it may add a teammate, which is the person\'s to do by name',
   // M336. WHO the app acts as is the person's: `tc login` asks in a dialog,
   // and no plan line, workflow node or palette verb may sign in for them.

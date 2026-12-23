@@ -356,9 +356,11 @@ export function removeWorkItem(
   if (item.merged !== undefined) return no('its work was merged')
   if (item.pr !== undefined) return no('it has a pull request')
   if (item.worktreeId !== undefined || item.panelId !== undefined) return no('an agent has worked on it')
+  // A plan's team is written on its steps, never on the task, which stays "to do" while they work.
+  if (item.plan?.run !== undefined || item.plan?.steps.some((s) => s.owner !== undefined || s.startedAt !== undefined) === true) return no('its plan has been started')
   if (around.starting) return no('an agent is starting on it')
   if (around.inCloud) return no('it was sent to a cloud agent')
-  if (item.state !== 'todo') return no('it is past to do')
+  if (item.state !== 'todo') return no('work on it has already begun')
   if (around.onCanvas) return no('its card is on the canvas, so close the card first')
   return { kind: 'removed', items: list.filter((i) => i.id !== id) }
 }
