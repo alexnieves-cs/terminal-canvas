@@ -61,7 +61,7 @@ export function useDropVerbs(deps: UseDropVerbsDeps) {
       const target = panelsRef.current.find((p) => p.rect.id === hit)
       const session = registry.get(hit)
       if (target !== undefined && target.kind === 'terminal' && session !== undefined && session.spawned) {
-        session.handle.paste(shellQuote(path))
+        registry.pasteByHand(hit, shellQuote(path))
         return 'pasted'
       }
       // M75. A drop on a chat panel: an image becomes an attachment on the

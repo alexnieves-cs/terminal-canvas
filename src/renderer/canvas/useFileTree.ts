@@ -247,10 +247,10 @@ export function useFileTree(deps: FileTreeDeps) {
     const session = registry.get(target)
     if (session !== undefined) {
       const text = target === selectedId ? relativePath(treeRoot, path) : path
-      // paste(), never write(). A filename may legally contain a newline on
+      // pasteByHand(), never write(). A filename may legally contain a newline on
       // macOS, and write() would submit the fragment before it — the same reason
       // insertPrompt in this file is a paste.
-      session.handle.paste(shellQuote(text))
+      registry.pasteByHand(target, shellQuote(text))
       return
     }
     // M194. Before this milestone the tree could only root on a terminal or a

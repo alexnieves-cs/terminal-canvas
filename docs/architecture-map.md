@@ -1086,7 +1086,7 @@ src/renderer/groups/
 Concretely, and this is the same failure on `ReviewNode`'s commit draft
 (M9c), `FileNode`'s editor (M22) and now `JiraTicket`'s comment draft (M24): the
 user clicks into a panel, opens a draft, types, presses `Cmd+V` to paste a stack
-trace — and the clipboard goes to `registry.get(focusedId).handle.paste(text)`,
+trace — and the clipboard goes to `registry.pasteByHand(focusedId, text)`,
 i.e. **into the running agent**, while they watch an unchanged text field.
 `Canvas.tsx`'s own comment on that line names the failure verbatim. `Cmd+C` is
 the mirror, copying the terminal's selection rather than the draft's. **`Cmd+Z`
