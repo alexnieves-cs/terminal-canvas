@@ -1,5 +1,7 @@
 import type { PanelId, PanelSpec, WorktreeOutcome } from '@shared/types'
 import type { Tier } from '@renderer/canvas/lod'
+import type { Held } from './hands'
+import type { TerminalPicture } from '@renderer/terminal/picture'
 
 /**
  * One panel's retained state. Created once, disposed once — never by tiering.
@@ -67,7 +69,8 @@ export interface SessionHandle {
   attach(): void
   /** Drop the WebGL context and take the host out of the document. */
   detach(): void
-  write(data: string): void
+  /** `drawn` runs once the text is in the buffer; xterm parses after this returns. */
+  write(data: string, drawn?: () => void): void
   size(): { cols: number; rows: number }
   /** Re-fit to the host's current box, after the panel's rect changed. */
   refit(): void
@@ -84,8 +87,32 @@ export interface SessionHandle {
    * was sent" from "an empty string was".
    */
   serialize(): string | null
+  /**
+   * M1120. Fit the terminal once to a box of this size, out of sight, so a
+   * process can start with a real grid while its panel is not on screen. The
+   * box is the panel's own, so showing the panel later changes nothing.
+   */
+  measureIn(box: { width: number; height: number }): void
+  /**
+   * M1120. Show the one terminal in `slot`, somewhere other than its panel,
+   * WITHOUT changing its grid: the letters are sized until the columns and
+   * rows it already has fill the slot, so the process hears nothing. Call it
+   * again when the slot changes size.
+   */
+  present(slot: HTMLElement): void
+  /** M1120. Leave the slot: the panel's own letter size is back, and the host is out of the document. */
+  withdraw(): void
+  /** M1120. Off: the terminal ignores every key, and lets it through to the page around it. */
+  setTypable(on: boolean): void
+  /** M1120. While there is a gate, `paste` hands it the text and the terminal gets nothing. */
+  gatePaste(gate: ((text: string) => void) | null): void
+  /** M1120. Paste past the gate: what was waiting, or what the person pasted themselves. */
+  pasteThrough(data: string, by: 'hand' | 'program'): void
+  /** M1121. The bottom of the screen with its colours, for a small picture. Null before there is a buffer. */
+  picture(rows: number): TerminalPicture | null
   focus(): void
-  onInput(listener: (data: string) => void): void
+  /** `pasted` is true for text a paste put in, so it is never mistaken for a key somebody pressed. */
+  onInput(listener: (data: string, pasted?: boolean) => void): void
   /** The current selection, or '' if there is none. Backs menu-driven Cmd+C. */
   getSelection(): string
   /** Backs menu-driven Cmd+V. Not a raw pty.write: see session-factory.ts. */
@@ -177,4 +204,12 @@ export interface PanelSession {
   seenAt: number
   /** M508. Its scrollback is trimmed to RATIONED_SCROLLBACK; restored on the way back to live. */
   rationed: boolean
+  /** M1120. Its terminal is on another screen; the panel draws its card meanwhile and leaves the host alone. */
+  lent: boolean
+  /** M1120. How many times it was lent. The panel puts the terminal back when this changed, even if it never saw `lent`. */
+  lentSeq: number
+  /** M1120. Set while a person has taken it over. See session/hands.ts. */
+  held: Held | null
+  /** When output last came, or null. */
+  outputAt: number | null
 }

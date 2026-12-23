@@ -1,0 +1,162 @@
+/* M1120. Taking over a terminal, without a terminal: who may type, what waits,
+   and what goes in when it is handed back. Plain node, fakes for the bridge and
+   the handle. The same promises against a real program and a real xterm are in
+   verify-one-screen-hands.cjs. */
+'use strict'
+const { buildSync } = require('esbuild')
+const { join } = require('node:path')
+const { mkdirSync } = require('node:fs')
+
+const ROOT = join(__dirname, '..')
+const DIR = join(ROOT, 'out', 'verify')
+mkdirSync(DIR, { recursive: true })
+const OUT = join(DIR, 'one-screen.cjs')
+buildSync({
+  stdin: {
+    contents: `export * from './src/renderer/session/session-registry'
+export * from './src/renderer/session/hands'
+export * from './src/renderer/terminal/picture'`,
+    resolveDir: ROOT, loader: 'ts'
+  },
+  outfile: OUT, bundle: true, platform: 'node', format: 'cjs',
+  alias: { '@shared': join(ROOT, 'src', 'shared'), '@renderer': join(ROOT, 'src', 'renderer') }
+})
+const { createRegistry, ENTER_AFTER_MS, isTerminalReply, isPointerReport, unsentAfter, readPicture, paletteColor } = require(OUT)
+const { ok, results } = require('./lib/checks.cjs').createChecks()
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+function setup() {
+  const calls = { create: [], write: [], resize: [] }
+  let onData, onExit
+  const handles = new Map()
+  const bridge = { pty: {
+    async create(spec) { calls.create.push(spec); return { panelId: spec.panelId, pid: 1, command: 'x', cwd: '/', reattached: false } },
+    async write(r) { calls.write.push(r) }, async resize(r) { calls.resize.push(r) }, async kill() {},
+    onData(l) { onData = l; return () => {} }, onExit(l) { onExit = l; return () => {} }
+  } }
+  const factory = { create(id) {
+    const h = {
+      id, host: { id }, cols: 80, rows: 24, at: null, typable: true, options_: {}, focused: 0, attached: 0, detached: 0, gate: null, seen: [],
+      attach() { h.attached++; h.at = 'panel' }, detach() { h.detached++; h.at = null },
+      measureIn(box) { h.measured = box; h.cols = Math.floor(box.width / 8); h.rows = Math.floor(box.height / 16) },
+      present(slot) { h.at = slot }, withdraw() { h.at = null }, setTypable(on) { h.typable = on },
+      gatePaste(g) { h.gate = g },
+      paste(t) { if (h.gate) h.gate(t); else h.pasteThrough(t, 'program') },
+      pasteThrough(t, by) { h.input(t, by === 'program') },
+      write(d, drawn) { h.seen.push(d); if (drawn) drawn() },
+      size: () => ({ cols: h.cols, rows: h.rows }), refit() { h.refits = (h.refits ?? 0) + 1 }, tail: () => [], focus() { h.focused++ },
+      onInput(l) { h.input = l }, configure(o) { Object.assign(h.options_, o) }, options: () => h.options_, dispose() {}
+    }
+    handles.set(id, h)
+    return h
+  } }
+  const registry = createRegistry({ bridge, factory })
+  const open = (id) => { registry.ensure(id, { panelId: id, cwd: '/', args: [] }); registry.applyTiers(Object.fromEntries(registry.all().map((s) => [s.id, 'live']))); registry.attachSlot(id); return handles.get(id) }
+  const typed = (id) => calls.write.filter((w) => w.panelId === id).map((w) => w.data).join('')
+  return { registry, calls, handles, open, typed, data: (panelId, data) => onData({ panelId, data }), exit: (panelId) => onExit({ panelId, exitCode: 0 }) }
+}
+const slot = { contains: () => true }
+
+;(async () => {
+  {
+    const t = setup(); const h = t.open('a'); await sleep(1)
+    const back = t.registry.lend('a', slot)
+    ok('screen.lend.1 a lent terminal moves to the new screen, and its process hears no resize', h.at === slot && t.calls.resize.length === 0)
+    h.cols = 40
+    t.registry.attachSlot('a'); t.registry.refit('a'); t.registry.detachSlot('a'); t.registry.focus('a')
+    ok('screen.lend.2 the panel cannot fit it, focus it or take it off screen meanwhile', h.at === slot && h.attached === 1 && h.detached === 0 && !h.refits && h.focused === 0 && t.calls.resize.length === 0)
+    h.cols = 80
+    const second = t.registry.lend('a', { other: true, contains: () => true })
+    back()
+    ok('screen.lend.3 the newest screen has it, and an older one giving it back does nothing', h.at !== null && h.at !== slot && t.registry.get('a').lent)
+    second()
+    ok('screen.lend.4 given back, the panel can have it, and it can be typed into there', h.at === null && !t.registry.get('a').lent && h.typable)
+    t.registry.attachSlot('a')
+    ok('screen.lend.5 back in its panel with the grid it left with, still no resize', h.at === 'panel' && t.calls.resize.length === 0)
+  }
+  {
+    const t = setup(); t.registry.ensure('n', { panelId: 'n', cwd: '/', args: [] }); t.registry.ensure('d', { panelId: 'd', cwd: '/', args: [] }, { dormant: true })
+    ok('screen.start.1 nothing to lend before it started', t.registry.lend('n', slot) === null)
+    t.registry.start('n', { width: 800, height: 480 }); t.registry.start('n', { width: 80, height: 48 }); t.registry.start('d', { width: 800, height: 480 })
+    ok('screen.start.2 it starts out of sight once, with its panel\'s own grid; a dormant one never does',
+      t.calls.create.length === 1 && t.calls.create[0].cols === 100 && t.calls.create[0].rows === 30, JSON.stringify(t.calls.create))
+  }
+  {
+    const t = setup(); const h = t.open('a'); await sleep(1)
+    const back = t.registry.lend('a', slot)
+    h.input('x'); h.input('\x1b[<0;3;4M')
+    ok('screen.watch.1 watching: a key and a click reach nobody', t.typed('a') === '' && h.typable === false)
+    h.input('\x1b[12;40R'); h.input('\x1b]11;rgb:ff/ff/ff\x1b\\')
+    ok('screen.watch.2 watching: what the terminal answers its program still goes', t.typed('a') === '\x1b[12;40R\x1b]11;rgb:ff/ff/ff\x1b\\')
+    h.paste('context')
+    ok('screen.watch.3 watching: what the app pastes still goes', t.typed('a').endsWith('context'))
+    ok('screen.watch.4 watching: the person\'s own paste is refused', t.registry.pasteByHand('a', 'mine') === false && !t.typed('a').includes('mine'))
+    back()
+    h.input('y')
+    ok('screen.watch.5 back in its panel, typing works as before', t.typed('a').endsWith('y'))
+  }
+  {
+    const t = setup(); const h = t.open('a'); const o = t.open('b'); await sleep(1)
+    t.registry.setInputTargets(['a', 'b'])
+    t.registry.lend('a', slot)
+    ok('screen.hold.1 a person takes it over', t.registry.hold('a') === true && t.registry.get('a').held !== null && h.typable)
+    h.input('l'); h.input('s')
+    ok('screen.hold.2 their keys go to this one only, even with broadcast on', t.typed('a') === 'ls' && t.typed('b') === '')
+    o.input('z')
+    ok('screen.hold.3 and somebody else\'s broadcast does not reach it', t.typed('a') === 'ls' && t.typed('b') === 'z')
+    h.paste('one'); ok('screen.hold.4 a message waits', t.registry.tell('a', 'two') === 'waiting' && t.registry.waiting('a') === 2 && t.typed('a') === 'ls')
+    ok('screen.hold.5 handing back over unsent words asks first', JSON.stringify(t.registry.release('a')) === '{"kind":"unsent","waiting":2}' && t.registry.get('a').held !== null)
+    ok('screen.hold.6 the person\'s own paste goes in', t.registry.pasteByHand('a', ' -la') && t.typed('a') === 'ls -la')
+    h.input('\r')
+    const answer = t.registry.release('a')
+    ok('screen.hold.7 with the line sent it is handed back, and what waited goes in, in order', answer.kind === 'released' && answer.delivered === 2 && t.typed('a') === 'ls -la\ronetwo', t.typed('a'))
+    h.paste('three')
+    await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.hold.8 nothing slips between a message and its Enter', t.typed('a') === 'ls -la\ronetwo\rthree', JSON.stringify(t.typed('a')))
+  }
+  {
+    const t = setup(); const h = t.open('a'); await sleep(1)
+    ok('screen.tell.1 told without being taken over', t.registry.tell('a', 'hi') === 'sent')
+    t.registry.hold('a'); h.input('k')
+    await sleep(ENTER_AFTER_MS + 60)
+    ok('screen.tell.2 taking over sends the message already on the line first, once', t.typed('a') === 'hi\rk', JSON.stringify(t.typed('a')))
+    h.paste('late'); t.exit('a')
+    const r = t.registry.release('a')
+    ok('screen.tell.3 the program ended: what waited is returned, not lost', r.kind === 'ended' && r.undelivered[0] === 'late' && t.registry.waiting('a') === 0)
+    ok('screen.tell.4 nothing to tell or take over then', t.registry.tell('a', 'x') === 'not-running' && t.registry.hold('a') === false)
+  }
+  {
+    const t = setup(); t.open('a'); await sleep(1)
+    let n = 0
+    t.data('a', 'x'); const off = t.registry.onOutput('a', () => { n++ }); t.data('a', 'y'); off(); t.data('a', 'z')
+    ok('screen.output.1 a screen hears its own output while it listens, and only then', n === 1 && t.registry.get('a').outputAt > 0)
+    t.registry.applyTiers({ a: 'card' })
+    const back = t.registry.lend('a', slot)
+    const s = t.registry.get('a'); s.seenAt = 0; s.lastFocusedAt = 0
+    ok('screen.memory.1 a terminal on this screen keeps its scrollback', t.registry.rationMemory().length === 0)
+    back(); s.seenAt = 0
+    ok('screen.memory.2 trimmed when nobody looks, whole again when lent', t.registry.rationMemory().length === 1 && (t.registry.lend('a', slot), !s.rationed))
+  }
+
+  ok('screen.reply.1 answers are told from keys', ['\x1b[?1;2c', '\x1b[>0;276;0c', '\x1b[0n', '\x1b[I', '\x1b[O', '\x1b[?2026;2$y', '\x1b[1;1R\x1b[?1;2c', '\x1bP1$r0m\x1b\\'].every(isTerminalReply))
+  ok('screen.reply.2 keys are not answers', ['a', '\r', '\x1b', '\x1b[A', '\x1bOP', '\x1b[Z', '\x1b[200~c\x1b[201~', '\x1b[<0;1;1M', 'R'].every((k) => !isTerminalReply(k)) && isPointerReport('\x1b[<64;10;10M\x1b[<64;10;10M'))
+  const line = (...keys) => keys.reduce(unsentAfter, 0)
+  ok('screen.unsent.1 letters count, and Enter, ^C and ^U clear them', line('a', 'b') === 2 && line('a', '\r') === 0 && line('a', '\x03') === 0 && line('abc', '\x15') === 0 && line('a', '\r', 'b') === 1)
+  ok('screen.unsent.2 arrows and answers do not count, a backspace takes one off', line('\x1b[A', '\x1b[1;2R', '\x1bOB') === 0 && line('a', '\x7f', '\x7f') === 0)
+  ok('screen.unsent.3 a pasted block is on the line, line breaks and all', line('\x1b[200~a\rb\x1b[201~') === 3)
+
+  // A picture from a buffer of plain cells.
+  const cell = (ch, o = {}) => ({ getChars: () => ch, getWidth: () => o.w ?? 1, isFgDefault: () => o.fg === undefined, isFgRGB: () => o.rgb === true, getFgColor: () => o.fg ?? 0,
+    isBgDefault: () => o.bg === undefined, isBgRGB: () => false, getBgColor: () => o.bg ?? 0, isInverse: () => (o.inv ? 1 : 0), isBold: () => 0, isDim: () => 0, isInvisible: () => (o.hid ? 1 : 0) })
+  const row = (cells) => ({ getCell: (x) => cells[x] ?? cell(''), translateToString: () => cells.map((c) => c.getChars()).join('') })
+  const lines = [row([cell('o')]), row([]), row([cell('你', { w: 2 }), cell('', { w: 0 }), cell('a', { fg: 1 }), cell('b', { fg: 1 }), cell('s', { hid: true })]), row([])]
+  const pic = readPicture({ cols: 6, options: { theme: { red: '#f00', background: '#000', foreground: '#fff' } }, buffer: { active: { length: 4, getLine: (y) => lines[y] } } }, 2)
+  ok('screen.picture.1 anchored on the last row that holds anything, blanks inside kept', pic.rows.length === 2 && pic.rows[0].length === 0, JSON.stringify(pic))
+  ok('screen.picture.2 runs are placed by their cell, so a wide letter pushes nothing', pic.rows[1][0].text === '你' && pic.rows[1][1].col === 2 && pic.rows[1][1].text === 'ab' && pic.rows[1][1].fg === '#f00')
+  ok('screen.picture.3 hidden text stays hidden', !JSON.stringify(pic).includes('"s"'))
+  ok('screen.picture.4 the 256 colours', paletteColor(16, {}) === '#000000' && paletteColor(196, {}) === '#ff0000' && paletteColor(231, {}) === '#ffffff' && paletteColor(232, {}) === '#080808' && paletteColor(255, {}) === '#eeeeee')
+
+  const failed = results.filter((r) => !r.pass)
+  console.log(`\n${results.length - failed.length}/${results.length} passed`)
+  process.exit(failed.length === 0 ? 0 : 1)
+})()

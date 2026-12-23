@@ -2,6 +2,8 @@ import type { PanelId, PtyCreateResult, PtyDataChunk, PtyExitInfo } from '@share
 import type { AgentKind } from '@shared/cost'
 import type { Tier } from '@renderer/canvas/lod'
 import type { PanelSession, PanelSpecTemplate, SessionFactory, TerminalOptions } from './panel-session'
+import { createKeyedListeners } from './keyed-listeners'
+import { isTerminalReply, unsentAfter, type Outgoing, type ReleaseAnswer } from './hands'
 import { FULL_SCROLLBACK, RATIONED_SCROLLBACK, rationPlan } from './memory-ration'
 
 /**
@@ -147,6 +149,33 @@ export interface Registry {
    */
   onExit(listener: (info: PtyExitInfo) => void): () => void
   /**
+   * M1120. Show this session's one terminal in `slot` instead of in its panel.
+   * Its grid stays as it is, so the process sees no resize, going or coming
+   * back. The panel draws its card until the returned function gives it back;
+   * the newest borrower has it, and an older one's give-back does nothing.
+   * Null when there is nothing to show yet (it never started).
+   */
+  lend(id: PanelId, slot: HTMLElement): (() => void) | null
+  /** M1120. The slot it is lent to changed size. */
+  resize(id: PanelId, slot: HTMLElement): void
+  /**
+   * M1120. Start a session whose panel is not on screen, with the grid a panel
+   * of this size gives it. Never one that is dormant: a person wakes those.
+   */
+  start(id: PanelId, box: { width: number; height: number }): void
+  /** M1120. A person takes it over: from here only they type into it. False when nothing is running. */
+  hold(id: PanelId): boolean
+  /** M1120. Hand it back, and put in what waited. `anyway` skips the question about unsent words. */
+  release(id: PanelId, options?: { anyway?: boolean }): ReleaseAnswer
+  /** M1120. How many messages wait for the person to hand it back. */
+  waiting(id: PanelId): number
+  /** M1120. Paste a message and press Enter. While a person has the terminal it waits its turn. */
+  tell(id: PanelId, text: string): 'sent' | 'waiting' | 'not-running'
+  /** M1120. The person's own paste. False when the terminal is on screen only to be watched. */
+  pasteByHand(id: PanelId, text: string): boolean
+  /** M1121. Called after output for this panel is in its buffer. Costs nothing for a panel nobody listens to. */
+  onOutput(id: PanelId, listener: () => void): () => void
+  /**
    * Close one panel: free its terminal and kill its process. One of exactly
    * TWO places pty.kill is called in the renderer, the other being disposeAll.
    * Tiering must never reach either.
@@ -182,6 +211,9 @@ export interface RegistryDeps {
   now?: () => number
 }
 
+/** Between a pasted message and its Enter. An agent that reads both in one go takes the Enter as part of the paste. */
+export const ENTER_AFTER_MS = 120
+
 export function createRegistry(deps: RegistryDeps): Registry {
   const { bridge, factory } = deps
   const now = deps.now ?? (() => Date.now())
@@ -190,6 +222,10 @@ export function createRegistry(deps: RegistryDeps): Registry {
   const listeners = new Set<() => void>()
   const exitListeners = new Set<(info: PtyExitInfo) => void>()
   let inputTargets = new Set<PanelId>()
+  // M1120. What is waiting to be put into each terminal, and the Enter still to press after a message.
+  const outboxes = new Map<PanelId, Outgoing[]>()
+  const enters = new Map<PanelId, { timer: ReturnType<typeof setTimeout>; press: () => void }>()
+  const outputs = createKeyedListeners<PanelId>()
   // M44. The current xterm options, accumulated across applyTerminalOptions
   // calls and applied to every session created afterwards — so the fan-out is
   // a genuine "all terminals, present and future", the shape M45's theme and
@@ -210,7 +246,11 @@ export function createRegistry(deps: RegistryDeps): Registry {
     // Written straight through to xterm, never into React state: 16ms-batched
     // output through setState would re-render the canvas at 60Hz for content
     // React does not draw.
-    sessions.get(chunk.panelId)?.handle.write(chunk.data)
+    const session = sessions.get(chunk.panelId)
+    if (!session) return
+    session.outputAt = now()
+    if (outputs.has(chunk.panelId)) session.handle.write(chunk.data, () => outputs.notify(chunk.panelId))
+    else session.handle.write(chunk.data)
   })
 
   bridge.pty.onExit((info: PtyExitInfo) => {
@@ -229,6 +269,49 @@ export function createRegistry(deps: RegistryDeps): Registry {
     for (const listener of listeners) listener()
   }
 
+  const alive = (session: PanelSession | undefined): session is PanelSession =>
+    session !== undefined && session.spawned && (session.status.kind === 'starting' || session.status.kind === 'running')
+
+  /** Pastes go straight in unless a person has the terminal or a message is still waiting for its Enter. */
+  function setGate(session: PanelSession): void {
+    const shut = session.held !== null || enters.has(session.id)
+    session.handle.gatePaste(shut ? (text) => { put(session, { text, send: false }) } : null)
+  }
+  function put(session: PanelSession, item: Outgoing): void {
+    const box = outboxes.get(session.id) ?? []
+    box.push(item)
+    outboxes.set(session.id, box)
+    drain(session)
+    if (session.held !== null) bump()
+  }
+  function drain(session: PanelSession): void {
+    const box = outboxes.get(session.id)
+    while (box !== undefined && box.length > 0 && session.held === null && !enters.has(session.id)) {
+      const item = box.shift() as Outgoing
+      session.handle.pasteThrough(item.text, 'program')
+      if (!item.send) continue
+      const press = (): void => {
+        enters.delete(session.id)
+        void bridge.pty.write({ panelId: session.id, data: '\r' })
+      }
+      enters.set(session.id, { press, timer: setTimeout(() => { press(); setGate(session); drain(session) }, ENTER_AFTER_MS) })
+      setGate(session)
+    }
+    if (box?.length === 0) outboxes.delete(session.id)
+  }
+  function forget(id: PanelId): void {
+    const enter = enters.get(id)
+    if (enter) clearTimeout(enter.timer)
+    enters.delete(id)
+    outboxes.delete(id)
+  }
+
+  function restoreScrollback(session: PanelSession): void {
+    if (!session.rationed) return
+    session.handle.configure({ scrollback: FULL_SCROLLBACK })
+    session.rationed = false
+  }
+
   function spawn(session: PanelSession): void {
     // Attach first: cols/rows must come from a fitted terminal so the shell's
     // first TIOCGWINSZ is correct. Spawning at 80x24 and resizing after makes
@@ -239,17 +322,26 @@ export function createRegistry(deps: RegistryDeps): Registry {
     session.status = { kind: 'starting' }
     bump()
 
-    session.handle.onInput((data) => {
+    session.handle.onInput((data, pasted = false) => {
+      // M1120. On screen only to be watched: a stray key or click goes nowhere. What the terminal
+      // answers its program always goes, and so does what the app pasted.
+      if (session.lent && session.held === null && !pasted && !isTerminalReply(data)) return
+      if (session.held !== null && !pasted) {
+        const before = session.held.unsent
+        session.held.unsent = unsentAfter(before, data)
+        if ((before === 0) !== (session.held.unsent === 0)) bump()
+      }
       // Broadcasting is armed only for a member of its target set. Clicking a
       // different terminal while the mode is visible must return that panel to
       // ordinary, one-recipient typing instead of silently adding a sender.
-      const targets = inputTargets.has(session.id) ? inputTargets : new Set([session.id])
+      // M1120. Nor may a terminal a person took over be a sender or a receiver of it.
+      const targets = session.held === null && inputTargets.has(session.id) ? inputTargets : new Set([session.id])
       for (const id of targets) {
         const target = sessions.get(id)
         // A broadcast is never a wake/restart mechanism. `spawned` alone is
         // not enough after an exit, and status is the registry's recorded
         // truth rather than a second renderer-side guess.
-        if (!target?.spawned || (target.status.kind !== 'starting' && target.status.kind !== 'running')) continue
+        if (!alive(target) || (target !== session && target.held !== null)) continue
         void bridge.pty.write({ panelId: id, data })
       }
     })
@@ -310,10 +402,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
     // IN, a rationed session gets its full buffer back before it is shown,
     // so new output from here on is kept at the full depth again.
     if (tier === 'live' || session.tier === 'live') session.seenAt = now()
-    if (tier === 'live' && session.rationed) {
-      session.handle.configure({ scrollback: FULL_SCROLLBACK })
-      session.rationed = false
-    }
+    if (tier === 'live') restoreScrollback(session)
     session.tier = tier
     bump()
   }
@@ -339,7 +428,11 @@ export function createRegistry(deps: RegistryDeps): Registry {
         lastFocusedAt: 0,
         dormant: options?.dormant ?? false,
         seenAt: now(),
-        rationed: false
+        rationed: false,
+        lent: false,
+        lentSeq: 0,
+        held: null,
+        outputAt: null
       }
       sessions.set(id, session)
       // Deliberately no bump(): ensure() is called while Canvas renders, and
@@ -366,7 +459,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
 
     attachSlot(id) {
       const session = sessions.get(id)
-      if (!session) return
+      // M1120. Lent: the host is on another screen, and fitting it to this one would signal the process.
+      if (!session || session.lent) return
       // The host is in the document now, so open() can measure it.
       session.handle.attach()
       if (!session.spawned) {
@@ -391,7 +485,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
 
     detachSlot(id) {
       const session = sessions.get(id)
-      if (!session) return
+      if (!session || session.lent) return
       // Frees the WebGL context. Never kills: the PTY keeps running and its
       // output keeps arriving, which is the entire reason this registry exists.
       session.handle.detach()
@@ -401,7 +495,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
       const session = sessions.get(id)
       // A carded panel has no attached host to measure; its grid is settled on
       // the next attachSlot, which already compares against sentGrid.
-      if (!session || session.tier !== 'live') return
+      if (!session || session.tier !== 'live' || session.lent) return
       session.handle.refit()
       if (!session.spawned) return
       // A process that has already exited has nothing to signal. attachSlot
@@ -422,7 +516,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
       const session = sessions.get(id)
       if (!session) return
       session.lastFocusedAt = now()
-      if (session.tier === 'live') session.handle.focus()
+      if (session.tier === 'live' && !session.lent) session.handle.focus()
       bump()
     },
     setInputTargets(ids) {
@@ -449,6 +543,91 @@ export function createRegistry(deps: RegistryDeps): Registry {
       if (session.tier === 'live' && !session.spawned) spawn(session)
       else bump()
     },
+
+    start(id, box) {
+      const session = sessions.get(id)
+      // A live tier's own slot starts it, at the size it really has.
+      if (!session || session.spawned || session.dormant || session.tier === 'live') return
+      session.handle.measureIn(box)
+      spawn(session)
+    },
+
+    lend(id, slot) {
+      const session = sessions.get(id)
+      if (!session || !session.spawned) return null
+      session.lent = true
+      session.lentSeq += 1
+      const mine = session.lentSeq
+      session.seenAt = now()
+      restoreScrollback(session)
+      session.handle.setTypable(session.held !== null)
+      session.handle.present(slot)
+      bump()
+      return () => {
+        if (sessions.get(id) !== session || !session.lent || session.lentSeq !== mine) return
+        session.handle.withdraw()
+        session.handle.setTypable(true)
+        session.lent = false
+        session.seenAt = now()
+        bump()
+      }
+    },
+
+    resize(id, slot) {
+      const session = sessions.get(id)
+      if (session?.lent && slot.contains(session.handle.host)) session.handle.present(slot)
+    },
+
+    hold(id) {
+      const session = sessions.get(id)
+      if (!alive(session)) return false
+      if (session.held !== null) return true
+      // A message already on the line gets its Enter first, or the person starts typing after somebody else's words.
+      const enter = enters.get(id)
+      if (enter) { clearTimeout(enter.timer); enter.press() }
+      session.held = { since: now(), unsent: 0 }
+      setGate(session)
+      session.handle.setTypable(true)
+      bump()
+      return true
+    },
+
+    release(id, { anyway = false } = {}) {
+      const session = sessions.get(id)
+      if (!session || session.held === null) return { kind: 'not-held' }
+      const box = outboxes.get(id) ?? []
+      const living = alive(session)
+      if (living && !anyway && session.held.unsent > 0 && box.length > 0) return { kind: 'unsent', waiting: box.length }
+      session.held = null
+      setGate(session)
+      session.handle.setTypable(!session.lent)
+      if (!living) forget(id)
+      const answer: ReleaseAnswer = living
+        ? { kind: 'released', delivered: box.length }
+        : { kind: 'ended', undelivered: box.map((o) => o.text) }
+      if (living) drain(session)
+      bump()
+      return answer
+    },
+
+    waiting: (id) => outboxes.get(id)?.length ?? 0,
+
+    tell(id, text) {
+      const session = sessions.get(id)
+      if (!alive(session)) return 'not-running'
+      const held = session.held !== null
+      put(session, { text, send: true })
+      return held ? 'waiting' : 'sent'
+    },
+
+    pasteByHand(id, text) {
+      const session = sessions.get(id)
+      if (!session || (session.lent && session.held === null)) return false
+      session.handle.pasteThrough(text, 'hand')
+      return true
+    },
+
+    onOutput: (id, listener) => outputs.subscribe(id, listener),
 
     applyTerminalOptions(options) {
       Object.assign(terminalOptions, options)
@@ -487,7 +666,8 @@ export function createRegistry(deps: RegistryDeps): Registry {
     rationMemory() {
       const at = now()
       const trim = rationPlan([...sessions.values()].map((s) => ({
-        id: s.id, tier: s.tier, seenAt: Math.max(s.seenAt, s.lastFocusedAt), rationed: s.rationed
+        // M1120. Lent is on screen too, whatever its panel's tier says.
+        id: s.id, tier: s.lent ? 'live' : s.tier, seenAt: Math.max(s.seenAt, s.lastFocusedAt), rationed: s.rationed
       })), at)
       for (const id of trim) {
         const session = sessions.get(id)
@@ -512,6 +692,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
       const session = sessions.get(id)
       // Local cleanup only when there is a local session to clean up.
       if (session) {
+        forget(id)
         session.handle.dispose()
         sessions.delete(id)
       }
@@ -568,6 +749,7 @@ export function createRegistry(deps: RegistryDeps): Registry {
       // No production caller since M4c: a renderer teardown must DETACH tmux
       // clients, not kill sessions. See the interface declaration above.
       for (const session of sessions.values()) {
+        forget(session.id)
         session.handle.dispose()
         void bridge.pty.kill(session.id)
       }
