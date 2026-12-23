@@ -41,7 +41,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           built='docs/milestones.md docs/eight/STATUS.md docs/roadmap.md'
           for try in 1 2 3 4 5; do
-            git fetch --depth=1 origin "$GITHUB_REF_NAME"
+            if ! git fetch --depth=1 origin "$GITHUB_REF_NAME"; then sleep $((try * 3)); continue; fi
             git reset --hard FETCH_HEAD
             node scripts/eight/tables.cjs
             node scripts/roadmap.cjs

@@ -38,6 +38,7 @@ const logsIn = (dir) => readdirSync(dir)
     let problem = null
     if (!head) problem = `its first line must be "# ${span}: what it did"`
     else if (head[1] !== span) problem = `its first line says ${head[1]} and its file name says ${span}`
+    else if (!/[\p{L}\p{N}]/u.test(head[2])) problem = 'its title has no words'
     else if (head[2].includes('|')) problem = 'its title has a | in it, which breaks the table'
     else if (head[2].length > TITLE_MAX) problem = `its title is over ${TITLE_MAX} characters`
     if (to < from) problem = `its file name counts down, from M${from} to M${to}`
@@ -46,7 +47,7 @@ const logsIn = (dir) => readdirSync(dir)
   .sort((a, b) => a.from - b.from || a.file.localeCompare(b.file, 'en'))
 
 const cell = (text) => text.replace(/\|/g, '/').replace(/\.$/, '')
-const sentence = (text) => { const c = cell(text); return c[0].toUpperCase() + c.slice(1) }
+const sentence = (text) => { const c = cell(text); return c.charAt(0).toUpperCase() + c.slice(1) }
 const rowsOf = (logs) => logs.flatMap((log) => {
   const rows = []
   for (let n = log.from; n <= log.to; n++) {
@@ -74,13 +75,19 @@ const PARTS = ['done', 'next', 'blocked']
 const parseState = (text) => {
   const out = { done: null, next: null, blocked: null }
   let part = null
+  let open = false
   for (const line of text.split('\n')) {
     const head = /^(?:#{2,4} +|\*\*)(Done|Next|Blocked)\b[^*]*(?:\*\*)?:?\s*$/i.exec(line.trim())
-    if (head) { part = head[1].toLowerCase(); out[part] ??= []; continue }
+    if (head) { part = head[1].toLowerCase(); out[part] ??= []; open = false; continue }
     if (/^#{1,4} /.test(line) || part === null) { if (/^#{1,4} /.test(line)) part = null; continue }
-    const item = /^(?:[-*]|\d+\.) +(?:\[[ xX]\] +)?(\S.*)$/.exec(line)
+    const text = line.trim()
+    const item = /^(?:[-*+]|\d+[.)]) +(?:\[[ xX]\] +)?(\S.*)$/.exec(line)
+    // Plain words count too: "Waiting on ZS." under Blocked, with no bullet, must
+    // not read as nothing blocked. A line under an open item continues it.
     if (item) out[part].push(item[1].trim())
-    else if (/^\s+\S/.test(line) && out[part].length) out[part][out[part].length - 1] += ' ' + line.trim()
+    else if (text && open) out[part][out[part].length - 1] += ' ' + text
+    else if (text) out[part].push(text)
+    open = text !== ''
   }
   for (const p of PARTS) if (out[p]) out[p] = out[p].filter((s) => !/^(nothing|none)\b[^,;:]{0,20}$/i.test(s))
   const missing = PARTS.filter((p) => out[p] === null)

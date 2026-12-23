@@ -52,6 +52,7 @@ const own = JSON.parse(read('docs/eight/ownership.json'))
   put('m1004-wrong.md', '# M1005: says another number\n')
   put('m1006-none.md', 'No heading\n')
   put('m1007-pipe.md', '# M1007: a | b\n')
+  put('m1008-dot.md', '# M1008: .\n')
   put('m1000-m1099-ledger.md', '# a ledger\n')
   const logs = T.logsIn(dir)
   const rows = T.rowsOf(logs)
@@ -59,7 +60,7 @@ const own = JSON.parse(read('docs/eight/ownership.json'))
   const page = T.withRows('| | Scope |\n|---|---|\n| M969 | old |\n| M1001 | by hand |\n\nAfter.\n', rows)
   const flagged = logs.filter((l) => l.problem).map((l) => l.from).join(',')
   ok('table.3 a hand-written row is replaced, a range gives a row each, a ledger and an older log give none, and a log that cannot be read is named and still has a row',
-    flagged === '1004,1006,1007' && rows.length === 6 && rows[0] === '| M1001 | The good one. [Log](build-log/m1001-good.md). | ✅ done |' &&
+    flagged === '1004,1006,1007,1008' && rows.length === 7 && rows[0] === '| M1001 | The good one. [Log](build-log/m1001-good.md). | ✅ done |' &&
       rows.every((r) => r.split('|').length === 5) && !page.includes('by hand') && page.endsWith('\n\nAfter.\n') && page.indexOf('M969') < page.indexOf('M1001'),
     JSON.stringify({ flagged, rows }))
 }
@@ -81,9 +82,11 @@ const own = JSON.parse(read('docs/eight/ownership.json'))
 {
   const s = T.parseState('# ZX\n\n**Done**\n- one\n- two,\n  carried on\n\n## Next\n1. two\n- [ ] three\n\n**Blocked**\n- Nothing.\n')
   const waits = T.parseState('## Done\n## Next\n## Blocked\n- Nothing merges until ZS lands, so I wait.\n')
+  const prose = T.parseState('## Done\n+ a\n## Next\n- b\n\nand then c\n**Blocked**\nWaiting on ZS.\nStill.\n')
   const short = T.parseState('## Done\n- a\n')
-  ok('state.2 both heading styles, wrapped lines, numbers and checkboxes are read; "Nothing." is an empty list and a sentence that starts with Nothing is not; a missing list is named',
+  ok('state.2 both heading styles, wrapped lines, numbers and checkboxes are read; words without a bullet are an item; "Nothing." is an empty list and a sentence that starts with Nothing is not; a missing list is named',
     JSON.stringify([s.done, s.next, s.blocked, s.problem]) === JSON.stringify([['one', 'two, carried on'], ['two', 'three'], [], null]) &&
+      JSON.stringify([prose.done, prose.next, prose.blocked]) === JSON.stringify([['a'], ['b', 'and then c'], ['Waiting on ZS. Still.']]) &&
       waits.blocked.length === 1 && /next or blocked/.test(short.problem || ''),
     JSON.stringify({ s, waits, short }))
 }
@@ -108,7 +111,7 @@ const MAP = {
 const GOOD = 'Lane: ZA\nBroke it: breaker @ abc1234: tried ten shapes, two crashed\nRead it: critic @ abc1234: nothing wrong\n'
 const ask = (over = {}) => P.judge({
   pr: { body: GOOD, branch: 'claude/x', fork: false, base: 'dev', ...over.pr },
-  changed: over.changed || ['src/a/x.ts'], own: MAP, staleSince: over.staleSince || (() => [])
+  changed: over.changed || ['src/a/x.ts'], own: MAP, conflict: over.conflict, staleSince: over.staleSince || (() => [])
 }).problems
 const says = (problems, ...words) => problems.length === words.length && words.every((w, i) => problems[i].includes(w))
 
@@ -152,9 +155,12 @@ const says = (problems, ...words) => problems.length === words.length && words.e
   want('a second round covers the first', ask({ ...body(round), staleSince: (sha) => (sha === 'def5678' ? [] : ['src/a/x.ts']) }).length === 0)
   want('in any order', ask({ ...body(round), staleSince: (sha) => (sha === 'abc1234' ? [] : ['src/a/x.ts']) }).length === 0)
   want('Markdown dress', ask(body('- **Lane:** `ZA`\r\n- **Broke it:** b @ `ABC1234`: x\r\n- **Read it:** c @ `abc1234`: y')).length === 0)
+  want('a heading, a quote, a number, a tick', ask(body('## Lane: ZA\n> Broke it: b @ abc1234: x\n1. [x] Read it: c @ abc1234: y')).length === 0)
+  want('a code block is an example', ask(body('```\nLane: ZB\n```\n' + GOOD + '```\nRead it: z\n```\n')).length === 0)
+  want('a conflict is said first', says(ask({ conflict: true, changed: ['src/b/x.ts'] }), 'conflicts with dev'))
   want('a record inside a comment', says(ask(body('Lane: ZA\n<!--\n' + GOOD + '-->')), 'no "Broke it"', 'no "Read it"'))
   want('documents alone', ask({ ...body('Lane: ZA'), changed: ['docs/a.md', 'README.md', 'src/renderer/CLAUDE.md'] }).length === 0)
-  want('an ownership map is a rule', P.isSource('docs/eight/ownership.json') && P.isSource('scripts/fixtures/a.md') && P.isSource('.github/workflows/line.yml') && !P.isSource('docs/a/b.png'))
+  want('an ownership map is a rule', P.isSource('docs/eight/ownership.json') && P.isSource('scripts/fixtures/a.md') && P.isSource('.github/workflows/line.yml') && !P.isSource('docs/a/b.png') && P.isSource('docs/kits/template/panel.ts'))
   ok('pr.record.1 a source change needs a breaker and a reader who are two, each on a commit no source changed after, and each saying what they found; a comment is not a record', wrong.length === 0, wrong.join('; '))
 }
 
@@ -190,16 +196,27 @@ const says = (problems, ...words) => problems.length === words.length && words.e
     git('checkout', '-q', 'dev'); put('src/a.ts', 'clash\n2\n3\n4\n5\n6\n7\n8\ntheirs\n'); commit('dev clashes')
     git('checkout', '-q', 'lane'); git('merge', '-q', '--no-edit', 'dev'); put('src/a.ts', 'by hand\n2\n3\n4\n5\n6\n7\n8\ntheirs\n')
     const hand = at(commit('merge by hand')).staleSince(seen)
+    const kept = git('rev-parse', 'HEAD')
     git('mv', 'src/dev.ts', 'src/moved é.ts'); const moved = at(commit('move'))
     got = { fresh, note, clean, before, hand, lost: moved.staleSince('0123456789abcdef'), notMine: moved.staleSince(git('rev-parse', 'dev')), changed: moved.changed, mergedChanged: merged.changed, map: Object.keys(moved.own.lanes).join() }
+    // dev and a branch that merged each other: two merge bases, and only the
+    // branch's own file is its change.
+    git('checkout', '-qb', 'cross', root); put('src/own.ts', 'x'); const c1 = commit('own')
+    git('checkout', '-qb', 'dev2', 'dev'); put('src/b/y.ts', 'other lane'); const d1 = commit('other lane'); git('merge', '-q', '--no-edit', c1)
+    git('checkout', '-q', 'cross'); git('merge', '-q', '--no-edit', d1); put('src/own.ts', 'y'); const c2 = commit('more')
+    const cross = P.readGit('dev2', c2, dir)
+    got.bases = git('merge-base', '--all', 'dev2', c2).split('\n').length
+    got.cross = cross.changed
+    // Not merged yet, and it cannot be: said as a conflict.
+    got.conflict = at(seen).conflict; got.clear = at(kept).conflict
     git('checkout', '-qb', 'rebased', 'dev'); put('src/a.ts', 'mine\n'); got.rebased = at(commit('again')).staleSince(seen)
   } catch (e) { err = e.message }
   rmSync(dir, { recursive: true, force: true })
   const is = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-  ok('pr.git.1 over real commits: a later document or a clean merge of dev keeps the record, a merge finished by hand or a commit from before the work does not, a rebased or unknown commit is refused, a move shows both ends, and the map is dev\'s',
+  ok('pr.git.1 over real commits: a later document or a clean merge of dev keeps the record, a merge finished by hand or a commit from before the work does not, a rebased or unknown commit is refused, a move shows both ends, two merge bases blame nobody for another\'s file, a conflict is known, and the map is dev\'s',
     err === null && got && is(got.fresh, []) && is(got.note, []) && is(got.clean, []) && got.before.includes('src/a.ts') && is(got.hand, ['src/a.ts']) &&
       /not in this repository/.test(got.lost) && /not in this branch/.test(got.rebased) && got.changed.includes('src/dev.ts') && got.changed.includes('src/moved é.ts') &&
-      !got.mergedChanged.includes('src/dev.ts') && got.map === 'ZA,ZB',
+      !got.mergedChanged.includes('src/dev.ts') && got.bases === 2 && is(got.cross, ['src/own.ts']) && got.conflict === true && got.clear === false && got.map === 'ZA,ZB',
     err || JSON.stringify(got))
 }
 

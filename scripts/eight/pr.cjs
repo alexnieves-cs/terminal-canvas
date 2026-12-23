@@ -45,7 +45,7 @@ const matches = (glob, path) => new RegExp('^' + glob.replace(/[.+^${}()|[\]\\]/
 /* Why `lane` may not change `path`, or null. */
 const refusal = (own, lane, path) => {
   if (lane === 'lead') return null
-  if (BUILT.includes(path)) return `${path} is built on dev after the merge. Put it back as your branch found it: git checkout $(git merge-base origin/dev HEAD) -- ${path} (or delete it, if it was not there)`
+  if (BUILT.includes(path)) return `${path} is built on dev after the merge. Take dev's copy: git fetch origin dev && git checkout origin/dev -- ${path} (or delete it, if dev has none)`
   const state = /^docs\/eight\/state\/(.+)\.md$/.exec(path)
   if (state && state[1] !== lane) return `${path} is lane ${state[1]}'s state file`
   if (((own.lanes || {})[lane] || []).some((g) => matches(g, path))) return null
@@ -59,9 +59,10 @@ const refusal = (own, lane, path) => {
 const parseBody = (body) => {
   const out = { lane: null, broke: [], read: [], unreadable: [] }
   // The template explains itself in comments; those are not the record.
-  const text = String(body || '').replace(/<!--[\s\S]*?-->/g, '')
+  // Nor is an example in a code block.
+  const text = String(body || '').replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '')
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/^\s*(?:[-*]\s+)?/, '').replace(/[*`]/g, '').trim()
+    const line = raw.replace(/^\s*(?:>\s*)*(?:[-*+]\s+|\d+[.)]\s+|#+\s+)?(?:\[[ xX]\]\s+)?/, '').replace(/[*`]/g, '').trim()
     const lane = /^Lane:\s*([A-Za-z]+)\b/i.exec(line)
     if (lane) { out.lane ??= /^none$/i.test(lane[1]) ? 'none' : /^lead$/i.test(lane[1]) ? 'lead' : lane[1].toUpperCase(); continue }
     const kind = /^(Broke|Read) it:\s*(.*)$/i.exec(line)
@@ -75,12 +76,12 @@ const parseBody = (body) => {
 
 /* ---- what counts as source ------------------------------------------------- */
 
-/* Words need no breaker: docs/, and Markdown at the root, in .github/ or a
-   CLAUDE.md. An ownership map is under docs/ and is a rule, so it counts. A
-   Markdown file anywhere else is a fixture or something the app shows. */
+/* Words and pictures need no breaker: under docs/, and Markdown at the root, in
+   .github/ or a CLAUDE.md. Code and data under docs/ count (a kit template a
+   person copies, an ownership map that is a rule). A Markdown file anywhere else
+   is a fixture or something the app shows. */
 const isSource = (path) => {
-  if (/(^|\/)ownership\.json$/.test(path)) return true
-  if (path.startsWith('docs/')) return false
+  if (path.startsWith('docs/')) return !/\.(md|txt|pdf|png|jpe?g|gif|svg|webp|mp4)$/i.test(path)
   return !(path.endsWith('.md') && (!path.includes('/') || path.startsWith('.github/') || /(^|\/)CLAUDE\.md$/.test(path)))
 }
 
@@ -91,7 +92,7 @@ const FORMAT = 'write it as "Broke it: <who> @ <commit>: <what they found>" and 
 /* pr: { body, branch, fork, base }, changed: paths, own: the map on dev,
    staleSince(sha): the source files that changed after that commit, or a
    string saying why the commit cannot be used. */
-const judge = ({ pr, changed, own, staleSince }) => {
+const judge = ({ pr, changed, own, staleSince, conflict = false }) => {
   const problems = []
   const said = parseBody(pr.body)
   if (pr.base !== 'dev') return { problems, note: `not checked: it goes into ${pr.base}, and lanes merge into dev` }
@@ -102,6 +103,7 @@ const judge = ({ pr, changed, own, staleSince }) => {
   const known = [...Object.keys(own.lanes || {}), ...Object.keys(own.finished || {}), 'lead', 'none']
   if (!known.includes(said.lane)) return { problems: [`no lane is called ${said.lane}. ${OWNERSHIP} on dev has ${known.join(', ')}`], note: null }
 
+  if (conflict) return { problems: ['it conflicts with dev, so what it would change cannot be read. Merge dev into the branch first'], note: null }
   for (const path of changed) {
     const why = refusal(own, said.lane, path)
     if (why) problems.push(why)
@@ -144,19 +146,28 @@ const git = (args, { cwd = ROOT, allow = [0] } = {}) => {
 // file moved out of another lane's folder shows both ends.
 const names = (a, b, cwd) => git(['diff', '--name-only', '--no-renames', '-z', a, b], { cwd }).out.split('\0').filter(Boolean)
 
+/* Everything is asked of the MERGE: the tree dev would hold if this went in
+   now. Comparing with a merge base instead blamed a lane for another's file
+   when the branch and dev had merged each other twice (two bases, one picked),
+   and for a built file the bot had since rewritten. */
 const readGit = (dev, head, cwd = ROOT) => {
-  const mb = git(['merge-base', dev, head], { cwd }).out.trim()
+  const mergedWith = (commit) => {
+    const r = git(['merge-tree', '--write-tree', dev, commit], { cwd, allow: [0, 1] })
+    return { tree: r.out.split('\n')[0].trim(), conflict: r.status === 1 }
+  }
+  const now = mergedWith(head)
   return {
-    changed: names(mb, head, cwd),
+    conflict: now.conflict,
+    changed: names(dev, now.tree, cwd),
     own: JSON.parse(git(['show', `${dev}:${OWNERSHIP}`], { cwd }).out),
     staleSince: (sha) => {
       const full = git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd, allow: [0, 1, 128] }).out.trim()
       if (!full) return 'which is not in this repository'
       if (git(['merge-base', '--is-ancestor', full, head], { cwd, allow: [0, 1] }).status !== 0) return 'which is not in this branch. After a rebase or an amend the change must be looked at again; merging dev in keeps the record'
-      // What the branch would hold if dev had been merged into the reviewed
-      // commit and nothing else done. Any difference from that is new work.
-      const tree = git(['merge-tree', '--write-tree', full, mb], { cwd, allow: [0, 1] }).out.split('\n')[0].trim()
-      return names(tree, head, cwd).filter(isSource)
+      // The reviewed commit put into dev, against the whole branch put into dev.
+      // A clean merge of dev makes no difference between them; new work, and a
+      // merge somebody finished by hand, does.
+      return names(mergedWith(full).tree, now.tree, cwd).filter(isSource)
     }
   }
 }

@@ -56,7 +56,8 @@ const laneText = ({ id, name, finished, state }, pulls) => {
 const show = () => {
   const lanes = T.lanesIn(ROOT)
   const answer = api('pulls?state=open&base=dev&per_page=100')
-  const pulls = (answer.value || []).map((p) => ({ number: p.number, title: p.title, draft: p.draft, sha: p.head.sha, branch: p.head.ref, lane: P.parseBody(p.body).lane }))
+  if (!answer.error && !Array.isArray(answer.value)) answer.error = 'the answer was not a list'
+  const pulls = (answer.error ? [] : answer.value).map((p) => ({ number: p.number, title: p.title, draft: p.draft, sha: p.head.sha, branch: p.head.ref, lane: P.parseBody(p.body).lane }))
   for (const lane of lanes) {
     const mine = pulls.filter((p) => p.lane === lane.id)
     const newest = mine.sort((a, b) => b.number - a.number)[0]
@@ -69,15 +70,15 @@ const show = () => {
   else if (pulls.length === 0) console.log('  none')
   for (const p of pulls) {
     const checks = api(`commits/${p.sha}/check-runs?per_page=100`)
-    const runs = checks.value ? checks.value.check_runs : []
+    const runs = (checks.value && checks.value.check_runs) || []
     const words = checks.error ? 'checks not known' : `verify ${checkWord(runs, 'verify')}, line ${checkWord(runs, 'line')}`
     console.log(`  #${p.number} ${(p.lane || '-').padEnd(4)} ${words}${p.draft ? ', draft' : ''}  ${p.title}`)
   }
   const runs = api('actions/workflows/verify.yml/runs?branch=dev&event=push&per_page=20')
-  console.log(`\n${runs.error ? `dev: not known: ${runs.error}` : devLine(runs.value.workflow_runs)}`)
+  console.log(`\n${runs.error ? `dev: not known: ${runs.error}` : devLine((runs.value && runs.value.workflow_runs) || [])}`)
   // A rebuild that failed leaves the tables behind with nothing red on any pull request.
   const built = api('actions/workflows/roadmap.yml/runs?branch=dev&per_page=10')
-  const last = built.value && built.value.workflow_runs.find((r) => r.status === 'completed' && r.conclusion !== 'cancelled')
+  const last = ((built.value && built.value.workflow_runs) || []).find((r) => r.status === 'completed' && r.conclusion !== 'cancelled')
   if (last && last.conclusion !== 'success') console.log(`the built tables: the last rebuild FAILED  ${last.html_url}`)
   return 0
 }

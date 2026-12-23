@@ -8,11 +8,11 @@ Broke it: <who> @ <commit>: <what they tried and what they found>
 Read it: <who> @ <commit>: <what they found>
 ```
 
-**Files.** The changed files are compared with `docs/eight/ownership.json` as it is on `dev`. The edit hook
+**Files.** What the pull request would change on `dev` if it merged now is compared with `docs/eight/ownership.json` as it is on `dev`. The edit hook
 sees only the edit tools; this also sees a file changed from the shell. The files built on `dev` (M1052) are
 refused too, because carrying one makes the next pull request conflict.
 
-**The record.** Needed when source changed; documents alone need none. Two different reviewers, each on a
+**The record.** Needed when source changed; words and pictures under `docs/` need none, code there does. Two different reviewers, each on a
 commit after which no source changed. Merging `dev` in does not count as a change, unless the merge had to be
 finished by hand. After a second round, add a second line. A rebase or an amend loses the commit, so the change
 must be looked at again.
