@@ -10,9 +10,10 @@ The moment the work is worth it: a finished piece unfolds into its receipt, and 
 - You can walk back through how it was made, step by step, from what was recorded.
 - **Accept merges it,** through the door Decisions uses today (`useDecisionAccept`), with every refusal it has. If the
   change moved while you read, nothing is accepted and you are shown the new one. Then record `accepted` with the merge.
-- Send back takes your words and the work returns to its builder.
-- When the room's rule may accept (`ruleAccepts`), it goes through the same door with the facts `accept-rules.ts`
-  demands, and the receipt says a rule did it.
+- Send back takes your words and records `sent-back`; ZH's runner takes it from there.
+- When the room's rule may accept (`ruleAccepts`), the work lands by itself from `proof/rule-accept.tsx`, always mounted. **That door does
+  not exist yet.** `useDecisionAccept` waits for two presses, and main's `rules.consider` judges only saved accept rules. Extend main's
+  (`src/main/accept-rules.ts`), which already reads the facts for itself, so a renderer can never claim them. The receipt says a rule did it.
 - A merge that fails says why and what to do.
 
 **Watch for**

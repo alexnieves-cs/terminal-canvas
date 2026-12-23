@@ -9,6 +9,9 @@ import RoomPart from './room'
 import ScreenPart from './screen'
 import LeadPart from './lead'
 import ProofPart from './proof'
+import RoomRunner from './room/runner'
+import LeadKeeper from './lead/keeper'
+import RuleAccept from './proof/rule-accept'
 
 /**
  * M1001. THE ONE ZOOM WINDOW, behind `labs.oneZoom`. It covers the 7.x shell
@@ -16,7 +19,9 @@ import ProofPart from './proof'
  * frame only, so that five lanes can build at once. Lane ZF replaces the plain
  * switch between levels with the camera.
  *
- * The shell is made `inert` rather than unmounted or hidden: unmounting would
+ * `.app` is made `inert`, not `.shell`: turning the window over sets and clears
+ * the shell's own (MovementStage), and two owners of one flag left the app dead.
+ * It is `inert` rather than unmounted or hidden: unmounting would
  * end what its hooks run, and `display: none` would refit every terminal to
  * nothing and signal each running agent (orch-page.2).
  */
@@ -35,11 +40,14 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
   }, [rooms])
 
   useEffect(() => {
-    const shell = document.querySelector<HTMLElement>('.shell')
-    if (shell === null) return undefined
-    const was = shell.inert
-    shell.inert = true
-    return () => { shell.inert = was }
+    const app = document.querySelector<HTMLElement>('.app')
+    if (app === null) return undefined
+    const from = document.activeElement
+    app.inert = true
+    return () => {
+      app.inert = false
+      if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true })
+    }
   }, [])
 
   // What was pressed to get here is gone with the level it was on, and focus falls to the body with it:
@@ -66,6 +74,10 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
         {place.level === 'proof' && <ProofPart {...part('proof')} />}
       </main>
       <LeadPart {...part(place.level)} />
+      {/* Never inside a level: they must go on when the person steps out of it. */}
+      <RoomRunner engine={engine} />
+      <LeadKeeper engine={engine} />
+      <RuleAccept engine={engine} />
       {/* The switch lives in Settings, and Settings is under this window. Without a way out here, turning it on is a trap. */}
       <button type="button" className="one__leave" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Back to the current app</button>
     </div>,

@@ -3,9 +3,14 @@
 The heart of the app: agents that pass one piece of work between them, and a person who can see it and step in.
 Read `docs/build-log/m1030-room.md` and `m1031-rooms-saved.md` in full first.
 
-**First pull request: the runner, with no screen.** `src/renderer/one/room/`: given a room, it does the next step that
+**First pull request: the runner, with no screen.** `src/renderer/one/room/runner.tsx`, always mounted: given a room, it does the next step that
 `@shared/rooms` allows. It gives the work to an agent, tells it what to do, hears the end of its turn, gathers the
 evidence, records it, and gives the work to the next agent.
+
+**You start every agent.** ZB decides the plan and the team and writes them as moves; you see a task that may start and start it.
+`paletteActions.startWork` makes the lane, the chat and the first message in one go, so it fits the first builder. Breaker and reader join the
+lane it made, with `beginNewChat({ cwd })`. It needs a teammate for the folder, and the code that finds one is inside the canvas's
+`useBoardVerbs.ts`; ask for it to be lent through the engine.
 
 **Done when**
 - **Real agents build, break, fix and read one task between them with nobody pressing a button,** in a real
@@ -17,9 +22,9 @@ evidence, records it, and gives the work to the next agent.
   agent limits in Settings hold here too.
 - Quit in the middle and open again: the work goes on from where it was, and nothing is done twice.
 - The Room surface: each agent's screen in the middle (ZV's component), what they say to each other and what
-  needs you on the right, space on the left for ZB's plan. **No board of cards.** Judge it against the
+  needs you on the right, ZB's `LeadPlan` on the left. **No board of cards.** Judge it against the
   prototype.
-- The person can send work back in words, answer, change who does what, and stop everything at once.
+- When ZP records `sent-back`, the builder gets the person's words. The person can answer, change who does what, and stop everything at once.
 
 **Watch for**
 - `useTeamAutopilot` already runs old team plans. One task must never have two runners.

@@ -74,7 +74,8 @@
       "src/renderer/decisions/**",
       "src/shared/receipt.ts",
       "scripts/verify-receipt.cjs",
-      "scripts/verify-one-proof*.cjs"
+      "scripts/verify-one-proof*.cjs",
+      "src/main/accept-rules.ts"
     ]
   },
   "finished": {

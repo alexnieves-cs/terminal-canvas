@@ -1,4 +1,4 @@
-import { lazy, Suspense, type JSX } from 'react'
+import type { JSX } from 'react'
 import type { Panel } from '@renderer/panels/panels'
 import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
 import type { PaletteActions, PresetRow } from '@renderer/palette/commands'
@@ -32,9 +32,7 @@ import { portableCwd } from '@shared/recipe-portability'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { SessionBackendInfo, SpawnResult } from '@shared/ipc-contract'
 import { useLab } from '../labs/useLabs'
-
-// M1001. Lazy: with the switch off the 7.x app loads none of the new window.
-const OneZoom = lazy(() => import('../one/OneZoom'))
+import { OneZoomHost } from './OneZoomHost'
 
 /**
  * M498 (E4, the Canvas.tsx split). The pages that cover the canvas's grid
@@ -122,13 +120,11 @@ export function CenterPages({
     <>
       {/* M1001. The One zoom window covers the shell; everything that runs the agents stays mounted under it. */}
       {oneZoom && activeWorkspace !== undefined && (
-        <Suspense fallback={null}>
-          <OneZoom engine={{
-            workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.name,
-            panels, panelsRef, workItems, workItemsRef, taskMemberships, taskQueue, taskContextFor, patchWorkItem,
-            beginNewChat, paletteActions, teammates, presetRows, pendingApprovals, registry
-          }} />
-        </Suspense>
+        <OneZoomHost engine={{
+          workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.name,
+          panels, panelsRef, workItems, workItemsRef, taskMemberships, taskQueue, taskContextFor, patchWorkItem,
+          beginNewChat, paletteActions, teammates, presetRows, pendingApprovals, registry
+        }} />
       )}
       {centerView === 'orchestration' && (
         <div className="shell__orch shell__orch--on" data-center-view="orchestration" role="presentation">

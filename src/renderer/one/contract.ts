@@ -58,8 +58,21 @@ export interface PartProps {
  * - `screen/` ZV: one agent's live screen. The room draws small ones with the same component.
  * - `lead/`   ZB: the prompt bar, the lead's plan and its moves. Always there, at every level.
  * - `proof/`  ZP: the receipt, unfolded from the card it belongs to.
+ *
+ * The room leaves its left side to `LeadPlan` (`lead/plan.tsx`), so the plan is ZB's wherever it is drawn.
  */
 export type Part = ComponentType<PartProps>
+
+/**
+ * Work that goes on whichever level the person is at. A part is only mounted
+ * while it is looked at, so a runner kept inside one would stop the moment
+ * somebody stepped out of the room. These draw nothing and are always mounted:
+ * `room/runner.tsx` (ZH) moves work between agents, `lead/keeper.tsx` (ZB)
+ * replans, `proof/rule-accept.tsx` (ZP) lands what a room's rule accepts.
+ */
+export type Always = ComponentType<{ engine: OneEngine }>
+
+export interface LeadPlanProps { engine: OneEngine; roomId: string }
 
 /** One agent's screen, at whatever size its box is. `live: false` is the still one a small tile shows. */
 export interface ScreenProps {
