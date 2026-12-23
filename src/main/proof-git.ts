@@ -16,10 +16,13 @@ import type { GitRunner } from './review-engine'
  * `without` is the proof file itself. A file cannot contain the hash of a tree
  * that contains the file, so it is left out, and ONLY it: another file in
  * `.proof/` is content like any other. Ignored files are not covered.
+ *
+ * M1122. `files` also answers each path with its content's id: the tree object
+ * itself goes with the scratch folder, so it cannot be compared afterwards.
  */
-export type TreeRead = { kind: 'ok'; tree: string } | { kind: 'failed'; why: string }
+export type TreeRead = { kind: 'ok'; tree: string; files?: Map<string, string> } | { kind: 'failed'; why: string }
 
-export async function contentTree(run: GitRunner, root: string, opts: { commit?: string; without?: string } = {}): Promise<TreeRead> {
+export async function contentTree(run: GitRunner, root: string, opts: { commit?: string; without?: string; files?: true } = {}): Promise<TreeRead> {
   const failed = (why: string): TreeRead => ({ kind: 'failed', why: why.split('\n').find((l) => l.trim() !== '')?.trim() ?? 'git gave no reason' })
   const real = await run(['-C', root, 'rev-parse', '--git-path', 'objects'])
   if (!real.ok) return failed(real.stderr)
@@ -49,7 +52,13 @@ export async function contentTree(run: GitRunner, root: string, opts: { commit?:
       if (!rm.ok) return failed(rm.stderr)
     }
     const tree = await git('write-tree')
-    return tree.ok ? { kind: 'ok', tree: tree.stdout.trim() } : failed(tree.stderr)
+    if (!tree.ok) return failed(tree.stderr)
+    if (opts.files !== true) return { kind: 'ok', tree: tree.stdout.trim() }
+    const list = await git('ls-files', '-s', '-z')
+    if (!list.ok) return failed(list.stderr)
+    const files = new Map<string, string>()
+    for (const row of list.stdout.split('\0')) { const tab = row.indexOf('\t'); if (tab > 0) files.set(row.slice(tab + 1), row.slice(0, tab)) }
+    return { kind: 'ok', tree: tree.stdout.trim(), files }
   } finally {
     await fs.rm(scratch, { recursive: true, force: true })
   }

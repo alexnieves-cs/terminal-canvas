@@ -12,6 +12,7 @@ import {
 } from '@shared/transcript'
 import { BACKEND_ADAPTERS } from './backend-adapters'
 import type { AgentExitInfo, AgentProcess, AgentRunner } from './agent-runner'
+import { busyWith, handBackNote, together } from './agent-hands'
 import { capCrossing, contextTokens, imagesAllowed } from '@shared/agent-session'
 import {
   budgetCrossing,
@@ -29,6 +30,9 @@ import type {
   AgentSessionCounters,
   AgentSessionSnapshot,
   AgentSessionEvent,
+  FolderChange,
+  HandedBack,
+  WithYou,
   QueuedMessage,
   SendResult,
   CapHold,
@@ -186,6 +190,11 @@ export interface AgentSessionDeps {
   runCheck?: (spec: { command: string; cwd: string; env: Record<string, string>; timeoutMs: number; signal: AbortSignal }) => Promise<AutoCheckResult>
   /** The delta batch window. */
   coalesceMs?: number
+  /**
+   * M1122. Remembers a folder as it is now, and answers what is different in it
+   * later. Null either time means it could not be read. Absent reads nothing.
+   */
+  watchFolder?: (cwd: string) => Promise<{ changes: () => Promise<FolderChange[] | null> } | null>
 }
 
 
@@ -268,6 +277,10 @@ interface Session {
   window?: number
   /** M350. Set when the node crosses a cap, cleared only when a cap read live no longer holds it. */
   held?: CapHold
+  /** M1122. A person has it. Nothing is served to it while this is set. */
+  withYou?: Taken
+  /** M1122. Its turn was stopped so a person could take it over: not a stop of its run, which goes on when it is handed back. */
+  stoppedForYou?: true
   /** M350. The last meter said, so an unchanged one is not said again. */
   meterKey: string
   turnCount: number
@@ -285,11 +298,26 @@ interface Session {
   autoLast?: AutoStatus
 }
 
+interface Taken extends WithYou {
+  /** Its turn was cut short for this. */
+  stopped: boolean
+  /** What it was still to be told from the last time, taken back out of its queue. */
+  before?: HandBackNews
+  /** Set once it is at rest: the folder is being read, or has been. */
+  folder?: { changes: () => Promise<FolderChange[] | null> } | null
+  settling?: true
+  giving?: Promise<HandedBack | null>
+}
+
+interface HandBackNews { changed: readonly FolderChange[] | null; stopped: boolean }
+
 interface QueueEntry {
   turnId: string
   text: string
   images: (OutgoingImage & { name?: string })[]
-  reason: 'in-flight' | 'concurrency'
+  reason: 'in-flight' | 'concurrency' | 'with-you'
+  /** M1122. What a person changed while they had it. Nothing newer may be heard before it. */
+  news?: HandBackNews
   auto?: true
   correction?: true
 }
@@ -430,13 +458,7 @@ export class AgentSessionManager {
     // main's half, so a workspace switch does not resurrect a dismissed chip).
     if (session.auto === undefined && session.autoLast !== undefined) session.autoLast = undefined
     const limits = this.deps.limits?.() ?? { maxConcurrent: 0, budgetUsd: 0, budgetWindowPercent: 0 }
-    const crossing = budgetCrossing({
-      budgetUsd: limits.budgetUsd,
-      budgetWindowPercent: limits.budgetWindowPercent ?? 0,
-      spentUsd: this.spent(),
-      windowUtil: windowUtilization(this.rateLimitState)
-    })
-    if (crossing !== null) {
+    if (this.crossing() !== null) {
       // Nothing stored: a refused message is not a turn, and a transcript that
       // held it would show the user a message the agent never received.
       return 'refused-budget'
@@ -445,6 +467,11 @@ export class AgentSessionManager {
     // stored nowhere; a cap raised above the figure releases the node here,
     // and whatever it was holding goes first.
     if (this.holdAtSend(session) !== null) return 'refused-cap'
+    // M1122. A person has it: whoever this is from, it waits its turn.
+    if (session.withYou !== undefined) {
+      this.enqueue(session, text, images, 'with-you')
+      return 'queued'
+    }
     const busy = [...this.sessions.values()].filter((s) => s.inFlight).length
     if (limits.maxConcurrent > 0 && !session.inFlight && busy >= limits.maxConcurrent) {
       this.enqueue(session, text, images, 'concurrency')
@@ -458,6 +485,12 @@ export class AgentSessionManager {
     // dropped as sent — it queues, and handleExit serves it.
     if (session.inFlight || (BACKENDS[session.backend].oneProcessPerTurn && session.proc !== undefined)) {
       this.enqueue(session, text, images, 'in-flight')
+      return 'queued'
+    }
+    // M1122. The canvas's budget was raised since: what a person changed, and what waited while they had it, is heard first.
+    if (session.queue[0]?.news !== undefined || session.queue[0]?.reason === 'with-you') {
+      this.enqueue(session, text, images, 'in-flight')
+      this.serveIfIdle(session)
       return 'queued'
     }
     this.storeTurn(session, this.userTurn(`u-${session.turnStem}-${++session.userTurns}`, text, images))
@@ -484,10 +517,19 @@ export class AgentSessionManager {
     if (entry === undefined) return { result, interrupted: false }
     // Behind any earlier correction (two corrections keep the order they were
     // typed in), ahead of everything else.
-    const at = session.queue.findIndex((q) => q.correction !== true)
+    // M1122. What a person changed is still heard first, but not "carry on from where you were": it is being told what to do.
+    const told = session.queue.find((q) => q.news?.stopped === true)
+    if (told?.news !== undefined) {
+      const note = handBackNote(told.news.changed, false)
+      told.news = { ...told.news, stopped: false }
+      if (note !== null) this.editQueued(id, told.turnId, note)
+      else { session.queue.splice(session.queue.indexOf(told), 1); this.withdrawTurn(session, told.turnId) }
+    }
+    const at = session.queue.findIndex((q) => q.correction !== true && q.news === undefined)
     session.queue.splice(at < 0 ? session.queue.length : at, 0, { ...entry, correction: true })
     this.emitQueue(session)
-    return { result, interrupted: this.interrupt(id) }
+    // M1122. Already being stopped, at a place where that breaks nothing.
+    return { result, interrupted: session.withYou === undefined && this.interrupt(id) }
   }
 
   /**
@@ -556,7 +598,7 @@ export class AgentSessionManager {
    * so no surface ever holds a `queued` turn that is not in the waiting list
    * (it would read as undelivered for a frame).
    */
-  private enqueue(session: Session, text: string, images: readonly (OutgoingImage & { name?: string })[], reason: 'in-flight' | 'concurrency'): void {
+  private enqueue(session: Session, text: string, images: readonly (OutgoingImage & { name?: string })[], reason: QueueEntry['reason']): void {
     const turnId = `u-${session.turnStem}-${++session.userTurns}`
     session.queue.push({ turnId, text, images: images.map((img) => ({ mediaType: img.mediaType, base64: img.base64, ...(img.name === undefined ? {} : { name: img.name }) })), reason, ...(session.auto?.sending ? { auto: true as const } : {}) })
     this.emitQueue(session)
@@ -687,6 +729,130 @@ export class AgentSessionManager {
     session.abortReason = 'terminated'
     session.proc.kill()
     return true
+  }
+
+  /**
+   * M1122. A PERSON TAKES IT OVER. It is stopped where stopping breaks nothing:
+   * between its steps, while it writes, or while it waits for a yes, and never
+   * in the middle of a command unless `now` says so. A backend that cannot be
+   * interrupted finishes its turn first. It is `yours` only once it is still
+   * AND its folder has been read, or its own last change would be told as yours.
+   */
+  takeOver(id: string, now = false): WithYou | null {
+    const session = this.sessions.get(id)
+    if (session === undefined) return null
+    if (session.withYou === undefined) {
+      const at = session.queue.findIndex((q) => q.news !== undefined)
+      const before = at < 0 ? undefined : session.queue.splice(at, 1)[0]
+      session.withYou = { since: this.now(), state: 'stopping', stopped: before?.news?.stopped ?? false, ...(before === undefined ? {} : { before: before.news }) }
+      if (before !== undefined) { this.withdrawTurn(session, before.turnId); this.emitQueue(session) }
+      this.emitWithYou(session)
+    }
+    this.settle(session, now)
+    return this.withYouOf(session) ?? null
+  }
+
+  /** Asked after everything that can bring it to rest. Costs one read of a field for an agent nobody took. */
+  private settle(session: Session, now = false): void {
+    const taken = session.withYou
+    if (taken === undefined || taken.settling || taken.giving !== undefined) return
+    const row = BACKENDS[session.backend]
+    if (!session.inFlight && !(row.oneProcessPerTurn && session.proc !== undefined)) {
+      taken.settling = true
+      const read = this.deps.watchFolder?.(session.cwd) ?? Promise.resolve(null)
+      void read.catch(() => null).then((folder) => {
+        if (session.withYou !== taken) return
+        taken.folder = folder
+        taken.state = 'yours'
+        delete taken.busy
+        delete taken.cut
+        this.emitWithYou(session)
+      })
+      return
+    }
+    if (session.interrupting) { this.cutting(session, taken); return }
+    const asking = [...session.pending.values()].filter((p) => !session.external.has(p.requestId))
+    const busy = session.awaitingHandshake ? undefined : busyWith(session.turns, asking)
+    if (row.interrupts && (now || busy === undefined) && this.interrupt(session.id)) {
+      taken.stopped = true
+      session.stoppedForYou = true
+      this.cutting(session, taken)
+      return
+    } else if (now && session.proc !== undefined && !session.awaitingHandshake) {
+      taken.stopped = true
+      session.stoppedForYou = true
+      this.cutting(session, taken)
+      this.terminate(session.id)
+      return
+    }
+    if (taken.busy !== busy) {
+      if (busy === undefined) delete taken.busy
+      else taken.busy = busy
+      this.emitWithYou(session)
+    }
+  }
+
+  /** It has been told to stop, so nothing is being finished first and there is nothing more to press. */
+  private cutting(session: Session, taken: Taken): void {
+    if (taken.cut) return
+    taken.cut = true
+    delete taken.busy
+    this.emitWithYou(session)
+  }
+
+  /**
+   * M1122. HANDED BACK. It hears what is different before anything that waited,
+   * in one message a person can read in the conversation. It stays theirs while
+   * the folder is read, so nothing starts on it in between.
+   */
+  handBack(id: string): Promise<HandedBack | null> {
+    const session = this.sessions.get(id)
+    const taken = session?.withYou
+    if (session === undefined || taken === undefined) return Promise.resolve(null)
+    taken.giving ??= (async () => {
+      const looked = taken.state === 'yours'
+      const changed = together(taken.before?.changed, looked ? await (taken.folder?.changes() ?? Promise.resolve(null)).catch(() => null) : [])
+      if (this.sessions.get(id) !== session || session.withYou !== taken) return null
+      session.withYou = undefined
+      this.emitWithYou(session)
+      // One that never ran has nothing to correct: it reads the folder when it starts. One that ran
+      // before the app was opened again goes on from what it remembers.
+      const ran = session.everSpawned || (this.deps.transcriptExists?.(session.sessionId) ?? false)
+      const note = ran ? handBackNote(changed, taken.stopped) : null
+      const waited = session.queue.length
+      if (note !== null) {
+        this.enqueue(session, note, [], 'in-flight')
+        const mine = session.queue.pop() as QueueEntry
+        session.queue.unshift({ ...mine, news: { changed, stopped: taken.stopped } })
+        this.emitQueue(session)
+      }
+      // Past the canvas's budget it waits, like everything else.
+      if (this.crossing() === null) this.serveIfIdle(session)
+      return { changed, told: note === null ? false : session.queue.some((q) => q.news !== undefined) ? 'later' : true, waited }
+    })()
+    return taken.giving
+  }
+
+  private withYouOf(session: Session): WithYou | undefined {
+    const t = session.withYou
+    return t === undefined ? undefined : { since: t.since, state: t.state, ...(t.busy === undefined ? {} : { busy: t.busy }), ...(t.cut ? { cut: true as const } : {}) }
+  }
+
+  private emitWithYou(session: Session): void {
+    this.emit({ id: session.id, type: 'with-you', withYou: this.withYouOf(session) ?? null })
+  }
+
+  /** What waits goes to an agent that is free, not at its cap (M350), and nobody's (M1122). */
+  private nextFor(session: Session): QueueEntry | undefined {
+    return session.held === undefined && session.withYou === undefined ? this.takeNext(session) : undefined
+  }
+
+  private serveIfIdle(session: Session): void {
+    if (session.inFlight || (BACKENDS[session.backend].oneProcessPerTurn && session.proc !== undefined)) return
+    const next = this.nextFor(session)
+    if (next === undefined) return
+    this.startTurn(session, next.text, next.images)
+    this.emit({ id: session.id, type: 'dequeued', text: next.text })
   }
 
   /**
@@ -827,6 +993,8 @@ export class AgentSessionManager {
     // sent meanwhile is theirs, counted by nobody and deciding nothing — a
     // second marker must not start a second check over the first.
     if (run.checking !== undefined) return false
+    // M1122. Cut short so a person could take over: the run goes on when they hand it back.
+    if (event.interrupted && session.stoppedForYou) return false
     run.turn += 1
     if (event.interrupted) { this.resolveAuto(session, 'stopped'); return false }
     const last = [...session.turns].reverse().find((t) => t.role === 'assistant')
@@ -1042,10 +1210,12 @@ export class AgentSessionManager {
       const { events, carry } = adapter.parseChunk(chunk, session.carry, { sessionId: session.sessionId })
       session.carry = carry
       for (const event of events) this.handle(session, event)
+      this.settle(session)
     })
     proc.onExit((info) => {
       if (this.sessions.get(session.id) !== session || session.proc !== proc) return
       this.handleExit(session, info)
+      this.settle(session)
     })
     return proc
   }
@@ -1179,8 +1349,9 @@ export class AgentSessionManager {
       case 'user':
         // Our own message echoed back; already stored at send().
         if (event.replay) return
+        // `e-`, not `u-`: `busyWith` has to know what was sent from here from what the agent says to a helper of its own.
         this.storeTurn(session, {
-          id: `u-${session.turnStem}-${++session.userTurns}`,
+          id: `e-${session.turnStem}-${++session.userTurns}`,
           role: 'user',
           blocks: event.blocks,
           at: this.now()
@@ -1209,6 +1380,8 @@ export class AgentSessionManager {
         // M350. The node's own cap, after the canvas's (M82) and before the
         // queue: a held node keeps what is waiting and sends none of it.
         this.enforceCap(session)
+        // M1122. What it was asking when it was stopped for a person is not being asked any more.
+        if (interrupted && session.stoppedForYou) this.dropAsks(session)
         // M82. A result is where the canvas's spend changes, so it is where a
         // crossing is noticed — once, and by INTERRUPTING (never killing): a
         // killed agent loses its turn, and the budget is a stop, not a loss.
@@ -1231,12 +1404,13 @@ export class AgentSessionManager {
         // M97. Decide first, serve the queue, then continue: the stop lands
         // whatever is queued, and the continuation lands behind it.
         const continueAuto = this.autoDecide(session, { ok: event.ok, interrupted })
-        const next = session.held === undefined ? this.takeNext(session) : undefined
+        const next = this.nextFor(session)
         if (next !== undefined) {
           this.writeUser(session, next.text, next.images)
           this.emit({ id, type: 'dequeued', text: next.text })
         }
         if (continueAuto) this.autoContinue(session)
+        session.stoppedForYou = undefined
         return
       }
       case 'permission-request':
@@ -1292,9 +1466,10 @@ export class AgentSessionManager {
       session.carry = ''
       session.exitCode = undefined
       session.exitSignal = undefined
+      session.stoppedForYou = undefined
       this.flushBatch(session)
       // M350. A held node serves nothing until a cap releases it.
-      const next = session.held === undefined ? this.takeNext(session) : undefined
+      const next = this.nextFor(session)
       if (next !== undefined) {
         this.spawnTurnProcess(session, next.text, next.images)
         this.emit({ id, type: 'dequeued', text: next.text })
@@ -1311,25 +1486,29 @@ export class AgentSessionManager {
     this.clearInterruptTimer(session)
     // M97. A run whose process exited is stuck: exit — a real verdict with a
     // reason, never a chip that keeps spinning over a dead process.
-    if (session.auto !== undefined) this.resolveAuto(session, 'stuck', 'exit')
+    if (session.auto !== undefined && !session.stoppedForYou) this.resolveAuto(session, 'stuck', 'exit')
+    const kept = session.stoppedForYou || session.withYou !== undefined
+    session.stoppedForYou = undefined
     if (session.inFlight) {
       session.inFlight = false
       session.interrupting = false
       this.emit({ id, type: 'turn-aborted', reason: session.abortReason ?? 'exited' })
     }
     session.abortReason = null
-    if (session.queue.length > 0) {
+    // M1122. Stopped for a person: what waits is still going to it, in a new process, when they hand it back.
+    if (session.queue.length > 0 && !kept) {
       const count = session.queue.length
-      const dropped = session.queue.splice(0)
-      this.markUndelivered(session, dropped, NOT_DELIVERED_EXIT)
-      this.emit({ id, type: 'queue-dropped', count })
+      // M1122. What a person changed is true whatever ended it: it stays, and is heard first when it next runs.
+      const news = session.queue.filter((q) => q.news !== undefined)
+      const dropped = session.queue.filter((q) => q.news === undefined)
+      session.queue = news
+      if (dropped.length > 0) {
+        this.markUndelivered(session, dropped, NOT_DELIVERED_EXIT)
+        this.emit({ id, type: 'queue-dropped', count: count - news.length })
+      }
       this.emitQueue(session)
     }
-    for (const [requestId, resolve] of [...session.external.entries()]) { session.external.delete(requestId); resolve(false) }
-    for (const requestId of [...session.pending.keys()]) {
-      session.pending.delete(requestId)
-      this.emit({ id, type: 'permission-dropped', requestId })
-    }
+    this.dropAsks(session)
     session.status = 'exited'
     this.flushBatch(session)
     this.emit({
@@ -1341,6 +1520,18 @@ export class AgentSessionManager {
       stderr: info.stderr,
       ...(session.resumeLost === undefined ? {} : { resumeLost: session.resumeLost })
     })
+    // M1122. Handed back while it was still being stopped: its message is waiting, and nothing else would send it.
+    if (kept && this.crossing() === null) this.serveIfIdle(session)
+  }
+
+  private dropAsks(session: Session): void {
+    for (const requestId of [...session.pending.keys()]) {
+      session.pending.delete(requestId)
+      session.external.get(requestId)?.(false)
+      session.external.delete(requestId)
+      this.emit({ id: session.id, type: 'permission-dropped', requestId })
+    }
+    if (session.auto !== undefined && session.auto.permissionTimer !== null) { clearTimeout(session.auto.permissionTimer); session.auto.permissionTimer = null }
   }
 
   private storeTurn(session: Session, turn: TranscriptTurn): void {
@@ -1518,13 +1709,19 @@ export class AgentSessionManager {
     if (session.held === undefined) return null
     session.held = undefined
     this.meterChanged(session)
-    const idle = !session.inFlight && !(BACKENDS[session.backend].oneProcessPerTurn && session.proc !== undefined)
-    const next = idle ? this.takeNext(session) : undefined
-    if (next !== undefined) {
-      this.startTurn(session, next.text, next.images)
-      this.emit({ id: session.id, type: 'dequeued', text: next.text })
-    }
+    this.serveIfIdle(session)
     return null
+  }
+
+  /** The canvas's budget as it stands now, against what was spent. */
+  private crossing(): ReturnType<typeof budgetCrossing> {
+    const limits = this.deps.limits?.() ?? { maxConcurrent: 0, budgetUsd: 0, budgetWindowPercent: 0 }
+    return budgetCrossing({
+      budgetUsd: limits.budgetUsd,
+      budgetWindowPercent: limits.budgetWindowPercent ?? 0,
+      spentUsd: this.spent(),
+      windowUtil: windowUtilization(this.rateLimitState)
+    })
   }
 
   /**
@@ -1534,13 +1731,7 @@ export class AgentSessionManager {
    * means. USD and window percent share this path — same interrupt, same latch.
    */
   private enforceBudget(): void {
-    const limits = this.deps.limits?.() ?? { maxConcurrent: 0, budgetUsd: 0, budgetWindowPercent: 0 }
-    const crossing = budgetCrossing({
-      budgetUsd: limits.budgetUsd,
-      budgetWindowPercent: limits.budgetWindowPercent ?? 0,
-      spentUsd: this.spent(),
-      windowUtil: windowUtilization(this.rateLimitState)
-    })
+    const crossing = this.crossing()
     if (crossing === null) { this.budgetStopped = false; return }
     if (this.budgetStopped) return
     this.budgetStopped = true
@@ -1583,6 +1774,7 @@ export class AgentSessionManager {
       ...(session.negotiated === undefined ? {} : { negotiated: { ...session.negotiated } }),
       ...(session.awaitingHandshake ? { awaitingHandshake: true as const } : {}),
       ...(this.meterKeyOf(session) === '' ? {} : { meter: this.meterOf(session) }),
+      ...(session.withYou === undefined ? {} : { withYou: this.withYouOf(session) }),
       ...(session.auto !== undefined ? { auto: this.autoStatusOf(session.auto, 'running') } : session.autoLast !== undefined ? { auto: session.autoLast } : {})
     }
   }

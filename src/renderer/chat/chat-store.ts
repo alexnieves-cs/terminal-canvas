@@ -512,6 +512,13 @@ export function applyChatEvent(event: AgentSessionEvent): void {
       if (!snap) return
       update(event.id, { ...prev, snapshot: { ...snap, meter: event.meter } })
       return
+    case 'with-you': {
+      // M1122. Main's word on who has it; absent is nobody.
+      if (!snap) return
+      const { withYou: _was, ...rest } = snap
+      update(event.id, { ...prev, snapshot: event.withYou === null ? rest : { ...rest, withYou: event.withYou } })
+      return
+    }
     case 'queued':
       if (!snap) return
       // M82. The REASON rides the snapshot so the panel can say which queue it

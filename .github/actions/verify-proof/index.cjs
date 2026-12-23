@@ -60,7 +60,16 @@ async function contentTree(run, root, opts = {}) {
       if (!rm.ok) return failed(rm.stderr);
     }
     const tree = await git("write-tree");
-    return tree.ok ? { kind: "ok", tree: tree.stdout.trim() } : failed(tree.stderr);
+    if (!tree.ok) return failed(tree.stderr);
+    if (opts.files !== true) return { kind: "ok", tree: tree.stdout.trim() };
+    const list = await git("ls-files", "-s", "-z");
+    if (!list.ok) return failed(list.stderr);
+    const files = /* @__PURE__ */ new Map();
+    for (const row of list.stdout.split("\0")) {
+      const tab = row.indexOf("	");
+      if (tab > 0) files.set(row.slice(tab + 1), row.slice(0, tab));
+    }
+    return { kind: "ok", tree: tree.stdout.trim(), files };
   } finally {
     await import_node_fs.promises.rm(scratch, { recursive: true, force: true });
   }
