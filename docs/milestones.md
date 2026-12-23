@@ -595,6 +595,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M960 | Rules a person writes for accepting work: "Documentation changes may merge into main when npm test passes". None exists until written, none can arrive with a canvas or a repository, and unknown or stale evidence always leaves the task to the person. Accepts locally through the same doors as Decisions, and shows there as "by your rule" with a way to pause it. Accept also refuses when the main tree moved after the plan. [Log](build-log/m960-accept-rules.md), `verify:accept-rules` | ✅ done |
 | M969 | 7.0.0 prepared: the version, notes and CHANGELOG for the finish run, held on its branch until it is shipped on purpose. [Log](build-log/m969-release-7-0-0.md). | ✅ done |
 | M1000 | The One zoom run is set up: run book, five wave 0 briefs, its own ownership map, the prototype ([log](build-log/m1000-one-zoom-setup.md)) | ✅ done |
+| M1040 | The One zoom switch (`labs.oneZoom`, off), its tokens under `[data-eight]`, one mapping from the app's states to its colors, and Google Sans Flex and Code bundled with their licenses, which now ship in the built app for every bundled face. [Log](build-log/m1040-one-zoom-switch-and-tokens.md). | ✅ done |
 | M1050 | The CSS comment fences are no longer required; the edit hook refuses stylesheets to finished lanes ([log](build-log/m1050-style-fences.md)) | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
