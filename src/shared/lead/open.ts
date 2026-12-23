@@ -24,7 +24,7 @@ export interface LeadMove { id: string; act: RoomAct; why: string }
 /** A teammate who may be hired: an identity, not a running agent. */
 export interface LeadHand { teammateId: string; name: string; /** May it work in this room's folder? */ here: boolean }
 
-export type NewTask = Pick<PersistedWorkItem, 'id' | 'title' | 'description' | 'checks'> & { source: 'typed'; criteria?: string[] }
+export type NewTask = Pick<PersistedWorkItem, 'id' | 'title' | 'description' | 'checks'> & { source: 'typed' }
 
 export interface Opening { teammates: PersistedTeammate[]; tasks: NewTask[]; moves: LeadMove[]; notes: string[] }
 
@@ -91,12 +91,15 @@ export function freeHands(rooms: readonly Room[], roster: readonly LeadHand[]): 
 export function tasksOf(room: Room, plan: LeadPlan, input: Pick<OpeningInput, 'draftId' | 'words' | 'files'>): NewTask[] {
   const given = (input.files ?? []).length === 0 ? '' : `\n\nGiven with it, to look at first:\n${(input.files ?? []).map((f) => `- ${f}`).join('\n')}`
   const added = input.words === undefined || flat(input.words) === flat(room.goal) ? '' : `\n\nThis part was asked for later, in these words:\n${input.words}`
-  return plan.tasks.map((t): NewTask => ({
-    id: `${input.draftId}-${t.id}`, source: 'typed', title: t.title, checks: [...t.checks],
-    // The person's own words go with every part: the planner may have missed what they meant.
-    description: `${flat(t.detail) === flat(room.goal) ? room.goal : `${t.detail}\n\nThis is part of a goal, in the words of the person who set it:\n${room.goal}`}${added}${given}`,
-    ...(t.done === '' ? {} : { criteria: [t.done] })
-  }))
+  return plan.tasks.map((t): NewTask => {
+    // What it is done by is told, not made a criterion: only a person confirms one, so a room whose rule accepts would never accept anything.
+    const done = t.done === '' ? '' : `\n\nIt is done when: ${t.done}`
+    return {
+      id: `${input.draftId}-${t.id}`, source: 'typed', title: t.title, checks: [...t.checks],
+      // The person's own words go with every part: the planner may have missed what they meant.
+      description: `${flat(t.detail) === flat(room.goal) ? `${room.goal}${done}` : `${t.detail}${done}\n\nThis is part of a goal, in the words of the person who set it:\n${room.goal}`}${added}${given}`
+    }
+  })
 }
 
 export function openRoom(rooms: readonly Room[], plan: LeadPlan, input: OpeningInput): RoomResult<Opening> {

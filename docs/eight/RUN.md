@@ -80,7 +80,7 @@ with a merge; a rebase or an amend loses the reviewed commit. `npm run eight` sh
 | ZM | Build the material | [ZM](lanes/ZM.md) |
 | ZL | Build the merge line | [ZL](lanes/ZL.md) |
 
-ZS, ZR and ZL are finished. Their files are open, except the merge line's own, which are the lead's.
+All five are finished. Their files are open, except the merge line's own, which are the lead's.
 
 ### Wave 1 lanes
 
