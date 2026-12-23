@@ -25,7 +25,9 @@ export type RunNode = (
  * hook is handed its values as an argument, and an argument that names a `const`
  * further down is a TDZ error. So the refs are created here, first, and nothing
  * else about them moved: each is still assigned at the line that always assigned
- * it, and each says there who does.
+ * it, and each says there who does. (One reader got fresher: `setCenterView`
+ * asks for a task's members with the current runs, not those of the last page
+ * switch.)
  *
  * Read `.current` when the event happens, never while rendering: during a render
  * a late ref still holds the LAST render's value until its own line runs.
