@@ -8,6 +8,7 @@ import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
 import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
 import { roomFacts } from '../room/facts'
+import { handsOn } from '../screen/hands'
 import { useRooms } from '../use-rooms'
 import { floorRoom, outsideRooms, NOBODY, type FloorRoom, type FloorSource, type Outside } from './facts'
 
@@ -59,7 +60,8 @@ export function useFloor(engine: OneEngine): { rooms: FloorRoom[] | null; outsid
       stateOf: (panelId) => stateOf(engine, panelId),
       titleOf: (itemId) => workItems.find((w) => w.id === itemId)?.title,
       roomNameOf: (roomId) => rooms.find((r: Room) => r.id === roomId)?.name,
-      factsOf: roomFacts
+      factsOf: roomFacts,
+      handsOn: (panelId) => handsOn(panelId) !== null
     }
     const agents = panels.filter((p) => isChatPanel(p) || isTerminalPanel(p)).map((p) => ({ panelId: p.rect.id, name: panelName(p) }))
     return { rooms: rooms.map((r) => floorRoom(r, from)), outside: outsideRooms(rooms, agents, from.stateOf) }

@@ -151,7 +151,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const el = layers.current.get(keyOf(p))
       if (el === undefined) return
       const drawn = drawnAt(boxOf(p), view)
-      const off = drawn !== null && (drawn.x > s.width || drawn.y > s.height || drawn.x + s.width * drawn.scale < 0)
+      const off = drawn !== null && (drawn.x > s.width || drawn.y > s.height || drawn.x + s.width * drawn.scale < 0 || drawn.y + s.height * drawn.scale < 0)
       const shown = off && p.level !== 'floor' ? 0 : shownAt(levelOf(p), depth)
       el.style.transform = drawn === null ? 'none' : `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.scale})`
       el.style.opacity = shown > 0.995 ? '1' : String(shown)
@@ -178,12 +178,21 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     ground.current?.setCamera(view)
   }, [boxOf, chainOf])
   useLayoutEffect(() => camera.subscribe(paint), [camera, paint])
+  // A room that is gone from the page has given its card back: nothing else writes on it again.
+  useLayoutEffect(() => {
+    const open = new Set(mounted.rooms.map(roomOf))
+    for (const card of layers.current.get('floor')?.querySelectorAll<HTMLElement>('[data-room-card]') ?? []) if (!open.has(card.dataset.roomCard)) card.style.removeProperty('--z-one-open')
+  }, [mounted])
   // A layer that has just been mounted has been drawn nowhere yet.
   useLayoutEffect(() => { paint(camera.view()) }, [camera, paint, mounted, plan])
 
   /* ── Going there ───────────────────────────────────────────────────────── */
 
   const trip = useRef(0)
+  /** The card or tile that had the keyboard last. */
+  const lastSpot = useRef<Element | null>(null)
+  /** What had the keyboard when a hand took hold, to give it back if nobody went anywhere. */
+  const kept = useRef<{ el: HTMLElement; key: string } | null>(null)
   /** Where the last trip set out from: going back out, the keyboard returns to the thing that was opened. */
   const origin = useRef<Place | null>(null)
   const land = useCallback((): void => {
@@ -205,7 +214,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   const fly = useCallback((to: Place, from: Place | null): void => {
     const mine = ++trip.current
     if (from !== null) origin.current = from
-    flying.current = { inward: homeFor(to, from).scale > camera.view().scale * 1.02 }
+    // Settling back after a nudge is not a way in: a push then is a new one, and chooses for itself.
+    flying.current = { inward: levelOf(to) > 0 && homeFor(to, from).scale > camera.view().scale * MEANT }
     const hop = (target: Viewport): Promise<boolean> => {
       const start = camera.view(), about = pivotOf(start, target)
       return camera.flyTo(target, { ms: flightMs(start, target), ...(about === undefined ? {} : { about }) })
@@ -225,10 +235,20 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     })()
   }, [camera, homeFor, land])
 
-  const was = useRef<{ place: Place; size: Size; plan: FloorPlan } | null>(null)
+  // After the levels have heard that they are at rest: a terminal is put back only then.
+  useEffect(() => {
+    if (moving) return
+    const had = kept.current, has = document.activeElement
+    kept.current = null
+    if (had !== null && had.key === keyOf(now.current.place) && had.el.isConnected && (has === null || has === document.body || has === host.current || has === layers.current.get(had.key))) had.el.focus({ preventScroll: true })
+  }, [moving])
+
+  const was = useRef<{ place: Place; size: Size; plan: FloorPlan; roomIds: readonly string[] } | null>(null)
   useLayoutEffect(() => {
     const before = was.current
-    was.current = { place, size, plan }
+    was.current = { place, size, plan, roomIds }
+    // Another workspace's floor starts at its top.
+    if (before !== null && before.roomIds !== roomIds && !before.roomIds.some((id) => roomIds.includes(id))) floorY.current = 0
     // Somebody has said where to go, by a key, a press or the lead: a hand that was pushing has no more say. Left to
     // settle, it took the person back the other way a moment later.
     const pushed = hand.current, to = now.current.aim
@@ -252,7 +272,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     camera.place(homeFor(place))
     paint(camera.view())
     land()
-  }, [place, size, plan, camera, fly, homeFor, land, measure, paint])
+  }, [place, size, plan, roomIds, camera, fly, homeFor, land, measure, paint])
 
   useLayoutEffect(() => {
     const el = host.current
@@ -294,6 +314,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       // Pushed on during a flight inwards, it goes where that flight was going and not past it.
       hand.current = { began: camera.view().scale, slid: { x: 0, y: 0 }, timer: null, held, aimed: flying.current?.inward === true }
       flying.current = null
+      const at = now.current.place, has = document.activeElement
+      if (has instanceof HTMLElement && has !== layers.current.get(keyOf(at)) && layers.current.get(keyOf(at))?.contains(has) === true) kept.current = { el: has, key: keyOf(at) }
       // What was drawn ahead for a pointer or the keyboard is not what this hand chose.
       now.current.aim = null; setAim(null)
       setMoving(true)
@@ -312,6 +334,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     if (h !== null) h.slid = { x: h.slid.x + dx, y: h.slid.y + dy }
     camera.move((v) => panBy(v, dx, dy))
     const { place: at, plan: f, size: s, roomIds: ids, mounted: m } = now.current
+    // A floor dragged up or down stays there.
+    if (at.level === 'floor' && camera.view().scale === 1) floorY.current = floorHome(camera.view(), f, s).y
     const far = h === null ? 0 : Math.hypot(h.slid.x, h.slid.y)
     if (h === null || at.level !== 'room' || far < 8) return
     // The room that is coming in at the far edge is drawn before it is there. The hand's own way says which.
@@ -376,6 +400,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       if (means.do === 'leave') return
       // Before the page scrolls or Chromium zooms it, and before a terminal hears a pinch as a scroll.
       e.preventDefault(); e.stopPropagation()
+      // Scrolling on as a tall floor comes back is meant to scroll it. Read as a zoom it opened a room.
+      if (here.level === 'floor' && hand.current === null && flying.current !== null && f.height > s.height + 1 && !e.ctrlKey && !e.metaKey) return
       if (means.do === 'zoom') { zoomBy(at(e), means.factor); return }
       if (here.level === 'floor' && hand.current === null && flying.current === null) { camera.move((v) => floorHome(panBy(v, 0, means.dy), f, s)); return }
       slide(means.dx, means.dy)
@@ -445,7 +471,9 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     step: (inward) => {
       const { place: at, size: s } = now.current
       if (!inward) { if (at.level === 'floor') return false; now.current.go(at.level === 'room' ? { level: 'floor' } : { level: 'room', roomId: at.roomId }); return true }
-      const active = document.activeElement
+      // Pressing a button takes the keyboard to the button: then it is what had it last.
+      const has = document.activeElement
+      const active = has !== null && host.current?.contains(has) === true ? has : lastSpot.current?.isConnected === true ? lastSpot.current : null
       const card = active?.closest('[data-room-card]')?.getAttribute('data-room-card')
       if (at.level === 'floor' && card != null) { now.current.go({ level: 'room', roomId: card }); return true }
       const thing = active?.closest(THINGS)
@@ -472,6 +500,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   return (
     <div ref={host} className="one-stage" tabIndex={-1} data-moving={moving || undefined}
       onFocus={(e) => {
+        lastSpot.current = e.target.closest(`[data-room-card], ${THINGS}`)
         // Along the floor with the keyboard: the card that has it is brought into the clear.
         const id = e.target.closest('[data-room-card]')?.getAttribute('data-room-card')
         const card = id == null ? undefined : cardOf(id)

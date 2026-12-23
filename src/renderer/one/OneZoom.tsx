@@ -23,7 +23,7 @@ import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
 
 /** Kept free of cards on the floor: the headline, and the lead's prompt bar. */
-const CLEAR = { top: 186, bottom: 132 }
+const CLEAR = { top: 186, bottom: 132, /** What camera.css leaves under a screen. */ screen: 128 }
 
 /** What this window covers. By name: the startup splash and the web demo's strip are on the body too, and are above it. */
 const UNDER = '.app, body > .mv, body > .skills-ws, body > [data-rd-settings-host], body > [data-radix-portal]'
@@ -90,6 +90,23 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
   // It takes the keyboard when it opens, or Escape would reach nobody. After that the camera hands focus from level to level.
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => { if (root.current?.contains(document.activeElement) !== true) root.current?.focus() }, [])
+
+  // How far the prompt bar stands above the room a screen leaves for it. Its list is a sheet over everything, and does not count.
+  const bar = useRef<{ lead: Element | null; seen: ResizeObserver } | null>(null)
+  useLayoutEffect(() => {
+    const el = root.current, lead = el?.querySelector('.lead') ?? null
+    // On every render: the lead is not on the page until the rooms have been read. Watching starts once for each.
+    if (el === null || lead === bar.current?.lead) return
+    bar.current?.seen.disconnect()
+    const seen = new ResizeObserver(() => {
+      const tops = [...el.querySelectorAll('.lead .z8-prompt, .lead .lead__now')].map((p) => p.getBoundingClientRect().top)
+      el.style.setProperty('--z-one-grown', `${tops.length === 0 ? 0 : Math.max(0, Math.ceil(el.clientHeight - Math.min(...tops) + 12 - CLEAR.screen))}px`)
+    })
+    if (lead !== null) seen.observe(lead)
+    seen.observe(el)
+    bar.current = { lead, seen }
+  })
+  useEffect(() => () => { bar.current?.seen.disconnect(); bar.current = null }, [])
 
   // Counted, so that the same answer twice is said twice.
   const [said, setSaid] = useState<{ n: number; words: string } | null>(null)
@@ -170,7 +187,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
           }}
         />
       </main>
-      <LevelBar place={place} go={setPlace} nameOf={nameOf} inward={() => { if (zoom.current?.step(true) !== true) say(place.level === 'floor' ? 'There is no room to go into yet.' : 'Nothing is open in this room yet.') }} />
+      <LevelBar place={place} go={setPlace} nameOf={nameOf} inward={() => { if (zoom.current?.step(true) !== true) say(place.level === 'floor' ? 'There is no room to go into yet.' : 'This room has no screen to go into yet.') }} />
       <p className="one__said" role="status">{said !== null && <span key={said.n}>{said.words}</span>}</p>
       <LeadPart engine={engine} place={place} go={setPlace} shown />
       {/* Never inside a level: they must go on when the person steps out of it. */}

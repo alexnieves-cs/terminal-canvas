@@ -63,8 +63,8 @@ const said = (a: FloorAgent): string => `${a.name}, ${a.lentTo !== undefined ? `
 
 /** How many faces fit, and how much can be said beside each without cutting it off. */
 function seating(card: { w: number; h: number }, count: number): { size: number; words: 'full' | 'short' | null; most: number } {
-  // A face with its name takes 58 down; the headings and the last line take 164.
-  const tall = Math.max(1, Math.floor((card.h - 164 + 14) / 58)), wide = Math.max(1, Math.floor((card.w - 48 + 16) / 156))
+  // A face with its name takes 56 down; the headings and the last line take 164.
+  const tall = Math.max(1, Math.floor((card.h - 164 + 12) / 56)), wide = Math.max(1, Math.floor((card.w - 48 + 16) / 156))
   if (count <= tall) return { size: 44, words: 'full', most: count }
   if (count <= wide * tall) return { size: 44, words: 'short', most: count }
   const size = count > 12 ? 30 : count > 6 ? 38 : 48

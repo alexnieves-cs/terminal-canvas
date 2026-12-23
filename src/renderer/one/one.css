@@ -34,9 +34,13 @@
 
 [data-eight] .one__said {
   position: absolute;
-  left: 92px; /* past the traffic lights, and short of the levels in the middle */
-  max-width: calc(50% - 92px - 200px);
-  top: var(--z-3);
+  z-index: 21;
+  left: 50%;
+  top: 54px;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(620px, calc(100% - 48px));
   margin: 0;
   color: var(--z-ink);
 }
+[data-eight] .one__said > span { display: block; padding: var(--z-2) var(--z-4); border-radius: var(--z-r-l); background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); }

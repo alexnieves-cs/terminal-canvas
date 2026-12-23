@@ -33,6 +33,9 @@ any moment and comes back exactly.
 - Your box is the window's size. Scroll inside it. The top 52 px are the levels and the
   window's drag area, the bottom 128 the prompt bar. A screen is given what is between them.
 
+- A screen's buttons (`.zv-hud`, `.zv-ask`) rise with the prompt bar as it grows. They go over the terminal: making it
+  smaller would signal its program at every line typed.
+
 ## The app's toasts
 
 The window makes `.app` inert, and the toasts were drawn in it: seen, not closable, not read out. `CanvasToaster` now
@@ -46,6 +49,12 @@ draws on the body, above this window and clear of the prompt bar. In the current
 - `.one-stage` is `overflow: clip`. A `hidden` box is still scrolled by the browser when focus lands outside it, and
   the whole camera is then off by that much.
 - A card reached by keyboard that is already in view must still stop a scroll under way to the card before it.
+
+- A room's layer writes on its card as it opens. Whatever takes the layer away must give the card back, or it stays blank.
+
+## Not done
+
+- A room added during a flight from one agent's screen to another room's shows the bare ground for a few frames.
 
 ## Tested
 

@@ -13,7 +13,7 @@ const say = (x) => JSON.stringify(x)
 // A software GL on a runner without a GPU still draws the ground; without this Chromium gives none.
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
-const watchdog = setTimeout(() => { console.log('FAIL  one.page.watchdog did not finish in 180s'); app.exit(1) }, 180000)
+const watchdog = setTimeout(() => { console.log('FAIL  one.page.watchdog did not finish in 240s'); app.exit(1) }, 240000)
 
 app.whenReady().then(async () => {
   const page = buildFloorPage()
@@ -103,7 +103,40 @@ app.whenReady().then(async () => {
   const tabbed = await state()
   ok('one.many.5 a wheel or an arrow key on the way back to a tall floor does not leave it stuck in mid-flight', !wheeled.moving && wheeled.level === 'floor' && !wheeled.transform.includes('scale(1.') && !tabbed.moving && tabbed.level === 'floor', say({ wheeled, tabbed }))
 
+  // Scrolling on while it comes back is scrolling, and a floor dragged up stays there.
+  await js(`page.go({ level: 'room', roomId: '${inView}' })`); await sleep(1500)
+  await js(`page.go({ level: 'floor' })`); await sleep(200)
+  for (let i = 0; i < 4; i += 1) { await wheel('.one-stage', -60); await sleep(16) }
+  await sleep(1800)
+  const scrolled = await state()
+  ok('one.many.6 scrolling up as a tall floor comes back does not open a room', scrolled.level === 'floor' && !scrolled.moving, say(scrolled))
+  await open({ rooms: '20', per: '3' })
+  const mouse = (type, x, y) => wc.debugger.sendCommand('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+  await mouse('mousePressed', 700, 560)
+  for (let i = 1; i <= 10; i += 1) { await mouse('mouseMoved', 700, 560 - i * 30); await sleep(16) }
+  await mouse('mouseReleased', 700, 260); await sleep(1500)
+  const dragged = await state()
+  ok('one.many.7 a tall floor dragged up stays there', /translate\(0px, -(2|3)\d\dpx\)/.test(dragged.transform) && !dragged.moving, say(dragged))
+
+  // ── A card that was passed over gets its words back ──
+  await open()
+  for (const id of ['web', 'api', 'doc', 'web', 'mob', 'ops']) { await js(`page.go({ level: 'room', roomId: '${id}' })`); await sleep(1300) }
+  await js(`page.go({ level: 'floor' })`); await sleep(1500)
+  const bare = await js(`return [...document.querySelectorAll('[data-room-card]')].filter((c) => [...c.querySelectorAll('.one-floor__card > *')].some((e) => getComputedStyle(e).opacity !== '1')).map((c) => c.dataset.roomCard)`)
+  ok('one.card.back going from room to room and out leaves no card blank', bare.length === 0, say(bare))
+
   // ── What a push goes to ──
+  for (let i = 0; i < 3; i += 1) { await wheel('[data-room-card="pay"]', 60); await sleep(16) }
+  await sleep(300)
+  for (let i = 0; i < 6; i += 1) { await wheel('[data-room-card="pay"]', -16, ', ctrlKey: true'); await sleep(16) }
+  await sleep(1800)
+  const again2 = await state()
+  ok('one.aim.3 a push made while the floor is still settling back is not swallowed', again2.level === 'room' && !again2.moving, say(again2))
+  await open()
+  await js(`document.querySelector('[data-room-card="web"] .one-floor__card').focus(); const b = [...document.querySelectorAll('.one-bar button')].find((x) => x.textContent === 'Room'); b.focus(); b.click()`)
+  await sleep(1500)
+  const barred = await state()
+  ok('one.aim.4 Room in the bar goes to the room that had the keyboard', barred.name === 'Web app', say(barred))
   await open()
   await js(`document.querySelector('[data-room-card="web"] .one-floor__card').focus()`)
   await sleep(300)
@@ -128,10 +161,12 @@ app.whenReady().then(async () => {
   ok('one.gone.1 a flight goes on when some other room is removed, and still lands', leap < 1.7 && lost.name === 'Payments' && !lost.moving && lost.transform === 'none', say({ leap, lost, steps: steps.slice(0, 8).map(Math.round) }))
 
   // ── What a card shows ──
-  for (const per of ['2', '4', '5']) {
+  for (const [per, words] of [['2', true], ['3', true], ['5', null]]) {
     await open({ per })
     const cut = await js(`return [...document.querySelectorAll('.one-floor__who b, .one-floor__who span, .one-floor__name > span:first-child')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)`)
-    ok(`one.card.${per} ${per} agents in a card: no name and no word beside one is cut off`, cut.length === 0, say(cut))
+    const drawn = await js(`return { words: document.querySelectorAll('.one-floor__who').length, spills: [...document.querySelectorAll('.one-floor__crew')].filter((e) => e.scrollHeight > e.clientHeight + 1).length, h: innerHeight, w: innerWidth }`)
+    // How many names fit is the window's own; on the size this suite asks for, three do and five do not.
+    ok(`one.card.${per} ${per} agents in a card: no name and no word beside one is cut off, and nothing spills`, cut.length === 0 && drawn.spills === 0 && (drawn.h !== 900 || words === null || drawn.words === Number(per) * 6), say({ cut, drawn }))
   }
 
   // ── Frame time ──

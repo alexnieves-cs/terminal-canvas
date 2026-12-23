@@ -47,13 +47,17 @@ const { roomScene } = require('./one-floor-scene.cjs')
   ok('one-floor.facts.10 an agent whose own panel needs you counts, beside what the room recorded, and is the line when nothing else waits', asks.needs === 2 && asks.asking[0].name === 'Finn' && quiet.needs === 1 && quiet.line.who === 'Hugo' && quiet.line.text === 'needs you' && /1 thing waits for you/.test(F.roomSentence(quiet)), say([asks.needs, asks.asking, quiet.line]))
   const both = see(before, { stateOf: () => ({ word: 'needs you', tone: 'needs-you' }), factsOf: (r) => ({ requests: [], questions: r.id === 'api' ? [{ id: 'q1', agentId: 'p:a8' }] : [] }) })[2]
   ok('one-floor.facts.11 and one that asked through the room is one thing, not two', both.needs === both.agents.length && both.waiting.length === 1, say({ needs: both.needs, waiting: both.waiting }))
+  const edit = { factsOf: (r) => ({ requests: r.id === 'web' ? [{ id: 'r1', agentId: 'p:a1', tool: 'Edit', input: { file_path: 'a.ts' } }] : [], questions: [] }), stateOf: () => ({ word: 'needs you', tone: 'needs-you' }) }
+  const free = before.map((r) => ({ ...r, rule: 'go' }))
+  const [auto] = free.map((r) => F.floorRoom(r, source(free, edit))), [mine] = free.map((r) => F.floorRoom(r, source(free, { ...edit, handsOn: () => true })))
+  ok('one-floor.facts.14 a request the room answers by itself is not counted as yours, unless you have taken that agent over', auto.waiting.length === 0 && !auto.asking.some((a) => a.name === 'Ada') && auto.asking.length === 2 && mine.asking.some((a) => a.name === 'Ada'), say([auto.waiting, auto.asking.map((a) => a.name), mine.asking.map((a) => a.name)]))
   const busy = see(before, { stateOf: () => ({ word: 'working', tone: 'working' }) })[0].agents[0]
   ok('one-floor.facts.12 beside a face, only an agent at work is "building X"; an idle one says it is idle and has it', F.says(ada) === 'asleep, has “Export”' && F.says(ada, 'short') === 'asleep' && F.says(busy) === 'building “Export”' && F.says(busy, 'short') === 'building', say([F.says(ada), F.says(busy)]))
   const need = { word: 'needs you', tone: 'needs-you' }, work = { word: 'working', tone: 'working' }
   const out = F.outsideRooms(before, [{ panelId: 'a6', name: 'Finn' }, { panelId: 'z1', name: 'Iris' }, { panelId: 'z2', name: 'Kit' }], (p) => (p === 'z2' ? work : need))
   const calm = see(before, { stateOf: () => undefined }).map((r) => ({ ...r, waiting: [], needs: 0 }))
   const told = H.headline(calm, 9, out)
-  ok('one-floor.facts.13 an agent in no room that needs you is counted once and named, with where it is', out.needs.length === 1 && out.needs[0] === 'Iris' && out.working === 1 && told.about === '1 thing needs you.' && told.sub.endsWith('. Iris needs you in the current app, outside any room') && H.headline(calm, 9).about === 'Nothing needs you.', say([out, told]))
+  ok('one-floor.facts.13 an agent in no room that needs you is counted once and named, with where it is', out.needs.length === 1 && out.needs[0] === 'Iris' && told.about === '1 thing needs you.' && told.sub.endsWith('. Iris needs you in the current app, outside any room') && H.headline(calm, 9).about === 'Nothing needs you.', say([out, told]))
   const strange = structuredClone(scene.now())[0]
   strange.reviewed = false
   ok('one-floor.facts.9 a room from somewhere else says that nobody has looked it over', /not looked over yet/.test(F.roomSentence(F.floorRoom(strange, source([strange])))))

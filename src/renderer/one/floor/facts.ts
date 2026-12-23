@@ -25,6 +25,8 @@ export interface FloorSource {
   /** The name of the room it is lent to or from. */
   roomNameOf: (roomId: string) => string | undefined
   factsOf: (room: Room) => RoomFacts
+  /** The person has its controls: then nothing it asks is answered for them. */
+  handsOn?: (panelId: string) => boolean
 }
 
 export interface FloorAgent {
@@ -159,11 +161,14 @@ export function floorRoom(room: Room, from: FloorSource): FloorRoom {
   const names = new Map(agents.map((a) => [a.id, a.name]))
   // Somebody who has since left the room still did what they did.
   const name = (id: AgentId): string => names.get(id) ?? from.nameOf(id, id.startsWith('p:') ? id.slice(2) : undefined) ?? UNKNOWN_AGENT
-  const waiting = waitingFor(room, from.factsOf(room))
+  const facts = from.factsOf(room), waiting = waitingFor(room, facts)
   const first = waiting[0]
   // One that asked through the room is in `waiting` already, and is one thing.
   const asked = new Set(waiting.flatMap((w) => ('agentId' in w ? [w.agentId] : [])))
-  const asking = agents.filter((a) => a.lentTo === undefined && a.mark === 'need' && !asked.has(a.id))
+  // A request that is not waiting for you is one the room's rule answers in a moment, for an agent at work here. The
+  // runner answers no other: one with nothing in its hands, or in yours, really does wait.
+  const answered = (a: FloorAgent): boolean => a.itemId !== undefined && facts.requests.some((r) => r.agentId === a.id) && (a.panelId === undefined || from.handsOn?.(a.panelId) !== true)
+  const asking = agents.filter((a) => a.lentTo === undefined && a.mark === 'need' && !asked.has(a.id) && !answered(a))
   const line = first !== undefined ? waitingLine(first, name, from.titleOf) : asking[0] !== undefined ? { who: asking[0].name, text: asking[0].word } : lastLine(room, name, from.titleOf)
   return {
     id: room.id, name: room.name, goal: room.goal, agents, waiting, asking, needs: waiting.length + asking.length,
@@ -178,19 +183,17 @@ export function floorRoom(room: Room, from: FloorSource): FloorRoom {
 }
 
 /** Agents at work in the app that are in no room. The floor has no card for them, and must not say nothing needs you while one does. */
-export interface Outside { needs: string[]; working: number }
-export const NOBODY: Outside = { needs: [], working: 0 }
+export interface Outside { needs: string[] }
+export const NOBODY: Outside = { needs: [] }
 
 export function outsideRooms(rooms: readonly Room[], agents: readonly { panelId: string; name: string }[], stateOf: FloorSource['stateOf']): Outside {
   const inside = new Set(rooms.flatMap((r) => r.team.flatMap((s) => [s.agentId, ...(s.panelId === undefined ? [] : [`p:${s.panelId}`])])))
-  const out: Outside = { needs: [], working: 0 }
+  const out: Outside = { needs: [] }
   for (const a of agents) {
     if (inside.has(`p:${a.panelId}`)) continue
     const state = stateOf(a.panelId)
     if (state === undefined) continue
-    const mark = markOf(state.tone)
-    if (mark === 'need') out.needs.push(a.name)
-    else if (mark === 'build') out.working += 1
+    if (markOf(state.tone) === 'need') out.needs.push(a.name)
   }
   return out
 }
