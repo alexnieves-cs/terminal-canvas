@@ -125,7 +125,9 @@ function wrong(layout, ws, changes) {
   /* What was asked was done, or is named as not done. */
   const where = (ref) => { const f = plan.fates.find((x) => x.thing.ref === ref)?.fate; return f?.kind === 'room' ? f.room : undefined }
   for (const x of changes?.without ?? []) if (!plan.unmet.includes(x) && (byKey.has(x) || where(x) !== undefined)) return `${x} was left out and moves`
-  for (const [ref, to] of Object.entries(changes?.put ?? {})) if (!plan.unmet.includes(ref) && !(changes.without ?? []).includes(ref) && where(ref) !== to && plan.rooms.length + had.length < 50) return `${ref} was put in ${to} and is in ${where(ref)}`
+  for (const x of plan.unmet) if ((changes.without ?? []).includes(x) && plan.fates.some((f) => f.thing.ref === x && f.fate.why === M.STAYS.out)) return `${x} was left out and is said not to be`
+  for (const r of plan.rooms) if (r.tasks.some((t, i) => i > 0 && ws.workItems.find((w) => w.id === t.itemId).createdAt < ws.workItems.find((w) => w.id === r.tasks[i - 1].itemId).createdAt)) return `${r.name} has a newer task before an older one`
+  for (const [ref, to] of Object.entries(changes?.put ?? {})) if (!plan.unmet.includes(ref) && !(changes.without ?? []).includes(ref) && where(ref) !== to) return `${ref} was put in ${to} and is in ${where(ref)}`
   const made = M.makeRooms(plan, had, { id: 'm1', at: T })
   if (!made.ok) return made.reason
   if (!same(made.value.map((r) => [r.name, r.goal]), plan.rooms.map((r) => [r.name, r.goal]))) return 'a room says something else than the plan did'
@@ -179,8 +181,9 @@ check('moving.year.4 a room says what put it together and nothing that is not so
       [{ itemId: 'refunds', title: 'Refund part of an order', state: 'review' }, { itemId: 'stock', title: 'Show what is in stock', state: 'done', merged: y.workspaces[0].workItems.find((i) => i.id === 'stock').merged }]])
 })
 check('moving.year.5 the names and reasons a person reads, written out', () => eq(
-  ['panel:c-pay', 'panel:t-run-b', 'panel:c-ada-old', 'panel:b-docs', 'link:c-pay>n-pay'].map((ref) => yp.fates.find((f) => f.thing.ref === ref).thing.name).concat(yp.rooms[2].agents[0].name, fate(yp, 'panel:c-ada-old').why, yp.rooms[1].why),
-  ['Payments', 'codex in home', 'Ada in shop', 'page: example.com', '“Payments” to “Ask about the refund window”', 'Ada', 'Ada brings one conversation to a room, and another one is in shop', 'Work and conversations for /Users/me/api']))
+  ['panel:c-pay', 'panel:t-run-b', 'panel:c-ada-old', 'panel:b-docs', 'link:c-pay>n-pay'].map((ref) => yp.fates.find((f) => f.thing.ref === ref).thing.name).concat(yp.rooms[2].agents[0].name, fate(yp, 'panel:c-ada-old').why, yp.rooms[1].why, yp.rooms[3].why, yp.rooms[4].why, yp.rooms[0].why),
+  ['Payments', 'codex in home', 'Ada in shop', 'page: example.com', '“Payments” to “Ask about the refund window”', 'Ada', 'Ada brings one conversation to a room, and another one is in shop', 'Work and conversations for /Users/me/api',
+    'Your group “Checkout rewrite” on the canvas, and what goes with it', 'Your run “Search spike”, and what goes with it', 'It does not all point to one folder']))
 check('moving.year.2 what stays says why, and none of it by a rule for something else', () => {
   const why = (ref) => { const f = fate(yp, ref); return f?.kind === 'stays' ? f.why : f }
   return eq(['panel:c-ada-old', 'panel:n-pay', 'panel:t-shell', 'panel:c-boss', 'panel:k-gone', 'panel:k-old', 'task:old-done', 'teammate:cy', 'receipt:ro-1', 'command:my-claude'].map(why),
@@ -234,6 +237,28 @@ check('moving.change.11 a task leaves behind whoever they said stays, and a card
   const p = planned({ put: { 'panel:c-bo': keyOf('api'), 'task:keys': keyOf('shop') }, without: ['panel:k-pay'] })
   return eq([fate(p, 'task:keys').room, fate(p, 'panel:c-bo').room, fate(p, 'panel:k-pay').why, fate(p, 'task:pay').kind, p.unmet], [keyOf('shop'), keyOf('api'), M.STAYS.out, 'room', []])
 })
+check('moving.change.12 who comes along with a task, and who does not', () => {
+  const both = planned({ put: { 'task:stock': keyOf('api') } })
+  const alone = planned({ put: { 'task:keys': keyOf('shop'), 'panel:c-bo': 'by-group:gone' } })
+  const raw = bare([...Array.from({ length: 24 }, (_, i) => chat(`c${i}`)), chat('far', { cwd: '/w/far' })], { workItems: [task('t', { panelId: 'far' })] })
+  const layout = parse(JSON.stringify(raw)), changes = { put: { 'task:t': 'place:/w/app' } }
+  const full = M.planMove(layout, 'w', changes)
+  return eq([fate(both, 'teammate:ada').room, fate(alone, 'teammate:bo').room, alone.unmet, wrong(layout, layout.workspaces[0], changes), full.rooms.map((r) => [r.tasks.length, r.agents.length])],
+    [keyOf('shop'), keyOf('shop'), ['panel:c-bo'], null, [[0, 1], [1, 24]]])
+})
+check('moving.change.13 of two chats of one teammate the first asked for goes, and a room of only what they put there says so', () => {
+  const p = planned({ put: { 'panel:c-ada-old': keyOf('api'), 'panel:c-ada': keyOf('api') } })
+  const q = planned({ put: { 'task:names': keyOf('Search spike') }, without: ['panel:t-run-a', 'panel:t-run-b'] })
+  const some = planned({ put: { 'task:names': keyOf('Search spike') } })
+  const why = (x) => x.rooms.find((r) => r.key === keyOf('Search spike')).why
+  return eq([fate(p, 'panel:c-ada-old').kind, p.unmet, why(q), why(some)], ['room', ['panel:c-ada'], M.TOGETHER.own, `${M.TOGETHER.run('Search spike')}. ${M.TOGETHER.added}`])
+})
+check('moving.change.14 what counts as done is where it ended: left out by either name, or in a room past the fiftieth', () => {
+  const both = planned({ without: ['teammate:ada', 'panel:c-ada'] })
+  const layout = parse(JSON.stringify(bare(Array.from({ length: 51 }, (_, i) => chat(`c${i}`, { cwd: `/w/r${i}` })), { workItems: Array.from({ length: 50 }, (_, i) => task(`t${i}`, { panelId: `c${i}` })) })))
+  const changes = { put: { 'panel:c50': 'own:a' } }, past = M.planMove(layout, 'w', changes)
+  return eq([both.unmet, wrong(layout, layout.workspaces[0], changes), past.rooms.length, fate(past, 'panel:c50').kind, past.unmet.includes('panel:c50')], [[], null, 50, 'stays', true])
+})
 check('moving.change.9 a teammate whose chat and task both stay is not said to have none', () => {
   const p = planned({ without: ['panel:c-bo', 'task:keys'] })
   return eq([fate(p, 'teammate:bo').why, p.rooms.find((r) => r.name === 'Limit how often a client may ask')?.agents], [M.STAYS.notWith, []])
@@ -279,8 +304,8 @@ check('moving.again.3 a room somebody used since is not undone, and one only loo
   const given = go(look, { kind: 'assigned', agent: 'p:c-pay', at: T, by: 'you' })
   const noted = R.makeMove(look, { kind: 'remember', roomId: id, note: { id: 'n', text: 'Use the old key', by: 'you', at: T } }, { id: 'x1', at: T, by: 'you' })
   if (!noted.ok) return noted
-  const states = { merged: go(given, { kind: 'accepted', by: 'outside', at: T, merged: { into: 'main', sha: 'abc', at: T } }), dropped: go(given, { kind: 'dropped', by: 'you', at: T, why: 'Not now' }), noted: noted.value }
-  return eq([M.unmakeRooms(look, 'm1').ok, ...Object.values(states).map((r) => M.unmakeRooms(r, 'm1').ok)], [true, false, false, false])
+  const states = { merged: go(given, { kind: 'accepted', by: 'outside', at: T, merged: { into: 'main', sha: 'abc', at: T } }), dropped: go(given, { kind: 'dropped', by: 'you', at: T, why: 'Not now' }), noted: noted.value, 'taken back': R.undoMove(look, `${id}-1`, { at: T, by: 'you' }).value }
+  return eq([M.unmakeRooms(look, 'm1').ok, ...Object.values(states).map((r) => M.unmakeRooms(r, 'm1').ok)], [true, false, false, false, false])
 })
 check('moving.again.4 what older rooms hold: a loan, a seat with no screen, a task that left the plan, a name', () => {
   const room = (id, name) => R.newRoom({ id, name, goal: '', at: T }).value
@@ -315,6 +340,13 @@ check('moving.caps.5 a later task goes to the part its agent is in', () => {
   const p = planOf(bare(Array.from({ length: 30 }, (_, i) => chat(`c${i}`)), { workItems: [...Array.from({ length: 30 }, (_, i) => task(`t${i}`, { panelId: `c${i}`, createdAt: i })), task('late', { panelId: 'c0', createdAt: 99 })] }))
   return p.rooms.find((r) => r.tasks.some((t) => t.itemId === 'late')).agents.some((a) => a.panelId === 'c0')
 })
+check('moving.caps.6 a task that comes late seats its own agent beside it while there is a chair', () => {
+  const n = 25
+  const p = planOf(bare([...Array.from({ length: n }, (_, i) => chat(`c${i}`)), chat('x')], { workItems: [
+    ...Array.from({ length: 23 }, (_, i) => task(`t${i}`, { panelId: `c${i}`, createdAt: i })), task('pair', { panelId: 'c23', createdAt: 50, plan: { steps: [{ id: 's', title: 'Half', owner: 'c24', dependsOn: [] }], createdAt: 1 } }),
+    task('late', { panelId: 'c0', createdAt: 99, plan: { steps: [{ id: 's', title: 'Half', owner: 'x', dependsOn: [] }], createdAt: 1 } })] }))
+  return p.rooms.find((r) => r.tasks.some((t) => t.itemId === 'late')).agents.some((a) => a.panelId === 'x') || p.rooms
+})
 check('moving.caps.2 past fifty rooms, the ones with work to do go first', () => {
   const p = planOf(bare(Array.from({ length: 70 }, (_, i) => chat(`c${i}`, { cwd: `/w/r${i}` })), { workItems: [task('last', { panelId: 'c69' })] }))
   return eq([p.rooms.length, fate(p, 'task:last').kind, p.fates.filter((f) => f.fate.why === M.STAYS.tooMany(50)).length], [50, 'room', 20])
@@ -346,6 +378,18 @@ check('moving.ties.3 who it belongs with when there is less to go on', () => {
   return eq([p.rooms.map((r) => [r.name, r.tasks.map((t) => t.itemId), r.agents.map((a) => a.agentId)]), runs.rooms.map((r) => [r.name, r.agents.map((a) => a.panelId)]), seat.rooms[0].agents[0].panelId],
     [[['Search', ['t'], ['p:talk', 'p:linked']], ['Task m', ['m'], ['t:bo']], ['Task n', ['n'], ['t:cy']]], [['old', ['a']], ['new', ['b', 'c']]], 'one'])
 })
+check('moving.ties.5 where all their conversations are is a place, who ran beside a task goes with it, and a pin opens on its panel', () => {
+  const chats = planOf({ ...bare([chat('a', { teammateId: 'bo' }), chat('b', { teammateId: 'bo' })], { workItems: [task('t', { teammateId: 'bo' }), task('u')] }), teammates: [mate('bo')] })
+  const ran = planOf(bare([chat('talk'), chat('side', { cwd: '/w/x' })], { groups: [{ id: 'g', label: 'Search', colour: 'blue', panelIds: ['talk'] }], workItems: [task('t', { panelId: 'talk' })], runs: [{ id: 'r', name: 'R', panelIds: ['talk', 'side'], edges: [], startedAt: 1, entries: [] }] }))
+  return eq([chats.rooms.map((r) => [r.name, r.why]), ran.rooms.map((r) => r.agents.map((a) => a.panelId)), fate(yp, 'pin:pin-1').open, fate(yp, 'link:c-pay>n-pay').open, fate(yp, 'prompt:pr-1').open],
+    [[['Task t', M.TOGETHER.place('/w/app')], ['Task u', M.TOGETHER.loose]], [['talk', 'side']], { panelId: 'c-pay' }, { panelId: 'c-pay' }, { page: 'prompt' }])
+})
+check('moving.ties.6 a task with no folder of its own goes to the one its teammate is in, and then to the one of whoever worked on it', () => {
+  const step = { plan: { steps: [{ id: 's', title: 'Half', owner: 'x', dependsOn: [] }], createdAt: 1 } }
+  const at = (p, id) => p.rooms.find((r) => r.tasks.some((t) => t.itemId === id)).key
+  const p = planOf({ ...bare([chat('a', { teammateId: 'bo' }), chat('x', { cwd: '/w/x' })], { workItems: [task('hers', { teammateId: 'bo', ...step }), task('none', step)] }), teammates: [mate('bo')] })
+  return eq([at(p, 'hers'), at(p, 'none')], ['place:/w/app', 'place:/w/x'])
+})
 check('moving.ties.4 one open task outweighs two that ended, one agent is no run, and a folder it was given is one', () => {
   const done = { state: 'done', merged: { into: 'main', sha: 'a', at: 1 } }
   const groups = ['old', 'new'].map((id) => ({ id, label: id, colour: 'blue', panelIds: [`${id}-card`] }))
@@ -359,6 +403,9 @@ check('moving.names.3 a key in a title is taken out before the title is cut', ()
   const title = 'Rotate the deploy token that leaked in the CI log on Tuesday: ghp_0123456789abcdefghijklmnopqrstuvwxyz'
   const p = planOf(bare([], { workItems: [task('t', { title, brief: `${'Look at it. '.repeat(165)}${title}` })] }))
   const long = M.planMove(parse(JSON.stringify(bare([chat('a')]))), 'w', { names: { 'place:/w/app': title } })
+  const jwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'eyJzdWIiOiIxMjM0NTY3ODkw'.repeat(9)}.${'dozjgNryP4J3jVmN'.repeat(5)}`
+  const notes = planOf(bare(['note', 'shape'].map((kind) => ({ ...term(kind), kind, [kind]: { form: kind === 'note' ? 'sticky' : 'process', text: jwt } }))))
+  if (JSON.stringify(notes).includes('eyJ')) return notes.fates
   return [p.rooms[0], long.rooms[0]].every((r) => !JSON.stringify(r).includes('ghp_')) || [p.rooms, long.rooms]
 })
 check('moving.names.4 a repository in another, a lane cut from a lane, two homes, and a folder named like a part', () => {

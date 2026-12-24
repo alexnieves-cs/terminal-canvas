@@ -45,7 +45,7 @@ const baseOf = (path: string): string => path.replace(/\/+$/, '').split('/').pop
 const or = (...names: (string | undefined)[]): string => names.map((n) => oneLine((n ?? '').split('\n').find((l) => l.trim() !== '') ?? '', 60)).find((n) => n !== '') ?? 'no name'
 const at = (cwd: string): string => (cwd.trim() === '~' ? 'home' : baseOf(cwd))
 
-/** Plain words for a panel, like the ones the current app lists it by. Not the same ones: those come from what is running, and here nothing is. */
+/** Plain words for a panel, like the ones the current app lists it by. Not the same ones: `panelName` lives in the window, takes a live panel, and numbers the terminals it has open. */
 export function panelNameOf(p: PersistedPanel, taskTitle?: (itemId: string) => string | undefined, mateName?: (teammateId: string) => string | undefined): string {
   if (p.title !== undefined && p.title.trim() !== '') return or(p.title)
   switch (p.kind) {
@@ -70,8 +70,8 @@ export function panelNameOf(p: PersistedPanel, taskTitle?: (itemId: string) => s
     case 'skill': return or(`skill: ${p.skill.name}`)
     case 'workflow': return 'workflow'
     case 'image': return or(`picture: ${baseOf(p.image.path)}`)
-    case 'note': return or(noteSummary(p.note.text, p.note.form, 200))
-    case 'shape': return or(shapeSummary(p.shape.text, p.shape.form, 200))
+    case 'note': return or(p.note.text, noteSummary('', p.note.form))
+    case 'shape': return or(p.shape.text, shapeSummary('', p.shape.form))
     case 'kit': return or(`kit: ${p.kitName}`)
     case 'agents': return 'Agents'
   }

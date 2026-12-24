@@ -92,7 +92,8 @@ export function keysOf(m: Movable, ties: ReadonlyMap<string, Ties>): Keys {
     const repository = item.source === 'github' ? /^([\w.-]+\/[\w.-]+)#/.exec(item.key ?? '')?.[1] : undefined
     const named = repository === undefined ? undefined : places.named(repository)
     task.set(item.id, first(groupOf, own) ?? first(runOf, own) ?? at(lane?.root) ?? at(talk === undefined ? undefined : cwdOf(talk))
-      ?? (named === undefined ? undefined : `place:${named}`) ?? homeOf(layout.teammates.find((t) => t.id === item.teammateId)) ?? LOOSE)
+      ?? (named === undefined ? undefined : `place:${named}`) ?? homeOf(layout.teammates.find((t) => t.id === item.teammateId))
+      ?? only((ties.get(item.id)?.sure ?? []).flatMap((id) => m.agents.get(id)?.panels ?? []).map(cwdOf)) ?? LOOSE)
   }
 
   /** The room with most of an agent's work in it. Work that is not finished outweighs any amount that is. */
@@ -112,8 +113,8 @@ export function keysOf(m: Movable, ties: ReadonlyMap<string, Ties>): Keys {
   return { task, agent }
 }
 
-/** A room as it is being put together. `added`: the person put something in it. */
-export interface Draft { key: string; base: string; part: number; tasks: string[]; agents: AgentId[]; added?: true }
+/** A room as it is being put together. `added`: what the person put in it. */
+export interface Draft { key: string; base: string; part: number; tasks: string[]; agents: AgentId[]; added?: Set<string> }
 
 /**
  * A room seats so many agents. Past that there is a second one, and a task keeps

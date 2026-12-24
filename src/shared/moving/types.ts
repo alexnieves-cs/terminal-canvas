@@ -50,6 +50,6 @@ export interface MovePlan {
   rooms: PlannedRoom[]
   /** Everything in the layout, in its own order, each once. */
   fates: Placement[]
-  /** What was asked and not done: it names a room or a thing that is not here, the room is full, or two asks were about one agent. */
+  /** What was asked and not done: it names a room or a thing that is not here, the room is full, left out or one too many, or two asks were about one agent. */
   unmet: string[]
 }

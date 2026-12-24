@@ -51,20 +51,20 @@ export const STAYS = {
   cardGone: 'Its task is no longer on the board',
   idle: 'It has no conversation and no task on this canvas',
   unknown: 'Nothing here says where it would go',
-  notWith: 'Nothing it did here goes to a room',
+  notWith: 'Its conversations and tasks here do not bring it into a room',
   tooMany: (max: number): string => `A workspace holds at most ${max} rooms`,
   seated: (mate: string, room: string): string => `${mate} brings one conversation to a room, and another one is in ${room}`,
   noSeat: (mate: string, room: string): string => `${mate} works in ${room} without this conversation`,
   worked: (room: string): string => `It was worked on in ${room}, and only that room can plan it again`
 } as const
 
-/** Why a room holds what it holds. True of every thing in it, however each got there. */
+/** Why a room holds what it holds. It is about the room and never about one thing in it, because things get there in different ways. */
 export const TOGETHER = {
-  group: (label: string): string => `Your group “${label}” on the canvas, and whoever worked on its tasks`,
-  run: (name: string): string => `Your run “${name}”, and whoever worked on its tasks`,
+  group: (label: string): string => `Your group “${label}” on the canvas, and what goes with it`,
+  run: (name: string): string => `Your run “${name}”, and what goes with it`,
   place: (path: string): string => `Work and conversations for ${path}`,
   own: 'You put these together',
-  loose: 'Nothing here says which folder it is for',
+  loose: 'It does not all point to one folder',
   added: 'You put some of it here'
 } as const
 

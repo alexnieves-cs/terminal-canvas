@@ -55,7 +55,7 @@ function makeOne(p: PlannedRoom, id: string, ticket: MoveTicket): RoomResult<Roo
   return { ok: true, value: room }
 }
 
-/** As the move left it. Everything decided in a room is one of its moves, so: nothing planned, hired or remembered since, and nothing done in it. Having looked it over is no change. */
+/** As the move left it. Everything decided in a room is one of its moves, so: nothing planned, hired or remembered since, and nothing done in it. Having looked it over is no change, and nor is having stopped it: neither leaves a record that undoing would lose. */
 const untouched = (r: Room): boolean =>
   r.moves.every((m) => m.id.startsWith(`${r.id}-`) && m.undone === undefined) &&
   r.handovers.every((h) => h.events.every((e) => e.kind === 'accepted' && e.by === 'outside'))
@@ -68,7 +68,7 @@ const untouched = (r: Room): boolean =>
 export function unmakeRooms(rooms: readonly Room[], moveId: string): RoomResult<Room[]> {
   let left: Room[] = [...rooms]
   for (const r of rooms.filter((x) => isFrom(moveId, x))) {
-    if (!untouched(r)) return { ok: false, reason: `${r.name} has changed since it was moved. Close it yourself if you no longer want it` }
+    if (!untouched(r)) return { ok: false, reason: `${r.name} has changed since it was moved` }
     const next = closeRoom(left, r.id)
     if (!next.ok) return { ok: false, reason: `${r.name}: ${next.reason}` }
     left = next.value

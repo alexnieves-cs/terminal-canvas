@@ -131,8 +131,15 @@ export function planMove(layout: LayoutSnapshot, workspaceId: string, changes: M
     kind: 'stays', open: openingOf(t),
     why: t.sort === 'teammate' ? (mates.has(t.id) ? STAYS.notWith : STAYS.idle) : t.sort === 'panel' || t.sort === 'task' ? STAYS.unknown : SORT_STAYS[t.sort]
   })
+  const said = things.map((thing) => ({ thing, fate: fates.get(thing.ref) ?? rest(thing) }))
+  // Whatever was done on the way, what counts as done is where it ended.
+  for (const { thing, fate } of said) {
+    if (out.has(thing.ref) && fate.kind === 'stays' && fate.why === STAYS.out) met.add(thing.ref)
+    const to = changes.put?.[thing.ref]
+    if (to !== undefined && !out.has(thing.ref) && (fate.kind !== 'room' || fate.room !== to)) met.delete(thing.ref)
+  }
   const asked = [...out, ...Object.keys(changes.put ?? {}), ...Object.keys(changes.names ?? {})]
-  return { workspaceId, rooms, fates: things.map((thing) => ({ thing, fate: fates.get(thing.ref) ?? rest(thing) })), unmet: [...new Set(asked)].filter((x) => !met.has(x)) }
+  return { workspaceId, rooms, fates: said, unmet: [...new Set(asked)].filter((x) => !met.has(x)) }
 }
 
 const taskOf = (m: Movable, id: string): PersistedWorkItem => m.tasks.get(id) as PersistedWorkItem
@@ -247,15 +254,15 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
 
   const put = Object.entries(changes.put ?? {})
   const seats = new Map<AgentId, string>()
-  const placed = new Set(put.flatMap(([ref]) => refs.get(ref)?.agent ?? []))
+  const real = (key: string): boolean => !out.has(key) && (key.startsWith(OWN) || drafts.some((d) => d.key === key))
+  const placed = new Set(put.flatMap(([ref, key]) => (real(key) ? refs.get(ref)?.agent ?? [] : [])))
   const settled = new Set<AgentId>()
   for (const [ref, key] of put) {
     const what = refs.get(ref)
-    if (what === undefined || out.has(key)) continue
+    if (what === undefined || !real(key)) continue
     let to = drafts.find((d) => d.key === key)
     if (to === undefined) {
-      if (!key.startsWith(OWN)) continue
-      to = { key, base: key, part: 1, tasks: [], agents: [], added: true }
+      to = { key, base: key, part: 1, tasks: [], agents: [] }
       drafts.push(to)
     }
     if (what.task !== undefined) {
@@ -265,13 +272,14 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
       if (from === to) continue
       from.tasks = from.tasks.filter((id) => id !== task)
       to.tasks.push(task)
-      to.added = true
+      ;(to.added ??= new Set()).add(task)
       // Whoever worked on this and on nothing else comes along, unless the person said where they go.
       for (const id of ties.get(task)?.sure ?? []) {
         if (placed.has(id) || !from.agents.includes(id) || to.agents.length >= ROOM_TEAM_MAX) continue
         if (drafts.some((d) => d.tasks.some((t) => t !== task && ties.get(t)?.sure.includes(id) === true))) continue
         drop(id)
         to.agents.push(id)
+        to.added.add(id)
       }
       continue
     }
@@ -283,12 +291,13 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
       if (to.agents.length >= ROOM_TEAM_MAX) continue
       drop(id)
       to.agents.push(id)
-      to.added = true
+      ;(to.added ??= new Set()).add(id)
     }
     settled.add(id)
     if (what.panel !== undefined) seats.set(id, what.panel)
     met.add(ref)
   }
+  for (const d of drafts) d.tasks.sort((a, b) => taskOf(m, a).createdAt - taskOf(m, b).createdAt)
   return { met, seats, out }
 }
 
@@ -332,7 +341,8 @@ function wordsOf(ws: Workspace, m: Movable, drafts: readonly Draft[]): { name: (
     why: (d) => {
       const [sort, id] = parts(d)
       const base = sort === 'by-group' || sort === 'by-run' ? TOGETHER[sort === 'by-group' ? 'group' : 'run'](oneLine(label(sort, id), 60)) : sort === 'place' ? TOGETHER.place(oneLine(id, 100)) : sort === 'loose' ? TOGETHER.loose : TOGETHER.own
-      return d.added === true && base !== TOGETHER.own ? `${base}. ${TOGETHER.added}` : base
+      if (d.added === undefined || base === TOGETHER.own) return base
+      return d.added.size === d.tasks.length + d.agents.length ? TOGETHER.own : `${base}. ${TOGETHER.added}`
     }
   }
 }

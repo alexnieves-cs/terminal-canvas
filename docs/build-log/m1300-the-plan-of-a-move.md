@@ -14,7 +14,7 @@ screen. It writes nothing, starts nothing and reads no file.
 
 `plan.fates` is everything in the layout, once each: in a room, in one already, or staying, with the reason
 and what to show for it in the current app. `plan.unmet` is what was asked and not done: something that is not
-here, a room that is full, a second ask about one agent.
+here, a room that is full or did not fit under the fifty, a second ask about one agent.
 
 ## Decisions worth knowing
 
@@ -27,7 +27,8 @@ here, a room that is full, a second ask about one agent.
   Never from where panels sit or from words in a title.
 - **Rooms are worked out before anybody's changes**, and the changes are made to those. So a key means the same
   room whatever else is left out.
-- **A room's `why` is true of everything in it**, however each thing got there, because it is saved in the room.
+- **A room's `why` is about the room**, never about one thing in it, because things get there in different ways
+  and the sentence is saved. `unmet` is judged by where each thing ended, not by whether the ask was tried.
 - **What the plan says is what the room will say.** Names are scrubbed before they are cut, as the room does it.
 - **A task marked done with no merge recorded stays.** A room would have it built again. One with a merge
   arrives accepted, from outside, which is what the room model calls work Git already has.
@@ -47,7 +48,7 @@ newer and oldest files, so **what the reader drops from a broken file is not cou
 6.3.0 saved (there is no fixture for 6.4.0 to 6.6.1), a year of work saved by 7.0.0's own code
 (`scripts/fixtures/moving/`), the samples, and 1,500 random layouts with random changes, a third of them moved
 and used before. Every plan is also made, saved, read back and undone. `moving.ties.1` asks the current app's
-own `taskMembership` and compares. 45 single changes to the code were each seen to turn it red.
+own `taskMembership` and compares. 60 single changes to the code were each seen to turn it red.
 200 panels with 200 tasks are planned and made in about 20 ms in the container.
 
 ## What a room has no place for
