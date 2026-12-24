@@ -21,6 +21,7 @@ import type { PrepareResult, RepoSetup } from './repo-setup'
 import type { EditorOpenResult, EditorTarget } from './editor-open'
 import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
+import type { PhoneAct, PhoneResult, PhoneView } from './phone-door'
 import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
 import type { DecideAsk, DecideReply } from './decide'
 import type { ImageResult, StarterFiles } from './starter'
@@ -876,6 +877,13 @@ export const IPC = {
   /** M1210. The window says that what waits for the person is another list now. */
   DECIDE_CHANGED: 'decide:changed',
   /**
+   * M1310. The door a paired phone uses on your own network (`shared/phone-door.ts`,
+   * `main/phone-view.ts`). Like the rules above, THE WINDOW IS THE ONLY DOOR to it:
+   * no `tc` verb, workflow node or setting opens it, pairs a phone or removes one.
+   */
+  PHONE_VIEW: 'phone:view',
+  PHONE_ACT: 'phone:act',
+  /**
    * M65. The spawn sheet: main resolves a preset (absent command included)
    * or a typed command into a template, refuses a directory that does not
    * exist, and sends PRESET_SPAWN — the same path the menu takes — so a
@@ -1505,6 +1513,8 @@ export const IPC_EVENTS = {
   CLOUD_CHANGED: 'cloud:changed',
   /** M960. A rule was written, paused or used: every reader asks again. */
   RULES_CHANGED: 'rules:changed',
+  /** M1310. The door opened or shut, or a phone was paired or left: ask again. */
+  PHONE_CHANGED: 'phone:changed',
   /** M702. A kit switch changed: every kit panel re-reads its kit. */
   KITS_CHANGED: 'kits:changed',
   /** M702. `tc kit add <name>` asks the RENDERER over an ephemeral reply channel (board:add's shape). */
@@ -2331,6 +2341,12 @@ export interface CanvasBridge {
     setOn(on: boolean): Promise<void>
     /** M1140. `room` asks the rule of the room the task is in, and no written one. */
     consider(req: { itemId: string; receipt: Receipt; room?: true }): Promise<RuleConsiderResult>
+    onChanged(listener: () => void): () => void
+  }
+  /** M1310. See PHONE_VIEW. */
+  phone: {
+    view(): Promise<PhoneView>
+    act(act: PhoneAct): Promise<PhoneResult>
     onChanged(listener: () => void): () => void
   }
   ledger: {

@@ -1,3 +1,4 @@
+import { PHONE_OFF } from '@shared/phone-door'
 import type { CanvasBridge, SettingRow, WorkspaceRow } from '@shared/ipc-contract'
 import type { AgentEvent, WorldConnection } from '@shared/world-events'
 import type { AgentStateUpdate, PtyCreateResult, PtyDataChunk, PtyExitInfo } from '@shared/types'
@@ -344,6 +345,11 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     decide: {
       // M1210. Nothing outside the page asks, so there is nobody to tell.
       changed: () => {}
+    },
+    // M1310. A browser page opens no door on anybody's network.
+    phone: {
+      async view() { return PHONE_OFF },
+      async act() { return { ok: false, reason: DEMO_REFUSAL.reason, view: PHONE_OFF } }
     },
     kits: {
       // M702. The browser demo serves no tc-kit:// pages, so it lists no kits.

@@ -60,7 +60,7 @@
 [data-eight] .z8-prompt__orb { appearance: none; flex: none; margin: 0; border: 0; padding: 0; background: none; border-radius: var(--z-r-full); }
 [data-eight] button.z8-prompt__orb { cursor: pointer; }
 [data-eight] button.z8-prompt__orb:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
-[data-eight] .z8-prompt__field { position: relative; flex: 1; min-width: 0; }
+[data-eight] .z8-prompt__field { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 [data-eight] .z8-prompt__field > span { position: absolute; inset: 8px 6px auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; color: var(--z-ink-3); font-size: var(--z-fs-lead); line-height: 24px; }
 [data-eight] .z8-prompt textarea {
   display: block;
@@ -80,6 +80,33 @@
   letter-spacing: 0;
 }
 
+/* Names in the words. The layer wraps as the textarea does, so every value here that moves a letter is the textarea's. */
+[data-eight] .z8-prompt__marks {
+  position: absolute;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  padding: 8px 6px;
+  pointer-events: none;
+  forced-color-adjust: none;
+  color: transparent;
+  font: 400 var(--z-fs-lead)/24px var(--z-ui);
+  font-variation-settings: var(--z-round);
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+[data-eight] .z8-prompt__marks mark { border-radius: 4px; background: var(--z-sel); box-shadow: 0 0 0 1px var(--z-sel); color: transparent; box-decoration-break: clone; -webkit-box-decoration-break: clone; text-decoration: underline 2px var(--z-pri); text-underline-offset: 4px; }
+[data-eight] .z8-prompt__marks mark[data-kind="file"] { text-decoration-style: dotted; }
+[data-eight] .z8-prompt__field > textarea { position: relative; }
+[data-eight] .z8-prompt__open { appearance: none; order: -1; align-self: flex-start; display: flex; box-sizing: border-box; align-items: center; gap: 8px; max-width: 100%; min-height: 32px; margin: 4px 0 0; padding: 0 12px; border: 0; border-radius: var(--z-r-full); background: var(--z-tone); color: var(--z-ink); font: 500 var(--z-fs-small)/20px var(--z-ui); white-space: nowrap; cursor: pointer; animation: z8-open var(--z-t-1) var(--z-ease); }
+[data-eight] .z8-prompt__open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-eight] .z8-prompt__open kbd { flex: none; color: var(--z-ink-3); font: inherit; }
+[data-eight] .z8-prompt__open:hover { background: var(--z-tone-2); }
+[data-eight] .z8-prompt__open:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
+@keyframes z8-open { from { opacity: 0; } }
+
 [data-eight] .z8-prompt__files { display: flex; flex-wrap: wrap; gap: 6px; max-height: 112px; overflow-y: auto; margin: 0; padding: 12px 14px 0; list-style: none; }
 [data-eight] .z8-prompt__files li { display: flex; align-items: center; gap: 7px; max-width: 260px; min-height: 34px; padding: 0 5px 0 11px; border-radius: 17px; background: var(--z-tone); color: var(--z-ink-2); font-size: var(--z-fs-small); }
 [data-eight] .z8-prompt__files li[data-problem] { background: var(--z-fail-bg); color: var(--z-fail-ink); max-width: 100%; }
@@ -91,4 +118,4 @@
 [data-eight] .z8-prompt__files button:focus-visible { outline: 2px solid var(--z-pri); }
 
 [data-eight] .z8-prompt__drop { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--z-pill); background: var(--z-sel); color: var(--z-on-sel); font-weight: 600; font-size: var(--z-fs-lead); pointer-events: none; }
-@media (forced-colors: active) { [data-eight] .z8-prompt__paper { border: 1px solid; } }
+@media (forced-colors: active) { [data-eight] :is(.z8-prompt__paper, .z8-prompt__open) { border: 1px solid; } }
