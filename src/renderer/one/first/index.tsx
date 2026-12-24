@@ -6,6 +6,8 @@ import type { PartProps } from '../contract'
 import { deskFor } from '../lead/desk-for'
 import { useRooms } from '../use-rooms'
 import { firstIsBehind, useNewHere } from './new-here'
+import { Hints } from './Hints'
+import { pictureOf, roomSeen, useFirst } from './progress'
 import { SKYLINE_BEFORE } from './skyline-before'
 import { wayIn } from './way-in'
 import './first.css'
@@ -23,8 +25,14 @@ export default function FirstPart(props: PartProps): JSX.Element | null {
   now.current = engine.workspaceId
   const rooms = useRooms(engine.rooms)
   const some = rooms !== null && rooms.length > 0
-  useEffect(() => { if (some) firstIsBehind() }, [some])
+  // The workspace that was seen with no rooms: one that appears there is their first, and is explained as it goes (M1293).
+  const empty = useRef<PartProps['engine']['rooms']>(null)
+  if (rooms?.length === 0) empty.current = engine.rooms
+  const roomId = rooms?.[0]?.id
+  useEffect(() => { if (roomId !== undefined) { roomSeen(roomId, empty.current === engine.rooms); firstIsBehind() } }, [roomId, engine.rooms])
+  const first = useFirst()
   const here = useNewHere(engine)
+  if (some && first != null) return <Hints {...props} first={first} />
   if (place.level !== 'floor' || !here) return null
   // The card leaves as its room arrives, a moment before it goes there. Gone to another workspace meanwhile, it stays where the person is.
   const from = engine.workspaceId
@@ -83,6 +91,8 @@ function WayInCard({ engine, go }: PartProps): JSX.Element {
       if (!here.current) return
       const asked = await deskFor(engine).ask({ goal: SKYLINE.goal, folder: made.dir, name: SKYLINE.room, rule: 'ask' })
       if (!asked.ok) { if (here.current) setTrouble(asked.reason); return }
+      roomSeen(asked.value.roomId, true)
+      pictureOf(asked.value.roomId, made.dir)
       go({ level: 'room', roomId: asked.value.roomId })
     } catch (e) {
       if (here.current) setTrouble(e instanceof Error ? e.message : String(e))

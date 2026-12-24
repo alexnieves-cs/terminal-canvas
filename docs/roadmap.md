@@ -108,13 +108,13 @@ Ships as: 7.0.0.
 - **M1310** A door for your phone on your own network, and who may use it. ([log](build-log/m1310-phone-door.md))
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
 - **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
+- **M1294** The first change, timed with a real agent: under three minutes in the middle of five runs. ([log](build-log/m1294-the-first-change-timed.md))
+- **M1293** The first room says one line at each new thing, and draws your name with the change you accepted. ([log](build-log/m1293-one-line-at-each-first-meeting.md))
 - **M1292** With no agent installed, one press opens a practice room with scripted agents. ([log](build-log/m1292-a-practice-room-in-the-app.md))
 - **M1291** A new person sees one thing to do, and their first room starts from it. ([log](build-log/m1291-the-way-in.md))
 - **M1290** A practice project a first room can work on, whose change can be seen. ([log](build-log/m1290-a-first-project.md))
 - **M1282** One light falls on everything in the new design, and it goes further than the prototype. ([log](build-log/m1282-one-light.md))
 - **M1281** What happens in a room is seen, and heard if you want. ([log](build-log/m1281-what-happens-is-seen.md))
 - **M1280** The new window has its settings, and names are tinted as you type them. ([log](build-log/m1280-settings-and-names.md))
-- **M1250** Agents of different makers and models share one room. ([log](build-log/m1250-mixed-agents.md))
-- **M1241** A room learns from being corrected: what you send back can become a rule, and every later order carries it. ([log](build-log/m1241-room-rules.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
