@@ -33,5 +33,7 @@ The window was looked at on Linux, not on a Mac.
 second page in the build there are two, and the first is only what the pages share, so both would have passed with the
 charts or three.js back in the first load. They read every script now.
 
-**Checks.** `scripts/verify-one-first-room.cjs` opens it in the built app from the card and looks for each of the above;
+**Checks.** `scripts/verify-one-first-room.cjs` opens it in the built app from the card: what it can reach, one
+window at a time, its crash and its closing. Not checked: menu keys, ⌘W, the missing menu bar, and calls between pages (WebRTC), whose
+direct UDP is turned off by a policy.
 `verify-one-first-way` 16 says when it is offered.
