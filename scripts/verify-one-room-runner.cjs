@@ -613,7 +613,7 @@ check('one-room.limits.1 at the most agents Settings lets work at once, one wait
   const s = w.state()
   return { pass: s.stage === 'breaking' && s.blocked === undefined && w.told.length === 2, s, told: w.told.length }
 })
-check('one-room.limits.2 past the budget nobody is told anything, the task says so in main's words, and it goes on after that', async () => {
+check('one-room.limits.2 past the budget nobody is told anything, the task says so in the words main gave, and it goes on after that', async () => {
   let over = true
   const w = await world({ script: { ann: [builds()], bob: [() => 'I could not break it.\n{"verdict":"held","findings":[]}'], cat: ['hang'] }, refuse: (m) => (over && m === 'bob' ? 'over the $5.00 budget for this canvas; raise it in settings, or start a new canvas' : null) })
   await w.until(blocked)

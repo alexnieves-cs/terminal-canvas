@@ -10,8 +10,8 @@ Behind `labs.oneZoom`. After M1111, from what its reviewers and the run's lead f
 - **A clash whose files have no name is refused**, and not read as no clash.
 - These are asked when something is recorded, and not when a saved room is read: a room from before this keeps its history.
 - **The limits in Settings hold in a room.** Main holds every message to the budget, the cap for each agent and the most
-  agents at once, whoever sends it. Past the budget the task says so in main's words, and goes on once there is money
-  again. An agent that waits for its turn is not called stuck.
+  agents at once, whoever sends it. Past the budget the task says so in main's words, and goes on when you raise it
+  and try again. An agent that waits for its turn is not called stuck.
 
 Not done: a turn that the budget ends half way reads "was stopped before the work was done". The next try names the budget.
 

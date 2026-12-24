@@ -10,8 +10,8 @@
 - Drive the room in the built app, with real agents again. So far this part was driven in the practice room.
 
 **Small follow-ups**
-- `one/proof/hops.ts` and `one/floor/facts.ts` say "changed the same lines" of every clash. It can also be a file one side
-  removed or turned into a folder, and git may name it `utils~HEAD`. After a merge by hand, the proof says the app did it.
+- `one/floor/facts.ts` says "changed the same lines" of every clash. It can also be a file one side removed or turned
+  into a folder. ZP fixes the same words in `one/proof/hops.ts`.
 - A turn the budget ends half way reads "was stopped before the work was done". The next try names the budget.
 - An agent's screen shows the raw verdict it ends with (`{"verdict":"held",...}`). It should read as a sentence.
 - The first builder gets no notes from the room. After Stop from the keyboard, focus is nowhere. At 820 px the second row of screens is cut.
