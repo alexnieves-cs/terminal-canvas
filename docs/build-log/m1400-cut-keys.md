@@ -1,14 +1,22 @@
-# M1400: a key that the 2,000-character window cut in half no longer reaches a card
+# M1400: the scrubber can be told that a text was cut, so half a key is not shown
 
-`worldText` writes every line an agent's card shows. It scrubs before it clips, so a clipped key cannot slip past
-the scrubber. But it also takes only the first 2,000 characters before it scrubs, so a pasted file is not run through
-every pattern, and that cut had no such care. The phone lane found it.
+A rule knows a key by its whole shape. A text that is cut first and scrubbed after shows the half the cut left. The
+line on an agent's card did that (`worldText` reads 2,000 characters), and the phone lane found it.
 
-- A key across the cut lost its end, so it had no shape to match. Its first part showed when most of what stood before
-  it was blank space. The word the window ends in is now left out.
-- A private key longer than the window had a header and no footer, and is only found as a pair. A message that began
-  with one showed its first lines. Everything after a header with no footer is now replaced.
+`redactCut(text, { start, end })` in `src/shared/redact.ts` is `redactSecrets` for a part of a text. The caller says
+which ends were cut.
 
-One word as long as the whole window is still shown, or a line with no spaces would show nothing.
+- **At the end**, a key that began and did not finish goes, from its first letters on. So does a password whose `@` is
+  gone, and everything after the header of a private key with no footer.
+- **At the start**, nothing says that the end of a key is one, so the cut word goes. Where the cut fell between two
+  lines, only a private key can be in two, and only that is looked for.
+- Ordinary words at a cut stay, also in a long line with no spaces.
 
-Check: `verify:feed` `world.feed.window.1`, at every place the cut can fall in a token and in a database address.
+`redactClip(text, max)` scrubs and then clips, for a short line from a long text.
+
+Two more, found on the way: a fetched address with a name and password in it lost its `://` before the scrubber saw it,
+and showed on the card. And a PGP private key was not known at all.
+
+The other places that cut before they scrub are M1401.
+
+Checks: `verify:redact-cut`, every place a cut can fall in every kind of key, and `verify:feed` `world.feed.window.1`.
