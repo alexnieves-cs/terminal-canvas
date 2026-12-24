@@ -603,6 +603,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1006 | A room can record that the branch moved on. [Log](build-log/m1006-branch-moved-on.md). | ✅ done |
 | M1007 | Wave two, set up for twelve lanes. [Log](build-log/m1007-wave-two-setup.md). | ✅ done |
 | M1008 | The first full Mac run of wave one. [Log](build-log/m1008-first-full-mac-run.md). | ✅ done |
+| M1009 | An owner's yes to a small edit in their file is part of the pull request. [Log](build-log/m1009-lent-files.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
 | M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
 | M1021 | The camera left React, and a pan or a zoom renders no panel. [Log](build-log/m1021-camera-store.md). | ✅ done |
@@ -639,7 +640,13 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 | M1230 | The lead answers questions from the record, with cards you can check. [Log](build-log/m1230-answers.md). | ✅ done |
+| M1231 | A question that needs judgment can be asked of the lead's planner. [Log](build-log/m1231-ask-the-planner.md). | ✅ done |
+| M1240 | An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. [Log](build-log/m1240-own-copy.md). | ✅ done |
+| M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
 | M1290 | A practice project a first room can work on, whose change can be seen. [Log](build-log/m1290-a-first-project.md). | ✅ done |
+| M1291 | A new person sees one thing to do, and their first room starts from it. [Log](build-log/m1291-the-way-in.md). | ✅ done |
+| M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
+| M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

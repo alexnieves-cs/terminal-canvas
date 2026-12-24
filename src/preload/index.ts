@@ -248,7 +248,7 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.PROMPT_DELETE, id)
   },
   files: {
-    list: (path: string) => ipcRenderer.invoke(IPC.FS_LIST, path)
+    list: (path: string, all?: true) => ipcRenderer.invoke(IPC.FS_LIST, path, all)
   },
   env: {
     report: (again?: boolean) => ipcRenderer.invoke(IPC.ENV_REPORT, again === true),
@@ -330,6 +330,11 @@ const bridge: CanvasBridge = {
     consider: (req: unknown) => ipcRenderer.invoke(IPC.RULES_CONSIDER, req),
     onChanged: (listener) => subscribe<void>(IPC_EVENTS.RULES_CHANGED, listener)
   },
+  phone: {
+    view: () => ipcRenderer.invoke(IPC.PHONE_VIEW),
+    act: (act: unknown) => ipcRenderer.invoke(IPC.PHONE_ACT, act),
+    onChanged: (listener) => subscribe<void>(IPC_EVENTS.PHONE_CHANGED, listener)
+  },
   ledger: {
     list: (panelId: string, limit: number) => ipcRenderer.invoke(IPC.LEDGER_LIST, panelId, limit),
     timeline: (filter: TimelineFilter, limit: number) => ipcRenderer.invoke(IPC.LEDGER_TIMELINE, filter, limit),
@@ -408,7 +413,8 @@ const bridge: CanvasBridge = {
     draft: (req) => ipcRenderer.invoke(IPC.TEAM_DRAFT, req)
   },
   lead: {
-    plan: (req) => ipcRenderer.invoke(IPC.LEAD_PLAN, req)
+    plan: (req) => ipcRenderer.invoke(IPC.LEAD_PLAN, req),
+    answer: (req) => ipcRenderer.invoke(IPC.LEAD_ANSWER, req)
   },
   // M320. The task doors.
   tasks: {

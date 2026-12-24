@@ -48,6 +48,7 @@ import { installKitProtocol, registerKitScheme } from './kit-protocol'
 import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
+import { createPhoneWiring, type PhoneHandlers } from './phone-wiring'
 import { createSealingDoor } from './bootstrap/sealing-door'
 import {
   createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
@@ -55,7 +56,7 @@ import {
 } from './bootstrap/panel-handlers'
 import {
   createAssetHandlers, createBoardHandlers, createDocxHandlers, createNodeFetchHandlers,
-  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring,
+  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring, createJudgeWiring,
   createUpdateHandlers
 } from './bootstrap/workspace-handlers'
 
@@ -225,6 +226,8 @@ const teamReporter = createTeamReporterWiring(state.presence, account)
 // SIMULATE_AGENTS=true only: the scripted world-event feed, started once the
 // window exists and stopped at quit. A no-op in every other launch.
 let worldSim: WorldSim | null = null
+/** M1310. The door for a paired phone (phone-wiring.ts), made after ready. */
+let phones: PhoneHandlers | undefined
 // M336–M337. `tc accounts|use|shares|share|open-share|share-role`: the same
 // account and share doors the app's menu and dialog use, each change behind a
 // Cancel-default dialog.
@@ -396,6 +399,7 @@ app.whenReady().then(async () => {
   // the wrong collaborator and showed up as a wrong answer on a channel, not
   // a type error. The harness entries (scripts/panels-harness.cjs, shot.cjs,
   // verify-canvas.cjs, verify-ipc-surface.cjs) pass the same named object.
+  phones = createPhoneWiring(state, stores)
   registerIpcHandlers({
     ptyManager: stores.ptyManager,
     layoutStore: stores.layoutStore,
@@ -442,6 +446,7 @@ app.whenReady().then(async () => {
     tools: createToolGeneratorWiring(state),
     team: createTeamDrafterWiring(state),
     lead: createLeadPlannerWiring(state, kit.setupRead, stores.runLedger),
+    judge: createJudgeWiring(state, stores.runLedger),
     pack: createPackWiring(state, stores, menu.afterPresetChange, which),
     publisher: createPublishHandlers(state, stores, control),
     // M300. The durable record's two doors, on the SAME ledger the M52 read
@@ -526,6 +531,8 @@ app.whenReady().then(async () => {
     panelKits: { list: () => ({ kits: panelKits.list() }), set: (name, on) => panelKits.set(name, on) },
     // M894. The missing-key notice's two doors; the yes is main's own dialog.
     sealingDoor: createSealingDoor(state, stores.sealing),
+    // M1310. The door for a paired phone. Shut until a person opens it, and always with One zoom off.
+    phones,
   })
   // M651. The run marker, behind the gate and BEFORE the window: its first
   // call reads what the previous run left, and the renderer's `lastExit` ask
@@ -689,6 +696,8 @@ app.on('before-quit', () => {
   // M54. Unlink the socket on the way out; a stale file is replaced at the
   // next listen anyway, but a clean quit should not leave a door on disk.
   void state.controlServer?.close()
+  // M1310. Nobody on the network is answered while the app goes.
+  void phones?.stop()
 
   // Presence: our awareness state removed on the way out, so peers see us
   // leave now rather than after y-protocols' 30s timeout.

@@ -9,6 +9,8 @@ import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
 import { receiptFromBridge } from './proof-attach'
 import { NO_RULES } from '../shared/accept-rules'
+import { PHONE_OFF, readPhoneAct } from '../shared/phone-door'
+import type { PhoneHandlers } from './phone-wiring'
 import type { UsageRow } from '@shared/run-ledger'
 import type { SkillWriteRequest, SkillCreateRequest, SkillRenameRequest, SkillDeleteRequest } from '@shared/ipc-contract'
 import type { PreviewCaptureResult, AssetPutResult, NodeFetchResult, PortableWriteResult, PortableReadResult } from '@shared/ipc-contract'
@@ -56,6 +58,7 @@ import { INERT_EXPORTERS, type Exporters } from './export'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
 import { INERT_TEAM, type TeamHandlers } from './team-draft'
 import { INERT_LEAD, type LeadPlanner } from './lead-planner'
+import { INERT_JUDGE, type Judge } from './answers'
 import type { ReviewSubject, ReviewDiffRequest, ReviewCommitRequest, ReviewCommitResult, ReviewDiscardRequest, ReviewDiscardResult } from '../shared/review'
 import type { NightFilmExportRequest, NightFilmRecordRequest, PanelTextExportRequest } from '../shared/export'
 import type { PtyManager } from './pty-manager'
@@ -720,6 +723,7 @@ export interface IpcDeps {
   team?: TeamHandlers;
   /** M1131. */
   lead?: LeadPlanner;
+  judge?: Judge;
   /** M253. */
   pack?: PackHandlers;
   /** M255. */
@@ -780,6 +784,8 @@ export interface IpcDeps {
   panelKits?: PanelKitHandlers;
   /** M894. The data key's state and the person's start-over (bootstrap/sealing-door.ts). */
   sealingDoor?: SealingDoor;
+  /** M1310. The phone's door (main/phone-wiring.ts). Absent: no phone is ever let in. */
+  phones?: PhoneHandlers;
 }
 
 export function registerIpcHandlers(deps: IpcDeps
@@ -832,6 +838,7 @@ export function registerIpcHandlers(deps: IpcDeps
     tools = INERT_TOOLS,
     team = INERT_TEAM,
     lead = INERT_LEAD,
+    judge = INERT_JUDGE,
     pack = INERT_PACK,
     publisher = INERT_PUBLISH,
     ledgerTimeline = async () => ({ entries: [], reachedStart: false }),
@@ -999,6 +1006,14 @@ export function registerIpcHandlers(deps: IpcDeps
     const receipt = receiptFromBridge(r?.receipt)
     return rules === undefined || typeof r?.itemId !== 'string' || receipt === undefined ? { kind: 'none' } : rules.consider({ itemId: r.itemId, receipt, ...(r.room === true ? { room: true as const } : {}) })
   })
+  // M1310. An unwired process has no door, and an act it cannot read does nothing.
+  const phones = deps.phones
+  ipcMain.handle(IPC.PHONE_VIEW, () => phones?.view() ?? PHONE_OFF)
+  ipcMain.handle(IPC.PHONE_ACT, (_event, raw: unknown) => {
+    const act = readPhoneAct(raw)
+    if (phones === undefined || act === null) return { ok: false, reason: phones === undefined ? 'phones are not wired in this process' : 'that is not something this can do', view: phones?.view() ?? PHONE_OFF }
+    return phones.act(act)
+  })
   // M479. Shape-checked here; the radar reads each lane's repository itself.
   ipcMain.handle(IPC.LANE_RADAR, (_event, raw: unknown) => {
     const lanes = Array.isArray(raw) ? raw.filter((l): l is { id: string; path: string } => typeof l?.id === 'string' && typeof l.path === 'string' && l.path.startsWith('/')).slice(0, RADAR_LANES_MAX) : []
@@ -1045,6 +1060,8 @@ export function registerIpcHandlers(deps: IpcDeps
     ...(typeof req?.cwd === 'string' ? { cwd: req.cwd } : {}),
     ...(typeof req?.check === 'string' ? { check: req.check } : {})
   }))
+  // M1231. Read field by field on the other side (`readJudgeRequest`), and scrubbed there.
+  ipcMain.handle(IPC.LEAD_ANSWER, (_event, req: unknown) => judge.ask(req))
   ipcMain.handle(IPC.UPDATE_CHECK, () => update.check())
   // M250. The renderer names a path (or none, for the chooser) and nothing
   // else; a non-string is treated as absent rather than trusted.
@@ -1365,8 +1382,9 @@ export function registerIpcHandlers(deps: IpcDeps
   // wrong here. A directory that vanished under an expanded tree node must
   // reach readDir's own `gone` arm, not silently render $HOME's contents
   // under a heading that still names the deleted directory.
-  ipcMain.handle(IPC.FS_LIST, (_event, path: string) =>
-    readDir(expandTilde(path), { showHidden: layoutStore.getSetting('files.showHidden') === true })
+  // M1240. `all` is for looking for links on the way to a file: one that Settings hides leads out of a folder all the same.
+  ipcMain.handle(IPC.FS_LIST, (_event, path: string, all?: unknown) =>
+    readDir(expandTilde(path), { showHidden: all === true || layoutStore.getSetting('files.showHidden') === true })
   )
 
   ipcMain.handle(IPC.SETTINGS_LIST, () =>

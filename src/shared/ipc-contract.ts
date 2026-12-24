@@ -1,5 +1,6 @@
 import type { TeamDraftRequest, TeamDraftResult } from './goal-team'
 import type { LeadPlanRequest, LeadPlanResult } from './lead/plan'
+import type { JudgeRequest, JudgeResult } from './answers/judge'
 import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
@@ -21,6 +22,7 @@ import type { PrepareResult, RepoSetup } from './repo-setup'
 import type { EditorOpenResult, EditorTarget } from './editor-open'
 import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
+import type { PhoneAct, PhoneResult, PhoneView } from './phone-door'
 import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
 import type { ImageResult, StarterFiles } from './starter'
 import type { TemplateSaveResult } from './templates'
@@ -737,6 +739,8 @@ export const IPC = {
   TEAM_DRAFT: 'team:draft',
   /** M1131. A sentence in, the lead's plan for a room out: one headless run with no tools; nothing starts. */
   LEAD_PLAN: 'lead:plan',
+  /** M1231. A question and the lines of some cards in, sentences that each name a card out: one headless run with no tools. */
+  LEAD_ANSWER: 'lead:answer',
   /** M48. The environment report: what main found at startup, key names only. */
   ENV_REPORT: 'env:report',
   /** The UX pass (5.5). The claude/codex sessions already running in the person's own tmux. Read-only: `list-panes` on their default server, nothing else. */
@@ -872,6 +876,13 @@ export const IPC = {
   RULES_PAUSE: 'rules:pause',
   RULES_SWITCH: 'rules:switch',
   RULES_CONSIDER: 'rules:consider',
+  /**
+   * M1310. The door a paired phone uses on your own network (`shared/phone-door.ts`,
+   * `main/phone-view.ts`). Like the rules above, THE WINDOW IS THE ONLY DOOR to it:
+   * no `tc` verb, workflow node or setting opens it, pairs a phone or removes one.
+   */
+  PHONE_VIEW: 'phone:view',
+  PHONE_ACT: 'phone:act',
   /**
    * M65. The spawn sheet: main resolves a preset (absent command included)
    * or a typed command into a template, refuses a directory that does not
@@ -1502,6 +1513,8 @@ export const IPC_EVENTS = {
   CLOUD_CHANGED: 'cloud:changed',
   /** M960. A rule was written, paused or used: every reader asks again. */
   RULES_CHANGED: 'rules:changed',
+  /** M1310. The door opened or shut, or a phone was paired or left: ask again. */
+  PHONE_CHANGED: 'phone:changed',
   /** M702. A kit switch changed: every kit panel re-reads its kit. */
   KITS_CHANGED: 'kits:changed',
   /** M702. `tc kit add <name>` asks the RENDERER over an ephemeral reply channel (board:add's shape). */
@@ -2224,7 +2237,8 @@ export interface CanvasBridge {
   }
   files: {
     /** `path` is absolute and UNEXPANDED `~` is allowed: main resolves it. */
-    list: (path: string) => Promise<DirResult>
+    /** `all`: names that start with a dot too, whatever Settings says. */
+    list: (path: string, all?: true) => Promise<DirResult>
   }
   /** M311. See COMBINE_RUN. */
   combine: {
@@ -2326,6 +2340,12 @@ export interface CanvasBridge {
     setOn(on: boolean): Promise<void>
     /** M1140. `room` asks the rule of the room the task is in, and no written one. */
     consider(req: { itemId: string; receipt: Receipt; room?: true }): Promise<RuleConsiderResult>
+    onChanged(listener: () => void): () => void
+  }
+  /** M1310. See PHONE_VIEW. */
+  phone: {
+    view(): Promise<PhoneView>
+    act(act: PhoneAct): Promise<PhoneResult>
     onChanged(listener: () => void): () => void
   }
   ledger: {
@@ -2463,9 +2483,10 @@ export interface CanvasBridge {
   goalTeam: {
     draft(req: TeamDraftRequest): Promise<TeamDraftResult>
   }
-  /** M1131. See LEAD_PLAN. */
+  /** M1131. See LEAD_PLAN and LEAD_ANSWER. */
   lead: {
     plan(req: LeadPlanRequest): Promise<LeadPlanResult>
+    answer(req: JudgeRequest): Promise<JudgeResult>
   }
   /** M320–M321. The task doors — see TASK_EVIDENCE, TASK_EVIDENCE_INDEX, TASK_EXPORT_HANDOFF. */
   tasks: {
