@@ -79,9 +79,28 @@ app.whenReady().then(async () => {
 
   await open('scene=stuck')
   const on = await js(`const b = await until(() => $('.lead-plan__steps .z8-btn')); const said = b.closest('li').textContent, name = b.getAttribute('aria-label'), many = all('.lead-plan__steps .z8-btn').length
-    b.click(); b.click(); await until(() => $('.lead-plan__steps .z8-btn') === null); await new Promise((r) => setTimeout(r, 200)); return { said, name, many, at: document.activeElement.tagName, now: $('.lead-plan__steps li').textContent, trouble: $('.lead__now[data-trouble]')?.textContent }`)
+    b.click(); b.click(); await new Promise((r) => setTimeout(r, 30)); const busy = { dead: $('.lead-plan__steps .z8-btn')?.getAttribute('aria-disabled'), says: $('.lead-plan__steps .z8-btn')?.textContent, left: all('.lead-plan__steps .z8-btn').length }; await until(() => $('.lead-plan__steps .z8-btn') === null); await new Promise((r) => setTimeout(r, 200)); return { busy, said, name, many, at: document.activeElement.tagName, now: $('.lead-plan__steps li').textContent, trouble: $('.lead__now[data-trouble]')?.textContent }`)
   const who = /^Give it to (\S+): Write a member/.exec(on.name)?.[1]
   ok('lead.bar.13 a task that came back broken three times is sent on by one press, to the one the button names', who !== undefined && on.many === 1 && /broken 3 times/.test(on.said) && on.at === 'H2' && on.now.endsWith(`${who} is fixing it`) && on.trouble === undefined, say(on))
+  const still = say(on.busy) === say({ dead: 'true', says: 'Stopping the last one first', left: 1 })
+  ok('lead.bar.17 while the last agent is still stopping the button says so, waits, and does not go', still, say(on.busy))
+
+  await open('scene=held')
+  const held = await js(`const b = await until(() => $('.lead-plan__steps .z8-btn')); const said = b.closest('li').textContent, name = b.getAttribute('aria-label')
+    b.click(); b.click(); await until(() => $('.lead-plan__steps .z8-btn') === null); return { said, name, at: document.activeElement.tagName, now: $('.lead-plan__steps [data-mark]').textContent, trouble: $('.lead__now[data-trouble]')?.textContent }`)
+  ok('lead.bar.18 finished work that could not land is tried again from the plan', /^Try again: Write a member/.test(held.name) && /could not be merged/.test(held.said) && held.at === 'H2' && !/could not be merged/.test(held.now) && held.trouble === undefined, say(held))
+
+  await open('scene=halted')
+  const halted = await js(`await until(() => /Stopped/.test($('.lead-plan__steps')?.textContent)); return { rows: all('.lead-plan__steps li').map((l) => [l.dataset.mark, l.querySelector('small').textContent]), buttons: all('.lead-plan__steps .z8-btn').length }`)
+  const slow = await js(`const line = () => all('.lead-plan__steps small').map((x) => x.textContent).find((t) => /^(Ada|Stopped while Ada) /.test(t)), wait = () => new Promise((r) => setTimeout(r, 200)), said = []
+    leadChat.seedChat('chat-a', { snapshot: { status: 'streaming', cwd: '/Users/me/code/recipes', pending: [], messages: [], sessionId: 's' } }); await wait(); said.push(line())
+    leadChat.applyChatEvent({ id: 'chat-a', type: 'status', status: 'ready' }); await wait(); said.push(line()); return said`)
+  await open('scene=halted')
+  const names = await js(`await until(() => /Stopped/.test($('.lead-plan__steps')?.textContent)); const label = () => $('.lead-plan__steps .z8-btn')?.textContent, wait = () => new Promise((r) => setTimeout(r, 200)), said = []
+    await leadPlay((now, tell) => { delete now.stopped; return tell(now, 2, { kind: 'blocked', why: 'It stopped' }) }); await wait(); said.push(label()); return said`)
+  ok('lead.bar.21 the button says it in the words of the room\'s card', names[0] === 'Try again with Ada', say(names))
+  ok('lead.bar.20 one that has not stopped yet is shown at work until it has', slow[0] === 'Ada is building it' && slow[1] === 'Stopped while Ada was building it', say(slow))
+  ok('lead.bar.19 in a room you stopped the plan says who was stopped at what', halted.rows.filter(([m, t]) => m === 'idle' && /^Stopped while \S+ was (trying to break|building) it$/.test(t)).length === 2 && halted.rows.every(([m]) => m === 'idle') && halted.buttons === 0, say(halted))
 
   await open('scene=running')
   const asks = await js(`await until(() => $('.lead-plan__steps [data-mark="check"]')); const line = () => all('.lead-plan__steps li').map((l) => l.dataset.mark).join(), wait = () => new Promise((r) => setTimeout(r, 200)), said = [line()]

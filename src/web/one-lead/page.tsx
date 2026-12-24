@@ -28,7 +28,7 @@ import './page.css'
 const ask = new URLSearchParams(location.search)
 const scene = ask.get('scene') ?? 'empty'
 /** The scenes whose plan has started. */
-const live = scene === 'running' || scene === 'stuck'
+const live = scene === 'running' || scene === 'stuck' || scene === 'held' || scene === 'halted'
 const theme = (ask.get('theme') === 'dark' ? 'dark' : 'light')
 document.documentElement.dataset.theme = theme
 const FOLDER = '/Users/me/code/recipes'
@@ -60,6 +60,7 @@ const never = (): (() => void) => () => {}
 Object.assign(window, { canvas: {
   lead: { plan },
   settings: { list: async () => [{ id: 'agents.maxConcurrent', value: 0 }], onChanged: never },
+  worktree: { list: async () => { await new Promise((r) => setTimeout(r, 150)); return [] } },
   teammate: { list: async () => structuredClone(team), save: async (t: PersistedTeammate) => { team = [...team.filter((x) => x.id !== t.id), t]; return t }, choosePlace: async () => FOLDER },
   workspace: { list: async () => [{ id: `page-${scene}`, name: 'Recipes', panelIds: [], active: true }] },
   git: { root: async (dir: string) => (dir === FOLDER ? dir : null) },
@@ -72,6 +73,8 @@ const rooms = createRoomsClient({
   list: async () => structuredClone(stored),
   save: async (_w, s) => { const r = saveRooms(stored, s); if (r.kind === 'saved') stored = r.rooms; return structuredClone(r) }
 }, 'w')
+/** The room is changed as an agent or you would, from the suite. `n`: which task of the plan. */
+Object.assign(window, { leadPlay: (act: (room: Room, tell: (room: Room, n: number, e: object) => Room) => Room) => rooms.change((all) => ({ ok: true, value: [act({ ...all[0]! }, (room, n, e) => must(recordHandover(room, room.plan[n]!.itemId, { at: Date.now() + 100, ...e } as HandoverEvent, []))), ...all.slice(1)] })) })
 const must = <T,>(r: RoomResult<T>): T => { if (!r.ok) throw new Error(r.reason); return r.value }
 
 function Page(): JSX.Element {
@@ -85,7 +88,7 @@ function Page(): JSX.Element {
     workspaceId: `page-${scene}`, workspaceName: 'Recipes', rooms, panels, panelsRef: { current: panels }, workItems: items, workItemsRef: itemsRef, teammates,
     reloadTeammates: async () => { setTeammates(structuredClone(team)) },
     paletteActions: {
-      addWorkItem: (t: PersistedWorkItem) => set(upsertWorkItem(itemsRef.current, t, Date.now())),
+      addWorkItem: (t: PersistedWorkItem) => set(upsertWorkItem(itemsRef.current, scene === 'stuck' ? { ...t, worktreeId: 'lane' } : t, Date.now())),
       removeWorkItem: (id: string) => { const r = removeWorkItem(itemsRef.current, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; set(r.items); return { kind: 'ran' } }
     }
   } as unknown as OneEngine
@@ -108,7 +111,7 @@ function Page(): JSX.Element {
         tell(room.plan[0]!.itemId, { kind: 'assigned', agent: a!, at: t, by: 'lead' })
         tell(room.plan[0]!.itemId, { kind: 'built', agent: a!, at: t + 1, change })
         tell(room.plan[0]!.itemId, { kind: 'assigned', agent: b!, at: t + 2, by: 'lead' })
-        if (scene === 'running') tell(room.plan[2]!.itemId, { kind: 'assigned', agent: a!, at: t + 3, by: 'lead' })
+        if (scene === 'running' || scene === 'halted') tell(room.plan[2]!.itemId, { kind: 'assigned', agent: a!, at: t + 3, by: 'lead' })
         if (scene === 'stuck') {
           const it = room.plan[0]!.itemId, on = (n: number): typeof change => ({ base: 'abc', content: String(n).repeat(32) })
           for (const n of [1, 2, 3]) {
@@ -119,6 +122,14 @@ function Page(): JSX.Element {
             tell(it, { kind: 'assigned', agent: b!, at: t + n * 10 + 3, by: 'lead' })
           }
         }
+        if (scene === 'held') {
+          const it = room.plan[0]!.itemId, c = room.team[2]!.agentId
+          tell(it, { kind: 'held', agent: b!, at: t + 6, change, required: ['npm test'], checks: [{ key: 'l:4', panelId: 'checks', command: 'npm test', exitCode: 0, startedAt: t + 4, at: t + 5, tested: change, change }] })
+          tell(it, { kind: 'assigned', agent: c, at: t + 7, by: 'lead' })
+          tell(it, { kind: 'read', agent: c, at: t + 8, change, clean: true, said: 'Fine' })
+          tell(it, { kind: 'blocked', at: t + 9, why: 'Your own folder has changes that are not committed, so it could not be merged' })
+        }
+        if (scene === 'halted') now = { ...now, stopped: t + 10 }
         now = { ...now, team: now.team.map((s) => (s.agentId === a ? { ...s, panelId: 'chat-a' } : s)) }
         const pay = must(makeMove([now, must(newRoom({ id: 'pay', name: 'Payments', goal: 'No charge is ever taken twice', at: t }))], { kind: 'rule', roomId: 'pay', rule: 'go' }, { id: 'pay/rule', at: t, by: 'you' }))
         return { ok: true, value: pay }

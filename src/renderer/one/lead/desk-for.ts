@@ -7,6 +7,7 @@ import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { getAgentState } from '@renderer/session/agent-state-store'
 import { getChat } from '@renderer/chat/chat-store'
 import type { OneEngine } from '../contract'
+import { giveTo, unblock } from '../room/acts'
 import { roomFacts } from '../room/facts'
 import { createDesk, folderOf, handOf, type Desk, type DeskState } from './desk'
 
@@ -55,6 +56,8 @@ export function deskFor(engine: OneEngine): Desk {
     addTask: (t) => { ref.current.paletteActions.addWorkItem({ ...t, state: WORK_ITEM_STATES[0] as PersistedWorkItem['state'] }) },
     removeTask: (id) => (item(id) === undefined ? { kind: 'ran' } : ref.current.paletteActions.removeWorkItem(id)),
     titleOf: (id) => item(id)?.title,
+    giveTo: (roomId, itemId, agent) => giveTo(ref.current, roomId, itemId, agent),
+    unblock: (roomId, itemId) => unblock(ref.current, roomId, itemId),
     limit: () => limit,
     store: { read: () => localStorage.getItem(key), write: (text) => localStorage.setItem(key, text) },
     now: () => Date.now(),
