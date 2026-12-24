@@ -619,6 +619,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1101 | The floor of the One zoom window shows every room, who is in it, what each is doing and what waits for you. [Log](build-log/m1101-the-floor.md). | ✅ done |
 | M1102 | One camera goes through Floor, Room, Screen and Proof. [Log](build-log/m1102-one-camera.md). | ✅ done |
 | M1110 | A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. [Log](build-log/m1110-room-runner.md). | ✅ done |
+| M1111 | A person stops, hands over and sends back work in a room, and work that falls behind is brought up to date. [Log](build-log/m1111-room-hands.md). | ✅ done |
+| M1112 | The room, with every agent's screen in the middle and what they say beside it. [Log](build-log/m1112-room-screen.md). | ✅ done |
 | M1120 | A running terminal can be lent to another screen, taken over, and handed back with nothing lost. [Log](build-log/m1120-lend-a-terminal.md). | ✅ done |
 | M1121 | An agent's live screen at every size, with the controls under the full one. [Log](build-log/m1121-live-screens.md). | ✅ done |
 | M1122 | A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. [Log](build-log/m1122-take-over-a-chat.md). | ✅ done |
