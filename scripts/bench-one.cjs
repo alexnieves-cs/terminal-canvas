@@ -146,8 +146,12 @@ const DRIVE = `window.__bench = (() => {
 
 const live = { stop: null }
 
+/** One run has about ten steps a phase; a run that has said nothing for this long is stuck, and a job cut off at its limit says nothing either. */
+const STUCK_MS = 240_000
+
 async function runOnce(tree, f, index) {
-  const say = (s) => console.log(`[one ${new Date().toISOString().slice(11, 19)}] ${tree.label} run ${index + 1}: ${s}`)
+  let watch
+  const say = (s) => { clearTimeout(watch); watch = setTimeout(() => { console.error(`stuck since: ${s}`); void app.kill(); process.exitCode = 2 }, STUCK_MS); console.log(`[one ${new Date().toISOString().slice(11, 19)}] ${tree.label} run ${index + 1}: ${s}`) }
   // A home of its own, whose only `claude` is the busy one.
   const machine = W.cleanMachine('one')
   const { userData, repo } = machine
@@ -177,8 +181,10 @@ async function runOnce(tree, f, index) {
     await R.sleep(1500)
     const bare = await app.js(`window.__bench.run('bare', ${f.seconds * 1000})`)
     await over(false)
+    say('the new window opens')
 
     const terminals = await R.openPanels(app, f.terminals, 15000, Array(f.terminals).fill(repo))
+    say(`${terminals.length} terminals open`)
     const before = new Set(await app.js(`[...document.querySelectorAll('.panel')].map((p) => p.dataset.panelId)`))
     for (let i = 0; i < f.chats; i += 1) {
       const r = await app.js(`window.__m73Chat(${JSON.stringify(repo)})`)
@@ -186,27 +192,31 @@ async function runOnce(tree, f, index) {
     }
     const chats = (await app.js(`[...document.querySelectorAll('.panel[data-panel-kind="chat"]')].map((p) => p.dataset.panelId)`)).filter((id) => !before.has(id))
     if (chats.length !== f.chats) throw new Error(`${chats.length} chats on the canvas, not ${f.chats}`)
-    for (const id of chats) {
-      const sent = await app.js(`window.canvas.agentSession.send(${JSON.stringify(id)}, 'Go on until it is done', [])`)
-      if (sent === undefined || sent.kind === 'refused') throw new Error(`a chat took no message: ${JSON.stringify(sent)}`)
-    }
-    for (let i = 0; i < terminals.length; i += 1) await app.js(`window.canvas.pty.write({ panelId: ${JSON.stringify(terminals[i])}, data: ${JSON.stringify(`sh '${script}' 1 ${i}\n`)} }).then(() => true)`)
+    say(`${chats.length} chats open`)
     const { list } = makeRooms(terminals, chats)
     const workspace = await app.js(`window.canvas.workspace.list().then((l) => l.find((w) => w.active).id)`)
     const saved = await app.js(`window.canvas.room.save(${JSON.stringify(workspace)}, { rooms: ${JSON.stringify(list.map((r) => ({ ...r, rev: 0 })))} })`)
     if (saved.kind !== 'saved') throw new Error(`the rooms were not kept: ${saved.reason ?? saved.kind}`)
     if (!(await over(true))) throw new Error('the new window never opened over the agents')
     if (!(await R.waitUntil(() => app.js(`document.querySelectorAll('.one-floor__card').length === ${ROOMS.length}`), 8000, 50))) throw new Error('the floor never showed its rooms')
+    // Told only now: the current app, uncovered, is so busy drawing fifteen chats at once that it answers nobody.
+    for (const id of chats) {
+      const sent = await app.js(`window.canvas.agentSession.send(${JSON.stringify(id)}, 'Go on until it is done', [])`)
+      if (sent === undefined || sent.kind === 'refused') throw new Error(`a chat took no message: ${JSON.stringify(sent)}`)
+    }
+    for (let i = 0; i < terminals.length; i += 1) await app.js(`window.canvas.pty.write({ panelId: ${JSON.stringify(terminals[i])}, data: ${JSON.stringify(`sh '${script}' 1 ${i}\n`)} }).then(() => true)`)
+    say('everybody has been told to work')
     const idOf = { screen: chats[0], terminal: terminals[0], pinch: chats[0], fly: chats[1] ?? chats[0] }
     const go = (p, ms) => app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)}).then(() => window.__bench.run('${p}', ${ms}, ${JSON.stringify(idOf[p] ?? null)}))`)
     say(`${terminals.length} terminals and ${chats.length} chats at work (gpu: ${gpu})`)
     // Warm: once through, kept out of the numbers.
-    for (const p of f.only) await go(p, 2000)
+    for (const p of f.only) { await go(p, 2000); say(`warm: ${p}`) }
     const out = { tree: tree.label, run: index + 1, gpu, phases: { bare }, profile: {} }
     for (const p of f.only) {
       const r = await go(p, f.seconds * 1000)
       if (r.failed !== null) throw new Error(`${p}: ${r.failed}`)
       out.phases[p] = r
+      say(`${p}: 95 of 100 under ${stats(r.dts).p95} ms, longest ${stats(r.dts).max}`)
       if (f.shots !== null && index === 0) { mkdirSync(f.shots, { recursive: true }); const { data } = await app.page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(f.shots, `${tree.label}-${p}.png`), Buffer.from(data, 'base64')) }
     }
     const busy = await app.js(`window.canvas.agentSession.list().then((l) => l.filter((s) => s.status === 'streaming').length).catch(() => null)`)
@@ -216,6 +226,7 @@ async function runOnce(tree, f, index) {
     say(['bare', ...f.only].map((p) => { const s = stats(out.phases[p].dts); return `${p} ${s.p95}/${s.max}` }).join(', ') + ` (p95/longest), ${busy} chats still at work`)
     return out
   } finally {
+    clearTimeout(watch)
     await app.quit(20_000).catch(() => app.kill())
     R.cleanup(userData, socket)
     live.stop = null
