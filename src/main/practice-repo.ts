@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
-import { join, sep } from 'node:path'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, sep } from 'node:path'
 import { SKYLINE_NAME_MAX, type PracticePicture, type PracticeResult } from '../shared/practice'
 
 /**
@@ -144,7 +144,9 @@ export const SKYLINE_FILES: Record<string, string> = {
     'exit $failed',
     ''
   ].join('\n'),
-  Makefile: 'test:\n\t@sh test.sh\n\n.PHONY: test\n'
+  Makefile: 'test:\n\t@sh test.sh\n\n.PHONY: test\n',
+  // A machine set to write Windows line endings writes them into every agent's copy, and `sh` cannot read those.
+  '.gitattributes': '* text eol=lf\n'
 }
 
 const GIT_MS = 10_000
@@ -165,22 +167,31 @@ export function prepareSkyline(parent: string, git: string | null, env: Readonly
   } catch (e) {
     return { kind: 'refused', reason: `the practice project could not be made: ${e instanceof Error ? e.message : String(e)}` }
   }
-  const run = (...args: string[]): string => execFileSync(git, args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: GIT_MS, env: { ...process.env, ...env } })
+  // An app started from inside another repository's hook has GIT_DIR and its kind set, and all of this would land there.
+  const around = Object.fromEntries(Object.entries({ ...process.env, ...env }).filter(([k]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX)$/.test(k)))
+  // No hook of the person's: they would judge a project they never made.
+  const run = (...args: string[]): string => execFileSync(git, ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: GIT_MS, env: around })
   try {
-    // No template: somebody's own hooks would judge a commit they never made.
+    // Nor one that came with a template.
     run('init', '-q', '--template=')
     // By name, because `init -b` is newer than some gits.
     run('symbolic-ref', 'HEAD', 'refs/heads/main')
     // A fresh Mac has no name for commits, and then no agent here could make one and nothing could be accepted.
     for (const [key, value] of [['user.name', 'Terminal Canvas practice'], ['user.email', 'practice@terminal-canvas.invalid']] as const) {
-      try { run('config', key) } catch { run('config', key, value) }
+      let known = ''
+      try { known = run('config', key).trim() } catch { /* not set at all */ }
+      if (known === '') run('config', key, value)
     }
-    run('add', '-A')
-    run('-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '--no-verify', '-m', 'A name, drawn as a skyline')
+    // Forced: a person may ignore `*.sh` everywhere, and this project is mostly that.
+    run('add', '-A', '-f')
+    run('-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'A name, drawn as a skyline')
     return { kind: 'ready', dir, git: true }
   } catch (e) {
-    const said = String((e as { stderr?: unknown }).stderr ?? '').trim().split('\n').pop() || (e instanceof Error ? e.message : String(e))
-    return { kind: 'refused', reason: `git could not make the project: ${said}` }
+    try { rmSync(dirname(dir), { recursive: true, force: true }) } catch { /* what is left is a few small files */ }
+    const said = String((e as { stderr?: unknown }).stderr ?? '').trim()
+    // A Mac without Apple's developer tools has a `git` that only opens the window that installs them.
+    if (/xcode-select|xcrun|developer tools/i.test(said)) return { kind: 'refused', reason: 'git is not on this Mac yet. Your Mac has opened a window that installs it. Press Install there, and try again when it is done' }
+    return { kind: 'refused', reason: `git could not make the project${said === '' ? '' : `: ${said.split('\n').pop()}`}` }
   }
 }
 
@@ -205,16 +216,24 @@ export function practicePicture(parent: string, dir: string, name: string, env: 
   return new Promise((done) => {
     // Its own group, so that a script that never ends is stopped with whatever it started. It is given
     // where programs are and nothing else: what the login shell holds (keys, tokens) is not a drawing's business.
-    const child = spawn('/bin/sh', ['skyline.sh', word], { cwd: real, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: env.PATH ?? process.env.PATH ?? '/usr/bin:/bin', LANG: 'en_US.UTF-8' } })
+    const start = () => spawn('/bin/sh', ['skyline.sh', word], { cwd: real, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: env.PATH ?? process.env.PATH ?? '/usr/bin:/bin', LANG: 'en_US.UTF-8' } })
+    let child: ReturnType<typeof start>
+    try { child = start() } catch (e) { done(refused(`the script could not be started: ${e instanceof Error ? e.message : String(e)}`)); return }
+    // With no files left to open there is a child with nothing to read from, and its reason comes as an event.
+    if (!child.stdout || !child.stderr) { child.on('error', () => undefined); done(refused('the script could not be started: this computer has too many files open')); return }
     const out: Buffer[] = []
     let size = 0
     let err = ''
     let answered = false
+    const kill = (): void => { try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL') } catch { /* it had ended */ } }
+    // Quitting the app inside those seconds would leave the clock behind and the script running.
+    process.once('exit', kill)
     const end = (answer: PracticePicture): void => {
       if (answered) return
       answered = true
       clearTimeout(clock)
-      try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL') } catch { /* it had ended */ }
+      process.off('exit', kill)
+      kill()
       child.stdout.destroy(); child.stderr.destroy()
       done(answer)
     }
@@ -222,10 +241,10 @@ export function practicePicture(parent: string, dir: string, name: string, env: 
     child.stdout.on('data', (part: Buffer) => { size += part.length; if (size > PICTURE_MAX) end(refused('the picture is too big to show')); else out.push(part) })
     child.stderr.on('data', (part: Buffer) => { err = (err + part.toString('utf8')).slice(-2000) })
     child.on('error', (e) => end(refused(`the script could not be started: ${e.message}`)))
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       const svg = Buffer.concat(out).toString('utf8').trim()
-      if (code !== 0) end(refused(`the script failed: ${err.trim().split('\n').pop() || `it ended with ${code}`}`))
-      else if (!/^(<\?xml[^>]*>\s*)?<svg[\s>]/.test(svg)) end(refused('the script did not draw a picture'))
+      if (code !== 0) end(refused(`the script failed: ${err.trim().split('\n').pop() || (signal === null ? `it ended with ${code}` : 'it was stopped')}`))
+      else if (!/^(?:<\?[^>]*>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|\s)*<svg[\s>]/i.test(svg)) end(refused('the script did not draw a picture'))
       else end({ kind: 'picture', svg })
     })
   })
