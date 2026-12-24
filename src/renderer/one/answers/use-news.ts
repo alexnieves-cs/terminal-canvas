@@ -15,8 +15,8 @@ export function useNews(engine: OneEngine, place: Place, quiet: boolean): { news
   })), [waits, told, place])
   useEffect(() => {
     if (waits === undefined || now === undefined) return
-    // An agent that stopped asking may ask again, and that is news.
-    const here = new Set(waits.map((w) => w.key))
+    // What was asked and answered is not kept for ever, and one with no name of its own may be asked again.
+    const here = new Set(waits.flatMap((w) => w.keys))
     store.tell(now.seen, { forget: (k) => k.startsWith('asks/') && !here.has(k) })
   }, [store, waits, now])
   return quiet || now?.news === undefined ? undefined : { news: now.news, told: () => store.tell(now.news?.keys ?? []) }

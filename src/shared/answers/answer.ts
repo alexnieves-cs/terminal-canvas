@@ -2,7 +2,7 @@ import { sameReviewIdentity } from '../review-identity'
 import type { AgentId, Room } from '../rooms'
 import { agentCard, agentSource, claim, piecesOf, proofOf, readRooms, pastTrouble, runCard, since, sources, timeOf, told, touched, troublesNow, wide, workCard, blockedAt, type Piece, type Trouble } from './record'
 import type { Answer, AnswerFacts, AnswerMark, Card, Claim, Question, Source, Subject } from './types'
-import { ago, brief, count, listed, money, quoted, sentence } from './words'
+import { ago, brief, count, listed, money, quoted, sentence, whenStopped } from './words'
 
 /**
  * M1230. A question the record answers, answered from the record, with no
@@ -164,13 +164,14 @@ const wideOr = (about: Subject, f: AnswerFacts): Source => {
 
 /* ── Who is stuck, and what waits for me? ────────────────────────────────── */
 
-interface Held { /** Undefined: it asked in the middle of its work, so it has stopped now. */ since?: number; text: string; from: Source; card: Card | undefined; itemId?: string; agentId?: AgentId; kind: 'decide' | 'stopped' | 'asks' | 'quiet' | 'halted' }
+interface Held { /** Undefined: it asked in the middle of its work, so it has stopped now. */ since?: number; text: string; from: Source; card: Card | undefined; itemId?: string; agentId?: AgentId; /** Each thing an agent asks. */ ids?: string[]; kind: 'decide' | 'stopped' | 'asks' | 'quiet' | 'halted' }
 
 function heldIn(f: AnswerFacts, room: Room): Held[] {
   const ps = piecesOf(f, { roomId: room.id }).filter((p) => p.planned)
-  const asks = new Map<AgentId, string>(), requests = new Map<AgentId, number>()
+  const asks = new Map<AgentId, string>(), ids = new Map<AgentId, string[]>(), requests = new Map<AgentId, number>()
   const out: Held[] = []
   for (const w of f.waiting(room)) {
+    if (w.kind === 'question' || w.kind === 'request') ids.set(w.agentId, [...ids.get(w.agentId) ?? [], w.kind === 'question' ? w.questionId : w.requestId])
     if (w.kind === 'question') asks.set(w.agentId, 'is asking you a question')
     else if (w.kind === 'request') {
       const n = (requests.get(w.agentId) ?? 0) + 1
@@ -181,12 +182,12 @@ function heldIn(f: AnswerFacts, room: Room): Held[] {
       const p = ps.find((x) => x.itemId === w.itemId)
       if (p === undefined) continue
       const bad = w.kind === 'decide' ? troublesNow(f, p)[0] : undefined
-      out.push({ since: w.kind === 'blocked' ? blockedAt(p) : w.since, itemId: w.itemId, kind: w.kind === 'decide' ? 'decide' : 'stopped', from: bad?.from ?? proofOf(p), card: workCard(f, p), text: w.kind !== 'decide' ? `${quoted(p.task.title)} cannot go on: ${lower(brief(w.why))}` : `${quoted(p.task.title)} waits for your answer${bad === undefined ? '' : `, and ${bad.text}`}` })
+      out.push({ since: w.kind === 'blocked' ? blockedAt(p) : w.since, itemId: w.itemId, kind: w.kind === 'decide' ? 'decide' : 'stopped', from: bad?.from ?? proofOf(p), card: workCard(f, p), text: w.kind !== 'decide' ? `${quoted(p.task.title)} cannot go on: ${lower(brief(whenStopped(w.why, room.stopped !== undefined)))}` : `${quoted(p.task.title)} waits for your answer${bad === undefined ? '' : `, and ${bad.text}`}` })
     }
   }
   // Lent out, it is asking in the room it was lent to.
   for (const a of f.asking?.(room) ?? []) if (!asks.has(a) && !room.team.some((s) => s.agentId === a && s.lentTo !== undefined)) asks.set(a, 'needs you on its screen')
-  for (const [agentId, does] of asks) out.unshift({ agentId, kind: 'asks', from: agentSource(f, room, agentId), card: agentCard(f, room, agentId), text: `${f.agent(room, agentId).name} ${does}` })
+  for (const [agentId, does] of asks) out.unshift({ agentId, ids: ids.get(agentId) ?? [''], kind: 'asks', from: agentSource(f, room, agentId), card: agentCard(f, room, agentId), text: `${f.agent(room, agentId).name} ${does}` })
   if (room.stopped !== undefined) out.push({ since: room.stopped, kind: 'halted', from: { at: 'room', roomId: room.id }, card: roomCard(f, room, ps), text: `You stopped everybody in ${room.name}` })
   else for (const p of ps) {
     const a = p.state.agent
@@ -198,13 +199,13 @@ function heldIn(f: AnswerFacts, room: Room): Held[] {
   return out
 }
 const QUIET: readonly AnswerMark[] = ['idle', 'fail']
-/** M1233. What waits for a person now, each with a key of its own for as long as it is the same thing. */
+/** M1233. What waits for a person now, each with keys of its own for as long as it is the same thing. */
 export function waitsNow(f: AnswerFacts): Waits[] {
   return heldFor({ topic: 'waiting', about: {}, period: 'all', askedAt: f.now }, f).filter((h) => h.kind !== 'quiet' && h.kind !== 'halted')
-    .map((h) => ({ key: `${h.kind}/${h.itemId ?? h.agentId ?? ''}${h.since === undefined ? '' : `/${h.since}`}`, text: sentence(h.text), from: h.from, lasting: h.since !== undefined, ...(h.itemId === undefined ? {} : { itemId: h.itemId }) }))
+    .map((h) => ({ keys: (h.ids ?? [h.since ?? '']).map((id) => `${h.kind}/${h.itemId ?? h.agentId ?? ''}/${id}`), text: sentence(h.text), from: h.from, ...(h.itemId === undefined ? {} : { itemId: h.itemId }) }))
 }
-/** `lasting`: its key names when it began, so it can never come back as something new. An agent's question has no such time. */
-export interface Waits { key: string; text: string; from: Source; lasting: boolean; itemId?: string }
+/** `keys`: one for each thing it is, so a second question of the same agent is news and the first is not again. */
+export interface Waits { keys: string[]; text: string; from: Source; itemId?: string }
 
 /** A room that was stopped is shown by the first task somebody has there, or by whoever is in it. */
 const roomCard = (f: AnswerFacts, room: Room, ps: readonly Piece[]): Card | undefined => {

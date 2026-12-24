@@ -22,11 +22,16 @@ const two = M.waitsNow(facts([room([events('cart', stoppedAt(50)), events('till'
 ok('news.2 several are one line and a count, and all of them are told by it', n2.news.text === '2 things wait for you.' && n2.news.from === undefined && n2.news.keys.length === 2, say(n2))
 ok('news.3 what was told is not told again, and the same task stopped a second time is', M.newsFor(two, new Set(n2.news.keys), away).news === undefined && M.newsFor(M.waitsNow(facts([room([events('cart', stoppedAt(90))])])), new Set(n2.news.keys), away).news !== undefined)
 const looking = M.newsFor(two, none, (w) => w.itemId === 'cart')
-ok('news.4 what you are looking at is told already, and only the other is said', eq(looking.seen, [two.find((w) => w.itemId === 'cart').key]) && /Do till/.test(looking.news.text), say(looking))
+ok('news.4 what you are looking at is told already, and only the other is said', eq(looking.seen, [...two.find((w) => w.itemId === 'cart').keys]) && /Do till/.test(looking.news.text), say(looking))
 ok('news.5 a room you stopped, and an agent that has gone quiet, are not news', M.waitsNow(facts([room([events('cart', stoppedAt(50).slice(0, 1))], { stopped: 70 })])).length === 0 && M.waitsNow(facts([room([events('cart', stoppedAt(50).slice(0, 1))])])).length === 0)
 ok('news.6 a room from somewhere else that nobody has looked over says nothing', M.waitsNow(facts([room([events('cart', stoppedAt(50))], { reviewed: false })])).length === 0)
 const q = M.waitsNow(facts([room([])], asks))
-ok('news.7 an agent that asks is news', q.length === 1 && q[0].key.startsWith('asks/') && !q[0].lasting, say(q))
+ok('news.7 an agent that asks is news', q.length === 1 && q[0].keys[0].startsWith('asks/'), say(q))
+const second = M.waitsNow(facts([room([])], [...asks, { id: 'q2', agentId: 't:a' }])), after = M.waitsNow(facts([room([])], [{ id: 'q2', agentId: 't:a' }]))
+const heard = new Set(second[0].keys)
+ok('news.12 a second question of the same agent is news while the first still waits, and what is left of the two is not', M.newsFor(second, new Set(q[0].keys), away).news !== undefined && M.newsFor(second, heard, away).news === undefined && M.newsFor(after, heard, away).news === undefined, say(second))
+const halted = M.waitsNow(facts([room([events('cart', [stoppedAt(50)[0], { kind: 'blocked', at: 50, why: 'The merge clashed. Try again' }])], { stopped: 70 })]))
+ok('news.13 in a stopped room nothing says to try again', halted.length === 1 && /Press Go on before you try again/.test(halted[0].text), say(halted))
 
 let text = null
 const door = { read: () => text, write: (t) => { text = t } }, s = M.createAnswers(door)

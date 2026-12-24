@@ -183,7 +183,7 @@ const STEPS: readonly (readonly [RegExp, readonly Stage[]])[] = [
   [/\b(?:wait\w*|ready|needs?)\b.*\b(?:accept\w*|your (?:\w+ )?(?:answer|decision|approval|yes))\b/i, ['deciding']],
   [/\bready\b|\byour (?:answer|decision|approval)\b/i, ['deciding']], [/\bc[ao]me back broken\b/i, ['breaking', 'fixing']], [/\b(?:being|still) built\b/i, ['building']], [/\bbeing fixed\b/i, ['fixing']]
 ]
-const NOT_SO = /\b(?:not|never|nobody|no|yet to|\w+n't)\b(?!(?: \w+){0,5} break)/i
+const NOT_SO = /\b(?:not|never|nobody|no|yet to|\w+n't)\b(?!(?: (?!tried\b|attempted\b)\w+){0,5} break)/i
 const stepsTaken = (c: string, facts: readonly Fact[]): boolean => STEPS.every(([said, at]) => {
   if (!said.test(c)) return true
   const stages = facts.flatMap((f) => f.stage ?? []), no = NOT_SO.test(c)

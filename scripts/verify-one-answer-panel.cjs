@@ -109,8 +109,8 @@ app.whenReady().then(async () => {
   // Its own workspace storage is cleared: what was told is told once ever.
   await js(`localStorage.clear(); return 1`); await open()
   const spoke = await js(`const line = () => text('.lead__now[data-spoken] > span'), told = () => Object.keys(localStorage).filter((k) => k.startsWith('tc-answers:')).flatMap((k) => JSON.parse(localStorage.getItem(k)).told)
-    const first = await until(line), lines = all('.lead__now').length; await write('Put'); const typing = line(); await write(''); const back = await until(line); await press('Show me'); await wait(60); const at = $('.lead').dataset.level, gone = line(); await press('Web app'); return { first, lines, typing, back, at, gone, after: line(), told: told().length }`)
-  ok('answer.panel.14 the lead says first what waits for you, one line, not while you write, and not again once you went to look', /waits for your answer/.test(spoke.first) && spoke.lines === 1 && !spoke.typing && spoke.back === spoke.first && spoke.at === 'proof' && !spoke.gone && !spoke.after && spoke.told === 1, say(spoke))
+    const first = await until(line), lines = all('.lead__now').length; await write('Put'); const typing = line(); await write(''); const back = await until(line); await ask('What changed today?'); const under = line(); $('.answer__name').click(); await wait(60); await press('Web app'); const beside = await until(line); await press('Close the answer'); await press('Show me'); await wait(60); const at = $('.lead').dataset.level, gone = line(); await press('Web app'); return { first, lines, typing, under, beside, back, at, gone, after: line(), told: told().length }`)
+  ok('answer.panel.14 the lead says first what waits for you, one line, not while you write, and not again once you went to look', /waits for your answer/.test(spoke.first) && spoke.lines === 1 && !spoke.typing && !spoke.under && spoke.beside === spoke.first && spoke.back === spoke.first && spoke.at === 'proof' && !spoke.gone && !spoke.after && spoke.told === 1, say(spoke))
 
   win.setContentSize(720, 520)
   await new Promise((r) => setTimeout(r, 200))

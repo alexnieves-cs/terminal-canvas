@@ -13,7 +13,7 @@ import type { Source } from './types'
 export interface News { text: string; keys: string[]; /** Where it opens. Absent: there are several, and the answer lists them. */ from?: Source }
 
 export function newsFor(waits: readonly Waits[], told: ReadonlySet<string>, looking: (w: Waits) => boolean): { news?: News; seen: string[] } {
-  const fresh = waits.filter((w) => !told.has(w.key)), seen = fresh.filter(looking).map((w) => w.key), left = fresh.filter((w) => !seen.includes(w.key)), first = left[0]
+  const fresh = waits.filter((w) => w.keys.some((k) => !told.has(k))), seen = fresh.filter(looking).flatMap((w) => w.keys), left = fresh.filter((w) => !looking(w)), first = left[0]
   if (first === undefined) return { seen }
-  return { seen, news: left.length === 1 ? { text: first.text, keys: [first.key], from: first.from } : { text: `${left.length} things wait for you.`, keys: left.map((w) => w.key) } }
+  return { seen, news: left.length === 1 ? { text: first.text, keys: first.keys, from: first.from } : { text: `${left.length} things wait for you.`, keys: left.flatMap((w) => w.keys) } }
 }

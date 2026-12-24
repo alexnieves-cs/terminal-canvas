@@ -79,7 +79,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   // What you chose was for the question you had. One that begins otherwise is another question.
   const asking = question && ((as?.first === firstWord(text) ? as.what : undefined) ?? (place.level === 'screen' ? 'do' : 'ask')) === 'ask'
   // Never over what went wrong, a plan on its way, an answer, or a sentence you are writing.
-  const spoken = useNews(engine, place, open || asked.open !== undefined || writing || (now !== null && now.undo === undefined))
+  const spoken = useNews(engine, place, open || (asked.open !== undefined && !asked.aside) || writing || (now !== null && now.undo === undefined))
   if (rooms === null) return null
 
   const seat = place.level === 'screen' ? room?.team.find((s) => s.panelId === place.panelId) : undefined
