@@ -127,7 +127,9 @@ function DraftTask({ task: t, tasks, desk, draftId, locked }: { task: LeadTask; 
   // What it was called when you began to type: what is left on the way to nothing is not a title.
   const was = useRef(t.title)
   const more = useId()
-  const change = (p: Partial<LeadTask>): void => desk.edit(draftId, (plan) => ({ ...plan, tasks: plan.tasks.map((x) => (x.id === t.id ? { ...x, ...p } : x)) }))
+  // What the planner called small was its own wording of it. In yours, that is not known any more.
+  const mine = ({ small: _s, ...x }: LeadTask): LeadTask => x
+  const change = (p: Partial<LeadTask>): void => desk.edit(draftId, (plan) => ({ ...plan, tasks: plan.tasks.map((x) => (x.id === t.id ? { ...mine(x), ...p } : x)) }))
   const after = t.after.flatMap((id) => tasks.find((x) => x.id === id)?.title ?? [])
   return (
     <li>

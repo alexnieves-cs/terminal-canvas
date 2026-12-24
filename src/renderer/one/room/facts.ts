@@ -1,7 +1,9 @@
 import { roomWaitingOf } from '@renderer/rules/ask-room'
-import { getChat } from '@renderer/chat/chat-store'
-import { handoverState, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
+import { getChat, touchChat } from '@renderer/chat/chat-store'
+import { busyWith, handoverState, ownWork, sameName, tidy, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
+import type { DirResult } from '@shared/fs-tree'
 import { insideDirectory } from '@shared/work-scope'
+import { handsOn } from '../screen/hands'
 
 /**
  * M1110. What `@shared/rooms` has to be told about the world to say what waits
@@ -52,16 +54,96 @@ export function sendsAway(input: Record<string, unknown>): boolean {
 
 const asRequest = (tool: string, input: Record<string, unknown>, folder: string | undefined): AgentRequest => ({ tool, input, ...(folder === undefined || reachesOutside(input, folder, tool) || sendsAway(input) ? { outside: true as const } : {}) })
 
+/** The checks each task names, as the runner last saw them. A task it has not seen names none, so its checks are asked about. */
+const named = new Map<string, readonly string[]>()
+export function noteChecks(items: readonly { id: string; checks?: readonly string[] }[]): void { named.clear(); for (const i of items) named.set(i.id, i.checks ?? []) }
+
+/** The folder of each task's work, as the runner last saw it. Null: it has none. */
+const copies = new Map<string, string | null>()
+/** True when that is news. */
+export function noteLane(itemId: string, path: string | null): boolean { const news = copies.get(itemId) !== path; copies.set(itemId, path); return news }
+
+/**
+ * Its own copy: the folder of the work in its hands, and only while the room's runner would answer for it. Saying the
+ * rule has it when nobody does would leave the agent waiting with nothing on the screen.
+ */
+function ownCopy(room: Room, agentId: string, panelId: string, cwd: string | undefined, held: (panelId: string) => boolean): { itemId: string; cwd: string } | null {
+  const itemId = busyWith(room, agentId)
+  if (itemId === undefined || cwd === undefined || room.reviewed === false || room.stopped !== undefined || !room.plan.some((w) => w.itemId === itemId) || held(panelId)) return null
+  const copy = copies.get(itemId)
+  return copy === null || (copy !== undefined && !insideDirectory(copy, cwd)) ? null : { itemId, cwd }
+}
+
+/**
+ * Whether its shell may stand in another folder than the one it began in, where no name means what it says. A
+ * command that first goes back to its own copy is sure of its place whatever came before.
+ */
+function astray(turns: ReturnType<typeof getChat>['turns'], input: Record<string, unknown>, folder: string): boolean {
+  const { command } = input
+  // A tool that names whole paths does not care where the shell stands.
+  const said = ['file_path', 'notebook_path', 'path'].flatMap((k) => (typeof input[k] === 'string' ? [input[k] as string] : []))
+  if (typeof command !== 'string' && said.length > 0 && said.every((p) => p.startsWith('/'))) return false
+  const home = (c: string): boolean => [folder, `'${folder}'`, `"${folder}"`].some((p) => c.startsWith(`cd ${p} &&`) || c.startsWith(`cd ${p}\n`))
+  if (typeof command === 'string' && home(command.trim())) return false
+  const before = turns.flatMap((t) => t.blocks.flatMap((b) => (b.type === 'tool_use' && typeof b.input['command'] === 'string' ? [b.input['command']] : [])))
+  // The newest of the same words is this request itself.
+  const self = typeof command === 'string' ? before.lastIndexOf(command) : -1
+  return before.some((c, i) => i !== self && /\b(cd|chdir|pushd|popd|source|eval)\b|(^|[;&|\n])\s*\.\s/.test((home(c.trim()) ? c.trim().slice(folder.length + 3) : c).replace(/["'\\]/g, '')))
+}
+
+/** Whether a name fits a pattern of `*` and `?`. One letter can be several here, so `?` is as wide as `*`. */
+const fits = (pattern: string, name: string): boolean => new RegExp(`^${sameName(pattern).replace(/[.+^$()|\\\]]/g, '\\$&').replace(/[*?]+/g, '.*')}$`, 'is').test(sameName(name))
+
+/**
+ * Whether none of these goes through a link, which can lead out of the folder whatever its name says. A listing that
+ * could not be read, or left names out, is not a yes.
+ */
+export async function noLink(folder: string, places: readonly string[], list: (path: string) => Promise<DirResult>): Promise<boolean> {
+  const root = tidy(folder).replace(/(.)\/+$/, '$1'), seen = new Map<string, Promise<DirResult>>()
+  const at = (path: string): Promise<DirResult> => { const had = seen.get(path) ?? list(path); seen.set(path, had); return had }
+  for (const said of places) {
+    const place = tidy(said)
+    if (place.startsWith('/') && !insideDirectory(root, place)) return false
+    const within = place.startsWith('/') ? place.slice(root.length) : place
+    let dir = root
+    for (const part of within.split('/').filter((p) => p !== '' && p !== '.')) {
+      const here = await at(dir)
+      // Nothing is there yet, or it is a file and the rest was never a path.
+      if (here.kind === 'gone' || here.kind === 'not-a-directory') break
+      if (here.kind !== 'ok') return false
+      // A pattern stands for whatever fits it, and one with many stars, which is slow to try, for everything there.
+      const like = /[[{]|([*?][^*?]+){3}/.test(part) ? here.entries : /[*?]/.test(part) ? here.entries.filter((e) => fits(part, e.name)) : here.entries.filter((e) => sameName(e.name) === sameName(part))
+      if (like.some((e) => e.kind === 'symlink')) return false
+      if (like.length === 0 || /[*?[{]/.test(part)) {
+        if (here.truncated > 0) return false
+        // `app/[id]` is a pattern, and it may be a folder's name as well.
+        if (!here.entries.some((e) => sameName(e.name) === sameName(part))) break
+      }
+      dir = `${dir}/${part}`
+    }
+  }
+  return true
+}
+
+/** Requests that looked harmless and name a link to somewhere else. Only the disk can say so, and that takes a moment. */
+const linked = new Set<string>()
+/** Nothing in the conversation changes with it, so everybody who reads that conversation is told: the room, the floor, the lead. */
+export function leaveToYou(panelId: string, requestId: string): void { linked.add(`${panelId}/${requestId}`); touchChat(panelId) }
+
 /** Main counts more as not recorded than can be seen from here, and its word goes: what it leaves to you waits for you. */
-export function roomFacts(room: Room, chatOf: typeof getChat = getChat): RoomFacts {
+export function roomFacts(room: Room, chatOf: typeof getChat = getChat, checksOf: (itemId: string) => readonly string[] = (id) => named.get(id) ?? [], held: (panelId: string) => boolean = (id) => handsOn(id) !== null): RoomFacts {
   const requests: (RoomFacts['requests'][number])[] = []
   const questions: { id: string; agentId: string }[] = []
   for (const seat of room.team) {
     if (seat.lentTo !== undefined || seat.panelId === undefined) continue
     const snap = chatOf(seat.panelId).snapshot
+    const copy = ownCopy(room, seat.agentId, seat.panelId, snap?.cwd, held)
     for (const p of snap?.pending ?? []) {
       if (isQuestion(p.toolName)) questions.push({ id: p.requestId, agentId: seat.agentId })
-      else requests.push({ id: p.requestId, agentId: seat.agentId, ...asRequest(p.toolName, p.input, snap?.cwd) })
+      else {
+        const r = asRequest(p.toolName, p.input, snap?.cwd), own = copy === null || astray(chatOf(seat.panelId).turns, p.input, copy.cwd) ? null : ownWork(p.toolName, p.input, copy.cwd, checksOf(copy.itemId))
+        requests.push({ id: p.requestId, agentId: seat.agentId, ...r, ...(linked.has(`${seat.panelId}/${p.requestId}`) ? { outside: true as const } : copy === null ? { alone: true as const } : own === null ? {} : { own: own.what }) })
+      }
     }
   }
   return { requests, questions, requestsOf: (itemId) => roomWaitingOf(itemId)?.yours === true ? null : requestsOf(room, itemId, chatOf) }

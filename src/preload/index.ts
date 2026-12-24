@@ -248,7 +248,7 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.PROMPT_DELETE, id)
   },
   files: {
-    list: (path: string) => ipcRenderer.invoke(IPC.FS_LIST, path)
+    list: (path: string, all?: true) => ipcRenderer.invoke(IPC.FS_LIST, path, all)
   },
   env: {
     report: (again?: boolean) => ipcRenderer.invoke(IPC.ENV_REPORT, again === true),
@@ -413,7 +413,8 @@ const bridge: CanvasBridge = {
     draft: (req) => ipcRenderer.invoke(IPC.TEAM_DRAFT, req)
   },
   lead: {
-    plan: (req) => ipcRenderer.invoke(IPC.LEAD_PLAN, req)
+    plan: (req) => ipcRenderer.invoke(IPC.LEAD_PLAN, req),
+    answer: (req) => ipcRenderer.invoke(IPC.LEAD_ANSWER, req)
   },
   // M320. The task doors.
   tasks: {

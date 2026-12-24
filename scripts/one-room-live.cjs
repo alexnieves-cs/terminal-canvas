@@ -57,7 +57,7 @@ async function open() {
 
 /* What each agent is asking, for the person watching this run. */
 const runs = () => app.js(`window.canvas.agentSession.list().then((l) => l.map((s) => [s.teammateId, s.backend ?? 'claude', s.agentOptions?.model ?? '-', s.model ?? '-'].join(' ')))`).catch(() => [])
-const asks = () => app.js(`(async () => { const out = []; for (const s of await window.canvas.agentSession.list()) for (const p of (s.pending ?? [])) out.push(s.id + ' ' + p.toolName + ' ' + JSON.stringify(p.input).slice(0, 160)); return out })()`).catch(() => [])
+const asks = () => app.js(`(async () => { const out = []; for (const s of await window.canvas.agentSession.list()) for (const p of (s.pending ?? [])) out.push(s.id + ' ' + p.toolName + ' ' + JSON.stringify(p.input).slice(0, 2000)); return out })()`).catch(() => [])
 
 ;(async () => {
   // Once, plainly, so that the app writes its own file; then the room is put in it.
