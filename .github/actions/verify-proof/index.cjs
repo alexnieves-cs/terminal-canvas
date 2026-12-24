@@ -76,31 +76,35 @@ async function contentTree(run, root, opts = {}) {
 }
 
 // src/shared/redact.ts
-var APART = String.raw`(?:(?<![A-Za-z])|(?<=\\(?:[nrt]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}|[\[\x9b][0-9;:?]{1,60}[A-Za-z]|[\[\x9b]m|\x1b[()][A-Z]))`;
+var BEGINS = String.raw`(?:\x1b|\\x1[bB]|\\u001[bB]|\\033|\\e|\^\[)`;
+var APART = String.raw`(?:(?<![A-Za-z])|(?<=${BEGINS}(?:\[[0-9;:?]{0,60}|[()])?[A-Za-z]|\x9b[0-9;:?]{0,60}[A-Za-z]|\[(?:[0-9;:?]{1,60}[A-Za-z]|m)|\\(?:[abefnrtv]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}))`;
+var apart = (begins, rest) => new RegExp(`${begins}(?<=${APART}${begins})${rest}`, "g");
 var RULES = [
-  { pattern: /Bearer\s+[A-Za-z0-9._~+/=-]{16,}/g, placeholder: "Bearer [redacted bearer token]" },
-  // From the first `eyJ` of a run and no later one: a run that fails there fails everywhere.
-  { pattern: /(?<![\w-])((?:(?!eyJ)[\w-])*)eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, placeholder: "$1[redacted jwt]" },
+  { pattern: apart("Bearer", String.raw`\s+[A-Za-z0-9._~+/=-]{16,}`), placeholder: "Bearer [redacted bearer token]" },
   { pattern: /AKIA[0-9A-Z]{16}/g, placeholder: "[redacted aws key]" },
-  { pattern: /gh[pousr]_[A-Za-z0-9]{20,}/g, placeholder: "[redacted github token]" },
+  { pattern: apart("gh[pousr]_", "[A-Za-z0-9]{20,}"), placeholder: "[redacted github token]" },
+  // Against a letter only when it is made as they are: not `highs_` and a commit, nor `highp_` and a name.
+  { pattern: /gh[pousr]_(?=[a-z0-9]*[A-Z])(?=[A-Za-z]*[0-9])[A-Za-z0-9]{36,}/g, placeholder: "[redacted github token]" },
   { pattern: /github_pat_[A-Za-z0-9_]{20,}/g, placeholder: "[redacted github token]" },
-  { pattern: new RegExp(`${APART}sk-[A-Za-z0-9_-]{20,}`, "g"), placeholder: "[redacted api key]" },
+  // After an underscore it has to have a digit: `messages_sk-SK-…` is a language.
+  { pattern: apart("sk-", "(?:(?<!_sk-)|(?=[A-Za-z_-]{0,80}[0-9]))[A-Za-z0-9_-]{20,}"), placeholder: "[redacted api key]" },
   { pattern: /xox[abpors]-[A-Za-z0-9-]{10,}/g, placeholder: "[redacted slack token]" },
   // The 2026-11-09 audit's additions: shapes an agent prints just as often as
   // the ones above, none of which the `sk-` rule reaches (Stripe's separator is
   // an underscore). Each has a distinctive prefix, so none can touch a sha.
-  { pattern: new RegExp(`${APART}(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`, "g"), placeholder: "[redacted stripe key]" },
+  { pattern: apart("[sr]k_(?:live|test)_", "[A-Za-z0-9]{16,}"), placeholder: "[redacted stripe key]" },
   { pattern: /AIza[A-Za-z0-9_-]{35,}/g, placeholder: "[redacted google api key]" },
   { pattern: /glpat-[A-Za-z0-9_-]{20,}/g, placeholder: "[redacted gitlab token]" },
-  { pattern: new RegExp(`${APART}npm_[A-Za-z0-9]{36,}`, "g"), placeholder: "[redacted npm token]" },
-  { pattern: new RegExp(`${APART}hf_[A-Za-z0-9]{30,}`, "g"), placeholder: "[redacted hugging face token]" },
+  { pattern: apart("npm_", "[A-Za-z0-9]{36,}"), placeholder: "[redacted npm token]" },
+  { pattern: apart("hf_", "[A-Za-z0-9]{30,}"), placeholder: "[redacted hugging face token]" },
   // A password inside a URL (`https://user:pass@host`, a database DSN). The
   // scheme, the user and the host stay so the line still says where it points;
   // only the password goes. A URL with no userinfo is never touched (redact.3).
+  // With no user it is still one (`redis://:pass@host`), but in http it is a port.
   // The placeholder holds NO SPACE, unlike the others: phoneText cuts a word at
   // its last `@`, and a space inside the userinfo would split the word first and
   // leave the user name on the phone (verify:mcp push.1).
-  { pattern: /(?<![a-z0-9+.-])([a-z0-9+.-]+:\/\/[^\s:/@]*):(?!\[redacted\]@)[^\s/@]+@/gi, placeholder: "$1:[redacted]@" }
+  { pattern: /(?<=[a-z0-9+.-]):\/\/([^\s:/@]+|(?<!https?:\/\/)):(?!\[redacted\]@)[^\s/@]+@/gi, placeholder: "://$1:[redacted]@" }
 ];
 function envelopes(text) {
   const cuts = [], begin = /-----BEGIN [A-Z ]*PRIVATE KEY-----/g, end = /-----END [A-Z ]*PRIVATE KEY-----/g;
@@ -109,6 +113,20 @@ function envelopes(text) {
     if (end.exec(text) === null) break;
     cuts.push({ from: b.index, to: end.lastIndex, put: "[redacted private key]" });
     begin.lastIndex = end.lastIndex;
+  }
+  return cuts;
+}
+function jwts(text) {
+  const cuts = [], other = /[^\w-]/g;
+  const ends = (from) => {
+    other.lastIndex = from;
+    return other.exec(text)?.index ?? text.length;
+  };
+  for (let i = text.indexOf("eyJ"); i !== -1; i = text.indexOf("eyJ", i)) {
+    const one = ends(i), two = ends(one + 1), three = ends(two + 1);
+    const is = text[one] === "." && text[two] === "." && one - i > 10 && two - one > 8 && three - two > 8;
+    if (is) cuts.push({ from: i, to: three, put: "[redacted jwt]" });
+    i = is ? three : one;
   }
   return cuts;
 }
@@ -121,7 +139,7 @@ function found(text, rule) {
 }
 function scrub(text, codes) {
   let count = 0, out = text;
-  for (const cuts of [envelopes, ...RULES.map((r) => (t) => found(t, r))]) {
+  for (const cuts of [envelopes, jwts, ...RULES.map((r) => (t) => found(t, r))]) {
     const all = cuts(out);
     if (all.length === 0) continue;
     count += all.length;
@@ -138,7 +156,7 @@ function scrub(text, codes) {
   }
   return { text: out, count };
 }
-var CODE = /(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|\x1b[()][ -~]/g;
+var CODE = /(?:\x1b\[|\x9b)[0-9;:]*[mK]|\x1b[()][A-Z0-9]/g;
 function redactSecrets(text) {
   if (!/[\x1b\x9b]/.test(text)) return scrub(text, []);
   const codes = [];
