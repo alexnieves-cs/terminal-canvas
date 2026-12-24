@@ -9,11 +9,15 @@
      Lane: ZL
      Broke it: <who> @ <commit>: <what they tried and what they found>
      Read it: <who> @ <commit>: <what they found>
+     Lent by: <lane> <file>, <file>: <what the owner said>
 
    1. OWNERSHIP. The edit hook sees only the edit tools; a file changed from the
       shell gets past it. Here the changed files are compared with
       docs/eight/ownership.json AS IT IS ON DEV, so a pull request cannot give
-      itself a file.
+      itself a file. A small edit in another lane's file, which its owner has
+      said yes to, is recorded with "Lent by" (M1009): the owner's lane and each
+      file by its whole path, never a folder or a pattern. The lead's files,
+      state files and built files cannot be lent.
    2. THE REVIEW RECORD. A change to source was tried by one and read by
       another, on a commit after which no source changed. Merging dev into the
       branch is not such a change, unless the merge needed a hand.
@@ -43,7 +47,7 @@ const matches = (glob, path) => new RegExp('^' + glob.replace(/[.+^${}()|[\]\\]/
   .replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$').test(path)
 
 /* Why `lane` may not change `path`, or null. */
-const refusal = (own, lane, path) => {
+const refusal = (own, lane, path, lent = []) => {
   if (lane === 'lead') return null
   if (BUILT.includes(path)) return `${path} is built on dev after the merge. Take dev's copy: git fetch origin dev && git checkout origin/dev -- ${path} (or delete it, if dev has none)`
   const state = /^docs\/eight\/state\/(.+)\.md$/.exec(path)
@@ -51,13 +55,14 @@ const refusal = (own, lane, path) => {
   if (((own.lanes || {})[lane] || []).some((g) => matches(g, path))) return null
   if ((own.lead_only || []).some((g) => matches(g, path))) return `${path} is the lead's`
   const holders = Object.entries(own.lanes || {}).filter(([id, globs]) => id !== lane && globs.some((g) => matches(g, path))).map(([id]) => id)
-  return holders.length ? `${path} belongs to lane ${holders.join(', ')}` : null
+  const unasked = holders.filter((id) => !lent.some((l) => l.by === id && l.paths.includes(path)))
+  return unasked.length ? `${path} belongs to lane ${unasked.join(', ')}. Ask that lane, and with its yes add "Lent by: ${unasked[0]} ${path}: <what they said>"` : null
 }
 
 /* ---- the description ------------------------------------------------------ */
 
 const parseBody = (body) => {
-  const out = { lane: null, broke: [], read: [], unreadable: [] }
+  const out = { lane: null, broke: [], read: [], lent: [], badLoans: [], unreadable: [] }
   // The template explains itself in comments; those are not the record.
   // Nor is an example in a code block.
   const text = String(body || '').replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '')
@@ -65,6 +70,14 @@ const parseBody = (body) => {
     const line = raw.replace(/^\s*(?:>\s*)*(?:[-*+]\s+|\d+[.)]\s+|#+\s+)?(?:\[[ xX]\]\s+)?/, '').replace(/[*`]/g, '').trim()
     const lane = /^Lane:\s*([A-Za-z]+)\b/i.exec(line)
     if (lane) { out.lane ??= /^none$/i.test(lane[1]) ? 'none' : /^lead$/i.test(lane[1]) ? 'lead' : lane[1].toUpperCase(); continue }
+    const loan = /^Lent by:\s*(.*)$/i.exec(line)
+    if (loan && loan[1]) {
+      const rec = /^([A-Za-z]+)\s+([^:]+):\s*(.+)$/.exec(loan[1])
+      const paths = rec ? rec[2].split(/[,\s]+/).filter(Boolean) : []
+      if (paths.length === 0) out.badLoans.push(line)
+      else out.lent.push({ by: rec[1].toUpperCase(), paths, said: rec[3].trim() })
+      continue
+    }
     const kind = /^(Broke|Read) it:\s*(.*)$/i.exec(line)
     if (!kind || !kind[2]) continue
     const rec = /^(.+?)\s*@\s*([0-9a-f]{7,40})\s*:\s*(.+)$/i.exec(kind[2])
@@ -105,9 +118,10 @@ const judge = ({ pr, changed, own, staleSince, conflict = false }) => {
 
   if (conflict) return { problems: ['it conflicts with dev, so what it would change cannot be read. Merge dev into the branch first'], note: null }
   for (const path of changed) {
-    const why = refusal(own, said.lane, path)
+    const why = refusal(own, said.lane, path, said.lent)
     if (why) problems.push(why)
   }
+  for (const line of said.badLoans) problems.push(`cannot read "${line.slice(0, 80)}": write it as "Lent by: <lane> <file>, <file>: <what the owner said>"`)
   if (said.lane === 'none') return { problems, note: 'outside the run: no review record is asked for' }
 
   const source = changed.filter(isSource)

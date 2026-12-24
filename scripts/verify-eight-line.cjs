@@ -149,6 +149,23 @@ const says = (problems, ...words) => problems.length === words.length && words.e
 {
   const wrong = []
   const want = (name, pass) => { if (!pass) wrong.push(name) }
+  const lent = (line, changed = ['src/b/x.ts'], lane = 'ZA') => ask({ pr: { body: GOOD.replace('ZA', lane) + line + '\n' }, changed })
+  want('a file its owner lent', lent('Lent by: ZB src/b/x.ts: yes, two lines').length === 0)
+  want('two of them, in Markdown dress', lent('- **Lent by:** ZB `src/b/x.ts`, `src/b/y.ts`: "yes"', ['src/b/x.ts', 'src/b/y.ts']).length === 0)
+  want('a loan covers only the file it names', says(lent('Lent by: ZB src/b/y.ts: yes'), 'src/b/x.ts belongs to lane ZB'))
+  want('a pattern or a folder is not a loan', ['src/b/*.ts', 'src/b/**', 'src/b/', 'src/b'].every((g) => lent(`Lent by: ZB ${g}: yes`).some((p) => p.includes('src/b/x.ts belongs to lane ZB'))))
+  want('only its owner can lend it', says(lent('Lent by: ZA src/b/x.ts: my own yes'), 'belongs to lane ZB') && says(lent('Lent by: lead src/b/x.ts: yes'), 'belongs to lane ZB'))
+  want('the lead\'s files, a state file and a built one are never lent', ['docs/eight/ownership.json', 'docs/eight/state/ZB.md', ...P.BUILT].every((f) => lent(`Lent by: ZB ${f}: yes`, [f]).length === 1))
+  want('what the owner said is part of it', lent('Lent by: ZB src/b/x.ts').some((p) => p.includes('cannot read "Lent by')) && lent('Lent by: ZB src/b/x.ts:').some((p) => p.includes('cannot read "Lent by')))
+  want('a loan in a comment is not one', says(lent('<!-- Lent by: ZB src/b/x.ts: yes -->'), 'belongs to lane ZB'))
+  want('a loan is not a review', says(ask({ pr: { body: 'Lane: ZA\nLent by: ZB src/b/x.ts: yes' }, changed: ['src/b/x.ts'] }), 'no "Broke it"', 'no "Read it"'))
+  want('no lane may borrow too', ask({ pr: { body: 'Lane: none\nLent by: ZB src/b/x.ts: yes' }, changed: ['src/b/x.ts'] }).length === 0)
+  ok('pr.lent.1 another lane\'s file passes when its owner lent it, named by its whole path and with what the owner said; never the lead\'s, a state file or a built one', wrong.length === 0, wrong.join('; '))
+}
+
+{
+  const wrong = []
+  const want = (name, pass) => { if (!pass) wrong.push(name) }
   const body = (text) => ({ pr: { body: text } })
   want('no record', says(ask(body('Lane: ZA')), 'no "Broke it"', 'no "Read it"'))
   want('half a record', says(ask(body('Lane: ZA\nBroke it: b @ abc1234: x')), 'no "Read it"'))
