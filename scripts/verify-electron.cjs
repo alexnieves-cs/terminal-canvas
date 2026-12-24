@@ -52,6 +52,8 @@ const ACCEPTED = [
     why: "lane ZB's page (M1132): the same CSP as ZM's gallery, for the same inline sizes. A development page, in no build that ships, with no preload or Node" },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/web/one-first/index.html', sample: "content=\"default-src 'self'",
     why: "lane YF's page (M1291): the same CSP as ZB's, for the same inline sizes. A development page, in no build that ships, with no preload or Node" },
+  { check: 'CSP_GLOBAL_CHECK', file: 'src/web/one-moving/index.html', sample: "content=\"default-src 'self'",
+    why: "lane YO's page (M1302): the same CSP as ZB's, for the same inline sizes. A development page, in no build that ships, with no preload or Node" },
   { check: 'CSP_GLOBAL_CHECK', file: 'src/host-web/index.html', sample: "content=\"default-src 'self'",
     why: "lane Q's hosted page: the renderer's own CSP, unchanged; the WebSocket and /host-info.js are same-origin, so 'self' covers both" },
   /* SANDBOX_JS_CHECK left this list at M891: the main window is sandboxed

@@ -21,6 +21,8 @@ buildSync({
     export { changesFrom, createMoving } from './src/main/moving'
     export { createLayoutStore } from './src/main/layout-store'
     export { createRunner } from './src/renderer/one/room/run'
+    export { folderOf, handOf } from './src/renderer/one/lead/desk'
+    export { look } from './src/shared/lead/look'
     export { createRoomsClient } from './src/renderer/rooms/rooms-client'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, logLevel: 'silent'
 })
@@ -186,6 +188,91 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     await w.rooms.change((rs) => ({ ok: true, value: rs.map(R.reviewRoom) }))
     for (let i = 0; i < 5; i += 1) { clock += 120_000; await w.runner.look() }
     return eq([open.length > 0, quiet, w.did.some((d) => d.startsWith('start '))], [true, [0, true], true])
+  })
+  await check('door.look.1 looked over, work that had begun waits for the person and says why, and it can still be undone', async () => {
+    const a = app(), was = a.disk(); moved(a)
+    const items = a.store.current().workspaces.find((x) => x.id === a.ws).workItems.map((i) => ({ itemId: i.id, state: i.state }))
+    const rooms = a.store.rooms(a.ws), begun = rooms.flatMap((r) => M.startsIn(r, items).begun.map((b) => b.itemId))
+    const looked = rooms.map((r) => M.lookOver(r, items, { start: new Set([begun[0]]), stop: false, at: clock }).value)
+    a.store.saveRooms(a.ws, { rooms: looked, removed: [] })
+    const kept = a.store.rooms(a.ws), blocked = kept.flatMap((r) => r.handovers.filter((h) => R.handoverState(h).blocked !== undefined).map((h) => h.itemId))
+    const left = kept.flatMap((r) => M.startsIn(r, items).begun.map((b) => b.itemId))
+    const last = M.lastMove(kept), undone = a.moving.undo(a.ws, last.moveId), back = a.disk()
+    return eq([begun.length > 1, blocked.sort(), left, kept.every((r) => r.reviewed === undefined), undone.kind, back === was], [true, begun.slice(1).sort(), [begun[0]], true, 'undone', true])
+  })
+  await check('door.look.4 what the look over says will come of it is what the room does: in every moved room, whatever had begun and whatever they let start', async () => {
+    const said = {}, wrong = []
+    for (const state of ['todo', 'working', 'review', 'done', 'mixed', 'landed']) for (const let_ of ['none', 'one', 'all']) {
+      const a = app(); moved(a)
+      const ws = a.store.current().workspaces.find((x) => x.id === a.ws), mates = a.store.current().teammates
+      const items = ws.workItems.map((i, n) => ({ itemId: i.id, ...(state === 'landed' ? (n % 3 === 0 ? { state: 'todo' } : { state: 'done', merged: true }) : { state: state === 'mixed' ? ['todo', 'working'][n % 2] : state }) }))
+      const rooms = a.store.rooms(a.ws), chat = rooms.flatMap((r) => r.team).find((x) => x.agentId.startsWith('p:')) ?? { agentId: 'p:c-1', since: 1 }
+      const plan = rooms.flatMap((r) => r.plan), mate = rooms.flatMap((r) => r.team).find((x) => x.agentId.startsWith('t:'))
+      // The moved rooms, and one with all of the work and: a teammate, a conversation with no name, nobody.
+      const all = { ...rooms[0], plan, handovers: rooms.flatMap((r) => r.handovers), moves: [] }
+      const cases = [...rooms, { ...all, team: [mate] }, { ...all, team: [chat] }, { ...all, team: [] }]
+      for (const room of cases) for (const known of room.team.length === 0 ? [undefined, '/Users/me/shop'] : [undefined]) {
+        const begun = M.startsIn(room, items).begun.map((b) => b.itemId), start = new Set(let_ === 'none' ? [] : let_ === 'one' ? begun.slice(0, 1) : begun)
+        const facts = { requests: [], requestsOf: () => null }
+        // The lead as the app asks it, with the folder it can tell by itself or one from a plan.
+        const placeOf = (r) => known ?? M.folderOf(r, mates)
+        const takes = (x) => mates.some((t) => x === `t:${t.id}`)
+        const lead = () => ({ waiting: (r) => R.waitingFor(r, facts), task: (id) => { const x = ws.workItems.find((i) => i.id === id); return x && { title: x.title, checks: ['npm test'] } },
+          roster: (r) => mates.map((t) => M.handOf(t, placeOf(r))), folder: placeOf, takes, working: () => false, nameOf: (x) => x, limit: 0 })
+        const { work, comes } = M.comesOf(room, items, start, facts, takes, M.leadBrings([room], lead(room)))
+        const b = app(); const kept = b.store.saveRooms(b.ws, { rooms: [{ ...room, rev: 0 }], removed: [] })
+        if (kept.kind !== 'saved') throw new Error(JSON.stringify([kept, room.team]))
+        // Landed on the canvas since the move: the runner sees that on the task.
+        if (state === 'landed') b.store.current().workspaces.find((x) => x.id === b.ws).workItems.forEach((i, n) => { if (n % 3 !== 0) i.merged = { into: 'main', sha: 'a'.repeat(40), at: clock - 600_000 } })
+        const w = watched(b); await w.rooms.load()
+        await w.rooms.change((rs) => ({ ok: true, value: rs.map((r) => M.lookOver(r, items, { start, stop: false, at: clock }).value) }))
+        for (let i = 0; i < 3; i += 1) { clock += 120_000; await w.runner.look() }
+        const given = w.rooms.get()[0].handovers.filter((h) => h.events.some((e) => e.kind === 'assigned')).map((h) => h.itemId)
+        const kind = comes.kind === 'nobody' && comes.empty ? 'cannot' : comes.kind
+        said[kind] = (said[kind] ?? 0) + 1
+        if (!room.team.some((t) => takes(t.agentId)) && (kind === 'hires' || kind === 'cannot' || kind === 'nobody' || kind === 'paused')) {
+          const move = M.look([M.lookOver(room, items, { start, stop: false, at: clock }).value], { ...lead(), waiting: () => [] }).move
+          if ((move?.act.kind === 'hire') !== (kind === 'hires' || kind === 'paused')) wrong.push(['lead', state, let_, known, kind, move?.act])
+        }
+        if ((state === 'done' && let_ === 'none' && given.length > 0) || (given.length > 0) !== (comes.kind === 'starts') || given.some((x) => !work.includes(x))) wrong.push([state, let_, room.team.length, comes, given])
+      }
+    }
+    return (wrong.length === 0 && ['nothing', 'starts', 'hires', 'cannot', 'nobody', 'paused'].every((k) => said[k] > 0)) || { said, wrong: wrong.slice(0, 5) }
+  })
+  await check('door.look.5 what comes after held work waits with it, whoever held it, and not after landed work; and a piece whose turn has not come is no sign that the lead brings somebody', () => {
+    const a = app(); moved(a)
+    const room = a.store.rooms(a.ws).find((r) => r.plan.length === 2 && r.handovers.length === 0), [x, y] = room.plan.map((p) => p.itemId)
+    const after = { ...room, team: [], plan: [room.plan[0], { ...room.plan[1], after: [x] }] }
+    const facts = { requests: [], requestsOf: () => null }, lead = { waiting: (r) => R.waitingFor(r, facts), task: () => ({ title: 'x', checks: ['npm test'] }), roster: () => [], folder: () => undefined, takes: () => true, working: () => false, nameOf: (n) => n, limit: 0 }
+    const say = (state) => { const r = M.comesOf(after, [{ itemId: x, state }, { itemId: y, state: 'todo' }], new Set(), facts, () => true, M.leadBrings([after], lead)); return [r.work, r.comes] }
+    const mates = a.store.current().teammates, able = { ...lead, roster: () => mates.map((t) => M.handOf(t, '/Users/me/shop')), folder: () => '/Users/me/shop' }
+    // Landed since the move, it is accepted the first time the room looks, so what comes after it can start.
+    const landed = M.comesOf(after, [{ itemId: x, state: 'done', merged: true }, { itemId: y, state: 'todo' }], new Set(), facts, () => true, M.leadBrings([after], able))
+    // Waiting for the person already, before anybody looked the room over.
+    const stuck = R.recordHandover(after, x, { kind: 'blocked', at: clock, why: 'It asked' }, [])
+    if (!stuck.ok) throw new Error(stuck.reason)
+    const waits = M.comesOf(stuck.value, [{ itemId: x, state: 'todo' }, { itemId: y, state: 'todo' }], new Set(), facts, () => true, M.leadBrings([stuck.value], able))
+    // A team plan of the current app is at it: the room would not give it out, so it waits though they said it may start.
+    const going = [M.startedOf({ id: x, state: 'todo', plan: { steps: [], run: { startedAt: 1 } } }), { itemId: y, state: 'todo' }], both = new Set([x, y])
+    const plan = [M.startsIn(after, going).begun[0].running, M.comesOf(after, going, both, facts, () => true, M.leadBrings([after], able)).work, M.lookOver(after, going, { start: both, stop: false, at: clock }).value.handovers[0].events.at(-1).kind]
+    // Its card says to do all the while. Ended or stopped, also while the sheet is open, that work had begun.
+    const card = (steps, run) => M.startedOf({ id: x, state: 'todo', plan: { steps, ...(run && { run }) } }).state
+    const cards = [card([], { startedAt: 1, doneAt: 2 }), card([{ id: 's', owner: 'p-1' }]), card([{ id: 's', startedAt: 1 }]), card([{ id: 's' }])]
+    return eq([say('working'), say('todo'), landed, waits, plan, cards], [[[], { kind: 'nothing' }], [[x, y], { kind: 'nobody', empty: true }], { work: [y], comes: { kind: 'hires', empty: true } }, { work: [], comes: { kind: 'nothing' } }, [true, [], 'blocked'], ['review', 'working', 'working', 'todo']])
+  })
+  await check('door.look.2 opened with nothing started, the runner starts nothing; a room somebody else looked over first is left as it is', async () => {
+    const a = app(); moved(a)
+    const items = a.store.current().workspaces.find((x) => x.id === a.ws).workItems.map((i) => ({ itemId: i.id, state: i.state }))
+    const w = watched(a); await w.rooms.load()
+    await w.rooms.change((rs) => ({ ok: true, value: rs.map((r) => M.lookOver(r, items, { start: new Set(items.map((i) => i.itemId)), stop: true, at: clock }).value) }))
+    for (let i = 0; i < 3; i += 1) { clock += 120_000; await w.runner.look() }
+    const r = w.rooms.get()[0], twice = M.lookOver(r, items, { start: new Set(), stop: false, at: clock })
+    return eq([w.did.filter((d) => d.startsWith('start ')), w.rooms.get().every((x) => x.stopped !== undefined), twice.value === r], [[], true, true])
+  })
+  await check('door.look.3 the last move is the one that can still be undone', () => {
+    const a = app(), s = a.moving.look(a.ws), one = moved(a, { without: [s.plan.rooms[0].key] }), two = moved(a), rooms = a.store.rooms(a.ws)
+    const used = rooms.map((r) => (two.roomIds.includes(r.id) ? { ...r, moves: [...r.moves, { ...r.moves[0], id: 'later' }] } : r))
+    return eq([M.lastMove(rooms).moveId, M.lastMove(used).moveId, M.lastMove([])], [two.moveId, one.moveId, null])
   })
   await check('door.old.1 7.0.0 opens the moved canvas with nothing missing, and what it saves opens here', () => {
     const a = app(), was = old.parseLayout(a.disk()); moved(a)

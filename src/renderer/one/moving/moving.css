@@ -1,0 +1,61 @@
+/* M1302. Work from the current app: the card on an empty floor, what would happen, and the look over. */
+[data-eight] .one-moving { position: absolute; z-index: 2; inset: 60px var(--z-6) 140px; margin: auto; width: min(620px, calc(100% - 2 * var(--z-6))); height: fit-content; max-height: calc(100% - 200px); overflow: auto; box-sizing: border-box; padding: var(--z-6); border-radius: var(--z-r-xxl); background: var(--z-sheet); box-shadow: var(--z-edge), var(--z-lift-2); text-align: center; }
+/* The floor's own words for "no rooms" say the same thing in the same place. */
+[data-eight].one:has(.one-moving) .one-floor__empty { visibility: hidden; }
+[data-eight] .one-moving > p { margin: var(--z-3) 0 0; color: var(--z-ink-2); font-size: var(--z-fs-lead); line-height: 1.45; text-wrap: balance; }
+[data-eight] .one-moving ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--z-2); margin: var(--z-5) 0 0; padding: 0; list-style: none; }
+[data-eight] .one-moving li { max-width: 240px; padding: 6px 14px; border-radius: var(--z-r-full); background: var(--z-tone); color: var(--z-ink); font-size: var(--z-fs-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-eight] .one-moving__do { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--z-2); margin-top: var(--z-6); }
+/* Under the way back to the current app, clear of the floor's headline. */
+[data-eight] .one-moving__later { position: absolute; z-index: 2; right: var(--z-4); top: 52px; display: flex; flex-direction: column; align-items: flex-end; width: min(264px, 22vw); }
+[data-eight] .one-moving__later .z8-btn { max-width: 100%; height: auto; text-align: end; white-space: normal; }
+[data-eight] .one-moving__said .z8-line { border-radius: var(--z-r-m); background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); color: var(--z-ink); }
+[data-eight] .one-moving__said .z8-line > span { padding-block: 6px; white-space: normal; }
+[data-eight] .one-moving__said[data-bad] .z8-line { color: var(--z-fail-ink); }
+
+[data-eight] :is(.one-move, .one-look) :is(p, h3, ul, ol) { margin: 0; }
+[data-eight] :is(.one-move, .one-look) :is(ul, .one-look__begun) { padding: 0; list-style: none; }
+[data-eight] :is(.one-move, .one-look) h3 { color: var(--z-ink); font-size: var(--z-fs-body); font-weight: 600; }
+[data-eight] .one-move__lead { outline: none; font-size: var(--z-fs-sub); line-height: 1.45; }
+[data-eight] .one-move__trouble { margin-top: var(--z-3) !important; padding: var(--z-3) var(--z-4); border-radius: var(--z-r-m); background: var(--z-fail-bg); color: var(--z-fail-ink); }
+[data-eight] .one-move__sum { flex: 1 1 auto; align-self: center; margin: 0; color: var(--z-ink-2); font-size: var(--z-fs-ui); }
+[data-eight] .one-move__rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); align-items: start; gap: var(--z-3); margin-top: var(--z-4) !important; }
+[data-eight] .one-move__room { min-width: 0; padding: var(--z-4); border-radius: var(--z-r-l); background: var(--z-tone); }
+[data-eight] .one-move__top { display: flex; align-items: center; gap: var(--z-2); margin-left: -8px; }
+[data-eight] .one-move__top input { flex: 1; min-width: 0; padding: 4px 8px; border: 0; border-radius: var(--z-r-s); background: none; color: var(--z-ink); font: 600 var(--z-fs-sub)/1.3 var(--z-ui); text-overflow: ellipsis; }
+[data-eight] .one-move__top input:hover { background: var(--z-tone-2); }
+[data-eight] .one-move__top input:focus { background: var(--z-solid); outline: 2px solid var(--z-pri); }
+[data-eight] .one-move__why { color: var(--z-ink-3); font-size: var(--z-fs-small); line-height: 1.4; overflow-wrap: anywhere; }
+[data-eight] .one-move__things { display: grid; gap: 2px; margin-top: var(--z-3) !important; }
+[data-eight] .one-move__things li { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 112px); align-items: center; gap: var(--z-2); min-height: 36px; }
+[data-eight] .one-move__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-ink); font-size: var(--z-fs-ui); }
+[data-eight] :is(.one-move, .one-look) small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--z-ink-3); font-size: var(--z-fs-small); }
+[data-eight] .one-move__done { justify-self: center; color: var(--z-done-ink); }
+[data-eight] .one-move__dot { justify-self: center; width: 8px; height: 8px; border: 2px solid var(--z-ink-3); border-radius: 50%; }
+[data-eight] .one-move select { width: 100%; min-height: 28px; padding: 2px 4px; border: 0; border-radius: var(--z-r-s); background: none; color: var(--z-ink-2); font: inherit; font-size: var(--z-fs-small); text-overflow: ellipsis; cursor: pointer; }
+[data-eight] .one-move select:hover { background: var(--z-tone-2); }
+[data-eight] .one-move select:focus-visible { outline: 2px solid var(--z-pri); }
+[data-eight] .one-move option { background: var(--z-solid); color: var(--z-ink); }
+[data-eight] :is(.one-move__out, .one-move__stays, .one-look section) { margin-top: var(--z-5); }
+[data-eight] .one-move__out li, [data-eight] .one-move__stays li { display: flex; align-items: center; gap: var(--z-2); min-height: 34px; }
+[data-eight] .one-move__out li > span, [data-eight] .one-move__stays li > span { flex: 0 1 auto; }
+[data-eight] .one-move__stays summary { width: fit-content; padding: 6px 0; border-radius: var(--z-r-s); color: var(--z-ink); font-weight: 600; cursor: pointer; }
+[data-eight] .one-move__stays summary:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 2px; }
+[data-eight] .one-move__stays > div { columns: 2 320px; column-gap: var(--z-6); }
+[data-eight] .one-move__stays section { margin: 0; padding-top: var(--z-4); break-inside: avoid; }
+[data-eight] .one-move__stays h3 { font-size: var(--z-fs-ui); font-weight: 500; color: var(--z-ink-2); }
+
+[data-eight] .one-unread { position: absolute; z-index: 5; inset: auto var(--z-6) 132px; margin-inline: auto; width: fit-content; display: flex; align-items: center; gap: var(--z-4); box-sizing: border-box; padding: 10px 10px 10px 20px; border-radius: var(--z-r-xl); background: var(--z-need-bg); box-shadow: var(--z-edge), var(--z-lift-1); }
+[data-eight] .one-unread p { margin: 0; color: var(--z-ink); }
+[data-eight] .one-unread .z8-btn { flex: none; }
+[data-eight] .one-look__work { margin-top: var(--z-3) !important; padding-left: 1.6em; color: var(--z-ink); }
+[data-eight] .one-look__work li { padding: 3px 0; overflow-wrap: anywhere; }
+[data-eight] .one-look__begun { margin-top: var(--z-2) !important; }
+[data-eight] .one-look__begun li { display: flex; align-items: center; justify-content: space-between; gap: var(--z-4); min-height: 48px; color: var(--z-ink); }
+[data-eight] .one-look__begun li > span { min-width: 0; overflow-wrap: anywhere; }
+[data-eight] .one-look__notes { display: grid; gap: var(--z-2); margin-top: var(--z-2) !important; }
+[data-eight] .one-look__notes li { padding: var(--z-3) var(--z-4); border-radius: var(--z-r-m); background: var(--z-tone); color: var(--z-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-eight] .one-moving__said:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 2px; border-radius: var(--z-r-m); }
+/* Too narrow to stand beside the headline: over the prompt bar instead. */
+@media (max-width: 1100px) { [data-eight] .one-moving__later { inset: auto var(--z-6) 128px; align-items: center; width: auto; } }
+@media (forced-colors: active) { [data-eight] :is(.one-moving, .one-unread, .one-move__room) { border: 1px solid; } }

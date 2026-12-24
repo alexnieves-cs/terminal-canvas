@@ -1,4 +1,5 @@
 import { closeRoom, importRoom, makeMove, newRoom, recordHandover, roomsProblem, type Room, type RoomAct, type RoomResult } from '../rooms'
+import { isHeld } from './look-over'
 import type { MovePlan, PlannedRoom } from './types'
 
 /**
@@ -55,10 +56,17 @@ function makeOne(p: PlannedRoom, id: string, ticket: MoveTicket): RoomResult<Roo
   return { ok: true, value: room }
 }
 
-/** As the move left it. Everything decided in a room is one of its moves, so: nothing planned, hired or remembered since, and nothing done in it. Having looked it over is no change, and nor is having stopped it: neither leaves a record that undoing would lose. */
+/** As the move left it. Everything decided in a room is one of its moves, so: nothing planned, hired or remembered since, and nothing done in it. Having looked it over is no change, with the work that waits since then, and nor is having stopped it: neither leaves a record that undoing would lose. */
 const untouched = (r: Room): boolean =>
   r.moves.every((m) => m.id.startsWith(`${r.id}-`) && m.undone === undefined) &&
-  r.handovers.every((h) => h.events.every((e) => e.kind === 'accepted' && e.by === 'outside'))
+  r.handovers.every((h) => h.events.every((e) => (e.kind === 'accepted' && e.by === 'outside') || (e.kind === 'blocked' && isHeld(e.why))))
+
+/** The last move that can still be undone, and the rooms it made. */
+export function lastMove(rooms: readonly Room[]): { moveId: string; at: number; rooms: Room[] } | null {
+  const ids = [...new Set(rooms.flatMap((r) => /^moved-([\w-]+)-\d+$/.exec(r.id)?.[1] ?? []))]
+  return ids.map((moveId) => { const mine = rooms.filter((r) => isFrom(moveId, r)); return { moveId, at: mine[0]?.createdAt ?? 0, rooms: mine } })
+    .sort((a, b) => b.at - a.at).find((m) => unmakeRooms(rooms, m.moveId).ok) ?? null
+}
 
 /**
  * The rooms without the ones this move made. Closing a room only asks that no
