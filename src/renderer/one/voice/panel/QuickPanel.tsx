@@ -31,7 +31,10 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
       setSaid((was) => (was?.missed ? { ...was, missed: undefined } : null))
       bar.current?.focus()
     }
-    const off = [bridge.onState(setState), bridge.onShown(shown)]
+    // The window has just gone away: that is the news, and not the last answer.
+    let stayed = false
+    const heard = (s: QuickPanelState): void => { if (s.stayed && !stayed) setSaid(null); stayed = s.stayed; setState(s) }
+    const off = [bridge.onState(heard), bridge.onShown(shown)]
     void bridge.hello().then((s) => { setState((was) => was ?? s); bar.current?.focus() })
     return () => { for (const stop of off) stop() }
   }, [bridge])
@@ -96,7 +99,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const waits = view?.waits ?? [], all = view?.rooms ?? []
   // A room where everything stands still until you answer is above already.
   const rooms = all.filter((r) => r.working || !r.waits)
-  const line: Said | null = state?.stayed ? { words: 'The window is closed and your rooms go on working. I am up here when you want me' } : said
+  const line: Said | null = said ?? (state?.stayed ? { words: 'The window is closed and your rooms go on working. I am up here when you want me' } : null)
 
   return (
     // Two boxes: the outer is as tall as the window, and the inner as tall as it would like the window to be.
@@ -123,7 +126,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
                   <div><span>{w.room}</span><p>{w.line}</p></div>
                   {w.plan === undefined
                     ? <Button onClick={() => go(w.place)} aria-label={`Open: ${w.line}`}>Open</Button>
-                    : <Button aria-expanded={reading === w.id} onClick={() => setReading(reading === w.id ? null : w.id)}>{reading === w.id ? 'Close' : 'Read it'}</Button>}
+                    : <Button aria-label={`${reading === w.id ? 'Close' : 'Read it'}: ${w.room}`} aria-expanded={reading === w.id} onClick={() => setReading(reading === w.id ? null : w.id)}>{reading === w.id ? 'Close' : 'Read it'}</Button>}
                 </div>
                 {w.plan !== undefined && reading === w.id && (
                   <div className="quick__plan">

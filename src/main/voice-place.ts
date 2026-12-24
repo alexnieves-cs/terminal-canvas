@@ -1,6 +1,9 @@
 /** M1260. Where the panel stands and whether the app's window may close. Pure: `verify:one-voice` runs it in plain node. */
 export interface Box { x: number; y: number; width: number; height: number }
 
+/** The windows that are not the app's own. The keyboard being in one says nothing about the person being in the app. */
+export const besideTheApp = new WeakSet<object>()
+
 export const PANEL_WIDTH = 560
 /** Room under the menu bar, and beside the edge of the screen. */
 const GAP = 6

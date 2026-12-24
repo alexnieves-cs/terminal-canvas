@@ -36,7 +36,7 @@ const VoicePart: Part = (props) => {
   const news = watched ? view : null
   useEffect(() => { said.current = news; void window.canvas.quick.news({ going, view: news }).catch(() => undefined) }, [going, news])
   // The window is going back to the current app: nothing here answers after this.
-  useEffect(() => () => { setAway(false); void window.canvas.quick.news({ going: false, view: null }).catch(() => undefined) }, [])
+  useEffect(() => () => { setAway(false); void window.canvas.quick.news(null).catch(() => undefined) }, [])
   return watched ? <Watched key={engine.workspaceId} engine={engine} onView={setView} /> : null
 }
 export default VoicePart

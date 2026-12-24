@@ -393,6 +393,8 @@ export function createStores(state: MainState): Stores {
         const win = state.window
         if (win) {
           if (win.isMinimized()) win.restore()
+          // Closed with work going on, it is hidden (M1260), and focus alone does not show it.
+          win.show()
           win.focus()
           // The Cmd+J path, never a wake: frame the panel that called for you.
           win.webContents.send(...windowCommand(layoutStore, { kind: 'show', panelId }, IPC_EVENTS.ATTENTION_JUMP, panelId))

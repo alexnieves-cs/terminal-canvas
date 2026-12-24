@@ -6,7 +6,7 @@ import { parseQuickAsk, type QuickAnswer, type QuickAsk, type QuickNews, type Qu
 import { PANEL } from '../shared/voice-channels'
 import { oneZoomOpen, type OneSettings } from './bootstrap/one-window'
 import { requestFromRendererWith } from './ipc'
-import { hidesInstead, panelBox, PANEL_WIDTH } from './voice-place'
+import { besideTheApp, hidesInstead, panelBox, PANEL_WIDTH } from './voice-place'
 
 /**
  * M1260. THE LEAD, FROM ANYWHERE ON THE MAC: a small window under the menu bar.
@@ -32,7 +32,7 @@ export interface VoicePanelDeps {
 }
 export interface VoicePanel {
   /** The menu bar item or the keys: open it, or put it away. */
-  toggle(): void
+  toggle(from: 'click' | 'keys'): void
   /** Called for every window the app makes. */
   mind(window: BrowserWindow): void
   /** Quit was asked for: from now on closing is closing. */
@@ -44,10 +44,13 @@ const READY_MS = 30_000
 const ANSWER_MS = 20_000
 /** "Your rooms go on" is on the screen without having been asked for, so it goes by itself. */
 const STAYED_MS = 9000
+/** A press on the menu bar item takes the keyboard from the panel first, which puts it away. The click that follows is that same press. */
+const SAME_PRESS_MS = 400
 
 export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   let panel: BrowserWindow | null = null
   let height = 0
+  let blurred = 0
   let news: QuickNews | null = null
   let watching = false
   let hidden = false
@@ -209,7 +212,10 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     const wc = made.webContents
     // Over a full-screen app too. `skipTransformProcessType`: without it the app loses its Dock icon while this is up.
     if (process.platform === 'darwin') made.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
-    made.on('blur', () => hide())
+    besideTheApp.add(made)
+    made.on('blur', () => { if (made.isVisible()) blurred = Date.now(); hide() })
+    // Made again the next time it is asked for.
+    wc.on('render-process-gone', () => { if (!made.isDestroyed()) made.destroy() })
     made.on('closed', () => { if (panel === made) panel = null })
     wc.on('will-navigate', (event) => event.preventDefault())
     wc.on('will-attach-webview', (event) => event.preventDefault())
@@ -250,7 +256,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   /* ── Who may speak ─────────────────────────────────────────────────────── */
 
   const fromPanel = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => panel !== null && !panel.isDestroyed() && event.senderFrame === panel.webContents.mainFrame
-  ipcMain.handle(IPC.QUICK_VIEW, (event, next: QuickNews) => {
+  ipcMain.handle(IPC.QUICK_VIEW, (event, next: QuickNews | null) => {
     const win = appWindow()
     if (win !== null && event.senderFrame === win.webContents.mainFrame) heard(next)
   })
@@ -263,7 +269,12 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   ipcMain.on(PANEL.SIZE, (event, tall: unknown) => { if (fromPanel(event) && typeof tall === 'number' && Number.isFinite(tall) && tall !== height) { height = tall; place() } })
 
   return {
-    toggle: () => { if (open() && panel?.isFocused() === true) hide(); else { unsay(); show(true) } },
+    toggle: (from) => {
+      if (open() && panel?.isFocused() === true) { hide(); return }
+      if (from === 'click' && !open() && Date.now() - blurred < SAME_PRESS_MS) return
+      unsay()
+      show(true)
+    },
     mind,
     quitting: () => { quitting = true }
   }

@@ -1,6 +1,6 @@
 # M1260: the lead opens under the menu bar, and a closed window goes on working
 
-With `labs.oneZoom` on, the menu bar item and the system-wide keys (⌃⌥⌘N) open a small panel from any app: the lead's
+With `labs.oneZoom` on, the menu bar item and the system-wide keys (⌃⌥Space) open a small panel from any app: the lead's
 orb, a field, what needs you and what is going on. Off, the item and the keys do what they did in 7.0. By typing only.
 Talking to it is the next step.
 

@@ -34,7 +34,8 @@ async function run(v) {
   ok('one-voice.open.1 a click on the menu bar item opens the panel, with the keyboard in its field', await until(async () => (await shown('panel')) && await p.js(`document.activeElement?.tagName === 'TEXTAREA'`)), say(await v.windows()))
   ok('one-voice.open.2 it has its own bridge and none of the app’s', await p.js(`typeof window.quick === 'object' && window.canvas === undefined && typeof require === 'undefined'`))
   ok('one-voice.open.3 before a repository is known it says the app will ask, and offers no Start', await has(p, 'The app will ask which repository') && await p.js(`[...document.querySelectorAll('.quick button')].some((b) => b.textContent === 'Continue') && ![...document.querySelectorAll('.quick button')].some((b) => b.textContent === 'Start')`), await words(p))
-  const at = (await v.windows()).panel.box, tall = await p.js(`document.querySelector('.quick__all').offsetHeight`)
+  let at, tall
+  await until(async () => { at = (await v.windows()).panel.box; tall = await p.js(`document.querySelector('.quick__all').offsetHeight`); return Math.abs(at.height - tall) <= 1 })
   ok('one-voice.open.4 the window is as tall as what is in it', Math.abs(at.height - tall) <= 1 && at.width === 560, say({ at, tall }))
   await v.tray()
   ok('one-voice.open.5 a second click puts it away', await until(async () => !(await shown('panel'))), say(await v.windows()))
@@ -84,8 +85,10 @@ async function run(v) {
   const page = `new Promise((r) => { let n = 0; const f = () => { n += 1; if (n < 20) setTimeout(f, 50); else r({ hidden: document.hidden, moving: document.getAnimations().filter((a) => a.playState === 'running').length, took: Math.round(performance.now() - t) }) }; const t = performance.now(); f() })`
   const goes = await Promise.race([v.js(page), sleep(8000).then(() => null)])
   ok('one-voice.stay.7 the hidden page goes on at full speed, knows nobody sees it, and moves nothing', goes !== null && goes.hidden && goes.moving === 0 && goes.took < 2500, say(goes))
-  const box = (await v.windows()).panel
-  ok('one-voice.stay.2 it does not take the keyboard to say it', box !== undefined && (mac ? !box.focused : true), say(box))
+  if (mac) ok('one-voice.stay.2 it does not take the keyboard to say it', (await v.windows()).panel?.focused === false, say(await v.windows()))
+  await p.js(typed('x'.repeat(2001)))
+  await p.js(press('Start')); await sleep(200); await p.js(typed('')); await p.js(`window.quick.ask({ kind: 'begin', draftId: 'none', version: 'none' })`)
+  ok('one-voice.stay.8 once the panel is used, its answers have the place of what it said about the window', !(await words(p)).includes('your rooms go on working') && (await words(p)).includes('under 2000'), await words(p))
   await v.tray()
   await sleep(300); if (!await shown('panel')) await v.tray()
   ok('one-voice.stay.3 the panel works on with the window hidden', await p.js(`window.quick.hello().then((s) => s.app === 'here' && s.view.rooms.length === 1)`), await words(p))

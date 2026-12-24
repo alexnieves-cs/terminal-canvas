@@ -2202,7 +2202,7 @@ export interface CanvasBridge {
   }
   /** M1260. This window's half of the menu bar panel (`shared/voice.ts`). The panel has a bridge of its own. */
   quick: {
-    news(news: QuickNews): Promise<void>
+    news(news: QuickNews | null): Promise<void>
     onAsk(answer: (ask: QuickToWindow) => Promise<QuickAnswer>): () => void
   }
   /** M1031. A workspace's rooms. The window goes through `renderer/rooms/rooms-client.ts`, which does a change again when it was `stale`. */

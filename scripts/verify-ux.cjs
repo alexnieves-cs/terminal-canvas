@@ -261,9 +261,9 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
   const index = read('src/main/index.ts')
   ok('ux.reach.2 a menu-bar item shows the dock badge\'s own count and opens New task (the lead\'s panel with the One zoom window on); a system-wide chord opens it too, yielding when another app holds it',
     /badge: \(count\) => \{ app\.dock\?\.setBadge\([^}]*\); menuBarCount\(count\) \}/.test(stores) &&
-      /installMenuBar\(\(\) => state\.window, stores\.layoutStore, \(\) => voicePanel\?\.toggle\(\)\)/.test(index) &&
+      /installMenuBar\(\(\) => state\.window, stores\.layoutStore, \(from\) => voicePanel\?\.toggle\(from\)\)/.test(index) &&
       /send\(\.\.\.windowCommand\(settings, \{ kind: 'new-task' \}, IPC_EVENTS\.SPAWN_OPEN_SHEET, 'task'\)\)/.test(bar) && /globalShortcut\.register\(NEW_TASK_GLOBAL_CHORD, pressed\)/.test(bar) &&
-      /const pressed = \(\): void => \{ if \(usesPanel\(\)\) togglePanel\?\.\(\); else newTask\(\) \}/.test(bar) && /togglePanel !== null && oneZoomOpen\(settings\)/.test(bar) &&
+      /const pressed = \(\): void => \{ if \(usesPanel\(\)\) togglePanel\?\.\('keys'\); else newTask\(\) \}/.test(bar) && /togglePanel !== null && oneZoomOpen\(settings\)/.test(bar) &&
       /if \(!ok\) console\.warn/.test(bar) && /n > 0 \? String\(n\) : ''/.test(bar) &&
       /if \(typeof id === 'string'\) attentionJumpRef\.current\(id\)\s*else jumpAttentionImplRef\.current\(1\)/.test(canvas),
     '')

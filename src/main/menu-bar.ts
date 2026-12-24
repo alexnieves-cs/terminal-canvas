@@ -34,7 +34,7 @@ let tray: Tray | null = null
 let count = 0
 let windowOf: () => BrowserWindow | null = () => null
 let settings: OneSettings = { getSetting: () => undefined }
-let togglePanel: (() => void) | null = null
+let togglePanel: ((from: 'click' | 'keys') => void) | null = null
 const usesPanel = (): boolean => togglePanel !== null && oneZoomOpen(settings)
 
 /** The menu-bar title for a count: the number alone, or nothing at zero (never a bare "0"). */
@@ -57,7 +57,7 @@ export function menuBarPlace(): Rectangle | null {
   return at === undefined || at.width === 0 ? null : at
 }
 
-const pressed = (): void => { if (usesPanel()) togglePanel?.(); else newTask() }
+const pressed = (): void => { if (usesPanel()) togglePanel?.('keys'); else newTask() }
 
 function newTask(): void {
   bringForward()?.webContents.send(...windowCommand(settings, { kind: 'new-task' }, IPC_EVENTS.SPAWN_OPEN_SHEET, 'task'))
@@ -96,13 +96,13 @@ export function menuBarCount(n: number): void {
   paintMenuBar()
 }
 
-export function installMenuBar(getWindow: () => BrowserWindow | null, from: OneSettings, panel?: () => void): void {
+export function installMenuBar(getWindow: () => BrowserWindow | null, from: OneSettings, panel?: (from: 'click' | 'keys') => void): void {
   togglePanel = panel ?? null
   windowOf = getWindow
   settings = from
   if (tray === null) {
     tray = new Tray(nativeImage.createEmpty())
-    tray.on('click', () => { if (usesPanel()) pressed() })
+    tray.on('click', () => { if (usesPanel()) togglePanel?.('click') })
     tray.on('right-click', () => { if (usesPanel() && held !== null) tray?.popUpContextMenu(held) })
     paintMenuBar()
   }

@@ -1,3 +1,5 @@
+import { LEAD_GOAL_MAX } from './lead/plan'
+
 /**
  * M1260. WHAT THE MENU BAR PANEL AND THE APP'S OWN WINDOW SAY TO EACH OTHER.
  *
@@ -87,7 +89,7 @@ export interface QuickBridge {
   onShown(listener: () => void): () => void
 }
 
-export const QUICK_TEXT_MAX = 8000
+export const QUICK_TEXT_MAX = LEAD_GOAL_MAX
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const id = (v: unknown): v is string => typeof v === 'string' && v !== '' && v.length <= 200
