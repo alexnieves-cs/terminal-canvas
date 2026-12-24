@@ -98,6 +98,10 @@
   /* Large text on the bare ground: every stop clears 3 to 1 at the ground's worst (eight.contrast.2). */
   --z-lit: linear-gradient(95deg, light-dark(#1f66dd, #8ab4ff), light-dark(#7a47ea, #b79bff) 55%, light-dark(#c03075, #ff9ec4));
   --z-orb: radial-gradient(circle at 34% 26%, rgb(255 255 255 / 0.7), transparent 34%), radial-gradient(circle at 78% 74%, #ff7aa8, transparent 46%), radial-gradient(circle at 26% 70%, #2ed1fa, transparent 52%), linear-gradient(140deg, #1a6bff, #854dff);
+  /* A switch that is off: its track clears 3 to 1 on every paper, so it is seen to be there. */
+  --z-switch: light-dark(#747a86, #8b90a0);
+  --z-knob: light-dark(#ffffff, #1f212a);
+  --z-knob-ink: light-dark(#5f646e, #a0a4b0);
   --z-thumb: light-dark(#ffffff, #454a5c);
   /* In the dark a shadow says nothing about where paper ends: a lit top edge does. */
   /* Light passing over a colour: never the paper, which in the dark would be a gap. */

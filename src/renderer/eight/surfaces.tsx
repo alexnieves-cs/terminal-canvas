@@ -72,7 +72,7 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
     return () => { document.removeEventListener('keydown', onKey); modals.splice(modals.indexOf(el), 1) }
   }, [modal])
   useEffect(() => {
-    const el = ref.current
+    const el = ref.current, root = el?.closest<HTMLElement>('[data-eight][tabindex]') ?? null
     if (el !== null) ways.set(el, before)
     if (el !== null && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
     return () => {
@@ -84,7 +84,9 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
       const under = modals.filter((m) => m !== el && m.isConnected).pop()
       const to = wayBack(before)
       const goal = under !== undefined && (to === null || !under.contains(to)) ? under : to
-      goal?.focus({ preventScroll: true })
+      // What opened it may be gone, or in a level the camera has left, where nothing takes the keyboard. Then it is
+      // the window's: on the page itself no key would be heard again.
+      for (const el of [goal, root]) { el?.focus({ preventScroll: true }); if (el !== null && document.activeElement === el) break }
     }
   }, [before])
   return (
@@ -94,6 +96,12 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
         ref={ref} role="dialog" aria-modal={modal || undefined} aria-labelledby={heading} tabIndex={-1}
         className={`z8-sheet${className ? ` ${className}` : ''}`} data-modal={modal || undefined} data-wide={wide || undefined}
         onKeyDown={(event) => {
+          // What is behind a modal is not to be worked from inside it. A key heard by the window's own root (⌘,) has been heard by now.
+          // Tab goes on: what keeps it in here listens on the document.
+          if (modal && event.key !== 'Tab') {
+            event.stopPropagation()
+            if ((event.metaKey || event.ctrlKey) && ['+', '=', '-', '_', '0'].includes(event.key)) event.preventDefault()
+          }
           // A text field mid-composition uses Escape to drop the composition.
           if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
           event.preventDefault(); event.stopPropagation(); onClose()

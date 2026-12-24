@@ -393,8 +393,12 @@ app.whenReady().then(() => {
   // +1: lane:update (M1111) — the main tree's branch brought into a lane, by the
   // app because the lane's agent may not merge. Writes the lane, never the main tree.
   // +1: lane:clashes (M1111), what a merge has left unsettled in a lane. Only read.
+  // +2: phone:view / phone:act (M1310), the door for a paired phone on your
+  // own network. `act` is a closed list, and only the window sends it.
+  // +1: practice:picture (M1290), what the practice project draws for a name: its
+  // own script, run in a folder main made. No file is written.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 243
+  const EXPECTED_CHANNELS = 246
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

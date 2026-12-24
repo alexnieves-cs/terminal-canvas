@@ -16,7 +16,7 @@ import { createRoot } from 'react-dom/client'
 import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import {
   AgentShape, BroughtCard, Button, Card, Chip, Choice, Ground, Headline, IconButton, LeadLine, LeadOrb, MARKS, PromptBar, Sheet,
-  type EightTheme, type GroundHandle, type GroundLight, type Mark, type PromptAttachment
+  type EightTheme, type GroundHandle, type GroundLight, type Mark, type PromptAttachment, type PromptMark
 } from '@renderer/eight'
 import './gallery.css'
 
@@ -34,6 +34,10 @@ const ROOMS: { name: string; goal: string; need?: boolean; line: ReactNode; team
   { name: 'Infrastructure', goal: 'Anyone can roll back in a minute', need: true, line: <><b>Pia</b> asks: May I restart the staging database?</>, team: [some('Omar', 2, 6, 0.36), some('Pia', 0, 7, null, 'need'), some('Ravi', 1, 1, 0.58)] },
   { name: 'Docs and release', goal: 'Every release explains itself', line: <><b>Tess</b> to <b>Sol</b>: Agreed. Tell me when there is something to break.</>, team: [some('Sol', 1, 3, 0.77), some('Tess', 3, 2, 0.65), some('Uma', 0, 0, 0.84)] }
 ]
+
+const NAMES: [RegExp, PromptMark['kind'], string][] = [[/\bPayments\b/g, 'room', 'Payments, a room'], [/\bAda\b/g, 'agent', 'Ada, an agent'], [/\bsrc\/export\.ts\b/g, 'file', 'src/export.ts, a file']]
+/** The app finds these in what is on the page; here three names are known. */
+const namesIn = (text: string): PromptMark[] => NAMES.flatMap(([word, kind, label]) => [...text.matchAll(word)].map((m) => ({ from: m.index, to: m.index + m[0].length, kind, label }))).sort((a, b) => a.from - b.from)
 
 const shining = (id: string, x: number, y: number, state: Mark, radius: number, weight: number): GroundLight => ({ id, x, y, state, radius, weight })
 /** On the floor each light stands at the edge of its room, so the colour shows in the gaps and not under the paper. */
@@ -57,6 +61,7 @@ function Prompt({ start = '', files = [], ...rest }: { start?: string; files?: P
     <PromptBar
       placeholder={rest.placeholder ?? 'Say what you want done'} value={value} onChange={setValue} attachments={attached} awake={rest.awake} thinking={rest.thinking}
       onStop={rest.thinking ? () => {} : undefined} onLead={() => {}} onSpeak={() => {}}
+      marks={namesIn(value)} onOpenMark={(i) => rest.onSent?.(`opened ${namesIn(value)[i]!.label}`)}
       onSend={() => { rest.onSent?.(value); setValue(''); setAttached([]) }}
       onFiles={(list) => setAttached((a) => [...a, ...list.map((f, i) => ({ id: `${Date.now()}${i}`, name: f.name, kind: f.type.startsWith('image/') ? 'picture' as const : 'file' as const }))])}
       onRemoveAttachment={(id) => setAttached((a) => a.filter((x) => x.id !== id))}

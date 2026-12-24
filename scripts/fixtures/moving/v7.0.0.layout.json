@@ -1,0 +1,525 @@
+{
+  "version": 1,
+  "activeWorkspaceId": "w1",
+  "workspaces": [
+    {
+      "id": "w1",
+      "name": "Fernhill",
+      "panels": [
+        {
+          "id": "c-pay",
+          "x": 500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 1,
+          "title": "Payments",
+          "links": [
+            {
+              "to": "n-pay"
+            }
+          ],
+          "kind": "chat",
+          "chat": {
+            "cwd": "/Users/me/shop",
+            "sessionId": "s-c-pay"
+          }
+        },
+        {
+          "id": "t-codex",
+          "x": 1000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 2,
+          "cwd": "/Users/me/shop",
+          "args": [],
+          "command": "codex",
+          "agent": "codex"
+        },
+        {
+          "id": "n-pay",
+          "x": 1500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 3,
+          "kind": "note",
+          "note": {
+            "form": "sticky",
+            "text": "Ask about the refund window",
+            "tint": "yellow"
+          }
+        },
+        {
+          "id": "k-pay",
+          "x": 2000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 4,
+          "kind": "work",
+          "work": {
+            "itemId": "pay"
+          }
+        },
+        {
+          "id": "c-ada-old",
+          "x": 2500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 5,
+          "kind": "chat",
+          "chat": {
+            "cwd": "/Users/me/shop",
+            "sessionId": "s-c-ada-old",
+            "teammateId": "ada"
+          }
+        },
+        {
+          "id": "c-ada",
+          "x": 3000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 6,
+          "kind": "chat",
+          "chat": {
+            "cwd": "/Users/me/Library/Application Support/Terminal Canvas/worktrees/shop-1a2b/refunds",
+            "sessionId": "s-c-ada",
+            "dispatch": true,
+            "teammateId": "ada"
+          }
+        },
+        {
+          "id": "r-refunds",
+          "x": 3500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 7,
+          "kind": "review",
+          "subject": {
+            "subjectId": "c-ada",
+            "repoRoot": "/Users/me/shop",
+            "baselineSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": "refunds",
+            "workItemId": "refunds"
+          }
+        },
+        {
+          "id": "k-refunds",
+          "x": 4000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 8,
+          "kind": "work",
+          "work": {
+            "itemId": "refunds"
+          }
+        },
+        {
+          "id": "c-bo",
+          "x": 4500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 9,
+          "kind": "chat",
+          "chat": {
+            "cwd": "/Users/me/api",
+            "sessionId": "s-c-bo"
+          }
+        },
+        {
+          "id": "t-run-a",
+          "x": 5000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 10,
+          "cwd": "~",
+          "args": [],
+          "command": "/opt/homebrew/bin/claude"
+        },
+        {
+          "id": "t-run-b",
+          "x": 5500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 11,
+          "cwd": "~",
+          "args": [],
+          "command": "codex"
+        },
+        {
+          "id": "t-shell",
+          "x": 6000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 12,
+          "cwd": "/Users/me/shop",
+          "args": [
+            "-l"
+          ],
+          "command": "zsh"
+        },
+        {
+          "id": "c-boss",
+          "x": 6500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 13,
+          "kind": "chat",
+          "chat": {
+            "cwd": "/Users/me/shop",
+            "sessionId": "s-c-boss",
+            "supervisor": true
+          }
+        },
+        {
+          "id": "b-docs",
+          "x": 7000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 14,
+          "kind": "browser",
+          "url": "https://example.com/docs"
+        },
+        {
+          "id": "i-map",
+          "x": 7500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 15,
+          "kind": "image",
+          "image": {
+            "path": "/Users/me/Pictures/map.png"
+          }
+        },
+        {
+          "id": "w-flow",
+          "x": 8000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 16,
+          "kind": "workflow",
+          "workflow": {
+            "templateId": "tpl"
+          }
+        },
+        {
+          "id": "k-gone",
+          "x": 8500,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 17,
+          "kind": "work",
+          "work": {
+            "itemId": "deleted-last-spring"
+          }
+        },
+        {
+          "id": "k-old",
+          "x": 9000,
+          "y": 40,
+          "w": 480,
+          "h": 320,
+          "z": 18,
+          "kind": "work",
+          "work": {
+            "itemId": "old-done"
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "g-pay",
+          "label": "Checkout rewrite",
+          "colour": "blue",
+          "panelIds": [
+            "c-pay",
+            "t-codex",
+            "n-pay",
+            "k-pay"
+          ]
+        }
+      ],
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "scale": 1
+      },
+      "selectedId": "c-pay",
+      "focusedId": null,
+      "bookmarks": [
+        {
+          "id": "bm",
+          "name": "The corner with payments",
+          "camera": {
+            "x": 100,
+            "y": 0,
+            "scale": 1
+          }
+        }
+      ],
+      "runs": [
+        {
+          "id": "run-1",
+          "name": "Search spike",
+          "panelIds": [
+            "t-run-a",
+            "t-run-b"
+          ],
+          "edges": [
+            {
+              "from": "t-run-a",
+              "to": "t-run-b"
+            }
+          ],
+          "startedAt": 1760000000000,
+          "endedAt": 1760000005000,
+          "entries": []
+        }
+      ],
+      "annotations": [
+        {
+          "id": "pin-1",
+          "text": "This one is slow",
+          "anchor": {
+            "kind": "panel",
+            "panelId": "c-pay",
+            "dx": 10,
+            "dy": 10
+          }
+        }
+      ],
+      "workItems": [
+        {
+          "id": "names",
+          "source": "typed",
+          "title": "Pick names for the plans",
+          "state": "todo",
+          "createdAt": 1760691200000,
+          "updatedAt": 1760777600000
+        },
+        {
+          "id": "keys",
+          "source": "typed",
+          "title": "Rotate the signing keys",
+          "state": "todo",
+          "createdAt": 1760604800000,
+          "updatedAt": 1760691200000,
+          "teammateId": "bo"
+        },
+        {
+          "id": "limits",
+          "source": "github",
+          "title": "Limit how often a client may ask",
+          "state": "todo",
+          "createdAt": 1760518400000,
+          "updatedAt": 1760604800000,
+          "key": "fernhill/api#41",
+          "url": "https://github.com/fernhill/api/issues/41"
+        },
+        {
+          "id": "stock",
+          "source": "typed",
+          "title": "Show what is in stock",
+          "state": "done",
+          "createdAt": 1760345600000,
+          "updatedAt": 1760432000000,
+          "teammateId": "ada",
+          "panelId": "c-ada-old",
+          "merged": {
+            "into": "main",
+            "sha": "f00dfeed",
+            "at": 1760432000000
+          }
+        },
+        {
+          "id": "refunds",
+          "source": "typed",
+          "title": "Refund part of an order",
+          "state": "review",
+          "createdAt": 1760259200000,
+          "updatedAt": 1760345600000,
+          "teammateId": "ada",
+          "panelId": "c-ada",
+          "worktreeId": "wt-1"
+        },
+        {
+          "id": "pay-errors",
+          "source": "typed",
+          "title": "Say why a card was refused",
+          "state": "todo",
+          "createdAt": 1760172800000,
+          "updatedAt": 1760259200000,
+          "panelId": "c-pay"
+        },
+        {
+          "id": "pay",
+          "source": "typed",
+          "title": "Take payments with a saved card",
+          "state": "working",
+          "createdAt": 1760086400000,
+          "updatedAt": 1760172800000,
+          "brief": "Let a customer pay with a card they saved before.",
+          "panelId": "c-pay"
+        },
+        {
+          "id": "old-done",
+          "source": "typed",
+          "title": "Write the first readme",
+          "state": "done",
+          "createdAt": 1760000000000,
+          "updatedAt": 1760086400000
+        }
+      ],
+      "retainedOutcomes": [
+        {
+          "refs": {
+            "pr": {
+              "number": 7,
+              "url": "https://github.com/fernhill/shop/pull/7"
+            }
+          },
+          "id": "ro-1",
+          "itemId": "gone",
+          "title": "Move to the new bundler",
+          "state": "done",
+          "capturedAt": 1760000000000,
+          "execution": "completed",
+          "sourcePanelId": "c-gone"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "my-claude",
+      "name": "My Claude",
+      "cwd": "/Users/me/shop",
+      "args": [],
+      "command": "claude",
+      "w": 640,
+      "h": 400
+    }
+  ],
+  "defaultPresetId": "my-claude",
+  "prompts": [
+    {
+      "id": "pr-1",
+      "name": "Explain",
+      "body": "Explain this file line by line."
+    }
+  ],
+  "templates": [
+    {
+      "id": "tpl",
+      "name": "Two agents",
+      "nodes": [
+        {
+          "key": "a",
+          "kind": "terminal",
+          "cwd": "/Users/me/shop",
+          "dx": 0,
+          "dy": 0,
+          "command": "claude",
+          "args": []
+        }
+      ],
+      "edges": []
+    }
+  ],
+  "shelf": {
+    "columns": [
+      {
+        "id": "col-1",
+        "title": "Daily",
+        "keys": []
+      }
+    ]
+  },
+  "teammates": [
+    {
+      "id": "ada",
+      "name": "Ada",
+      "brief": "Ships small changes",
+      "places": [
+        "/Users/me/shop"
+      ],
+      "services": [],
+      "memory": "ada",
+      "chats": [
+        "c-ada-old",
+        "c-ada"
+      ],
+      "messaging": false,
+      "scheduling": false
+    },
+    {
+      "id": "bo",
+      "name": "Bo",
+      "brief": "",
+      "places": [
+        "/Users/me/api"
+      ],
+      "services": [],
+      "memory": "bo",
+      "chats": [
+        "c-bo"
+      ],
+      "messaging": false,
+      "scheduling": false
+    },
+    {
+      "id": "cy",
+      "name": "Cy",
+      "brief": "",
+      "places": [],
+      "services": [],
+      "memory": "cy",
+      "chats": [],
+      "messaging": false,
+      "scheduling": false
+    }
+  ],
+  "routines": [
+    {
+      "id": "rt",
+      "name": "Morning look",
+      "teammateId": "cy",
+      "everyMs": 86400000,
+      "prompt": "What changed overnight?",
+      "paused": true
+    }
+  ],
+  "preferences": {},
+  "baselines": {},
+  "sessions": {},
+  "worktrees": [
+    {
+      "id": "wt-1",
+      "root": "/Users/me/shop",
+      "path": "/Users/me/Library/Application Support/Terminal Canvas/worktrees/shop-1a2b/refunds",
+      "branch": "refunds",
+      "createdAt": 1760000000000,
+      "panelId": "c-ada"
+    }
+  ],
+  "recentDirectories": [
+    "/Users/me/shop",
+    "/Users/me/api"
+  ],
+  "recentDirectoryUsed": {}
+}

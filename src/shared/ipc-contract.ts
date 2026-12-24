@@ -21,6 +21,7 @@ import type { PrepareResult, RepoSetup } from './repo-setup'
 import type { EditorOpenResult, EditorTarget } from './editor-open'
 import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
+import type { PhoneAct, PhoneResult, PhoneView } from './phone-door'
 import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
 import type { ImageResult, StarterFiles } from './starter'
 import type { TemplateSaveResult } from './templates'
@@ -873,6 +874,13 @@ export const IPC = {
   RULES_SWITCH: 'rules:switch',
   RULES_CONSIDER: 'rules:consider',
   /**
+   * M1310. The door a paired phone uses on your own network (`shared/phone-door.ts`,
+   * `main/phone-view.ts`). Like the rules above, THE WINDOW IS THE ONLY DOOR to it:
+   * no `tc` verb, workflow node or setting opens it, pairs a phone or removes one.
+   */
+  PHONE_VIEW: 'phone:view',
+  PHONE_ACT: 'phone:act',
+  /**
    * M65. The spawn sheet: main resolves a preset (absent command included)
    * or a typed command into a template, refuses a directory that does not
    * exist, and sends PRESET_SPAWN — the same path the menu takes — so a
@@ -1149,8 +1157,12 @@ export const IPC = {
    * M836 (FR4). A NEW practice repository in a temp folder (one failing test),
    * made in main only when the person presses for it; answers its folder or a
    * refusal in words. Nothing is started: the renderer opens the new-task sheet.
+   * M1290: `skyline` is the first room's project, kept in the app's own data
+   * folder, because a room is there longer than a temp folder is.
    */
   PRACTICE_PREPARE: 'practice:prepare',
+  /** M1290. What the skyline project draws for a name now: its own script, run in main, in a folder main made. */
+  PRACTICE_PICTURE: 'practice:picture',
   /**
    * M250. A .docx becomes a NEW Markdown note beside it, converted in main
    * (mammoth + jszip are main-only dependencies). With no path, main opens the
@@ -1498,6 +1510,8 @@ export const IPC_EVENTS = {
   CLOUD_CHANGED: 'cloud:changed',
   /** M960. A rule was written, paused or used: every reader asks again. */
   RULES_CHANGED: 'rules:changed',
+  /** M1310. The door opened or shut, or a phone was paired or left: ask again. */
+  PHONE_CHANGED: 'phone:changed',
   /** M702. A kit switch changed: every kit panel re-reads its kit. */
   KITS_CHANGED: 'kits:changed',
   /** M702. `tc kit add <name>` asks the RENDERER over an ephemeral reply channel (board:add's shape). */
@@ -2324,6 +2338,12 @@ export interface CanvasBridge {
     consider(req: { itemId: string; receipt: Receipt; room?: true }): Promise<RuleConsiderResult>
     onChanged(listener: () => void): () => void
   }
+  /** M1310. See PHONE_VIEW. */
+  phone: {
+    view(): Promise<PhoneView>
+    act(act: PhoneAct): Promise<PhoneResult>
+    onChanged(listener: () => void): () => void
+  }
   ledger: {
     /** M52. The run ledger's rows for a panel, newest first: what it ran and how each ended. No output bytes. */
     list(panelId: string, limit: number): Promise<RunRow[]>
@@ -2801,7 +2821,9 @@ export interface CanvasBridge {
   }
   /** M836. See PRACTICE_PREPARE. Never rejects. */
   practice: {
-    prepare(): Promise<import('./practice').PracticeResult>
+    prepare(project?: import('./practice').PracticeProject): Promise<import('./practice').PracticeResult>
+    /** M1290. See PRACTICE_PICTURE. Never rejects. */
+    picture(dir: string, name: string): Promise<import('./practice').PracticePicture>
   }
   platform: NodeJS.Platform
   /** M112. A FIELD, not a channel: main decided at launch and stamped an argv flag. */
