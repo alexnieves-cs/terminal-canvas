@@ -169,7 +169,7 @@ const GOOD = String.raw`(?:safe(?:ly)?|bug-free|flawless(?:ly)?|correct(?:ly)?|v
 const NOT_GOOD = new RegExp(String.raw`\b(?:not(?! only\b| just\b| merely\b| in doubt\b)|\w+n't|cannot|never|nobody|nothing(?! (?:is |was |went )?(?:wrong|broken|missing))|whether)\b(?: (?!(?:and|but|so|then|because|which)\b)[\w'-]+){0,5}? ${GOOD}\b`, 'gi')
 const IS_GOOD = new RegExp(String.raw`\b${GOOD}\b`, 'i')
 const NONE = String.raw`\b(?:no|zero|none|nothing|nobody|never|not|cannot|without|\w+n't)\b[^.;]*`
-const PASS = String.raw`\b(?:pass(?:e[sd]|ing)?|succeed(?:s|ed|ing)?|success\w*|green)\b`, FAIL = String.raw`\b(?:fail\w*|broke|red)\b`
+const PASS = String.raw`\b(?:pass(?:e[sd]|ing)?|succeed(?:s|ed|ing)?|success\w*|green)\b`, FAIL = String.raw`\b(?:fail\w*|broke|(?<!came back )(?<!comes back )broken|crash\w*|timed out|errors?|errored|red)\b`
 const said = (words: string): RegExp => new RegExp(words, 'i')
 const NONE_FAILED = said(NONE + FAIL), NONE_PASSED = said(NONE + PASS), PASSED = said(PASS), FAILED = said(FAIL), A_RUN = /\b(?:runs?|checks?|tasks?)\b/i, A_TEST = /\btests?\b/i
 const MERGED = /\b(?:merged|accepted|landed|shipped)\b|\b(?:in|into|on|to) (?:main|master)\b/i, NOT_MERGED = said(NONE + String.raw`(?:${MERGED.source})`)
@@ -212,7 +212,7 @@ function endedSo(clause: string, runs: readonly string[], facts: readonly Fact[]
 /** The start of something to do, which claims nothing. */
 const DO = /^(?:run|open|read|look|ask|check|see|compare|try|start|wait|press|go|review|test|watch|find|reproduce|write|add|have|get|give|let)\b/i
 /** What would tell the person. What it says to find out is not said to be so: "run the tests and see if they pass". Accepting is never what would tell them. */
-const advice = (text: string, facts: readonly Fact[]): boolean => !/\b(?<!\bbefore (?:you )?)(?:accept|merge|land|ship)\b/i.test(text) && text.split(/(?<=[.!?])\s+/).every((s) => (DO.test(s) ? supported(s.replace(/\b(?:if|that|until|confirm|make sure)\b[^.;,]*/gi, ' ').replace(/\d+/g, ' '), facts) : supported(s, facts)))
+const advice = (text: string, facts: readonly Fact[]): boolean => !/\b(?<!\bbefore (?:you )?)(?:accept|merge|land|ship|approve|deploy|sign (?:\w+ )?off)\b/i.test(text) && text.split(/(?<=[.!?])\s+/).every((s) => (DO.test(s) ? supported(s.replace(/\b(?:if|that|until|confirm|make sure)\b[^.;,]*/gi, ' ').replace(/\d+/g, ' '), facts) : supported(s, facts)))
 
 /**
  * Whether the cards it names could carry it. Clause by clause, each held to the card whose name is in it: "npm test

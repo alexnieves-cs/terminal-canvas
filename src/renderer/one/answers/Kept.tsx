@@ -2,7 +2,7 @@ import { useMemo, useState, type JSX } from 'react'
 import { IconButton } from '@renderer/eight'
 import type { OneEngine } from '../contract'
 import { ago } from '../lead/words'
-import { answerTo } from './AnswerPanel'
+import { answerTo, useFolders } from './AnswerPanel'
 import { AnswerView } from './AnswerView'
 import { answersOf, useAnswers, type KeptAnswer } from './store'
 import { useFacts } from './use-facts'
@@ -23,6 +23,7 @@ function One({ kept: k, engine, onDrop, go }: { kept: KeptAnswer; engine: OneEng
   const [open, setOpen] = useState(false)
   const facts = useFacts(engine, open)
   const a = useMemo(() => (facts === undefined ? undefined : k.question !== undefined ? answerTo({ question: k.question }, facts) : k.judged !== undefined ? answerTo({ judged: k.judged }, facts) : undefined), [facts, k])
+  useFolders(engine, a)
   return (
     <li>
       <div className="answer-kept__row">

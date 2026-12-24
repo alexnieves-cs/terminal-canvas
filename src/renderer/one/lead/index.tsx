@@ -142,7 +142,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   return (
     <div className="lead" data-level={place.level}>
       {open && <LeadSheet desk={desk} state={state} rooms={rooms} roomId={roomId} go={go} agentName={nameOf} onAsk={(q) => { ask(q); bar.current?.focus() }} onClose={() => setOpen(false)} />}
-      {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: roomId === undefined ? 'Start a task from this' : 'Add a task from this', run: (words) => { answers.open(undefined); unsent.write(words); setAs('do'); bar.current?.focus() } }} />}
+      {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: roomId === undefined ? 'Start a task from this' : 'Add a task from this', run: (words) => { answers.open(undefined); unsent.back([words], []); setAs('do'); bar.current?.focus() } }} />}
       {/* There before its words are, or a screen reader does not hear them arrive. */}
       <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{!open && now !== null && (now.trouble || (asked.open === undefined && place.level !== 'screen' && !asksWhere && !question)) && (
         <div className="lead__now" data-trouble={now.trouble}>

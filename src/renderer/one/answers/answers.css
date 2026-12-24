@@ -3,6 +3,8 @@
 @keyframes answer-grow { from { opacity: 0; transform: translateY(26px) scale(0.92, 0.7); } }
 [data-eight] .answer-panel > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--z-3); padding: 14px 14px 8px var(--z-5); }
 [data-eight] .answer-panel > header h2 { margin: 0; font: 500 var(--z-fs-ui)/1.3 var(--z-ui); color: var(--z-ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+[data-eight] .answer-panel:focus { outline: 0; }
+[data-eight] .answer-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [data-eight] .answer-panel__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--z-5) 22px; /* What goes on below is seen to. At the end the fade falls on the padding. */ mask-image: linear-gradient(to top, transparent, #000 22px); }
 [data-eight] .answer-panel > footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--z-2); padding: 7px 12px; border-top: 1px solid var(--z-rule); }
 [data-eight] .answer-panel > footer > :only-child { margin-left: auto; }

@@ -26,6 +26,7 @@ import LeadPart from '@renderer/one/lead'
 import LeadKeeper from '@renderer/one/lead/keeper'
 import { LeadPlan } from '@renderer/one/lead/plan'
 import { deskFor } from '@renderer/one/lead/desk-for'
+import { sayToLead } from '@renderer/one/answers/say'
 import { useRooms } from '@renderer/one/use-rooms'
 import './page.css'
 
@@ -62,7 +63,7 @@ const plan = async (req: { goal: string }): Promise<LeadPlanResult> => {
 }
 const HOUR = 3_600_000, T = Date.now(), rev = (n: number): { base: string; content: string } => ({ base: 'abc', content: String(n).repeat(32) })
 const RUNS = [{ panelId: 'term', command: 'npm test', cwd: '/lanes/1', startedAt: T - 0.7 * HOUR - 9000, endedAt: T - 0.7 * HOUR, exitCode: 1, tested: rev(2), outputId: 'run-1' }, ...[[0, 2.9, 1], [2, 0.55, 3]].map(([lane, ago, n]) => ({ panelId: 'term', command: 'npm test', cwd: `/lanes/${lane}`, startedAt: T - ago! * HOUR - 9000, endedAt: T - ago! * HOUR, exitCode: 0, tested: rev(n!), outputId: `run-${lane}${n}` }))]
-const PRINTED = `> recipes@4.2.0 test\n> vitest run\n\n ✓ src/export/csv.test.ts (6 tests) 41ms\n ❯ src/recipes/page.test.tsx (3 tests | 1 failed) 212ms\n   × saves a file named for the member and the day\n     → expected 'recipes-.csv' to be 'recipes-mina-2026-12-24.csv'\n\n FAIL  src/recipes/page.test.tsx > saves a file named for the member and the day\nAssertionError: expected 'recipes-.csv' to be 'recipes-mina-2026-12-24.csv'\n ❯ src/recipes/page.test.tsx:48:27\n\n Test Files  1 failed | 1 passed (2)\n      Tests  1 failed | 8 passed (9)\n   Duration  1.94s\n`
+const PRINTED = `> recipes@4.2.0 test\n> vitest run\n  with GITHUB_TOKEN=ghp_${'a1B2'.repeat(9)}\n\n ✓ src/export/csv.test.ts (6 tests) 41ms\n ❯ src/recipes/page.test.tsx (3 tests | 1 failed) 212ms\n   × saves a file named for the member and the day\n     → expected 'recipes-.csv' to be 'recipes-mina-2026-12-24.csv'\n\n FAIL  src/recipes/page.test.tsx > saves a file named for the member and the day\nAssertionError: expected 'recipes-.csv' to be 'recipes-mina-2026-12-24.csv'\n ❯ src/recipes/page.test.tsx:48:27\n\n Test Files  1 failed | 1 passed (2)\n      Tests  1 failed | 8 passed (9)\n   Duration  1.94s\n`
 const never = (): (() => void) => () => {}
 Object.assign(window, { canvas: {
   lead: { plan, answer: async (req: JudgeRequest) => {
@@ -118,6 +119,7 @@ function Page(): JSX.Element {
   } as unknown as OneEngine
   const latest = useRef(engine)
   latest.current = engine
+  Object.assign(window, { leadSay: (text: string, roomId?: string) => sayToLead(latest.current, { text, ...(roomId === undefined ? {} : { roomId }) }) })
   useMemo(() => {
     if (!ask.has('keep')) for (const k of Object.keys(localStorage)) if (k.startsWith('tc-lead:page-') || k.startsWith('tc-answers:page-')) localStorage.removeItem(k)
     void rooms.load().then(async () => {

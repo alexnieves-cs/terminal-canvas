@@ -247,7 +247,8 @@ function safe(q: Question, f: AnswerFacts): Part {
   const one = q.about.itemId !== undefined ? all[0] : ready.length === 1 ? ready[0] : undefined
   // "Is it merged yet?" is answered before anything else is.
   const was = q.only !== 'merged' || one === undefined ? undefined : piecesOf(f, q.about, true).filter((p) => p.itemId === one.itemId).flatMap((p) => p.events.filter((e) => e.kind === 'accepted').map((e) => ({ p, e }))).sort((a, b) => timeOf(b.e) - timeOf(a.e))[0]
-  if (q.only === 'merged' && one !== undefined && one.state.stage !== 'accepted') return { say: [was === undefined ? claim(`${quoted(one.task.title)} is not merged`, proofOf(one)) : claim(`${quoted(one.task.title)} was merged ${ago(timeOf(was.e), f.now)}, and it is being worked on again`, proofOf(was.p), timeOf(was.e)), claim(one.task.line, proofOf(one))], cards: [workCard(f, one)] }
+  if (q.only === 'merged' && one !== undefined && one.state.stage !== 'accepted') return { say: was === undefined ? [claim(`${quoted(one.task.title)} is not merged`, proofOf(one)), claim(one.task.line, proofOf(one))]
+    : [claim(`${quoted(one.task.title)} was merged ${ago(timeOf(was.e), f.now)} in ${was.p.room.name}`, proofOf(was.p), timeOf(was.e)), claim(`${one.room.id === was.p.room.id ? 'Now' : `In ${one.room.name} now`}: ${lower(one.task.line)}`, proofOf(one))], cards: [workCard(f, one)] }
   if (one !== undefined) return safeOne(f, one)
   if (ready.length === 0) return { say: [{ text: `Nothing${within(q.about, f)} is ready to accept.`, from: [wide(q.about)] }], cards: [] }
   const against = ready.map((p) => ({ p, no: whyNot(f, p) })), clear = against.filter((x) => x.no.length === 0).map((x) => x.p), not = against.filter((x) => x.no.length > 0).map((x) => x.p)

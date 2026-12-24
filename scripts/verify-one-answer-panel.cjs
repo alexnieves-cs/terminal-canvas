@@ -8,7 +8,7 @@
 const { app, BrowserWindow } = require('electron')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { openGallery } = require('./lib/eight-gallery.cjs')
-const say = (x) => JSON.stringify(x)
+const say = (x) => JSON.stringify(x), eq = require('node:util').isDeepStrictEqual
 const watchdog = setTimeout(() => { console.log('FAIL  answer.panel.watchdog did not finish in 90s'); app.exit(1) }, 90000)
 
 app.whenReady().then(async () => {
@@ -44,7 +44,7 @@ app.whenReady().then(async () => {
     for (const q of ['What changed today?', 'Why did this fail?', 'What did this cost?', 'Who is stuck?', 'What is waiting for me?', 'Is it safe to accept?']) {
       await ask(q); const n = all('.answer__name, .answer__from > button, .answer-card > footer > button:first-child, .answer-card__parts button').length
       if (n === 0) bad.push(q + ': nothing to press')
-      for (const p of all('.answer__say')) if (!p.querySelector('.answer__name, .answer__from > button, .answer__here')) { if (!/Web app/.test(p.textContent)) bad.push('no source: ' + p.textContent) }
+      for (const p of all('.answer__say')) if (!p.querySelector('.answer__name, .answer__from > button, .answer__here')) { /* A cost's rows are its sources, and a room you stand in is where to look. */ if (!$('.answer-card__parts button') && !/^(?:Nobody|Nothing) .* in Web app/.test(p.textContent)) bad.push('no source: ' + p.textContent) }
       for (let i = 0; i < n; i++) {
         const el = all('.answer__name, .answer__from > button, .answer-card > footer > button:first-child, .answer-card__parts button')[i], what = (el.getAttribute('aria-label') ?? el.textContent)
         el.click(); await wait(30)
@@ -58,11 +58,11 @@ app.whenReady().then(async () => {
   const out = await js(`await ask('Why did this fail?'); await press('Read what it printed: npm test'); await until(() => $('.answer__out pre')); const pre = $('.answer__out pre'), end = Math.abs(pre.scrollTop + pre.clientHeight - pre.scrollHeight) < 2, on = document.activeElement.className
     await wait(500) /* It slides in: where it stops is what counts. */; const seen = $('.answer__out').getBoundingClientRect().bottom <= $('.answer-panel__body').getBoundingClientRect().bottom + 1; const t = pre.textContent
     key($('.answer__out'), 'Escape'); await wait(60); return { t, end, on, seen, exit: true, closed: $('.answer__out') === null, still: $('.answer-panel') !== null }`)
-  ok('answer.panel.3 what the run printed opens here, at its end, and Escape closes that and not the answer', /AssertionError/.test(out.t) && out.end && out.seen && out.on === 'answer__out' && out.closed && out.still, say(out))
+  ok('answer.panel.3 what the run printed opens here, at its end and with no token in it, and Escape closes that and not the answer', /AssertionError/.test(out.t) && !/ghp_/.test(out.t) && out.end && out.seen && out.on === 'answer__out' && out.closed && out.still, say(out))
 
   const aside = await js(`await ask('What is waiting for me?'); $('.answer__name').click(); await wait(80); const a = { level: $('.lead').dataset.level, panel: $('.answer-panel') !== null, back: text('.answer-aside button') }
-    $('.answer-aside button').click(); await answered(); const again = text('.answer'); box().focus(); key(box(), 'Escape'); await wait(60); return { a, again, gone: $('.answer-panel') === null && $('.answer-aside') === null }`)
-  ok('answer.panel.4 looking at a source puts the answer aside, one press brings it back, and Escape in the bar closes it', aside.a.level === 'proof' && !aside.a.panel && aside.a.back === 'Back to “What is waiting for me?”' && /waits for your answer/.test(aside.again) && aside.gone, say(aside))
+    const looks = leadLog.refreshed.length; $('.answer-aside button').click(); await answered(); await wait(60); const again = text('.answer'), on = document.activeElement.className, read = leadLog.refreshed.length - looks; box().focus(); key(box(), 'Escape'); await wait(60); return { a, again, on, read, gone: $('.answer-panel') === null && $('.answer-aside') === null }`)
+  ok('answer.panel.4 looking at a source puts the answer aside, one press brings it back with the keyboard on it and its folder read again, and Escape in the bar closes it', aside.a.level === 'proof' && !aside.a.panel && aside.a.back === 'Back to “What is waiting for me?”' && /waits for your answer/.test(aside.again) && aside.on === 'answer-panel' && aside.read > 0 && aside.gone, say(aside))
 
   const live = await js(`await press('Web app'); await ask('What is waiting for me?'); const before = text('.answer')
     await leadPlay((room, tell) => { const n = room.plan.findIndex((w) => room.handovers.find((h) => h.itemId === w.itemId)?.events.some((e) => e.kind === 'read') && !room.handovers.find((h) => h.itemId === w.itemId)?.events.some((e) => e.kind === 'accepted')); return tell(room, n, { kind: 'sent-back', by: 'you', words: 'Say it shorter' }) })
@@ -76,8 +76,9 @@ app.whenReady().then(async () => {
   const later = await js(`await press('Take “What is waiting for me?” off this room'); return { left: $('.answer-kept') !== null, focus: document.activeElement.tagName, stored: Object.keys(localStorage).filter((k) => k.startsWith('tc-answers:')).map((k) => JSON.parse(localStorage.getItem(k)).kept.length) }`)
   ok('answer.panel.6 one kept in the room is answered again from the record, its names go where they say, and it can be taken off', kept.on === 'true' && /What is waiting for me\?/.test(kept.row) && /waits for your answer/.test(kept.says) && kept.at === 'proof' && !/waits for your/.test(kept.stored) && !later.left && later.stored.join() === '0' && later.focus !== 'BODY', say({ kept, later }))
 
-  const judge = await js(`await write('Should I be worried about the export?'); send().click(); const slow = await until(() => $('.answer__thinking')); const busy = $('.answer-panel__body').getAttribute('aria-busy'); await answered(); return { slow: slow !== null, busy, says: text('.answer'), q: leadLog.asked[0], paid: Object.keys(localStorage).filter((k) => k.startsWith('tc-answers:')).map((k) => JSON.parse(localStorage.getItem(k)).spent) }`)
-  ok('answer.panel.7 one that needs judgment says it is thinking, then says when it was written and what would tell more, and its cost is kept', judge.slow && judge.busy === 'true' && /The lead wrote this just now/.test(judge.says) && /What would tell you:/.test(judge.says) && judge.q.facts.length > 0 && judge.q.facts.every((f) => typeof f.line === 'string' && f.line.length <= 600) && judge.paid[0] === 0.02, say(judge))
+  const judge = await js(`await write('Should I be worried about the export?'); send().click(); const slow = await until(() => $('.answer__thinking')); const busy = $('.answer-panel__body').getAttribute('aria-busy'); await answered(); return { slow: slow !== null, busy, says: text('.answer'), told: text('.answer-heard'), q: leadLog.asked[0], paid: Object.keys(localStorage).filter((k) => k.startsWith('tc-answers:')).map((k) => JSON.parse(localStorage.getItem(k)).spent) }`)
+  const has = (id, words) => words.test(judge.q.facts.find((f) => f.id === id)?.line ?? '')
+  ok('answer.panel.7 one that needs judgment says it is thinking, then says when it was written and what would tell more, and its cost is kept', judge.slow && judge.busy === 'true' && /The lead wrote this just now/.test(judge.says) && /What would tell you:/.test(judge.says) && judge.q.facts.length > 0 && has('c1', /missing: .*No second agent has tried/) && has('c8', /\$3\.97/) && has('c5', /Ada.*working/) && has('c6', /Bram.*idle/) && eq(judge.q.facts[0].ran, { passed: [], failed: ['npm test'] }) && judge.told.startsWith('The Export button came back broken') && judge.q.facts.every((f) => typeof f.line === 'string' && f.line.length <= 600) && judge.paid[0] === 0.02, say(judge))
   await open('&mute')
   const mute = await js(`await write('Should I be worried about the export?'); send().click(); await until(() => $('.answer__refused')); return { says: text('.answer__refused'), again: button('Ask again') !== undefined, role: $('.answer__refused').getAttribute('role') }`)
   ok('answer.panel.8 when the planner cannot answer it says why, and can be asked again', /Claude Code was not found/.test(mute.says) && mute.again && mute.role === 'alert', say(mute))
@@ -98,6 +99,12 @@ app.whenReady().then(async () => {
     const words = box().value, level = $('.lead').dataset.level; await press('Web app'); await write('Read missing.ts'); await at('missing'); $('.z8-prompt__open').click(); await until(() => $('.lead__now[data-trouble]')); return { seen, tool, offers, opened: leadLog.opened, words, level, trouble: text('.lead__now span') }`)
   ok('answer.panel.13 a name or a file is tinted as it is typed and can be opened, and the words stay', names.seen.join() === 'agent:Ada,work:put an Export button on the recipes page,room:Web app,file:src/export/csv.ts' && names.tool.length === 0 && /^Open src\/export\/csv.ts, a file/.test(names.offers) && names.opened[0] === '/Users/me/code/recipes/src/export/csv.ts' && names.words === 'Look at src/export/csv.ts and Bram' && names.level === 'screen' && names.trouble === 'There is no file there', say(names))
 
+  await open()
+  const more = await js(`await ask('What changed today?'); await wait(60); const heard = text('.answer-heard'), marks = all('.answer-card').map((c) => c.dataset.mark).join(); await write('Then print it too'); await press('Add a task from this'); const both = box().value
+    const r = await leadSay('What did this cost?'), none = await leadSay(' '); return { heard, marks, both, r, none, live: all('.answer-panel [aria-live]').length }`)
+  ok('answer.panel.15 what is heard is the sentences and no more, what was half written is kept, and the lead answers without a bar', /^1 task was merged/.test(more.heard) && !/Open the proof|lines added/.test(more.heard) && more.live === 0 && more.marks === 'done,need' && /What changed today\?[^]*Then print it too/.test(more.both) && more.r.kind === 'answer' && /\$3\.97|\$3\.99/.test(more.r.said) && more.r.cards.length === 1 && more.none.kind === 'refused', say(more))
+
+  await open()
   win.setContentSize(720, 520)
   await new Promise((r) => setTimeout(r, 200))
   const small = await js(`await ask('What did this cost?'); await wait(700); const p = $('.answer-panel').getBoundingClientRect(), b = $('.z8-prompt').getBoundingClientRect(); return { top: p.top, bottom: p.bottom, bar: b.top, wide: document.documentElement.scrollWidth <= innerWidth && $('.answer-panel__body').scrollWidth <= $('.answer-panel__body').clientWidth }`)

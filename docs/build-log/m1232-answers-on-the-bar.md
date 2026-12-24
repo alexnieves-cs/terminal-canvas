@@ -8,7 +8,8 @@ with no model. One that needs judgment goes to the planner (M1231), and the pane
   sentence rests on besides is a small button at its end. What a run printed opens inside the answer, at its end.
 - **Going to look puts the answer aside**, because it would cover what you went to see. One press brings it back.
 - **It stays true.** An open answer is made again when a room, a chat, a terminal's agent or the clock moves. Only what a
-  planner wrote is kept as written, and it says when.
+  planner wrote is kept as written, and it says when. A task's folder is read again each time its answer comes into view,
+  not all the while it stands there.
 - **Kept in the room** is the question and never the answer: it is answered again each time you open it, in the plan column.
 - **A question can be made work instead**, with the switch over the bar or from the answer. On an agent's screen a
   question goes to that agent unless you say otherwise, because that is who you are talking to there. With a file
@@ -27,7 +28,7 @@ From what the last two reviews of M1231 found:
 - "Ada is at work on it" was said of an agent that was not working. Then it says that Ada has it.
 - A planner's sentence about two tasks is held clause by clause, each to its own card. "npm test passed" had been true if
   it passed for any of them.
-- What would tell you never says to accept, merge, land or ship, except "before you accept it".
+- What would tell you never says to accept, approve, merge or ship, except as "before you …".
 
 ## Limits
 
