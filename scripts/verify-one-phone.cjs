@@ -444,14 +444,14 @@ const main = async () => {
   await G.desk.act({ act: 'turn-off' })
   G.s.wait = new Promise((r) => { ring = r })
   const reallyOpen = G.dr.open
-  let opened = 0
-  G.dr.open = (...a) => { opened++; return reallyOpen(...a) }
+  let opens = 0
+  G.dr.open = (...a) => { opens++; return reallyOpen(...a) }
   const askingNow = G.desk.act({ act: 'turn-on' })
   await new Promise((r) => setTimeout(r, 20))
   G.s.allowed = false
   ring()
   await askingNow
-  ok('one-phone.desk.30 One zoom turned off while the keychain was asking opens nothing, not even for a moment', !G.dr.isOpen() && opened === 0, String(opened))
+  ok('one-phone.desk.30 One zoom turned off while the keychain was asking opens nothing, not even for a moment', !G.dr.isOpen() && opens === 0, String(opens))
   G.dr.open = reallyOpen
   G.s.wait = undefined
   G.s.allowed = true
