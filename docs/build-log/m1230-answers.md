@@ -25,8 +25,13 @@ no screen yet, and nothing calls this yet.
 - **No reported cost is not zero.** A conversation that worked on two tasks is not split between them: it is
   named and left out. A cost by the day is not recorded, so it is not known.
 - **The planner gets no agent's words.** A finding or a reason can hold whatever the agent read. It gets states,
-  counts, commands and exit codes. A sentence of its is kept only if it names a card and every number in it is on
-  that card.
+  counts, what a command is called and how it ended. Never a command's flags or settings, which is where a
+  password is typed. A sentence of its is kept only if it names a card, has no number that card lacks, does not call
+  the work good, and does not say "passed" where the card says "failed".
+- **A failed run is found whichever way it is asked about.** The room hears of a run only when an agent reports it,
+  so the runs in the task's folder are read as well, and a block or a finished review does not hide one.
+- **Taking a question for work costs more than the other way round.** So a sentence that can only be a question is one
+  without its mark too, and one that turns out to be a wish can still be started as work.
 - **Scrubbed, then cut.** Titles and commands go to the planner one line each, and half a token is not one the
   scrubber knows.
 - An imported room nobody has looked over is left out of every answer, and the answer says so.
@@ -35,7 +40,9 @@ no screen yet, and nothing calls this yet.
 
 - English only, as the rest of the app is.
 - "This week" is the last seven days, and "this morning" is today. The sentence says which.
-- A sentence of the planner's can still be wrong in words that hold no number. Its cards are beside it.
+- What is kept of a planner's reply is a filter, not a proof. A sentence can still be wrong in words of its own. Its
+  cards are beside it.
+- After the clock is set back, something recorded ahead of it reads "just now".
 - It has not been asked of a real planner yet. That comes with its channel.
 
 Checked by `scripts/verify-one-answers.cjs`.

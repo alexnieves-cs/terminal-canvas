@@ -63,6 +63,9 @@ export type Period = 'day' | 'yesterday' | 'since' | 'week' | 'all'
 
 export interface Question {
   topic: Topic
+  /** "What was merged?", which a change that was not is no answer to. */
+  only?: 'merged'
+  /** A room, and in it one task or one agent, never both. */
   about: Subject
   period: Period
   /** No period was named, so when the usual one is empty the last thing before it is told instead. */

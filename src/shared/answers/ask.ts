@@ -52,16 +52,18 @@ export function namesIn(text: string, names: readonly Name[]): Found[] {
 /** `#0` is the first name in the sentence. */
 const S = '(this(?: task| work| room| change)?|it|that|the (?:task|work|room|change)|#\\d+)'
 const WHEN = '(?: (today|yesterday|this morning|this week|so far today|since yesterday|so far|in total|altogether|lately|recently))?'
-const FORMS: readonly (readonly [Topic, RegExp])[] = ([
-  ['changed', `what(?: has| have)?(?: been)? (?:changed|happened|merged|finished)(?: (?:in|on|to|with) ${S})?${WHEN}`],
-  ['changed', `what (?:was|got|has been|have been|is) (?:done|finished|built|merged|accepted|new)(?: (?:in|on|to|with) ${S})?${WHEN}`],
+const FORMS: readonly (readonly [Topic | 'merged', RegExp])[] = ([
+  ['merged', `what(?: has| have| was| were)?(?: been)? (?:merged|accepted)(?: (?:in|on|to|with) ${S})?${WHEN}`],
+  ['changed', `what(?: has| have)?(?: been)? (?:changed|happened|finished)(?: (?:in|on|to|with) ${S})?${WHEN}`],
+  ['changed', `what (?:was|got|has been|have been|is) (?:done|finished|built|new)(?: (?:in|on|to|with) ${S})?${WHEN}`],
   ['changed', `what did ${S} (?:do|change|build|finish)${WHEN}`],
   ['changed', `what (?:did|have) (?:i|we|you|they|the agents|everybody|everyone) (?:miss|missed|do|done|change|changed|get done|build|built|finish|finished)${WHEN}`],
-  ['failed', `why (?:did|does|has|is|was) ${S} (?:fail|failed|failing|break|broken|broke|stop|stopped|blocked|stuck|red|sent back|come back)(?: again)?`],
+  ['failed', `why (?:did|does|has|is|was) ${S} (?:fail|failed|failing|break|broken|broke|red|sent back|come back)(?: again)?`],
+  ['stuck', `why (?:did|does|has|is|was) ${S} (?:stop|stopped|blocked|stuck|held up|not moving)(?: again)?`],
   ['failed', `(?:what|why) (?:is|was|went) wrong(?: (?:with|in) ${S})?`],
   ['failed', `what (?:failed|broke|has failed)(?: (?:in|with) ${S})?${WHEN}`],
   ['failed', 'why did (?:the )?(?:tests?|checks?|build) (?:fail|break)'],
-  ['cost', `(?:what|how much) (?:did|does|has|have|is|was|will) ${S} (?:cost|costing|costed|spent|spend|used)${WHEN}`],
+  ['cost', `(?:what|how much) (?:did|does|has|have|is|was) ${S} (?:cost|costing|costed|spent|spend|used)${WHEN}`],
   ['cost', `(?:what|how much) (?:did|does|has|have|is) (?:everything|all of (?:it|this)|all this) (?:cost|costing)${WHEN}`],
   ['cost', `how much (?:did|have|has) (?:i|we) (?:spend|spent)(?: on ${S})?${WHEN}`],
   ['cost', `(?:what is|how much is) the (?:total )?cost(?: of ${S})?${WHEN}`],
@@ -75,6 +77,7 @@ const FORMS: readonly (readonly [Topic, RegExp])[] = ([
   ['safe', `(?:is|are) ${S} (?:safe|ready|ok|okay|good|fine)(?: to (?:accept|merge|land|ship|go))?`],
   ['safe', `(?:is|are) (?:they|these|those|everything|anything) (?:safe|ready|ok|okay|good|fine) to (?:accept|merge|land|ship)`],
   ['safe', `(?:can|should|may) i (?:safely )?(?:accept|merge|land) ${S}(?: now)?`],
+  ['safe', `(?:can|should|may|could) ${S} (?:safely )?be (?:safely )?(?:accepted|merged|landed|shipped)(?: now)?`],
   ['safe', 'what (?:can|should) i (?:safely )?(?:accept|merge|land)(?: now)?']
 ] as const).map(([topic, form]) => [topic, new RegExp(`^${form}$`)] as const)
 
@@ -94,8 +97,10 @@ export type Read =
   | { kind: 'work' }
 
 /** Asks somebody to DO something, however politely, or offers it: "can you add…?", "how about…?", "why not…?". */
-const WANTS = /^(?:(?:can|could|would|will|won't|can't|couldn't) (?:you|we|somebody|someone|the)\b|(?:how|what) about\b|why (?:not|don't)\b|shall we\b|should(?:n't)? (?:we|there|the|it)\b|let's\b|do(?:es)? (?:not|n't)\b|please\b)/
-const ASKS = /^(?:who|what|why|when|where|which|how|is|are|was|were|did|does|do|has|have|had|am|should i|can i|may i|any)\b/
+const WANTS = /^(?:(?:can|could|would|won't|can't|couldn't) (?:you|we|somebody|someone|the)\b|will (?:you|we|somebody|someone)\b|(?:how|what) about\b|why (?:not|don't)\b|shall we\b|should(?:n't)? (?:we|there)\b|let's\b|do(?: not|n't)\b|please\b)/
+const ASKS = /^(?:who|whose|what|why|when|where|which|how|any|am|(?:is|are|was|were|did|does|do|has|have|had|can|could|will|would|should|might)(?:n't)?|can't|won't)\b/
+/** The same with no question mark, which most people leave out: only what cannot be anything else. "When it is done, deploy" is not a question. */
+const PLAINLY = /^(?:(?:who|whose|what|why|when|where|which(?: \S+)?|how(?: (?:much|many|long|far|often|big))?) (?:is|are|was|were|did|does|do|has|have|had|can|could|will|would|should)|(?:is|are|was|were|did|does)(?:n't)?)\b(?!.*[,;:]|.* (?:and|then) (?:then |please )?(?:fix|add|make|do|change|remove|start|try|tell|stop)\b)/
 
 function plain(text: string): string {
   return text.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”"]/g, '').replace(/\b(what|who|why|how|that|it)'s\b/g, '$1 is').replace(/\bwhats\b/g, 'what is').replace(/\bwhos\b/g, 'who is')
@@ -113,25 +118,31 @@ export function readQuestion(text: string, names: readonly Name[], here: Here): 
   const own = (s: string): string => s.replace(/#/g, ' ')
   found.forEach((f, i) => { masked += `${own(said.slice(last, f.from))}#${i}`; last = f.to })
   masked = plain(masked + own(said.slice(last)))
-  for (const [topic, form] of FORMS) {
-    const m = form.exec(masked)
+  // As it was typed first: a task called "What's new" must not take the question of that name.
+  const bare = plain(own(said))
+  for (const [of, form] of FORMS) {
+    const m = form.exec(bare) ?? form.exec(masked)
     if (m === null) continue
+    const topic = of === 'merged' ? 'changed' : of
     const parts = m.slice(1).filter((x): x is string => x !== undefined)
     const subject = parts.find((p) => /^(?:#\d+|this|it|that|the )/.test(p) && !(p in PERIOD)), when = parts.find((p) => p in PERIOD || /^(?:so far|in total|altogether)$/.test(p))
     const about = aboutOf(topic, subject, found, here)
     if ('which' in about) return { kind: 'which', text: about.which[0]?.text ?? '', names: about.which }
     const named = when === undefined ? undefined : PERIOD[when] ?? 'all'
-    return { kind: 'known', question: { topic, about: about.subject, period: named ?? USUAL[topic], ...(named === undefined ? { loose: true as const } : {}), askedAt: here.at } }
+    // "Is Ada ok?" asks after Ada, not whether what it made may be merged.
+    const after = topic === 'safe' && about.subject.agentId !== undefined && !/ (?:to |accept|merge|land)/.test(m[0])
+    return { kind: 'known', question: { topic: after ? 'stuck' : topic, ...(of === 'merged' ? { only: 'merged' as const } : {}), about: about.subject, period: named ?? USUAL[topic], ...(named === undefined ? { loose: true as const } : {}), askedAt: here.at } }
   }
   // More than one sentence tells as well as asks, and what it tells may be work.
   const one = !/[.!?]\s+\S/.test(said)
-  return one && /\?\s*$/.test(said) && ASKS.test(masked) && !WANTS.test(masked) ? { kind: 'judge', found: namesIn(said, names) } : { kind: 'work' }
+  return one && !WANTS.test(bare) && (/\?\s*$/.test(said) ? ASKS.test(bare) : PLAINLY.test(bare)) ? { kind: 'judge', found: namesIn(said, names) } : { kind: 'work' }
 }
 
 const subjectOf = (n: Name): Subject => (n.kind === 'work' ? { itemId: n.id, ...(n.roomId === undefined ? {} : { roomId: n.roomId }) } : n.kind === 'agent' ? { agentId: n.id } : { roomId: n.id })
 
 function aboutOf(topic: Topic, subject: string | undefined, found: readonly Found[], here: Here): { subject: Subject } | { which: Name[] } {
-  const place: Subject = { ...(here.roomId === undefined ? {} : { roomId: here.roomId }), ...(here.itemId === undefined ? {} : { itemId: here.itemId }), ...(here.agentId === undefined ? {} : { agentId: here.agentId }) }
+  // One thing, never a task and an agent both: on a screen "this" is the task in its hands, and the agent when it has none.
+  const place: Subject = { ...(here.roomId === undefined ? {} : { roomId: here.roomId }), ...(here.itemId !== undefined ? { itemId: here.itemId } : here.agentId !== undefined ? { agentId: here.agentId } : {}) }
   // Nothing named: the room you are in, or everything. "This" is whatever is in front of you.
   if (subject === undefined && topic === 'waiting') return { subject: {} } // what waits for you waits wherever you are
   if (subject === undefined || /\broom$/.test(subject)) return { subject: here.roomId === undefined ? {} : { roomId: here.roomId } }

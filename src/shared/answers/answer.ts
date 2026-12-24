@@ -1,5 +1,6 @@
+import { sameReviewIdentity } from '../review-identity'
 import type { AgentId, Room } from '../rooms'
-import { agentCard, agentSource, claim, piecesOf, proofOf, readRooms, runCard, sources, timeOf, told, touched, troubleNow, wentWrong, wide, workCard, type Piece } from './record'
+import { agentCard, agentSource, claim, piecesOf, proofOf, readRooms, pastTrouble, runCard, since, sources, timeOf, told, touched, troublesNow, wide, workCard, blockedAt, type Piece, type Trouble } from './record'
 import type { Answer, AnswerFacts, AnswerMark, Card, Claim, Question, Source, Subject } from './types'
 import { ago, brief, count, listed, money, quoted, sentence } from './words'
 
@@ -57,21 +58,21 @@ function daysOf(q: Question, f: AnswerFacts): { from: number; to: number; say: s
 const moved = (e: Piece['events'][number], by?: AgentId): boolean => ['built', 'fixed', 'changed', 'updated', 'accepted'].includes(e.kind) && (by === undefined || ('agent' in e && e.agent === by))
 
 function changed(q: Question, f: AnswerFacts): Part {
-  const days = daysOf(q, f), ps = piecesOf(f, q.about), by = q.about.agentId
-  const news = ps.map((p) => ({ p, all: p.events.filter((e) => moved(e, by)) })).filter((x) => x.all.length > 0).map((x) => ({ ...x, at: Math.max(...x.all.map(timeOf)) })).sort((a, b) => b.at - a.at)
-  const inDays = news.map((x) => ({ ...x, seen: x.all.filter((e) => timeOf(e) >= days.from && timeOf(e) < days.to) })).filter((x) => x.seen.length > 0)
+  const days = daysOf(q, f), ps = piecesOf(f, q.about, true), by = q.about.agentId, merges = q.only === 'merged'
+  const news = ps.map((p) => ({ p, all: p.events.filter((e) => (merges ? e.kind === 'accepted' : moved(e, by))) })).filter((x) => x.all.length > 0).map((x) => ({ ...x, at: Math.max(...x.all.map(timeOf)) })).sort((a, b) => b.at - a.at)
+  const inDays = once(news.map((x) => ({ ...x, seen: x.all.filter((e) => timeOf(e) >= days.from && timeOf(e) < days.to) })).filter((x) => x.seen.length > 0))
   const who = by === undefined ? '' : nameOf(by, f)
   if (inDays.length === 0) {
-    const nothing: Claim = { text: `${by === undefined ? 'No work has changed' : `${who} has not changed any work`}${within(q.about, f)} ${days.say}.`, from: proofs(q.about.itemId === undefined ? [] : ps, q.about) }
+    const nothing: Claim = { text: `${merges ? (by === undefined ? 'Nothing was merged' : `Nothing ${who} worked on was merged`) : by === undefined ? 'No work has changed' : `${who} has not changed any work`}${within(q.about, f)} ${days.say}.`, from: proofs(q.about.itemId === undefined ? [] : ps, q.about) }
     const last = q.loose === true ? news[0] : undefined
     if (last === undefined) return { say: [nothing], cards: [] }
-    return { say: [nothing, claim(`The last to change was ${quoted(last.p.task.title)}, ${ago(last.at, f.now)}`, proofOf(last.p), last.at)], cards: [workCard(f, last.p)] }
+    return { say: [nothing, claim(`The last to ${merges ? 'be merged' : 'change'} was ${quoted(last.p.task.title)}, ${ago(last.at, f.now)}`, proofOf(last.p), last.at)], cards: [workCard(f, last.p)] }
   }
   const one = inDays.length === 1 || q.about.itemId !== undefined ? inDays[0] : undefined
   if (one !== undefined) {
     const e = [...one.seen].sort((a, b) => timeOf(b) - timeOf(a))[0] as Piece['events'][number]
     const c = one.p.task.changed
-    return { say: [{ ...claim(`${quoted(one.p.task.title)} changed ${days.say}${c === undefined ? '' : `. It is ${count(c.files, 'file')} now, with ${count(c.added, 'line')} added and ${c.removed} removed`}`, proofOf(one.p)) }, told(f, one.p, e)], cards: [workCard(f, one.p)] }
+    return { say: [{ ...claim(`${quoted(one.p.task.title)} ${merges ? 'was merged' : 'changed'} ${days.say}${c === undefined ? '' : `. It is ${count(c.files, 'file')} now, with ${count(c.added, 'line')} added and ${c.removed} removed`}`, proofOf(one.p)) }, told(f, one.p, e)], cards: [workCard(f, one.p)] }
   }
   const merged = inDays.filter((x) => x.p.events.some((e) => e.kind === 'accepted' && timeOf(e) >= days.from && timeOf(e) < days.to)).map((x) => x.p), rest = inDays.map((x) => x.p).filter((p) => !merged.includes(p))
   const say: Claim[] = []
@@ -82,6 +83,9 @@ function changed(q: Question, f: AnswerFacts): Part {
   return { say, cards: [...merged, ...rest].map((p) => workCard(f, p)) }
 }
 
+/** A task that was in two rooms is one task: the first of these speaks for it. */
+const once = <T extends { p: Piece }>(xs: readonly T[]): T[] => xs.filter((x, i) => xs.findIndex((y) => y.p.itemId === x.p.itemId) === i)
+
 function nameOf(agent: AgentId, f: AnswerFacts): string {
   const room = f.rooms.find((r) => r.team.some((s) => s.agentId === agent)) ?? f.rooms[0]
   return room === undefined ? 'That agent' : f.agent(room, agent).name
@@ -90,25 +94,26 @@ function nameOf(agent: AgentId, f: AnswerFacts): string {
 /* ── Why did it fail? ────────────────────────────────────────────────────── */
 
 function failed(q: Question, f: AnswerFacts): Part {
-  const ps = piecesOf(f, q.about), days = daysOf(q, f), one = q.about.itemId !== undefined
-  const wrong = ps.flatMap((p) => { const t = q.period === 'all' ? troubleNow(f, p) : pastTrouble(f, p, days); return t === undefined ? [] : [{ p, t }] }).sort((a, b) => b.t.at - a.t.at)
+  const ps = piecesOf(f, q.about), all = piecesOf(f, q.about, true), days = daysOf(q, f), one = q.about.itemId !== undefined
+  const past = (span?: { from: number; to: number }): { p: Piece; t: Trouble }[] => once(all.flatMap((p) => { const t = pastTrouble(f, p, span); return t === undefined ? [] : [{ p, t }] }).sort((a, b) => b.t.at - a.t.at))
+  const now = ps.map((p) => ({ p, ts: troublesNow(f, p) }))
+  // One task tells everything wrong with it. Several tell the worst of each.
+  const wrong = q.period !== 'all' ? past(days) : one ? now.flatMap(({ p, ts }) => ts.map((t) => ({ p, t }))) : now.flatMap(({ p, ts: [t] }) => (t === undefined ? [] : [{ p, t }])).sort((a, b) => b.t.at - a.t.at)
   const cards = (x: (typeof wrong)[number]): Card[] => [...(x.t.run === undefined ? [] : [runCard(x.p, x.t.run)]), workCard(f, x.p)]
   if (wrong.length > 0) {
     const [first, second] = wrong as [(typeof wrong)[number], (typeof wrong)[number] | undefined]
     const say = [first, second].flatMap((x): Claim[] => (x === undefined ? [] : [claim(one ? x.t.text : aboutIt(x.p, x.t.text), x.t.from, x.t.at)]))
     if (wrong.length > 2) say.push({ text: `${wrong.length - 2} more ${q.period === 'all' ? `${wrong.length === 3 ? 'has' : 'have'} something wrong too` : 'went wrong too'}: ${names(wrong.slice(2).map((x) => x.p))}.`, from: proofs(wrong.slice(2).map((x) => x.p), q.about) })
-    return { say, cards: second === undefined ? cards(first) : [cards(first)[0] as Card, cards(second)[0] as Card] }
+    return { say, cards: second === undefined || one ? cards(first) : [cards(first)[0] as Card, cards(second)[0] as Card] }
   }
   const none: Claim = { text: q.period === 'all' ? `Nothing recorded${one ? ' about it' : within(q.about, f)} is failing now.` : `Nothing${within(q.about, f)} is recorded as failing ${days.say}.`, from: proofs(one ? ps : [], q.about) }
   // A folder nobody has read may hold a run that failed.
   const dark = ps.filter((p) => p.planned && p.task.receipt === undefined && p.state.change !== undefined && p.state.stage !== 'accepted' && p.state.stage !== 'dropped')
   const unknown = dark.length === 0 ? {} : { unknown: { say: `The runs of ${names(dark)} have not been read, so one that failed there would not show here.`, tells: 'Opening its proof reads them.' } }
-  const past = q.period !== 'all' ? undefined : ps.flatMap((p) => { const t = pastTrouble(f, p); return t === undefined ? [] : [{ p, t }] }).sort((a, b) => b.t.at - a.t.at)[0]
-  if (past === undefined) return { say: [none], cards: one && ps[0] !== undefined ? [workCard(f, ps[0])] : [], ...unknown }
-  return { say: [none, claim(`The last trouble was ${one ? '' : `with ${quoted(past.p.task.title)}, `}${ago(past.t.at, f.now)}, and the work has gone on since. ${past.t.text}`, past.t.from, past.t.at)], cards: cards(past), ...unknown }
+  const old = q.period === 'all' ? past()[0] : undefined
+  if (old === undefined) return { say: [none], cards: one && ps[0] !== undefined ? [workCard(f, ps[0])] : [], ...unknown }
+  return { say: [none, claim(`The last trouble was ${one ? '' : `with ${quoted(old.p.task.title)}, `}${ago(old.t.at, f.now)}${since(old.p, old.t)}. ${old.t.text}`, old.t.from, old.t.at)], cards: cards(old), ...unknown }
 }
-const pastTrouble = (f: AnswerFacts, p: Piece, days = { from: -Infinity, to: Infinity }): ReturnType<typeof wentWrong> =>
-  [...p.events].reverse().filter((e) => e.at >= days.from && e.at < days.to).map((e) => wentWrong(f, p, e)).find((t) => t !== undefined)
 /** A sentence about a task, in an answer about several. */
 const aboutIt = (p: Piece, text: string): string => (text.startsWith('It ') ? `${quoted(p.task.title)} ${text.slice(3)}` : `${quoted(p.task.title)}: ${lower(text)}`)
 /** The start of a sentence, inside another. A name keeps its capital. */
@@ -118,20 +123,27 @@ const lower = (s: string): string => s.replace(/^(It|You|The)\b/, (w) => w.toLow
 
 function cost(q: Question, f: AnswerFacts): Part {
   const { itemId, roomId, agentId } = q.about
-  const rows = f.spent.filter((r) => (agentId !== undefined ? r.agentId === agentId : itemId !== undefined ? r.itemIds.includes(itemId) : roomId === undefined || r.roomIds.includes(roomId)))
+  // Spent only in rooms nobody has looked over: left out here as it is everywhere.
+  const theirs = (r: AnswerFacts['spent'][number]): boolean => r.roomIds.length > 0 && r.roomIds.every((id) => f.rooms.some((x) => x.id === id && x.reviewed === false))
+  const rows = f.spent.filter((r) => !theirs(r) && (itemId !== undefined ? r.itemIds.includes(itemId) : agentId !== undefined ? r.agentId === agentId : roomId === undefined || r.roomIds.includes(roomId)))
+  // Whoever worked on it and has no conversation here to read a cost from: without a word about them, what the others cost reads as all of it.
+  const lost = agentId !== undefined && itemId === undefined ? [] : [...new Map(piecesOf(f, q.about, true).flatMap((p) => p.events.flatMap((e) => ('agent' in e && e.agent !== undefined && e.kind !== 'assigned' && !rows.some((r) => r.agentId === e.agent) ? [[e.agent, p.room] as const] : [])))).entries()]
   // A conversation that did other things as well has one price for all of it.
-  const whole = agentId !== undefined || (itemId === undefined && roomId === undefined)
+  const whole = itemId === undefined && (agentId !== undefined || roomId === undefined)
   const shared = whole ? [] : rows.filter((r) => (itemId !== undefined ? r.itemIds.length > 1 : r.roomIds.length > 1))
   const own = rows.filter((r) => !shared.includes(r)), priced = own.filter((r) => r.usd !== undefined), silent = own.filter((r) => r.usd === undefined)
   const src = (r: (typeof rows)[number]): Source => { const at = roomId ?? r.roomIds[0]; return at === undefined ? { at: 'floor' } : r.panelId === undefined ? { at: 'room', roomId: at } : { at: 'screen', roomId: at, panelId: r.panelId } }
-  const what = agentId !== undefined ? nameOf(agentId, f) : itemId !== undefined ? quoted((f.task(itemId) ?? { title: 'That task' }).title) : roomId !== undefined ? (f.rooms.find((r) => r.id === roomId)?.name ?? 'That room') : 'Everything here'
-  const total = priced.reduce((n, r) => n + (r.usd as number), 0), partial = silent.length + shared.length > 0
+  const what = itemId !== undefined ? quoted((f.task(itemId) ?? { title: 'That task' }).title) : agentId !== undefined ? nameOf(agentId, f) : roomId !== undefined ? (f.rooms.find((r) => r.id === roomId)?.name ?? 'That room') : 'Everything here'
+  const total = priced.reduce((n, r) => n + (r.usd as number), 0), partial = silent.length + shared.length + lost.length > 0
   const say: Claim[] = []
-  if (priced.length > 0) say.push({ text: `${what} has cost ${partial ? 'at least ' : ''}${money(total)} so far.`, from: sources(priced.map(src), wide(q.about)) })
+  // "At least less than a cent" says nothing.
+  const least = partial && total >= 0.01
+  if (priced.length > 0) say.push({ text: partial && !least ? `What was reported for ${what === 'Everything here' ? 'all this' : what} comes to ${money(total)}.` : `${what} has cost ${least ? 'at least ' : ''}${money(total)} so far.`, from: sources(priced.map(src), wide(q.about)) })
   if (silent.length > 0) say.push({ text: `${listed(silent.map((r) => r.name))} ${silent.length === 1 ? 'has' : 'have'} reported no cost, which is not the same as none.`, from: sources(silent.map(src), wide(q.about)) })
   if (shared.length > 0) say.push({ text: `${listed(shared.map((r) => r.name))} also worked on other things, so what ${shared.length === 1 ? 'it' : 'they'} cost is not counted.`, from: sources(shared.map(src), wide(q.about)) })
+  if (lost.length > 0) say.push({ text: `${listed(lost.map(([id, room]) => f.agent(room, id).name))} worked on it too, with no conversation left here to read a cost from.`, from: sources(lost.map(([id, room]) => agentSource(f, room, id)), wide(q.about)) })
   const more = [...priced].sort((a, b) => (b.usd as number) - (a.usd as number)).map((r) => claim(`${r.name}: ${money(r.usd as number)}`, src(r))).concat(silent.map((r) => claim(`${r.name}: no cost reported`, src(r))), shared.map((r) => claim(`${r.name}: ${r.usd === undefined ? 'no cost reported' : `${money(r.usd)} for everything it did`}`, src(r))))
-  const card: Card = { kind: 'cost', id: `cost:${itemId ?? agentId ?? roomId ?? 'all'}`, title: what, line: priced.length === 0 ? 'No cost was reported.' : `${partial ? 'At least ' : ''}${money(total)}, from ${count(priced.length, 'conversation')}.`, mark: 'idle', from: wideOr(q.about, f), ...(priced.length === 0 ? {} : { usd: total }), partial, more }
+  const card: Card = { kind: 'cost', id: `cost:${itemId ?? agentId ?? roomId ?? 'all'}`, title: what, line: priced.length === 0 ? 'No cost was reported.' : sentence(`${least ? 'At least ' : ''}${money(total)}, from ${count(priced.length, 'conversation')}`).replace(/^l/, 'L'), mark: 'idle', from: wideOr(q.about, f), ...(priced.length === 0 ? {} : { usd: total }), partial, more }
   const byDay = q.period === 'all' ? undefined : { say: `What was spent ${daysOf(q, f).say} is not known: a conversation is priced as a whole, not by the day.`, tells: 'Your provider\'s own billing page shows it by day.' }
   if (rows.length === 0) return { say: [], cards: [], unknown: byDay ?? { say: `No conversation that worked on ${what === 'Everything here' ? 'anything here' : what} is still here to read a cost from.`, tells: 'Your provider\'s own billing page has it.' } }
   return { say, cards: [card], ...(byDay !== undefined ? { unknown: byDay } : priced.length === 0 ? { unknown: { say: `What ${what === 'Everything here' ? 'all this' : what} cost is not known.`, tells: 'Your provider\'s own billing page shows it.' } } : {}) }
@@ -149,15 +161,20 @@ interface Held { /** Undefined: it asked in the middle of its work, so it has st
 
 function heldIn(f: AnswerFacts, room: Room): Held[] {
   const ps = piecesOf(f, { roomId: room.id }).filter((p) => p.planned)
-  const asks = new Map<AgentId, string>()
+  const asks = new Map<AgentId, string>(), requests = new Map<AgentId, number>()
   const out: Held[] = []
   for (const w of f.waiting(room)) {
     if (w.kind === 'question') asks.set(w.agentId, 'is asking you a question')
-    else if (w.kind === 'request') { if (!asks.has(w.agentId)) asks.set(w.agentId, 'is asking whether it may go on') }
+    else if (w.kind === 'request') {
+      const n = (requests.get(w.agentId) ?? 0) + 1
+      requests.set(w.agentId, n)
+      if (n > 1 || !asks.has(w.agentId)) asks.set(w.agentId, `${asks.get(w.agentId)?.startsWith('is asking you') ? 'is asking you a question, and ' : ''}is asking whether it may go on${n > 1 ? `, about ${n} things` : ''}`)
+    }
     else {
       const p = ps.find((x) => x.itemId === w.itemId)
       if (p === undefined) continue
-      out.push({ since: w.since, itemId: w.itemId, kind: w.kind === 'decide' ? 'decide' : 'stopped', from: proofOf(p), card: workCard(f, p), text: w.kind === 'decide' ? `${quoted(p.task.title)} is ready for your answer` : `${quoted(p.task.title)} cannot go on: ${lower(brief(w.why))}` })
+      const bad = w.kind === 'decide' ? troublesNow(f, p)[0] : undefined
+      out.push({ since: w.kind === 'blocked' ? blockedAt(p) : w.since, itemId: w.itemId, kind: w.kind === 'decide' ? 'decide' : 'stopped', from: bad?.from ?? proofOf(p), card: workCard(f, p), text: w.kind !== 'decide' ? `${quoted(p.task.title)} cannot go on: ${lower(brief(w.why))}` : `${quoted(p.task.title)} waits for your answer${bad === undefined ? '' : `, and ${bad.text}`}` })
     }
   }
   for (const a of f.asking?.(room) ?? []) if (!asks.has(a)) asks.set(a, 'needs you on its screen')
@@ -182,9 +199,10 @@ const heldFor = (q: Question, f: AnswerFacts): Held[] => {
   const { roomId, itemId, agentId } = q.about
   const at = itemId === undefined ? undefined : piecesOf(f, q.about)[0]
   return readRooms(f).filter((r) => (at !== undefined ? r.id === at.room.id : roomId === undefined || r.id === roomId)).flatMap((r) => heldIn(f, r))
-    .filter((h) => h.kind === 'halted' ? agentId === undefined : (itemId === undefined || h.itemId === itemId || (h.agentId !== undefined && h.agentId === at?.state.agent)) && (agentId === undefined || h.agentId === agentId || (h.itemId !== undefined && piecesOf(f, { itemId: h.itemId }).some((p) => touched(p, agentId)))))
+    .filter((h) => h.kind === 'halted' ? agentId === undefined || f.rooms.some((r) => r.id === roomOf(h) && r.team.some((s) => s.agentId === agentId && s.lentTo === undefined)) : (itemId === undefined || h.itemId === itemId || (h.agentId !== undefined && h.agentId === at?.state.agent)) && (agentId === undefined || h.agentId === agentId || (h.itemId !== undefined && piecesOf(f, { itemId: h.itemId }).some((p) => touched(p, agentId)))))
     .sort((a, b) => (a.since ?? -1) - (b.since ?? -1))
 }
+const roomOf = (h: Held): string | undefined => ('roomId' in h.from ? h.from.roomId : undefined)
 const cardsOf = (held: readonly Held[]): Card[] => held.flatMap((h) => h.card ?? [])
 function sayHeld(held: readonly Held[], about: Subject): Claim[] {
   const say = held.slice(0, CARDS).map((h) => claim(h.text, h.from, h.since))
@@ -195,6 +213,9 @@ function sayHeld(held: readonly Held[], about: Subject): Claim[] {
 function stuck(q: Question, f: AnswerFacts): Part {
   const all = heldFor(q, f), held = all.filter((h) => h.kind !== 'decide'), yours = all.filter((h) => h.kind === 'decide')
   if (held.length > 0) return { say: sayHeld(held, q.about), cards: cardsOf(held) }
+  // It left its room's plan, so it waits for nobody, and it still stands where it stopped.
+  const left = q.about.itemId === undefined ? undefined : piecesOf(f, q.about)[0]
+  if (left !== undefined && (left.state.blocked !== undefined || left.state.stuck)) return { say: troublesNow(f, left).slice(0, 2).map((t) => claim(t.text, t.from, t.at)), cards: [workCard(f, left)] }
   const say: Claim[] = [{ text: `${q.about.agentId !== undefined ? `${nameOf(q.about.agentId, f)} is not stuck` : q.about.itemId !== undefined ? 'It is not stuck' : `Nobody is stuck${within(q.about, f)}`}.`, from: proofs(piecesOf(f, q.about).filter(() => q.about.itemId !== undefined), q.about) }]
   if (yours.length > 0) say.push({ text: `${count(yours.length, 'task waits', 'tasks wait')} for your answer.`, from: sources(yours.map((h) => h.from), wide(q.about)) })
   return { say, cards: cardsOf(yours) }
@@ -224,18 +245,24 @@ function safe(q: Question, f: AnswerFacts): Part {
 
 /** Everything the record has against accepting it now, worst first. */
 function whyNot(f: AnswerFacts, p: Piece): Claim[] {
-  const t = troubleNow(f, p), r = p.task.receipt
-  const out: Claim[] = t === undefined ? [] : [claim(t.text, t.from, t.at)]
-  if (p.state.stage !== 'deciding' && t === undefined) out.push(claim(p.task.line, proofOf(p)))
-  const missing = [...p.task.missing, ...(r === undefined ? ['Its folder has not been read, so its files and runs are not known here'] : r.unproven.filter((u) => u !== 'not reviewed' && !(t !== undefined && /^\d+ checks? failed$/.test(u))).map((u) => u.charAt(0).toUpperCase() + u.slice(1)))]
+  const ts = troublesNow(f, p), r = p.task.receipt
+  const out: Claim[] = ts.map((t) => claim(t.text, t.from, t.at))
+  if (p.state.stage !== 'deciding' && ts.length === 0) out.push(claim(p.task.line, proofOf(p)))
+  if (!p.planned) out.push(claim(`It is not in the plan of ${p.room.name} any more`, { at: 'room', roomId: p.room.id }))
+  // What the agents checked and what is in the folder now are two things until somebody compares them.
+  const other = r?.change !== undefined && p.state.change !== undefined && !sameReviewIdentity(r.change, p.state.change)
+  const missing = [...(other ? ['What is in its folder now is not what was checked'] : r?.verdict === 'working' ? ['An agent is still changing it'] : []), ...p.task.missing, ...(r === undefined ? ['Its folder has not been read, so its files and runs are not known here'] : r.unproven.filter((u) => u !== 'not reviewed' && !(ts.some((t) => t.run !== undefined || / failed/.test(t.text)) && /^\d+ checks? failed$/.test(u))).map((u) => u.charAt(0).toUpperCase() + u.slice(1)))]
   if (missing.length > 0) out.push({ text: `${missing.slice(0, 2).map(sentence).join(' ')}${missing.length > 2 ? ` ${missing.length - 2} more ${missing.length === 3 ? 'thing is' : 'things are'} missing.` : ''}`, from: [proofOf(p)] })
   return out
 }
 
 function safeOne(f: AnswerFacts, p: Piece): Part {
   const done = p.events[p.events.length - 1]
-  if ((p.state.stage === 'accepted' || p.state.stage === 'dropped') && done !== undefined) return { say: [told(f, p, done)], cards: [workCard(f, p)] }
-  const no = whyNot(f, p), t = troubleNow(f, p)
+  if ((p.state.stage === 'accepted' || p.state.stage === 'dropped') && done !== undefined) {
+    const bad = pastTrouble(f, p), open = p.state.stage === 'accepted' && bad !== undefined && since(p, bad).startsWith(', and it was merged')
+    return { say: [told(f, p, done), ...(open ? [claim(`Nothing was recorded as done about this first: ${lower(bad.text)}`, bad.from, bad.at)] : [])], cards: [workCard(f, p)] }
+  }
+  const no = whyNot(f, p), t = troublesNow(f, p).find((x) => x.run !== undefined)
   const cards = [...(t?.run === undefined ? [] : [runCard(p, t.run)]), workCard(f, p)]
   const [first, ...rest] = no
   if (first !== undefined) return { say: [{ ...first, text: `Not yet. ${first.text}` }, ...rest].slice(0, 2), cards }
