@@ -158,6 +158,10 @@ Rules:
 
 - **One owner per file** ([ownership.json](ownership.json)). Need another lane's file? Ask in that lane's
   thread, or expose what you need from your own files. A file nobody owns is open: keep the edit small.
+  When the owner says yes to a small edit, put `Lent by: <lane> <file>, <file>: <what they said>` in the pull
+  request, with whole paths and one line for each owner. `line` then lets those files through. The edit hook
+  still refuses them: write the lines as a patch, show it to the owner, and `git apply` the patch it said yes to.
+  Deleting or moving a file is not a small edit, and the lead's files are never lent.
 - **Red stops the line.** If `dev` goes red, whoever merged last fixes or reverts it before anything new.
 - **Two tries.** The same problem fails twice: stop, write down what you know, tell the lead.
 - **No shared ledger.** Your state is `docs/eight/state/<lane>.md`: done, next, blocked. Only you write it.
