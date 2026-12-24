@@ -77,6 +77,8 @@ export interface DeskDoors {
   limit: () => number
   store: { read(): string | null; write(text: string): void }
   now: () => number
+  /** How long a press waits for main before it says so. */
+  patience?: number
   newId: () => string
 }
 
@@ -172,22 +174,39 @@ export function createDesk(doors: DeskDoors): Desk {
    */
   const pressing = new Map<string, Promise<Said>>()
   const failed = new Map<string, string>()
+  const title = (itemId: string, why: string): string => { const name = doors.titleOf(itemId); return name === undefined ? why : `“${name}”: ${why}` }
+  /** Main may never answer. Then the button comes back and says so; the press itself goes on, and a second one joins it. */
+  const patient = (itemId: string, act: Promise<Said>): Promise<Said> => new Promise((settled) => {
+    let slow = false
+    const timer = setTimeout(() => {
+      slow = true
+      const problem = title(itemId, SLOW)
+      failed.set(itemId, problem)
+      set({ problem })
+      settled(no(SLOW))
+    }, doors.patience ?? PATIENCE_MS)
+    void act.then((r) => {
+      clearTimeout(timer)
+      if (slow && r.ok && failed.get(itemId) === title(itemId, SLOW)) { failed.delete(itemId); if (state.problem === title(itemId, SLOW)) set({ problem: undefined }) }
+      settled(r)
+    })
+  })
   const press = (itemId: string, key: string, act: () => Promise<string | null>): Promise<Said> => {
     const going = pressing.get(key)
-    if (going !== undefined) return going
+    if (going !== undefined) return patient(itemId, going)
     if (state.problem !== undefined && state.problem === failed.get(itemId)) set({ problem: undefined })
     failed.delete(itemId)
     const mine = (async (): Promise<Said> => {
       let why: string | null
       try { why = await doors.here() ? await act() : AWAY } catch (e) { why = e instanceof Error ? e.message : String(e) }
       if (why === null) return done
-      const title = doors.titleOf(itemId), problem = title === undefined ? why : `“${title}”: ${why}`
+      const problem = title(itemId, why)
       failed.set(itemId, problem)
       set({ problem })
       return no(why)
     })().finally(() => { pressing.delete(key) })
     pressing.set(key, mine)
-    return mine
+    return patient(itemId, mine)
   }
 
   /** A task that went on by another way, or is over, has no trouble left to tell of. */
@@ -425,6 +444,8 @@ function tidy(plan: LeadPlan): LeadPlan {
 /** The board is written shortly after it changes. By now it has been. */
 const BOARD_KEPT_MS = 10_000
 const LOOK_FAILED = 'The lead could not look at the rooms'
+const PATIENCE_MS = 45_000
+const SLOW = 'The app has not answered yet. It may still go on, so look before you press again'
 const AWAY = 'Another workspace is open. Go back to this one first'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

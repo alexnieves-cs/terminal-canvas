@@ -18,7 +18,7 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   const is = (line: string, mark: Mark, rank: number): Step => ({ work, title, line, mark: halted && who === undefined && (mark === 'build' || mark === 'check') ? 'idle' : mark, rank })
   if (s.stage === 'accepted') return is(s.accepted?.by === 'you' ? 'You accepted it' : s.accepted?.by === 'rule' ? 'Accepted under your rule' : 'It was merged outside this room', 'done', 4)
   if (s.stage === 'dropped') return is('Dropped', 'idle', 5)
-  if (s.blocked !== undefined) return is(s.blocked, 'need', 0)
+  if (s.blocked !== undefined) return is(halted ? s.blocked.replace(TRY, (_, end: string) => `${end}Press Go on before you try again`) : s.blocked, 'need', 0)
   if (s.stuck) return is(`Came back broken ${s.rounds} times. ${halted ? 'Press Go on before you send it on' : 'It waits for you'}`, 'need', 0)
   // It is in the middle of its work and may not go on by itself: said here, or a room where nothing moves looks busy.
   if (waiting.some((w) => (w.kind === 'request' || w.kind === 'question') && w.agentId === s.agent)) return is(`${who} is asking you something, and waits for the answer`, 'need', 0)
@@ -39,6 +39,9 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
 }
 
 const DOING: Partial<Record<HandoverStage, string>> = { building: 'building it', fixing: 'fixing it', breaking: 'trying to break it', reading: 'reading it cold' }
+
+/** What a reason ends in, when the app wrote it. In a stopped room nothing can be tried. */
+const TRY = /(^|[.!?]\s+)Try again\b[^.]*\.?$/
 
 export interface Deed { move: RoomMove; room: Room }
 

@@ -7,6 +7,10 @@
 [data-eight] .lead__now { display: inline-flex; align-items: center; max-width: min(760px, 100%); min-height: 34px; padding: 0 5px 0 0; border-radius: 17px; background: var(--z-sheet); box-shadow: var(--z-edge); color: var(--z-ink-2); font-size: var(--z-fs-ui); }
 [data-eight] .lead__now > span { min-width: 0; padding: 0 10px 0 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: lead-in var(--z-t-3) var(--z-ease); }
 [data-eight] .lead__now .z8-btn { flex: none; min-height: 28px; padding-block: 2px; border-radius: 14px; }
+/* What waits for you, said first. The mark is the shape of the rim as well as its colour. */
+[data-eight] .lead__now[data-spoken] { padding-left: 13px; background: var(--z-need-bg); color: var(--z-ink); font-weight: 500; }
+[data-eight] .lead__now[data-spoken]::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: var(--z-r-full); background: var(--z-need); }
+[data-eight] .lead__now[data-spoken] > span { padding-left: 9px; }
 /* What went wrong is read whole, not cut at the end of a line. */
 [data-eight] .lead__now[data-trouble] { background: var(--z-fail-bg); color: var(--z-fail-ink); border-radius: var(--z-r-m); }
 [data-eight] .lead__now[data-trouble] > span { white-space: normal; padding-block: 7px; }

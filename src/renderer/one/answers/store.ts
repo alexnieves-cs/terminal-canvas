@@ -18,7 +18,7 @@ export type Asked = { id: string; text: string; at: number; /** Where it was ask
   | { kind: 'judge'; state: 'refused'; reason: string }
   | { kind: 'judge'; state: 'said'; judged: Kept })
 export interface KeptAnswer { id: string; roomId: string; text: string; at: number; question?: Question; judged?: Kept }
-export interface Answers { open?: Asked; /** Put aside while you look at one of its sources. */ aside: boolean; kept: readonly KeptAnswer[]; /** What questions to the planner have cost. */ spent: number }
+export interface Answers { open?: Asked; /** Put aside while you look at one of its sources. */ aside: boolean; kept: readonly KeptAnswer[]; /** What questions to the planner have cost. */ spent: number; /** What the lead has told you of without being asked. */ told: readonly string[] }
 
 export interface AnswerStore {
   get(): Answers
@@ -30,11 +30,14 @@ export interface AnswerStore {
   keep(roomId: string): void
   drop(id: string): void
   paid(usd: number): void
+  /** `still`: the keys of what waits now, so one that can come back is forgotten when it goes. */
+  tell(keys: readonly string[], still?: { forget: (key: string) => boolean }): void
   /** Goes to a place. The bar sets it, because it is always there: the plan column is given no way to travel. */
   travel: { go?: (place: Place) => void }
 }
 
 export const KEPT_MAX = 40
+const TOLD_MAX = 300
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const TOPICS = ['changed', 'failed', 'cost', 'stuck', 'waiting', 'safe'], PERIODS = ['day', 'yesterday', 'since', 'week', 'all']
 /** What a source has to hold to be opened. */
@@ -50,9 +53,9 @@ const isKept = (k: unknown): k is Kept => isRecord(k) && typeof k.at === 'number
 export function readStored(text: string | null): Answers {
   let v: unknown
   try { v = JSON.parse(text ?? '') } catch { v = undefined }
-  if (!isRecord(v)) return { kept: [], spent: 0, aside: false }
+  if (!isRecord(v)) return { kept: [], spent: 0, told: [], aside: false }
   const kept = (Array.isArray(v.kept) ? v.kept : []).filter((k): k is KeptAnswer => isRecord(k) && ['id', 'roomId', 'text'].every((x) => typeof k[x] === 'string') && typeof k.at === 'number' && (isQuestion(k.question) || isKept(k.judged)))
-  return { aside: false, kept: kept.slice(-KEPT_MAX), spent: typeof v.spent === 'number' && v.spent > 0 && Number.isFinite(v.spent) ? v.spent : 0 }
+  return { aside: false, kept: kept.slice(-KEPT_MAX), spent: typeof v.spent === 'number' && v.spent > 0 && Number.isFinite(v.spent) ? v.spent : 0, told: (Array.isArray(v.told) ? v.told : []).filter((k): k is string => typeof k === 'string').slice(-TOLD_MAX) }
 }
 
 export function createAnswers(store: { read(): string | null; write(text: string): void }): AnswerStore {
@@ -60,7 +63,7 @@ export function createAnswers(store: { read(): string | null; write(text: string
   const listeners = new Set<() => void>()
   const set = (p: Partial<Answers>, save = false): void => {
     now = { ...now, ...p }
-    if (save) try { store.write(JSON.stringify({ kept: now.kept, spent: now.spent })) } catch { /* A full disk loses what is kept after a restart, never the answer on the screen. */ }
+    if (save) try { store.write(JSON.stringify({ kept: now.kept, spent: now.spent, told: now.told })) } catch { /* A full disk loses what is kept after a restart, never the answer on the screen. */ }
     for (const fn of [...listeners]) fn()
   }
   return {
@@ -77,6 +80,10 @@ export function createAnswers(store: { read(): string | null; write(text: string
     },
     drop: (id) => set({ kept: now.kept.filter((k) => k.id !== id) }, true),
     travel: {},
+    tell(keys, still) {
+      const kept = now.told.filter((k) => !keys.includes(k) && still?.forget(k) !== true), told = [...kept, ...keys].slice(-TOLD_MAX)
+      if (keys.length > 0 || told.length !== now.told.length) set({ told }, true)
+    },
     paid: (usd) => { if (usd > 0) set({ spent: now.spent + usd }, true) }
   }
 }

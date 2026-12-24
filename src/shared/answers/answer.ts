@@ -198,6 +198,14 @@ function heldIn(f: AnswerFacts, room: Room): Held[] {
   return out
 }
 const QUIET: readonly AnswerMark[] = ['idle', 'fail']
+/** M1233. What waits for a person now, each with a key of its own for as long as it is the same thing. */
+export function waitsNow(f: AnswerFacts): Waits[] {
+  return heldFor({ topic: 'waiting', about: {}, period: 'all', askedAt: f.now }, f).filter((h) => h.kind !== 'quiet' && h.kind !== 'halted')
+    .map((h) => ({ key: `${h.kind}/${h.itemId ?? h.agentId ?? ''}${h.since === undefined ? '' : `/${h.since}`}`, text: sentence(h.text), from: h.from, lasting: h.since !== undefined, ...(h.itemId === undefined ? {} : { itemId: h.itemId }) }))
+}
+/** `lasting`: its key names when it began, so it can never come back as something new. An agent's question has no such time. */
+export interface Waits { key: string; text: string; from: Source; lasting: boolean; itemId?: string }
+
 /** A room that was stopped is shown by the first task somebody has there, or by whoever is in it. */
 const roomCard = (f: AnswerFacts, room: Room, ps: readonly Piece[]): Card | undefined => {
   const open = ps.find((p) => p.state.agent !== undefined) ?? ps[0], seat = room.team[0]

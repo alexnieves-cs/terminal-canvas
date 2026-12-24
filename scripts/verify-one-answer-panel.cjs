@@ -105,6 +105,13 @@ app.whenReady().then(async () => {
   ok('answer.panel.15 what is heard is the sentences and no more, what was half written is kept, and the lead answers without a bar', /^1 task was merged/.test(more.heard) && !/Open the proof|lines added/.test(more.heard) && more.live === 0 && more.marks === 'done,need' && /What changed today\?[^]*Then print it too/.test(more.both) && more.does === 'Add' && more.r.kind === 'answer' && /\$3\.97|\$3\.99/.test(more.r.said) && more.r.cards.length === 1 && more.none.kind === 'refused', say(more))
 
   await open()
+
+  // Its own workspace storage is cleared: what was told is told once ever.
+  await js(`localStorage.clear(); return 1`); await open()
+  const spoke = await js(`const line = () => text('.lead__now[data-spoken] > span'), told = () => Object.keys(localStorage).filter((k) => k.startsWith('tc-answers:')).flatMap((k) => JSON.parse(localStorage.getItem(k)).told)
+    const first = await until(line), lines = all('.lead__now').length; await write('Put'); const typing = line(); await write(''); const back = await until(line); await press('Show me'); await wait(60); const at = $('.lead').dataset.level, gone = line(); await press('Web app'); return { first, lines, typing, back, at, gone, after: line(), told: told().length }`)
+  ok('answer.panel.14 the lead says first what waits for you, one line, not while you write, and not again once you went to look', /waits for your answer/.test(spoke.first) && spoke.lines === 1 && !spoke.typing && spoke.back === spoke.first && spoke.at === 'proof' && !spoke.gone && !spoke.after && spoke.told === 1, say(spoke))
+
   win.setContentSize(720, 520)
   await new Promise((r) => setTimeout(r, 200))
   const small = await js(`await ask('What did this cost?'); await wait(700); const p = $('.answer-panel').getBoundingClientRect(), b = $('.z8-prompt').getBoundingClientRect(); return { top: p.top, bottom: p.bottom, bar: b.top, wide: document.documentElement.scrollWidth <= innerWidth && $('.answer-panel__body').scrollWidth <= $('.answer-panel__body').clientWidth }`)

@@ -14,6 +14,8 @@ import { AnswerPanel } from '../answers/AnswerPanel'
 import { askLead, readHere } from '../answers/ask-lead'
 import { namesTyped } from '../answers/names'
 import { answersOf, useAnswers } from '../answers/store'
+import { useNews } from '../answers/use-news'
+import { placeOf } from '../answers/words'
 import './lead.css'
 
 /**
@@ -76,6 +78,8 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   // On a screen you are talking to that agent, and a question is most likely for it.
   // What you chose was for the question you had. One that begins otherwise is another question.
   const asking = question && ((as?.first === firstWord(text) ? as.what : undefined) ?? (place.level === 'screen' ? 'do' : 'ask')) === 'ask'
+  // Never over what went wrong, a plan on its way, an answer, or a sentence you are writing.
+  const spoken = useNews(engine, place, open || asked.open !== undefined || writing || (now !== null && now.undo === undefined))
   if (rooms === null) return null
 
   const seat = place.level === 'screen' ? room?.team.find((s) => s.panelId === place.panelId) : undefined
@@ -144,7 +148,13 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
       {open && <LeadSheet desk={desk} state={state} rooms={rooms} roomId={roomId} go={go} agentName={nameOf} onAsk={(q) => { ask(q); bar.current?.focus() }} onClose={() => setOpen(false)} />}
       {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: roomId === undefined ? 'Start a task from this' : 'Add a task from this', run: (words) => { answers.open(undefined); unsent.back([words], []); setAs({ what: 'do', first: firstWord(words) }); bar.current?.focus() } }} />}
       {/* There before its words are, or a screen reader does not hear them arrive. */}
-      <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{!open && now !== null && (now.trouble || (asked.open === undefined && place.level !== 'screen' && !asksWhere && !question)) && (
+      <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{spoken !== undefined ? (
+        <div className="lead__now" data-spoken>
+          <span key={spoken.news.text} title={spoken.news.text}>{spoken.news.text}</span>
+          <Button look="quiet" onClick={() => { const to = spoken.news.from === undefined ? undefined : placeOf(spoken.news.from); spoken.told(); if (to !== undefined) go(to); else void askLead(engine, { level: 'floor' }, 'What is waiting for me?'); bar.current?.focus() }}>Show me</Button>
+          <Button look="quiet" onClick={() => { spoken.told(); bar.current?.focus() }}>Not now</Button>
+        </div>
+      ) : !open && now !== null && (now.trouble || (asked.open === undefined && place.level !== 'screen' && !asksWhere && !question)) && (
         <div className="lead__now" data-trouble={now.trouble}>
           <span key={now.line} title={now.line}>{now.line}</span>
           {now.go !== undefined && <Button look="quiet" onClick={() => go({ level: 'room', roomId: now.go as string })}>Read it</Button>}
