@@ -26,6 +26,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
   const rooms = useRooms(engine.rooms)
   // Read below through `roomFacts`: what an agent asks changes nothing in the room itself.
   const open = useApprovals()
+  // For `going`: an agent that stops changes nothing in the room either.
   useChatsVersion()
   const room = rooms?.find((r) => r.id === roomId)
   if (rooms === null || room === undefined) return null
@@ -60,20 +61,20 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
   )
 }
 
-/** What waits for you, sent on by one press. It names who gets it, because that is what is being decided. */
+/** What waits for you, sent on by one press. It names who gets it, in the words of the room's own card. */
 function GoOn({ room, itemId, title, desk, nameOf }: { room: Room; itemId: string; title: string; desk: Desk; nameOf: (agent: string) => string }): JSX.Element | null {
   const [busy, setBusy] = useState(false)
   const to = whoGoesOn(room, itemId), s = handoverState(room.handovers.find((h) => h.itemId === itemId))
   // Finished, and something is in the way of landing it: there is nobody to give it to.
   const again = s.stage === 'deciding' && s.blocked !== undefined && unblockable(room, itemId)
   if (to === undefined && !again) return null
-  const words = to !== undefined && (s.stuck || to !== whoHad(room, itemId)) ? `Give it to ${nameOf(to)}` : 'Try again'
+  const words = to === undefined ? 'Try again' : `${to !== whoHad(room, itemId) ? 'Give it to' : s.stuck ? 'Keep going with' : 'Try again with'} ${nameOf(to)}`
   return <Button aria-label={`${words}: ${title}`} aria-disabled={busy} onClick={(e) => {
     if (busy) return
     toHeading(e)
     setBusy(true)
     void (to === undefined ? desk.unblock(room.id, itemId) : desk.goOn(room.id, itemId, to)).finally(() => setBusy(false))
-  }}>{words}</Button>
+  }}>{!busy ? words : to === undefined ? 'Trying again' : 'Stopping the last one first'}</Button>
 }
 
 function DraftPlan({ draft: d, room, rooms, desk, engine }: { draft: Draft; room: Room; rooms: readonly Room[]; desk: Desk; engine: OneEngine }): JSX.Element {

@@ -96,7 +96,7 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
   const made = (id: string): boolean => moves.some((m) => m.id === id)
   const undid = (is: (m: RoomMove) => boolean): boolean => moves.some((m) => m.by === 'lead' && m.undone?.by === 'you' && is(m))
   const undidLike = (prefix: string): boolean => undid((m) => m.id.startsWith(prefix))
-  // A room you stopped is left as it is until you say go on: nobody is brought in, lent out or sent back.
+  // A room you stopped is left as it is until you say go on: this brings nobody in, lends nobody out and sends nobody back.
   const pieces = new Map(rooms.map((r) => [r.id, r.reviewed === false || r.stopped !== undefined ? [] : r.plan.flatMap((work): Piece[] => {
     const t = facts.task(work.itemId)
     return t === undefined ? [] : [{ room: r, work, state: stateOf(r, work.itemId), title: t.title, checks: t.checks }]

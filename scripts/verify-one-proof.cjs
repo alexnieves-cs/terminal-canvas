@@ -50,8 +50,8 @@ ok('one-proof.record.7 a task in no room is left alone', !T.recordMerge([room(6)
 const items = [{ id: 't', state: 'done', merged }, { id: 'z', state: 'done', merged }]
 ok('one-proof.missed.1 only a merge its room does not know of is missed, and rooms not read yet miss nothing', say(T.unrecorded([room(6)], items).map((i) => i.id)) === '["t"]' && T.unrecorded(you, items).length === 0 && T.unrecorded(null, items).length === 0, '')
 const live = [{ id: 't', state: 'doing' }]
-const asked = [[room(6)], [room(6, { rule: 'ask' })], [room(4)], [room(6, { reviewed: false })], null].map((rs) => T.askable(rs, live).length)
-ok('one-proof.ask.1 main is asked only about work at its last step, in a room whose rule may answer and that you have looked over', say(asked) === '[1,0,0,0,0]', say(asked))
+const asked = [[room(6)], [room(6, { rule: 'ask' })], [room(4)], [room(6, { reviewed: false })], [room(6, { stopped: 5 })], null].map((rs) => T.askable(rs, live).length)
+ok('one-proof.ask.1 main is asked only about work at its last step, in a room whose rule may answer, that you have looked over and have not stopped', say(asked) === '[1,0,0,0,0,0]', say(asked))
 const blocked = must(T.recordEvent([room(6)], 't', { kind: 'blocked', at: 80, why: 'behind' }))
 ok('one-proof.ask.2 once it waits for you, or is merged or done, it is not asked about', T.askable(blocked, live).length === 0 && T.askable([room(6)], items).length === 0, '')
 ok('one-proof.ask.3 work written down as stuck waits for you, though the room\'s rule would have answered', T.waitingFor(blocked[0], { requests: [], requestsOf: () => [] })[0]?.kind === 'blocked' && T.waitingFor(room(6), { requests: [], requestsOf: () => [] }).length === 0, '')

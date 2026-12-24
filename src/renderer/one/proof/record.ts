@@ -72,9 +72,9 @@ export function unrecorded<T extends { id: string; merged?: HandoverMerge }>(roo
   })
 }
 
-/** What a room's rule should be asked about now: at its last step, waiting on nobody. */
+/** What a room's rule should be asked about now: at its last step, waiting on nobody. Not in a room you stopped: main would refuse, and that would be written down as a block. */
 export function askable(rooms: readonly Room[] | null, items: readonly { id: string; merged?: unknown; state: string }[]): string[] {
-  return (rooms ?? []).filter((r) => r.rule !== 'ask' && r.reviewed !== false).flatMap((r) => r.plan.map((p) => p.itemId).filter((id) => {
+  return (rooms ?? []).filter((r) => r.rule !== 'ask' && r.reviewed !== false && r.stopped === undefined).flatMap((r) => r.plan.map((p) => p.itemId).filter((id) => {
     const s = stateIn(r, id)
     const item = items.find((i) => i.id === id)
     return s.stage === 'deciding' && s.blocked === undefined && item !== undefined && item.merged === undefined && item.state !== 'done'

@@ -288,12 +288,13 @@ check('lead.look.6 a loan ends when the work does, and an agent you lent stays w
   const kept = M.look([after(after(yours[0], 'x', [outside(20)]), 'y', [outside(21)]), yours[1]], f)
   return home.move?.act.kind === 'return' && does(over, home).ok && kept.move === undefined || [home, kept]
 })
-check('lead.look.7 its own room gets it back when it is short', () => {
+check('lead.look.7 its own room gets it back when it is short, but not out of a room you stopped', () => {
   const rooms = [newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), newRoom('q', { team: seats('t:c', 't:d', 't:e'), plan: work('z') })]
   let now = R.makeMove(rooms, { kind: 'lend', roomId: 'q', agentId: 't:e', to: 'r' }, { id: 'lead/lend/t:e/y', at: 5, by: 'lead', why: 'w' }).value
   now = [after(now[0], 'x', [give('t:a', 2)]), after(now[1], 'z', [give('t:c', 2), built('t:c', 1, 3), give('t:d', 4), held('t:d', 1, 5)])]
   const l = M.look(now, facts({ roster: hands('a', 'b', 'c', 'd', 'e') }))
-  return l.move?.act.kind === 'return' && does(now, l).ok || l
+  const kept = M.look([{ ...now[0], stopped: 9 }, now[1]], facts({ roster: hands('a', 'b', 'c', 'd', 'e') }))
+  return l.move?.act.kind === 'return' && does(now, l).ok && kept.move?.act.kind !== 'return' || [l, kept]
 })
 check('lead.look.8 a task behind a dropped one is let go, but in a room that asks it is asked', () => {
   const base = (rule) => after(newRoom('r', { rule, team: seats('t:a', 't:b', 't:c'), plan: [{ itemId: 'x' }, { itemId: 'y', after: ['x'] }] }), 'x', [give('t:a', 2), { kind: 'dropped', by: 'you', at: 3, why: 'No' }])

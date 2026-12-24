@@ -167,20 +167,26 @@ export function createDesk(doors: DeskDoors): Desk {
 
   /**
    * A press on a piece of work. Not in turn: giving it on waits until the last agent has stopped, and the lead's other
-   * work need not wait for that. Pressed again meanwhile, it is the same press.
+   * work need not wait for that. Pressed again for the same agent meanwhile, it is the same press. What went wrong names the
+   * task, and only that task's next press takes it away: another may be under way.
    */
   const pressing = new Map<string, Promise<Said>>()
-  const press = (itemId: string, act: () => Promise<string | null>): Promise<Said> => {
-    const going = pressing.get(itemId)
+  const failed = new Map<string, string>()
+  const press = (itemId: string, key: string, act: () => Promise<string | null>): Promise<Said> => {
+    const going = pressing.get(key)
     if (going !== undefined) return going
+    if (state.problem !== undefined && state.problem === failed.get(itemId)) set({ problem: undefined })
+    failed.delete(itemId)
     const mine = (async (): Promise<Said> => {
       let why: string | null
       try { why = await doors.here() ? await act() : AWAY } catch (e) { why = e instanceof Error ? e.message : String(e) }
-      if (why === null) { if (state.problem !== undefined) set({ problem: undefined }); return done }
-      set({ problem: why })
+      if (why === null) return done
+      const title = doors.titleOf(itemId), problem = title === undefined ? why : `“${title}”: ${why}`
+      failed.set(itemId, problem)
+      set({ problem })
       return no(why)
-    })().finally(() => { pressing.delete(itemId) })
-    pressing.set(itemId, mine)
+    })().finally(() => { pressing.delete(key) })
+    pressing.set(key, mine)
     return mine
   }
 
@@ -383,14 +389,14 @@ export function createDesk(doors: DeskDoors): Desk {
       const kept = move.changes.flatMap((c) => (c.part === 'plan' && c.before === undefined ? [doors.removeTask(c.key)] : [])).filter((r) => r.kind === 'refused')
       return kept.length === 0 ? done : no(`It is taken back, but ${kept.length === 1 ? 'one task stays' : `${kept.length} tasks stay`} on the board: ${(kept[0] as { reason: string }).reason}`)
     }),
-    goOn: (roomId, itemId, agent) => press(itemId, async () => {
+    goOn: (roomId, itemId, agent) => press(itemId, `${itemId}/${agent}`, async () => {
       const room = roomOf(roomId)
       // It has it already: the first press was done before the button went.
       if (handoverState(room?.handovers.find((h) => h.itemId === itemId)).agent === agent) return null
       // Somebody else would get it now than the one the button named.
       return room === undefined || whoGoesOn(room, itemId) !== agent ? 'The room has moved on. Look again' : doors.giveTo(roomId, itemId, agent)
     }),
-    unblock: (roomId, itemId) => press(itemId, () => doors.unblock(roomId, itemId)),
+    unblock: (roomId, itemId) => press(itemId, `${itemId}/`, () => doors.unblock(roomId, itemId)),
     back: () => { returned = true },
     clear: () => { if (state.problem !== undefined) set({ problem: undefined }) },
     say: (problem) => set({ problem }),
