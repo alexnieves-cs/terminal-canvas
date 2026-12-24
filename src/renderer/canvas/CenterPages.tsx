@@ -108,10 +108,10 @@ export function CenterPages({
   // M570 (lane O). Mounted with the pages, which are always mounted, so a sent
   // comment is offered as a lesson whether or not the Lessons page is open.
   useLessonHarvest(workItems, (id) => { const p = panelsRef.current.find((x) => x.rect.id === id); return p === undefined ? undefined : panelPath(p) })
-  // M904. A team the person set running keeps moving whichever page is open; the same always-mounted placement.
   // M1250. The agent's own choice or the task's, and what a lane needs only where the step IS in the task's lane.
   const stepStart = (item: PersistedWorkItem, cwd: string | undefined): ReturnType<typeof startStep> =>
     startStep(teammates?.find((t) => t.id === item.teammateId), item, taskContextFor(item.id)?.lanePath, cwd)
+  // M904. A team the person set running keeps moving whichever page is open; the same always-mounted placement.
   useTeamAutopilot({
     workItems, panels,
     itemOf: (id) => workItemsRef.current.find((w) => w.id === id),

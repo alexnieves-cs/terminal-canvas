@@ -285,6 +285,11 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     const free = [at('/w/lane', '/w/lane'), at('/w/lane', '/w/lane/src')], held = [at(undefined, undefined), at('', undefined), at('', '/'), at('/w/lane', undefined), at('/w/lane', '/w'), at('/w/lane', '/w/lane-2'), at('/w/lane', '/w/lane/../main'), at('/w/lane', '/home/me')]
     return { pass: free.every((o) => o.agentOptions?.sandbox === 'workspace-write') && held.every((o) => o.backend === 'codex' && o.agentOptions === undefined), free, held }
   })
+  await check('one-agents.lane.2 a folder that is gone becomes the home folder, and the right to write does not go along', () => {
+    const spec = { id: 'p', cwd: '/w/lane/nope', agentOptions: { ...M.BACKENDS.codex.laneOptions, model: 'm' } }, moved = M.optionsWhere(spec, false)
+    const main = fs.readFileSync(join(ROOT, 'src/main/bootstrap/agent-handlers.ts'), 'utf8')
+    return { pass: moved.agentOptions.sandbox === 'read-only' && moved.agentOptions.model === 'm' && M.optionsWhere(spec, true) === spec && !('agentOptions' in M.optionsWhere({ id: 'p' }, false)) && main.includes('manager.create({ ...optionsWhere(spec, spec.sandbox === true || cwd === expandTilde(spec.cwd)), cwd, ...brief })'), moved }
+  })
   await check('one-agents.door.2 a plan step\'s new agent and a tournament\'s entrant get what a lane needs too (read from their source)', () => {
     const read = (f) => fs.readFileSync(join(ROOT, 'src', f), 'utf8'), pages = read('renderer/canvas/CenterPages.tsx')
     return { pass: (pages.match(/\bstartStep\(teammates/g) ?? []).length === 1 && (pages.match(/startOf: stepStart,|\.\.\.stepStart\(item, opts\.cwd\)/g) ?? []).length === 2 && !/backend: item\.backend/.test(pages + read('renderer/focus/useTeamAutopilot.ts')) && read('renderer/focus/useTeamAutopilot.ts').includes('...startOf(item, cwd)') && read('main/tournament-runner.ts').includes('...BACKENDS[s.backend].laneOptions') }

@@ -39,6 +39,14 @@ export function startStep(mate: Mate, item: Tasked, lane: string | undefined, cw
   return startOn(mate, item, lane !== undefined && lane !== '' && cwd !== undefined && insideDirectory(lane, cwd))
 }
 
+/**
+ * The options where it really starts. A folder that is gone becomes the home folder (`resolveCwd`), and the right to
+ * write was given for the folder that was asked for: it does not go along.
+ */
+export function optionsWhere<T extends { agentOptions?: AgentOptions }>(spec: T, sameFolder: boolean): T {
+  return sameFolder || spec.agentOptions?.sandbox === undefined ? spec : { ...spec, agentOptions: { ...spec.agentOptions, sandbox: 'read-only' } }
+}
+
 export type Changed = { ok: true; teammate: PersistedTeammate } | { ok: false; reason: string }
 
 const same = (a: EngineChoice, b: EngineChoice): boolean => chosen(a) === chosen(b) && backendOf(a) === backendOf(b) && a.model === b.model
