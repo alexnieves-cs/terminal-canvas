@@ -246,13 +246,14 @@ export interface PermissionAnswerHistory {
   argument: string
 }
 
-export function answerRequest(id: string, snapshot: AgentSessionSnapshot | null, agent: string, requestId: string, allow: boolean, scope?: 'session', history?: PermissionAnswerHistory): void {
-  if (isAnswered(id, requestId)) return
+/** M1210. True: main took it. False: somebody had answered it already. Null: main could not be told, and it asks again. */
+export function answerRequest(id: string, snapshot: AgentSessionSnapshot | null, agent: string, requestId: string, allow: boolean, scope?: 'session', history?: PermissionAnswerHistory): Promise<boolean | null> {
+  if (isAnswered(id, requestId)) return Promise.resolve(false)
   markAnswered(id, requestId)
   // #14. The same acknowledgment the queue shows, whichever route answered.
   const asked = snapshot?.pending.find((p) => p.requestId === requestId)
   if (asked !== undefined) noteApprovalOutcome({ requestId, panelId: id, agent, toolName: asked.toolName, kind: !allow ? 'deny' : scope === 'session' ? 'session' : 'once' })
-  void window.canvas.agentSession.answer({ id, requestId, answer: allow ? { allow: true } : { allow: false, message: denyMessageFor(asked?.toolName) }, ...(scope === undefined ? {} : { scope }) })
+  return window.canvas.agentSession.answer({ id, requestId, answer: allow ? { allow: true } : { allow: false, message: denyMessageFor(asked?.toolName) }, ...(scope === undefined ? {} : { scope }) })
     .then((accepted) => {
       if (accepted === false) withdrawApprovalOutcome(requestId)
       if (scope !== undefined) refreshChatGrants(id)
@@ -264,7 +265,8 @@ export function answerRequest(id: string, snapshot: AgentSessionSnapshot | null,
           asked: { toolName: history.toolName, argument: history.argument }
         })
       }
-    }, () => { unmarkAnswered(id, requestId); withdrawApprovalOutcome(requestId) })
+      return accepted !== false
+    }, () => { unmarkAnswered(id, requestId); withdrawApprovalOutcome(requestId); return null })
 }
 
 export function ChatConversation(props: ChatConversationProps): JSX.Element {
@@ -570,7 +572,7 @@ export function ChatConversation(props: ChatConversationProps): JSX.Element {
     if (!composer.interrupt.enabled) return
     void window.canvas.agentSession.interrupt(id)
   }
-  const answer = (requestId: string, allow: boolean, scope?: 'session'): void => answerRequest(id, snapshot, props.teammateName ?? BACKENDS[backend].label, requestId, allow, scope)
+  const answer = (requestId: string, allow: boolean, scope?: 'session'): void => void answerRequest(id, snapshot, props.teammateName ?? BACKENDS[backend].label, requestId, allow, scope)
   // Subscribed for the re-render a mark causes (the snapshot itself is not
   // replaced by one); the filter is what hides an answered request here.
   useApprovals()

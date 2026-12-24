@@ -393,6 +393,7 @@ app.whenReady().then(() => {
   // +1: lane:update (M1111) — the main tree's branch brought into a lane, by the
   // app because the lane's agent may not merge. Writes the lane, never the main tree.
   // +1: lane:clashes (M1111), what a merge has left unsettled in a lane. Only read.
+  // +1: decide:changed (M1210), the window says that what waits is not what it was. Carries nothing.
   // +1: lead:answer (M1231), a question and some cards' lines out, sentences that each name a card back: no tools.
   // +2: phone:view / phone:act (M1310), the door for a paired phone on your
   // own network. `act` is a closed list, and only the window sends it.

@@ -596,6 +596,11 @@ export function buildDifferingArgs(root: string, a: string, b: string): string[]
   return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', a, b, '--']
 }
 
+/** M1210. Every tracked path that is not as it was in this commit, committed since or not. */
+export function buildChangedSinceArgs(root: string, sha: string): string[] {
+  return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', sha, '--']
+}
+
 /** M1111. The merges made on this branch that the other one does not have, each with its parents. */
 export function buildMergesArgs(root: string, notIn: string): string[] {
   return ['-C', root, 'rev-list', '--merges', '--first-parent', '--parents', '--max-count=50', 'HEAD', `^${notIn}`]

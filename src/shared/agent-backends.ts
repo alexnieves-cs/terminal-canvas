@@ -29,6 +29,8 @@
  * esbuild resolves to `undefined` at module scope, with no error).
  */
 
+import type { AgentOptions } from './cost'
+
 /** M90. Which headless CLI answers. Absent on a record is claude — every pre-M90 file. */
 export type AgentBackend = 'claude' | 'codex' | 'copilot' | 'acp' | 'codex-app' | 'gemini' | 'opencode' | 'acp-custom'
 
@@ -116,6 +118,19 @@ export interface BackendDef {
   sessionFile?: 'codex-rollout'
   /** M120. The tool-denying argv for a chat with no folder. Absent means the row DECLINES chat mode by name (`reasons.noSandbox`). */
   sandboxArgs?: readonly string[]
+  /**
+   * M1250. Whether the app can tell this CLI which model to use. The ACP rows
+   * say no: no argument for it has been measured, and a model that was chosen
+   * and never reached the CLI would be shown as if it had.
+   */
+  takesModel: boolean
+  /**
+   * M1250. What a conversation in a lane needs so that it can work there at
+   * all. `codex exec` starts read-only, measured with 0.180.0. In this sandbox
+   * it writes in the lane, asks nobody, and has no network unless the person's
+   * own codex settings give it one.
+   */
+  laneOptions?: AgentOptions
   /** M120. A closed list of model names where the CLI has one; absent means free text. */
   models?: readonly string[]
   reasons: {
@@ -163,6 +178,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     forksTurns: true,
     // Plan mode: read-only, no edits, no shell writes — the one flag that makes a chat with no folder safe.
     sandboxArgs: ['--permission-mode', 'plan'],
+    takesModel: true,
     reasons: {
       noCli: 'claude was not found on the login PATH; install it, or check the environment report',
       noInterrupt: 'nothing is answering, so there is no turn to interrupt',
@@ -194,6 +210,8 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     batchesReads: false,
     forksTurns: false,
     sandboxArgs: ['--sandbox', 'read-only'],
+    takesModel: true,
+    laneOptions: { sandbox: 'workspace-write', approvalPolicy: 'never' },
     reasons: {
       noCli: 'codex was not found on the login PATH; install it, or check the environment report',
       noInterrupt: 'codex has no interrupt; close the panel to stop it',
@@ -235,6 +253,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     forksTurns: false,
     // Denial rules outrank --allow-all-tools (`copilot help permissions`).
     sandboxArgs: ['--deny-tool', 'shell', '--deny-tool', 'write'],
+    takesModel: true,
     reasons: {
       noCli: 'copilot was not found on the login PATH; install it, or check the environment report',
       noInterrupt: 'copilot has no interrupt; close the panel to stop it',
@@ -271,6 +290,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     handshake: true,
     batchesReads: false,
     forksTurns: false,
+    takesModel: false,
     reasons: {
       noCli: 'copilot was not found on the login PATH; install it, or check the environment report',
       noInterrupt: 'nothing is answering, so there is no turn to cancel',
@@ -312,6 +332,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     // Empty on purpose: the read-only sandbox is a thread/start PARAMETER
     // (`sandbox: 'read-only'`), not argv. Present means chat mode is offered.
     sandboxArgs: [],
+    takesModel: true,
     reasons: {
       noCli: 'codex was not found on the login PATH; install it, or check the environment report',
       noInterrupt: 'nothing is answering, so there is no turn to interrupt',
@@ -351,6 +372,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     batchesReads: false,
     forksTurns: false,
     owed: 'one real turn with a signed-in Gemini CLI (the recordings scripted the model)',
+    takesModel: false,
     reasons: {
       noCli: 'gemini was not found on the login PATH; install it, or check the environment report',
       noInterrupt: 'nothing is answering, so there is no turn to cancel',
@@ -384,6 +406,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     batchesReads: false,
     forksTurns: false,
     owed: 'one real turn with a signed-in OpenCode (the recordings scripted the model)',
+    takesModel: false,
     reasons: {
       noCli: 'opencode was not found on the login PATH; install it, or check the environment report',
       noInterrupt: 'nothing is answering, so there is no turn to cancel',
@@ -418,6 +441,7 @@ export const BACKENDS: Readonly<Record<AgentBackend, BackendDef>> = {
     forksTurns: false,
     commandFromSetting: true,
     owed: 'a turn against the agent the person names; nothing about it can be recorded ahead',
+    takesModel: false,
     reasons: {
       noCli: 'no custom ACP command is set, or its program was not found on the login PATH; set one in Settings (Custom ACP agent command)',
       noInterrupt: 'nothing is answering, so there is no turn to cancel',

@@ -7,7 +7,8 @@ import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
 import { answerRequest, busyWith, ownWork, ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
-import { BACKENDS } from '@shared/agent-backends'
+import { BACKENDS, backendOf } from '@shared/agent-backends'
+import { startOn } from '@shared/agent-engine'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { handsOn } from '../screen/hands'
@@ -107,10 +108,11 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       return r.kind === 'started' && r.panelId !== undefined ? { ok: true, panelId: r.panelId } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
     async join(l, teammateId, item) {
-      const backend = item.backend ?? 'claude'
+      // M1250. What this agent runs on, before what the task says.
+      const start = startOn((engine().teammates ?? []).find((t) => t.id === teammateId), item, true)
       // The canvas's own verb takes a standing order for the agent; the contract's type only names what most callers use.
       // After a relaunch main gives it again (`roomPromptFor`).
-      const opts = { cwd: l.path, teammateId, title: item.title, ...(item.backend === undefined ? {} : { backend }), ...(BACKENDS[backend].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
+      const opts = { cwd: l.path, teammateId, title: item.title, ...start, ...(BACKENDS[backendOf(start)].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
       const r = await engine().beginNewChat(opts)
       return r.kind === 'spawned' && r.id !== undefined ? { ok: true, panelId: r.id } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
