@@ -639,6 +639,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1136 | The plan gives work on the way the room does, and says when it is stopped. [Log](build-log/m1136-plan-uses-the-rooms-buttons.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
+| M1200 | An agent can have a browser of its own, and main keeps its limits. [Log](build-log/m1200-agent-browser.md). | ✅ done |
 | M1210 | Accept, send back, allow and deny from outside the window, through one door. [Log](build-log/m1210-decide.md). | ✅ done |
 | M1230 | The lead answers questions from the record, with cards you can check. [Log](build-log/m1230-answers.md). | ✅ done |
 | M1231 | A question that needs judgment can be asked of the lead's planner. [Log](build-log/m1231-ask-the-planner.md). | ✅ done |
@@ -648,6 +649,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1290 | A practice project a first room can work on, whose change can be seen. [Log](build-log/m1290-a-first-project.md). | ✅ done |
 | M1291 | A new person sees one thing to do, and their first room starts from it. [Log](build-log/m1291-the-way-in.md). | ✅ done |
 | M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
+| M1301 | The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. [Log](build-log/m1301-the-move-itself.md). | ✅ done |
 | M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)

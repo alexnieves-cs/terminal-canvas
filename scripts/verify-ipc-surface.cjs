@@ -401,8 +401,10 @@ app.whenReady().then(() => {
   // own script, run in a folder main made. No file is written.
   // +1: practice:room (M1292), a window of its own with scripted agents. It takes
   // nothing and answers nothing.
+  // +3: moving:look / moving:make / moving:undo (M1301) — a canvas into rooms: what
+  // would come of it, the move, and the move taken back. Main plans; it only adds rooms.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 249
+  const EXPECTED_CHANNELS = 252
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

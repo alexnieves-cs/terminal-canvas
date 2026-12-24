@@ -51,6 +51,7 @@ import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
 import { createPhoneWiring, type PhoneHandlers } from './phone-wiring'
+import { createMoving } from './moving'
 import { createSealingDoor } from './bootstrap/sealing-door'
 import {
   createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
@@ -424,6 +425,8 @@ app.whenReady().then(async () => {
     diagnosticsDir: join(app.getPath('userData'), 'diagnostics'),
     // M874 (FB3). The export now carries the crash log, scrubbed again.
     crashLogFile: join(app.getPath('userData'), 'crash-log.jsonl'),
+    // M1301. The canvas from before a move is kept here, and nothing trims it.
+    moving: createMoving({ dir: join(app.getPath('userData'), 'before-rooms'), store: stores.layoutStore }),
     scrubPaths: () => ({ userData: app.getPath('userData'), home: app.getPath('home') }),
     worktrees: createWorktreeHandlers(stores),
     scrollback: createScrollbackHandlers(stores),
