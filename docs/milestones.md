@@ -646,6 +646,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1232 | A question in the prompt bar is answered above it, and everything it says can be opened. [Log](build-log/m1232-answers-on-the-bar.md). | ✅ done |
 | M1233 | The lead says first what waits for you, in one line, once. [Log](build-log/m1233-the-lead-speaks-first.md). | ✅ done |
 | M1240 | An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. [Log](build-log/m1240-own-copy.md). | ✅ done |
+| M1241 | A room learns from being corrected: what you send back can become a rule, and every later order carries it. [Log](build-log/m1241-room-rules.md). | ✅ done |
 | M1250 | Agents of different makers and models share one room. [Log](build-log/m1250-mixed-agents.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
 | M1281 | What happens in a room is seen, and heard if you want. [Log](build-log/m1281-what-happens-is-seen.md). | ✅ done |
