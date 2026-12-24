@@ -50,18 +50,18 @@ app.whenReady().then(async () => {
 
   const proof = await js(`await until(() => press(/proof|Look/, '.room__brought')); await until(() => $('.proof .z8-sheet__acts')); await until(() => hint()?.seen); return { hint: hint(), buttons: all('.proof .z8-sheet__acts button').map((b) => b.textContent) }`)
   await shot('proof')
-  ok('first-hints.4 the first proof says that nothing in your project has changed yet, over Accept', proof.hint?.n === 1 && /Nothing in your project has changed yet/.test(proof.hint.words) && /z8-sheet__acts/.test(proof.hint.at) && proof.hint.seen, say(proof))
+  ok('first-hints.4 the first proof says that the change is not in your project yet, over Accept', proof.hint?.n === 1 && /This change is not in your project yet/.test(proof.hint.words) && /z8-sheet__acts/.test(proof.hint.at) && proof.hint.seen, say(proof))
 
   const last = await js(`press(/^Accept/, '.proof'); await until(() => $('[data-proof-confirm]:not(:disabled)')); await rest(1200); $('[data-proof-confirm]').click(); await until(() => localStorage.getItem('tc-first-steps') === 'null'); await rest(300); return { hint: hint(), stored: localStorage.getItem('tc-first-steps'), standing: $('.proof__standing')?.textContent, foot: $('.proof .z8-sheet__acts')?.textContent }`)
   ok('first-hints.5 after the first Accept there is nothing more to say, and it is remembered', last.stored === 'null' && last.hint === null && /Accepted/.test(last.standing ?? ''), say(last))
 
-  // A window opened again with that room gone (a practice world is not kept), and what is stored in no shape at all.
+  // Other rooms are here and that one is not (thrown away, or in another workspace), and what is stored in no shape at all.
   await js(`localStorage.setItem('tc-first-steps', '{"roomId":"gone","said":["plan"]}'); return true`)
-  await win.loadURL(page.url('first&pace=0.35'))
-  const gone = await js(`await until(() => $('.one .z8-prompt textarea')); await rest(400); localStorage.setItem('tc-first-steps', '{"roomId":3'); return { card: $('.one-first') !== null, hint: hint() }`)
+  await win.loadURL(page.url('pace=0.35'))
+  const gone = await js(`await until(() => $('.one-floor__card')); await rest(600); const kept = localStorage.getItem('tc-first-steps'); localStorage.setItem('tc-first-steps', '{"roomId":3'); return { card: $('.one-first') !== null, hint: hint(), kept, empty: $('.one-floor__empty') !== null }`)
   await win.loadURL(page.url('first&pace=0.35'))
   gone.broken = await js(`await until(() => $('.one .z8-prompt textarea')); await rest(400); localStorage.clear(); return { drawn: $('.one-floor__empty') !== null, hint: hint() }`)
-  ok('first-hints.6 a first room that is not there, or a note about it that cannot be read, says nothing and breaks nothing', gone.hint === null && !gone.card && gone.broken.hint === null && gone.broken.drawn, say(gone))
+  ok('first-hints.6 a first room that is not there, or a note about it that cannot be read, says nothing and breaks nothing', gone.hint === null && !gone.card && !gone.empty && /"said":\["plan"\]/.test(gone.kept) && gone.broken.hint === null && gone.broken.drawn, say(gone))
 
   await win.loadURL(page.url('first&pace=0.35'))
   win.setContentSize(1024, 700)

@@ -11,13 +11,15 @@ two minutes and with nothing to read first. Now each says one line where it is m
 | an agent asks | under its question | The agent waits until you answer. To be asked less, choose “Ask if risky”. |
 | an agent breaks | under the plan's steps | Bram did not build this. Its job is to break it. |
 | it broke | under the plan's steps | Bram broke it, so it went back to Ada. This is what the checking is for. |
-| the first proof | over Accept | Nothing in your project has changed yet. Accept puts this change there. |
+| the first proof | over Accept | This change is not in your project yet. Accept puts it there. |
 
-A line goes when the thing it is about is over. There is nothing to close and nothing waits for it. Only the first
+The advice about being asked less is left out when “Ask if risky” would ask too, and nobody is said to have broken work
+that went back for another reason. A line goes when the thing it is about is over. There is nothing to close and nothing waits for it. Only the first
 room on this computer is explained, whether it came from the card or from your own words, and `tc-first-steps` keeps how far
-it got. Somebody who already has rooms is told nothing.
+it got. Somebody whose rooms are already there when the window
+first reads them is told nothing.
 
-After the first Accept in the practice project the room offers **See it working**: the picture from the first card, drawn
+When all the work in the practice project is accepted, the room offers **See it working**: the picture from the first card, drawn
 by the project as it is now, with the name under it. Then a field for your own name, and one press to start on your own project.
 The project's script was changed by agents, so it runs on that press and not before (`practice:picture`, M1290).
 

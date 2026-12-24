@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@renderer/eight'
 import { useApprovals, useChatsVersion } from '@renderer/chat/chat-store'
-import { handoverState, waitingFor, type Room } from '@shared/rooms'
+import { answerRequest, handoverState, standingEvents, waitingFor, type Room } from '@shared/rooms'
 import type { PartProps, Place } from '../contract'
 import { deskFor, useDesk } from '../lead/desk-for'
 import { roomFacts } from '../room/facts'
@@ -18,30 +18,29 @@ import { SeeIt } from './SeeIt'
 interface Line { id: HintId; words: string; /** Where it stands, inside the level you are at. */ at: string }
 
 /** What is happening in the room now that could be said something about, the most pressing first. */
-export function linesFor(room: Room, place: Place, planReady: boolean, asked: boolean, nameOf: (agent: string) => string): Line[] {
-  const works = room.plan.map((w) => ({ itemId: w.itemId, s: handoverState(room.handovers.find((h) => h.itemId === w.itemId)) }))
+export function linesFor(room: Room, place: Place, planReady: boolean, asked: 'less' | 'always' | null, nameOf: (agent: string) => string): Line[] {
+  const works = room.plan.map((w) => { const h = room.handovers.find((x) => x.itemId === w.itemId); return { itemId: w.itemId, h, s: handoverState(h) } })
   if (place.level === 'proof') {
-    return works.some((w) => w.itemId === place.itemId && w.s.stage === 'deciding') ? [{ id: 'proof', words: 'Nothing in your project has changed yet. Accept puts this change there.', at: '.proof .z8-sheet__acts' }] : []
+    return works.some((w) => w.itemId === place.itemId && w.s.stage === 'deciding' && w.s.blocked === undefined) ? [{ id: 'proof', words: 'This change is not in your project yet. Accept puts it there.', at: '.proof .z8-sheet__acts' }] : []
   }
   if (place.level !== 'room') return []
   const lines: Line[] = []
-  if (asked) lines.push({ id: 'ask', words: `The agent waits until you answer.${room.rule === 'ask' ? ' To be asked less, choose “Ask if risky”.' : ''}`, at: '.room__talk' })
+  if (asked !== null) lines.push({ id: 'ask', words: `The agent waits until you answer.${asked === 'less' ? ' To be asked less, choose “Ask if risky”.' : ''}`, at: '.room__talk' })
   if (planReady) lines.push({ id: 'plan', words: 'Nothing is built until you press Start. You can change the plan first.', at: '.lead-plan__acts' })
-  for (const { s } of works) {
+  for (const { h, s } of works) {
     if (s.stuck || s.blocked !== undefined || s.agent === undefined) continue
     const breaker = s.breakers.at(-1)
-    if (s.stage === 'fixing' && breaker !== undefined) lines.push({ id: 'fix', words: `${nameOf(breaker)} broke it, so it went back to ${nameOf(s.agent)}. This is what the checking is for.`, at: '.lead-plan' })
+    // It also goes back for a reader, for you, and for a clash with other work. Nobody broke it then.
+    const why = standingEvents(h?.events ?? []).filter((e) => ['found', 'read', 'sent-back', 'updated'].includes(e.kind)).at(-1)
+    if (s.stage === 'fixing' && why?.kind === 'found' && breaker !== undefined) lines.push({ id: 'fix', words: `${nameOf(breaker)} broke it, so it went back to ${nameOf(s.agent)}. This is what the checking is for.`, at: '.lead-plan' })
     if (s.stage === 'breaking') lines.push({ id: 'break', words: `${nameOf(s.agent)} did not build this. Its job is to break it.`, at: '.lead-plan' })
   }
   return lines
 }
 
 export function Hints({ engine, place, go, first }: PartProps & { first: First }): JSX.Element | null {
-  const rooms = engine.rooms.get()
-  const room = rooms?.find((r) => r.id === first.roomId)
-  // A room that was closed or thrown away has nothing left to explain.
-  const gone = rooms !== null && room === undefined
-  useEffect(() => { if (gone) firstIsOver() }, [gone])
+  // Not here: it was thrown away, or another workspace is open and it is still where it was. Either way there is nothing to say here.
+  const room = engine.rooms.get()?.find((r) => r.id === first.roomId)
   return room === undefined ? null : <InRoom engine={engine} place={place} go={go} shown first={first} room={room} />
 }
 
@@ -54,21 +53,28 @@ function InRoom({ engine, place, go, first, room }: PartProps & { first: First; 
   const nameOf = (agent: string): string => engine.teammates?.find((t) => `t:${t.id}` === agent)?.name ?? 'Another agent'
   const planReady = drafts.some((d) => d.roomId === room.id && d.state === 'ready' && d.starting !== true)
   // One you have just answered is still in the facts until the agent has heard it.
-  const asked = waitingFor(room, roomFacts(room)).some((w) => w.kind === 'request' && open.some((a) => a.requestId === w.requestId))
+  const facts = roomFacts(room)
+  const waiting = facts.requests.filter((r) => open.some((a) => a.requestId === r.id) && waitingFor(room, facts).some((w) => w.kind === 'request' && w.requestId === r.id))
+  // A risky one is asked about under “Ask if risky” too.
+  const asked = waiting.length === 0 ? null : room.rule === 'ask' && waiting.some((r) => answerRequest('ask-risky', r).who === 'rule') ? 'less' : 'always'
   const lines = here ? linesFor(room, place, planReady, asked, nameOf) : []
   const line = lines.find((l) => !first.said.includes(l.id))
-  const accepted = room.handovers.filter((h) => handoverState(h).stage === 'accepted').map((h) => h.itemId)
+  const works = room.plan.map((w) => ({ itemId: w.itemId, stage: handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage }))
+  const accepted = works.filter((w) => w.stage === 'accepted').map((w) => w.itemId)
 
   // Said when what it was about is over. Stepping out to look at a screen is not that.
-  const shown = useRef<{ id: HintId; place: string } | null>(null)
+  const shown = useRef<{ place: string; ids: Set<HintId> }>({ place: '', ids: new Set() })
   const active = lines.map((l) => l.id).join(), where = JSON.stringify(place)
   useEffect(() => {
-    const was = shown.current
-    if (was !== null && was.place === where && !active.split(',').includes(was.id)) { said(was.id); shown.current = null }
-    if (line !== undefined) shown.current = { id: line.id, place: where }
+    if (shown.current.place !== where) shown.current = { place: where, ids: new Set() }
+    const { ids } = shown.current
+    // A more pressing line may stand in the place of one whose thing ends meanwhile. That one was said too.
+    for (const id of ids) if (!active.split(',').includes(id)) { said(id); ids.delete(id) }
+    if (line !== undefined) ids.add(line.id)
   }, [active, where, line?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const done = accepted.length > 0
+  // In the practice project a lead may cut the work in more than one: the name is there when all of it is.
+  const done = accepted.length > 0 && (first.picture === undefined || works.every((w) => w.stage === 'accepted' || w.stage === 'dropped'))
   useEffect(() => { if (done && first.picture === undefined) firstIsOver() }, [done, first.picture])
 
   if (seeing && first.picture !== undefined) return <SeeIt dir={first.picture} onClose={() => { setSeeing(false); firstIsOver() }} onOwn={() => { setSeeing(false); firstIsOver(); go({ level: 'floor' }); setTimeout(() => document.querySelector<HTMLElement>('.one .z8-prompt textarea')?.focus({ preventScroll: true }), 0) }} />
