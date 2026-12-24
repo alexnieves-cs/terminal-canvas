@@ -78,7 +78,8 @@ export interface Hands {
   /** Brings that branch into the lane. */
   update(lane: Lane): Promise<LaneUpdateResult>
   /** Allow it, on the word of the room's rule. */
-  allow(panelId: string, requestId: string, itemId: string): Promise<void>
+  /** False: the rule no longer says yes, and it is looked at again. */
+  allow(panelId: string, requestId: string, itemId: string): Promise<boolean>
 }
 
 /** An agent that has written nothing for this long is not working any more. */
@@ -368,7 +369,7 @@ export function createRunner(hands: Hands): Runner {
     const base = s.change?.base ?? lane.base, refused = refusedIn(lane)
     if (s.stage === 'building') return buildOrder(item, ref, memory, refused)
     if (s.stage === 'breaking') return breakOrder(item, base, head, ref, memory, refused)
-    if (s.stage === 'reading') return readOrder(item, base, head, ref, memory, refused)
+    if (s.stage === 'reading') return readOrder(item, base, head, ref, memory)
     const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back' || e.kind === 'updated').pop()
     if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref, memory, refused)
     return fixOrder(item, s, sentBy?.kind === 'sent-back', ref, memory, refused)
@@ -516,7 +517,7 @@ export function createRunner(hands: Hands): Runner {
         const key = `${panelId}/${p.id}`
         if (answered.has(key) || answerRequest(room.rule, p).who !== 'rule') continue
         answered.add(key)
-        await hands.allow(panelId, p.id, h.itemId).catch(() => { answered.delete(key) })
+        if (!await hands.allow(panelId, p.id, h.itemId).catch(() => false)) answered.delete(key)
       }
     }
   }

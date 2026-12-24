@@ -5,13 +5,13 @@ import { adoptedRunId, permissionRecordTitle, recordOrchEvent } from '@renderer/
 import { toolArgument } from '@renderer/chat/chat-model'
 import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
-import { ownWork, ROOM_PROMPT } from '@shared/rooms'
+import { answerRequest, ownWork, ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS } from '@shared/agent-backends'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { handsOn } from '../screen/hands'
-import { leaveToYou, noLink, noteChecks, roomFacts } from './facts'
+import { leaveToYou, noLink, noteChecks, noteLane, roomFacts } from './facts'
 import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
 
@@ -33,8 +33,9 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
 
   async function lane(itemId: string, again?: true): Promise<Lane | null> {
     const item = engine().workItemsRef.current.find((i) => i.id === itemId)
-    if (item?.worktreeId === undefined) return null
+    if (item?.worktreeId === undefined) { noteLane(itemId, null); return null }
     const row = (await window.canvas.worktree.list()).find((w) => w.id === item.worktreeId)
+    noteLane(itemId, row?.path ?? null)
     if (row === undefined) return null
     let base = again === true ? undefined : bases.get(row.id)
     if (base === undefined) {
@@ -137,18 +138,25 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     behind: (itemId) => roomWaitingOf(itemId)?.behind === true,
     update: (l) => window.canvas.lane.update(l.path),
     async allow(panelId, requestId, itemId) {
-      if (isAnswered(panelId, requestId)) return
+      if (isAnswered(panelId, requestId)) return true
       const asked = getChat(panelId).snapshot?.pending.find((p) => p.requestId === requestId)
-      if (asked === undefined) return
+      const room = rooms.get()?.find((r) => r.plan.some((w) => w.itemId === itemId))
+      if (asked === undefined || room === undefined) return true
       const cwd = getChat(panelId).snapshot?.cwd ?? '', use = ownWork(asked.toolName, asked.input, cwd, engine().workItemsRef.current.find((i) => i.id === itemId)?.checks)
-      if (use !== null && !await noLink(cwd, use.places, async (path) => window.canvas.files.list(path, true))) { leaveToYou(panelId, requestId); return }
+      // What the rule said yes to a moment ago may not be so now: a check left its task, or the agent went to other work.
+      noteChecks(engine().workItemsRef.current)
+      const now = roomFacts(room).requests.find((r) => r.id === requestId && room.team.some((s) => s.agentId === r.agentId && s.panelId === panelId))
+      if (now === undefined || answerRequest(room.rule, now).who !== 'rule') return false
+      // A rule that says yes to the same thing anywhere in the folder has nothing to ask the disk.
+      if (room.rule === 'ask' && (use === null || !await noLink(cwd, use.places, async (path) => window.canvas.files.list(path, true)).catch(() => false))) { leaveToYou(panelId, requestId); return true }
       // The disk took a moment, and the person may have been quicker.
-      if (isAnswered(panelId, requestId)) return
+      if (isAnswered(panelId, requestId)) return true
       markAnswered(panelId, requestId)
       const took = await window.canvas.agentSession.answer({ id: panelId, requestId, answer: { allow: true } }).catch((e: unknown) => { unmarkAnswered(panelId, requestId); throw e })
-      if (!took) return
+      if (!took) return true
       // The app answered, by the rule. The record must not say that a person did.
       void recordOrchEvent({ runId: adoptedRunId(panelId), panelId, itemId, event: 'permission', source: 'app', key: `p:${requestId}`, title: permissionRecordTitle(true, undefined, { toolName: asked.toolName, argument: toolArgument(asked.input) }), detail: 'By the rule of its room' })
+      return true
     }
   }
 }

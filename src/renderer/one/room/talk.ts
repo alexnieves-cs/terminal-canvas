@@ -65,12 +65,20 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
 /** Whether a conversation works in this folder. */
 export const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)
 
-/** What was asked for in this conversation and answered with a person's no. A tool that merely failed says something else. */
+/** What was asked for in this conversation and answered with a person's no, unless the same thing got a yes later. A tool that merely failed says something else. */
 export function refusals(turns: readonly TranscriptTurn[]): { at: number; tool: string; input: Record<string, unknown> }[] {
-  const asked = new Map<string, { tool: string; input: Record<string, unknown> }>(), out: { at: number; tool: string; input: Record<string, unknown> }[] = []
+  type Ask = { tool: string; input: Record<string, unknown> }
+  const asked = new Map<string, Ask>()
+  let out: ({ at: number } & Ask)[] = []
+  const same = (a: Ask, b: Ask): boolean => a.tool === b.tool && JSON.stringify(a.input) === JSON.stringify(b.input)
   for (const t of turns) for (const b of t.blocks) {
     if (b.type === 'tool_use') asked.set(b.id, { tool: b.name, input: b.input })
-    else if (b.type === 'tool_result' && b.isError && b.content.trim() === DENY_MESSAGE) { const was = asked.get(b.toolUseId); if (was !== undefined) out.push({ at: t.at, ...was }) }
+    else if (b.type === 'tool_result') {
+      const was = asked.get(b.toolUseId)
+      if (was === undefined) continue
+      out = out.filter((x) => !same(x, was))
+      if (b.isError && b.content.trim() === DENY_MESSAGE) out.push({ at: t.at, ...was })
+    }
   }
   return out
 }

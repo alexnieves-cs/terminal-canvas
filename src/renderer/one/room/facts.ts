@@ -1,9 +1,9 @@
-import { useSyncExternalStore } from 'react'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
-import { getChat } from '@renderer/chat/chat-store'
-import { busyWith, handoverState, ownWork, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
+import { getChat, touchChat } from '@renderer/chat/chat-store'
+import { busyWith, handoverState, ownWork, sameName, tidy, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
 import type { DirResult } from '@shared/fs-tree'
 import { insideDirectory } from '@shared/work-scope'
+import { handsOn } from '../screen/hands'
 
 /**
  * M1110. What `@shared/rooms` has to be told about the world to say what waits
@@ -58,17 +58,48 @@ const asRequest = (tool: string, input: Record<string, unknown>, folder: string 
 const named = new Map<string, readonly string[]>()
 export function noteChecks(items: readonly { id: string; checks?: readonly string[] }[]): void { named.clear(); for (const i of items) named.set(i.id, i.checks ?? []) }
 
+/** The folder of each task's work, as the runner last saw it. Null: it has none. */
+const copies = new Map<string, string | null>()
+export function noteLane(itemId: string, path: string | null): void { copies.set(itemId, path) }
+
+/**
+ * Its own copy: the folder of the work in its hands, and only while the room's runner would answer for it. Saying the
+ * rule has it when nobody does would leave the agent waiting with nothing on the screen.
+ */
+function ownCopy(room: Room, agentId: string, panelId: string, cwd: string | undefined, held: (panelId: string) => boolean): { itemId: string; cwd: string } | null {
+  const itemId = busyWith(room, agentId)
+  if (itemId === undefined || cwd === undefined || room.reviewed === false || room.stopped !== undefined || !room.plan.some((w) => w.itemId === itemId) || held(panelId)) return null
+  const copy = copies.get(itemId)
+  return copy === null || (copy !== undefined && !insideDirectory(copy, cwd)) ? null : { itemId, cwd }
+}
+
+/**
+ * Whether its shell may stand in another folder than the one it began in, where no name means what it says. A
+ * command that first goes back to its own copy is sure of its place whatever came before.
+ */
+function astray(turns: ReturnType<typeof getChat>['turns'], command: unknown, folder: string): boolean {
+  if (typeof command !== 'string') return false
+  const home = (c: string): boolean => [folder, `'${folder}'`, `"${folder}"`].some((p) => c.startsWith(`cd ${p} &&`) || c.startsWith(`cd ${p}\n`))
+  if (home(command.trim())) return false
+  const before = turns.flatMap((t) => t.blocks.flatMap((b) => (b.type === 'tool_use' && typeof b.input['command'] === 'string' ? [b.input['command']] : [])))
+  // The newest of the same words is this request itself.
+  const self = before.lastIndexOf(command)
+  return before.some((c, i) => i !== self && /\b(cd|pushd|popd)\b/.test(home(c.trim()) ? c.trim().slice(folder.length + 3) : c))
+}
+
 /** Whether a name fits a pattern of `*` and `?`. */
-const fits = (pattern: string, name: string): boolean => new RegExp(`^${pattern.replace(/[.+^$()|\\\]]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test(name)
+const fits = (pattern: string, name: string): boolean => new RegExp(`^${sameName(pattern).replace(/[.+^$()|\\\]]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test(sameName(name))
 
 /**
  * Whether none of these goes through a link, which can lead out of the folder whatever its name says. A listing that
  * could not be read, or left names out, is not a yes.
  */
 export async function noLink(folder: string, places: readonly string[], list: (path: string) => Promise<DirResult>): Promise<boolean> {
-  const root = folder.replace(/(.)\/+$/, '$1'), seen = new Map<string, Promise<DirResult>>()
+  const root = tidy(folder).replace(/(.)\/+$/, '$1'), seen = new Map<string, Promise<DirResult>>()
   const at = (path: string): Promise<DirResult> => { const had = seen.get(path) ?? list(path); seen.set(path, had); return had }
-  for (const place of places) {
+  for (const said of places) {
+    const place = tidy(said)
+    if (place.startsWith('/') && !insideDirectory(root, place)) return false
     const within = place.startsWith('/') ? place.slice(root.length) : place
     let dir = root
     for (const part of within.split('/').filter((p) => p !== '' && p !== '.')) {
@@ -77,7 +108,7 @@ export async function noLink(folder: string, places: readonly string[], list: (p
       if (here.kind === 'gone' || here.kind === 'not-a-directory') break
       if (here.kind !== 'ok') return false
       // A pattern stands for whatever fits it, and one with many stars, which is slow to try, for everything there.
-      const like = /[[{]|(\*[^*]+){3}/.test(part) ? here.entries : /[*?]/.test(part) ? here.entries.filter((e) => fits(part, e.name)) : here.entries.filter((e) => e.name.toLowerCase() === part.toLowerCase())
+      const like = /[[{]|(\*[^*]+){3}/.test(part) ? here.entries : /[*?]/.test(part) ? here.entries.filter((e) => fits(part, e.name)) : here.entries.filter((e) => sameName(e.name) === sameName(part))
       if (like.some((e) => e.kind === 'symlink')) return false
       if (like.length === 0) { if (here.truncated > 0) return false; break }
       if (/[*?[{]/.test(part)) { if (here.truncated > 0) return false; break }
@@ -89,26 +120,21 @@ export async function noLink(folder: string, places: readonly string[], list: (p
 
 /** Requests that looked harmless and name a link to somewhere else. Only the disk can say so, and that takes a moment. */
 const linked = new Set<string>()
-let moves = 0
-const listeners = new Set<() => void>()
-const leaves = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
-export function leaveToYou(panelId: string, requestId: string): void { linked.add(`${panelId}/${requestId}`); moves += 1; for (const l of [...listeners]) l() }
-/** Moves when a request turned out to be yours after all: nothing in the conversation does. */
-export const useLeftToYou = (): number => useSyncExternalStore(leaves, () => moves)
+/** Nothing in the conversation changes with it, so everybody who reads that conversation is told: the room, the floor, the lead. */
+export function leaveToYou(panelId: string, requestId: string): void { linked.add(`${panelId}/${requestId}`); touchChat(panelId) }
 
 /** Main counts more as not recorded than can be seen from here, and its word goes: what it leaves to you waits for you. */
-export function roomFacts(room: Room, chatOf: typeof getChat = getChat, checksOf: (itemId: string) => readonly string[] = (id) => named.get(id) ?? []): RoomFacts {
+export function roomFacts(room: Room, chatOf: typeof getChat = getChat, checksOf: (itemId: string) => readonly string[] = (id) => named.get(id) ?? [], held: (panelId: string) => boolean = (id) => handsOn(id) !== null): RoomFacts {
   const requests: (RoomFacts['requests'][number])[] = []
   const questions: { id: string; agentId: string }[] = []
   for (const seat of room.team) {
     if (seat.lentTo !== undefined || seat.panelId === undefined) continue
     const snap = chatOf(seat.panelId).snapshot
-    // Its own copy is the one its work is in. With no work in its hands it has none, wherever it sits.
-    const on = busyWith(room, seat.agentId)
+    const copy = ownCopy(room, seat.agentId, seat.panelId, snap?.cwd, held)
     for (const p of snap?.pending ?? []) {
       if (isQuestion(p.toolName)) questions.push({ id: p.requestId, agentId: seat.agentId })
       else {
-        const r = asRequest(p.toolName, p.input, snap?.cwd), own = on === undefined || snap?.cwd === undefined ? null : ownWork(p.toolName, p.input, snap.cwd, checksOf(on))
+        const r = asRequest(p.toolName, p.input, snap?.cwd), own = copy === null || astray(chatOf(seat.panelId).turns, p.input['command'], copy.cwd) ? null : ownWork(p.toolName, p.input, copy.cwd, checksOf(copy.itemId))
         requests.push({ id: p.requestId, agentId: seat.agentId, ...r, ...(linked.has(`${seat.panelId}/${p.requestId}`) ? { outside: true as const } : own === null ? {} : { own: own.what }) })
       }
     }

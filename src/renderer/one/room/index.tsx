@@ -7,7 +7,7 @@ import type { PartProps } from '../contract'
 import { LeadPlan } from '../lead/plan'
 import { useRooms } from '../use-rooms'
 import { goOnRoom, setRule, stopRoom } from './acts'
-import { roomFacts, useLeftToYou } from './facts'
+import { roomFacts } from './facts'
 import { HandOver } from './HandOver'
 import { Between } from './Between'
 import { Team } from './Team'
@@ -33,8 +33,8 @@ export default function RoomPart(props: PartProps): JSX.Element | null {
 function OneRoom({ engine, go, shown, room, rooms }: PartProps & { room: Room; rooms: readonly Room[] }): JSX.Element {
   // The facts are read from the conversations, and those change without the room changing.
   const chats = useChatsVersion()
-  const said = useRoomWaitings(), left = useLeftToYou()
-  const waiting = useMemo(() => waitingFor(room, roomFacts(room)), [room, chats, said, left])
+  const said = useRoomWaitings()
+  const waiting = useMemo(() => waitingFor(room, roomFacts(room)), [room, chats, said])
   const seats = seatsOf(room, waiting, going)
   const [handing, setHanding] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
