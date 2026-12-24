@@ -32,6 +32,9 @@ ok('answer.words.5 a stored one that cannot be read costs only itself', bad.kept
 const j = M.createAnswers(memory()), wait = (id) => ({ id, text: 'q', at: 1, place: { level: 'floor' }, kind: 'judge', state: 'asking' })
 j.open(wait('1')); j.open(wait('2')); j.answered('1', { state: 'refused', reason: 'late' })
 const kept2 = j.get().open; j.keep('r')
+const from = (f) => ({ id: 'j', roomId: 'r', text: 't', at: 1, judged: { at: 1, say: [{ text: 'x', cards: ['c'], from: [f] }] } }), reads = (f) => M.readStored(JSON.stringify({ kept: [from(f)] })).kept.length
+const cut2 = memory(), w = M.createAnswers(cut2); w.open(wait('p')); w.answered('p', { state: 'said', judged: from({ at: 'output', roomId: 'r', itemId: 'i', outputId: 'o', command: 'npm test --token hunter22' }).judged }); w.keep('r')
+ok('answer.words.9 a kept source with a piece missing costs itself, and no command is written whole', eq([{ at: 'output' }, { at: 'output', outputId: 'o', command: {} }, { at: 'proof' }, { at: 'constructor' }, { at: 'floor' }].map(reads), [0, 0, 0, 0, 1]) && /npm test/.test(cut2.now()) && !/hunter22/.test(cut2.now()), cut2.now())
 ok('answer.words.6 an answer that comes late never replaces the question asked since, and one still being thought about is not kept', kept2.id === '2' && kept2.state === 'asking' && j.get().kept.length === 0, JSON.stringify(j.get()))
 const f = M.createAnswers({ read: () => null, write: () => { throw new Error('full') } }); f.open(asked('z')); f.keep('r')
 ok('answer.words.7 a full disk does not take the answer off the screen', f.get().kept.length === 1)

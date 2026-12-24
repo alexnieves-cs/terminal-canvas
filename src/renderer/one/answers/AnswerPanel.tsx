@@ -41,7 +41,7 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
   // Said once, when it comes, and only its sentences: a screen reader would read the cards, the ages and a whole log with them.
   const [heard, setHeard] = useState<{ key: string; text: string }>()
   const key = open === undefined ? '' : `${open.id}/${open.kind === 'judge' ? open.state : open.kind}`
-  const now = open === undefined || aside ? undefined : a !== undefined ? aloud(a) : open.kind === 'which' ? whichOf(open.name) : open.kind === 'judge' && open.state === 'asking' ? THINKING : undefined
+  const now = open === undefined || aside ? undefined : a !== undefined ? aloud(a) : open.kind === 'which' ? whichOf(open.name, open.names.length) : open.kind === 'judge' && open.state === 'asking' ? THINKING : undefined
   useEffect(() => { if (now !== undefined && heard?.key !== key) setHeard({ key, text: now }) }, [now, key, heard])
   // The button that brought it back has gone, and Escape has to reach the answer.
   const panel = useRef<HTMLElement>(null), back = useRef(false)
@@ -67,7 +67,7 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
         <div className="answer-panel__body" data-answer-scroll aria-busy={(thinking || (settled && a === undefined)) || undefined}>
           {open.kind === 'which' && (
             <div className="answer__which">
-              <p>{whichOf(open.name)}</p>
+              <p>{whichOf(open.name, open.names.length)}</p>
               {open.names.map((n) => <Button key={`${n.kind}${n.id}`} onClick={() => { void askLead(engine, open.place, open.text, n); onDone() }}>{whichWords(n, engine)}</Button>)}
             </div>
           )}
@@ -88,7 +88,7 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
 }
 
 const THINKING = 'The record does not answer that by itself, so I am thinking about it. This can take a minute.'
-const whichOf = (name: string): string => `Two things here are called “${name}”. Which one?`
+const whichOf = (name: string, n: number): string => `${n === 2 ? 'Two' : n} things here are called “${name}”. Which one?`
 
 /** The folders of what an answer tells are read again each time it comes into view: a change made since would be missing. */
 export function useFolders(engine: OneEngine, a: Answer | undefined, of?: string): void {

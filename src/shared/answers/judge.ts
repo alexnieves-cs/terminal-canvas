@@ -178,12 +178,12 @@ const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 /** What is said of the steps, and where the work stands when it is so. Said with a "not", it is so everywhere else. */
 const STEPS: readonly (readonly [RegExp, readonly Stage[]])[] = [
   [/\b(?:tested|tried|checked)\b/i, ['fixing', 'reading', 'deciding', 'accepted']],
-  [/\b(?:held up|(?:could(?: not|n't)|failed to|nobody (?:could|managed to)|no agent (?:could|managed to)) break)\b/i, ['reading', 'deciding', 'accepted']],
+  [/\b(?:held up|(?:could(?: not|n't)|failed to|nobody (?:could|managed to)|no agent (?:could|managed to)) break|survived|(?:nobody|no (?:agent|one))(?: \w+){1,5} break)\b/i, ['reading', 'deciding', 'accepted']],
   [/\b(?:reviewed|(?:has|have|was|been) (?:\w+ )?read|read (?:it|cold)|found nothing)\b|^\W*read\W*$/i, ['deciding', 'accepted']],
   [/\b(?:wait\w*|ready|needs?)\b.*\b(?:accept\w*|your (?:\w+ )?(?:answer|decision|approval|yes))\b/i, ['deciding']],
-  [/\b(?:being|still) built\b/i, ['building']], [/\bbeing fixed\b/i, ['fixing']]
+  [/\bready\b|\byour (?:answer|decision|approval)\b/i, ['deciding']], [/\bc[ao]me back broken\b/i, ['breaking', 'fixing']], [/\b(?:being|still) built\b/i, ['building']], [/\bbeing fixed\b/i, ['fixing']]
 ]
-const NOT_SO = /\b(?:not|never|nobody|no|yet to|\w+n't)\b(?!(?: \w+){0,2} break)/i
+const NOT_SO = /\b(?:not|never|nobody|no|yet to|\w+n't)\b(?!(?: \w+){0,5} break)/i
 const stepsTaken = (c: string, facts: readonly Fact[]): boolean => STEPS.every(([said, at]) => {
   if (!said.test(c)) return true
   const stages = facts.flatMap((f) => f.stage ?? []), no = NOT_SO.test(c)
@@ -231,11 +231,12 @@ function supported(raw: string, facts: readonly Fact[]): boolean {
   if (IS_GOOD.test(text.replace(NOT_GOOD, ' '))) return false
   const claims = text.replace(/\bwhether\b[^.;,]*/gi, ' ')
   // "And so did its tests" says it of something no rule below can see, and "accept it" is the person's to say.
-  if (/\b(?:so|as|neither|nor) (?:did|does|do|has|have|is|are|was|were)\b|\blikewise\b|(?:^|[.;,]\s*)(?:please )?(?:accept|merge|land|ship)\b/i.test(claims)) return false
+  if (/\b(?:so|as|neither|nor) (?:did|does|do|has|have|is|are|was|were)\b|\b(?:likewise|too|as well)\b(?=\W*(?:$|[.;,]|and\b|but\b))|(?:^|[.;,]\s*)(?:please )?(?:accept|merge|land|ship)\b/i.test(claims)) return false
   const before: Before = { runs: [], others: false, last: [] }
   for (const clause of claims.split(/[.;,:]|\b(?:and|but|yet(?= \w)|while|whereas|though|although|because|when|then|after|before|which|so)\b/i)) {
     const own = facts.filter((_, i) => clause.includes(String.fromCharCode(0xe100 + titles.indexOf(names[i]?.[0] ?? '')))), about = own.length > 0 ? own : facts
     if (!endedSo(clause, runs, about, before) || !stepsTaken(clause, about)) return false
+    if (/\bblocked\b/i.test(clause) && about.some((f) => /; blocked/.test(f.line.replace(/"[^"]*"/g, '"')) === NOT_SO.test(clause))) return false
     const landed = clause.replace(/\bto be (?:merged|accepted|landed|shipped)\b/gi, ' '), known = about.filter((f) => f.stage !== undefined || f.merged === true)
     if (MERGED.test(landed) && (NOT_MERGED.test(landed) ? about.some((f) => f.merged === true) : known.length === 0 || !known.every((f) => f.merged === true))) return false
   }

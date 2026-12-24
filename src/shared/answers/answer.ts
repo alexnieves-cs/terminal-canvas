@@ -74,7 +74,7 @@ function changed(q: Question, f: AnswerFacts): Part {
     const c = one.p.task.changed
     // Merged in one room and built again in another: the second does not hide the first.
     const into = merges ? undefined : news.filter((y) => y.p.itemId === one.p.itemId).flatMap((y) => y.p.events.filter((x) => x.kind === 'accepted' && x !== e && timeOf(x) >= days.from && timeOf(x) < days.to).map((x) => ({ p: y.p, e: x })))[0]
-    return { say: [{ ...claim(`${quoted(one.p.task.title)} ${merges ? 'was merged' : 'changed'} ${days.say}${c === undefined ? '' : `. It is ${count(c.files, 'file')} now, with ${count(c.added, 'line')} added and ${c.removed} removed`}`, proofOf(one.p)) }, ...(into === undefined ? [] : [told(f, into.p, into.e)]), told(f, one.p, e)], cards: [workCard(f, one.p)] }
+    return { say: [{ ...claim(`${quoted(one.p.task.title)} ${merges ? 'was merged' : 'changed'}${merges && q.period === 'all' ? '' : ` ${days.say}`}${c === undefined ? '' : `. It is ${count(c.files, 'file')} now, with ${count(c.added, 'line')} added and ${c.removed} removed`}`, proofOf(one.p)) }, ...(into === undefined ? [] : [told(f, into.p, into.e)]), told(f, one.p, e)], cards: [workCard(f, one.p)] }
   }
   // Merged in one room and built again in another is still merged: every room it was in is asked, not only the last to touch it.
   const merged = inDays.flatMap((x) => news.filter((y) => y.p.itemId === x.p.itemId).find((y) => y.p.events.some((e) => e.kind === 'accepted' && timeOf(e) >= days.from && timeOf(e) < days.to))?.p ?? [])

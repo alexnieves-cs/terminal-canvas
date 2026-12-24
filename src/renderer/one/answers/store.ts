@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Kept, Name, Question } from '@shared/answers'
+import { commandName, type Kept, type Name, type Question } from '@shared/answers'
 import type { Place } from '../contract'
 
 /**
@@ -36,10 +36,15 @@ export interface AnswerStore {
 
 export const KEPT_MAX = 40
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const TOPICS = ['changed', 'failed', 'cost', 'stuck', 'waiting', 'safe'], PERIODS = ['day', 'yesterday', 'since', 'week', 'all'], PLACES = ['proof', 'output', 'screen', 'room', 'floor']
+const TOPICS = ['changed', 'failed', 'cost', 'stuck', 'waiting', 'safe'], PERIODS = ['day', 'yesterday', 'since', 'week', 'all']
+/** What a source has to hold to be opened. */
+const HOLDS: Record<string, readonly string[]> = { proof: ['roomId', 'itemId'], output: ['outputId', 'command'], screen: ['roomId', 'panelId'], room: ['roomId'], floor: [] }
+const isSource = (f: unknown): boolean => isRecord(f) && typeof f.at === 'string' && Object.hasOwn(HOLDS, f.at) && (HOLDS[f.at] ?? []).every((k) => typeof f[k] === 'string')
+/** What a run was called, and not its whole command: a password can stand in one, and this is written to the disk. */
+const nameOnly = (k: Kept): Kept => ({ ...k, say: k.say.map((s) => ({ ...s, from: s.from.map((f) => (f.at === 'output' ? { ...f, command: commandName(f.command) } : f)) as unknown as typeof s.from })) })
 const isQuestion = (q: unknown): q is Question => isRecord(q) && TOPICS.includes(q.topic as string) && PERIODS.includes(q.period as string) && typeof q.askedAt === 'number' && isRecord(q.about) && ['roomId', 'itemId', 'agentId'].every((k) => { const v = (q.about as Record<string, unknown>)[k]; return v === undefined || typeof v === 'string' })
 const isKept = (k: unknown): k is Kept => isRecord(k) && typeof k.at === 'number' && (k.missing === undefined || typeof k.missing === 'string') && Array.isArray(k.say) &&
-  k.say.every((s) => isRecord(s) && typeof s.text === 'string' && Array.isArray(s.cards) && s.cards.every((c) => typeof c === 'string') && Array.isArray(s.from) && s.from.length > 0 && s.from.every((f) => isRecord(f) && PLACES.includes(f.at as string)))
+  k.say.every((s) => isRecord(s) && typeof s.text === 'string' && Array.isArray(s.cards) && s.cards.every((c) => typeof c === 'string') && Array.isArray(s.from) && s.from.length > 0 && s.from.every(isSource))
 
 /** What was stored, piece by piece. One that cannot be read costs itself. */
 export function readStored(text: string | null): Answers {
@@ -67,7 +72,7 @@ export function createAnswers(store: { read(): string | null; write(text: string
     keep(roomId) {
       const o = now.open
       if (o === undefined || now.kept.some((k) => k.id === o.id && k.roomId === roomId)) return
-      const what = o.kind === 'known' ? { question: o.question } : o.kind === 'judge' && o.state === 'said' ? { judged: o.judged } : undefined
+      const what = o.kind === 'known' ? { question: o.question } : o.kind === 'judge' && o.state === 'said' ? { judged: nameOnly(o.judged) } : undefined
       if (what !== undefined) set({ kept: [...now.kept, { id: o.id, roomId, text: o.text, at: o.at, ...what }].slice(-KEPT_MAX) }, true)
     },
     drop: (id) => set({ kept: now.kept.filter((k) => k.id !== id) }, true),

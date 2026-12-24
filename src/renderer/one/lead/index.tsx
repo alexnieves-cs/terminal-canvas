@@ -53,7 +53,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   const asked = useAnswers(answers)
   answers.travel.go = go
   /** Asked of the lead, or done with: what you chose for this sentence, over what it looks like. */
-  const [as, setAs] = useState<'ask' | 'do'>()
+  const [as, setAs] = useState<{ what: 'ask' | 'do'; first: string }>()
 
   const teammates = engine.teammates ?? []
   const roomId = place.level === 'floor' ? undefined : place.roomId
@@ -74,8 +74,8 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   // With files it is work, or something to show an agent: the lead reads no file.
   const question = files.length === 0 && writing && readHere(engine, place, text).kind !== 'work'
   // On a screen you are talking to that agent, and a question is most likely for it.
-  const asking = question && (as ?? (place.level === 'screen' ? 'do' : 'ask')) === 'ask'
-  useEffect(() => { if (!question) setAs(undefined) }, [question])
+  // What you chose was for the question you had. One that begins otherwise is another question.
+  const asking = question && ((as?.first === firstWord(text) ? as.what : undefined) ?? (place.level === 'screen' ? 'do' : 'ask')) === 'ask'
   if (rooms === null) return null
 
   const seat = place.level === 'screen' ? room?.team.find((s) => s.panelId === place.panelId) : undefined
@@ -142,7 +142,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   return (
     <div className="lead" data-level={place.level}>
       {open && <LeadSheet desk={desk} state={state} rooms={rooms} roomId={roomId} go={go} agentName={nameOf} onAsk={(q) => { ask(q); bar.current?.focus() }} onClose={() => setOpen(false)} />}
-      {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: roomId === undefined ? 'Start a task from this' : 'Add a task from this', run: (words) => { answers.open(undefined); unsent.back([words], []); setAs('do'); bar.current?.focus() } }} />}
+      {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: roomId === undefined ? 'Start a task from this' : 'Add a task from this', run: (words) => { answers.open(undefined); unsent.back([words], []); setAs({ what: 'do', first: firstWord(words) }); bar.current?.focus() } }} />}
       {/* There before its words are, or a screen reader does not hear them arrive. */}
       <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{!open && now !== null && (now.trouble || (asked.open === undefined && place.level !== 'screen' && !asksWhere && !question)) && (
         <div className="lead__now" data-trouble={now.trouble}>
@@ -159,7 +159,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
           {roomId === undefined && <small>{RULE_MEANS[rule]}</small>}
         </div>
       )}
-      {question && <div className="answer-ask"><Choice look="sel" label="What to do with this" value={asking ? 'ask' : 'do'} onChange={(v) => { setAs(v); bar.current?.focus() }} options={[{ id: 'ask', label: 'Ask the lead' }, { id: 'do', label: doing }]} /></div>}
+      {question && <div className="answer-ask"><Choice look="sel" label="What to do with this" value={asking ? 'ask' : 'do'} onChange={(v) => { setAs({ what: v, first: firstWord(text) }); bar.current?.focus() }} options={[{ id: 'ask', label: 'Ask the lead' }, { id: 'do', label: doing }]} /></div>}
       <PromptBar
         ref={bar} value={text} onChange={unsent.write} onSend={() => { void send() }} placeholder={placeholder}
         sendLabel={asking ? 'Ask' : place.level === 'screen' ? 'Send' : roomId === undefined ? 'Start' : 'Add'}
@@ -173,3 +173,5 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
     </div>
   )
 }
+
+const firstWord = (s: string): string => s.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
