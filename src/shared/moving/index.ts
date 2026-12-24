@@ -1,0 +1,5 @@
+/** M1300. Moving a saved canvas into rooms: the plan of it, and carrying it out. */
+export type { Fate, MoveChanges, MovePlan, Opening, Placement, PlannedAgent, PlannedRoom, PlannedTask } from './types'
+export { kindOf, panelNameOf, refTo, thingsIn, type PanelKind, type Sort, type Thing } from './things'
+export { OWN, planMove } from './plan'
+export { makeRooms, roomIdOf, unmakeRooms, type MoveTicket } from './make'
