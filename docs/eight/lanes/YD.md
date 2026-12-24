@@ -18,5 +18,5 @@ key and a visible control. It is what the other lanes will use, so land it in yo
 **Watch for**
 - The camera's pinch is in `one/camera/gestures.ts` (YS). Agree with YS how a part claims a pinch before you build it.
 - A trackpad pinch is a wheel event with `ctrlKey` (`CLAUDE.md`, Gotchas). A mouse and a keyboard must be able to do the same.
-- Their checks are `view.told.*` in `scripts/verify-one-screen.cjs`, which has no owner so that three lanes can edit their own.
 - `ChatWork.tsx` and `moments.ts` are yours: how an agent's work reads. Never fold away something the person wrote.
+- Their checks are `view.told.*` in `scripts/verify-one-screen.cjs`, which has no owner so that three lanes can edit their own.

@@ -95,7 +95,8 @@
       "src/main/team-draft.ts",
       "scripts/verify-one-lead*.cjs",
       "scripts/verify-one-answer*.cjs",
-      "scripts/verify-goal-team.cjs"
+      "scripts/verify-goal-team.cjs",
+      "src/web/one-lead/**"
     ],
     "YM": [
       "src/shared/rooms/**",
@@ -109,7 +110,9 @@
       "src/main/learn*.ts",
       "scripts/verify-rooms.cjs",
       "scripts/verify-one-room*.cjs",
-      "scripts/verify-one-memory*.cjs"
+      "scripts/verify-one-memory*.cjs",
+      "src/web/one-room/**",
+      "src/main/room-work.ts"
     ],
     "YG": [
       "src/renderer/one/agents/**",
@@ -155,7 +158,8 @@
       "src/web/eight/**",
       "scripts/verify-eight-material.cjs",
       "scripts/shot-scenes/eight-*.cjs",
-      "scripts/verify-one-feel*.cjs"
+      "scripts/verify-one-feel*.cjs",
+      "scripts/verify-eight-gallery.cjs"
     ],
     "YF": [
       "src/renderer/one/first/**",

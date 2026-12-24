@@ -111,7 +111,7 @@ All five are finished, and Alex tried the result and opened wave 2 on 2026-12-24
 | YL | Light and sound | Accepting, failing and needing you each feel distinct, and all of it can be turned off | [YL](lanes/YL.md) |
 | YF | First run | A new person sees a real first change accepted in ten minutes | [YF](lanes/YF.md) |
 | YO | Move old work over | Existing canvases, teams and chats open as rooms with nothing lost | [YO](lanes/YO.md) |
-| YP | Phone view | Needs-you, proof and Accept work from a phone on your own network | [YP](lanes/YP.md) |
+| YP | Phone view | What needs you and its proof show on a phone on your own network, and Deny works; the rest waits for a trusted channel | [YP](lanes/YP.md) |
 
 **The gate:** every lane done, one full Mac run green, and one goal driven through all of it in the built app.
 
