@@ -14,7 +14,9 @@
    moment, waits, and opens it again: `assigned` (an agent is at work), `built`
    or `found`. TC_LIVE_RULE is the room's rule, TC_LIVE_MINUTES the longest it
    waits, TC_LIVE_SHOT a file for a picture at the end. The agents' model is
-   the CLI's own default unless ANTHROPIC_MODEL says otherwise. */
+   the CLI's own default unless ANTHROPIC_MODEL says otherwise, or unless
+   TC_LIVE_ENGINES chooses per agent (M1250), as JSON:
+   {"ann":{"model":"..."},"bob":{"backend":"codex","model":"..."}}. */
 'use strict'
 const { mkdirSync, writeFileSync, readFileSync, existsSync } = require('node:fs')
 const { execFileSync } = require('node:child_process')
@@ -24,6 +26,7 @@ const R = require('./lib/real-app.cjs')
 const MINUTES = Number(process.env.TC_LIVE_MINUTES || 20)
 const RULE = process.env.TC_LIVE_RULE || 'ask-risky'
 const QUIT = process.env.TC_LIVE_QUIT || ''
+const ENGINES = JSON.parse(process.env.TC_LIVE_ENGINES || '{}')
 const SOCKET = `tc-live-${process.pid}`
 
 const userData = R.scratchUserData('one-room')
@@ -39,7 +42,7 @@ git('add', '.'); git('commit', '-qm', 'first')
 
 const T0 = Date.now()
 const say = (...a) => console.log(`${String(Math.round((Date.now() - T0) / 1000)).padStart(4)}s`, ...a)
-const mate = (id, name) => ({ id, name, brief: '', places: [repo], services: [], memory: id, chats: [], messaging: false, scheduling: false })
+const mate = (id, name) => ({ id, name, brief: '', places: [repo], services: [], memory: id, chats: [], messaging: false, scheduling: false, ...(ENGINES[id] === undefined ? {} : { engine: { ...ENGINES[id], by: 'you', at: 1 } }) })
 const layoutFile = join(userData, 'layout.json')
 const launch = () => R.launchApp({ userData, socket: SOCKET, env: { TC_FULL: '' } })
 
@@ -53,6 +56,7 @@ async function open() {
 }
 
 /* What each agent is asking, for the person watching this run. */
+const runs = () => app.js(`window.canvas.agentSession.list().then((l) => l.map((s) => [s.teammateId, s.backend ?? 'claude', s.agentOptions?.model ?? '-', s.model ?? '-'].join(' ')))`).catch(() => [])
 const asks = () => app.js(`(async () => { const out = []; for (const s of await window.canvas.agentSession.list()) for (const p of (s.pending ?? [])) out.push(s.id + ' ' + p.toolName + ' ' + JSON.stringify(p.input).slice(0, 160)); return out })()`).catch(() => [])
 
 ;(async () => {
@@ -109,6 +113,7 @@ const asks = () => app.js(`(async () => { const out = []; for (const s of await 
     // Read and nobody given it: it is the person's now. Quiet for this long: it waits for them, or it is stuck.
     if (last === 'blocked' || last === 'accepted' || (last !== 'assigned' && Date.now() - moved > 10000) || Date.now() - moved > 6 * 60000) break
   }
+  for (const line of await runs()) console.log('      ran on:', line)
   if (process.env.TC_LIVE_SHOT) {
     const { data } = await app.page.send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(process.env.TC_LIVE_SHOT, Buffer.from(data, 'base64'))

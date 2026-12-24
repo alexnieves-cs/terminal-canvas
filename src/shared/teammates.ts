@@ -15,7 +15,23 @@
  *
  * Pure; `verify:teammates record.1`, `verify:layout teammate.1–.2`.
  */
+import { carryBackend, type AgentBackend } from './agent-backends'
 import type { SkillKey } from './skills'
+
+/** Which CLI, and which of its models. An absent backend is the default one; an absent model is the CLI's own choice. */
+export interface EngineChoice { backend?: AgentBackend; model?: string }
+
+/** M1250. What an agent runs on, and who chose it (`agent-engine.ts`). */
+export interface AgentEngine extends EngineChoice {
+  by: 'you' | 'lead'
+  at: number
+  /** One line, as it is shown. */
+  why?: string
+  /** The person's for good: the lead leaves it alone. */
+  fixed?: true
+  /** What it ran on before, so that the change can be undone. */
+  before?: EngineChoice
+}
 
 export interface PersistedTeammate {
   id: string
@@ -35,6 +51,8 @@ export interface PersistedTeammate {
    * at the assign door (`main/skill-assign.ts`), never silently widened.
    */
   skills?: SkillKey[]
+  /** M1250. Absent: the task's backend, or the app's default, and the CLI's own model. */
+  engine?: AgentEngine
   /** The slug of its own memory file under `userData/memory/teammates`. */
   memory: string
   /** Panel ids of its chats, newest last. */
@@ -46,6 +64,8 @@ export interface PersistedTeammate {
 /** The newest kept; a roster, not a history. */
 export const TEAMMATES_MAX = 50
 
+export const carryChoice = (e: EngineChoice): EngineChoice => ({ ...carryBackend(e), ...(e.model === undefined ? {} : { model: e.model }) })
+
 /** Every field copied by value; no key is ever written `undefined`. */
 export function carryTeammate(t: PersistedTeammate): PersistedTeammate {
   return {
@@ -55,6 +75,7 @@ export function carryTeammate(t: PersistedTeammate): PersistedTeammate {
     places: [...t.places],
     services: [...t.services],
     ...(t.skills !== undefined ? { skills: [...t.skills] } : {}),
+    ...(t.engine === undefined ? {} : { engine: { ...carryChoice(t.engine), by: t.engine.by, at: t.engine.at, ...(t.engine.why === undefined ? {} : { why: t.engine.why }), ...(t.engine.fixed === true ? { fixed: true as const } : {}), ...(t.engine.before === undefined ? {} : { before: carryChoice(t.engine.before) }) } }),
     memory: t.memory,
     chats: [...t.chats],
     messaging: t.messaging,

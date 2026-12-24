@@ -31,6 +31,7 @@ import { portableRecipeFromTask, recipeMessage } from '@shared/recipes'
 import { preflightTools, recipePreflight, recipeTexts } from '@shared/recipe-portability'
 import { outward } from '@shared/outward'
 import { BACKENDS, backendOf, carryBackend } from '@shared/agent-backends'
+import { startOn } from '@shared/agent-engine'
 import { adoptedRunId, beginRun, mintRunId, recordOrchEvent, runOfTask } from '../orchestration/orch-record'
 import { tournamentVerb } from './tournament-verb'
 
@@ -258,7 +259,9 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     // (the one-gesture drop, a re-dispatch): a CLI discovery did not find, or
     // an arrangement on a backend that cannot carry a seat's role, refuses
     // HERE — before a worktree exists — rather than after the agent starts.
-    const backend = backendOf(item)
+    // M1250. The agent's own before the task's. A conversation that is there already keeps what it was started with.
+    const start = startOn(teammatesRef.current.find((t) => t.id === teammateId), item)
+    const backend = backendOf(standingPanel === undefined ? start : standingPanel.chat)
     if (swarm !== undefined && !BACKENDS[backend].appendsPrompt && standingPanel === undefined) {
       const reason = `${BACKENDS[backend].reasons.noPrompt}, so choose claude for an arrangement`
       patch({ note: reason })
@@ -342,7 +345,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       // main would drop it silently — and its lane rules ride the first
       // message instead (below). The sheet said so before the start.
       const lanePrompt = swarm === undefined ? DISPATCH_PROMPT : swarmSystemPrompt(swarm, SUPERVISOR_PROMPT)
-      const created = await window.canvas.agentSession.create({ id: chatId, cwd: lane.path, sessionId, teammateId, ...carryBackend(item), ...(BACKENDS[backend].appendsPrompt ? { appendSystemPrompt: lanePrompt } : {}) })
+      const created = await window.canvas.agentSession.create({ id: chatId, cwd: lane.path, sessionId, teammateId, ...start, ...(BACKENDS[backend].appendsPrompt ? { appendSystemPrompt: lanePrompt } : {}) })
       if (created.kind === 'refused') { patch({ note: `the lane is ready, but the conversation was refused: ${created.reason}` }); return { kind: 'refused', reason: created.reason } }
       const GAP = 48
       // The card and the offset are computed HERE, from the ref, not inside
@@ -356,7 +359,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       // M402. The one placement rule: beside its card when there is one (an
       // anchored free spot), where the person is looking otherwise — here over
       // the ref, not inside an updater, for the recovery record's reason above.
-      const chatPanel = placer()(before, { ...makeChatPanel(chatId, centre, nextZ(before), { cwd: lane.path, sessionId, teammateId, dispatch: true, ...carryBackend(item), ...(swarm === undefined ? {} : { swarm }) }), title: item.key ?? item.title }, card === undefined ? {} : { anchored: true, parentId: card.rect.id })
+      const chatPanel = placer()(before, { ...makeChatPanel(chatId, centre, nextZ(before), { cwd: lane.path, sessionId, teammateId, dispatch: true, ...start, ...(swarm === undefined ? {} : { swarm }) }), title: item.key ?? item.title }, card === undefined ? {} : { anchored: true, parentId: card.rect.id })
       const anchor: PersistedWorkItem['anchor'] = card === undefined ? undefined : { panelId: chatId, dx: card.rect.x - chatPanel.rect.x, dy: card.rect.y - chatPanel.rect.y }
       let next: Panel[] = [...before, chatPanel]
       if (card !== undefined) next = setLinkLabel(addLink(next, card.rect.id, chatId), card.rect.id, chatId, 'dispatched')
@@ -379,7 +382,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     // has no appended prompt — weaker (no deny list comes with it), and the
     // sheet's fit row said so, but a codex lane told nothing about staying in
     // its worktree is a lane that pushes.
-    const message = BACKENDS[backendOf(current)].appendsPrompt ? composed : `## How to work in this lane\n${DISPATCH_PROMPT}\n\n${composed}`
+    const message = BACKENDS[backend].appendsPrompt ? composed : `## How to work in this lane\n${DISPATCH_PROMPT}\n\n${composed}`
     // M197 (D05). The first send's answer is READ. `send` has a `{ refused }`
     // arm — M82's budget ceiling refuses and STORES NOTHING, by that
     // milestone's own rule — so a dispatch over budget used to leave a chat
@@ -408,7 +411,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       runId, itemId, panelId: chatId, event: 'dispatch', source: 'person',
       // M320. The conversation's name and vendor, recorded — its transcript is
       // deleted when the chat closes, and this row is what still says who did it.
-      producer: { title: item.key ?? item.title, kind: 'chat', ...carryBackend(item) },
+      producer: { title: item.key ?? item.title, kind: 'chat', ...carryBackend({ backend }) },
       title: `Dispatched ${item.key ?? item.title}`,
       detail: `${teammateId} in ${lane.path}`
     })
