@@ -68,7 +68,7 @@ the app opens, with that folder's rights, both ways.
 - An arrangement of several agents needs a CLI that takes an appended prompt. If the agent runs on Codex it is refused, and the
   refusal does not say the choice is the agent's. Only the first seat gets the agent's model.
 - Codex cannot commit in its lane, and *Open pull request* on the canvas refuses a lane with no commits. A room is not affected.
-- A room counts a helper that Codex started (an unknown item) as nothing done, so its edit is put down to the person. The runner's
-  lane has been told.
+- A room asks about some files even in an agent's own copy (M1240: `package.json`, `AGENTS.md`, makefiles, names that begin with a
+  dot). Codex is never asked anything in its lane, so it can change those. They are in the change you are shown.
 
 **Not tried:** Codex with its own model. Copilot, Gemini and OpenCode in a room: Gemini's part is played by a stand-in.
