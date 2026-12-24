@@ -183,6 +183,11 @@ app.whenReady().then(async () => {
   ok('depth.cost.1 with thirty lists writing, a card in motion adds little to what a frame spends on layout', cost.frames > 5 && each.moving < each.writing + 5, say({ ...cost, ...each }))
   await shot('thirty')
 
+  // ── An answer that ends while somebody has some of it selected ──
+  await open({ writing: '1' })
+  const picked = await js(`const p = document.querySelector('.col[data-col="0"] .zd-plain p'); getSelection().selectAllChildren(p); const before = String(getSelection()).length; page.tick(); await frame(); await frame(); const after = String(getSelection()).length, folded = card('0:said') !== null; getSelection().removeAllRanges(); for (let i = 0; i < 6; i += 1) await frame(); return { before, after, folded, then: card('0:said')?.dataset.depth }`)
+  ok('depth.live.1 what is selected in an answer stays selected when the answer ends, and it gets its marks after', picked.before > 50 && picked.after === picked.before && !picked.folded && picked.then === 'full', say(picked))
+
   await open({ theme: 'dark' })
   await js(`await bring('0:small', 90); for (const id of ['0:small', '0:change', '1:test', '2:outer']) { card(id).querySelector('[data-mark="full"], [data-mark="short"]').click(); await settled() } await bring('1:test', 100); card('1:test').querySelector('[data-mark="full"]').click(); await settled()`)
   await shot('dark')

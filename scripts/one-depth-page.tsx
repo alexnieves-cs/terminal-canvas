@@ -1,7 +1,7 @@
 /* A page with the real camera on it and a room full of things at three depths (M1220, M1221).
    `scripts/verify-one-depth.cjs` builds and drives it. By hand: run that once, then open
    out/one-depth-page/index.html?theme=dark in Chrome. ?big=5000 gives the change that many lines,
-   ?lists=30 thirty lists that each write a line on every tick. */
+   ?lists=30 thirty lists that each write a line on every tick, ?writing leaves the first answer unfinished until one. */
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -65,7 +65,7 @@ function Column({ n, live }: { n: number; live: number }): JSX.Element {
   return (
     <div ref={box} className="col" data-col={n} style={{ overflowY: 'auto', height: LISTS > 3 ? 260 : '100%', padding: 16, borderRadius: 20, background: 'var(--z-sheet)', color: 'var(--z-ink)', display: 'grid', gap: 12, alignContent: 'start' }}>
       <p className="plain">Export recipes to CSV</p>
-      <WordsDepth id={id('said')} name="What Ada said" text={SAID} />
+      <WordsDepth id={id('said')} name="What Ada said" text={SAID} live={n === 0 && q.get('writing') !== null && live === 0} />
       <RunDepth id={id('test')} command="npm test" output={TEST} state="error" />
       <ChangeDepth id={id('small')} files={SMALL} />
       <ChangeDepth id={id('change')} files={CHANGE} />

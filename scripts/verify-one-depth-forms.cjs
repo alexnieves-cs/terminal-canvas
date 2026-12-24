@@ -35,7 +35,7 @@ const LONG = Array.from({ length: 9 }, (_, i) => `Paragraph ${i} says one thing 
 const w = F.wordForms(LONG), count = (list) => list.join(' ').split(/\s+/).filter(Boolean).length
 ok('forms.words.2 the short form is its first paragraphs as they are, and the rest is counted', w.short >= 2 && w.short < 6 && w.more === `${count(w.blocks.slice(w.short, 9))} more words and 3 lines of code`, say([w.short, w.more]))
 ok('forms.words.3 one sentence has nothing to fold, and a heading is never left with nothing under it', F.wordForms('Members can export.').whole && F.wordForms('Members **can** export.').whole && (() => { const x = F.wordForms(`${LONG.split('\n\n').slice(0, 2).join('\n\n')}\n\n## Next\n\n${LONG}`); return !x.blocks[x.short - 1].startsWith('#') })())
-table('forms.words.4', 'a fence keeps its blank lines and a list its items', [['a\n\n```\nx\n\ny\n```\nb', ['a', '```\nx\n\ny\n```', 'b']], ['1. a\n\n2. b\n\n   more\n\nc', ['1. a\n\n2. b\n\n   more', 'c']], ['', []]], F.blocksOf)
+table('forms.words.4', 'a fence keeps its blank lines and a list its items', [['a\n\n```\nx\n\ny\n```\nb', ['a', '```\nx\n\ny\n```', 'b']], ['1. a\n\n2. b\n\n   more\n\nc', ['1. a\n\n2. b\n\n   more', 'c']], ['````md\n```js\nx\n```\n\ny\n````\n\nb', ['````md\n```js\nx\n```\n\ny\n````', 'b']], ['~~~\n```\n\nx\n~~~\nb', ['~~~\n```\n\nx\n~~~', 'b']], ['', []]], F.blocksOf)
 ok('forms.words.5 nothing is lost between the blocks', [LONG, 'a\r\nb\r\n\r\nc', '```\nnever closed\n\nx'].every((t) => F.blocksOf(t).join('\n').replace(/\s/g, '') === t.replace(/\s/g, '')))
 
 // ── What ran ──
@@ -49,7 +49,7 @@ table('forms.run.1', 'the line is the tool\'s own last word, where it has one', 
   [[...many, '# pass 12', '# fail 1'], '# fail 1'], [[...many, 'Found 3 errors in 2 files.'], 'Found 3 errors in 2 files.'], [many, 'Printed 30 lines'], [['wrote 41 recipes'], 'wrote 41 recipes'],
   [['\x1b[32m  12 passed\x1b[39m (3s)', '', ''], '12 passed (3s)'], [['10%\r50%\r100%'], '100%'], ['', 'It printed nothing']
 ], (l) => run(l).line)
-ok('forms.run.2 without a result, one that failed shows its first trouble, and never says it passed', run([...many, 'error: Cannot find module x', ...many], 'error').line === 'error: Cannot find module x' && run(['12 passed', 'coverage is under 80%'], 'error').line === 'coverage is under 80%' && run(['boom', 'bang'], 'error').line === 'bang' && run('', 'running').line === 'Nothing printed yet' && run('', 'no result').line === 'Nobody saw how it ended')
+ok('forms.run.2 without a result, one that failed shows its first trouble, and never says it passed', run([...many, 'error: Cannot find module x', ...many], 'error').line === 'error: Cannot find module x' && run(['12 passed', 'coverage is under 80%'], 'error').line === 'coverage is under 80%' && run(['boom', 'bang'], 'error').line === 'bang' && run('', 'running').line === 'Nothing printed yet' && run('', 'no result').line === 'Nothing came back yet')
 table('forms.run.6', 'of a command that failed, never what passed', [
   [['running 4 tests', 'test result: FAILED. 4 passed; 1 failed; 0 ignored', 'Doc-tests', 'test result: ok. 0 passed; 0 failed; 0 ignored'], 'test result: FAILED. 4 passed; 1 failed; 0 ignored'],
   [['  3 passed'], 'Printed 1 line'], [['Tests  5 passed (5)', 'bye', ''], 'bye'],

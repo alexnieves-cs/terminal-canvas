@@ -13,11 +13,13 @@ const use = (id, name, input) => ({ type: 'tool_use', id, name, input })
 const got = (toolUseId, content, isError = false) => ({ type: 'tool_result', toolUseId, content, isError })
 const LONG = `Please add an export button.\n\n${'I need it for the printer, and it has to keep the names whole. '.repeat(20)}\n\nThank you.`
 const PRINTED = [...Array.from({ length: 40 }, (_, i) => ` ✓ case ${i} handles an error`), 'AssertionError: expected 2 to be 1', ' Tests  1 failed | 40 passed (41)'].join('\n')
+const order = (id, extra) => ({ id, role: 'user', at: 1, blocks: [{ type: 'text', text: 'Build this.\n\nAn export button.\n\nHandover r1/1.' }], ...extra })
 const TURNS = [
+  order('o1'), order('o2', { delivery: 'not-delivered', deliveryNote: 'It had stopped' }),
   { id: 'u', role: 'user', at: 1, blocks: [{ type: 'text', text: LONG }] },
   { id: 'a', role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'I read it.\n\nThe names are cut at the first comma. I will quote them.\n\n' + 'More about it. '.repeat(60) },
     use('two', 'MultiEdit', { file_path: '/w/app/src/csv.ts', edits: [{ old_string: 'a\nb', new_string: 'a\nB' }, { old_string: 'x\ny', new_string: 'x\nY' }] }),
-    use('bad', 'Edit', { file_path: '/w/app/src/no.ts', old_string: 'q', new_string: 'r' }), use('run', 'Bash', { command: 'npm test' })] },
+    use('bad', 'Edit', { file_path: '/w/app/src/no.ts', old_string: 'q', new_string: 'r' }), use('cut', 'Edit', { file_path: '/w/app/src/cut.ts', old_string: 'q', new_string: 'r' }), use('run', 'Bash', { command: 'npm test' }), use('item_1', 'Bash', { command: 'ls' }), use('item_1', 'Bash', { command: 'pwd' })] },
   { id: 'r', role: 'user', at: 1, blocks: [got('two', 'ok'), got('bad', 'The text to replace was not found', true), got('run', PRINTED, true)] },
   { id: 'b', role: 'assistant', at: 1, blocks: [{ type: 'text', text: `${'It took a while to find. '.repeat(30)}\n\n${'Then I tried it. '.repeat(30)}\n\n{"verdict":"broken","findings":["Two clicks write two files"]}` }] }
 ]
@@ -36,12 +38,17 @@ app.whenReady().then(async () => {
   const you = await run(`const y = $('.zv-feed .zv-you'); return { whole: y.textContent.includes('Thank you.') && y.textContent.length > 1000, in: y.closest('[data-depth]') !== null || y.querySelector('[data-depth]') !== null }`)
   ok('chat.you.1 what a person wrote is there whole, with nothing that folds it', you.whole && !you.in, say(you))
   const start = await run(`return Object.fromEntries(all('.zv-feed [data-depth]').map((c) => [c.dataset.depthOf, c.dataset.depth]))`)
-  ok('chat.start.1 an answer starts whole, what it did starts short', Object.keys(start).length === 5 && start.two === 'short' && start.run === 'short' && Object.values(start).filter((d) => d === 'full').length === 2, say(start))
+  ok('chat.start.1 an answer starts whole, what it did starts short', Object.keys(start).length === 10 && Object.values(start).filter((d) => d === 'line').length === 4 && start.two === 'short' && start.run === 'short' && Object.values(start).filter((d) => d === 'full').length === 2 && start.item_1 === 'line', say(start))
+  const orders = await run(`return all('.zv-order').map((c) => ({ text: c.innerText, wide: Math.round(c.querySelector('.zd__line > div').getBoundingClientRect().width), tall: Math.round(c.getBoundingClientRect().height) }))`)
+  ok('chat.order.1 an order from the room can be read in its one line, and so can that it did not arrive', orders.length === 2 && orders.every((o) => o.text.includes('The room gave it this to build') && o.wide > 150 && o.tall < 90) && orders[1].text.includes('It had stopped'), say(orders))
+  ok('chat.twice.1 two steps an agent gave one number are two things', 'item_1' in start && 'item_1~1' in start, say(start))
   const two = await run(`return $('[data-depth-of="two"]').innerText`)
   ok('chat.change.1 two edits of one call are told apart, and each shows what it replaced', ['csv.ts', '+2', '−2', 'Further on'].every((w) => two.includes(w)) && /-\s*b/.test(two) && /\+\s*Y/.test(two), say(two))
   await run(`await mark('bad', 'line')`)
   const bad = await run(`const c = $('[data-depth-of="bad"]'); return { text: c.innerText, state: c.dataset.state }`)
   ok('chat.change.2 a change that was not made says why, in its one line', bad.text.includes('was not found') && !bad.text.includes('+1') && bad.state === 'error', say(bad))
+  const cut = await run(`return $('[data-depth-of="cut"] .zd-change').innerText`)
+  ok('chat.change.3 a change nobody heard back about does not read as made', cut.includes('No result'), say(cut))
   await run(`await mark('run', 'line')`)
   const ran = await run(`return $('[data-depth-of="run"]').innerText`)
   ok('chat.run.1 a command that failed says what failed in its one line, not a test that passed', ran.includes('npm test') && ran.includes('Failed') && ran.includes('1 failed | 40 passed') && !ran.includes('✓'), say(ran))

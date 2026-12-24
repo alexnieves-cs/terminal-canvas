@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, type JSX, type ReactNode } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import { IconButton } from '@renderer/eight'
 import { Markdown } from '@renderer/chat/Markdown'
 import { Depth, type ComingAt, type DepthProps } from './Depth'
@@ -14,8 +14,18 @@ type Of = Pick<DepthProps, 'id' | 'start' | 'className' | 'ref'>
 export const WordsDepth = memo(function WordsDepth({ text, name, live = false, after, start = 'full', ...of }: Of & { text: string; name: string; live?: boolean; after?: ReactNode }): JSX.Element {
   const f = useMemo(() => wordForms(text), [text])
   const show = (n: number): JSX.Element => <div className="zd-words">{f.blocks.slice(0, n).map((b, i) => <div key={i} data-at={`b${i}`}><Markdown text={b} /></div>)}{after}</div>
+  // What somebody has selected in it as it came stays selected when it ends: it gets its marks once they let go.
+  const box = useRef<HTMLDivElement>(null), [held, setHeld] = useState(live)
+  useLayoutEffect(() => {
+    const picked = (): boolean => { const s = getSelection(); return s !== null && !s.isCollapsed && box.current !== null && s.containsNode(box.current, true) }
+    const look = (): void => { setHeld(live || picked()) }
+    look()
+    if (live) return
+    document.addEventListener('selectionchange', look)
+    return () => document.removeEventListener('selectionchange', look)
+  }, [live])
   // Nothing to fold, or still being written: as it is.
-  if (live || f.whole || f.blocks.length === 0) return <div className={`zd-plain${of.className === undefined ? '' : ` ${of.className}`}`}>{show(f.blocks.length)}</div>
+  if (live || held || f.whole || f.blocks.length === 0) return <div ref={box} className={`zd-plain${of.className === undefined ? '' : ` ${of.className}`}`}>{show(f.blocks.length)}</div>
   const all = f.short >= f.blocks.length
   return <Depth {...of} name={name} title={false} start={start} line={<div className="zd-words zd-words--line"><p data-at="b0" title={f.line}>{f.line}</p>{after}</div>} short={f.short === 0 ? undefined : show(f.short)} full={all ? undefined : () => show(f.blocks.length)} more={f.more} />
 })
@@ -56,9 +66,11 @@ export const ChangeDepth = memo(function ChangeDepth({ files, name, state, probl
   const one = files.length === 1 ? files[0] : undefined
   const called = name ?? (one === undefined ? '' : baseName(one.path) || 'A file')
   const much = tally(tallyOf(files)), own = problem ?? f.line
+  // What it was to be is not what was done.
+  const unsure = problem === undefined && state !== undefined ? SAYS[state] : undefined
   return (
     <Depth {...of} name={one === undefined ? name ?? `${files.length} files` : one.path || 'A file'} start={start} state={state}
-      line={<div className="zd-change">{called !== '' && <b title={one?.path}>{called}</b>}{name === undefined && one !== undefined && one.path.includes('/') && <span className="zd-where" title={one.path}>{one.path.slice(0, one.path.lastIndexOf('/'))}</span>}{own !== much && <span title={own}>{own}</span>}{one !== undefined && problem === undefined && <Tallied much={much} />}</div>}
+      line={<div className="zd-change">{called !== '' && <b title={one?.path}>{called}</b>}{name === undefined && one !== undefined && one.path.includes('/') && <span className="zd-where" title={one.path}>{one.path.slice(0, one.path.lastIndexOf('/'))}</span>}{(own !== much || unsure !== undefined) && <span title={own}>{unsure !== undefined && <em>{unsure}</em>} {own !== much && own}</span>}{one !== undefined && problem === undefined && <Tallied much={much} />}</div>}
       short={problem !== undefined ? <pre className="zd-problem">{problem}</pre> : rows.length === 0 ? undefined : <div className="zd-rows">{f.short.map((r) => <div key={r.key} data-at={r.key} className="zd-row" data-kind={r.kind}><OneRow row={r} files={files} /></div>)}</div>}
       full={problem !== undefined || f.more === '' ? undefined : (at) => <WholeChange files={files} rows={rows} at={at} />}
       more={f.more} />

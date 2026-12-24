@@ -78,6 +78,9 @@ export function moments(rows: readonly ChatRow[]): Moment[] {
       } else out.push({ kind: 'did', id: row.id, verb, what: toolArgument(row.input), state })
     }
   }
+  // Some agents number their steps anew each turn. Two things under one name would open and close together.
+  const seen = new Map<string, number>()
+  for (const m of out) { const n = seen.get(m.id) ?? 0; seen.set(m.id, n + 1); if (n > 0) m.id = `${m.id}~${n}` }
   return out
 }
 

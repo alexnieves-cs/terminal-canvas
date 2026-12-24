@@ -14,15 +14,18 @@ const ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/
 /** Markdown cut where a blank line ends something. A fence stays whole, and so does a list with air in it. */
 export function blocksOf(text: string): string[] {
   const out: string[][] = []
-  let open = false, gap = true
+  let open: string | null = null, gap = true
   for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (!open && line.trim() === '') { gap = true; continue }
+    if (open === null && line.trim() === '') { gap = true; continue }
     const last = out[out.length - 1]
-    const goesOn = last !== undefined && gap && !open && (/^\s{2,}\S/.test(line) || ITEM.test(line)) && ITEM.test(last[0] ?? '')
+    const goesOn = last !== undefined && gap && open === null && (/^\s{2,}\S/.test(line) || ITEM.test(line)) && ITEM.test(last[0] ?? '')
     if (last === undefined || (gap && !goesOn)) out.push([line])
     else { if (gap) last.push(''); last.push(line) }
     gap = false
-    if (FENCE.test(line)) { open = !open; if (!open) gap = true }
+    // Only a fence of its own kind, as long and with nothing after it, ends one: a longer one is there to hold a shorter.
+    const [, fence, after = ''] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? []
+    if (fence === undefined) continue
+    if (open === null) { if (fence[0] === '~' || !after.includes('`')) open = fence } else if (fence[0] === open[0] && fence.length >= open.length && after.trim() === '') { open = null; gap = true }
   }
   return out.map((b) => b.join('\n'))
 }
@@ -131,7 +134,7 @@ export function runForms(output: string, state: 'running' | 'done' | 'error' | '
   const lines = output.replace(ANSI, '').replace(/\r\n/g, '\n').split('\n').map((l) => l.slice(l.lastIndexOf('\r', l.length - 2) + 1).trimEnd())
   while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
   const n = lines.length
-  if (n === 0) return { line: state === 'running' ? 'Nothing printed yet' : state === 'no result' ? 'Nobody saw how it ended' : 'It printed nothing', quoted: false, lines, short: [], more: '' }
+  if (n === 0) return { line: state === 'running' ? 'Nothing printed yet' : state === 'no result' ? 'Nothing came back yet' : 'It printed nothing', quoted: false, lines, short: [], more: '' }
   const results = lines.flatMap((l, i) => (RESULT.some((r) => r.test(l.trim())) ? [i] : []))
   // Its tests passed and it failed all the same: what passed is not the news.
   const result = results.filter((i) => isBad(lines[i] ?? '')).pop() ?? (state === 'error' ? undefined : results[results.length - 1])
