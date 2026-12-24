@@ -102,7 +102,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        skill:trail
                        agent:pool-start / agent:pool-stop
                        update:check
-                       image:read / starter:prepare / practice:prepare
+                       image:read / starter:prepare / practice:prepare / practice:picture
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
 renderer  <--send---   pty:data (batched ~16ms) / pty:exit                         <--  main
