@@ -19,9 +19,12 @@ at work, a sentence to try, and "Practice copy: the agents follow a script, and 
 - **The page is built with the app** (`src/renderer/practice.html`), so it is always the same version and
   needs no network. It adds one file of about 0.2 MB; the rest is shared. `practice.ts` says why it imports the app
   after the bridge and never beside it: built together, the static order is lost and the window stays empty.
-- The published practice page and the website are not changed.
+- The page that is published separately is not republished here. When it next is, its note sits at the bottom left, and
+  "Back to the current app", which led nowhere there, is gone.
+- `one-first-live.cjs` says yes to fewer commands: nothing with `..` as a folder, and no quoted text joined to a word.
 
-**Limits.** Copy and paste by keyboard do not work in the practice room on a Mac, because there they are menu keys.
+**Limits.** On a Mac, keys that belong to the menu bar do nothing in the practice room: copy and paste, and also hide,
+minimise and quit. A menu row that is clicked still acts on the app's own window. On Linux the window has no menu bar.
 The window was looked at on Linux, not on a Mac.
 
 **Checks.** `scripts/verify-one-first-room.cjs` opens it in the built app from the card and looks for each of the above;

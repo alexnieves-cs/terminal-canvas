@@ -11,6 +11,7 @@ import { BrowserWindow, type WebContents } from 'electron'
  * so there is no way to main; a session kept in memory only, so it cannot read
  * or change what the app's window stored; and no menu keys, because the menu
  * acts on the app's window, and ⌘N pressed here would open a terminal there.
+ * On a Mac the menu bar is everybody's, so a row clicked there still acts on the app.
  */
 let open: BrowserWindow | null = null
 
@@ -28,6 +29,7 @@ export function openPracticeRoom(app: BrowserWindow | null): void {
   open = win
   const contents = win.webContents
   shutIn(contents)
+  if (process.platform !== 'darwin') win.removeMenu()
   contents.setIgnoreMenuShortcuts(true)
   contents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || input.key.toLowerCase() !== 'w' || !(process.platform === 'darwin' ? input.meta : input.control) || input.shift || input.alt) return

@@ -43,10 +43,13 @@ async function main() {
   const kept = await room.js(`(async () => {
     const denied = async (f) => { try { await f(); return false } catch { return true } }
     return { mine: localStorage.getItem('tc-only-here'), require: typeof require, process: typeof process, home: (await window.canvas.workspace.list()).map((w) => w.name),
-      web: await denied(() => fetch('https://example.com')), mic: await denied(() => navigator.mediaDevices.getUserMedia({ audio: true })), opened: window.open('https://example.com') === null, disk: await denied(async () => { const t = await (await fetch('file:///etc/passwd')).text(); if (!t) throw new Error('empty') }) }
+      web: await denied(() => fetch('https://example.com')), asks: (await Promise.all(['microphone', 'camera', 'geolocation', 'notifications'].map((name) => navigator.permissions.query({ name })))).map((p) => p.state).join(), opened: window.open('https://example.com') === null, disk: await denied(async () => { const t = await (await fetch('file:///etc/passwd')).text(); if (!t) throw new Error('empty') }) }
   })()`)
+  await room.js(`setTimeout(() => location.assign('https://example.com'), 0)`)
+  await R.sleep(500)
+  kept.stayed = (await rooms()).length === 1 && await room.js(`document.querySelector('.tc-try') !== null`)
   const before = readFileSync(join(userData, 'layout.json'), 'utf8')
-  ok('practice-window.3 it has nothing of the app: not its storage, not its workspaces, no Node, and no web, microphone, window or file', kept.mine === null && kept.require === 'undefined' && kept.home.join() === 'Practice' && kept.web && kept.mic && kept.opened && kept.disk, say(kept))
+  ok('practice-window.3 it has nothing of the app: not its storage, not its workspaces, no Node, and no web page, window or file, and it may ask for nothing', kept.mine === null && kept.require === 'undefined' && kept.process === 'undefined' && kept.stayed && kept.asks === 'denied,denied,denied,denied' && kept.home.join() === 'Practice' && kept.web && kept.opened && kept.disk, say(kept))
 
   const count = await room.js(`(async () => { document.querySelector('.tc-try button').click(); await new Promise((r) => setTimeout(r, 200)); const at = document.querySelectorAll('.lead-plan__tasks li').length
     ;[...document.querySelectorAll('.one .z8-prompt button')].at(-1).click(); for (let i = 0; i < 100 && document.querySelectorAll('.lead-plan__tasks li').length <= at; i++) await new Promise((r) => setTimeout(r, 100)); return document.querySelectorAll('.lead-plan__tasks li').length - at })()`)

@@ -40,8 +40,9 @@ function fine(tool, input, cwd) {
   if (/^(?:Read|Edit|Write|MultiEdit|Glob|Grep)$/.test(tool)) return [input.file_path, input.path].every((p) => p === undefined || (typeof p === 'string' && !p.startsWith('~') && inside(p, cwd)))
   if (tool !== 'Bash' || typeof input.command !== 'string') return false
   const command = input.command
-  if (/[`~\\{}#]|\$(?!\?)|[<>]\(|\.\.(?:\/|\s|$)|--output|--no-index|\s-\w+[\/.]/.test(command)) return false
+  if (/[`~\\{}#]|\$(?!\?)|[<>]\(|(?<!\w)\.\.|\.\.(?!\w)|--output|--no-index|\s-\w+[\/.]/.test(command)) return false
   for (const m of command.matchAll(/(?:^|[\s"'=<>:(])(\/[^\s"'<>;|&)]*)/g)) if (m[1] !== '/dev/null' && !inside(m[1], cwd)) return false
+  // Quoted text is nothing to look into, but only as a whole word: joined to letters ("--out"put=x) it makes another one.
   const plain = command.replace(/(sed -n) '([\d,]+p)'/g, '$1 $2').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '\u0001').replace(/\d?>&\d/g, '')
   return !/['"]|[^\s=(]\u0001|\u0001[^\s;|&)]/.test(plain) && plain.split(/&&|\|\||[;|&\n]/).map((x) => x.trim()).filter(Boolean).every((x) => PROGRAMS.test(x))
 }
