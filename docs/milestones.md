@@ -648,6 +648,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1290 | A practice project a first room can work on, whose change can be seen. [Log](build-log/m1290-a-first-project.md). | ✅ done |
 | M1291 | A new person sees one thing to do, and their first room starts from it. [Log](build-log/m1291-the-way-in.md). | ✅ done |
 | M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
+| M1301 | The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. [Log](build-log/m1301-the-move-itself.md). | ✅ done |
 | M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
