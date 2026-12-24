@@ -9,9 +9,9 @@ yes. A press opens the sheet.
 - **Every agent here is given these**: each rule as a sentence, what taught it, who has been given it, and when it last came
   up in a check. Change it where it stands, lend it to every room, or remove it. One nobody has needed for a month asks
   whether it is still a rule.
-- **From other rooms**, with the room each belongs to, and **notes**, which are what agents wrote down. Agents here are
-  given the newest of them as a report, except those that came with an imported room, which no agent is told. Your press
-  makes one a rule.
+- **From other rooms**, with the room each belongs to, and **notes**, which are what agents wrote down. Whoever builds,
+  breaks or fixes here is given the newest of them as a report. Whoever reads a change cold is not, and no agent is told one
+  that came with an imported room. Your press makes one a rule.
 
 Everything you do there can be taken back once from the foot of the sheet.
 

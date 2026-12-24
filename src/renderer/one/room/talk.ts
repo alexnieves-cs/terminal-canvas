@@ -44,7 +44,7 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
   const snap = chat.snapshot
   if (snap === null) return { kind: 'untold' }
   // You stopped it while its order was still waiting for another agent to finish: it was told nothing, and is not told again by itself.
-  const asked = chat.turns.filter((t) => t.role === 'user' && (first ? textOf(t) !== '' : endsOn(t, ref))).pop()
+  const asked = chat.turns.filter((t) => t.role === 'user' && endsOn(t, ref)).pop() ?? (first ? chat.turns.find((t) => t.role === 'user' && textOf(t) !== '') : undefined)
   const letGo = asked?.delivery === 'not-delivered' && asked.deliveryNote === NOT_DELIVERED_STOPPED && snap.queued === 0 && snap.status !== 'starting' && snap.status !== 'streaming'
   if (letGo) return { kind: 'stopped' }
   const mine = chat.turns.map((t, i) => ({ t, i })).filter(({ t }) => t.role === 'user' && t.delivery !== 'not-delivered' && endsOn(t, ref))
@@ -56,7 +56,9 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
   const last = since[since.length - 1] as TranscriptTurn
   if (snap.status === 'starting' || snap.status === 'streaming' || snap.queued > 0 || snap.pending.length > 0) return { kind: 'at-it', quietSince: Math.max(last.at, sentAt ?? 0), waits: snap.pending.length > 0 || snap.queued > 0 }
   const end = chat.lastTurn !== undefined && chat.lastTurn.at >= Math.max(toldAt, sentAt ?? 0) ? chat.lastTurn : undefined
-  if (end?.kind === 'interrupted') return { kind: 'stopped', ...(snap.meter?.held === undefined ? {} : { held: holdWords(snap.meter.held) }) }
+  // Codex and Copilot cannot be asked to stop, so a limit ends their program: that is still a stop, and not an error.
+  if (end?.kind === 'aborted' && end.reason === 'budget') return { kind: 'stopped', held: 'was stopped by the limit on what this canvas may spend' }
+  if (end?.kind === 'interrupted' || (end?.kind === 'aborted' && end.reason === 'cap')) return { kind: 'stopped', ...(snap.meter?.held === undefined ? {} : { held: holdWords(snap.meter.held) }) }
   if (end?.kind === 'error' || end?.kind === 'aborted') return { kind: 'failed', why: end.reason ?? '' }
   if (end?.kind === 'ok' || (isLast(last) && last.at >= (sentAt ?? 0))) {
     const text = since.filter((t) => t.role === 'assistant').map(textOf).filter((t) => t !== '').pop() ?? ''

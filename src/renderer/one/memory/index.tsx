@@ -64,7 +64,7 @@ function Memory({ engine, room, rooms, name, title, onClose }: Props & { onClose
         {notes.length > 0 && (
           <section aria-label="Notes">
             <h3>Notes, not rules</h3>
-            <ul>{notes.map((n) => <Note key={n.id} {...shared} note={n} from={n.by === 'lead' ? 'The lead wrote this down. Agents here are given it as a report, not as a rule.' : n.by === 'import' ? 'It came with this room. No agent is told it.' : `${name(n.by as AgentId)} wrote this down. Agents here are given it as a report, not as a rule.`} />)}</ul>
+            <ul>{notes.map((n) => <Note key={n.id} {...shared} note={n} from={n.by === 'lead' ? 'The lead wrote this down. Whoever works here next can be given it as a report, not as a rule.' : n.by === 'import' ? 'It came with this room. No agent is told it.' : `${name(n.by as AgentId)} wrote this down. Whoever works here next can be given it as a report, not as a rule.`} />)}</ul>
           </section>)}
       </div>
     </Sheet>

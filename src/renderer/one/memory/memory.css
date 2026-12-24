@@ -7,7 +7,7 @@
 [data-eight] .memory > button > small { color: var(--z-ink-3); font-size: var(--z-fs-small); }
 [data-eight] .memory > button > em { font-style: normal; font-weight: 600; color: var(--z-need-ink); }
 [data-eight] .memory[data-offers] > button { background: var(--z-need-bg); }
-@media (max-height: 760px) { [data-eight] .memory > button > :is(span:nth-of-type(n + 2), small) { display: none; } [data-eight] .memory > button > span { -webkit-line-clamp: 1; } }
+@media (max-height: 760px) { [data-eight] .memory > button > :is(span:not(:last-of-type), small) { display: none; } [data-eight] .memory > button > span { -webkit-line-clamp: 1; } }
 
 [data-eight] .memory__all { display: grid; gap: var(--z-6); outline: 0; }
 [data-eight] .memory__all :where(h3, p, ul) { margin: 0; padding: 0; list-style: none; }

@@ -70,6 +70,12 @@ check('one-room.limits.5 whoever has waited longest is next, closing one that wo
   manager.dispose('b'); await sleep(20); manager.dispose('c'); manager.disposeAll(); await sleep(400)
   return { pass: one === 'a,b' && began.join() === 'a,b' && at.began === 2, one, began }
 })
+check('one-room.limits.11 an engine that cannot be asked to stop, ended by a limit, was stopped by that limit and did not fail', () => {
+  const turns = [{ id: 'u', role: 'user', at: 1, blocks: [{ type: 'text', text: 'Build this.\n\nHandover item/7.' }] }]
+  const read = (reason, meter) => M.goingOf({ snapshot: { status: 'exited', queued: 0, pending: [], ...(meter === undefined ? {} : { meter }) }, turns, lastTurn: { kind: 'aborted', reason, at: 2 } }, 'Handover item/7.', false, undefined)
+  const cap = read('cap', { held: { unit: 'usd', spent: 2.1, limit: 2, own: true } }), budget = read('budget'), crash = read('exited')
+  return { pass: cap.kind === 'stopped' && cap.held.includes('$2.00 spend cap') && budget.kind === 'stopped' && budget.held.includes('may spend') && crash.kind === 'failed', cap, budget, crash }
+})
 check('one-room.limits.8 stopping them all starts nobody: one that only waited keeps its message, marked as never sent, and a room does not send it again by itself', async () => {
   const { manager, send, done, at } = keeper({ maxConcurrent: 1, budgetUsd: 0 }), began = []
   const ORDER = 'Handover item/7.'
