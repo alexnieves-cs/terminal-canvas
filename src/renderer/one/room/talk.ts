@@ -15,8 +15,8 @@ const endsOn = (t: TranscriptTurn, ref: string): boolean => textOf(t).split('\n'
 /** Tools that cannot have changed a file. Anything else could. */
 const LOOKS = new Set(['Read', 'NotebookRead', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'TodoRead', 'read', 'read_file', 'list_files', 'list_directory', 'search', 'grep', 'glob', 'view'])
 
-/** Whether an agent used anything since then that could have changed a file. */
-export const couldHaveWritten = (turns: readonly TranscriptTurn[], since: number): boolean => turns.some((t) => t.role === 'assistant' && t.at >= since && t.blocks.some((b) => b.type === 'tool_use' && !LOOKS.has(b.name)))
+/** Whether an agent used anything since then that could have changed a file. What the reader of its record did not know may have been. */
+export const couldHaveWritten = (turns: readonly TranscriptTurn[], since: number): boolean => turns.some((t) => t.role === 'assistant' && t.at >= since && t.blocks.some((b) => b.type === 'unknown' || (b.type === 'tool_use' && !LOOKS.has(b.name))))
 
 /** An agent that has finished ends on words. A turn that asks for a tool is waiting for its answer. */
 const isLast = (t: TranscriptTurn): boolean => t.role === 'assistant' && textOf(t) !== '' && !t.blocks.some((b) => b.type === 'tool_use')
@@ -65,12 +65,14 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
 /** Whether a conversation works in this folder. */
 export const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)
 
-/** What was asked for in this conversation and answered with a person's no, unless the same thing got a yes later. A tool that merely failed says something else. */
+/** What was asked for in these turns, oldest first, and answered with a person's no, unless the same thing got a yes later. A tool that merely failed says something else. */
 export function refusals(turns: readonly TranscriptTurn[]): { at: number; tool: string; input: Record<string, unknown> }[] {
   type Ask = { tool: string; input: Record<string, unknown> }
+  // What it is, not how the agent described it this time.
+  const about = (a: Ask): string => JSON.stringify(a.input['command'] ?? a.input['file_path'] ?? a.input['notebook_path'] ?? a.input)
   const asked = new Map<string, Ask>()
   let out: ({ at: number } & Ask)[] = []
-  const same = (a: Ask, b: Ask): boolean => a.tool === b.tool && JSON.stringify(a.input) === JSON.stringify(b.input)
+  const same = (a: Ask, b: Ask): boolean => a.tool === b.tool && about(a) === about(b)
   for (const t of turns) for (const b of t.blocks) {
     if (b.type === 'tool_use') asked.set(b.id, { tool: b.name, input: b.input })
     else if (b.type === 'tool_result') {

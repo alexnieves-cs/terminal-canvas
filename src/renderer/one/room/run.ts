@@ -362,7 +362,8 @@ export function createRunner(hands: Hands): Runner {
 
   /** What the person said no to in this folder, whoever asked: the conversations keep it, so a restart forgets none. */
   function refusedIn(lane: Lane): Refused[] {
-    return hands.chats().filter((c) => inside(lane.path, c.cwd)).flatMap((c) => refusals(hands.chat(c.panelId).turns)).sort((a, b) => a.at - b.at)
+    // All of them as one, because a yes to the fixer answers what the builder was refused.
+    return refusals(hands.chats().filter((c) => inside(lane.path, c.cwd)).flatMap((c) => hands.chat(c.panelId).turns.map((t) => ({ ...t, blocks: t.blocks.map((b) => (b.type === 'tool_use' ? { ...b, id: `${c.panelId}/${b.id}` } : b.type === 'tool_result' ? { ...b, toolUseId: `${c.panelId}/${b.toolUseId}` } : b)) }))).sort((a, b) => a.at - b.at))
   }
 
   function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string, memory: Room['memory']): string {

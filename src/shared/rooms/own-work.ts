@@ -173,7 +173,7 @@ function shell(command: string, folder: string, checks: readonly string[]): OwnU
       // A name the shell finds elsewhere would go into what the commit says.
       if (use === null || (wild === true && words.includes('commit'))) return null
       if (use.edits && what === 'reads') what = 'edits'
-      if (!allHere(use.paths, folder, places)) return null
+      if (!allHere(wild === true ? args : use.paths, folder, places)) return null
       continue
     }
     // The shell turns a pattern into the names it finds.
@@ -183,7 +183,7 @@ function shell(command: string, folder: string, checks: readonly string[]): OwnU
       if (!args.every((a) => a === '-p' || (!a.startsWith('-') && !a.split('/').some((p) => p.startsWith('.') && p !== '.')))) return null
       if (what === 'reads') what = 'edits'
     } else if (!Object.hasOwn(LOOKS, name) || !(LOOKS[name] as (args: string[]) => boolean)(args)) return null
-    if (!allHere(GREPS.has(name) ? afterPattern(args) : args, folder, places)) return null
+    if (!allHere(GREPS.has(name) && wild !== true ? afterPattern(args) : args, folder, places)) return null
   }
   return { what, places }
 }
@@ -191,7 +191,7 @@ function shell(command: string, folder: string, checks: readonly string[]): OwnU
 const GREPS = new Set(['grep', 'egrep', 'fgrep', 'rg'])
 /** Options that take no file after them, so the first word that is no option is not one either. */
 const PLAIN = /^(-[A-Zabcdg-z]+\d*|--(in|ex)clude(-dir)?=.*|--colou?r(=\w+)?|--(line-number|ignore-case|recursive|files-with-matches|count|only-matching|word-regexp|fixed-strings|hidden|no-ignore|heading|no-heading))$/
-/** What is looked for is words, not a place. Whenever it is not plain which word that is, every one is taken for a place. */
+/** What is looked for is words, not a place, unless the shell makes names of it first. Whenever it is not plain which word that is, every one is taken for a place. */
 function afterPattern(args: readonly string[]): readonly string[] {
   const at = args.findIndex((a) => !a.startsWith('-'))
   return at === -1 || !args.slice(0, at).every((a) => PLAIN.test(a)) || args.some((a) => /^-\w*[ef]/.test(a) || /^--(reg|fi|and|or|not)?$|^--(reg|fi)/.test(a)) ? args : args.filter((_, i) => i !== at)

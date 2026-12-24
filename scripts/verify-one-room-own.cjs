@@ -15,7 +15,8 @@ buildSync({
     export { roomFacts, noteChecks, noteLane, leaveToYou, noLink } from './src/renderer/one/room/facts'
     export { seedChat, subscribeChat } from './src/renderer/chat/chat-store'
     export { parseCodexAppLine, freshCodexAppState } from './src/shared/codex-app-transcript'
-    export { refusals } from './src/renderer/one/room/talk'
+    export { handsOf } from './src/renderer/one/room/hands'
+    export { refusals, couldHaveWritten } from './src/renderer/one/room/talk'
     export * from './src/renderer/one/room/words'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
 })
@@ -52,7 +53,7 @@ const ASKED = [
   // the shell does more than it says
   'cat $(rm a)', 'cat `rm a`', 'cat "$(rm a)"', 'cat "`rm a`"', 'cat <(rm a)', 'cat $HOME/.ssh/id_rsa', 'cat "$HOME/x"', 'ls > a', 'ls >> a', 'ls >a', 'ls 2> a', 'ls > /dev/null/../a', 'ls >/dev/nullx', 'ls &> a', 'cat < a', '(rm a)', '{ rm a; }', 'ls {a,b}', 'l\\s', 'PAGER=x git log', 'cat a#', 'ls # x', '=ls', 'cat =ls', 'ls !$', "cat $'a'", 'ls "a', 'cat *', 'ls .*', 'ls src/.*', 'ls */x', 'ls ?x', 'ls -*', 'ls --*=x', 'ls --a*',
   // options that write or start a program
-  'grep -- "-*" /etc/x', "grep -- '-*' ../out/key", 'rg -- "-*" /etc/x', 'rg --ignore-file /etc/x --debug a', 'grep -r --exclude-from /etc/x a .', 'diff a b', 'diff key src', 'git log --format=%+G?', 'git log "--format=%-GK"', 'git log "--pretty=% G?"', 'git commit -m src/k*',
+  'grep -v /etc/*', 'grep -hv ../out/*', 'rg -v /etc/*', 'git grep -v /etc/*', 'grep -- "-*" /etc/x', "grep -- '-*' ../out/key", 'rg -- "-*" /etc/x', 'rg --ignore-file /etc/x --debug a', 'grep -r --exclude-from /etc/x a .', 'diff a b', 'diff key src', 'git log --format=%+G?', 'git log "--format=%-GK"', 'git log "--pretty=% G?"', 'git commit -m src/k*',
   'ls -RL src', 'ls -H src', 'grep -of/etc/x a.js', 'rg -of/etc/x a', 'git grep -hf/etc/x', 'echo /etc/*', 'echo ../*', 'git log --help', 'git log --show-signature', 'git log --sho', 'git log --format=%G?', 'ls "..\n"', 'cat "a\nb"',
 'sort --files0-from=a', 'sort --files0-f=a', 'wc --files0-from=a', 'du --files0-from=a', 'sort -o a b', 'sort -uo a b', 'sort --output=a b', 'sort --compress-program=x a', 'sort --comp=x a', 'uniq a b', 'find . -delete', 'find . -exec rm a', "find . -name a -fprint b", 'find . -ok rm', 'find -L .', 'rg --pre x a', 'rg --hostname-bin=x a', 'rg -L a', 'grep -R a .', 'sed -i s/a/b/ x', "sed -n 'w out' x", "sed -n '1e rm a' x", "sed -n '1p;w a' x", "sed 's/a/b/e' x", 'sed -n 1p -i x', 'tail -f a', 'tail -5f a', 'git diff --output=a', 'git log --outp=a', 'git grep -O x', 'git grep -nOvim x', 'git grep --open-files-in-pager=x a', 'git diff --ext-diff', 'git show --textconv a', 'git -c core.pager=x log', 'git -c alias.status=!x status', 'git --git-dir=x status', 'git --exec-path=x status', 'git -C sub status', 'git --work-tree=x status', 'git commit', 'git commit --amend -m x', 'git commit --no-verify -m x', 'git commit -m x -F a', 'git commit -m "$(rm a)"', 'git add -p', 'git add -f a',
   'git commit -m "$(cat <<\'EOF\'\na\nEOF\nmv a b\nEOF\n)"', 'git commit -m "$(cat <<\'EOF\'\nEOF\nmv a b\nEOF\n)"', 'echo "$(cat <<\'EOF\'\nEOF\nmv a b\nEOF\n)"', 'cat "$(cat <<\'EOF\'\na\nEOF\n)"',
@@ -86,7 +87,8 @@ check('own.facts.2 a check only another task names is asked', waits(has, all).in
 M.noteChecks([{ id: 't1', checks: ['npm test'] }])
 {
   // Said to be the rule's only while the runner would answer: in these it does not, so the request is yours.
-  const every = (r, held = () => false) => M.waitingFor(r, M.roomFacts(r, chat(all), undefined, held)).length === all.length
+  const every = (one, held = () => false) => ['ask', 'ask-risky', 'go'].every((rule) => { const r = { ...one, rule }; return count(r, held) })
+  const count = (r, held) => M.waitingFor(r, M.roomFacts(r, chat(all), undefined, held)).length === all.length
   const off = { held: every(has, () => true), stopped: every({ ...has, stopped: { at: 2 } }), unread: every({ ...has, reviewed: false }), unplanned: every({ ...has, plan: [] }) }
   M.noteLane('t1', '/w/other'); off.elsewhere = every(has)
   M.noteLane('t1', null); off.none = every(has)
@@ -124,14 +126,35 @@ check('own.facts.3 a request that turned out to go through a link waits for you'
     const heard = M.refusals(events.filter((e) => e.blocks).map((e, i) => ({ id: String(i), role: e.type, at: i, blocks: e.blocks })))
     check('own.no.3 a no said to Codex is heard as one too', heard.length === 1 && heard[0].input.command === 'npm install a', events)
   }
+  /* ── The real answer, with the disk behind it ── */
+  {
+    const said = [], list = async (p, all) => (all !== true ? { kind: 'unreadable', detail: '' } : p === LANE ? { kind: 'ok', entries: [{ name: 'out', kind: 'symlink' }, { name: 'a.js', kind: 'file' }], truncated: 0 } : { kind: 'gone' })
+    const quiet = new Proxy({}, { get: () => async () => undefined })
+    globalThis.window = { canvas: new Proxy({ files: { list }, agentSession: { answer: async (a) => { said.push(a.requestId); return true } } }, { get: (t, k) => t[k] ?? quiet }) }
+    const task = { id: 't1', checks: ['npm test'] }, live = { current: { workspaceId: 'ws', workItemsRef: { current: [task] }, panelsRef: { current: [] } } }
+    const tries = async (panelId, rule, pending, after = () => {}) => {
+      const r = { ...has, rule, team: [{ agentId: 't:ann', panelId }] }
+      M.noteLane('t1', LANE)
+      M.seedChat(panelId, { snapshot: { id: panelId, cwd: LANE, pending } }); after()
+      const h = M.handsOf(live, 'ws', { get: () => [r] }), out = []
+      for (const p of pending) out.push(await h.allow(panelId, p.requestId, 't1'))
+      return { out: say(out), left: M.waitingFor(r, M.roomFacts(r)).map((w) => w.requestId) }
+    }
+    const ask1 = await tries('k1', 'ask', [ask('fine', 'Read', { file_path: 'a.js' }), ask('link', 'Read', { file_path: 'out/x' }), ask('push', 'Bash', { command: 'git push' })])
+    const go = await tries('k2', 'go', [ask('golink', 'Read', { file_path: 'out/x' })])
+    task.checks = []
+    const lost = await tries('k3', 'ask', [ask('test', 'Bash', { command: 'npm test' })])
+    check('own.allow.1 the app looks at the disk, asks its rule again, and answers only what is still the rule\'s', say(said) === say(['fine', 'golink']) && say(ask1.left) === say(['link', 'push']) && ask1.out === '[true,true,false]' && lost.out === '[false]', { said, ask1, go, lost })
+  }
+  check('own.wrote.1 something the reader of a record did not know could have changed a file', M.couldHaveWritten([{ id: 'a', role: 'assistant', at: 5, blocks: [{ type: 'unknown', kind: 'collabAgentToolCall' }] }], 1))
   {
     const at = (...cmds) => ({ ...chat([ask('ls', 'Bash', { command: 'ls' }), ask('home', 'Bash', { command: `cd ${LANE} && ls` })])(), turns: [{ id: 'a', role: 'assistant', at: 1, blocks: [...cmds, 'ls', `cd ${LANE} && ls`].map((command, i) => ({ type: 'tool_use', id: `u${i}`, name: 'Bash', input: { command } })) }] })
     const left = (...cmds) => say(M.waitingFor(has, M.roomFacts(has, () => at(...cmds))).map((w) => w.requestId))
     check('own.cd.1 once its shell may stand in another folder only what goes back to its copy first goes through', left() === '[]' && left(`cd ${LANE} && npm test`) === '[]' && left('cd src && npm test') === say(['ls']) && left(`cd ${LANE} && cd src`) === say(['ls']) && left("c''d src && ls") === say(['ls']) && left('. ./go.sh') === say(['ls']), [left(), left('cd src && npm test')])
   }
-  check('own.no.4 a no is lifted by a later yes to the same thing', M.refusals([...turns, { id: '3', role: 'assistant', at: 7, blocks: [{ type: 'tool_use', id: 'c', name: 'Bash', input: { command: 'npm install left-pad\nBuild this.' } }] }, { id: '4', role: 'user', at: 8, blocks: [{ type: 'tool_result', toolUseId: 'c', isError: false, content: 'ok' }] }]).length === 0)
+  check('own.no.4 a no is lifted by a later yes to the same thing', M.refusals([...turns, { id: '3', role: 'assistant', at: 7, blocks: [{ type: 'tool_use', id: 'c', name: 'Bash', input: { command: 'npm install left-pad\nBuild this.', description: 'Again' } }] }, { id: '4', role: 'user', at: 8, blocks: [{ type: 'tool_result', toolUseId: 'c', isError: false, content: 'ok' }] }]).length === 0)
   check('own.link.3 a cluster of short options is tried from every letter, and a pattern echo opens is a place', bash('grep -nfout a')?.places.includes('out') === true && bash('echo src/*')?.places.includes('src/*') === true && M.ownWork('Glob', { pattern: '{..,src}/*' }, LANE) === null && M.ownWork('Glob', { pattern: '{/etc,x}/*' }, LANE) === null && M.ownWork('Glob', { pattern: '**/*.{ts,tsx}' }, LANE) !== null)
-  check('own.link.2 words looked for are no place, so a link beside them asks nothing', say(bash('grep -rn "[a-z]+" src')?.places) === say(['n', 'src']) && say(bash('git grep -n "a.*b" src')?.places) === say(['src']) && bash('grep -e x -f out')?.places.includes('out') === true && bash('grep -A 3 pat out')?.places.includes('out') === true && bash('grep -- "-*" out')?.places.includes('out') === true)
+  check('own.link.2 words looked for are no place, so a link beside them asks nothing', say(bash('grep -rn "[a-z]+" src')?.places) === say(['n', 'src']) && say(bash('git grep -n "a.*b" src')?.places) === say(['src']) && bash('grep -e x -f out')?.places.includes('out') === true && bash('grep -A 3 pat out')?.places.includes('out') === true && bash('grep -- "-*" out')?.places.includes('out') === true && bash('grep -v src/*')?.places.includes('src/*') === true)
   check('own.no.2 with nothing refused nothing is said', !M.buildOrder(task, 'Handover t1/3.').includes('said no') && M.buildOrder(task, 'R', [], [{ tool: 'Bash', input: { command: 'x'.repeat(900) } }]).includes('…'))
 
   const bad = results.filter((r) => !r.pass)

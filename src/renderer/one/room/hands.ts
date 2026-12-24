@@ -1,11 +1,11 @@
 import type { MutableRefObject } from 'react'
-import { getChat, isAnswered, markAnswered, unmarkAnswered } from '@renderer/chat/chat-store'
+import { getChat, isAnswered, markAnswered, touchChat, unmarkAnswered } from '@renderer/chat/chat-store'
 import { isChatPanel } from '@renderer/panels/panels'
 import { adoptedRunId, permissionRecordTitle, recordOrchEvent } from '@renderer/orchestration/orch-record'
 import { toolArgument } from '@renderer/chat/chat-model'
 import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
-import { answerRequest, ownWork, ROOM_PROMPT } from '@shared/rooms'
+import { answerRequest, busyWith, ownWork, ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS } from '@shared/agent-backends'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
@@ -33,7 +33,13 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
 
   async function lane(itemId: string, again?: true): Promise<Lane | null> {
     // While nobody can say where its work is, nothing is answered for it, so what it asks is yours to see.
-    try { const l = await laneOf(itemId, again); noteLane(itemId, l?.path ?? null); return l } catch (e) { noteLane(itemId, null); throw e }
+    try { const l = await laneOf(itemId, again); note(itemId, l?.path ?? null); return l } catch (e) { note(itemId, null); throw e }
+  }
+
+  /** Whoever counts what waits read the conversation before this was known. */
+  function note(itemId: string, path: string | null): void {
+    if (!noteLane(itemId, path)) return
+    for (const r of rooms.get() ?? []) for (const s of r.team) if (s.panelId !== undefined && busyWith(r, s.agentId) === itemId) touchChat(s.panelId)
   }
 
   async function laneOf(itemId: string, again?: true): Promise<Lane | null> {

@@ -30,7 +30,10 @@ Everything else is asked, as before. High risk is still asked every time, and so
 - **It is not a sandbox.** An agent that may write a test and run it can do what a test can do. The app has always run
   the same check itself once the work is built, so this opens nothing new, but do not read more into it.
 - **Its copy is the folder of the work in its hands**, and only while the room would answer for it. With no work, in your
-  hands, in a room that is stopped or not looked over, or in another folder, it is asked about everything and you see it.
+  hands, in a room that is stopped or not looked over, or in another folder, nothing answers for it, so whatever it asks
+  waits for you and is counted, under every rule.
+- **It knows Claude's tools by name.** An agent of another maker names its tools in its own way, so what it raises under
+  *Ask me* is asked as before.
 - **Text may be written out in the command**, because that is how agents write files and commit messages: `cat > a <<'EOF'`
   and `git commit -F - <<'EOF'`, only with the quotes that keep the shell from reading the text.
 - **A no is remembered by the conversation it was said in.** The next builder, fixer or breaker in that folder is told

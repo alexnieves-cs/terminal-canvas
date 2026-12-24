@@ -60,7 +60,8 @@ export function noteChecks(items: readonly { id: string; checks?: readonly strin
 
 /** The folder of each task's work, as the runner last saw it. Null: it has none. */
 const copies = new Map<string, string | null>()
-export function noteLane(itemId: string, path: string | null): void { copies.set(itemId, path) }
+/** True when that is news. */
+export function noteLane(itemId: string, path: string | null): boolean { const news = copies.get(itemId) !== path; copies.set(itemId, path); return news }
 
 /**
  * Its own copy: the folder of the work in its hands, and only while the room's runner would answer for it. Saying the
@@ -80,13 +81,14 @@ function ownCopy(room: Room, agentId: string, panelId: string, cwd: string | und
 function astray(turns: ReturnType<typeof getChat>['turns'], input: Record<string, unknown>, folder: string): boolean {
   const { command } = input
   // A tool that names whole paths does not care where the shell stands.
-  if (typeof command !== 'string' && ['file_path', 'notebook_path', 'path'].some((k) => typeof input[k] === 'string' && (input[k] as string).startsWith('/'))) return false
+  const said = ['file_path', 'notebook_path', 'path'].flatMap((k) => (typeof input[k] === 'string' ? [input[k] as string] : []))
+  if (typeof command !== 'string' && said.length > 0 && said.every((p) => p.startsWith('/'))) return false
   const home = (c: string): boolean => [folder, `'${folder}'`, `"${folder}"`].some((p) => c.startsWith(`cd ${p} &&`) || c.startsWith(`cd ${p}\n`))
   if (typeof command === 'string' && home(command.trim())) return false
   const before = turns.flatMap((t) => t.blocks.flatMap((b) => (b.type === 'tool_use' && typeof b.input['command'] === 'string' ? [b.input['command']] : [])))
   // The newest of the same words is this request itself.
   const self = typeof command === 'string' ? before.lastIndexOf(command) : -1
-  return before.some((c, i) => i !== self && /\b(cd|pushd|popd|source|eval)\b|(^|[;&|\n])\s*\.\s/.test((home(c.trim()) ? c.trim().slice(folder.length + 3) : c).replace(/["'\\]/g, '')))
+  return before.some((c, i) => i !== self && /\b(cd|chdir|pushd|popd|source|eval)\b|(^|[;&|\n])\s*\.\s/.test((home(c.trim()) ? c.trim().slice(folder.length + 3) : c).replace(/["'\\]/g, '')))
 }
 
 /** Whether a name fits a pattern of `*` and `?`. One letter can be several here, so `?` is as wide as `*`. */
@@ -140,7 +142,7 @@ export function roomFacts(room: Room, chatOf: typeof getChat = getChat, checksOf
       if (isQuestion(p.toolName)) questions.push({ id: p.requestId, agentId: seat.agentId })
       else {
         const r = asRequest(p.toolName, p.input, snap?.cwd), own = copy === null || astray(chatOf(seat.panelId).turns, p.input, copy.cwd) ? null : ownWork(p.toolName, p.input, copy.cwd, checksOf(copy.itemId))
-        requests.push({ id: p.requestId, agentId: seat.agentId, ...r, ...(linked.has(`${seat.panelId}/${p.requestId}`) ? { outside: true as const } : own === null ? {} : { own: own.what }) })
+        requests.push({ id: p.requestId, agentId: seat.agentId, ...r, ...(linked.has(`${seat.panelId}/${p.requestId}`) ? { outside: true as const } : copy === null ? { alone: true as const } : own === null ? {} : { own: own.what }) })
       }
     }
   }

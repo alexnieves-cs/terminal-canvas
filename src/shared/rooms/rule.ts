@@ -33,6 +33,8 @@ export interface AgentRequest {
   outside?: true
   /** M1240. It only reads, runs a check its task names, or changes the agent's own copy (`own-work.ts`). Said by whoever knows the folder and the task. */
   own?: OwnWork
+  /** The room's runner answers nobody there now: the agent is in your hands, has no work here, or the room stands still. Said by whoever knows. */
+  alone?: true
 }
 
 export interface RuleAnswer { who: 'you' | 'rule'; risk: WorkRisk; why: string }
@@ -52,6 +54,7 @@ export function answerRequest(rule: RoomRule, request: AgentRequest): RuleAnswer
   const risk = approvalRisk(request.tool, request.input)
   if (risk === 'high') return { who: 'you', risk, why: 'High risk is asked every time' }
   if (request.outside === true) return { who: 'you', risk, why: 'It reaches outside the folder this work is in' }
+  if (request.alone === true) return { who: 'you', risk, why: 'Nothing here answers for it now' }
   if (request.own !== undefined) return { who: 'rule', risk, why: OWN[request.own] }
   if (rule !== 'ask-risky' && rule !== 'go') return { who: 'you', risk, why: 'This room asks you' }
   return { who: 'rule', risk, why: 'Nothing risky in it' }
