@@ -165,7 +165,9 @@ function rulesIn(form: string, rules: unknown): { rules: SaidOfRule[]; unsure: b
     if (keptIn(r) === null || (typeof r === 'string' && /^r-[0-9a-z]{7}$/i.test(r.trim()))) return []
     const x = (typeof r === 'object' && r !== null ? r : {}) as Record<string, unknown>, how = typeof x['how'] === 'string' ? x['how'].trim() : ''
     const kept = keptIn(x['kept'] === undefined && keptIn(how) === null ? null : x['kept'])
-    if (typeof x['rule'] !== 'string' || kept === undefined) { unsure = true; return [] }
+    // A mark of its own ("broken": true), or a "does not apply" that goes on to say how it is broken, is a doubt.
+    const more = Object.keys(x).some((k) => k !== 'rule' && k !== 'kept' && k !== 'how') || (kept === null && /\b(?:brok|break|fail|violat|wrong|not kept)/i.test(how))
+    if (typeof x['rule'] !== 'string' || kept === undefined || more) { unsure = true; return [] }
     return kept === null ? [] : [{ rule: x['rule'], kept, ...(how === '' ? {} : { how }) }]
   })
   return { rules: said, unsure }

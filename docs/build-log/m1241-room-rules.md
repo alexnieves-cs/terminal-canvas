@@ -47,11 +47,11 @@ rule and said what they had looked at.
 - **Idle means a month without mattering, though five pieces of work were given it.** One that was hardly used is not idle, and
   new words start its time again.
 - **A no is remembered**, and so is removing a rule that came from a suggestion. Both can be undone.
-- **At most 20 rules in a room**, 300 letters each, because every agent reads them all. A longer one is refused, not
+- **At most 20 rules in a room**, 300 letters each, because every agent reads them all. The same number can be lent. A longer one is refused, not
   cut: half a sentence is another rule. What you said when you sent work back can be longer; then the offer is its beginning
   and says so (`cut`).
 - **More letters count as hidden**, for the app's other lessons too (`lesson-proposal.ts`): the ones drawn as nothing, and the
-  selectors that can spell a message after any letter. The same number can be lent.
+  selectors that can spell a message after any letter.
 
 ## Who can take a piece of work
 
