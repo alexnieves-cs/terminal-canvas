@@ -20,4 +20,5 @@
 **For other lanes**
 - YA: a function that says who runs on what, with a reason, comes with M1251. Save the teammates it returns.
 - YM: `readyFor` in `one/agents/ready.ts` will answer your `ready(teammateId, item)`.
+- YM, small: `refusals` in `one/room/talk.ts` takes a later run of the same command as your yes. Codex never asks in a lane, so there it is only a run.
 - YB: `toolFilePaths` in `shared/tool-index.ts` gives every file a Codex edit names. `one/screen/moments.ts` still reads one path only.
