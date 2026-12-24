@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1230** The lead answers questions from the record, with cards you can check. ([log](build-log/m1230-answers.md))
 - **M1141** A card opens into the proof: how it was made, who checked it, Accept and Send back. ([log](build-log/m1141-proof-surface.md))
 - **M1140** A room's rule lands finished work by itself. ([log](build-log/m1140-room-rule-lands.md))
 - **M1136** The plan gives work on the way the room does, and says when it is stopped. ([log](build-log/m1136-plan-uses-the-rooms-buttons.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1130** The lead's judgment: a sentence becomes a plan and a team, and what the lead does as the work goes on. ([log](build-log/m1130-lead-judgment.md))
 - **M1123** Thirty live screens in one room, measured on a Mac, and the size of a terminal that starts out of sight. ([log](build-log/m1123-thirty-screens.md))
 - **M1122** A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. ([log](build-log/m1122-take-over-a-chat.md))
-- **M1121** An agent's live screen at every size, with the controls under the full one. ([log](build-log/m1121-live-screens.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
