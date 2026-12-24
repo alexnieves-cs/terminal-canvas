@@ -376,7 +376,7 @@ function item(method: 'item/started' | 'item/completed', it: Record<string, unkn
 function toolName(kind: string, it: Record<string, unknown>): string {
   if (kind === 'commandExecution') return 'shell'
   if (kind === 'fileChange') return 'edit'
-  if (kind === 'webSearch') return 'web_search'
+  if (kind === 'webSearch') return 'WebSearch'
   const server = str(it.server) ?? str(it.namespace)
   const tool = str(it.tool) ?? 'tool'
   return server === undefined ? tool : `${server}.${tool}`

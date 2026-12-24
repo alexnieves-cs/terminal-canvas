@@ -22,6 +22,7 @@ import { HANDOFF_TRIGGERS, type HandoffTrigger } from '../handoff'
 import { TEMPLATES_MAX, type PersistedTemplate, type TemplateEdge, type TemplateNode } from '../templates'
 import { parseWorkflowNode } from '../workflow-nodes'
 import { TEAMMATES_MAX, type PersistedTeammate } from '../teammates'
+import { readEngine } from '../agent-engine'
 import { ROUTINES_MAX, ROUTINE_MIN_MS, type PersistedRoutine } from '../routines'
 import { TIMER_MAX_MS } from '../watch-trigger'
 import { AGENT_KINDS, type AgentKind } from '../cost'
@@ -488,6 +489,9 @@ export function parseTeammates(raw: unknown, warnings: string[]): PersistedTeamm
       if (parsed === null) { warnings.push(`teammate ${entry.id}: dropped skills — not a list of strings`); skills = undefined }
       else skills = parsed
     }
+    // M1250. What it runs on. One that cannot be trusted costs only itself.
+    const engine = entry.engine === undefined ? null : readEngine(entry.engine)
+    if (entry.engine !== undefined && engine === null) warnings.push(`teammate ${entry.id}: dropped what it runs on, which was not one the app knows`)
     seen.add(entry.id)
     out.push({
       id: entry.id,
@@ -496,6 +500,7 @@ export function parseTeammates(raw: unknown, warnings: string[]): PersistedTeamm
       places: absolute,
       services,
       ...(skills !== undefined ? { skills } : {}),
+      ...(engine !== null ? { engine } : {}),
       memory: isStr(entry.memory) && entry.memory.trim() !== '' ? entry.memory : entry.id,
       chats,
       messaging: entry.messaging === true,
