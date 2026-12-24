@@ -14,6 +14,7 @@ const stubs = { name: 'stubs', setup(b) {
   b.onResolve({ filter: /chat\/(ChatConversation|chat-store)$/ }, (a) => ({ path: a.path, namespace: 'stub' }))
   b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ loader: 'js', contents: `
     export const getChat = (p) => globalThis.__chats.get(p) ?? { snapshot: null, turns: [], live: null, refusal: null }
+    export const subscribeChat = () => () => {}, touchChat = () => {}
     export const answerRequest = (...a) => { globalThis.__order.push(['answer', ...a]) }` }))
 } }
 const change = (n) => ({ base: 'a'.repeat(40), content: String(n).repeat(32) })

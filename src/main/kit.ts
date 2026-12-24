@@ -46,6 +46,8 @@ export interface KitHandlers {
   learn?: LearnDoors
   /** M1111. Bring the main tree's branch into a lane (main/lane-merge.ts). Optional, like the M321 doors. */
   laneUpdate?: (lane: string) => Promise<LaneUpdateResult>
+  /** M1210. The window says that what waits for you is not what it was. */
+  decideChanged?: () => void
   /** M1111. What a merge has left unsettled in a lane. Optional, like the M321 doors. */
   laneClashes?: (lane: string) => Promise<LaneClashes | null>
   /** M858 (WF2). Commit, push and open the pull request (main/lane-publish.ts). Optional, like the M321 doors. */

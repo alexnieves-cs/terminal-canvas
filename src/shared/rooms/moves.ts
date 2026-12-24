@@ -430,7 +430,7 @@ export function recordHandover(room: Room, itemId: string, event: HandoverEvent,
   if (!room.plan.some((w) => w.itemId === itemId)) return no('That is not in the plan')
   const h: RoomHandover = room.handovers.find((x) => x.itemId === itemId) ?? { itemId, events: [] }
   if (event.kind === 'assigned') {
-    if (room.reviewed === false) return no('This room came from somewhere else. Look it over first')
+    if (room.reviewed === false) return no('Nobody has looked this room over yet. Look it over first')
     if (room.stopped !== undefined && event.by !== 'you') return no('You stopped everybody here')
     if (!workingHere(room).includes(event.agent)) return no('It does not work in this room now')
     const has = busyWith(room, event.agent)
@@ -476,7 +476,7 @@ export function orderProblem(room: Room, itemId: string): string | null {
  * and the risk it saw, so changing the rule later rewrites no history.
  */
 export function ruleAccepts(room: Room, itemId: string, requests: readonly AgentRequest[] | null): RoomResult<{ rule: RoomRule; risk: WorkRisk; change: ReviewIdentity }> {
-  if (room.reviewed === false) return no('This room came from somewhere else. Look it over first')
+  if (room.reviewed === false) return no('Nobody has looked this room over yet. Look it over first')
   if (room.stopped !== undefined) return no('You stopped everybody here')
   const s = stateOf(room, itemId)
   if (s.stage !== 'deciding' || s.change === undefined || !room.plan.some((w) => w.itemId === itemId)) return no('It has not been built, broken and read yet')

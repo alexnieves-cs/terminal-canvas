@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
   buildBranchArgs,
+  buildChangedSinceArgs,
   buildCommitArgs,
   buildCountAheadArgs,
   buildDifferingArgs,
@@ -137,7 +138,14 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     }
     const after = await deps.run(buildHeadArgs(root))
     // The merge LANDED; a failed read-back is a reporting gap, never a failure.
-    return { kind: 'merged', branch, into, commits, sha: after.ok ? after.stdout.trim() : '' }
+    const now = after.ok ? after.stdout.trim() : ''
+    // M1210. A hook may commit on top, even as a second merge of the same work, so the oldest merge of it is the one. And git merges what it worked out
+    // before it asks a hook, so whatever is not in that commit was put there afterwards.
+    const merges = await deps.run(buildMergesArgs(root, laneHead))
+    const own = merges.ok ? merges.stdout.split('\n').map((l) => l.trim().split(' ')).filter((l) => l[2] === laneHead).at(-1)?.[0] : undefined
+    const since = own === undefined ? undefined : await deps.run(buildChangedSinceArgs(root, own))
+    const hooked = since?.ok === true ? parseNulList(since.stdout) : []
+    return { kind: 'merged', branch, into, commits, sha: own ?? now, ...(hooked.length === 0 ? {} : { hooked }) }
   }
 }
 

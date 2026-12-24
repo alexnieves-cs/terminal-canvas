@@ -1,4 +1,5 @@
 import type { TranscriptTurn } from './transcript'
+import { isRecord } from './guards'
 
 /**
  * M77. THE TOOL-CALL → FILE INDEX, pure over transcript turns.
@@ -27,14 +28,19 @@ export function toolFilePath(input: Record<string, unknown>): string | null {
   return typeof candidate === 'string' && candidate !== '' ? candidate : null
 }
 
+/** Every file a call names. Codex says what one edit changed as a list. */
+export function toolFilePaths(input: Record<string, unknown>): string[] {
+  const one = toolFilePath(input)
+  if (one !== null) return [one]
+  return Array.isArray(input.changes) ? input.changes.flatMap((c) => (isRecord(c) ? toolFilePath(c) ?? [] : [])) : []
+}
+
 export function indexToolFiles(turns: readonly TranscriptTurn[]): ToolTouch[] {
   const out: ToolTouch[] = []
   for (const turn of turns) {
     for (const block of turn.blocks) {
       if (block.type !== 'tool_use') continue
-      const path = toolFilePath(block.input)
-      if (path === null) continue
-      out.push({ path, turnId: turn.id, toolUseId: block.id, toolName: block.name, at: turn.at })
+      for (const path of toolFilePaths(block.input)) out.push({ path, turnId: turn.id, toolUseId: block.id, toolName: block.name, at: turn.at })
     }
   }
   return out

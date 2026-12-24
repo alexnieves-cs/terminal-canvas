@@ -156,6 +156,7 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     recipeDelete: (id) => recipes.remove(id),
     laneMerge: (req) => laneMerge(req),
     laneUpdate,
+    decideChanged: () => state.decide?.changed(),
     laneClashes: createClashReader({ run: gitRunner, commonRootOf: (p) => reviewEngine.commonRootOf(p) }),
     lanePublish,
     acceptRules: createAcceptRulesWiring(state, stores, userData, laneMerge),

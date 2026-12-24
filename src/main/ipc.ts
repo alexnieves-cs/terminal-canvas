@@ -980,6 +980,7 @@ export function registerIpcHandlers(deps: IpcDeps
   })
   // M1111. Shape-checked here; the updater reads the repository itself.
   ipcMain.handle(IPC.LANE_UPDATE, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneUpdate !== undefined ? kit.laneUpdate(lane) : { kind: 'refused', reason: 'bringing a lane up to date names the lane' }))
+  ipcMain.handle(IPC.DECIDE_CHANGED, () => { kit.decideChanged?.() })
   ipcMain.handle(IPC.LANE_CLASHES, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneClashes !== undefined ? kit.laneClashes(lane) : null))
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
@@ -1382,8 +1383,9 @@ export function registerIpcHandlers(deps: IpcDeps
   // wrong here. A directory that vanished under an expanded tree node must
   // reach readDir's own `gone` arm, not silently render $HOME's contents
   // under a heading that still names the deleted directory.
-  ipcMain.handle(IPC.FS_LIST, (_event, path: string) =>
-    readDir(expandTilde(path), { showHidden: layoutStore.getSetting('files.showHidden') === true })
+  // M1240. `all` is for looking for links on the way to a file: one that Settings hides leads out of a folder all the same.
+  ipcMain.handle(IPC.FS_LIST, (_event, path: string, all?: unknown) =>
+    readDir(expandTilde(path), { showHidden: all === true || layoutStore.getSetting('files.showHidden') === true })
   )
 
   ipcMain.handle(IPC.SETTINGS_LIST, () =>
