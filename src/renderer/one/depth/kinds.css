@@ -68,7 +68,7 @@
 [data-eight] .zd-plan b { font-weight: 500; color: var(--z-ink); }
 [data-eight] .zd-plan small { display: block; font-size: inherit; color: var(--z-ink-2); }
 
-/* Where a file is, only where there is room for the words. Its whole path is in the title and in the open form. */
+/* Where a file is, only where there is room for the words. Its whole path is over the open form, and in the tooltip. */
 [data-eight] .zd__line > div:first-child { container-type: inline-size; }
 @container (max-width: 480px) { [data-eight] .zd-where { display: none; } }
 [data-eight] :is(.zd-lines, .zd-words pre) { scrollbar-width: thin; }

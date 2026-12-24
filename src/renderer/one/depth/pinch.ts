@@ -69,6 +69,9 @@ function onWheel(e: WheelEvent): void {
   camera()
 }
 
+/** What it was moving is not there any more, or was put somewhere else: the rest of this push is nobody's. */
+export function endPush(el: Element): void { if (push?.card != null && push.card === cards.get(el)) push.card = GONE }
+
 export function takesPinch(el: Element, card: Pinched): () => void {
   // Added twice it is there once.
   if (cards.size === 0) window.addEventListener('wheel', onWheel, { capture: true, passive: false })

@@ -54,7 +54,8 @@ table('forms.run.6', 'of a command that failed, never what passed', [
   [['test result: ok. 20 passed; 0 failed', 'error: this loop never ends'], 'error: this loop never ends'],
   [['Tests  2 failed | 3 passed (5)', '✖ 1 problem (0 errors, 1 warning)'], 'Tests  2 failed | 3 passed (5)'],
   [['✓ a.test.ts > shows an error when offline', 'ERROR: Coverage for lines (60%) is under 80%'], 'ERROR: Coverage for lines (60%) is under 80%'],
-  [['ok  x/internal/error 0.01s', '--- FAIL: TestB (0.00s)', 'exit status 1'], '--- FAIL: TestB (0.00s)'], [['test handles_error ... ok', 'thread main panicked: error at 3'], 'thread main panicked: error at 3']
+  [['ok  x/internal/error 0.01s', '--- FAIL: TestB (0.00s)', 'exit status 1'], '--- FAIL: TestB (0.00s)'], [['test handles_error ... ok', 'thread main panicked: error at 3'], 'thread main panicked: error at 3'],
+  [['/w/x.js:3', '  foo()', '  ^', '', 'ReferenceError: foo is not defined', ...Array.from({ length: 9 }, (_, i) => `    at f${i} (x.js:3)`), '', 'Node.js v20.1.0'], 'ReferenceError: foo is not defined']
 ], (l) => run(l, 'error').line)
 const mixed = run([...many, '5 passed', 'FAIL b.test.ts', '2 failed', '9 passed', ...many])
 ok('forms.run.3 of several results, one that failed is told before one that passed', mixed.line === '2 failed', mixed.line)

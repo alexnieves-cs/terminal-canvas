@@ -32,4 +32,5 @@ In a software-drawn window on the build machine, with thirty lists each writing 
 
 - `<DepthRoom>` is not in `OneZoom.tsx` and the control for everything is not in `extras.tsx`: both files have other owners.
 - Tried by hand on a real trackpad, or with a mouse wheel on a Mac, where one slow click may be too small to count as a whole
-  form. The check sends one through Chromium's own input, the rest as wheel events.
+  form. The check sends one ctrl scroll through Chromium's own input, the rest as wheel events
+  in the page.

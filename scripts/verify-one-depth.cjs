@@ -80,12 +80,12 @@ app.whenReady().then(async () => {
   const trusted = await js(`await bring('1:plan'); return mid(card('1:plan').querySelector('.zd__line'))`)
   for (let i = 0; i < 8; i += 1) { await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x: trusted.x, y: trusted.y, deltaX: 0, deltaY: -4, modifiers: 2 }); await sleep(12) }
   await sleep(700)
-  ok('depth.hand.6 a pinch as Chromium itself sends it', await js(`return at('1:plan') === 'short' && !cam().moving && cam().level === 'room'`), await js(`return JSON.stringify([at('1:plan'), cam()])`))
+  ok('depth.hand.6 a ctrl scroll that comes through Chromium itself', await js(`return at('1:plan') === 'short' && !cam().moving && cam().level === 'room'`), await js(`return JSON.stringify([at('1:plan'), cam()])`))
 
   // Under a hand, a card becomes another, runs empty, goes away; two move at once.
   await open()
   const swap = (to, more = '') => js(`await bring('swap:a'); const c = card('swap:a'), p = mid(c.querySelector('.zd__line')); await push(p.x, p.y, -10, 5); swap('${to}'); await frame(); ${more}; await wait(500); const now = card('swap:a') ?? card('swap:b'); const out = { moving: document.querySelector('.zd[data-moving]') !== null, style: now?.querySelector('.zd__stage')?.getAttribute('style') || null, anchor: list(2).style.overflowAnchor, a: at('swap:a') ?? null, b: at('swap:b') ?? null, cam: cam() }; swap('a'); await wait(100); if (at('swap:a') !== 'line') { card('swap:a').querySelector('[data-mark="line"]').click(); await settled() } return out`)
-  const empty = await swap('empty'), gone = await swap('gone', 'const r = list(2).getBoundingClientRect(); for (let i = 0; i < 12; i += 1) { wheel(r.x - 8, 500, 6); await frame() }'), other = await swap('b')
+  const empty = await swap('empty'), gone = await swap('gone', 'const r = list(2).getBoundingClientRect(); for (let i = 0; i < 12; i += 1) { wheel(r.x - 8, 500, 6); await frame() }'), other = await swap('b', 'await push(p.x, p.y, -40, 20)')
   ok('depth.swap.1 one that runs empty under the fingers is let go of whole', !empty.moving && empty.style === null && empty.anchor === '', say(empty))
   ok('depth.swap.2 one that goes away does not hand the rest of the push to the camera', !gone.moving && gone.anchor === '' && !gone.cam.moving && gone.cam.level === 'room', say(gone))
   ok('depth.swap.3 one that becomes another thing does not open it', !other.moving && other.b === 'line' && other.style === null, say(other))
@@ -145,8 +145,8 @@ app.whenReady().then(async () => {
   await open()
   await media('reduce')
   await js(`while (!matchMedia('(prefers-reduced-motion: reduce)').matches) await wait(16)`)
-  const calm = await js(`await bring('0:plan'); const c = card('0:plan'); let between = 0; c.querySelector('[data-mark="full"]').click(); const now = at('0:plan'); for (let i = 0; i < 20; i += 1) { await frame(); if (c.hasAttribute('data-moving')) between += 1 } const p = mid(c.querySelector('.zd__line')); await push(p.x, p.y, 22, 11, () => { if (c.hasAttribute('data-moving')) between += 1 }); await settled(); return { now, between, pinched: at('0:plan') }`)
-  ok('depth.calm.1 with Reduce Motion the other form is simply there', calm.now === 'full' && calm.between === 0 && calm.pinched !== 'full', say(calm))
+  const calm = await js(`await bring('0:plan'); const c = card('0:plan'); let between = 0; c.querySelector('[data-mark="full"]').click(); const now = at('0:plan'); for (let i = 0; i < 20; i += 1) { await frame(); if (c.hasAttribute('data-moving')) between += 1 } const p = mid(c.querySelector('.zd__line')); await push(p.x, p.y, 22, 11, () => { if (c.hasAttribute('data-moving')) between += 1 }); await settled(); const pinched = at('0:plan'); wheel(p.x, p.y, -9); await frame(); wheel(p.x, p.y, -9); await frame(); const up = at('0:plan'); wheel(p.x, p.y, 3); await settled(); return { now, between, pinched, up, after: at('0:plan') }`)
+  ok('depth.calm.1 with Reduce Motion the other form is simply there', calm.now === 'full' && calm.between === 0 && calm.pinched !== 'full' && calm.up !== calm.pinched && calm.after === calm.up, say(calm))
   await media('no-preference')
 
   // ── Five thousand changed lines ──

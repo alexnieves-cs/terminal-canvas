@@ -8,7 +8,7 @@ export { Depth, setEverything, type ComingAt, type DepthHandle, type DepthProps,
 export { ChangeDepth, PlanDepth, RunDepth, WordsDepth, WholeChange } from './kinds'
 export { readPatch, type ChangeFile } from './change'
 export { type PlanStep } from './forms'
-export { DepthRoom, setAllDepths, useDepthRoom, type DepthName } from './store'
+export { DepthRoom, useDepthRoom, type DepthName } from './store'
 
 /** M1220. Everything in the room at one depth. There while there is something in it that has depths. */
 export default function DepthPart({ place }: PartProps): JSX.Element | null {

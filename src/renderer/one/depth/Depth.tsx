@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Button, isStill } from '@renderer/eight'
 import { DEPTH_WORDS, DEPTHS, setAllDepths, setDepth, stayIn, useDepthOf, useDepthRoom, type DepthName } from './store'
 import { hold, keepAt, paint, partAt, run, scrollerOf, type Pair, type Spot } from './motion'
-import { takesPinch, type Pinched } from './pinch'
+import { endPush, takesPinch, type Pinched } from './pinch'
 import './depth.css'
 
 /** Where the thing under the pointer should be in the form that is coming: its `data-at`, and how far down the form. A form that draws only what is in view scrolls itself there. */
@@ -184,7 +184,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
       push: (by, y) => {
         if (isStill()) {
           still.current += by / ONE_FORM
-          if (Math.abs(still.current) >= 0.5) { held.notch(still.current > 0, y); still.current -= Math.sign(still.current) }
+          if (Math.abs(still.current) >= 0.5) { held.notch(still.current > 0, y); still.current = 0 }
           return
         }
         acts.current.begin(y, true)
@@ -228,6 +228,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
   halt.current = () => {
     const g = go.current
     if (g === null) return
+    if (card.current !== null) endPush(card.current)
     g.stop(); go.current = null; heading.current = null
     clear()
     g.letGo()

@@ -50,8 +50,9 @@ function Printed({ parts, count }: { parts: readonly Stretch[]; count: number })
 
 /** A change: one file or many. `problem`: it was not made, and why. */
 export const ChangeDepth = memo(function ChangeDepth({ files, name, state, problem, start = 'short', ...of }: Of & { files: readonly ChangeFile[]; /** What it is called over it. The file's own name when it is one. */ name?: string; state?: string; problem?: string }): JSX.Element {
-  const rows = useMemo(() => rowsOf(files), [files])
-  const f = useMemo(() => changeForms(files, rows), [files, rows])
+  // Open, it says the whole path of one file too. Short, the name of one is over it already.
+  const rows = useMemo(() => rowsOf(files, false), [files])
+  const f = useMemo(() => changeForms(files, files.length === 1 ? rowsOf(files) : rows), [files, rows])
   const one = files.length === 1 ? files[0] : undefined
   const called = name ?? (one === undefined ? '' : baseName(one.path) || 'A file')
   const much = tally(tallyOf(files)), own = problem ?? f.line
@@ -74,10 +75,10 @@ export function WholeChange({ files, rows, at }: { files: readonly ChangeFile[];
   const heightOf = useCallback((i: number): number => rowHeight(rows[i]), [rows])
   return (
     <Lines at={at} label="The whole change" count={rows.length} wide={wide} heightOf={heightOf} keyOf={(i) => rows[i]?.key ?? String(i)} draw={(i) => <OneRow row={rows[i] as Row} files={files} much={tallies[rows[i]?.file ?? 0]} />}
-      {...(files.length < 2 ? {} : { headHeight: 36, head: (first: number, to: (i: number) => void) => {
+      {...(files.length === 0 ? {} : { headHeight: 36, head: (first: number, to: (i: number) => void) => {
         const n = rows[first]?.file ?? 0, f = files[n]
-        return <><b title={f?.path}>{f?.path}</b><Tallied much={tallies[n] ?? ''} /><span>{n + 1} of {files.length}</span>
-          <IconButton label="The file before" disabled={n === 0} onClick={() => to(heads[n - 1] ?? 0)}><Arrow up /></IconButton><IconButton label="The next file" disabled={n === files.length - 1} onClick={() => to(heads[n + 1] ?? 0)}><Arrow /></IconButton></>
+        return <><b title={f?.path}>{f?.path}</b><Tallied much={tallies[n] ?? ''} />{files.length > 1 && <><span>{n + 1} of {files.length}</span>
+          <IconButton label="The file before" disabled={n === 0} onClick={() => to(heads[n - 1] ?? 0)}><Arrow up /></IconButton><IconButton label="The next file" disabled={n === files.length - 1} onClick={() => to(heads[n + 1] ?? 0)}><Arrow /></IconButton></>}</>
       } })} />
   )
 }

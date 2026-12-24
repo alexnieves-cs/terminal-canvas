@@ -111,7 +111,7 @@ const RESULT = [
 ]
 /** "0 failed" is not a failure, whatever the case of its letters. */
 const isBad = (l: string): boolean => /\b(?!0\b)\d[\d,]* (?:failed|failing|errors?\b)|\bfail (?!0\b)\d+/i.test(l) || /\bFAILED\b/.test(l)
-const TROUBLE = /\b(?:error|fatal|panic|exception|cannot|could not|not found|denied|refused|no such|failed|failure)\b|^\s*(?:✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
+const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not found|denied|refused|no such|failed|failure)\b|^\s*(?:✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
 /** The name of a test that passed is often the name of a trouble, and "0 errors" is none. */
 const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|\.\.\. ok$|\b(?:0|no) (?:errors?|failed|failures?|failing)\b/i
 

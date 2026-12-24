@@ -174,7 +174,7 @@ export function changeForms(files: readonly ChangeFile[], rows: readonly Row[]):
   const at = [...want].sort((a, b) => a - b), short: Row[] = []
   at.forEach((i, n) => {
     const before = at[n - 1], row = rows[i] as Row
-    if (row.kind === 'line' && before !== undefined && before !== i - 1 && rows[before]?.kind === 'line') short.push({ kind: 'gap', key: `s${i}`, file: row.file, words: '' })
+    if (row.kind === 'line' && before !== undefined && before !== i - 1 && rows[before]?.kind === 'line') { const gap = rows[i - 1]; short.push({ kind: 'gap', key: `s${i}`, file: row.file, words: before === i - 2 && gap?.kind === 'gap' ? gap.words : '' }) }
     short.push(row)
   })
   const leftOut = changed.filter((i) => !want.has(i)).length

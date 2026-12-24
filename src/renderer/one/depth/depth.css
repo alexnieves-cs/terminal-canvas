@@ -14,7 +14,7 @@
 [data-eight] .zd__form { min-width: 0; }
 [data-eight] .zd__form::after { content: ''; display: table; clear: both; }
 /* The marks take room from the first line only. The same while an answer is still coming, or it would wrap anew at its end. */
-[data-eight] .zd:not([data-title]) .zd__form::before, [data-eight] .zd-plain::before { content: ''; float: right; width: 84px; height: 22px; }
+[data-eight] .zd:not([data-title]) > .zd__stage > .zd__form::before, [data-eight] .zd-plain::before { content: ''; float: right; width: 84px; height: 22px; }
 [data-eight] .zd__words { display: flow-root; }
 [data-eight] .zd__words { cursor: pointer; }
 [data-eight] p.zd__more { margin: 0; color: var(--z-ink-2); font-size: var(--z-fs-small); }
