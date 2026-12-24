@@ -87,6 +87,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        room:list / room:save
                        moving:look / moving:make / moving:undo
                        lead:plan
+                       quick:view (M1260: what the menu bar panel may show, told only while it is open)
                        lead:answer
                        routine:list / routine:save / routine:delete / routine:run
                        browser:read
@@ -127,6 +128,7 @@ renderer  <--send---   pty:data (batched ~16ms) / pty:exit                      
                        kits:changed / kit:add / kit:verb / kit:review (M702)
                        wire:ask (M703: `tc wire` asks the canvas, which owns the panels a wire lives on)
                        one:command (M1100: a menu command, while the One zoom window covers the canvas)
+                       quick:ask (M1260: something asked for in the menu bar panel)
                        decide:ask (M1210: the menu bar or a phone asks what waits, and for an answer; the window has both)
                        pool:mint / pool:event / boot:progress / cloud:changed
 main      --send-->    edit:copy / edit:paste / edit:undo / edit:redo              -->  renderer
@@ -156,7 +158,16 @@ channels answer with who is signed in, never with a token.
 replies on an ephemeral `canvas:counts:reply:<timestamp>` channel that is invented per call
 and deliberately not part of the declared contract below.
 
-`src/shared/ipc-contract.ts` is the single source of truth for that surface and
+**The menu bar panel is a second window with a bridge of its own** (M1260, `labs.oneZoom` only).
+Its preload is `src/quick/preload.ts` and its page `src/renderer/one/voice/panel/`. It exposes
+`window.quick`: six calls, on the `panel:*` channels in `src/shared/voice-channels.ts`, and none of
+`window.canvas`. It holds no rooms. Main checks what it asks for (`parseQuickAsk`) and hands it to the
+app's own window over `quick:ask`, where the lead and the rooms are, so that window is opened without
+being shown when there is none. Main answers `panel:*` only for that page and `quick:view` only for
+the app's. The two preloads share no value: a file both used would be built as a third one, which a
+sandboxed preload cannot load, and the window would open with no bridge and no error.
+
+`src/shared/ipc-contract.ts` is the single source of truth for `window.canvas` and
 is imported by all three processes.
 
 On the renderer side, a panel has two separate lifetimes. A **session** — the xterm

@@ -20,7 +20,9 @@ import { createStores } from './bootstrap/stores'
 import { wipeAppDataIfAsked } from './reset-data-wipe'
 import { createPlaces } from './bootstrap/places'
 import { createMenuActions } from './bootstrap/menu-actions'
-import { installMenuBar } from './menu-bar'
+import { installMenuBar, menuBarPlace, paintMenuBar } from './menu-bar'
+import { oneZoomOpen } from './bootstrap/one-window'
+import { installVoicePanel, type VoicePanel } from './voice-panel'
 import { installTmuxAdopt } from './tmux-adopt'
 import { installCloudLanes } from './bootstrap/cloud-wiring'
 import { createControlWiring } from './bootstrap/control-wiring'
@@ -131,7 +133,8 @@ app.on('render-process-gone', (_event, contents, details) => {
   // getType() throws on a destroyed webContents, so that is asked first.
   const type = contents.isDestroyed() ? 'destroyed' : contents.getType()
   crashGuard.report('renderer-gone', new Error(`${type} renderer gone: ${details.reason} (exit ${details.exitCode})`))
-  if (type !== 'window') return
+  // The menu bar panel is a window too, and is made again when it is next opened (M1260).
+  if (type !== 'window' || contents !== state.window?.webContents) return
   if (crashGuard.shouldReload(details.reason)) contents.reload()
 })
 app.on('child-process-gone', (_event, details) => {
@@ -191,6 +194,8 @@ if (hasInstanceLock) {
 }
 
 const stores = createStores(state)
+// M1260. The menu bar panel, once the app is ready.
+let voicePanel: VoicePanel | null = null
 
 /**
  * The login environment is resolved inside whenReady, so availability costs
@@ -415,7 +420,8 @@ app.whenReady().then(async () => {
       reason: state.backend.reason
     }),
     palette: palette.handlers,
-    rebuildMenu: menu.rebuildMenu,
+    // M1260. The menu bar item is another thing when the One zoom window is on.
+    rebuildMenu: () => { menu.rebuildMenu(); paintMenuBar() },
     reviewEngine: stores.reviewEngine,
     reviewCommit: stores.reviewCommit,
     credentialStore: stores.credentialStore,
@@ -575,6 +581,15 @@ app.whenReady().then(async () => {
     if (markTimer !== null) return
     markTimer = setTimeout(() => { markTimer = null; markAlive() }, 250)
   }
+  // M1260. Before the window, because it decides what closing that window does.
+  voicePanel = installVoicePanel({
+    window: () => state.window,
+    openHidden: () => createWindow(state, stores, { hidden: true }),
+    settings: stores.layoutStore,
+    tray: menuBarPlace,
+    file: join(app.getPath('userData'), 'voice.json')
+  })
+  state.windowMade = voicePanel.mind
   createWindow(state, stores)
   everHadWindow = true
   // R-019. Measured after the probe, the layout load and the window. Sends
@@ -652,12 +667,19 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (state.window === null || state.window.isDestroyed()) createWindow(state, stores)
+    // M1260. Closed with work going on, it is hidden, and the Dock is how a person asks for it back.
+    else if (oneZoomOpen(stores.layoutStore) && !state.window.isVisible() && !state.window.isMinimized()) {
+      // At launch too, while the page still loads, and a window shown then is blank.
+      const back = state.window
+      if (back.webContents.isLoading()) back.webContents.once('did-stop-loading', () => { if (!back.isDestroyed()) back.show() })
+      else back.show()
+    }
   })
 
   // The UX pass (5.1). The menu-bar count and the system-wide New task chord,
   // on the winning side of the lock only, like the control door above. The
   // window is read at use (rule 1): it can be closed and remade.
-  installMenuBar(() => state.window, stores.layoutStore)
+  installMenuBar(() => state.window, stores.layoutStore, (from) => voicePanel?.toggle(from))
   installTmuxAdopt(() => state.loginEnv)
   // M543. Cloud lanes: beside registerIpcHandlers like tmux:adopt, since they
   // need the control wiring's broker, which is built after it. The origin is read per dispatch, at use.
@@ -693,6 +715,8 @@ app.whenReady().then(async () => {
 })
 
 app.on('before-quit', () => {
+  // M1260. First: a window that hid instead of closing would hold the quit up.
+  voicePanel?.quitting()
   // See the whenReady gate: a losing instance quits through here, and killAll
   // -> shutdown() is kill-server on a socket the WINNER owns, while flushSync
   // writes a store this process never loaded. Both are total and silent.

@@ -164,6 +164,7 @@ import type { DirResult } from './fs-tree'
 import type { MachineCostSnapshot, MachineCostTarget } from './machine-cost'
 import type { PoolNode } from './workflow-nodes'
 import type { JobAccount, RecoveryChoice } from './job-journal'
+import type { QuickAnswer, QuickNews, QuickToWindow } from './voice'
 
 /** M93. A snapshot's metadata: the stamp is the file's name and the restore's key. */
 export interface SnapshotMeta { at: number; bytes: number; workspaces: number; panels: number }
@@ -741,6 +742,8 @@ export const IPC = {
   TEAM_DRAFT: 'team:draft',
   /** M1131. A sentence in, the lead's plan for a room out: one headless run with no tools; nothing starts. */
   LEAD_PLAN: 'lead:plan',
+  /** M1260. The app's window tells main what the menu bar panel shows, and whether work is going on that would stop with it (main/voice-panel.ts). */
+  QUICK_VIEW: 'quick:view',
   /** M1231. A question and the lines of some cards in, sentences that each name a card out: one headless run with no tools. */
   LEAD_ANSWER: 'lead:answer',
   /** M48. The environment report: what main found at startup, key names only. */
@@ -1537,6 +1540,8 @@ export const IPC_EVENTS = {
   WIRE_ASK: 'wire:ask',
   /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
   ONE_COMMAND: 'one:command',
+  /** M1260. Something the person asked for in the menu bar panel. The window that holds the rooms does it, and answers. */
+  QUICK_ASK: 'quick:ask',
   /** M1210. What waits, a short proof of one, or an answer from the menu bar or the phone. The window answers (`main/decide.ts`). */
   DECIDE_ASK: 'decide:ask'
 } as const
@@ -2209,6 +2214,11 @@ export interface CanvasBridge {
   /** M1100. A menu command while the One zoom window covers the canvas. */
   one: {
     onCommand(listener: (command: OneCommand) => void): () => void
+  }
+  /** M1260. This window's half of the menu bar panel (`shared/voice.ts`). The panel has a bridge of its own. */
+  quick: {
+    news(news: QuickNews | null): Promise<void>
+    onAsk(answer: (ask: QuickToWindow) => Promise<QuickAnswer>): () => void
   }
   /** M1031. A workspace's rooms. The window goes through `renderer/rooms/rooms-client.ts`, which does a change again when it was `stale`. */
   room: {
