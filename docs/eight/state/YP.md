@@ -3,9 +3,10 @@
 **Done**
 - M1310: the door on your own network and who may use it: `src/main/phone-*.ts`, `verify:one-phone`. Merged (#325).
 - M1312: the app's scrubber finds a key whatever stands against it (`src/shared/redact.ts`, asked for by the lead). Merged (#337), `verify:one-redact`.
+- M1311: the phone's page (`src/phone`), pairing in the settings sheet, what waits with its proof, Deny and "Send back, I'll explain at the Mac". `verify:one-phone-page`. Merged (#346).
 
-**In review**
-- M1311: the phone's page (`src/phone`), pairing in the settings sheet, what waits with its proof, Deny and "Send back, I'll explain at the Mac". `verify:one-phone-page`.
+**Paused** by Alex on 2026-12-24
+- Pick up here: merge #349 (this file only) once `verify` and `line` are green. Nothing else is open in this lane.
 
 **Next**
 - Accept, Allow and Send back with a sentence are built and stay off (`PHONE_MAY`) until the wave-3 review has passed the channel.
