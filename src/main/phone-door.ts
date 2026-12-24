@@ -149,12 +149,12 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
   const lineOf = (s: Socket): string => `${s.remoteAddress} ${s.remotePort}`
   const mayTry = counter(TRIES_A_MINUTE, deps.now)
   const mayAsk = counter(STRANGER_A_MINUTE, deps.now)
-  /** Both must have time left: the Mac's clock can be set back, and the other one stands still while the Mac sleeps. */
+  /** Both must have time left: the Mac's clock can be set back, and the other one may stand still while the Mac sleeps. */
   const live = (): { code: string; expiresAt: number } | null => {
     if (code === null) return null
     const left = Math.min(code.expiresAt - deps.now(), code.end - deps.ticks())
     if (left <= 0) { code = null; return null }
-    return { code: code.code, expiresAt: deps.now() + left }
+    return { code: code.code, expiresAt: Math.round(deps.now() + left) }
   }
 
   const send = (res: ServerResponse, status: number, body: unknown, more: Record<string, string> = {}): void => {

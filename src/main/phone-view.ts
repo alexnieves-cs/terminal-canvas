@@ -195,7 +195,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
       }
       case 'pair': {
         if (!door.isOpen()) return problem ?? 'Turn it on first.'
-        if (book.phones().length >= PHONES_MAX) return `${PHONES_MAX} phones are paired already. Remove one first.`
+        if (book.phones().length >= PHONES_MAX) return `${PHONES_MAX} phones are paired already. Remove one first, even if it is the one you are pairing again.`
         door.offer()
         return null
       }

@@ -153,6 +153,10 @@ const main = async () => {
   clock += T.PAIR_TTL_MS - 60_000
   ok('one-phone.pair.10 a clock set back does not end a code, or make it last longer', nudged?.code === back.code && nudged.expiresAt === clock - setBack && door.offered() === null, say(nudged))
   setBack = 0
+  door.offer()
+  setBack = -T.PAIR_TTL_MS
+  ok('one-phone.pair.12 a Mac that slept past the two minutes wakes to a code that is over', door.offered() === null, '')
+  setBack = 0
   const h = first.headers
   ok('one-phone.door.7 no page may frame it, nothing it hands out is read as something else, and it talks only to itself', /frame-ancestors 'none'/.test(h['content-security-policy']) && /connect-src 'self'/.test(h['content-security-policy']) && h['x-content-type-options'] === 'nosniff' && h['cross-origin-resource-policy'] === 'same-origin', say(h))
   const outer = Object.values(require('node:os').networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address
@@ -198,7 +202,10 @@ const main = async () => {
     const onIt = () => new Promise((done) => https.get({ host: '127.0.0.1', port, path: '/api/me', agent: own2, setHost: false, servername: HOST, ca: c.authority, headers: { host: `${HOST}:${port}`, cookie: `${T.COOKIE}=${key.cookie}`, [T.WORD]: key.word } }, (r) => { r.resume(); r.on('end', () => done([r.statusCode, r.socket?.localPort ?? r.req.socket.localPort])) }).on('error', (e) => done([e.code])))
     const before = await onIt()
     const crowd = []
+    // Every one of them asks for the page, as anybody may, and keeps the line.
+    const asks = (s) => new Promise((done) => { const t = tls.connect({ socket: s, servername: HOST, ca: c.authority }, () => t.write(`GET / HTTP/1.1\r\nHost: ${HOST}:${port}\r\n\r\n`)); t.on('error', done); t.once('data', done); t.once('close', done) })
     for (let i = 0; i < 70; i++) crowd.push(await new Promise((done) => { const s = net.connect({ port, host: '127.0.0.1', localAddress: `127.0.0.${10 + Math.floor(i / 10)}` }); s.resume(); s.on('error', () => {}); s.on('connect', () => done(s)) }))
+    await Promise.all(crowd.slice(6).map(asks))
     const through = await ask(at, 'GET', '/api/me', { key })
     ok('one-phone.attack.9 several neighbours holding every line do not keep the phone out', through.status === 200, say(through))
     const after = await onIt()
@@ -433,6 +440,22 @@ const main = async () => {
   ok('one-phone.desk.24 one look that could not say what the Mac is called keeps it open, two do not, and the Mac is not said to be renamed', unnamed && !G.desk.view().open && !/no longer/.test(G.desk.view().problem), say(G.desk.view()))
   G.s.host = HOST
   await G.desk.look('sure')
+  let ring
+  await G.desk.act({ act: 'turn-off' })
+  G.s.wait = new Promise((r) => { ring = r })
+  const reallyOpen = G.dr.open
+  let opened = 0
+  G.dr.open = (...a) => { opened++; return reallyOpen(...a) }
+  const askingNow = G.desk.act({ act: 'turn-on' })
+  await new Promise((r) => setTimeout(r, 20))
+  G.s.allowed = false
+  ring()
+  await askingNow
+  ok('one-phone.desk.30 One zoom turned off while the keychain was asking opens nothing, not even for a moment', !G.dr.isOpen() && opened === 0, String(opened))
+  G.dr.open = reallyOpen
+  G.s.wait = undefined
+  G.s.allowed = true
+  await G.desk.act({ act: 'turn-on' })
   G.s.allowed = false
   G.desk.view()
   await new Promise((r) => setTimeout(r, 20))
