@@ -87,6 +87,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        room:list / room:save
                        lead:plan
                        quick:view (M1260: what the menu bar panel may show, told only while it is open)
+                       lead:answer
                        routine:list / routine:save / routine:delete / routine:run
                        browser:read
                        preview:discover / preview:capture
@@ -107,6 +108,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        image:read / starter:prepare / practice:prepare / practice:picture
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
+                       decide:changed (what waits is not what it was)
 renderer  <--send---   pty:data (batched ~16ms) / pty:exit                         <--  main
                        agent:state / session:live / session:host / subagent:state
                        file:changed / usage:panel / attention:jump
@@ -126,6 +128,7 @@ renderer  <--send---   pty:data (batched ~16ms) / pty:exit                      
                        wire:ask (M703: `tc wire` asks the canvas, which owns the panels a wire lives on)
                        one:command (M1100: a menu command, while the One zoom window covers the canvas)
                        quick:ask (M1260: something asked for in the menu bar panel)
+                       decide:ask (M1210: the menu bar or a phone asks what waits, and for an answer; the window has both)
                        pool:mint / pool:event / boot:progress / cloud:changed
 main      --send-->    edit:copy / edit:paste / edit:undo / edit:redo              -->  renderer
                        canvas:counts / canvas:model / canvas:reset / canvas:plan

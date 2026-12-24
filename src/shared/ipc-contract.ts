@@ -1,5 +1,6 @@
 import type { TeamDraftRequest, TeamDraftResult } from './goal-team'
 import type { LeadPlanRequest, LeadPlanResult } from './lead/plan'
+import type { JudgeRequest, JudgeResult } from './answers/judge'
 import type { AdoptableSession } from './tmux-adopt'
 import type { AgentPlanReply, AgentPlanRequest } from './plan'
 import type { TaskEvidence, TaskEvidenceRequest, TaskExportResult, TaskIndexRow } from './task-deliverables'
@@ -23,6 +24,7 @@ import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
 import type { PhoneAct, PhoneResult, PhoneView } from './phone-door'
 import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
+import type { DecideAsk, DecideReply } from './decide'
 import type { ImageResult, StarterFiles } from './starter'
 import type { TemplateSaveResult } from './templates'
 import type { WatchTrigger } from './watch-trigger'
@@ -741,6 +743,8 @@ export const IPC = {
   LEAD_PLAN: 'lead:plan',
   /** M1260. The app's window tells main what the menu bar panel shows, and whether work is going on that would stop with it (main/voice-panel.ts). */
   QUICK_VIEW: 'quick:view',
+  /** M1231. A question and the lines of some cards in, sentences that each name a card out: one headless run with no tools. */
+  LEAD_ANSWER: 'lead:answer',
   /** M48. The environment report: what main found at startup, key names only. */
   ENV_REPORT: 'env:report',
   /** The UX pass (5.5). The claude/codex sessions already running in the person's own tmux. Read-only: `list-panes` on their default server, nothing else. */
@@ -876,6 +880,8 @@ export const IPC = {
   RULES_PAUSE: 'rules:pause',
   RULES_SWITCH: 'rules:switch',
   RULES_CONSIDER: 'rules:consider',
+  /** M1210. The window says that what waits for the person is another list now. */
+  DECIDE_CHANGED: 'decide:changed',
   /**
    * M1310. The door a paired phone uses on your own network (`shared/phone-door.ts`,
    * `main/phone-view.ts`). Like the rules above, THE WINDOW IS THE ONLY DOOR to it:
@@ -1528,7 +1534,9 @@ export const IPC_EVENTS = {
   /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
   ONE_COMMAND: 'one:command',
   /** M1260. Something the person asked for in the menu bar panel. The window that holds the rooms does it, and answers. */
-  QUICK_ASK: 'quick:ask'
+  QUICK_ASK: 'quick:ask',
+  /** M1210. What waits, a short proof of one, or an answer from the menu bar or the phone. The window answers (`main/decide.ts`). */
+  DECIDE_ASK: 'decide:ask'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2244,7 +2252,8 @@ export interface CanvasBridge {
   }
   files: {
     /** `path` is absolute and UNEXPANDED `~` is allowed: main resolves it. */
-    list: (path: string) => Promise<DirResult>
+    /** `all`: names that start with a dot too, whatever Settings says. */
+    list: (path: string, all?: true) => Promise<DirResult>
   }
   /** M311. See COMBINE_RUN. */
   combine: {
@@ -2489,9 +2498,10 @@ export interface CanvasBridge {
   goalTeam: {
     draft(req: TeamDraftRequest): Promise<TeamDraftResult>
   }
-  /** M1131. See LEAD_PLAN. */
+  /** M1131. See LEAD_PLAN and LEAD_ANSWER. */
   lead: {
     plan(req: LeadPlanRequest): Promise<LeadPlanResult>
+    answer(req: JudgeRequest): Promise<JudgeResult>
   }
   /** M320–M321. The task doors — see TASK_EVIDENCE, TASK_EVIDENCE_INDEX, TASK_EXPORT_HANDOFF. */
   tasks: {
@@ -2871,6 +2881,11 @@ export interface CanvasBridge {
   /** M703. `tc wire`, answered by the canvas. Optional for the same reason as kits. */
   wires?: {
     onAsk(handle: (req: WireAsk) => WireAnswer): () => void
+  }
+  /** M1210. Deciding from outside the window. Optional for the same reason. */
+  decide?: {
+    onAsk(handle: (req: DecideAsk) => Promise<DecideReply>): () => void
+    changed(): void
   }
 }
 

@@ -43,7 +43,7 @@ const receipt = (o = {}) => ({ v: 1, itemId: 't', title: 't', asked: { criteria:
 const offers = { proven: M.acceptOffer(receipt({ unproven: ['not reviewed'] })), missing: M.acceptOffer(receipt({ unproven: ['no check has run on this revision'], verdict: 'unproven' })), working: M.acceptOffer(receipt({ verdict: 'working' })), unnamed: M.acceptOffer(receipt({ change: undefined })), shared: M.acceptOffer(receipt({ changed: { ...changes, shared: true } })), none: M.acceptOffer(receipt({ changed: null })) }
 ok('decisions.accept.1 plain Accept only when nothing but the person\'s reading is left; anything unproven says "anyway"', offers.proven.offer && !offers.proven.anyway && offers.missing.offer && offers.missing.anyway, say(offers))
 ok('decisions.accept.2 no Accept for work in progress, content git cannot name, a shared folder or nothing at all, each with its reason', ['working', 'unnamed', 'shared', 'none'].every((k) => !offers[k].offer && offers[k].reason.length > 10), say(offers))
-const accept = read('src/renderer/decisions/useDecisionAccept.ts')
+const accept = read('src/renderer/decisions/accept-change.ts')
 const order = ['review.identity(', 'review.commit(', 'lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head, expectInto: p.into, ', 'ctx.onMarkReviewed('].map((s) => accept.indexOf(s))
 ok('decisions.accept.3 landing re-asks what the change is, commits only that content, merges only that commit, only onto the branch and commit the plan named, and records the reading last', order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])) && /expectIntoHead: p\.intoHead/.test(accept) && /expect: p\.change/.test(accept), say(order))
 

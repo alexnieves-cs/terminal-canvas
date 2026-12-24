@@ -266,7 +266,8 @@ export interface ReviewCommitRequest {
  * `refused` sends the user to their hooks and `failed` to their git.
  */
 export type ReviewCommitResult =
-  | { kind: 'committed'; sha: string }
+  /** `rewritten` (M1210): asked with `expect`, and the repository's own hook put something else in the commit than what was read. */
+  | { kind: 'committed'; sha: string; rewritten?: true }
   | { kind: 'nothing-to-commit' }
   | { kind: 'head-moved' }
   /** M285. The working tree's content differs from what the caller `expect`ed; nothing was staged. The fix is to look again. */

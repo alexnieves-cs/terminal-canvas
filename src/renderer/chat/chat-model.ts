@@ -2,7 +2,7 @@ import { PLAN_TOOL, type ContentBlock, type TranscriptTurn } from '@shared/trans
 import type { AgentBackend, AgentSessionSnapshot } from '@shared/agent-session'
 import { BACKENDS, DEFAULT_BACKEND } from '@shared/agent-backends'
 import type { ChatStateInput } from '@renderer/panels/panel-state'
-import { toolFilePath } from '@shared/tool-index'
+import { toolFilePath, toolFilePaths } from '@shared/tool-index'
 import { shortPath } from '@renderer/palette/panel-name'
 
 /**
@@ -421,6 +421,8 @@ export function toolArgument(input: Record<string, unknown>, keep = 2): string {
     const line = input.plan.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find((l) => l !== '') ?? 'a plan'
     return line.length > 96 ? line.slice(0, 93) + '…' : line
   }
+  const files = toolFilePaths(input)
+  if (files.length > 0) return `${shortPath(files[0]!, keep)}${files.length === 1 ? '' : ` and ${files.length - 1} more`}`
   const keys = Object.keys(input)
   return keys.length === 0 ? '' : keys.join(', ')
 }

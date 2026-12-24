@@ -106,7 +106,7 @@ export interface TaskNow {
   changed?: { files: number; added: number; removed: number }
   /** Absent: its folder has not been read, which is not the same as nothing found. */
   receipt?: Receipt
-  /** The steps no agent has done to this exact version, as the proof words them. */
+  /** The steps no agent has done to this exact version, as the proof words them. Never a command: these go to the planner as they are. */
   missing: readonly string[]
 }
 

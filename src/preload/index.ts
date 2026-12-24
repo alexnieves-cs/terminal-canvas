@@ -261,7 +261,7 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.PROMPT_DELETE, id)
   },
   files: {
-    list: (path: string) => ipcRenderer.invoke(IPC.FS_LIST, path)
+    list: (path: string, all?: true) => ipcRenderer.invoke(IPC.FS_LIST, path, all)
   },
   env: {
     report: (again?: boolean) => ipcRenderer.invoke(IPC.ENV_REPORT, again === true),
@@ -426,7 +426,8 @@ const bridge: CanvasBridge = {
     draft: (req) => ipcRenderer.invoke(IPC.TEAM_DRAFT, req)
   },
   lead: {
-    plan: (req) => ipcRenderer.invoke(IPC.LEAD_PLAN, req)
+    plan: (req) => ipcRenderer.invoke(IPC.LEAD_PLAN, req),
+    answer: (req) => ipcRenderer.invoke(IPC.LEAD_ANSWER, req)
   },
   // M320. The task doors.
   tasks: {
@@ -683,6 +684,18 @@ const bridge: CanvasBridge = {
       ipcRenderer.on(IPC_EVENTS.WIRE_ASK, wrapped)
       return () => ipcRenderer.removeListener(IPC_EVENTS.WIRE_ASK, wrapped)
     }
+  },
+  decide: {
+    onAsk: (handle) => {
+      const wrapped = (_event: IpcRendererEvent, envelope: { replyChannel: string; req: Parameters<typeof handle>[0] }): void => {
+        // Nothing is said for one that broke: it may have gone through, and main says exactly that when it is told nothing.
+        handle(envelope.req).then((reply) => ipcRenderer.send(envelope.replyChannel, reply),
+          (e: unknown) => { console.error('an answer from outside the window failed', e); ipcRenderer.send(envelope.replyChannel, null) })
+      }
+      ipcRenderer.on(IPC_EVENTS.DECIDE_ASK, wrapped)
+      return () => ipcRenderer.removeListener(IPC_EVENTS.DECIDE_ASK, wrapped)
+    },
+    changed: () => { void ipcRenderer.invoke(IPC.DECIDE_CHANGED) }
   },
   boot: {
     onProgress: (listener) => {

@@ -15,6 +15,7 @@ import type { CanvasSync } from '../presence/canvas-sync'
 import type { WorldFeedLink } from '../world-feed-link'
 import type { EventLog } from '../event-log'
 import type { TeamAskRouter } from '../team-ask-router'
+import type { Decide } from '../decide'
 import type { WatchRunner } from '../watch-runner'
 
 /**
@@ -115,6 +116,8 @@ export interface MainState {
   worldFeed: WorldFeedLink | null
   /** M701. The opt-in local event log (bootstrap/event-log-wiring.ts). Read at use by the agent:event fan-out, the PTY manager's agent:state hook, layout:save and quit; it writes nothing while telemetry.localEventLog is off. */
   eventLog: EventLog | null
+  /** M1210. Accept, send back, allow and deny from outside the window (bootstrap/decide-wiring.ts). The menu bar and the phone take their own door from it with `for(...)`. */
+  decide: Decide | null
   /** The signed-in person's user id, or null — what every agent event is stamped with. Replaced in index.ts once the account exists. */
   currentUserId: () => string | null
 }
@@ -149,6 +152,7 @@ export function createMainState(): MainState {
     teamAsks: null,
     worldFeed: null,
     eventLog: null,
+    decide: null,
     currentUserId: () => null
   }
 }
