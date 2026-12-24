@@ -6,7 +6,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | Lane | What | Done | Next | Blocked |
 |---|---|---|---|---|
 | YB | Browser control | | no state file yet | |
-| YR | Replay | | no state file yet | |
+| [YR](state/YR.md) | Replay | 1 | The history with no screen: every file at every step, ending on exactly what git has | **By hand**; Nothing yet has pressed the door in the packaged app |
 | YD | Three depths | | no state file yet | |
 | [YA](state/YA.md) | Answer cards | 2 | The answer that grows out of the prompt bar | **By hand**; One question asked of a real planner on a Mac with Claude Code signed in; **For the others**; YV: `sayToLead` comes with the answer in the bar, in `src/renderer/one/answers/say.ts`; YL: `namesIn` in `src/shared/answers/ask.ts` finds what the bar will tint; YD: the cards are `Card` in `src/shared/answers/types.ts` |
 | [YM](state/YM.md) | Room memory | 3 | The memory as a small sheet in the room |  |

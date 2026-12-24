@@ -112,9 +112,9 @@ Ships as: 7.0.0.
 - **M1240** An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. ([log](build-log/m1240-own-copy.md))
 - **M1231** A question that needs judgment can be asked of the lead's planner. ([log](build-log/m1231-ask-the-planner.md))
 - **M1230** The lead answers questions from the record, with cards you can check. ([log](build-log/m1230-answers.md))
+- **M1210** Accept, send back, allow and deny from outside the window, through one door. ([log](build-log/m1210-decide.md))
 - **M1141** A card opens into the proof: how it was made, who checked it, Accept and Send back. ([log](build-log/m1141-proof-surface.md))
 - **M1140** A room's rule lands finished work by itself. ([log](build-log/m1140-room-rule-lands.md))
 - **M1136** The plan gives work on the way the room does, and says when it is stopped. ([log](build-log/m1136-plan-uses-the-rooms-buttons.md))
-- **M1135** A pull request says when a new channel is not counted. ([log](build-log/m1135-ipc-count.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
