@@ -187,7 +187,7 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     for (let i = 0; i < 5; i += 1) { clock += 120_000; await w.runner.look() }
     return eq([open.length > 0, quiet, w.did.some((d) => d.startsWith('start '))], [true, [0, true], true])
   })
-  await check('door.look.1 looked over, work that had begun waits for the person and says why, the rest starts, and it can still be undone', async () => {
+  await check('door.look.1 looked over, work that had begun waits for the person and says why, and it can still be undone', async () => {
     const a = app(), was = a.disk(); moved(a)
     const items = a.store.current().workspaces.find((x) => x.id === a.ws).workItems.map((i) => ({ itemId: i.id, state: i.state }))
     const rooms = a.store.rooms(a.ws), begun = rooms.flatMap((r) => M.startsIn(r, items).begun.map((b) => b.itemId))
@@ -197,6 +197,33 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     const left = kept.flatMap((r) => M.startsIn(r, items).begun.map((b) => b.itemId))
     const last = M.lastMove(kept), undone = a.moving.undo(a.ws, last.moveId), back = a.disk()
     return eq([begun.length > 1, blocked.sort(), left, kept.every((r) => r.reviewed === undefined), undone.kind, back === was], [true, begun.slice(1).sort(), [begun[0]], true, 'undone', true])
+  })
+  await check('door.look.4 what the look over says will come of it is what the room does: in every moved room, whatever had begun and whatever they let start', async () => {
+    const said = {}, wrong = []
+    for (const state of ['todo', 'working', 'review', 'mixed']) for (const let_ of ['none', 'one', 'all']) {
+      const a = app(); moved(a)
+      const ws = a.store.current().workspaces.find((x) => x.id === a.ws), mates = a.store.current().teammates
+      const items = ws.workItems.map((i, n) => ({ itemId: i.id, state: state === 'mixed' ? ['todo', 'working'][n % 2] : state }))
+      const rooms = a.store.rooms(a.ws), chat = rooms.flatMap((r) => r.team).find((x) => x.agentId.startsWith('p:')) ?? { agentId: 'p:c-1', since: 1 }
+      const plan = rooms.flatMap((r) => r.plan), mate = rooms.flatMap((r) => r.team).find((x) => x.agentId.startsWith('t:'))
+      // The moved rooms, and one with all of the work and: a teammate, a conversation with no name, nobody.
+      const all = { ...rooms[0], plan, handovers: rooms.flatMap((r) => r.handovers), moves: [] }
+      const cases = [...rooms, { ...all, team: [mate] }, { ...all, team: [chat] }, { ...all, team: [] }]
+      for (const room of cases) {
+        const begun = M.startsIn(room, items).begun.map((b) => b.itemId), start = new Set(let_ === 'none' ? [] : let_ === 'one' ? begun.slice(0, 1) : begun)
+        const facts = { requests: [], requestsOf: () => null }
+        const { work, comes } = M.comesOf(room, items, start, facts, (x) => mates.some((t) => x === `t:${t.id}`))
+        const b = app(); const kept = b.store.saveRooms(b.ws, { rooms: [{ ...room, rev: 0 }], removed: [] })
+        if (kept.kind !== 'saved') throw new Error(JSON.stringify([kept, room.team]))
+        const w = watched(b); await w.rooms.load()
+        await w.rooms.change((rs) => ({ ok: true, value: rs.map((r) => M.lookOver(r, items, { start, stop: false, at: clock }).value) }))
+        for (let i = 0; i < 3; i += 1) { clock += 120_000; await w.runner.look() }
+        const given = w.rooms.get()[0].handovers.filter((h) => h.events.some((e) => e.kind === 'assigned')).map((h) => h.itemId)
+        said[comes.kind] = (said[comes.kind] ?? 0) + 1
+        if ((given.length > 0) !== (comes.kind === 'starts') || given.some((x) => !work.includes(x))) wrong.push([state, let_, room.team.length, comes, given])
+      }
+    }
+    return (wrong.length === 0 && ['nothing', 'starts', 'hires', 'nobody', 'paused'].every((k) => said[k] > 0)) || { said, wrong: wrong.slice(0, 5) }
   })
   await check('door.look.2 opened with nothing started, the runner starts nothing; a room somebody else looked over first is left as it is', async () => {
     const a = app(); moved(a)

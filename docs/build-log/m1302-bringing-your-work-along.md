@@ -12,22 +12,26 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
 - **After the yes**, one line says how many rooms came and that nothing has started, with Undo. Undo stays at the top
   of the floor until one of those rooms has been used.
 - **In a room nobody has looked over**, a line over the prompt bar opens the look over: what would start and in what
-  order, what had begun already, and notes that came with it. "Open it, start nothing" stops the room as it opens.
+  order, or why nothing will, what had begun already, and notes that came with it. "Open it, start nothing" stops the
+  room as it opens.
 
 ## Decisions worth knowing
 
 - **Work that had begun waits.** A task that was being worked on, or that waited for a review, has nothing built in the
   room's own copy, so the room would build it again from nothing. The look over records it as blocked, with a sentence
-  that says why, and the person turns on what they do want built there. Asking for the look over, not for each task,
-  keeps that to one place.
-- **Yes means the plan on screen.** Pressed while a change is still being worked out, the yes waits for that answer
-  first. When the canvas changed meanwhile, the new plan is shown and nothing is made.
+  that says why, and the person turns on what they do want built there.
+- **The look over does not guess what will start.** `comesOf` asks the room's own rules. Two pieces that had begun wait
+  for the person, and a room gives out nothing new while two things do. A conversation with no name is given no work.
+  An empty room is different: the lead brings somebody in, and that uses the person's plan. The first version said
+  "Agents here begin on this" in all three.
+- **Yes means the plan on screen.** Pressed while a change is still being worked out, the yes shows that answer and asks
+  again. When the canvas changed meanwhile, the new plan is shown and nothing is made.
 - **The step is for every unread room**, not only moved ones: a room from a file or from somebody else has the same
   `reviewed: false`.
 - **A look over does not stop an undo.** It hands no work out. The first task given to anybody does.
 - **A canvas kept back once is not trusted again.** When "Restore panel layout" was off at any look since the app
-  opened, the file is behind the window, and nothing can be brought in until the app is opened again. This closes a gap
-  that M1301 left between turning it on and the next save.
+  opened, the file is behind the window, and nothing can be brought in until the app is opened again. Turned off and on
+  with no look between, it is still missed.
 - The list a menu holds is made when somebody opens it: 300 menus of 22 rooms each is 6,600 lines nobody asked for.
 
 ## Proof
@@ -35,12 +39,17 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
 - `scripts/verify-one-moving-screen.cjs`, in Electron with real keys, on the canvas 7.0.0 wrote: offered, changed, made,
   undone, changed meanwhile, refused, put off, newer, and all of it by keyboard. 200 panels and 200 tasks open as a plan
   in under a second.
-- `door.look.*` in `scripts/verify-one-moving-door.cjs`: what waits after a look over, that a stopped room starts nothing
-  with the room's own runner, and which move can be undone.
+- `door.look.*` in `scripts/verify-one-moving-door.cjs`: what the look over says is held against what the room's own
+  runner then does, over every moved room, every state its work was in and every choice; that a stopped room starts
+  nothing; and which move can be undone.
 - Pictures in light and dark were looked at: `npm run dev:web`, then `/one-moving/` (`?theme=dark&rooms=1&many=200`).
 
 ## Not done
 
+- A room with only unnamed conversations has work and nobody to do it, and the lead does not see that: it counts them as
+  able to take it (`src/shared/lead/look.ts`). The look over says so. Asked of the lead.
+- That the lead brings somebody into an empty room is read from its code. `door.look.4` runs the runner, not the lead.
+- With "Restore panel layout" off since the launch, nothing is offered and nothing is said about it.
 - Not tried in the packaged app, on a Mac, or with a person's own canvas. The stand-in for main is a page.
 - The floor says of an unread room that it came from somewhere else, and names an agent by its folder. Asked of the lead.
 - `roomPromptFor` must leave unread rooms alone first (`src/shared/rooms/prompt.ts`): a chat that was going would be told

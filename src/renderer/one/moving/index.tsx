@@ -41,7 +41,7 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
 
   /** Asked after the floor is drawn, so that a large canvas costs the opening nothing. */
-  const look = useCallback(async (): Promise<Seen | null> => {
+  const look = useCallback(async (): Promise<Seen | string | null> => {
     const mine = (asked.current += 1)
     const answer = await window.canvas.moving.look(workspaceId).catch(() => null)
     if (!here.current || mine !== asked.current) return null
@@ -49,7 +49,7 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
     const plan = answer?.kind === 'plan' && Array.isArray(answer.plan?.rooms) ? answer : null
     setSeen(plan)
     setNewer(answer?.kind === 'refused' && answer.newer === true ? answer.reason : null)
-    return plan
+    return plan ?? (answer?.kind === 'refused' ? answer.reason : 'The canvas could not be read. Try again.')
   }, [workspaceId])
   // The canvas is the main thing it hangs on, but that changes with every token. Which rooms there are, and coming back to the floor, are when it is asked again.
   const which = rooms.map((r) => r.id).join('\n')
@@ -58,8 +58,8 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
   const last = useMemo(() => lastMove(rooms), [rooms])
   const begin = async (): Promise<void> => {
     const now = await look()
-    if (now !== null) { setSaid(null); setOpen(true) }
-    else if (here.current) setSaid({ words: 'The canvas could not be read. Try again.', bad: true })
+    if (typeof now === 'string') setSaid({ words: now, bad: true })
+    else if (now !== null) { setSaid(null); setOpen(true) }
   }
   const putOff = (): void => {
     setLater(true)
@@ -89,6 +89,10 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
     engine.paletteActions.goToPanel(panelId)
   }
 
+  // What was pressed may be gone with what it did, and the keyboard would be nowhere.
+  const says = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (said !== null && document.activeElement?.matches('button, input, textarea, select, a') !== true) says.current?.focus() }, [said])
+
   const some = seen !== null && seen.plan.rooms.length > 0
   const card = some && rooms.length === 0 && !later && !isNew
   return (
@@ -109,7 +113,7 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
       {(said !== null || newer !== null || (!card && !isNew && (some || last !== null))) && (
         <div className="one-moving__later">
           {(said !== null || newer !== null) && (
-            <div className="one-moving__said" data-bad={said?.bad || newer !== null || undefined}>
+            <div ref={says} tabIndex={-1} className="one-moving__said" data-bad={said?.bad || newer !== null || undefined}>
               <LeadLine onUndo={said?.undo === undefined ? undefined : () => { void undo(said.undo as string) }}>{said?.words ?? newer}</LeadLine>
             </div>)}
           {!card && !isNew && some && <Button look="quiet" onClick={() => { void begin() }}>Bring in work</Button>}

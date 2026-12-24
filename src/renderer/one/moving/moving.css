@@ -45,7 +45,7 @@
 [data-eight] .one-move__stays section { margin: 0; padding-top: var(--z-4); break-inside: avoid; }
 [data-eight] .one-move__stays h3 { font-size: var(--z-fs-ui); font-weight: 500; color: var(--z-ink-2); }
 
-[data-eight] .one-unread { position: absolute; z-index: 5; left: 50%; bottom: 132px; translate: -50% 0; display: flex; align-items: center; gap: var(--z-4); max-width: calc(100% - 2 * var(--z-6)); box-sizing: border-box; padding: 10px 10px 10px 20px; border-radius: var(--z-r-xl); background: var(--z-need-bg); box-shadow: var(--z-edge), var(--z-lift-1); }
+[data-eight] .one-unread { position: absolute; z-index: 5; inset: auto var(--z-6) 132px; margin-inline: auto; width: fit-content; display: flex; align-items: center; gap: var(--z-4); box-sizing: border-box; padding: 10px 10px 10px 20px; border-radius: var(--z-r-xl); background: var(--z-need-bg); box-shadow: var(--z-edge), var(--z-lift-1); }
 [data-eight] .one-unread p { margin: 0; color: var(--z-ink); }
 [data-eight] .one-unread .z8-btn { flex: none; }
 [data-eight] .one-look__work { margin-top: var(--z-3) !important; padding-left: 1.6em; color: var(--z-ink); }
@@ -55,5 +55,7 @@
 [data-eight] .one-look__begun li > span { min-width: 0; overflow-wrap: anywhere; }
 [data-eight] .one-look__notes { display: grid; gap: var(--z-2); margin-top: var(--z-2) !important; }
 [data-eight] .one-look__notes li { padding: var(--z-3) var(--z-4); border-radius: var(--z-r-m); background: var(--z-tone); color: var(--z-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 760px) { [data-eight] .one-unread { bottom: 150px; } }
+[data-eight] .one-moving__said:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 2px; border-radius: var(--z-r-m); }
+/* Too narrow to stand beside the headline: over the prompt bar instead. */
+@media (max-width: 1100px) { [data-eight] .one-moving__later { inset: auto var(--z-6) 128px; align-items: center; width: auto; } }
 @media (forced-colors: active) { [data-eight] :is(.one-moving, .one-unread, .one-move__room) { border: 1px solid; } }

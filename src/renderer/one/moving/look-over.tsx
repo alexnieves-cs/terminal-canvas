@@ -1,9 +1,22 @@
 import { useId, useState, type JSX } from 'react'
 import { Button, Sheet, Switch } from '@renderer/eight'
-import { lookOver, startsIn, type Started } from '@shared/moving'
+import { comesOf, lookOver, startsIn, type Comes, type Started } from '@shared/moving'
 import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
+import { roomFacts } from '../room/facts'
 import { count } from './words'
+
+function sentence(comes: Comes, n: number): string {
+  const it = n === 1 ? 'this' : `these ${n}`
+  switch (comes.kind) {
+    case 'nothing': return 'Nothing here would start by itself. Once the room is open, you and the lead can give it work.'
+    case 'starts': return `Agents here begin on ${it}, in this order, as they come free. They use your plan or key.`
+    case 'hires': return `Nobody works here yet. The lead brings agents in, and they begin on ${it}. They use your plan or key.`
+    case 'nobody': return `Nobody here takes work by themselves: these are conversations without a name. So nothing starts until you hire somebody for ${it}.`
+    case 'paused': return `${comes.waiting} things here would wait for you, and a room gives out nothing new while two do. So ${n === 1 ? 'this waits' : `these ${n} wait`} until you have dealt with them.`
+    case 'stopped': return `Everybody in this room was stopped. Nothing starts until you press Go on in it.`
+  }
+}
 
 /**
  * M1302. A room that came from the canvas, from a file or from somebody else
@@ -16,10 +29,11 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
   const [busy, setBusy] = useState(false)
   const id = useId()
   const items = engine.workItems.map((i): Started => ({ itemId: i.id, state: i.state }))
-  const { fresh, begun } = startsIn(room, items)
-  const title = (itemId: string): string => engine.workItems.find((i) => i.id === itemId)?.title ?? 'Work that is gone'
+  const { begun } = startsIn(room, items)
+  const title = (itemId: string): string => engine.workItems.find((i) => i.id === itemId)?.title ?? itemId
   const notes = room.memory.filter((n) => n.by === 'import')
-  const waits = fresh.length + start.size, nobody = room.team.length === 0
+  const { work, comes } = comesOf(room, items, start, roomFacts(room), (a) => a.startsWith('t:') && (engine.teammates?.some((t) => a === `t:${t.id}`) ?? true))
+  const starts = comes.kind === 'starts' || comes.kind === 'hires'
 
   const done = async (stop: boolean): Promise<void> => {
     setBusy(true)
@@ -42,17 +56,14 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
       title={`Look over “${room.name}”`} modal className="one-look" onClose={onClose}
       actions={
         <>
-          <Button look="quiet" disabled={busy} onClick={() => { void done(true) }}>Open it, start nothing</Button>
-          <Button look="main" disabled={busy} onClick={() => { void done(false) }}>{waits === 0 || nobody ? 'Open the room' : 'Start the room'}</Button>
+          {starts && <Button look="quiet" disabled={busy} onClick={() => { void done(true) }}>Open it, start nothing</Button>}
+          <Button look="main" disabled={busy} onClick={() => { void done(false) }}>{starts ? 'Start the room' : 'Open the room'}</Button>
         </>
       }
     >
-      <p>{waits === 0
-        ? 'Nothing here would start by itself. Once the room is open, you and the lead can give it work.'
-        : nobody ? 'Nobody works here yet, so nothing starts until somebody is hired. This is what they would begin with.'
-        : `Agents here begin on ${waits === 1 ? 'this' : `these ${waits}`}, in this order, as they come free. They use your plan or key.`}</p>
+      <p role="status">{sentence(comes, work.length)}</p>
       {problem !== null && <p className="one-move__trouble" role="alert">{problem}</p>}
-      {fresh.length > 0 && <ol className="one-look__work">{fresh.map((x) => <li key={x} dir="auto">{title(x)}</li>)}</ol>}
+      {work.length > 0 && <ol className="one-look__work">{work.map((x) => <li key={x} dir="auto">{title(x)}</li>)}</ol>}
       {begun.length > 0 && (
         <section>
           <h3>{count(begun.length, 'piece')} of work had begun already</h3>
@@ -69,7 +80,7 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
       {notes.length > 0 && (
         <section>
           <h3>Notes that came with it</h3>
-          <p>You did not write these. Read them before anybody works by them.</p>
+          <p>These came with the room. Read them before anybody works by them.</p>
           <ul className="one-look__notes">{notes.map((n) => <li key={n.id} dir="auto">{n.text}</li>)}</ul>
         </section>)}
     </Sheet>

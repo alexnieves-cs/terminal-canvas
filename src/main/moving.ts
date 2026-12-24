@@ -68,7 +68,7 @@ export function createMoving(deps: MovingDeps): Moving {
     // Then the file still holds the panels from before that was turned off, and the canvas on screen is another one. It does not
     // say to turn it on: the next save would put what is on screen over them.
     if (!restores()) wasOff = true
-    if (wasOff) return refused('“Restore panel layout” is off, or was when the app opened, so the app has not kept the canvas you see and cannot bring it into rooms')
+    if (wasOff) return refused('“Restore panel layout” is off, or was for a while, so the app has not kept the canvas you see and cannot bring it into rooms')
     const plan = text(workspaceId) ? planMove(deps.store.current(), workspaceId, changesFrom(changes)) : null
     if (plan === null) return refused('That workspace is not here')
     return { kind: 'plan', plan, seal: sealOf(plan) }

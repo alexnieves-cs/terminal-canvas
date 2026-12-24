@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { AgentShape, Button, Sheet } from '@renderer/eight'
 import { OWN, type MoveChanges, type MoveLook, type MovePlan, type PlannedAgent, type PlannedRoom } from '@shared/moving'
-import { ROOM_NAME_MAX, ROOM_TEAM_MAX } from '@shared/rooms'
-import { count, inRoom, staying, unmetNames } from './words'
+import { ROOM_NAME_MAX } from '@shared/rooms'
+import { askedOf, count, inRoom, staying, trouble } from './words'
 
 const STAY = 'stay', NEW = 'new'
 /** A room with sixty tasks says how many and shows the first few until it is asked. */
@@ -24,7 +24,7 @@ export interface MoveSheetProps {
 /**
  * M1302. What would happen, before any of it does. Every change goes back to
  * main and the plan comes again, so what stands here is always what the button
- * would do; the button waits for the last answer.
+ * would do: a yes that comes before the last answer shows that answer instead.
  */
 export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: MoveSheetProps): JSX.Element {
   const [seen, setSeen] = useState(first)
@@ -39,9 +39,10 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
   const making = useRef(false)
   const { plan } = seen
 
-  const change = useCallback((next: MoveChanges): void => {
+  const change = useCallback((did: MoveChanges): void => {
     if (making.current) return
-    setChanges(next)
+    setChanges(did)
+    const next = askedOf(did)
     setProblem(null)
     const mine = { changes: next, answer: window.canvas.moving.look(workspaceId, next).catch((e: unknown): MoveLook => ({ kind: 'refused', reason: e instanceof Error ? e.message : String(e) })) }
     newest.current = mine
@@ -57,8 +58,15 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
     making.current = true
     setBusy(true)
     try {
-      const asked = newest.current, look = await asked.answer
+      const drawn = seen.seal, asked = newest.current, look = await asked.answer
+      if (!here.current) return
       if (look.kind === 'refused') { setProblem(look.reason); return }
+      if (look.seal !== drawn) {
+        setSeen(look)
+        setProblem('Your last change is in now. Look again, then say yes.')
+        top.current?.focus()
+        return
+      }
       const made = await window.canvas.moving.make(workspaceId, asked.changes, look.seal)
       if (made.kind === 'moved') { onMoved(made.moveId, made.roomIds.length); return }
       if (!here.current) return
@@ -74,10 +82,22 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
     } finally { making.current = false; if (here.current) setBusy(false) }
   }
 
+  /** Moved to another card, a row is drawn anew, and the keyboard was on the old one. It goes to the new one, or to the top. */
+  const follow = useRef<string | null>(null)
+  useEffect(() => {
+    const ref = follow.current
+    if (ref === null) return
+    follow.current = null
+    if (document.activeElement !== null && document.activeElement !== document.body) return
+    const row = [...document.querySelectorAll<HTMLElement>('.one-move select')].find((x) => x.dataset.ref === ref)
+    ;(row ?? top.current)?.focus()
+  }, [seen])
+
   const without = (changes.without ?? []), put = changes.put ?? {}
   const send = (ref: string, to: string): void => {
     const { [ref]: _was, ...rest } = put
     const left = without.filter((x) => x !== ref)
+    follow.current = ref
     if (to === STAY) change({ ...changes, put: rest, without: [...left, ref] })
     else change({ ...changes, without: left, put: { ...rest, [ref]: to === NEW ? `${OWN}${crypto.randomUUID()}` : to } })
   }
@@ -94,7 +114,7 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
   }
   const left = out.filter((r) => without.includes(r.key))
   const stays = staying(plan), many = stays.reduce((n, g) => n + g.things.length, 0)
-  const alone = new Set(without)
+  const alone = new Set(without), not = trouble(plan, askedOf(changes))
 
   return (
     <Sheet
@@ -102,14 +122,14 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
       actions={
         <>
           <p className="one-move__sum" role="status">{plan.rooms.length === 0 ? 'Nothing here would go into a room.' : `${count(plan.rooms.length, 'room')} would be made.`}</p>
-          <Button look="quiet" onClick={onClose}>Not now</Button>
+          <Button look="quiet" onClick={onClose}>Cancel</Button>
           <Button look="main" disabled={busy || plan.rooms.length === 0} onClick={() => { void make() }}>{busy ? 'Making the rooms' : plan.rooms.length === 0 ? 'Make the rooms' : `Make ${count(plan.rooms.length, 'room')}`}</Button>
         </>
       }
     >
       <p ref={top} tabIndex={-1} className="one-move__lead">Nothing starts, and your canvas stays as it is. A conversation that is going goes on. You can undo this, and a copy of the canvas is kept.</p>
       {problem !== null && <p className="one-move__trouble" role="alert">{problem}</p>}
-      {plan.unmet.length > 0 && <p className="one-move__trouble" role="alert">This could not be done: {unmetNames(plan)}. A room holds at most {ROOM_TEAM_MAX} agents, and an agent is in one room.</p>}
+      {not !== null && <p className="one-move__trouble" role="alert">{not}</p>}
       <ul className="one-move__rooms" aria-label="Rooms that would be made">
         {plan.rooms.map((room) => (
           <PlannedCard
@@ -128,7 +148,7 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
         <details className="one-move__stays">
           <summary>{count(many, 'thing')} would stay on the canvas</summary>
           <p>Nothing is taken away. All of it is where it was, in the current app.</p>
-          <div>{stays.map((g) => <Group key={g.why} {...g} alone={alone} onShow={onShow} onBring={(ref) => { change({ ...changes, without: without.filter((x) => x !== ref) }) }} />)}</div>
+          <div>{stays.map((g) => <Group key={g.why} {...g} alone={alone} onShow={onShow} onBring={(ref) => { follow.current = ref; change({ ...changes, without: without.filter((x) => x !== ref) }) }} />)}</div>
         </details>)}
     </Sheet>
   )
@@ -155,14 +175,14 @@ function PlannedCard({ room, rooms, given, onName, onSend, onLeave }: {
           <li key={a.agentId}>
             <AgentShape id={a.agentId} name={a.name} mark="idle" size={28} />
             <span className="one-move__name" dir="auto">{a.name}</span>
-            <Where name={a.name} at={room} rooms={rooms} onSend={(to) => { onSend(refOfAgent(a), to) }} />
+            <Where of={refOfAgent(a)} name={a.name} at={room} rooms={rooms} onSend={(to) => { onSend(refOfAgent(a), to) }} />
           </li>
         ))}
         {shown.map((t) => (
           <li key={t.itemId}>
             {t.merged === undefined ? <span className="one-move__dot" aria-hidden="true" /> : <svg className="one-move__done" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>}
             <span className="one-move__name" dir="auto">{t.title}<small>{t.merged === undefined ? STATE[t.state] : `merged into ${t.merged.into}`}</small></span>
-            <Where name={t.title} at={room} rooms={rooms} onSend={(to) => { onSend(`task:${t.itemId}`, to) }} />
+            <Where of={`task:${t.itemId}`} name={t.title} at={room} rooms={rooms} onSend={(to) => { onSend(`task:${t.itemId}`, to) }} />
           </li>
         ))}
       </ul>
@@ -172,11 +192,11 @@ function PlannedCard({ room, rooms, given, onName, onSend, onLeave }: {
 }
 
 /** Where one thing goes. The rooms are listed once somebody is about to choose: two hundred tasks times fifty rooms is ten thousand rows nobody reads. */
-function Where({ name, at, rooms, onSend }: { name: string; at: PlannedRoom; rooms: MovePlan['rooms']; onSend: (to: string) => void }): JSX.Element {
+function Where({ of, name, at, rooms, onSend }: { of: string; name: string; at: PlannedRoom; rooms: MovePlan['rooms']; onSend: (to: string) => void }): JSX.Element {
   const [ready, setReady] = useState(false)
   const open = (): void => { setReady(true) }
   return (
-    <select aria-label={`Where ${name} goes`} value={at.key} onPointerDown={open} onFocus={open} onChange={(e) => { onSend(e.target.value) }}>
+    <select data-ref={of} aria-label={`Where ${name} goes`} value={at.key} onPointerDown={open} onFocus={open} onChange={(e) => { onSend(e.target.value) }}>
       {ready ? rooms.map((r) => <option key={r.key} value={r.key}>{r.name}</option>) : <option value={at.key}>{at.name}</option>}
       {ready && <><option value={NEW}>A new room</option><option value={STAY}>Stays on the canvas</option></>}
     </select>

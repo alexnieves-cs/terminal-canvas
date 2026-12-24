@@ -1,4 +1,5 @@
-import type { MovePlan, Placement, PlannedRoom } from '@shared/moving'
+import type { MoveChanges, MovePlan, Placement, PlannedRoom } from '@shared/moving'
+import { ROOM_TEAM_MAX } from '@shared/rooms'
 
 /** M1302. What the moving screens say that is worked out and not only written. */
 export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
@@ -24,5 +25,26 @@ export function staying(plan: MovePlan): { why: string; things: Placement[] }[] 
   return [...groups].map(([why, things]) => ({ why, things })).sort((a, b) => rank(a.things[0]) - rank(b.things[0]))
 }
 
-/** The names of what could not be done, a room's or a thing's. */
-export const unmetNames = (plan: MovePlan): string => and(plan.unmet.map((x) => `“${plan.rooms.find((r) => r.key === x)?.name ?? plan.fates.find((f) => f.thing.ref === x)?.thing.name ?? 'something that is gone'}”`))
+/**
+ * What main is asked, of what the person did. A name that is being typed has nothing in it for a moment, and what was put
+ * in a room that is left out stays with it: brought back, the room has it again.
+ */
+export function askedOf(c: MoveChanges): MoveChanges {
+  const without = c.without ?? [], put = Object.entries(c.put ?? {}), gone = put.filter(([, to]) => without.includes(to))
+  return {
+    names: Object.fromEntries(Object.entries(c.names ?? {}).filter(([, name]) => name.trim() !== '')),
+    without: [...new Set([...without, ...gone.map(([ref]) => ref)])],
+    put: Object.fromEntries(put.filter(([, to]) => !without.includes(to)))
+  }
+}
+
+/** Of what they asked for, what could not be done and why. A name for a room that is no longer made is nothing they need to hear about. */
+export function trouble(plan: MovePlan, asked: MoveChanges): string | null {
+  const things = plan.unmet.flatMap((ref) => {
+    const to = asked.put?.[ref], thing = plan.fates.find((f) => f.thing.ref === ref)?.thing
+    return to === undefined || thing === undefined ? [] : [{ name: `“${thing.name}”`, here: plan.rooms.some((r) => r.key === to) }]
+  })
+  if (things.length === 0) return null
+  const why = [...(things.some((t) => t.here) ? [`A room holds at most ${ROOM_TEAM_MAX} agents, and an agent is in one room.`] : []), ...(things.some((t) => !t.here) ? ['The room it was for is not here now.'] : [])]
+  return `This could not be done: ${and(things.map((t) => t.name))}. ${why.join(' ')}`
+}
