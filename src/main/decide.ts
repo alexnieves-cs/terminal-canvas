@@ -128,7 +128,6 @@ export function createDecide(deps: DecideDeps): Decide {
         },
         answer(key, act, words) {
           const s = keys.get(key)
-          sweep()
           if (s === undefined || s.from !== from || (s.until <= now() && s.answering !== true)) return Promise.resolve(no('old', 'What you were looking at is too old to answer. Open it again.'))
           if (s.answered !== undefined) return s.answered
           if (!s.can.includes(act)) return Promise.resolve(no('refused', 'That cannot be answered from here.'))
@@ -160,10 +159,12 @@ function out(text: string, max: number): { text: string; whole: boolean } {
   return { text: `${scrub(first.text.slice(0, max)).text}…`, whole: false }
 }
 /** What a tool is given is shown as JSON, where a line break is `\\n`: its last letter stands against a key that begins the next line, and hides it from a pattern that looks for the start of a word. */
-const ESCAPED = /\\(?:u[0-9a-f]{4}|.)/gi, STOP = '\ue000'
+const ESCAPED = /\\(?:u[0-9a-f]{4}|.)/gi, NESTED = /\\{2,}(?:u[0-9a-f]{4}|[nrtbfv])/gi, STOP = '\ue000'
 function scrub(text: string): { text: string; redacted: number } {
   const r = outward(text.replaceAll(STOP, '').replace(ESCAPED, (e) => e + STOP), 'a decision')
-  return { text: r.text.replaceAll(STOP, ''), redacted: r.redacted }
+  // Text inside text inside a request is escaped again: `\\\\nghp_`. Apart from the first pass, which knows a token that begins with an n.
+  const again = outward(r.text.replaceAll(STOP, '').replace(NESTED, (e) => e + STOP), 'a decision')
+  return { text: again.text.replaceAll(STOP, ''), redacted: r.redacted + again.redacted }
 }
 const line = (text: string): string => out(text.replace(/\s+/g, ' ').trim(), LINE_MAX).text
 const prose = (text: string): string => out(text, TEXT_MAX).text

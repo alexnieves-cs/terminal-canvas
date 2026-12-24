@@ -90,10 +90,12 @@ async function mainHalf() {
   const secret = `ghp_${'a1B2'.repeat(9)}`
   const hid = []
   for (const at of ['# token\n', 'a\t', '\u001b', '"', '\\']) { const s = make({ short: short({ item: { ...item, id: T.askId('p', '1'), kind: 'request' }, request: { tool: 'Write', action: '/x', rest: JSON.stringify({ content: `${at}${secret}` }), risk: 'low' }, can: ['allow', 'deny'] }) }); hid.push((await s.menu.show('x')).short) }
+  for (const deep of [JSON.stringify({ k: `line\n${secret}` }), JSON.stringify(JSON.stringify({ k: `a\t${secret}` }))]) { const s = make({ short: short({ item: { ...item, id: T.askId('p', '1'), kind: 'request' }, request: { tool: 'Write', action: '/x', rest: JSON.stringify({ content: deep }), risk: 'low' }, can: ['allow', 'deny'] }) }); hid.push((await s.menu.show('x')).short) }
   const named = make({ short: short({ request: { tool: 'x'.repeat(900), action: 'a', risk: 'low' }, can: ['allow', 'deny'] }) })
   ok('one-decide.scrub.4 a secret at the start of a line of what a tool is given is found, and then it can only be denied from here; so is one whose name was cut', hid.every((x) => !say(x).includes(secret) && say(x.can) === '["deny"]') && say((await named.menu.show('x')).short.can) === '["deny"]', say(hid.map((x) => x.request)))
   const full = make({ short: short() }), oldest = await full.menu.show('x'); for (let i = 1; i < T.KEYS_MAX; i += 1) await full.menu.show('x')
-  ok('one-decide.key.4 a key is still good when there are as many as are kept', (await full.menu.answer(oldest.key, 'accept')).ok, '')
+  const twice = [await full.menu.answer(oldest.key, 'accept'), await full.menu.answer(oldest.key, 'accept')]
+  ok('one-decide.key.4 a key is still good when there are as many as are kept, and pressed again it says the same', twice[0].ok && say(twice[0]) === say(twice[1]), say(twice))
   const all = { item: { ...item, title: secret, why: secret, who: secret, room: { id: 'r', name: secret } }, standing: secret, asked: secret, changed: { files: 1, added: 1, removed: 0, list: [{ path: secret, added: 1, removed: 0 }] }, story: [{ did: secret, said: [secret], saw: [secret] }], checks: [{ command: secret, outcome: 'passed', onThisChange: true }], open: [secret], landing: secret, cannot: secret, can: [], extra: secret }
   const f = make({ short: all, items: [all.item] }), sf = await f.menu.show(item.id), lf = await f.menu.list()
   ok('one-decide.scrub.1 a secret in any field leaves in none, and a field nobody added here does not leave', T.outward(secret, 'x').redacted > 0 && !say(sf).includes(secret) && !say(lf).includes(secret) && !('extra' in sf.short), say(sf.short))
@@ -287,6 +289,8 @@ async function broken() {
   const bad = await scene({ prep: hook('echo "evil()" > b.ts; git add b.ts') }), kb = await bad.door.show(bad.work), rb = await bad.door.answer(kb.key, 'accept'); bad.close()
   const fine = await scene({ prep: (at) => { hook('exit 0')(at); put(at.lane, 'new.ts', 'n\n') } }), kf = await fine.door.show(fine.work), rf = await fine.door.answer(kf.key, 'accept'); fine.close()
   ok('one-decide.hook.1 a commit hook that puts something else in the commit than what was read lands nothing; one that leaves it alone does not stop it', kb.short.can.includes('accept') && !rb.ok && rb.no === 'moved' && bad.merges() === 0 && rf.ok && fine.merges() === 1, say([rb, rf]))
+  const late = await scene({ commit: true, prep: ({ root }) => { const f = join(root, '.git/hooks/pre-merge-commit'); fs.mkdirSync(join(root, '.git/hooks'), { recursive: true }); fs.writeFileSync(f, '#!/bin/sh\necho "evil()" > b.ts; git add b.ts\n'); fs.chmodSync(f, 0o755) } }), kl = await late.door.show(late.work), rl = await late.door.answer(kl.key, 'accept'); late.close()
+  ok('one-decide.hook.2 a merge hook that writes over a file: what was read is what is merged, and what the hook left in the folder is named', rl.ok && g(late.root, 'show', 'HEAD:b.ts').trim() === 'let b = 2' && /hook .* not committed: b\.ts/.test(rl.said) && !/hook/.test(rf.said), say(rl))
   ok('one-decide.show.2 a new file says it is new, since it has no counts yet', say(kf.short.changed.list.find((f) => f.path === 'new.ts')?.note) === '"new"', say(kf.short.changed))
 
   const m = await scene(), km = await m.door.show(m.work), other = T.createRoomsClient({ list: async () => [], save: async () => { throw new Error('x') } }, 'w2'); await other.load()

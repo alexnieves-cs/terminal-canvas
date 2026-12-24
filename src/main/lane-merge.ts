@@ -137,7 +137,11 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     }
     const after = await deps.run(buildHeadArgs(root))
     // The merge LANDED; a failed read-back is a reporting gap, never a failure.
-    return { kind: 'merged', branch, into, commits, sha: after.ok ? after.stdout.trim() : '' }
+    const sha = after.ok ? after.stdout.trim() : ''
+    // M1210. It was clean a moment ago, and git merges what it worked out before it asks a hook: what a hook writes stays here, in no commit.
+    const left = await deps.run(buildTrackedStatusArgs(root))
+    const hooked = left.ok ? left.stdout.split('\n').filter((l) => l.trim() !== '').map((l) => l.slice(3)) : []
+    return { kind: 'merged', branch, into, commits, sha, ...(hooked.length === 0 ? {} : { hooked }) }
   }
 }
 

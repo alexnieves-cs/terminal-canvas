@@ -32,7 +32,7 @@ export interface LaneMergeRequest {
 export type LaneMergeResult =
   /** The dry run's answer: what WOULD be merged, into what. */
   | { kind: 'ready'; branch: string; into: string; commits: number; head: string; root: string; intoHead?: string; uncommitted?: true }
-  | { kind: 'merged'; branch: string; into: string; commits: number; sha: string }
+  | { kind: 'merged'; branch: string; into: string; commits: number; sha: string; /** M1210. Files with edits in the main tree right after, which was clean: a hook of the repository left them, and they are in no commit. */ hooked?: string[] }
   /** A named reason nothing was written — dirty trees, a detached main tree, nothing to merge. */
   | { kind: 'refused'; reason: string }
   /** The lane moved after the plan was shown; or, with `into`, the branch it merges into did. */
@@ -52,7 +52,7 @@ export function laneMergePlanSentence(plan: Extract<LaneMergeResult, { kind: 're
 export function laneMergeOutcome(result: LaneMergeResult): string {
   switch (result.kind) {
     case 'ready': return laneMergePlanSentence(result)
-    case 'merged': return `Merged ${result.commits} commit${result.commits === 1 ? '' : 's'} from ${result.branch} into ${result.into} (${result.sha.slice(0, 7)}).`
+    case 'merged': return `Merged ${result.commits} commit${result.commits === 1 ? '' : 's'} from ${result.branch} into ${result.into} (${result.sha.slice(0, 7)}).${result.hooked === undefined ? '' : ` A hook of this repository then left edits in your main folder that nobody has read and that are not committed: ${result.hooked.slice(0, 3).join(', ')}${result.hooked.length > 3 ? ` and ${result.hooked.length - 3} more` : ''}.`}`
     case 'refused': return result.reason
     case 'moved': return result.into !== undefined
       ? `Your repository changed after you looked: ${result.into} has a new commit, or another branch is checked out. Nothing was merged. Accept again to see the new plan.`
