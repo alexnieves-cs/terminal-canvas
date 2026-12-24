@@ -8,13 +8,13 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | YB | Browser control | | no state file yet | |
 | YR | Replay | | no state file yet | |
 | YD | Three depths | | no state file yet | |
-| YA | Answer cards | | no state file yet | |
+| [YA](state/YA.md) | Answer cards | 1 | The channel for a question that needs judgment, then the answer that grows out of the prompt bar | **For the others**; YV: `sayToLead` comes with the answer in the bar, in `src/renderer/one/answers/say.ts`; YL: `namesIn` in `src/shared/answers/ask.ts` finds what the bar will tint; YD: the cards are `Card` in `src/shared/answers/types.ts` |
 | YM | Room memory | | no state file yet | |
 | YG | Agents and plans | | no state file yet | |
 | YV | Voice and menu bar | | no state file yet | |
 | YS | Speed | | no state file yet | |
 | YL | Light and sound | | no state file yet | |
-| YF | First run | | no state file yet | |
+| [YF](state/YF.md) | First run | 1 | M1291: the first card on an empty floor | **By hand**; Agreed with YO: with no rooms, the first card shows only when the canvas has no panels and no tasks and the first run is not finished or put away (`isNewHere`... |
 | YO | Move old work over | | no state file yet | |
 | YP | Phone view | | no state file yet | |
 | [ZS](state/ZS.md) | Split the styling | 1 | finished | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |

@@ -117,7 +117,8 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
   // it gets that far.
   const agents = new AgentSessionManager({
     runner: vmLanes.runner,
-    command: state.claudePath ?? 'claude',
+    // M1290. A getter: the program may be installed while the app is open (Check again finds it).
+    get command() { return state.claudePath ?? 'claude' },
     // M90. Present only when found: an absent codex makes a codex send
     // `refused-backend`, never a spawn of a bare name that ENOENTs.
     ...(state.codexPath === null ? {} : { codex: { command: state.codexPath } }),
