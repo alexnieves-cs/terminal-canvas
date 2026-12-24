@@ -10,7 +10,7 @@ import { restoreFromSnapshot } from '../layout-snapshots'
 import { readVault } from '../vault-read'
 import { readImage } from '../image-read'
 import { prepareStarter } from '../starter-prepare'
-import { preparePractice } from '../practice-repo'
+import { practicePicture, preparePractice, prepareSkyline } from '../practice-repo'
 import { whichFromEnv } from '../shell-env'
 import { createRoutineRunner } from '../routine-runner'
 import { routineRefusal, ROUTINE_MIN_MS } from '../../shared/routines'
@@ -204,7 +204,10 @@ export function createPaletteWiring(
     starterPrepare: () => prepareStarter(join(app.getPath('userData'), 'starter')),
     // M836 (FR4). git from the login PATH main resolved, never /usr/bin/git:
     // on a Mac without the Command Line Tools that stub opens an install dialog.
-    practicePrepare: () => preparePractice(tmpdir(), whichFromEnv('git', state.loginEnv)),
+    practicePrepare: (project) => (project === 'skyline'
+      ? prepareSkyline(join(app.getPath('userData'), 'practice'), whichFromEnv('git', state.loginEnv), state.loginEnv)
+      : preparePractice(tmpdir(), whichFromEnv('git', state.loginEnv))),
+    practicePicture: (dir, name) => practicePicture(join(app.getPath('userData'), 'practice'), dir, name, state.loginEnv),
     snapshotRestore: (at, afterId) => {
       const path = join(app.getPath('userData'), 'layout-snapshots', `${at}.json`)
       let bytes: string

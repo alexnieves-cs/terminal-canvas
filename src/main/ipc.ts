@@ -159,7 +159,9 @@ export interface PaletteHandlers {
   /** M181. The starter's two files, written once under userData/starter. */
   starterPrepare(): StarterFiles
   /** M836. See PRACTICE_PREPARE. */
-  practicePrepare(): import('../shared/practice').PracticeResult
+  practicePrepare(project?: import('../shared/practice').PracticeProject): import('../shared/practice').PracticeResult
+  /** M1290. See PRACTICE_PICTURE. */
+  practicePicture(dir: string, name: string): Promise<import('../shared/practice').PracticePicture>
   snapshotRestore(at: number, afterId?: number): { kind: 'restored'; workspaceId: string } | { kind: 'refused'; reason: string }
   memoryList(root: string, limit: number): Promise<{ root: string; entries: unknown[]; skipped: number }>
   memoryAdd(req: { root: string; kind: string; text: string; panelId?: string; source?: { conversationId: string; turnId: string; taskId?: string } }): Promise<{ ok: true } | { ok: false; reason: string }>
@@ -1057,7 +1059,8 @@ export function registerIpcHandlers(deps: IpcDeps
   // name a file nobody meant.
   ipcMain.handle(IPC.IMAGE_READ, (_event, path: string) => (typeof path === 'string' && path.startsWith('/') ? palette.imageRead(path) : { kind: 'missing' as const }))
   ipcMain.handle(IPC.STARTER_PREPARE, () => palette.starterPrepare())
-  ipcMain.handle(IPC.PRACTICE_PREPARE, () => palette.practicePrepare())
+  ipcMain.handle(IPC.PRACTICE_PREPARE, (_event, project?: unknown) => palette.practicePrepare(project === 'skyline' ? project : undefined))
+  ipcMain.handle(IPC.PRACTICE_PICTURE, (_event, dir: unknown, name: unknown) => (typeof dir === 'string' && typeof name === 'string' ? palette.practicePicture(dir, name) : { kind: 'refused' as const, reason: 'a folder and a name are needed' }))
   ipcMain.handle(IPC.AGENT_CREATE, (_event, spec: AgentSessionSpec) => agents.create(spec))
   ipcMain.handle(IPC.AGENT_SEND, (_event, id: string, text: string, attachments: ChatAttachment[] = []) => agents.send(id, text, Array.isArray(attachments) ? attachments : []))
   ipcMain.handle(IPC.AGENT_CLIPBOARD_IMAGE, () => agents.clipboardImage())
