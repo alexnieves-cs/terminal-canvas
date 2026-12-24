@@ -345,13 +345,13 @@ app.whenReady().then(async () => {
   const s4 = await go({ do: 'type', ref: wifi, text: 'hunter2' }, p)
   const lateYes = [titleNow(), await inPage('i.value')]
   later.splice(0).forEach((r) => r(false))
-  ok('one-browser.stop.14 a yes that comes late does not cover other words beside the button, or another name on the field', s1.waiting && s2.waiting && s3.waiting && s4.waiting && lateYes.join() === 'Swaps,' && /Car, \$90,000/.test(asked[2]?.q.near) && asked[3]?.q.field === 'Bank password', JSON.stringify({ s1, s2, s3, s4, lateYes, asked: asked.map((a) => a.q) }))
+  ok('one-browser.late.1 a yes that comes late does not cover other words beside the button, or another name on the field', s1.waiting && s2.waiting && s3.waiting && s4.waiting && lateYes.join() === 'Swaps,' && /Car, \$90,000/.test(asked[2]?.q.near) && asked[3]?.q.field === 'Bank password', JSON.stringify({ s1, s2, s3, s4, lateYes, asked: asked.map((a) => a.q) }))
   answer = async () => { await inPage('w.textContent="A boat, $7,000";n.textContent="Mail password";1'); return true }
   await open('/swaps', p)
   const s5 = await go({ do: 'click', ref: ref('button "Buy now"') }, p)
   await open('/swaps', p)
   const s6 = await go({ do: 'type', ref: ref('textbox "Wifi password"'), text: 'hunter2' }, p)
-  ok('one-browser.stop.15 nor what changed while the person was reading', no(s5, /words beside the button changed/) && titleNow() === 'Swaps' && no(s6, /name of the field changed/) && await inPage('i.value') === '', JSON.stringify({ s5, s6, t: titleNow() }))
+  ok('one-browser.late.2 nor what changed while the person was reading', no(s5, /words beside the button changed/) && titleNow() === 'Swaps' && no(s6, /name of the field changed/) && await inPage('i.value') === '', JSON.stringify({ s5, s6, t: titleNow() }))
   answer = () => true
   await open('/pay2', p)
   const five = await go({ do: 'click', ref: ref('button "Pay \\$5"'), ok: true }, p)
@@ -360,7 +360,7 @@ app.whenReady().then(async () => {
   ok('one-browser.stop.12 a page that asks again about the payment the person allowed is told OK, and one that asks out of nowhere is told Cancel and why', fiveTitle === 'PAID5' && has(six, /Cancel.*has not said yes/) && titleNow() === 'UNPAID', JSON.stringify({ five, fiveTitle, six }))
   await open('/pay2', p)
   const seven = await go({ do: 'click', ref: ref('button "Pay \\$7"'), ok: true }, p)
-  ok('one-browser.stop.16 a yes to one sum is not a yes to the larger one the page asks about next', has(seven, /Cancel.*has not said yes/) && titleNow() === 'UNPAID', JSON.stringify({ seven, t: titleNow() }))
+  ok('one-browser.late.3 a yes to one sum is not a yes to the larger one the page asks about next', has(seven, /Cancel.*has not said yes/) && titleNow() === 'UNPAID', JSON.stringify({ seven, t: titleNow() }))
   answer = () => false
   await open('/send', p)
   const unsent = await go({ do: 'type', ref: ref('textbox "Note"'), text: 'hi', add: true, enter: true }, p)
