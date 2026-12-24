@@ -6,8 +6,6 @@
  *
  * The question and the lines are scrubbed as they are read (`readJudgeRequest`),
  * so what the window sent is never trusted to have been.
- *
- * Nothing is wired to this yet. Its channel comes in a pull request of its own.
  */
 import { homedir } from 'node:os'
 import { JUDGE_SCHEMA, JUDGE_SYSTEM_PROMPT, judgePrompt, parseJudgeReply, readJudgeRequest, type JudgeResult } from '../shared/answers'
@@ -16,6 +14,7 @@ import { tokensOf } from './lead-planner'
 import { askPlanner, type TeamDrafterDeps } from './team-draft'
 
 export interface Judge { ask(req: unknown): Promise<JudgeResult> }
+export const INERT_JUDGE: Judge = { ask: async () => ({ kind: 'refused', reason: 'The lead is not wired here' }) }
 export interface JudgeDeps extends Omit<TeamDrafterDeps, 'now'> {
   /** What a run read and wrote, for each model: counted where every agent's is. */
   spent?: (byModel: Record<string, TokenTotals>) => void

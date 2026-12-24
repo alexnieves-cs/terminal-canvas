@@ -393,8 +393,9 @@ app.whenReady().then(() => {
   // +1: lane:update (M1111) — the main tree's branch brought into a lane, by the
   // app because the lane's agent may not merge. Writes the lane, never the main tree.
   // +1: lane:clashes (M1111), what a merge has left unsettled in a lane. Only read.
+  // +1: lead:answer (M1231), a question and some cards' lines out, sentences that each name a card back: no tools.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 243
+  const EXPECTED_CHANNELS = 244
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

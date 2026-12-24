@@ -59,6 +59,7 @@ const FORMS: readonly (readonly [Topic | 'merged', RegExp])[] = ([
   ['changed', `what did ${S} (?:do|change|build|finish)${WHEN}`],
   ['changed', `what (?:did|have) (?:i|we|you|they|the agents|everybody|everyone) (?:miss|missed|do|done|change|changed|get done|build|built|finish|finished)${WHEN}`],
   ['failed', `why (?:did|does|has|is|was) ${S} (?:fail|failed|failing|break|broken|broke|red|sent back|come back)(?: again)?`],
+  ['failed', `why ${S} (?:failed|broke|is failing|is broken)(?: again)?`],
   ['stuck', `why (?:did|does|has|is|was) ${S} (?:stop|stopped|blocked|stuck|held up|not moving)(?: again)?`],
   ['failed', `(?:what|why) (?:is|was|went) wrong(?: (?:with|in) ${S})?`],
   ['failed', `what (?:failed|broke|has failed)(?: (?:in|with) ${S})?${WHEN}`],
@@ -68,7 +69,7 @@ const FORMS: readonly (readonly [Topic | 'merged', RegExp])[] = ([
   ['cost', `how much (?:did|have|has) (?:i|we) (?:spend|spent)(?: on ${S})?${WHEN}`],
   ['cost', `(?:what is|how much is) the (?:total )?cost(?: of ${S})?${WHEN}`],
   ['stuck', `(?:who|what|which agents?|which tasks?) (?:is|are) (?:stuck|blocked|held up|not moving)(?: (?:in|on) ${S})?`],
-  ['stuck', `is (?:anyone|anybody|anything|${S}) (?:stuck|blocked|held up)(?: (?:in|on) ${S})?`],
+  ['stuck', `(?:is )?(?:anyone|anybody|anything|${S}) (?:stuck|blocked|held up)(?: (?:in|on) ${S})?`],
   ['waiting', `what(?: all)? (?:is|are) waiting(?: (?:for|on) me)?(?: in ${S})?`],
   ['waiting', `(?:what|who) (?:needs|is waiting (?:for|on)) (?:me|my (?:answer|attention|decision|input|review))(?: in ${S})?`],
   ['waiting', 'what do (?:you|they|the agents) need(?: from me)?'],
@@ -78,6 +79,7 @@ const FORMS: readonly (readonly [Topic | 'merged', RegExp])[] = ([
   ['safe', `(?:is|are) (?:they|these|those|everything|anything) (?:safe|ready|ok|okay|good|fine) to (?:accept|merge|land|ship)`],
   ['safe', `(?:can|should|may) i (?:safely )?(?:accept|merge|land) ${S}(?: now)?`],
   ['safe', `(?:can|should|may|could) ${S} (?:safely )?be (?:safely )?(?:accepted|merged|landed|shipped)(?: now)?`],
+  ['safe', `(?:has|is|was) ${S} (?:been )?(?:merged|accepted|landed|shipped)(?: yet| already)?`],
   ['safe', 'what (?:can|should) i (?:safely )?(?:accept|merge|land)(?: now)?']
 ] as const).map(([topic, form]) => [topic, new RegExp(`^${form}$`)] as const)
 
@@ -97,15 +99,15 @@ export type Read =
   | { kind: 'work' }
 
 /** Asks somebody to DO something, however politely, or offers it: "can you add…?", "how about…?", "why not…?". */
-const WANTS = /^(?:(?:can|could|would|won't|can't|couldn't) (?:you|we|somebody|someone|the)\b|will (?:you|we|somebody|someone)\b|(?:how|what) about\b|why (?:not|don't)\b|shall we\b|should(?:n't)? (?:we|there)\b|let's\b|do(?: not|n't)\b|please\b)/
+const WANTS = /^(?:(?:can|could|would|won't|can't|couldn't) (?:you|we|somebody|someone|the)\b|will (?:you|we|somebody|someone)\b|(?:how|what) about\b|why (?:not|don't)\b|shall we\b|should(?:n't)? (?:we|there)\b|let's\b|do(?: not|n't)\b|please\b|(?:can|could|will|would) #\d+ (?:please )?(?:add|fix|make|build|change|remove|write|update|do|try|review|take|start|stop|move|rename)\b)/
 const ASKS = /^(?:who|whose|what|why|when|where|which|how|any|am|(?:is|are|was|were|did|does|do|has|have|had|can|could|will|would|should|might)(?:n't)?|can't|won't)\b/
 /** The same with no question mark, which most people leave out: only what cannot be anything else. "When it is done, deploy" is not a question. */
-const PLAINLY = /^(?:(?:who|whose|what|why|when|where|which(?: \S+)?|how(?: (?:much|many|long|far|often|big))?) (?:is|are|was|were|did|does|do|has|have|had|can|could|will|would|should)|(?:is|are|was|were|did|does)(?:n't)?)\b(?!.*[,;:]|.* (?:and|then) (?:then |please )?(?:fix|add|make|do|change|remove|start|try|tell|stop)\b)/
+const PLAINLY = /^(?:(?:who|whose|what(?: (?!(?:the|an?|this|that|it|i|we|you|they)\b)\S+)?|why|when|where|which(?: \S+)?|how(?: (?:much|many|long|far|often|big))?) (?:is|are|was|were|did|does|do|has|have|had|can|could|will|would|should)|(?:is|are|was|were|did|does)(?:n't)?|has (?:this|it|that|the|any\w+))\b(?!.*[,;:]|.* (?:should|must|needs? to) be\b|.* make (?:it|them|this|that)\b|.* (?:and|then) (?:then |please )?(?:fix|add|make|do|change|remove|start|try|tell|stop)\b)/
 
 function plain(text: string): string {
   return text.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”"]/g, '').replace(/\b(what|who|why|how|that|it)'s\b/g, '$1 is').replace(/\bwhats\b/g, 'what is').replace(/\bwhos\b/g, 'who is')
     .replace(/#(\d+)'s\b/g, '#$1').replace(/\s+/g, ' ').trim()
-    .replace(/^(?:hey |ok |okay |so |and )*(?:lead\b[,:]? ?)?(?:please )?/, '').replace(/(?:,? please)?[\s?!.]*$/, '')
+    .replace(/^(?:(?:hey|ok|okay|so|and),? )*(?:lead\b[,:]? ?)?(?:please )?/, '').replace(/^(?:tell|show) me (?=(?:who|what|why|how|which|whether)\b)/, '').replace(/(?:,? please)?[\s?!.…]*$/, '')
 }
 
 export function readQuestion(text: string, names: readonly Name[], here: Here): Read {
@@ -120,8 +122,10 @@ export function readQuestion(text: string, names: readonly Name[], here: Here): 
   masked = plain(masked + own(said.slice(last)))
   // As it was typed first: a task called "What's new" must not take the question of that name.
   const bare = plain(own(said))
+  // One called "The change" is what "the change" names.
+  const called = found.some((f) => /^the (?:task|work|room|change)$/i.test(f.name.text.trim()))
   for (const [of, form] of FORMS) {
-    const m = form.exec(bare) ?? form.exec(masked)
+    const m = (called ? null : form.exec(bare)) ?? form.exec(masked)
     if (m === null) continue
     const topic = of === 'merged' ? 'changed' : of
     const parts = m.slice(1).filter((x): x is string => x !== undefined)
@@ -135,7 +139,7 @@ export function readQuestion(text: string, names: readonly Name[], here: Here): 
   }
   // More than one sentence tells as well as asks, and what it tells may be work.
   const one = !/[.!?]\s+\S/.test(said)
-  return one && !WANTS.test(bare) && (/\?\s*$/.test(said) ? ASKS.test(bare) : PLAINLY.test(bare)) ? { kind: 'judge', found: namesIn(said, names) } : { kind: 'work' }
+  return one && !WANTS.test(bare) && !WANTS.test(masked) && (/\?\s*$/.test(said) ? ASKS.test(bare) : PLAINLY.test(bare)) ? { kind: 'judge', found: namesIn(said, names) } : { kind: 'work' }
 }
 
 const subjectOf = (n: Name): Subject => (n.kind === 'work' ? { itemId: n.id, ...(n.roomId === undefined ? {} : { roomId: n.roomId }) } : n.kind === 'agent' ? { agentId: n.id } : { roomId: n.id })

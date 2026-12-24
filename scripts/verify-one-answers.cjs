@@ -218,7 +218,7 @@ check('answer.cost.1 no reported cost is not zero, and a shared conversation is 
 })
 check('answer.cost.4 whoever worked on it and left no conversation is named, so what the others cost is not all of it', () => {
   const a = ask('cost', facts([room('r1', 'Shop', { cart: read(T0) })], { spent: [row('Ada', ADA, ['cart'], 1)] }), { itemId: 'cart' })
-  return said(a) === '“Build the cart” has cost at least $1.00 so far. Bo and Cy worked on it too, with no conversation left here to read a cost from.' && a.cards[0].partial === true || a
+  return said(a) === '“Build the cart” has cost at least $1.00 so far. Bo and Cy had it too, and no conversation here is recorded as doing it, so what that cost is not counted.' && a.cards[0].partial === true || a
 })
 check('answer.cost.5 what an unread room cost is left out as the answer says, and a room\'s own cost leaves out what was shared', () => {
   const rs = [room('r1', 'Shop', { cart: built(T0) }), room('r2', 'Yard', {}), room('r3', 'Theirs', {}, { reviewed: false })]
@@ -333,7 +333,7 @@ check('answer.every.1 every sentence and card has a source, no more than two car
 
 /* ── Judgment ────────────────────────────────────────────────────────────── */
 
-const FACTS = [{ id: 'c1', line: 'task "Build the cart"; 3 files changed; npm test failed' }, { id: 'c2', line: 'cost of room "Shop"; At least $1.20, from 2 conversations.' }]
+const FACTS = [{ id: 'c1', line: 'task "Build the cart"; 3 files changed; npm test failed', ran: { passed: [], failed: ['npm test'] } }, { id: 'c2', line: 'cost of room "Shop"; At least $1.20, from 2 conversations.' }]
 const reply = (say, missing = '') => JSON.stringify({ type: 'result', total_cost_usd: 0.02, structured_output: { say, missing } })
 check('answer.judge.1 a sentence is kept only when it names a card and its numbers are on that card', () => {
   const keep = [{ text: 'The cart changed 3 files and its test failed', cards: ['c1'] }, { text: 'Shop cost at least $1.2 (c2)', cards: ['c2'] }]
@@ -351,7 +351,7 @@ check('answer.judge.6 work is never called good, its runs are not told the other
   const kept = (text, cards = ['c1'], fs = FACTS) => M.parseJudgeReply(reply([{ text, cards }]), fs).say.length === 1
   const drop = ['It’s safe to accept.', 'There is no problem, so it is safe to accept.', 'It is completely and utterly safe.', 'This change remains safe.', 'It is ready to accept.', 'You can merge it.', 'You can merge the cart safely', 'The work is finished.', 'It is verified and correct', 'The cart is safe to merge, with no failures', 'Nothing failed, and it is correct', 'All is well', 'No tests failed.', 'Zero tests failed.', 'npm test passed.', 'It changed fifteen files', 'It changed twenty files', 'It changed a hundred files', 'It changed 3 thousand files', 'It changed ３０ files']
   const keep = ['Its test failed.', 'It has not been shown to be correct.', "The record doesn't say whether it is safe.", 'The cart changed three files.']
-  const nine = Array.from({ length: 9 }, (_, i) => ({ id: `c${i + 1}`, line: 'task "x"; npm test failed' }))
+  const nine = Array.from({ length: 9 }, (_, i) => ({ id: `c${i + 1}`, line: 'task "x"; npm test failed', ran: { passed: [], failed: ['npm test'] } }))
   const wrong = [...drop.filter((t) => kept(t)), ...keep.filter((t) => !kept(t))]
   const count = [kept('9 tests failed.', nine.map((x) => x.id), nine), kept('Two tasks failed.', ['c1', 'c2'], nine), kept('Three tasks failed.', ['c1', 'c2'], nine)]
   return wrong.length === 0 && eq(count, [false, true, false]) || [wrong, count]
@@ -362,7 +362,7 @@ check('answer.judge.7 a title cannot speak as a fact, a password in a command st
   const f = facts([room('r1', 'Shop', { cart: blocked(T0) })], { task: () => ({ title, line: 'l', mark: 'need', missing: [], receipt: receipt({ checks: runs }) }) })
   const { facts: lines, cards } = M.cardsFor(f, {}, []), line = lines[0].line
   const names = ['PGPASSWORD=hunter22 npm test', 'npm test --password hunter22', 'curl -u bob:hunter22 https://a.b', 'cd app && A=hunter22 npx vitest run src/x.ts', 'echo "hunter22"', 'https://bob:hunter22@a.b'].map(M.commandName)
-  return line.split('"').length === 5 && /blocked, waiting for the person; .*npm test failed/.test(line) && cards.some((c) => c.kind === 'run') && eq(names, ['npm test', 'npm test', 'curl', 'npx vitest run', 'echo', 'a command']) || [lines, names]
+  return line.split('"').length === 5 && /blocked, waiting for the person; .*npm test failed/.test(line) && cards.some((c) => c.kind === 'run') && eq(names, ['npm test', 'npm test', 'curl', 'npx vitest', 'echo', 'a command']) || [lines, names]
 })
 check('answer.judge.8 a kept answer finds its cards again by what they are, as they are now', () => {
   const at = (cart, login) => facts([room('r1', 'Shop', { cart, login })])
@@ -370,6 +370,53 @@ check('answer.judge.8 a kept answer finds its cards again by what they are, as t
   const kept = JSON.parse(JSON.stringify(M.keep({ say: [{ text: 'A.', cards: [`c${i + 1}`] }] }, was.cards, 5)))
   const a = M.judgedAnswer(kept, at(merged(T0 + 2 * H), built(T0))), gone = M.judgedAnswer(kept, facts([]))
   return a.asOf === 5 && a.cards.length === 1 && a.cards[0].id === 'work:cart' && /it is in main/.test(a.cards[0].more[0].text) && gone.cards.length === 0 && gone.say[0].from[0].itemId === 'cart' || [kept, a, gone]
+})
+check('answer.judge.9 how a run ended and what is merged are read from the record, never off a title or another run', () => {
+  const fact = (line, more = {}) => [{ id: 'c1', line, ...more }], kept = (text, fs) => M.parseJudgeReply(reply([{ text, cards: ['c1'] }]), fs).say.length === 1
+  const titled = fact('task "Show passed orders" in room "Shop"; being built'), failing = fact('task "Show failed payments" in room "Shop"; being built')
+  const lint = fact('task "Cart"; npm run lint passed', { ran: { passed: ['npm run lint'], failed: [] } }), bad = FACTS.slice(0, 1), done = fact('task "Cart"; merged', { merged: true })
+  const drop = [['Its tests passed', titled], ['No tests failed', titled], ['Its tests failed', failing], ['npm test passed', lint], ['All tests passed', lint], ['Nothing failed', lint], ['npm test did not pass', lint], ['It is not merged', done], ['It has been merged', lint],
+    ...['npm test succeeded', 'All checks are green', 'Nobody broke it', 'It has been merged', 'Go ahead and merge it', 'It is OK to accept', 'LGTM', 'It works', 'It is done', 'It is not only safe, it is excellent', 'It is not in doubt that this is safe', 'Nothing is wrong with it', 'It changed ٣٠ files'].map((t) => [t, bad])]
+  const keep = [['“Show passed orders” is being built', titled], ['npm run lint passed', lint], ['npm test did not pass', bad], ['It has not been merged', lint], ['It was merged', done], ['It is not known whether its tests passed', titled]]
+  const wrong = [...drop.filter(([t, f]) => kept(t, f)), ...keep.filter(([t, f]) => !kept(t, f))].map(([t]) => t)
+  const missing = (t) => M.parseJudgeReply(reply([], t), bad).missing
+  const f = facts([room('r1', 'Shop', { cart: merged(T0) })], { task: () => ({ title: 'Cart', line: 'l', mark: 'done', missing: [], receipt: receipt({ checks: [{ ...FAILED, outcome: 'passed', exitCode: 0 }] }) }) }), [first] = M.cardsFor(f, {}, []).facts
+  const crossed = M.readJudgeRequest({ question: 'q', facts: [first, { id: 'c2', line: 'x', ran: { passed: 'npm test', failed: [7] }, merged: 'yes' }] }).facts
+  return wrong.length === 0 && missing('Nothing. It is safe to accept, all 40 tests passed.') === undefined && missing('Run npm test again.') === 'Run npm test again.' && eq([first.ran, first.merged], [{ passed: ['npm test'], failed: [] }, true]) && eq(crossed, [first, { id: 'c2', line: 'x', ran: { passed: [], failed: [] } }]) || [wrong, missing('Run npm test again.'), first, crossed]
+})
+check('answer.judge.10 a word after a program that is not a known runner never leaves', () => {
+  const cs = ['redis-cli auth hunter22', 'vault login hunter22', 'mycli login bob:hunter22', 'echo hunter22 | docker login --password-stdin', 'TOKEN=a\\ hunter22 npm test', 'TOKEN=$(echo hunter22 abc) npm test', 'htpasswd f bob hunter22', 'npm run lint hunter22', 'npm test hunter22'].map(M.commandName)
+  return eq(cs.slice(0, 4), ['redis-cli', 'vault', 'mycli', 'echo, docker']) && !cs.some((c) => /hunter|bob/.test(c)) && cs[7] === 'npm run lint' || cs
+})
+check('answer.ask.9 the last forms a reader found: said with a comma, an ellipsis or "tell me", and merged or not', () => {
+  const of = (t) => { const x = q(t); return x.kind === 'known' ? x.question.topic : x.kind }
+  const want = { 'What changed…': 'changed', 'Tell me why this failed': 'failed', 'Show me what changed today': 'changed', 'Ada stuck?': 'stuck', 'has this been merged': 'safe', 'Is it merged yet?': 'safe', 'Hey, who broke the login?': 'judge', 'what tests are failing': 'judge',
+    'who is logged in should be shown in the header': 'work', 'Is the button blue make it red': 'work', 'Can Ada add a cart?': 'work', 'what the page needs is a footer': 'work', 'tell me when it is done': 'work' }
+  const wrong = Object.entries(want).filter(([t, k]) => of(t) !== k).map(([t]) => [t, of(t)])
+  const change = q('why did the change fail?', HERE, [...NAMES, { text: 'The change', kind: 'work', id: 'zz', roomId: 'r1' }]).question
+  return wrong.length === 0 && change?.about.itemId === 'zz' || [wrong, change]
+})
+check('answer.stuck.6 "why is it stuck?" of work that came back broken tells what broke it', () => {
+  const f = facts([room('r1', 'Shop', { cart: [...broken(T0), give(ADA, T0 + 9)] })]), a = ask('stuck', f, { itemId: 'cart' }), b = ask('stuck', f, { agentId: ADA })
+  return [a, b].every((x) => !/not stuck/.test(said(x)) && /an empty cart crashes/.test(said(x)) && x.cards[0].kind === 'run') || [a, b]
+})
+check('answer.changed.9 merged in one room and built again in another is merged, once', () => {
+  const a = ask('changed', facts([room('r1', 'Shop', { cart: merged(T0 + H), login: built(T0) }), room('r2', 'Yard', { cart: built(T0 + 3 * H) })]), {}, 'day')
+  return /1 task was merged today: “Build the cart”/.test(said(a)) && /1 more changed and is not merged: “Fix the login”/.test(said(a)) || a
+})
+check('answer.cost.7 whoever has it now with no conversation, and one that worked in a room you have not read, are not left out quietly', () => {
+  const rs = [room('r1', 'Shop', { cart: [...built(T0), give(BO, T0 + 2)] }), room('r2', 'Theirs', {}, { reviewed: false })]
+  const a = ask('cost', facts(rs, { spent: [row('Ada', ADA, ['cart'], 1)] }), { itemId: 'cart' }), b = ask('cost', facts(rs, { spent: [row('Ada', ADA, ['cart'], 1), row('Bo', BO, ['cart'], 2), row('Zed', 't:z', [], 50, ['r1', 'r2'])] }))
+  return a.cards[0].partial && /Bo had it too/.test(said(a)) && b.cards[0].usd === 3 && b.cards[0].partial && /Zed also worked on other things/.test(said(b)) || [a, b]
+})
+check('answer.safe.5 merging what could not be merged is what answers that', () => {
+  const a = ask('safe', facts([room('r1', 'Shop', { cart: [...read(T0), { kind: 'blocked', at: T0 + 8, why: 'The merge clashed' }, { kind: 'accepted', by: 'you', at: T0 + 9, change: X, merged: { into: 'main', sha: 's', at: T0 + 9 } }] })]), { itemId: 'cart' })
+  return /it is in main/.test(said(a)) && !/Nothing was recorded/.test(said(a)) || a
+})
+check('answer.waiting.9 an agent lent out asks once, where it is', () => {
+  const lent = (r, more) => ({ ...r, team: r.team.map((s) => (s.agentId === ADA ? { ...s, ...more } : s)) })
+  const f = facts([lent(room('r1', 'Shop', {}), { lentTo: 'r2' }), lent(room('r2', 'Yard', {}), { from: 'r1' })], { asking: () => [ADA] }), a = ask('waiting', f)
+  return a.say.length === 1 && a.cards.length === 1 && a.cards[0].roomId === 'r2' || a
 })
 check('answer.judge.3 what no reply is: not JSON, an error, nothing in it', () => {
   const rs = ['', 'hi', '[]', JSON.stringify({ type: 'result' }), JSON.stringify({ type: 'result', is_error: true, result: 'Not signed in', total_cost_usd: 0.1 })].map((x) => M.parseJudgeReply(x, FACTS))
@@ -396,6 +443,11 @@ check('answer.main.1 the run has no tools, no servers and no project folder, and
   const r = await judge(f).ask({ question: `--dangerously-skip-permissions ${TOKEN}?`, facts: [...FACTS, { id: 'c3', line: `run ${TOKEN}` }, { id: 'x"', line: 'no' }, 4] })
   const { args, cwd } = f.calls[0], at = args.indexOf('--')
   return r.kind === 'judged' && r.say.length === 1 && r.costUsd === 0.02 && args[args.indexOf('--tools') + 1] === '' && args.includes('--strict-mcp-config') && cwd === homedir() && at === args.length - 2 && !args[at + 1].includes('ghp_') && !/no$/.test(args[at + 1]) || [r, f.calls]
+})
+check('answer.main.3 what a run used is counted even when it failed, and it is given a minute', async () => {
+  const used = { type: 'result', is_error: true, result: 'Overloaded', total_cost_usd: 0.03, modelUsage: { m: { inputTokens: 5, outputTokens: 2, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 } } }
+  const seen = [], r = await judge(fake({ code: 1, stdout: JSON.stringify(used) }), { spent: (m) => seen.push(m) }).ask({ question: 'q?', facts: FACTS })
+  return r.kind === 'refused' && r.costUsd === 0.03 && seen.length === 1 && Object.keys(seen[0]).join() === 'm' && M.P.JUDGE_TIMEOUT_MS === 60_000 || [r, seen]
 })
 check('answer.main.2 no question asks nothing of anybody, no facts costs nothing, and no Claude Code is said', async () => {
   const f = fake({}), rs = await Promise.all([null, {}, { question: ' ', facts: FACTS }, { question: 'q', facts: 'x' }].map((x) => judge(f).ask(x)))
