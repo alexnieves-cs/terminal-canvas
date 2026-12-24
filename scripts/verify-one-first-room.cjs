@@ -58,10 +58,20 @@ async function main() {
   const layout = JSON.parse(readFileSync(join(userData, 'layout.json'), 'utf8')), real = layout.workspaces.flatMap((w) => w.rooms ?? [])
   ok('practice-window.4 a sentence there gets a plan from the scripted lead, the app keeps no room of it, and a second press shows the same window', count > 0 && real.length === 0 && (await rooms()).length === 1, say({ count, real: real.length, before: before.length, rooms: (await rooms()).length }))
 
-  await room.send('Page.navigate', { url: 'about:blank' }).catch(() => undefined)
-  await R.sleep(300)
+  // Its page dies: the window goes, and the app neither counts it nor writes it down as its own.
+  void room.send('Page.crash')
+  const died = await R.waitUntil(async () => (await rooms()).length === 0, 5000, 100)
+  await app.js(`${button}?.click()`)
+  const again = await R.waitUntil(async () => (await rooms()).length === 1, 8000, 100)
+  const log = join(userData, 'crash-log.jsonl'), counted = existsSync(log) && /renderer gone/.test(readFileSync(log, 'utf8'))
+  ok('practice-window.6 a practice room whose page dies is closed, another can be opened, and it is not counted as a crash of the app', died === true && again === true && !counted, say({ died, again, counted }))
   const agents = await app.js(`window.canvas.agentSession.list().then((l) => l.length)`)
-  ok('practice-window.5 nothing it did started an agent, and no project was made for it', agents === 0 && !existsSync(join(userData, 'practice')), say({ agents }))
+  ok('practice-window.5 nothing it did started an agent or was kept on disk, and no project was made for it', agents === 0 && !existsSync(join(userData, 'Partitions', 'tc-practice')) && !existsSync(join(userData, 'practice')), say({ agents }))
+
+  // Closing the app's window closes this one: alone, it would keep a closed app running.
+  void app.js(`window.close()`).catch(() => undefined)
+  const ended = await R.waitUntil(async () => (await rooms().catch(() => [])).length === 0, 8000, 150)
+  ok('practice-window.7 it closes with the app\'s own window', ended === true)
 }
 main().catch((e) => ok('practice-window.run the check itself ran', false, `${e.stack}\n${app?.out().slice(-800)}`)).finally(async () => {
   clearTimeout(watchdog)

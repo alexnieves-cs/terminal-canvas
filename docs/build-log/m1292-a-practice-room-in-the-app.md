@@ -16,6 +16,8 @@ at work, a sentence to try, and "Practice copy: the agents follow a script, and 
   `'self'`, so the last one is enforced on the session and not by the page's policy.
 - **It has no menu keys.** The menu acts on the app's window, and ⌘N pressed in the practice room would open a terminal
   there. ⌘W closes the practice room.
+- **A crash in it is its own.** The window closes and the card opens another. The app's crash guard does not count it, or
+  a few practice crashes would use up the reloads the app's own window has.
 - **The page is built with the app** (`src/renderer/practice.html`), so it is always the same version and
   needs no network. It adds one file of about 0.2 MB; the rest is shared. `practice.ts` says why it imports the app
   after the bridge and never beside it: built together, the static order is lost and the window stays empty.
@@ -26,6 +28,10 @@ at work, a sentence to try, and "Practice copy: the agents follow a script, and 
 **Limits.** On a Mac, keys that belong to the menu bar do nothing in the practice room: copy and paste, and also hide,
 minimise and quit. A menu row that is clicked still acts on the app's own window. On Linux the window has no menu bar.
 The window was looked at on Linux, not on a Mac.
+
+**Two older checks had gone blind.** `chart.lazy.1` and `orch-zoom.3` read the first script the app's page names. With a
+second page in the build there are two, and the first is only what the pages share, so both would have passed with the
+charts or three.js back in the first load. They read every script now.
 
 **Checks.** `scripts/verify-one-first-room.cjs` opens it in the built app from the card and looks for each of the above;
 `verify-one-first-way` 16 says when it is offered.

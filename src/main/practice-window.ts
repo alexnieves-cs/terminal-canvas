@@ -1,5 +1,5 @@
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { BrowserWindow, type WebContents } from 'electron'
 
 /**
@@ -14,6 +14,8 @@ import { BrowserWindow, type WebContents } from 'electron'
  * On a Mac the menu bar is everybody's, so a row clicked there still acts on the app.
  */
 let open: BrowserWindow | null = null
+const ours = new WeakSet<WebContents>()
+export const isPracticeRoom = (contents: WebContents): boolean => ours.has(contents)
 
 export function openPracticeRoom(app: BrowserWindow | null): void {
   if (open !== null && !open.isDestroyed()) {
@@ -28,6 +30,9 @@ export function openPracticeRoom(app: BrowserWindow | null): void {
   })
   open = win
   const contents = win.webContents
+  ours.add(contents)
+  // Nothing in it is worth bringing back: the card opens another.
+  contents.on('render-process-gone', () => { if (!win.isDestroyed()) win.destroy() })
   shutIn(contents)
   if (process.platform !== 'darwin') win.removeMenu()
   contents.setIgnoreMenuShortcuts(true)
@@ -53,9 +58,13 @@ function shutIn(contents: WebContents): void {
   contents.session.setPermissionRequestHandler((_contents, _permission, answer) => answer(false))
   contents.session.setPermissionCheckHandler(() => false)
   // Its page says 'self', and to a page read from disk every file is that. So: the app's own page files and nothing else.
-  const own = process.env['ELECTRON_RENDERER_URL'] ?? pathToFileURL(join(__dirname, '../renderer')).href
+  // By path and not by address: two spellings of one folder (a `[` in it) are the same place.
+  const dev = process.env['ELECTRON_RENDERER_URL'], pages = join(__dirname, '../renderer') + sep
+  const own = (url: string): boolean => { try { return dev === undefined ? fileURLToPath(url).startsWith(pages) : url.startsWith(`${dev}/`) } catch { return false } }
+  // A call between two pages goes round the filter below.
+  contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   contents.session.webRequest.onBeforeRequest((request, answer) => {
-    const local = /^(?:data|blob|devtools):/.test(request.url) || (process.env['ELECTRON_RENDERER_URL'] !== undefined && request.url.startsWith('ws://localhost'))
-    answer({ cancel: !local && !request.url.startsWith(`${own}/`) })
+    const local = /^(?:data|blob|devtools):/.test(request.url) || (dev !== undefined && request.url.startsWith('ws://localhost'))
+    answer({ cancel: !local && !own(request.url) })
   })
 }
