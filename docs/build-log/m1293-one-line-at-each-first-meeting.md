@@ -34,3 +34,6 @@ scripted agents. `verify-one-first-way` 17 and 18 are the picture.
 
 `npm run affected` now knows the practice page as a way into the app, and `one-first-live.cjs` can read before it presses
 (`TC_LIVE_READ`), so that a timed run is nearer to a person's.
+
+**Known.** The proof's line also stands there while Accept is off for a reason of its own (the proof says which), and while
+you write what to send back.

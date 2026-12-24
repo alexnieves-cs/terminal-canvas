@@ -18,7 +18,7 @@ would press, and waits five seconds before each press or answer. Seconds from th
 these took 92 and 93. Which model it was is said in the lane's report and not here.
 
 **Where the time goes.** Breaking (40 to 57 seconds when nothing is found, 103 with a fix), building (34 to 43) and the cold
-reading (32 to 42). The plan is on its way to agents after about 16, ten of them pauses, and the proof to the last press takes 15, again mostly pauses.
+reading (32 to 42). The plan is on its way to agents after about 16, ten of them pauses, and the proof to the last press takes 15 or 16, again mostly pauses.
 
 **What this does not show.** It ran in a Linux container and not on a clean Mac, with the agent already installed and signed in:
 installing and signing in come on top, and nobody has timed them. A script pressed, so it also does not show whether a person
