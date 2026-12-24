@@ -16,6 +16,7 @@
 - One question asked of a real planner on a Mac with Claude Code signed in.
 
 **For the others**
+- YM: `takesWork` in `src/shared/lead` says who the runner gives work to. `pick` in `one/room/run.ts` still has a copy of it.
 - YV: `sayToLead` is in `src/renderer/one/answers/say.ts`.
 - YL: `namesIn` in `src/shared/answers/ask.ts` finds what the bar will tint.
 - YD: the cards are `Card` in `src/shared/answers/types.ts`.
