@@ -248,7 +248,7 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.PROMPT_DELETE, id)
   },
   files: {
-    list: (path: string) => ipcRenderer.invoke(IPC.FS_LIST, path)
+    list: (path: string, all?: true) => ipcRenderer.invoke(IPC.FS_LIST, path, all)
   },
   env: {
     report: (again?: boolean) => ipcRenderer.invoke(IPC.ENV_REPORT, again === true),

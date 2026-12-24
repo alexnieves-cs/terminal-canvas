@@ -227,6 +227,12 @@ export function useApprovals(): PendingApproval[] {
   )
 }
 
+/** M1240. Something about this conversation was settled outside it (whether one of its requests may be answered by a rule), so whoever reads it reads it again. */
+export function touchChat(id: string): void {
+  const now = states.get(id)
+  if (now !== undefined) update(id, { ...now })
+}
+
 export function getChat(id: string): ChatState {
   return states.get(id) ?? EMPTY
 }
