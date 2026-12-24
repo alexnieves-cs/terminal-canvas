@@ -54,7 +54,26 @@ export interface RoomNote {
   /** `import`: it came with a room from somebody else. */
   by: 'you' | 'lead' | 'import' | AgentId
   at: number
+  /** M1241. The moment that taught it (`learned.ts`), or whose note it was before you made it a rule. */
+  taught?: RoomTaught
+  /** You lend this rule to every room. */
+  everywhere?: true
+  /** You were asked whether it is still needed, and it was. */
+  keptAt?: number
 }
+
+/** `key` names the event it came from. `words`: what was said then, which is kept here because the work can leave. */
+export interface RoomTaught { key: string; itemId?: string; by: 'you' | 'lead' | 'import' | AgentId; at: number; words: string }
+
+/** A suggestion you did not want, so that it is not made again. */
+export interface RoomPassed { id: string; text: string; at: number }
+
+/** Who was given a rule, for which work. Once for each. */
+/** `code`: what the rule was called in that order, which is another one once it is reworded. */
+export interface RoomTold { noteId: string; code: string; agent: AgentId; itemId: string; at: number }
+
+/** What a breaker or a reader said about a rule that bears on the change. `text`: the rule as it stood. */
+export interface RuleSaid { noteId: string; text: string; kept: boolean; how?: string }
 
 /** *Ask me*, *Ask if risky*, *Go ahead*. */
 export type RoomRule = 'ask' | 'ask-risky' | 'go'
@@ -100,12 +119,12 @@ interface FromAgent { at: number; agent: AgentId; panelId?: string }
 export type HandoverEvent =
   | (FromAgent & { kind: 'assigned'; by: 'lead' | 'you' })
   | (FromAgent & { kind: 'built'; change: ReviewIdentity; said?: string })
-  | (FromAgent & { kind: 'fixed'; change: ReviewIdentity; said?: string })
+  | (FromAgent & { kind: 'fixed'; change: ReviewIdentity; said?: string; /** The rule it suggests, so that this does not happen again. */ rule?: string })
   /** The breaker broke it. `on`: what the folder holds once the breaker's own failing test is in it. */
-  | (FromAgent & { kind: 'found'; change: ReviewIdentity; findings: string[]; check?: HandoverCheck; on?: ReviewIdentity })
+  | (FromAgent & { kind: 'found'; change: ReviewIdentity; findings: string[]; check?: HandoverCheck; on?: ReviewIdentity; rules?: RuleSaid[] })
   /** The breaker could not. `required`: the checks the task declares, at least one, every one of which must be among `checks`. */
-  | (FromAgent & { kind: 'held'; change: ReviewIdentity; checks: HandoverCheck[]; required: string[]; said?: string })
-  | (FromAgent & { kind: 'read'; change: ReviewIdentity; clean: boolean; said: string })
+  | (FromAgent & { kind: 'held'; change: ReviewIdentity; checks: HandoverCheck[]; required: string[]; said?: string; rules?: RuleSaid[] })
+  | (FromAgent & { kind: 'read'; change: ReviewIdentity; clean: boolean; said: string; rules?: RuleSaid[] })
   /**
    * The work is not what it was. `agent` when it is known which one did it;
    * `by: 'you'` when you did, in its terminal or your editor. With neither, it
@@ -149,7 +168,7 @@ export type HandoverStage = 'building' | 'breaking' | 'fixing' | 'reading' | 'de
 
 export type MoveKind =
   | 'plan' | 'unplan' | 'reorder' | 'hire' | 'release' | 'lend' | 'return'
-  | 'remember' | 'forget' | 'goal' | 'rename' | 'rule'
+  | 'remember' | 'forget' | 'learn' | 'share' | 'keep' | 'pass' | 'goal' | 'rename' | 'rule'
 
 /** Where it was: its place, and what stood on either side. */
 export interface Placed<T> { at: number; prev?: string; next?: string; value: T }
@@ -159,6 +178,7 @@ export type RoomChange =
   | { roomId: string; part: 'team'; key: string; before?: Placed<RoomSeat>; after?: Placed<RoomSeat> }
   | { roomId: string; part: 'plan'; key: string; before?: Placed<RoomWork>; after?: Placed<RoomWork> }
   | { roomId: string; part: 'memory'; key: string; before?: Placed<RoomNote>; after?: Placed<RoomNote> }
+  | { roomId: string; part: 'passed'; key: string; before?: Placed<RoomPassed>; after?: Placed<RoomPassed> }
   | { roomId: string; part: 'order'; before: string[]; after: string[] }
   | { roomId: string; part: 'goal' | 'name' | 'rule'; before: string; after: string }
 
@@ -183,6 +203,10 @@ export interface Room {
   plan: RoomWork[]
   handovers: RoomHandover[]
   memory: RoomNote[]
+  /** Suggestions you did not want. Absent is none. */
+  passed?: RoomPassed[]
+  /** Who was given which rule. A fact and not a move. Absent is nobody. */
+  told?: RoomTold[]
   rule: RoomRule
   /** Newest last. */
   moves: RoomMove[]
@@ -201,6 +225,7 @@ export const ROOMS_MAX = 50
 export const ROOM_TEAM_MAX = 24
 export const ROOM_PLAN_MAX = 200
 export const ROOM_MEMORY_MAX = 100
+export const ROOM_PASSED_MAX = 200
 export const ROOM_MOVES_MAX = 200
 export const HANDOVER_EVENTS_MAX = 200
 export const FINDINGS_MAX = 20

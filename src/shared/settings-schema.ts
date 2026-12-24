@@ -56,6 +56,11 @@ export const UPDATES_CATEGORY = 'Updates'
  */
 export const KEYBOARD_CATEGORY = 'Keyboard'
 /**
+ * M1281. What only the One zoom window obeys. Its own sheet shows these (one/settings/); the current app's
+ * Settings and palette leave them out, because there they would be rows that change nothing.
+ */
+export const ONE_ZOOM_CATEGORY = 'New design'
+/**
  * M496. Named once, for the same anti-typo reason RESTORE_CATEGORY is. The
  * surfaces the cut list hid: each `labs.*` id is a LabDef's `setting` in
  * shared/labs.ts, which `verify:palette labs.1` pins both ways.
@@ -969,6 +974,26 @@ export const SETTINGS: readonly SettingDef[] = [
     type: 'boolean',
     default: false,
     category: LABS_CATEGORY
+  },
+  {
+    id: 'one.light',
+    label: 'Light when something happens',
+    description: 'in the new design, show handed-over work travelling, a break, a fix and an accepted change with light where it happened',
+    keywords: ['light', 'motion', 'animation', 'effects', 'new design'],
+    type: 'boolean',
+    default: true,
+    category: ONE_ZOOM_CATEGORY
+  },
+  {
+    // Off until a person asks: an app that begins to make sounds by itself is a fault.
+    id: 'one.sound',
+    label: 'Sounds',
+    description: 'in the new design, one quiet sound when an agent needs you, when work breaks, is fixed or is accepted; never, only while another window is in front, or always',
+    keywords: ['sound', 'audio', 'chime', 'notification', 'quiet', 'new design'],
+    type: 'enum',
+    values: ['off', 'behind', 'on'],
+    default: 'off',
+    category: ONE_ZOOM_CATEGORY
   },
   {
     // M446. A list of `id<TAB>chord`, not a record: SettingValue has no object,

@@ -67,7 +67,7 @@ export type VerbOutcome = { kind: 'ran'; note?: string } | { kind: 'refused'; re
 export interface BoardVerbs {
   /** M1002. True from the moment a start is asked for until it lands or is refused; the task names no lane yet. */
   starting?: (itemId: string) => boolean
-  dispatch?: (itemId: string, teammateId: string, root?: string) => Promise<StartWorkOutcome>
+  dispatch?: (itemId: string, teammateId: string, root?: string, note?: string) => Promise<StartWorkOutcome>
   swarm?: (itemId: string, teammateId: string, root: string, preset: SwarmPresetId) => Promise<StartWorkOutcome>
   openPr?: (itemId: string) => void
   commentPr?: (itemId: string) => void
@@ -224,7 +224,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
    * effect above), never the click's.
    */
   const dispatchAttemptsRef = useRef<Map<string, Promise<StartWorkOutcome>>>(new Map())
-  const dispatchWorkItemAttempt = useCallback(async (itemId: string, teammateId: string, root?: string, swarm?: SwarmMark): Promise<StartWorkOutcome> => {
+  const dispatchWorkItemAttempt = useCallback(async (itemId: string, teammateId: string, root?: string, swarm?: SwarmMark, note?: string): Promise<StartWorkOutcome> => {
     if (mergedRef.current) return { kind: 'refused', reason: 'the merged view is read-only' }
     const item = workItemsRef.current.find((i) => i.id === itemId)
     if (item === undefined) return { kind: 'refused', reason: `no work item is called ${itemId}; it may have been closed` }
@@ -377,7 +377,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     // read from the item as it stands now — the sheet wrote them after mint.
     const current = workItemsRef.current.find((i) => i.id === itemId) ?? item
     const saved = current.recipeId?.startsWith('mine-') === true ? await window.canvas.recipes.list().catch(() => []) : []
-    const composed = dispatchMessage(current, [recipeMessage(current, saved), setupBrief(setup, prepared)])
+    const composed = dispatchMessage(current, [recipeMessage(current, saved), setupBrief(setup, prepared), note ?? ''])
     // M319. The lane's rules as the message's first section where the CLI
     // has no appended prompt — weaker (no deny list comes with it), and the
     // sheet's fit row said so, but a codex lane told nothing about staying in
@@ -417,10 +417,10 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     })
     return { kind: 'started', itemId, panelId: chatId }
   }, [commitHistory, selectOnly])
-  const dispatchWorkItem = useCallback((itemId: string, teammateId: string, root?: string, swarm?: SwarmMark): Promise<StartWorkOutcome> => {
+  const dispatchWorkItem = useCallback((itemId: string, teammateId: string, root?: string, swarm?: SwarmMark, note?: string): Promise<StartWorkOutcome> => {
     const standing = dispatchAttemptsRef.current.get(itemId)
     if (standing !== undefined) return standing
-    const attempt = dispatchWorkItemAttempt(itemId, teammateId, root, swarm)
+    const attempt = dispatchWorkItemAttempt(itemId, teammateId, root, swarm, note)
     dispatchAttemptsRef.current.set(itemId, attempt)
     void attempt.finally(() => {
       if (dispatchAttemptsRef.current.get(itemId) === attempt) dispatchAttemptsRef.current.delete(itemId)
@@ -428,7 +428,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     return attempt
   }, [dispatchWorkItemAttempt])
   boardVerbsRef.current.starting = (itemId) => dispatchAttemptsRef.current.has(itemId)
-  boardVerbsRef.current.dispatch = (itemId, teammateId, root) => dispatchWorkItem(itemId, teammateId, root)
+  boardVerbsRef.current.dispatch = (itemId, teammateId, root, note) => dispatchWorkItem(itemId, teammateId, root, undefined, note)
   /**
    * M275. START A SWARM — the arrangement, on top of the dispatch above and
    * never beside it.

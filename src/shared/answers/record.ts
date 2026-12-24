@@ -1,6 +1,6 @@
 import { handoverState, standingEvents, type AgentId, type HandoverCheck, type HandoverEvent, type HandoverState, type Room } from '../rooms'
 import type { AnswerFacts, Card, Claim, Source, Subject, TaskNow } from './types'
-import { brief, quoted, sentence } from './words'
+import { brief, quoted, sentence, whenStopped } from './words'
 
 /**
  * M1230. The record, piece by piece, and the cards made from it. `answer.ts`
@@ -99,7 +99,7 @@ export function troublesNow(f: AnswerFacts, p: Piece): Trouble[] {
   if (p.state.stage === 'accepted' || p.state.stage === 'dropped') return []
   const run = p.task.receipt?.checks.filter((c) => c.outcome === 'failed' && c.onThisChange).sort((a, b) => b.at - a.at)[0]
   const out: Trouble[] = run === undefined ? [] : [failedRun(p, run)]
-  if (p.state.blocked !== undefined) out.push({ at: blockedAt(p), text: sentence(`It cannot go on: ${brief(p.state.blocked)}`), from: proofOf(p) })
+  if (p.state.blocked !== undefined) out.push({ at: blockedAt(p), text: sentence(`It cannot go on: ${brief(whenStopped(p.state.blocked, p.room.stopped !== undefined))}`), from: proofOf(p) })
   if (out.length > 0 || (p.state.stage !== 'fixing' && !p.state.stuck)) return out
   return [...p.events].reverse().flatMap((e) => wentWrong(f, p, e) ?? []).slice(0, 1)
 }
