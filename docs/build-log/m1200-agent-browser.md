@@ -24,10 +24,16 @@ parent). `localhost` means the room's own socket and never the other program on 
 server ends and something else takes its port, the address asks again.
 
 **What stops and asks.** Another site, a download, a file to give, a password, code or card field, and a press that
-looks like it pays. It is judged from the element under the pointer at the moment of the press, in a script world the
-page cannot reach. One yes is for one thing, once. No is remembered. A command waits 90 seconds, then goes back to the
-agent; the question stays, and the same command again joins it. What a page does with no command running is refused
-and never put to the person, so a page cannot nag.
+looks like it pays. The element the agent named and the one under the pointer are both judged, in a script world the
+page cannot reach. They are judged again after the pointer has moved there, and again after any question, because a
+person may take a minute and a page can put another button in the same spot. A field is judged again once it has the
+keyboard. Enter and Space go down first and press only if the keyboard is still where it was. One yes is for one thing, once: that button and not its twin, those bytes and not what the file holds later. No is remembered. A command waits 90 seconds, then goes back to the
+agent; the question stays, and the same command again joins it. What a page does by itself is refused
+and never put to the person, so a page cannot nag; only what a press or an address led to is.
+
+**How much it may take.** Eight browsers at once. A page that does not answer within 20 seconds is given up on, so a
+page in an endless loop cannot hold an agent for ever. Closing a browser with a question open takes the question back;
+after two of those the same question is not put again.
 
 **Decisions, and what is not promised.**
 
@@ -36,7 +42,11 @@ and never put to the person, so a page cannot nag.
   form. A page that hides both gets through.
 - Pictures are pixels. A token on a page is scrubbed from its text and not from a picture of it, the same as the
   canvas PNG.
-- A frame from another site is not readable, even when both sites are allowed.
+- A frame from another site is not readable, even when both sites are allowed. Enter and Space are not pressed in one.
+- A page of the agent's can still be drawn to fool the person who reads the question. The question carries the words
+  around the button, and always the site, which main knows by itself.
+- On a Mac `lsof` does not show the sockets of other users. A program of the system on `127.0.0.1` beside a server of
+  the room on every address, on the same port, would be taken for the room's.
 - The person's own proxy settings are not used, so on a network that needs one an outside site will not open.
 
 **What was learned**
@@ -45,6 +55,10 @@ and never put to the person, so a page cannot nag.
   frame, and it was judged to be nothing. `browser-page.ts` asks by name instead.
 - `DOM.getNodeForLocation` counts from the top of the page, and every other question from the top of the screen.
 - A small download is on the disk before it can be paused. A no takes it away again.
+- `Target.setAutoAttach` reaches one level. A frame two processes down was not attached, and its `print()` opened the
+  system's window over the app. Each frame is now told the same.
+- `writeHead` throws for a status such as 099, and in a response callback that is a fault of the whole app.
+- A secret cut in half before scrubbing is not recognised. Scrub first, then cut.
 - Electron hands over the first certificate in the keychain when a site asks and nobody listens. This listens.
 
 **Checks.** `verify-one-browser-rules.cjs` (no browser, runs on every pull request), `verify-one-browser.cjs` (Electron:

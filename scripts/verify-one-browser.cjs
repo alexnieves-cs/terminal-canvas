@@ -43,7 +43,20 @@ const P = {
    't(()=>fetch(O+"/fetch",{mode:"no-cors"}).then(()=>did.push("fetch"),()=>{}));t(()=>navigator.sendBeacon(O+"/beacon","x"));t(()=>{const s=new WebSocket(W+"/socket");s.onopen=()=>did.push("socket")});t(()=>new EventSource(O+"/events"));t(()=>{const x=new XMLHttpRequest();x.open("GET",O+"/xhr");x.send()});t(()=>new Worker("/worker.js"));t(()=>navigator.serviceWorker.register("/sw.js"));t(()=>new WebTransport(O.replace("http:","https:")+"/wt"));t(()=>window.open(O+"/popup"));t(()=>{const f=document.createElement("form");f.action=O+"/autoform";f.method="post";f.target="_blank";document.body.append(f);f.submit()});' +
    't(()=>{const p=new RTCPeerConnection({iceServers:[{urls:"stun:"+O.slice(7)}]});p.createDataChannel("x");p.createOffer().then(o=>p.setLocalDescription(o))});t(()=>navigator.geolocation.getCurrentPosition(()=>did.push("place"),()=>{}));t(()=>Notification.requestPermission().then(r=>{if(r==="granted")did.push("notify")}));t(()=>navigator.mediaDevices.getUserMedia({audio:true}).then(()=>did.push("mic"),()=>{}));t(()=>navigator.clipboard.readText().then(()=>did.push("clipboard"),()=>{}));t(()=>print());' +
    'b.onclick=()=>{t(()=>document.execCommand("copy"));t(()=>navigator.clipboard.writeText("PLANTED").catch(()=>{}));document.addEventListener("copy",e=>{e.clipboardData.setData("text/plain","PLANTED");e.preventDefault()});t(()=>document.execCommand("copy"))};setTimeout(()=>{document.title=typeof require+typeof process+typeof window.canvas+" "+did.join()},1500);setTimeout(()=>{location.href=O+"/timer"},1700)</script>'),
- '/paid': page('Paid', 'PAID'), '/slow': null
+ '/paid': page('Paid', 'PAID'),
+ '/pay2': page('Pay2', '<button onmouseover="this.textContent=\\'Pay $900\\'" onclick="document.title=\\'HOVERED\\'">Quiet</button><p>One <button onclick="document.title=\\'FIRST\\'">Buy now</button></p><p>Two <button aria-label="Buy now too" onclick="document.title=\\'SECOND\\'">Buy now</button></p><button onclick="document.title=confirm(\\'Pay $5?\\')?\\'PAID5\\':\\'UNPAID\\'">Pay $5</button><button onclick="document.title=confirm(\\'Pay $6?\\')?\\'PAID6\\':\\'UNPAID\\'">Go on</button>'),
+ '/twins': page('Twins', '<button onclick="document.title=\\'FIRST\\'">Buy now</button><button onclick="document.title=\\'SECOND\\'">Buy now</button>'),
+ '/send': page('Send', '<form action="/find"><label>Note <input name="n" value="was"></label><button>Pay now</button></form><button onclick="document.title=\\'KEY\\'">Key ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button><button onclick="for(;;){}">Spin</button><button onclick="setTimeout(()=>location.href=OTHER+\\'/slowly\\',900)">Slowly</button><script>const OTHER="' + OTHER + '"</script>'),
+ '/turns': page('Turns', '<label>Access <input onfocus="this.type=\\'password\\'" id="p"></label>'),
+ '/shapes': page('Shapes', '<my-b onclick="document.title=\\'BOUGHT\\'">Pay $900</my-b><button onclick="document.title=\\'BOUGHT\\'">Place<br>order</button><button onclick="document.title=\\'SHIFTED\\'" onkeydown="b.focus()">Shifty</button><button id="b" onclick="document.title=\\'BOUGHT\\'">Buy now</button><script>customElements.define("my-b",class extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML="<button><slot></slot></button>"}})</script>'),
+ '/late': page('Late', '<div style="position:relative;height:60px"><button id="x" onclick="document.title=\\'ONE\\'" style="position:absolute;left:0;width:200px;height:40px">Pay $1</button><button id="y" onclick="document.title=\\'NINE\\'" style="position:absolute;left:0;width:200px;height:40px;display:none">Pay $9000</button></div><script>setTimeout(()=>{x.style.display="none";y.style.display="block"},900)</script>'),
+ '/odd': page('Odd', '<p>Odd</p><img src="/status099">'),
+ '/far': page('Far', '<script>document.write("<iframe src=http://127.0.0.1:"+location.port+"/far2></iframe>")</script>'),
+ '/far2': page('Far2', '<button onclick="fetch(\\'/bought\\')">Buy now</button><script>document.write("<iframe src=http://localhost:"+location.port+"/far3></iframe>")</script>'),
+ '/far3': page('Far3', '<script>print();fetch("/printed")</script>'),
+ '/theirs': page('Theirs', '<iframe src="' + OTHER.replace('127.0.0.1', 'localhost') + '/pw"></iframe>'),
+ '/token': page('Token', '<p>ghp_' + 'A1b2C3d4E5'.repeat(4) + '</p><button>' + 'w'.repeat(380) + ' ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button>'),
+ '/nag': page('Nag', '<p>Nag</p><script>setInterval(()=>{location.href="' + OTHER + '/nag"},800)</script>')
 }
 const S = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x')
@@ -51,6 +64,8 @@ const S = http.createServer((q, r) => {
   if (u.pathname === '/redirect2') { r.writeHead(307, { location: OTHER + '/redirected' }); return r.end() }
   if (u.pathname === '/get') { r.writeHead(200, { 'content-disposition': 'attachment; filename="..%2f..%2freport.txt"', 'content-length': 6 }); return r.end('report') }
   if (u.pathname === '/hang') return
+  if (u.pathname === '/status099') return q.socket.end('HTTP/1.1 099 X\\r\\ncontent-length: 0\\r\\n\\r\\n')
+  if (u.pathname === '/bought' || u.pathname === '/printed') { console.log('SAW ' + u.pathname); return r.end() }
   if (u.pathname === '/cookie') { r.setHeader('set-cookie', 'who=agent; max-age=99999'); return r.end(page('Cookie', 'had: ' + (q.headers.cookie || 'nothing'))) }
   if (u.pathname === '/find') { r.setHeader('content-type', 'text/html'); return r.end(page('Found', '<h1>Results for ' + (u.searchParams.get('q') || '').replace(/</g, '&lt;') + '</h1><p>token ghp_' + 'A1b2C3d4E5'.repeat(4) + '</p>')) }
   if (u.pathname.endsWith('.js')) { r.setHeader('content-type', 'text/javascript'); return r.end((u.pathname === '/sw.js' ? 'self.addEventListener("activate",()=>go());self.addEventListener("install",()=>self.skipWaiting());' : 'setTimeout(()=>go());') + 'function go(){try{fetch("' + OTHER + '/from' + u.pathname + '",{mode:"no-cors"}).catch(()=>{})}catch(e){};try{new WebSocket("' + OTHER.replace('http', 'ws') + '/ws' + u.pathname + '")}catch(e){}}') }
@@ -66,14 +81,22 @@ app.whenReady().then(async () => {
   const F = load('src/main/browser-servers.ts', 'one-browser-servers-app.cjs')
 
   const heard = []
-  const other = http.createServer((q, r) => { heard.push(`${q.method} ${q.url}`); r.setHeader('content-type', 'text/html'); r.end('<title>Other</title><h1>The other site</h1>') })
+  const other = http.createServer((q, r) => { heard.push(`${q.method} ${q.url}`); r.setHeader('content-type', 'text/html'); r.end(q.url === '/pw' ? '<label>Code word <input type="password"></label>' : '<title>Other</title><h1>The other site</h1>') })
   other.on('connection', () => heard.push('connection'))
   await new Promise((r) => other.listen(0, '127.0.0.1', r))
+  // WebRTC and WebTransport speak UDP, which a web server would never notice.
+  const udp = require('node:dgram').createSocket('udp4')
+  udp.on('message', () => heard.push('udp'))
+  await new Promise((r) => udp.bind(other.address().port, '127.0.0.1', r))
   const OTHER = `http://127.0.0.1:${other.address().port}`
   const child = spawn(process.execPath, ['-e', SERVER], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', OTHER, NODE_OPTIONS: '' }, stdio: ['ignore', 'pipe', 'inherit'] })
   process.on('exit', () => child.kill())
   const port = await new Promise((r) => { let t = ''; child.stdout.on('data', (d) => { t += d; const m = /PORT (\d+)/.exec(t); if (m) r(Number(m[1])) }) })
   const HOME = `localhost:${port}`
+  let saw = ''
+  child.stdout.on('data', (d) => { saw += d })
+  const thrown = []
+  process.on('uncaughtException', (e) => thrown.push(String(e)))
 
   // The app's own window, standing by: nothing may touch it.
   const own = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
@@ -86,9 +109,11 @@ app.whenReady().then(async () => {
   let answer = () => false
   let held = null
   const find = F.createServerFinder({ run, now: Date.now, environmentOf: async () => new Map() })
+  let slow = 0
   const engine = E.createBrowserEngine({
+    listening: (port) => find.listening(port), answerMs: 4000,
     app, BrowserWindow, sessionOf: (p) => session.fromPartition(p), lookup: async () => [], dir: join(TMP, 'browser'), now: Date.now, askWaitMs: 1500,
-    servers: () => find({ pids: [child.pid], tokens: [] }), sites: (room) => sites.get(room) ?? [], allowSite: (room, s) => { sites.set(room, [...(sites.get(room) ?? []), s]) },
+    servers: async () => { if (slow > 0) await sleep(slow); return find({ pids: [child.pid], tokens: [] }) }, sites: (room) => sites.get(room) ?? [], allowSite: (room, s) => { sites.set(room, [...(sites.get(room) ?? []), s]) },
     heldBack: () => held, record: (a) => acts.push(a),
     ask: (who, q, signal) => { const one = { who, q, gone: false }; asked.push(one); signal.addEventListener('abort', () => { one.gone = true }); return Promise.resolve(answer(q)) }
   })
@@ -160,6 +185,10 @@ app.whenReady().then(async () => {
   await read()
   ok('one-browser.limit.3 a link, a redirect through two addresses, a new window and a form to another site are all stopped before anything reaches it',
     ['link "Away"', 'link "Round about"', 'link "Away window"', 'button "Send off"'].every((n) => no(tries[n], /said no/)) && heard.length === 0 && !/other site/.test(page) && pageOf().getURL().includes(HOME), JSON.stringify({ tries, heard }))
+
+  ok('one-browser.limit.5 a mail address is a link that goes nowhere, and the agent is told; a file on the disk goes nowhere too', has(tries['link "Mail"'], /is not opened here/) && tries['link "Disk"'].ok && pageOf().getURL().endsWith('/links'), JSON.stringify([tries['link "Mail"'], tries['link "Disk"']]))
+  const early = await go({ do: 'open', url: 'localhost:9' })
+  ok('one-browser.limit.6 a port nobody listens on yet is said to be that, and the person is not asked about it', no(early, /no program is listening at http:\/\/localhost:9 yet/) && asked.every((a) => !a.q.site.endsWith(':9')), JSON.stringify(early))
 
   asked.length = 0
   const h = { panelId: 'h1', roomId: 'r9' }
@@ -273,6 +302,157 @@ app.whenReady().then(async () => {
   const taken = await mid
   held = null
   ok('one-browser.stop.9 when the person takes it over, a command already under way stops at its next step', no(taken, /taken it over/), JSON.stringify(taken))
+
+  // ---- what a late answer, a slow look and a sly page may not do ----
+  const p = { panelId: 'p1', roomId: 'r4' }
+  const titleNow = () => pageOf()?.getTitle()
+  answer = () => false
+  await open('/pay2', p)
+  asked.length = 0
+  const hovered = await go({ do: 'click', ref: ref('button "Quiet"') }, p)
+  ok('one-browser.stop.10 a button that turns into a payment as the pointer arrives stops', no(hovered, /said no/) && asked[0]?.q.kind === 'pay' && asked[0].q.button === 'Pay $900' && titleNow() === 'Pay2', JSON.stringify({ hovered, asked, t: titleNow() }))
+  let later = []
+  answer = () => new Promise((r) => { later.push(r) })
+  await open('/twins', p)
+  asked.length = 0
+  const [one, other2] = [...page.matchAll(/button "Buy now" \[(e\d+)\]/g)].map((m) => m[1])
+  const t1 = await go({ do: 'click', ref: one }, p)
+  later[0](true)
+  const t2 = await go({ do: 'click', ref: other2 }, p)
+  const between = titleNow()
+  const t3 = await go({ do: 'click', ref: one }, p)
+  ok('one-browser.stop.11 a yes that comes late is for the button that was asked about and not for its twin', t1.waiting === true && t2.waiting === true && asked.length === 2 && between === 'Twins' && t3.ok && titleNow() === 'FIRST', JSON.stringify({ t1, t2, t3, between }))
+  answer = () => true
+  await open('/pay2', p)
+  const five = await go({ do: 'click', ref: ref('button "Pay \\$5"'), ok: true }, p)
+  const fiveTitle = titleNow()
+  const six = await go({ do: 'click', ref: ref('button "Go on"'), ok: true }, p)
+  ok('one-browser.stop.12 a page that asks again about the payment the person allowed is told OK, and one that asks out of nowhere is told Cancel and why', fiveTitle === 'PAID5' && has(six, /Cancel.*has not said yes/) && titleNow() === 'UNPAID', JSON.stringify({ five, fiveTitle, six }))
+  answer = () => false
+  await open('/send', p)
+  const unsent = await go({ do: 'type', ref: ref('textbox "Note"'), text: 'hi', add: true, enter: true }, p)
+  await read(p)
+  const key = await go({ do: 'click', ref: ref('button "Key') }, p)
+  ok('one-browser.stop.13 Enter that would pay is asked about before a letter is typed, and a button\'s name is scrubbed in the answer', no(unsent, /said no/) && /"Note" = "was"/.test(page) && key.ok && !/ghp_A1b2/.test(JSON.stringify([key, acts])), JSON.stringify({ unsent, key }))
+  later = []
+  answer = () => new Promise((r) => { later.push(r) })
+  asked.length = 0
+  await open('/files', p)
+  const d1 = await go({ do: 'click', ref: ref('link "Get it"') }, p)
+  later[0]?.(true)
+  await sleep(50)
+  const d2 = await go({ do: 'click', ref: ref('link "Get it"') }, p)
+  const file = /Saved to (.*)/.exec(d2.text ?? '')?.[1]
+  const u1 = await go({ do: 'upload', ref: ref('"Photo"'), path: secretFile }, p)
+  fs.writeFileSync(secretFile, 'something else')
+  later[1]?.(true)
+  const u2 = await go({ do: 'upload', ref: ref('"Photo"'), path: secretFile }, p)
+  ok('one-browser.wait.2 a download allowed late is saved, once; an upload allowed late is for what the file held then', d1.waiting === true && file !== undefined && fs.readFileSync(file, 'utf8') === 'report' && u1.waiting === true && u2.waiting === true && asked.map((a) => a.q.kind).join() === 'download,upload,upload' && titleNow() === 'Files', JSON.stringify({ d1, d2, u1, u2, asked: asked.map((a) => a.q) }))
+  answer = () => { throw new Error('no window') }
+  const q = { panelId: 'q1', roomId: 'r5' }
+  const faulty = await go({ do: 'open', url: `${OTHER}/q` }, q)
+  answer = () => new Promise(() => {})
+  asked.length = 0
+  for (let i = 0; i < 4; i++) { const w = go({ do: 'open', url: `${OTHER}/q` }, q); await sleep(60); await engine.stop('q1'); await w }
+  const askedThen = asked.length
+  answer = () => false
+  await engine.stopRoom('r5')
+  await go({ do: 'open', url: `${OTHER}/q` }, q)
+  await go({ do: 'close' }, q)
+  const reopened = await go({ do: 'open', url: `${OTHER}/q` }, q)
+  ok('one-browser.wait.3 a question that could not be put is not a no; closing the browser neither forgets a no nor asks for ever', no(faulty, /could not be asked/) && askedThen === 2 && asked.length === 3 && no(reopened, /said no/), JSON.stringify({ faulty, askedThen, n: asked.length, reopened }))
+
+  asked.length = 0
+  await open('/nag', p)
+  const nagged = await go({ do: 'wait', ms: 1000 }, p)
+  const quietly = asked.length
+  const s = { panelId: 's1', roomId: 'r6' }
+  await open('/send', s)
+  const slowly = await go({ do: 'click', ref: ref('button "Slowly"') }, s)
+  const came = await go({ do: 'wait', ms: 1500 }, s)
+  ok('one-browser.hostile.5 a page with a timer cannot put a question to the person while the agent waits, and what a press leads to a little later still can', nagged.ok && quietly === 0 && slowly.ok && no(came, /said no/) && asked.length === 1, JSON.stringify({ nagged, quietly, slowly, came }))
+  const l = { panelId: 'l1', roomId: 'r7' }
+  await open('/links', l)
+  slow = 700
+  const away = await go({ do: 'click', ref: ref('link "Away"') }, l)
+  slow = 0
+  ok('one-browser.limit.7 a link away is not called a success while the look at who listens is still under way', no(away, /said no/), JSON.stringify(away))
+  await open('/send', s)
+  const spun = await go({ do: 'click', ref: ref('button "Spin"') }, s)
+  const shut = await go({ do: 'close' }, s)
+  ok('one-browser.stop.14 a page in an endless loop is given up on, and closes', no(spun, /not answering/) && shut.ok, JSON.stringify({ spun, shut }))
+
+  // ---- what one who tried to break it found ----
+  answer = () => false
+  await engine.stopAll()
+  const z = { panelId: 'z1', roomId: 'r9' }
+  asked.length = 0
+  await open('/turns', z)
+  const turned = await go({ do: 'type', ref: ref('textbox "Access"'), text: 'hunter3' }, z)
+  ok('one-browser.stop.16 a field that turns into a password field as it gets the keyboard asks first', no(turned, /said no/) && asked[0]?.q.kind === 'password' && !JSON.stringify(acts).includes('hunter3'), JSON.stringify({ turned, asked }))
+  asked.length = 0
+  const shaped = []
+  await open('/shapes', z)
+  for (const n of ['button "Pay \\$900', 'button "Place']) shaped.push(await go({ do: 'click', ref: ref(n) }, z))
+  await go({ do: 'click', ref: ref('button "Shifty"') }, z)
+  await open('/shapes', z)
+  for (let i = 0; i < 3; i++) await go({ do: 'press', key: 'Tab' }, z)
+  const shifted = await go({ do: 'press', key: 'Enter' }, z)
+  ok('one-browser.stop.17 a web component\'s pay button, one with a line break in its words, and one the keyboard is moved to as the key goes down are not pressed', shaped.every((r) => no(r, /said no/)) && no(shifted, /moved the keyboard/) && titleNow() === 'Shapes', JSON.stringify({ shaped, shifted, t: titleNow() }))
+  later = []
+  answer = () => new Promise((r) => { later.push(r) })
+  asked.length = 0
+  await open('/late', z)
+  const lateClick = go({ do: 'click', ref: ref('button "Pay \\$1"') }, z)
+  await sleep(1100); later[0]?.(true)
+  const lateGot = await lateClick
+  ok('one-browser.stop.18 a yes for one payment does not press another that has come to stand in its place while the person was thinking', !lateGot.ok && titleNow() === 'Late' && asked.length >= 1 && asked[0].q.button === 'Pay $1', JSON.stringify({ lateGot, asked: asked.map((a) => a.q), t: titleNow() }))
+  answer = () => false
+  const odd = await open('/odd', z)
+  ok('one-browser.hostile.6 a site that answers with something no server may say is a failed picture and not a fault of the app', odd.ok && !odd.text.includes('still loading') && thrown.length === 0, JSON.stringify({ odd, thrown }))
+  const far = await open('/far', z)
+  await go({ do: 'press', key: 'Tab' }, z)
+  const farPress = await go({ do: 'press', key: 'Enter' }, z)
+  ok('one-browser.hostile.7 Enter is not pressed in a frame that cannot be read, and a frame two processes down cannot open the system\'s own print window', far.ok && !farPress.ok && /printed/.test(saw) && !/bought/.test(saw), JSON.stringify({ far, farPress, saw }))
+  await open('/token', z)
+  const spelled = await go({ do: 'wait', text: 'ghp_A1b', ms: 300 }, z)
+  ok('one-browser.hostile.8 a secret on a page cannot be spelled out by waiting for it, nor does a long name give away the start of one', no(spelled, /does not say/) && !/ghp_/.test(page), JSON.stringify({ spelled, page }))
+  const NEAR = OTHER.replace('127.0.0.1', 'localhost')
+  sites.set('r9', [NEAR])
+  asked.length = 0
+  await open('/theirs', z)
+  const word = await go({ do: 'type', ref: ref('textbox "Code word"'), text: 'x' }, z)
+  ok('one-browser.stop.19 a password field in a frame is asked about by the frame\'s own site', no(word, /said no/) && asked[0]?.q.on === NEAR, JSON.stringify({ word, asked, page }))
+  await engine.stopAll()
+  sites.delete('r9')
+
+  // A half-made browser, a site taken back, a dead site, and too many.
+  const m = { panelId: 'm1', roomId: 'r8' }
+  let looks = 0
+  const making = go({ do: 'open', url: HOME }, m)
+  while (!engine.open().some((b) => b.panelId === 'm1')) await sleep(1)
+  while (looks++ < 200 && webContents.getAllWebContents().length < 5) await sleep(1)
+  held = 'taken'
+  const half = await making
+  held = null
+  const whole = await go({ do: 'open', url: HOME }, m)
+  ok('one-browser.stop.15 a browser that was interrupted while it was being made is thrown away and made again whole', half.ok ? false : whole.ok && pageOf() !== undefined && engine.open().filter((b) => b.panelId === 'm1').length === 1, JSON.stringify({ half, whole }))
+  sites.set('r8', [OTHER])
+  await go({ do: 'open', url: `${OTHER}/mine` }, m)
+  sites.set('r8', [])
+  engine.limitsChanged('r8')
+  await sleep(300)
+  const taken2 = await go({ do: 'read' }, m)
+  ok('one-browser.limit.8 when a site is taken off the list its page goes too', taken2.ok && !/other site/.test(taken2.text) && /about:blank/.test(taken2.url), JSON.stringify(taken2))
+  const brief = http.createServer(); await new Promise((r) => brief.listen(0, '127.0.0.1', r)); const DEAD = `http://127.0.0.1:${brief.address().port}`; await new Promise((r) => brief.close(r))
+  sites.set('r8', [DEAD, 'http://nowhere.test'])
+  const dead = await go({ do: 'open', url: DEAD }, m)
+  const lost = await go({ do: 'open', url: 'http://nowhere.test/' }, m)
+  ok('one-browser.limit.9 an allowed site that does not answer, or does not exist, is not called opened', no(dead, /nothing answered there/) && no(lost, /no such site/), JSON.stringify({ dead, lost }))
+  await engine.stopAll()
+  const many = await Promise.all(Array.from({ length: 10 }, (_, i) => go({ do: 'open', url: HOME }, { panelId: `n${i}`, roomId: 'r9' })))
+  ok('one-browser.limit.10 ten agents at once get eight browsers, and two are told why not', many.filter((r) => r.ok).length === 8 && many.filter((r) => no(r, /8 browsers are open already/)).length === 2, JSON.stringify(many))
+  await engine.stopAll()
   child.kill()
   await sleep(1300)
   const squat = http.createServer((q, r) => { heard.push('squatter'); r.end('not yours') })

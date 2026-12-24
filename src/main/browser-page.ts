@@ -22,12 +22,14 @@ export const FACTS_FN = `function () {
   const attr = (e, n) => { const v = Element.prototype.getAttribute.call(e, n); return v === null ? '' : String(v).slice(0, 400) }
   const is = (e, s) => Element.prototype.matches.call(e, s)
   const up = (e) => e.parentElement || hostOf(e)
-  const WHAT = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[contenteditable]'
+  const WHAT = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=tab],[role=switch],[role=checkbox],[role=radio],[tabindex],[contenteditable]'
   let el = this.nodeType === 1 ? this : this.parentElement || hostOf(this)
   if (!el) return null
   for (let e = el, i = 0; e && i < 40; e = up(e), i++) if (is(e, WHAT)) { el = e; break }
   if (H(el, 'label') && el.control) el = el.control
-  const text = (e) => String(e.innerText || e.textContent || '').slice(0, 300)
+  // A web component's button holds a slot, and its words belong to the component around it.
+  const slotted = (e) => [...e.querySelectorAll('slot')].slice(0, 5).flatMap((s) => s.assignedNodes({ flatten: true })).map((n) => n.textContent || '').join(' ')
+  const text = (e) => (String(e.innerText || e.textContent || '') + ' ' + slotted(e)).trim().slice(0, 300)
   const label = (e) => {
     const by = attr(e, 'aria-labelledby').split(/\\s+/).filter(Boolean).map((id) => e.getRootNode().getElementById?.(id)).filter(Boolean).map(text)
     const tied = e.labels ? [...e.labels].map(text) : []
@@ -41,10 +43,13 @@ export const FACTS_FN = `function () {
   if (form) {
     const all = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get.call(form)
     const list = Array.prototype.slice.call(all, 0, 300)
-    formCard = list.some((f) => /\\bcc-|card.?(number|no\\b)|\\bcv[vc]\\b|cardnumber/i.test([attr(f, 'autocomplete'), attr(f, 'name'), attr(f, 'id'), attr(f, 'placeholder'), attr(f, 'aria-label')].join(' ')))
+    formCard = list.some((f) => /\\bcc-|card.?(number|no\\b)|\\bcv[vc]\\b|cardnumber/i.test([attr(f, 'autocomplete'), attr(f, 'name'), attr(f, 'id'), attr(f, 'placeholder'), attr(f, 'aria-label'), f.labels ? [...f.labels].map(text).join(' ') : ''].join(' ')))
     const send = list.find((f) => H(f, 'button input') && (f.type === 'submit' || f.type === 'image'))
     formSend = send ? label(send) : ''
   }
+  let near = ''
+  const mine = label(el).length
+  for (let e = up(el), i = 0; e && i < 5 && near === ''; e = up(e), i++) { const t = text(e).replace(/\\s+/g, ' '); if (t.length > mine + 2) near = t.slice(0, 200) }
   const style = getComputedStyle(el)
   const typed = H(el, 'input') && !/^(submit|button|reset|image|checkbox|radio|file|hidden)$/.test(el.type)
   return {
@@ -53,21 +58,29 @@ export const FACTS_FN = `function () {
     masked: (style.webkitTextSecurity || 'none') !== 'none',
     editable: typed || H(el, 'textarea select') || el.isContentEditable === true,
     disabled: is(el, ':disabled') || attr(el, 'aria-disabled') === 'true', href: H(el, 'a') ? String(el.href).slice(0, 400) : '',
-    formCard, formSend
+    formCard, formSend, near
   }
 }`
 
 /** Is `at` (what the pointer would press) this element, a part of it, or its label? */
 export const HOLDS_FN = `function (at) {
   ${HTML}
-  const up = (e) => e.parentNode || (e.nodeType === 11 ? e.host : null)
+  // By what is drawn: words put into a component's slot lie in the button around that slot.
+  const up = (e) => e.assignedSlot || e.parentNode || (e.nodeType === 11 ? e.host : null)
   const mine = this.nodeType === 1 ? this : this.parentElement
   for (let e = at, i = 0; e && i < 200; e = up(e), i++) if (e === this || e === mine || (e.nodeType === 1 && H(e, 'label') && e.control === this)) return true
-  return false
+  // Words in a slot are answered for by the component they were given to, one level above the button that shows them.
+  return this.nodeType === 1 && this.getRootNode().host === at && this.querySelector('slot') !== null
 }`
 
 /** What covers an element, in a few words. */
-export const NAME_FN = `function () { const e = this.nodeType === 1 ? this : this.parentElement; return e ? (e.localName + ' ' + String(e.innerText || Element.prototype.getAttribute.call(e, 'aria-label') || '').replace(/\\s+/g, ' ').slice(0, 60)).trim() : '' }`
+export const NAME_FN = `function () { const e = this.nodeType === 1 ? this : this.parentElement; return e ? (e.localName + ' ' + String(e.innerText || Element.prototype.getAttribute.call(e, 'aria-label') || '').replace(/\\s+/g, ' ').slice(0, 400)).trim() : '' }`
+
+/** The site of the document an element is in, which in a frame is not the page's. */
+export const ORIGIN_FN = `function () { return String(self.origin) }`
+
+/** What has the keyboard in this document, through the shadow roots that can be seen into. */
+export const ACTIVE = `(() => { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement; return e })()`
 
 /** Fields a person sets with a picker, and lists: set the value the way the picker would, and say so to the page. */
 export const SET_FN = `function (value) {

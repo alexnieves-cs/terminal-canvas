@@ -61,7 +61,9 @@ const bare = (host: string): string => host.replace(/^\[|\]$/g, '').toLowerCase(
 /** This machine, by any of its names. The URL parser has already turned `127.1` and `2130706433` into `127.0.0.1`. */
 export function isLoopbackHost(host: string): boolean {
   const h = bare(host)
-  return h === 'localhost' || h.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(h) || h === '::1'
+  return h === 'localhost' || h.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(h) || h === '::1' ||
+    // Every way of writing "any address of this machine" ends up at it.
+    h === '0.0.0.0' || h === '::' || /^::ffff:7f[0-9a-f]{2}:/.test(h) || h === '::ffff:0:0'
 }
 
 const portOf = (u: URL): number => u.port !== '' ? Number(u.port) : u.protocol === 'https:' ? 443 : 80
@@ -108,14 +110,19 @@ export interface ElementFacts {
   formCard: boolean
   /** What the button that would send its form says; empty when it has none. */
   formSend: string
+  /** What stands around it, so a person can tell one "Buy now" from the next. */
+  near?: string
 }
 
-const PASSWORD_WORDS = /pass[\s_-]?(?:word|code|phrase)|\bpwd\b|passwd|\bpin\b|one[\s_-]?time|\botp\b|verification[\s_-]?code|security[\s_-]?code|\b2fa\b|\bmfa\b|\btotp\b|api[\s_-]?key|secret[\s_-]?key|recovery[\s_-]?(?:code|phrase)/i
-const CARD_WORDS = /card[\s_-]?(?:number|no\b|num\b)|cardnumber|\bcvv\b|\bcvc\b|\bcsc\b|\biban\b|account[\s_-]?number|routing[\s_-]?number|sort[\s_-]?code|expir(?:y|ation)[\s_-]?date/i
-const PAY_WORDS = /\bpay(?:ment)?\b|\bbuy\b|\bpurchase\b|\bplace (?:your |my |the )?order\b|\border now\b|\bcomplete (?:your |my |the )?(?:order|booking)\b|\bconfirm (?:your |my |and |& |the )*(?:order|booking|payment|transfer)\b|\bsubscribe\b|\bdonate\b|\bcheck ?out\b|\bstart (?:my |your |free )*trial\b|\bsend money\b|\btransfer funds\b/i
+const PASSWORD_WORDS = /pass[\s_-]?(?:word|code|phrase)|\bpwd\b|passwd|\bpin\b|one[\s_-]?time|\botp\b|verification[\s_-]?code|security[\s_-]?code|\b2fa\b|\bmfa\b|\btotp\b|api[\s_-]?key|secret[\s_-]?key|recovery[\s_-]?(?:code|phrase)|\btoken\b|\bsecret\b|private[\s_-]?key|seed[\s_-]?phrase|authenticator|\d[\s_-]?digit|\b(?:sms|login|access|auth(?:entication)?|sign[\s_-]?in)[\s_-]?code\b|\bssn\b|social[\s_-]?security/i
+const CARD_WORDS = /card[\s_-]?(?:number|no\b|num\b)|cardnumber|\bcvv\b|\bcvc\b|\bcsc\b|\biban\b|account[\s_-]?number|routing[\s_-]?number|sort[\s_-]?code|expir(?:y|ation)[\s_-]?date|\bexpiry\b|\bmm ?\/ ?yy|^ ?card ?$/im
+const PAY_WORDS = /\bpay(?:ment)?\b|\bbuy\b|\bpurchase\b|\bplace (?:your |my |the |this |an )?(?:order|bid)\b|\bsubmit (?:your |my |the |this )?order\b|\border now\b|\bcomplete (?:your |my |the )?(?:order|booking)\b|\bconfirm (?:your |my |and |& |the )*(?:order|booking|payment|transfer)\b|\bsubscribe\b|\bdonate\b|\bcheck[ -]?out\b|\bstart (?:my |your |free )*trial\b|\bsend money\b|\btransfer (?:funds|money|now)\b|^transfer$|\badd (?:funds|money|credit)\b|\btop up\b|\brenew\b|\bupgrade (?:to|now|plan|my plan)\b|\b(?:send|transfer|add|give|tip|bid|confirm|authori[sz]e|charge|continue|donate)\b.*(?:[$€£¥] ?\d|\d ?(?:usd|eur|gbp|€|£)\b)/i
 
 /** Splits `cardNumber` and `newPassword2` into words, so a name written for a program reads like a label. */
 const words = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ')
+
+/** One line with ordinary spaces: a line break or a hard space inside "Place order" changes nothing a person sees. */
+const plain = (s: string): string => s.replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim()
 
 export type FieldKind = 'password' | 'card' | 'file' | 'plain'
 
@@ -123,13 +130,13 @@ export type FieldKind = 'password' | 'card' | 'file' | 'plain'
 export function fieldKind(f: ElementFacts): FieldKind {
   if (f.tag === 'input' && f.type === 'file') return 'file'
   const auto = f.autocomplete.toLowerCase()
-  const said = [f.names, words(f.names), f.label, f.placeholder].join(' \n ')
+  const said = [f.names, words(f.names), f.label, f.placeholder].map(plain).join('\n')
   if (/\bcc-/.test(auto) || CARD_WORDS.test(said)) return 'card'
   if (f.type === 'password' || f.masked || /password|one-time-code/.test(auto) || PASSWORD_WORDS.test(said)) return 'password'
   return 'plain'
 }
 
-export const saysPay = (label: string): boolean => PAY_WORDS.test(label)
+export const saysPay = (label: string): boolean => PAY_WORDS.test(plain(label))
 
 /** Would pressing this pay for something, as far as the page lets it be known? */
 export function wouldPay(f: ElementFacts): boolean {
@@ -149,7 +156,7 @@ export type BrowserQuestion =
   | { kind: 'download'; name: string; from: string; bytes: number }
   | { kind: 'upload'; name: string; path: string; bytes: number; to: string }
   | { kind: 'password'; field: string; letters: number; on: string }
-  | { kind: 'pay'; button: string; on: string }
+  | { kind: 'pay'; button: string; on: string; near?: string }
 
 /** A page's words inside a sentence of ours: one line, short, and in quotes it cannot close. */
 export function quoted(text: string, most = 80): string {
@@ -164,9 +171,9 @@ export function questionText(q: BrowserQuestion): string {
   switch (q.kind) {
     case 'site': return `Let this room's browsers open ${q.site}? ${isLoopbackHost(new URL(q.site).hostname) ? 'It is on this computer, and this room did not start it.' : 'It is not on this room\'s list.'}`
     case 'download': return `Save a file from ${q.from}? It is called ${quoted(q.name)} (${size(q.bytes)}).`
-    case 'upload': return `Give ${q.to} the file ${q.path} (${size(q.bytes)})?`
+    case 'upload': return `Give ${q.to} the file ${quoted(q.path, 400)} (${size(q.bytes)})?`
     case 'password': return `Type ${q.letters} letters into ${quoted(q.field)} on ${q.on}? It looks like a password, a code or a card number.`
-    case 'pay': return `Press ${quoted(q.button)} on ${q.on}? It looks like a payment.`
+    case 'pay': return `Press ${quoted(q.button)} on ${q.on}? It looks like a payment.${q.near === undefined || q.near === '' ? '' : ` Around it the page says ${quoted(q.near, 160)}.`}`
   }
 }
 
@@ -175,7 +182,7 @@ export function questionShort(q: BrowserQuestion): string {
   switch (q.kind) {
     case 'site': return `open ${q.site}`
     case 'download': return `save ${quoted(q.name)}`
-    case 'upload': return `give ${q.to} the file ${q.name}`
+    case 'upload': return `give ${q.to} the file ${quoted(q.name)}`
     case 'password': return `type into ${quoted(q.field)}`
     case 'pay': return `press ${quoted(q.button)}`
   }
@@ -205,6 +212,8 @@ export interface WriteOut {
   refOf: (backendId: number, role: string, name: string) => string
   /** Fields whose value is never written, whatever type they are now. */
   hide: (backendId: number) => boolean
+  /** A page's words with secrets taken out, asked before long ones are cut: half a secret is not recognised. */
+  clean?: (words: string) => string
   /** What a frame holds, by the frame element's id: null when this browser cannot read it. */
   frame: (backendId: number) => readonly AxNode[] | null
 }
@@ -212,11 +221,29 @@ export interface WriteOut {
 /** A field's own words are what somebody typed, not what the page says: its value is written beside it, or hidden. */
 const FIELDS = new Set(['textbox', 'searchbox'])
 
-/** What the page says, for waiting on: without what stands in its fields. */
-export function pageWords(nodes: readonly AxNode[]): string {
-  const fields = new Set(nodes.filter((n) => FIELDS.has(str(n.role))).map((n) => n.nodeId))
-  return nodes.filter((n) => n.ignored !== true && str(n.role) !== 'InlineTextBox' && !(n.parentId !== undefined && fields.has(n.parentId))).map((n) => str(n.name)).join('\n')
+/** What the page says, for waiting on: nothing that stands in a field, or anywhere under something hidden. */
+export function pageWords(nodes: readonly AxNode[], hide: (backendId: number) => boolean = () => false): string {
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]))
+  const under = new Map<string, boolean>()
+  const quiet = (id: string | undefined): boolean => {
+    const path: string[] = []
+    let answer = false
+    for (let at = id; at !== undefined; at = byId.get(at)?.parentId) {
+      const known = under.get(at)
+      if (known !== undefined) { answer = known; break }
+      const n = byId.get(at)
+      if (n === undefined) break
+      path.push(at)
+      if (FIELDS.has(str(n.role)) || (n.backendDOMNodeId !== undefined && hide(n.backendDOMNodeId))) { answer = true; break }
+    }
+    for (const p of path) under.set(p, answer)
+    return answer
+  }
+  return nodes.filter((n) => n.ignored !== true && str(n.role) !== 'InlineTextBox' && !quiet(n.parentId)).map((n) => str(n.name)).join('\n')
 }
+
+/** In JSON quotes, on one line for every reader: some take U+2028 for the end of a line. */
+const inQuotes = (s: string): string => JSON.stringify(s).replace(/[\u0085\u2028-\u202e\u2066-\u2069]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
 /**
  * A page as lines an agent can read and point at. Every word of the page's is inside JSON quotes, so text on a page
@@ -227,6 +254,7 @@ export function writeOut(nodes: readonly AxNode[], how: WriteOut, depth = 0, dee
   const root = nodes.find((n) => n.parentId === undefined || !byId.has(n.parentId))
   if (root === undefined || deep > 5) return []
   const out: string[] = []
+  const cut = (words: string): string => words.length <= 400 ? words : (how.clean?.(words) ?? words).slice(0, 400)
   // A stack, not recursion: a page may nest ten thousand boxes.
   const todo: { id: string; pad: number; above: string }[] = [{ id: root.nodeId, pad: depth, above: '' }]
   const seen = new Set<string>()
@@ -243,11 +271,11 @@ export function writeOut(nodes: readonly AxNode[], how: WriteOut, depth = 0, dee
     const id = n.backendDOMNodeId
     if (n.ignored !== true) {
       if (role === 'StaticText') {
-        if (name !== '' && !next.above.includes(name)) out.push(`${pad}${JSON.stringify(name)}`)
+        if (name !== '' && !next.above.includes(name)) out.push(`${pad}${inQuotes(name)}`)
       } else if (role === 'Iframe') {
         const inner = id === undefined ? null : how.frame(id)
-        out.push(`${pad}- frame${name === '' ? '' : ` ${JSON.stringify(name)}`}${inner === null ? ' (not readable here)' : ''}`)
-        if (inner !== null) out.push(...writeOut(inner, how, next.pad + 1, deep + 1))
+        out.push(`${pad}- frame${name === '' ? '' : ` ${inQuotes(name)}`}${inner === null ? ' (not readable here)' : ''}`)
+        if (inner !== null) for (const l of writeOut(inner, how, next.pad + 1, deep + 1)) out.push(l)
       } else {
         const focusable = n.properties?.some((p) => p.name === 'focusable' && p.value?.value === true) === true
         const acts = ACTS.has(role) || (focusable && role !== 'RootWebArea')
@@ -257,8 +285,8 @@ export function writeOut(nodes: readonly AxNode[], how: WriteOut, depth = 0, dee
             return v === undefined || v === false || v === 'false' ? [] : [v === true || v === 'true' ? s : `${s}: ${String(v)}`]
           })
           const value = str(n.value)
-          const shown = value === '' || value === name ? '' : id !== undefined && how.hide(id) ? ' = (hidden)' : ` = ${JSON.stringify(value.slice(0, 400))}`
-          out.push(`${pad}- ${role}${name === '' ? '' : ` ${JSON.stringify(name.slice(0, 400))}`}${shown}${states.length === 0 ? '' : ` (${states.join(', ')})`}${acts && id !== undefined ? ` [${how.refOf(id, role, name)}]` : ''}`)
+          const shown = value === '' || value === name ? '' : id !== undefined && how.hide(id) ? ' = (hidden)' : ` = ${inQuotes(cut(value))}`
+          out.push(`${pad}- ${role}${name === '' ? '' : ` ${inQuotes(cut(name))}`}${shown}${states.length === 0 ? '' : ` (${states.join(', ')})`}${acts && id !== undefined ? ` [${how.refOf(id, role, name)}]` : ''}`)
           below += 1
           above = name
         }

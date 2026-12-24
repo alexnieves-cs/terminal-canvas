@@ -13,6 +13,8 @@ import type { SiteVerdict } from '../shared/browser-agent'
 export interface BrowserProxyDeps {
   judge: (url: string) => Promise<SiteVerdict>
   lookup: (host: string) => Promise<readonly string[]>
+  /** A site on the list that gave no answer, and why. What the browser itself is told is a code. */
+  unreached?: (site: string, why: string) => void
 }
 
 export interface BrowserProxy {
@@ -24,7 +26,7 @@ export interface BrowserProxy {
 
 const here = new BlockList()
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]] as const) here.addSubnet(net, bits, 'ipv4')
-for (const [net, bits] of [['::', 127], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96], ['2002::', 16]] as const) here.addSubnet(net, bits, 'ipv6')
+for (const [net, bits] of [['::', 127], ['::', 96], ['::ffff:0:0:0', 96], ['64:ff9b:1::', 48], ['fec0::', 10], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96], ['2002::', 16]] as const) here.addSubnet(net, bits, 'ipv6')
 
 /** This machine, this network, or nowhere: a name on the internet has no business leading here. */
 export function isNearAddress(ip: string): boolean {
@@ -62,6 +64,7 @@ export async function createBrowserProxy(deps: BrowserProxyDeps): Promise<Browse
     }
     if (ok === undefined) return 'not on this room\'s list'
     const u = new URL(ok.site)
+    const failed = (why: string): string => { deps.unreached?.(ok.site, why); return why }
     let addresses: readonly string[]
     let port: number
     if (ok.dial !== undefined) {
@@ -70,7 +73,7 @@ export async function createBrowserProxy(deps: BrowserProxyDeps): Promise<Browse
     } else {
       const found = await deps.lookup(u.hostname).catch(() => [])
       addresses = found.filter((ip) => !isNearAddress(ip))
-      if (addresses.length === 0) return found.length === 0 ? 'no such site' : 'that name leads back to this computer or its network'
+      if (addresses.length === 0) return failed(found.length === 0 ? 'no such site' : 'that name leads back to this computer or its network')
       port = u.port !== '' ? Number(u.port) : u.protocol === 'https:' ? 443 : 80
     }
     for (const host of addresses.slice(0, 4)) {
@@ -83,7 +86,7 @@ export async function createBrowserProxy(deps: BrowserProxyDeps): Promise<Browse
       })
       if (socket !== null) return socket
     }
-    return 'nothing answered there'
+    return failed('nothing answered there')
   }
 
   const refuse = (res: ServerResponse, code: number, why: string): void => {
@@ -102,7 +105,8 @@ export async function createBrowserProxy(deps: BrowserProxyDeps): Promise<Browse
       const up = request({
         createConnection: () => socket, method: req.method, path: `${u.pathname}${u.search}`, headers: onward(req.rawHeaders) as unknown as undefined
       }, (back) => {
-        res.writeHead(back.statusCode ?? 502, back.statusMessage, onward(back.rawHeaders))
+        // A site can answer 099, or with a reason no server may send on. Out here a throw would be the app's own.
+        try { res.writeHead(back.statusCode ?? 502, back.statusMessage, onward(back.rawHeaders)) } catch { back.destroy(); refuse(res, 502, 'the site answered with something that is not a web page'); return }
         back.pipe(res)
         back.on('error', () => res.destroy())
       })

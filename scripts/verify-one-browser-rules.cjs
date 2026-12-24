@@ -56,12 +56,13 @@ const load = (file, name) => {
   const kinds = [
     [f({ type: 'password' }), 'password'], [f({ autocomplete: 'section-a current-password' }), 'password'], [f({ autocomplete: 'one-time-code' }), 'password'], [f({ names: 'userPassword ' }), 'password'],
     [f({ label: 'Passcode' }), 'password'], [f({ masked: true }), 'password'], [f({ autocomplete: 'cc-number' }), 'card'], [f({ names: 'cardNumber' }), 'card'], [f({ label: 'CVV' }), 'card'],
-    [f({ type: 'file' }), 'file'], [f({ label: 'Search' }), 'plain'], [f({ label: 'Email' }), 'plain'], [f({ label: 'Pinned note' }), 'plain'], [f({ label: 'Compass heading' }), 'plain']
+    [f({ type: 'file' }), 'file'], [f({ label: 'Access token' }), 'password'], [f({ label: 'Client secret' }), 'password'], [f({ label: 'Enter the 6-digit code' }), 'password'], [f({ names: 'seedPhrase' }), 'password'], [f({ label: 'SMS\u00a0code' }), 'password'], [f({ placeholder: 'MM / YY' }), 'card'],
+    [f({ label: 'Postal code' }), 'plain'], [f({ label: 'Search' }), 'plain'], [f({ label: 'Email' }), 'plain'], [f({ label: 'Pinned note' }), 'plain'], [f({ label: 'Compass heading' }), 'plain']
   ].filter(([x, want]) => A.fieldKind(x) !== want).map(([x, want]) => `${x.names}${x.label}${x.autocomplete}${x.type}: ${A.fieldKind(x)}, wanted ${want}`)
   ok('one-browser.field.1 a password, a code and a card number are known by type, autocomplete, name, label or dots, and ordinary fields are not', kinds.length === 0, kinds.join(' | '))
   const b = (label, o = {}) => f({ tag: 'button', type: 'submit', editable: false, label, ...o })
-  const pay = ['Pay $20.00', 'Buy now', 'Place your order', 'Complete purchase', 'Confirm and pay', 'Subscribe', 'Checkout', 'Donate'].filter((l) => !A.wouldPay(b(l)))
-  const not = ['Save', 'Display', 'Payload', 'Buyers guide', 'Order by date', 'Sign in'].filter((l) => A.wouldPay(b(l)))
+  const pay = ['Pay $20.00', 'Buy now', 'Place your order', 'Complete purchase', 'Confirm and pay', 'Subscribe', 'Checkout', 'Donate', 'Place\norder', 'Order\u00a0now', 'Submit order', 'Place bid', 'Check-out', 'Add funds', 'Send $50', 'Upgrade to Pro', 'Renew'].filter((l) => !A.wouldPay(b(l)))
+  const not = ['Save', 'Display', 'Payload', 'Buyers guide', 'Order by date', 'Sign in', 'Add to list', 'Send message', 'Transfer list', 'Under $50', 'New order form'].filter((l) => A.wouldPay(b(l)))
   ok('one-browser.pay.1 a button that says it pays, or sends a form with a card in it, stops; so does Enter in that form; ordinary buttons do not',
     pay.length === 0 && not.length === 0 && A.wouldPay(b('Continue', { formCard: true })) && !A.wouldPay(b('Show help', { type: 'button', formCard: true })) && A.enterWouldPay(f({ formSend: 'Pay now' })) && !A.enterWouldPay(f({ formSend: 'Search' })), JSON.stringify({ pay, not }))
 
@@ -106,7 +107,7 @@ const load = (file, name) => {
     good.code === 200 && good.t === 'hello' && good.cookies === 2 && hits[0] === `GET localhost:${port} /p?q=1 ` && bad.code === 403 && /101/.test(ws) && /403/.test(noWs), JSON.stringify({ good, bad, ws, noWs, hits }))
   ok('one-browser.wall.2 an allowed name that leads back to this computer or its network is refused, and a server that is no longer the room\'s is refused on the next request',
     back.code === 502 && /leads back/.test(back.t) && after.code === 403 && hits.length === 2, JSON.stringify({ back, after, hits }))
-  const near = ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.0.9', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '::', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', '::ffff:7f00:1', 'x'].filter((ip) => !P.isNearAddress(ip))
+  const near = ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.0.9', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '::', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::127.0.0.1', '::ffff:0:127.0.0.1', '64:ff9b:1::1', 'fec0::1', 'x'].filter((ip) => !P.isNearAddress(ip))
   const far = ['1.1.1.1', '172.32.0.1', '2606:4700::1111', '::ffff:1.1.1.1'].filter((ip) => P.isNearAddress(ip))
   ok('one-browser.wall.3 this machine and its network are known in every spelling, and the internet is not', near.length === 0 && far.length === 0, JSON.stringify({ near, far }))
   await proxy.close()

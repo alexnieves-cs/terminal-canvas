@@ -14,6 +14,7 @@ import type { OwnServer } from '../shared/browser-agent'
  * calls it one; the same agent could have reached that port with `curl`. The limit is on the browser, not the shell.
  */
 export interface ServerFinderDeps {
+  /** What it printed. Throws only when it could not be run: `lsof` ends with 1 when nobody listens. */
   run: (command: string, args: readonly string[]) => Promise<string>
   /** The environment of one of the person's own processes as text, or '' when it cannot be read. */
   environmentOf: (pids: readonly number[]) => Promise<ReadonlyMap<number, string>>
@@ -65,28 +66,43 @@ export function ownAddresses(sockets: readonly Socket[], mine: ReadonlySet<numbe
 /** One look at the system answers every browser that asks within a second. */
 const FRESH_MS = 1000
 
-export function createServerFinder(deps: ServerFinderDeps): (room: RoomProcesses) => Promise<OwnServer[]> {
-  let last: { at: number; look: Promise<{ sockets: Socket[]; rows: { pid: number; ppid: number }[]; environments: ReadonlyMap<number, string> }> } | null = null
+export interface ServerFinder {
+  (room: RoomProcesses): Promise<OwnServer[]>
+  /** Does any program of this person's listen on this port? Null when the system could not be asked. */
+  listening(port: number): Promise<boolean | null>
+}
+
+export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
+  let last: { at: number; look: Promise<{ asked: boolean; sockets: Socket[]; rows: { pid: number; ppid: number }[]; environments: ReadonlyMap<number, string> }> } | null = null
   const look = async () => {
     const [lsof, ps] = await Promise.all([
-      deps.run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pnt']).catch(() => ''),
+      deps.run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pnt']).catch(() => null),
       deps.run('ps', ['-axo', 'pid=,ppid=']).catch(() => '')
     ])
-    const sockets = parseListeners(lsof)
+    const sockets = parseListeners(lsof ?? '')
     const rows = ps.split('\n').map((l) => l.trim().split(/\s+/).map(Number)).filter((r) => r.length === 2 && r.every(Number.isInteger)).map(([pid, ppid]) => ({ pid, ppid }))
     const environments = await deps.environmentOf([...new Set(sockets.map((s) => s.pid))]).catch(() => new Map<number, string>())
-    return { sockets, rows, environments }
+    return { asked: lsof !== null, sockets, rows, environments }
   }
-  return async (room) => {
-    if (room.pids.length === 0 && room.tokens.length === 0) return []
+  const fresh = () => {
     if (last === null || deps.now() - last.at > FRESH_MS) last = { at: deps.now(), look: look() }
-    const { sockets, rows, environments } = await last.look
+    return last.look
+  }
+  const own = async (room: RoomProcesses): Promise<OwnServer[]> => {
+    if (room.pids.length === 0 && room.tokens.length === 0) return []
+    const { sockets, rows, environments } = await fresh()
     const mine = new Set(descendantsOf(room.pids.filter((p) => p > 1), rows))
     for (const [pid, text] of environments) {
       if (room.tokens.some((t) => t.length >= 16 && carries(text, `TC_PANEL_TOKEN=${t}`))) mine.add(pid)
     }
     return ownAddresses(sockets, mine)
   }
+  return Object.assign(own, {
+    listening: async (port: number): Promise<boolean | null> => {
+      const { asked, sockets } = await fresh()
+      return asked ? sockets.some((s) => s.port === port) : null
+    }
+  })
 }
 
 /** The whole value, not the start of a longer one. */
