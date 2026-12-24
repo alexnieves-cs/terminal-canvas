@@ -164,75 +164,85 @@ const wordNumber = (w: string): string[] => (UNITS.indexOf(w) > 1 || w === 'zero
 const numbersIn = (s: string): string[] => [...s.toLowerCase().matchAll(/\d+(?:[.,]\d+)*|\p{L}+/gu)].flatMap(([w]) => (/^\d/.test(w) ? [w.replace(/,/g, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')] : wordNumber(w)))
 
 /** Words for work that is good. The record holds what was done to it, and nobody's record holds that it is right. */
-const GOOD = String.raw`(?:safe(?:ly)?|bug-free|flawless(?:ly)?|correct(?:ly)?|verified|perfect(?:ly)?|finished|done|complete(?:d|ly)?|good|great|fine|ok(?:ay)?|excellent|solid|lgtm|well|works?(?! on\b)|working (?:now|again|as)|as (?:expected|intended)|ready to \w+|go ahead|(?:can|could|may|might|should|must|would)(?: \w+)? (?:be )?(?:merge|accept|land|ship)(?:e?d)?|(?:no|zero|without)(?: \w+)? (?:problems?|issues?|bugs?|errors?|risks?|doubt)|nothing (?:is |was |went )?(?:wrong|broken|missing))`
+const GOOD = String.raw`(?:safe(?:ly)?|bug-free|flawless(?:ly)?|correct(?:ly)?|verified|perfect(?:ly)?|finished|done|complete(?:d|ly)?|good|great|fine|ok(?:ay)?|excellent|solid|lgtm|well|works?(?! on\b)|working (?:now|again|as)|as (?:expected|intended)|ready to \w+|go ahead|(?:can|could|may|might|should|must|would)(?: (?!not\b|never\b)\w+)? (?:be )?(?:merge|accept|land|ship)(?:e?d)?|(?:no|zero|without)(?: \w+)? (?:problems?|issues?|bugs?|errors?|risks?|doubt)|nothing (?:is |was |went )?(?:wrong|broken|missing))`
 /** "It has not been shown to be correct" is what it may say. The "not" has to be about that word: "nothing failed, and it is safe" is not, and neither is "not only safe". */
 const NOT_GOOD = new RegExp(String.raw`\b(?:not(?! only\b| just\b| merely\b| in doubt\b)|\w+n't|cannot|never|nobody|nothing(?! (?:is |was |went )?(?:wrong|broken|missing))|whether)\b(?: (?!(?:and|but|so|then|because|which)\b)[\w'-]+){0,5}? ${GOOD}\b`, 'gi')
 const IS_GOOD = new RegExp(String.raw`\b${GOOD}\b`, 'i')
 const NONE = String.raw`\b(?:no|zero|none|nothing|nobody|never|not|cannot|without|\w+n't)\b[^.;]*`
-const PASS = String.raw`\b(?:pass(?:e[sd]|ing)?|succeed(?:s|ed|ing)?|success\w*|green)\b`, FAIL = String.raw`\b(?:fail\w*|broke|red)\b`
+const PASS = String.raw`\b(?:pass(?:e[sd]|ing)?|succeed(?:s|ed|ing)?|success\w*|green)\b`, FAIL = String.raw`\b(?:fail\w*|broke|(?<!came back )(?<!comes back )broken|crash\w*|timed out|errors?|errored|red)\b`
 const said = (words: string): RegExp => new RegExp(words, 'i')
-const NONE_FAILED = said(NONE + FAIL), NONE_PASSED = said(NONE + PASS), PASSED = said(PASS), FAILED = said(FAIL), A_RUN = /\b(?:runs?|checks?|tasks?)\b/i, A_TEST = /\btests?\b/i, MERGED = /\b(?:merged|accepted|landed|shipped)\b/i, NOT_MERGED = said(NONE + MERGED.source)
+const NONE_FAILED = said(NONE + FAIL), NONE_PASSED = said(NONE + PASS), PASSED = said(PASS), FAILED = said(FAIL), A_RUN = /\b(?:runs?|checks?|tasks?)\b/i, A_TEST = /\btests?\b/i
+const MERGED = /\b(?:merged|accepted|landed|shipped)\b|\b(?:in|into|on|to) (?:main|master)\b/i, NOT_MERGED = said(NONE + String.raw`(?:${MERGED.source})`)
 
 const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
-/** Steps other agents take, and how far the work must have come for them to have been taken. "It has not been tested" is no such claim. */
+/** What is said of the steps, and where the work stands when it is so. Said with a "not", it is so everywhere else. */
 const STEPS: readonly (readonly [RegExp, readonly Stage[]])[] = [
-  [/\b(?:tested|tried|held up|could(?: not|n't) break|failed to break)\b/i, ['reading', 'deciding', 'accepted']],
-  [/\b(?:reviewed|(?:has|have|was|been) (?:\w+ )?read|read (?:it|cold)|found nothing)\b/i, ['deciding', 'accepted']],
-  [/\b(?:wait\w*|ready)\b[^.;]*\b(?:accept\w*|your answer|your decision)\b/i, ['deciding']]
+  [/\b(?:tested|tried|checked)\b/i, ['fixing', 'reading', 'deciding', 'accepted']],
+  [/\b(?:held up|(?:could(?: not|n't)|failed to|nobody (?:could|managed to)|no agent (?:could|managed to)) break|survived|(?:nobody|no (?:agent|one))(?: \w+){1,5} break)\b/i, ['reading', 'deciding', 'accepted']],
+  [/\b(?:reviewed|(?:has|have|was|been) (?:\w+ )?read|read (?:it|cold)|found nothing)\b|^\W*read\W*$/i, ['deciding', 'accepted']],
+  [/\b(?:wait\w*|ready|needs?)\b.*\b(?:accept\w*|your (?:\w+ )?(?:answer|decision|approval|yes))\b/i, ['deciding']],
+  [/\bready\b|\byour (?:answer|decision|approval)\b/i, ['deciding']], [/\bc[ao]me back broken\b/i, ['breaking', 'fixing']], [/\b(?:being|still) built\b/i, ['building']], [/\bbeing fixed\b/i, ['fixing']]
 ]
-const stepsTaken = (claims: string, facts: readonly Fact[]): boolean => claims.split(/[.;,]|\bbut\b/i).every((c) => STEPS.every(([said, at]) => {
-  if (!said.test(c) || /\b(?:not|never|n't|nobody|yet to)\b(?! break)/i.test(c)) return true
-  const stages = facts.flatMap((f) => f.stage ?? [])
-  return stages.length > 0 && stages.every((s) => at.includes(s))
-}))
+const NOT_SO = /\b(?:not|never|nobody|no|yet to|\w+n't)\b(?!(?: (?!tried\b|attempted\b)\w+){0,5} break)/i
+const stepsTaken = (c: string, facts: readonly Fact[]): boolean => STEPS.every(([said, at]) => {
+  if (!said.test(c)) return true
+  const stages = facts.flatMap((f) => f.stage ?? []), no = NOT_SO.test(c)
+  return stages.length > 0 && stages.every((s) => at.includes(s) !== no)
+})
 
-/**
- * Whether every run a sentence speaks of ended as it says. Clause by clause, because "npm test passed and npm run
- * lint failed" is two claims. A run the cards do not have cannot be spoken of, and neither can "the tests": they may be ones nobody ran.
- */
-function endedSo(claims: string, facts: readonly Fact[]): boolean {
-  const passed = new Set(facts.flatMap((f) => f.ran?.passed ?? [])), failed = new Set(facts.flatMap((f) => f.ran?.failed ?? []))
-  const runs = [...new Set([...passed, ...failed])].sort((a, b) => b.length - a.length)
-  // Its name first becomes one sign, or a "." or an "and" in it would cut it in two.
-  let text = claims
-  runs.forEach((c, i) => { text = text.replace(new RegExp(`(?<![\\w:./-])${escaped(c)}(?![\\w:/-]|\\.\\w)`, 'gi'), `\u0001${String.fromCharCode(0xe000 + i)}`) })
-  let named: string[] = []
-  for (const clause of text.split(/[.;,:]|\b(?:and|but|or|yet|while|whereas|though|although|because|when|then|after|before|which|so)\b/i)) {
-    named.push(...[...clause.matchAll(/\u0001(.)/g)].map((m) => runs[(m[1] as string).charCodeAt(0) - 0xe000] as string))
-    const good = NONE_FAILED.test(clause) || (PASSED.test(clause) && !NONE_PASSED.test(clause)), bad = NONE_PASSED.test(clause) || (FAILED.test(clause) && !NONE_FAILED.test(clause))
-    if (!good && !bad) continue
-    if (good && (bad || named.length === 0 || named.some((c) => failed.has(c) || !passed.has(c)))) return false
-    if (bad && (named.length === 0 ? failed.size === 0 || !(A_RUN.test(clause) || (A_TEST.test(clause) && [...failed].some((c) => /test|jest/i.test(c)))) : named.some((c) => !failed.has(c)))) return false
-    named = []
-  }
-  return true
+/** What a sentence has said on the way to a verdict: the runs it named, and whether it spoke of any others. */
+interface Before { runs: string[]; others: boolean; last: string[] }
+/** Whether the runs a clause speaks of ended as it says, on every card it is about. "The tests" may be ones nobody ran, so a pass is said of a run by its name. */
+function endedSo(clause: string, runs: readonly string[], facts: readonly Fact[], before: Before): boolean {
+  const here = [...clause.matchAll(/[\ue000-\ue0ff]/g)].map((m) => runs[m[0].charCodeAt(0) - 0xe000] as string), others = A_TEST.test(clause) || A_RUN.test(clause) || /\bbuild\b/i.test(clause)
+  const good = NONE_FAILED.test(clause) || (PASSED.test(clause) && !NONE_PASSED.test(clause)), bad = NONE_PASSED.test(clause) || (FAILED.test(clause) && !NONE_FAILED.test(clause))
+  if (!good && !bad) { before.runs.push(...here); before.others = before.others || (others && here.length === 0); return true }
+  // "npm test ran, and the build failed": the second is about something else.
+  // "It passed on this but failed on that" is the same one still. "And cypress passed" is not.
+  const same = /^\W*(?:(?:it|they|both|then|also|has|have|did|does|is|are|was|were|not|never|\w+n't)\s+)*(?:pass|succe|fail|broke)/i.test(clause)
+  const named = here.length > 0 ? [...before.runs, ...here] : !same ? [] : before.runs.length > 0 ? before.runs : before.last, loose = before.others || A_TEST.test(clause) || /\b(?:runs?|checks?|build)\b/i.test(clause)
+  before.runs = []; before.others = false; before.last = named
+  const ended = (c: string, how: 'passed' | 'failed'): boolean => { const ran = facts.filter((f) => f.ran?.passed.includes(c) || f.ran?.failed.includes(c)); return ran.length > 0 && ran.every((f) => f.ran?.[how].includes(c) === true && (how === 'failed' || f.ran.failed.includes(c) !== true)) }
+  if (good) return !bad && !loose && named.length > 0 && named.every((c) => ended(c, 'passed'))
+  if (named.length > 0) return named.every((c) => ended(c, 'failed'))
+  const failed = facts.flatMap((f) => f.ran?.failed ?? []), all = /\b(?:all|every|each|none|both|no)\b/i.test(clause) && facts.some((f) => (f.ran?.passed.length ?? 0) > 0)
+  return failed.length > 0 && !all && (A_RUN.test(clause) || (A_TEST.test(clause) && failed.some((c) => /test|jest/i.test(c))))
 }
 
 /** The start of something to do, which claims nothing. */
 const DO = /^(?:run|open|read|look|ask|check|see|compare|try|start|wait|press|go|review|test|watch|find|reproduce|write|add|have|get|give|let)\b/i
-/** What would tell the person. What it says to find out is not said to be so: "run the tests and see if they pass". */
-const advice = (text: string, facts: readonly Fact[]): boolean => text.split(/(?<=[.!?])\s+/).every((s) => (DO.test(s) ? supported(s.replace(/\b(?:if|that|until|confirm|make sure)\b[^.;,]*/gi, ' ').replace(/\d+/g, ' '), facts) : supported(s, facts)))
+/** What would tell the person. What it says to find out is not said to be so: "run the tests and see if they pass". Accepting is never what would tell them. */
+const advice = (text: string, facts: readonly Fact[]): boolean => !/\b(?<!\bbefore (?:you )?)(?:accept|merge|land|ship|approve|deploy|sign (?:\w+ )?off)\b/i.test(text) && text.split(/(?<=[.!?])\s+/).every((s) => (DO.test(s) ? supported(s.replace(/\b(?:if|that|until|confirm|make sure)\b[^.;,]*/gi, ' ').replace(/\d+/g, ' '), facts) : supported(s, facts)))
 
-/** Whether the cards it names could carry it. */
+/**
+ * Whether the cards it names could carry it. Clause by clause, each held to the card whose name is in it: "npm test
+ * passed on the cart but failed on the login" is two claims about two cards. A clause that names none has to be so of all of them.
+ */
 function supported(raw: string, facts: readonly Fact[]): boolean {
   let text = raw.normalize('NFKC').replace(/[’‘]/g, "'")
-  // A number in digits it cannot compare is one it cannot check.
-  if (/[^\P{N}0-9]/u.test(text)) return false
-  // What a task is called is nobody's claim, in the sentence or on the card.
-  const titles = facts.flatMap((f) => [...f.line.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string)).filter((t) => t.length > 3).sort((a, b) => b.length - a.length)
-  for (const t of titles) text = text.replace(new RegExp(escaped(t), 'gi'), '"')
+  // A number in digits it cannot compare is one it cannot check. The signs are this function's own.
+  if (/[^\P{N}0-9]|[\ue000-\uf8ff]/u.test(text)) return false
+  // What a task is called is nobody's claim, in the sentence or on the card. A card's own name comes first on its line.
+  const names = facts.map((f) => [...f.line.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string)), titles = [...new Set(names.flat())].filter((t) => t.length > 3).sort((a, b) => b.length - a.length).slice(0, 256)
+  titles.forEach((t, i) => { text = text.replace(new RegExp(escaped(t), 'gi'), String.fromCharCode(0xe100 + i)) })
+  const runs = [...new Set(facts.flatMap((f) => [...f.ran?.passed ?? [], ...f.ran?.failed ?? []]))].sort((a, b) => b.length - a.length).slice(0, 256)
+  runs.forEach((c, i) => { text = text.replace(new RegExp(`(?<![\\w:./-])${escaped(c)}(?![\\w:/-]|\\.\\w)`, 'gi'), String.fromCharCode(0xe000 + i)) })
   const lines = facts.map((f) => f.line.replace(/"[^"]*"/g, '"'))
   if (IS_GOOD.test(text.replace(NOT_GOOD, ' '))) return false
   const claims = text.replace(/\bwhether\b[^.;,]*/gi, ' ')
-  // How its runs ended is the one thing a wrong sentence is worst about, and the record says it outright.
   // "And so did its tests" says it of something no rule below can see, and "accept it" is the person's to say.
-  if (/\b(?:so|as|neither|nor) (?:did|does|do|has|have|is|are|was|were)\b|\blikewise\b|(?:^|[.;,]\s*)(?:please )?(?:accept|merge|land|ship)\b/i.test(claims)) return false
-  if (!endedSo(claims, facts) || !stepsTaken(claims, facts)) return false
-  const landed = claims.replace(/\bto be (?:merged|accepted|landed|shipped)\b/gi, ' ')
-  if (MERGED.test(landed) && (NOT_MERGED.test(landed) ? facts.some((f) => f.merged === true) : !facts.every((f) => f.merged === true))) return false
+  if (/\b(?:so|as|neither|nor) (?:did|does|do|has|have|is|are|was|were)\b|\b(?:likewise|too|as well)\b(?=\W*(?:$|[.;,]|and\b|but\b))|(?:^|[.;,]\s*)(?:please )?(?:accept|merge|land|ship)\b/i.test(claims)) return false
+  const before: Before = { runs: [], others: false, last: [] }
+  for (const clause of claims.split(/[.;,:]|\b(?:and|but|yet(?= \w)|while|whereas|though|although|because|when|then|after|before|which|so)\b/i)) {
+    const own = facts.filter((_, i) => clause.includes(String.fromCharCode(0xe100 + titles.indexOf(names[i]?.[0] ?? '')))), about = own.length > 0 ? own : facts
+    if (!endedSo(clause, runs, about, before) || !stepsTaken(clause, about)) return false
+    if (/\bblocked\b/i.test(clause) && about.some((f) => /; blocked/.test(f.line.replace(/"[^"]*"/g, '"')) === NOT_SO.test(clause))) return false
+    const landed = clause.replace(/\bto be (?:merged|accepted|landed|shipped)\b/gi, ' '), known = about.filter((f) => f.stage !== undefined || f.merged === true)
+    if (MERGED.test(landed) && (NOT_MERGED.test(landed) ? about.some((f) => f.merged === true) : known.length === 0 || !known.every((f) => f.merged === true))) return false
+  }
   const has = new Set(lines.flatMap(numbersIn))
   // It may count what it names: "two tasks wait for you", on two cards.
-  const counted = claims.replace(/\b(\w+)(?= (?:\w+ )?(?:tasks|agents|rooms)\b)/gi, (w) => (numbersIn(w)[0] === String(lines.length) ? '' : w))
+  const counted = claims.replace(/[\ue000-\ue1ff]/g, (c) => (c < '\ue100' ? runs[c.charCodeAt(0) - 0xe000] as string : ' ')).replace(/\b(\w+)(?= (?:\w+ )?(?:tasks|agents|rooms)\b)/gi, (w) => (numbersIn(w)[0] === String(lines.length) ? '' : w))
   return numbersIn(counted).every((n) => has.has(n))
 }
 
