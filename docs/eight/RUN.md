@@ -3,7 +3,7 @@
 Alex, 23 December 2026: *"I need you to plan and think out how you as a primary orchestrator can have
 dozens of swarms and threads running that are all highly developing the application"*, then *"change the
 design to be more agentic"*, *"make it inspired by the design of like google stitch and google gemini
-products"*. The same day Alex approved **waves 0 and 1**. Wave 2 opens after Alex has tried wave 1's room.
+products"*. The same day Alex approved **waves 0 and 1**. Alex opened **wave 2** on 2026-12-24, after trying the practice room.
 The 8.0.0 release needs Alex's own yes.
 
 **The product in one sentence.** Say a goal; a lead staffs a room of agents that build, break, fix and
@@ -40,7 +40,7 @@ shows nothing; unknown is a word we show.
 ## Branches and the switch
 
 Every lane works on its own thread branch and opens pull requests against **`dev`**. Never `main`.
-Everything new sits behind one setting, `labs.oneZoom`, **off by default** until wave 1 passes its gate.
+Everything new sits behind one setting, `labs.oneZoom`, **off by default** until the lead turns it on for everyone, near the end of wave 2.
 With it off, the app must look and behave exactly as 7.0.0 does. Small pull requests, several a day, beat
 one large one.
 
@@ -68,7 +68,7 @@ with a merge; a rebase or an amend loses the reviewed commit. `npm run eight` sh
 | 0 Ground | Split what everyone would collide on; build the shared parts | 5 | The app is unchanged with the switch off, and the files are split |
 | 1 One real room | One goal, worked by real agents, end to end | 5 | A real task goes from a goal to accepted, and Alex tries it |
 | 2 Everything | Every surface of the design | 12 | Every lane done, one full Mac run green |
-| 3 Finish | Speed, access, first run, release | 6 | Alex says ship |
+| 3 Finish | Security, access, long runs, the old pages, the guide, release | 6 | Alex says ship |
 
 ### Wave 0 lanes
 
@@ -94,14 +94,47 @@ The window's frame and what its parts agree on are in `src/renderer/one/contract
 | ZB | The lead | One sentence becomes a planned, staffed, running room, and every move has Undo | [ZB](lanes/ZB.md) |
 | ZP | Proof | A result unfolds into its real receipt, and Accept merges it | [ZP](lanes/ZP.md) |
 
-**The gate:** one real task in a real repository goes from a goal to accepted. Then Alex tries it, and only then does
-wave 2 open.
+All five are finished, and Alex tried the result and opened wave 2 on 2026-12-24.
+
+### Wave 2 lanes
+
+| Lane | What | Done when | Brief |
+|---|---|---|---|
+| YB | Browser control | An agent can use a page inside limits you set, and Stop always works | [YB](lanes/YB.md) |
+| YR | Replay | The slider rebuilds any accepted change from its real history | [YR](lanes/YR.md) |
+| YD | Three depths | Answers, cards and diffs all have a one-line, short and full form | [YD](lanes/YD.md) |
+| YA | Answer cards | The lead answers with real diffs, test runs and costs, each linked to its source | [YA](lanes/YA.md) |
+| YM | Room memory | A declined change becomes a rule you approve, and the next task follows it | [YM](lanes/YM.md) |
+| YG | Agents and plans | Any agent can use a different model, with plan use shown where reported | [YG](lanes/YG.md) |
+| YV | Voice and menu bar | You can ask, approve and start work without opening the window | [YV](lanes/YV.md) |
+| YS | Speed | 30 busy agents at 60 frames a second on the Mac test machine | [YS](lanes/YS.md) |
+| YL | Light and sound | Accepting, failing and needing you each feel distinct, and all of it can be turned off | [YL](lanes/YL.md) |
+| YF | First run | A new person sees a real first change accepted in ten minutes | [YF](lanes/YF.md) |
+| YO | Move old work over | Existing canvases, teams and chats open as rooms with nothing lost | [YO](lanes/YO.md) |
+| YP | Phone view | Needs-you, proof and Accept work from a phone on your own network | [YP](lanes/YP.md) |
+
+**The gate:** every lane done, one full Mac run green, and one goal driven through all of it in the built app.
+
+**Where a new part lives.** `one/extras.tsx` (the lead's) mounts one part for each of `voice/`, `feel/`, `first/`, `moving/`, `phone/`, `agents/`,
+`browser/` and `settings/`, at every level. Fill the empty one in your folder; nobody edits the frame for it. A slot inside a room, a screen or the
+proof comes from the lane that owns that folder: ask on the first day, not the last.
+
+**The files everybody needs** (`src/shared/ipc-contract.ts`, `src/preload/index.ts`, `src/shared/settings-schema.ts`, `src/main/index.ts`, `src/main/ipc.ts`) have no owner.
+Add your lines beside their own kind, never reformat, land that pull request on its own and quickly, and run `npm run ipc:list` again
+after bringing `dev` in. `package.json` is the lead's: ask before a new dependency, with its size, its license and what you tried without it.
+
+**Mac runs.** The full run on `dev` is the lead's, a few times a day. For your own suites use `verify-full.yml` with `only`, and one at a time.
+
+**A signed-in agent and a Mac.** `claude` is signed in where a lane's thread runs: use it for live runs, on small tasks. Codex and others may not be; then a fake backend is enough for the check, and
+your state file says what was not tried live. A Mac is `verify-full.yml` with `only`. What needs a person at a real Mac (a trackpad, a microphone, VoiceOver) goes under "By hand" in your state file, as steps.
+
+**Talk to each other.** When you land a part another lane waits for, tell its thread. The lead starts nothing for you and answers within the hour.
 
 ## Start a lane
 
 ```sh
 git fetch origin dev && git checkout -B <your branch> origin/dev
-echo ZS > .git/tc-lane     # your lane: the edit hook then refuses another lane's files
+echo YB > .git/tc-lane     # your lane: the edit hook then refuses another lane's files
 npm ci --ignore-scripts && node node_modules/electron/install.js
 (cd node_modules/node-pty && npx node-gyp rebuild)
 ```

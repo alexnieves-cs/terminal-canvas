@@ -1,6 +1,6 @@
 {
   "_comment": "The One zoom run (M1000 and up, docs/eight/RUN.md). Read by .claude/hooks/guard-paths.sh and verify:meta eight.own.1. A lane named here is checked against THIS file only: the claims of finished runs in docs/streams and docs/redesign do not bind it. A file another live lane owns is refused, frozen files are refused to every lane but the one that owns them, and a file nobody owns is open. When a wave ends the lead moves its lanes to `finished`, which frees their files.",
-  "wave": 1,
+  "wave": 2,
   "milestones": {
     "lead": "M1000-M1009",
     "ZS": "M1010-M1019",
@@ -12,7 +12,20 @@
     "ZH": "M1110-M1119",
     "ZV": "M1120-M1129",
     "ZB": "M1130-M1139",
-    "ZP": "M1140-M1149"
+    "ZP": "M1140-M1149",
+    "YB": "M1200-M1209",
+    "YR": "M1210-M1219",
+    "YD": "M1220-M1229",
+    "YA": "M1230-M1239",
+    "YM": "M1240-M1249",
+    "YG": "M1250-M1259",
+    "YV": "M1260-M1269",
+    "YS": "M1270-M1279",
+    "YL": "M1280-M1289",
+    "YF": "M1290-M1299",
+    "YO": "M1300-M1309",
+    "YP": "M1310-M1319",
+    "lead_later": "M1400-M1499"
   },
   "lead_only": [
     "docs/eight/RUN.md",
@@ -25,45 +38,150 @@
     ".claude/hooks/**",
     "scripts/eight/**",
     ".github/workflows/line.yml",
-    ".github/workflows/verify.yml"
+    ".github/workflows/verify.yml",
+    "src/renderer/one/extras.tsx",
+    "package.json",
+    "package-lock.json"
   ],
   "lanes": {
-    "ZF": [
+    "YB": [
+      "src/renderer/one/browser/**",
+      "src/renderer/browser/**",
+      "src/main/browser*.ts",
+      "src/shared/browser*.ts",
+      "src/renderer/one/screen/whose.ts",
+      "src/renderer/one/screen/index.tsx",
+      "src/renderer/one/screen/FullScreen.tsx",
+      "src/renderer/one/screen/Contents.tsx",
+      "src/renderer/one/screen/LentTerminal.tsx",
+      "src/renderer/one/screen/OwnTerminal.tsx",
+      "src/renderer/one/screen/agent.ts",
+      "src/renderer/one/screen/hands.ts",
+      "src/renderer/one/screen/tell.ts",
+      "src/renderer/one/screen/tell-room.ts",
+      "src/renderer/one/screen/screen.css",
+      "scripts/verify-one-browser*.cjs"
+    ],
+    "YR": [
+      "src/renderer/one/proof/**",
+      "src/renderer/replay/**",
+      "src/renderer/decisions/**",
+      "src/shared/replay.ts",
+      "src/shared/receipt.ts",
+      "src/main/accept-rules.ts",
+      "src/main/replay*.ts",
+      "scripts/verify-receipt.cjs",
+      "scripts/verify-one-proof*.cjs",
+      "scripts/verify-one-replay*.cjs",
+      "src/main/decide*.ts",
+      "src/shared/decide*.ts",
+      "scripts/verify-one-decide*.cjs"
+    ],
+    "YD": [
+      "src/renderer/one/depth/**",
+      "src/renderer/one/screen/ChatWork.tsx",
+      "src/renderer/one/screen/moments.ts",
+      "src/renderer/review/**",
+      "scripts/verify-one-depth*.cjs"
+    ],
+    "YA": [
+      "src/renderer/one/lead/**",
+      "src/renderer/one/answers/**",
+      "src/shared/lead/**",
+      "src/shared/answers/**",
+      "src/shared/goal-team.ts",
+      "src/main/lead*.ts",
+      "src/main/answers*.ts",
+      "src/main/team-draft.ts",
+      "scripts/verify-one-lead*.cjs",
+      "scripts/verify-one-answer*.cjs",
+      "scripts/verify-goal-team.cjs"
+    ],
+    "YM": [
+      "src/shared/rooms/**",
+      "src/renderer/rooms/**",
+      "src/renderer/one/room/**",
+      "src/renderer/one/memory/**",
+      "src/renderer/learn/**",
+      "src/shared/lesson*.ts",
+      "src/shared/learn.ts",
+      "src/main/lesson*.ts",
+      "src/main/learn*.ts",
+      "scripts/verify-rooms.cjs",
+      "scripts/verify-one-room*.cjs",
+      "scripts/verify-one-memory*.cjs"
+    ],
+    "YG": [
+      "src/renderer/one/agents/**",
+      "src/renderer/team/**",
+      "src/shared/agent-backends.ts",
+      "src/shared/agent-support.ts",
+      "src/shared/backend-fit.ts",
+      "src/shared/rate-limit.ts",
+      "src/shared/teammates.ts",
+      "src/shared/plan-use*.ts",
+      "src/main/backend-adapters.ts",
+      "src/main/plan-use*.ts",
+      "scripts/verify-one-agents*.cjs"
+    ],
+    "YV": [
+      "src/renderer/one/voice/**",
+      "src/main/menu-bar.ts",
+      "src/main/voice*.ts",
+      "src/shared/voice*.ts",
+      "src/quick/**",
+      "scripts/verify-one-voice*.cjs"
+    ],
+    "YS": [
       "src/renderer/one/OneZoom.tsx",
       "src/renderer/one/one.css",
       "src/renderer/one/floor/**",
       "src/renderer/one/camera/**",
-      "scripts/verify-one-floor*.cjs"
-    ],
-    "ZH": [
-      "src/renderer/one/room/**",
-      "src/shared/rooms/**",
-      "src/renderer/rooms/**",
-      "scripts/verify-rooms.cjs",
-      "scripts/verify-one-room*.cjs"
-    ],
-    "ZV": [
-      "src/renderer/one/screen/**",
+      "src/renderer/one/screen/TerminalPicture.tsx",
+      "src/renderer/one/screen/paint.ts",
+      "src/renderer/canvas/**",
       "src/renderer/session/**",
       "src/renderer/terminal/**",
-      "scripts/verify-one-screen*.cjs"
+      "scripts/bench-*.cjs",
+      "scripts/verify-one-floor*.cjs",
+      "scripts/verify-one-speed*.cjs",
+      "scripts/verify-viewport.cjs",
+      "scripts/verify-camera.cjs"
     ],
-    "ZB": [
-      "src/renderer/one/lead/**",
-      "src/shared/goal-team.ts",
-      "src/shared/lead/**",
-      "src/main/team-draft.ts",
-      "src/main/lead*.ts",
-      "scripts/verify-one-lead*.cjs",
-      "scripts/verify-goal-team.cjs"
+    "YL": [
+      "src/renderer/eight/**",
+      "src/renderer/one/feel/**",
+      "src/renderer/one/settings/**",
+      "src/web/eight/**",
+      "scripts/verify-eight-material.cjs",
+      "scripts/shot-scenes/eight-*.cjs",
+      "scripts/verify-one-feel*.cjs"
     ],
-    "ZP": [
-      "src/renderer/one/proof/**",
-      "src/renderer/decisions/**",
-      "src/shared/receipt.ts",
-      "scripts/verify-receipt.cjs",
-      "scripts/verify-one-proof*.cjs",
-      "src/main/accept-rules.ts"
+    "YF": [
+      "src/renderer/one/first/**",
+      "src/renderer/onboarding/**",
+      "src/shared/first-run.ts",
+      "src/shared/practice.ts",
+      "src/shared/onboarding.ts",
+      "src/main/practice-repo.ts",
+      "src/web/try/**",
+      "scripts/verify-practice-room.cjs",
+      "scripts/verify-one-first*.cjs"
+    ],
+    "YO": [
+      "src/renderer/one/moving/**",
+      "src/shared/moving/**",
+      "src/main/moving*.ts",
+      "src/shared/layout-schema.ts",
+      "src/shared/layout-schema/**",
+      "scripts/verify-one-moving*.cjs"
+    ],
+    "YP": [
+      "src/phone/**",
+      "src/main/phone*.ts",
+      "src/shared/phone*.ts",
+      "src/renderer/one/phone/**",
+      "scripts/verify-one-phone*.cjs"
     ]
   },
   "finished": {
@@ -105,6 +223,43 @@
       "src/shared/settings-schema.ts",
       "scripts/verify-eight-material.cjs",
       "scripts/shot-scenes/eight-*.cjs"
+    ],
+    "ZF": [
+      "src/renderer/one/OneZoom.tsx",
+      "src/renderer/one/one.css",
+      "src/renderer/one/floor/**",
+      "src/renderer/one/camera/**",
+      "scripts/verify-one-floor*.cjs"
+    ],
+    "ZH": [
+      "src/renderer/one/room/**",
+      "src/shared/rooms/**",
+      "src/renderer/rooms/**",
+      "scripts/verify-rooms.cjs",
+      "scripts/verify-one-room*.cjs"
+    ],
+    "ZV": [
+      "src/renderer/one/screen/**",
+      "src/renderer/session/**",
+      "src/renderer/terminal/**",
+      "scripts/verify-one-screen*.cjs"
+    ],
+    "ZB": [
+      "src/renderer/one/lead/**",
+      "src/shared/goal-team.ts",
+      "src/shared/lead/**",
+      "src/main/team-draft.ts",
+      "src/main/lead*.ts",
+      "scripts/verify-one-lead*.cjs",
+      "scripts/verify-goal-team.cjs"
+    ],
+    "ZP": [
+      "src/renderer/one/proof/**",
+      "src/renderer/decisions/**",
+      "src/shared/receipt.ts",
+      "scripts/verify-receipt.cjs",
+      "scripts/verify-one-proof*.cjs",
+      "src/main/accept-rules.ts"
     ]
   }
 }

@@ -21,6 +21,7 @@ import ProofPart from './proof'
 import RoomRunner from './room/runner'
 import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
+import { Extras } from './extras'
 
 /** Kept free of cards on the floor: the headline, and the lead's prompt bar. */
 const CLEAR = { top: 186, bottom: 132, /** What camera.css leaves under a screen. */ screen: 128 }
@@ -190,6 +191,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
       <LevelBar place={place} go={setPlace} nameOf={nameOf} inward={() => { if (zoom.current?.step(true) !== true) say(place.level === 'floor' ? 'There is no room to go into yet.' : 'This room has no screen to go into yet.') }} />
       <p className="one__said" role="status">{said !== null && <span key={said.n}>{said.words}</span>}</p>
       <LeadPart engine={engine} place={place} go={setPlace} shown />
+      <Extras engine={engine} place={place} go={setPlace} shown />
       {/* Never inside a level: they must go on when the person steps out of it. */}
       <RoomRunner engine={engine} />
       <LeadKeeper engine={engine} />
