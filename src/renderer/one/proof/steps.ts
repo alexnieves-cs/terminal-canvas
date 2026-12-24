@@ -238,8 +238,8 @@ export function withHoles(steps: readonly Step[], holes: readonly Hole[], gos: r
   let h = 0
   const put = (until: number): void => { for (; h < holes.length && (holes[h] as Hole).at - 999 <= until; h++) {
     const { at, paths, now } = holes[h] as Hole
-    // Whose go the commit ended, by its whole second: it is made just before that go is written down as over.
-    const go = gos.find((g) => g.from <= at && g.to >= at - 999)
+    // Whose go the commit ended: it is made just before that go is written down as over. One that began in the commit's own second may be after it, and then it is nobody's.
+    const second = Math.floor(at / 1000) * 1000, go = gos.find((g) => g.from <= second && g.to >= second)
     out.push({ kind: 'hole', at, mark: 'idle', paths, ...(go === undefined ? {} : { agent: go.agent, ...(silent(go.panelId) ? { lost: go.panelId } : {}) }), ...(now === true ? { now } : {}) })
   } }
   for (const s of steps) {

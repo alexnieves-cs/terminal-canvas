@@ -69,7 +69,7 @@ const holds = (sheet: HTMLElement | null): boolean => { const has = document.act
 function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void; open: (itemId: string) => void; shown: boolean }): JSX.Element {
   const [token, setToken] = useState(0)
   const again = useCallback(() => setToken((n) => n + 1), [])
-  const { receipt, checks, files, refresh, context, events, state, left, missing, waiting, line, offer, accepted, nameOf } = useProof(engine, item, rooms, room, token, again)
+  const { receipt, checks, files, refresh, context, events, state, missing, waiting, line, offer, accepted, nameOf } = useProof(engine, item, rooms, room, token, again)
 
   // What the first version of it was counted from: the branch it lands on moves on, and the work began there.
   const began = events.flatMap((e) => ('change' in e && e.change !== undefined ? [e.change.base] : []))[0]
@@ -185,7 +185,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   )
 
   const hops = hopsOf(events, receipt.change ?? state.change)
-  const trust = trustOf(receipt, hopsOf(standingEvents(events), receipt.change ?? state.change), left, nameOf, room !== undefined, checks === null)
+  const trust = trustOf(receipt, hopsOf(standingEvents(events), receipt.change ?? state.change), nameOf, room !== undefined, checks === null)
   return (
     <Level title={item.title} onClose={close} actions={actions}>
       <div ref={(el) => { sheet.current = el?.closest<HTMLElement>('.z8-sheet') ?? null }} data-proof={item.id} data-proof-verdict={receipt.verdict} data-proof-stage={state.stage}>

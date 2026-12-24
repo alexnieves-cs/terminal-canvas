@@ -23,11 +23,12 @@ h.holes                        // where the record does not say how a file chang
   Those stops still show what the edits make of it, and `h.doubt(path, order)` has the page say that it may have looked different.
 - **A hunk goes to the line it names, by whole lines.** Looked for as text, `-out` was found inside `timeout`.
 - **Open work ends on its folder, not on its last commit.** What somebody did by hand and nobody committed is a hole found "in the folder as
-  it is". A file written after the conversations were read is left out: they do not have it yet.
+  it is". Nothing is said of a file written after the conversations were read, not
+  even that it is as it was: they do not have it yet.
 - **Git says nothing about a file it was told not to keep** (`apart`): not that it is gone, and not that it changed.
 - **Only a repository the app works in is read.** The page names the lane, so its repository has to be one of the app's own.
 - **A commit's time is a whole second.** An edit typed in that same second may be from before or after it, and the content decides.
-- **The other branch being brought in is not a hole.** It moves what the change is counted from.
+- **The other branch being brought in is not a hole.** It moves what the change is counted from. A line that neither side has is one.
 - **A squashed landing has its end and not the way there.** It says so (`squashed`).
 - **Nothing in here is scrubbed,** because half a scrubbed file matches no edit. Whoever shows any of it puts it through `safe`.
 - **One git process for all the content.** `cat-file --batch` reads the names from its input, which is why `GitRunOptions` has `input`.
@@ -37,6 +38,8 @@ h.holes                        // where the record does not say how a file chang
 - Files over 1 MB, pictures and links say what they are and are not shown.
 - Show a file that a command changed and changed back between two commits. Neither record has it, so nothing can say it happened. The first
   stop says that between two hand-overs a file is shown as the recorded edits make it.
+- Tell main's own files from the work's in a lane that was rebased by hand, until its next hand-over names the new place it is counted from.
+- Follow an edit made through a linked folder to the file it is.
 - Say who changed a file by hand. It says that the record does not have it.
 
 Check: `verify-one-replay-history.cjs` makes real changes in real repositories and ends each on exactly what git has. Five thousand

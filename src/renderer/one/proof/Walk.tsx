@@ -111,6 +111,16 @@ function sentence(s: Step, made: Made, nameOf: NameOf): string {
   return agent === undefined ? quoted(did) : `${nameOf(agent)} ${did}`
 }
 
+/** What a hole is, and as much of why as is known. */
+function holeWords(hole: Extract<Step, { kind: 'hole' }>, made: Made, nameOf: NameOf): string {
+  const one = hole.paths.length === 1, now = hole.now === true
+  const what = `${now ? 'In the folder as it is,' : 'By the next hand-over'} ${one ? 'this file' : 'these files'} ${now ? (one ? 'is' : 'are') : one ? 'was' : 'were'} not what the recorded edits make of ${one ? 'it' : 'them'}.`
+  const who = hole.agent === undefined ? null : nameOf(hole.agent)
+  const why = who !== null && hole.lost !== undefined ? `${who} had the work, and that conversation ${made.lost(hole.lost) === 'unread' ? 'could not be read just now' : 'was not kept'}.`
+    : `A command or a person changed ${one ? 'it' : 'them'}${who === null ? '' : `, while ${who} had the work`}.`
+  return `${what} ${why} From here on it shows what ${now ? 'is in the folder' : 'git has'}.`
+}
+
 const SEEN = { new: 'new', edited: '', gone: 'gone', lost: 'not known here' } as const
 
 /** What is in front of you at one step: the files of the change down the side, and one of them, or what happened. */
@@ -173,7 +183,7 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
   if (step.kind === 'hole') {
     return (
       <div className="proof-walk__event" tabIndex={0}><div>
-        <p>{step.now === true ? 'In the folder as it is,' : 'By the next hand-over'} {step.paths.length === 1 ? 'this file' : 'these files'} {step.now === true ? step.paths.length === 1 ? 'is' : 'are' : step.paths.length === 1 ? 'was' : 'were'} not what the recorded edits make of {step.paths.length === 1 ? 'it' : 'them'}. {step.lost !== undefined && step.agent !== undefined ? made.lost(step.lost) === 'unread' ? `${nameOf(step.agent)} had the work, and that conversation could not be read just now.` : `${nameOf(step.agent)} had the work, and that conversation was not kept.` : `A command or a person changed ${step.paths.length === 1 ? 'it' : 'them'} in between${step.agent === undefined ? '' : `, while ${nameOf(step.agent)} had the work`}.`} From here on it shows what {step.now === true ? 'is in the folder' : 'git has'}.</p>
+        <p>{holeWords(step, made, nameOf)}</p>
         <Files paths={step.paths} open={open} />
       </div></div>
     )
@@ -193,7 +203,7 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
         {asked?.kind === 'event' && <p className="proof-walk__asked">It answers this: {eventWords(asked.event).words.map((w) => quoted(w)).join(' ')}</p>}
         {words.map((w, i) => <blockquote key={i}>{quoted(w)}</blockquote>)}
         {at === 0 && event.kind === 'assigned' && <p>Nothing has been changed yet. This is where the work began.{made.history === null ? '' : ' Between two hand-overs a file is shown as the recorded edits make it, and at each hand-over as git has it.'}</p>}
-        {words.length === 0 && runs.length === 0 && at !== 0 && <p>{event.kind === 'accepted' ? event.by === 'outside' ? 'It was merged by something that is not this room, so the room cannot say whether that is what was read here.' : 'The version named here is what was merged.' : 'change' in event ? `The app read the change as ${event.change.content.slice(0, 7)}.` : 'Nothing more was recorded about this step.'}</p>}
+        {words.length === 0 && runs.length === 0 && at !== 0 && <p>{event.kind === 'accepted' ? event.by === 'outside' ? 'It was merged by something that is not this room, so the room cannot say whether that is what was read here.' : `What was merged is change ${event.change.content.slice(0, 7)}.` : 'change' in event ? `The app read the change as ${event.change.content.slice(0, 7)}.` : 'Nothing more was recorded about this step.'}</p>}
         {lost !== null && <p>{lost === 'unread' ? 'Its conversation could not be read just now, so what it typed is not shown.' : 'Its conversation was not kept, so what it typed cannot be shown step by step.'}</p>}
         {last && made.squashed && <p>It landed as one commit, so the versions on the way there were not kept by git.</p>}
         {files.length > 0 && <Files paths={files} open={open} />}

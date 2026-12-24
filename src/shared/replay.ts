@@ -213,6 +213,8 @@ export interface ReplayCommit {
   at: number
   /** The folder as it is, after the last commit: what nobody has committed yet. Only ever the last one. */
   now?: true
+  /** With `now`: written after the conversations were read. What they are is not known, not even that they are as they were. */
+  later?: string[]
   /** The change's files that this commit wrote, by path: the blob, or null where it took the file away. */
   files: Record<string, string | null>
   /** Only where the other branch came in with it: the change's files as that branch has them. The change is counted from there on. */

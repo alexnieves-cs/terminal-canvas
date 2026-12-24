@@ -42,15 +42,15 @@ export interface Typed {
 }
 
 /** One moment at which a file changed. `typed`: the edit's place in the list it came in. */
-interface Mark { at: number; order: number; to: { blob: string | null; /** The other branch, brought in. */ brought?: true } | { edit: number } }
+interface Mark { at: number; order: number; to: { blob: string | null; /** The other branch came in with it: the file as that had it before, and has it now. */ brought?: { was: string | null; is: string | null } } | { edit: number } }
 
 interface Track {
   path: string
   marks: Mark[]
   /** By mark: from an edit that did not fit until the next thing that is known. */
   lost: boolean[]
-  /** By mark: it is what the edits make of it, and by the next commit it was something else. */
-  doubt: boolean[]
+  /** Between which two moments something changed it that is not in the record. */
+  doubt: Array<{ from: number; to: number }>
   apart: boolean
 }
 
@@ -217,9 +217,9 @@ function after(was: Stood, how: Typed['how']): Stood {
 /** Playing a file starts again from a text kept every so many edits, so that any moment of a long history is near one. */
 const KEEP = 40
 
-export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (path: string) => string | null, said: ReadonlyMap<number, number> = new Map()): History {
+export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (path: string) => string | null, placed: ReadonlyMap<number, number> = new Map()): History {
   // One order for both. A commit's time is a whole second, so it goes after everything typed in that second and the playing says where it belongs.
-  const commitAt = (c: number): number => said.get(c) ?? (git.commits[c] as ReplayGit['commits'][number]).at + 999
+  const commitAt = (c: number): number => placed.get(c) ?? (git.commits[c] as ReplayGit['commits'][number]).at + 999
   const edits = typed.map((t, i) => ({ ...t, i, rel: relative(t.path) })).filter((t) => t.rel !== null).sort((a, b) => a.at - b.at || a.i - b.i)
   const moments: Moment[] = []
   {
@@ -252,16 +252,17 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     const commit = git.commits[m.commit] as ReplayGit['commits'][number]
     // A commit vouches for every file it holds, the ones it did not write as well.
     for (const [path, t] of tracks) {
-      if (t.apart) continue
+      if (t.apart || commit.later?.includes(path) === true) continue
       const last = lastBlob(t)
       const now = path in commit.files ? commit.files[path] as string | null : last
-      if (path in commit.files || 'edit' in (t.marks.at(-1) as Mark).to) t.marks.push({ at: m.at, order, to: { blob: now, ...(commit.base === undefined || commit.base[path] === (baseBy(m.commit)[path] ?? null) ? {} : { brought: true as const }) } })
+      if (path in commit.files || 'edit' in (t.marks.at(-1) as Mark).to) t.marks.push({ at: m.at, order, to: { blob: now, ...(commit.base === undefined || (commit.base[path] ?? null) === (baseBy(m.commit)[path] ?? null) ? {} : { brought: { was: baseBy(m.commit)[path] ?? null, is: commit.base[path] ?? null } }) } })
     }
   })
 
   /** What the change was counted from until this commit. */
   function baseBy(c: number): Record<string, string | null> { for (let i = c - 1; i >= 0; i--) { const b = git.commits[i]?.base; if (b !== undefined) return b } return git.files }
 
+  const commits = moments.flatMap((m, order) => ('commit' in m ? [order] : []))
   const kept = new Map<string, Map<number, Stood>>()
   const holes = new Map<number, Set<string>>()
   for (const t of tracks.values()) {
@@ -270,7 +271,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     settle(t, saved)
   }
   // Told once more with those commits in their places, so that a hand-over does not show what was typed after it.
-  if (early.size > 0 && said.size === 0) return historyOf(git, typed, relative, early)
+  if (early.size > 0 && placed.size === 0) return historyOf(git, typed, relative, early)
 
   /** Plays one file through, and marks what cannot be known. */
   function settle(t: Track, saved: Map<number, Stood>): void {
@@ -292,12 +293,13 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
             i = since; was = vouched(t, since); brokeAt = -1; played = 0
             continue
           }
-          // What the other branch brought in is no hole: git did that, and says so.
-          if (m.to.brought !== true) {
+          // What the other branch brought in is no hole: git did that, and says so. What neither of the two has is one.
+          const { brought } = m.to
+          if (brought === undefined || !joined(was, said, text(brought.was), text(brought.is))) {
             const set = holes.get(m.order) ?? new Set<string>()
             set.add(t.path)
             holes.set(m.order, set)
-            for (let k = since + 1; k < i; k++) t.doubt[k] = true
+            t.doubt.push({ from: Math.max((t.marks[since] as Mark).order, commits.filter((o) => o < m.order).at(-1) ?? -1), to: m.order })
           }
         }
         // What came between is only lost from where it stopped fitting.
@@ -372,10 +374,21 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       const none = 'blob' in to ? to.blob === null : (() => { const how = (typed[to.edit] as Typed).how; return how !== null && 'gone' in how })()
       return none ? 'gone' : !t.apart && (git.files[path] ?? null) === null ? 'new' : 'edited'
     },
-    doubt(path, order) { const t = tracks.get(path); return t !== undefined && t.doubt[markAt(t, order)] === true },
+    doubt(path, order) { return tracks.get(path)?.doubt.some((d) => order > d.from && order < d.to) === true },
     base(path, order) { return apart.has(path) ? { not: 'apart' } : text((bases.filter((b) => b.order <= order).at(-1)?.base ?? git.files)[path] ?? null) }
   }
 }
 
 const lastBlob = (t: Track): string | null => { for (let i = t.marks.length - 1; i >= 0; i--) { const to = (t.marks[i] as Mark).to; if ('blob' in to) return to.blob } return null }
+/**
+ * Whether what came of joining the two is made of the two: no line that neither has, none of ours gone that they did not take out, and
+ * none of theirs gone that we did not. By lines and not by places, so it never says that a join was clean, only that nothing else shows in it.
+ */
+function joined(ours: Stood, is: Stood, was: Stood, theirs: Stood): boolean {
+  if (same(ours, was) || same(ours, theirs)) return same(is, theirs)
+  const of = (s: Stood): Set<string> | null => (s === null ? new Set() : 'text' in s ? new Set(s.text.split(/\r?\n/)) : null)
+  const o = of(ours), i = of(is), w = of(was), t = of(theirs)
+  if (o === null || i === null || w === null || t === null) return false
+  return [...i].every((l) => o.has(l) || t.has(l)) && [...o].every((l) => i.has(l) || (w.has(l) && !t.has(l))) && [...t].every((l) => i.has(l) || (w.has(l) && !o.has(l)))
+}
 const same = (a: Stood, b: Stood): boolean => a === null || b === null ? a === b : 'text' in a ? 'text' in b && a.text === b.text : 'not' in b && a.not === b.not && a.not !== 'lost'

@@ -162,6 +162,15 @@ async function main() {
   ok('one-replay-history.now.2 a file git was told not to keep is no hole and not gone: it is what was typed, or not known, and says why', nowText('.env') === 'K=1\n' && hn.h.stood('.env', 0)?.not === 'apart' && hn.h.stood('.git/x', lastNow)?.not === 'apart' && hn.h.seen('.env', lastNow) === 'edited', say(hn.git.apart))
   const before = await no.read({ read: Date.now() - 3_600_000 })
   ok('one-replay-history.now.3 what was written after the conversations were read is not a hole', before.h.holes.length === 0, say(before.h.holes))
+  const el = room('later', { 'a.ts': 'A\n', 'b.ts': 'b\n', 'c.ts': 'c\n' }), stamp = (f, ms) => fs.utimesSync(join(el.lane, f), ms / 1000, ms / 1000), read = Date.now() + 60_000
+  el.edit('a.ts', 'A', 'AA'); el.put(el.lane, 'b.ts', 'by hand\n'); el.put(el.lane, 'a.ts', 'AAA\n'); stamp('a.ts', read + 5000); el.put(el.lane, 'new.ts', 'x\n'); stamp('new.ts', read + 5000)
+  const lt = await el.read({ read }), ltEnd = lt.h.moments.length - 1
+  ok('one-replay-history.now.4 nothing is said of a file written after the conversations were read: not that it is as it was, and not that it is gone', lt.h.stood('a.ts', ltEnd).text === 'AA\n' && say(lt.h.holes.map((x) => x.paths)) === say([['b.ts']]) && !lt.h.paths.includes('new.ts') && say(lt.git.commits.at(-1).later) === say(['a.ts', 'new.ts']), say([lt.h.paths, lt.h.holes, lt.h.stood('a.ts', ltEnd)]))
+  fs.rmSync(join(el.lane, 'c.ts')); fs.utimesSync(el.lane, (read + 5000) / 1000, (read + 5000) / 1000)
+  ok('one-replay-history.now.5 nor of one deleted after it', !(await el.read({ read })).h.paths.includes('c.ts'), '')
+  el.g(el.lane, 'checkout', '-q', '--', '.'); fs.rmSync(join(el.lane, 'new.ts'))
+  const un = await el.read()
+  ok('one-replay-history.now.6 a recorded edit that was put back by hand is a hole, although nothing in the folder is loose', say(un.h.holes.map((x) => x.paths)) === say([['a.ts']]) && un.h.stood('a.ts', un.h.moments.length - 1).text === 'A\n', say(un.h.holes))
   const odd = await no.read({ lane: `${no.lane}/` }), dots = await no.read({ lane: no.lane.replace('/now', '//./now') })
   ok('one-replay-history.path.1 a folder with a stray slash is the same folder', [odd, dots].every((x) => say(x.h?.paths) === say(hn.h.paths)), say([odd.h?.paths, dots.h?.paths]))
 
@@ -181,6 +190,16 @@ async function main() {
   clock += 5000; re.g(re.lane, 'rebase', '-q', 'main'); re.edit('a.ts', '3', 'three'); re.commit()
   const hr = await re.read({ from: on }), ra = against(re, hr)
   ok('one-replay-history.land.3 put on top of main as it moved on: main\'s files are not listed as ours, and nothing is a hole', say(hr.h.paths) === say(['a.ts']) && hr.h.holes.length === 0 && ra.wrong.length === 0 && ra.lost === 0 && hr.h.stood('a.ts', hr.h.moments.length - 1).text === 'one\ntwo\nthree\n4\nFIVE\n', say([hr.h.paths, hr.h.holes, ra]))
+  const rh = room('rebased-by-hand', { 'a.ts': '1\n2\n3\n4\n5\n6\n7\n8\n9\n' })
+  rh.edit('a.ts', '1', 'one'); rh.put(rh.lane, 'a.ts', 'one\n2\n3\n4\nBY A COMMAND\n6\n7\n8\n9\n'); rh.commit(); rh.put(rh.root, 'a.ts', '1\n2\n3\n4\n5\n6\n7\n8\nTHEIRS\n'); rh.g(rh.root, 'commit', '-qam', 'theirs'); const rhOn = rh.g(rh.root, 'rev-parse', 'HEAD')
+  clock += 5000; rh.g(rh.lane, 'rebase', '-q', 'main'); const hh = await rh.read({ from: rhOn })
+  ok('one-replay-history.land.4 a change nobody recorded is still a hole when main changed the same file and was brought in with it', say(hh.h.holes.map((x) => x.paths)) === say([['a.ts']]) && hh.h.doubt('a.ts', 0), say(hh.h.holes))
+  const cu = room('caught-up', { 'a.ts': 'a\n', 'z.ts': 'z\n' })
+  cu.edit('a.ts', 'a', 'b'); cu.commit(); cu.put(cu.root, 'z.ts', 'theirs\n'); cu.g(cu.root, 'commit', '-qam', 'theirs'); cu.g(cu.root, 'merge', '-q', '--no-ff', '-m', 'land', 'task'); cu.g(cu.lane, 'merge', '-q', '--ff-only', 'main')
+  const hc = await cu.read({ merged: cu.g(cu.root, 'rev-parse', 'HEAD'), from: cu.base })
+  ok('one-replay-history.land.5 a lane that caught up with main after it landed is told as before', say(hc.h.paths) === say(['a.ts']) && hc.h.holes.length === 0 && hc.h.base('a.ts', hc.h.moments.length - 1).text === 'a\n', say([hc.h.paths, hc.h.holes]))
+  const cm = room('command', { 'a.ts': 'a\n', 'b.ts': 'b\n' }); cm.put(cm.lane, 'b.ts', 'gen\n'); cm.edit('a.ts', 'a', 'A'); cm.commit(); const hcm = await cm.read()
+  ok('one-replay-history.doubt.2 a file only a command changed is in doubt too, at every stop before the hand-over that shows it', hcm.h.doubt('b.ts', 0) && !hcm.h.doubt('b.ts', 1) && !hcm.h.doubt('a.ts', 0), '')
   const qk = room('quick', { 'a.ts': '0\n' }); clock = Math.ceil(clock / 1000) * 1000
   qk.edit('a.ts', '0', '1', { ms: 100 }); qk.commit('quick', 50); const handed = clock + 10; qk.edit('a.ts', '1', '2', { ms: 100 }); qk.commit('later', 3000)
   const hq2 = await qk.read(), atCommit = hq2.h.moments.findIndex((m) => 'commit' in m)

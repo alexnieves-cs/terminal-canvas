@@ -112,20 +112,24 @@ ok('one-replay.scrub.5 one secret put in the place of another is not said to be 
 const late = [{ kind: 'assigned', at: t(1), by: 'lead', ...who(1) }, { kind: 'built', at: t(5), change: C(1), ...who(1) }, { kind: 'assigned', at: t(6), by: 'lead', ...who(2) }, { kind: 'found', at: t(10), change: C(1), findings: ['x'], ...who(2) }, { kind: 'assigned', at: t(11), by: 'lead', ...who(1) }, { kind: 'fixed', at: t(20), change: C(2), ...who(1) }]
 const whose = T.withHoles(T.walkOf(late, () => null, t(30)), [{ at: t(20) - 1, order: 0, paths: ['a'] }], T.goes(late, t(30)), () => true).find((s) => s.kind === 'hole')
 ok('one-replay.hole.1 a hole is in the go of whoever had the work then, and not of the last one who said something, and says when that conversation was not kept', whose.agent === 'p:1' && whose.lost !== undefined, say(whose))
+const soon = [late[0], { ...late[1], at: t(5) - 500 }, { ...late[2], at: t(5) + 400 }]
+ok('one-replay.hole.3 where the second cannot say who had it, nobody is named', T.withHoles(T.walkOf(soon, () => null, t(30)), [{ at: t(5) + 999, order: 0, paths: ['a'] }], T.goes(soon, t(30))).find((s) => s.kind === 'hole').agent === undefined, '')
 ok('one-replay.hole.2 a file in doubt is shown with the reason', T.renderToStaticMarkup(T.createElement(T.FileSheet, { path: 'k.ts', history: { ...one, stood: () => F('a\n'), doubt: () => true }, order: 0, before: -1, since: '', calm: true })).includes('may have looked different'), '')
 
 /* What it says at a glance */
 const receipt = { change: C(2), checks: [{ command: 'npm test', outcome: 'passed', how: 'witnessed', at: 2, onThisChange: true }, { command: 'npm test', outcome: 'failed', how: 'witnessed', at: 1, onThisChange: true }, { command: 'old', outcome: 'passed', how: 'witnessed', at: 1, onThisChange: false }] }
 const hops = T.hopsOf(events, C(2)), name = (a) => ({ 'p:1': 'Ada', 'p:2': 'Bram', 'p:3': 'Cleo' })[a]
-const trust = (r, h, left, room = true) => T.trustOf(r, h, left, name, room).map((x) => `${x.mark}: ${x.said}`)
-ok('one-replay.glance.1 why it can be trusted is said in three short lines, about this change only', say(trust(receipt, hops, [])) === say(['done: npm test passed', 'done: Bram could not break it', 'done: Cleo would accept it']), say(trust(receipt, hops, [])))
+const trust = (r, h, room = true) => T.trustOf(r, h, name, room).map((x) => `${x.mark}: ${x.said}`)
+ok('one-replay.glance.1 why it can be trusted is said in three short lines, about this change only', say(trust(receipt, hops)) === say(['done: npm test passed', 'done: Bram could not break it', 'done: Cleo would accept it']), say(trust(receipt, hops)))
 const early = T.hopsOf(events.slice(0, 4), C(1))
-ok('one-replay.glance.2 what broke, and what has not happened, is said in the same place', say(trust({ checks: [] }, early, ['breaking', 'reading'])) === say(['idle: No check has run on it', 'fail: Bram broke it', 'idle: Nobody has read it cold']) && say(trust({ checks: [] }, T.hopsOf(events, C(9)), ['breaking', 'reading'])) === say(['idle: No check has run on it', 'idle: Nobody has tried to break it', 'idle: Nobody has read it cold']), say(trust({ checks: [] }, T.hopsOf(events, C(9)), ['breaking', 'reading'])))
-ok('one-replay.glance.3 work outside a room is not said to be missing what only a room does', trust(receipt, [], [], false).length === 1, '')
+ok('one-replay.glance.2 what broke, and what has not happened, is said in the same place', say(trust({ checks: [] }, early)) === say(['idle: No check has run on it', 'fail: Bram broke it', 'idle: Nobody has read it cold']) && say(trust({ checks: [] }, T.hopsOf(events, C(9)))) === say(['idle: No check has run on it', 'idle: Nobody has tried to break it', 'idle: Nobody has read it cold']), say(trust({ checks: [] }, T.hopsOf(events, C(9)))))
+ok('one-replay.glance.3 work outside a room is not said to be missing what only a room does', trust(receipt, [], false).length === 1, '')
 
 const again = (...more) => T.hopsOf([...events.slice(0, 4), ...more], C(1)), back = { kind: 'held', at: t(21), change: C(1), checks: [{ command: 'npm test', exitCode: 0, outputId: 'o', at: t(21), change: C(1) }], required: [], said: '', ...who(2) }
-ok('one-replay.glance.4 of what was said about it the last word stands', trust(receipt, again(back), ['reading'])[1] === 'done: Bram could not break it' && trust(receipt, T.hopsOf([back, events.find((e) => e.kind === 'found')], C(1)), ['breaking'])[1] === 'fail: Bram broke it', say(trust(receipt, again(back), ['reading'])))
-const words = (r, h, reading) => T.trustOf(r, h, [], name, true, reading)[0].said
+ok('one-replay.glance.4 of what was said about it the last word stands', trust(receipt, again(back))[1] === 'done: Bram could not break it' && trust(receipt, T.hopsOf([back, events.find((e) => e.kind === 'found')], C(1)))[1] === 'fail: Bram broke it', say(trust(receipt, again(back))))
+const sent = T.hopsOf([...events.slice(0, -1), { kind: 'sent-back', at: t(48), by: 'you', words: 'shorter' }], C(2))
+ok('one-replay.glance.7 sent back by you, it was still tried and read', say(trust(receipt, sent).slice(1)) === say(['done: Bram could not break it', 'done: Cleo would accept it']), say(trust(receipt, sent)))
+const words = (r, h, reading) => T.trustOf(r, h, name, true, reading)[0].said
 ok('one-replay.glance.5 checks that are being read, or run, or cannot be tied to what was merged are not said never to have run', words({ change: C(1), checks: [] }, [], true) === 'Its checks are being read' && words({ change: C(1), checks: [{ command: 'npm test', outcome: 'running', at: 1, onThisChange: true }] }, []) === 'npm test is running' && words({ checks: [{ command: 'x', outcome: 'passed', at: 1, onThisChange: false }] }, []) === 'Its checks cannot be tied to what was merged' && words({ checks: [] }, again(back)) === 'npm test passed', say([words({ checks: [] }, again(back))]))
 ok('one-replay.glance.6 a secret in the command is not said', !/ghp_/.test(words({ change: C(1), checks: [{ command: `TOKEN=${token} npm test`, outcome: 'passed', at: 1, onThisChange: true }] }, [])), '')
 

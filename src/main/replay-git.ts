@@ -1,5 +1,5 @@
 import { lstat, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { tidyPath, underFolder, type ReplayBlob, type ReplayCommit, type ReplayGit, type ReplayGitRequest, type ReplayGitResult } from '../shared/replay'
 import type { GitRunner } from './review-engine'
 
@@ -79,8 +79,8 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
 
   /** The end of the work: what was merged, and not the merge, which also holds whatever landed beside it. */
   async function tipOf(root: string, req: ReplayGitRequest): Promise<{ tip: string; squashed: boolean } | null> {
-    const head = req.lane !== undefined && root === req.lane ? await line(['-C', req.lane, 'rev-parse', '--verify', 'HEAD^{commit}']) : null
     if (req.merged === undefined) {
+      const head = req.lane !== undefined && root === req.lane ? await line(['-C', req.lane, 'rev-parse', '--verify', 'HEAD^{commit}']) : null
       return head === null ? null : { tip: head, squashed: false }
     }
     const said = await line(['-C', root, 'rev-list', '--no-walk', '--parents', req.merged])
@@ -88,7 +88,8 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
     const [own, , second, more] = said.split(' ')
     if (own === undefined) return null
     // Landed without a merge of its own, on a commit that had brought the other branch in: that is the end, and not what it brought.
-    if (own === head || (second !== undefined && req.from !== undefined && await line(['-C', root, 'merge-base', '--is-ancestor', second, req.from]) !== null)) return { tip: own, squashed: false }
+    // Not told by the lane's folder, which stands on the merge too once it has caught up with it.
+    if (second !== undefined && req.from !== undefined && await line(['-C', root, 'merge-base', '--is-ancestor', second, req.from]) !== null) return { tip: own, squashed: false }
     if (second !== undefined && more === undefined && await line(['-C', root, 'merge-base', '--is-ancestor', req.base, second]) !== null) return { tip: second, squashed: false }
     return { tip: own, squashed: second === undefined }
   }
@@ -144,29 +145,34 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
   }
 
   /** What is in the folder and in no commit: by path, what the file is now. Null where it was taken away. */
-  async function looseIn(lane: string, read: number): Promise<{ at: number; files: Map<string, ReplayBlob | null> } | null> {
+  async function looseIn(lane: string, read: number): Promise<{ at: number; files: Map<string, ReplayBlob | null>; later: string[] } | null> {
     const top = await line(['-C', lane, 'rev-parse', '--show-toplevel'])
     const r = top === null ? null : await deps.run(['-C', lane, '--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--ignore-submodules=all'])
     if (top === null || r === null || !r.ok) return null
     const paths = r.stdout.split('\0').filter((l) => l.length > 3).map((l) => l.slice(3))
     if (paths.length > LOOSE_MAX) return null
-    const files = new Map<string, ReplayBlob | null>()
+    const files = new Map<string, ReplayBlob | null>(), later: string[] = []
     let at = 0, all = 0
     for (const p of paths) {
       const file = join(top, p)
       try {
         const is = await lstat(file)
         // Written after the conversations were read: they do not have it yet, and that is no hole.
-        if (is.mtimeMs > read) continue
+        if (is.mtimeMs > read) { later.push(p); continue }
         at = Math.max(at, is.mtimeMs)
         if (is.isSymbolicLink() || !is.isFile()) { files.set(p, { not: 'link' }); continue }
         if (is.size > BLOB_MAX || all + is.size > ALL_MAX) { files.set(p, { not: 'large' }); continue }
         all += is.size
         const raw = await readFile(file, 'latin1')
         files.set(p, raw.includes('\0') ? { not: 'binary' } : textOf(raw))
-      } catch (e) { files.set(p, (e as { code?: string }).code === 'ENOENT' ? null : { not: 'unread' }) }
+      } catch (e) {
+        if ((e as { code?: string }).code !== 'ENOENT') { files.set(p, { not: 'unread' }); continue }
+        // A file that is gone has no time of its own. Its folder has: that of the last thing that came or went in it.
+        const folder = await lstat(dirname(file)).catch(() => null)
+        if (folder !== null && folder.mtimeMs > read) later.push(p); else files.set(p, null)
+      }
     }
-    return { at: at === 0 ? read : at, files }
+    return { at: at === 0 ? Math.min(read, Date.now()) : at, files, later }
   }
 
   /** Which of these git was told not to keep. */
@@ -212,6 +218,9 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
       }
       commits.push({ sha, at: Number(ct) * 1000, files, parents, modes, moved: ct !== wrote })
     }
+
+    // Committed after the conversations were read, by somebody still at it: they do not have what is in it yet.
+    if (req.merged === undefined && req.read !== undefined) { const i = commits.findIndex((c) => c.at > (req.read as number)); if (i !== -1) commits.splice(i) }
 
     // Landed without a merge, other people's commits may lie between, and none of them says what the lane held: only the last one is known to be ours.
     if (end.squashed) commits.splice(0, commits.length - 1)
@@ -271,10 +280,10 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
     const apart = await apartOf(root, paths.filter((p) => !kept.has(p) && !(loose?.files.has(p) ?? false)))
     const blobs = await blobsOf(root, wanted)
     if (blobs === null) return gone('Git could not read the files.')
-    if (loose !== null && loose.files.size > 0) {
+    if (loose !== null) {
       const files: Record<string, string | null> = {}
       for (const [p, is] of loose.files) { files[p] = is === null ? null : `now:${p}`; if (is !== null) blobs[`now:${p}`] = is }
-      out.push({ sha: 'now', at: Math.floor(loose.at / 1000) * 1000, now: true, files })
+      out.push({ sha: 'now', at: Math.floor(loose.at / 1000) * 1000, now: true, files, ...(loose.later.length === 0 ? {} : { later: loose.later }) })
     }
     const read: ReplayGit = { base, tip: end.tip, squashed: end.squashed, folders, files: began, apart, commits: out, blobs }
     return { kind: 'read', ...read }

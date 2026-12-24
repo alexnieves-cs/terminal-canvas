@@ -210,7 +210,7 @@ function Files({ files, base, root, subject }: { files: readonly ReviewFile[] | 
         return (
           <li key={f.path} data-receipt-file={f.path}>
             <button type="button" className="receipt__row receipt__row--press" aria-expanded={on} disabled={base === undefined || root === undefined} {...shellControl(() => setOpen(on ? null : f.path))}>
-              <code className="receipt__command">{f.path}</code>
+              <code className="receipt__command">{outward(f.path, 'a file name').text}</code>
               <span className="receipt__row-end">{f.binary ? 'binary' : f.untracked ? 'new' : <><b data-sign="add">+{f.added}</b> <b data-sign="del">−{f.removed}</b></>}</span>
             </button>
             {on && base !== undefined && root !== undefined && <FileDiff root={root} base={base} file={f} subject={subject} />}

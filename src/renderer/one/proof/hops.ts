@@ -138,7 +138,7 @@ export function sendBackProblem(s: HandoverState): string | null {
  * break it and who read it, each about THIS change. What did not happen is said
  * in the same place, so a gap is as easy to see as a pass.
  */
-export function trustOf(receipt: Pick<Receipt, 'checks' | 'change'>, hops: readonly Hop[], left: readonly HandoverStage[], nameOf: (agent: AgentId) => string, room: boolean, reading = false): Array<{ mark: 'done' | 'fail' | 'idle'; said: string }> {
+export function trustOf(receipt: Pick<Receipt, 'checks' | 'change'>, hops: readonly Hop[], nameOf: (agent: AgentId) => string, room: boolean, reading = false): Array<{ mark: 'done' | 'fail' | 'idle'; said: string }> {
   // Of what was said of this change, by anybody, the last word stands.
   const now = hops.filter((h) => !h.earlier && h.agent !== undefined)
   const lastOf = (...starts: string[]): Hop | undefined => now.filter((h) => starts.some((s) => h.did.startsWith(s))).at(-1)
@@ -157,6 +157,6 @@ export function trustOf(receipt: Pick<Receipt, 'checks' | 'change'>, hops: reado
   if (!room) return [checks]
   const who = (h: Hop): string => nameOf(h.agent as AgentId)
   return [checks,
-    broken === undefined || (broken.did !== 'broke it' && left.includes('breaking')) ? { mark: 'idle', said: 'Nobody has tried to break it' } : broken.did === 'broke it' ? { mark: 'fail', said: `${who(broken)} broke it` } : { mark: 'done', said: `${who(broken)} could not break it` },
-    cold === undefined || (cold.mark === 'check' && left.includes('reading')) ? { mark: 'idle', said: 'Nobody has read it cold' } : cold.mark === 'check' ? { mark: 'done', said: `${who(cold)} would accept it` } : { mark: 'fail', said: `${who(cold)} would not accept it` }]
+    broken === undefined ? { mark: 'idle', said: 'Nobody has tried to break it' } : broken.did === 'broke it' ? { mark: 'fail', said: `${who(broken)} broke it` } : { mark: 'done', said: `${who(broken)} could not break it` },
+    cold === undefined ? { mark: 'idle', said: 'Nobody has read it cold' } : cold.mark === 'check' ? { mark: 'done', said: `${who(cold)} would accept it` } : { mark: 'fail', said: `${who(cold)} would not accept it` }]
 }
