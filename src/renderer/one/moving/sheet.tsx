@@ -10,7 +10,7 @@ const FEW = 5
 
 /** A teammate goes with all of their conversations; an agent with no name is its one conversation. */
 const refOfAgent = (a: PlannedAgent): string => (a.agentId.startsWith('t:') ? `teammate:${a.agentId.slice(2)}` : `panel:${a.panelId ?? ''}`)
-const STATE: Record<PlannedRoom['tasks'][number]['state'], string> = { todo: 'not started', working: 'being worked on', review: 'waiting for review', done: 'done' }
+const STATE: Record<PlannedRoom['tasks'][number]['state'], string> = { todo: 'to do', working: 'being worked on', review: 'waiting for review', done: 'done' }
 
 export interface MoveSheetProps {
   workspaceId: string

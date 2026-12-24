@@ -1,6 +1,6 @@
 import { useId, useState, type JSX } from 'react'
 import { Button, Sheet, Switch } from '@renderer/eight'
-import { comesOf, leadBrings, lookOver, startsIn, type Comes, type Started } from '@shared/moving'
+import { comesOf, leadBrings, lookOver, startedOf, startsIn, type Comes } from '@shared/moving'
 import { takesWork } from '@shared/lead'
 import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
@@ -8,11 +8,7 @@ import { factsFor } from '../lead/desk-for'
 import { roomFacts } from '../room/facts'
 import { count } from './words'
 
-/** A team plan of the current app that is at it is somebody at it, whatever the board says. */
-const startedOf = (i: OneEngine['workItems'][number]): Started =>
-  ({ itemId: i.id, state: i.plan?.run !== undefined && i.plan.run.doneAt === undefined ? 'working' : i.state, merged: i.merged !== undefined })
-
-const UNNAMED = 'Nobody here is given work, because a conversation without a name takes none'
+const UNNAMED = 'Nobody here is given work, because only an agent with a name takes it'
 
 function sentence(comes: Comes, n: number): string {
   const it = n === 1 ? 'this' : `these ${n}`
@@ -82,8 +78,8 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
           <ul className="one-look__begun">
             {begun.map((b) => (
               <li key={b.itemId}>
-                <span id={`${id}${b.itemId}`} dir="auto">{title(b.itemId)}<small>{b.state === 'done' ? 'It was finished on the canvas' : b.state === 'review' ? 'It was waiting for your review' : 'It was being worked on'}</small></span>
-                <Switch on={start.has(b.itemId)} aria-labelledby={`${id}${b.itemId}`} onChange={(on) => { setStart((was) => { const next = new Set(was); if (on) next.add(b.itemId); else next.delete(b.itemId); return next }) }} />
+                <span id={`${id}${b.itemId}`} dir="auto">{title(b.itemId)}<small>{b.state === 'done' ? 'It was finished on the canvas' : b.state === 'review' ? 'It was waiting for your review' : b.running === true ? 'A team plan of the current app is still at it. Stop that plan, or let it end, to start it here' : 'It was being worked on'}</small></span>
+                {b.running !== true && <Switch on={start.has(b.itemId)} aria-labelledby={`${id}${b.itemId}`} onChange={(on) => { setStart((was) => { const next = new Set(was); if (on) next.add(b.itemId); else next.delete(b.itemId); return next }) }} />}
               </li>
             ))}
           </ul>

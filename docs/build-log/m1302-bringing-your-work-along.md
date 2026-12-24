@@ -51,6 +51,10 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
 
 ## Not done
 
+- What comes after a task that was deleted from the board never starts, and the look over does not know that. It needs an
+  order between tasks, which a move never makes.
+- In a room of 24 conversations with no name the lead has no place left to bring anybody to, and the look over says it
+  brings somebody.
 - An empty moved room gets nobody by itself, because nothing tells the lead its folder. The look over says so, and to
   hire somebody or ask for a plan there.
 - With "Restore panel layout" off since the launch, nothing is offered and nothing is said about it.

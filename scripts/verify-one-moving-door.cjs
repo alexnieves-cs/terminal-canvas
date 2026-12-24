@@ -252,7 +252,10 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     const stuck = R.recordHandover(after, x, { kind: 'blocked', at: clock, why: 'It asked' }, [])
     if (!stuck.ok) throw new Error(stuck.reason)
     const waits = M.comesOf(stuck.value, [{ itemId: x, state: 'todo' }, { itemId: y, state: 'todo' }], new Set(), facts, () => true, M.leadBrings([stuck.value], able))
-    return eq([say('working'), say('todo'), landed, waits], [[[], { kind: 'nothing' }], [[x, y], { kind: 'nobody', empty: true }], { work: [y], comes: { kind: 'hires', empty: true } }, { work: [], comes: { kind: 'nothing' } }])
+    // A team plan of the current app is at it: the room would not give it out, so it waits though they said it may start.
+    const going = [M.startedOf({ id: x, state: 'todo', plan: { run: { startedAt: 1 } } }), { itemId: y, state: 'todo' }], both = new Set([x, y])
+    const plan = [M.startsIn(after, going).begun[0].running, M.comesOf(after, going, both, facts, () => true, M.leadBrings([after], able)).work, M.lookOver(after, going, { start: both, stop: false, at: clock }).value.handovers[0].events.at(-1).kind]
+    return eq([say('working'), say('todo'), landed, waits, plan], [[[], { kind: 'nothing' }], [[x, y], { kind: 'nobody', empty: true }], { work: [y], comes: { kind: 'hires', empty: true } }, { work: [], comes: { kind: 'nothing' } }, [true, [], 'blocked']])
   })
   await check('door.look.2 opened with nothing started, the runner starts nothing; a room somebody else looked over first is left as it is', async () => {
     const a = app(); moved(a)

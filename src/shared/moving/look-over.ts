@@ -1,6 +1,6 @@
 import { handoverOpen, handoverState, orderProblem, recordHandover, reviewRoom, roomPaused, waitingFor, workingHere, type AgentId, type Room, type RoomFacts, type RoomResult } from '../rooms'
 import { look, type LeadFacts } from '../lead/look'
-import type { WorkItemState } from '../work-items'
+import type { PersistedWorkItem, WorkItemState } from '../work-items'
 
 /**
  * M1302. Looking a room over: the one step that lets anything in it start.
@@ -24,7 +24,17 @@ export interface Started {
   state: WorkItemState
   /** It landed, wherever it was made. The room writes that down by itself and builds nothing. */
   merged?: boolean
+  /** A team plan of the current app is at it now. The room gives it to nobody until that ends, so it cannot be let start. */
+  running?: boolean
 }
+
+/** A task as the board has it. A team plan of the current app that is at it is somebody at it, whatever the board says. */
+export function startedOf(i: Pick<PersistedWorkItem, 'id' | 'state' | 'plan' | 'merged'>): Started {
+  const running = i.plan?.run !== undefined && i.plan.run.doneAt === undefined
+  return { itemId: i.id, state: running ? 'working' : i.state, merged: i.merged !== undefined, running }
+}
+/** What they let begin again, less what cannot. */
+const lets = (start: ReadonlySet<string>, b: Started): boolean => b.running !== true && start.has(b.itemId)
 
 /** What an agent would take up, and what was begun before it came here, which nobody in a room has touched. In the room's order. */
 export function startsIn(room: Room, items: readonly Started[]): { fresh: string[]; begun: Started[] } {
@@ -32,18 +42,18 @@ export function startsIn(room: Room, items: readonly Started[]): { fresh: string
     const item = items.find((i) => i.itemId === w.itemId), s = handoverState(room.handovers.find((h) => h.itemId === w.itemId))
     if (item === undefined || item.merged === true || !handoverOpen(s) || s.stage === 'deciding' || s.stuck || s.blocked !== undefined) return []
     // Under way in the room it came from: it goes on from there, whatever the board says.
-    return [{ itemId: item.itemId, state: item.state, held: s.stage === 'building' && HELD[item.state] !== undefined }]
+    return [{ itemId: item.itemId, state: item.state, running: item.running === true, held: s.stage === 'building' && HELD[item.state] !== undefined }]
   })
-  return { fresh: open.filter((i) => !i.held).map((i) => i.itemId), begun: open.filter((i) => i.held).map(({ itemId, state }) => ({ itemId, state })) }
+  return { fresh: open.filter((i) => !i.held).map((i) => i.itemId), begun: open.filter((i) => i.held).map(({ itemId, state, running }) => ({ itemId, state, ...(running ? { running } : {}) })) }
 }
 
 /** `start`: the begun work they let begin again. `stop`: open it, and let nobody start until they press Go on. */
 export function lookOver(room: Room, items: readonly Started[], choice: { start: ReadonlySet<string>; stop: boolean; at: number }): RoomResult<Room> {
   if (room.reviewed !== false) return { ok: true, value: room }
   let next = room
-  for (const { itemId, state } of startsIn(room, items).begun) {
-    if (choice.start.has(itemId)) continue
-    const held = recordHandover(next, itemId, { kind: 'blocked', at: choice.at, why: HELD[state] as string }, [])
+  for (const b of startsIn(room, items).begun) {
+    if (lets(choice.start, b)) continue
+    const held = recordHandover(next, b.itemId, { kind: 'blocked', at: choice.at, why: HELD[b.state] as string }, [])
     if (!held.ok) return held
     next = held.value
   }
@@ -64,7 +74,7 @@ export type Comes =
   | { kind: 'stopped' }
 
 export function comesOf(room: Room, items: readonly Started[], start: ReadonlySet<string>, facts: RoomFacts, takesWork: (agent: AgentId) => boolean, leadBrings: (opened: Room, work: readonly string[]) => boolean): { work: string[]; comes: Comes } {
-  const { fresh, begun } = startsIn(room, items), held = new Set(begun.flatMap((b) => (start.has(b.itemId) ? [] : [b.itemId])))
+  const { fresh, begun } = startsIn(room, items), held = new Set(begun.flatMap((b) => (lets(start, b) ? [] : [b.itemId])))
   const landed = (itemId: string): boolean => items.some((i) => i.itemId === itemId && i.merged === true)
   for (const { itemId } of room.plan) {
     const s = handoverState(room.handovers.find((h) => h.itemId === itemId))
