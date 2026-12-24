@@ -260,7 +260,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     // an arrangement on a backend that cannot carry a seat's role, refuses
     // HERE — before a worktree exists — rather than after the agent starts.
     // M1250. The agent's own before the task's. A conversation that is there already keeps what it was started with.
-    const start = startOn(teammatesRef.current.find((t) => t.id === teammateId), item)
+    const start = startOn(teammatesRef.current.find((t) => t.id === teammateId), item, true)
     const backend = backendOf(standingPanel === undefined ? start : standingPanel.chat)
     if (swarm !== undefined && !BACKENDS[backend].appendsPrompt && standingPanel === undefined) {
       const reason = `${BACKENDS[backend].reasons.noPrompt}, so choose claude for an arrangement`

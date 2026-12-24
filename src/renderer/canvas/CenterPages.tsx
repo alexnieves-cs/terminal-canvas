@@ -30,7 +30,7 @@ import { sendRefusalSentence, type AgentBackend } from '@shared/agent-session'
 import { planSummary, type planView } from '@shared/task-plan'
 import { portableCwd } from '@shared/recipe-portability'
 import type { PersistedTeammate } from '@shared/teammates'
-import { startOn } from '@shared/agent-engine'
+import { startStep } from '@shared/agent-engine'
 import type { SessionBackendInfo, SpawnResult } from '@shared/ipc-contract'
 import { useLab } from '../labs/useLabs'
 import { OneZoomHost } from './OneZoomHost'
@@ -109,13 +109,16 @@ export function CenterPages({
   // comment is offered as a lesson whether or not the Lessons page is open.
   useLessonHarvest(workItems, (id) => { const p = panelsRef.current.find((x) => x.rect.id === id); return p === undefined ? undefined : panelPath(p) })
   // M904. A team the person set running keeps moving whichever page is open; the same always-mounted placement.
+  // M1250. The agent's own choice or the task's, and what a lane needs only where the step IS in the task's lane.
+  const stepStart = (item: PersistedWorkItem, cwd: string | undefined): ReturnType<typeof startStep> =>
+    startStep(teammates?.find((t) => t.id === item.teammateId), item, taskContextFor(item.id)?.lanePath, cwd)
   useTeamAutopilot({
     workItems, panels,
     itemOf: (id) => workItemsRef.current.find((w) => w.id === id),
     runsOf: (id) => taskQueue.runs[id] ?? [],
     contextOf: (id) => taskContextFor(id),
     patchPlan: (id, plan) => patchWorkItem(id, { plan }),
-    startOf: (item) => startOn(teammates?.find((t) => t.id === item.teammateId), item),
+    startOf: stepStart,
     spawnChat: (opts) => beginNewChat(opts)
   })
   const oneZoom = useLab('oneZoom')
@@ -348,7 +351,7 @@ export function CenterPages({
                 const r = await beginNewChat({
                   title: opts.title,
                   ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
-                  ...startOn(teammates?.find((t) => t.id === item.teammateId), item),
+                  ...stepStart(item, opts.cwd),
                   ...(item.teammateId === undefined ? {} : { teammateId: item.teammateId })
                 })
                 return r.kind === 'spawned' && r.id !== undefined ? { id: r.id } : { reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }

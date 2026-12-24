@@ -98,7 +98,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     },
     async join(l, teammateId, item) {
       // M1250. What this agent runs on, before what the task says.
-      const start = startOn((engine().teammates ?? []).find((t) => t.id === teammateId), item)
+      const start = startOn((engine().teammates ?? []).find((t) => t.id === teammateId), item, true)
       // The canvas's own verb takes a standing order for the agent; the contract's type only names what most callers use.
       // After a relaunch main gives it again (`roomPromptFor`).
       const opts = { cwd: l.path, teammateId, title: item.title, ...start, ...(BACKENDS[backendOf(start)].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }

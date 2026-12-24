@@ -13,6 +13,11 @@
 **By hand, not tried live**
 - Codex with its own model (nobody is signed in to it here). Copilot, Gemini and OpenCode in a room.
 
+**Agreed**
+- YO said yes to the five lines in `shared/layout-schema/catalogues.ts` (24 December, in its thread).
+
 **For other lanes**
 - YA: a function that says who runs on what, with a reason, comes with M1251. Save the teammates it returns.
 - YM: `readyFor` in `one/agents/ready.ts` will answer your `ready(teammateId, item)`.
+- YM: `couldHaveWritten` in `one/room/talk.ts` should count an `unknown` block: it can be an edit by a helper Codex started. Told on 24 December.
+- YB: `toolFilePaths` in `shared/tool-index.ts` gives every file a Codex edit names. `one/screen/moments.ts` still reads one path only.

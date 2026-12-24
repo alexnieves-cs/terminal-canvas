@@ -6,7 +6,7 @@ import { autopilotMoves, noteDone, noteStart, pauseRun, runBriefSuffix } from '@
 import { planView, stepBrief, withStep, type TaskPlan } from '@shared/task-plan'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { AgentBackend } from '@shared/agent-session'
-import type { startOn } from '@shared/agent-engine'
+import type { startStep } from '@shared/agent-engine'
 import type { AgentOptions } from '@shared/cost'
 import type { SpawnResult } from '@shared/ipc-contract'
 
@@ -37,7 +37,7 @@ export interface TeamAutopilotDeps {
   contextOf: (itemId: string) => { lanePath: string; onRunChecks?: (itemId: string, command: string) => Promise<string | null> } | undefined
   patchPlan: (itemId: string, plan: TaskPlan) => void
   /** M1250. What a step's new conversation runs on: the agent's own choice, or the task's. */
-  startOf: (item: PersistedWorkItem) => ReturnType<typeof startOn>
+  startOf: (item: PersistedWorkItem, cwd: string | undefined) => ReturnType<typeof startStep>
   spawnChat: (opts: { cwd?: string; title: string; backend?: AgentBackend; agentOptions?: AgentOptions; teammateId?: string }) => Promise<SpawnResult>
 }
 
@@ -101,7 +101,7 @@ export function useTeamAutopilot(deps: TeamAutopilotDeps): void {
       void spawnChat({
         title: step.title,
         ...(cwd === undefined ? {} : { cwd }),
-        ...startOf(item),
+        ...startOf(item, cwd),
         ...(item.teammateId === undefined ? {} : { teammateId: item.teammateId })
       }).then(async (r) => {
         const now = latestPlan()

@@ -169,7 +169,7 @@ async function world({ mates, script, item = {}, binaries = ['claude', 'codex', 
     // The canvas's verb, as far as this goes: a folder, and a conversation started on the agent's own engine.
     paletteActions: { startWork: async (_i, teammateId) => {
       git(root, 'worktree', 'add', '-q', '-b', id, lane)
-      const r = open({ cwd: lane, teammateId, ...M.startOn(live.current.teammates.find((t) => t.id === teammateId), items[0]) })
+      const r = open({ cwd: lane, teammateId, ...M.startOn(live.current.teammates.find((t) => t.id === teammateId), items[0], true) })
       Object.assign(items[0], { panelId: r.id, worktreeId: 'wt' })
       await send(r.id, 'Add two numbers')
       return { kind: 'started', panelId: r.id }
@@ -231,12 +231,12 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     return { pass: w.state().stage === 'deciding' && w.chatOf('ann').backend === undefined && w.chatOf('ann').agentOptions.model === 'small-1' && w.panels.filter((p) => p.chat.teammateId === 'ann').length === 1 && w.chatOf('bob').backend === 'codex' && w.chatOf('bob').agentOptions.model === 'other-2', ann: w.chatOf('ann'), bob: w.chatOf('bob'), ...said(w) }
   })
   await check('one-agents.task.1 an agent nobody chose anything for runs on what the task says, or on the default', () => {
-    const plain = M.startOn({}, {}), task = M.startOn(undefined, { backend: 'copilot' }), own = M.startOn({ engine: { backend: 'claude', by: 'you', at: 1 } }, { backend: 'copilot' })
+    const plain = M.startOn({}, {}, true), task = M.startOn(undefined, { backend: 'copilot' }, true), own = M.startOn({ engine: { backend: 'claude', by: 'you', at: 1 } }, { backend: 'copilot' }, true)
     return { pass: say(plain) === '{}' && task.backend === 'copilot' && say(own) === '{}', plain, task, own }
   })
   await check('one-agents.model.1 every CLI that is said to take a model is told it, on its first turn and after it', () => {
     const bad = M.BACKEND_IDS.filter((b) => {
-      const { agentOptions } = M.startOn({ engine: { backend: b, model: 'some-model', by: 'you', at: 1 } }), a = M.BACKEND_ADAPTERS[b]
+      const { agentOptions } = M.startOn({ engine: { backend: b, model: 'some-model', by: 'you', at: 1 } }, {}, true), a = M.BACKEND_ADAPTERS[b]
       const told = [false, true].map((resume) => [...a.args({ cwd: '/w', text: 'x', sessionId: 's', resume, agentOptions }), a.openSession?.({ sessionId: 's', cwd: '/w', carry: '', agentOptions }, resume) ?? ''].join(' ').includes('some-model'))
       return told.some((t) => t !== M.BACKENDS[b].takesModel)
     })
@@ -263,7 +263,7 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
   const ann = M.emptyTeammate('ann', 'Ann'), on = (t, to, how = {}) => M.changeEngine(t, to, { by: 'lead', at: 2, ...how })
   await check('one-agents.change.1 a change says who made it and why, and one step back is always there', () => {
     const a = on(ann, { backend: 'codex', model: 'big' }, { why: 'It breaks what claude builds' }).teammate, b = on(a, { model: 'small' }).teammate, back = M.undoEngine(b, 9).teammate
-    return { pass: a.engine.why === 'It breaks what claude builds' && a.engine.by === 'lead' && back.engine.backend === 'codex' && back.engine.model === 'big' && back.engine.by === 'you' && !M.undoEngine(back, 9).ok && say(M.startOn(M.undoEngine(a, 9).teammate)) === '{}' && M.startOn(M.undoEngine(a, 9).teammate, { backend: 'codex' }).backend === 'codex' && M.startOn(on(ann, { backend: 'claude' }).teammate, { backend: 'codex' }).backend === undefined, a, b, back }
+    return { pass: a.engine.why === 'It breaks what claude builds' && a.engine.by === 'lead' && back.engine.backend === 'codex' && back.engine.model === 'big' && back.engine.by === 'you' && !M.undoEngine(back, 9).ok && say(M.startOn(M.undoEngine(a, 9).teammate, {}, true)) === '{}' && M.startOn(M.undoEngine(a, 9).teammate, { backend: 'codex' }, true).backend === 'codex' && M.startOn(on(ann, { backend: 'claude' }).teammate, { backend: 'codex' }, true).backend === undefined, a, b, back }
   })
   await check('one-agents.change.2 the lead leaves alone what you fixed, and you may still change it', () => {
     const fixed = on(ann, { model: 'big' }, { by: 'you', fixed: true }).teammate, no = on(fixed, { model: 'small' }), kept = on(on(ann, { model: 'big' }).teammate, { model: 'big' }, { by: 'you', fixed: true }).teammate
@@ -280,9 +280,14 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     const bad = [{ backend: 'nobody', by: 'you', at: 1 }, { model: '--yolo', by: 'you', at: 1 }, { by: 'me', at: 1 }, 'codex', null].map(read)
     return { pass: say(read(JSON.parse(JSON.stringify(t.engine))).engine) === say(t.engine) && say(M.carryTeammate(t).engine) === say(t.engine) && bad.every((b) => b.name === 'Ann' && !('engine' in b)) && warnings.length === 5 && !('engine' in M.carryTeammate(ann)), read: read(t.engine), bad, warnings }
   })
+  await check('one-agents.lane.1 only a step in its task\'s lane may write without asking: with no lane, a lane that is gone, or a folder of its own it starts as Codex would', () => {
+    const at = (lane, cwd) => M.startStep(undefined, { backend: 'codex' }, lane, cwd)
+    const free = [at('/w/lane', '/w/lane'), at('/w/lane', '/w/lane/src')], held = [at(undefined, undefined), at('', undefined), at('', '/'), at('/w/lane', undefined), at('/w/lane', '/w'), at('/w/lane', '/w/lane-2'), at('/w/lane', '/w/lane/../main'), at('/w/lane', '/home/me')]
+    return { pass: free.every((o) => o.agentOptions?.sandbox === 'workspace-write') && held.every((o) => o.backend === 'codex' && o.agentOptions === undefined), free, held }
+  })
   await check('one-agents.door.2 a plan step\'s new agent and a tournament\'s entrant get what a lane needs too (read from their source)', () => {
     const read = (f) => fs.readFileSync(join(ROOT, 'src', f), 'utf8'), pages = read('renderer/canvas/CenterPages.tsx')
-    return { pass: (pages.match(/startOn\(teammates/g) ?? []).length === 2 && !/backend: item\.backend/.test(pages + read('renderer/focus/useTeamAutopilot.ts')) && read('renderer/focus/useTeamAutopilot.ts').includes('...startOf(item)') && read('main/tournament-runner.ts').includes('...BACKENDS[s.backend].laneOptions') }
+    return { pass: (pages.match(/\bstartStep\(teammates/g) ?? []).length === 1 && (pages.match(/startOf: stepStart,|\.\.\.stepStart\(item, opts\.cwd\)/g) ?? []).length === 2 && !/backend: item\.backend/.test(pages + read('renderer/focus/useTeamAutopilot.ts')) && read('renderer/focus/useTeamAutopilot.ts').includes('...startOf(item, cwd)') && read('main/tournament-runner.ts').includes('...BACKENDS[s.backend].laneOptions') }
   })
   await check('one-agents.door.1 the canvas\'s dispatch, which starts the building, asks the agent first (read from its source: the stand-in for it above does not run it)', () => {
     const verbs = fs.readFileSync(join(ROOT, 'src/renderer/canvas/useBoardVerbs.ts'), 'utf8').split('const dispatchWorkItemAttempt')[1].split('const dispatchWorkItem =')[0]

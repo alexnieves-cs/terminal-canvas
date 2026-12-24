@@ -88,7 +88,7 @@ const flagPlan = (app) => {
   return {
     claude: [{ help: ['--help'], flags: flagsOf(claude) }],
     codex: [
-      // Before `exec` are global options (codex --help); the rest are exec's.
+      // Before `exec` would be global options (codex --help). The app passes none since M1250; the rest are exec's.
       { help: ['--help'], flags: flagsOf(codex.slice(0, at)) },
       { help: ['exec', '--help'], flags: flagsOf(codex.slice(at)) },
       { help: ['exec', 'resume', '--help'], flags: flagsOf(resumed.slice(resumed.indexOf('exec'))) },

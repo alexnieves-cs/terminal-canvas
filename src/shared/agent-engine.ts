@@ -1,6 +1,7 @@
 import { BACKEND_IDS, BACKENDS, backendOf, carryBackend, type AgentBackend } from './agent-backends'
 import { MODEL_PATTERN, type AgentOptions } from './cost'
 import { isRecord } from './guards'
+import { insideDirectory } from './work-scope'
 import { carryChoice, type AgentEngine, type EngineChoice, type PersistedTeammate } from './teammates'
 
 /**
@@ -18,15 +19,24 @@ type Mate = Pick<PersistedTeammate, 'engine'> | undefined
 const chosen = (e: EngineChoice | undefined): e is EngineChoice => e !== undefined && (e.backend !== undefined || e.model !== undefined)
 
 /**
- * What a new conversation in a lane is started with: the agent's own choice, or the task's, or the app's default.
+ * What a new conversation is started with: the agent's own choice, or the task's, or the app's default.
  * `laneOptions` is the registry's: codex starts in a sandbox where it can change nothing, and an agent that was to
- * build there would say so politely and be done.
+ * build there would say so politely and be done. Only in a lane, which is a copy: anywhere else that would be the
+ * right to change the person's own files without asking.
  */
-export function startOn(mate: Mate, item: Tasked = {}): { backend?: AgentBackend; agentOptions?: AgentOptions } {
+export function startOn(mate: Mate, item: Tasked, inLane: boolean): { backend?: AgentBackend; agentOptions?: AgentOptions } {
   const own = chosen(mate?.engine) ? mate.engine : undefined
   const backend = backendOf(own ?? item), row = BACKENDS[backend], model = own?.model
-  const agentOptions: AgentOptions = { ...row.laneOptions, ...(model === undefined || !row.takesModel ? {} : { model }) }
+  const agentOptions: AgentOptions = { ...(inLane ? row.laneOptions : {}), ...(model === undefined || !row.takesModel ? {} : { model }) }
   return { ...carryBackend({ backend }), ...(Object.keys(agentOptions).length === 0 ? {} : { agentOptions }) }
+}
+
+/**
+ * A step of a task's plan. Its folder is typed into the plan, or the task's lane, or absent while the task has none:
+ * then the conversation opens wherever the person was last, and that is not a lane.
+ */
+export function startStep(mate: Mate, item: Tasked, lane: string | undefined, cwd: string | undefined): ReturnType<typeof startOn> {
+  return startOn(mate, item, lane !== undefined && lane !== '' && cwd !== undefined && insideDirectory(lane, cwd))
 }
 
 export type Changed = { ok: true; teammate: PersistedTeammate } | { ok: false; reason: string }
@@ -50,7 +60,7 @@ export function changeEngine(mate: PersistedTeammate, to: EngineChoice, how: Pic
 
 /**
  * Back to what was chosen before, on the person's word. Once: what is undone has nothing before it. Back to nothing
- * chosen leaves the record that the person did it, so that nobody makes the same change again.
+ * chosen leaves the record that the person did it, so whoever chooses next can see it was taken back.
  */
 export function undoEngine(mate: PersistedTeammate, at: number): Changed {
   const before = mate.engine?.before
