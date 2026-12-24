@@ -373,7 +373,7 @@ check('answer.judge.8 a kept answer finds its cards again by what they are, as t
 })
 check('answer.judge.9 how a run ended and what is merged are read from the record, never off a title or another run', () => {
   const fact = (line, more = {}) => [{ id: 'c1', line, ...more }], kept = (text, fs) => M.parseJudgeReply(reply([{ text, cards: ['c1'] }]), fs).say.length === 1
-  const titled = fact('task "Show passed orders" in room "Shop"; being built'), failing = fact('task "Show failed payments" in room "Shop"; being built')
+  const titled = fact('task "Show passed orders" in room "Shop"; being built', { stage: 'building' }), failing = fact('task "Show failed payments" in room "Shop"; being built')
   const lint = fact('task "Cart"; npm run lint passed', { ran: { passed: ['npm run lint'], failed: [] } }), bad = FACTS.slice(0, 1), done = fact('task "Cart"; merged', { merged: true })
   const drop = [['Its tests passed', titled], ['No tests failed', titled], ['Its tests failed', failing], ['npm test passed', lint], ['All tests passed', lint], ['Nothing failed', lint], ['npm test did not pass', lint], ['It is not merged', done], ['It has been merged', lint],
     ...['npm test succeeded', 'All checks are green', 'Nobody broke it', 'It has been merged', 'Go ahead and merge it', 'It is OK to accept', 'LGTM', 'It works', 'It is done', 'It is not only safe, it is excellent', 'It is not in doubt that this is safe', 'Nothing is wrong with it', 'It changed ٣٠ files'].map((t) => [t, bad])]
@@ -447,7 +447,7 @@ check('answer.judge.11 each run is held to its own result, and one the cards do 
 })
 check('answer.judge.12 what to do to find out is kept, and a verdict beside it is not', () => {
   const missing = (t) => M.parseJudgeReply(reply([], t), FACTS).missing
-  const keep = ['Run the tests and see if they pass.', 'Open the app and check that the cart works.', 'Read the diff to see if it is safe.', 'Look at the last 5 commits.', 'Ask Ada whether it is finished.'], drop = ['Look at it: it is safe to accept.', 'Run it again. It is correct.', 'Read the diff, it is fine.', 'All 40 tests passed.', 'Check if it builds, it is safe.', 'It is clear that it is safe.']
+  const keep = ['Read the diff before you accept it.', 'Run the tests and see if they pass.', 'Open the app and check that the cart works.', 'Read the diff to see if it is safe.', 'Look at the last 5 commits.', 'Ask Ada whether it is finished.'], drop = ['Look at it: it is safe to accept.', 'Run it again. It is correct.', 'Read the diff, it is fine.', 'All 40 tests passed.', 'Check if it builds, it is safe.', 'It is clear that it is safe.', 'Read it and then merge.', 'Try to accept it.', 'Give it to main and merge it.', 'See that it is safe to accept.']
   const wrong = [...keep.filter((t) => missing(t) !== t), ...drop.filter((t) => missing(t) !== undefined)]
   return wrong.length === 0 || wrong
 })
@@ -464,14 +464,27 @@ check('answer.changed.10 merged in one room and built again in another is told a
 })
 check('answer.safe.6 "is it merged yet?" is answered first, and of a room it asks what was', () => {
   const item = q('Is it merged yet?').question, shop = q('has Shop been merged?').question, f = facts([room('r1', 'Shop', { cart: read(T0) })]), g = facts([room('r1', 'Shop', { cart: merged(T0) })])
-  return /^“Build the cart” is not merged\./.test(said(M.answer(item, f))) && /it is in main/.test(said(M.answer(item, g))) && shop.topic === 'changed' && /^Nothing was merged in Shop so far/.test(said(M.answer(shop, f))) && /was merged so far/.test(said(M.answer(shop, g))) || [item, shop, M.answer(item, f), M.answer(shop, f), M.answer(shop, g)]
+  const again = said(M.answer({ ...item, about: { itemId: 'cart', roomId: 'r2' } }, facts([room('r1', 'Shop', { cart: merged(T0) }, { plan: [] }), room('r2', 'Yard', { cart: built(T0 + H) })])))
+  return /^“Build the cart” was merged .* worked on again\./.test(again) && /^“Build the cart” is not merged\./.test(said(M.answer(item, f))) && /it is in main/.test(said(M.answer(item, g))) && shop.topic === 'changed' && /^Nothing was merged in Shop so far/.test(said(M.answer(shop, f))) && /was merged so far/.test(said(M.answer(shop, g))) || [again, item, shop, M.answer(item, f), M.answer(shop, f), M.answer(shop, g)]
 })
 check('answer.judge.14 no step is told that was not taken, and accepting is never advised', () => {
   const at = (stage, passed = []) => [{ id: 'c1', line: 'task "Build the cart" in room "Shop"', stage, ran: { passed, failed: passed.length > 0 ? ['npm test'] : [] } }], kept = ([text, fs]) => M.parseJudgeReply(reply([{ text, cards: ['c1'] }]), fs).say.length === 1
   const b = at('building'), x = at('fixing'), d = at('deciding'), mixed = at('fixing', ['npm run lint'])
   const drop = [['It has been tested and reviewed.', b], ['Another agent has read it and found nothing.', b], ['It is waiting for you to accept it.', b], ['Another agent could not break it.', x], ['It was built, tried and read.', x], ['npm run lint passed, and so did all of its tests.', mixed], ['Accept Build the cart first.', x], ['You could accept Build the cart first.', d], ['Both npm test and npm run lint failed.', mixed]]
   const keep = [['“Build the cart” is waiting to be accepted.', d], ['Another agent could not break it, and it was read.', d], ['It has not been tested.', b], ['It is being built, so it cannot be merged yet.', b], ['npm run lint passed, but npm test failed.', mixed]]
+  drop.push(['Nobody could break it.', b], ['It is waiting for your approval.', b], ['It needs only your decision.', b], ['It has been checked.', b], ['It has not been read.', d], ['It is still being built.', d], ['It is being fixed.', d], ['Nobody has tested it yet.', d], ['It is in main.', d], ['It went into main.', d])
+  keep.push(['You should not accept it yet, because npm test failed.', mixed], ['I would not accept it yet: npm test failed.', mixed], ["It hasn't been tested yet.", b], ['No agent has tested or read it yet.', b], ['Another agent tried it and it came back broken.', x])
   const wrong = [...drop.filter(kept), ...keep.filter((s) => !kept(s))].map(([t]) => t)
+  return wrong.length === 0 || wrong
+})
+check('answer.judge.16 in a sentence about two tasks each half is held to its own card', () => {
+  const card = (id, title, stage, passed, failed) => ({ id, line: `task "${title}" in room "Shop"`, stage, ran: { passed, failed }, ...(stage === 'accepted' ? { merged: true } : {}) })
+  const runs = [card('c1', 'Build the cart', 'deciding', ['npm test'], []), card('c2', 'Fix the login', 'fixing', [], ['npm test'])], steps = [card('c1', 'Build the cart', 'deciding', [], []), card('c2', 'Fix the login', 'accepted', [], [])], late = [steps[0], card('c2', 'Fix the login', 'building', [], [])]
+  const lint = [card('c1', 'Build the cart', 'deciding', ['npm run lint'], [])], test = [card('c1', 'Build the cart', 'fixing', [], ['npm test'])], both = [card('c1', 'Build the cart', 'fixing', ['npm run lint'], ['npm test'])]
+  const kept = ([text, fs]) => M.parseJudgeReply(reply([{ text, cards: fs.map((x) => x.id) }]), fs).say.length === 1
+  const keep = [['npm test passed on Build the cart but failed on Fix the login.', runs], ['Fix the login is merged, and Build the cart is waiting for your answer.', steps], ['Build the cart is waiting for your answer, and Fix the login is still being built.', late], ['npm test failed on Fix the login.', runs]]
+  const drop = [['npm test failed on Build the cart.', runs], ['npm test failed on both tasks.', runs], ['npm test passed.', runs], ['Build the cart is merged, and Fix the login is waiting for your answer.', steps], ['npm run lint ran, and all of its tests passed.', lint], ['npm run lint was run and the test suite passed too.', lint], ['Tests and npm run lint passed.', lint], ['npm test ran and the build failed.', test], ['All of its checks failed.', both], ['Every check failed.', both], ['None of its checks passed.', both]]
+  const wrong = [...keep.filter((s) => !kept(s)), ...drop.filter(kept)].map(([t]) => t)
   return wrong.length === 0 || wrong
 })
 check('answer.judge.15 a letter that grows when it is made small does not hold the app up, and neither does a very long line', () => {
@@ -481,7 +494,8 @@ check('answer.judge.15 a letter that grows when it is made small does not hold t
 })
 check('answer.stuck.7 of an agent putting right what came back, it says that it is at work', () => {
   const a = ask('stuck', facts([room('r1', 'Shop', { cart: [...broken(T0), give(ADA, T0 + 9)] })]), { agentId: ADA })
-  return /^Ada is at work on “Build the cart” now\. /.test(said(a)) && a.say[0].from[0].at === 'screen' || a
+  const idle = ask('stuck', facts([room('r1', 'Shop', { cart: [...broken(T0), give(ADA, T0 + 9)] }, { plan: [] })], { agent: () => ({ name: 'Ada', panelId: 'pada', word: 'Finished', mark: 'idle' }) }), { itemId: 'cart' })
+  return !/at work/.test(said(idle)) && /^Ada is at work on “Build the cart” now\. /.test(said(a)) && a.say[0].from[0].at === 'screen' || a
 })
 check('answer.main.4 a window gone wrong starts three paid runs and no more', async () => {
   const f = fake({ stdout: reply([]) }), j = judge(f), rs = await Promise.all(Array.from({ length: 10 }, () => j.ask({ question: 'q?', facts: FACTS }))), after = await j.ask({ question: 'q?', facts: FACTS })

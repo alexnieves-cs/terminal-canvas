@@ -1,9 +1,10 @@
 import { useRef, useState, type JSX } from 'react'
 import type { Room } from '@shared/rooms'
-import { Button, Choice, Sheet } from '@renderer/eight'
+import { Button, Chip, Choice, Sheet } from '@renderer/eight'
 import type { Place } from '../contract'
 import type { Desk, DeskState } from './desk'
 import { keyboardIsFree } from './say'
+import { STARTERS } from '../answers/words'
 import { ago, asksOf, deedLine, deedsOf, money } from './words'
 
 type Detail = 'line' | 'short' | 'full'
@@ -11,7 +12,7 @@ const DETAILS: readonly { id: Detail; label: string }[] = [{ id: 'line', label: 
 const SHOWN: Record<Detail, number> = { line: 1, short: 7, full: 60 }
 
 /** M1132. What the lead has done by itself, newest first, and what it cannot do without you. */
-export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onClose }: { agentName: (agent: string) => string; desk: Desk; state: DeskState; rooms: readonly Room[]; roomId?: string; go: (p: Place) => void; onClose: () => void }): JSX.Element {
+export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onAsk, onClose }: { onAsk: (question: string) => void; agentName: (agent: string) => string; desk: Desk; state: DeskState; rooms: readonly Room[]; roomId?: string; go: (p: Place) => void; onClose: () => void }): JSX.Element {
   const [detail, setDetail] = useState<Detail>('short')
   const deeds = deedsOf(rooms, roomId), asks = asksOf(state.asks, roomId), now = Date.now()
   const cost = Object.entries(state.costs).reduce((sum, [id, usd]) => (roomId === undefined || id === roomId ? sum + usd : sum), 0)
@@ -44,6 +45,10 @@ export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onClose }
             </li>
           ))}
         </ul>
+      </section>
+      <section aria-label="Ask me">
+        <h3>Ask me</h3>
+        <div className="answer-starters">{STARTERS.map((q) => <Chip key={q} onClick={() => onAsk(q)}>{q}</Chip>)}</div>
       </section>
       {detail === 'full' && <p className="lead__quiet">{cost > 0 ? `My own thinking has cost ${money(cost)}${roomId === undefined ? '' : ' in this room'}.` : 'My own thinking has cost nothing that was reported.'} I never accept work, change your goal or change when to ask you.</p>}
     </Sheet>

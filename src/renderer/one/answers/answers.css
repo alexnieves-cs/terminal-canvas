@@ -1,0 +1,105 @@
+/* M1232. An answer: the panel that grows out of the prompt bar, its cards, and the ones kept in a room. */
+[data-eight] .answer-panel { display: flex; flex-direction: column; box-sizing: border-box; width: min(620px, 100%); min-height: 0; max-height: min(620px, calc(100vh - 190px)); border-radius: var(--z-r-xl); background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-2); color: var(--z-ink); overflow: hidden; transform-origin: 50% 100%; animation: answer-grow var(--z-t-4) var(--z-spring); }
+@keyframes answer-grow { from { opacity: 0; transform: translateY(26px) scale(0.92, 0.7); } }
+[data-eight] .answer-panel > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--z-3); padding: 14px 14px 8px var(--z-5); }
+[data-eight] .answer-panel > header h2 { margin: 0; font: 600 var(--z-fs-lead)/1.25 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.01em; color: var(--z-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+[data-eight] .answer-panel__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--z-5) var(--z-4); }
+[data-eight] .answer-panel > footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--z-2); padding: 7px 12px; border-top: 1px solid var(--z-rule); }
+[data-eight] .answer-panel > footer > :only-child { margin-left: auto; }
+
+[data-eight] .answer { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+[data-eight] .answer p { margin: 0; overflow-wrap: anywhere; }
+[data-eight] .answer__say { font-size: var(--z-fs-body); line-height: 1.55; color: var(--z-ink-2); }
+[data-eight] .answer-panel .answer__say:first-of-type { font-size: var(--z-fs-lead); line-height: 1.5; color: var(--z-ink); }
+[data-eight] .answer__asof { color: var(--z-ink-3); font-size: var(--z-fs-small); }
+[data-eight] .answer__unknown { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--z-r-m); background: var(--z-tone); color: var(--z-ink-2); font-size: var(--z-fs-ui); }
+[data-eight] .answer__unknown b { font-weight: 600; color: var(--z-ink); }
+
+/* A name that is a way in: the same tint as the pills, on the words themselves. */
+[data-eight] .answer__name { padding: 1px 4px; border-radius: 6px; background: var(--z-sel); color: var(--z-on-sel); font-weight: 500; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+[data-eight] .answer__name:hover { filter: brightness(0.96); }
+/* What else a sentence rests on, at its end. */
+[data-eight] .answer__from { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; vertical-align: middle; }
+[data-eight] .answer__from > button { display: inline-flex; align-items: center; gap: 4px; max-width: min(250px, 100%); min-height: 24px; margin: 0; padding: 1px 9px; border: 0; border-radius: 12px; background: var(--z-sel); color: var(--z-on-sel); font: 500 var(--z-fs-small)/1.3 var(--z-ui); cursor: pointer; transition: border-radius var(--z-t-2) var(--z-spring), filter var(--z-t-1); }
+[data-eight] .answer__from > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-eight] .answer__from > button > svg { flex: none; }
+[data-eight] .answer__from > button:hover { filter: brightness(0.96); }
+[data-eight] .answer__from > button:active { border-radius: 7px; }
+[data-eight] :is(.answer__here, .answer__from time) { padding: 0 3px; color: var(--z-ink-3); font-size: var(--z-fs-small); white-space: nowrap; }
+[data-eight] :is(.answer__name, .answer__from > button, .answer-card__parts button, .answer-aside > button, .answer-kept__row > button, .answer__out pre):focus-visible { outline: 2px solid var(--z-pri); outline-offset: 2px; }
+
+[data-eight] .answer__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); align-items: start; gap: var(--z-2); margin: 4px 0 0; padding: 0; list-style: none; }
+[data-eight] .answer__cards > li { min-width: 0; animation: answer-card var(--z-t-3) var(--z-spring) backwards; }
+[data-eight] .answer__cards > li:nth-child(1) { animation-delay: 70ms; }
+[data-eight] .answer__cards > li:nth-child(2) { animation-delay: 130ms; }
+@keyframes answer-card { from { opacity: 0; transform: translateY(14px) scale(0.95); } }
+@media (prefers-reduced-motion: reduce) { [data-eight] :is(.answer-panel, .answer__cards > li, .answer-aside, .answer-card__parts b, .answer__thinking i) { animation: none; } }
+
+[data-eight] .answer-card { --card-mark: var(--z-idle); display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 13px 14px 7px; border-radius: 20px; background: var(--z-tone); color: var(--z-ink-2); font-size: var(--z-fs-ui); }
+[data-eight] .answer-card[data-mark="build"] { --card-mark: var(--z-build); background: var(--z-build-bg); }
+[data-eight] .answer-card[data-mark="check"] { --card-mark: var(--z-check); background: var(--z-check-bg); }
+[data-eight] .answer-card[data-mark="need"] { --card-mark: var(--z-need); background: var(--z-need-bg); }
+[data-eight] .answer-card[data-mark="done"] { --card-mark: var(--z-done); background: var(--z-done-bg); }
+[data-eight] .answer-card[data-mark="fail"] { --card-mark: var(--z-fail); background: var(--z-fail-bg); }
+[data-eight] .answer-card > header { display: flex; align-items: center; gap: 9px; min-width: 0; }
+[data-eight] .answer-card__dot { flex: none; width: 10px; height: 10px; border-radius: var(--z-r-full); background: var(--card-mark); }
+[data-eight] .answer-card h4 { min-width: 0; margin: 0; font: 600 var(--z-fs-sub)/1.25 var(--z-ui); font-variation-settings: var(--z-round); color: var(--z-ink); overflow-wrap: anywhere; }
+[data-eight] .answer-card__sum { font: 500 40px/1.05 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.035em; color: var(--z-ink); font-variant-numeric: tabular-nums; }
+[data-eight] .answer-card__sum small { font-size: var(--z-fs-ui); letter-spacing: 0; color: var(--z-ink-2); }
+[data-eight] .answer-card__run { display: flex; align-items: baseline; justify-content: space-between; gap: var(--z-2); padding: 8px 11px; border-radius: var(--z-r-s); background: var(--z-solid); }
+[data-eight] :is(.answer-card__run code, .answer__out code) { min-width: 0; font-family: var(--z-mono); font-size: var(--z-fs-small); color: var(--z-ink); overflow-wrap: anywhere; }
+[data-eight] .answer-card__run b { flex: none; font-weight: 600; font-size: var(--z-fs-small); color: var(--z-fail-ink); }
+[data-eight] .answer-card__changed > span { display: flex; gap: 2px; height: 6px; margin-bottom: 5px; border-radius: 3px; overflow: hidden; background: var(--z-solid); }
+[data-eight] .answer-card__changed > span > i { flex: 0 1 0; min-width: 0; background: var(--z-done); }
+[data-eight] .answer-card__changed > span > i + i { background: var(--z-fail); }
+[data-eight] .answer-card__changed small { font-size: var(--z-fs-small); color: var(--z-ink-2); }
+[data-eight] .answer-card > footer { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 0 -6px; }
+[data-eight] .answer-card .z8-btn { padding-inline: 8px; color: var(--z-ink); }
+[data-eight] .answer-card .z8-btn:hover { background: var(--z-solid); }
+[data-eight] .answer-card__more { display: grid; gap: 8px; margin: 0 0 7px; padding: 9px 0 0; border-top: 1px solid var(--z-rule); list-style: none; }
+[data-eight] .answer-card__more li { overflow-wrap: anywhere; line-height: 1.5; }
+[data-eight] .answer-card :is(.answer__here, .answer__from time) { color: var(--z-ink-2); }
+
+[data-eight] .answer__cards[data-one] .answer-card[data-kind="cost"] { padding: 16px 18px 9px; }
+[data-eight] .answer-card__parts { display: grid; gap: 1px; margin: 3px 0 0; padding: 0; list-style: none; }
+[data-eight] .answer-card__parts :is(button, li > div) { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 4.6em; align-items: center; gap: 10px; box-sizing: border-box; width: calc(100% + 16px); min-height: 30px; margin: 0 -8px; padding: 2px 8px; border: 0; border-radius: 10px; background: none; color: var(--z-ink-2); font: 500 var(--z-fs-ui)/1.2 var(--z-ui); text-align: left; }
+[data-eight] .answer-card__parts button { cursor: pointer; }
+[data-eight] .answer-card__parts button:hover { background: var(--z-solid); }
+[data-eight] .answer-card__parts :is(button, div) > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-eight] .answer-card__parts i { height: 8px; border-radius: 4px; background: var(--z-solid); overflow: hidden; }
+[data-eight] .answer-card__parts b { display: block; height: 100%; border-radius: 4px; background: var(--z-pri); transform-origin: 0 50%; animation: answer-bar var(--z-t-4) var(--z-spring) backwards 160ms; }
+@keyframes answer-bar { from { transform: scaleX(0); } }
+[data-eight] .answer-card__parts em { font-style: normal; text-align: right; color: var(--z-ink); font-variant-numeric: tabular-nums; }
+
+[data-eight] .answer__out { display: grid; gap: 8px; min-width: 0; margin-top: 2px; padding: 8px 8px 12px 14px; border-radius: 20px; background: var(--z-tone); outline: 0; animation: answer-card var(--z-t-2) var(--z-ease); }
+[data-eight] .answer__out > header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--z-2); }
+[data-eight] .answer__out :is(small, p) { color: var(--z-ink-2); font-size: var(--z-fs-small); }
+[data-eight] .answer__out pre { box-sizing: border-box; max-height: 240px; margin: 0 6px 0 0; padding: 11px 13px; overflow: auto; overscroll-behavior: contain; border-radius: var(--z-r-s); background: var(--z-solid); color: var(--z-ink); font: 400 var(--z-fs-small)/1.5 var(--z-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+[data-eight] .answer__which { display: flex; flex-wrap: wrap; gap: var(--z-2); }
+[data-eight] :is(.answer__which, .answer__thinking, .answer__refused) p { flex: 1 0 100%; margin: 0 0 4px; font-size: var(--z-fs-body); color: var(--z-ink-2); }
+[data-eight] .answer__refused { display: flex; flex-wrap: wrap; gap: var(--z-2); }
+[data-eight] .answer__thinking { display: grid; gap: var(--z-2); }
+[data-eight] .answer__thinking i { height: 18px; border-radius: 9px; background: var(--z-tone); animation: lead-wait 1.6s ease-in-out infinite alternate; }
+[data-eight] .answer__thinking i + i { width: 64%; animation-delay: 0.3s; }
+
+/* Put aside while you look at what it pointed to. */
+[data-eight] .answer-aside { display: inline-flex; align-items: center; max-width: min(620px, 100%); border-radius: 20px; background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); animation: answer-card var(--z-t-3) var(--z-spring); }
+[data-eight] .answer-aside > button:first-child { display: inline-flex; align-items: center; gap: 9px; min-width: 0; min-height: 40px; margin: 0; padding: 0 4px 0 13px; border: 0; border-radius: 20px; background: none; color: var(--z-pri); font: 600 var(--z-fs-ui)/1.2 var(--z-ui); cursor: pointer; }
+[data-eight] .answer-aside > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* In a room's plan column, 260 pixels wide. */
+[data-eight] .answer-kept h3 { margin: var(--z-2) 0 0; font-size: var(--z-fs-ui); font-weight: 600; color: var(--z-ink-3); }
+[data-eight] .answer-kept ul { margin: 0; padding: 0; list-style: none; }
+[data-eight] .answer-kept > ul > li { padding: 3px 0; border-top: 1px solid var(--z-rule); }
+[data-eight] .answer-kept > ul > li:first-child { border-top: 0; }
+[data-eight] .answer-kept > ul > li > .answer { padding: 2px 0 var(--z-3); }
+[data-eight] .answer-kept .answer__say { font-size: var(--z-fs-ui); }
+[data-eight] .answer-kept__row { display: flex; align-items: center; }
+[data-eight] .answer-kept__row > button:first-child { flex: 1; min-width: 0; margin: 0; padding: 6px 0; border: 0; border-radius: var(--z-r-s); background: none; color: var(--z-ink-2); font: 500 var(--z-fs-ui)/1.3 var(--z-ui); text-align: left; cursor: pointer; }
+[data-eight] .answer-kept__row b { font-weight: 600; color: var(--z-ink); overflow-wrap: anywhere; }
+
+/* Asking, or doing: what the sentence in the bar will be. */
+[data-eight] .answer-ask { display: flex; max-width: min(620px, 100%); animation: lead-in var(--z-t-2) var(--z-ease); }
+[data-eight] .answer-starters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--z-2); }
+@media (forced-colors: active) { [data-eight] :is(.answer-panel, .answer-card, .answer-aside, .answer__from > button) { border: 1px solid; } }
