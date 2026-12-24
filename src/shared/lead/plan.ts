@@ -270,3 +270,6 @@ export function widthOf(tasks: readonly LeadTask[]): number {
   }
   return most(0, [])
 }
+
+/** A task whose words are yours now. What the planner called small was its own wording of it, so that is not known any more. */
+export const reworded = ({ small: _s, ...t }: LeadTask): LeadTask => t

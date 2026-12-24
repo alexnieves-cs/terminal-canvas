@@ -50,7 +50,7 @@ export type Card =
   | (CardBase & { kind: 'work'; roomId: string; itemId: string; changed?: { files: number; added: number; removed: number } })
   | (CardBase & { kind: 'run'; roomId: string; itemId: string; command: string; exitCode: number; at: number })
   /** `usd` absent: nothing was reported, which is not zero. `partial`: some of it was not. */
-  | (CardBase & { kind: 'cost'; usd?: number; partial: boolean })
+  | (CardBase & { kind: 'cost'; usd?: number; partial: boolean; /** Each conversation that was counted, the dearest first. */ parts: { name: string; usd: number; from: Source }[] })
   | (CardBase & { kind: 'agent'; roomId: string; agentId: AgentId; panelId?: string })
 
 export type Topic = 'changed' | 'failed' | 'cost' | 'stuck' | 'waiting' | 'safe'

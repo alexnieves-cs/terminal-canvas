@@ -111,10 +111,10 @@ Ships as: 7.0.0.
 - **M1292** With no agent installed, one press opens a practice room with scripted agents. ([log](build-log/m1292-a-practice-room-in-the-app.md))
 - **M1291** A new person sees one thing to do, and their first room starts from it. ([log](build-log/m1291-the-way-in.md))
 - **M1290** A practice project a first room can work on, whose change can be seen. ([log](build-log/m1290-a-first-project.md))
+- **M1282** One light falls on everything in the new design, and it goes further than the prototype. ([log](build-log/m1282-one-light.md))
+- **M1281** What happens in a room is seen, and heard if you want. ([log](build-log/m1281-what-happens-is-seen.md))
 - **M1280** The new window has its settings, and names are tinted as you type them. ([log](build-log/m1280-settings-and-names.md))
 - **M1250** Agents of different makers and models share one room. ([log](build-log/m1250-mixed-agents.md))
-- **M1240** An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. ([log](build-log/m1240-own-copy.md))
-- **M1231** A question that needs judgment can be asked of the lead's planner. ([log](build-log/m1231-ask-the-planner.md))
-- **M1230** The lead answers questions from the record, with cards you can check. ([log](build-log/m1230-answers.md))
+- **M1241** A room learns from being corrected: what you send back can become a rule, and every later order carries it. ([log](build-log/m1241-room-rules.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

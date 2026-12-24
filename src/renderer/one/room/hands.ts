@@ -101,10 +101,10 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     chats: () => engine().panelsRef.current.filter(isChatPanel).map((p) => ({ panelId: p.rect.id, cwd: p.chat.cwd, ...(p.chat.teammateId === undefined ? {} : { teammateId: p.chat.teammateId }) })),
     chat: getChat,
     held: (panelId) => handsOn(panelId) !== null,
-    async start(itemId, teammateId) {
+    async start(itemId, teammateId, note) {
       const root = await rootFor(itemId, teammateId)
       if (root === null) return { ok: false, reason: 'it is not clear which repository this is for. Give the agent one folder to work in, then try again' }
-      const r = await engine().paletteActions.startWork(itemId, teammateId, root)
+      const r = await engine().paletteActions.startWork(itemId, teammateId, root, note)
       return r.kind === 'started' && r.panelId !== undefined ? { ok: true, panelId: r.panelId } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
     async join(l, teammateId, item) {
