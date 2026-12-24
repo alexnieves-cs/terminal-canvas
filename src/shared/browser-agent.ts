@@ -149,6 +149,8 @@ export function fieldKind(f: ElementFacts): FieldKind {
 
 export const saysPay = (label: string): boolean => PAY_WORDS.test(plain(label))
 /** The words of something that is pressed to do it: a button, or a box that asks for a yes. */
+/** The sums of money in some words, written one way: "$ 1,200.00" and "1200 USD" are both 1200. */
+export const sums = (words: string): string[] => [...plain(words).matchAll(/[$€£¥] ?(\d[\d.,]*)|(\d[\d.,]*) ?(?:(?:usd|eur|gbp)\b|€|£)/gi)].map((m) => (m[1] ?? m[2]).replace(/,(?=\d{3})/g, '').replace(/[.,]+$/, '').replace(/[.,]00$/, ''))
 export const paysByWords = (label: string): boolean => saysPay(label) || PAYS_SUM.test(plain(label))
 
 /** Would pressing this pay for something, as far as the page lets it be known? */

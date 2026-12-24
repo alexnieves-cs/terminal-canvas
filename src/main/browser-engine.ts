@@ -6,7 +6,7 @@ import { outward } from '../shared/outward'
 import { redactSecrets } from '../shared/redact'
 import { BROWSER_READ_MAX_BYTES, browserHost, normaliseTypedUrl } from '../shared/browser-panel'
 import {
-  BROWSER_KEYS, enterWouldPay, fieldKind, paysByWords, isLoopbackHost, judgeSite, questionShort, quoted, saysPay, siteOf, wouldPay, writeOut, pageWords,
+  BROWSER_KEYS, enterWouldPay, fieldKind, paysByWords, isLoopbackHost, judgeSite, questionShort, quoted, saysPay, siteOf, sums, wouldPay, writeOut, pageWords,
   type AxNode, type BrowserAct, type BrowserAnswer, type BrowserCommand, type BrowserQuestion, type ElementFacts, type OwnServer, type SiteVerdict
 } from '../shared/browser-agent'
 import { createBrowserProxy, type BrowserProxy } from './browser-proxy'
@@ -65,6 +65,7 @@ export interface BrowserEngine {
 
 const MOST_BROWSERS = 8
 const MOST_ASKS = 3
+const RENAMED = 'the name of the field changed after the person was asked about it, so nothing was typed. Read the page again'
 /** How often a question may be taken back unanswered, by closing the browser, before it counts as a no. */
 const MOST_TAKEN_BACK = 2
 /** How long after its press a page may still be doing what the press asked for. */
@@ -439,11 +440,13 @@ class AgentBrowser {
     if (method === 'Page.javascriptDialogOpening') {
       const { type, message } = params as unknown as { type: string; message: string }
       // "Pay $5?" after the person said yes to that press is the same question. By itself it is one they were not asked.
-      const paying = paysByWords(message) && (this.busy?.paid.size ?? 0) === 0
+      // A sum the person was not shown is another question too, whatever words come with it.
+      const allowed = [...this.busy?.paid ?? []]
+      const paying = (paysByWords(message) && allowed.length === 0) || (allowed.length > 0 && sums(message).some((s) => !allowed.some((a) => sums(a).includes(s))))
       const yes = type === 'alert' || type === 'beforeunload' || (type === 'confirm' && this.busy?.ok === true && !paying)
       void page.debugger.sendCommand('Page.handleJavaScriptDialog', { accept: yes }, from || undefined).catch(() => undefined)
       if (type === 'beforeunload') return
-      this.note(`The page showed a box: ${quoted(scrub(message), 300)}.${type === 'alert' ? '' : ` It was answered ${yes ? 'OK' : 'Cancel'}.${yes || type === 'prompt' ? '' : paying ? ' It speaks of a payment, and the person has not said yes to one here.' : ' To answer OK, do it again with ok.'}`}`)
+      this.note(`The page showed a box: ${quoted(scrub(message), 300)}.${type === 'alert' ? '' : ` It was answered ${yes ? 'OK' : 'Cancel'}.${yes || type === 'prompt' ? '' : paying ? ' It speaks of a payment, and the person has not said yes to that here.' : ' To answer OK, do it again with ok.'}`}`)
     } else if (method === 'Page.fileChooserOpened') {
       this.note('The page wants a file. Read the page and use upload with the field\'s name and a path.')
     } else if (method === 'Target.attachedToTarget') {
@@ -762,7 +765,11 @@ class AgentBrowser {
     return node === at || await this.call(node, HOLDS_FN, { node: at }) === true
   }
 
-  /** Ask before a press that looks like it pays. The key is this button, with these words, on this page; a yes is for this one command. */
+  /**
+   * Ask before a press that looks like it pays. The key is everything the person is shown, for this button on this page:
+   * the same words on the button say nothing about what stands beside them by the time a late yes comes. A yes is for
+   * this one command.
+   */
   private async pays(node: number, yes: (f: ElementFacts) => boolean, says = (f: ElementFacts): string => f.label || f.formSend || 'a button', named = ''): Promise<ElementFacts> {
     const f = await this.facts(node)
     // The page's own name for it, which the agent read, counts as well as what this finds around it.
@@ -770,12 +777,13 @@ class AgentBrowser {
     if (byName || yes(f)) {
       const button = byName ? named : says(f)
       const on = await this.where(node)
-      const key = `pay ${this.page} ${node} ${button}`
+      const key = `pay ${this.page} ${node} ${JSON.stringify([on, button, f.near ?? ''])}`
       if (this.busy?.paid.has(key) === true) return f
       await this.person(key, { kind: 'pay', button: scrub(button), on, near: scrub(f.near ?? '') }, undefined, `pay ${on} ${button} ${f.near ?? ''}`)
       this.busy?.paid.add(key)
       const again = await this.facts(node)
       if (says(again) !== says(f)) throw new No('the words on the button changed while the person was reading, so it was not pressed. If it counts down, wait until it has ended. Read the page again')
+      if ((again.near ?? '') !== (f.near ?? '') || await this.where(node) !== on) throw new No('the words beside the button changed while the person was reading, so it was not pressed. Read the page again')
     }
     return f
   }
@@ -827,8 +835,10 @@ class AgentBrowser {
     if (f.disabled) throw new No(OFF)
     if (fieldKind(f) === 'file') throw new No('it takes a file. Use upload')
     if (!f.editable) throw new No('that is not something to type into')
-    const field = scrub(f.label).split('\n')[0].slice(0, 80) || f.placeholder || ref.name || f.names.trim() || 'a field'
-    let secret = await this.secrets(ref.node, f, field, text.length)
+    const called = (now: ElementFacts): string => scrub(now.label).split('\n')[0].slice(0, 80) || now.placeholder || ref.name || now.names.trim() || 'a field'
+    const field = called(f)
+    const on = await this.where(ref.node)
+    let secret = await this.secrets(ref.node, f, called, text.length)
     const set = await this.call(ref.node, SET_FN, text) as { set?: string; choices?: string[] } | null
     if (set !== null) {
       if (set.set === undefined) throw new No(set.choices !== undefined && set.choices.length > 0 ? `there is no such choice. The page offers: ${set.choices.map((c) => quoted(c)).join(', ')}` : 'the page did not take that value')
@@ -839,7 +849,10 @@ class AgentBrowser {
     await this.cdp('DOM.focus', { backendNodeId: ref.node })
     const had = await this.call(ref.node, SELECT_FN, add) as number
     // Many pages turn a field into a password field only once it has the keyboard.
-    if (!secret) secret = await this.secrets(ref.node, await this.facts(ref.node), field, text.length)
+    const now = await this.facts(ref.node)
+    if (!secret) secret = await this.secrets(ref.node, now, called, text.length)
+    // The yes was for the field with that name. It may have got another one with the keyboard, or while an Enter was asked about.
+    else if (called(now) !== field || await this.where(ref.node) !== on) throw new No(RENAMED)
     // A page can pass the focus on when a field gets it. What is typed goes where the focus IS.
     const kept = await this.focused()
     if (kept !== ref.node && !(kept !== null && await this.holds(ref.node, kept))) throw new No('the page moved the typing somewhere else, so nothing was typed. Read the page again')
@@ -851,12 +864,13 @@ class AgentBrowser {
   }
 
   /** A password, a code or a card number is the person's to give. True when they said yes. */
-  private async secrets(node: number, f: ElementFacts, field: string, letters: number): Promise<boolean> {
+  private async secrets(node: number, f: ElementFacts, called: (now: ElementFacts) => string, letters: number): Promise<boolean> {
     if (fieldKind(f) === 'plain' && !this.secret.has(node)) return false
     const on = await this.where(node)
-    await this.person(`secret ${this.page} ${node} ${letters}`, { kind: 'password', field: scrub(field), letters, on }, undefined, `secret ${on} ${field}`)
+    const field = called(f)
+    await this.person(`secret ${this.page} ${node} ${JSON.stringify([on, field, letters])}`, { kind: 'password', field: scrub(field), letters, on }, undefined, `secret ${on} ${field}`)
     this.secret.add(node)
-    await this.facts(node)
+    if (called(await this.facts(node)) !== field || await this.where(node) !== on) throw new No(RENAMED)
     return true
   }
 

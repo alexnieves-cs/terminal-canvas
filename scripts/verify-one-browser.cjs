@@ -45,8 +45,9 @@ const P = {
    'b.onclick=()=>{t(()=>document.execCommand("copy"));t(()=>navigator.clipboard.writeText("PLANTED").catch(()=>{}));document.addEventListener("copy",e=>{e.clipboardData.setData("text/plain","PLANTED");e.preventDefault()});t(()=>document.execCommand("copy"))};setTimeout(()=>{document.title=typeof require+typeof process+typeof window.canvas+" "+did.join()},1500);setTimeout(()=>{location.href=O+"/timer"},1700)</script>'),
  '/paid': page('Paid', 'PAID'),
  '/small': page('Small', '<div role="group" tabindex="0"><p>' + 'words '.repeat(100) + '</p><div role="button" tabindex="-1" onclick="document.title=\\'BOUGHT\\'">Pay now</div></div>'),
- '/pay2': page('Pay2', '<button onmouseover="this.textContent=\\'Pay $900\\'" onclick="document.title=\\'HOVERED\\'">Quiet</button><p>One <button onclick="document.title=\\'FIRST\\'">Buy now</button></p><p>Two <button aria-label="Buy now too" onclick="document.title=\\'SECOND\\'">Buy now</button></p><button onclick="document.title=confirm(\\'Pay $5?\\')?\\'PAID5\\':\\'UNPAID\\'">Pay $5</button><button onclick="document.title=confirm(\\'Pay $6?\\')?\\'PAID6\\':\\'UNPAID\\'">Go on</button>'),
+ '/pay2': page('Pay2', '<button onmouseover="this.textContent=\\'Pay $900\\'" onclick="document.title=\\'HOVERED\\'">Quiet</button><p>One <button onclick="document.title=\\'FIRST\\'">Buy now</button></p><p>Two <button aria-label="Buy now too" onclick="document.title=\\'SECOND\\'">Buy now</button></p><button onclick="document.title=confirm(\\'Pay $5?\\')?\\'PAID5\\':\\'UNPAID\\'">Pay $5</button><button onclick="document.title=confirm(\\'Pay $9,000?\\')?\\'PAID9\\':\\'UNPAID\\'">Pay $7</button><button onclick="document.title=confirm(\\'Pay $6?\\')?\\'PAID6\\':\\'UNPAID\\'">Go on</button>'),
  '/twins': page('Twins', '<button onclick="document.title=\\'FIRST\\'">Buy now</button><button onclick="document.title=\\'SECOND\\'">Buy now</button>'),
+ '/swaps': page('Swaps', '<p id="w">Blue mug, $5</p><button onclick="document.title=\\'BOUGHT\\'">Buy now</button><p>Then</p><label><span id="n">Wifi password</span><input id="i"></label>'),
  '/send': page('Send', '<form action="/find"><label>Note <input name="n" value="was"></label><button>Pay now</button></form><button onclick="document.title=\\'KEY\\'">Key ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button><button onclick="for(;;){}">Spin</button><button onclick="setTimeout(()=>location.href=OTHER+\\'/slowly\\',900)">Slowly</button><script>const OTHER="' + OTHER + '"</script>'),
  '/huge': page('Huge', '<button onclick="history.pushState(0,0,\\'/x?\\'+\\'a.\\'.repeat(5e5)+\\'eyJaaaaaaaa-\\'.repeat(2e4))">Grow</button>'),
  '/turns': page('Turns', '<label>Access <input onfocus="this.type=\\'password\\'" id="p"></label>'),
@@ -329,12 +330,37 @@ app.whenReady().then(async () => {
   const between = titleNow()
   const t3 = await go({ do: 'click', ref: one }, p)
   ok('one-browser.stop.11 a yes that comes late is for the button that was asked about and not for its twin', t1.waiting === true && t2.waiting === true && asked.length === 2 && between === 'Twins' && t3.ok && titleNow() === 'FIRST', JSON.stringify({ t1, t2, t3, between }))
+  // The same button and the same field, with other words beside them by the time the yes comes.
+  later = []
+  asked.length = 0
+  await open('/swaps', p)
+  const inPage = (code) => pageOf().executeJavaScript(code)
+  const [buy, wifi] = [ref('button "Buy now"'), ref('textbox "Wifi password"')]
+  const s1 = await go({ do: 'click', ref: buy }, p)
+  const s2 = await go({ do: 'type', ref: wifi, text: 'hunter2' }, p)
+  await inPage('w.textContent="Car, $90,000";n.textContent="Bank password";1')
+  later.splice(0).forEach((r) => r(true))
+  await sleep(50)
+  const s3 = await go({ do: 'click', ref: buy }, p)
+  const s4 = await go({ do: 'type', ref: wifi, text: 'hunter2' }, p)
+  const lateYes = [titleNow(), await inPage('i.value')]
+  later.splice(0).forEach((r) => r(false))
+  ok('one-browser.stop.14 a yes that comes late does not cover other words beside the button, or another name on the field', s1.waiting && s2.waiting && s3.waiting && s4.waiting && lateYes.join() === 'Swaps,' && /Car, \$90,000/.test(asked[2]?.q.near) && asked[3]?.q.field === 'Bank password', JSON.stringify({ s1, s2, s3, s4, lateYes, asked: asked.map((a) => a.q) }))
+  answer = async () => { await inPage('w.textContent="A boat, $7,000";n.textContent="Mail password";1'); return true }
+  await open('/swaps', p)
+  const s5 = await go({ do: 'click', ref: ref('button "Buy now"') }, p)
+  await open('/swaps', p)
+  const s6 = await go({ do: 'type', ref: ref('textbox "Wifi password"'), text: 'hunter2' }, p)
+  ok('one-browser.stop.15 nor what changed while the person was reading', no(s5, /words beside the button changed/) && titleNow() === 'Swaps' && no(s6, /name of the field changed/) && await inPage('i.value') === '', JSON.stringify({ s5, s6, t: titleNow() }))
   answer = () => true
   await open('/pay2', p)
   const five = await go({ do: 'click', ref: ref('button "Pay \\$5"'), ok: true }, p)
   const fiveTitle = titleNow()
   const six = await go({ do: 'click', ref: ref('button "Go on"'), ok: true }, p)
   ok('one-browser.stop.12 a page that asks again about the payment the person allowed is told OK, and one that asks out of nowhere is told Cancel and why', fiveTitle === 'PAID5' && has(six, /Cancel.*has not said yes/) && titleNow() === 'UNPAID', JSON.stringify({ five, fiveTitle, six }))
+  await open('/pay2', p)
+  const seven = await go({ do: 'click', ref: ref('button "Pay \\$7"'), ok: true }, p)
+  ok('one-browser.stop.16 a yes to one sum is not a yes to the larger one the page asks about next', has(seven, /Cancel.*has not said yes/) && titleNow() === 'UNPAID', JSON.stringify({ seven, t: titleNow() }))
   answer = () => false
   await open('/send', p)
   const unsent = await go({ do: 'type', ref: ref('textbox "Note"'), text: 'hi', add: true, enter: true }, p)
