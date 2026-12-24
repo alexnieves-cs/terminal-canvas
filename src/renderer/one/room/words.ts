@@ -125,7 +125,7 @@ const ORDERS: readonly (readonly [RegExp, string])[] = [
   [/^Another agent built this\./, 'The room gave it this to break'],
   [/^The work in this folder has a problem\./, 'The room gave it this to fix'],
   [/^Read this change cold\./, 'The room gave it this to read cold'],
-  [/^.{1,300} moved on while this was being checked\. The app brought it into this branch/, 'The room gave it a clash to settle'],
+  [/^.{1,300} moved on while this was being checked\. (?:It is in this branch now|The app brought it into this branch)/, 'The room gave it a clash to settle'],
   [/^The app was closed while you were working on this\./, 'The room asked it to go on'],
   [new RegExp(`^(?:${NO_VERDICT}|${NOT_TIDY})`), 'The room asked for its answer again']
 ]

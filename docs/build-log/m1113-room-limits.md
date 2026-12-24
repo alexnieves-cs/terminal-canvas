@@ -17,3 +17,6 @@ Not done: a turn that the budget ends half way reads "was stopped before the wor
 
 Checks: `handover.updated.2`, `rule.stopped.2`, `one-room.limits.1` and `.2`. The limits themselves are main's, and
 `verify:agent-session` has those.
+
+The clash order's first sentence changed here, and the screen of an agent (M1005) knows an order by its first words. It now
+knows both wordings, since a chat from before keeps the old one. `view.told.1` went red when the two met.
