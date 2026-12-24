@@ -2003,6 +2003,25 @@ const isResult = (l) => l.includes('"type":"result"')
     }
   }
 
+  /* M1201 — external.2, external.3. What an agent's browser leans on. */
+  {
+    const heard = []
+    const { manager, events } = makeManager({ onInterrupt: (id) => heard.push(id) })
+    manager.create({ id: 'x2', cwd: '/repo' })
+    manager.send('x2', 'hello')
+    const enough = new AbortController()
+    let answer = 'none'
+    void manager.askExternal('x2', 'Browser asks', {}, 'May it?', enough.signal).then((a) => { answer = a })
+    await tick(5)
+    const before = manager.get('x2').pending.length
+    enough.abort()
+    await tick(5)
+    ok('external.2 a question whose asker gave up leaves the card and counts as a no', before === 1 && answer === false && manager.get('x2').pending.length === 0 && events.some((e) => e.type === 'permission-answered' && e.allow === false), JSON.stringify({ before, answer, after: manager.get('x2').pending.length }))
+    manager.interrupt('x2')
+    ok('external.3 Stop is told to whoever else works for this agent, at once', JSON.stringify(heard) === '["x2"]', JSON.stringify(heard))
+    manager.dispose('x2')
+  }
+
 /* ------------------------------------------------------------------------ */
 /* M118. The third headless backend: copilot -p --output-format json         */
 /* ------------------------------------------------------------------------ */

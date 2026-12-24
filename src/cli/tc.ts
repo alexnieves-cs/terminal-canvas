@@ -146,8 +146,17 @@ export function viewPlan(target: string, env: Record<string, string | undefined>
   return { kind: 'ok', line: `file-open ${path}` }
 }
 
+/** M1201. Only for an agent that main started with a browser. For everybody else the word is still a kit's to use. */
+const hasBrowser = (verb: string | undefined, env: Record<string, string | undefined>): boolean => verb === 'browser' && env['TC_BROWSER'] === '1'
+
 export function buildRequest(argv: readonly string[], env: Record<string, string | undefined> = {}): { kind: 'ok'; line: string } | { kind: 'usage'; error?: string } {
   const [verb, ...rest] = argv
+  if (hasBrowser(verb, env)) {
+    // M1201. The words are read here so a mistake costs no round trip, and read again by main.
+    const read = browserAskOf(rest, (path) => callerPath(path, env))
+    if (!read.ok) return { kind: 'usage', error: read.why }
+    return { kind: 'ok', line: JSON.stringify({ verb: 'browser', ask: read.command, token: env['TC_PANEL_TOKEN'] }) }
+  }
   switch (verb) {
     case 'plan': {
       const line = rest.join(' ').trim()
@@ -401,12 +410,6 @@ export function buildRequest(argv: readonly string[], env: Record<string, string
       if ((op === 'add' || op === 'on' || op === 'off') && name !== undefined && extra.length === 0) return { kind: 'ok', line: JSON.stringify({ verb: 'kit', op, name }) }
       return { kind: 'usage', error: 'kit takes list, add <name> or on <name>' }
     }
-    case 'browser': {
-      // M1201. The words are read here so a mistake costs no round trip, and read again by main.
-      const read = browserAskOf(rest, (path) => callerPath(path, env))
-      if (!read.ok) return { kind: 'usage', error: read.why }
-      return { kind: 'ok', line: JSON.stringify({ verb: 'browser', ask: read.command, token: env['TC_PANEL_TOKEN'] }) }
-    }
     case 'wire': {
       // M703. The grammar is tc-studio's, the prototype's, not a fork; this
       // arm only holds argv to it word for word and adds the panel's token,
@@ -509,7 +512,7 @@ export async function runCli(
   if (built.kind === 'usage') {
     if (built.error !== undefined) io.stderr(`tc: ${built.error}\n`)
     // An agent that got one word wrong in its browser needs those lines and not all of them.
-    io.stderr(`${argv[0] === 'browser' ? BROWSER_USAGE.join('\n') : USAGE}\n`)
+    io.stderr(`${hasBrowser(argv[0], env) ? BROWSER_USAGE.join('\n') : USAGE}\n`)
     return 1
   }
   const answer = await ask(built.line, env, connect)
@@ -518,7 +521,7 @@ export async function runCli(
     return 2
   }
   const reply = answer.reply as { ok?: boolean; status?: number }
-  if (argv[0] === 'browser') return sayBrowser(answer.reply, io)
+  if (hasBrowser(argv[0], env)) return sayBrowser(answer.reply, io)
   io.stdout(`${JSON.stringify(reply)}\n`)
   // A served 4xx/5xx is `ok: true` on the wire (the broker did its job) and
   // exit 1 here: an agent testing $? must not read GitHub's refusal as

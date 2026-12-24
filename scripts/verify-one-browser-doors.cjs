@@ -21,7 +21,8 @@ const J = JSON.stringify
   const TMP = fs.mkdtempSync(join(tmpdir(), 'tc-doors-'))
 
   // ---- the words ----
-  const env = { TC_PANEL_TOKEN: 'f'.repeat(32), PWD: '/work' }
+  const plainEnv = { TC_PANEL_TOKEN: 'f'.repeat(32), PWD: '/work' }
+  const env = { ...plainEnv, TC_BROWSER: '1' }
   const sent = (...argv) => { const r = M.buildRequest(['browser', ...argv], env); return r.kind === 'ok' ? JSON.parse(r.line).ask : r.error }
   const table = [
     [['open', 'localhost:3000'], { do: 'open', url: 'localhost:3000' }], [['read'], { do: 'read' }], [['click', 'e7'], { do: 'click', ref: 'e7' }], [['click', 'e7', '--ok'], { do: 'click', ref: 'e7', ok: true }],
@@ -125,8 +126,10 @@ const J = JSON.stringify
   const refused = await M.MCP_BROWSER_TOOL.run({ do: 'click', ref: 'e3', force: true }, { env, send: async () => { lines.push('sent') } })
   ok('one-browser.told.2 the MCP tool is the same request with the panel\'s token, and one that makes no sense is refused before it is sent', tool.kind === 'reply' && J(lines) === J([{ verb: 'browser', ask: { do: 'click', ref: 'e3' }, token: env.TC_PANEL_TOKEN }]) && refused.kind === 'refused', J({ lines, refused }))
   const connect = async () => '{"ok":true,"text":"page"}'
-  const [without, withIt] = [await M.callTool('browser', { do: 'read' }, { env, connect }), await M.callTool('browser', { do: 'read' }, { env: { ...env, TC_BROWSER: '1', TC_CONTROL_SOCKET: '/s' }, connect })]
-  ok('one-browser.told.3 only an agent that was given a browser has the tool; the command\'s own help and every other client are as they were', without.isError === true && withIt.isError !== true && !/browser open/.test(M.USAGE), J({ without, withIt }))
+  const [without, withIt] = [await M.callTool('browser', { do: 'read' }, { env: { ...plainEnv, TC_CONTROL_SOCKET: '/s' }, connect }), await M.callTool('browser', { do: 'read' }, { env: { ...env, TC_CONTROL_SOCKET: '/s' }, connect })]
+  ok('one-browser.told.3 only an agent that was given a browser has the tool; the command\'s own help and every other client are as they were', without.isError === true && /no tool named/i.test(J(without)) && withIt.isError !== true && !/browser open/.test(M.USAGE), J({ without, withIt }))
+  const kit = [M.buildRequest(['browser', 'reload'], plainEnv), M.buildRequest(['browser', 'read'], env)]
+  ok('one-browser.told.4 without a browser, `tc browser …` is still a kit\'s command, as it was before', !/"ask"/.test(kit[0].line ?? '') && /"space":"browser"|browser/.test(kit[0].line ?? '') && /"ask"/.test(kit[1].line ?? ''), J(kit))
   const events = [{ kind: 'assigned', at: 1, agent: 't:ann', by: 'lead' }]
   const item = M.itemOf(room('r1', [{ agentId: 't:ann', panelId: 'p1' }], { handovers: [{ itemId: 'i1', events }, { itemId: 'i2', events: [{ ...events[0], at: 9 }] }] }), 'p1')
   const row = M.parseEventRow(M.actRow({ panelId: 'p1', roomId: 'r1', at: 5, what: 'Clicked "Save"', url: 'http://localhost:3000/', picture: '/pics/1.jpg' }, 'browser:p1', item))

@@ -142,7 +142,8 @@ export function createBrowserDoors(deps: BrowserDoorsDeps): BrowserDoors {
       const room = roomOf(panelId)
       if (room === undefined) return { ok: false, why: 'only an agent working in a room has a browser' }
       unwatch ??= every(250, look)
-      return engine.run({ panelId, roomId: room.id }, command)
+      // A look while one was being made saw nothing open and went home.
+      return engine.run({ panelId, roomId: room.id }, command).finally(() => { if ((engine?.open().length ?? 0) > 0) unwatch ??= every(250, look) })
     },
     heard: (event) => {
       if (event.type !== 'status') return

@@ -13,7 +13,8 @@ open the rooms are looked at four times a second, so Stop everybody closes it wi
 
 **How the agent knows.** Claude Code's standing order gets a few lines about it, and it is started with permission for
 `tc browser` alone, so it does not ask about each click. Other agents can use the command and are not told of it yet. Main judges each click itself. Everybody else sees nothing
-new: `tc` alone prints the help it did before, and the MCP tool is listed only where main set `TC_BROWSER`.
+new: `tc` alone prints the help it did before, and the MCP tool and the command exist only where main set
+`TC_BROWSER`. Elsewhere `tc browser …` is still a kit's to use.
 
 **A question** goes on the agent's own card, named `Browser asks`. It counts as high risk, so a room on Go ahead still
 puts it to the person. It has a new name each time, so no earlier yes answers it. When the browser no longer needs the
@@ -27,7 +28,8 @@ name and the task it was for.
 **Decisions**
 
 - An agent whose turn is over has no browser. A program it left running does not go on using the page.
-- A room's first builder is started a moment before it has its seat. Its folder is a lane, which says the same.
+- A room's first builder is started a moment before it has its seat. Its folder is a lane, so any chat
+  in a lane is told it has a browser while it works in a room. One that is in no room is refused when it asks.
 - A no holds until the agent's turn is over. Whoever sends it on may have changed their mind.
 - When main has not kept a room's end (its last agent leaves, its plan is all done), the page closes and with it
   everything the browser held.
