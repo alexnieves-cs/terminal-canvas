@@ -106,6 +106,7 @@ Ships as: 7.0.0.
 
 - **M1141** A card opens into the proof: how it was made, who checked it, Accept and Send back. ([log](build-log/m1141-proof-surface.md))
 - **M1140** A room's rule lands finished work by itself. ([log](build-log/m1140-room-rule-lands.md))
+- **M1136** The plan gives work on the way the room does, and says when it is stopped. ([log](build-log/m1136-plan-uses-the-rooms-buttons.md))
 - **M1135** A pull request says when a new channel is not counted. ([log](build-log/m1135-ipc-count.md))
 - **M1134** Work the lead planned can be accepted by the room's rule. ([log](build-log/m1134-lead-accepts.md))
 - **M1133** The lead run on real goals with real agents, and what that showed. ([log](build-log/m1133-lead-live.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1123** Thirty live screens in one room, measured on a Mac, and the size of a terminal that starts out of sight. ([log](build-log/m1123-thirty-screens.md))
 - **M1122** A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. ([log](build-log/m1122-take-over-a-chat.md))
 - **M1121** An agent's live screen at every size, with the controls under the full one. ([log](build-log/m1121-live-screens.md))
-- **M1120** A running terminal can be lent to another screen, taken over, and handed back with nothing lost. ([log](build-log/m1120-lend-a-terminal.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
