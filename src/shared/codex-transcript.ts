@@ -173,12 +173,14 @@ const setting = (key: string, value: string | undefined): string[] => (value ===
 
 export function codexArgs(input: CodexArgsInput): string[] {
   const { model, sandbox, approvalPolicy }: AgentOptions = input.agentOptions ?? {}
+  // A dash alone is `read it from stdin` to codex, wherever it stands.
+  const text = input.text === '-' ? '- ' : input.text
   const told = [...(model === undefined ? [] : ['--model', model]), ...setting('approval_policy', approvalPolicy)]
   // M1250. A resume keeps the thread's model and NOT its sandbox: it goes back to the settings' own, which is
   // read-only, so an agent that could write in its first turn could fix nothing in its second. `exec resume` has no
   // --sandbox, only the setting behind it. Both measured with 0.180.0.
   // And it keeps the FOLDER it began in, so one that began in the home folder because its lane was gone would
   // write there once the lane was back. The folder is `exec`'s own option: `exec resume` has none.
-  if (input.resume) return ['exec', '-C', input.cwd, 'resume', '--json', '--skip-git-repo-check', ...told, ...setting('sandbox_mode', sandbox), '--', input.sessionId, input.text]
-  return ['exec', '--json', '-C', input.cwd, '--skip-git-repo-check', ...(sandbox === undefined ? [] : ['--sandbox', sandbox]), ...told, '--', input.text]
+  if (input.resume) return ['exec', '-C', input.cwd, 'resume', '--json', '--skip-git-repo-check', ...told, ...setting('sandbox_mode', sandbox), '--', input.sessionId, text]
+  return ['exec', '--json', '-C', input.cwd, '--skip-git-repo-check', ...(sandbox === undefined ? [] : ['--sandbox', sandbox]), ...told, '--', text]
 }

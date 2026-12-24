@@ -19,8 +19,8 @@ export interface AgentProcess {
   write(line: string): void
   onData(cb: (chunk: string) => void): void
   onExit(cb: (info: AgentExitInfo) => void): void
-  /** Ask the OS to end it. The exit itself arrives later, through onExit. */
-  kill(): void
+  /** Ask the OS to end it. The exit itself arrives later, through onExit. `hard` is for one that was asked and did not go. */
+  kill(hard?: true): void
 }
 
 export interface AgentExitInfo {

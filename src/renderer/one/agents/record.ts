@@ -1,4 +1,4 @@
-import { busyWith, handoverState, standingEvents, type AgentId, type HandoverEvent, type HandoverStage, type Room } from '@shared/rooms'
+import { busyWith, handoverState, standingEvents, type AgentId, type HandoverEvent, type Room } from '@shared/rooms'
 
 /**
  * M1252. WHAT AN AGENT HAS DONE, counted from what the rooms recorded and from
@@ -25,7 +25,7 @@ export interface Piece {
 
 export interface AgentRecord {
   /** Pieces it built that somebody has judged, and how many of those held the first time. */
-  built: { judged: number; held: number; open: number }
+  built: { judged: number; held: number }
   /** Goes at breaking, and how many found a fault. */
   broke: { goes: number; found: number }
   /** Goes at reading cold, and how many it sent back. */
@@ -43,21 +43,30 @@ const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${
 
 /**
  * What became of the first version. A fault or a "no" is the answer at once; a breaker
- * finding nothing is only half of it, so it takes a clean read or an accept to hold.
+ * finding nothing is only half of it, so it takes a clean read or an accept to hold. Your own "no" comes only after
+ * that read, and it outweighs it.
  */
 function firstTime(events: readonly HandoverEvent[], builtAt: number, builder: AgentId): Outcome {
+  let kept: Outcome = 'open'
   for (const e of events.slice(builtAt + 1)) {
     if (e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean)) return 'came back'
-    if ((e.kind === 'read' && e.clean) || e.kind === 'accepted') return 'held'
+    if (e.kind === 'accepted') return 'held'
+    if (e.kind === 'read') kept = 'held'
     // Changed again or given up: what this agent made was never judged as it was.
-    if (e.kind === 'fixed' || e.kind === 'dropped' || (e.kind === 'changed' && e.agent !== builder)) return 'open'
+    if (e.kind === 'fixed' || e.kind === 'dropped' || (e.kind === 'changed' && e.agent !== builder)) return kept
   }
-  return 'open'
+  return kept
+}
+
+/** Why nobody's word on the first version stands. */
+function unjudged(events: readonly HandoverEvent[], builtAt: number): string {
+  const e = events.slice(builtAt + 1).find((x) => x.kind === 'fixed' || x.kind === 'changed' || x.kind === 'dropped')
+  return e === undefined ? 'Nobody has judged it yet' : e.kind === 'dropped' ? 'It was given up before anybody judged it' : 'It was changed before anybody judged it'
 }
 
 /** `id` in every room of this workspace: the rooms an agent was lent to count too. */
 export function recordOf(rooms: readonly Room[], id: AgentId): AgentRecord {
-  const out: AgentRecord = { built: { judged: 0, held: 0, open: 0 }, broke: { goes: 0, found: 0 }, read: { goes: 0, back: 0 }, pieces: [], panels: [] }
+  const out: AgentRecord = { built: { judged: 0, held: 0 }, broke: { goes: 0, found: 0 }, read: { goes: 0, back: 0 }, pieces: [], panels: [] }
   const panels = new Set<string>()
   for (const room of rooms) {
     for (const s of room.team) if (s.agentId === id && s.panelId !== undefined) panels.add(s.panelId)
@@ -72,9 +81,8 @@ export function recordOf(rooms: readonly Room[], id: AgentId): AgentRecord {
       if (at !== -1) {
         const outcome = firstTime(events, at, id)
         const back = events.slice(at + 1).filter((e) => e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean)).length
-        if (outcome === 'open') out.built.open += 1
-        else { out.built.judged += 1; if (outcome === 'held') out.built.held += 1 }
-        piece('built', last('built', 'fixed'), outcome, outcome === 'held' ? 'Built it, and it held the first time' : outcome === 'open' ? 'Built it. Nobody has judged it yet' : `Built it. It came back ${times(back)}`)
+        if (outcome !== 'open') { out.built.judged += 1; if (outcome === 'held') out.built.held += 1 }
+        piece('built', last('built', 'fixed'), outcome, outcome === 'held' ? 'Built it, and it held the first time' : outcome === 'open' ? `Built it. ${unjudged(events, at)}` : `Built it. It came back ${times(back)}`)
       }
       const goes = mine.filter((e) => e.kind === 'found' || e.kind === 'held'), found = goes.filter((e) => e.kind === 'found').length
       if (goes.length > 0) {
@@ -95,24 +103,23 @@ export function recordOf(rooms: readonly Room[], id: AgentId): AgentRecord {
   return out
 }
 
-/** What its record says it is good at. It needs `ENOUGH` pieces and more than half. Undefined is "too early to say". */
-export function goodAt(r: AgentRecord): string | undefined {
+/** What its record says it is good at: `ENOUGH` pieces of a kind, and more than half of them. */
+export function goodAt(r: AgentRecord): string {
+  const enough = [r.built.judged, r.broke.goes, r.read.goes].some((n) => n >= ENOUGH)
   return [
     { rate: r.built.held / r.built.judged, n: r.built.judged, words: `Building: ${r.built.held} of ${r.built.judged} pieces held the first time` },
     { rate: r.broke.found / r.broke.goes, n: r.broke.goes, words: `Finding faults: ${r.broke.found} of ${r.broke.goes} tries found one` }
   ].filter((l) => l.n >= ENOUGH && l.rate > 0.5).sort((a, b) => b.rate - a.rate)[0]?.words
+    ?? (enough ? 'Nothing stands out in its record yet.' : `Too early to say what it is good at. That takes ${ENOUGH} pieces of work that somebody has judged.`)
 }
 
-const DOING: Partial<Record<HandoverStage, string>> = { building: 'Building', fixing: 'Fixing', breaking: 'Trying to break', reading: 'Reading' }
-
 /** The room it is in now and what it holds there. Lent out, it is where it was lent. */
-export function nowOf(rooms: readonly Room[], id: AgentId): { roomId?: string; panelId?: string; itemId?: string; doing?: string } {
+export function nowOf(rooms: readonly Room[], id: AgentId): { roomId?: string; panelId?: string; itemId?: string } {
   for (const room of rooms) {
     const seat = room.team.find((s) => s.agentId === id && s.lentTo === undefined)
     if (seat === undefined) continue
-    const itemId = busyWith(room, id), held = room.handovers.find((h) => h.itemId === itemId)
-    const doing = held === undefined ? undefined : DOING[handoverState(held).stage]
-    return { roomId: room.id, ...(seat.panelId === undefined ? {} : { panelId: seat.panelId }), ...(itemId === undefined || doing === undefined ? {} : { itemId, doing }) }
+    const itemId = busyWith(room, id)
+    return { roomId: room.id, ...(seat.panelId === undefined ? {} : { panelId: seat.panelId }), ...(itemId === undefined ? {} : { itemId }) }
   }
   return {}
 }
@@ -127,13 +134,15 @@ export interface Spent {
   /** Conversations that gave a figure, and those that gave none. */
   said: number
   silent: number
+  /** Closed ones, whose figure is not in this window. */
+  closed: number
 }
 
 /** What its conversations reported. One that says nothing is counted as silent, never as free. */
-export function spentOf(panels: readonly string[], costOf: (panelId: string) => number | undefined): Spent {
-  let usd = 0, said = 0
-  for (const p of panels) { const c = costOf(p); if (c !== undefined) { usd += c; said += 1 } }
-  return { ...(said === 0 ? {} : { usd }), said, silent: panels.length - said }
+export function spentOf(panels: readonly string[], costOf: (panelId: string) => number | undefined | 'closed'): Spent {
+  let usd = 0, said = 0, closed = 0
+  for (const p of panels) { const c = costOf(p); if (c === 'closed') closed += 1; else if (c !== undefined) { usd += c; said += 1 } }
+  return { ...(said === 0 ? {} : { usd }), said, silent: panels.length - said - closed, closed }
 }
 
 /** "$0.00" for something that cost a little is not true. */

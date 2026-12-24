@@ -49,7 +49,8 @@ export function opensWords(w: PlanWindow, now: number): string {
 const conversations = (n: number): string => (n === 1 ? '1 conversation' : `${n} conversations`)
 /** What it has cost, or that nobody says. Never a guess and never "free". */
 export function costWords(spent: Spent, backend: AgentBackend): string {
-  if (spent.said + spent.silent === 0) return 'Nothing yet: it has had no conversation'
-  if (spent.usd === undefined) return BACKENDS[backend].reportsCost ? 'No figure yet. It comes with the end of a turn' : `${engineName(backend)} does not say what it costs`
-  return `${dollars(spent.usd)} over ${conversations(spent.said)}${spent.silent === 0 ? '' : `. ${conversations(spent.silent)} gave no figure`}`
+  const closed = spent.closed === 0 ? '' : `. ${spent.closed === 1 ? '1 more is' : `${spent.closed} more are`} closed and not counted`
+  if (spent.said + spent.silent === 0) return spent.closed === 0 ? 'Nothing yet: it has had no conversation' : `Its ${spent.closed === 1 ? 'conversation is' : 'conversations are'} closed, and what ${spent.closed === 1 ? 'it' : 'they'} cost is not known here`
+  if (spent.usd === undefined) return `${BACKENDS[backend].reportsCost ? 'No figure yet. It comes with the end of a turn' : `${engineName(backend)} does not say what it costs`}${closed}`
+  return `${dollars(spent.usd)} over ${conversations(spent.said)}${spent.silent === 0 ? '' : `. ${conversations(spent.silent)} gave no figure`}${closed}`
 }

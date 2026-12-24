@@ -33,7 +33,7 @@ app.whenReady().then(async () => {
     for (const type of ['mousePressed', 'mouseReleased']) await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
     await sleep(200)
   }
-  const key = async (name, code, n) => { for (const type of ['rawKeyDown', 'keyUp']) await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type, key: name, code, windowsVirtualKeyCode: n }); await sleep(200) }
+  const key = async (name, code, n, text) => { for (const type of [text === undefined ? 'rawKeyDown' : 'keyDown', 'keyUp']) await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type, key: name, code, windowsVirtualKeyCode: n, ...(text === undefined || type === 'keyUp' ? {} : { text }) }); await sleep(200) }
   const escape = () => key('Escape', 'Escape', 27)
   const button = (words, inside = '.one-agent') => `[...document.querySelectorAll('${inside} button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === '${words}')`
   const now = () => js(`return { level: document.querySelector('.one').dataset.level, who: document.querySelector('.one-agent h2')?.textContent ?? null, on: document.querySelector('.one-agent__on')?.textContent ?? null, sheets: document.querySelectorAll('.z8-sheet').length }`)
@@ -66,8 +66,7 @@ app.whenReady().then(async () => {
 
   // A keyboard on the card means the card.
   await js(`document.querySelector('.one [data-room-card] button').focus()`)
-  await key('Enter', 'Enter', 13)
-  await js(`if (document.querySelector('.one').dataset.level === 'floor' && !document.querySelector('.one-agent')) document.activeElement.click()`)
+  await key('Enter', 'Enter', 13, '\r')
   await until(`document.querySelector('.one').dataset.level === 'room'`, 'the room')
   await sleep(900)
   const entered = await now()

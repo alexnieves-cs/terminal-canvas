@@ -20,7 +20,7 @@ import type { AgentProcess, AgentRunner } from './agent-runner'
  * - stderr is kept as a bounded tail and handed over on exit. The CLI's
  *   explanation for a non-zero exit ("not logged in", a bad flag) is there
  *   and nowhere else; without it an exited session says only "exited 1".
- * - `kill()` sends SIGTERM and never waits. The exit arrives through
+ * - `kill()` sends SIGTERM (`hard`: SIGKILL) and never waits. The exit arrives through
  *   `onExit` like any other, which is what lets the manager's identity guard
  *   treat a killed process's farewell exactly like a crashed one's.
  */
@@ -85,10 +85,10 @@ export const claudeCliRunner: AgentRunner = ({ command, args, cwd, env, closeStd
     onExit(cb) {
       exitCbs.push(cb)
     },
-    kill() {
+    kill(hard) {
       if (exited) return
       try {
-        child.kill('SIGTERM')
+        child.kill(hard === true ? 'SIGKILL' : 'SIGTERM')
       } catch {
         // Already gone; the exit callback is on its way.
       }

@@ -247,6 +247,12 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     return { pass: args(false).includes('--sandbox read-only -- x') && !args(false).includes('workspace-write') && args(true).includes('-c sandbox_mode="read-only"') && !args(true).includes('--sandbox') && args(true).includes('--skip-git-repo-check'), first: args(false), later: args(true) }
   })
 
+  await check('one-agents.dash.1 a message that begins with a dash reaches codex as words, and one that is only a dash is not taken for stdin', () => {
+    const args = (text, resume) => M.BACKEND_ADAPTERS.codex.args({ cwd: '/w', text, sessionId: 's', resume })
+    const got = [false, true].flatMap((r) => ['--help me', '-'].map((t) => args(t, r)))
+    return { pass: got.every((a) => a.at(-1) !== '-' && a.indexOf('--') >= 0 && a.indexOf('--') < a.length - 1) && got[0].at(-1) === '--help me' && got[2].at(-1) === '--help me', got }
+  })
+
   await check('one-agents.record.2 what codex changed, called and did not say is in its conversation, and its second answer does not take the place of its first', () => {
     const line = (item) => `${JSON.stringify({ type: 'item.completed', item })}\n`
     const read = (item, run = 'a') => M.BACKEND_ADAPTERS.codex.parseChunk(line(item), '', { sessionId: 's', run }).events

@@ -17,7 +17,11 @@ returns one row for each backend.
 
 - **Nothing is estimated.** Plan use is a figure with the time it is from, or a sentence saying there is none. An absent figure is
   never zero.
-- **Who is signed in stays in main.** The answers hold an email address and an account id. Only yes or no comes out.
+- **A no is not a figure.** When the service refuses, the app says it takes no more, and until when if it was told. A warning near the
+  end (`allowed_warning`) is not a no. It used to count as one, in the overnight pause too.
+- What a conversation is told in passing names only some windows. The others stay, with the time they are from.
+- **Who is signed in stays in main.** The answers can hold an email address and an account id. Only yes or no comes out.
+- A program that does not end when it is asked to is made to.
 - An answer is kept for three minutes and shared by everybody who looks. An empty one is not kept.
 - `planRoom` says open, near (85 percent) or out. A window that has already opened again counts as nothing, and one that is
   only for another model does not slow this one.
@@ -38,12 +42,13 @@ returns one row for each backend.
 ## Mended on the way
 
 A message to Codex that began with a dash was read as an option and refused. The words now come after `--`, on the first turn and on
-every later one. Tried against codex 0.180.0: the message arrives word for word.
+every later one. Tried against codex 0.180.0: the message arrives word for word. A message that is only a dash gets a space after it, because Codex reads a bare one as "look at
+stdin".
 
 ## Checks
 
 `scripts/verify-one-agents-use.cjs`. The stand-ins answer line for line what the real programs did (`scripts/fixtures/one-agents/`).
 The reader was also run against both real programs in this container: 0.4 seconds for the two.
 
-**Not seen for real:** a plan with limits. Neither program here is signed in to one. Those answers are written from the makers'
+**Not seen for real:** a plan with limits. Neither program here reported any. Those answers are written from the makers'
 own types (the Agent SDK's, and what `codex app-server generate-ts` writes). The first person with a plan should look at it.

@@ -32,7 +32,7 @@ const check = async (id, fn) => { try { const r = await fn(); const pass = r ===
 const T = Date.parse('2026-12-24T12:00:00Z'), HOUR = 3600_000
 
 /** `answers`: what each CLI says to each request, or 'silence' / 'gone'. */
-function reader({ claude = said.claude, codex = said.codex, installed = ['claude', 'codex', 'codex-app', 'copilot', 'acp'], clis = [], told, patience = 40, clock = { now: T } } = {}) {
+function reader({ claude = said.claude, codex = said.codex, installed = ['claude', 'codex', 'codex-app', 'copilot', 'acp'], clis = [], told, patience = 40, deaf = false, clock = { now: T } } = {}) {
   const spawns = []
   const runner = (spec) => {
     const cli = spec.command.split('/').pop(), answers = { claude, codex }[cli], data = [], exits = []
@@ -40,7 +40,7 @@ function reader({ claude = said.claude, codex = said.codex, installed = ['claude
     spawns.push(rec)
     if (answers === 'gone') setTimeout(() => exits.forEach((f) => f({ code: 1, signal: null })), 1)
     return {
-      pid: 1, onData: (f) => data.push(f), onExit: (f) => exits.push(f), kill: () => { rec.killed = true },
+      pid: 1, onData: (f) => data.push(f), onExit: (f) => exits.push(f), kill: (hard) => { rec.killed = true; if (hard) rec.hard = true; else if (!deaf) setTimeout(() => exits.forEach((f) => f({ code: null, signal: 'SIGTERM' })), 1) },
       write: (text) => { for (const line of text.split('\n').filter(Boolean)) {
         const m = JSON.parse(line)
         rec.said.push(m)
@@ -54,7 +54,7 @@ function reader({ claude = said.claude, codex = said.codex, installed = ['claude
       } }
     }
   }
-  const r = M.createEngineReader({ runner, env: () => ({}), cwd: '/empty', now: () => clock.now, patience, report: () => ({ clis }), commandOf: (b) => (installed.includes(b) ? `/bin/${M.BACKENDS[b].binary}` : undefined), ...(told === undefined ? {} : { told: () => told }) })
+  const r = M.createEngineReader({ runner, env: () => ({}), cwd: '/empty', now: () => clock.now, patience, grace: 20, report: () => ({ clis }), commandOf: (b) => (installed.includes(b) ? `/bin/${M.BACKENDS[b].binary}` : undefined), ...(told === undefined ? {} : { told: () => told }) })
   return { read: r.read, spawns, clock, of: async (b, again) => M.factsOf(await r.read(again), b) }
 }
 const claudeUse = (rate_limits) => ({ ...said.claude, get_usage: { subscription_type: 'max', rate_limits_available: true, rate_limits } })
@@ -77,7 +77,12 @@ const bucket = (o) => ({ limitId: 'codex', limitName: null, primary: null, secon
     await Promise.all([w.read(), w.read()]); await w.read()
     const one = w.spawns.length; w.clock.now += M.FRESH + 1; await w.read(); const two = w.spawns.length; await w.read(true); const three = w.spawns.length
     const mute = reader({ claude: 'silence', codex: 'gone' }), first = await mute.of('claude'); await mute.read()
-    return { pass: one === 2 && two === 4 && three === 6 && mute.spawns.length === 4 && first.models.kind === 'none' && first.plan.kind === 'silent' && mute.spawns.every((s, i) => i > 1 || s.killed), one, two, three, first }
+    return { pass: one === 2 && two === 4 && three === 6 && mute.spawns.length === 4 && first.models.kind === 'none' && first.plan.kind === 'silent' && mute.spawns.every((s) => s.killed === (s.cli === 'claude')), one, two, three, first }
+  })
+  await check('one-agents-use.ask.3 a program that does not go when it is asked is made to, and one that goes is left alone', async () => {
+    const deaf = reader({ deaf: true }), good = reader()
+    await Promise.all([deaf.read(), good.read()]); await new Promise((r) => setTimeout(r, 60))
+    return { pass: deaf.spawns.every((s) => s.hard === true) && good.spawns.every((s) => s.killed && s.hard === undefined), deaf: deaf.spawns.map((s) => s.hard) }
   })
   await check('one-agents-use.plan.1 plan use is what the service reports, with its time; where it reports none the app says so, and never zero', async () => {
     const none = await reader().read(), real = await reader({ claude: claudeUse({ five_hour: { utilization: 42, resets_at: '2026-12-24T14:00:00Z' }, seven_day: { utilization: null, resets_at: null }, model_scoped: [{ display_name: 'Opus', utilization: 90, resets_at: '2026-12-28T00:00:00Z' }] }), codex: codexUse({ ordinaryUsageAllowed: true, rateLimits: bucket(), rateLimitsByLimitId: { codex: bucket({ primary: { usedPercent: 10, windowDurationMins: 300, resetsAt: T / 1000 + 60 }, secondary: { usedPercent: 86, windowDurationMins: 10080, resetsAt: null } }) } }) }).read()
@@ -92,14 +97,25 @@ const bucket = (o) => ({ limitId: 'codex', limitName: null, primary: null, secon
     const event = (status, at, w) => M.foldRateLimit(M.RATE_LIMIT_NONE, { type: 'rate-limit', status, overage: false, windows: w, resetsAt: (T + HOUR) / 1000 }, at)
     const five = (u) => ({ five_hour: { utilization: u, resetsAt: (T + HOUR) / 1000 } })
     const newer = await reader({ told: event('allowed', T + 5, five(0.5)) }).of('claude'), older = await reader({ claude: claudeUse({ five_hour: { utilization: 42, resets_at: null } }), told: event('allowed', T - 5, five(0.1)) }).of('claude'), quiet = await reader({ told: M.RATE_LIMIT_NONE }).of('claude'), out = await reader({ told: event('rejected', T + 5, {}) }).of('claude')
-    return { pass: newer.plan.windows[0].used === 0.5 && older.plan.windows[0].used === 0.42 && quiet.plan.kind === 'silent' && M.planRoom(out.plan, T).until === T + HOUR, newer, older, quiet, out }
+    return { pass: newer.plan.windows[0].used === 0.5 && older.plan.windows[0].used === 0.42 && quiet.plan.kind === 'silent' && M.planRoom(out.plan, T).until === T + HOUR && out.plan.windows.length === 0, newer, older, quiet, out }
+  })
+  await check('one-agents-use.plan.4 a warning near the end is not a no, a no brings no figure of its own, and what was told in passing leaves the other windows with their time', async () => {
+    const five = { five_hour: { utilization: 0.87, resetsAt: (T + HOUR) / 1000 } }, fold = (status, more = {}) => M.foldRateLimit(M.RATE_LIMIT_NONE, { type: 'rate-limit', status, overage: false, windows: five, ...more }, T + 5)
+    const claude = claudeUse({ five_hour: { utilization: 42, resets_at: null }, seven_day_opus: { utilization: 90, resets_at: null }, seven_day_oauth_apps: { utilization: 5, resets_at: null } })
+    const warned = (await reader({ claude, told: fold('allowed_warning') }).of('claude')).plan, no = M.claudeTold(M.foldRateLimit(M.RATE_LIMIT_NONE, { type: 'rate-limit', status: 'rejected', overage: false, windows: {} }, T + 5))
+    return {
+      pass: warned.stopped === undefined && M.planRoom(warned, T + 5).kind === 'near' && say(warned.windows.map((w) => [w.name, w.used, w.only ?? null, w.at ?? null])) === say([['5 hours', 0.87, null, null], ['7 days', 0.9, 'Opus', T]]) &&
+        no.stopped === true && no.windows.length === 0 && no.opensAt === undefined && M.planRoom(no, T + 6).kind === 'out',
+      warned, no
+    }
   })
   await check('one-agents-use.plan.3 only a figure that holds now slows anybody down: an old window, another model\'s or none does not', () => {
     const use = (windows, more = {}) => ({ kind: 'reported', at: T, windows, ...more }), w = (used, o = {}) => ({ name: '5 hours', used, resetsAt: T + HOUR, ...o })
     const opus = { value: 'opus', name: 'Opus 5', says: '' }, kind = (u, m) => M.planRoom(u, T, m).kind
     const got = [kind(undefined), kind({ kind: 'silent', why: 'x' }), kind(use([w(0.5)])), kind(use([w(M.NEAR)])), kind(use([w(1)])), kind(use([w(1, { resetsAt: T - 1 })])), kind(use([w(1, { only: 'Opus' })])), kind(use([w(1, { only: 'Opus' })]), opus), kind(use([w(0.4)], { stopped: true })), kind(use([w(0.4, { resetsAt: T - 1 })], { stopped: true })), kind(use([], { stopped: true }))]
+    const near = M.planRoom(use([w(1, { only: 'Codex-Spark' })]), T, { value: 'codex', name: 'Codex', says: '' }).kind
     const both = M.planRoom(use([w(1), w(1, { name: '7 days', resetsAt: T + 9 * HOUR })]), T)
-    return { pass: got.join() === 'open,open,open,near,out,open,open,out,out,open,out' && both.until === T + 9 * HOUR, got, both }
+    return { pass: got.join() === 'open,open,open,near,out,open,open,out,out,open,out' && both.until === T + 9 * HOUR && near === 'open', got, both, near }
   })
   await check('one-agents-use.who.1 nothing that says who is signed in leaves main', async () => {
     const all = say(await reader({ codex: codexUse({ ordinaryUsageAllowed: true, rateLimits: bucket(), rateLimitsByLimitId: null, accountId: 'acct-1' }), claude: { ...said.claude, initialize: { ...said.claude.initialize, account: { email: 'someone@example.invalid', organization: 'Org' } } } }).read())
@@ -136,12 +152,17 @@ const bucket = (o) => ({ limitId: 'codex', limitName: null, primary: null, secon
   })
   await check('one-agents-use.rank.1 whoever checks is first of another maker than the builder, and a light model builds small work and nothing else', () => {
     const [a, b, c] = three, x = { ...c, engine: { backend: 'codex', by: 'lead', at: 1 } }, light = { ...b, engine: { model: M.lightModel(M.factsOf(both, 'claude')).value, by: 'lead', at: 1 } }
-    const order = (who, piece) => [...who].sort((p, q) => M.rankFor(p, piece, both) - M.rankFor(q, piece, both)).map((t) => t.id).join()
-    const got = [order([light, b, x], { stage: 'breaking', builders: [a] }), order([light, a], { stage: 'building', builders: [], small: true }), order([light, a], { stage: 'building', builders: [] }), order([a, x], { stage: 'reading', builders: [x] })]
+    const on = (t) => t.engine ?? {}, order = (who, piece) => [...who].sort((p, q) => M.rankFor(on(p), piece, both) - M.rankFor(on(q), piece, both)).map((t) => t.id).join()
+    const got = [order([light, b, x], { stage: 'breaking', builders: [on(a)] }), order([light, a], { stage: 'building', builders: [], small: true }), order([light, a], { stage: 'building', builders: [] }), order([a, x], { stage: 'reading', builders: [on(x)] })]
     return { pass: got.join('|') === 'cleo,bram,bram|bram,ada|ada,bram|ada,cleo', got }
   })
+  await check('one-agents-use.staff.5 with the usual one missing and two makers ready the last of three is of the other, and a full plan gets no lighter model of its own', () => {
+    const two = [...both.map((f) => (f.backend === 'claude' ? { ...f, installed: false } : f.backend === 'copilot' ? { ...f, installed: true, signIn: 'found', signedIn: undefined } : f))], out = both.map((f) => (f.backend === 'claude' ? { ...f, plan: { kind: 'reported', at: T, windows: [{ name: '5 hours', used: 1, resetsAt: T + HOUR }] } } : f))
+    const made = new Set(staff({ facts: two }).map((t) => M.BACKENDS[t.engine.backend].binary)), light = staff({ facts: out, tasks: [{ title: 'x', small: true }] })
+    return { pass: made.size === 2 && light.every((t) => t.engine.model === undefined), made: [...made], light }
+  })
   await check('one-agents-use.names.1 no model is named in the code that chooses', () => {
-    const src = ['src/shared/agent-choice.ts', 'src/shared/agent-engine.ts', 'src/main/plan-use.ts'].map((f) => readFileSync(join(ROOT, f), 'utf8')).join('\n')
+    const src = ['src/shared/agent-choice.ts', 'src/shared/agent-engine.ts', 'src/shared/plan-use.ts', 'src/shared/agent-support.ts', 'src/main/plan-use.ts'].map((f) => readFileSync(join(ROOT, f), 'utf8')).join('\n')
     const found = src.match(/\b(opus|sonnet|haiku|fable|gpt-?\d|gemini-\d)\b/gi)
     return { pass: found === null, found }
   })

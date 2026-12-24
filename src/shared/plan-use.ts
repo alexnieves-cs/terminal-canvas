@@ -24,6 +24,8 @@ export interface EngineModel {
   standard?: true
   /** What the name stands for today, where the CLI says. */
   runs?: string
+  /** The CLI keeps it out of its first list. */
+  older?: true
 }
 
 export interface PlanWindow {
@@ -35,10 +37,12 @@ export interface PlanWindow {
   resetsAt?: number
   /** It counts one model's use and no other's, by the name the maker gives it. */
   only?: string
+  /** When it was said, where that is before the rest of the report. */
+  at?: number
 }
 
 export type PlanUse =
-  | { kind: 'reported'; at: number; plan?: string; windows: PlanWindow[]; /** The service itself says no more now. */ stopped?: true }
+  | { kind: 'reported'; at: number; plan?: string; windows: PlanWindow[]; /** The service itself says no more now. */ stopped?: true; /** And until when, in ms. */ opensAt?: number }
   | { kind: 'silent'; why: string }
 
 export interface EngineFacts {
@@ -75,15 +79,13 @@ export function claudeModels(raw: unknown): EngineModel[] | undefined {
   if (!isRecord(raw) || !Array.isArray(raw.models)) return undefined
   const all = list(raw.models).flatMap((m): EngineModel[] => {
     const value = str(m.value), runs = str(m.resolvedModel)
-    return value === undefined ? [] : [{ value, name: str(m.displayName) ?? value, says: str(m.description) ?? '', ...(runs === undefined ? {} : { runs }) }]
+    return value === undefined ? [] : [{ value, name: str(m.displayName) ?? value, says: str(m.description) ?? '', ...(runs === undefined ? {} : { runs }), ...(m.overflow === true ? { older: true as const } : {}) }]
   })
   // "default" is not a model but the absence of a choice: the row it stands for is the standard one.
   const standing = all.find((m) => m.value === 'default')?.runs
   let marked = false
   return all.filter((m) => m.value !== 'default').map((m) => { const is = !marked && standing !== undefined && m.runs === standing; if (is) marked = true; return is ? { ...m, standard: true } : m })
 }
-
-const CLAUDE_WINDOWS: readonly (readonly [string, string, string?])[] = [['five_hour', '5 hours'], ['seven_day', '7 days'], ['seven_day_opus', '7 days', 'Opus'], ['seven_day_sonnet', '7 days', 'Sonnet']]
 
 /** `get_usage`. The SDK calls the shape unstable, so every part is read on its own and one that is not there is left out. */
 export function claudePlan(raw: unknown, at: number): PlanUse {
@@ -96,7 +98,9 @@ export function claudePlan(raw: unknown, at: number): PlanUse {
     return used === undefined ? [] : [{ name, used, ...(Number.isFinite(resetsAt) ? { resetsAt } : {}), ...(only === undefined ? {} : { only }) }]
   }
   const scoped = list(limits.model_scoped).flatMap((w) => { const only = str(w.display_name); return only === undefined ? [] : read(w, '7 days', only) })
-  const windows = [...CLAUDE_WINDOWS.flatMap(([key, name, only]) => (only !== undefined && scoped.length > 0 ? [] : read(limits[key], name, only))), ...scoped]
+  // Before it had that list it gave a model's share a key of its own: `seven_day_<model>`. One with more words in it is not a model's.
+  const keyed = scoped.length > 0 ? [] : Object.keys(limits).flatMap((key) => { const only = /^seven_day_([a-z]+)$/.exec(key)?.[1]; return only === undefined ? [] : read(limits[key], '7 days', only.charAt(0).toUpperCase() + only.slice(1)) })
+  const windows = [...read(limits.five_hour, '5 hours'), ...read(limits.seven_day, '7 days'), ...keyed, ...scoped]
   const plan = str(raw.subscription_type)
   return windows.length === 0 ? silent : { kind: 'reported', at, ...(plan === undefined ? {} : { plan }), windows }
 }
@@ -106,14 +110,21 @@ export function claudeTold(state: RateLimitState): PlanUse | undefined {
   if (state.kind === 'none') return undefined
   const { five_hour: five, seven_day: seven } = state.windows
   const windows = ([['5 hours', five], ['7 days', seven]] as const).flatMap(([name, w]): PlanWindow[] => (w === undefined ? [] : [{ name, used: w.utilization, resetsAt: w.resetsAt * 1000 }]))
-  if (state.kind === 'limited') return { kind: 'reported', at: state.at, windows: windows.some((w) => w.used >= 1) ? windows : [...windows, { name: 'your plan', used: 1, resetsAt: state.until * 1000 }] }
+  // A no is a no and not a figure. A time that is not ahead of it was not given (`foldRateLimit` puts its own there).
+  if (state.kind === 'limited') return { kind: 'reported', at: state.at, windows, stopped: true, ...(state.until * 1000 > state.at ? { opensAt: state.until * 1000 } : {}) }
   return windows.length === 0 ? undefined : { kind: 'reported', at: state.at, windows }
 }
 
-/** The later of two reports. One that says nothing never hides one that does. */
-export function laterPlan(a: PlanUse, b: PlanUse | undefined): PlanUse {
-  if (b === undefined || b.kind === 'silent') return a
-  return a.kind === 'silent' || b.at > a.at ? { ...b, ...(b.plan === undefined && a.kind === 'reported' && a.plan !== undefined ? { plan: a.plan } : {}) } : a
+/**
+ * What was asked for, and what a conversation was told in passing. The later one wins, but in passing only some of
+ * the windows are named: the others stay, with the time they are from.
+ */
+export function laterPlan(asked: PlanUse, told: PlanUse | undefined): PlanUse {
+  if (told === undefined || told.kind === 'silent') return asked
+  if (asked.kind === 'silent') return told
+  if (told.at <= asked.at) return asked
+  const rest = asked.windows.filter((w) => !told.windows.some((t) => t.name === w.name && t.only === w.only)).map((w) => ({ ...w, at: w.at ?? asked.at }))
+  return { ...told, ...(asked.plan === undefined ? {} : { plan: asked.plan }), windows: [...told.windows, ...rest] }
 }
 
 /* ── Codex: its app-server, asked without starting a thread ── */
@@ -133,12 +144,13 @@ export const codexSignedIn = (raw: unknown): boolean | undefined => (!isRecord(r
 /** `account/rateLimits/read`. */
 export function codexPlan(raw: unknown, at: number): PlanUse {
   const silent: PlanUse = { kind: 'silent', why: 'Codex reports no plan limits for this sign-in' }
-  if (!isRecord(raw)) return silent
+  // An error, which says nothing about the sign-in: the line may only have been down.
+  if (!isRecord(raw)) return { kind: 'silent', why: 'Codex did not say how much of a plan is used' }
   const by = isRecord(raw.rateLimitsByLimitId) ? Object.values(raw.rateLimitsByLimitId).filter(isRecord) : []
   const buckets = by.length > 0 ? by : isRecord(raw.rateLimits) ? [raw.rateLimits] : []
-  const windows = buckets.flatMap((b, i) => [b.primary, b.secondary].flatMap((w): PlanWindow[] => {
+  const windows = buckets.flatMap((b) => [b.primary, b.secondary].flatMap((w): PlanWindow[] => {
     if (!isRecord(w)) return []
-    const used = share(w.usedPercent), mins = num(w.windowDurationMins), at = num(w.resetsAt), only = i === 0 && b.limitId !== 'codex' && by.length > 1 ? str(b.limitName) : b.limitId === 'codex' || by.length < 2 ? undefined : str(b.limitName)
+    const used = share(w.usedPercent), mins = num(w.windowDurationMins), at = num(w.resetsAt), only = b.limitId === 'codex' || by.length < 2 ? undefined : str(b.limitName) ?? str(b.limitId)
     return used === undefined ? [] : [{ name: mins === undefined ? 'this window' : spanWords(mins), used, ...(at === undefined ? {} : { resetsAt: at * 1000 }), ...(only === undefined ? {} : { only }) }]
   }))
   const plan = str(buckets[0]?.planType), stopped = raw.ordinaryUsageAllowed === false
@@ -158,7 +170,7 @@ export type PlanRoom =
   | { kind: 'out'; window?: PlanWindow; until?: number }
 
 /** Whether a window counts this model's use. A window for one model says nothing about an agent on another. */
-const counts = (w: PlanWindow, model: EngineModel | undefined): boolean => w.only === undefined || (model !== undefined && [model.name, model.value, model.runs ?? ''].some((n) => n.toLowerCase().includes((w.only as string).toLowerCase()) || (n !== '' && (w.only as string).toLowerCase().includes(n.toLowerCase()))))
+const counts = (w: PlanWindow, model: EngineModel | undefined): boolean => w.only === undefined || (model !== undefined && [model.name, model.value, model.runs ?? ''].some((n) => n.toLowerCase().includes((w.only as string).toLowerCase())))
 
 export function planRoom(use: PlanUse | undefined, now: number, model?: EngineModel): PlanRoom {
   if (use === undefined || use.kind === 'silent') return { kind: 'open' }
@@ -166,8 +178,9 @@ export function planRoom(use: PlanUse | undefined, now: number, model?: EngineMo
   const live = use.windows.filter((w) => counts(w, model) && (w.resetsAt === undefined || w.resetsAt > now))
   const full = live.filter((w) => w.used >= 1).sort((a, b) => (b.resetsAt ?? Infinity) - (a.resetsAt ?? Infinity))[0]
   if (full !== undefined) return { kind: 'out', window: full, ...(full.resetsAt === undefined ? {} : { until: full.resetsAt }) }
-  // The service said stop and no window says why. With every window it named open again, that word is old.
+  if (use.stopped === true && use.opensAt !== undefined && use.opensAt > now) return { kind: 'out', until: use.opensAt }
+  // The service said stop and not until when. With every window it named open again, that word is old.
   const worst = [...live].sort((a, b) => b.used - a.used)[0]
-  if (use.stopped === true && (live.length > 0 || use.windows.length === 0)) return { kind: 'out', ...(worst === undefined ? {} : { window: worst, ...(worst.resetsAt === undefined ? {} : { until: worst.resetsAt }) }) }
+  if (use.stopped === true && use.opensAt === undefined && (live.length > 0 || use.windows.length === 0)) return { kind: 'out', ...(worst === undefined ? {} : { window: worst, ...(worst.resetsAt === undefined ? {} : { until: worst.resetsAt }) }) }
   return worst !== undefined && worst.used >= NEAR ? { kind: 'near', window: worst } : { kind: 'open' }
 }

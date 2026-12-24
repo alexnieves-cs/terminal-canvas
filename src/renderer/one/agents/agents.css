@@ -38,6 +38,8 @@
 
 [data-eight] .one-agent__problem { margin-top: var(--z-3); padding: var(--z-3) var(--z-4); border-radius: var(--z-r-m); background: var(--z-need-bg); color: var(--z-ink-2); }
 [data-eight] .one-agent__problem p { margin: 0; }
+[data-eight] .one-agent__problem p + p, [data-eight] .one-agent__problem code + p { margin-top: 6px; }
+[data-eight] .one-agent__problem p:last-child .z8-btn { margin-inline-start: 0; padding-inline-start: 0; }
 [data-eight] .one-agent__problem b { font-weight: 600; color: var(--z-need-ink); }
 [data-eight] .one-agent__problem code { display: block; margin-top: 6px; font-family: var(--z-mono); font-size: var(--z-fs-small); color: var(--z-ink); user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
 

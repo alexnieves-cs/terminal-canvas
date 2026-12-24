@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
-import type { AgentId } from '@shared/rooms'
+import { isAgentId, type AgentId } from '@shared/rooms'
 import type { PartProps } from '../contract'
 import { fillSection } from '../settings/sections'
 import { AgentSettings } from './AgentSettings'
@@ -17,7 +17,9 @@ export function shapeAt(target: EventTarget | null): AgentId | null {
   if (shape === null || shape.closest('.one-agent, label, [aria-hidden="true"]:not([data-agent-id])') !== null) return null
   const button = shape.closest('button')
   if (button !== null && !button.classList.contains('one-floor__card')) return null
-  return shape.dataset.agentId ?? null
+  // A room's own card wears a shape too, and a room is nobody.
+  const id = shape.dataset.agentId
+  return id !== undefined && isAgentId(id) ? id : null
 }
 
 /** YG: an agent's profile, opened from its shape anywhere. A keyboard opens it from the list in Settings, because a shape is a picture and no stop of its own. */

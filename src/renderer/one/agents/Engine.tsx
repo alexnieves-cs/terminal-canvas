@@ -5,18 +5,21 @@ import { BACKEND_IDS, BACKENDS, backendOf, backendOffered, type AgentBackend } f
 import { engineProblem, factsOf, type EngineProblem } from '@shared/agent-choice'
 import { changeEngine, undoEngine, type Changed } from '@shared/agent-engine'
 import { engineName } from '@shared/agent-support'
-import type { EngineFacts } from '@shared/plan-use'
+import { NEAR, type EngineFacts, type EngineModel } from '@shared/plan-use'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { OneEngine } from '../contract'
 import type { Engines } from './engines'
 import { choseWords, engineWords, opensWords, percent, stillWords, when, windowWords } from './words'
 
+const Again = ({ engines }: { engines: Engines }): JSX.Element => <Button look="quiet" disabled={engines.asking} onClick={engines.again}>{engines.asking ? 'Asking…' : 'Ask again'}</Button>
+
 /** What is in the way, and the line that mends it. */
-export function Problem({ is }: { is: EngineProblem }): JSX.Element {
+export function Problem({ is, engines }: { is: EngineProblem; engines: Engines }): JSX.Element {
   return (
     <div className="one-agent__problem" data-maybe={is.maybe || undefined}>
       <p><b>{is.why}.</b> {is.maybe === true ? 'If you are signed in another way, it will work all the same. If not: ' : ''}{is.fix}{is.line === undefined ? '.' : ':'}</p>
       {is.line !== undefined && <code>{is.line}</code>}
+      <p>{is.then === undefined ? '' : `${is.then}. `}<Again engines={engines} /></p>
     </div>
   )
 }
@@ -29,25 +32,26 @@ export function PlanLines({ facts, backend, engines, now }: { facts: EngineFacts
   return (
     <>
       <ul className="one-agent__windows">
-        {plan.windows.map((w) => (
-          <li key={windowWords(w)} data-near={w.used >= 0.85 || undefined}>
+        {plan.windows.map((w) => w.resetsAt !== undefined && w.resetsAt <= now ? <li key={windowWords(w)}><span><b>{windowWords(w)}</b><span>{opensWords(w, now)}</span></span></li> : (
+          <li key={windowWords(w)} data-near={w.used >= NEAR || undefined}>
             <span><b>{windowWords(w)}</b><span>{percent(w.used)} used</span></span>
             <span className="one-agent__bar" role="meter" aria-label={windowWords(w)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(w.used * 100))}><i style={{ width: `${Math.min(100, w.used * 100)}%` }} /></span>
-            <small>{opensWords(w, now)}</small>
+            <small>{[opensWords(w, now), w.at === undefined ? '' : `Said ${when(w.at, now)}`].filter((x) => x !== '').join('. ')}</small>
           </li>
         ))}
       </ul>
-      {plan.stopped === true && <p><b>{engineName(backend)} says it takes no more for now.</b></p>}
-      <p className="one-agent__from">{engineName(backend)} said so {when(plan.at, now)}. <Button look="quiet" disabled={engines.asking} onClick={engines.again}>{engines.asking ? 'Asking…' : 'Ask again'}</Button></p>
+      {plan.stopped === true && <p><b>{engineName(backend)} says it takes no more for now.</b>{plan.opensAt === undefined ? '' : ` It opens again ${when(plan.opensAt, now)}.`}</p>}
+      <p className="one-agent__from">{engineName(backend)} said so {when(plan.at, now)}. <Again engines={engines} /></p>
     </>
   )
 }
 
-interface PickProps { mate: PersistedTeammate; facts: readonly EngineFacts[]; onUse: (to: { backend: AgentBackend; model?: string }, fixed: boolean) => void; onCancel: () => void; busy: boolean }
+interface PickProps { mate: PersistedTeammate; engines: Engines; onUse: (to: { backend: AgentBackend; model?: string }, fixed: boolean) => void; onCancel: () => void; busy: boolean }
 
 /** Another program or model. Nothing changes before "Use it". */
-function Pick({ mate, facts, onUse, onCancel, busy }: PickProps): JSX.Element {
-  const optIn = useLab('agents'), group = useId()
+function Pick({ mate, engines, onUse, onCancel, busy }: PickProps): JSX.Element {
+  const optIn = useLab('agents'), group = useId(), facts = engines.facts ?? []
+  const [all, setAll] = useState(false)
   const [backend, setBackend] = useState<AgentBackend>(backendOf(mate.engine ?? {}))
   const [model, setModel] = useState<string | undefined>(mate.engine?.model)
   const [fixed, setFixed] = useState(mate.engine?.fixed === true)
@@ -56,6 +60,8 @@ function Pick({ mate, facts, onUse, onCancel, busy }: PickProps): JSX.Element {
   // One that was chosen and is no longer on the list is still what it is on.
   const gone = model !== undefined && !models.some((m) => m.value === model) ? model : undefined
   const own = models.find((m) => m.standard)
+  // What the program itself keeps back. The one it is on is never hidden.
+  const back = (m: EngineModel): boolean => m.older === true && m.value !== model && !all, hidden = models.filter(back).length
   return (
     <div className="one-agent__pick">
       <div className="one-agent__sides">
@@ -84,17 +90,18 @@ function Pick({ mate, facts, onUse, onCancel, busy }: PickProps): JSX.Element {
                 <span><b>Its own choice</b><small>{own === undefined ? 'Whatever the program is set to' : `${own.name} today`}</small></span>
               </label>
               {gone !== undefined && <label><input type="radio" name={`${group}m`} checked readOnly /><span><b>{gone}</b><small>Not on the program’s list now</small></span></label>}
-              {models.map((m) => (
+              {models.filter((m) => !back(m)).map((m) => (
                 <label key={m.value}>
                   <input type="radio" name={`${group}m`} checked={model === m.value} onChange={() => setModel(m.value)} />
                   <span><b>{m.name}</b><small>{m.says}</small></span>
                 </label>
               ))}
+              {hidden > 0 && <Button look="quiet" onClick={() => setAll(true)}>{hidden === 1 ? '1 more model' : `${hidden} more models`}</Button>}
             </div>
           )}
       </fieldset>
       </div>
-      {problem !== null && <Problem is={problem} />}
+      {problem !== null && <Problem is={problem} engines={engines} />}
       <div className="one-agent__fix">
         <div><b id={`${group}f`}>For good</b><small id={`${group}w`}>The lead then never changes it.</small></div>
         <Switch on={fixed} onChange={setFixed} aria-labelledby={`${group}f`} aria-describedby={`${group}w`} />
@@ -122,11 +129,14 @@ export function RunsOn({ engine, mate, engines, inHand }: RunsOnProps): JSX.Elem
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const backend = backendOf(mate.engine ?? {}), problem = engineProblem(facts, backend, optIn), before = mate.engine?.before
-  const save = async (changed: Changed): Promise<void> => {
-    if (!changed.ok) { setRefused(changed.reason); return }
+  // Made on the agent as it is kept now: this was drawn a while ago, and saving that whole would take back whatever else has changed since.
+  const save = async (change: (m: PersistedTeammate) => Changed): Promise<void> => {
     setBusy(true)
     setRefused(null)
     try {
+      const kept = (await window.canvas.teammate.list()).find((t) => t.id === mate.id)
+      const changed: Changed = kept === undefined ? { ok: false, reason: `${mate.name} is no longer there` } : change(kept)
+      if (!changed.ok) { setRefused(changed.reason); return }
       await window.canvas.teammate.save(changed.teammate)
       await engine.reloadTeammates()
       setOpen(false)
@@ -144,10 +154,10 @@ export function RunsOn({ engine, mate, engines, inHand }: RunsOnProps): JSX.Elem
         {!open && <Button onClick={() => { setRefused(null); setOpen(true) }}>Change</Button>}
       </div>
       {!open && before !== undefined && (
-        <p className="one-agent__was">Before: {before.backend === undefined && before.model === undefined ? 'nothing chosen' : engineWords(before, facts)}. <Button look="quiet" disabled={busy} onClick={() => void save(undoEngine(mate, Date.now()))}>Undo</Button></p>
+        <p className="one-agent__was">Before: {before.backend === undefined && before.model === undefined ? 'nothing chosen' : engineWords(before, facts)}. <Button look="quiet" disabled={busy} onClick={() => void save((m) => undoEngine(m, Date.now()))}>Undo</Button></p>
       )}
-      {!open && problem !== null && <Problem is={problem} />}
-      {open && <Pick mate={mate} facts={facts} busy={busy} onCancel={() => setOpen(false)} onUse={(to, fixed) => void save(changeEngine(mate, to, { by: 'you', at: Date.now(), ...(fixed ? { fixed: true as const } : {}) }))} />}
+      {!open && problem !== null && <Problem is={problem} engines={engines} />}
+      {open && <Pick mate={mate} engines={engines} busy={busy} onCancel={() => setOpen(false)} onUse={(to, fixed) => void save((m) => changeEngine(m, to, { by: 'you', at: Date.now(), ...(fixed ? { fixed: true as const } : {}) }))} />}
       {refused !== null && <p className="one-agent__refused" role="alert">{refused}</p>}
     </>
   )

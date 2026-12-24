@@ -11,7 +11,7 @@ import { useFloor } from '../floor/use-floor'
 import { useRooms } from '../use-rooms'
 import { PlanLines, RunsOn } from './Engine'
 import { useEngines } from './engines'
-import { ENOUGH, goodAt, nowOf, recordOf, roomsOf, spentOf } from './record'
+import { goodAt, nowOf, recordOf, roomsOf, spentOf } from './record'
 import { costWords, engineWords, when } from './words'
 
 /** The last pieces of work shown. The rest are in the rooms. */
@@ -40,22 +40,21 @@ export function Profile({ engine, id, go, onClose }: Pick<PartProps, 'engine' | 
   const mate = id.startsWith('t:') ? engine.teammates?.find((t) => t.id === id.slice(2)) : undefined
   const face = floor.find((r) => r.id === at.roomId)?.agents.find((a) => a.id === id) ?? floor.flatMap((r) => r.agents).find((a) => a.id === id)
   const name = mate?.name ?? face?.name ?? UNKNOWN_AGENT
-  const panelId = at.panelId ?? face?.panelId
+  const panelId = at.panelId ?? face?.panelId ?? (id.startsWith('p:') ? id.slice(2) : undefined)
   const panel = engine.panels.find((p) => p.rect.id === panelId)
   const chat = panel !== undefined && isChatPanel(panel) ? panel.chat : undefined
   const backend = mate !== undefined ? backendOf(mate.engine ?? {}) : backendOf(chat ?? {})
   const panels = [...new Set([...record.panels, ...(mate?.chats ?? [])])]
-  const spent = spentOf(panels, (p) => { const c = getChat(p); return c.snapshot?.meter?.spentUsd ?? c.snapshot?.costUsd ?? c.meta?.costUsd })
+  const spent = spentOf(panels, (p) => { const c = getChat(p); return c.snapshot === null && c.meta === undefined ? 'closed' :  c.snapshot?.meter?.spentUsd ?? c.snapshot?.costUsd ?? c.meta?.costUsd })
   const title = (itemId: string): string => engine.workItems.find((w) => w.id === itemId)?.title ?? UNKNOWN_TASK
   const to = (place: Parameters<typeof go>[0]): void => { onClose(); go(place) }
-  const good = goodAt(record)
   return (
     <Sheet modal wide title={name} className="one-agent" onClose={onClose}>
       <div className="one-agent__top">
         <AgentShape id={id} name={name === UNKNOWN_AGENT ? '?' : name} mark={face?.mark ?? 'idle'} size={104} />
         <div>
           <p className="one-agent__doing">{face === undefined ? 'It is in no room now' : upper(says(face))}</p>
-          <p>{good ?? `Too early to say what it is good at. That takes ${ENOUGH} pieces of work that somebody has judged.`}</p>
+          <p>{goodAt(record)}</p>
           <div className="one-agent__rooms">
             {roomsOf(rooms, id).map((r) => <Chip key={r.id} onClick={() => to({ level: 'room', roomId: r.id })}>{r.name}{r.lent ? ', away from it now' : ''}</Chip>)}
           </div>
