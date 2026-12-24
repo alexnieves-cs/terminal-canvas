@@ -1,5 +1,9 @@
 import type { Part } from '../contract'
+import { fillSection } from '../settings/sections'
+import { PhoneSettings } from './PhoneSettings'
 
-/** YP: pairing a phone. Mounted at every level by `extras.tsx`; empty until its lane fills it. */
+fillSection('phone', PhoneSettings)
+
+/** YP: pairing a phone. It stands in the settings sheet, and nowhere on the levels. */
 const PhonePart: Part = () => null
 export default PhonePart

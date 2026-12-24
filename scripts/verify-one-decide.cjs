@@ -93,6 +93,14 @@ async function mainHalf() {
   for (const deep of [JSON.stringify({ k: `line\n${secret}` }), JSON.stringify(JSON.stringify({ k: `a\t${secret}` }))]) { const s = make({ short: short({ item: { ...item, id: T.askId('p', '1'), kind: 'request' }, request: { tool: 'Write', action: '/x', rest: JSON.stringify({ content: deep }), risk: 'low' }, can: ['allow', 'deny'] }) }); hid.push((await s.menu.show('x')).short) }
   const named = make({ short: short({ request: { tool: 'x'.repeat(900), action: 'a', risk: 'low' }, can: ['allow', 'deny'] }) })
   ok('one-decide.scrub.4 a secret at the start of a line of what a tool is given is found, and then it can only be denied from here; so is one whose name was cut', hid.every((x) => !say(x).includes(secret) && say(x.can) === '["deny"]') && say((await named.menu.show('x')).short.can) === '["deny"]', say(hid.map((x) => x.request)))
+  /* Written out inside JSON, once and twice: what a coloured search leaves before a key, and a line break in Python's spelling. */
+  const word = `sk${'-'}ant-${'a1B2c3D4'.repeat(5)}`, hides = []
+  for (const at of ['\\u001b[K', '\\\\u001b[K', '\\U0000000a', '\\\\U0000000a']) hides.push((await make({ short: short({ request: { tool: 'Bash', action: `grep ${at}${word}`, risk: 'low' }, can: ['allow', 'deny'] }) }).menu.show('x')).short)
+  ok('one-decide.scrub.5 a key right after a written-out code is found', hides.every((x) => !say(x).includes(word.slice(0, 20)) && say(x.can) === '["deny"]'), say(hides.map((x) => x.request)))
+  const lots = make({ short: short({ request: { tool: 'Bash', action: '\\'.repeat(100_000), risk: 'low' }, can: ['allow', 'deny'] }) }), t0 = performance.now()
+  await lots.menu.show('x')
+  const took = Math.round(performance.now() - t0)
+  ok('one-decide.scrub.6 a request of 100,000 backslashes does not hold up the app', took < 1000, `${took} ms`)
   const full = make({ short: short() }), oldest = await full.menu.show('x'); for (let i = 1; i < T.KEYS_MAX; i += 1) await full.menu.show('x')
   const twice = [await full.menu.answer(oldest.key, 'accept'), await full.menu.answer(oldest.key, 'accept')]
   ok('one-decide.key.4 a key is still good when there are as many as are kept, and pressed again it says the same', twice[0].ok && say(twice[0]) === say(twice[1]), say(twice))

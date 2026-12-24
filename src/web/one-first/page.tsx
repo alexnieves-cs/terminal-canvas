@@ -27,6 +27,7 @@ import LeadPart from '@renderer/one/lead'
 import LeadKeeper from '@renderer/one/lead/keeper'
 import { LeadPlan } from '@renderer/one/lead/plan'
 import FirstPart from '@renderer/one/first'
+import { SKYLINE_BEFORE } from '@renderer/one/first/skyline-before'
 
 const ask = new URLSearchParams(location.search)
 document.documentElement.dataset.theme = ask.get('theme') === 'dark' ? 'dark' : 'light'
@@ -34,7 +35,7 @@ if (!ask.has('keep')) localStorage.clear()
 const FOLDER = '/Users/me/Library/Application Support/Terminal Canvas/practice/first-a1/skyline'
 
 /** What the page did, and the computer it plays, for the suite that drives it. */
-const log = { practice: 0, have: ask.get('have') ?? 'ready', git: ask.get('git') ?? 'yes', reports: [] as boolean[], prepared: [] as unknown[], plans: [] as unknown[], places: [] as Place[], move: (): void => {} }
+const log = { practice: 0, have: ask.get('have') ?? 'ready', git: ask.get('git') ?? 'yes', reports: [] as boolean[], prepared: [] as unknown[], plans: [] as unknown[], places: [] as Place[], move: (): void => {}, drawn: [] as unknown[], accept: async (): Promise<void> => {} }
 Object.assign(window, { firstLog: log })
 
 const report = async (again?: boolean): Promise<EnvReport> => {
@@ -52,7 +53,7 @@ if (ask.get('rooms') === '1') { const r = newRoom({ id: 'r1', name: 'Web app', g
 const never = (): (() => void) => () => {}
 Object.assign(window, { canvas: {
   env: { report },
-  practice: { room: async () => { log.practice += 1 }, prepare: async (project: unknown) => { log.prepared.push(project); await new Promise((r) => setTimeout(r, 120)); return log.git === 'none' ? { kind: 'refused', reason: 'git was not found on this computer' } : { kind: 'ready', dir: FOLDER, git: true } } },
+  practice: { picture: async (dir: string, name: string) => { log.drawn.push([dir, name]); await new Promise((r) => setTimeout(r, 60)); return name === 'no' ? { kind: 'refused', reason: 'the script did not finish' } : { kind: 'picture', svg: SKYLINE_BEFORE } }, room: async () => { log.practice += 1 }, prepare: async (project: unknown) => { log.prepared.push(project); await new Promise((r) => setTimeout(r, 120)); return log.git === 'none' ? { kind: 'refused', reason: 'git was not found on this computer' } : { kind: 'ready', dir: FOLDER, git: true } } },
   lead: { plan: async (req: { goal: string }): Promise<LeadPlanResult> => { log.plans.push(req); await new Promise((r) => setTimeout(r, 100)); return planFromWords(req.goal, { always: ['make test'], more: [], notes: [], scripts: {} }, 'This is a page') } },
   settings: { list: async () => [], onChanged: never },
   worktree: { list: async () => [] },
@@ -66,6 +67,8 @@ const rooms = createRoomsClient({
   save: async (_w, s) => { if (ask.get('save') === 'no') return { kind: 'refused', reason: 'The disk is full' }; if (ask.get('save') === 'slow') await new Promise((d) => setTimeout(d, 300)); const r = saveRooms(stored, s); if (r.kind === 'saved') stored = r.rooms; return structuredClone(r) }
 }, 'w')
 void rooms.load()
+/** What was asked for is in the project: the last step of a room, without the agents of the ones before. */
+log.accept = async () => { await rooms.change((all) => ({ ok: true, value: all.map((r) => ({ ...r, handovers: r.plan.map((w) => ({ itemId: w.itemId, events: [{ kind: 'accepted' as const, by: 'outside' as const, at: Date.now(), merged: { into: 'main', sha: 'c'.repeat(40), at: Date.now() } }] })) })) })) }
 
 function Page(): JSX.Element {
   const [items, setItems] = useState<PersistedWorkItem[]>(ask.has('tasks') ? [{ id: 't1', title: 'Fix the login', status: 'todo', createdAt: 1, updatedAt: 1 } as unknown as PersistedWorkItem] : [])
@@ -79,7 +82,7 @@ function Page(): JSX.Element {
   const panels = ask.has('panels') ? [{ kind: 'terminal', rect: { id: 'p1', x: 0, y: 0, w: 1, h: 1 }, terminal: { cwd: '/Users/me/code' }, spec: { cwd: '/Users/me/code' } }] : []
   const engine = {
     workspaceId, workspaceName: 'Mine', rooms, panels, panelsRef: { current: panels }, workItems: items, workItemsRef: itemsRef, teammates,
-    reloadTeammates: async () => { setTeammates(structuredClone(team)) },
+    taskContextFor: () => undefined, reloadTeammates: async () => { setTeammates(structuredClone(team)) },
     paletteActions: {
       addWorkItem: (t: PersistedWorkItem) => set(upsertWorkItem(itemsRef.current, t, Date.now())),
       removeWorkItem: (id: string) => { const r = removeWorkItem(itemsRef.current, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; set(r.items); return { kind: 'ran' } }

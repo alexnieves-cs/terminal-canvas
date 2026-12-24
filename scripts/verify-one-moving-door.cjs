@@ -168,7 +168,7 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     const rooms = M.createRoomsClient(door, a.ws)
     const read = {
       now: () => clock, rooms, item: (id) => w.workItems.find((i) => i.id === id), mate: (id) => mates.find((m) => m.id === id)?.name,
-      facts: () => ({ live: [], requests: [], went: [] }), lane: async () => null, held: () => false, behind: () => false,
+      ready: () => ({ kind: 'now' }), facts: () => ({ live: [], requests: [], went: [] }), lane: async () => null, held: () => false, behind: () => false,
       chats: () => w.panels.filter((p) => p.kind === 'chat').map((p) => ({ panelId: p.id, teammateId: p.chat.teammateId, cwd: p.chat.cwd })),
       chat: () => ({ snapshot: null, turns: [], live: null, refusal: null }), runs: async () => [], identity: async () => null, loose: async () => [], clashes: async () => null, head: async () => null
     }

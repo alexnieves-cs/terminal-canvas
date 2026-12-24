@@ -27,4 +27,23 @@
 }
 /* Short and narrow, the words come before the picture. */
 @media (max-width: 860px) and (max-height: 720px) { [data-eight] .one-first__picture:not(:has(button)) { display: none; } [data-eight] .one-first__picture:has(button) { min-height: 72px; } }
+/* M1293. A line about something you meet for the first time, inside the thing it is about. */
+[data-eight] .one-hint { box-sizing: border-box; margin: 0; padding: 9px 12px; border-radius: var(--z-r-s); background: var(--z-sel); color: var(--z-on-sel); font-size: var(--z-fs-ui); line-height: 1.4; text-align: start; text-wrap: pretty; animation: lead-in var(--z-t-3) var(--z-ease); }
+[data-eight] .one-hint .z8-btn { margin-top: var(--z-2); }
+/* Over the buttons it is about: read first, and never under the fold with them. */
+[data-eight] :is(.lead-plan__acts, .z8-sheet__acts) > .one-hint { order: -1; flex: 1 0 100%; }
+/* Under what waits for you, and not in it: that list scrolls, and in a low window the line was below its edge. */
+[data-eight] .room__talk:has(> .one-hint) > :is(.room__problem, .room__pause, .room__brought) { order: -2; }
+/* The conversation gives the room for it. The question keeps its size, or its last answer would be out of sight. */
+[data-eight] .room__talk:has(> .one-hint) > .room__brought { flex-shrink: 0; }
+[data-eight] .room__talk > .one-hint { order: -1; flex: none; margin-bottom: var(--z-3); }
+[data-eight] .z8-sheet__acts > .one-hint .z8-btn { margin: 0 0 0 var(--z-2); }
+[data-eight] .one-first-see__picture { aspect-ratio: 16 / 9; max-height: 46vh; margin-inline: auto; overflow: hidden; border-radius: var(--z-r-l); background: var(--z-tone); }
+[data-eight] .one-first-see__picture img { width: 100%; height: 100%; object-fit: contain; }
+[data-eight] .one-first-see form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--z-2); margin-top: var(--z-4); }
+[data-eight] .one-first-see label { flex: 1 1 220px; display: grid; gap: var(--z-1); font-size: var(--z-fs-small); }
+[data-eight] .one-first-see input { min-height: 40px; box-sizing: border-box; padding: 0 var(--z-3); border: 1px solid var(--z-rule); border-radius: var(--z-r-s); background: var(--z-solid); color: var(--z-ink); font: 500 var(--z-fs-body) var(--z-ui); }
+[data-eight] .one-first-see input:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
+[data-eight] .one-first-see .one-first__trouble { margin: var(--z-2) 0 0; color: var(--z-fail-ink); font-size: var(--z-fs-ui); }
+@media (forced-colors: active) { [data-eight] .one-hint { border: 1px solid; } }
 @media (forced-colors: active) { [data-eight] .one-first { border: 1px solid; } }

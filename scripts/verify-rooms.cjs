@@ -857,7 +857,7 @@ check('saved.loan.2 a chain of broken loans, a shared conversation and a task in
 })
 check('saved.text.1 text at its limit, with a key across the cut, reads back exactly as it was kept', () => {
   for (let pad = 0; pad < 60; pad += 1) {
-    const r = M.makeMove(rooms(), { kind: 'remember', roomId: 'web', note: { id: 'k', text: `${'x '.repeat((M.ROOM_TEXT_MAX - pad) / 2 | 0)}ghp_${'a'.repeat(36)} end`, by: 'you', at: 1 } }, by('you')).value
+    const r = M.makeMove(rooms(), { kind: 'remember', roomId: 'web', note: { id: 'k', text: `${'x '.repeat((M.ROOM_TEXT_MAX - pad) / 2 | 0)}ghp_${'a'.repeat(36)} end`, by: 'lead', at: 1 } }, by('lead')).value
     const x = parse(JSON.parse(JSON.stringify(r)))
     if (!eq(x.rooms, r) || r[0].memory[0].text.length > M.ROOM_TEXT_MAX) return { pass: false, pad }
   }
