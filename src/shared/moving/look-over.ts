@@ -55,9 +55,9 @@ export function lookOver(room: Room, items: readonly Started[], choice: { start:
 export type Comes =
   | { kind: 'nothing' }
   | { kind: 'starts' }
-  /** Nobody is in it, and the lead brings somebody in for work. */
-  | { kind: 'hires' }
-  /** Only conversations without a name, which are given no work while the lead sees the room as staffed; or nobody, and the lead cannot bring anybody. */
+  /** Nobody in it is given work, and the lead brings somebody in. `empty`: nobody is in it at all, not even a conversation without a name. */
+  | { kind: 'hires'; empty: boolean }
+  /** Nobody in it is given work, and the lead cannot bring anybody. */
   | { kind: 'nobody'; empty: boolean }
   /** So much waits for the person that the room gives out nothing new. */
   | { kind: 'paused'; waiting: number }
@@ -65,6 +65,11 @@ export type Comes =
 
 export function comesOf(room: Room, items: readonly Started[], start: ReadonlySet<string>, facts: RoomFacts, takesWork: (agent: AgentId) => boolean, leadBrings: (opened: Room, work: readonly string[]) => boolean): { work: string[]; comes: Comes } {
   const { fresh, begun } = startsIn(room, items), held = new Set(begun.flatMap((b) => (start.has(b.itemId) ? [] : [b.itemId])))
+  const landed = (itemId: string): boolean => items.some((i) => i.itemId === itemId && i.merged === true)
+  for (const { itemId } of room.plan) {
+    const s = handoverState(room.handovers.find((h) => h.itemId === itemId))
+    if (!landed(itemId) && (s.stuck || s.blocked !== undefined || s.stage === 'dropped')) held.add(itemId)
+  }
   // What comes after a piece that waits for the person waits with it.
   for (let more = true; more;) {
     more = false
@@ -74,11 +79,12 @@ export function comesOf(room: Room, items: readonly Started[], start: ReadonlySe
   if (work.length === 0) return { work, comes: { kind: 'nothing' } }
   const opened = lookOver(room, items, { start, stop: false, at: 0 }), next = opened.ok ? opened.value : room
   if (next.stopped !== undefined) return { work, comes: { kind: 'stopped' } }
-  const team = workingHere(next)
-  if (team.length === 0 ? !leadBrings(next, work) : !team.some(takesWork)) return { work, comes: { kind: 'nobody', empty: team.length === 0 } }
+  const team = workingHere(next), empty = team.length === 0, staffed = team.some(takesWork)
+  // What landed is out of the way of what comes after it: the room writes it down as accepted the first time it looks.
+  if (!staffed && !leadBrings({ ...next, plan: next.plan.filter((w) => !landed(w.itemId)) }, work)) return { work, comes: { kind: 'nobody', empty } }
   const waiting = waitingFor(next, facts)
   if (roomPaused(waiting)) return { work, comes: { kind: 'paused', waiting: waiting.length } }
-  return { work, comes: { kind: team.length === 0 ? 'hires' : 'starts' } }
+  return { work, comes: staffed ? { kind: 'starts' } : { kind: 'hires', empty } }
 }
 
 /** Asked of the lead itself. It names each piece that it can bring nobody for: most often it does not know the folder, which it tells from a room's own agents. */

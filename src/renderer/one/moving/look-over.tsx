@@ -1,6 +1,7 @@
 import { useId, useState, type JSX } from 'react'
 import { Button, Sheet, Switch } from '@renderer/eight'
 import { comesOf, leadBrings, lookOver, startsIn, type Comes, type Started } from '@shared/moving'
+import { takesWork } from '@shared/lead'
 import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
 import { factsFor } from '../lead/desk-for'
@@ -11,15 +12,17 @@ import { count } from './words'
 const startedOf = (i: OneEngine['workItems'][number]): Started =>
   ({ itemId: i.id, state: i.plan?.run !== undefined && i.plan.run.doneAt === undefined ? 'working' : i.state, merged: i.merged !== undefined })
 
+const UNNAMED = 'Nobody here is given work, because a conversation without a name takes none'
+
 function sentence(comes: Comes, n: number): string {
   const it = n === 1 ? 'this' : `these ${n}`
   switch (comes.kind) {
     case 'nothing': return 'Nothing here would start by itself. Once the room is open, you and the lead can give it work.'
     case 'starts': return `Agents here begin on ${it}, in this order, as they come free. They use your plan or key.`
-    case 'hires': return `Nobody works here yet. The lead brings agents in, and they begin on ${it}. They use your plan or key.`
+    case 'hires': return `${comes.empty ? 'Nobody works here yet' : UNNAMED}. The lead brings agents in, and they begin on ${it}. They use your plan or key.`
     case 'nobody': return comes.empty
       ? `Nobody works here yet, and the lead cannot tell whom to bring in. Nothing starts until you hire somebody for ${it}, or ask for a plan here.`
-      : `Nobody here is given work, because a conversation without a name takes none. Nothing starts until you hire somebody for ${it}.`
+      : `${UNNAMED}, and the lead cannot tell whom to bring in. Nothing starts until you hire somebody for ${it}, or ask for a plan here.`
     case 'paused': return `${comes.waiting} things here would wait for you, and a room gives out nothing new while two do. Once fewer than two are left, agents begin on ${it}. They use your plan or key.`
     case 'stopped': return `Everybody in this room was stopped. Nothing starts until you press Go on in it.`
   }
@@ -39,7 +42,7 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
   const { begun } = startsIn(room, items)
   const title = (itemId: string): string => engine.workItems.find((i) => i.id === itemId)?.title ?? itemId
   const notes = room.memory.filter((n) => n.by === 'import')
-  const { work, comes } = comesOf(room, items, start, roomFacts(room), (a) => a.startsWith('t:') && (engine.teammates?.some((t) => a === `t:${t.id}`) ?? true),
+  const { work, comes } = comesOf(room, items, start, roomFacts(room), (a) => takesWork(a, (id) => engine.teammates?.some((t) => t.id === id) ?? true),
     (opened, open) => leadBrings(engine.rooms.get() ?? [], factsFor(engine, engine.teammates ?? []))(opened, open))
   const starts = comes.kind === 'starts' || comes.kind === 'hires'
 

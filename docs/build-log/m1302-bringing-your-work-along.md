@@ -21,7 +21,8 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
   room's own copy, so the room would build it again from nothing. The look over records it as blocked, with a sentence
   that says why, and the person turns on what they do want built there.
 - **The look over does not guess what will start.** `comesOf` asks the room's own rules. Two pieces that had begun wait
-  for the person, and a room gives out nothing new while two things do. A conversation with no name is given no work.
+  for the person, and a room gives out nothing new while two things do. A conversation with no name is given no work, and the lead
+  brings somebody in for a room that has only those, when it knows the folder.
   In an empty room the lead is asked, by its own code, whether it can bring somebody in. For a moved one it mostly
   cannot: it tells the folder from a room's own agents. The first version said "Agents here begin on this" in all of
   these.
@@ -50,12 +51,8 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
 
 ## Not done
 
-- A room with only unnamed conversations has work and nobody to do it, and the lead does not see that: it counts them as
-  able to take it (`src/shared/lead/look.ts`). The look over says so. Asked of the lead.
 - An empty moved room gets nobody by itself, because nothing tells the lead its folder. The look over says so, and to
   hire somebody or ask for a plan there.
 - With "Restore panel layout" off since the launch, nothing is offered and nothing is said about it.
 - Not tried in the packaged app, on a Mac, or with a person's own canvas. The stand-in for main is a page.
 - The floor says of an unread room that it came from somewhere else, and names an agent by its folder. Asked of the lead.
-- `roomPromptFor` must leave unread rooms alone first (`src/shared/rooms/prompt.ts`): a chat that was going would be told
-  it works in a room. Asked of the lane that owns it. This does not merge before that is on `dev`.

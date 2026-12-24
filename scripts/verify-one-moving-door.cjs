@@ -216,9 +216,10 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
         const facts = { requests: [], requestsOf: () => null }
         // The lead as the app asks it, with the folder it can tell by itself or one from a plan.
         const placeOf = (r) => known ?? M.folderOf(r, mates)
+        const takes = (x) => mates.some((t) => x === `t:${t.id}`)
         const lead = () => ({ waiting: (r) => R.waitingFor(r, facts), task: (id) => { const x = ws.workItems.find((i) => i.id === id); return x && { title: x.title, checks: ['npm test'] } },
-          roster: (r) => mates.map((t) => M.handOf(t, placeOf(r))), folder: placeOf, working: () => false, nameOf: (x) => x, limit: 0 })
-        const { work, comes } = M.comesOf(room, items, start, facts, (x) => mates.some((t) => x === `t:${t.id}`), M.leadBrings([room], lead(room)))
+          roster: (r) => mates.map((t) => M.handOf(t, placeOf(r))), folder: placeOf, takes, working: () => false, nameOf: (x) => x, limit: 0 })
+        const { work, comes } = M.comesOf(room, items, start, facts, takes, M.leadBrings([room], lead(room)))
         const b = app(); const kept = b.store.saveRooms(b.ws, { rooms: [{ ...room, rev: 0 }], removed: [] })
         if (kept.kind !== 'saved') throw new Error(JSON.stringify([kept, room.team]))
         // Landed on the canvas since the move: the runner sees that on the task.
@@ -229,22 +230,29 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
         const given = w.rooms.get()[0].handovers.filter((h) => h.events.some((e) => e.kind === 'assigned')).map((h) => h.itemId)
         const kind = comes.kind === 'nobody' && comes.empty ? 'cannot' : comes.kind
         said[kind] = (said[kind] ?? 0) + 1
-        if (room.team.length === 0 && (kind === 'hires' || kind === 'cannot' || kind === 'paused')) {
+        if (!room.team.some((t) => takes(t.agentId)) && (kind === 'hires' || kind === 'cannot' || kind === 'nobody' || kind === 'paused')) {
           const move = M.look([M.lookOver(room, items, { start, stop: false, at: clock }).value], { ...lead(), waiting: () => [] }).move
-          if ((move?.act.kind === 'hire') !== (kind !== 'cannot')) wrong.push(['lead', state, let_, known, kind, move?.act])
+          if ((move?.act.kind === 'hire') !== (kind === 'hires' || kind === 'paused')) wrong.push(['lead', state, let_, known, kind, move?.act])
         }
         if ((state === 'done' && let_ === 'none' && given.length > 0) || (given.length > 0) !== (comes.kind === 'starts') || given.some((x) => !work.includes(x))) wrong.push([state, let_, room.team.length, comes, given])
       }
     }
     return (wrong.length === 0 && ['nothing', 'starts', 'hires', 'cannot', 'nobody', 'paused'].every((k) => said[k] > 0)) || { said, wrong: wrong.slice(0, 5) }
   })
-  await check('door.look.5 what comes after held work waits with it, and a piece whose turn has not come is no sign that the lead brings somebody', () => {
+  await check('door.look.5 what comes after held work waits with it, whoever held it, and not after landed work; and a piece whose turn has not come is no sign that the lead brings somebody', () => {
     const a = app(); moved(a)
     const room = a.store.rooms(a.ws).find((r) => r.plan.length === 2 && r.handovers.length === 0), [x, y] = room.plan.map((p) => p.itemId)
     const after = { ...room, team: [], plan: [room.plan[0], { ...room.plan[1], after: [x] }] }
-    const facts = { requests: [], requestsOf: () => null }, lead = { waiting: (r) => R.waitingFor(r, facts), task: () => ({ title: 'x', checks: ['npm test'] }), roster: () => [], folder: () => undefined, working: () => false, nameOf: (n) => n, limit: 0 }
+    const facts = { requests: [], requestsOf: () => null }, lead = { waiting: (r) => R.waitingFor(r, facts), task: () => ({ title: 'x', checks: ['npm test'] }), roster: () => [], folder: () => undefined, takes: () => true, working: () => false, nameOf: (n) => n, limit: 0 }
     const say = (state) => { const r = M.comesOf(after, [{ itemId: x, state }, { itemId: y, state: 'todo' }], new Set(), facts, () => true, M.leadBrings([after], lead)); return [r.work, r.comes] }
-    return eq([say('working'), say('todo')], [[[], { kind: 'nothing' }], [[x, y], { kind: 'nobody', empty: true }]])
+    const mates = a.store.current().teammates, able = { ...lead, roster: () => mates.map((t) => M.handOf(t, '/Users/me/shop')), folder: () => '/Users/me/shop' }
+    // Landed since the move, it is accepted the first time the room looks, so what comes after it can start.
+    const landed = M.comesOf(after, [{ itemId: x, state: 'done', merged: true }, { itemId: y, state: 'todo' }], new Set(), facts, () => true, M.leadBrings([after], able))
+    // Waiting for the person already, before anybody looked the room over.
+    const stuck = R.recordHandover(after, x, { kind: 'blocked', at: clock, why: 'It asked' }, [])
+    if (!stuck.ok) throw new Error(stuck.reason)
+    const waits = M.comesOf(stuck.value, [{ itemId: x, state: 'todo' }, { itemId: y, state: 'todo' }], new Set(), facts, () => true, M.leadBrings([stuck.value], able))
+    return eq([say('working'), say('todo'), landed, waits], [[[], { kind: 'nothing' }], [[x, y], { kind: 'nobody', empty: true }], { work: [y], comes: { kind: 'hires', empty: true } }, { work: [], comes: { kind: 'nothing' } }])
   })
   await check('door.look.2 opened with nothing started, the runner starts nothing; a room somebody else looked over first is left as it is', async () => {
     const a = app(); moved(a)

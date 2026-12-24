@@ -10,10 +10,10 @@ Lane YO, moving old work over. Only this lane writes here.
 - M1302: the screen, and the look over of any room nobody has read. `docs/build-log/m1302-bringing-your-work-along.md`.
 
 **Next**
-- Nothing planned.
+- M1303: things you opened yourself, in a room beside its agents (`src/renderer/one/yours/`). It needs `yours` on a room (lane YM).
 
 **Blocked**
-- M1302 waits for `roomPromptFor` to skip unread rooms (`src/shared/rooms/prompt.ts`, lane YM).
+- Nothing.
 
 **For the lead**
 - The floor says of an unread room that it came from somewhere else. A moved one did not. "Nobody has looked this
