@@ -30,8 +30,8 @@ export interface BrowserEngineDeps {
   BrowserWindow: typeof BrowserWindowType
   sessionOf: (partition: string) => Session
   lookup: (host: string) => Promise<readonly string[]>
-  /** Where pictures and files go, one folder for each browser. */
-  dir: string
+  /** Where an agent's pictures and files go. Each browser it opens gets a folder of its own in there. */
+  dir: (panelId: string) => string
   /** The room's own servers, asked afresh. */
   servers: (roomId: string) => Promise<readonly OwnServer[]>
   /** Does any program listen on this port of this machine? Null: it could not be found out. */
@@ -59,6 +59,8 @@ export interface BrowserEngine {
   /** A site was taken off a room's list: open connections to it go too. */
   limitsChanged(roomId: string): void
   open(): readonly { panelId: string; roomId: string; url: string }[]
+  /** Its turn is over. Whoever sends it on may have changed their mind, so what they said no to may be asked again. */
+  forgive(panelId: string): void
 }
 
 const MOST_BROWSERS = 8
@@ -133,6 +135,7 @@ export function createBrowserEngine(deps: BrowserEngineDeps): BrowserEngine {
     },
     stopAll: async () => { await Promise.all([...browsers.values()].map((b) => b.end('the app is closing'))) },
     limitsChanged: (roomId) => { for (const b of browsers.values()) if (b.who.roomId === roomId) b.limitsChanged() },
+    forgive: (panelId) => { const s = shared.said.get(panelId); s?.no.clear(); s?.back.clear() },
     open: () => [...browsers.values()].map((b) => ({ ...b.who, url: b.url() }))
   }
   return engine
@@ -196,7 +199,7 @@ class AgentBrowser {
     said.roomId = who.roomId
     shared.said.set(who.panelId, said)
     this.said = said
-    this.dir = join(deps.dir, `${deps.now().toString(36)}-${randomBytes(4).toString('hex')}`)
+    this.dir = join(deps.dir(who.panelId), `${deps.now().toString(36)}-${randomBytes(4).toString('hex')}`)
   }
 
   url(): string { return this.window === null || this.window.isDestroyed() ? '' : this.window.webContents.getURL() }

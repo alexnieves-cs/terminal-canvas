@@ -116,7 +116,7 @@ app.whenReady().then(async () => {
   let slow = 0
   const engine = E.createBrowserEngine({
     listening: (port) => find.listening(port), answerMs: 4000,
-    app, BrowserWindow, sessionOf: (p) => session.fromPartition(p), lookup: async () => [], dir: join(TMP, 'browser'), now: Date.now, askWaitMs: 1500,
+    app, BrowserWindow, sessionOf: (p) => session.fromPartition(p), lookup: async () => [], dir: () => join(TMP, 'browser'), now: Date.now, askWaitMs: 1500,
     servers: async () => { if (slow > 0) await sleep(slow); return find({ pids: [child.pid], tokens: [] }) }, sites: (room) => sites.get(room) ?? [], allowSite: (room, s) => { sites.set(room, [...(sites.get(room) ?? []), s]) },
     heldBack: () => held, record: (a) => acts.push(a),
     ask: (who, q, signal) => { const one = { who, q, gone: false }; asked.push(one); signal.addEventListener('abort', () => { one.gone = true }); return Promise.resolve(answer(q)) }

@@ -164,6 +164,9 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     // M98. Resolved at CALL time through `state.approvals`: the tracker is
     // created after the manager (it subscribes to it), so a captured
     // reference here would be null for the life of the app.
+    // M1201. Its browser stops with it, at once, and it is told that it has one.
+    onInterrupt: (id) => state.browsers?.interrupted(id),
+    browserDir: (id, cwd, order) => state.browsers?.dirFor(id, cwd, order),
     preAnswer: (id, toolName, input) => state.approvals?.granted(id, toolName, input) ?? false
     ,
     // M475. A gated auto run's check: the login shell, the session's folder.
@@ -315,6 +318,7 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     const owner = state.currentUserId()
     const event: AgentSessionEvent = owner === null ? raw : { ...raw, owner }
     approvals.apply(event)
+    state.browsers?.heard(event)
     if (event.type === 'turn') agentTranscripts.appendTurn(event.id, event.turn)
     if (event.type === 'turn-removed') agentTranscripts.removeTurn(event.id, event.turnId)
     if (event.type === 'result') {

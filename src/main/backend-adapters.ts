@@ -66,6 +66,8 @@ export interface BackendArgsInput {
   sessionId: string
   agentOptions?: AgentOptions
   appendSystemPrompt?: string
+  /** M1201. Where its browser puts pictures. Read by claude's row only: the others are not told they have one. */
+  browserDir?: string
   /** M120. A chat with no place: the row's `sandboxArgs` are appended (codex, whose resume has no such flag, is told in its options). */
   sandbox?: true
   /** M725. The turn's images as files, for a row that takes them by path (copilot's `--attachment`). */
@@ -208,7 +210,8 @@ export const BACKEND_ADAPTERS: Readonly<Record<AgentBackend, BackendAdapter>> = 
       // M81. Rides EVERY spawn, fresh or resumed: the CLI keeps no record of
       // it, so a resumed supervisor without it would stop being one. Absent
       // stays absent — the builder tests presence.
-      ...(input.appendSystemPrompt === undefined ? {} : { appendSystemPrompt: input.appendSystemPrompt })
+      ...(input.appendSystemPrompt === undefined ? {} : { appendSystemPrompt: input.appendSystemPrompt }),
+      ...(input.browserDir === undefined ? {} : { browserDir: input.browserDir })
     }), ...sandboxTail('claude', input)],
     parseChunk: parseStreamChunk
   },

@@ -173,6 +173,8 @@ export function createControlWiring(state: MainState, stores: Stores, places: Pl
         return requestFromRendererWith<WireAnswer | null, WireAsk>(wc, IPC_EVENTS.WIRE_ASK, req, null, 2000)
       }
     },
+    // M1201. An agent's own browser, by its token.
+    browser: async (panelId, ask) => state.browsers?.run(panelId, ask) ?? { ok: false, why: 'there is no browser for agents in this window' },
     phoneTest: () => stores.phoneAlerts.test(),
     webhookTest: () => stores.webhookAlerts.test(),
     hook: (panel, secret, state) => ptyManager.hook(panel, secret, state),
