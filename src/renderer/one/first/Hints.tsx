@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@renderer/eight'
 import { useApprovals, useChatsVersion } from '@renderer/chat/chat-store'
-import { answerRequest, handoverState, standingEvents, waitingFor, type Room } from '@shared/rooms'
-import type { PartProps, Place } from '../contract'
+import { answerRequest, handoverState, waitingFor, type Room } from '@shared/rooms'
+import type { PartProps } from '../contract'
 import { deskFor, useDesk } from '../lead/desk-for'
 import { roomFacts } from '../room/facts'
+import { linesFor } from './lines'
 import { firstIsOver, said, type First, type HintId } from './progress'
 import { SeeIt } from './SeeIt'
 
@@ -15,29 +16,6 @@ import { SeeIt } from './SeeIt'
  * beside the thing it is about, for as long as that thing is there, and then
  * never again. Nothing waits for it and there is nothing to close.
  */
-interface Line { id: HintId; words: string; /** Where it stands, inside the level you are at. */ at: string }
-
-/** What is happening in the room now that could be said something about, the most pressing first. */
-export function linesFor(room: Room, place: Place, planReady: boolean, asked: 'less' | 'always' | null, nameOf: (agent: string) => string): Line[] {
-  const works = room.plan.map((w) => { const h = room.handovers.find((x) => x.itemId === w.itemId); return { itemId: w.itemId, h, s: handoverState(h) } })
-  if (place.level === 'proof') {
-    return works.some((w) => w.itemId === place.itemId && w.s.stage === 'deciding' && w.s.blocked === undefined) ? [{ id: 'proof', words: 'This change is not in your project yet. Accept puts it there.', at: '.proof .z8-sheet__acts' }] : []
-  }
-  if (place.level !== 'room') return []
-  const lines: Line[] = []
-  if (asked !== null) lines.push({ id: 'ask', words: `The agent waits until you answer.${asked === 'less' ? ' To be asked less, choose “Ask if risky”.' : ''}`, at: '.room__talk' })
-  if (planReady) lines.push({ id: 'plan', words: 'Nothing is built until you press Start. You can change the plan first.', at: '.lead-plan__acts' })
-  for (const { h, s } of works) {
-    if (s.stuck || s.blocked !== undefined || s.agent === undefined) continue
-    const breaker = s.breakers.at(-1)
-    // It also goes back for a reader, for you, and for a clash with other work. Nobody broke it then.
-    const why = standingEvents(h?.events ?? []).filter((e) => ['found', 'read', 'sent-back', 'updated'].includes(e.kind)).at(-1)
-    if (s.stage === 'fixing' && why?.kind === 'found' && breaker !== undefined) lines.push({ id: 'fix', words: `${nameOf(breaker)} broke it, so it went back to ${nameOf(s.agent)}. This is what the checking is for.`, at: '.lead-plan' })
-    if (s.stage === 'breaking') lines.push({ id: 'break', words: `${nameOf(s.agent)} did not build this. Its job is to break it.`, at: '.lead-plan' })
-  }
-  return lines
-}
-
 export function Hints({ engine, place, go, first }: PartProps & { first: First }): JSX.Element | null {
   // Not here: it was thrown away, or another workspace is open and it is still where it was. Either way there is nothing to say here.
   const room = engine.rooms.get()?.find((r) => r.id === first.roomId)
@@ -77,7 +55,7 @@ function InRoom({ engine, place, go, first, room }: PartProps & { first: First; 
   const done = accepted.length > 0 && (first.picture === undefined || works.every((w) => w.stage === 'accepted' || w.stage === 'dropped'))
   useEffect(() => { if (done && first.picture === undefined) firstIsOver() }, [done, first.picture])
 
-  if (seeing && first.picture !== undefined) return <SeeIt dir={first.picture} onClose={() => { setSeeing(false); firstIsOver() }} onOwn={() => { setSeeing(false); firstIsOver(); go({ level: 'floor' }); setTimeout(() => document.querySelector<HTMLElement>('.one .z8-prompt textarea')?.focus({ preventScroll: true }), 0) }} />
+  if (seeing && first.picture !== undefined) return <SeeIt dir={first.picture} onClose={(seen) => { setSeeing(false); if (seen) firstIsOver() }} onOwn={() => { setSeeing(false); firstIsOver(); go({ level: 'floor' }); setTimeout(() => document.querySelector<HTMLElement>('.one .z8-prompt textarea')?.focus({ preventScroll: true }), 0) }} />
   if (!here) return null
   // The change itself is the last thing to meet, and it is drawn only when asked: that runs the project's own script.
   if (done && first.picture !== undefined && (place.level === 'room' || (place.level === 'proof' && accepted.includes(place.itemId)))) {

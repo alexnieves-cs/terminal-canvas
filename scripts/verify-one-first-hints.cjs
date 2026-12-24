@@ -32,6 +32,9 @@ app.whenReady().then(async () => {
   await shot('plan')
   ok('first-hints.1 the first plan says that nothing is built until you press Start, beside Start', began.had === null && began.hint?.n === 1 && /Nothing is built until you press Start/.test(began.hint.words) && /lead-plan__acts/.test(began.hint.at) && began.hint.seen, say(began))
 
+  const back = await js(`press(/^Floor$/, '.one-bar__path'); await until(() => $('.one-layer[data-here] .one-floor__card')); await rest(500); const out = { hint: hint(), said: JSON.parse(localStorage.getItem('tc-first-steps')).said }; $('.one-layer[data-here] .one-floor__card').click(); await until(() => hint()?.seen); return { out, hint: hint() }`)
+  ok('first-hints.9 stepping out to the floor and back is not the end of a line', back.out.hint === null && back.out.said.length === 0 && /Nothing is built/.test(back.hint?.words), say(back))
+
   // Every line that stood there is kept, with what it stood in.
   await js(`press(/^Start/); window.lines = []; window.shotAt = null
     const know = () => { const h = hint(); if (h && window.lines.at(-1)?.words !== h.words) window.lines.push({ ...h, at: h.at, asked: all('.room__brought .z8-brought').length }) }
@@ -57,6 +60,10 @@ app.whenReady().then(async () => {
 
   // Other rooms are here and that one is not (thrown away, or in another workspace), and what is stored in no shape at all.
   await js(`localStorage.setItem('tc-first-steps', '{"roomId":"gone","said":["plan"]}'); return true`)
+  await js(`localStorage.clear(); return true`)
+  await win.loadURL(page.url('pace=0.35'))
+  const old = await js(`await until(() => $('.one-floor__card')); await until(() => localStorage.getItem('tc-first-steps') !== null, 60); $('.one-floor__card').click(); await until(() => $('.one-layer[data-here] .lead-plan')); await rest(600); const at = localStorage.getItem('tc-first-steps'); localStorage.setItem('tc-first-steps', '{"roomId":"gone","said":["plan"]}'); return { stored: at, hint: hint() }`)
+  ok('first-hints.10 somebody whose rooms are already here is told nothing', old.stored === 'null' && old.hint === null, say(old))
   await win.loadURL(page.url('pace=0.35'))
   const gone = await js(`await until(() => $('.one-floor__card')); await rest(600); const kept = localStorage.getItem('tc-first-steps'); localStorage.setItem('tc-first-steps', '{"roomId":3'); return { card: $('.one-first') !== null, hint: hint(), kept, empty: $('.one-floor__empty') !== null }`)
   await win.loadURL(page.url('first&pace=0.35'))
@@ -64,12 +71,12 @@ app.whenReady().then(async () => {
   ok('first-hints.6 a first room that is not there, or a note about it that cannot be read, says nothing and breaks nothing', gone.hint === null && !gone.card && !gone.empty && /"said":\["plan"\]/.test(gone.kept) && gone.broken.hint === null && gone.broken.drawn, say(gone))
 
   await win.loadURL(page.url('first&pace=0.35'))
-  win.setContentSize(1024, 700)
-  const asked = await js(`${begin(1)} press(/^Start/); await until(() => /waits until you answer/.test(hint()?.words)); await until(() => hint()?.seen); await rest(400); const b = $('.room__brought').getBoundingClientRect(), h = $('.one-hint').getBoundingClientRect(); return { ...hint(), under: h.top >= b.bottom - 1 && h.bottom < $('.room__talk h2').getBoundingClientRect().top }`)
+  win.setContentSize(1024, 640)
+  const asked = await js(`${begin(1)} press(/^Start/); await until(() => /waits until you answer/.test(hint()?.words)); await until(() => hint()?.seen); await rest(400); const b = $('.room__brought').getBoundingClientRect(), h = $('.one-hint').getBoundingClientRect(); return { ...hint(), no: (() => { const n = all('.room__brought button').find((x) => /^Do not allow$/.test(x.textContent.trim())); const r = n?.getBoundingClientRect(); return !!r && n.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })(), bar: (() => { const f = $('.one .z8-prompt textarea'); const r = f?.getBoundingClientRect(); return !!r && f.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })(), under: h.top >= b.bottom - 1 && h.bottom < $('.room__talk h2').getBoundingClientRect().top }`)
   await shot('ask')
   win.setContentSize(1280, 800)
   const answered = await js(`press(/^Allow once$/); await until(() => !/waits until/.test(hint()?.words)); return { hint: hint(), said: JSON.parse(localStorage.getItem('tc-first-steps')).said }`)
-  ok('first-hints.8 the first permission says that the agent waits and how to be asked less, under the question, and goes with your answer', asked?.n === 1 && /choose “Ask if risky”/.test(asked.words) && /room__talk/.test(asked.at) && asked.under && asked.seen && answered.said.includes('ask'), say({ asked, answered }))
+  ok('first-hints.8 the first permission says that the agent waits and how to be asked less, under the question, and goes with your answer', asked?.n === 1 && /choose “Ask if risky”/.test(asked.words) && /room__talk/.test(asked.at) && asked.under && asked.seen && asked.no && asked.bar && answered.said.includes('ask'), say({ asked, answered }))
   ok('first-hints.7 no error on the page', errors.length === 0, errors.slice(0, 3).join('\n'))
 
   clearTimeout(watchdog)

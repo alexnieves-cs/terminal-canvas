@@ -34,6 +34,8 @@
 [data-eight] :is(.lead-plan__acts, .z8-sheet__acts) > .one-hint { order: -1; flex: 1 0 100%; }
 /* Under what waits for you, and not in it: that list scrolls, and in a low window the line was below its edge. */
 [data-eight] .room__talk:has(> .one-hint) > :is(.room__problem, .room__pause, .room__brought) { order: -2; }
+/* The conversation gives the room for it. The question keeps its size, or its last answer would be out of sight. */
+[data-eight] .room__talk:has(> .one-hint) > .room__brought { flex-shrink: 0; }
 [data-eight] .room__talk > .one-hint { order: -1; flex: none; margin-bottom: var(--z-3); }
 [data-eight] .z8-sheet__acts > .one-hint .z8-btn { margin: 0 0 0 var(--z-2); }
 [data-eight] .one-first-see__picture { aspect-ratio: 16 / 9; max-height: 46vh; margin-inline: auto; overflow: hidden; border-radius: var(--z-r-l); background: var(--z-tone); }

@@ -15,7 +15,7 @@ two minutes and with nothing to read first. Now each says one line where it is m
 
 The advice about being asked less is left out when “Ask if risky” would ask too, and nobody is said to have broken work
 that went back for another reason. A line goes when the thing it is about is over. There is nothing to close and nothing waits for it. Only the first
-room on this computer is explained, whether it came from the card or from your own words, and `tc-first-steps` keeps how far
+room on this computer is explained, whether it came from the card or from your own words (after “Not now” too), and `tc-first-steps` keeps how far
 it got. Somebody whose rooms are already there when the window
 first reads them is told nothing.
 
@@ -30,6 +30,7 @@ The project's script was changed by agents, so it runs on that press and not bef
 
 **Checks.** `scripts/verify-one-first-hints.cjs` drives a whole first room, from the sentence to Accept, in the real window with
 scripted agents. `verify-one-first-way` 17 and 18 are the picture.
+`scripts/verify-one-first-lines.cjs` asks what is said in every state a room can be in.
 
 `npm run affected` now knows the practice page as a way into the app, and `one-first-live.cjs` can read before it presses
 (`TC_LIVE_READ`), so that a timed run is nearer to a person's.

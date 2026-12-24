@@ -7,9 +7,10 @@ Lane YF, the first ten minutes. Only this lane writes here.
 - M1291: the first card on an empty floor.
 - M1292: the practice room, in a window of its own, when there is no agent yet.
 - M1293: one line at each first meeting, and the accepted change drawn with your own name.
+- M1294: five timed runs with a real agent. The middle one is 158 seconds.
 
 **Next**
-- Five timed runs in the built app with a real agent.
+- A real Mac: the practice window, and the first change with a person at the keys.
 
 **Blocked**
 - Nothing.
