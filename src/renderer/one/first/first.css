@@ -1,12 +1,14 @@
 /* M1291. The first card. It has the floor to itself, between the level bar and the prompt bar. */
 [data-eight] .one-first { position: absolute; z-index: 2; inset: 60px var(--z-6) 140px; margin: auto; width: min(960px, calc(100% - 2 * var(--z-6))); height: fit-content; max-height: calc(100% - 200px); overflow: auto; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: var(--z-6); padding: var(--z-4); border-radius: var(--z-r-xxl); background: var(--z-sheet); box-shadow: var(--z-edge), var(--z-lift-2); }
-[data-eight] .one-first__away { position: absolute; top: var(--z-3); right: var(--z-3); }
+[data-eight] .one-first__away { position: absolute; top: var(--z-3); right: var(--z-3); background: var(--z-sheet); /* narrow, it lies on the picture */ }
 /* The floor's own words for "no rooms" say the same thing in the same place. */
 [data-eight].one:has(.one-first) .one-floor__empty { visibility: hidden; }
 [data-eight] .one-first__picture { position: relative; margin: 0; align-self: stretch; min-height: 240px; overflow: hidden; border-radius: var(--z-r-l); }
 [data-eight] .one-first__picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
 /* On the dark ground of the picture whatever the theme, so it is drawn with the dark one's ink. */
 [data-eight] .one-first__picture figcaption { color-scheme: dark; position: absolute; left: 50%; bottom: 4.5%; translate: -50% 0; padding: var(--z-1) var(--z-4); border: 1.5px dashed var(--z-ink-3); border-radius: var(--z-r-s); color: var(--z-ink-2); font-size: var(--z-fs-small); white-space: nowrap; }
+/* With no agent here there is no change to make yet, so the picture offers what can be seen without one. */
+[data-eight] .one-first__practice { position: absolute; left: 50%; bottom: var(--z-3); translate: -50% 0; white-space: nowrap; }
 [data-eight] .one-first__words { min-width: 0; padding: var(--z-4) var(--z-4) var(--z-4) 0; }
 [data-eight] .one-first__words .z8-headline { text-align: start; }
 [data-eight] .one-first__words p { margin: var(--z-3) 0 0; color: var(--z-ink-2); font-size: var(--z-fs-sub); line-height: 1.5; text-wrap: pretty; }
@@ -24,5 +26,5 @@
   [data-eight] .one-first__words { padding: var(--z-4); }
 }
 /* Short and narrow, the words come before the picture. */
-@media (max-width: 860px) and (max-height: 720px) { [data-eight] .one-first__picture { display: none; } }
+@media (max-width: 860px) and (max-height: 720px) { [data-eight] .one-first__picture:not(:has(button)) { display: none; } [data-eight] .one-first__picture:has(button) { min-height: 72px; } }
 @media (forced-colors: active) { [data-eight] .one-first { border: 1px solid; } }
