@@ -202,7 +202,7 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   ok('zoom.screen.2 it grew out of the small one', grow != null && grow.x > 100 && grow.w < W, JSON.stringify(grow))
   await press('Escape')
   ok('zoom.screen.3 Escape goes out one level, to the room', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
-  ok('zoom.screen.4 and the keyboard to the small screen', (await focused()) === ids[4] && await js(`document.activeElement.textContent.includes('Edda')`), await focused())
+  ok('zoom.screen.4 and the keyboard to the small screen', (await focused()) === ids[4] && await js(`document.activeElement.matches('.room__who > button:not([aria-label])')`), await js(`document.activeElement.outerHTML.slice(0, 200)`))
   await press('+')
   ok('zoom.screen.5 + goes in to what has the keyboard', exact(await rest('screen', 'Edda')))
   // A push that has not been let go, and then a key: the key has the last word.
