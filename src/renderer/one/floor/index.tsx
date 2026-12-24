@@ -109,7 +109,7 @@ export default function Floor({ floor, outside, unread, rooms, plan, shown, go, 
                     ? <span className="one-floor__count">{room.needs} for you{room.paused ? ', paused' : ''}</span>
                     : room.tasks.accepted > 0 && <span className="one-floor__count">{room.tasks.accepted} of {room.tasks.total} accepted</span>}
                 </span>
-                <span className="one-floor__goal" dir="auto">{room.unread ? 'From somewhere else. Look it over before anything starts.' : room.goal}</span>
+                <span className="one-floor__goal" dir="auto">{room.unread ? 'Nobody has looked this room over yet. Nothing starts until you do.' : room.goal}</span>
                 <span className="one-floor__crew" data-words={seats.words ?? undefined}>
                   {room.agents.slice(0, seats.most).map((a) => (
                     <span key={a.id} className="one-floor__seat">

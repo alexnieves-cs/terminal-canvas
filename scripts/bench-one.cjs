@@ -183,6 +183,8 @@ async function runOnce(tree, f, index) {
     await R.sleep(1500)
     const bare = await app.js(`window.__bench.run('bare', ${f.seconds * 1000})`)
     await over(false)
+    out = { tree: tree.label, run: index + 1, gpu, phases: { bare }, profile: {} }
+    at = 'getting thirty agents to work'
     say('the new window opens')
 
     const terminals = await R.openPanels(app, f.terminals, 15000, Array(f.terminals).fill(repo))
@@ -211,7 +213,6 @@ async function runOnce(tree, f, index) {
     const idOf = { screen: chats[0], terminal: terminals[0], pinch: chats[0], fly: chats[1] ?? chats[0] }
     const go = (p, ms) => app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)}).then(() => window.__bench.run('${p}', ${ms}, ${JSON.stringify(idOf[p] ?? null)}))`)
     say(`${terminals.length} terminals and ${chats.length} chats at work (gpu: ${gpu})`)
-    out = { tree: tree.label, run: index + 1, gpu, phases: { bare }, profile: {} }
     for (const p of f.only) {
       at = p
       // Once through first, kept out of the numbers.
@@ -230,7 +231,7 @@ async function runOnce(tree, f, index) {
     return out
   } catch (e) {
     if (!stuck || out === null) throw e
-    console.log(`STUCK ${tree.label}: in ${at} the app answered nothing for ${STUCK_MS / 1000} s, and was closed`)
+    console.log(`STUCK ${tree.label}, ${at}: the app answered nothing for ${STUCK_MS / 1000} s, and was closed`)
     return { ...out, stuck: at }
   } finally {
     clearTimeout(watch)

@@ -136,7 +136,7 @@ function eventLine(e: HandoverEvent, title: string, name: (id: AgentId) => strin
     case 'blocked': return { text: `${title} cannot go on. ${e.why}`, at: e.at }
     case 'dropped': return { text: `${title} was dropped. ${e.why}`, at: e.at }
     case 'changed': return { ...(e.by === 'you' ? { who: 'You' } : e.agent === undefined ? {} : { who: name(e.agent) }), text: e.by === 'you' || e.agent !== undefined ? `changed ${title}` : `${title} was changed, and nothing recorded by whom`, at: e.at }
-    case 'updated': return { text: e.conflicts.length === 0 ? `${e.from} moved on, and ${title} has it now` : `${e.from} changed the same lines as ${title}, so it goes back to its builder`, at: e.at }
+    case 'updated': return { text: e.conflicts.length === 0 ? `${e.from} moved on, and ${title} has it now` : `${e.from} changed a file ${title} changes too, so it goes back to its builder`, at: e.at }
     case 'undone': return null
   }
 }
@@ -203,7 +203,7 @@ export function outsideRooms(rooms: readonly Room[], agents: readonly { panelId:
 export function roomSentence(room: FloorRoom): string {
   const here = room.agents.filter((a) => a.lentTo === undefined).length
   const parts = [`${here} ${here === 1 ? 'agent' : 'agents'}`]
-  if (room.unread) parts.push('from somewhere else, not looked over yet')
+  if (room.unread) parts.push('nobody has looked it over yet')
   if (room.needs > 0) parts.push(`${room.needs} ${room.needs === 1 ? 'thing waits' : 'things wait'} for you`)
   if (room.paused) parts.push('nothing new starts until you answer')
   if (room.tasks.total > 0) parts.push(`${room.tasks.accepted} of ${room.tasks.total} accepted`)

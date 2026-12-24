@@ -60,7 +60,7 @@ const { roomScene } = require('./one-floor-scene.cjs')
   ok('one-floor.facts.13 an agent in no room that needs you is counted once and named, with where it is', out.needs.length === 1 && out.needs[0] === 'Iris' && told.about === '1 thing needs you.' && told.sub.endsWith('. Iris needs you in the current app, outside any room') && H.headline(calm, 9).about === 'Nothing needs you.', say([out, told]))
   const strange = structuredClone(scene.now())[0]
   strange.reviewed = false
-  ok('one-floor.facts.9 a room from somewhere else says that nobody has looked it over', /not looked over yet/.test(F.roomSentence(F.floorRoom(strange, source([strange])))))
+  ok('one-floor.facts.9 a room that came from outside says that nobody has looked it over', /nobody has looked it over yet/.test(F.roomSentence(F.floorRoom(strange, source([strange])))))
 }
 
 /* ── Where the levels are ── */
