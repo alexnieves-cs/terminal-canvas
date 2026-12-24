@@ -1,0 +1,24 @@
+# YV: the lead from the menu bar, and by voice
+
+**Done**
+- M1260: the panel, by typing: `src/main/voice-panel.ts`, `src/renderer/one/voice/`, `src/quick/preload.ts`. Closing the window hides it while work goes on.
+
+**Next**
+- What waits, its short proof, accept and send back in the panel, through the proof lane's `decide`.
+- The lead's answers in the panel, through the lead lane's `sayToLead`.
+- Hold to talk, with speech turned to text on the Mac.
+
+**Blocked**
+- Nothing.
+
+**By hand, on a real Mac**
+1. Settings, turn on the One zoom window. Write in another app, press ⌃⌥⌘N. The panel is under the menu bar item, you can type at once, and the other app's menu bar stays.
+2. Press Escape and type: the letters land in the other app.
+3. The same over an app in full screen, and with a second display.
+4. Start something, close the window. The panel says once that the rooms go on. Leave it ten minutes: the room has moved on.
+5. Click the Dock icon: the window is back. ⌘Q quits with the window hidden.
+6. The mark in the menu bar reads well in light, dark and over a busy wallpaper. The other mouse button opens the menu.
+
+**For the others**
+- The app's window can be hidden for hours. Do not wait for a paint or `requestAnimationFrame` before work goes on, and do not use `document.hidden` to stop anything but drawing.
+- A question or a stopped agent opens from the panel by `go({ level: … })`, the same as from the floor.

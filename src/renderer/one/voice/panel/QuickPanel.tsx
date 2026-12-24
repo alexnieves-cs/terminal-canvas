@@ -1,0 +1,159 @@
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { Button, PromptBar, type PromptHandle } from '@renderer/eight'
+import { QUICK_TEXT_MAX, type QuickAsk, type QuickBridge, type QuickPanelState, type QuickWait } from '@shared/voice'
+import './panel.css'
+
+/**
+ * M1260. THE LEAD UNDER THE MENU BAR: say what you want done, read what waits
+ * for you, see what is going on. Small on purpose. Whatever needs more than a
+ * glance opens in the app, at the place it is about.
+ */
+interface Said { words: string; trouble?: true; /** It came while the panel was away, so it is kept for the next time it opens. */ missed?: true | undefined }
+
+/** More than this is a list to read, and the app is where that is done. */
+const WAITS = 4
+const ROOMS = 5
+
+export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
+  const [state, setState] = useState<QuickPanelState | null>(null)
+  const [text, setText] = useState('')
+  const [said, setSaid] = useState<Said | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [reading, setReading] = useState<string | null>(null)
+  const bar = useRef<PromptHandle>(null)
+  const root = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const shown = (): void => {
+      // What was read last time is old. What came after the panel went is not.
+      setSaid((was) => (was?.missed ? { ...was, missed: undefined } : null))
+      bar.current?.focus()
+    }
+    const off = [bridge.onState(setState), bridge.onShown(shown)]
+    void bridge.hello().then((s) => { setState((was) => was ?? s); bar.current?.focus() })
+    return () => { for (const stop of off) stop() }
+  }, [bridge])
+
+  const view = state?.view ?? null
+  useLayoutEffect(() => {
+    if (view === null) return
+    document.documentElement.dataset['theme'] = view.theme
+    if (view.contrast) document.documentElement.dataset['contrast'] = 'high'
+    else delete document.documentElement.dataset['contrast']
+  }, [view])
+
+  // The window is as tall as what is in it.
+  useEffect(() => {
+    const el = root.current
+    if (el === null) return
+    const seen = new ResizeObserver(() => bridge.size(Math.ceil(el.offsetHeight)))
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [bridge])
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+      e.preventDefault()
+      if (reading !== null) { setReading(null); bar.current?.focus() } else bridge.close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [bridge, reading])
+
+  const ask = async (what: QuickAsk, name: string): Promise<boolean> => {
+    if (busy !== null) return false
+    setBusy(name)
+    setSaid(null)
+    try {
+      const a = await bridge.ask(what)
+      const missed = document.hidden || undefined
+      setSaid(a.ok ? (a.said === '' ? null : { words: a.said, missed }) : { words: a.reason, trouble: true, missed })
+      return a.ok
+    } catch (e) {
+      setSaid({ words: e instanceof Error ? e.message : String(e), trouble: true })
+      return false
+    } finally { setBusy(null) }
+  }
+
+  const folder = view?.folder
+  const opening = state === null || state.app === 'opening'
+  const send = async (): Promise<void> => {
+    if (text.length > QUICK_TEXT_MAX) { setSaid({ words: `Say it in under ${QUICK_TEXT_MAX} characters`, trouble: true }); return }
+    // Its first second: which repository is not known yet, and handing the words over would open the app for nothing.
+    if (opening) { setSaid({ words: 'Your rooms are still opening. Press Start once it says where the work goes' }); return }
+    // Sent words stay until it is known that they arrived.
+    const went = text
+    if (await ask(folder === undefined ? { kind: 'hand', text: went } : { kind: 'say', text: went, folder: folder.path }, 'say')) setText((now) => (now === went ? '' : now))
+  }
+  const begin = async (w: QuickWait): Promise<void> => {
+    if (w.plan === undefined) return
+    if (await ask({ kind: 'begin', draftId: w.plan.draftId, version: w.plan.version }, w.id)) { setReading(null); bar.current?.focus() }
+  }
+  const go = (place: QuickWait['place']): void => { void ask({ kind: 'go', place }, 'go') }
+
+  const waits = view?.waits ?? [], all = view?.rooms ?? []
+  // A room where everything stands still until you answer is above already.
+  const rooms = all.filter((r) => r.working || !r.waits)
+  const line: Said | null = state?.stayed ? { words: 'The window is closed and your rooms go on working. I am up here when you want me' } : said
+
+  return (
+    // Two boxes: the outer is as tall as the window, and the inner as tall as it would like the window to be.
+    <main className="quick"><div className="quick__all" ref={root}>
+      <PromptBar
+        ref={bar} value={text} onChange={setText} onSend={() => { void send() }} placeholder="Say what you want done"
+        sendLabel={!opening && folder === undefined ? 'Continue' : 'Start'} thinking={busy === 'say'} awake={rooms.some((r) => r.working)}
+      />
+      <p className="quick__where">
+        {opening ? 'Opening your rooms'
+          : folder === undefined ? 'The app will ask which repository this is for'
+            : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { void ask({ kind: 'hand', text }, 'hand').then((ok) => { if (ok) setText('') }) }}>Somewhere else</Button></>}
+      </p>
+      {/* There before its words are, or a screen reader does not hear them arrive. */}
+      <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.words}</p>
+
+      {waits.length > 0 && (
+        <section aria-labelledby="quick-waits">
+          <h2 id="quick-waits">{waits.length === 1 ? 'One thing needs you' : `${waits.length} things need you`}</h2>
+          <ul className="quick__waits">
+            {waits.slice(0, WAITS).map((w) => (
+              <li key={w.id}>
+                <div className="quick__row">
+                  <div><span>{w.room}</span><p>{w.line}</p></div>
+                  {w.plan === undefined
+                    ? <Button onClick={() => go(w.place)} aria-label={`Open: ${w.line}`}>Open</Button>
+                    : <Button aria-expanded={reading === w.id} onClick={() => setReading(reading === w.id ? null : w.id)}>{reading === w.id ? 'Close' : 'Read it'}</Button>}
+                </div>
+                {w.plan !== undefined && reading === w.id && (
+                  <div className="quick__plan">
+                    <p>{w.plan.why}</p>
+                    <ol>{w.plan.tasks.map((t, i) => <li key={i}><span>{t.title}</span><small>{t.checks.length === 0 ? 'No check yet' : `Checked by ${t.checks.join(', ')}`}</small></li>)}</ol>
+                    {w.plan.not !== undefined && <p className="quick__not">{w.plan.not}</p>}
+                    <div className="quick__acts">
+                      {w.plan.not === undefined && <Button look="main" disabled={busy !== null} onClick={() => { void begin(w) }}>{busy === w.id ? 'Starting' : 'Start it'}</Button>}
+                      <Button look={w.plan.not === undefined ? 'soft' : 'main'} onClick={() => go(w.place)}>Change it in the app</Button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {waits.length > WAITS && <Button look="quiet" onClick={() => go({ level: 'floor' })}>{`${waits.length - WAITS} more in the app`}</Button>}
+        </section>
+      )}
+
+      {rooms.length > 0 && (
+        <section aria-labelledby="quick-rooms">
+          <h2 id="quick-rooms">What is going on</h2>
+          <ul className="quick__rooms">
+            {rooms.slice(0, ROOMS).map((r) => (
+              <li key={r.id}><button type="button" onClick={() => go({ level: 'room', roomId: r.id })}><i data-on={r.working || undefined} aria-hidden="true" /><b>{r.name}</b><span>{r.line}</span></button></li>
+            ))}
+          </ul>
+          {rooms.length > ROOMS && <Button look="quiet" onClick={() => go({ level: 'floor' })}>{`${rooms.length - ROOMS} more in the app`}</Button>}
+        </section>
+      )}
+      {!opening && waits.length === 0 && all.length === 0 && <p className="quick__quiet">Nothing is going on yet.</p>}
+    </div></main>
+  )
+}

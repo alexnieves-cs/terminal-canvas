@@ -1,7 +1,8 @@
-import { Menu, Tray, app, globalShortcut, nativeImage, type BrowserWindow } from 'electron'
+import { Menu, Tray, app, globalShortcut, nativeImage, type BrowserWindow, type Rectangle } from 'electron'
 import { IPC_EVENTS } from '../shared/ipc-contract'
 import { needsYouCount } from '../shared/attention-words'
-import { windowCommand, type OneSettings } from './bootstrap/one-window'
+import { oneZoomOpen, windowCommand, type OneSettings } from './bootstrap/one-window'
+import { menuBarMark } from './voice-mark'
 
 /**
  * The UX pass (notes/ux-proposals.md 5.1). THE APP OUTSIDE ITS WINDOW.
@@ -17,6 +18,11 @@ import { windowCommand, type OneSettings } from './bootstrap/one-window'
  * and focus. A chord another app already holds is left to it — `register`
  * returns false and the menu-bar row still opens the sheet.
  *
+ * M1260. With the One zoom window on, the item and the chord open the lead's own
+ * panel instead (`voice-panel.ts`), the menu is on the other mouse button, and
+ * the item has a mark: a count of nothing leaves nothing to click. Off, all of
+ * this is what 7.0 has. The switch is read when it is used.
+ *
  * Module state, not a store: one tray per process, made after `whenReady`
  * (a Tray before it throws), and `menuBarCount` may be called earlier by the
  * badge — the count is held and painted when the tray exists.
@@ -28,6 +34,8 @@ let tray: Tray | null = null
 let count = 0
 let windowOf: () => BrowserWindow | null = () => null
 let settings: OneSettings = { getSetting: () => undefined }
+let togglePanel: (() => void) | null = null
+const usesPanel = (): boolean => togglePanel !== null && oneZoomOpen(settings)
 
 /** The menu-bar title for a count: the number alone, or nothing at zero (never a bare "0"). */
 export function menuBarTitle(n: number): string {
@@ -43,15 +51,26 @@ function bringForward(): BrowserWindow | null {
   return win
 }
 
+/** Where the item is, for what opens under it. Null when there is none, or it is hidden for want of room. */
+export function menuBarPlace(): Rectangle | null {
+  const at = tray?.getBounds()
+  return at === undefined || at.width === 0 ? null : at
+}
+
+const pressed = (): void => { if (usesPanel()) togglePanel?.(); else newTask() }
+
 function newTask(): void {
   bringForward()?.webContents.send(...windowCommand(settings, { kind: 'new-task' }, IPC_EVENTS.SPAWN_OPEN_SHEET, 'task'))
 }
 
-function paint(): void {
+/** Also after a setting changed: which of the two this is, is one. */
+export function paintMenuBar(): void {
   if (tray === null) return
+  const panel = usesPanel()
+  tray.setImage(panel ? menuBarMark() : nativeImage.createEmpty())
   tray.setTitle(menuBarTitle(count))
   tray.setToolTip(count > 0 ? `Terminal Canvas · ${needsYouCount(count)}` : 'Terminal Canvas')
-  tray.setContextMenu(Menu.buildFromTemplate([
+  const menu = Menu.buildFromTemplate([
     {
       label: count > 0 ? `${needsYouCount(count)}: show the next` : 'Nothing needs you',
       enabled: count > 0,
@@ -59,29 +78,37 @@ function paint(): void {
       click: () => { bringForward()?.webContents.send(...windowCommand(settings, { kind: 'show' }, IPC_EVENTS.ATTENTION_JUMP, null)) }
     },
     { type: 'separator' },
-    { label: 'New task…', accelerator: NEW_TASK_GLOBAL_CHORD, click: newTask },
+    panel ? { label: 'Ask the lead…', accelerator: NEW_TASK_GLOBAL_CHORD, click: pressed } : { label: 'New task…', accelerator: NEW_TASK_GLOBAL_CHORD, click: newTask },
     { label: 'Show Terminal Canvas', click: () => { bringForward() } },
     { type: 'separator' },
     { role: 'quit' }
-  ]))
+  ])
+  held = menu
+  // An item that has a menu opens it on every click, so with the panel it has none.
+  tray.setContextMenu(panel ? null : menu)
 }
+/** Kept: a menu nobody holds is collected while it is open. */
+let held: Menu | null = null
 
 /** The badge's sink calls this with the same sum it writes on the dock. */
 export function menuBarCount(n: number): void {
   count = n
-  paint()
+  paintMenuBar()
 }
 
-export function installMenuBar(getWindow: () => BrowserWindow | null, from: OneSettings): void {
+export function installMenuBar(getWindow: () => BrowserWindow | null, from: OneSettings, panel?: () => void): void {
+  togglePanel = panel ?? null
   windowOf = getWindow
   settings = from
   if (tray === null) {
     tray = new Tray(nativeImage.createEmpty())
-    paint()
+    tray.on('click', () => { if (usesPanel()) pressed() })
+    tray.on('right-click', () => { if (usesPanel() && held !== null) tray?.popUpContextMenu(held) })
+    paintMenuBar()
   }
   if (!globalShortcut.isRegistered(NEW_TASK_GLOBAL_CHORD)) {
-    const ok = globalShortcut.register(NEW_TASK_GLOBAL_CHORD, newTask)
-    if (!ok) console.warn(`[menu-bar] ${NEW_TASK_GLOBAL_CHORD} is held by another app; New task stays in the menu-bar item`)
+    const ok = globalShortcut.register(NEW_TASK_GLOBAL_CHORD, pressed)
+    if (!ok) console.warn(`[menu-bar] ${NEW_TASK_GLOBAL_CHORD} is held by another app; the menu-bar item still does it`)
   }
   app.on('will-quit', () => { globalShortcut.unregister(NEW_TASK_GLOBAL_CHORD) })
 }

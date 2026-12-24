@@ -160,6 +160,7 @@ import type { DirResult } from './fs-tree'
 import type { MachineCostSnapshot, MachineCostTarget } from './machine-cost'
 import type { PoolNode } from './workflow-nodes'
 import type { JobAccount, RecoveryChoice } from './job-journal'
+import type { QuickAnswer, QuickNews, QuickToWindow } from './voice'
 
 /** M93. A snapshot's metadata: the stamp is the file's name and the restore's key. */
 export interface SnapshotMeta { at: number; bytes: number; workspaces: number; panels: number }
@@ -737,6 +738,8 @@ export const IPC = {
   TEAM_DRAFT: 'team:draft',
   /** M1131. A sentence in, the lead's plan for a room out: one headless run with no tools; nothing starts. */
   LEAD_PLAN: 'lead:plan',
+  /** M1260. The app's window tells main what the menu bar panel shows, and whether work is going on that would stop with it (main/voice-panel.ts). */
+  QUICK_VIEW: 'quick:view',
   /** M48. The environment report: what main found at startup, key names only. */
   ENV_REPORT: 'env:report',
   /** The UX pass (5.5). The claude/codex sessions already running in the person's own tmux. Read-only: `list-panes` on their default server, nothing else. */
@@ -1509,7 +1512,9 @@ export const IPC_EVENTS = {
   /** M703. `tc wire list | add | rm` asks the RENDERER, which owns the panels a wire lives on. */
   WIRE_ASK: 'wire:ask',
   /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
-  ONE_COMMAND: 'one:command'
+  ONE_COMMAND: 'one:command',
+  /** M1260. Something the person asked for in the menu bar panel. The window that holds the rooms does it, and answers. */
+  QUICK_ASK: 'quick:ask'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2180,6 +2185,11 @@ export interface CanvasBridge {
   /** M1100. A menu command while the One zoom window covers the canvas. */
   one: {
     onCommand(listener: (command: OneCommand) => void): () => void
+  }
+  /** M1260. This window's half of the menu bar panel (`shared/voice.ts`). The panel has a bridge of its own. */
+  quick: {
+    news(news: QuickNews): Promise<void>
+    onAsk(answer: (ask: QuickToWindow) => Promise<QuickAnswer>): () => void
   }
   /** M1031. A workspace's rooms. The window goes through `renderer/rooms/rooms-client.ts`, which does a change again when it was `stale`. */
   room: {

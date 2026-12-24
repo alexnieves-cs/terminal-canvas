@@ -27,7 +27,9 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin({ exclude: ['@sentry/electron'] })],
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/preload/index.ts') }
+        // M1260. `quick` is the menu bar panel's own bridge. The two must share no VALUE import: what both
+        // use would be moved to a third file, and a sandboxed preload cannot load a second one (one-voice.bridge.1).
+        input: { index: resolve(__dirname, 'src/preload/index.ts'), quick: resolve(__dirname, 'src/quick/preload.ts') }
       }
     },
     resolve: {
@@ -49,7 +51,8 @@ export default defineConfig({
       // here says its 0.9MB costs the first paint anything.
       cssMinify: false,
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') }
+        // M1260. The panel's page is a second document, so none of the app's own code runs in it.
+        input: { index: resolve(__dirname, 'src/renderer/index.html'), panel: resolve(__dirname, 'src/renderer/one/voice/panel/panel.html') }
       }
     },
     esbuild: { minifyIdentifiers: false },

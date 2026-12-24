@@ -26,7 +26,7 @@ buildSync({
   // one had never needed it until now.
   alias: { '@shared': join(__dirname, '..', 'src', 'shared') }
 })
-const { IPC, registerIpcHandlers, installTmuxAdopt, installCloudLanes } = require(OUT)
+const { IPC, registerIpcHandlers, installTmuxAdopt, installCloudLanes, installVoicePanel } = require(OUT)
 
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 
@@ -149,6 +149,8 @@ app.whenReady().then(() => {
     originOf: async () => null,
     file: join(tmpdir(), 'tc-verify-ipc-cloud-lanes.json')
   }).stop()
+  // M1260. The menu bar panel holds `quick:view`. Nothing is opened: it makes its window when it is asked for.
+  installVoicePanel({ window: () => null, openHidden: () => {}, settings: { getSetting: () => undefined }, tray: () => null, file: join(tmpdir(), 'tc-verify-ipc-voice.json') })
 
   const channels = Object.values(IPC)
   const missing = channels.filter((c) => !isHandled(c))
@@ -393,8 +395,9 @@ app.whenReady().then(() => {
   // +1: lane:update (M1111) — the main tree's branch brought into a lane, by the
   // app because the lane's agent may not merge. Writes the lane, never the main tree.
   // +1: lane:clashes (M1111), what a merge has left unsettled in a lane. Only read.
+  // +1: quick:view (M1260), what the app's window tells main for the menu bar panel.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 243
+  const EXPECTED_CHANNELS = 244
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

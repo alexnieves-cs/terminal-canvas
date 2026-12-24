@@ -370,4 +370,4 @@ function sampleCost(app) {
 
 const cleanup = (userData, socket) => { killTmux(socket); try { rmSync(userData, { recursive: true, force: true }) } catch { /* best effort */ } }
 
-module.exports = { attachMain, openPanels, chatter, wheelFrames, frameStats, sampleCost, ROOT, launchApp, scratchUserData, control, processTree, cpuSeconds, openFiles, tmuxSessions, killTmux, cleanup, waitUntil, sleep }
+module.exports = { attachMain, cdpClient, openPanels, chatter, wheelFrames, frameStats, sampleCost, ROOT, launchApp, scratchUserData, control, processTree, cpuSeconds, openFiles, tmuxSessions, killTmux, cleanup, waitUntil, sleep }

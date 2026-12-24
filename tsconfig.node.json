@@ -25,6 +25,7 @@
     "./src/main/**/*",
     "./src/cli/**/*",
     "./src/preload/**/*",
+    "./src/quick/**/*",
     "./src/shared/**/*",
     "server/**/*"
   ]

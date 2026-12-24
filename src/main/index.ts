@@ -19,7 +19,8 @@ import { createStores } from './bootstrap/stores'
 import { wipeAppDataIfAsked } from './reset-data-wipe'
 import { createPlaces } from './bootstrap/places'
 import { createMenuActions } from './bootstrap/menu-actions'
-import { installMenuBar } from './menu-bar'
+import { installMenuBar, menuBarPlace, paintMenuBar } from './menu-bar'
+import { installVoicePanel, type VoicePanel } from './voice-panel'
 import { installTmuxAdopt } from './tmux-adopt'
 import { installCloudLanes } from './bootstrap/cloud-wiring'
 import { createControlWiring } from './bootstrap/control-wiring'
@@ -83,6 +84,9 @@ const tokens = createPanelTokens()
 // registered here, at module scope; its handler is installed in whenReady,
 // before the window loads. The kits read app and userData paths at use.
 registerKitScheme()
+// M1260. Before ready, as every switch. A window hidden for five minutes gets its timers once a minute, and the rooms
+// go on in one that is hidden on purpose. The once-a-second rule for hidden windows stays.
+app.commandLine.appendSwitch('disable-features', [app.commandLine.getSwitchValue('disable-features'), 'IntensiveWakeUpThrottling'].filter((s) => s !== '').join(','))
 const panelKits = createPanelKits({
   appPath: () => app.getAppPath(),
   userData: () => app.getPath('userData'),
@@ -185,6 +189,8 @@ if (hasInstanceLock) {
 }
 
 const stores = createStores(state)
+// M1260. The menu bar panel, once the app is ready.
+let voicePanel: VoicePanel | null = null
 
 /**
  * The login environment is resolved inside whenReady, so availability costs
@@ -404,7 +410,8 @@ app.whenReady().then(async () => {
       reason: state.backend.reason
     }),
     palette: palette.handlers,
-    rebuildMenu: menu.rebuildMenu,
+    // M1260. The menu bar item is another thing when the One zoom window is on.
+    rebuildMenu: () => { menu.rebuildMenu(); paintMenuBar() },
     reviewEngine: stores.reviewEngine,
     reviewCommit: stores.reviewCommit,
     credentialStore: stores.credentialStore,
@@ -559,6 +566,15 @@ app.whenReady().then(async () => {
     if (markTimer !== null) return
     markTimer = setTimeout(() => { markTimer = null; markAlive() }, 250)
   }
+  // M1260. Before the window, because it decides what closing that window does.
+  voicePanel = installVoicePanel({
+    window: () => state.window,
+    openHidden: () => createWindow(state, stores, { hidden: true }),
+    settings: stores.layoutStore,
+    tray: menuBarPlace,
+    file: join(app.getPath('userData'), 'voice.json')
+  })
+  state.windowMade = voicePanel.mind
   createWindow(state, stores)
   everHadWindow = true
   // R-019. Measured after the probe, the layout load and the window. Sends
@@ -636,12 +652,14 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (state.window === null || state.window.isDestroyed()) createWindow(state, stores)
+    // M1260. Closed with work going on, it is hidden, and the Dock is how a person asks for it back.
+    else if (!state.window.isVisible() && !state.window.isMinimized()) state.window.show()
   })
 
   // The UX pass (5.1). The menu-bar count and the system-wide New task chord,
   // on the winning side of the lock only, like the control door above. The
   // window is read at use (rule 1): it can be closed and remade.
-  installMenuBar(() => state.window, stores.layoutStore)
+  installMenuBar(() => state.window, stores.layoutStore, () => voicePanel?.toggle())
   installTmuxAdopt(() => state.loginEnv)
   // M543. Cloud lanes: beside registerIpcHandlers like tmux:adopt, since they
   // need the control wiring's broker, which is built after it. The origin is read per dispatch, at use.
@@ -677,6 +695,8 @@ app.whenReady().then(async () => {
 })
 
 app.on('before-quit', () => {
+  // M1260. First: a window that hid instead of closing would hold the quit up.
+  voicePanel?.quitting()
   // See the whenReady gate: a losing instance quits through here, and killAll
   // -> shutdown() is kill-server on a socket the WINNER owns, while flushSync
   // writes a store this process never loaded. Both are total and silent.
