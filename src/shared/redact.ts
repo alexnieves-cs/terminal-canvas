@@ -28,36 +28,44 @@ export interface Redaction {
   count: number
 }
 
+/** What begins a terminal code: the byte itself, or how a log, JSON or a shell writes it. */
+const BEGINS = String.raw`(?:\x1b|\\x1[bB]|\\u001[bB]|\\033|\\e|\^\[)`
 /**
- * For the short prefixes that end ordinary words (`task-`, `risk_test_`, `shelf_`, `pnpm_`): no letter before it,
- * unless that letter ends an escape or a colour code, real or written out.
+ * For a beginning that also ends ordinary words (`task-`, `risk_test_`, `shelf_`, `pnpm_`, `highp_`, `PasswordBearer`, `keyJson`):
+ * no letter before it, unless that letter ends an escape or a terminal code, whole or with its first byte lost.
+ * `\a` is not one: it is how `C:\docs\ask-the-team` reads.
  */
-const APART = String.raw`(?:(?<![A-Za-z])|(?<=\\(?:[nrt]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}|[\[\x9b][0-9;:?]{1,60}[A-Za-z]|[\[\x9b]m|\x1b[()][A-Z]))`
+const APART = String.raw`(?:(?<![A-Za-z])|(?<=${BEGINS}(?:\[[0-9;:?]{0,60}|[()])?[A-Za-z]|\x9b[0-9;:?]{0,60}[A-Za-z]|\[(?:[0-9;:?]{1,60}[A-Za-z]|m)|\\(?:[befnrtv]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}))`
+
+/** The beginning is looked for first and what is before it after: looked at from every letter, it took five times as long. */
+const apart = (begins: string, rest: string): RegExp => new RegExp(`${begins}(?<=${APART}${begins})${rest}`, 'g')
 
 const RULES: Array<{ pattern: RegExp; placeholder: string }> = [
-  { pattern: /Bearer\s+[A-Za-z0-9._~+/=-]{16,}/g, placeholder: 'Bearer [redacted bearer token]' },
-  // From the first `eyJ` of a run and no later one: a run that fails there fails everywhere.
-  { pattern: /(?<![\w-])((?:(?!eyJ)[\w-])*)eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, placeholder: '$1[redacted jwt]' },
+  { pattern: apart('Bearer', String.raw`\s+[A-Za-z0-9._~+/=-]{16,}`), placeholder: 'Bearer [redacted bearer token]' },
   { pattern: /AKIA[0-9A-Z]{16}/g, placeholder: '[redacted aws key]' },
-  { pattern: /gh[pousr]_[A-Za-z0-9]{20,}/g, placeholder: '[redacted github token]' },
+  { pattern: apart('gh[pousr]_', '[A-Za-z0-9]{20,}'), placeholder: '[redacted github token]' },
+  // Against a letter only when it is made as they are: not `highs_` and a commit, nor `highp_` and a name.
+  { pattern: /gh[pousr]_(?=[a-z0-9]*[A-Z])(?=[A-Za-z]*[0-9])[A-Za-z0-9]{36,}/g, placeholder: '[redacted github token]' },
   { pattern: /github_pat_[A-Za-z0-9_]{20,}/g, placeholder: '[redacted github token]' },
-  { pattern: new RegExp(`${APART}sk-[A-Za-z0-9_-]{20,}`, 'g'), placeholder: '[redacted api key]' },
+  // After an underscore it has to have a digit: `messages_sk-SK-…` is a language.
+  { pattern: apart('sk-', '(?:(?<!_sk-)|(?=[A-Za-z_-]{0,80}[0-9]))[A-Za-z0-9_-]{20,}'), placeholder: '[redacted api key]' },
   { pattern: /xox[abpors]-[A-Za-z0-9-]{10,}/g, placeholder: '[redacted slack token]' },
   // The 2026-11-09 audit's additions: shapes an agent prints just as often as
   // the ones above, none of which the `sk-` rule reaches (Stripe's separator is
   // an underscore). Each has a distinctive prefix, so none can touch a sha.
-  { pattern: new RegExp(`${APART}(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`, 'g'), placeholder: '[redacted stripe key]' },
+  { pattern: apart('[sr]k_(?:live|test)_', '[A-Za-z0-9]{16,}'), placeholder: '[redacted stripe key]' },
   { pattern: /AIza[A-Za-z0-9_-]{35,}/g, placeholder: '[redacted google api key]' },
   { pattern: /glpat-[A-Za-z0-9_-]{20,}/g, placeholder: '[redacted gitlab token]' },
-  { pattern: new RegExp(`${APART}npm_[A-Za-z0-9]{36,}`, 'g'), placeholder: '[redacted npm token]' },
-  { pattern: new RegExp(`${APART}hf_[A-Za-z0-9]{30,}`, 'g'), placeholder: '[redacted hugging face token]' },
+  { pattern: apart('npm_', '[A-Za-z0-9]{36,}'), placeholder: '[redacted npm token]' },
+  { pattern: apart('hf_', '[A-Za-z0-9]{30,}'), placeholder: '[redacted hugging face token]' },
   // A password inside a URL (`https://user:pass@host`, a database DSN). The
   // scheme, the user and the host stay so the line still says where it points;
   // only the password goes. A URL with no userinfo is never touched (redact.3).
+  // With no user it is still one (`redis://:pass@host`), but in http it is a port.
   // The placeholder holds NO SPACE, unlike the others: phoneText cuts a word at
   // its last `@`, and a space inside the userinfo would split the word first and
   // leave the user name on the phone (verify:mcp push.1).
-  { pattern: /(?<![a-z0-9+.-])([a-z0-9+.-]+:\/\/[^\s:/@]*):(?!\[redacted\]@)[^\s/@]+@/gi, placeholder: '$1:[redacted]@' }
+  { pattern: /(?<=[a-z0-9+.-]):\/\/([^\s:/@]+|(?<!https?:\/\/)):(?!\[redacted\]@)[^\s/@]+@/gi, placeholder: '://$1:[redacted]@' }
 ]
 
 /** Put `put` where `from` to `to` was. */
@@ -71,6 +79,26 @@ function envelopes(text: string): Cut[] {
     if (end.exec(text) === null) break
     cuts.push({ from: b.index, to: end.lastIndex, put: '[redacted private key]' })
     begin.lastIndex = end.lastIndex
+  }
+  return cuts
+}
+
+/**
+ * By hand too. `keyJsonSchema.properties.description` has the shape of one, so a letter before it is allowed only when
+ * the middle part begins `eyJ` as well. The end of a run is found once, and a run that fails for its lengths fails everywhere.
+ */
+function jwts(text: string): Cut[] {
+  const cuts: Cut[] = [], other = /[^\w-]/g, starts = new RegExp(`${APART}eyJ`, 'y')
+  const ends = (from: number): number => { other.lastIndex = from; return other.exec(text)?.index ?? text.length }
+  let one = -1
+  for (let i = text.indexOf('eyJ'); i !== -1; i = text.indexOf('eyJ', i)) {
+    if (one < i) one = ends(i)
+    starts.lastIndex = i
+    if (!text.startsWith('eyJ', one + 1) && !starts.test(text)) { i += 3; continue }
+    const two = ends(one + 1), three = ends(two + 1)
+    const is = text[one] === '.' && text[two] === '.' && one - i > 10 && two - one > 8 && three - two > 8
+    if (is) cuts.push({ from: i, to: three, put: '[redacted jwt]' })
+    i = is ? three : one
   }
   return cuts
 }
@@ -91,7 +119,7 @@ type Codes = { at: number; code: string }[]
 /** Every rule in turn, envelopes first, so a key inside one is one replacement and not many. A code inside what is replaced is kept, after it. */
 function scrub(text: string, codes: Codes): Redaction {
   let count = 0, out = text
-  for (const cuts of [envelopes, ...RULES.map((r) => (t: string) => found(t, r))]) {
+  for (const cuts of [envelopes, jwts, ...RULES.map((r) => (t: string) => found(t, r))]) {
     const all = cuts(out)
     if (all.length === 0) continue
     count += all.length
@@ -109,12 +137,12 @@ function scrub(text: string, codes: Codes): Redaction {
   return { text: out, count }
 }
 
-/** Colours, cursor moves and character sets. Not a link's address or a window's title: those are words, and are read as words. */
-const CODE = /(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|\x1b[()][ -~]/g
+/** Colours, "clear to the end of the line" and character sets: what a tool puts inside a word. A code that moves the cursor parts two words, and stays. */
+const CODE = /(?:\x1b\[|\x9b)[0-9;:]*[mK]|\x1b[()][A-Z0-9]/g
 
 export function redactSecrets(text: string): Redaction {
   if (!/[\x1b\x9b]/.test(text)) return scrub(text, [])
-  // A search tool colours part of a key, so it is looked for without the codes, and what is not a key gets them back.
+  // A search tool colours part of a key, so it is looked for without the colours, and what is not a key gets them back.
   const codes: Codes = []
   let plain = '', last = 0
   for (const m of text.matchAll(CODE)) {
