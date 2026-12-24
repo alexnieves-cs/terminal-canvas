@@ -138,10 +138,14 @@ export function createBrowserEngine(deps: BrowserEngineDeps): BrowserEngine {
   return engine
 }
 
+const sameWords = (a: string, b: string): boolean => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
 const FAR = 'the keyboard is in a frame this browser cannot read, so nothing was pressed'
 const OFF = 'it is switched off on the page'
 /** What Enter would press, for a person to read. */
 const SENDS = (f: ElementFacts): string => (f.editable ? f.formSend : f.label) || 'a button'
+
+interface Described { backendNodeId: number; localName: string; frameId?: string; shadowRootType?: string; shadowRoots?: Described[]; children?: Described[] }
+const framed = (n: Described): boolean => /^(?:iframe|frame|object|embed)$/.test(n.localName) || [...(n.children ?? []), ...(n.shadowRoots ?? [])].some(framed)
 
 interface Asked { question: BrowserQuestion; answer: Promise<boolean | 'fault'>; settled?: boolean }
 interface Ref { node: number; role: string; name: string }
@@ -194,7 +198,8 @@ class AgentBrowser {
 
   url(): string { return this.window === null || this.window.isDestroyed() ? '' : this.window.webContents.getURL() }
 
-  inUse(): boolean { return this.shared.live.has(this) || this.queued > 0 || [...this.asks.values()].some((a) => a.settled !== true) }
+  /** An answer the agent has not come back for counts: a yes given meanwhile must still be there. */
+  inUse(): boolean { return this.shared.live.has(this) || this.queued > 0 || this.asks.size > 0 }
 
   // One command at a time: two at once would each be right about a page the other has just changed.
   run(command: BrowserCommand): Promise<BrowserAnswer> {
@@ -705,8 +710,8 @@ class AgentBrowser {
 
   /** Where to press, once it is on the screen and nothing covers it. */
   private async spot(ref: Ref, tries = 3): Promise<{ x: number; y: number; at: number }> {
-    await this.cdp('DOM.scrollIntoViewIfNeeded', { backendNodeId: ref.node }).catch(() => undefined)
-    const { quads } = await this.cdp<{ quads: number[][] }>('DOM.getContentQuads', { backendNodeId: ref.node }).catch(() => ({ quads: [] }))
+    await this.cdp('DOM.scrollIntoViewIfNeeded', { backendNodeId: ref.node }).catch(gone)
+    const quads = (await this.cdp<{ quads: number[][] }>('DOM.getContentQuads', { backendNodeId: ref.node }).catch(gone))?.quads ?? []
     if (quads.length === 0 && tries > 0) { await this.until(sleep(120)); return this.spot(ref, tries - 1) }
     let covered: number | null = null
     for (const q of quads.slice(0, 5)) {
@@ -726,7 +731,7 @@ class AgentBrowser {
   private async under(x: number, y: number): Promise<number | null> {
     // This one question counts from the top of the page and not of the screen.
     const { cssLayoutViewport: top } = await this.cdp<{ cssLayoutViewport: { pageX: number; pageY: number } }>('Page.getLayoutMetrics')
-    const hit = await this.cdp<{ backendNodeId: number }>('DOM.getNodeForLocation', { x: x + Math.round(top.pageX), y: y + Math.round(top.pageY), includeUserAgentShadowDOM: false, ignorePointerEventsNone: true }).catch(() => null)
+    const hit = await this.cdp<{ backendNodeId: number }>('DOM.getNodeForLocation', { x: x + Math.round(top.pageX), y: y + Math.round(top.pageY), includeUserAgentShadowDOM: false, ignorePointerEventsNone: true }).catch(gone)
     return hit?.backendNodeId ?? null
   }
 
@@ -745,7 +750,7 @@ class AgentBrowser {
       await this.person(key, { kind: 'pay', button: scrub(button), on, near: scrub(f.near ?? '') })
       this.busy?.paid.add(key)
       const again = await this.facts(node)
-      if (says(again) !== button) throw new No('the button changed while the person was reading. Read the page again')
+      if (says(again) !== button) throw new No('the words on the button changed while the person was reading, so it was not pressed. If it counts down, wait until it has ended. Read the page again')
     }
     return f
   }
@@ -758,8 +763,11 @@ class AgentBrowser {
   private async click(ref: Ref): Promise<string> {
     // Both are looked at: the thing the agent named, and what the pointer would really press, which may be a part of it.
     const judge = async (at: number): Promise<ElementFacts> => {
-      if (at !== ref.node) await this.pays(ref.node, wouldPay)
-      return this.pays(at, wouldPay)
+      const named = await this.pays(ref.node, wouldPay)
+      if (at === ref.node) return named
+      // The words inside a button, or the component around it, say the same as it does. That is one question.
+      const under = await this.facts(at)
+      return wouldPay(named) && sameWords(named.label, under.label) ? under : this.pays(at, wouldPay)
     }
     let to = await this.spot(ref)
     const f = await judge(to.at)
@@ -854,12 +862,14 @@ class AgentBrowser {
       const { executionContextId } = await this.cdp<{ executionContextId: number }>('Page.createIsolatedWorld', { frameId, worldName: WORLD })
       const { result } = await this.cdp<{ result: { objectId?: string } }>('Runtime.evaluate', { expression: ACTIVE, contextId: executionContextId })
       if (result.objectId === undefined) return null
-      const { node } = await this.cdp<{ node: { backendNodeId: number; localName: string; frameId?: string } }>('DOM.describeNode', { objectId: result.objectId })
+      const { node } = await this.cdp<{ node: Described }>('DOM.describeNode', { objectId: result.objectId, depth: -1, pierce: true })
       if (/^(?:iframe|frame|object|embed)$/.test(node.localName)) {
         if (node.frameId === undefined || !known.has(node.frameId)) throw new No(FAR)
         frameId = node.frameId
         continue
       }
+      // A closed shadow root does not say what in it has the keyboard. With a frame in there, it may be the frame.
+      if (node.shadowRoots?.some((r) => r.shadowRootType === 'closed' && framed(r)) === true) throw new No(FAR)
       return node.localName === 'body' || node.localName === 'html' ? null : node.backendNodeId
     }
     throw new No(FAR)
@@ -877,7 +887,7 @@ class AgentBrowser {
         still = await this.focused()
       }
       if (still !== node) throw new No('the page moved the keyboard somewhere else, so nothing was pressed. Read the page again')
-      await this.key(name, node)
+      if (!await this.key(name, node)) this.note('The page took the key itself and moved the keyboard, so nothing more was pressed.')
       return `Pressed ${name}`
     }
     await this.key(name)
@@ -885,15 +895,18 @@ class AgentBrowser {
   }
 
   /** `on`: what must still have the keyboard once the page has heard the key go down, for the part that presses it. */
-  private async key(name: string, on?: number | null): Promise<void> {
+  private async key(name: string, on?: number | null): Promise<boolean> {
     const k = BROWSER_KEYS[name]
     const same = { key: k.key, code: k.code, windowsVirtualKeyCode: k.keyCode, nativeVirtualKeyCode: k.keyCode, modifiers: k.shift === true ? 8 : 0 }
     await this.cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...same })
+    let whole = true
     if (k.text !== undefined) {
-      if (on !== undefined && await this.focused() !== on) throw new No('the page moved the keyboard somewhere else as the key went down, so it was not pressed')
-      await this.cdp('Input.dispatchKeyEvent', { type: 'char', ...same, text: k.text })
+      // A link, a menu and a field that saves on Enter do their work as the key goes down, and what had the keyboard may be gone.
+      whole = on === undefined || await this.focused().then((now) => now === on, (e) => { if (this.over.signal.aborted) throw e; return false })
+      if (whole) await this.cdp('Input.dispatchKeyEvent', { type: 'char', ...same, text: k.text })
     }
     await this.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...same })
+    return whole
   }
 
   private async scroll(to: string): Promise<string> {
@@ -907,7 +920,7 @@ class AgentBrowser {
   }
 
   private async wait(c: { text?: string; gone?: string; ms?: number }): Promise<string> {
-    const most = Math.min(Math.max(c.ms ?? 10_000, 0), 30_000)
+    const most = Math.min(Math.max(Number.isFinite(c.ms) ? c.ms as number : 10_000, 0), 30_000)
     const seconds = Math.round(most / 100) / 10
     if (c.text === undefined && c.gone === undefined) { await this.until(sleep(most)); return `Waited ${seconds} seconds` }
     const until = Date.now() + most

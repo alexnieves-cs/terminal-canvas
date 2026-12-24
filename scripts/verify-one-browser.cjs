@@ -50,8 +50,10 @@ const P = {
  '/turns': page('Turns', '<label>Access <input onfocus="this.type=\\'password\\'" id="p"></label>'),
  '/shapes': page('Shapes', '<my-b onclick="document.title=\\'BOUGHT\\'">Pay $900</my-b><button onclick="document.title=\\'BOUGHT\\'">Place<br>order</button><button onclick="document.title=\\'SHIFTED\\'" onkeydown="b.focus()">Shifty</button><button id="b" onclick="document.title=\\'BOUGHT\\'">Buy now</button><script>customElements.define("my-b",class extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML="<button><slot></slot></button>"}})</script>'),
  '/late': page('Late', '<div style="position:relative;height:60px"><button id="x" onclick="document.title=\\'ONE\\'" style="position:absolute;left:0;width:200px;height:40px">Pay $1</button><button id="y" onclick="document.title=\\'NINE\\'" style="position:absolute;left:0;width:200px;height:40px;display:none">Pay $9000</button></div><script>setTimeout(()=>{x.style.display="none";y.style.display="block"},900)</script>'),
- '/odd': page('Odd', '<p>Odd</p><img src="/status099">'),
+ '/odd': page('Odd', '<p>Odd</p><img src="/status099"><img src="/reason">'),
  '/far': page('Far', '<script>document.write("<iframe src=http://127.0.0.1:"+location.port+"/far2></iframe>")</script>'),
+ '/shut': page('Shut', '<p id="h"></p><script>h.attachShadow({mode:"closed"}).innerHTML="<iframe src=http://127.0.0.1:"+location.port+"/far2></iframe>"</script>'),
+ '/keys': page('Keys', '<a href="/found">Go there</a><button onkeydown="m.hidden=false;m.focus()">Menu</button><button id="m" hidden>First</button>'),
  '/far2': page('Far2', '<button onclick="fetch(\\'/bought\\')">Buy now</button><script>document.write("<iframe src=http://localhost:"+location.port+"/far3></iframe>")</script>'),
  '/far3': page('Far3', '<script>print();fetch("/printed")</script>'),
  '/theirs': page('Theirs', '<iframe src="' + OTHER.replace('127.0.0.1', 'localhost') + '/pw"></iframe>'),
@@ -65,6 +67,7 @@ const S = http.createServer((q, r) => {
   if (u.pathname === '/get') { r.writeHead(200, { 'content-disposition': 'attachment; filename="..%2f..%2freport.txt"', 'content-length': 6 }); return r.end('report') }
   if (u.pathname === '/hang') return
   if (u.pathname === '/status099') return q.socket.end('HTTP/1.1 099 X\\r\\ncontent-length: 0\\r\\n\\r\\n')
+  if (u.pathname === '/reason') return q.socket.end('HTTP/1.1 200 O\\x01K\\r\\ncontent-length: 0\\r\\n\\r\\n')
   if (u.pathname === '/bought' || u.pathname === '/printed') { console.log('SAW ' + u.pathname); return r.end() }
   if (u.pathname === '/cookie') { r.setHeader('set-cookie', 'who=agent; max-age=99999'); return r.end(page('Cookie', 'had: ' + (q.headers.cookie || 'nothing'))) }
   if (u.pathname === '/find') { r.setHeader('content-type', 'text/html'); return r.end(page('Found', '<h1>Results for ' + (u.searchParams.get('q') || '').replace(/</g, '&lt;') + '</h1><p>token ghp_' + 'A1b2C3d4E5'.repeat(4) + '</p>')) }
@@ -398,7 +401,7 @@ app.whenReady().then(async () => {
   await open('/shapes', z)
   for (let i = 0; i < 3; i++) await go({ do: 'press', key: 'Tab' }, z)
   const shifted = await go({ do: 'press', key: 'Enter' }, z)
-  ok('one-browser.stop.17 a web component\'s pay button, one with a line break in its words, and one the keyboard is moved to as the key goes down are not pressed', shaped.every((r) => no(r, /said no/)) && no(shifted, /moved the keyboard/) && titleNow() === 'Shapes', JSON.stringify({ shaped, shifted, t: titleNow() }))
+  ok('one-browser.stop.17 a web component\'s pay button, one with a line break in its words, and one the keyboard is moved to as the key goes down are not pressed', shaped.every((r) => no(r, /said no/)) && asked.length === 2 && has(shifted, /moved the keyboard/) && titleNow() === 'Shapes', JSON.stringify({ shaped, shifted, t: titleNow() }))
   later = []
   answer = () => new Promise((r) => { later.push(r) })
   asked.length = 0
@@ -414,6 +417,14 @@ app.whenReady().then(async () => {
   await go({ do: 'press', key: 'Tab' }, z)
   const farPress = await go({ do: 'press', key: 'Enter' }, z)
   ok('one-browser.hostile.7 Enter is not pressed in a frame that cannot be read, and a frame two processes down cannot open the system\'s own print window', far.ok && !farPress.ok && /printed/.test(saw) && !/bought/.test(saw), JSON.stringify({ far, farPress, saw }))
+  await open('/shut', z)
+  await go({ do: 'press', key: 'Tab' }, z)
+  const shutPress = await go({ do: 'press', key: 'Enter' }, z)
+  ok('one-browser.hostile.9 nor in one that sits in a closed part of the page', !shutPress.ok && !/bought/.test(saw), JSON.stringify({ shutPress, saw }))
+  await open('/keys', z)
+  await go({ do: 'press', key: 'Tab' }, z)
+  const link = await go({ do: 'press', key: 'Enter' }, z)
+  ok('one-browser.job.9 a key that did its work as it went down is not called a failure', link.ok && !link.url.endsWith('/keys'), JSON.stringify(link))
   await open('/token', z)
   const spelled = await go({ do: 'wait', text: 'ghp_A1b', ms: 300 }, z)
   ok('one-browser.hostile.8 a secret on a page cannot be spelled out by waiting for it, nor does a long name give away the start of one', no(spelled, /does not say/) && !/ghp_/.test(page), JSON.stringify({ spelled, page }))

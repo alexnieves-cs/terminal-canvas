@@ -22,7 +22,7 @@ export const FACTS_FN = `function () {
   const attr = (e, n) => { const v = Element.prototype.getAttribute.call(e, n); return v === null ? '' : String(v).slice(0, 400) }
   const is = (e, s) => Element.prototype.matches.call(e, s)
   const up = (e) => e.parentElement || hostOf(e)
-  const WHAT = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=tab],[role=switch],[role=checkbox],[role=radio],[tabindex],[contenteditable]'
+  const WHAT = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=treeitem],[tabindex]:not([tabindex^="-"]),[contenteditable]'
   let el = this.nodeType === 1 ? this : this.parentElement || hostOf(this)
   if (!el) return null
   for (let e = el, i = 0; e && i < 40; e = up(e), i++) if (is(e, WHAT)) { el = e; break }
@@ -47,9 +47,17 @@ export const FACTS_FN = `function () {
     const send = list.find((f) => H(f, 'button input') && (f.type === 'submit' || f.type === 'image'))
     formSend = send ? label(send) : ''
   }
+  // The words in front of it, which is where a page says what a button is for.
   let near = ''
-  const mine = label(el).length
-  for (let e = up(el), i = 0; e && i < 5 && near === ''; e = up(e), i++) { const t = text(e).replace(/\\s+/g, ' '); if (t.length > mine + 2) near = t.slice(0, 200) }
+  for (let from = el, i = 0; from && i < 5 && near.length < 25; from = hostOf(from), i++) {
+    const root = from.getRootNode()
+    const walk = document.createTreeWalker(root, 4)
+    walk.currentNode = from
+    for (let n = walk.previousNode(), k = 0; n && k < 200 && near.length < 25; n = walk.previousNode(), k++) {
+      const p = n.parentElement
+      if (p && !is(p, 'script,style,noscript,template') && String(n.data).trim() !== '') near = (String(n.data).slice(-200).replace(/\\s+/g, ' ').trim() + ' ' + near).trim()
+    }
+  }
   const style = getComputedStyle(el)
   const typed = H(el, 'input') && !/^(submit|button|reset|image|checkbox|radio|file|hidden)$/.test(el.type)
   return {

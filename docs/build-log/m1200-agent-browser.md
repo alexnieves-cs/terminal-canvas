@@ -27,7 +27,8 @@ server ends and something else takes its port, the address asks again.
 looks like it pays. The element the agent named and the one under the pointer are both judged, in a script world the
 page cannot reach. They are judged again after the pointer has moved there, and again after any question, because a
 person may take a minute and a page can put another button in the same spot. A field is judged again once it has the
-keyboard. Enter and Space go down first and press only if the keyboard is still where it was. One yes is for one thing, once: that button and not its twin, those bytes and not what the file holds later. No is remembered. A command waits 90 seconds, then goes back to the
+keyboard. Enter goes down first, and its second half, the part that presses a button, follows only if the
+keyboard is still where it was. One yes is for one thing, once: that button and not its twin, those bytes and not what the file holds later. No is remembered. A command waits 90 seconds, then goes back to the
 agent; the question stays, and the same command again joins it. What a page does by itself is refused
 and never put to the person, so a page cannot nag; only what a press or an address led to is.
 
@@ -40,6 +41,8 @@ after two of those the same question is not put again.
 - The limit is on the browser. An agent that can run `curl` can reach the same port with it.
 - A payment is stopped where it can be recognised: by the words on the button, in English, and by a card field in the
   form. A page that hides both gets through.
+- A PDF is not shown. Its page reads as empty.
+- A button whose words count down ("Pay (9)") cannot be allowed until it has stopped.
 - Pictures are pixels. A token on a page is scrubbed from its text and not from a picture of it, the same as the
   canvas PNG.
 - A frame from another site is not readable, even when both sites are allowed. Enter and Space are not pressed in one.

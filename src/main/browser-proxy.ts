@@ -91,7 +91,8 @@ export async function createBrowserProxy(deps: BrowserProxyDeps): Promise<Browse
 
   const refuse = (res: ServerResponse, code: number, why: string): void => {
     if (res.headersSent) { res.destroy(); return }
-    res.writeHead(code, { 'content-type': 'text/plain', connection: 'close' })
+    // Its own reason: a bad one from the site is still on `res` after a throw, and would throw again.
+    res.writeHead(code, 'Refused', { 'content-type': 'text/plain', connection: 'close' })
     res.end(`${why}\n`)
   }
 
