@@ -12,7 +12,7 @@ On the sofa, with your phone: what needs you, its proof, and Accept.
 - The phone can do what is on that list and nothing else: no terminal, no files, no settings, no starting an agent.
 - **Looking and Deny first.** Accept, Allow and Send back are built and stay off until the phone has a channel that nobody on the network can read or
   change, and the independent review in wave 3 has passed it. Allow then means once, and never for a plan or a sign-in, as in `phone-answers.ts` today.
-  Send back waits too, because its sentence reaches an agent that runs commands: until then it can only be a fixed "Send back, I'll explain at the Mac".
+  Send back waits too, because its sentence reaches an agent that runs commands: the first version has one fixed button with no text in its place, "Send back, I'll explain at the Mac".
 - **Accept from the phone is the same accept:** the exact change is checked again, and one that moved since the phone drew it is refused.
 - Lost network, a sleeping Mac or an old page is said plainly, and an answer is never sent twice.
 - Tried in a phone-sized browser against the built app, with a second program on the network playing an attacker: guessing codes, another site's page calling the door,
