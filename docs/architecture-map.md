@@ -61,6 +61,7 @@ renderer --invoke--> agent:pool-start / agent:pool-stop                         
 renderer --invoke--> teammate:list / teammate:save / teammate:delete             --> main
 renderer --invoke--> teammate:choose-place                                       --> main
 renderer --invoke--> room:list / room:save                                       --> main
+renderer --invoke--> moving:look / moving:make / moving:undo                     --> main
 renderer --invoke--> routine:list / routine:save / routine:delete / routine:run   --> main
 renderer --invoke--> snapshot:list / snapshot:restore                            --> main
 renderer --invoke--> browser:read                                                --> main
