@@ -602,6 +602,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1005 | Wave one, joined. [Log](build-log/m1005-wave-one-joined.md). | ✅ done |
 | M1006 | A room can record that the branch moved on. [Log](build-log/m1006-branch-moved-on.md). | ✅ done |
 | M1007 | Wave two, set up for twelve lanes. [Log](build-log/m1007-wave-two-setup.md). | ✅ done |
+| M1008 | The first full Mac run of wave one. [Log](build-log/m1008-first-full-mac-run.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
 | M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
 | M1021 | The camera left React, and a pan or a zoom renders no panel. [Log](build-log/m1021-camera-store.md). | ✅ done |
