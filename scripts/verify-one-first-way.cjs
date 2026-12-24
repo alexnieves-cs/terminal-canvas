@@ -27,7 +27,7 @@ app.whenReady().then(async () => {
     const until = async (f) => { for (let i = 0; i < 120; i++) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 25)) } return null }
     const button = (t) => all('.one-first button').find((b) => b.textContent.trim() === t)
     const rest = (ms) => new Promise((r) => setTimeout(r, ms))
-    const card = () => ({ title: $('.one-first h1')?.textContent, line: $('.one-first__line')?.textContent, note: $('.one-first__note')?.textContent, cost: $('.one-first__cost')?.textContent, buttons: all('.one-first button').map((b) => b.textContent.trim()) })
+    const card = () => ({ title: $('.one-first h1')?.textContent, line: $('.one-first__line')?.textContent, note: $('.one-first__note')?.textContent, cost: $('.one-first__cost')?.textContent, buttons: all('.one-first__do button').map((b) => b.textContent.trim()) })
     const settled = () => until(() => $('.one-first') && firstLog.reports.length > 0 && !/^Looking/.test($('.one-first__note').textContent))
     ${code} })()`, true)
   const open = (q) => win.loadURL(page.url(q))
@@ -54,6 +54,12 @@ app.whenReady().then(async () => {
   await open('have=signed-out')
   const signed = await js(`await until(() => $('.one-first__line')); const first = card(); button('I am signed in').click(); await until(() => button('Ask for it')); return { first, then: card() }`)
   ok('first-way.5 no sign-in found is a guess: it gives the line, and a way past for somebody who is signed in', signed.first.line === '~/.local/bin/claude auth login' && signed.then.buttons[0] === 'Ask for it', say(signed))
+
+  await open('have=missing')
+  const practice = await js(`await until(() => button('See a practice room')); button('See a practice room').click(); await rest(50); return { opened: firstLog.practice, prepared: firstLog.prepared.length }`)
+  await open('have=ready')
+  practice.ready = await js(`await settled(); return button('See a practice room') === undefined`)
+  ok('first-way.16 with nothing to work with yet the card offers a practice room, by that name; with an agent here it offers the real thing', practice.opened === 1 && practice.prepared === 0 && practice.ready, say(practice))
 
   await open('have=codex')
   const codex = await js(`await until(() => $('.one-first__line')); return $('.one-first__words p').textContent`)

@@ -3,3 +3,4 @@ export type { Fate, MoveChanges, MovePlan, Opening, Placement, PlannedAgent, Pla
 export type { PanelKind, Sort, Thing } from './things'
 export { OWN, planMove } from './plan'
 export { makeRooms, roomIdOf, unmakeRooms, type MoveTicket } from './make'
+export type { MoveLook, MoveMade, MoveUndone, MovingDoor } from './door'

@@ -400,8 +400,12 @@ app.whenReady().then(() => {
   // +1: practice:picture (M1290), what the practice project draws for a name: its
   // own script, run in a folder main made. No file is written.
   // +1: replay:history (M1211), every file of a change at each commit it was made in. Only read.
+  // +1: practice:room (M1292), a window of its own with scripted agents. It takes
+  // nothing and answers nothing.
+  // +3: moving:look / moving:make / moving:undo (M1301) — a canvas into rooms: what
+  // would come of it, the move, and the move taken back. Main plans; it only adds rooms.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 249
+  const EXPECTED_CHANNELS = 253
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
