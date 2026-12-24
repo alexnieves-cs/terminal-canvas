@@ -93,7 +93,7 @@ async function mainHalf() {
   const named = make({ short: short({ request: { tool: 'x'.repeat(900), action: 'a', risk: 'low' }, can: ['allow', 'deny'] }) })
   ok('one-decide.scrub.4 a secret at the start of a line of what a tool is given is found, and then it can only be denied from here; so is one whose name was cut', hid.every((x) => !say(x).includes(secret) && say(x.can) === '["deny"]') && say((await named.menu.show('x')).short.can) === '["deny"]', say(hid.map((x) => x.request)))
   const full = make({ short: short() }), oldest = await full.menu.show('x'); for (let i = 1; i < T.KEYS_MAX; i += 1) await full.menu.show('x')
-  ok('one-decide.key.3 a key is still good when there are as many as are kept', (await full.menu.answer(oldest.key, 'accept')).ok, '')
+  ok('one-decide.key.4 a key is still good when there are as many as are kept', (await full.menu.answer(oldest.key, 'accept')).ok, '')
   const all = { item: { ...item, title: secret, why: secret, who: secret, room: { id: 'r', name: secret } }, standing: secret, asked: secret, changed: { files: 1, added: 1, removed: 0, list: [{ path: secret, added: 1, removed: 0 }] }, story: [{ did: secret, said: [secret], saw: [secret] }], checks: [{ command: secret, outcome: 'passed', onThisChange: true }], open: [secret], landing: secret, cannot: secret, can: [], extra: secret }
   const f = make({ short: all, items: [all.item] }), sf = await f.menu.show(item.id), lf = await f.menu.list()
   ok('one-decide.scrub.1 a secret in any field leaves in none, and a field nobody added here does not leave', T.outward(secret, 'x').redacted > 0 && !say(sf).includes(secret) && !say(lf).includes(secret) && !('extra' in sf.short), say(sf.short))
