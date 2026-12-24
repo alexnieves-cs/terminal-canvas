@@ -6,6 +6,7 @@ M1232 lets you ask the lead in the bar. The practice room did not play that door
 cannot answer ended in "This runs in the app. The browser demo has no Mac behind it." Now it says that these agents follow
 a script, and offers three questions that the record does answer. It does not make an answer up: that would look like a real one.
 
-`verify-practice-room` now reads every `window.canvas.<part>.<door>` the new window uses, and goes red when the practice room
-plays that part and not that door. A lane that adds a door to a part it plays finds out there. A part it does not play at all still
-answers with the browser demo's own words, and the check does not see that.
+`verify-practice-room` now reads the doors the new window names (`window.canvas.<part>.<door>`, or taken out of a part in one line) and
+goes red when the practice room plays that part and not that door. It found two that stopping everybody uses, `terminate` and
+`cancelQueued`, and they are played now. **It does not see** a part that is handed on whole, a door used outside `src/renderer/one`, or a
+part the practice room does not play at all: that one still answers with the browser demo's own words.

@@ -339,7 +339,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
       // Nobody here can think, and a made-up answer would look like a real one. What the record answers, the window answers by itself.
       async answer() {
         await new Promise((r) => setTimeout(r, 900 * pace))
-        return { kind: 'judged', say: [], missing: 'Ask who is stuck, what changed today or what is waiting for you. The agents here follow a script, so nobody can think this one over.' }
+        return { kind: 'judged', say: [], missing: 'Ask “Who is stuck?”, “What changed today?” or “What is waiting for me?”. The agents here follow a script, so nobody can think this one over.' }
       }
     },
     teammate: {
@@ -445,6 +445,8 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
       send,
       async sendCorrection(panelId, text) { return { answer: await send(panelId, text), interrupted: false } },
       async interrupt(panelId) { const a = agents.get(panelId); if (a?.stop === undefined) return false; a.stop(); return true },
+      async terminate(panelId) { const a = agents.get(panelId); if (a?.stop === undefined) return false; a.stop(); return true },
+      async cancelQueued() { return 0 },
       async takeOver(panelId) {
         const a = agents.get(panelId)
         if (a === undefined) return null
