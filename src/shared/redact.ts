@@ -200,56 +200,100 @@ function withoutHalfAtStart(text: string): string {
   return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
 }
 
-/** What a list, a diff, a quote or a numbered print puts before a line. */
-const MARGIN = /^\s{0,200}(?:\d{1,6}(?:\t|→|: ?|\| ?))?\s{0,200}(?:[+>|] ?|-(?!-))?\s{0,200}/
-/** What a line of a private key's body can look like: one run of its letters, of any length, since the last is short and a cut one can be shorter. */
-const isKeyish = (l: string): boolean => /^=?[A-Za-z0-9+/]{1,200}={0,2}$/.test(l)
-/** And one that can hardly be anything else. Upper case, lower case and a digit: a rule of `=====` and a list of hashes are not. */
-const isRow = (l: string): boolean => l.length >= 40 && isKeyish(l) && /[a-z]/.test(l) && /[A-Z]/.test(l) && /[0-9]/.test(l)
+/** A folder path is made of the same letters, but its parts are words. */
+const isPath = (run: string): boolean => run.split('/').filter((x) => /^[A-Z]?[a-z]{2,}[0-9]{0,3}$/.test(x)).length >= 2
+/** A row of a private key's body, or all of it on one line. Upper case, lower case and a digit: a rule of `=====` and a hash are not. */
+const isRow = (run: string): boolean => /[a-z]/.test(run) && /[A-Z]/.test(run) && /[0-9]/.test(run) && !isPath(run)
+/** What is left of a row, or the last one, which is short. A word is not. */
+const isPart = (x: string): boolean => /^[A-Za-z0-9+/]{1,76}={0,2}$|^=[A-Za-z0-9+/]{4}$/.test(x) && /[0-9+/=]|[a-z][A-Z]|[A-Z]{2}[a-z]/.test(x)
+
+/** From the first row in a line to the end of the last, with the short one behind it. A key can stand on one line with spaces in it. */
+function rowsIn(line: string): { from: number; to: number } | null {
+  let from = -1, to = -1
+  for (const m of line.matchAll(/[A-Za-z0-9+/]{40,}={0,2}/g)) if (isRow(m[0])) { if (from === -1) from = m.index; to = m.index + m[0].length }
+  if (from === -1) return null
+  const short = /^\s+([A-Za-z0-9+/]{1,76}={0,2})(?![\w+/=])/.exec(line.slice(to, to + 100))
+  if (short !== null && isPart(short[1] as string)) to += short[0].length
+  return { from, to }
+}
 
 /**
- * A private key that has lost its header, its footer or both. It is known by its body: a block of key-like lines goes
- * when it holds a full row, or stands right under a header or right over a footer. A header alone takes nothing with
- * it, because it is a thing people write about. THE LIMIT: two half rows and nothing else (under 40 characters each) stay.
+ * A private key that has lost its header, its footer or both. It is known by the rows of its body, wherever in a line
+ * they stand: behind a log's name, a time, a diff mark, a quote. The short rows beside them go too. A header or footer
+ * with no rows takes nothing with it, because people write about them. THE LIMITS: half rows alone (under 40
+ * characters, with no header or footer beside them) stay, and a mixed-case name of 40 letters with a digit goes.
  */
 function withoutRows(text: string): string {
-  // A key inside JSON has its line ends written out. The odd places are what stood between two lines.
+  // A key inside JSON or code has its line ends written out. The odd places are what stood between two lines.
   const parts = text.split(/(\r?\n|(?:\\r)?\\n)/), lines: string[] = []
-  for (let i = 0; i < parts.length; i += 2) lines.push((parts[i] as string).replace(MARGIN, '').trimEnd().replace(/\\r?$/, ''))
-  const last = lines.length - 1, gone = new Set<number>()
+  for (let i = 0; i < parts.length; i += 2) lines.push(parts[i] as string)
+  const last = lines.length - 1, gone = new Map<number, { from: number; to: number }>()
   const at = (i: number): string => lines[i] ?? ''
-  const opens = (i: number): boolean => /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----$/.test(at(i))
-  // The cut can leave the beginning of a footer on the last line.
-  const closes = (i: number): boolean => /^-{5,6}END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.test(at(i)) || (i === last && last > 0 && /^-{1,6}(?:END?[A-Z ]{0,60}-{0,5})?$/.test(at(i)))
-  const isNote = (i: number): boolean => at(i) === '' || /^[A-Za-z][A-Za-z-]{0,30}: /.test(at(i))
-  for (let i = 0; i <= last; i++) {
-    if (!isKeyish(at(i))) continue
-    let to = i
-    while (to < last && isKeyish(at(to + 1))) to++
-    // Notes and an empty line may stand between the header and the body.
+  const all = (i: number, from = 0): void => { gone.set(i, { from, to: at(i).length }) }
+  const headerIn = (i: number): number => at(i).search(/-----BEGIN [A-Z ]{0,40}PRIVATE KEY/)
+  const isFooter = (i: number): boolean => /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.test(at(i))
+  /** The line without what stood before the row next to it: the same width, or the same kind of thing. */
+  const bare = (i: number, width: number): string => {
+    const cut = at(i).slice(width).replace(/["'\\\s│|]+$/, '')
+    return isPart(cut) ? cut : at(i).replace(/^[\s"'>|+-]+|["'\\\s]+$/g, '')
+  }
+  /** In code a quote and a plus stand between two rows. */
+  const isSeam = (i: number): boolean => i >= 0 && i <= last && /^[^\w]{0,8}$/.test(at(i))
+  const isNote = (i: number, width: number): boolean => [at(i), at(i).length < width ? at(i) : at(i).slice(width)].some((x) => /^[^\w]*$|^\W{0,8}[A-Za-z][A-Za-z-]{0,30}: /.test(x))
+  /** The header over line `i`, whose row starts at `width`, with its notes between, or -1. */
+  const headerOver = (i: number, width: number): number => {
     let up = i - 1
-    while (up >= 0 && i - up <= 8 && !opens(up) && isNote(up)) up--
-    const under = up >= 0 && opens(up), over = to < last && closes(to + 1)
-    let from = i, end = to
-    if (!under && !over) {
-      while (from <= to && !isRow(at(from))) from++
-      while (end >= from && !isRow(at(end))) end--
-      // A short line beside a row is a word of its own, unless the text was cut there.
-      if (from <= to && i === 0) from = 0
-      if (end >= from && to === last) end = last
+    while (up >= 0 && i - up <= 10 && headerIn(up) === -1 && isNote(up, width)) up--
+    return up >= 0 && i - up <= 10 && /-----[^\w]*$/.test(at(up)) ? (headerIn(up) === -1 ? -1 : up) : -1
+  }
+  for (let i = 0; i <= last; i++) {
+    const rows = rowsIn(at(i))
+    if (rows === null) continue
+    const header = headerIn(i), width = rows.from
+    gone.set(i, header !== -1 && header < rows.from ? { from: header, to: rows.to } : rows)
+    const over = headerOver(i, width)
+    if (over !== -1) { all(over, headerIn(over)); for (let k = over + 1; k < i; k++) all(k) }
+    // The cut fell in the row before this one.
+    else if (i === 1 && (isPart(bare(0, 0)) || isPart(bare(0, width)))) all(0)
+    const next = isSeam(i + 1) && (at(i + 1) !== '' || i + 2 === last) ? i + 2 : i + 1
+    if (next <= last && rowsIn(at(next)) === null && isPart(bare(next, width))) {
+      all(next)
+      if (next === i + 2) all(i + 1)
+      if (/^=/.test(bare(next + 1, width)) && isPart(bare(next + 1, width))) all(next + 1)
     }
-    for (let k = under ? up : from; k <= (over ? to + 1 : end); k++) gone.add(k)
-    i = to
+  }
+  // No full row is left: a header and what the end was cut in, or the end of the last row and a footer.
+  for (let i = 0; i <= last; i++) {
+    if (gone.has(i)) continue
+    const cipher = at(i).search(/DEK-Info: [\w-]+,/), width = headerIn(i) === -1 ? cipher : headerIn(i)
+    if (width !== -1 && (width === cipher || /-----[^\w]*$/.test(at(i)))) {
+      let k = i + 1
+      while (k <= last && isNote(k, width)) k++
+      const body = k
+      while (k <= last && (isSeam(k) || isPart(bare(k, width)))) k++
+      if (k > last && body <= last) { all(i, width); for (let j = i + 1; j <= last; j++) all(j) }
+    } else if (isFooter(i) && !gone.has(i - 1)) {
+      const foot = at(i).indexOf('-----END')
+      let k = i - 1
+      while (k > 0 && (isSeam(k) || isPart(bare(k, foot)))) k--
+      // The first line lost its own start, so what stood before the row may be gone too.
+      if (k === 0 && (isSeam(0) || isPart(bare(0, 0)) || isPart(bare(0, foot)))) k--
+      if (k < 0 && i > 0) for (let j = 0; j < i; j++) all(j)
+    }
   }
   if (gone.size === 0) return text
+  // The footer of what is gone goes with it.
+  for (let i = 1; i <= last; i++) if (gone.has(i - 1) && !gone.has(i) && isFooter(i)) {
+    const m = /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.exec(at(i)) as RegExpExecArray
+    gone.set(i, { from: 0, to: m.index + m[0].length })
+  }
   let out = ''
   for (let i = 0; i <= last; i++) {
-    const raw = parts[i * 2] as string, between = i === 0 ? '' : (parts[i * 2 - 1] as string)
-    if (!gone.has(i)) { out += between + raw; continue }
-    // What stands on a line before the header or after the footer is not the key's.
-    const header = raw.indexOf('-----BEGIN '), footer = /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.exec(raw)
-    if (!gone.has(i - 1)) out += `${between}${header > 0 ? raw.slice(0, header) : ''}[redacted private key]`
-    if (footer !== null) out += raw.slice(footer.index + footer[0].length)
+    const between = i === 0 ? '' : (parts[i * 2 - 1] as string), g = gone.get(i), line = at(i)
+    if (g === undefined) { out += between + line; continue }
+    if (!gone.has(i - 1)) out += `${between}${line.slice(0, g.from)}[redacted private key]`
+    // What follows the key on its last line is not the key's.
+    if (!gone.has(i + 1)) out += line.slice(g.to)
   }
   return out
 }

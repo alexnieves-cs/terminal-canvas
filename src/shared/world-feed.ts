@@ -142,8 +142,11 @@ export function toolPath(name: string, input: Record<string, unknown>, cwd?: str
 function hostOf(url: string): string {
   const rest = url.replace(/^\s*[a-z][a-z0-9+.-]*:\/\//i, ''), first = (s: string): string => s.split(/[/?#]/)[0] ?? ''
   // A `#` or `/` inside a password ends the host too early, and what is left is a name and half the password.
-  const host = first(rest), cut = !host.includes('@') && /:(?!\d{0,5}$)/.test(host)
-  return first((cut ? rest : host).slice((cut ? rest : host).lastIndexOf('@') + 1)).replace(/:(?!\d{0,5}$).*$/, '')
+  const host = first(rest), port = /^(?:\[[^\]]*\]|[^:]*):\d{0,5}$/.test(host)
+  const whole = host.includes('@') || !host.includes(':') || /^\[[^\]]*\]$/.test(host) || (port && (/[.[]|^localhost:/.test(host) || !rest.includes('@')))
+  const said = whole ? host : rest
+  const at = first(said.slice(said.lastIndexOf('@') + 1))
+  return /^\[[^\]]*\](?::\d{0,5})?$/.test(at) ? at : at.replace(/:(?!\d{0,5}$).*$/, '')
 }
 
 /**
