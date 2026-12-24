@@ -221,6 +221,11 @@ const bridge: CanvasBridge = {
     list: (workspaceId: string) => ipcRenderer.invoke(IPC.ROOM_LIST, workspaceId),
     save: (workspaceId: string, save) => ipcRenderer.invoke(IPC.ROOM_SAVE, workspaceId, save)
   },
+  moving: {
+    look: (workspaceId, changes) => ipcRenderer.invoke(IPC.MOVING_LOOK, workspaceId, changes),
+    make: (workspaceId, changes, seal) => ipcRenderer.invoke(IPC.MOVING_MAKE, workspaceId, changes, seal),
+    undo: (workspaceId, moveId) => ipcRenderer.invoke(IPC.MOVING_UNDO, workspaceId, moveId)
+  },
   // M127. The shelf, read and written whole.
   shelf: {
     list: () => ipcRenderer.invoke(IPC.SHELF_LIST),
@@ -248,7 +253,7 @@ const bridge: CanvasBridge = {
     remove: (id: string) => ipcRenderer.invoke(IPC.PROMPT_DELETE, id)
   },
   files: {
-    list: (path: string) => ipcRenderer.invoke(IPC.FS_LIST, path)
+    list: (path: string, all?: true) => ipcRenderer.invoke(IPC.FS_LIST, path, all)
   },
   env: {
     report: (again?: boolean) => ipcRenderer.invoke(IPC.ENV_REPORT, again === true),
@@ -616,7 +621,8 @@ const bridge: CanvasBridge = {
   },
   practice: {
     prepare: (project) => ipcRenderer.invoke(IPC.PRACTICE_PREPARE, project),
-    picture: (dir, name) => ipcRenderer.invoke(IPC.PRACTICE_PICTURE, dir, name)
+    picture: (dir, name) => ipcRenderer.invoke(IPC.PRACTICE_PICTURE, dir, name),
+    room: () => ipcRenderer.invoke(IPC.PRACTICE_ROOM)
   },
   platform: process.platform,
   telemetry: { enabled: telemetryEnabled },
@@ -671,6 +677,18 @@ const bridge: CanvasBridge = {
       ipcRenderer.on(IPC_EVENTS.WIRE_ASK, wrapped)
       return () => ipcRenderer.removeListener(IPC_EVENTS.WIRE_ASK, wrapped)
     }
+  },
+  decide: {
+    onAsk: (handle) => {
+      const wrapped = (_event: IpcRendererEvent, envelope: { replyChannel: string; req: Parameters<typeof handle>[0] }): void => {
+        // Nothing is said for one that broke: it may have gone through, and main says exactly that when it is told nothing.
+        handle(envelope.req).then((reply) => ipcRenderer.send(envelope.replyChannel, reply),
+          (e: unknown) => { console.error('an answer from outside the window failed', e); ipcRenderer.send(envelope.replyChannel, null) })
+      }
+      ipcRenderer.on(IPC_EVENTS.DECIDE_ASK, wrapped)
+      return () => ipcRenderer.removeListener(IPC_EVENTS.DECIDE_ASK, wrapped)
+    },
+    changed: () => { void ipcRenderer.invoke(IPC.DECIDE_CHANGED) }
   },
   boot: {
     onProgress: (listener) => {

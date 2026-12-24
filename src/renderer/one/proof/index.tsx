@@ -1,25 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type JSX, type KeyboardEvent, type RefObject } from 'react'
-import { ROOM_TEXT_MAX, handoverBegun, handoverState, type AgentId, type Room } from '@shared/rooms'
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type JSX, type KeyboardEvent, type RefObject } from 'react'
+import { ROOM_TEXT_MAX, type Room } from '@shared/rooms'
 import { openComments } from '@shared/review-comments'
 import type { PersistedWorkItem } from '@shared/work-items'
 import { Button, Sheet } from '@renderer/eight'
-import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
-import { panelName } from '@renderer/palette/panel-name'
 import { ReceiptView } from '@renderer/decisions/ReceiptView'
 import { openPoints } from '@renderer/decisions/decisions-model'
 import { useDecisionAccept } from '@renderer/decisions/useDecisionAccept'
 import { notifyRefused } from '@renderer/shell/toast'
-import { useLedgerRows, useReceipt } from '@renderer/decisions/useReceipt'
 import { RuleNote } from '@renderer/rules/RuleNote'
-import { useRoomWaiting } from '@renderer/rules/ask-room'
 import { outOf, type OneEngine, type PartProps } from '../contract'
 import { useRooms } from '../use-rooms'
 import { recordEvent, recordYourAccept } from './record'
 import { Story } from './Story'
-import { hopsOf, leftWords, offerOf, sendBackProblem, standing, stepsLeft } from './hops'
+import { hopsOf, sendBackProblem } from './hops'
 import { commentsThatFit } from './send-back'
 import { Walk } from './Walk'
-import { pricedFor } from './steps'
+import { useProof } from './use-proof'
 import './proof.css'
 
 /**
@@ -69,43 +65,7 @@ const holds = (sheet: HTMLElement | null): boolean => { const has = document.act
 function Proof({ engine, item, rooms, room, close, shown }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void; shown: boolean }): JSX.Element {
   const [token, setToken] = useState(0)
   const again = useCallback(() => setToken((n) => n + 1), [])
-  const context = engine.taskContextFor(item.id)
-
-  const handover = room?.handovers.find((h) => h.itemId === item.id)
-  const events = useMemo(() => handover?.events ?? [], [handover])
-  const state = useMemo(() => handoverState(handover), [handover])
-
-  const nameOf = useCallback((agent: AgentId): string => {
-    const mate = engine.teammates?.find((t) => agent === `t:${t.id}`)?.name
-    if (agent.startsWith('t:')) return mate ?? 'An agent that has gone'
-    const panel = engine.panels.find((p) => p.rect.id === agent.slice(2))
-    return panel === undefined ? 'An agent that has gone' : panelName(panel)
-  }, [engine.panels, engine.teammates])
-
-  // Everybody who had it: whose cost is this piece's, whose is spread over more, and who has none to read.
-  const chats = engine.panels.filter(isChatPanel).map((p) => p.rect.id).join('\n')
-  const priced = useMemo(() => pricedFor(rooms, events, item.id, new Set(chats.split('\n'))), [rooms, events, item.id, chats])
-  const unpriced = useMemo(() => priced.silent.map((a) => ({ name: nameOf(a), tool: '' })), [priced, nameOf])
-  const members = engine.taskMemberships(engine.panels, [item])[0]?.members.map((m) => m.panelId) ?? []
-  const rows = useLedgerRows(engine.panels.filter(isTerminalPanel).map((p) => p.rect.id), token)
-  const { receipt, checks, files, refresh } = useReceipt({ item, handoff: context?.handoff, context, memberIds: [...members, ...priced.ours], sharedIds: priced.shared, unpriced, panels: engine.panels, rows, token, onRefresh: again })
-
-  // The lane is read when this opens and when you come back to it: nothing else says a terminal has edited it.
-  const reread = useRef(refresh)
-  reread.current = refresh
-  useEffect(() => {
-    const read = (): void => reread.current()
-    read()
-    window.addEventListener('focus', read)
-    return () => window.removeEventListener('focus', read)
-  }, [])
-
-  const accepted = receipt.verdict === 'accepted'
-  const left = stepsLeft(events, state, receipt.change)
-  const missing = room === undefined ? [] : leftWords(left, accepted)
-  const waiting = useRoomWaiting(item.id)
-  const line = standing(receipt, state, handoverBegun(handover), left, room === undefined || room.rule === 'ask' || waiting?.yours === true, room !== undefined)
-  const offer = offerOf(receipt, state, left)
+  const { receipt, checks, files, refresh, context, events, state, missing, waiting, line, offer, accepted, nameOf } = useProof(engine, item, rooms, room, token, again)
 
   const sheet = useRef<HTMLElement | null>(null)
   const [landed, setLanded] = useState<string | null>(null)

@@ -342,6 +342,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     rules: {
       async list() { return { on: true, rules: [], uses: [] } }
     },
+    decide: {
+      // M1210. Nothing outside the page asks, so there is nobody to tell.
+      changed: () => {}
+    },
     // M1310. A browser page opens no door on anybody's network.
     phone: {
       async view() { return PHONE_OFF },

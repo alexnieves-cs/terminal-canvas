@@ -16,8 +16,17 @@ export const LIGHT_RGB: Record<Mark, Rgb> = {
 }
 /** The glow along the bottom edge drifts between these, whatever the agents do. */
 export const BASE_RGB: readonly Rgb[] = [[0.2, 0.5, 1], [0.55, 0.36, 1], [0.2, 0.8, 0.95], [1, 0.45, 0.66]]
-/** The wave that leaves an accepted piece of work. */
-export const WAVE_RGB: Rgb = [0.16, 0.78, 0.42]
+/**
+ * A wave of light over the ground, in the light of whatever happened. `wide` is accepted work, and goes to every
+ * corner. `small` is anything else that is over in a moment. `slow` is something that needs you: it swells where it is.
+ * Speed and width in CSS pixels, `fades` how fast, `amount` how much light it begins with, `lasts` in seconds until it cannot be seen.
+ */
+export type WaveKind = 'wide' | 'small' | 'slow'
+export const WAVES: Record<WaveKind, { speed: number; width: number; fades: number; amount: number; lasts: number }> = {
+  wide: { speed: 900, width: 120, fades: 1.3, amount: 1.4, lasts: 2.4 },
+  small: { speed: 620, width: 90, fades: 2.6, amount: 1.1, lasts: 1.6 },
+  slow: { speed: 110, width: 260, fades: 1.1, amount: 1.2, lasts: 4 }
+}
 
 export interface GroundMix { paper: Rgb; tint: number; amount: number; dot: Rgb; dotAmount: number }
 /** `tint`: how far a light keeps its own colour. `amount`: how far the paper may move towards it. */

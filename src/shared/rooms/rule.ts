@@ -1,5 +1,6 @@
 import { approvalRisk, type ApprovalRisk } from '../approval-risk'
 import { handoverState } from './handover'
+import type { OwnWork } from './own-work'
 import type { AgentId, Room, RoomRule, WorkRisk } from './types'
 
 /**
@@ -8,6 +9,9 @@ import type { AgentId, Room, RoomRule, WorkRisk } from './types'
  *
  * "Risky" is `approval-risk.ts`'s `high` and nothing else. There is no list of
  * risky things here.
+ *
+ * *Ask me* is about what is accepted and what leaves an agent's own copy. What
+ * stays inside it (`own-work.ts`) is asked under no rule (M1240).
  *
  * One line is not the rule's to move. A `high` request (delete, force push,
  * publish, pipe the network into a shell) is asked every time in this app
@@ -27,6 +31,10 @@ export interface AgentRequest {
   input?: Record<string, unknown>
   /** M1110. It names a file outside the folder the work is in. Said by whoever knows the folder; a room is about its own work and nothing else. */
   outside?: true
+  /** M1240. It only reads, runs a check its task names, or changes the agent's own copy (`own-work.ts`). Said by whoever knows the folder and the task. */
+  own?: OwnWork
+  /** The room's runner answers nobody there now: the agent is in your hands, has no work here, or the room stands still. Said by whoever knows. */
+  alone?: true
 }
 
 export interface RuleAnswer { who: 'you' | 'rule'; risk: WorkRisk; why: string }
@@ -39,12 +47,16 @@ export function workRisk(requests: readonly AgentRequest[] | null): WorkRisk {
   return requests.map((r) => approvalRisk(r.tool, r.input)).reduce<ApprovalRisk>((a, b) => (RANK[b] > RANK[a] ? b : a), 'low')
 }
 
+const OWN: Record<OwnWork, string> = { reads: 'It only reads', checks: 'It runs a check this task names', edits: 'It changes its own copy' }
+
 /** An agent asks to do something. Only permission requests: a question for a person is always the person's. */
 export function answerRequest(rule: RoomRule, request: AgentRequest): RuleAnswer {
   const risk = approvalRisk(request.tool, request.input)
-  if (rule !== 'ask-risky' && rule !== 'go') return { who: 'you', risk, why: 'This room asks you' }
   if (risk === 'high') return { who: 'you', risk, why: 'High risk is asked every time' }
   if (request.outside === true) return { who: 'you', risk, why: 'It reaches outside the folder this work is in' }
+  if (request.alone === true) return { who: 'you', risk, why: 'Nothing here answers for it now' }
+  if (request.own !== undefined) return { who: 'rule', risk, why: OWN[request.own] }
+  if (rule !== 'ask-risky' && rule !== 'go') return { who: 'you', risk, why: 'This room asks you' }
   return { who: 'rule', risk, why: 'Nothing risky in it' }
 }
 
@@ -108,7 +120,7 @@ export const roomPaused = (waiting: readonly WaitingItem[]): boolean => waiting.
  * agent already has it finishes, so a pause never strands half a change.
  */
 export function startProblem(room: Room, waiting: readonly WaitingItem[]): string | null {
-  if (room.reviewed === false) return 'This room came from somewhere else. Look it over first'
+  if (room.reviewed === false) return 'Nobody has looked this room over yet. Look it over first'
   if (room.stopped !== undefined) return 'You stopped everybody here'
   return roomPaused(waiting) ? `${waiting.length} things wait for you, so nothing new starts` : null
 }

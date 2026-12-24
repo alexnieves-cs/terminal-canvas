@@ -7,6 +7,7 @@ import { useLedgerRows, useReceipt } from '@renderer/decisions/useReceipt'
 import { askRoom, noteRoom, readUses } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
+import { DecideDoor } from './decide-door'
 import { askable, recordEvent, recordMerge, stays, unrecorded } from './record'
 
 /**
@@ -21,16 +22,19 @@ import { askable, recordEvent, recordMerge, stays, unrecorded } from './record'
  * When the rule cannot take a piece, nothing else in the room would say so: the
  * room does not ask you about work its rule answers for. So a reason that has
  * not gone away is written down as a block, and that does wait for you.
+ *
+ * M1210. The door for answers from outside the window is mounted here too, as
+ * the other half of what lands work with nobody at the sheet.
  */
 const ASK_AGAIN_MS = 60_000
 
-export default function RuleAccept({ engine }: { engine: OneEngine }): JSX.Element | null {
+export default function RuleAccept({ engine }: { engine: OneEngine }): JSX.Element {
   const rooms = useRooms(engine.rooms)
   const { workItems } = engine
   useMissed(engine)
   const ids = askable(rooms, workItems)
   const items = workItems.filter((w) => ids.includes(w.id))
-  return items.length === 0 ? null : <Asking engine={engine} items={items} />
+  return <><DecideDoor engine={engine} />{items.length > 0 && <Asking engine={engine} items={items} />}</>
 }
 
 /** A merge the room has not heard of. Read from main's book first: "by something else" is only true once that is known not to have it. */

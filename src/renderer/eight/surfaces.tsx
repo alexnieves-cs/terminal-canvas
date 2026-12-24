@@ -86,7 +86,7 @@ export function Sheet({ title, onClose, children, actions, modal = false, wide, 
       const goal = under !== undefined && (to === null || !under.contains(to)) ? under : to
       // What opened it may be gone, or in a level the camera has left, where nothing takes the keyboard. Then it is
       // the window's: on the page itself no key would be heard again.
-      for (const el of [goal, root]) { el?.focus({ preventScroll: true }); if (el !== null && document.activeElement === el) break }
+      for (const el of [goal, under ?? null, root]) { el?.focus({ preventScroll: true }); if (el !== null && document.activeElement === el) break }
     }
   }, [before])
   return (

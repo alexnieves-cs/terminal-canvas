@@ -55,6 +55,7 @@ import type { PersistedRoutine } from '../shared/routines'
 import type { Shelf } from '../shared/skills'
 import type { PresetTemplate, SessionBackendInfo, PresetListRow, CapturedPanel, MergedWorkspace, FileReadRequest, FileWriteRequest, FileCreateRequest, ToolboxReadRequest, ToolboxPermissionsRequest, WorktreeListRow, WorktreeRemoveResult } from '../shared/ipc-contract'
 import { INERT_EXPORTERS, type Exporters } from './export'
+import { INERT_MOVING, type Moving } from './moving'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
 import { INERT_TEAM, type TeamHandlers } from './team-draft'
 import { INERT_LEAD, type LeadPlanner } from './lead-planner'
@@ -164,6 +165,8 @@ export interface PaletteHandlers {
   practicePrepare(project?: import('../shared/practice').PracticeProject): import('../shared/practice').PracticeResult
   /** M1290. See PRACTICE_PICTURE. */
   practicePicture(dir: string, name: string): Promise<import('../shared/practice').PracticePicture>
+  /** M1292. Opens the practice room's own window. */
+  practiceRoom(): void
   snapshotRestore(at: number, afterId?: number): { kind: 'restored'; workspaceId: string } | { kind: 'refused'; reason: string }
   memoryList(root: string, limit: number): Promise<{ root: string; entries: unknown[]; skipped: number }>
   memoryAdd(req: { root: string; kind: string; text: string; panelId?: string; source?: { conversationId: string; turnId: string; taskId?: string } }): Promise<{ ok: true } | { ok: false; reason: string }>
@@ -643,6 +646,8 @@ export interface IpcDeps {
    * alone, scrubbed for secrets.
    */
   crashLogFile?: string;
+  /** M1301. A canvas into rooms. Refuses by default, so a harness has a handler on every channel. */
+  moving?: Moving;
   scrubPaths?: () => ScrubPaths;
   /**
    * M37. The worktree verbs. Optional with an inert default, so a harness
@@ -804,6 +809,7 @@ export function registerIpcHandlers(deps: IpcDeps
     toolboxCache,
     diagnosticsDir,
     crashLogFile,
+    moving = INERT_MOVING,
     scrubPaths,
     worktrees = INERT_WORKTREES,
     scrollback = INERT_SCROLLBACK,
@@ -980,6 +986,7 @@ export function registerIpcHandlers(deps: IpcDeps
   })
   // M1111. Shape-checked here; the updater reads the repository itself.
   ipcMain.handle(IPC.LANE_UPDATE, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneUpdate !== undefined ? kit.laneUpdate(lane) : { kind: 'refused', reason: 'bringing a lane up to date names the lane' }))
+  ipcMain.handle(IPC.DECIDE_CHANGED, () => { kit.decideChanged?.() })
   ipcMain.handle(IPC.LANE_CLASHES, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneClashes !== undefined ? kit.laneClashes(lane) : null))
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
@@ -1073,6 +1080,7 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.STARTER_PREPARE, () => palette.starterPrepare())
   ipcMain.handle(IPC.PRACTICE_PREPARE, (_event, project?: unknown) => palette.practicePrepare(project === 'skyline' ? project : undefined))
   ipcMain.handle(IPC.PRACTICE_PICTURE, (_event, dir: unknown, name: unknown) => (typeof dir === 'string' && typeof name === 'string' ? palette.practicePicture(dir, name) : { kind: 'refused' as const, reason: 'a folder and a name are needed' }))
+  ipcMain.handle(IPC.PRACTICE_ROOM, () => { palette.practiceRoom() })
   ipcMain.handle(IPC.AGENT_CREATE, (_event, spec: AgentSessionSpec) => agents.create(spec))
   ipcMain.handle(IPC.AGENT_SEND, (_event, id: string, text: string, attachments: ChatAttachment[] = []) => agents.send(id, text, Array.isArray(attachments) ? attachments : []))
   ipcMain.handle(IPC.AGENT_CLIPBOARD_IMAGE, () => agents.clipboardImage())
@@ -1363,6 +1371,9 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.TEAMMATE_CHOOSE_PLACE, () => palette.choosePlace())
   ipcMain.handle(IPC.ROOM_LIST, (_event, workspaceId: string) => layoutStore.rooms(workspaceId))
   ipcMain.handle(IPC.ROOM_SAVE, (_event, workspaceId: string, save: RoomsSave) => layoutStore.saveRooms(workspaceId, save))
+  ipcMain.handle(IPC.MOVING_LOOK, (_event, workspaceId: unknown, changes: unknown) => moving.look(workspaceId, changes))
+  ipcMain.handle(IPC.MOVING_MAKE, (_event, workspaceId: unknown, changes: unknown, seal: unknown) => moving.make(workspaceId, changes, seal))
+  ipcMain.handle(IPC.MOVING_UNDO, (_event, workspaceId: unknown, moveId: unknown) => moving.undo(workspaceId, moveId))
   ipcMain.handle(IPC.ROUTINE_LIST, () => palette.listRoutines())
   ipcMain.handle(IPC.ROUTINE_SAVE, (_event, routine: PersistedRoutine) => palette.saveRoutine(routine))
   ipcMain.handle(IPC.ROUTINE_DELETE, (_event, id: string) => palette.removeRoutine(id))
@@ -1382,8 +1393,9 @@ export function registerIpcHandlers(deps: IpcDeps
   // wrong here. A directory that vanished under an expanded tree node must
   // reach readDir's own `gone` arm, not silently render $HOME's contents
   // under a heading that still names the deleted directory.
-  ipcMain.handle(IPC.FS_LIST, (_event, path: string) =>
-    readDir(expandTilde(path), { showHidden: layoutStore.getSetting('files.showHidden') === true })
+  // M1240. `all` is for looking for links on the way to a file: one that Settings hides leads out of a folder all the same.
+  ipcMain.handle(IPC.FS_LIST, (_event, path: string, all?: unknown) =>
+    readDir(expandTilde(path), { showHidden: all === true || layoutStore.getSetting('files.showHidden') === true })
   )
 
   ipcMain.handle(IPC.SETTINGS_LIST, () =>

@@ -24,6 +24,7 @@ import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
 import type { PhoneAct, PhoneResult, PhoneView } from './phone-door'
 import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
+import type { DecideAsk, DecideReply } from './decide'
 import type { ImageResult, StarterFiles } from './starter'
 import type { TemplateSaveResult } from './templates'
 import type { WatchTrigger } from './watch-trigger'
@@ -65,6 +66,7 @@ import type { CanvasState, PersistedPanel } from './layout-schema'
 import type { PersistedTemplate } from './templates'
 import type { PersistedTeammate } from './teammates'
 import type { Room, RoomsSave, RoomsSaveResult } from './rooms'
+import type { MovingDoor } from './moving'
 import type { PersistedRoutine } from './routines'
 import type { Shelf, PluginDetailsResult } from './skills'
 
@@ -876,6 +878,8 @@ export const IPC = {
   RULES_PAUSE: 'rules:pause',
   RULES_SWITCH: 'rules:switch',
   RULES_CONSIDER: 'rules:consider',
+  /** M1210. The window says that what waits for the person is another list now. */
+  DECIDE_CHANGED: 'decide:changed',
   /**
    * M1310. The door a paired phone uses on your own network (`shared/phone-door.ts`,
    * `main/phone-view.ts`). Like the rules above, THE WINDOW IS THE ONLY DOOR to it:
@@ -1043,6 +1047,10 @@ export const IPC = {
   /** M1031. One workspace's rooms, and a save of the ones that changed: all or nothing, refused when they moved on since they were read. */
   ROOM_LIST: 'room:list',
   ROOM_SAVE: 'room:save',
+  /** M1301. A canvas becomes rooms: what would come of it, the move, and the move taken back. Main plans; the window never sends a plan. */
+  MOVING_LOOK: 'moving:look',
+  MOVING_MAKE: 'moving:make',
+  MOVING_UNDO: 'moving:undo',
   /** M101. Routines: list, save (refused by name — a destructive plan, no schedule permission), delete, run now. */
   ROUTINE_LIST: 'routine:list',
   ROUTINE_SAVE: 'routine:save',
@@ -1166,6 +1174,8 @@ export const IPC = {
   PRACTICE_PREPARE: 'practice:prepare',
   /** M1290. What the skyline project draws for a name now: its own script, run in main, in a folder main made. */
   PRACTICE_PICTURE: 'practice:picture',
+  /** M1292. Opens the practice room: a window of its own with scripted agents, which can reach nothing of this one. */
+  PRACTICE_ROOM: 'practice:room',
   /**
    * M250. A .docx becomes a NEW Markdown note beside it, converted in main
    * (mammoth + jszip are main-only dependencies). With no path, main opens the
@@ -1526,7 +1536,9 @@ export const IPC_EVENTS = {
   /** M703. `tc wire list | add | rm` asks the RENDERER, which owns the panels a wire lives on. */
   WIRE_ASK: 'wire:ask',
   /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
-  ONE_COMMAND: 'one:command'
+  ONE_COMMAND: 'one:command',
+  /** M1210. What waits, a short proof of one, or an answer from the menu bar or the phone. The window answers (`main/decide.ts`). */
+  DECIDE_ASK: 'decide:ask'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2203,6 +2215,8 @@ export interface CanvasBridge {
     list(workspaceId: string): Promise<Room[]>
     save(workspaceId: string, save: RoomsSave): Promise<RoomsSaveResult>
   }
+  /** M1301. The rooms change behind the window's copy of them, so load that again after a move or an undo. */
+  moving: MovingDoor
   /** M127. The skill shelf, read and written whole: the columns are one record. */
   shelf: {
     list(): Promise<Shelf>
@@ -2237,7 +2251,8 @@ export interface CanvasBridge {
   }
   files: {
     /** `path` is absolute and UNEXPANDED `~` is allowed: main resolves it. */
-    list: (path: string) => Promise<DirResult>
+    /** `all`: names that start with a dot too, whatever Settings says. */
+    list: (path: string, all?: true) => Promise<DirResult>
   }
   /** M311. See COMBINE_RUN. */
   combine: {
@@ -2828,6 +2843,8 @@ export interface CanvasBridge {
     prepare(project?: import('./practice').PracticeProject): Promise<import('./practice').PracticeResult>
     /** M1290. See PRACTICE_PICTURE. Never rejects. */
     picture(dir: string, name: string): Promise<import('./practice').PracticePicture>
+    /** M1292. See PRACTICE_ROOM. */
+    room(): Promise<void>
   }
   platform: NodeJS.Platform
   /** M112. A FIELD, not a channel: main decided at launch and stamped an argv flag. */
@@ -2865,6 +2882,11 @@ export interface CanvasBridge {
   /** M703. `tc wire`, answered by the canvas. Optional for the same reason as kits. */
   wires?: {
     onAsk(handle: (req: WireAsk) => WireAnswer): () => void
+  }
+  /** M1210. Deciding from outside the window. Optional for the same reason. */
+  decide?: {
+    onAsk(handle: (req: DecideAsk) => Promise<DecideReply>): () => void
+    changed(): void
   }
 }
 

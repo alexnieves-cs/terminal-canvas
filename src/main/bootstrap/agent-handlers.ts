@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { statSync, readFileSync } from 'node:fs'
 import { app, clipboard } from 'electron'
+import { optionsWhere } from '../../shared/agent-engine'
 import { expandTilde, resolveCwd } from '../pty-manager'
 import { resolveSandboxCwd, disposeSandbox, realSandboxFs } from '../sandbox'
 import { fsRealpath, sandboxTeammateRefusal } from '../places'
@@ -129,7 +130,7 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       let isDir = false
       try { isDir = statSync(cwd).isDirectory() } catch { isDir = false }
       if (!isDir) return { kind: 'refused', reason: `no such directory: ${spec.cwd}` }
-      const snapshot = manager.create({ ...spec, cwd, ...brief })
+      const snapshot = manager.create({ ...optionsWhere(spec, spec.sandbox === true || cwd === expandTilde(spec.cwd)), cwd, ...brief })
       // M77. The SAME capture PtyManager fires, keyed by the chat's panel id,
       // so review:panel / review:baseline / review:at answer for a chat with
       // no change to the engine. The store's once-only guard makes a
