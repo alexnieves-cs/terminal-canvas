@@ -14,16 +14,9 @@ import type { Workspace } from '../shared/layout-schema/types'
  * people and agents, and a key pasted into one would otherwise go with it.
  */
 const TITLE_MAX = 200, GOAL_MAX = 600, WHY_MAX = 300
-/** Far more than is ever shown, so that no title, however long, holds up the app while it is looked through. */
-const READ_MAX = 20_000
-const COLOUR = /\x1b\[[0-9;]{0,20}[a-z]/gi
-/** The same colours, and line breaks, written out as JSON or a shell shows them. The last letter stands against a key that comes next and hides it. */
-const WRITTEN = /\\(?:u001b|x1b|033|e)\[[0-9;]{0,20}[a-z]|\\(?:U[0-9a-f]{8}|u[0-9a-f]{4}|x[0-9a-f]{2}|[0-7]{1,3}|[abefnrtv])|%0[ad]/gi
 /** Scrubbed first and cut after: half a key is not a shape the scrubber knows. */
 export function said(text: string, max: number): string {
-  const once = outward(text.slice(0, READ_MAX).replace(COLOUR, ' '), 'the phone')
-  const again = outward(once.text.replace(WRITTEN, ' '), 'the phone')
-  const clean = (again.redacted > 0 ? again : once).text.replace(/\s+/g, ' ').trim()
+  const clean = outward(text, 'the phone').text.replace(/\s+/g, ' ').trim()
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`
 }
 
