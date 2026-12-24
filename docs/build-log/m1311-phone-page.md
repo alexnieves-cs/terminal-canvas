@@ -20,6 +20,7 @@ Behind `labs.oneZoom`, off until turned on. The page a paired phone gets, what i
 - **A question, a plan and a sign-in** are listed and not opened: they are answered on the Mac.
 - **The page is its own small bundle** with its own fonts and no address but the Mac's. An old page left open loads itself again when the Mac hands out another.
 - **The QR code is made here** (`src/shared/phone-qr.ts`), because a library for one picture is a dependency to trust with a pairing code.
+- **`decide` scrubs with the app's scrubber alone** (`src/main/decide.ts`, lent by lane YR). Its own marks after each escape are gone: they hid a key after a written-out colour code, and 100,000 backslashes in a request stopped the app for seven seconds.
 
 ## Tested
 
