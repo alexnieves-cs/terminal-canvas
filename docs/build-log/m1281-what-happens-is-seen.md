@@ -1,0 +1,42 @@
+# M1281: what happens in a room is seen, and heard if you want
+
+Behind `labs.oneZoom`. `renderer/one/feel/` hears what the rooms wrote down and plays it. No other part says that something
+happened: it writes the room's record, which it does anyway.
+
+## What is played
+
+| | Where it happened | Out of sight | Sound |
+|---|---|---|---|
+| Handed over | the work goes from one agent to the other, with its name on it in the room | nothing | none |
+| Broken | the ring flies apart, red | light along the top edge, and the room's name | two notes down |
+| Fixed | the same pieces come together, blue | the same | the same two up |
+| Read and good | an arc goes once round, green | the same | one note |
+| Needs you | a slow swell, amber | a slow light | one soft bell, once |
+| Accepted | the ring opens, and a green wave crosses the whole ground; from the proof, the proof itself lights | the same | two bright notes |
+| Stopped with an error | the ring sinks, red | the same | one low note |
+| Hired | a ring grows | nothing more than words | none |
+
+Words stand beside each, so colour is never the only thing that tells it. With Reduce Motion a still ring and the same words stand
+for under three seconds.
+
+## Decided here
+
+- **A moment is the difference between two readings of the record** (`momentsBetween`). A first look is not a change, so opening
+  the app plays nothing of last night, and neither does another workspace or a room brought in. What is older than twenty
+  seconds when it is heard, or was taken back, is not played.
+- **What needs you waits 1.2 seconds first.** A rule often answers in that time. What is found waiting in the first four seconds was
+  waiting before: conversations are read back one after another as the app opens.
+- **Many at once are one gesture** (`gestureOf`): what matters most gives the light and the one sound, at most three rooms say a word,
+  and at most three journeys are drawn.
+- **Off until you turn it on.** `one.sound` is off, only in the background, or on. The sounds are made with Web Audio, on five notes that go
+  together; the audio is let go when the last has died away.
+- **The current app shows neither setting.** They are in the category "New design", which its Settings and its palette leave out.
+- **Nothing is drawn by React**, and everything moves by transform and opacity. The elements are taken off at the end of their own
+  time, or when the camera sets off, because what they stood beside is then somewhere else.
+- **The ground takes a wave from anywhere** (`rippleGround` in `renderer/eight`), in the light of what happened and in one of three shapes.
+
+## Not done
+
+Folding an accepted proof into its room waits for the proof to leave by itself, which lane YR is building. Nothing was heard on a real
+Mac: the sounds were checked as numbers, and by a stand-in that writes down what would play. The cost with thirty agents is for lane YS
+to measure.

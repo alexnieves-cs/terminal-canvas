@@ -1,4 +1,6 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type Ref } from 'react'
+import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type Ref } from 'react'
+import type { WaveKind } from './ground-colour'
+import type { Mark } from './palette'
 import { GroundPainter, type GroundCamera, type GroundLight } from './ground-painter'
 import { themeAt, useStill, useThemeAt } from './environment'
 import './ground.css'
@@ -6,8 +8,8 @@ import './ground.css'
 export interface GroundHandle {
   /** Call it from the camera's own frame. No React, no re-render. */
   setCamera(camera: GroundCamera): void
-  /** A wave from an accepted piece of work, from a point in the viewport. */
-  ripple(clientX: number, clientY: number): void
+  /** A wave of light from a point in the viewport. Without the last two it is accepted work's. */
+  ripple(clientX: number, clientY: number, mark?: Mark, kind?: WaveKind): void
   /** Frames drawn so far; it stops climbing when nothing moves. */
   readonly frames: number
 }
@@ -18,6 +20,10 @@ export interface GroundProps {
   thinking?: number
   ref?: Ref<GroundHandle>
 }
+
+/** Every ground on the page: one, in the app. What happens is heard far from whoever draws the ground (one/feel/). */
+const grounds = new Set<GroundHandle['ripple']>()
+export const rippleGround: GroundHandle['ripple'] = (...wave) => { for (const ripple of grounds) ripple(...wave) }
 
 /** The canvas under everything. Fills its nearest positioned ancestor and takes no pointer. */
 export function Ground({ lights, thinking = 0, ref }: GroundProps): JSX.Element {
@@ -55,11 +61,13 @@ export function Ground({ lights, thinking = 0, ref }: GroundProps): JSX.Element 
   useLayoutEffect(() => { painter.current?.setLights(lights) }, [lights])
   useLayoutEffect(() => { painter.current?.setThinking(thinking) }, [thinking])
 
+  const ripple = useCallback<GroundHandle['ripple']>((x, y, mark, kind) => { const b = host.current?.getBoundingClientRect(); if (b) painter.current?.ripple(x - b.left, y - b.top, mark, kind) }, [])
+  useLayoutEffect(() => { grounds.add(ripple); return () => { grounds.delete(ripple) } }, [ripple])
   useImperativeHandle(ref, () => ({
     setCamera: (c) => { camera.current = c; painter.current?.setCamera(c) },
-    ripple: (x, y) => { const b = host.current?.getBoundingClientRect(); if (b) painter.current?.ripple(x - b.left, y - b.top) },
+    ripple,
     get frames() { return painter.current?.frames ?? 0 }
-  }), [])
+  }), [ripple])
 
   return <div ref={host} className="z8-ground" data-flat={flat || undefined} aria-hidden="true" />
 }

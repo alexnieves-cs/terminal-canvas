@@ -146,7 +146,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   // The ground moves, so text on it is measured at every colour it can reach, not on one picture of it:
   // any blend of the lights is inside the shape their colours span, so its corners and the lines between are enough.
   const G = load('src/renderer/eight/ground-colour.ts', 'eight-ground-colour.cjs')
-  const lights = [...Object.values(G.LIGHT_RGB), ...G.BASE_RGB, G.WAVE_RGB]
+  const lights = [...Object.values(G.LIGHT_RGB), ...G.BASE_RGB]
   const blends = lights.flatMap((a) => lights.flatMap((b) => [0, 0.25, 0.5].map((t) => a.map((v, i) => v + (b[i] - v) * t))))
   const over = (top, under) => under.map((v, i) => v + (top[i] - v) * top[3])
   const head = tokens.get('--z-lit')

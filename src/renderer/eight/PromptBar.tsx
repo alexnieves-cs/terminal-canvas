@@ -109,6 +109,8 @@ export function PromptBar({
     const word = under.querySelector<HTMLElement>(`[data-at="${offered}"]`), over = opener.current
     if (word !== null && over !== null) over.style.marginLeft = `${Math.max(0, Math.min(under.offsetLeft + word.offsetLeft, under.offsetWidth - over.offsetWidth))}px`
   }
+  // Emptied by a send: the same words again are written again.
+  if (value === '') words.current = ''
   useImperativeHandle(ref, () => ({ focus: () => text.current?.focus({ preventScroll: true }) }), [])
 
   const good = attachments.filter((a) => a.problem === undefined)
@@ -237,10 +239,11 @@ export function PromptBar({
             onScroll={follow}
             // Asked when the button goes down: the caret comes into the name then, and the line for the button moves the words.
             onMouseDown={(event) => { pressed.current = event.metaKey || event.ctrlKey ? markUnder(layer.current, event.clientX, event.clientY) : -1 }}
-            onClick={() => {
+            onClick={(event) => {
               // Where the caret stood already, nothing else would say that it was put there.
               setPlaced(true)
-              if (pressed.current >= 0) onOpenMark?.(pressed.current)
+              // One with no press before it is an assistive tool's: what was pressed and let go elsewhere is not its business.
+              if (event.detail > 0 && pressed.current >= 0) onOpenMark?.(pressed.current)
               pressed.current = -1
             }}
           />
