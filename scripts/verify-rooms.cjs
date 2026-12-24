@@ -256,6 +256,16 @@ check('handover.updated.1 the branch moved on: the work is checked again, or its
   const no = [refuses(TO_READ, up(2, 9), 'still being worked on'), refuses(TO_DECIDE, up(1, 8), 'same change'), refuses([...TO_DECIDE, up(2, 8)], E.back('you', 9), 'cannot be taken back'), refuses([...TO_DECIDE, up(2, 8)], E.mine(1, 9)), refuses(later, E.fixed(ADA, 2, 14), 'found broken')]
   return { pass: clean.stage === 'breaking' && clash.stage === 'fixing' && eq(clash.findings, ['a.ts']) && kept.stage === 'breaking' && kept.settle === undefined && no.every((x) => x === true), clean, clash, kept, no }
 })
+check('handover.updated.2 the branch moving on never answers what waits for you, and a clash whose files have no name is not no clash', () => {
+  const up = (conflicts) => ({ kind: 'updated', at: 9, change: change(2), from: 'main', conflicts }), stuck = [...TO_DECIDE, { kind: 'blocked', at: 8, why: 'It could not be merged' }]
+  const t = [refuses(stuck, up([]), 'waits for you'), refuses(stuck, up(['a.ts']), 'waits for you'), refuses(TO_DECIDE, up([' ', 'a.ts']), 'missing something'), refuses(TO_DECIDE, up([' ']), 'missing something'), walk([...TO_DECIDE, up(['a.ts'])]).s?.stage === 'fixing']
+  return { pass: t.every((x) => x === true), t }
+})
+check('rule.stopped.2 in a stopped room begun work is given on by you alone', () => {
+  const room = base({ rule: 'go', plan: works(1), handovers: [{ itemId: 'w1', events: TO_BREAK }], team: [{ agentId: ADA }, { agentId: BO }], stopped: 5 }), { stopped: _s, ...going } = room
+  const give = (r, by) => M.recordHandover(r, 'w1', E.give(BO, 9, by), []).ok
+  return { pass: !give(room, 'lead') && give(room, 'you') && give(going, 'lead') }
+})
 check('rule.stopped.1 in a stopped room the lead starts nothing and no rule accepts, and anything unreadable there still counts as stopped', () => {
   const room = base({ rule: 'go', plan: works(1), handovers: [{ itemId: 'w1', events: TO_DECIDE }] })
   const held = parse([{ ...room, stopped: 5 }]).rooms[0], odd = parse([{ ...room, stopped: 'yes' }]).rooms[0], free = parse([room]).rooms[0]

@@ -603,6 +603,26 @@ check('one-room.end.5 a refused start and a refused message each say why, and tr
   // Started again, not merely joined: the preparation that said no is run once more.
   return { pass: /Ann could not start: over the \$5.00 budget/.test(first) && w.state().stage === 'breaking' && w.log.slice(0, 2).join() === 'start ann,start ann', first, kinds: w.kinds(), log: w.log }
 })
+check('one-room.limits.1 at the most agents Settings lets work at once, one waits for its turn and is not called stuck', async () => {
+  const w = await world({ script: { ann: [builds()], bob: ['hang'] } })
+  await w.until(() => w.told.length === 2)
+  // Main keeps the message, and says that it waits.
+  const c = [...w.chats.values()].find((x) => x.teammateId === 'bob')
+  c.state = { ...c.state, snapshot: { ...c.state.snapshot, status: 'not-started', queued: 1 }, turns: c.state.turns.map((t) => ({ ...t, delivery: 'queued' })) }
+  w.pass(3 * 3_600_000); for (let i = 0; i < 4; i += 1) await w.look()
+  const s = w.state()
+  return { pass: s.stage === 'breaking' && s.blocked === undefined && w.told.length === 2, s, told: w.told.length }
+})
+check('one-room.limits.2 past the budget nobody is told anything, the task says which setting to raise, and it goes on after that', async () => {
+  let over = true
+  const w = await world({ script: { ann: [builds()], bob: [() => 'I could not break it.\n{"verdict":"held","findings":[]}'], cat: ['hang'] }, refuse: (m) => (over && m === 'bob' ? M.refusedWords('refused-budget') : null) })
+  await w.until(blocked)
+  const why = w.state().blocked, told = w.told.length
+  for (let i = 0; i < 3; i += 1) { w.pass(60_000); await w.look() }
+  const quiet = w.told.length === told
+  over = false; await w.you({ kind: 'undone', by: 'you' })
+  return { pass: /Bob could not be told what to do: the budget you set for this canvas is used up\. Raise it in Settings/.test(why) && quiet && await w.until((s) => s.stage === 'reading'), why, kinds: w.kinds() }
+})
 check('one-room.end.6 a turn that ends while a person has the agent is nobody\'s answer', async () => {
   let held = true
   const w = await world({ held: () => held, script: { ann: [builds()], bob: ['hang'] } })

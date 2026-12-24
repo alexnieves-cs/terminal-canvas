@@ -2,6 +2,7 @@ import { redactSecrets } from '@shared/redact'
 import type { HandoverState, RoomNote } from '@shared/rooms'
 import { dispatchMessage } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
+import { sendRefusalSentence, type SendAnswer } from '@shared/agent-session'
 
 /**
  * M1110. WHAT AN AGENT IS TOLD, and how its answer is read.
@@ -126,4 +127,11 @@ export function endOf(printed: string, max: number): string {
   if (all.length <= max) return all
   const cut = all.slice(-max), line = cut.indexOf('\n')
   return line === -1 ? '' : cut.slice(line + 1)
+}
+
+/** M1113. Why an agent did not get its message, or null when it did. A limit you set is named as Settings names it. */
+export function refusedWords(answer: SendAnswer): string | null {
+  if (answer === 'refused-budget') return 'the budget you set for this canvas is used up. Raise it in Settings, under “Budget for this canvas”'
+  if (answer === 'refused-cap') return 'it has used what you let one agent spend. Raise that in Settings, under “Spend cap for each agent”'
+  return sendRefusalSentence(answer)
 }

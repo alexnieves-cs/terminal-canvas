@@ -45,7 +45,8 @@ export function parseHandoverEvent(raw: unknown): HandoverEvent | null {
       return { kind: 'changed', at, change, ...(raw.agent === undefined ? {} : { agent: raw.agent as string }), ...(raw.panelId === undefined ? {} : { panelId: raw.panelId as string }), ...(raw.by === undefined ? {} : { by: 'you' as const }) }
     case 'updated': {
       const conflicts = texts(raw.conflicts, 200)
-      return change === undefined || !isStr(raw.from) || roomLine(raw.from, ROOM_LINE_MAX) === '' || conflicts === null ? null : { kind: 'updated', at, change, from: roomLine(raw.from, ROOM_LINE_MAX), conflicts }
+      // Files that clashed and have no name left are not the same as none that did.
+      return change === undefined || !isStr(raw.from) || roomLine(raw.from, ROOM_LINE_MAX) === '' || conflicts === null || conflicts.length !== (raw.conflicts as unknown[]).length ? null : { kind: 'updated', at, change, from: roomLine(raw.from, ROOM_LINE_MAX), conflicts }
     }
     case 'blocked': return { kind: 'blocked', at, why: roomLine(text(raw.why), ROOM_WHY_MAX) }
     case 'sent-back': return raw.by === 'you' ? { kind: 'sent-back', at, by: 'you', words: text(raw.words) } : null

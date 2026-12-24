@@ -191,7 +191,7 @@ export interface Room {
   rev: number
   /** An imported room nobody has looked at: nothing in it starts. Absent is an ordinary room. */
   reviewed?: false
-  /** When you stopped everybody here. Here it means the lead starts nothing new and no rule accepts; what else waits is up to who runs the room. */
+  /** When you stopped everybody here. Here it means the lead gives nobody anything, new or begun, and no rule accepts; what else waits is up to who runs the room. */
   stopped?: number
 }
 
