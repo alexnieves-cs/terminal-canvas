@@ -14,9 +14,9 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | YV | Voice and menu bar | | no state file yet | |
 | YS | Speed | | no state file yet | |
 | YL | Light and sound | | no state file yet | |
-| [YF](state/YF.md) | First run | 1 | M1291: the first card on an empty floor | **By hand**; Agreed with YO: with no rooms, the first card shows only when the canvas has no panels and no tasks and the first run is not finished or put away (`isNewHere`... |
+| [YF](state/YF.md) | First run | 2 | What to do with no agent installed: the practice room, inside the app | **By hand**; Agreed with YO: with no rooms, the first card shows only when the canvas has no panels and no tasks, and there was never a room or a "Not now" on this computer... |
 | YO | Move old work over | | no state file yet | |
-| YP | Phone view | | no state file yet | |
+| [YP](state/YP.md) | Phone view | 1 | The page on the phone and the pairing screen on the Mac | What waits and its proof need `decide` (YR); **By hand** (nobody has done these; they need a Mac and a phone); Turn it on. macOS may ask whether to let the app accept connections: allow it. `lsof -iTCP -sTCP:LISTEN` shows it on one address, not `*`; Send the certificate with AirDrop. The iPhone should offer to install a profile; its fingerprint must be the one the Mac shows. Switch it on under Certificate...; Open the address in Safari: no warning. Before step 2 there must be one; The same on Android: install it as a CA certificate, and see whether Chrome finds the `.local` name; Take the Mac to another Wi-Fi: it says it is closed, and opens again at home. Sleep it in between; **For other lanes**; The phone's own list of what it may ask is `verbs` in `createPhoneDoor`. Nothing reaches the window by another way |
 | [ZS](state/ZS.md) | Split the styling | 1 | finished | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |
 | [ZR](state/ZR.md) | Define a room | 2 | Nothing in wave 0. Wave 1 lanes build on both logs |  |
 | [ZL](state/ZL.md) | Build the merge line | 5 | The lead updates RUN.md and the ownership map for the new files |  |
