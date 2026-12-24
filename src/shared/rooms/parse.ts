@@ -1,10 +1,11 @@
 import { isRecord } from '../guards'
 import { replay } from './handover'
-import { YOURS, roomsProblem, waitsForItself } from './moves'
+import { isYours, keyOf, YOURS, roomsProblem, waitsForItself } from './moves'
+import { TOLD_MAX, ruleText } from './learned'
 import { roomLine, roomText } from './text'
 import {
-  ROOMS_MAX, ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
-  type AgentId, type HandoverEvent, type MoveKind, type Placed, type Room, type RoomChange, type RoomHandover, type RoomMove, type RoomNote, type RoomRule, type RoomSeat, type RoomWork
+  ROOMS_MAX, ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PASSED_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
+  type AgentId, type HandoverEvent, type MoveKind, type Placed, type Room, type RoomChange, type RoomHandover, type RoomMove, type RoomNote, type RoomPassed, type RoomRule, type RoomSeat, type RoomTold, type RoomWork
 } from './types'
 
 /**
@@ -40,24 +41,41 @@ function work(raw: unknown): RoomWork | null {
   return Array.isArray(raw.after) && raw.after.length > 0 && raw.after.every(isRoomId) ? { itemId: raw.itemId, after: raw.after } : null
 }
 
+const isAuthor = (v: unknown): v is RoomNote['by'] => v === 'you' || v === 'lead' || v === 'import' || isAgentId(v)
+
+/** What it is about a rule that cannot be read is left out, and the note stays: only "lent to every room" gives it more reach, and that takes a plain yes. */
 function note(raw: unknown): RoomNote | null {
-  if (!isRecord(raw) || !isRoomId(raw.id) || !isStr(raw.text) || !isTime(raw.at)) return null
-  if (raw.by !== 'you' && raw.by !== 'lead' && raw.by !== 'import' && !isAgentId(raw.by)) return null
-  return { id: raw.id, text: roomText(raw.text, ROOM_TEXT_MAX), by: raw.by, at: raw.at }
+  if (!isRecord(raw) || !isRoomId(raw.id) || !isStr(raw.text) || !isTime(raw.at) || !isAuthor(raw.by)) return null
+  const t = raw.taught, yours = raw.by === 'you'
+  return {
+    id: raw.id, text: roomText(raw.text, ROOM_TEXT_MAX), by: raw.by, at: raw.at,
+    ...(yours && isRecord(t) && isRoomId(t.key) && absentOrId(t.itemId) && isAuthor(t.by) && isTime(t.at) && typeof t.words === 'string' ? { taught: { key: t.key, ...(t.itemId === undefined ? {} : { itemId: t.itemId }), by: t.by, at: t.at, words: roomText(t.words, ROOM_TEXT_MAX) } } : {}),
+    ...(yours && raw.everywhere === true ? { everywhere: true as const } : {}),
+    ...(yours && isTime(raw.keptAt) ? { keptAt: raw.keptAt } : {})
+  }
 }
 
-const KINDS: readonly MoveKind[] = ['plan', 'unplan', 'reorder', 'hire', 'release', 'lend', 'return', 'remember', 'forget', 'goal', 'rename', 'rule']
+function passed(raw: unknown): RoomPassed | null {
+  if (!isRecord(raw) || !isRoomId(raw.id) || !isStr(raw.text) || !isTime(raw.at)) return null
+  const text = ruleText(raw.text)
+  return text === null ? null : { id: raw.id, text, at: raw.at }
+}
+
+const told = (raw: unknown): RoomTold | null =>
+  isRecord(raw) && isRoomId(raw.noteId) && isRoomId(raw.code) && isAgentId(raw.agent) && isRoomId(raw.itemId) && isTime(raw.at) ? { noteId: raw.noteId, code: raw.code, agent: raw.agent, itemId: raw.itemId, at: raw.at } : null
+
+const KINDS: readonly MoveKind[] = ['plan', 'unplan', 'reorder', 'hire', 'release', 'lend', 'return', 'remember', 'forget', 'learn', 'share', 'keep', 'pass', 'goal', 'rename', 'rule']
 /** What each kind of move may change. A stored move that changes anything else is not one this app made, and its undo could be used to change it. */
 const REACH: Record<MoveKind, RoomChange['part'][]> = {
   plan: ['plan'], unplan: ['plan'], reorder: ['order'], hire: ['team'], release: ['team'], lend: ['team'], return: ['team'],
-  remember: ['memory'], forget: ['memory'], goal: ['goal'], rename: ['name'], rule: ['rule']
+  remember: ['memory'], forget: ['memory', 'passed'], learn: ['memory'], share: ['memory'], keep: ['memory'], pass: ['passed'], goal: ['goal'], rename: ['name'], rule: ['rule']
 }
-const PARTS = { team: seat, plan: work, memory: note } as const
+const PARTS = { team: seat, plan: work, memory: note, passed } as const
 
 function roomChange(raw: unknown): RoomChange | null {
   if (!isRecord(raw) || !isRoomId(raw.roomId)) return null
-  if (raw.part === 'team' || raw.part === 'plan' || raw.part === 'memory') {
-    const read = PARTS[raw.part] as (v: unknown) => RoomSeat | RoomWork | RoomNote | null
+  if (raw.part === 'team' || raw.part === 'plan' || raw.part === 'memory' || raw.part === 'passed') {
+    const read = PARTS[raw.part] as (v: unknown) => RoomSeat | RoomWork | RoomNote | RoomPassed | null
     const placed = (v: unknown): Placed<unknown> | null | undefined => {
       if (v === undefined) return undefined
       const value = isRecord(v) && Number.isInteger(v.at) && (v.at as number) >= 0 ? read(v.value) : null
@@ -66,6 +84,8 @@ function roomChange(raw: unknown): RoomChange | null {
     }
     const before = placed(raw.before), after = placed(raw.after)
     if (!isRoomId(raw.key) || before === null || after === null || (before === undefined && after === undefined)) return null
+    // What it is filed under is what it is, or taking it back would put back something else.
+    if ([before, after].some((p) => p !== undefined && keyOf(raw.part as keyof typeof PARTS, p.value) !== raw.key)) return null
     return { roomId: raw.roomId, part: raw.part, key: raw.key, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) } as RoomChange
   }
   if (raw.part === 'order') {
@@ -83,7 +103,7 @@ function move(raw: unknown): RoomMove | null {
   if (!isRecord(raw) || !isRoomId(raw.id) || !KINDS.includes(raw.kind as MoveKind) || !isWho(raw.by) || !isTime(raw.at) || !Number.isInteger(raw.seq) || !Array.isArray(raw.changes)) return null
   const changes = raw.changes.map(roomChange)
   const kind = raw.kind as MoveKind
-  if (changes.some((c) => c === null || !REACH[kind].includes(c.part)) || (raw.by === 'lead' && YOURS.includes(kind))) return null
+  if (changes.some((c) => c === null || !REACH[kind].includes(c.part)) || (raw.by === 'lead' && (YOURS.includes(kind) || changes.some((c) => c !== null && isYours(c))))) return null
   const u = raw.undone
   // A mark that cannot be read still says it was taken back: undoing twice would be worse.
   const undone = u === undefined ? {} : { undone: isRecord(u) && isTime(u.at) && isWho(u.by) ? { at: u.at, by: u.by } : { at: raw.at, by: raw.by } }
@@ -109,6 +129,7 @@ function parseOne(raw: unknown, warnings: string[]): { room: Room } | { reason: 
     }
     return out
   }
+  const some = <K extends string, T>(key: K, xs: T[]): { [P in K]?: T[] } => (xs.length === 0 ? {} : { [key]: xs } as { [P in K]?: T[] })
   const handover = (v: unknown): RoomHandover | null => {
     if (!isRecord(v) || !isRoomId(v.itemId) || !Array.isArray(v.events)) return null
     const r = replay(v.itemId, v.events as HandoverEvent[])
@@ -124,6 +145,8 @@ function parseOne(raw: unknown, warnings: string[]): { room: Room } | { reason: 
       handovers: list('handover', raw.handovers, handover, (h) => h.itemId, Number.POSITIVE_INFINITY),
       memory: list('memory', raw.memory, note, (n) => n.id, ROOM_MEMORY_MAX),
       rule: known ? (raw.rule as RoomRule) : 'ask',
+      ...some('passed', list('suggestion you did not want', Array.isArray(raw.passed) ? raw.passed : [], passed, (p) => p.id, ROOM_PASSED_MAX)),
+      ...some('told', list('rule given', Array.isArray(raw.told) ? raw.told : [], told, (t) => `${t.code}\n${t.agent}\n${t.itemId}`, TOLD_MAX)),
       moves: list('move', raw.moves, move, (m) => m.id, ROOM_MOVES_MAX),
       createdAt: raw.createdAt,
       rev: Number.isInteger(raw.rev) && (raw.rev as number) >= 0 ? (raw.rev as number) : 0,
@@ -200,7 +223,8 @@ export function parseRooms(raw: unknown, warnings: string[]): Room[] | undefined
  * A room that arrived from somebody else. What can be true on another machine
  * comes in: its name, its goal and what it remembers. Its tasks, agents,
  * merges and moves are about things that are not here, and its rule was given
- * by somebody else, so it asks. Nothing starts until you have looked
+ * by somebody else, so it asks. What it learned there is a note here, in
+ * nobody's name that counts: no agent hears of it until you make it a rule. Nothing starts until you have looked
  * (`startProblem`, `reviewRoom`).
  */
 export function importRoom(raw: unknown, as: { id: string; at: number }): { room: Room; warnings: string[] } | { reason: string } {
@@ -208,7 +232,7 @@ export function importRoom(raw: unknown, as: { id: string; at: number }): { room
   const r = parseOne(raw, warnings)
   if ('reason' in r) return r
   const { name, goal, memory } = r.room
-  return { room: { id: as.id, name, goal, team: [], plan: [], handovers: [], memory: memory.map((n) => ({ ...n, by: 'import' as const })), rule: 'ask', moves: [], createdAt: as.at, rev: 0, reviewed: false }, warnings }
+  return { room: { id: as.id, name, goal, team: [], plan: [], handovers: [], memory: memory.map((n, i) => ({ id: `${as.id}/${i}`, text: n.text, by: 'import' as const, at: n.at })), rule: 'ask', moves: [], createdAt: as.at, rev: 0, reviewed: false }, warnings }
 }
 
 /** Panels were given new ids (a restored workspace): the same agents, under the names they have now. `rename` must keep different panels different. */

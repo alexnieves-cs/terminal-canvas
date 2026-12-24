@@ -177,7 +177,7 @@ const sourcesOf = (body) => {
 /* ---- the build consumers ------------------------------------------------ */
 
 // The app's own entries, per electron.vite.config.ts.
-const APP_ENTRIES = ['src/main/index.ts', 'src/cli/tc-main.ts', 'src/preload/index.ts', 'src/renderer/index.html']
+const APP_ENTRIES = ['src/main/index.ts', 'src/cli/tc-main.ts', 'src/preload/index.ts', 'src/renderer/index.html', 'src/renderer/practice.html']
 // package.json is deliberately absent: adding an npm script would otherwise select
 // every panels part. A dependency bump IS a build change — that is a full-gate
 // change, and the suites that read package.json as a literal still select on it.

@@ -57,7 +57,7 @@
 /* Start and Stop share a width, so nothing beside them moves when thinking begins. */
 [data-eight] .z8-prompt__row > .z8-btn { flex: none; min-width: 98px; padding: 0 16px; white-space: nowrap; }
 [data-eight] .z8-prompt__row > .z8-icon { height: 48px; width: 42px; }
-[data-eight] .z8-prompt__orb { appearance: none; flex: none; margin: 0; border: 0; padding: 0; background: none; border-radius: var(--z-r-full); }
+[data-eight] .z8-prompt__orb { appearance: none; flex: none; margin: -2px; border: 0; padding: 0; background: none; border-radius: var(--z-r-full); }
 [data-eight] button.z8-prompt__orb { cursor: pointer; }
 [data-eight] button.z8-prompt__orb:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
 [data-eight] .z8-prompt__field { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }

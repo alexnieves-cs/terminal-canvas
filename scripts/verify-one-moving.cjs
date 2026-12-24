@@ -183,7 +183,7 @@ check('moving.year.4 a room says what put it together and nothing that is not so
 check('moving.year.5 the names and reasons a person reads, written out', () => eq(
   ['panel:c-pay', 'panel:t-run-b', 'panel:c-ada-old', 'panel:b-docs', 'link:c-pay>n-pay'].map((ref) => yp.fates.find((f) => f.thing.ref === ref).thing.name).concat(yp.rooms[2].agents[0].name, fate(yp, 'panel:c-ada-old').why, yp.rooms[1].why, yp.rooms[3].why, yp.rooms[4].why, yp.rooms[0].why),
   ['Payments', 'codex in home', 'Ada in shop', 'page: example.com', '“Payments” to “Ask about the refund window”', 'Ada', 'Ada brings one conversation to a room, and another one is in shop', 'Work and conversations for /Users/me/api',
-    'Your group “Checkout rewrite” on the canvas, and what goes with it', 'Your run “Search spike”, and what goes with it', 'It has no one folder']))
+    'Your group “Checkout rewrite” on the canvas, and what goes with it', 'Your run “Search spike”, and what goes with it', 'It is not tied to one folder']))
 check('moving.year.2 what stays says why, and none of it by a rule for something else', () => {
   const why = (ref) => { const f = fate(yp, ref); return f?.kind === 'stays' ? f.why : f }
   return eq(['panel:c-ada-old', 'panel:n-pay', 'panel:t-shell', 'panel:c-boss', 'panel:k-gone', 'panel:k-old', 'task:old-done', 'teammate:cy', 'receipt:ro-1', 'command:my-claude'].map(why),

@@ -19,3 +19,5 @@ export function brief(words: string, max = 160): string {
   const line = words.replace(/\s+/g, ' ').trim(), letters = [...line]
   return letters.length > max ? `${letters.slice(0, max - 1).join('').trimEnd()}…` : line
 }
+/** Why work is blocked, in a room that is stopped: nothing can be tried there, so a reason the app ended in "Try again" ends in what to press. */
+export const whenStopped = (why: string, stopped: boolean): string => (stopped ? why.replace(/(^|[.!?]\s+)Try again\b[^.]*\.?$/, (_, end: string) => `${end}Press Go on before you try again`) : why)
