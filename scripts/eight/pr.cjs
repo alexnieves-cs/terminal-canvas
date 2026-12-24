@@ -17,7 +17,8 @@
       itself a file. A small edit in another lane's file, which its owner has
       said yes to, is recorded with "Lent by" (M1009): the owner's lane and each
       file by its whole path, never a folder or a pattern. The lead's files,
-      state files and built files cannot be lent.
+      state files and built files cannot be lent, and "Lane: none" cannot borrow,
+      since nobody reviews it.
    2. THE REVIEW RECORD. A change to source was tried by one and read by
       another, on a commit after which no source changed. Merging dev into the
       branch is not such a change, unless the merge needed a hand.
@@ -61,6 +62,10 @@ const refusal = (own, lane, path, lent = []) => {
 
 /* ---- the description ------------------------------------------------------ */
 
+/* An answer nobody gave yet: the <...> of an example, a dash, "pending". Without
+   this the line a refusal prints would pass as it stands. */
+const unsaid = (said) => /^["']?<.*>["']?$/.test(said) || !/\p{L}/u.test(said) || /^["']?(pending|todo|tbd|to do|wip)\b[\s.…"']*$/i.test(said)
+
 const parseBody = (body) => {
   const out = { lane: null, broke: [], read: [], lent: [], badLoans: [], unreadable: [] }
   // The template explains itself in comments; those are not the record.
@@ -71,17 +76,18 @@ const parseBody = (body) => {
     const lane = /^Lane:\s*([A-Za-z]+)\b/i.exec(line)
     if (lane) { out.lane ??= /^none$/i.test(lane[1]) ? 'none' : /^lead$/i.test(lane[1]) ? 'lead' : lane[1].toUpperCase(); continue }
     const loan = /^Lent by:\s*(.*)$/i.exec(line)
-    if (loan && loan[1]) {
+    if (loan && loan[1] && !/^(none|nobody|n\/a|no one|-)[.\s]*$/i.test(loan[1])) {
       const rec = /^([A-Za-z]+)\s+([^:]+):\s*(.+)$/.exec(loan[1])
       const paths = rec ? rec[2].split(/[,\s]+/).filter(Boolean) : []
-      if (paths.length === 0) out.badLoans.push(line)
+      // The stars are gone from `line` by now, so a pattern is looked for in what was written.
+      if (paths.length === 0 || unsaid(rec[3].trim()) || /[\w./]\*+[\w.]|\/\*/.test(raw)) out.badLoans.push(line)
       else out.lent.push({ by: rec[1].toUpperCase(), paths, said: rec[3].trim() })
       continue
     }
     const kind = /^(Broke|Read) it:\s*(.*)$/i.exec(line)
     if (!kind || !kind[2]) continue
     const rec = /^(.+?)\s*@\s*([0-9a-f]{7,40})\s*:\s*(.+)$/i.exec(kind[2])
-    if (!rec) { out.unreadable.push(line); continue }
+    if (!rec || unsaid(rec[3].trim())) { out.unreadable.push(line); continue }
     out[kind[1].toLowerCase()].push({ who: rec[1].trim(), sha: rec[2].toLowerCase(), found: rec[3].trim() })
   }
   return out
@@ -118,7 +124,7 @@ const judge = ({ pr, changed, own, staleSince, conflict = false }) => {
 
   if (conflict) return { problems: ['it conflicts with dev, so what it would change cannot be read. Merge dev into the branch first'], note: null }
   for (const path of changed) {
-    const why = refusal(own, said.lane, path, said.lent)
+    const why = refusal(own, said.lane, path, said.lane === 'none' ? [] : said.lent)
     if (why) problems.push(why)
   }
   for (const line of said.badLoans) problems.push(`cannot read "${line.slice(0, 80)}": write it as "Lent by: <lane> <file>, <file>: <what the owner said>"`)

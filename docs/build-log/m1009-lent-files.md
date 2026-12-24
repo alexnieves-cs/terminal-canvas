@@ -15,10 +15,14 @@ Lent by: YS src/renderer/canvas/CenterPages.tsx, src/renderer/canvas/useBoardVer
 - Each file is named by its whole path. A folder or a pattern lends nothing.
 - What the owner said is part of the line. Without it the line is refused.
 - The lead's files, another lane's state file and the built tables cannot be lent.
-- A loan is not a review. The two review lines are still needed.
+- A loan is not a review. The two review lines are still needed, so `Lane: none`, which has none, cannot borrow.
+- An answer nobody gave does not count: `<what they said>`, a dash, "pending". The same now holds for the two
+  review lines, which passed as "pending" until this.
 
-It is a record, like the review lines: `line` cannot ask the owner whether it is true.
+It is a record, like the review lines: `line` cannot ask the owner whether it is true. It names no commit and has
+no size either, so an edit that grows after the yes must be shown to the owner again.
 
-The edit hook is unchanged and knows nothing of loans.
+The edit hook is unchanged and knows nothing of loans. The lane writes the lines as a patch, the owner says yes to
+that patch, and `git apply` puts it in.
 
-Check: `verify:eight-line` `pr.lent.1`.
+Check: `verify:eight-line` `pr.lent.1`, and `pr.record.1` for the pending review.
