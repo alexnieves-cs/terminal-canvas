@@ -81,7 +81,7 @@ export function PhoneSettings(): JSX.Element | null {
               <Button look="quiet" disabled={waiting} onClick={() => { void act({ act: 'certificate', how: 'show' }) }}>Show the file</Button>
             </div>
             <p>On an iPhone, open Settings and tap Profile Downloaded to install it. Then go to General, About, Certificate Trust Settings, and switch it on.</p>
-            <p>On Android, send yourself the file. Then search the settings for “CA certificate” and install it there.</p>
+            <p>On Android, press Show the file and send it to the phone. Then search the settings for “CA certificate” and install it there.</p>
             <details><summary>Check that it is the right one</summary><p>The phone shows these SHA-256 numbers under More Details. They must be the same.</p><code>{view.certificate.fingerprint}</code></details>
           </li>
           <li>

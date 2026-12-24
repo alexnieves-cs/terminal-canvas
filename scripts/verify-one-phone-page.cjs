@@ -151,8 +151,15 @@ const main = async () => {
   ok('one-phone-page.page.2 nothing is written into the page that its own rules would refuse: no script or style in the HTML', !/<script(?![^>]*\ssrc=)[^>]*>/.test(html) && !/<style|\sstyle=|\son\w+=/.test(html), html)
   ok('one-phone-page.page.3 the page carries the name the Mac calls it by, and the same source makes the same name', html.includes(`content="${pages.id}"`) && /^[0-9a-f]{16}$/.test(pages.id) && built2.get('id').equals(built1.get('id')), pages.id)
 
-  const gh = `ghp_${'a1B2'.repeat(9)}`, hidden = [`a\\n${gh}`, `a\\u000a${gh}`, `a\\\\n${gh}`, `a\n${gh}`].map((t) => T.said(t, 200))
-  ok('one-phone-page.leaves.key a key behind a written-out line break does not leave, and a plain backslash is left alone', hidden.every((t) => !t.includes('a1B2')) && T.said('C:\\new\\table', 200) === 'C:\\new\\table', say(hidden))
+  const gh = `ghp_${'a1B2'.repeat(9)}`
+  const before = ['\\n', '\\\\n', '\\u000a', '\\U0000000a', '\\012', '\\0', '\\a', '%0A', '\\u001b[32m', '\\x1b[0m', '\\033[1;31m', '\x1b[32m', '\n']
+  const leaked = before.filter((x) => T.said(`a${x}${gh}`, 200).includes('a1B2'))
+  ok('one-phone-page.leaves.key a key behind a colour or a line break, real or written out, does not leave', leaked.length === 0, say(leaked))
+  ok('one-phone-page.leaves.plain a backslash in ordinary words is left alone', T.said('C:\\new\\table', 200) === 'C:\\new\\table', T.said('C:\\new\\table', 200))
+  const t0 = performance.now()
+  for (const x of ['\\', '\\u', '\x1b[', '\\x1b[', '%0', ' ']) T.said(x.repeat(200_000), 200)
+  const took = performance.now() - t0
+  ok('one-phone-page.leaves.time a title of any length and any make does not hold up the app', took < 2000, `${Math.round(took)} ms`)
 
   /* ---- what the page does with an answer --------------------------------------- */
   const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v) }, removeItem: (k) => { m.delete(k) } } }
