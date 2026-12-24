@@ -46,7 +46,8 @@ export function createPhoneWiring(state: MainState, stores: Stores): PhoneHandle
   const desk = createPhoneDesk({
     book,
     door: createPhoneDoor({ book, now: Date.now, ticks: () => performance.now(), pages: () => new Map(), onChanged: changed }),
-    allowed: () => oneZoomOpen(stores.layoutStore),
+    // Main also runs under plain Node on a server (`src/host`), where whoever has the page is far away: no second door there.
+    allowed: () => process.versions.electron !== undefined && oneZoomOpen(stores.layoutStore),
     networks: () => networksOf(network),
     addresses: () => addressesOf(network),
     host: () => localHostOf(network, hostname()),

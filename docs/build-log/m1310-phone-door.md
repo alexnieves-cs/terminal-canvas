@@ -43,6 +43,7 @@ OpenSSL in strict mode, Node's reader and real handshakes check it.
 - **When every line is taken, the one longest without a key is dropped**, so neighbours holding lines cannot keep a paired phone out or cut it off. A phone in the middle of pairing can be dropped, and its code still works.
 - **A network behind a shared virtual router** (some offices) has the same router address elsewhere, so two such networks with the same range look like one.
 - **For whoever adds a verb that changes something:** a phone removed while it runs is not told the answer, and the verb still finishes. Look the phone up again before acting.
+- **Not in the hosted version.** Main also runs under plain Node on a server; the door asks for Electron first.
 - Only the window can open the door, pair or remove (`one-phone.act.2`). There is no `tc` verb, setting or workflow node.
 
 ## Tested

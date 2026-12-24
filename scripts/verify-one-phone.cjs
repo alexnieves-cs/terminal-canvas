@@ -481,6 +481,7 @@ const main = async () => {
   const users = walk('src').filter((f) => /PHONE_ACT|canvas\.phone\b|phones\.act|createPhoneDesk/.test(strip(readFileSync(join(ROOT, f), 'utf8'))))
   const may = (f) => ['src/shared/ipc-contract.ts', 'src/preload/index.ts', 'src/main/ipc.ts', 'src/main/phone-view.ts', 'src/main/phone-wiring.ts'].includes(f) || f.startsWith('src/renderer/one/phone/')
   ok('one-phone.act.2 only the window\'s own page can open the door, pair or remove: no tc verb, node, setting or file', users.length >= 5 && users.every(may), say(users))
+  ok('one-phone.act.3 the version that runs on a server never opens it', /allowed: \(\) => process\.versions\.electron !== undefined && oneZoomOpen\(/.test(strip(readFileSync(join(ROOT, 'src/main/phone-wiring.ts'), 'utf8'))), '')
 }
 
 main().catch((e) => ok('one-phone.run the suite ran to its end', false, String(e?.stack ?? e))).finally(() => {
