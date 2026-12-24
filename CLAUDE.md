@@ -147,12 +147,12 @@ check:output combine:run combine:inputs combine:integrate combine:receipts lane:
 lane:update lane:clashes lane:publish lane:radar learn:read learn:record learn:propose
 learn:decide learn:prove sealing:status sealing:start-over setup:read setup:save setup:prepare
 setup:preflight editor:open recipe:list recipe:save recipe:delete recipe:history rules:list
-rules:save rules:remove rules:pause rules:switch rules:consider spawn:sheet spawn:recent
-spawn:recent-used agent:create agent:send agent:interrupt agent:dispose agent:cancel-queued
-agent:terminate agent:take-over agent:hand-back agent:queue-edit agent:send-correction
-agent:answer agent:list agent:transcript agent:import agent:clipboard-image
-attachment:clipboard-file agent:auto-start agent:auto-stop tonight:start tonight:stop
-tonight:status vm:lanes fork:turns fork:branch tournament:start tournament:stop
+rules:save rules:remove rules:pause rules:switch rules:consider phone:view phone:act
+spawn:sheet spawn:recent spawn:recent-used agent:create agent:send agent:interrupt
+agent:dispose agent:cancel-queued agent:terminate agent:take-over agent:hand-back
+agent:queue-edit agent:send-correction agent:answer agent:list agent:transcript agent:import
+agent:clipboard-image attachment:clipboard-file agent:auto-start agent:auto-stop tonight:start
+tonight:stop tonight:status vm:lanes fork:turns fork:branch tournament:start tournament:stop
 tournament:status cloud:list cloud:dispatch cloud:refresh cloud:forget cloud:merge cloud:radar
 agent:grants agent:revoke-grants agent:pool-start agent:pool-stop teammate:list teammate:save
 teammate:delete teammate:choose-place room:list room:save routine:list routine:save
@@ -169,7 +169,7 @@ team:flow-changed canvas:shared auth:changed text:remote world:events world:conn
 vm:lanes-changed watcher:state vault:changed session:live session:host session:recover
 subagent:state file:changed usage:panel routine:fire canvas:tidy canvas:feedback canvas:flip
 board:add canvas:plan pool:mint pool:event boot:progress cloud:changed rules:changed
-kits:changed kit:add kit:verb kit:review wire:ask one:command
+phone:changed kits:changed kit:add kit:verb kit:review wire:ask one:command
 ```
 <!-- /ipc:channels -->
 

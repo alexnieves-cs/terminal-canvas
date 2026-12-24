@@ -100,6 +100,71 @@ app.whenReady().then(async () => {
   const removed = { chips: await chips(), focus: (await bar()).focus }
   ok('eight.prompt.6 every control is reached by Tab, and removing a file hands the keyboard back to the field', ['What the lead has been doing', 'Say what you want done', 'Attach a file', 'Speak', 'Start'].every((n) => order.includes(n)) && removed.chips.length === 1 && removed.focus, say({ order, removed }))
 
+  const told = async () => (await line()).replace(/Undo$/, '')
+  // ── names in the words ────────────────────────────────────────────────────
+  await open('view=floor')
+  await js(`document.querySelector('.z8-prompt textarea').focus()`)
+  const plain = await js(`return document.querySelector('.z8-prompt__marks') === null`)
+  await type('Ask Ada to look at src/export.ts ')
+  // Each name's tint against the same letters in the field: a copy of the field's own box, measured letter by letter.
+  const fits = () => js(`const t = document.querySelector('.z8-prompt textarea'), box = t.getBoundingClientRect(), css = getComputedStyle(t)
+    const twin = document.createElement('div'); for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'fontVariationSettings', 'letterSpacing', 'padding', 'boxSizing', 'whiteSpace', 'overflowWrap', 'wordBreak', 'textAlign']) twin.style[k] = css[k]
+    Object.assign(twin.style, { position: 'fixed', left: box.left + 'px', top: box.top - t.scrollTop + 'px', width: t.clientWidth + 'px' }); twin.textContent = t.value + '\u200b'; t.closest('.z8-prompt__field').append(twin)
+    const off = [...document.querySelectorAll('.z8-prompt__marks mark')].map((m) => { const r = document.createRange(), i = t.value.lastIndexOf(m.textContent, m.dataset.at === '0' ? t.value.indexOf(m.textContent) : Infinity); r.setStart(twin.firstChild, i); r.setEnd(twin.firstChild, i + m.textContent.length); const a = r.getBoundingClientRect(), b = m.getBoundingClientRect(); return [m.textContent, Math.round(Math.abs(a.left - b.left) + Math.abs(a.right - b.right) + Math.abs(a.top - b.top) - 0)] })
+    twin.remove(); return off`)
+  const near = (list) => list.length > 0 && list.every(([, off]) => off <= 4)
+  const short = await fits()
+  await type('and then tell everybody in the other rooms what came of it, one after another, before the evening. '.repeat(4) + 'Then Payments')
+  const deep = { fits: await fits(), scrolled: await js(`const t = document.querySelector('.z8-prompt textarea'), l = document.querySelector('.z8-prompt__marks'); return { by: t.scrollTop, same: t.scrollTop === l.scrollTop }`) }
+  ok('eight.marks.1 with no names there is no layer, and with them each tint lies on its own word, wrapped and scrolled as the field is', plain && short.length === 2 && near(short) && near(deep.fits) && deep.scrolled.by > 0 && deep.scrolled.same, say({ plain, short, deep }))
+  const opens = () => js(`return document.querySelector('.z8-prompt__open span')?.textContent ?? null`)
+  const barBefore = await bar()
+  // Being written, it can be opened and offers nothing: the button takes a line of its own, and the bar would jump at every name.
+  const writing = await opens()
+  await js(`const t = document.querySelector('.z8-prompt textarea'), n = t.value.length; t.setSelectionRange(n - 2, n - 2)`)
+  await sleep(60)
+  const inName = await opens()
+  const clear = await js(`const b = document.querySelector('.z8-prompt__open').getBoundingClientRect(), p = document.querySelector('.z8-prompt__paper').getBoundingClientRect(), t = document.querySelector('.z8-prompt textarea').getBoundingClientRect(); return b.top >= p.top && b.bottom <= t.top + 1 && b.height >= 32`)
+  const seen = await js(`const css = getComputedStyle(document.querySelector('.z8-prompt__marks mark')); return !/, 0\\)$|transparent/.test(css.backgroundColor) && css.textDecorationLine === 'underline'`)
+  await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 4 })
+  await sleep(60)
+  const byKey = { line: await told(), kept: (await bar()).value === barBefore.value }
+  await js(`const t = document.querySelector('.z8-prompt textarea'); t.setSelectionRange(5, 5); t.scrollTop = 0`)
+  await sleep(60)
+  const inAda = await opens()
+  await key('Tab')
+  const tabbed = await js(`return document.activeElement.className`)
+  await key(' ')
+  const byButton = await told()
+  await js(`const t = document.querySelector('.z8-prompt textarea'); t.focus(); t.setSelectionRange(1, 1)`)
+  await sleep(60)
+  const outside = await opens()
+  const steady = (await bar()).bar === barBefore.bar
+  const press = async (sel, modifiers, from = 0.5) => {
+    const p = await js(`const b = document.querySelector('${sel}').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * ${from} }`)
+    // As long as a finger is down: what the press itself moves has moved by then.
+    for (const kind of ['mousePressed', 'mouseReleased']) { await cdp('Input.dispatchMouseEvent', { type: kind, ...p, button: 'left', clickCount: 1, modifiers }); await sleep(90) }
+  }
+  await press('.z8-prompt__marks [data-kind="file"]', 0)
+  const click = await told()
+  // Near its top, with the caret elsewhere: the line for the button comes in while the finger is down, and moves the word.
+  await js(`document.querySelector('.z8-prompt textarea').setSelectionRange(1, 1)`)
+  await sleep(60)
+  await press('.z8-prompt__marks [data-kind="file"]', 4, 0.12)
+  const held = await told()
+  ok('eight.marks.2 a name opens from ⌘Enter, from the button Tab reaches next and from a ⌘-click, and a plain click, or the caret elsewhere, opens nothing', inName === 'Open Payments, a room' && byKey.line === 'Started: opened Payments, a room' && byKey.kept && inAda === 'Open Ada, an agent' && tabbed === 'z8-prompt__open' && byButton === 'Started: opened Ada, an agent' && writing === null && clear && seen && outside === null && click === byButton && held === 'Started: opened src/export.ts, a file' && steady, say({ writing, clear, seen, inName, byKey, inAda, tabbed, byButton, outside, click, held, steady }))
+  // The key can come before the page has said where the caret is, and then it either starts work nobody meant to start or opens a name instead of sending.
+  const write = (text) => js(`const t = document.querySelector('.z8-prompt textarea'); t.focus(); t.select(); document.execCommand('insertText', false, ${JSON.stringify(text)})`)
+  const quick = []
+  for (let i = 0; i < 3; i += 1) {
+    await write('Tell'); await sleep(80)
+    await js(`document.execCommand('insertText', false, ' Ada'); document.querySelector('.z8-prompt textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))`)
+    await sleep(60); quick.push(await told())
+    await js(`document.execCommand('insertText', false, ' go'); document.querySelector('.z8-prompt textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))`)
+    await sleep(60); quick.push(await told())
+  }
+  ok('eight.marks.3 ⌘Enter goes by where the caret is and not by where it was', quick.every((q, i) => q === (i % 2 === 0 ? 'Started: opened Ada, an agent' : 'Started: Tell Ada go')), say(quick))
+
   // ── a choice and a sheet ──────────────────────────────────────────────────
   await open('view=parts')
   await js(`document.querySelector('.z8-choice [aria-checked="true"]').focus()`)
