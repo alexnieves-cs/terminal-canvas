@@ -335,6 +335,11 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
         goals.add(req.goal)
         await new Promise((r) => setTimeout(r, 3400 * pace))
         return { kind: 'plan', plan: planFor(req.goal) }
+      },
+      // Nobody here can think, and a made-up answer would look like a real one. What the record answers, the window answers by itself.
+      async answer() {
+        await new Promise((r) => setTimeout(r, 900 * pace))
+        return { kind: 'judged', say: [], missing: 'Ask who is stuck, what changed today or what is waiting for you. The agents here follow a script, so nobody can think this one over.' }
       }
     },
     teammate: {

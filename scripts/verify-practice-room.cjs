@@ -14,6 +14,7 @@ buildSync({
   stdin: { resolveDir: ROOT, loader: 'ts', contents: `
     export { createPractice } from './src/web/try/practice'
     export { GOALS, IDEAS, goalFor } from './src/web/try/stories'
+    export { readQuestion } from './src/shared/answers'
     export * from './src/renderer/one/room/words'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
 })
@@ -135,6 +136,15 @@ void (async () => {
     const other = ['Find out why login fails', 'Make sign-in faster', 'Use more color on the home page', 'Download the logs'].map((g) => M.goalFor(g))
     ok('practice.words.1 a sentence no story fits says so in its plan, and two of them are two tasks', other.every((g) => /not what you asked for/.test(g.why)) && new Set(other.map((g) => g.stories[0].id)).size === 4)
   } catch (e) { ok('practice.run.1 the check itself ran', false, e.stack) }
+
+  try {
+    const { d } = world(), answer = await d.lead.answer({ question: 'How is the export going?', facts: [] })
+    const offered = ['Who is stuck?', 'What changed today?', 'What is waiting for me?'].map((q) => M.readQuestion(q, [], { at: Date.now() }).kind)
+    ok('practice.answer.1 a question only a thinking lead could answer gets no made-up answer, and the ones it offers instead are answered from the record', answer.kind === 'judged' && answer.say.length === 0 && /follow a script/.test(answer.missing) && offered.every((k) => k === 'known'), JSON.stringify({ answer, offered }))
+    const files = readdirSync(join(ROOT, 'src/renderer/one'), { recursive: true }).filter((f) => /\.tsx?$/.test(f)), missing = new Set()
+    for (const f of files) for (const [, area, door] of readFileSync(join(ROOT, 'src/renderer/one', f), 'utf8').matchAll(/window\.canvas\.(\w+)\??\.(\w+)/g)) if (d[area] !== undefined && typeof d[area][door] !== 'function') missing.add(`${area}.${door}`)
+    ok('practice.doors.1 where the practice room plays a part of the app, it plays every door the new window uses there', files.length > 40 && missing.size === 0, [...missing].join(' '))
+  } catch (e) { ok('practice.answer.0 the check itself ran', false, e.stack) }
 
   const demo = readdirSync(join(ROOT, 'src/web')).filter((f) => /\.(tsx?|html)$/.test(f))
   const vite = readFileSync(join(ROOT, 'vite.web.config.ts'), 'utf8'), pages = readFileSync(join(ROOT, '.github/workflows/pages.yml'), 'utf8')

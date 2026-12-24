@@ -8,6 +8,7 @@ Lane YF, the first ten minutes. Only this lane writes here.
 - M1292: the practice room, in a window of its own, when there is no agent yet.
 - M1293: one line at each first meeting, and the accepted change drawn with your own name.
 - M1294: five timed runs with a real agent. The middle one is 158 seconds.
+- M1295: the practice room answers a question to the lead, and a check finds the next door it lacks.
 
 **Next**
 - A real Mac: the practice window, and the first change with a person at the keys.
