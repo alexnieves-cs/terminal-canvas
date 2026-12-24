@@ -65,7 +65,7 @@ export type QuickAsk =
 export type QuickAnswer = { ok: true; said: string } | { ok: false; reason: string }
 
 /** Main to the app's window. `watch`: somebody is looking at the panel, or has stopped. */
-export type QuickToWindow = { kind: 'watch'; on: boolean } | QuickAsk
+export type QuickToWindow = { kind: 'watch'; on: boolean } | /** Whether nobody sees that window. */ { kind: 'away'; on: boolean } | QuickAsk
 
 /** What the panel is told besides the view. */
 export interface QuickPanelState {

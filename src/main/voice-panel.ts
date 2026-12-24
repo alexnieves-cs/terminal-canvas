@@ -50,6 +50,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   let height = 0
   let news: QuickNews | null = null
   let watching = false
+  let hidden = false
   let quitting = false
   let stayed = false
   let stayedTimer: ReturnType<typeof setTimeout> | null = null
@@ -78,14 +79,35 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     const first = news === null && next !== null
     news = next
     if (first && watching) watch(true)
+    if (first) tellUnseen()
     if (read()) for (const fn of [...waiters]) fn()
     tell()
   }
 
   /* ── The app's window ──────────────────────────────────────────────────── */
 
+  /* A window nobody sees goes on working. Chromium's own way with one is wrong here twice: after five minutes its
+     timers come once a minute, and a page caught drawing while it is hidden waits for that drawing to finish, which
+     is when the window is shown again. That stopped every room, in ten of nineteen tries. So Chromium is not told
+     (`setBackgroundThrottling`), and the page is, by `away`, and stops drawing by itself. */
+  function unseen(window: BrowserWindow, on: boolean): void {
+    if (window.isDestroyed()) return
+    window.webContents.setBackgroundThrottling(!on)
+    if (window === appWindow()) { hidden = on; tellUnseen() }
+  }
+  function tellUnseen(): void {
+    const win = appWindow()
+    if (win !== null && news !== null) void toWindow(win.webContents, { kind: 'away', on: hidden })
+  }
+  function openHidden(): void {
+    heard(null)
+    deps.openHidden()
+    const win = appWindow()
+    if (win !== null) unseen(win, true)
+  }
+
   async function ready(): Promise<BrowserWindow | null> {
-    if (appWindow() === null) { heard(null); deps.openHidden() }
+    if (appWindow() === null) openHidden()
     watch()
     if (!read()) {
       await new Promise<void>((done) => {
@@ -140,9 +162,15 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
       if (process.platform !== 'darwin' && panel !== null && !panel.isDestroyed()) panel.destroy()
     })
     // It is back, so there is nothing to say about where it went.
-    window.on('show', () => { if (stayed) { unsay(); hide() } })
+    window.on('show', () => { unseen(window, false); if (stayed) { unsay(); hide() } })
+    window.on('restore', () => unseen(window, false))
+    // By ⌘H and by the yellow button too.
+    const gone = (): void => { if (oneZoomOpen(deps.settings)) unseen(window, true) }
+    window.on('hide', gone)
+    window.on('minimize', gone)
   }
   function away(window: BrowserWindow): void {
+    unseen(window, true)
     window.hide()
     if (toldBefore()) return
     try { writeFileSync(deps.file, JSON.stringify({ stayed: true })) } catch (error) { console.warn('[voice] could not keep that the closed window was explained', error) }
@@ -209,7 +237,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     // `show()` would bring the whole app forward.
     panel.showInactive()
     if (keyboard) { panel.focus(); panel.webContents.focus(); panel.webContents.send(PANEL.SHOWN) }
-    if (appWindow() === null) { heard(null); deps.openHidden() }
+    if (appWindow() === null) openHidden()
     watch()
     tell()
   }

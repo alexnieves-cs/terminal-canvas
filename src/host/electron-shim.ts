@@ -35,8 +35,6 @@ class App extends EventEmitter {
   /** True: the host is a deployment, and main gates its fixtures and dev paths on `!isPackaged`. */
   readonly isPackaged = process.env['TC_HOST_DEV'] !== '1'
   readonly dock = undefined
-  /** Chromium's switches (M1260). There is no Chromium here. */
-  readonly commandLine = { getSwitchValue: (): string => '', appendSwitch: (): void => {} }
   private readyPromise: Promise<void> | null = null
   private ready = false
 

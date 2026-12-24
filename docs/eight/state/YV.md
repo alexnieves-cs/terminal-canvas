@@ -20,5 +20,5 @@
 6. The mark in the menu bar reads well in light, dark and over a busy wallpaper. The other mouse button opens the menu.
 
 **For the others**
-- The app's window can be hidden for hours. Do not wait for a paint or `requestAnimationFrame` before work goes on, and do not use `document.hidden` to stop anything but drawing.
+- The app's window can be hidden for hours with work going on. `document.hidden` is true then, though Chromium does not know it: use it to stop drawing, never to stop work, and do not wait for a paint before work goes on.
 - A question or a stopped agent opens from the panel by `go({ level: … })`, the same as from the floor.

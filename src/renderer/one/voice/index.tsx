@@ -8,6 +8,7 @@ import { deskFor, useDesk } from '../lead/desk-for'
 import { useLikelyFolder } from '../lead/say'
 import { unsentOf } from '../lead/unsent'
 import { useRooms } from '../use-rooms'
+import { setAway } from './away'
 import { goesOn, quickView, versionOf } from './view'
 
 /**
@@ -29,12 +30,13 @@ const VoicePart: Part = (props) => {
 
   useEffect(() => window.canvas.quick.onAsk(async (ask) => {
     if (ask.kind === 'watch') { setWatched(ask.on); return { ok: true, said: '' } }
+    if (ask.kind === 'away') { setAway(ask.on); return { ok: true, said: '' } }
     return answer(latest.current, said.current, ask)
   }), [])
   const news = watched ? view : null
   useEffect(() => { said.current = news; void window.canvas.quick.news({ going, view: news }).catch(() => undefined) }, [going, news])
   // The window is going back to the current app: nothing here answers after this.
-  useEffect(() => () => { void window.canvas.quick.news({ going: false, view: null }).catch(() => undefined) }, [])
+  useEffect(() => () => { setAway(false); void window.canvas.quick.news({ going: false, view: null }).catch(() => undefined) }, [])
   return watched ? <Watched key={engine.workspaceId} engine={engine} onView={setView} /> : null
 }
 export default VoicePart

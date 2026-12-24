@@ -62,8 +62,6 @@ const ACCEPTED = [
     why: 'the renderer is file: and never navigates (drop-guard.ts); a middle-click has no target' },
   { check: 'AUXCLICK_JS_CHECK', file: 'src/main/voice-panel.ts', sample: 'new BrowserWindow(',
     why: 'the menu bar panel (M1260) refuses every navigation and every new window; a middle-click has no target' },
-  { check: 'CUSTOM_ARGUMENTS_JS_CHECK', file: 'src/main/index.ts', sample: "app.commandLine.appendSwitch('disable-features'",
-    why: 'M1260: turns off only the once-a-minute timers of a window hidden for five minutes, which rooms go on working in' },
   { check: 'PRELOAD_JS_CHECK', file: 'src/main/voice-panel.ts', sample: "preload: join(__dirname, '../preload/quick.js')",
     why: 'the menu bar panel (M1260): six calls of its own, pinned by verify-one-voice.cjs' },
   { check: 'OPEN_EXTERNAL_JS_CHECK', file: 'src/main/bootstrap/window.ts', sample: 'shell.openExternal(url)',

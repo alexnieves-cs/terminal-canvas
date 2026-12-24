@@ -80,6 +80,10 @@ async function run(v) {
   await close()
   ok('one-voice.stay.1 closing the window hides it while a room goes on, and the panel says so', await until(async () => !(await shown('app')) && await shown('panel')) && await has(p, 'your rooms go on working'), say(await v.windows()))
   await shot(p, 'panel-stayed')
+  // Hidden while it draws, a page Chromium knows is hidden can stop until it is shown again, and every room with it.
+  const page = `new Promise((r) => { let n = 0; const f = () => { n += 1; if (n < 20) setTimeout(f, 50); else r({ hidden: document.hidden, moving: document.getAnimations().filter((a) => a.playState === 'running').length, took: Math.round(performance.now() - t) }) }; const t = performance.now(); f() })`
+  const goes = await Promise.race([v.js(page), sleep(8000).then(() => null)])
+  ok('one-voice.stay.7 the hidden page goes on at full speed, knows nobody sees it, and moves nothing', goes !== null && goes.hidden && goes.moving === 0 && goes.took < 2500, say(goes))
   const box = (await v.windows()).panel
   ok('one-voice.stay.2 it does not take the keyboard to say it', box !== undefined && (mac ? !box.focused : true), say(box))
   await v.tray()
@@ -90,7 +94,7 @@ async function run(v) {
   await close(); await sleep(1500)
   ok('one-voice.stay.5 the second time it says nothing', !(await shown('app')) && !(await shown('panel')), say(await v.windows()))
   await v.main.js(`require('electron').app.emit('activate')`)
-  ok('one-voice.stay.6 the Dock brings it back', await until(() => shown('app')), say(await v.windows()))
+  ok('one-voice.stay.6 the Dock brings it back', await until(() => shown('app')) && await until(() => v.js('!document.hidden')), say(await v.windows()))
 
   if (mac) {
     // Elsewhere the app ends with its window.
@@ -100,7 +104,8 @@ async function run(v) {
   }
 
   // ── With the switch off, all of this is as it was ──
-  await v.js(`window.canvas.settings.set('labs.oneZoom', false).then(() => true)`); await sleep(1200)
+  // By main: on a Mac the page this file first held is gone with its window.
+  await v.inApp(`(w) => w.webContents.executeJavaScript("window.canvas.settings.set('labs.oneZoom', false).then(() => true)")`); await sleep(1200)
   await v.tray(); await sleep(800)
   ok('one-voice.off.1 with the new window off, the item opens no panel', !(await shown('panel')), say(await v.windows()))
   await close()

@@ -84,9 +84,6 @@ const tokens = createPanelTokens()
 // registered here, at module scope; its handler is installed in whenReady,
 // before the window loads. The kits read app and userData paths at use.
 registerKitScheme()
-// M1260. Before ready, as every switch. A window hidden for five minutes gets its timers once a minute, and the rooms
-// go on in one that is hidden on purpose. The once-a-second rule for hidden windows stays.
-app.commandLine.appendSwitch('disable-features', [app.commandLine.getSwitchValue('disable-features'), 'IntensiveWakeUpThrottling'].filter((s) => s !== '').join(','))
 const panelKits = createPanelKits({
   appPath: () => app.getAppPath(),
   userData: () => app.getPath('userData'),

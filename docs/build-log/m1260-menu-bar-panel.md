@@ -17,12 +17,15 @@ Talking to it is the next step.
 - **What the page may ask is checked twice.** Main reads four asks and drops the rest (`parseQuickAsk`). The app's window starts
   work only in the folder it last offered, and starts a plan only when its version is the one that was read.
 - **What is going on is worked out only while the panel is open**, because it reads every agent's state.
-- **Chromium's once-a-minute timers for windows hidden over five minutes are off** (`IntensiveWakeUpThrottling`), since rooms now go
-  on in one. Once a second stays.
+- **A hidden window would have stopped its rooms, so Chromium is not told that it is hidden.** Two things were measured. After five
+  minutes hidden, a timer comes once a minute. And a page that is drawing at the moment it is hidden can stop altogether until it is
+  shown again: on Linux in 10 of 19 tries, right after a plan was started. With `setBackgroundThrottling(false)` it was 0 of 18.
+  The page is told by us instead (`one/voice/away.ts`): `document.hidden` is true and nothing moves, so it draws nothing. The same goes for
+  a window put away by ⌘H or the yellow button.
 - The menu bar item has a mark (`voice-mark.ts`, drawn in code), because a count of nothing leaves nothing to click. The old menu is
   on the other mouse button.
 
-**Tried and dropped.** A `powerSaveBlocker` against App Nap: it would keep the Mac awake for as long as a room is open.
+**Tried and dropped.** Chromium's `IntensiveWakeUpThrottling` switch: it mends the timers and not the stop. A `powerSaveBlocker` against App Nap: it would keep the Mac awake for as long as a room is open.
 
 Checks: `verify-one-voice.cjs` (no window: the bridge, what may cross, the place, the sentences) and
 `verify-one-voice-panel.cjs` (the built app, pressed from outside).
