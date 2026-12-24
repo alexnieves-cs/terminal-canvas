@@ -102,6 +102,7 @@ const J = JSON.stringify
   // ---- asking, and the list of sites ----
   await D.rules.ask({ panelId: 'p1', roomId: 'r1' }, { kind: 'site', site: 'https://a.test' }, new AbortController().signal)
   await D.rules.ask({ panelId: 'p1', roomId: 'r1' }, { kind: 'pay', button: 'Pay', on: 'https://a.test' }, new AbortController().signal)
+  ok('one-browser.ask.3 the card is given the question in words, and no field of it to read as code', asks.at(-1).length === 5 && J(Object.keys(asks.at(-1)[2])) === '["description"]' && /^Press "Pay" on https:\/\/a\.test\?/.test(asks.at(-1)[2].description), J(asks.at(-1)))
   const [q1, q2] = asks
   ok('one-browser.ask.2 every question has a name of its own and counts as high risk, so neither an earlier yes nor a room on Go ahead answers it', q1[0] === 'p1' && q1[1] !== q2[1] && asks.every((a) => M.approvalRisk(a[1], a[2]) === 'high' && ['ask', 'ask-risky', 'go'].every((rule) => M.answerRequest(rule, { tool: a[1], input: a[2] }).who === 'you')) && /a\.test/.test(q1[3]), J(asks))
   D.rules.allowSite('r1', 'https://a.test'); D.rules.allowSite('r1', 'https://b.test'); D.rules.allowSite('r1', 'https://b.test/path')

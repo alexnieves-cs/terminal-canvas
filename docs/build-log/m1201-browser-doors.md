@@ -17,8 +17,9 @@ new: `tc` alone prints the help it did before, and the MCP tool and the command 
 `TC_BROWSER`. Elsewhere `tc browser …` is still a kit's to use.
 
 **A question** goes on the agent's own card, named `Browser asks`. It counts as high risk, so a room on Go ahead still
-puts it to the person. It has a new name each time, so no earlier yes answers it. When the browser no longer needs the
-answer, the question leaves the card.
+puts it to the person. It has a new name each time, so no earlier yes answers it. The card shows the question in
+words. When the browser is closed or stopped, the question leaves the card. One that is open when the agent's turn ends
+stays, and a yes to it counts in the next turn.
 
 **Where things are.** Allowed sites are in `browser-sites.json` in the app's own data, for each room, and not in the
 room: a room can be sent to somebody else, and a yes must not go with it. Pictures are in `browser/`, in a folder

@@ -48,6 +48,7 @@ const P = {
  '/pay2': page('Pay2', '<button onmouseover="this.textContent=\\'Pay $900\\'" onclick="document.title=\\'HOVERED\\'">Quiet</button><p>One <button onclick="document.title=\\'FIRST\\'">Buy now</button></p><p>Two <button aria-label="Buy now too" onclick="document.title=\\'SECOND\\'">Buy now</button></p><button onclick="document.title=confirm(\\'Pay $5?\\')?\\'PAID5\\':\\'UNPAID\\'">Pay $5</button><button onclick="document.title=confirm(\\'Pay $6?\\')?\\'PAID6\\':\\'UNPAID\\'">Go on</button>'),
  '/twins': page('Twins', '<button onclick="document.title=\\'FIRST\\'">Buy now</button><button onclick="document.title=\\'SECOND\\'">Buy now</button>'),
  '/send': page('Send', '<form action="/find"><label>Note <input name="n" value="was"></label><button>Pay now</button></form><button onclick="document.title=\\'KEY\\'">Key ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button><button onclick="for(;;){}">Spin</button><button onclick="setTimeout(()=>location.href=OTHER+\\'/slowly\\',900)">Slowly</button><script>const OTHER="' + OTHER + '"</script>'),
+ '/huge': page('Huge', '<button onclick="history.pushState(0,0,\\'/x?\\'+\\'a.\\'.repeat(5e5)+\\'eyJaaaaaaaa-\\'.repeat(2e4))">Grow</button>'),
  '/turns': page('Turns', '<label>Access <input onfocus="this.type=\\'password\\'" id="p"></label>'),
  '/shapes': page('Shapes', '<my-b onclick="document.title=\\'BOUGHT\\'">Pay $900</my-b><button onclick="document.title=\\'BOUGHT\\'">Place<br>order</button><button onclick="document.title=\\'SHIFTED\\'" onkeydown="b.focus()">Shifty</button><button id="b" onclick="document.title=\\'BOUGHT\\'">Buy now</button><script>customElements.define("my-b",class extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML="<button><slot></slot></button>"}})</script>'),
  '/late': page('Late', '<div style="position:relative;height:60px"><button id="x" onclick="document.title=\\'ONE\\'" style="position:absolute;left:0;width:200px;height:40px">Pay $1</button><button id="y" onclick="document.title=\\'NINE\\'" style="position:absolute;left:0;width:200px;height:40px;display:none">Pay $9000</button></div><script>setTimeout(()=>{x.style.display="none";y.style.display="block"},900)</script>'),
@@ -439,6 +440,12 @@ app.whenReady().then(async () => {
   await go({ do: 'press', key: 'Tab' }, z)
   const link = await go({ do: 'press', key: 'Enter' }, z)
   ok('one-browser.job.9 a key that did its work as it went down is not called a failure', link.ok && !link.url.endsWith('/keys'), JSON.stringify(link))
+  await open('/huge', z)
+  let held2 = 0, last = Date.now()
+  const beat = setInterval(() => { held2 = Math.max(held2, Date.now() - last); last = Date.now() }, 10)
+  const grown = await go({ do: 'click', ref: ref('button "Grow"') }, z)
+  clearInterval(beat)
+  ok('one-browser.hostile.11 a page that gives itself an address of a megabyte does not hold up the app, and the address is told and kept cut', grown.ok && grown.url.length <= 2001 && grown.url.length > 1000 && acts.at(-1).url.length <= 2001 && held2 < 1500, JSON.stringify({ ok: grown.ok, n: grown.url?.length, held2, why: grown.why }))
   await open('/token', z)
   const spelled = await go({ do: 'wait', text: 'ghp_A1b', ms: 300 }, z)
   ok('one-browser.hostile.8 a secret on a page cannot be spelled out by waiting for it, nor does a long name give away the start of one', no(spelled, /does not say/) && !/ghp_/.test(page), JSON.stringify({ spelled, page }))
