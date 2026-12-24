@@ -47,10 +47,10 @@ export interface ChipProps {
   'aria-controls'?: string
 }
 export function Chip({ mark, children, onClick, ...aria }: ChipProps): JSX.Element {
-  const inside = <>{mark !== undefined && <i className="z8-chip__dot" aria-hidden="true" />}{children}</>
+  const text = <>{mark !== undefined && <i className="z8-chip__dot" aria-hidden="true" />}{children}</>
   return onClick === undefined
-    ? <span className="z8-chip" data-mark={mark}>{inside}</span>
-    : <button type="button" className="z8-chip" data-mark={mark} onClick={onClick} {...aria}>{inside}</button>
+    ? <span className="z8-chip" data-mark={mark}>{text}</span>
+    : <button type="button" className="z8-chip" data-mark={mark} onClick={onClick} {...aria}>{text}</button>
 }
 
 export interface ChoiceProps<T extends string> {
