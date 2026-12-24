@@ -34,9 +34,11 @@ ok('first-lines.2 work that went back for a reader, for you or for a clash is no
 
 const again = (from, n) => [{ kind: 'fixed', agent: ADA, at: from, change: change(n) }, give(BRAM, from + 1), { kind: 'found', agent: BRAM, at: from + 2, change: change(n), findings: ['Two clicks'] }, give(ADA, from + 3)]
 const stuck = [...found, ...again(6, 2), ...again(10, 3).slice(0, 3)]
-const took = [...breaking, { kind: 'found', agent: BRAM, at: 4, change: change(1), findings: ['Two clicks'] }, { kind: 'undone', at: 5, by: 'you' }]
+// Found broken and fixed, the fix taken back, and given to Ada again.
+const undone = { kind: 'undone', at: 20, by: 'you' }
+const took = [...found, { kind: 'fixed', agent: ADA, at: 6, change: change(2) }, give(BRAM, 7), undone, undone, give(ADA, 21)]
 const odd = { stuck: words(room(stuck)), isStuck: handoverState({ itemId: 'i0', events: stuck }).stuck, took: words(room(took)), at: stage(took) }
-ok('first-lines.9 work that waits for you is not explained as going back, and what was taken back did not happen', odd.isStuck && odd.stuck.length === 0 && odd.at === 'breaking' && odd.took.length === 1 && /did not build this/.test(odd.took[0]), say(odd))
+ok('first-lines.9 work that waits for you is not explained as going back, and a step taken back leaves the line it had', odd.isStuck && odd.stuck.length === 0 && odd.at === 'fixing' && odd.took[0]?.startsWith('Bram broke it') === true, say(odd))
 
 const breaks = { given: words(room(breaking)), nobody: words(room(breaking.slice(0, 2))), blocked: words(room([...breaking, { kind: 'blocked', at: 4, why: 'No check' }])) }
 ok('first-lines.3 breaking is explained when somebody has it, and not when it stands still', breaks.given.length === 1 && breaks.given[0].startsWith('Bram did not build this.') && breaks.nobody.length === 0 && breaks.blocked.length === 0, say(breaks))
