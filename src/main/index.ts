@@ -10,6 +10,7 @@ import { resolveSocket } from './tmux-args'
 import { createControlServer } from './control-server'
 import { parseControlUrl, CONTROL_SCHEME } from './control-protocol'
 import { launcherScript, writeLauncher } from './launcher'
+import { isPracticeRoom } from './practice-window'
 import { runQuit } from './quit'
 import { webContents } from 'electron'
 import { IPC_EVENTS, type BootProgressEvent } from '../shared/ipc-contract'
@@ -43,11 +44,14 @@ import { readUsageSummary } from './usage-summary'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
+import { createDecideWiring } from './bootstrap/decide-wiring'
 import { createPanelKits } from './panel-kits'
 import { installKitProtocol, registerKitScheme } from './kit-protocol'
 import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
+import { createPhoneWiring, type PhoneHandlers } from './phone-wiring'
+import { createMoving } from './moving'
 import { createSealingDoor } from './bootstrap/sealing-door'
 import {
   createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
@@ -55,7 +59,7 @@ import {
 } from './bootstrap/panel-handlers'
 import {
   createAssetHandlers, createBoardHandlers, createDocxHandlers, createNodeFetchHandlers,
-  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring,
+  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring, createJudgeWiring,
   createUpdateHandlers
 } from './bootstrap/workspace-handlers'
 
@@ -122,6 +126,8 @@ const crashGuard = installCrashGuard({
 // Only the app's own window: a browser pane's guest is a `webview`, and its
 // node already says "crashed" and offers the reload itself.
 app.on('render-process-gone', (_event, contents, details) => {
+  // The practice room closes itself. Counted here, its crashes would use up the reloads the app's own window has.
+  if (isPracticeRoom(contents)) return
   // getType() throws on a destroyed webContents, so that is asked first.
   const type = contents.isDestroyed() ? 'destroyed' : contents.getType()
   crashGuard.report('renderer-gone', new Error(`${type} renderer gone: ${details.reason} (exit ${details.exitCode})`))
@@ -225,6 +231,8 @@ const teamReporter = createTeamReporterWiring(state.presence, account)
 // SIMULATE_AGENTS=true only: the scripted world-event feed, started once the
 // window exists and stopped at quit. A no-op in every other launch.
 let worldSim: WorldSim | null = null
+/** M1310. The door for a paired phone (phone-wiring.ts), made after ready. */
+let phones: PhoneHandlers | undefined
 // M336–M337. `tc accounts|use|shares|share|open-share|share-role`: the same
 // account and share doors the app's menu and dialog use, each change behind a
 // Cancel-default dialog.
@@ -245,6 +253,8 @@ const control = createControlWiring(state, stores, places, tokens, account, shar
 // M311–M314. Built at module scope with the other collaborators; every
 // closure inside reads `state` at the point of use (context.ts's rule).
 const kit = createKitHandlers(state, stores, app.getPath('userData'))
+// M1210. Accept, send back, allow and deny from outside the window: `state.decide.for('the menu bar', [...])` is the only way in.
+state.decide = createDecideWiring(state, stores)
 
 // M54. The URL door. Registered at module scope because macOS delivers a
 // launch-time URL before whenReady's body runs. The URL never reaches the
@@ -396,6 +406,7 @@ app.whenReady().then(async () => {
   // the wrong collaborator and showed up as a wrong answer on a channel, not
   // a type error. The harness entries (scripts/panels-harness.cjs, shot.cjs,
   // verify-canvas.cjs, verify-ipc-surface.cjs) pass the same named object.
+  phones = createPhoneWiring(state, stores)
   registerIpcHandlers({
     ptyManager: stores.ptyManager,
     layoutStore: stores.layoutStore,
@@ -414,6 +425,8 @@ app.whenReady().then(async () => {
     diagnosticsDir: join(app.getPath('userData'), 'diagnostics'),
     // M874 (FB3). The export now carries the crash log, scrubbed again.
     crashLogFile: join(app.getPath('userData'), 'crash-log.jsonl'),
+    // M1301. The canvas from before a move is kept here, and nothing trims it.
+    moving: createMoving({ dir: join(app.getPath('userData'), 'before-rooms'), store: stores.layoutStore }),
     scrubPaths: () => ({ userData: app.getPath('userData'), home: app.getPath('home') }),
     worktrees: createWorktreeHandlers(stores),
     scrollback: createScrollbackHandlers(stores),
@@ -442,6 +455,7 @@ app.whenReady().then(async () => {
     tools: createToolGeneratorWiring(state),
     team: createTeamDrafterWiring(state),
     lead: createLeadPlannerWiring(state, kit.setupRead, stores.runLedger),
+    judge: createJudgeWiring(state, stores.runLedger),
     pack: createPackWiring(state, stores, menu.afterPresetChange, which),
     publisher: createPublishHandlers(state, stores, control),
     // M300. The durable record's two doors, on the SAME ledger the M52 read
@@ -526,6 +540,8 @@ app.whenReady().then(async () => {
     panelKits: { list: () => ({ kits: panelKits.list() }), set: (name, on) => panelKits.set(name, on) },
     // M894. The missing-key notice's two doors; the yes is main's own dialog.
     sealingDoor: createSealingDoor(state, stores.sealing),
+    // M1310. The door for a paired phone. Shut until a person opens it, and always with One zoom off.
+    phones,
   })
   // M651. The run marker, behind the gate and BEFORE the window: its first
   // call reads what the previous run left, and the renderer's `lastExit` ask
@@ -689,6 +705,8 @@ app.on('before-quit', () => {
   // M54. Unlink the socket on the way out; a stale file is replaced at the
   // next listen anyway, but a clean quit should not leave a door on disk.
   void state.controlServer?.close()
+  // M1310. Nobody on the network is answered while the app goes.
+  void phones?.stop()
 
   // Presence: our awareness state removed on the way out, so peers see us
   // leave now rather than after y-protocols' 30s timeout.

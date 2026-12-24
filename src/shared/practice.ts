@@ -16,3 +16,23 @@ export const PRACTICE = {
 export type PracticeResult =
   | { kind: 'ready'; dir: string; git: boolean }
   | { kind: 'refused'; reason: string }
+
+/**
+ * M1290. THE FIRST ROOM'S PROJECT: a script that draws a name as a skyline. The
+ * goal is one line of drawing with real ways to get it wrong (a name with `&` in
+ * it, a name wider than its buildings), so the agent that tries to break it has
+ * something to try, and what changed can be seen.
+ */
+export type PracticeProject = 'skyline'
+export const SKYLINE = {
+  room: 'Skyline',
+  goal: 'Write the name under the skyline',
+  check: 'make test',
+  sample: 'Hello'
+} as const
+/** The most a name may hold when a person has theirs drawn. */
+export const SKYLINE_NAME_MAX = 60
+
+export type PracticePicture =
+  | { kind: 'picture'; svg: string }
+  | { kind: 'refused'; reason: string }

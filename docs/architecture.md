@@ -59,6 +59,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        env:report / tmux:adoptable / link:open / ledger:list / ledger:usage / ledger:timeline / ledger:event
                        check:output / combine:run / lane:merge / lane:update / lane:clashes / lane:publish / lane:radar
                        rules:list / rules:save / rules:remove / rules:pause / rules:switch / rules:consider / rules:changed
+                       phone:view / phone:act / phone:changed
                        tonight:start / tonight:stop / tonight:status
                        vm:lanes / vm:lanes-changed
                        tournament:start / tournament:stop / tournament:status
@@ -84,7 +85,9 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        teammate:list / teammate:save / teammate:delete
                        teammate:choose-place
                        room:list / room:save
+                       moving:look / moving:make / moving:undo
                        lead:plan
+                       lead:answer
                        routine:list / routine:save / routine:delete / routine:run
                        browser:read
                        preview:discover / preview:capture
@@ -102,9 +105,10 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        skill:trail
                        agent:pool-start / agent:pool-stop
                        update:check
-                       image:read / starter:prepare / practice:prepare
+                       image:read / starter:prepare / practice:prepare / practice:picture / practice:room
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
+                       decide:changed (what waits is not what it was)
 renderer  <--send---   pty:data (batched ~16ms) / pty:exit                         <--  main
                        agent:state / session:live / session:host / subagent:state
                        file:changed / usage:panel / attention:jump
@@ -123,6 +127,7 @@ renderer  <--send---   pty:data (batched ~16ms) / pty:exit                      
                        kits:changed / kit:add / kit:verb / kit:review (M702)
                        wire:ask (M703: `tc wire` asks the canvas, which owns the panels a wire lives on)
                        one:command (M1100: a menu command, while the One zoom window covers the canvas)
+                       decide:ask (M1210: the menu bar or a phone asks what waits, and for an answer; the window has both)
                        pool:mint / pool:event / boot:progress / cloud:changed
 main      --send-->    edit:copy / edit:paste / edit:undo / edit:redo              -->  renderer
                        canvas:counts / canvas:model / canvas:reset / canvas:plan

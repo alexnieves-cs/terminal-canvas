@@ -1,5 +1,5 @@
 import type { AgentOptions, TokenTotals } from './cost'
-import type { ContentBlock, TranscriptEvent, OutgoingImage } from './transcript'
+import { DENY_MESSAGE, type ContentBlock, type TranscriptEvent, type OutgoingImage } from './transcript'
 import { isRecord } from './guards'
 import { appendText, flushText } from './text-stream'
 
@@ -361,7 +361,8 @@ function item(method: 'item/started' | 'item/completed', it: Record<string, unkn
       return { events: [...flushed.events, { type: 'assistant', messageId: `${id}:use`, blocks: [use], ...replay }], state: flushed.state }
     }
     const status = str(it.status)
-    const result: ContentBlock = { type: 'tool_result', toolUseId: id, content: toolOutput(kind, it), isError: status === 'failed' || status === 'declined' }
+    // M1240. Declined is a person's no, and it never ran: said in the words every other agent's no has, not as the diff nobody made.
+    const result: ContentBlock = { type: 'tool_result', toolUseId: id, content: status === 'declined' ? DENY_MESSAGE : toolOutput(kind, it), isError: status === 'failed' || status === 'declined' }
     return { events: [{ type: 'user', blocks: [result], replay: state.loading }], state }
   }
   // M1140. It started or steered an agent of its own, whose work is not in this record. Kept, so a reader of the record can tell.
@@ -375,7 +376,7 @@ function item(method: 'item/started' | 'item/completed', it: Record<string, unkn
 function toolName(kind: string, it: Record<string, unknown>): string {
   if (kind === 'commandExecution') return 'shell'
   if (kind === 'fileChange') return 'edit'
-  if (kind === 'webSearch') return 'web_search'
+  if (kind === 'webSearch') return 'WebSearch'
   const server = str(it.server) ?? str(it.namespace)
   const tool = str(it.tool) ?? 'tool'
   return server === undefined ? tool : `${server}.${tool}`
