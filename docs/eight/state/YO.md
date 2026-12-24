@@ -14,4 +14,6 @@ Lane YO, moving old work over. Only this lane writes here.
 - Nothing.
 
 **For the lead**
+- The floor says of an unread room that it came from somewhere else. A moved one did not. "Nobody has looked this
+  room over yet" is true of both (`one/floor/index.tsx`, `one/floor/facts.ts`).
 - What has no home in a room is listed in the build log, with how many layouts hold one.

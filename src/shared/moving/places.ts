@@ -14,9 +14,10 @@ export interface Places {
   named(repository: string): string | undefined
 }
 
+const HOME = /^\/(?:Users|home)\/(?!Shared(?:\/|$))[^/]+/
 /** `~` and `/Users/me` are one place. Only when every home the layout names is the same one can that be said. */
 function homeIn(paths: readonly string[]): string | undefined {
-  const homes = new Set(paths.flatMap((p) => /^\/(?:Users|home)\/[^/]+/.exec(p)?.[0] ?? []))
+  const homes = new Set(paths.flatMap((p) => HOME.exec(p)?.[0] ?? []))
   return homes.size === 1 ? [...homes][0] : undefined
 }
 
@@ -36,19 +37,24 @@ export function placesIn(layout: LayoutSnapshot, ws: Workspace): Places {
   /** `~/x` with no home known is still one folder, and says so by its own spelling. */
   const spelt = (path: string): string | undefined => {
     const abs = full(path.trim())
-    if (abs !== null) return abs === '/' || abs === home ? undefined : abs
+    if (abs !== null) return abs === '/' || HOME.exec(abs)?.[0] === abs ? undefined : abs
     const own = path.trim().replace(/\/+$/, '')
     return own === '' || own === '~' || own === '.' ? undefined : own
   }
   const lanes = layout.worktrees.map((w) => ({ ...w, path: spelt(w.path) ?? w.path }))
   const roots = [...new Set(known.flatMap((r) => spelt(r) ?? []))].filter((r) => !lanes.some((l) => l.path === r))
   const of = (path: string | undefined): string | undefined => {
-    const at = path === undefined ? undefined : spelt(path)
+    let at = path === undefined ? undefined : spelt(path)
+    // A lane can be cut from inside another one, so out of every lane it is in. Counted, because a file can say two are in each other.
+    for (let i = 0; i <= lanes.length && at !== undefined; i += 1) {
+      const lane = laneOfPath(at, lanes)
+      if (lane === undefined) break
+      at = spelt(lane.root)
+    }
     if (at === undefined) return undefined
-    const lane = laneOfPath(at, lanes)
-    if (lane !== undefined) return spelt(lane.root)
+    const inside = at
     // The deepest one it is in: a repository inside another is its own.
-    return roots.filter((r) => insideDirectory(r, at)).sort((a, b) => b.length - a.length)[0] ?? at
+    return roots.filter((r) => insideDirectory(r, inside)).sort((a, b) => b.length - a.length)[0] ?? inside
   }
   return {
     of,

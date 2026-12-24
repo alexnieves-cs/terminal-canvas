@@ -60,38 +60,38 @@ export function tiesOf(m: Movable, item: PersistedWorkItem): Ties {
 
 export interface Keys { task: Map<string, string>; agent: Map<AgentId, string> }
 
-/**
- * Which room each task and each agent goes to. `put` is what the person said,
- * and a task they moved takes along whoever worked on nothing else.
- */
-export function keysOf(m: Movable, ties: ReadonlyMap<string, Ties>, put: { task: ReadonlyMap<string, string>; agent: ReadonlyMap<AgentId, string> }): Keys {
+/** Which room each task and each agent goes to, before anybody changes it. */
+export function keysOf(m: Movable, ties: ReadonlyMap<string, Ties>): Keys {
   const { ws, layout } = m
   const places = placesIn(layout, ws)
   const at = (path: string | undefined): string | undefined => { const p = places.of(path); return p === undefined ? undefined : `place:${p}` }
-  const homeOf = (mate: PersistedTeammate | undefined): string | undefined => {
-    const own = [...new Set((mate?.places ?? []).flatMap((p) => at(p) ?? []))]
+  const only = (paths: readonly (string | undefined)[]): string | undefined => {
+    const own = [...new Set(paths.flatMap((p) => at(p) ?? []))]
     return own.length === 1 ? own[0] : undefined
   }
+  /** The one repository somebody works in: the one they were given, or the one all their conversations are in. */
+  const homeOf = (mate: PersistedTeammate | undefined): string | undefined =>
+    mate === undefined ? undefined : only(mate.places) ?? only((m.agents.get(`t:${mate.id}`)?.panels ?? []).map(cwdOf))
   const panels = new Map(ws.panels.map((p) => [p.id, p]))
   const groupOf = new Map<string, string>()
-  for (const g of ws.groups) if (g.label.trim() !== '') for (const id of g.panelIds) if (!groupOf.has(id)) groupOf.set(id, `group:${g.id}`)
+  for (const g of ws.groups) if (g.label.trim() !== '') for (const id of g.panelIds) if (!groupOf.has(id)) groupOf.set(id, `by-group:${g.id}`)
   const runOf = new Map<string, string>()
   for (const r of [...ws.runs].sort((a, b) => b.startedAt - a.startedAt)) {
     // One agent on its own did not run together with anybody.
     const here = [...new Set(r.panelIds)].filter((id) => m.agentOfPanel.has(id))
-    if (here.length > 1 && r.name.trim() !== '') for (const id of here) if (!runOf.has(id)) runOf.set(id, `run:${r.id}`)
+    if (here.length > 1 && r.name.trim() !== '') for (const id of here) if (!runOf.has(id)) runOf.set(id, `by-run:${r.id}`)
   }
   const first = (map: ReadonlyMap<string, string>, ids: readonly string[]): string | undefined => ids.map((id) => map.get(id)).find((k) => k !== undefined)
 
   const task = new Map<string, string>()
   for (const item of m.tasks.values()) {
     const lane = laneOf(m, item)
-    // Its own conversation and card. A teammate's other chats say nothing about this task.
+    // Its own conversation and card. Whoever had it may have others, about other things.
     const own = [item.panelId, ...cardsOf(ws, item.id), lane?.panelId].filter((x): x is string => x !== undefined)
     const talk = item.panelId === undefined ? undefined : panels.get(item.panelId)
     const repository = item.source === 'github' ? /^([\w.-]+\/[\w.-]+)#/.exec(item.key ?? '')?.[1] : undefined
     const named = repository === undefined ? undefined : places.named(repository)
-    task.set(item.id, put.task.get(item.id) ?? first(groupOf, own) ?? first(runOf, own) ?? at(lane?.root) ?? at(talk === undefined ? undefined : cwdOf(talk))
+    task.set(item.id, first(groupOf, own) ?? first(runOf, own) ?? at(lane?.root) ?? at(talk === undefined ? undefined : cwdOf(talk))
       ?? (named === undefined ? undefined : `place:${named}`) ?? homeOf(layout.teammates.find((t) => t.id === item.teammateId)) ?? LOOSE)
   }
 
@@ -106,34 +106,40 @@ export function keysOf(m: Movable, ties: ReadonlyMap<string, Ties>, put: { task:
   const agent = new Map<AgentId, string>()
   for (const a of m.agents.values()) {
     const ids = a.panels.map((p) => p.id)
-    agent.set(a.id, put.agent.get(a.id) ?? votes(a.id, 'sure') ?? first(groupOf, ids) ?? votes(a.id, 'near') ?? first(runOf, ids)
+    agent.set(a.id, votes(a.id, 'sure') ?? first(groupOf, ids) ?? votes(a.id, 'near') ?? first(runOf, ids)
       ?? a.panels.map((p) => at(cwdOf(p))).find((k) => k !== undefined) ?? homeOf(a.mate) ?? LOOSE)
   }
   return { task, agent }
 }
 
-export interface Draft { key: string; base: string; part: number; tasks: string[]; agents: AgentId[] }
+/** A room as it is being put together. `added`: the person put something in it. */
+export interface Draft { key: string; base: string; part: number; tasks: string[]; agents: AgentId[]; added?: true }
 
-/** A room seats so many agents. Past that there is a second one, and a task keeps its agents beside it. */
+/**
+ * A room seats so many agents. Past that there is a second one, and a task keeps
+ * its agents beside it. The part goes in FRONT of the key: a folder can be
+ * called anything, so nothing put after one could tell the two apart.
+ */
 export function split(base: string, tasks: readonly string[], agents: readonly AgentId[], ties: ReadonlyMap<string, Ties>): Draft[] {
   const drafts: Draft[] = []
-  const open = (): Draft => { const part = drafts.length + 1; const d: Draft = { key: part === 1 ? base : `${base}+${part}`, base, part, tasks: [], agents: [] }; drafts.push(d); return d }
+  const open = (): Draft => { const part = drafts.length + 1; const d: Draft = { key: part === 1 ? base : `${part}|${base}`, base, part, tasks: [], agents: [] }; drafts.push(d); return d }
   const free = new Set(agents)
   const where = new Map<AgentId, Draft>()
   let now = open()
-  const seat = (id: AgentId): void => {
-    if (now.agents.length >= ROOM_TEAM_MAX) now = open()
-    now.agents.push(id); where.set(id, now); free.delete(id)
+  const seat = (id: AgentId, by: Draft): void => {
+    if (by.agents.length >= ROOM_TEAM_MAX) by = now.agents.length >= ROOM_TEAM_MAX ? (now = open()) : now
+    by.agents.push(id); where.set(id, by); free.delete(id)
   }
   for (const itemId of tasks) {
     const tie = ties.get(itemId)
-    const with_ = [...(tie?.sure ?? []), ...(tie?.near ?? [])]
-    const already = with_.map((id) => where.get(id)).find((d) => d !== undefined)
-    const crew = with_.filter((id) => free.has(id))
-    if (already === undefined && now.agents.length + crew.length > ROOM_TEAM_MAX && now.agents.length > 0 && crew.length <= ROOM_TEAM_MAX) now = open()
-    ;(already ?? now).tasks.push(itemId)
-    for (const id of crew) seat(id)
+    const known = [...(tie?.sure ?? []), ...(tie?.near ?? [])]
+    const crew = known.filter((id) => free.has(id))
+    const there = known.map((id) => where.get(id)).find((d) => d !== undefined)
+    if (there === undefined && now.agents.length > 0 && now.agents.length + crew.length > ROOM_TEAM_MAX) now = open()
+    const mine = there ?? now
+    mine.tasks.push(itemId)
+    for (const id of crew) seat(id, mine)
   }
-  for (const id of [...free]) seat(id)
+  for (const id of [...free]) seat(id, now)
   return drafts
 }

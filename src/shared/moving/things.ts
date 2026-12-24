@@ -1,12 +1,17 @@
+import { browserHost } from '../browser-panel'
+import { shapeSummary } from '../flowchart'
 import type { LayoutSnapshot, PersistedPanel, Workspace } from '../layout-schema'
+import { noteSummary } from '../notes'
+import { oneLine } from './words'
 
 /**
  * M1300. EVERYTHING A PERSON MADE that a saved layout holds, named one by one,
  * so that a move can be counted and nothing goes missing without a word.
  *
- * The two tables below are typed by the layout's own keys. A field added to the
- * layout does not compile until somebody says here what it holds: that is the
- * point of them, and a cast or an optional entry would undo it.
+ * The three tables below are typed by the keys of the layout, of a workspace and
+ * of a panel. A field added to any of those does not compile until somebody says
+ * here what it holds: that is the point of them, and a cast or an optional entry
+ * would undo it. A list deeper inside one of a panel's fields is not covered.
  *
  * Pure, like everything in this folder. `verify-one-moving.cjs`.
  */
@@ -37,25 +42,21 @@ export type PanelKind = NonNullable<PersistedPanel['kind']>
 export const kindOf = (p: PersistedPanel): PanelKind => p.kind ?? 'terminal'
 
 const baseOf = (path: string): string => path.replace(/\/+$/, '').split('/').pop() || path
-const cut = (text: string, max = 60): string => {
-  const line = (text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? '').replace(/\s+/g, ' ')
-  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`
-}
-const or = (...names: (string | undefined)[]): string => names.map((n) => cut(n ?? '')).find((n) => n !== '') ?? 'no name'
+const or = (...names: (string | undefined)[]): string => names.map((n) => oneLine((n ?? '').split('\n').find((l) => l.trim() !== '') ?? '', 60)).find((n) => n !== '') ?? 'no name'
+const at = (cwd: string): string => (cwd.trim() === '~' ? 'home' : baseOf(cwd))
 
-/** The words the current app's own list leads with, as near as a saved panel allows: nothing here is running. */
+/** Plain words for a panel, like the ones the current app lists it by. Not the same ones: those come from what is running, and here nothing is. */
 export function panelNameOf(p: PersistedPanel, taskTitle?: (itemId: string) => string | undefined, mateName?: (teammateId: string) => string | undefined): string {
-  if (p.title !== undefined && p.title.trim() !== '') return cut(p.title)
+  if (p.title !== undefined && p.title.trim() !== '') return or(p.title)
   switch (p.kind) {
     case undefined:
     case 'terminal': {
       const command = p.command === undefined ? '' : baseOf(p.command)
-      const place = p.cwd === '~' ? 'home' : baseOf(p.cwd)
-      return or([command, place].filter((x) => x !== '').join(' in '), 'terminal')
+      return or([command, at(p.cwd)].filter((x) => x !== '').join(' in '), 'terminal')
     }
     case 'chat': {
       const mate = p.chat.teammateId === undefined ? undefined : mateName?.(p.chat.teammateId)
-      const place = p.chat.sandbox === true ? '' : baseOf(p.chat.cwd)
+      const place = p.chat.sandbox === true ? '' : at(p.chat.cwd)
       return or([mate ?? 'chat', place].filter((x) => x !== '').join(' in '))
     }
     case 'review': return or(`review: ${p.subject.label}`)
@@ -64,13 +65,13 @@ export function panelNameOf(p: PersistedPanel, taskTitle?: (itemId: string) => s
     case 'toolbox': return or(`toolbox: ${p.source.label}`)
     case 'memory': return or(`memory: ${baseOf(p.source.root)}`)
     case 'watcher': return or(`watcher: ${[baseOf(p.watch.command), ...p.watch.args].join(' ')}`)
-    case 'browser': return or(`browser: ${p.url}`)
+    case 'browser': return or(`page: ${browserHost(p.url)}`)
     case 'work': return or(`card: ${taskTitle?.(p.work.itemId) ?? 'a task no longer on the board'}`)
     case 'skill': return or(`skill: ${p.skill.name}`)
     case 'workflow': return 'workflow'
     case 'image': return or(`picture: ${baseOf(p.image.path)}`)
-    case 'note': return or(p.note.text, p.note.form)
-    case 'shape': return or(p.shape.text, p.shape.form)
+    case 'note': return or(noteSummary(p.note.text, p.note.form, 200))
+    case 'shape': return or(shapeSummary(p.shape.text, p.shape.form, 200))
     case 'kit': return or(`kit: ${p.kitName}`)
     case 'agents': return 'Agents'
   }
@@ -79,25 +80,38 @@ export function panelNameOf(p: PersistedPanel, taskTitle?: (itemId: string) => s
 type Made = Omit<Thing, 'ref' | 'wide'>
 const NOTHING = (): Made[] => []
 
+type KeysOf<T> = T extends unknown ? keyof T : never
+type Named = (panelId: string) => string
+const between = (named: Named, from: string, to: string): string => `“${named(from)}” to “${named(to)}”`
+
+/** What hangs from a panel. The rest of its fields are the panel. */
+const PANEL: { [K in KeysOf<PersistedPanel>]: (p: PersistedPanel, named: Named) => Made[] } = {
+  id: NOTHING, x: NOTHING, y: NOTHING, w: NOTHING, h: NOTHING, z: NOTHING, title: NOTHING, kind: NOTHING,
+  locked: NOTHING, pinned: NOTHING, maximised: NOTHING, templateBinding: NOTHING, skillTrail: NOTHING, fontSize: NOTHING, device: NOTHING,
+  // What each kind of panel is of.
+  cwd: NOTHING, command: NOTHING, args: NOTHING, env: NOTHING, agent: NOTHING, agentOptions: NOTHING, worktree: NOTHING, chat: NOTHING, subject: NOTHING, source: NOTHING, watch: NOTHING,
+  url: NOTHING, preview: NOTHING, work: NOTHING, skill: NOTHING, workflow: NOTHING, note: NOTHING, shape: NOTHING, image: NOTHING, kitName: NOTHING,
+  links: (p, named) => (p.links ?? []).map((l) => ({ sort: 'link', id: `${p.id}>${l.to}`, on: p.id, name: between(named, p.id, l.to) })),
+  connectors: (p, named) => (p.connectors ?? []).map((c) => ({ sort: 'connector', id: c.id, on: p.id, name: between(named, p.id, c.to) })),
+  wires: (p, named) => (p.wires ?? []).map((w) => ({ sort: 'wire', id: w.id, on: p.id, name: between(named, w.from.panel, p.id) }))
+}
+
 const WORKSPACE: { [K in keyof Required<Workspace>]: (ws: Workspace, layout: LayoutSnapshot) => Made[] } = {
   id: NOTHING, name: NOTHING, camera: NOTHING, selectedId: NOTHING, focusedId: NOTHING,
   // The rooms themselves, how the current app arranged one page, the starter's own marks, and a shared canvas's plumbing.
   rooms: NOTHING, orchestrate: NOTHING, starter: NOTHING, share: NOTHING, crdt: NOTHING,
   panels: (ws, layout) => {
     const named = namesIn(ws, layout)
-    const between = (from: string, to: string): string => `“${named(from)}” to “${named(to)}”`
     return [
       ...ws.panels.map((p): Made => ({ sort: 'panel', id: p.id, kind: kindOf(p), name: named(p.id) })),
-      ...ws.panels.flatMap((p) => (p.links ?? []).map((l): Made => ({ sort: 'link', id: `${p.id}>${l.to}`, on: p.id, name: between(p.id, l.to) }))),
-      ...ws.panels.flatMap((p) => (p.connectors ?? []).map((c): Made => ({ sort: 'connector', id: c.id, on: p.id, name: between(p.id, c.to) }))),
-      ...ws.panels.flatMap((p) => (p.wires ?? []).map((w): Made => ({ sort: 'wire', id: w.id, on: p.id, name: between(w.from.panel, p.id) })))
+      ...Object.values(PANEL).flatMap((list) => ws.panels.flatMap((p) => list(p, named)))
     ]
   },
   workItems: (ws) => (ws.workItems ?? []).map((i) => ({ sort: 'task', id: i.id, name: or(i.title) })),
   retainedOutcomes: (ws) => (ws.retainedOutcomes ?? []).map((o) => ({ sort: 'receipt', id: o.id, name: or(o.title) })),
   groups: (ws) => ws.groups.map((g) => ({ sort: 'group', id: g.id, name: or(g.label), ...(g.panelIds[0] === undefined ? {} : { on: g.panelIds[0] }) })),
   runs: (ws) => ws.runs.map((r) => ({ sort: 'run', id: r.id, name: or(r.name) })),
-  annotations: (ws) => (ws.annotations ?? []).map((a) => ({ sort: 'pin', id: a.id, name: or(a.text, a.ink === undefined ? 'a pin with no words' : 'a drawing') })),
+  annotations: (ws) => (ws.annotations ?? []).map((a) => ({ sort: 'pin', id: a.id, name: or(a.text, a.ink === undefined ? 'a pin with no words' : 'a drawing'), ...(a.anchor.kind === 'panel' ? { on: a.anchor.panelId } : {}) })),
   bookmarks: (ws) => ws.bookmarks.map((b) => ({ sort: 'bookmark', id: b.id, name: or(b.name) }))
 }
 

@@ -1,9 +1,10 @@
 import type { AgentId } from '../rooms'
+import type { WorkItemState } from '../work-items'
 import type { Sort, Thing } from './things'
 
 /** M1300. The plan of a move, as data: `plan.ts` makes one, a screen shows it, and `make.ts` carries it out. */
 
-/** How the current app opens something that stays: on its panel, on its task, or on the page that lists its kind. */
+/** What to show in the current app for something that stays: its panel, its task, or wherever that app lists its kind. Which place that is belongs to whoever draws the button. */
 export type Opening = { panelId: string } | { itemId: string } | { page: Sort }
 
 export type Fate =
@@ -18,11 +19,13 @@ export interface PlannedAgent { agentId: AgentId; panelId?: string; name: string
 export interface PlannedTask {
   itemId: string
   title: string
+  /** Where it stood on the board. In a room, `working` and `review` both start again at building until whoever looks the room over says what is there already. */
+  state: WorkItemState
   /** Git has it. It arrives accepted, and nobody builds it again. */
   merged?: { into: string; sha: string; at: number }
 }
 export interface PlannedRoom {
-  /** The same for the same layout, so a change the person made still finds it. */
+  /** Never a thing's ref: both are named in one list of changes. The same for the same layout whatever else was changed, so a change the person made still finds it. */
   key: string
   name: string
   goal: string
@@ -32,7 +35,7 @@ export interface PlannedRoom {
   agents: PlannedAgent[]
 }
 
-/** What the person changed before saying yes. */
+/** What the person changed before saying yes. Things are left out first, then put elsewhere. */
 export interface MoveChanges {
   /** A room's key to the name they gave it. */
   names?: Readonly<Record<string, string>>
@@ -47,6 +50,6 @@ export interface MovePlan {
   rooms: PlannedRoom[]
   /** Everything in the layout, in its own order, each once. */
   fates: Placement[]
-  /** Changes that changed nothing: they name a room or a thing that is not here now. */
+  /** What was asked and not done: it names a room or a thing that is not here, the room is full, or two asks were about one agent. */
   unmet: string[]
 }

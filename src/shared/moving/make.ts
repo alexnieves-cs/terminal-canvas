@@ -42,7 +42,7 @@ function makeOne(p: PlannedRoom, id: string, ticket: MoveTicket): RoomResult<Roo
     ...(p.tasks.length === 0 ? [] : [{ kind: 'plan', roomId: id, work: p.tasks.map((t) => ({ itemId: t.itemId })) } satisfies RoomAct])
   ]
   for (const [n, act] of acts.entries()) {
-    const next = makeMove([room], act, { id: `${id}-${n + 1}`, at: ticket.at, by: 'you', why: p.why })
+    const next = makeMove([room], act, { id: `${id}-${n + 1}`, at: ticket.at, by: 'you', why: `Moved from the canvas. ${p.why}` })
     if (!next.ok) return next
     room = next.value[0] as Room
   }
@@ -55,10 +55,20 @@ function makeOne(p: PlannedRoom, id: string, ticket: MoveTicket): RoomResult<Roo
   return { ok: true, value: room }
 }
 
-/** The rooms without the ones this move made. A room where work has started since is refused by name, and then nothing goes. */
+/** As the move left it. Everything decided in a room is one of its moves, so: nothing planned, hired or remembered since, and nothing done in it. Having looked it over is no change. */
+const untouched = (r: Room): boolean =>
+  r.moves.every((m) => m.id.startsWith(`${r.id}-`) && m.undone === undefined) &&
+  r.handovers.every((h) => h.events.every((e) => e.kind === 'accepted' && e.by === 'outside'))
+
+/**
+ * The rooms without the ones this move made. Closing a room only asks that no
+ * work is under way, and here that is not enough: a room somebody has used since
+ * holds a record that is nowhere else, so it is refused by name and nothing goes.
+ */
 export function unmakeRooms(rooms: readonly Room[], moveId: string): RoomResult<Room[]> {
   let left: Room[] = [...rooms]
   for (const r of rooms.filter((x) => isFrom(moveId, x))) {
+    if (!untouched(r)) return { ok: false, reason: `${r.name} has changed since it was moved. Close it yourself if you no longer want it` }
     const next = closeRoom(left, r.id)
     if (!next.ok) return { ok: false, reason: `${r.name}: ${next.reason}` }
     left = next.value
