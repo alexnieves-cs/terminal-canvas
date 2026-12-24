@@ -5,7 +5,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 
 | Lane | What | Done | Next | Blocked |
 |---|---|---|---|---|
-| YB | Browser control | | no state file yet | |
+| [YB](state/YB.md) | Browser control | 1 | The doors an agent asks through, in `tc` and the MCP server | **By hand, on a real Mac**; None yet. What needs one: that no system window opens for a passkey, a certificate or a print, and that `lsof` and `ps` find a dev server an agent started, and...; **Without a check**; The certificate handler and the pretend passkey device; **Not tried live**; A site on the internet. The container this was built in lets no program out directly, so the name lookup and the tunnel for `https` are checked with made-up...; A network that needs its own proxy. The browser's proxy dials straight out, so there an outside site will not open |
 | [YR](state/YR.md) | Replay | 1 | The history with no screen: every file at every step, ending on exactly what git has | **By hand**; Nothing yet has pressed the door in the packaged app |
 | YD | Three depths | | no state file yet | |
 | [YA](state/YA.md) | Answer cards | 2 | The answer that grows out of the prompt bar | **By hand**; One question asked of a real planner on a Mac with Claude Code signed in; **For the others**; YV: `sayToLead` comes with the answer in the bar, in `src/renderer/one/answers/say.ts`; YL: `namesIn` in `src/shared/answers/ask.ts` finds what the bar will tint; YD: the cards are `Card` in `src/shared/answers/types.ts` |

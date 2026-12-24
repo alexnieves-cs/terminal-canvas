@@ -639,6 +639,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1136 | The plan gives work on the way the room does, and says when it is stopped. [Log](build-log/m1136-plan-uses-the-rooms-buttons.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
+| M1200 | An agent can have a browser of its own, and main keeps its limits. [Log](build-log/m1200-agent-browser.md). | ✅ done |
 | M1210 | Accept, send back, allow and deny from outside the window, through one door. [Log](build-log/m1210-decide.md). | ✅ done |
 | M1230 | The lead answers questions from the record, with cards you can check. [Log](build-log/m1230-answers.md). | ✅ done |
 | M1231 | A question that needs judgment can be asked of the lead's planner. [Log](build-log/m1231-ask-the-planner.md). | ✅ done |
