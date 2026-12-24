@@ -108,6 +108,7 @@ Ships as: 7.0.0.
 - **M1310** A door for your phone on your own network, and who may use it. ([log](build-log/m1310-phone-door.md))
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
 - **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
+- **M1292** With no agent installed, one press opens a practice room with scripted agents. ([log](build-log/m1292-a-practice-room-in-the-app.md))
 - **M1291** A new person sees one thing to do, and their first room starts from it. ([log](build-log/m1291-the-way-in.md))
 - **M1290** A practice project a first room can work on, whose change can be seen. ([log](build-log/m1290-a-first-project.md))
 - **M1280** The new window has its settings, and names are tinted as you type them. ([log](build-log/m1280-settings-and-names.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1240** An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. ([log](build-log/m1240-own-copy.md))
 - **M1231** A question that needs judgment can be asked of the lead's planner. ([log](build-log/m1231-ask-the-planner.md))
 - **M1230** The lead answers questions from the record, with cards you can check. ([log](build-log/m1230-answers.md))
-- **M1210** Accept, send back, allow and deny from outside the window, through one door. ([log](build-log/m1210-decide.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
