@@ -1,14 +1,16 @@
 # YP: phone view
 
 **Done**
-- M1310: the door on your own network and who may use it: `src/main/phone-*.ts`, `verify:one-phone`. No page yet.
+- M1310: the door on your own network and who may use it: `src/main/phone-*.ts`, `verify:one-phone`. Merged (#325).
+
+**In review**
+- M1311: the phone's page (`src/phone`), pairing in the settings sheet, what waits with its proof, Deny and "Send back, I'll explain at the Mac". `verify:one-phone-page`.
 
 **Next**
-- The page on the phone and the pairing screen on the Mac.
-- What waits, its proof, Deny and "Send back, I'll explain at the Mac", through YR's `decide`.
+- Accept, Allow and Send back with a sentence are built and stay off (`PHONE_MAY`) until the wave-3 review has passed the channel.
 
 **Blocked**
-- What waits and its proof need `decide` (YR).
+- M1311 merges after YR's `decide`.
 
 **By hand** (nobody has done these; they need a Mac and a phone)
 1. Turn it on. macOS may ask whether to let the app accept connections: allow it. `lsof -iTCP -sTCP:LISTEN` shows it on one address, not `*`.
@@ -16,6 +18,9 @@
 3. Open the address in Safari: no warning. Before step 2 there must be one.
 4. The same on Android: install it as a CA certificate, and see whether Chrome finds the `.local` name.
 5. Take the Mac to another Wi-Fi: it says it is closed, and opens again at home. Sleep it in between.
+6. Pair by scanning the code with the camera app. The page opens in the browser, signed in, with rooms and what waits. Add it to the home screen and open it from there.
+7. Deny a request, and send one piece of work back. The Mac shows both at once.
+8. Lock the phone for an hour, or close the Mac's lid: the page says it has lost the Mac, and what it shows is old.
 
 **For other lanes**
 - The phone's own list of what it may ask is `verbs` in `createPhoneDoor`. Nothing reaches the window by another way.

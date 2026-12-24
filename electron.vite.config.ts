@@ -1,13 +1,23 @@
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+import * as esbuild from 'esbuild'
+import { buildPhonePage } from './src/phone/build.mjs'
+
+/** M1311. The phone's page, left beside main's bundle as `out/main/phone/`: main is what hands it out (`main/phone-pages.ts`). */
+const phonePage = {
+  name: 'phone-page',
+  async generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: Uint8Array }) => string }): Promise<void> {
+    for (const [name, source] of await buildPhonePage(esbuild, __dirname)) this.emitFile({ type: 'asset', fileName: `phone/${name}`, source })
+  }
+}
 
 export default defineConfig({
   main: {
     // node-pty loads a native .node binary at runtime. externalizeDepsPlugin keeps
     // every `dependencies` entry out of the bundle so it is `require`d from
     // node_modules instead of being inlined (which would break the binary link).
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), phonePage],
     build: {
       rollupOptions: {
         // M54. The tc CLI is a second main-process entry: out/main/tc.js,
