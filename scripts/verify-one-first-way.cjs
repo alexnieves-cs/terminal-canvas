@@ -79,17 +79,17 @@ app.whenReady().then(async () => {
   ok('first-way.9 somebody with panels, with tasks, with a room, with rooms not read yet, or with a first room behind them never sees it, and their computer is not looked through', absent.every((a) => !a.card && a.asked === 0), say(absent))
 
   await open('have=ready')
-  const away = await js(`await settled(); $('[aria-label="Not now"]').click(); await rest(100); return { card: $('.one-first') !== null, floor: getComputedStyle($('.one-floor__empty')).visibility }`)
+  const away = await js(`await settled(); $('[aria-label="Not now"]').click(); await rest(100); return { card: $('.one-first') !== null, on: document.activeElement === $('.z8-prompt textarea'), floor: getComputedStyle($('.one-floor__empty')).visibility }`)
   await open('have=ready&keep=1')
   away.after = await js(`await until(() => $('.z8-prompt')); await rest(300); return $('.one-first') !== null`)
-  ok('first-way.12 "Not now" puts the card away for good, and the floor says its own words again', !away.card && away.floor === 'visible' && !away.after, say(away))
+  ok('first-way.12 "Not now" puts the card away for good, and the floor says its own words again', !away.card && away.on && away.floor === 'visible' && !away.after, say(away))
 
   await open('have=missing')
   const steps = await js(`await until(() => $('.one-first__line')); Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { firstLog.copied = t } }, configurable: true })
     button('Copy').click(); await until(() => button('Copied')); const copied = card().buttons[0], onBoard = firstLog.copied === card().line; button('Check again').click(); await until(() => /^Looked again/.test(card().note)); const looked = card().note
-    button('Use my own project').click(); await rest(50); const own = card().note; firstLog.have = 'signed-out'; window.dispatchEvent(new Event('focus')); await until(() => /Sign in/.test($('.one-first h1').textContent)); const next = card().buttons[0]
-    navigator.clipboard.writeText = async () => { throw new Error('no') }; button('Copy').click(); await until(() => /could not be copied/.test(card().note)); return { copied, onBoard, looked, own, next, note: card().note }`)
-  ok('first-way.13 each step says what just happened: another line is not called copied, looking again answers, and a copy that failed is said', steps.copied === 'Copied' && steps.onBoard && /not here yet/.test(steps.looked) && /once Claude Code is here/.test(steps.own) && steps.next === 'Copy' && /could not be copied/.test(steps.note), say(steps))
+    button('Use my own project').click(); await rest(50); const own = card().note; button('Check again').click(); await until(() => /^Looked again/.test(card().note)); button('Use my own project').click(); firstLog.have = 'signed-out'; window.dispatchEvent(new Event('focus')); await until(() => /Sign in/.test($('.one-first h1').textContent)); const signing = card().note, next = card().buttons[0]
+    navigator.clipboard.writeText = async () => { throw new Error('no') }; button('Copy').click(); await until(() => /could not be copied/.test(card().note)); return { copied, onBoard, signing, looked, own, next, note: card().note }`)
+  ok('first-way.13 each step says what just happened: another line is not called copied, looking again answers, and a copy that failed is said', steps.copied === 'Copied' && steps.onBoard && /not here yet/.test(steps.looked) && /once Claude Code is here/.test(steps.own) && /once you are signed in/.test(steps.signing) && steps.next === 'Copy' && /could not be copied/.test(steps.note), say(steps))
 
   await open('have=ready&save=no')
   const full = await js(`await settled(); button('Ask for it').click(); await until(() => $('.one-first__trouble').textContent !== ''); return { t: $('.one-first__trouble').textContent, places: firstLog.places.length, plans: firstLog.plans.length }`)
@@ -102,8 +102,8 @@ app.whenReady().then(async () => {
   await open('have=signed-out')
   const keys = await js(`await until(() => button('I am signed in')); button('I am signed in').focus(); button('I am signed in').click(); await rest(100); return document.activeElement.textContent`)
   await open('have=missing')
-  const quiet = await js(`await until(() => $('.one-first__line')); firstLog.have = 'silent'; for (let i = 0; i < 20; i++) window.dispatchEvent(new Event('focus')); await rest(150); const c = card(); return { title: c.title, reports: firstLog.reports.length }`)
-  ok('first-way.15 the keyboard goes to the next step\'s button; a look nobody answers keeps the step that was known, and a burst of returns is one look', keys === 'Ask for it' && quiet.title === 'Get Claude Code first.' && quiet.reports === 2, say({ keys, quiet }))
+  const quiet = await js(`await until(() => $('.one-first__line')); firstLog.have = 'silent'; for (let i = 0; i < 20; i++) window.dispatchEvent(new Event('focus')); await rest(150); const c = card(); return { title: c.title, note: c.note, reports: firstLog.reports.length }`)
+  ok('first-way.15 the keyboard goes to the next step\'s button; a look nobody answers keeps the step that was known, and a burst of returns is one look', keys === 'Ask for it' && quiet.title === 'Get Claude Code first.' && /did not answer/.test(quiet.note) && quiet.reports === 2, say({ keys, quiet }))
 
   const fits = []
   for (const [w, h] of [[1280, 800], [1024, 640], [800, 600]]) {

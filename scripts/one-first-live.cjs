@@ -1,7 +1,7 @@
 /* M1291 in the running app, with REAL agents: a profile that has never been opened, the first card, and a clock.
    It presses the card's button, the plan's Start, the way to the proof and Accept, at once: a person reads as well.
    An agent's question is answered over the bridge, by a short list of what may run (fine). It ends when a change is accepted, and says where the time went.
-   Run with: npm run build && node scripts/one-first-live.cjs     Headless: xvfb-run -a node scripts/one-first-live.cjs
+   Run with: npm run build && node scripts/one-first-live.cjs     Headless: xvfb-run -a node …     Both with TC_LIVE_HERE=1 (see fine)
 
    Not a verify: suite: it costs money, and how long an agent takes is not a pass or a fail. TC_LIVE_MINUTES is the
    longest it waits, TC_LIVE_SHOTS a folder for pictures. The model is the CLI's own default unless ANTHROPIC_MODEL says otherwise. */
@@ -31,20 +31,23 @@ const text = (sel) => app.js(`[...document.querySelectorAll(${JSON.stringify(sel
 /** Presses the first button in the window whose words match, if it can be pressed. Answers its words. */
 const press = (re) => app.js(`(() => { const b = [...document.querySelectorAll('.one button')].find((x) => ${re}.test(x.textContent.trim()) && x.ariaDisabled !== 'true' && !x.disabled && x.checkVisibility()); if (b) b.click(); return b ? b.textContent.trim() : '' })()`).catch(() => '')
 /* A real agent asks, and a yes runs on this computer. So: only the programs this project needs, only on files in its
-   own folder, and nothing that hides a second command. Anything else is a no. */
-const PROGRAMS = /^(?:cat|head|tail|grep|sed|awk|wc|diff|ls|echo|printf|cd|test|\[|true|pwd|sort|uniq|cmp|xmllint|sh skyline\.sh|sh test\.sh|\.\/skyline\.sh|\.\/test\.sh|make test|git (?:--no-pager )?(?:status|diff|log|show|add|commit|ls-files|rev-parse|merge-base))(?:\s|$)/
+   own folder, and nothing that hides a second command. Anything else is a no. What the project's own
+   scripts and tests do is not looked at: an agent may write those, and make test runs them as it would for a person. Only the place it runs in
+   contains that, so it does not start unless TC_LIVE_HERE=1 says this place is meant for it (a container, a spare account). */
+const PROGRAMS = /^(?:cat|head|tail|grep|sed -n [\d,]+p|wc|diff|ls|echo|printf|cd [\w./]+|test|\[|true|pwd|xmllint|sh skyline\.sh|sh test\.sh|\.\/skyline\.sh|\.\/test\.sh|make test|git (?:--no-pager )?(?:status|diff|log|show|add|commit|ls-files|rev-parse|merge-base))(?:\s|$)/
 const inside = (path, cwd) => { const p = resolve(cwd, path); return p === cwd || p.startsWith(cwd + '/') }
 function fine(tool, input, cwd) {
   if (/^(?:Read|Edit|Write|MultiEdit|Glob|Grep)$/.test(tool)) return [input.file_path, input.path].every((p) => p === undefined || (typeof p === 'string' && !p.startsWith('~') && inside(p, cwd)))
   if (tool !== 'Bash' || typeof input.command !== 'string') return false
   const command = input.command
-  if (/[`~]|\$\(|\$\{?HOME|<\(|\.\.(?:\/|\s|$)|\bsystem\s*\(|\bgetline\b|\|\s*"|--output|--no-index/.test(command)) return false
-  for (const m of command.matchAll(/(?:^|[\s"'=<>:(])(\/[^\s"'<>;|&)]+)/g)) if (m[1] !== '/dev/null' && !inside(m[1], cwd)) return false
-  const plain = command.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, 'Q').replace(/\d?>&\d/g, '')
+  if (/[`~\\{}#]|\$(?!\?)|[<>]\(|\.\.(?:\/|\s|$)|--output|--no-index/.test(command)) return false
+  for (const m of command.matchAll(/(?:^|[\s"'=<>:(])(\/[^\s"'<>;|&)]*)/g)) if (m[1] !== '/dev/null' && !inside(m[1], cwd)) return false
+  const plain = command.replace(/(sed -n) '([\d,]+p)'/g, '$1 $2').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, 'Q').replace(/\d?>&\d/g, '')
   return !/['"]/.test(plain) && plain.split(/&&|\|\||[;|&\n]/).map((x) => x.trim()).filter(Boolean).every((x) => PROGRAMS.test(x))
 }
 
 async function main() {
+  if (process.env.TC_LIVE_HERE !== '1') throw new Error('this lets a real agent run code here: set TC_LIVE_HERE=1 in a container or a spare account')
   app = R.launchApp({ userData, socket: SOCKET, env: { TC_FULL: '' } })
   await app.ready()
   await app.js(`window.canvas.settings.set('labs.oneZoom', true).then(() => true)`)

@@ -36,7 +36,7 @@ function WayInCard({ engine, go }: PartProps): JSX.Element {
   const [own, setOwn] = useState(false)
   /** The line that was copied, or that could not be: another line is another copy. */
   const [copied, setCopied] = useState<{ line: string; went: boolean }>()
-  const [again, setAgain] = useState<'looking' | 'looked'>()
+  const [again, setAgain] = useState<'looking' | 'looked' | 'silent'>()
   const [busy, setBusy] = useState(false)
   const [trouble, setTrouble] = useState<string>()
   const here = useRef(true)
@@ -47,7 +47,7 @@ function WayInCard({ engine, go }: PartProps): JSX.Element {
     if (asking.current) return
     asking.current = true
     if (anew) setAgain('looking')
-    window.canvas.env.report(anew).then((r) => r, () => null).then((r) => { asking.current = false; if (here.current) { setReport((had) => (had != null && wayIn(r).kind === 'unsure' ? had : r)); if (anew) setAgain('looked') } })
+    window.canvas.env.report(anew).then((r) => r, () => null).then((r) => { asking.current = false; if (here.current) { setReport((had) => (had != null && wayIn(r).kind === 'unsure' ? had : r)); if (anew) setAgain(wayIn(r).kind === 'unsure' ? 'silent' : 'looked') } })
   }, [])
   useEffect(() => { look(false) }, [look])
 
@@ -88,17 +88,17 @@ function WayInCard({ engine, go }: PartProps): JSX.Element {
     } finally { starting.current = false; if (here.current) setBusy(false) }
   }
   const copy = (command: string): void => { setOwn(false); navigator.clipboard.writeText(command).then(() => setCopied({ line: command, went: true }), () => setCopied({ line: command, went: false })) }
-  const mine = (event: { currentTarget: Element }): void => {
-    setOwn(true)
-    setCopied(undefined)
-    event.currentTarget.closest('.one')?.querySelector<HTMLElement>('.z8-prompt textarea')?.focus()
-  }
+  const toBar = (event: { currentTarget: Element }): void => event.currentTarget.closest('.one')?.querySelector<HTMLElement>('.z8-prompt textarea')?.focus()
+  const mine = (event: { currentTarget: Element }): void => { setOwn(true); setCopied(undefined); toBar(event) }
+  // Not while the room is being made: it would come all the same, to somebody who had said no.
+  const away = (event: { currentTarget: Element }): void => { if (starting.current) return; toBar(event); firstIsBehind() }
 
   const theirs = copied?.line === step?.command ? copied : undefined
   const note = step !== undefined
-    ? own ? 'Say what you want done below. The work can start once Claude Code is here.'
+    ? own ? `Say what you want done below. The work can start once ${step.kind === 'install' ? 'Claude Code is here' : 'you are signed in'}.`
       : theirs?.went === false ? 'It could not be copied. Select the line and copy it.'
       : again === 'looking' ? 'Looking again.'
+      : again === 'silent' ? 'This computer did not answer. Check again in a moment.'
       : `${again === 'looked' ? `Looked again: ${step.kind === 'install' ? 'it is not here yet' : 'no sign-in yet'}. ` : ''}Come back here when that is done. This window checks by itself.`
     : found.kind === 'looking' ? 'Looking for Claude Code on this computer.'
     : own ? 'Say what you want done below. Start asks which folder your project is in, and your files stay as they are until you accept the change.'
@@ -129,7 +129,7 @@ function WayInCard({ engine, go }: PartProps): JSX.Element {
             ? <Button look="main" big aria-disabled={busy || found.kind === 'looking' || undefined} onClick={() => { if (found.kind !== 'looking') void start() }}>{busy ? 'Making the project' : 'Ask for it'}</Button>
             : <>
                 <Button look="main" big onClick={() => copy(step.command)}>{theirs?.went === true ? 'Copied' : 'Copy'}</Button>
-                <Button big onClick={() => look(true)}>Check again</Button>
+                <Button big onClick={() => { setOwn(false); look(true) }}>Check again</Button>
                 {step.kind === 'sign-in' && <Button look="quiet" onClick={() => setPassed(true)}>I am signed in</Button>}
               </>}
           <Button look="quiet" onClick={mine}>Use my own project</Button>
@@ -140,7 +140,7 @@ function WayInCard({ engine, go }: PartProps): JSX.Element {
         </p>
         <p className="one-first__trouble" role="alert">{trouble}</p>
       </div>
-      <IconButton className="one-first__away" label="Not now" onClick={firstIsBehind}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></IconButton>
+      <IconButton className="one-first__away" label="Not now" aria-disabled={busy || undefined} onClick={away}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></IconButton>
     </section>
   )
 }

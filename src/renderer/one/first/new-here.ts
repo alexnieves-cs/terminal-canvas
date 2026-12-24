@@ -9,7 +9,7 @@ import type { OneEngine } from '../contract'
  * never on the floor together.
  *
  * Not asked: whether they used 7.x. Everybody who can turn the new window on
- * has been through 7.x's setup, so that would be nobody. Somebody with work in
+ * has been through 7.x's setup, so that would be nobody. (Ask again when `labs.oneZoom` is on for everybody.) Somebody with work in
  * another workspace can see the card in an empty one, and "Not now" ends it.
  *
  * False while the rooms are not read yet. Reads only.
