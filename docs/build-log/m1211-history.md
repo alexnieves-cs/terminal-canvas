@@ -19,6 +19,13 @@ h.holes                        // where the record does not say how a file chang
   the edit that stopped fitting, the hole is named with its files, and the walk goes on from what git has. Nothing is guessed.
 - **It works after the lane is gone.** The merge that accepted the work holds its commits, so they outlive the folder and the
   branch. The folder's name is then found by the edits: the one under which most of them are files of this change.
+- **The edits before a hole are in doubt.** A formatter that ran on save changed the file after the first edit, and nothing says when.
+  Those stops still show what the edits make of it, and `h.doubt(path, order)` has the page say that it may have looked different.
+- **A hunk goes to the line it names, by whole lines.** Looked for as text, `-out` was found inside `timeout`.
+- **Open work ends on its folder, not on its last commit.** What somebody did by hand and nobody committed is a hole found "in the folder as
+  it is". A file written after the conversations were read is left out: they do not have it yet.
+- **Git says nothing about a file it was told not to keep** (`apart`): not that it is gone, and not that it changed.
+- **Only a repository the app works in is read.** The page names the lane, so its repository has to be one of the app's own.
 - **A commit's time is a whole second.** An edit typed in that same second may be from before or after it, and the content decides.
 - **The other branch being brought in is not a hole.** It moves what the change is counted from.
 - **A squashed landing has its end and not the way there.** It says so (`squashed`).
@@ -28,6 +35,8 @@ h.holes                        // where the record does not say how a file chang
 ## What it does not do
 
 - Files over 1 MB, pictures and links say what they are and are not shown.
+- Show a file that a command changed and changed back between two commits. Neither record has it, so nothing can say it happened. The first
+  stop says that between two hand-overs a file is shown as the recorded edits make it.
 - Say who changed a file by hand. It says that the record does not have it.
 
 Check: `verify-one-replay-history.cjs` makes real changes in real repositories and ends each on exactly what git has. Five thousand

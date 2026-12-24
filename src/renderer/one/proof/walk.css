@@ -8,7 +8,7 @@
 [data-eight] .proof-walk__said b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--z-ink); }
 
 [data-eight] .proof-walk__body { display: grid; grid-template-columns: 196px minmax(0, 1fr); height: clamp(132px, calc(100vh - 590px), 420px); border-block: 1px solid var(--z-rule); }
-[data-eight] .proof-walk__body--alone { grid-template-columns: minmax(0, 1fr); }
+[data-eight] .proof-walk__body--alone { grid-template-columns: minmax(0, 1fr); height: clamp(132px, calc(100vh - 630px), 384px); }
 [data-eight] .proof-walk__side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--z-rule); }
 [data-eight] .proof-walk__side ul { position: relative; flex: 1; min-height: 0; margin: 0; padding: 0 var(--z-2) var(--z-2); overflow-y: auto; list-style: none; }
 [data-eight] .proof-walk__side button { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--z-2); align-items: baseline; box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 10px; border: 0; border-radius: var(--z-r-s); background: none; color: var(--z-ink-2); font: 500 var(--z-fs-small)/1.35 var(--z-ui); text-align: left; cursor: pointer; }
@@ -96,4 +96,11 @@
 @media (max-width: 720px) {
   [data-eight] .proof-walk__body { grid-template-columns: 132px minmax(0, 1fr); }
   [data-eight] .proof-file__all { display: none; }
+}
+
+/* In a low window what it shows is under the fold, so the slider comes before it and the two are reached together. */
+@media (max-height: 700px) {
+  [data-eight] .proof-walk { display: flex; flex-direction: column; }
+  [data-eight] .proof-walk__foot { order: -1; border-bottom: 1px solid var(--z-rule); }
+  [data-eight] .proof-walk__top { order: -2; }
 }

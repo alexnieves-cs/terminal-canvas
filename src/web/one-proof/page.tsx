@@ -3,7 +3,7 @@
  * `npm run dev:web`, then /one-proof/. Not in the published site. The proof is
  * the app's own; what the agents typed and what git has of it are written here.
  *
- *   ?scene=ready|next|hook|accepted|gone|long   &theme=light|dark
+ *   ?scene=ready|next|hook|accepted|gone|long|format   &theme=light|dark
  */
 import shapes from 'virtual:tc-door-shapes'
 import cast from '../../../scripts/fixtures/rd-sample/workspace.json'
@@ -144,6 +144,8 @@ const merged = { into: 'main', sha: 'd'.repeat(40), at: tick() }
 if (scene === 'accepted' || scene === 'gone') say({ kind: 'accepted', by: 'you', change: change(2), merged })
 
 /* ── The bridge, with the few answers the proof needs ── */
+// A formatter ran on a file after it was typed, and nobody recorded it.
+if (scene === 'format') commits[0]!.files['src/export/to-csv.ts'] = blob(`// formatted\n${blobs[commits[0]!.files['src/export/to-csv.ts']!] !== undefined ? (blobs[commits[0]!.files['src/export/to-csv.ts']!] as { text: string }).text : ''}`)
 const git: ReplayGitResult = { kind: 'read', base: BASE, tip: 'c1', squashed: false, folders: [LANE], apart: [], files: Object.fromEntries(Object.keys(files).map((p) => [p, p in first ? blob(first[p]!) : null])), commits, blobs }
 delete git.files['README.md']
 for (const c of commits) delete c.files['README.md']
