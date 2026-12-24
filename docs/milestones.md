@@ -643,6 +643,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1230 | The lead answers questions from the record, with cards you can check. [Log](build-log/m1230-answers.md). | ✅ done |
 | M1231 | A question that needs judgment can be asked of the lead's planner. [Log](build-log/m1231-ask-the-planner.md). | ✅ done |
 | M1240 | An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. [Log](build-log/m1240-own-copy.md). | ✅ done |
+| M1250 | Agents of different makers and models share one room. [Log](build-log/m1250-mixed-agents.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
 | M1290 | A practice project a first room can work on, whose change can be seen. [Log](build-log/m1290-a-first-project.md). | ✅ done |
 | M1291 | A new person sees one thing to do, and their first room starts from it. [Log](build-log/m1291-the-way-in.md). | ✅ done |
