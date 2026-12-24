@@ -13,7 +13,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | YG | Agents and plans | | no state file yet | |
 | YV | Voice and menu bar | | no state file yet | |
 | YS | Speed | | no state file yet | |
-| YL | Light and sound | | no state file yet | |
+| [YL](state/YL.md) | Light and sound | 1 | M1281: the moments, in `one/feel/`: one list, one player, a switch for light and one for sound |  |
 | [YF](state/YF.md) | First run | 2 | What to do with no agent installed: the practice room, inside the app | **By hand**; Agreed with YO: with no rooms, the first card shows only when the canvas has no panels and no tasks, and there was never a room or a "Not now" on this computer... |
 | YO | Move old work over | | no state file yet | |
 | [YP](state/YP.md) | Phone view | 1 | The page on the phone and the pairing screen on the Mac | What waits and its proof need `decide` (YR); **By hand** (nobody has done these; they need a Mac and a phone); Turn it on. macOS may ask whether to let the app accept connections: allow it. `lsof -iTCP -sTCP:LISTEN` shows it on one address, not `*`; Send the certificate with AirDrop. The iPhone should offer to install a profile; its fingerprint must be the one the Mac shows. Switch it on under Certificate...; Open the address in Safari: no warning. Before step 2 there must be one; The same on Android: install it as a CA certificate, and see whether Chrome finds the `.local` name; Take the Mac to another Wi-Fi: it says it is closed, and opens again at home. Sleep it in between; **For other lanes**; The phone's own list of what it may ask is `verbs` in `createPhoneDoor`. Nothing reaches the window by another way |

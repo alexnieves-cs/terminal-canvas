@@ -107,6 +107,7 @@ Ships as: 7.0.0.
 - **M1310** A door for your phone on your own network, and who may use it. ([log](build-log/m1310-phone-door.md))
 - **M1291** A new person sees one thing to do, and their first room starts from it. ([log](build-log/m1291-the-way-in.md))
 - **M1290** A practice project a first room can work on, whose change can be seen. ([log](build-log/m1290-a-first-project.md))
+- **M1280** The new window has its settings, and names are tinted as you type them. ([log](build-log/m1280-settings-and-names.md))
 - **M1230** The lead answers questions from the record, with cards you can check. ([log](build-log/m1230-answers.md))
 - **M1141** A card opens into the proof: how it was made, who checked it, Accept and Send back. ([log](build-log/m1141-proof-surface.md))
 - **M1140** A room's rule lands finished work by itself. ([log](build-log/m1140-room-rule-lands.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1134** Work the lead planned can be accepted by the room's rule. ([log](build-log/m1134-lead-accepts.md))
 - **M1133** The lead run on real goals with real agents, and what that showed. ([log](build-log/m1133-lead-live.md))
 - **M1132** The prompt bar, the lead and the plan, on screen. ([log](build-log/m1132-lead-surfaces.md))
-- **M1131** The lead's decisions are carried out. ([log](build-log/m1131-lead-desk.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
