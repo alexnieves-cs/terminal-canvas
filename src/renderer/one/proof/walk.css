@@ -16,8 +16,8 @@
 [data-eight] .proof-walk__side button[aria-pressed="true"] { background: var(--z-solid); color: var(--z-ink); }
 [data-eight] .proof-walk__side button:focus-visible, [data-eight] .proof-walk__files button:focus-visible { outline: 2px solid var(--z-pri); outline-offset: -2px; }
 [data-eight] .proof-walk__side button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-eight] .proof-walk__side small { grid-column: 1; color: var(--z-ink-3); font-size: 12px; font-weight: 400; direction: rtl; text-align: left; unicode-bidi: plaintext; }
-[data-eight] .proof-walk__side em { grid-column: 2; grid-row: 1; color: var(--z-ink-3); font-size: 12px; font-style: normal; font-weight: 400; }
+[data-eight] .proof-walk__side small { grid-column: 1; color: var(--z-ink-3); font-size: var(--z-fs-small); font-weight: 400; direction: rtl; text-align: left; unicode-bidi: plaintext; }
+[data-eight] .proof-walk__side em { grid-column: 2; grid-row: 1; color: var(--z-ink-3); font-size: var(--z-fs-small); font-style: normal; font-weight: 400; }
 [data-eight] .proof-walk__side [data-seen="not yet"] { color: var(--z-ink-3); font-weight: 400; }
 [data-eight] .proof-walk__side [data-seen="gone"] > span { text-decoration: line-through; }
 [data-eight] .proof-walk__side [data-here="true"] > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--z-pri); vertical-align: 1px; }

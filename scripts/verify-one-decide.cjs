@@ -277,6 +277,9 @@ async function windowHalf() {
 
   const f = await scene({ room: { reviewed: false } }), lf = await f.door.list()
   ok('one-decide.inert.1 a room that came from somewhere else gives nothing to answer until you have looked it over', lf.ok && lf.items.length === 0 && /Look it over/.test(lf.rooms[0].state) && !(await f.door.show(f.work)).ok, say(lf))
+  f.chat(`${f.id}c1`, { pending: [pend('1', 'Bash', { command: 'ls' })] })
+  const lg = await f.door.list()
+  ok('one-decide.inert.2 what an agent was already asking when its canvas became such a room still waits, on its own and not as the room\'s', lg.ok && lg.items.length === 1 && lg.items[0].kind === 'request' && lg.items[0].room === undefined, say(lg))
   await wait(300); const before = f.told; f.render(); f.render(); await wait(300); const same = f.told; f.chat(`${f.id}c1`, {}); f.close()
   ok('one-decide.tell.1 the window tells main once about a list, and not again when nothing in it changed', before === 1 && same === 1, say([before, same]))
   const u = await scene({ panels: ['solo'], unread: true }); await wait(300); const quietNow = u.told; u.chat('solo', { pending: [pend('1', 'Bash', { command: 'ls' })] }); await wait(300); const asked = u.told; u.close(); await wait(50)

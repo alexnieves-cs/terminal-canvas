@@ -204,5 +204,5 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
 }
 
 function Files({ paths, open }: { paths: readonly string[]; open: (path: string) => void }): JSX.Element {
-  return <ul className="proof-walk__files">{paths.slice(0, 12).map((p) => <li key={p}><button type="button" onClick={() => open(p)}>{quoted(p)}</button></li>)}{paths.length > 12 && <li>and {paths.length - 12} more</li>}</ul>
+  return <ul className="proof-walk__files">{paths.slice(0, 12).map((p) => <li key={p}><button type="button" title={quoted(p)} onClick={() => open(p)}>{quoted(p)}</button></li>)}{paths.length > 12 && <li>and {paths.length - 12} more</li>}</ul>
 }

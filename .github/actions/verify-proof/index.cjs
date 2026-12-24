@@ -422,7 +422,7 @@ function createGitRunner(deps) {
       ...Object.keys(base).length > 0 ? base : process.env,
       ...overlay
     };
-    (0, import_node_child_process.execFile)(
+    const child = (0, import_node_child_process.execFile)(
       bin,
       args,
       {
@@ -452,6 +452,11 @@ function createGitRunner(deps) {
         });
       }
     );
+    if (opts?.input !== void 0) {
+      child.stdin?.on("error", () => {
+      });
+      child.stdin?.end(opts.input);
+    }
   });
 }
 
