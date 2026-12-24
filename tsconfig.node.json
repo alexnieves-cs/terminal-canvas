@@ -21,6 +21,7 @@
     "electron.vite.config.ts",
     "vite.web.config.ts",
     "vite.host.config.ts",
+    "scripts/lib/door-shapes-plugin.ts",
     "./src/host/**/*",
     "./src/main/**/*",
     "./src/cli/**/*",

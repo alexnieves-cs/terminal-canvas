@@ -522,14 +522,15 @@ console.log('\n' + '='.repeat(60))
   const assets = join(ROOT, 'out', 'renderer', 'assets')
   const htmlPath = join(ROOT, 'out', 'renderer', 'index.html')
   if (existsSync(assets) && existsSync(htmlPath)) {
-    const entry = (/<script[^>]*src="\.\/assets\/([^"]+\.js)"/.exec(readFileSync(htmlPath, 'utf8')) ?? [])[1]
+    // Every script the page names: with a second page in the build (M1292), what they share is one, and the app is another.
+    const entries = [...readFileSync(htmlPath, 'utf8').matchAll(/<script[^>]*src="\.\/assets\/([^"]+\.js)"/g)].map((m) => m[1])
     const seen = new Set()
     const visit = (f) => {
       if (f === undefined || seen.has(f) || !existsSync(join(assets, f))) return
       seen.add(f)
       for (const m of readFileSync(join(assets, f), 'utf8').matchAll(/(?:^|[;}\n])\s*import\s*(?:[\w$*{},\s]+from\s*)?"\.\/([^"]+\.js)"/g)) visit(m[1])
     }
-    visit(entry)
+    entries.forEach(visit)
     firstChunk = seen.size === 0 ? 'no entry' : [...seen].some((f) => readFileSync(join(assets, f), 'utf8').includes('recharts-wrapper')) ? 'has recharts' : 'clean'
   }
   ok('chart.lazy.1 recharts is reached only through the two lazily-imported charts, and the first chunk carries none of it',

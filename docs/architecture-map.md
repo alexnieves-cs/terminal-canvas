@@ -917,6 +917,11 @@ src/renderer/groups/
                         React — the plain-node verify:groups target
   useGroupDrag.ts       the document-level drag wiring, usePanelDrag's shape one level up
 
+**The practice room (M1292)** is a second `BrowserWindow`, opened by `practice:room` from the first card and owned by
+`main/practice-window.ts`. Its page is `renderer/practice.html`, which puts the played bridge of `src/web/try` in place and
+then imports the app. It has no preload, a session of its own that is not kept, and a request filter on that session
+that lets through the app's own page files and nothing else.
+
 ## Recent milestones (M195–M200)
 
 
