@@ -11,6 +11,11 @@ main" in the practice room, light and dark.
 - **Screens showed the machinery.** The room's orders (a page of text, the same every time) are
   folded to what they ask for, and the form a report ends with is read out as what the
   agent says, "It says it could not break it", and its findings as sentences. `orderIn` and `reportOf` sit beside the orders in
-  `one/room/words.ts`, so whoever writes a new one sees them (`view.told.1`, `view.told.2`). An order they do
-  not know is still folded, as "The room asked it to go on".
+  `one/room/words.ts`, so whoever writes a new one sees them (`view.told.1`, `view.told.2`). A message that is
+  not one of them is shown whole, and so is a form with more in it than a verdict and findings: nothing said is lost.
 - The practice room's note folds when a sentence is sent, and its texts say less.
+
+## Known and left
+
+The first order in a room is sent by the canvas when it starts the work, so it still reads as if the person wrote it (YM).
+On a window 390 px wide the practice note and the lead's bar can cover a permission's buttons.

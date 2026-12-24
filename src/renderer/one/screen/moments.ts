@@ -58,7 +58,7 @@ const FILE_ARG = ['file_path', 'path', 'notebook_path'] as const
 export function moments(rows: readonly ChatRow[]): Moment[] {
   const out: Moment[] = []
   for (const row of rows) {
-    if (row.kind === 'text') { const said = reportOf(row.text); if (said.text.trim() !== '' || said.verdict !== undefined) out.push({ kind: 'said', id: row.id, live: row.live, ...said }) }
+    if (row.kind === 'text') { const said = reportOf(row.text, row.live); if (said.text.trim() !== '' || said.verdict !== undefined) out.push({ kind: 'said', id: row.id, live: row.live, ...said }) }
     else if (row.kind === 'user') {
       const what = orderIn(row.text), rest = { id: row.id, text: row.text, ...(row.undelivered === undefined ? {} : { undelivered: row.undelivered }) }
       out.push(what === null ? { kind: 'you', ...rest } : { kind: 'told', what, ...rest })

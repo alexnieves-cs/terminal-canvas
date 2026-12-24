@@ -91,7 +91,7 @@ export const askTidy = (stage: 'breaking' | 'reading', ref: string): string => l
 export interface Verdict { good: boolean; findings: string[] }
 
 /** Where the form begins in the text it ends. */
-type Placed = Verdict & { at: number }
+type Placed = Verdict & { at: number; /** It holds nothing but what is in `good` and `findings`. */ whole: boolean }
 
 const WORDS = { breaking: { good: 'held', bad: 'broken' }, reading: { good: 'clean', bad: 'problems' } } as const
 
@@ -115,28 +115,39 @@ function placedIn(text: string, stage: 'breaking' | 'reading'): Placed | null {
     try { v = JSON.parse(end.slice(at)) } catch { continue }
     if (v.verdict !== w.good && v.verdict !== w.bad) return null
     const findings = (Array.isArray(v.findings) ? v.findings : typeof v.findings === 'string' ? [v.findings] : []).filter((f): f is string => typeof f === 'string' && f.trim() !== '')
-    return v.verdict === w.bad && findings.length === 0 ? null : { good: v.verdict === w.good, findings, at }
+    return v.verdict === w.bad && findings.length === 0 ? null : { good: v.verdict === w.good, findings, at, whole: Object.keys(v).every((k) => k === 'verdict' || k === 'findings') && (v.findings === undefined || typeof v.findings === 'string' || (Array.isArray(v.findings) && v.findings.length === findings.length)) }
   }
   return null
 }
 
-/** An order the app wrote, by its last line, and what it asks for in a few words. Null for anything a person wrote. */
-export function orderIn(text: string): string | null {
-  if (!/\n\nHandover \S+\/\d+\.$/.test(text)) return null
-  const job = [['Build this.', 'to build'], ['Another agent built this.', 'to break'], ['The work in this folder has a problem.', 'to fix'], ['Read this change cold.', 'to read cold']].find(([opens]) => text.startsWith(opens!))
-  if (text.startsWith(NO_VERDICT) || text.startsWith(NOT_TIDY)) return 'The room asked for its answer again'
-  return job !== undefined ? `The room gave it this ${job[1]}` : /<<<<<<< and >>>>>>>/.test(text) ? 'The room gave it a clash to settle' : 'The room asked it to go on'
-}
+const ORDERS: readonly (readonly [RegExp, string])[] = [
+  [/^Build this\./, 'The room gave it this to build'],
+  [/^Another agent built this\./, 'The room gave it this to break'],
+  [/^The work in this folder has a problem\./, 'The room gave it this to fix'],
+  [/^Read this change cold\./, 'The room gave it this to read cold'],
+  [/^.{1,300} moved on while this was being checked\. The app brought it into this branch/, 'The room gave it a clash to settle'],
+  [/^The app was closed while you were working on this\./, 'The room asked it to go on'],
+  [new RegExp(`^(?:${NO_VERDICT}|${NOT_TIDY})`), 'The room asked for its answer again']
+]
 
-/** What a report says to a person: its words, then its findings, and the form it is filled in on left out. The verdict is what the agent SAYS: the app has not looked yet. */
-export function reportOf(text: string): { text: string; verdict?: string } {
-  const before = (at: number): string => text.slice(0, at).replace(/```\w*\s*$/, '').trimEnd()
+/** An order the app wrote, by how it opens and how it ends, and what it asks for in a few words. Null for anything else: a person's words are never folded away. */
+export const orderIn = (text: string): string | null => /\n\nHandover \S+\/\d+\.$/.test(text) ? ORDERS.find(([opens]) => opens.test(text))?.[1] ?? null : null
+
+/**
+ * What a report says to a person: its words, then its findings, and the form it is filled in on left out. The verdict
+ * is what the agent SAYS: the app has not looked yet. A form that holds more than that is shown as it is, and so is
+ * one that was never finished, once the agent has stopped (`live`): nothing it said may be lost.
+ */
+export function reportOf(text: string, live: boolean): { text: string; verdict?: string } {
+  // A fence before the form goes with it, unless it closes a block of the agent's own.
+  const before = (at: number): string => { const said = text.slice(0, at).trimEnd(); return ((said.match(/^```/gm)?.length ?? 0) % 2 === 1 ? said.replace(/\n?```\w*$/, '') : said).trimEnd() }
   for (const stage of ['breaking', 'reading'] as const) {
     const v = placedIn(text, stage)
-    if (v !== null) return { text: [before(v.at), ...v.findings].filter((x) => x !== '').join('\n\n'), verdict: stage === 'breaking' ? (v.good ? 'It says it could not break it' : 'It says it broke it') : v.good ? 'It says it would keep it' : 'It says it found a problem' }
+    if (v === null) continue
+    if (!v.whole) return { text }
+    return { text: [before(v.at), ...v.findings].filter((x) => x !== '').join('\n\n'), verdict: stage === 'breaking' ? (v.good ? 'It says it could not break it' : 'It says it broke it') : v.good ? 'It says it would keep it' : 'It says it found a problem' }
   }
-  // Still being written, or it is in the middle of what is said.
-  const at = text.lastIndexOf('{', text.lastIndexOf('"verdict"'))
+  const at = live ? text.lastIndexOf('{', text.lastIndexOf('"verdict"')) : -1
   return { text: at === -1 || !/^\{\s*"verdict"/.test(text.slice(at)) || text.includes('}', at) ? text : before(at) }
 }
 
