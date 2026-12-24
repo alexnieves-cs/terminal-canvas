@@ -1,0 +1,232 @@
+import { insideDirectory } from '../work-scope'
+
+/**
+ * M1240. WHAT AN AGENT MAY DO IN ITS OWN COPY WITHOUT ASKING, under every rule
+ * a room can have: read what is there, run a check its task names, and change
+ * files in the copy. *Ask me* means a person decides what is accepted and what
+ * leaves that copy; it never meant a question before each `git status`.
+ *
+ * It is a list of what is known to be harmless, never of what is harmful:
+ * whatever this does not recognise is asked. So a wrong line here costs a
+ * question, as long as nothing is added that can write, start a program or
+ * reach another folder.
+ *
+ * It is not a sandbox. An agent that may write a test and run the check that
+ * runs it can do what a test can do, and the app runs that same check itself
+ * once the work is built. What this holds is the plain case: no command that
+ * sends, deletes or reaches elsewhere goes through because it looks like reading.
+ */
+export type OwnWork = 'reads' | 'checks' | 'edits'
+
+/** `places`: every path it names, so whoever can see the disk can tell whether one of them is a link to somewhere else. */
+export interface OwnUse { what: OwnWork; places: string[] }
+
+const READS: Record<string, readonly string[]> = { Read: ['file_path'], NotebookRead: ['notebook_path'], Glob: ['path', 'pattern'], Grep: ['path', 'glob'], LS: ['path'] }
+const EDITS: Record<string, string> = { Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' }
+/** Files that say what a check, an install or a commit runs. Changing one is worth a look. */
+const STEERS = /^(package\.json|makefile|gnumakefile|justfile|rakefile|cmakelists\.txt|node_modules)$/i
+
+const away = (path: string, folder: string): boolean =>
+  /^(~|file:|[A-Za-z]:[\\/]|\\\\)/.test(path) || path.split(/[\\/]/).includes('..') || (path.startsWith('/') && !insideDirectory(folder, path))
+
+function mayWrite(path: string, folder: string): boolean {
+  if (path === '' || away(path, folder)) return false
+  const within = path.startsWith('/') ? path.slice(folder.replace(/\/+$/, '').length) : path
+  // What starts with a dot sets something up: git itself, hooks, the agent's own permissions, continuous checks.
+  // Characters that cannot be seen are dropped by some disks, so `.g\u200cit` would be `.git` there.
+  return !/[\p{Cc}\p{Cf}]/u.test(within) && !within.split(/[\\/]/).some((part) => part !== '.' && (part.startsWith('.') || STEERS.test(part)))
+}
+
+/** Null for everything that must be asked. `folder` is the agent's own copy, `checks` what its task names. */
+export function ownWork(tool: string, input: Record<string, unknown>, folder: string, checks: readonly string[] = []): OwnUse | null {
+  if (Object.hasOwn(READS, tool)) {
+    const places = (READS[tool] as readonly string[]).map((k) => input[k]).filter((p) => p !== undefined)
+    return places.every((p): p is string => typeof p === 'string' && !away(p, folder)) ? { what: 'reads', places: places as string[] } : null
+  }
+  if (Object.hasOwn(EDITS, tool)) {
+    const path = input[EDITS[tool] as string]
+    return typeof path === 'string' && mayWrite(path, folder) ? { what: 'edits', places: [path] } : null
+  }
+  if (tool !== 'Bash' || typeof input['command'] !== 'string') return null
+  // Anything else said beside the command changes how it runs: outside the sandbox, say, or in the background.
+  for (const [k, v] of Object.entries(input)) if (!(k === 'command' || k === 'description' || k === 'timeout' || (k === 'run_in_background' && v === false) || (k === 'cwd' && v === folder))) return null
+  return shell(input['command'], folder, checks.map(flat).filter((c) => c !== ''))
+}
+
+const flat = (command: string): string => command.trim().split(/\s+/).join(' ')
+
+/* ── A command line, read strictly ───────────────────────────────────────── */
+
+interface Command { words: string[]; raw: string; /** It writes this file, with text that is given as it stands. */ writes?: string }
+
+/** A message git reads as it stands. Nothing the shell or its parser could take for its own may be in it. */
+const LITERAL = /^"\$\(cat <<'EOF'\n([^'"`$\\()]*?)\nEOF\n\s*\)"/
+/**
+ * A file, or what a commit says, written out in the command itself. The quotes round the end mark are what makes the shell leave the text
+ * alone, up to the first line that is that mark and nothing else.
+ */
+const WRITES = /^(?:git commit(?: -[aq]+)* -[aq]*F -[ \t]*<<[ \t]*'(\w+)'|cat[ \t]*(?:>>?[ \t]*([\w./@+-]+)[ \t]*<<[ \t]*'(\w+)'|<<[ \t]*'(\w+)'[ \t]*>>?[ \t]*([\w./@+-]+)))(?=[ \t\n;&|])([^\n'"<]*)\n/
+
+/**
+ * The commands of a line, or null when there is anything in it that is not
+ * plain words, quotes, `&&`, `||`, `;`, `|` and a line end. No variable, no
+ * substitution, no brace, no file written: `2>&1` and `/dev/null` are the only
+ * redirections there are, beside a file written out with `cat` and a message given to `git commit`.
+ */
+export function commandsOf(all: string): Command[] | null {
+  let line = all
+  const out: Command[] = []
+  let words: string[] = [], word: string | null = null, wild = false, from = 0, end = 0
+  const endWord = (): boolean => {
+    if (word === null) return true
+    // A pattern may only stand after something: alone it could turn into an option, and `.*` is the folder above.
+    // In the middle of a path it could go through a link nobody looked at.
+    if (wild && (/^[*?-]/.test(word) || /[*?].*\//.test(word) || word.split('/').some((p) => p.startsWith('.') && /[*?]/.test(p)))) return false
+    words.push(word); word = null; wild = false
+    return true
+  }
+  const endCommand = (at: number): boolean => {
+    if (!endWord()) return false
+    if (words.length > 0) out.push({ words, raw: flat(line.slice(from, Math.max(from, end))) })
+    words = []
+    from = end = at
+    return true
+  }
+  for (let i = 0; i < line.length;) {
+    const c = line[i] as string, rest = line.slice(i)
+    const wrote = word === null && words.length === 0 ? WRITES.exec(rest) : null
+    if (wrote !== null) {
+      const mark = (wrote[1] ?? wrote[3] ?? wrote[4]) as string, text = `\n${rest.slice(wrote[0].length)}`, to = text.search(new RegExp(`\\n${mark}(?=\\n|$)`))
+      if (to === -1) return null
+      const file = wrote[2] ?? wrote[5]
+      out.push(file === undefined ? { words: ['git', 'commit', '-m', ''], raw: 'git commit' } : { words: ['cat'], raw: 'cat', writes: file })
+      // What stands after it on its own line comes next, and then what follows the text.
+      line = `${line.slice(0, i)};${wrote[6] as string}${text.slice(to + mark.length + 1)}`
+      i += 1; from = end = i
+      if (!/^[ \t]*([;|&\n]|$)/.test(line.slice(i))) return null
+      continue
+    }
+    const literal = c === '"' ? LITERAL.exec(rest) : null
+    if (literal !== null) { word = (word ?? '') + (literal[1] as string); i = end = i + literal[0].length; continue }
+    if (c === "'" || c === '"') {
+      const to = line.indexOf(c, i + 1)
+      if (to === -1) return null
+      const text = line.slice(i + 1, to)
+      if (c === '"' && /[$`\\]/.test(text)) return null
+      word = (word ?? '') + text
+      i = end = to + 1
+      continue
+    }
+    if (c === ' ' || c === '\t') { if (!endWord()) return null; i += 1; continue }
+    if (word === null) {
+      const quiet = /^(?:[12]>&[12]|[12]?>\s?\/dev\/null)(?=[\s;|&]|$)/.exec(rest)
+      if (quiet !== null) { i += quiet[0].length; continue }
+    }
+    const mark = /^(?:&&|\|\||[;|\n])/.exec(rest)
+    if (mark !== null) { i += mark[0].length; if (!endCommand(i)) return null; continue }
+    if (!/[A-Za-z0-9_./:=@%+,^~*?-]/.test(c)) return null
+    // The shell opens these up: another folder, or in zsh the place a program is.
+    if ((word === null && (c === '~' || c === '=')) || (c === '~' && /[=:]$/.test(word ?? ''))) return null
+    if (c === '*' || c === '?') wild = true
+    word = (word ?? '') + c
+    i += 1
+    end = i
+  }
+  return endCommand(line.length) ? out : null
+}
+
+function shell(command: string, folder: string, checks: readonly string[]): OwnUse | null {
+  const line = command.trim()
+  const home = (p: string | undefined): boolean => p !== undefined && p.replace(/(.)\/+$/, '$1') === folder.replace(/(.)\/+$/, '$1')
+  // A check may hold marks of the shell's own. Those are the task's words, so it is taken out whole before the rest is read.
+  const first = /^cd\s+("[^"$`\\]*"|'[^']*'|[^\s;&|"'$`\\]+)\s*&&\s*/.exec(line)
+  const at = first !== null && home((first[1] as string).replace(/^(["'])(.*)\1$/, '$2')) ? first[0].length : 0
+  const named = checks.find((c) => line.startsWith(c, at) && /^\s*([12]>&[12]\s*)?($|\n|;|\||&&)/.test(line.slice(at + c.length)))
+  const list = commandsOf(named === undefined ? line : `${line.slice(0, at)}true${line.slice(at + named.length)}`)
+  if (list === null || list.length === 0) return null
+  let what: OwnWork = named === undefined ? 'reads' : 'checks'
+  const places: string[] = []
+  for (const { words, raw, writes } of list) {
+    if (writes !== undefined) {
+      if (!mayWrite(writes, folder)) return null
+      places.push(writes)
+      if (what === 'reads') what = 'edits'
+      continue
+    }
+    if (checks.includes(raw)) { what = 'checks'; continue }
+    const [name, ...args] = words as [string, ...string[]]
+    if (name === 'cd') { if (args.length !== 1 || !home(args[0])) return null; continue }
+    if (name === 'git') {
+      const use = git(args, home)
+      if (use === null) return null
+      if (use.edits && what === 'reads') what = 'edits'
+      if (!allHere(use.paths, folder, places)) return null
+      continue
+    }
+    if (name === 'echo' || name === 'true' || name === 'pwd') continue
+    if (name === 'mkdir') {
+      if (!args.every((a) => a === '-p' || (!a.startsWith('-') && !a.split('/').some((p) => p.startsWith('.') && p !== '.')))) return null
+      if (what === 'reads') what = 'edits'
+    } else if (!Object.hasOwn(LOOKS, name) || !(LOOKS[name] as (args: string[]) => boolean)(args)) return null
+    if (!allHere(args, folder, places)) return null
+  }
+  return { what, places }
+}
+
+/** Every word is taken for a path, because which of them is one depends on the program. False when one is elsewhere. */
+function allHere(words: readonly string[], folder: string, places: string[]): boolean {
+  for (const w of words) {
+    // `main..HEAD` and `HEAD~2..` are two commits. A path says `..` between slashes, or after what gives an option its value.
+    if (/(^|[/=:])\.\.($|\/)|\.\.\//.test(w)) return false
+    const path = w.startsWith('-') ? /^(?:--[^=]*=|-\w)([\s\S]*)$/.exec(w)?.[1] ?? '' : w
+    if (away(path, folder)) return false
+    if (path !== '') places.push(path)
+  }
+  return true
+}
+
+const none = (...no: RegExp[]) => (args: string[]): boolean => !args.some((a) => a.startsWith('-') && no.some((re) => re.test(a)))
+const FIND = new Set(['-name', '-iname', '-path', '-ipath', '-type', '-maxdepth', '-mindepth', '-not', '-o', '-a', '-or', '-and', '-print', '-print0', '-size', '-newer', '-empty', '-prune'])
+
+/** Programs that only read, each with the options that would make it write, start another program, follow a link or never end. */
+const LOOKS: Record<string, (args: string[]) => boolean> = {
+  cat: none(), ls: none(), head: none(), wc: none(), nl: none(), cut: none(), tr: none(), diff: none(), stat: none(), du: none(/^-\w*[LH]/, /^--d/), basename: none(), dirname: none(),
+  tail: none(/^-\w*[fF]/, /^--(f|r)/),
+  grep: none(/^-\w*[RS]/, /^--de/), egrep: none(/^-\w*[RS]/, /^--de/), fgrep: none(/^-\w*[RS]/, /^--de/),
+  rg: none(/^--(pre|host|search|fol)/, /^-\w*[zL]/),
+  sort: none(/^-[^-]*[oT]/, /^--(o|c|t)/),
+  // Its second name is a file it writes.
+  uniq: (a) => a.every((x) => /^-[cdiu]+$/.test(x)),
+  // Its own language writes files and starts programs. Printing lines by number is the one thing it is asked for here.
+  sed: (a) => a[0] === '-n' && /^(\d+(,(\d+|\$))?p;?)+$/.test(a[1] ?? '') && a.slice(2).every((x) => !x.startsWith('-')),
+  find: (a) => a.every((x) => !/^[-(!]/.test(x) || FIND.has(x))
+}
+
+/* ── git ─────────────────────────────────────────────────────────────────── */
+
+const GIT_LOOKS = new Set(['status', 'log', 'diff', 'show', 'blame', 'ls-files', 'rev-parse', 'merge-base', 'describe', 'shortlog', 'grep'])
+/** Writes to a file, or opens another program. Git takes an option by its first letters. */
+const GIT_NO = [/^--(ou|op|ext|textc)/, /^-\w*O/]
+
+function git(all: string[], home: (p: string | undefined) => boolean): { edits: boolean; paths: string[] } | null {
+  let args = all
+  // Only here: git in another folder does what the settings in that folder say.
+  for (;;) {
+    if (args[0] === '--no-pager') args = args.slice(1)
+    else if (args[0] === '-C' && home(args[1])) args = args.slice(2)
+    else break
+  }
+  const [verb, ...rest] = args
+  if (verb === undefined) return null
+  if (GIT_LOOKS.has(verb)) return none(...GIT_NO)(rest) ? { edits: false, paths: rest } : null
+  if (verb === 'branch') return rest.every((a) => ['-a', '-r', '-v', '-vv', '--all', '--list', '--show-current'].includes(a)) ? { edits: false, paths: [] } : null
+  if (verb === 'add') return rest.length > 0 && rest.every((a) => ['-A', '--all', '-u', '-v', '--'].includes(a) || !a.startsWith('-')) ? { edits: true, paths: rest } : null
+  if (verb !== 'commit') return null
+  let said = false
+  for (let i = 0; i < rest.length; i += 1) {
+    const a = rest[i] as string
+    if (/^-[aq]*m$/.test(a) && rest[i + 1] !== undefined) { said = true; i += 1 }
+    else if (!/^(-[aq]+|--all|--quiet)$/.test(a)) return null
+  }
+  return said ? { edits: true, paths: [] } : null
+}

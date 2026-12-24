@@ -1,5 +1,5 @@
 import type { ChatState } from '@renderer/chat/chat-store'
-import type { TranscriptTurn } from '@shared/transcript'
+import { DENY_MESSAGE, type TranscriptTurn } from '@shared/transcript'
 
 /**
  * M1110. WHERE ONE AGENT'S GO AT A PIECE OF WORK STANDS, read from its
@@ -64,3 +64,13 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
 
 /** Whether a conversation works in this folder. */
 export const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)
+
+/** What was asked for in this conversation and answered with a person's no. A tool that merely failed says something else. */
+export function refusals(turns: readonly TranscriptTurn[]): { at: number; tool: string; input: Record<string, unknown> }[] {
+  const asked = new Map<string, { tool: string; input: Record<string, unknown> }>(), out: { at: number; tool: string; input: Record<string, unknown> }[] = []
+  for (const t of turns) for (const b of t.blocks) {
+    if (b.type === 'tool_use') asked.set(b.id, { tool: b.name, input: b.input })
+    else if (b.type === 'tool_result' && b.isError && b.content.trim() === DENY_MESSAGE) { const was = asked.get(b.toolUseId); if (was !== undefined) out.push({ at: t.at, ...was }) }
+  }
+  return out
+}

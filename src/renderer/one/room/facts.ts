@@ -1,6 +1,8 @@
+import { useSyncExternalStore } from 'react'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
 import { getChat } from '@renderer/chat/chat-store'
-import { handoverState, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
+import { busyWith, handoverState, ownWork, type AgentRequest, type Room, type RoomFacts } from '@shared/rooms'
+import type { DirResult } from '@shared/fs-tree'
 import { insideDirectory } from '@shared/work-scope'
 
 /**
@@ -52,16 +54,60 @@ export function sendsAway(input: Record<string, unknown>): boolean {
 
 const asRequest = (tool: string, input: Record<string, unknown>, folder: string | undefined): AgentRequest => ({ tool, input, ...(folder === undefined || reachesOutside(input, folder, tool) || sendsAway(input) ? { outside: true as const } : {}) })
 
+/** The checks each task names, as the runner last saw them. A task it has not seen names none, so its checks are asked about. */
+const named = new Map<string, readonly string[]>()
+export function noteChecks(items: readonly { id: string; checks?: readonly string[] }[]): void { named.clear(); for (const i of items) named.set(i.id, i.checks ?? []) }
+
+/**
+ * Whether none of these goes through a link, which can lead out of the folder whatever its name says. A listing that
+ * could not be read or does not say is not a yes: names with a dot are left out of it unless Settings shows them.
+ */
+export async function noLink(folder: string, places: readonly string[], list: (path: string) => Promise<DirResult>): Promise<boolean> {
+  const root = folder.replace(/(.)\/+$/, '$1'), seen = new Map<string, Promise<DirResult>>()
+  const at = (path: string): Promise<DirResult> => { const had = seen.get(path) ?? list(path); seen.set(path, had); return had }
+  for (const place of places) {
+    const within = place.startsWith('/') ? place.slice(root.length) : place
+    let dir = root
+    for (const part of within.split('/').filter((p) => p !== '' && p !== '.')) {
+      const here = await at(dir)
+      // Nothing is there yet, or it is a file and the rest was never a path.
+      if (here.kind === 'gone' || here.kind === 'not-a-directory') break
+      if (here.kind !== 'ok') return false
+      // A pattern stands for whatever is there.
+      const like = /[*?[{]/.test(part) ? here.entries : here.entries.filter((e) => e.name.toLowerCase() === part.toLowerCase())
+      if (like.some((e) => e.kind === 'symlink')) return false
+      if (like.length === 0) { if (here.truncated > 0 || part.startsWith('.')) return false; break }
+      if (/[*?[{]/.test(part)) { if (here.truncated > 0) return false; break }
+      dir = `${dir}/${part}`
+    }
+  }
+  return true
+}
+
+/** Requests that looked harmless and name a link to somewhere else. Only the disk can say so, and that takes a moment. */
+const linked = new Set<string>()
+let moves = 0
+const listeners = new Set<() => void>()
+const leaves = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+export function leaveToYou(panelId: string, requestId: string): void { linked.add(`${panelId}/${requestId}`); moves += 1; for (const l of [...listeners]) l() }
+/** Moves when a request turned out to be yours after all: nothing in the conversation does. */
+export const useLeftToYou = (): number => useSyncExternalStore(leaves, () => moves)
+
 /** Main counts more as not recorded than can be seen from here, and its word goes: what it leaves to you waits for you. */
-export function roomFacts(room: Room, chatOf: typeof getChat = getChat): RoomFacts {
+export function roomFacts(room: Room, chatOf: typeof getChat = getChat, checksOf: (itemId: string) => readonly string[] = (id) => named.get(id) ?? []): RoomFacts {
   const requests: (RoomFacts['requests'][number])[] = []
   const questions: { id: string; agentId: string }[] = []
   for (const seat of room.team) {
     if (seat.lentTo !== undefined || seat.panelId === undefined) continue
     const snap = chatOf(seat.panelId).snapshot
+    // Its own copy is the one its work is in. With no work in its hands it has none, wherever it sits.
+    const on = busyWith(room, seat.agentId)
     for (const p of snap?.pending ?? []) {
       if (isQuestion(p.toolName)) questions.push({ id: p.requestId, agentId: seat.agentId })
-      else requests.push({ id: p.requestId, agentId: seat.agentId, ...asRequest(p.toolName, p.input, snap?.cwd) })
+      else {
+        const r = asRequest(p.toolName, p.input, snap?.cwd), own = on === undefined || snap?.cwd === undefined ? null : ownWork(p.toolName, p.input, snap.cwd, checksOf(on))
+        requests.push({ id: p.requestId, agentId: seat.agentId, ...r, ...(linked.has(`${seat.panelId}/${p.requestId}`) ? { outside: true as const } : own === null ? {} : { own: own.what }) })
+      }
     }
   }
   return { requests, questions, requestsOf: (itemId) => roomWaitingOf(itemId)?.yours === true ? null : requestsOf(room, itemId, chatOf) }

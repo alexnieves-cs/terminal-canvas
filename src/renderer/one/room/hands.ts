@@ -5,13 +5,13 @@ import { adoptedRunId, permissionRecordTitle, recordOrchEvent } from '@renderer/
 import { toolArgument } from '@renderer/chat/chat-model'
 import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
-import { ROOM_PROMPT } from '@shared/rooms'
+import { ownWork, ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS } from '@shared/agent-backends'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { handsOn } from '../screen/hands'
-import { roomFacts } from './facts'
+import { leaveToYou, noLink, noteChecks, roomFacts } from './facts'
 import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
 
@@ -83,7 +83,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     rooms,
     item: (id) => engine().workItemsRef.current.find((i) => i.id === id),
     mate: (id) => (engine().teammates ?? []).find((t) => t.id === id)?.name,
-    facts: (room) => roomFacts(room),
+    facts: (room) => { noteChecks(engine().workItemsRef.current); return roomFacts(room) },
     still,
     lane,
     chats: () => engine().panelsRef.current.filter(isChatPanel).map((p) => ({ panelId: p.rect.id, cwd: p.chat.cwd, ...(p.chat.teammateId === undefined ? {} : { teammateId: p.chat.teammateId }) })),
@@ -140,6 +140,10 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       if (isAnswered(panelId, requestId)) return
       const asked = getChat(panelId).snapshot?.pending.find((p) => p.requestId === requestId)
       if (asked === undefined) return
+      const cwd = getChat(panelId).snapshot?.cwd ?? '', use = ownWork(asked.toolName, asked.input, cwd, engine().workItemsRef.current.find((i) => i.id === itemId)?.checks)
+      if (use !== null && !await noLink(cwd, use.places, async (path) => window.canvas.files.list(path))) { leaveToYou(panelId, requestId); return }
+      // The disk took a moment, and the person may have been quicker.
+      if (isAnswered(panelId, requestId)) return
       markAnswered(panelId, requestId)
       const took = await window.canvas.agentSession.answer({ id: panelId, requestId, answer: { allow: true } }).catch((e: unknown) => { unmarkAnswered(panelId, requestId); throw e })
       if (!took) return
