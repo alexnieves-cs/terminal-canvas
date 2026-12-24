@@ -78,6 +78,8 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   // On a screen you are talking to that agent, and a question is most likely for it.
   // What you chose was for the question you had. One that begins otherwise is another question.
   const asking = question && ((as?.first === firstWord(text) ? as.what : undefined) ?? (place.level === 'screen' ? 'do' : 'ask')) === 'ask'
+  // With nothing in the bar there is no sentence it was chosen for.
+  useEffect(() => { if (text.trim() === '') setAs(undefined) }, [text])
   // Never over what went wrong, a plan on its way, an answer, or a sentence you are writing.
   const spoken = useNews(engine, place, open || (asked.open !== undefined && !asked.aside) || writing || (now !== null && now.undo === undefined))
   if (rooms === null) return null

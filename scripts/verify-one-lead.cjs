@@ -199,7 +199,7 @@ check('lead.open.5 it never pushes a teammate off a full roster', () => {
 
 const change = (n) => ({ base: 'abc123', content: n.toString(16).padStart(32, '0') })
 const facts = (more = {}) => ({
-  waiting: () => [], task: (id) => ({ title: `Task ${id}`, checks: ['npm test'] }), roster: () => [], folder: () => '/repo', working: () => false, nameOf: (a) => a.slice(2), limit: 0, ...more
+  waiting: () => [], task: (id) => ({ title: `Task ${id}`, checks: ['npm test'] }), roster: () => [], folder: () => '/repo', takes: (a) => M.takesWork(a, () => true), working: () => false, nameOf: (a) => a.slice(2), limit: 0, ...more
 })
 const seats = (...ids) => ids.map((agentId) => ({ agentId }))
 const work = (...ids) => ids.map((itemId) => ({ itemId }))
@@ -242,6 +242,12 @@ check('lead.look.4 broken three times: what went wrong is written down as the ag
   const you = R.recordHandover(all.value[0], 'x', give(two.move.act.agentId, 90, 'you'), [])
   return one.move.act.kind === 'remember' && /Bug 1[\s\S]*Bug 2[\s\S]*Bug 3/.test(one.move.act.note.text) && /words of the agents/.test(one.move.act.note.text) &&
     two.move.act.kind === 'hire' && /fresh eyes/.test(two.move.why) && M.look(all.value, facts()).move === undefined && !lead.ok && you.ok || [one, two]
+})
+check('lead.look.17 conversations from the canvas are not hands: somebody is brought in for them as for an empty room, once, and not when a profile is there', () => {
+  const r = newRoom('r', { team: ['p1', 'p2'].map((p) => ({ agentId: `p:${p}`, panelId: p })), plan: work('x') })
+  const l = M.look([r], facts()), next = does([r], l), gone = newRoom('r', { team: seats('t:gone'), plan: work('x') })
+  return l.move?.act.kind === 'hire' && /folders of their own/.test(l.move.why) && next.ok && M.look(next.value, facts()).move === undefined &&
+    M.look([gone], facts({ takes: (a) => M.takesWork(a, () => false) })).move?.act.kind === 'hire' && M.look([gone], facts()).move === undefined || [l, next]
 })
 check('lead.look.16 a room you stopped is left alone: nobody is hired for it, lent to it or out of it, or sent home', () => {
   const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', STUCK), idle = newRoom('q', { team: seats('t:c'), plan: [] })

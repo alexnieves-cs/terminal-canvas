@@ -107,7 +107,7 @@ function Page(): JSX.Element {
     workspaceId: `page-${scene}`, workspaceName: 'Recipes', rooms, panels, panelsRef: { current: panels }, workItems: items, workItemsRef: itemsRef, teammates,
     registry: { get: () => undefined },
     taskContextFor: (id: string) => {
-      const n = scene === 'answers' ? rooms.get()?.[0]?.plan.findIndex((w) => w.itemId === id) ?? -1 : -1, item = itemsRef.current.find((w) => w.id === id)
+      const row = scene === 'answers' ? rooms.get()?.[0]?.plan.findIndex((w) => w.itemId === id) ?? -1 : -1, n = row < 0 ? row : row % folders.length, item = itemsRef.current.find((w) => w.id === id)
       if (n < 0 || item === undefined) return undefined
       return { lanePath: `/lanes/${n}`, watchers: [], handoff: { changes: { files: folders[n]!.files, added: folders[n]!.added, removed: folders[n]!.removed, identity: rev(n + 1), entries: [], elided: 0, truncated: false } }, onRefresh: () => { log.refreshed.push(id) } }
     },

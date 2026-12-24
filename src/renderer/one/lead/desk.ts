@@ -177,17 +177,16 @@ export function createDesk(doors: DeskDoors): Desk {
   const title = (itemId: string, why: string): string => { const name = doors.titleOf(itemId); return name === undefined ? why : `“${name}”: ${why}` }
   /** Main may never answer. Then the button comes back and says so; the press itself goes on, and a second one joins it. */
   const patient = (itemId: string, act: Promise<Said>): Promise<Said> => new Promise((settled) => {
-    let slow = false
+    let told: string | undefined
     const timer = setTimeout(() => {
-      slow = true
-      const problem = title(itemId, SLOW)
-      failed.set(itemId, problem)
-      set({ problem })
+      told = title(itemId, SLOW)
+      failed.set(itemId, told)
+      set({ problem: told })
       settled(no(SLOW))
     }, doors.patience ?? PATIENCE_MS)
     void act.then((r) => {
       clearTimeout(timer)
-      if (slow && r.ok && failed.get(itemId) === title(itemId, SLOW)) { failed.delete(itemId); if (state.problem === title(itemId, SLOW)) set({ problem: undefined }) }
+      if (told !== undefined && r.ok && failed.get(itemId) === told) { failed.delete(itemId); if (state.problem === told) set({ problem: undefined }) }
       settled(r)
     })
   })

@@ -61,7 +61,7 @@ function world(answers = [planOf([T('a'), T('b', ['a'])])]) {
 }
 const facts = (w, more = {}) => (team) => ({
   waiting: () => [], task: (id) => { const i = w.items.find((x) => x.id === id); return i === undefined ? undefined : { title: i.title, checks: i.checks ?? [] } },
-  roster: (room) => team.map((t) => M.handOf(t, M.folderOf(room, team))), folder: (room) => M.folderOf(room, team), working: () => false, nameOf: (a) => a, limit: 0, ...more
+  roster: (room) => team.map((t) => M.handOf(t, M.folderOf(room, team))), folder: (room) => M.folderOf(room, team), takes: (a) => M.L.takesWork(a, (id) => team.some((t) => t.id === id)), working: () => false, nameOf: (a) => a, limit: 0, ...more
 })
 const ask = async (w, more = {}) => { const r = await w.desk.ask({ goal: 'Make it good.\nAll of it', folder: '/repo', ...more }); await w.settle(); return r.value }
 const bare = (r) => { const { moves: _m, rev: _r, ...rest } = r; return rest }

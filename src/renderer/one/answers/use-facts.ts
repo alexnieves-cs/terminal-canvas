@@ -14,12 +14,17 @@ const AGAIN_MS = 20_000
  * room, a chat, a terminal's agent or the clock moves, so what is open stays
  * true. Undefined until what ran has been read once, because an answer that said
  * "not read" for a blink and then something else would be two answers.
- *
- * `runs: false` leaves out what ran, which only main can say: for the line the
- * lead speaks first, which is up all day and must cost nothing.
  */
-export function useFacts(engine: OneEngine, wanted: boolean, withRuns = true): AnswerFacts | undefined {
-  const rooms = useRooms(engine.rooms), chats = useChatsVersion(), asks = useApprovals()
+export const useFacts = (engine: OneEngine, wanted: boolean): AnswerFacts | undefined => useMade(engine, wanted, true, useChatsVersion())
+
+/**
+ * M1233. The facts for the line the lead speaks first, which is up all day: without what ran, which only main can say,
+ * and not made again for every word an agent writes. A room, a request, an agent that stops and the clock are enough.
+ */
+export const useStanding = (engine: OneEngine): AnswerFacts | undefined => useMade(engine, true, false, 0)
+
+function useMade(engine: OneEngine, wanted: boolean, withRuns: boolean, chats: number): AnswerFacts | undefined {
+  const rooms = useRooms(engine.rooms), asks = useApprovals()
   const [runs, setRuns] = useState<Runs>()
   const [beat, setBeat] = useState(0)
   const ref = useRef(engine)

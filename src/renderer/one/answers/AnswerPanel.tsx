@@ -46,7 +46,7 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
   // The button that brought it back has gone, and Escape has to reach the answer.
   const panel = useRef<HTMLElement>(null), back = useRef(false)
   useEffect(() => { if (!aside && back.current) { back.current = false; panel.current?.focus({ preventScroll: true }) } }, [aside])
-  return <>{shown()}{/* There before its words are, or they are not heard. */}<div className="answer-heard" role="status">{open === undefined ? '' : heard?.text}</div></>
+  return <>{shown()}{/* There before its words are, or they are not heard. */}<div className="answer-heard" role="status">{open !== undefined && heard !== undefined && <span key={heard.key}>{heard.text}</span>}</div></>
 
   function shown(): JSX.Element | null {
     if (open === undefined) return null

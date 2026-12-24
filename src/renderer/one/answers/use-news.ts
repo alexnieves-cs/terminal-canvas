@@ -2,12 +2,12 @@ import { useEffect, useMemo } from 'react'
 import { newsFor, waitsNow, type News } from '@shared/answers'
 import type { OneEngine, Place } from '../contract'
 import { answersOf, useAnswers } from './store'
-import { useFacts } from './use-facts'
+import { useStanding } from './use-facts'
 import { placeOf, samePlace } from './words'
 
 /** M1233. The one thing to say without being asked, and what to do when it has been told. `quiet`: now is not the time, and nothing is lost by it. */
 export function useNews(engine: OneEngine, place: Place, quiet: boolean): { news: News; told: () => void } | undefined {
-  const store = answersOf(engine.workspaceId), { told } = useAnswers(store), facts = useFacts(engine, true, false)
+  const store = answersOf(engine.workspaceId), { told } = useAnswers(store), facts = useStanding(engine)
   const waits = useMemo(() => (facts === undefined ? undefined : waitsNow(facts)), [facts])
   const now = useMemo(() => (waits === undefined ? undefined : newsFor(waits, new Set(told), (w) => {
     const to = placeOf(w.from)
