@@ -56,7 +56,7 @@ app.whenReady().then(async () => {
   ok('answer.panel.2 every sentence has a way to check it, and every one of them goes somewhere', ways.bad.length === 0 && ways.went.join() === 'printed,proof,screen' && ways.n > 15, say(ways))
 
   const out = await js(`await ask('Why did this fail?'); await press('Read what it printed: npm test'); await until(() => $('.answer__out pre')); const pre = $('.answer__out pre'), end = Math.abs(pre.scrollTop + pre.clientHeight - pre.scrollHeight) < 2, on = document.activeElement.className
-    const seen = $('.answer__out').getBoundingClientRect().bottom <= $('.answer-panel__body').getBoundingClientRect().bottom + 1; const t = pre.textContent
+    await wait(500) /* It slides in: where it stops is what counts. */; const seen = $('.answer__out').getBoundingClientRect().bottom <= $('.answer-panel__body').getBoundingClientRect().bottom + 1; const t = pre.textContent
     key($('.answer__out'), 'Escape'); await wait(60); return { t, end, on, seen, exit: true, closed: $('.answer__out') === null, still: $('.answer-panel') !== null }`)
   ok('answer.panel.3 what the run printed opens here, at its end, and Escape closes that and not the answer', /AssertionError/.test(out.t) && out.end && out.seen && out.on === 'answer__out' && out.closed && out.still, say(out))
 

@@ -142,9 +142,9 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   return (
     <div className="lead" data-level={place.level}>
       {open && <LeadSheet desk={desk} state={state} rooms={rooms} roomId={roomId} go={go} agentName={nameOf} onAsk={(q) => { ask(q); bar.current?.focus() }} onClose={() => setOpen(false)} />}
-      {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: doing, run: (words) => { answers.open(undefined); unsent.write(words); setAs('do'); bar.current?.focus() } }} />}
+      {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: roomId === undefined ? 'Start a task from this' : 'Add a task from this', run: (words) => { answers.open(undefined); unsent.write(words); setAs('do'); bar.current?.focus() } }} />}
       {/* There before its words are, or a screen reader does not hear them arrive. */}
-      <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{!open && now !== null && (now.trouble || (asked.open === undefined && place.level !== 'screen' && !asksWhere)) && (
+      <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{!open && now !== null && (now.trouble || (asked.open === undefined && place.level !== 'screen' && !asksWhere && !question)) && (
         <div className="lead__now" data-trouble={now.trouble}>
           <span key={now.line} title={now.line}>{now.line}</span>
           {now.go !== undefined && <Button look="quiet" onClick={() => go({ level: 'room', roomId: now.go as string })}>Read it</Button>}
@@ -159,7 +159,7 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
           {roomId === undefined && <small>{RULE_MEANS[rule]}</small>}
         </div>
       )}
-      {question && <div className="answer-ask"><Choice label="What to do with this" value={asking ? 'ask' : 'do'} onChange={(v) => { setAs(v); bar.current?.focus() }} options={[{ id: 'ask', label: 'Ask the lead' }, { id: 'do', label: doing }]} /></div>}
+      {question && <div className="answer-ask"><Choice look="sel" label="What to do with this" value={asking ? 'ask' : 'do'} onChange={(v) => { setAs(v); bar.current?.focus() }} options={[{ id: 'ask', label: 'Ask the lead' }, { id: 'do', label: doing }]} /></div>}
       <PromptBar
         ref={bar} value={text} onChange={unsent.write} onSend={() => { void send() }} placeholder={placeholder}
         sendLabel={asking ? 'Ask' : place.level === 'screen' ? 'Send' : roomId === undefined ? 'Start' : 'Add'}

@@ -38,10 +38,12 @@ export function AnswerView({ answer: a, engine, now, place, go }: AnswerViewProp
     setOutput(output !== undefined && keyOf(output) === keyOf(s) ? undefined : (s as Output))
   }
   const shared = { engine, place, open, now, output }
+  // One card is the thing the sentence is about: its name is on it already. And a cost's rows are its sources.
+  const only = a.cards.length === 1 ? [keyOf((a.cards[0] as Card).from)] : [], rows = a.cards.flatMap((c) => (c.kind === 'cost' ? c.parts.map((p) => keyOf(p.from)) : []))
   return (
     <div className="answer">
+      {a.say.map((c, i) => <Said key={i} claim={c} {...shared} told={[...only, ...a.say.slice(0, i).flatMap((x) => x.from.map(keyOf))]} rows={rows} />)}
       {a.asOf !== undefined && <p className="answer__asof">The lead wrote this {ago(a.asOf, now)}. The cards show how things are now.</p>}
-      {a.say.map((c, i) => <Said key={i} claim={c} {...shared} told={a.say.slice(0, i).flatMap((x) => x.from.map(keyOf))} />)}
       {a.unknown !== undefined && <div className="answer__unknown"><p>{a.unknown.say}</p><p><b>What would tell you: </b>{a.unknown.tells}</p></div>}
       {a.cards.length > 0 && <ul className="answer__cards" data-one={a.cards.length === 1 || undefined}>{a.cards.map((c) => <li key={c.id}><CardView card={c} {...shared} /></li>)}</ul>}
       {output !== undefined && <Printed key={keyOf(output)} source={output} onClose={() => { setOutput(undefined); came.current?.focus({ preventScroll: true }) }} />}
@@ -49,7 +51,7 @@ export function AnswerView({ answer: a, engine, now, place, go }: AnswerViewProp
   )
 }
 
-interface Shared { engine: OneEngine; place: Place; now: number; output: Output | undefined; open: (s: Source) => void; /** The sources named already, which need no name again. */ told?: readonly string[] }
+interface Shared { engine: OneEngine; place: Place; now: number; output: Output | undefined; open: (s: Source) => void; /** The sources named already, which need no name again. */ told?: readonly string[]; /** The ones a card's own rows open. */ rows?: readonly string[] }
 
 function Said({ claim, ...rest }: { claim: Claim } & Shared): JSX.Element {
   return <p className="answer__say"><Told claim={claim} {...rest} /></p>
@@ -66,7 +68,7 @@ function Told({ claim: c, ...rest }: { claim: Claim } & Shared): JSX.Element {
         return s === undefined || to === undefined || samePlace(to, rest.place) ? p.text
           : <span key={i} className="answer__name" role="link" tabIndex={0} aria-label={sourceWords(s, rest.engine)} title={sourceWords(s, rest.engine)} onClick={() => rest.open(s)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); rest.open(s) } }}>{p.text}</span>
       })}
-      {' '}<Sources from={cut.rest} when={c.when} {...rest} />
+      {' '}<Sources from={cut.rest.filter((s) => rest.rows?.includes(keyOf(s)) !== true)} when={c.when} {...rest} />
     </>
   )
 }
@@ -101,7 +103,7 @@ function CardView({ card: c, ...rest }: { card: Card } & Shared): JSX.Element {
   return (
     <article className="answer-card" data-kind={c.kind} data-mark={c.mark}>
       <header>
-        {c.kind === 'agent' ? <AgentShape id={c.agentId} name={c.title} mark={c.mark as Mark} size={34} /> : <i className="answer-card__dot" aria-hidden="true" />}
+        {c.kind === 'agent' ? <AgentShape id={c.agentId} name={c.title} mark={c.mark as Mark} size={34} /> : c.kind !== 'cost' && <i className="answer-card__dot" aria-hidden="true" />}
         <h4>{c.title}</h4>
       </header>
       {c.kind === 'cost' && <p className="answer-card__sum">{c.usd === undefined ? 'Not reported' : <>{c.partial && c.usd >= 0.01 && <small>at least </small>}{money(c.usd)}</>}</p>}
@@ -123,7 +125,7 @@ function Changed({ files, added, removed }: { files: number; added: number; remo
   const all = added + removed
   return (
     <div className="answer-card__changed">
-      <span aria-hidden="true">{all > 0 && <><i style={{ flexGrow: added } as CSSProperties} /><i style={{ flexGrow: removed } as CSSProperties} /></>}</span>
+      <span aria-hidden="true">{all > 0 && [added, removed].map((n, i) => n > 0 && <i key={i} data-gone={i === 1 || undefined} style={{ flexGrow: n } as CSSProperties} />)}</span>
       <small>{files} {files === 1 ? 'file' : 'files'}, {added.toLocaleString('en-US')} {added === 1 ? 'line' : 'lines'} added, {removed.toLocaleString('en-US')} removed</small>
     </div>
   )
@@ -152,9 +154,10 @@ function Printed({ source, onClose }: { source: Output; onClose: () => void }): 
   useEffect(() => {
     // The end is where a run says why it failed.
     if (log.current !== null) log.current.scrollTop = log.current.scrollHeight
-    // Only what scrolls the answer: `scrollIntoView` would move the page around it as well.
-    const el = host.current, box = el?.closest<HTMLElement>('[data-answer-scroll]')
-    if (el && box) box.scrollTop += Math.max(0, el.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom)
+    // Only what scrolls the answer: `scrollIntoView` would move the page around it as well. This is the last thing in
+    // it, so its end is the end. Measured on the screen it would be wrong while the panel is still growing.
+    const box = host.current?.closest<HTMLElement>('[data-answer-scroll]')
+    if (box) box.scrollTop = box.scrollHeight
   }, [record])
   const text = record === undefined ? '' : outward(checkOutputDisplay(record), `panel ${record.panelId}`).text
   return (

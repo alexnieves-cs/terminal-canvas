@@ -34,6 +34,10 @@ export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onAsk, on
           </ul>
         </section>
       )}
+      <section aria-label="Ask me">
+        <h3>Ask me</h3>
+        <div className="answer-starters">{STARTERS.map((q) => <Chip key={q} onClick={() => onAsk(q)}>{q}</Chip>)}</div>
+      </section>
       <section aria-label="What the lead did">
         <h3 ref={heading} tabIndex={-1}>{deeds.length === 0 ? 'I have done nothing yet' : 'What I did'}</h3>
         {deeds.length === 0 && <p className="lead__quiet">Say what you want done. I plan it, bring in who it needs, and tell you here what I change and why.</p>}
@@ -45,10 +49,6 @@ export function LeadSheet({ desk, state, rooms, roomId, go, agentName, onAsk, on
             </li>
           ))}
         </ul>
-      </section>
-      <section aria-label="Ask me">
-        <h3>Ask me</h3>
-        <div className="answer-starters">{STARTERS.map((q) => <Chip key={q} onClick={() => onAsk(q)}>{q}</Chip>)}</div>
       </section>
       {detail === 'full' && <p className="lead__quiet">{cost > 0 ? `My own thinking has cost ${money(cost)}${roomId === undefined ? '' : ' in this room'}.` : 'My own thinking has cost nothing that was reported.'} I never accept work, change your goal or change when to ask you.</p>}
     </Sheet>
