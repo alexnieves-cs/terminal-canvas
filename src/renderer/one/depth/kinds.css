@@ -1,0 +1,58 @@
+/* M1221. What agents make, at three depths. Letters are the new design's own mono face. */
+[data-eight] .zd-words :is(p, ul, ol, h3, h4, h5) { margin: 0 0 var(--z-2); font-size: inherit; color: var(--z-ink); }
+[data-eight] .zd-words { overflow-wrap: anywhere; }
+[data-eight] .zd-words pre { margin: 0 0 var(--z-2); overflow-x: auto; padding: var(--z-2) var(--z-3); border-radius: var(--z-r-s); background: var(--z-tone); font-family: var(--z-mono); font-size: var(--z-fs-small); }
+[data-eight] .zd-words--line p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+[data-eight] :is(.zd-run, .zd-change) { display: flex; align-items: baseline; gap: var(--z-2); min-width: 0; }
+[data-eight] :is(.zd-run, .zd-change, .zd-file, .zd-lines__head) b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--z-mono); font-weight: 500; }
+[data-eight] :is(.zd-run, .zd-change) b { flex: 0 1 auto; max-width: 60%; }
+[data-eight] .zd-run i { flex: none; font-style: normal; font-family: var(--z-mono); color: var(--z-ink-3); }
+/* What came of it is cut before what was run: a command nobody can read tells nobody what failed. */
+[data-eight] :is(.zd-run, .zd-change) > span { flex: 0 8 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-ink-2); }
+[data-eight] .zd-run > span { flex-grow: 1; text-align: end; }
+[data-eight] .zd-change > span:not(.zd-tally) { font-family: var(--z-mono); }
+[data-eight] .zd-run em { font-style: normal; font-weight: 600; }
+[data-eight] .zd[data-state="error"] :is(.zd-run, .zd-change) > span { color: var(--z-fail-ink); }
+[data-eight] :is(.zd-run, .zd-change) > .zd-tally { flex: none; margin-left: auto; }
+[data-eight] .zd-tally { display: flex; gap: var(--z-1); font-variant-numeric: tabular-nums; }
+[data-eight] .zd-tally i { font-style: normal; font-weight: 600; color: var(--z-done-ink); }
+[data-eight] .zd-tally i[data-sign="−"] { color: var(--z-fail-ink); }
+
+[data-eight] .zd-rows { overflow: hidden; background: var(--z-solid); }
+[data-eight] .zd-row { position: relative; min-height: 20px; box-sizing: border-box; font-size: var(--z-fs-small); }
+[data-eight] .zd-row code { display: block; height: 20px; line-height: 20px; white-space: pre; tab-size: 4; font-family: var(--z-mono); font-size: var(--z-fs-small); }
+[data-eight] .zd-rows .zd-row { overflow: hidden; }
+[data-eight] .zd-rows code { overflow: hidden; text-overflow: ellipsis; }
+[data-eight] .zd-out { padding: 0 var(--z-3); color: var(--z-ink); }
+[data-eight] .zd-gap { box-sizing: border-box; min-height: 26px; padding: 3px var(--z-3); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--z-tone); color: var(--z-ink-3); font-size: var(--z-fs-small); }
+[data-eight] .zd-rows .zd-gap:empty { min-height: 6px; padding: 0; }
+[data-eight] .zd-diff i, [data-eight] .zd-diff u { user-select: none; text-decoration: none; font-style: normal; }
+[data-eight] .zd-diff i { display: inline-block; width: 52px; margin-right: var(--z-2); text-align: end; color: var(--z-ink-3); }
+/* Drawn, not written: a copied line has no number in it. */
+[data-eight] .zd-diff i::before { content: attr(data-n); }
+[data-eight] .zd-rows .zd-diff i:not([data-n]) { width: var(--z-1); }
+[data-eight] .zd-diff u { display: inline-block; width: 2ch; }
+[data-eight] .zd-diff[data-sign="+"] { background: var(--z-done-bg); }
+[data-eight] .zd-diff[data-sign="-"] { background: var(--z-fail-bg); }
+[data-eight] .zd-diff[data-sign="+"] u { color: var(--z-done-ink); }
+[data-eight] .zd-diff[data-sign="-"] u { color: var(--z-fail-ink); }
+[data-eight] .zd-diff mark { border-radius: 3px; background: color-mix(in srgb, var(--z-done) 32%, transparent); color: inherit; }
+[data-eight] .zd-diff[data-sign="-"] mark { background: color-mix(in srgb, var(--z-fail) 30%, transparent); }
+[data-eight] .zd-problem { margin: 0; padding: var(--z-2) var(--z-3); background: var(--z-solid); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--z-mono); font-size: var(--z-fs-small); }
+
+/* All of it. It scrolls by itself, so the way past it is never longer than a screen. */
+[data-eight] .zd-lines { max-height: min(62vh, 680px); overflow: auto; background: var(--z-solid); outline-offset: -2px; contain: layout paint; }
+[data-eight] .zd-lines:focus-visible { outline: 2px solid var(--z-pri); }
+[data-eight] .zd-lines__all { position: relative; font-family: var(--z-mono); font-size: var(--z-fs-small); }
+[data-eight] :is(.zd-lines__head, .zd-file) { display: flex; align-items: center; gap: var(--z-2); box-sizing: border-box; padding: 0 var(--z-2) 0 var(--z-3); font-size: var(--z-fs-small); }
+[data-eight] .zd-lines__head { position: sticky; z-index: 1; top: 0; left: 0; background: var(--z-tone-2); }
+[data-eight] .zd-lines__head b { flex: 0 1 auto; }
+[data-eight] .zd-lines__head > span:not(.zd-tally) { margin-left: auto; color: var(--z-ink-2); font-variant-numeric: tabular-nums; }
+[data-eight] .zd-lines__head button { flex: none; width: 28px; height: 28px; min-width: 0; min-height: 0; }
+[data-eight] .zd-file { height: 36px; position: sticky; left: 0; width: fit-content; max-width: 100%; background: var(--z-tone); color: var(--z-ink-2); font-family: var(--z-ui); }
+[data-eight] .zd-row:has(> .zd-file) { background: var(--z-tone); }
+[data-eight] .zd-file b { color: var(--z-ink); }
+[data-eight] .zd-words .md__fence { position: relative; }
+[data-eight] .zd-words .md__copy { position: absolute; top: var(--z-1); right: var(--z-1); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--z-r-full); background: var(--z-solid); color: var(--z-ink-2); cursor: pointer; opacity: 0; }
+[data-eight] .zd-words .md__fence:hover .md__copy, [data-eight] .zd-words .md__copy:focus-visible { opacity: 1; }
