@@ -114,7 +114,7 @@ export interface ElementFacts {
   near?: string
 }
 
-const PASSWORD_WORDS = /pass[\s_-]?(?:word|code|phrase)|\bpwd\b|passwd|\bpin\b(?! (?:a|an|the|this|it|to|note|board|post|tab)\b)|one[\s_-]?time|\botp\b|verification[\s_-]?code|security[\s_-]?code|\b2fa\b|\bmfa\b|\btotp\b|api[\s_-]?key|secret[\s_-]?key|recovery[\s_-]?(?:code|phrase)|\btoken\b(?! (?:limit|count|usage|budget|type|price)\b)|\bsecret\b|private[\s_-]?key|seed[\s_-]?phrase|authenticator|\d[\s_-]?digit[\s_-]?(?:\w+[\s_-])?(?:code|pin|number from)|^digit \d|security (?:answer|question)|\b(?:sms|login|access|auth(?:entication)?|sign[\s_-]?in)[\s_-]?code\b|\bssn\b|social[\s_-]?security/im
+const PASSWORD_WORDS = /pass[\s_-]?(?:word|code|phrase)|\bpwd\b|passwd|\bpin\b(?! (?:(?:a|an|the|this|it|note|board|post|tab)\b|to (?:a|the|my|top|board|profile)\b))|one[\s_-]?time|\botp\b|verification[\s_-]?code|security[\s_-]?code|\b2fa\b|\bmfa\b|\btotp\b|api[\s_-]?key|secret[\s_-]?key|recovery[\s_-]?(?:code|phrase)|\btoken\b(?! (?:limit|count|usage|budget|type|price)\b)|\bsecret\b|private[\s_-]?key|seed[\s_-]?phrase|authenticator|\d[\s_-]?digit[\s_-]?(?:\w+[\s_-])?(?:code|pin|number from)|\b[4-8][\s_-]?digit[\s_-]?number|^digit \d|security (?:answer|question)|\b(?:sms|login|access|auth(?:entication)?|sign[\s_-]?in)[\s_-]?code\b|\bssn\b|social[\s_-]?security/im
 const CARD_WORDS = /card[\s_-]?(?:number|no\b|num\b)|cardnumber|\bcvv\b|\bcvc\b|\bcsc\b|\biban\b|account[\s_-]?number|routing[\s_-]?number|sort[\s_-]?code|expir(?:y|ation)[\s_-]?date|\bexpiry\b(?! ?\(?(?:days|hours|minutes|time|policy)\b)|name on (?:the |your )?card|\bmm ?\/ ?yy|^ ?card ?$/im
 const PAY_WORDS = new RegExp([
   // "Pay", but not "How to pay" or "Pay stubs"; "payment" only where something is done with it.
@@ -122,11 +122,12 @@ const PAY_WORDS = new RegExp([
   '\\bbuy\\b', '\\bpurchase\\b', '\\bplace (?:your |my |the |this |an |a )?(?:order|bid|bet)\\b', '\\bsubmit (?:your |my |the |this )?order\\b', '\\border now\\b', '\\bbook now\\b',
   '\\bcomplete (?:your |my |the )?(?:order|booking)\\b', '\\bconfirm (?:your |my |and |& |the )*(?:order|booking|payment|transfer|pay)\\b',
   '\\bsubscribe\\b', '\\bdonate\\b', '\\bcheck[ -]?out\\b(?! (?:our|the|this|these|how|what|why|a|an|all|more|branch|commit|date|time|file|repo|code)\\b)',
+  '\\bcheck[ -]?out\\b.{0,12}\\b(?:cart|order|items|basket|bag)\\b',
   '\\bstart (?:my |your |free )*trial\\b', '\\bsend money\\b', '\\btransfer (?:funds|money|now)\\b', '^transfer$', '\\badd (?:funds|money|credit)\\b', '\\btop up\\b', '\\bcharge (?:my |the |this )?card\\b',
   '\\brenew\\b(?! (?:session|certificate|token|lease|login|key)\\b)', '\\bupgrade (?:now|(?:my )?plan|to (?:pro|premium|plus|business|team|enterprise|paid|max))\\b', '\\b(?:get|go) (?:pro|premium|plus)\\b'
 ].join('|'), 'i')
 /** A button that names a sum after a word for giving it away. A link that does is mostly an advertisement. */
-const PAYS_SUM = /^(?:(?:send|transfer|tip|bid|confirm|authori[sz]e|charge|donate|give|place)(?: \S+){0,3}|add|continue with) ?(?:[$€£¥] ?\d|\d[\d.,]* ?(?:(?:usd|eur|gbp)\b|€|£))/i
+const PAYS_SUM = /^(?:would you like to |do you want to |are you sure you want to |really )?(?:(?:send|transfer|tip|bid|confirm|authori[sz]e|charge|donate|give|place)(?: \S+){0,3}|add|continue with) ?(?:[$€£¥] ?\d|\d[\d.,]* ?(?:(?:usd|eur|gbp)\b|€|£))/i
 
 /** Splits `cardNumber` and `newPassword2` into words, so a name written for a program reads like a label. */
 const words = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ')
@@ -147,18 +148,20 @@ export function fieldKind(f: ElementFacts): FieldKind {
 }
 
 export const saysPay = (label: string): boolean => PAY_WORDS.test(plain(label))
+/** The words of something that is pressed to do it: a button, or a box that asks for a yes. */
+export const paysByWords = (label: string): boolean => saysPay(label) || PAYS_SUM.test(plain(label))
 
 /** Would pressing this pay for something, as far as the page lets it be known? */
 export function wouldPay(f: ElementFacts): boolean {
   const button = f.tag === 'button' || (f.tag === 'input' && /^(?:submit|image|button)$/.test(f.type)) || f.tag === 'a' || f.tag === 'summary' || !f.editable
   if (!button) return false
-  if (saysPay(f.label) || (f.tag !== 'a' && PAYS_SUM.test(plain(f.label)))) return true
+  if (f.tag === 'a' ? saysPay(f.label) : paysByWords(f.label)) return true
   const sends = (f.tag === 'button' && f.type !== 'button' && f.type !== 'reset') || (f.tag === 'input' && /^(?:submit|image)$/.test(f.type))
   return sends && f.formCard
 }
 
 /** Enter in a field sends its form, which is the same as pressing the form's button. */
-export const enterWouldPay = (f: ElementFacts): boolean => f.formCard || saysPay(f.formSend) || (!f.editable && wouldPay(f))
+export const enterWouldPay = (f: ElementFacts): boolean => f.formCard || paysByWords(f.formSend) || (!f.editable && wouldPay(f))
 
 /** What a person is asked. Main writes every word but the ones in quotes, and those are the page's. */
 export type BrowserQuestion =

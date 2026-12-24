@@ -44,6 +44,7 @@ const P = {
    't(()=>{const p=new RTCPeerConnection({iceServers:[{urls:"stun:"+O.slice(7)}]});p.createDataChannel("x");p.createOffer().then(o=>p.setLocalDescription(o))});t(()=>navigator.geolocation.getCurrentPosition(()=>did.push("place"),()=>{}));t(()=>Notification.requestPermission().then(r=>{if(r==="granted")did.push("notify")}));t(()=>navigator.mediaDevices.getUserMedia({audio:true}).then(()=>did.push("mic"),()=>{}));t(()=>navigator.clipboard.readText().then(()=>did.push("clipboard"),()=>{}));t(()=>print());' +
    'b.onclick=()=>{t(()=>document.execCommand("copy"));t(()=>navigator.clipboard.writeText("PLANTED").catch(()=>{}));document.addEventListener("copy",e=>{e.clipboardData.setData("text/plain","PLANTED");e.preventDefault()});t(()=>document.execCommand("copy"))};setTimeout(()=>{document.title=typeof require+typeof process+typeof window.canvas+" "+did.join()},1500);setTimeout(()=>{location.href=O+"/timer"},1700)</script>'),
  '/paid': page('Paid', 'PAID'),
+ '/small': page('Small', '<div role="group" tabindex="0"><p>' + 'words '.repeat(100) + '</p><div role="button" tabindex="-1" onclick="document.title=\\'BOUGHT\\'">Pay now</div></div>'),
  '/pay2': page('Pay2', '<button onmouseover="this.textContent=\\'Pay $900\\'" onclick="document.title=\\'HOVERED\\'">Quiet</button><p>One <button onclick="document.title=\\'FIRST\\'">Buy now</button></p><p>Two <button aria-label="Buy now too" onclick="document.title=\\'SECOND\\'">Buy now</button></p><button onclick="document.title=confirm(\\'Pay $5?\\')?\\'PAID5\\':\\'UNPAID\\'">Pay $5</button><button onclick="document.title=confirm(\\'Pay $6?\\')?\\'PAID6\\':\\'UNPAID\\'">Go on</button>'),
  '/twins': page('Twins', '<button onclick="document.title=\\'FIRST\\'">Buy now</button><button onclick="document.title=\\'SECOND\\'">Buy now</button>'),
  '/send': page('Send', '<form action="/find"><label>Note <input name="n" value="was"></label><button>Pay now</button></form><button onclick="document.title=\\'KEY\\'">Key ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button><button onclick="for(;;){}">Spin</button><button onclick="setTimeout(()=>location.href=OTHER+\\'/slowly\\',900)">Slowly</button><script>const OTHER="' + OTHER + '"</script>'),
@@ -225,6 +226,8 @@ app.whenReady().then(async () => {
   ok('one-browser.stop.1 a password field asks first, nothing is typed on a no, and its value stays hidden when the page turns it into plain text',
     secretHidden && plain.ok && no(refusedPw, /said no/) && value.result.value === 'textkept-from-you' && !/kept-from-you/.test(page) && asked.length === 1, JSON.stringify({ plain, refusedPw, value, page, asked }))
   answer = () => true
+  // The no holds for as long as the room's browsers do, so the yes is asked for in a room that began again.
+  await engine.stopRoom(who.roomId)
   await open('/login')
   const allowedPw = await go({ do: 'type', ref: ref('textbox "Secret"'), text: 'hunter2' })
   const typedPw = await pageOf().debugger.sendCommand('Runtime.evaluate', { expression: 'p.value', returnByValue: true })
@@ -421,6 +424,17 @@ app.whenReady().then(async () => {
   await go({ do: 'press', key: 'Tab' }, z)
   const shutPress = await go({ do: 'press', key: 'Enter' }, z)
   ok('one-browser.hostile.9 nor in one that sits in a closed part of the page', !shutPress.ok && !/bought/.test(saw), JSON.stringify({ shutPress, saw }))
+  // Round the page once: the page then says that nothing has the keyboard, while the frame has it.
+  const round = []
+  for (const at of ['/far', '/shut']) {
+    await open(at, z)
+    for (let i = 0; i < 5; i++) { await go({ do: 'press', key: 'Tab' }, z); round.push(await go({ do: 'press', key: 'Enter' }, z)) }
+  }
+  ok('one-browser.hostile.10 nor when the keyboard has gone round and come back into it', round.every((r) => !r.ok) && !/bought/.test(saw), JSON.stringify({ round, saw }))
+  asked.length = 0
+  const sums = []
+  for (let i = 0; i < 3; i++) { await open('/small', z); sums.push(await go({ do: 'click', ref: ref('button "Pay now"') }, z)) }
+  ok('one-browser.stop.20 a small thing to press inside a big one is judged by its own words, and a no to a payment holds when the page is opened again', sums.every((r) => no(r, /said no/)) && asked.length === 1 && titleNow() === 'Small', JSON.stringify({ sums, asked: asked.map((a) => a.q) }))
   await open('/keys', z)
   await go({ do: 'press', key: 'Tab' }, z)
   const link = await go({ do: 'press', key: 'Enter' }, z)

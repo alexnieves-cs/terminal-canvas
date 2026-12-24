@@ -25,7 +25,9 @@ export const FACTS_FN = `function () {
   const WHAT = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=treeitem],[tabindex]:not([tabindex^="-"]),[contenteditable]'
   let el = this.nodeType === 1 ? this : this.parentElement || hostOf(this)
   if (!el) return null
-  for (let e = el, i = 0; e && i < 40; e = up(e), i++) if (is(e, WHAT)) { el = e; break }
+  // One the keyboard is only sent to by a script is a button too, when it is small. A big one is a part of the page.
+  const small = (e) => is(e, '[tabindex]') && String(e.innerText || e.textContent || '').trim().length <= 120
+  for (let e = el, i = 0; e && i < 40; e = up(e), i++) if (is(e, WHAT) || small(e)) { el = e; break }
   if (H(el, 'label') && el.control) el = el.control
   // A web component's button holds a slot, and its words belong to the component around it.
   const slotted = (e) => [...e.querySelectorAll('slot')].slice(0, 5).flatMap((s) => s.assignedNodes({ flatten: true })).map((n) => n.textContent || '').join(' ')

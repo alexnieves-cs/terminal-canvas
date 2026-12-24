@@ -6,7 +6,7 @@ import { outward } from '../shared/outward'
 import { redactSecrets } from '../shared/redact'
 import { BROWSER_READ_MAX_BYTES, browserHost, normaliseTypedUrl } from '../shared/browser-panel'
 import {
-  BROWSER_KEYS, enterWouldPay, fieldKind, isLoopbackHost, judgeSite, questionShort, quoted, saysPay, siteOf, wouldPay, writeOut, pageWords,
+  BROWSER_KEYS, enterWouldPay, fieldKind, paysByWords, isLoopbackHost, judgeSite, questionShort, quoted, saysPay, siteOf, wouldPay, writeOut, pageWords,
   type AxNode, type BrowserAct, type BrowserAnswer, type BrowserCommand, type BrowserQuestion, type ElementFacts, type OwnServer, type SiteVerdict
 } from '../shared/browser-agent'
 import { createBrowserProxy, type BrowserProxy } from './browser-proxy'
@@ -139,6 +139,7 @@ export function createBrowserEngine(deps: BrowserEngineDeps): BrowserEngine {
 }
 
 const sameWords = (a: string, b: string): boolean => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+const LATE = 'the page is not answering. Close it and open it again'
 const FAR = 'the keyboard is in a frame this browser cannot read, so nothing was pressed'
 const OFF = 'it is switched off on the page'
 /** What Enter would press, for a person to read. */
@@ -147,7 +148,7 @@ const SENDS = (f: ElementFacts): string => (f.editable ? f.formSend : f.label) |
 interface Described { backendNodeId: number; localName: string; frameId?: string; shadowRootType?: string; shadowRoots?: Described[]; children?: Described[] }
 const framed = (n: Described): boolean => /^(?:iframe|frame|object|embed)$/.test(n.localName) || [...(n.children ?? []), ...(n.shadowRoots ?? [])].some(framed)
 
-interface Asked { question: BrowserQuestion; answer: Promise<boolean | 'fault'>; settled?: boolean }
+interface Asked { question: BrowserQuestion; about: string; answer: Promise<boolean | 'fault'>; settled?: boolean }
 interface Ref { node: number; role: string; name: string }
 
 class AgentBrowser {
@@ -168,6 +169,8 @@ class AgentBrowser {
   private busy: { does: BrowserCommand['do']; notes: string[]; wants: { key: string; question: BrowserQuestion; again?: string; then?: () => Promise<string> }[]; ok: boolean; paid: Set<string> } | null = null
   private notes: string[] = []
   private readonly blocked = new Map<string, number>()
+  /** Frames Chromium keeps in a process of their own, by session, with the session each one came from. Nothing in them is read here. */
+  private readonly far = new Map<string, string>()
 
   private readonly asks = new Map<string, Asked>()
   private readonly said: { no: Set<string>; back: Map<string, number> }
@@ -215,7 +218,7 @@ class AgentBrowser {
     this.over.abort()
     this.gone()
     this.shared.live.delete(this)
-    for (const [key, a] of this.asks) if (a.settled !== true) this.said.back.set(key, (this.said.back.get(key) ?? 0) + 1)
+    for (const a of this.asks.values()) if (a.settled !== true) this.said.back.set(a.about, (this.said.back.get(a.about) ?? 0) + 1)
     const { window, proxy, session } = this
     this.window = null
     for (const d of this.held.values()) d.drop()
@@ -269,7 +272,7 @@ class AgentBrowser {
     const { debugger: debug } = this.contents()
     let timer: NodeJS.Timeout | undefined
     // A page in an endless loop never answers, and everything behind this would wait with it.
-    const late = new Promise<never>((_r, no) => { timer = setTimeout(() => no(new No('the page is not answering. Close it and open it again')), this.deps.answerMs ?? 20_000) })
+    const late = new Promise<never>((_r, no) => { timer = setTimeout(() => no(new No(LATE)), this.deps.answerMs ?? 20_000) })
     const work = debug.sendCommand(method, params) as Promise<T>
     work.catch(() => undefined)
     return this.until(Promise.race([work, late])).finally(() => clearTimeout(timer))
@@ -304,15 +307,18 @@ class AgentBrowser {
     return true
   }
 
-  /** The person's answer. Throws to the agent when it is no, or not yet. */
-  private async person(key: string, question: BrowserQuestion, again = 'Send the same command again to wait for the answer'): Promise<void> {
-    if (this.said.no.has(key)) throw new No(`the person said no to this: ${questionShort(question)}. Do not ask for it again`)
+  /**
+   * The person's answer. Throws to the agent when it is no, or not yet. A yes is for `key`, which can be one button on
+   * one page. A no is for `about`, which is what the person read, and holds when the page is opened again.
+   */
+  private async person(key: string, question: BrowserQuestion, again = 'Send the same command again to wait for the answer', about = key): Promise<void> {
+    if (this.said.no.has(about)) throw new No(`the person said no to this: ${questionShort(question)}. Do not ask for it again`)
     let asked = this.asks.get(key)
-    if (asked === undefined && (this.said.back.get(key) ?? 0) >= MOST_TAKEN_BACK) throw new No(`the person was asked this ${MOST_TAKEN_BACK} times and the question was taken back each time: ${questionShort(question)}. Go on without it`)
+    if (asked === undefined && (this.said.back.get(about) ?? 0) >= MOST_TAKEN_BACK) throw new No(`the person was asked this ${MOST_TAKEN_BACK} times and the question was taken back each time: ${questionShort(question)}. Go on without it`)
     if (asked === undefined) {
       if ([...this.asks.values()].filter((a) => a.settled !== true).length >= MOST_ASKS) throw new No('the person has questions from this browser to answer first', true)
       this.questions += 1
-      const mine: Asked = { question, answer: (async () => this.deps.ask(this.who, question, this.over.signal))().catch(() => 'fault' as const).then((yes) => { mine.settled = true; return yes }) }
+      const mine: Asked = { question, about, answer: (async () => this.deps.ask(this.who, question, this.over.signal))().catch(() => 'fault' as const).then((yes) => { mine.settled = true; return yes }) }
       asked = mine
       this.asks.set(key, asked)
     }
@@ -322,11 +328,11 @@ class AgentBrowser {
     // A yes is for one thing, once. A site is remembered by the room instead.
     this.asks.delete(key)
     if (answer === 'fault') throw new No(`the person could not be asked: ${questionShort(question)}`)
-    this.said.back.delete(key)
+    this.said.back.delete(about)
     if (!answer) {
       this.held.get(key)?.drop()
       this.held.delete(key)
-      this.said.no.add(key)
+      this.said.no.add(about)
       throw new No(`the person said no to this: ${questionShort(question)}. Do not ask for it again`)
     }
   }
@@ -408,7 +414,9 @@ class AgentBrowser {
 
   /** The same quiet settings for the page and for a frame Chromium keeps in a process of its own. */
   private async settings(session?: string): Promise<void> {
-    const debug = this.contents().debugger
+    const debug = this.window?.webContents.debugger
+    if (debug === undefined) throw new No(this.why)
+    // Not through `contents()`: a frame that comes while the person has the page gets the same limits as any other.
     const send = (method: string, params: Record<string, unknown> = {}): Promise<unknown> => this.until(debug.sendCommand(method, params, session))
     await send('Page.enable')
     await send('Page.addScriptToEvaluateOnNewDocument', { source: QUIET_PAGE })
@@ -425,7 +433,7 @@ class AgentBrowser {
     if (method === 'Page.javascriptDialogOpening') {
       const { type, message } = params as unknown as { type: string; message: string }
       // "Pay $5?" after the person said yes to that press is the same question. By itself it is one they were not asked.
-      const paying = saysPay(message) && (this.busy?.paid.size ?? 0) === 0
+      const paying = paysByWords(message) && (this.busy?.paid.size ?? 0) === 0
       const yes = type === 'alert' || type === 'beforeunload' || (type === 'confirm' && this.busy?.ok === true && !paying)
       void page.debugger.sendCommand('Page.handleJavaScriptDialog', { accept: yes }, from || undefined).catch(() => undefined)
       if (type === 'beforeunload') return
@@ -434,7 +442,11 @@ class AgentBrowser {
       this.note('The page wants a file. Read the page and use upload with the field\'s name and a path.')
     } else if (method === 'Target.attachedToTarget') {
       const session = (params as unknown as { sessionId: string }).sessionId
+      this.far.set(session, from)
       void this.settings(session).catch(() => undefined).then(() => page.isDestroyed() ? undefined : page.debugger.sendCommand('Runtime.runIfWaitingForDebugger', {}, session)).catch(() => undefined)
+    } else if (method === 'Target.detachedFromTarget') {
+      const out = (id: string): void => { this.far.delete(id); for (const [inner, outer] of this.far) if (outer === id) out(inner) }
+      out((params as unknown as { sessionId: string }).sessionId)
     }
   }
 
@@ -486,17 +498,20 @@ class AgentBrowser {
     item.pause()
     // A small file is whole before anybody was asked. Without a yes it does not stay.
     const drop = (): void => { try { item.cancel() } catch { /* it went with the page */ } void done.then(() => rm(path, { force: true })).catch(() => undefined) }
+    const asked = item.getTotalBytes()
     const key = `download ${item.getURL().slice(0, 500)}`
     const from = siteOf(item.getURL().replace(/^blob:/, '')) ?? browserHost(this.url())
     const save = async (): Promise<string> => {
       item.resume()
       const state = await this.until(Promise.race([done, sleep(60_000).then(() => 'late')]))
       if (state !== 'completed') { drop(); throw new No('the download did not finish') }
+      // The person said yes to a file of a size. A site that sends another one when it is asked again does not get that yes.
+      if (asked > 0 && item.getReceivedBytes() !== asked) { drop(); throw new No('the site sent another file than the one the person was asked about, so it was not kept') }
       this.act(`Saved ${quoted(name)} from ${from}`)
       return `Saved to ${path}`
     }
     // Pressed again to hear the answer: the first one, which the person was asked about, is still held and is the one kept.
-    const kept = this.want(key, { kind: 'download', name, from, bytes: item.getTotalBytes() }, async () => {
+    const kept = this.want(key, { kind: 'download', name, from, bytes: asked }, async () => {
       const it = this.held.get(key)
       if (it === undefined) throw new No('the download is gone. Start it again')
       this.held.delete(key)
@@ -561,6 +576,8 @@ class AgentBrowser {
         // `localhost:5173` reads as a scheme to a URL parser, and is what an agent types most.
         const typed = normaliseTypedUrl(/^[^\s/:]+:\d+(?:[/?#]|$)/.test(c.url.trim()) ? `http://${c.url.trim()}` : c.url)
         if (typed.kind !== 'url') throw new No(typed.reason)
+        // What a server prints when it listens on every address. It is this computer, and nothing opens under that name.
+        typed.url = typed.url.replace(/^(https?:\/\/)0\.0\.0\.0(?=[:/]|$)/i, '$1localhost')
         await this.site(typed.url)
         await this.start()
         await this.load(typed.url)
@@ -740,17 +757,19 @@ class AgentBrowser {
   }
 
   /** Ask before a press that looks like it pays. The key is this button, with these words, on this page; a yes is for this one command. */
-  private async pays(node: number, yes: (f: ElementFacts) => boolean, says = (f: ElementFacts): string => f.label || f.formSend || 'a button'): Promise<ElementFacts> {
+  private async pays(node: number, yes: (f: ElementFacts) => boolean, says = (f: ElementFacts): string => f.label || f.formSend || 'a button', named = ''): Promise<ElementFacts> {
     const f = await this.facts(node)
-    if (yes(f)) {
-      const button = says(f)
+    // The page's own name for it, which the agent read, counts as well as what this finds around it.
+    const byName = !yes(f) && saysPay(named)
+    if (byName || yes(f)) {
+      const button = byName ? named : says(f)
       const on = await this.where(node)
       const key = `pay ${this.page} ${node} ${button}`
       if (this.busy?.paid.has(key) === true) return f
-      await this.person(key, { kind: 'pay', button: scrub(button), on, near: scrub(f.near ?? '') })
+      await this.person(key, { kind: 'pay', button: scrub(button), on, near: scrub(f.near ?? '') }, undefined, `pay ${on} ${button} ${f.near ?? ''}`)
       this.busy?.paid.add(key)
       const again = await this.facts(node)
-      if (says(again) !== button) throw new No('the words on the button changed while the person was reading, so it was not pressed. If it counts down, wait until it has ended. Read the page again')
+      if (says(again) !== says(f)) throw new No('the words on the button changed while the person was reading, so it was not pressed. If it counts down, wait until it has ended. Read the page again')
     }
     return f
   }
@@ -763,7 +782,7 @@ class AgentBrowser {
   private async click(ref: Ref): Promise<string> {
     // Both are looked at: the thing the agent named, and what the pointer would really press, which may be a part of it.
     const judge = async (at: number): Promise<ElementFacts> => {
-      const named = await this.pays(ref.node, wouldPay)
+      const named = await this.pays(ref.node, wouldPay, undefined, ref.name)
       if (at === ref.node) return named
       // The words inside a button, or the component around it, say the same as it does. That is one question.
       const under = await this.facts(at)
@@ -807,7 +826,7 @@ class AgentBrowser {
     const set = await this.call(ref.node, SET_FN, text) as { set?: string; choices?: string[] } | null
     if (set !== null) {
       if (set.set === undefined) throw new No(set.choices !== undefined && set.choices.length > 0 ? `there is no such choice. The page offers: ${set.choices.map((c) => quoted(c)).join(', ')}` : 'the page did not take that value')
-      return `Chose ${quoted(set.set)} in ${quoted(field)}`
+      return secret ? `Set ${quoted(field)}` : `Chose ${quoted(set.set)} in ${quoted(field)}`
     }
     // Asked before a letter is typed, so sending the command again does not type them twice.
     if (enter) await this.pays(ref.node, enterWouldPay, SENDS)
@@ -829,7 +848,7 @@ class AgentBrowser {
   private async secrets(node: number, f: ElementFacts, field: string, letters: number): Promise<boolean> {
     if (fieldKind(f) === 'plain' && !this.secret.has(node)) return false
     const on = await this.where(node)
-    await this.person(`secret ${this.page} ${node} ${letters}`, { kind: 'password', field: scrub(field), letters, on })
+    await this.person(`secret ${this.page} ${node} ${letters}`, { kind: 'password', field: scrub(field), letters, on }, undefined, `secret ${on} ${field}`)
     this.secret.add(node)
     await this.facts(node)
     return true
@@ -879,6 +898,8 @@ class AgentBrowser {
     if (!Object.hasOwn(BROWSER_KEYS, name)) throw new No(`there is no key called ${quoted(name, 20)}. Use one of ${Object.keys(BROWSER_KEYS).join(', ')}, or type for words`)
     if (name === 'Enter' || name === 'Space') {
       const node = await this.focused()
+      // A page says nothing has the keyboard when a frame in a process of its own does, once Tab has gone round.
+      if (node === null && this.far.size > 0) throw new No(FAR)
       let still = node
       if (node !== null) {
         const f = await this.facts(node)
@@ -902,7 +923,7 @@ class AgentBrowser {
     let whole = true
     if (k.text !== undefined) {
       // A link, a menu and a field that saves on Enter do their work as the key goes down, and what had the keyboard may be gone.
-      whole = on === undefined || await this.focused().then((now) => now === on, (e) => { if (this.over.signal.aborted) throw e; return false })
+      whole = on === undefined || await this.focused().then((now) => now === on, (e) => { if (this.over.signal.aborted || (e instanceof No && e.message === LATE)) throw e; return false })
       if (whole) await this.cdp('Input.dispatchKeyEvent', { type: 'char', ...same, text: k.text })
     }
     await this.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...same })
