@@ -30,6 +30,7 @@ import { sendRefusalSentence, type AgentBackend } from '@shared/agent-session'
 import { planSummary, type planView } from '@shared/task-plan'
 import { portableCwd } from '@shared/recipe-portability'
 import type { PersistedTeammate } from '@shared/teammates'
+import { startStep } from '@shared/agent-engine'
 import type { SessionBackendInfo, SpawnResult } from '@shared/ipc-contract'
 import { useLab } from '../labs/useLabs'
 import { OneZoomHost } from './OneZoomHost'
@@ -107,6 +108,9 @@ export function CenterPages({
   // M570 (lane O). Mounted with the pages, which are always mounted, so a sent
   // comment is offered as a lesson whether or not the Lessons page is open.
   useLessonHarvest(workItems, (id) => { const p = panelsRef.current.find((x) => x.rect.id === id); return p === undefined ? undefined : panelPath(p) })
+  // M1250. The agent's own choice or the task's, and what a lane needs only where the step IS in the task's lane.
+  const stepStart = (item: PersistedWorkItem, cwd: string | undefined): ReturnType<typeof startStep> =>
+    startStep(teammates?.find((t) => t.id === item.teammateId), item, taskContextFor(item.id)?.lanePath, cwd)
   // M904. A team the person set running keeps moving whichever page is open; the same always-mounted placement.
   useTeamAutopilot({
     workItems, panels,
@@ -114,6 +118,7 @@ export function CenterPages({
     runsOf: (id) => taskQueue.runs[id] ?? [],
     contextOf: (id) => taskContextFor(id),
     patchPlan: (id, plan) => patchWorkItem(id, { plan }),
+    startOf: stepStart,
     spawnChat: (opts) => beginNewChat(opts)
   })
   const oneZoom = useLab('oneZoom')
@@ -338,7 +343,7 @@ export function CenterPages({
               needsYou={new Set(taskQueue.groups.filter((g) => g.itemId !== null && g.severity !== 'review').map((g) => g.itemId as string))}
               // M327. The plan's check step reads the task's witnessed runs; a
               // step's new agent is an ordinary chat in the step's directory, on
-              // the task's backend, its brief INSERTED (M80's rule) by the page.
+              // the agent's own backend or the task's (M1250), its brief INSERTED (M80's rule) by the page.
               checkRuns={taskQueue.runs[item.id] ?? []}
               onSpawnAgent={async (opts) => {
                 // No message here: the focus view claims the new conversation
@@ -346,7 +351,7 @@ export function CenterPages({
                 const r = await beginNewChat({
                   title: opts.title,
                   ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
-                  ...(item.backend === undefined ? {} : { backend: item.backend }),
+                  ...stepStart(item, opts.cwd),
                   ...(item.teammateId === undefined ? {} : { teammateId: item.teammateId })
                 })
                 return r.kind === 'spawned' && r.id !== undefined ? { id: r.id } : { reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }

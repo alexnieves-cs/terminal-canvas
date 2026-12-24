@@ -195,7 +195,7 @@ const STEPS = [
       const codex = ctx.which('codex')
       if (codex === null) return { skip: true, detail: 'no `codex` on the login shell PATH' }
       const argv = ctx.codexArgs({ cwd: '/w', text: 'x', resume: false, sessionId: 'x', agentOptions: { model: 'm', sandbox: 'read-only', approvalPolicy: 'on-request' } })
-      // What comes before `exec` is a global option (codex --help); the rest is exec's.
+      // What came before `exec` would be a global option (codex --help). None since M1250; the rest is exec's.
       const at = argv.indexOf('exec')
       const globalFlags = argv.slice(0, at).filter((a) => /^-/.test(a))
       const execFlags = [...new Set(argv.slice(at).filter((a) => /^-/.test(a)))]

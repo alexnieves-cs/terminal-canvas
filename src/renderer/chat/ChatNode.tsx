@@ -95,7 +95,7 @@ export function ChatNode(props: ChatNodeProps): JSX.Element {
   // M90. The backend from the record (absent is claude); the snapshot's word
   // agrees once main answers. Every codex difference is a named reason.
   const backend = backendOf(props.panel.chat)
-  const answer = (requestId: string, allow: boolean, scope?: 'session'): void => answerRequest(id, snapshot, props.teammateName ?? BACKENDS[backend].label, requestId, allow, scope)
+  const answer = (requestId: string, allow: boolean, scope?: 'session'): void => void answerRequest(id, snapshot, props.teammateName ?? BACKENDS[backend].label, requestId, allow, scope)
   // Subscribed for the re-render a mark causes (the snapshot itself is not
   // replaced by one); the filter is what hides an answered request here.
   useApprovals()
