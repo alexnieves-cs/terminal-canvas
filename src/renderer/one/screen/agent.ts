@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type RefObject } from 'react'
 import { markOf, type Job, type Mark } from '@renderer/eight'
-import { agentIdOf, handoverOpen, handoverState, type Room } from '@shared/rooms'
+import { handoverOpen, handoverState, type Room } from '@shared/rooms'
 import { chatRows, chatStateInput, chatHasRun } from '@renderer/chat/chat-model'
 import { getChat, subscribeChat, type ChatState } from '@renderer/chat/chat-store'
 import { panelName } from '@renderer/palette/panel-name'
@@ -12,6 +12,7 @@ import { supportRow } from '@shared/agent-support'
 import type { OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
 import { lineOf, moments, type Moment } from './moments'
+import { whose } from './whose'
 
 /** M1121. Everything a screen says about its agent, worked out once. */
 export interface ScreenAgent {
@@ -98,10 +99,7 @@ export function useScreenAgent(engine: OneEngine, panelId: string, pace: number 
   const rooms = useRooms(engine.rooms)
   const kind = panel === undefined ? 'none' : isChatPanel(panel) ? 'chat' : isTerminalPanel(panel) ? 'terminal' : 'none'
   const list = useMemo(() => (kind === 'chat' ? moments(chatRows(recent ? chat.turns.slice(-RECENT_TURNS) : chat.turns, chat.live)) : []), [kind, chat.turns, chat.live, recent])
-  // The chat says whose it is; a profile's own list is written a moment later.
-  const mate = panel !== undefined && isChatPanel(panel) ? panel.chat.teammateId : undefined
-  const teammate = engine.teammates?.find((t) => (mate === undefined ? t.chats.includes(panelId) : t.id === mate))
-  const id = agentIdOf({ teammateId: mate ?? teammate?.id, panelId }) ?? panelId
+  const { id, teammate } = whose(panelId, panel !== undefined && isChatPanel(panel) ? panel.chat.teammateId : undefined, engine.teammates ?? [])
   const shown = kind === 'chat'
     ? panelState({ kind: 'chat', status: undefined, dormant: false, chat: chatStateInput(chat.snapshot, chatHasRun(chat)) }, undefined)
     : panelState({ kind: 'terminal', status: session?.status, dormant: session?.dormant ?? false }, state)

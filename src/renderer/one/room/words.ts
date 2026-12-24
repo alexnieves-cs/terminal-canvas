@@ -90,6 +90,9 @@ export const askTidy = (stage: 'breaking' | 'reading', ref: string): string => l
 /** What the agent concluded. `good` is "held" or "clean". */
 export interface Verdict { good: boolean; findings: string[] }
 
+/** Where the form begins in the text it ends. */
+type Placed = Verdict & { at: number }
+
 const WORDS = { breaking: { good: 'held', bad: 'broken' }, reading: { good: 'clean', bad: 'problems' } } as const
 
 /**
@@ -99,6 +102,11 @@ const WORDS = { breaking: { good: 'held', bad: 'broken' }, reading: { good: 'cle
  * end is not one, or says broken and does not say how. Then it is asked again.
  */
 export function verdictIn(text: string, stage: 'breaking' | 'reading'): Verdict | null {
+  const v = placedIn(text, stage)
+  return v === null ? null : { good: v.good, findings: v.findings }
+}
+
+function placedIn(text: string, stage: 'breaking' | 'reading'): Placed | null {
   const w = WORDS[stage], end = text.replace(/[\s`]+$/, '')
   const key = end.lastIndexOf('"verdict"')
   if (key === -1 || !end.endsWith('}')) return null
@@ -107,7 +115,7 @@ export function verdictIn(text: string, stage: 'breaking' | 'reading'): Verdict 
     try { v = JSON.parse(end.slice(at)) } catch { continue }
     if (v.verdict !== w.good && v.verdict !== w.bad) return null
     const findings = (Array.isArray(v.findings) ? v.findings : typeof v.findings === 'string' ? [v.findings] : []).filter((f): f is string => typeof f === 'string' && f.trim() !== '')
-    return v.verdict === w.bad && findings.length === 0 ? null : { good: v.verdict === w.good, findings }
+    return v.verdict === w.bad && findings.length === 0 ? null : { good: v.verdict === w.good, findings, at }
   }
   return null
 }
@@ -116,20 +124,20 @@ export function verdictIn(text: string, stage: 'breaking' | 'reading'): Verdict 
 export function orderIn(text: string): string | null {
   if (!/\n\nHandover \S+\/\d+\.$/.test(text)) return null
   const job = [['Build this.', 'to build'], ['Another agent built this.', 'to break'], ['The work in this folder has a problem.', 'to fix'], ['Read this change cold.', 'to read cold']].find(([opens]) => text.startsWith(opens!))
+  if (text.startsWith(NO_VERDICT) || text.startsWith(NOT_TIDY)) return 'The room asked for its answer again'
   return job !== undefined ? `The room gave it this ${job[1]}` : /<<<<<<< and >>>>>>>/.test(text) ? 'The room gave it a clash to settle' : 'The room asked it to go on'
 }
 
-/** What a report says to a person: its words, then its findings, and the form it is filled in on left out. */
+/** What a report says to a person: its words, then its findings, and the form it is filled in on left out. The verdict is what the agent SAYS: the app has not looked yet. */
 export function reportOf(text: string): { text: string; verdict?: string } {
-  const at = text.lastIndexOf('{', text.lastIndexOf('"verdict"'))
-  if (at === -1 || !/^\{\s*"verdict"/.test(text.slice(at))) return { text }
-  const said = text.slice(0, at).replace(/```\w*\s*$/, '').trimEnd()
+  const before = (at: number): string => text.slice(0, at).replace(/```\w*\s*$/, '').trimEnd()
   for (const stage of ['breaking', 'reading'] as const) {
-    const v = verdictIn(text, stage)
-    if (v !== null) return { text: [said, ...v.findings].filter((x) => x !== '').join('\n\n'), verdict: stage === 'breaking' ? (v.good ? 'Could not break it' : 'Broke it') : v.good ? 'Would keep it' : 'Found a problem' }
+    const v = placedIn(text, stage)
+    if (v !== null) return { text: [before(v.at), ...v.findings].filter((x) => x !== '').join('\n\n'), verdict: stage === 'breaking' ? (v.good ? 'It says it could not break it' : 'It says it broke it') : v.good ? 'It says it would keep it' : 'It says it found a problem' }
   }
   // Still being written, or it is in the middle of what is said.
-  return { text: text.includes('}', at) ? text : said }
+  const at = text.lastIndexOf('{', text.lastIndexOf('"verdict"'))
+  return { text: at === -1 || !/^\{\s*"verdict"/.test(text.slice(at)) || text.includes('}', at) ? text : before(at) }
 }
 
 /** Long enough for a reason. Under what a block may hold, so what follows it is never the part that is cut. */

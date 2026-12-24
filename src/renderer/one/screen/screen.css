@@ -60,7 +60,7 @@
 [data-eight] .zv-told { margin: 0; color: var(--z-ink-2); font-size: var(--z-fs-small); text-align: end; }
 [data-eight] .zv-told > summary { width: fit-content; margin-left: auto; padding: var(--z-1) var(--z-2); border-radius: var(--z-r-s); cursor: pointer; }
 [data-eight] .zv-told > summary:hover { text-decoration: underline; }
-[data-eight] .zv-told > p { max-width: 86%; margin: var(--z-1) 0 0 auto; padding: var(--z-3); border-radius: var(--z-r-l); background: var(--z-sel); color: var(--z-on-sel); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-eight] .zv-told > p { max-width: 86%; margin: var(--z-1) 0 0 auto; padding: var(--z-3); border-radius: var(--z-r-l); background: var(--z-solid); color: var(--z-ink); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-eight] .zv-told > small { color: var(--z-fail-ink); }
 [data-eight] .zv-verdict { display: block; margin-top: var(--z-1); font-weight: 600; }
 [data-eight] .zv-did { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-ink-2); font-size: var(--z-fs-small); }

@@ -48,7 +48,7 @@ export default defineConfig({
     outDir: resolve(__dirname, page.out),
     emptyOutDir: true,
     rollupOptions: { input: { index: resolve(__dirname, page.root, 'index.html') },
-      // The practice page is published file by file: eighty small languages go in one.
+      // The practice page is published file by file: its hundred small language files go in one.
       ...(page.out === 'out/try' ? { output: { manualChunks: (id: string) => (/monaco-editor\/.*\/(?:basic-languages|language)\/[^/]+\//.test(id) ? 'languages' : undefined) } } : {}) }
   },
   resolve: {

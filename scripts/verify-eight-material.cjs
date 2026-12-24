@@ -165,6 +165,8 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   const seen = new Set(), ids = Array.from({ length: 400 }, (_, i) => `agent-${i}`)
   for (const id of ids) seen.add(say(L.lookOf(id)))
   ok('eight.agent.2 an id always wears the same look, and ids one digit apart spread over every form and colour', say(L.lookOf('ada')) === say(L.lookOf('ada')) && seen.size === L.FORM_COUNT * L.HUES.length, `${seen.size} looks`)
+  const matched = Array.from({ length: 300 }, (_, i) => Array.from({ length: 8 }, (_, n) => L.lookOf(`builder-${i % 7}-${i + n}`))).filter((team) => new Set(team.map((l) => l.hue)).size < 8 || new Set(team.map(say)).size < 8)
+  ok('eight.agent.5 eight agents hired one after another wear eight colours', matched.length === 0, say(matched.slice(0, 2)))
   // Said without colour: every state draws a different ring or a different badge.
   const rings = P.MARKS.map((m) => `${L.ringDash(m, m === 'build' || m === 'check' ? 0.5 : null)} ${/need|done|fail/.test(m) ? m : ''}`)
   ok('eight.agent.3 no two states draw the same ring and sign, so none is told by colour alone', new Set(rings).size === P.MARKS.length && L.ringDash('build', null) !== L.ringDash('build', 0.5), say(rings))
