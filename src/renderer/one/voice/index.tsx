@@ -21,7 +21,8 @@ const VoicePart: Part = (props) => {
   const [watched, setWatched] = useState(false)
   const rooms = useRooms(engine.rooms)
   const desk = useDesk(deskFor(engine))
-  const going = goesOn(rooms, desk.drafts)
+  // Not known until the rooms are read, and that is not the same as nothing.
+  const going = rooms === null ? null : goesOn(rooms, desk.drafts)
   const [view, setView] = useState<QuickView | null>(null)
   // What was last on the panel. An ask is about that, so it is held against it.
   const said = useRef<QuickView | null>(null)

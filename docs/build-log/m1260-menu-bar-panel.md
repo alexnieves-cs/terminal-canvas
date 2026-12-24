@@ -36,4 +36,5 @@ Checks: `verify-one-voice.cjs` (no window: the bridge, what may cross, the place
 - The number beside the mark is still the Dock's, which does not count plans that wait to be read.
 - While the app is still opening its rooms, Start asks you to wait a moment.
 - `tc open` and `tc focus` bring a hidden window forward, as they always did.
+- "Work goes on" is about the open workspace. A plan being written in another one does not keep a closed window.
 - App Nap was not measured. By hand on a Mac: the steps are in `docs/eight/state/YV.md`.

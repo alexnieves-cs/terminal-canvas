@@ -53,7 +53,7 @@ export interface QuickView {
 /** What the app's window keeps main told of. `view` is null while nobody looks at the panel: working it out costs something. */
 export interface QuickNews {
   /** There is work that would stop with the window, so closing it hides it. */
-  going: boolean
+  going: boolean | null
   view: QuickView | null
 }
 
@@ -72,7 +72,7 @@ export type QuickToWindow = { kind: 'watch'; on: boolean } | /** Whether nobody 
 /** What the panel is told besides the view. */
 export interface QuickPanelState {
   /** `opening`: the app's window is being started, out of sight, or its rooms are still being read. */
-  app: 'opening' | 'here'
+  app: 'opening' | 'here' | /** They have not come for half a minute. */ 'stuck'
   view: QuickView | null
   /** The window has just been closed with work going on: said once. */
   stayed: boolean

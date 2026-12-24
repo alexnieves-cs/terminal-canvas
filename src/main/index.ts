@@ -658,7 +658,12 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (state.window === null || state.window.isDestroyed()) createWindow(state, stores)
     // M1260. Closed with work going on, it is hidden, and the Dock is how a person asks for it back.
-    else if (oneZoomOpen(stores.layoutStore) && !state.window.isVisible() && !state.window.isMinimized()) state.window.show()
+    else if (oneZoomOpen(stores.layoutStore) && !state.window.isVisible() && !state.window.isMinimized()) {
+      // At launch too, while the page still loads, and a window shown then is blank.
+      const back = state.window
+      if (back.webContents.isLoading()) back.webContents.once('did-stop-loading', () => { if (!back.isDestroyed()) back.show() })
+      else back.show()
+    }
   })
 
   // The UX pass (5.1). The menu-bar count and the system-wide New task chord,

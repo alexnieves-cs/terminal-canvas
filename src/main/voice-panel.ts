@@ -54,6 +54,11 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   let news: QuickNews | null = null
   let watching = false
   let hidden = false
+  /** The last that was heard, kept while the page loads again: closing it in that second must not stop the rooms. */
+  let going = false
+  /** The rooms have not come for as long as an ask would wait. */
+  let late = false
+  let lateTimer: ReturnType<typeof setTimeout> | null = null
   let quitting = false
   let stayed = false
   let stayedTimer: ReturnType<typeof setTimeout> | null = null
@@ -63,7 +68,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   const appWindow = (): BrowserWindow | null => { const w = deps.window(); return w === null || w.isDestroyed() ? null : w }
   const open = (): boolean => panel !== null && !panel.isDestroyed() && panel.isVisible()
   const read = (): boolean => news?.view != null && news.view.rooms !== null
-  const state = (): QuickPanelState => ({ app: read() ? 'here' : 'opening', view: news?.view ?? null, stayed })
+  const state = (): QuickPanelState => ({ app: read() ? 'here' : late ? 'stuck' : 'opening', view: news?.view ?? null, stayed })
   const tell = (): void => { if (panel !== null && !panel.isDestroyed()) panel.webContents.send(PANEL.STATE, state()) }
 
   const toWindow = (wc: WebContents, ask: QuickToWindow): Promise<QuickAnswer> => requestFromRendererWith<QuickAnswer, QuickToWindow>(wc, IPC_EVENTS.QUICK_ASK, ask,
@@ -81,10 +86,17 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   function heard(next: QuickNews | null): void {
     const first = news === null && next !== null
     news = next
+    if (next !== null && next.going !== null) going = next.going
     if (first && watching) watch(true)
     if (first) tellUnseen()
     if (read()) for (const fn of [...waiters]) fn()
+    lateness()
     tell()
+  }
+
+  function lateness(): void {
+    if (read()) late = false
+    if (read() || !open()) { if (lateTimer !== null) clearTimeout(lateTimer); lateTimer = null } else if (!late && lateTimer === null) lateTimer = setTimeout(() => { lateTimer = null; late = true; tell() }, READY_MS)
   }
 
   /* ── The app's window ──────────────────────────────────────────────────── */
@@ -127,12 +139,16 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     if (win === null) return
     hide()
     if (win.isMinimized()) win.restore()
+    // The crash guard gives up after a few. A person who opens it wants one more try.
+    if (win.webContents.isCrashed()) win.webContents.reload()
     win.show()
     app.focus({ steal: true })
     win.focus()
   }
 
   async function carry(ask: QuickAsk): Promise<QuickAnswer> {
+    // Its rooms do not come, so it is opened as it is, for the person to see.
+    if (late && ask.kind === 'go') { if (appWindow() === null) openHidden(); forward(); return { ok: true, said: '' } }
     const win = await ready()
     if (win === null) return { ok: false, reason: 'The app has not opened its rooms. Open Terminal Canvas and look there' }
     const answer = await toWindow(win.webContents, ask)
@@ -143,7 +159,8 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   function ask(what: QuickAsk): Promise<QuickAnswer> {
     const key = JSON.stringify(what), had = asking.get(key)
     if (had !== undefined) return had
-    const mine = carry(what).finally(() => { asking.delete(key); watch() })
+    // Kept before it starts: with the panel gone, it is what makes the window work out what it is about.
+    const mine = Promise.resolve().then(() => carry(what)).finally(() => { asking.delete(key); watch() })
     asking.set(key, mine)
     return mine
   }
@@ -154,13 +171,14 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     wc.on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) forget() })
     wc.on('render-process-gone', forget)
     window.on('close', (event) => {
-      if (!hidesInstead({ one: oneZoomOpen(deps.settings), going: news?.going === true, quitting })) return
+      if (!hidesInstead({ one: oneZoomOpen(deps.settings), going, quitting })) return
       event.preventDefault()
       // Hidden while full screen, a window leaves its black space behind it.
       if (window.isFullScreen()) { window.once('leave-full-screen', () => { if (!window.isDestroyed()) away(window) }); window.setFullScreen(false) } else away(window)
     })
     window.on('closed', () => {
       forget()
+      if (appWindow() === null) going = false
       // Elsewhere the app ends with its last window, and a hidden panel is one.
       if (process.platform !== 'darwin' && panel !== null && !panel.isDestroyed()) panel.destroy()
     })
@@ -245,12 +263,14 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     if (keyboard) { panel.focus(); panel.webContents.focus(); panel.webContents.send(PANEL.SHOWN) }
     if (appWindow() === null) openHidden()
     watch()
+    lateness()
     tell()
   }
   function hide(): void {
     unsay()
     if (panel !== null && !panel.isDestroyed() && panel.isVisible()) panel.hide()
     watch()
+    lateness()
   }
 
   /* ── Who may speak ─────────────────────────────────────────────────────── */
@@ -258,7 +278,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   const fromPanel = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => panel !== null && !panel.isDestroyed() && event.senderFrame === panel.webContents.mainFrame
   ipcMain.handle(IPC.QUICK_VIEW, (event, next: QuickNews | null) => {
     const win = appWindow()
-    if (win !== null && event.senderFrame === win.webContents.mainFrame) heard(next)
+    if (win !== null && event.senderFrame === win.webContents.mainFrame) { if (next === null) going = false; heard(next) }
   })
   ipcMain.handle(PANEL.HELLO, (event) => (fromPanel(event) ? state() : null))
   ipcMain.handle(PANEL.ASK, (event, asked: unknown): Promise<QuickAnswer> | QuickAnswer => {

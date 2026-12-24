@@ -106,6 +106,18 @@ async function run(v) {
     await p.js(`window.quick.close()`); await v.main.js(`require('electron').app.emit('activate')`); await until(() => shown('app'))
   }
 
+  // ── A page that loads again, and one that stays dead ──
+  if (!mac) {
+    await v.inApp('(w) => { w.webContents.reload(); setTimeout(() => w.close(), 400) }'); await sleep(2500)
+    ok('one-voice.stay.9 closed in the second it loads again, it is hidden and not gone', (await v.windows()).app?.visible === false, say(await v.windows()))
+    const t = Date.now(), carried = await p.js(`window.quick.ask({ kind: 'go', place: { level: 'floor' } })`)
+    ok('one-voice.stay.10 an ask made with the panel away is still carried', carried.ok && Date.now() - t < 8000 && await until(() => shown('app')), say({ carried, ms: Date.now() - t }))
+  } else {
+    await v.main.js(`require('electron').app.hide()`); await sleep(1000); await v.tray(); await sleep(800)
+    ok('one-voice.hid.1 with the app hidden by ⌘H the panel still opens', (await shown('panel')) && await p.js(`document.visibilityState === 'visible'`), say(await v.windows()))
+    await p.js(`window.quick.close()`); await v.main.js(`require('electron').app.show()`); await sleep(500)
+  }
+
   // ── With the switch off, all of this is as it was ──
   // By main: on a Mac the page this file first held is gone with its window.
   await v.inApp(`(w) => w.webContents.executeJavaScript("window.canvas.settings.set('labs.oneZoom', false).then(() => true)")`); await sleep(1200)

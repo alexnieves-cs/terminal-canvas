@@ -81,11 +81,11 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   }
 
   const folder = view?.folder
-  const opening = state === null || state.app === 'opening'
+  const opening = state === null || state.app !== 'here', stuck = state?.app === 'stuck'
   const send = async (): Promise<void> => {
     if (text.length > QUICK_TEXT_MAX) { setSaid({ words: `Say it in under ${QUICK_TEXT_MAX} characters`, trouble: true }); return }
     // Its first second: which repository is not known yet, and handing the words over would open the app for nothing.
-    if (opening) { setSaid({ words: 'Your rooms are still opening. Press Start once it says where the work goes' }); return }
+    if (opening) { setSaid({ words: stuck ? 'Your rooms are not open, so nothing was started. Open Terminal Canvas and look there' : 'Your rooms are still opening. Press Start once it says where the work goes' }); return }
     // Sent words stay until it is known that they arrived.
     const went = text
     if (await ask(folder === undefined ? { kind: 'hand', text: went } : { kind: 'say', text: went, folder: folder.path }, 'say')) setText((now) => (now === went ? '' : now))
@@ -109,7 +109,8 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
         sendLabel={!opening && folder === undefined ? 'Continue' : 'Start'} thinking={busy.has('say')} awake={rooms.some((r) => r.working)}
       />
       <p className="quick__where">
-        {opening ? 'Opening your rooms'
+        {stuck ? <>The app has not opened its rooms<Button look="quiet" onClick={() => go({ level: 'floor' })}>Open Terminal Canvas</Button></>
+          : opening ? 'Opening your rooms'
           : folder === undefined ? 'The app will ask which repository this is for'
             : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { void ask({ kind: 'hand', text }, 'say').then((ok) => { if (ok) setText('') }) }}>Somewhere else</Button></>}
       </p>
