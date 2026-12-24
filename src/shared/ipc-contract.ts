@@ -1149,8 +1149,12 @@ export const IPC = {
    * M836 (FR4). A NEW practice repository in a temp folder (one failing test),
    * made in main only when the person presses for it; answers its folder or a
    * refusal in words. Nothing is started: the renderer opens the new-task sheet.
+   * M1290: `skyline` is the first room's project, kept in the app's own data
+   * folder, because a room is there longer than a temp folder is.
    */
   PRACTICE_PREPARE: 'practice:prepare',
+  /** M1290. What the skyline project draws for a name now: its own script, run in main, in a folder main made. */
+  PRACTICE_PICTURE: 'practice:picture',
   /**
    * M250. A .docx becomes a NEW Markdown note beside it, converted in main
    * (mammoth + jszip are main-only dependencies). With no path, main opens the
@@ -2802,7 +2806,9 @@ export interface CanvasBridge {
   }
   /** M836. See PRACTICE_PREPARE. Never rejects. */
   practice: {
-    prepare(): Promise<import('./practice').PracticeResult>
+    prepare(project?: import('./practice').PracticeProject): Promise<import('./practice').PracticeResult>
+    /** M1290. See PRACTICE_PICTURE. Never rejects. */
+    picture(dir: string, name: string): Promise<import('./practice').PracticePicture>
   }
   platform: NodeJS.Platform
   /** M112. A FIELD, not a channel: main decided at launch and stamped an argv flag. */
