@@ -28,10 +28,16 @@ export interface Started {
   running?: boolean
 }
 
-/** A task as the board has it. A team plan of the current app that is at it is somebody at it, whatever the board says. */
+/**
+ * A task as the board has it, except that a team plan of the current app never
+ * moves its card: the card says `todo` while the plan is at it, after it ended
+ * and after it was stopped. All of those are work that had begun.
+ */
 export function startedOf(i: Pick<PersistedWorkItem, 'id' | 'state' | 'plan' | 'merged'>): Started {
-  const running = i.plan?.run !== undefined && i.plan.run.doneAt === undefined
-  return { itemId: i.id, state: running ? 'working' : i.state, merged: i.merged !== undefined, running }
+  const run = i.plan?.run, running = run !== undefined && run.doneAt === undefined
+  const begun = i.plan?.steps.some((s) => s.owner !== undefined || s.startedAt !== undefined) === true
+  const state = running ? 'working' : i.state !== 'todo' ? i.state : run !== undefined ? 'review' : begun ? 'working' : 'todo'
+  return { itemId: i.id, state, merged: i.merged !== undefined, running }
 }
 /** What they let begin again, less what cannot. */
 const lets = (start: ReadonlySet<string>, b: Started): boolean => b.running !== true && start.has(b.itemId)

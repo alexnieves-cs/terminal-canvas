@@ -19,7 +19,8 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
 
 - **Work that had begun waits.** A task that was being worked on, waited for a review, or was finished since, has nothing built in the
   room's own copy, so the room would build it again from nothing. The look over records it as blocked, with a sentence
-  that says why, and the person turns on what they do want built there.
+  that says why, and the person turns on what they do want built there. A team plan never moves its task's card, so its
+  own record is read: the card says to do while the plan works, when it has ended and after it was stopped.
 - **The look over does not guess what will start.** `comesOf` asks the room's own rules. Two pieces that had begun wait
   for the person, and a room gives out nothing new while two things do. A conversation with no name is given no work, and the lead
   brings somebody in for a room that has only those, when it knows the folder.
@@ -55,7 +56,7 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
   order between tasks, which a move never makes.
 - In a room of 24 conversations with no name the lead has no place left to bring anybody to, and the look over says it
   brings somebody.
-- An empty moved room gets nobody by itself, because nothing tells the lead its folder. The look over says so, and to
+- An empty moved room, or one with only unnamed conversations, gets nobody by itself, because nothing tells the lead its folder. The look over says so, and to
   hire somebody or ask for a plan there.
 - With "Restore panel layout" off since the launch, nothing is offered and nothing is said about it.
 - Not tried in the packaged app, on a Mac, or with a person's own canvas. The stand-in for main is a page.

@@ -74,11 +74,11 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
       {begun.length > 0 && (
         <section>
           <h3>{count(begun.length, 'piece')} of work had begun already</h3>
-          <p>In a room it would be built from the beginning, so it waits for you, and so does what comes after it. Turn one on to have it started here too.</p>
+          <p>In a room it would be built from the beginning, so it waits for you, and so does what comes after it.{begun.some((b) => b.running !== true) && ' Turn one on to have it started here too.'}</p>
           <ul className="one-look__begun">
             {begun.map((b) => (
               <li key={b.itemId}>
-                <span id={`${id}${b.itemId}`} dir="auto">{title(b.itemId)}<small>{b.state === 'done' ? 'It was finished on the canvas' : b.state === 'review' ? 'It was waiting for your review' : b.running === true ? 'A team plan of the current app is still at it. Stop that plan, or let it end, to start it here' : 'It was being worked on'}</small></span>
+                <span id={`${id}${b.itemId}`} dir="auto">{title(b.itemId)}<small>{b.state === 'done' ? 'It was finished on the canvas' : b.state === 'review' ? 'It was waiting for your review' : b.running === true ? 'It has a team plan in the current app that has not ended. Stop that plan, or let it end, and you can start it here' : 'It was being worked on'}</small></span>
                 {b.running !== true && <Switch on={start.has(b.itemId)} aria-labelledby={`${id}${b.itemId}`} onChange={(on) => { setStart((was) => { const next = new Set(was); if (on) next.add(b.itemId); else next.delete(b.itemId); return next }) }} />}
               </li>
             ))}
