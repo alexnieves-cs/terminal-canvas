@@ -209,7 +209,7 @@ async function runOnce(tree, f, index) {
       out.phases[p] = r
       if (f.shots !== null && index === 0) { mkdirSync(f.shots, { recursive: true }); const { data } = await app.page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(f.shots, `${tree.label}-${p}.png`), Buffer.from(data, 'base64')) }
     }
-    const busy = await app.js(`window.canvas.agentSession.list().then((l) => l.filter((s) => s.status === 'busy' || s.status === 'working' || s.status === 'running').length).catch(() => null)`)
+    const busy = await app.js(`window.canvas.agentSession.list().then((l) => l.filter((s) => s.status === 'streaming').length).catch(() => null)`)
     out.busyChats = busy
     out.memoryMb = Math.round(R.processTree(app.pid).filter((x) => /electron|crashpad/i.test(x.comm)).reduce((a, x) => a + x.rssKb, 0) / 1024)
     if (f.profile && index === 0) for (const p of f.only) { await app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)})`); out.profile[p] = await profiled(app, () => app.js(`window.__bench.run('${p}', 3000, ${JSON.stringify(idOf[p] ?? null)}).then(() => 0)`)) }

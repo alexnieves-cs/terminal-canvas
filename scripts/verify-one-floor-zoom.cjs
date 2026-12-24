@@ -80,7 +80,7 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const { w: W, h: H } = await js(`(() => { const r = window.__one.stage().getBoundingClientRect(); return { w: r.width, h: r.height } })()`)
   const exact = (a) => a.missed !== true && a.transform === 'none' && a.seen === 1 && a.x === 0 && a.y === 0 && a.w === W && a.h === H
   const press = (key, more = {}) => js(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', ${JSON.stringify({ key, bubbles: true, cancelable: true, ...more })}))`)
-  const focused = () => js(`(() => { const e = document.activeElement; return e?.closest('[data-room-card]')?.dataset.roomCard ?? e?.dataset?.screenOf ?? e?.dataset?.oneLevel ?? e?.className ?? null })()`)
+  const focused = () => js(`(() => { const e = document.activeElement; return e?.closest('[data-room-card]')?.dataset.roomCard ?? e?.closest('[data-screen-of]')?.dataset.screenOf ?? e?.dataset?.oneLevel ?? e?.className ?? null })()`)
 
   // ── The app's toasts ──
   refusePicture()
@@ -192,37 +192,34 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   ok('zoom.slide.2 a small drag comes back', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
 
   // ── A screen, from its tile ──
-  // Stands in for the room's small screens until they are on dev. It goes when the room is left.
-  const tile = () => js(`(() => { const t = document.createElement('button'); t.dataset.screenOf = ${JSON.stringify(ids[4])}; t.textContent = 'Edda'; t.style.cssText = 'position:absolute;left:600px;top:300px;width:300px;height:180px'; document.querySelector('.one-layer[data-one-level="room"]').append(t) })()`)
-  await tile()
+  // The room's own: the first in Payments is Dov's.
   for (let i = 0; i < 6; i += 1) { await js(`window.__one.wheel('[data-screen-of]', -60)`); await sleep(16); if (i === 3) await js(`window.__grow = window.__one.layers().find((l) => l.level === 'screen')`) }
-  const screen = await rest('screen', 'Edda')
+  const screen = await rest('screen', 'Dov')
   const grow = await js(`window.__grow`)
   ok('zoom.screen.1 zooming in over an agent’s small screen goes to that screen, at its true size', exact(screen), JSON.stringify(screen))
   ok('zoom.screen.2 it grew out of the small one', grow != null && grow.x > 100 && grow.w < W, JSON.stringify(grow))
   await press('Escape')
   ok('zoom.screen.3 Escape goes out one level, to the room', exact(await rest('room', 'Payments')), JSON.stringify(await at()))
-  ok('zoom.screen.4 and the keyboard to the small screen', (await focused()) === ids[4], await focused())
+  ok('zoom.screen.4 and the keyboard to the small screen', (await focused()) === ids[3], await focused())
   await press('+')
-  ok('zoom.screen.5 + goes in to what has the keyboard', exact(await rest('screen', 'Edda')))
+  ok('zoom.screen.5 + goes in to what has the keyboard', exact(await rest('screen', 'Dov')))
   // A push that has not been let go, and then a key: the key has the last word.
   for (const [n, key, more, level] of [[6, 'Escape', {}, 'floor'], [2, 'Escape', {}, 'floor'], [8, '0', { metaKey: true }, 'floor']]) {
     await press('0', { metaKey: true }); await rest('floor')
-    await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments'); await tile()
+    await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments')
     for (let i = 0; i < n; i += 1) { await js(`window.__one.wheel('[data-screen-of]', -60)`); await sleep(16) }
     await press(key, more); await sleep(1600)
     ok(`zoom.word.${n} ${n} steps of the wheel towards a screen and then ${key} ends where the key says`, exact(await rest(level)), JSON.stringify(await at()))
   }
-  await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments'); await tile()
-  await js(`document.querySelector('[data-screen-of]').focus()`); await press('+'); await rest('screen', 'Edda')
+  await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments')
+  await js(`document.querySelector('[data-screen-of] .room__screen').focus()`); await press('+'); await rest('screen', 'Dov')
   await press('0', { metaKey: true })
   ok('zoom.screen.6 ⌘0 goes all the way out', exact(await rest('floor')), JSON.stringify(await at()))
 
   // ── In an agent's own terminal ──
   const inTerminal = async () => {
     await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click()`); await rest('room', 'Payments')
-    await tile()
-    await js(`document.querySelector('[data-screen-of]').focus()`); await press('+'); await rest('screen', 'Edda')
+    await js(`document.querySelector('[data-screen-of] .room__screen').focus()`); await press('+'); await rest('screen', 'Dov')
     return waitUntil(() => js(`(() => { const t = document.querySelector('.one-layer[data-here] .xterm textarea'); if (!t) return false; t.focus(); return document.activeElement === t })()`), 4000)
   }
   const watching = await inTerminal()
