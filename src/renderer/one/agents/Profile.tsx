@@ -45,7 +45,7 @@ export function Profile({ engine, id, go, onClose }: Pick<PartProps, 'engine' | 
   const chat = panel !== undefined && isChatPanel(panel) ? panel.chat : undefined
   const backend = mate !== undefined ? backendOf(mate.engine ?? {}) : backendOf(chat ?? {})
   const panels = [...new Set([...record.panels, ...(mate?.chats ?? [])])]
-  const spent = spentOf(panels, (p) => { const c = getChat(p); return c.snapshot === null && c.meta === undefined ? 'closed' :  c.snapshot?.meter?.spentUsd ?? c.snapshot?.costUsd ?? c.meta?.costUsd })
+  const spent = spentOf(panels, (p) => { const c = getChat(p); return c.snapshot === null && c.meta === undefined ? 'unknown' : c.snapshot?.meter?.spentUsd ?? c.snapshot?.costUsd ?? c.meta?.costUsd })
   const title = (itemId: string): string => engine.workItems.find((w) => w.id === itemId)?.title ?? UNKNOWN_TASK
   const to = (place: Parameters<typeof go>[0]): void => { onClose(); go(place) }
   return (
@@ -74,7 +74,7 @@ export function Profile({ engine, id, go, onClose }: Pick<PartProps, 'engine' | 
               ? <RunsOn engine={engine} mate={mate} engines={engines} {...(at.itemId === undefined || chat === undefined ? {} : { inHand: { ...(chat.backend === undefined ? {} : { backend: chat.backend }), ...(panelId === undefined || getChat(panelId).turns[0] === undefined ? {} : { startedAt: getChat(panelId).turns[0]!.at }) } })} />
               : <p>{chat === undefined ? 'This is not an agent the app starts, so there is nothing to choose.' : `${engineWords(chat, engines.facts ?? [])}. It is one conversation, and a conversation stays on what it began with.`}</p>}
           </Part>
-          <Part title="Your plan"><PlanLines facts={factsOf(engines.facts ?? [], backend)} backend={backend} engines={engines} now={now} /></Part>
+          {(mate !== undefined || chat !== undefined) && <Part title="Your plan"><PlanLines facts={factsOf(engines.facts ?? [], backend)} backend={backend} engines={engines} now={now} /></Part>}
           <Part title="What it has cost"><p>{costWords(spent, backend)}.</p></Part>
         </div>
         <Part title="Last pieces of work">

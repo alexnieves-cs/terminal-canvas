@@ -49,18 +49,20 @@ const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${
 function firstTime(events: readonly HandoverEvent[], builtAt: number, builder: AgentId): Outcome {
   let kept: Outcome = 'open'
   for (const e of events.slice(builtAt + 1)) {
-    if (e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean)) return 'came back'
+    if (e.kind === 'sent-back') return 'came back'
+    // Once it held, a fault is one of a later version: the other branch moved on, or somebody went on with it.
+    if (e.kind === 'found' || (e.kind === 'read' && !e.clean)) return kept === 'held' ? kept : 'came back'
     if (e.kind === 'accepted') return 'held'
     if (e.kind === 'read') kept = 'held'
     // Changed again or given up: what this agent made was never judged as it was.
-    if (e.kind === 'fixed' || e.kind === 'dropped' || (e.kind === 'changed' && e.agent !== builder)) return kept
+    if (e.kind === 'fixed' || e.kind === 'dropped' || (e.kind === 'changed' && (kept === 'held' || e.agent !== builder))) return kept
   }
   return kept
 }
 
 /** Why nobody's word on the first version stands. */
-function unjudged(events: readonly HandoverEvent[], builtAt: number): string {
-  const e = events.slice(builtAt + 1).find((x) => x.kind === 'fixed' || x.kind === 'changed' || x.kind === 'dropped')
+function unjudged(events: readonly HandoverEvent[], builtAt: number, builder: AgentId): string {
+  const e = events.slice(builtAt + 1).find((x) => x.kind === 'fixed' || x.kind === 'dropped' || (x.kind === 'changed' && x.agent !== builder))
   return e === undefined ? 'Nobody has judged it yet' : e.kind === 'dropped' ? 'It was given up before anybody judged it' : 'It was changed before anybody judged it'
 }
 
@@ -82,7 +84,7 @@ export function recordOf(rooms: readonly Room[], id: AgentId): AgentRecord {
         const outcome = firstTime(events, at, id)
         const back = events.slice(at + 1).filter((e) => e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean)).length
         if (outcome !== 'open') { out.built.judged += 1; if (outcome === 'held') out.built.held += 1 }
-        piece('built', last('built', 'fixed'), outcome, outcome === 'held' ? 'Built it, and it held the first time' : outcome === 'open' ? `Built it. ${unjudged(events, at)}` : `Built it. It came back ${times(back)}`)
+        piece('built', last('built', 'fixed'), outcome, outcome === 'held' ? 'Built it, and it held the first time' : outcome === 'open' ? `Built it. ${unjudged(events, at, id)}` : `Built it. It came back ${times(back)}`)
       }
       const goes = mine.filter((e) => e.kind === 'found' || e.kind === 'held'), found = goes.filter((e) => e.kind === 'found').length
       if (goes.length > 0) {
@@ -134,15 +136,15 @@ export interface Spent {
   /** Conversations that gave a figure, and those that gave none. */
   said: number
   silent: number
-  /** Closed ones, whose figure is not in this window. */
-  closed: number
+  /** Those this window knows nothing of: closed, not opened yet, or in a terminal. */
+  unknown: number
 }
 
 /** What its conversations reported. One that says nothing is counted as silent, never as free. */
-export function spentOf(panels: readonly string[], costOf: (panelId: string) => number | undefined | 'closed'): Spent {
-  let usd = 0, said = 0, closed = 0
-  for (const p of panels) { const c = costOf(p); if (c === 'closed') closed += 1; else if (c !== undefined) { usd += c; said += 1 } }
-  return { ...(said === 0 ? {} : { usd }), said, silent: panels.length - said - closed, closed }
+export function spentOf(panels: readonly string[], costOf: (panelId: string) => number | undefined | 'unknown'): Spent {
+  let usd = 0, said = 0, unknown = 0
+  for (const p of panels) { const c = costOf(p); if (c === 'unknown') unknown += 1; else if (c !== undefined) { usd += c; said += 1 } }
+  return { ...(said === 0 ? {} : { usd }), said, silent: panels.length - said - unknown, unknown }
 }
 
 /** "$0.00" for something that cost a little is not true. */

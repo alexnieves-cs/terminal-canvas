@@ -12,7 +12,7 @@ returns one row for each backend.
 |---|---|---|---|
 | Asked through | control requests on `stream-json` | `app-server` | nothing the app can ask |
 | Models | `initialize` | `model/list` | "has no list the app can ask for" |
-| Signed in | does not say; the environment report's guess is used, as a guess | `account/read` | the same guess, where there is one |
+| Signed in | does not say it plainly; the environment report's guess is used, as a guess | `account/read` | the same guess, where there is one |
 | Plan use | `get_usage`, and what a running conversation is told (the newer wins) | `account/rateLimits/read` | "does not say how much of a plan is used" |
 
 - **Nothing is estimated.** Plan use is a figure with the time it is from, or a sentence saying there is none. An absent figure is

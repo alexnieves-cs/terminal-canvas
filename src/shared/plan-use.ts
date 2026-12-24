@@ -172,15 +172,21 @@ export type PlanRoom =
 /** Whether a window counts this model's use. A window for one model says nothing about an agent on another. */
 const counts = (w: PlanWindow, model: EngineModel | undefined): boolean => w.only === undefined || (model !== undefined && [model.name, model.value, model.runs ?? ''].some((n) => n.toLowerCase().includes((w.only as string).toLowerCase())))
 
+/** How long a no without a time stands. Nothing else might ever take it back: no work is given, so nobody hears a yes. */
+const NO_STANDS = 30 * 60_000
+/** Whether the service's own no still counts. */
+export const noStands = (use: Extract<PlanUse, { kind: 'reported' }>, now: number): boolean =>
+  use.stopped === true && (use.opensAt !== undefined ? use.opensAt > now : now - use.at < NO_STANDS || use.windows.some((w) => w.resetsAt !== undefined && w.resetsAt > now))
+
 export function planRoom(use: PlanUse | undefined, now: number, model?: EngineModel): PlanRoom {
   if (use === undefined || use.kind === 'silent') return { kind: 'open' }
   // A window that has opened again since it was reported says nothing about now.
   const live = use.windows.filter((w) => counts(w, model) && (w.resetsAt === undefined || w.resetsAt > now))
   const full = live.filter((w) => w.used >= 1).sort((a, b) => (b.resetsAt ?? Infinity) - (a.resetsAt ?? Infinity))[0]
   if (full !== undefined) return { kind: 'out', window: full, ...(full.resetsAt === undefined ? {} : { until: full.resetsAt }) }
-  if (use.stopped === true && use.opensAt !== undefined && use.opensAt > now) return { kind: 'out', until: use.opensAt }
+  if (use.opensAt !== undefined && noStands(use, now)) return { kind: 'out', until: use.opensAt }
   // The service said stop and not until when. With every window it named open again, that word is old.
   const worst = [...live].sort((a, b) => b.used - a.used)[0]
-  if (use.stopped === true && use.opensAt === undefined && (live.length > 0 || use.windows.length === 0)) return { kind: 'out', ...(worst === undefined ? {} : { window: worst, ...(worst.resetsAt === undefined ? {} : { until: worst.resetsAt }) }) }
+  if (use.opensAt === undefined && noStands(use, now) && (live.length > 0 || use.windows.length === 0)) return { kind: 'out', ...(worst === undefined ? {} : { window: worst, ...(worst.resetsAt === undefined ? {} : { until: worst.resetsAt }) }) }
   return worst !== undefined && worst.used >= NEAR ? { kind: 'near', window: worst } : { kind: 'open' }
 }

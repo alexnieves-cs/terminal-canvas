@@ -5,7 +5,7 @@ import { BACKEND_IDS, BACKENDS, backendOf, backendOffered, type AgentBackend } f
 import { engineProblem, factsOf, type EngineProblem } from '@shared/agent-choice'
 import { changeEngine, undoEngine, type Changed } from '@shared/agent-engine'
 import { engineName } from '@shared/agent-support'
-import { NEAR, type EngineFacts, type EngineModel } from '@shared/plan-use'
+import { NEAR, noStands, type EngineFacts, type EngineModel } from '@shared/plan-use'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { OneEngine } from '../contract'
 import type { Engines } from './engines'
@@ -26,8 +26,8 @@ export function Problem({ is, engines }: { is: EngineProblem; engines: Engines }
 
 /** How much of the plan is used, as the service said it and when; or that it does not say. */
 export function PlanLines({ facts, backend, engines, now }: { facts: EngineFacts | undefined; backend: AgentBackend; engines: Engines; now: number }): JSX.Element {
-  if (facts === undefined) return <p>{engines.asking ? `Asking ${engineName(backend)}…` : engines.problem ?? `${engineName(backend)} could not be asked here.`}</p>
-  if (facts.plan.kind === 'silent') return <p>{facts.plan.why}.</p>
+  if (facts === undefined) return engines.asking ? <p>Asking {engineName(backend)}…</p> : <p>{engines.problem ?? `${engineName(backend)} could not be asked here.`} <Again engines={engines} /></p>
+  if (facts.plan.kind === 'silent') return <p>{facts.plan.why}. <Again engines={engines} /></p>
   const { plan } = facts
   return (
     <>
@@ -40,7 +40,10 @@ export function PlanLines({ facts, backend, engines, now }: { facts: EngineFacts
           </li>
         ))}
       </ul>
-      {plan.stopped === true && <p><b>{engineName(backend)} says it takes no more for now.</b>{plan.opensAt === undefined ? '' : ` It opens again ${when(plan.opensAt, now)}.`}</p>}
+      {/* A no is kept until the next word, so one that is over still stands here. */}
+      {plan.stopped === true && (!noStands(plan, now)
+        ? <p>{engineName(backend)} took no more then{plan.opensAt === undefined ? ', and did not say until when' : `. It has opened again since, ${when(plan.opensAt, now)}`}.</p>
+        : <p><b>{engineName(backend)} says it takes no more for now.</b>{plan.opensAt === undefined ? '' : ` It opens again ${when(plan.opensAt, now)}.`}</p>)}
       <p className="one-agent__from">{engineName(backend)} said so {when(plan.at, now)}. <Again engines={engines} /></p>
     </>
   )

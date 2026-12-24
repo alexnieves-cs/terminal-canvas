@@ -105,7 +105,7 @@ const bucket = (o) => ({ limitId: 'codex', limitName: null, primary: null, secon
     const warned = (await reader({ claude, told: fold('allowed_warning') }).of('claude')).plan, no = M.claudeTold(M.foldRateLimit(M.RATE_LIMIT_NONE, { type: 'rate-limit', status: 'rejected', overage: false, windows: {} }, T + 5))
     return {
       pass: warned.stopped === undefined && M.planRoom(warned, T + 5).kind === 'near' && say(warned.windows.map((w) => [w.name, w.used, w.only ?? null, w.at ?? null])) === say([['5 hours', 0.87, null, null], ['7 days', 0.9, 'Opus', T]]) &&
-        no.stopped === true && no.windows.length === 0 && no.opensAt === undefined && M.planRoom(no, T + 6).kind === 'out',
+        no.stopped === true && no.windows.length === 0 && no.opensAt === undefined && M.planRoom(no, T + 6).kind === 'out' && M.planRoom(no, T + 24 * HOUR).kind === 'open',
       warned, no
     }
   })
@@ -159,7 +159,9 @@ const bucket = (o) => ({ limitId: 'codex', limitName: null, primary: null, secon
   await check('one-agents-use.staff.5 with the usual one missing and two makers ready the last of three is of the other, and a full plan gets no lighter model of its own', () => {
     const two = [...both.map((f) => (f.backend === 'claude' ? { ...f, installed: false } : f.backend === 'copilot' ? { ...f, installed: true, signIn: 'found', signedIn: undefined } : f))], out = both.map((f) => (f.backend === 'claude' ? { ...f, plan: { kind: 'reported', at: T, windows: [{ name: '5 hours', used: 1, resetsAt: T + HOUR }] } } : f))
     const made = new Set(staff({ facts: two }).map((t) => M.BACKENDS[t.engine.backend].binary)), light = staff({ facts: out, tasks: [{ title: 'x', small: true }] })
-    return { pass: made.size === 2 && light.every((t) => t.engine.model === undefined), made: [...made], light }
+    // One of them already has yours: whoever is last still gets the other maker.
+    const mine = staff({ facts: two, hands: three.map((t, i) => (i === 0 ? { ...t, engine: { backend: 'codex', by: 'you', at: 1 } } : t)) }).map((t) => M.BACKENDS[t.engine.backend].binary)
+    return { pass: mine.join() === 'codex,copilot' && made.size === 2 && light.every((t) => t.engine.model === undefined), made: [...made], mine, light }
   })
   await check('one-agents-use.names.1 no model is named in the code that chooses', () => {
     const src = ['src/shared/agent-choice.ts', 'src/shared/agent-engine.ts', 'src/shared/plan-use.ts', 'src/shared/agent-support.ts', 'src/main/plan-use.ts'].map((f) => readFileSync(join(ROOT, f), 'utf8')).join('\n')

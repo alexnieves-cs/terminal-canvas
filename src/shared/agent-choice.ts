@@ -92,7 +92,9 @@ export function staff(input: StaffInput): PersistedTeammate[] {
   const usual = backendOf({}), problem = engineProblem(facts, usual, optIn)
   if (problem !== null && problem.maybe !== true && ready[0] !== undefined) {
     const [one] = ready, two = ready.find((b) => BACKENDS[b].binary !== BACKENDS[one].binary), free = open()
-    free.forEach((h, i) => { const b = two !== undefined && free.length >= 3 && i === free.length - 1 ? two : one; give(h, { backend: b }, `${problem.why}, so ${h.name} runs on ${engineName(b)}`) })
+    // The others count too: you may have chosen for one of them.
+    const mixed = team().some((h) => h.engine !== undefined && maker(h) !== BACKENDS[one].binary && maker(h) !== BACKENDS[usual].binary)
+    free.forEach((h, i) => { const b = two !== undefined && !mixed && input.hands.length >= 3 && i === free.length - 1 ? two : one; give(h, { backend: b }, `${problem.why}, so ${h.name} runs on ${engineName(b)}`) })
     return [...changed.values()]
   }
 
