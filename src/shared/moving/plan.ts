@@ -257,6 +257,7 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
   const real = (key: string): boolean => !out.has(key) && (key.startsWith(OWN) || drafts.some((d) => d.key === key))
   const placed = new Set(put.flatMap(([ref, key]) => (real(key) ? refs.get(ref)?.agent ?? [] : [])))
   const settled = new Set<AgentId>()
+  const carried: string[] = []
   for (const [ref, key] of put) {
     const what = refs.get(ref)
     if (what === undefined || !real(key)) continue
@@ -273,14 +274,7 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
       from.tasks = from.tasks.filter((id) => id !== task)
       to.tasks.push(task)
       ;(to.added ??= new Set()).add(task)
-      // Whoever worked on this and on nothing outside that room comes along, unless the person said where they go.
-      for (const id of ties.get(task)?.sure ?? []) {
-        if (placed.has(id) || !from.agents.includes(id) || to.agents.length >= ROOM_TEAM_MAX) continue
-        if (drafts.some((d) => d !== to && d.tasks.some((t) => t !== task && ties.get(t)?.sure.includes(id) === true))) continue
-        drop(id)
-        to.agents.push(id)
-        to.added.add(id)
-      }
+      carried.push(task)
       continue
     }
     const id = what.agent as AgentId
@@ -297,6 +291,23 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
     if (what.panel !== undefined) seats.set(id, what.panel)
     met.add(ref)
   }
+  // Whoever worked on what was put somewhere, and on nothing that is anywhere else, comes along, unless the person said
+  // where they go. Asked once and last: task by task, it would hang on which of two was put first.
+  const along = new Set(carried.flatMap((task) => ties.get(task)?.sure ?? []))
+  let going = [...m.agents.keys()].flatMap((id) => {
+    const theirs = drafts.filter((d) => d.tasks.some((t) => ties.get(t)?.sure.includes(id) === true))
+    const from = withAgent(id), to = theirs[0]
+    return !along.has(id) || theirs.length !== 1 || to === undefined || from === undefined || from === to || placed.has(id) ? [] : [{ id, from, to }]
+  })
+  // Everybody at once, so that whoever leaves a full room makes a place in it. Where it is still too many, the last to come stays where they were.
+  const size = (d: Draft): number => d.agents.length + going.filter((g) => g.to === d).length - going.filter((g) => g.from === d).length
+  for (;;) {
+    const late = [...going].reverse().find((g) => size(g.to) > ROOM_TEAM_MAX)
+    if (late === undefined) break
+    going = going.filter((g) => g !== late)
+  }
+  for (const { id } of going) drop(id)
+  for (const { id, to } of going) { to.agents.push(id); (to.added ??= new Set()).add(id) }
   for (const d of drafts) d.tasks.sort((a, b) => taskOf(m, a).createdAt - taskOf(m, b).createdAt)
   return { met, seats, out }
 }

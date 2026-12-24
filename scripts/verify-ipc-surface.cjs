@@ -399,10 +399,12 @@ app.whenReady().then(() => {
   // own network. `act` is a closed list, and only the window sends it.
   // +1: practice:picture (M1290), what the practice project draws for a name: its
   // own script, run in a folder main made. No file is written.
+  // +3: moving:look / moving:make / moving:undo (M1301) — a canvas into rooms: what
+  // would come of it, the move, and the move taken back. Main plans; it only adds rooms.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
   // +1: env:engines (M1251), what each agent CLI says about itself: models,
   // a sign-in as yes or no, plan use. No model is run and no account named.
-  const EXPECTED_CHANNELS = 249
+  const EXPECTED_CHANNELS = 252
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

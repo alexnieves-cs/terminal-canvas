@@ -56,6 +56,7 @@ import type { PersistedRoutine } from '../shared/routines'
 import type { Shelf } from '../shared/skills'
 import type { PresetTemplate, SessionBackendInfo, PresetListRow, CapturedPanel, MergedWorkspace, FileReadRequest, FileWriteRequest, FileCreateRequest, ToolboxReadRequest, ToolboxPermissionsRequest, WorktreeListRow, WorktreeRemoveResult } from '../shared/ipc-contract'
 import { INERT_EXPORTERS, type Exporters } from './export'
+import { INERT_MOVING, type Moving } from './moving'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
 import { INERT_TEAM, type TeamHandlers } from './team-draft'
 import { INERT_LEAD, type LeadPlanner } from './lead-planner'
@@ -644,6 +645,8 @@ export interface IpcDeps {
    * alone, scrubbed for secrets.
    */
   crashLogFile?: string;
+  /** M1301. A canvas into rooms. Refuses by default, so a harness has a handler on every channel. */
+  moving?: Moving;
   scrubPaths?: () => ScrubPaths;
   /**
    * M37. The worktree verbs. Optional with an inert default, so a harness
@@ -807,6 +810,7 @@ export function registerIpcHandlers(deps: IpcDeps
     toolboxCache,
     diagnosticsDir,
     crashLogFile,
+    moving = INERT_MOVING,
     scrubPaths,
     worktrees = INERT_WORKTREES,
     scrollback = INERT_SCROLLBACK,
@@ -1369,6 +1373,9 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.TEAMMATE_CHOOSE_PLACE, () => palette.choosePlace())
   ipcMain.handle(IPC.ROOM_LIST, (_event, workspaceId: string) => layoutStore.rooms(workspaceId))
   ipcMain.handle(IPC.ROOM_SAVE, (_event, workspaceId: string, save: RoomsSave) => layoutStore.saveRooms(workspaceId, save))
+  ipcMain.handle(IPC.MOVING_LOOK, (_event, workspaceId: unknown, changes: unknown) => moving.look(workspaceId, changes))
+  ipcMain.handle(IPC.MOVING_MAKE, (_event, workspaceId: unknown, changes: unknown, seal: unknown) => moving.make(workspaceId, changes, seal))
+  ipcMain.handle(IPC.MOVING_UNDO, (_event, workspaceId: unknown, moveId: unknown) => moving.undo(workspaceId, moveId))
   ipcMain.handle(IPC.ROUTINE_LIST, () => palette.listRoutines())
   ipcMain.handle(IPC.ROUTINE_SAVE, (_event, routine: PersistedRoutine) => palette.saveRoutine(routine))
   ipcMain.handle(IPC.ROUTINE_DELETE, (_event, id: string) => palette.removeRoutine(id))
