@@ -249,9 +249,12 @@ check('moving.change.12 who comes along with a task, and who does not', () => {
 check('moving.change.15 a chat goes with its tasks when all of them are put in one room, and a room that was left out takes nothing', () => {
   const p = planOf(bare([chat('c')], { workItems: [task('a', { panelId: 'c' }), task('b', { panelId: 'c' })] }), { put: { 'task:a': 'own:z', 'task:b': 'own:z' } })
   const half = planOf(bare([chat('c')], { workItems: [task('a', { panelId: 'c' }), task('b', { panelId: 'c' })] }), { put: { 'task:a': 'own:z' } })
+  // Her tasks start in two rooms, so which of them is put first must not matter.
+  const two = { ...bare([chat('a1', { teammateId: 'ada' }), chat('b1', { teammateId: 'ada', cwd: '/w/web' })], { workItems: [task('a', { panelId: 'a1' }), task('b', { panelId: 'b1' })] }), teammates: [mate('ada')] }
+  const orders = [['a', 'b'], ['b', 'a']].map((o) => planOf(two, { put: Object.fromEntries(o.map((t) => [`task:${t}`, 'own:z'])) }).rooms.map((r) => [r.key, r.tasks.length, r.agents.length]))
   const no = planOf(bare([chat('c')]), { without: ['own:z'], put: { 'panel:c': 'own:z' } })
-  return eq([p.rooms.map((r) => [r.key, r.tasks.length, r.agents.length, r.why]), half.rooms.map((r) => [r.tasks.length, r.agents.length]).sort(), no.unmet.includes('panel:c'), no.rooms.map((r) => r.key)],
-    [[['own:z', 2, 1, 'You put these together']], [[1, 0], [1, 1]], true, ['place:/w/app']])
+  return eq([p.rooms.map((r) => [r.key, r.tasks.length, r.agents.length, r.why]), half.rooms.map((r) => [r.tasks.length, r.agents.length]).sort(), no.unmet.includes('panel:c'), no.rooms.map((r) => r.key), orders],
+    [[['own:z', 2, 1, 'You put these together']], [[1, 0], [1, 1]], true, ['place:/w/app'], [[['own:z', 2, 1]], [['own:z', 2, 1]]]])
 })
 check('moving.change.13 of two chats of one teammate the first asked for goes, and a room of only what they put there says so', () => {
   const p = planned({ put: { 'panel:c-ada-old': keyOf('api'), 'panel:c-ada': keyOf('api') } })
