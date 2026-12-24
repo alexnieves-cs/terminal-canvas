@@ -343,6 +343,11 @@ const bridge: CanvasBridge = {
     consider: (req: unknown) => ipcRenderer.invoke(IPC.RULES_CONSIDER, req),
     onChanged: (listener) => subscribe<void>(IPC_EVENTS.RULES_CHANGED, listener)
   },
+  phone: {
+    view: () => ipcRenderer.invoke(IPC.PHONE_VIEW),
+    act: (act: unknown) => ipcRenderer.invoke(IPC.PHONE_ACT, act),
+    onChanged: (listener) => subscribe<void>(IPC_EVENTS.PHONE_CHANGED, listener)
+  },
   ledger: {
     list: (panelId: string, limit: number) => ipcRenderer.invoke(IPC.LEDGER_LIST, panelId, limit),
     timeline: (filter: TimelineFilter, limit: number) => ipcRenderer.invoke(IPC.LEDGER_TIMELINE, filter, limit),
@@ -622,7 +627,8 @@ const bridge: CanvasBridge = {
     prepare: () => ipcRenderer.invoke(IPC.STARTER_PREPARE)
   },
   practice: {
-    prepare: () => ipcRenderer.invoke(IPC.PRACTICE_PREPARE)
+    prepare: (project) => ipcRenderer.invoke(IPC.PRACTICE_PREPARE, project),
+    picture: (dir, name) => ipcRenderer.invoke(IPC.PRACTICE_PICTURE, dir, name)
   },
   platform: process.platform,
   telemetry: { enabled: telemetryEnabled },

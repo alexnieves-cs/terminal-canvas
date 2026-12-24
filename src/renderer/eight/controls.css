@@ -2,7 +2,7 @@
    :where(), because :is() takes the weight of its heaviest line and beat every rule below. */
 /* The 7.x press shrinks every button (motion-polish.css). These answer in their own way. */
 [data-eight] :where(button, button:active) { transform: none; transition: none; }
-[data-eight] :where(.z8-btn, .z8-icon, button.z8-chip, .z8-choice > button) {
+[data-eight] :where(.z8-btn, .z8-icon, .z8-switch, button.z8-chip, .z8-choice > button) {
   appearance: none;
   margin: 0;
   border: 0;
@@ -17,7 +17,7 @@
   flex: none;
   -webkit-app-region: no-drag;
 }
-[data-eight] :is(.z8-btn, .z8-icon, button.z8-chip, .z8-choice > button):focus-visible { outline: 2px solid var(--z-pri); outline-offset: 2px; }
+[data-eight] :is(.z8-btn, .z8-icon, .z8-switch, button.z8-chip, .z8-choice > button):focus-visible { outline: 2px solid var(--z-pri); outline-offset: 2px; }
 
 [data-eight] .z8-btn {
   display: inline-flex;
@@ -59,6 +59,12 @@
 }
 [data-eight] .z8-icon:hover { background: var(--z-tone); color: var(--z-ink); }
 [data-eight] .z8-icon[aria-pressed="true"] { background: var(--z-sel); color: var(--z-on-sel); }
+
+[data-eight] .z8-switch { box-sizing: border-box; width: 52px; height: 32px; padding: 3px; border-radius: 16px; background: var(--z-switch); transition: background-color var(--z-t-2); }
+[data-eight] .z8-switch > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--z-knob); box-shadow: var(--z-lift-0); color: var(--z-knob-ink); transition: transform var(--z-t-2) var(--z-spring); }
+[data-eight] .z8-switch[aria-checked="true"] { background: var(--z-pri); }
+[data-eight] .z8-switch[aria-checked="true"] > span { transform: translateX(20px); background: var(--z-on-pri); color: var(--z-pri); }
+[data-eight] .z8-switch:disabled { opacity: 0.5; cursor: default; }
 
 [data-eight] .z8-chip {
   display: inline-flex;
@@ -113,6 +119,6 @@
 [data-eight] .z8-choice[data-look="sel"] > button[aria-checked="true"] { color: var(--z-on-sel); }
 
 @media (forced-colors: active) {
-  [data-eight] :is(.z8-btn, .z8-chip, .z8-choice) { border: 1px solid; }
+  [data-eight] :is(.z8-btn, .z8-chip, .z8-choice, .z8-switch) { border: 1px solid; }
   [data-eight] :is(.z8-choice > button[aria-checked="true"], .z8-choice[data-look="sel"] > button[aria-checked="true"], .z8-icon[aria-pressed="true"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }

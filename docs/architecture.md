@@ -59,6 +59,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        env:report / tmux:adoptable / link:open / ledger:list / ledger:usage / ledger:timeline / ledger:event
                        check:output / combine:run / lane:merge / lane:update / lane:clashes / lane:publish / lane:radar
                        rules:list / rules:save / rules:remove / rules:pause / rules:switch / rules:consider / rules:changed
+                       phone:view / phone:act / phone:changed
                        tonight:start / tonight:stop / tonight:status
                        vm:lanes / vm:lanes-changed
                        tournament:start / tournament:stop / tournament:status
@@ -103,7 +104,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        skill:trail
                        agent:pool-start / agent:pool-stop
                        update:check
-                       image:read / starter:prepare / practice:prepare
+                       image:read / starter:prepare / practice:prepare / practice:picture
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
 renderer  <--send---   pty:data (batched ~16ms) / pty:exit                         <--  main

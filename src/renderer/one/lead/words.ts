@@ -3,6 +3,8 @@ import { handoverOpen, handoverState, orderProblem, type HandoverStage, type Roo
 import type { Mark } from '@renderer/eight'
 import type { DeskState, Draft } from './desk'
 
+export { ago, money, sentence } from '@shared/answers/words'
+
 /** M1132. What the lead's surfaces say about a room. No React, so a check can read every sentence. */
 
 export interface Step { work: RoomWork; title: string; line: string; mark: Mark; rank: number }
@@ -82,12 +84,5 @@ export const RECENT_MS = 10 * 60_000
 
 export const asksOf = (asks: readonly LeadAsk[], roomId?: string): LeadAsk[] => asks.filter((a) => roomId === undefined || a.roomId === roomId)
 
-/** Ends in one full stop, whoever wrote it. */
-export const sentence = (s: string): string => `${s.trim().replace(/[.\s]+$/, '')}${/[!?]$/.test(s.trim()) ? '' : '.'}`
-export const money = (usd: number): string => (usd > 0 && usd < 0.01 ? 'less than $0.01' : `$${usd.toFixed(2)}`)
-export function ago(at: number, now: number): string {
-  const m = Math.floor((now - at) / 60_000)
-  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`
-}
 /** The last part of a folder's path: the name people know it by. */
 export const folderName = (path: string): string => path.split(/[/\\]/).filter(Boolean).pop() ?? path

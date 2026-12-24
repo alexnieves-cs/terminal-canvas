@@ -131,13 +131,36 @@ function probe(): Promise<Record<string, string>> {
   return inflight
 }
 
+/**
+ * M1290. Claude Code's own installer puts it in `~/.local/bin` and only PRINTS
+ * the line that adds that folder to PATH, so somebody who did what this app
+ * told them was still told it is not installed. Last in PATH, so nothing the
+ * person has set up is answered by it, and only when `claude` is really there.
+ */
+export function withInstallFolder(env: Record<string, string>): Record<string, string> {
+  if (!env.HOME || !env.PATH) return env
+  const folder = `${env.HOME}/.local/bin`
+  if (env.PATH.split(':').some((p) => p.replace(/\/$/, '') === folder) || whichFromEnv('claude', { PATH: folder }) === null) return env
+  return { ...env, PATH: `${env.PATH}:${folder}` }
+}
+
+/**
+ * The login environment, changed IN PLACE: the agent runtime and the VM lanes
+ * hold the object itself, not `state`. Nothing is taken out, because a program
+ * that started with a variable may still be reading it.
+ */
+export function adoptEnv(state: { loginEnv: Record<string, string>; claudePath: string | null }, env: Record<string, string>): void {
+  Object.assign(state.loginEnv, env)
+  state.claudePath = whichFromEnv('claude', state.loginEnv) ?? state.claudePath
+}
+
 async function probeOnce(): Promise<Record<string, string>> {
 
   const shell = process.env.SHELL || userInfo().shell || '/bin/zsh'
   probed = { shells: [shell], timedOut: false }
 
   try {
-    const resolved = await runLoginShell(shell)
+    const resolved = withInstallFolder(await runLoginShell(shell))
     cached = resolved
     outcome = { path: shell, ok: true }
     console.log(
@@ -153,7 +176,7 @@ async function probeOnce(): Promise<Record<string, string>> {
         `NOT be found. Falling back to process.env.`,
       error
     )
-    cached = { ...process.env } as Record<string, string>
+    cached = withInstallFolder({ ...process.env } as Record<string, string>)
     // A killed probe (the timeout) is "the shell didn't answer" — a slow or
     // prompting rc file — and must never read as "not installed" downstream.
     const killed = typeof error === 'object' && error !== null && ((error as { killed?: boolean }).killed === true || (error as { signal?: string }).signal === 'SIGTERM')

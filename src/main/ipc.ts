@@ -9,6 +9,8 @@ import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
 import { receiptFromBridge } from './proof-attach'
 import { NO_RULES } from '../shared/accept-rules'
+import { PHONE_OFF, readPhoneAct } from '../shared/phone-door'
+import type { PhoneHandlers } from './phone-wiring'
 import type { UsageRow } from '@shared/run-ledger'
 import type { SkillWriteRequest, SkillCreateRequest, SkillRenameRequest, SkillDeleteRequest } from '@shared/ipc-contract'
 import type { PreviewCaptureResult, AssetPutResult, NodeFetchResult, PortableWriteResult, PortableReadResult } from '@shared/ipc-contract'
@@ -158,7 +160,9 @@ export interface PaletteHandlers {
   /** M181. The starter's two files, written once under userData/starter. */
   starterPrepare(): StarterFiles
   /** M836. See PRACTICE_PREPARE. */
-  practicePrepare(): import('../shared/practice').PracticeResult
+  practicePrepare(project?: import('../shared/practice').PracticeProject): import('../shared/practice').PracticeResult
+  /** M1290. See PRACTICE_PICTURE. */
+  practicePicture(dir: string, name: string): Promise<import('../shared/practice').PracticePicture>
   snapshotRestore(at: number, afterId?: number): { kind: 'restored'; workspaceId: string } | { kind: 'refused'; reason: string }
   memoryList(root: string, limit: number): Promise<{ root: string; entries: unknown[]; skipped: number }>
   memoryAdd(req: { root: string; kind: string; text: string; panelId?: string; source?: { conversationId: string; turnId: string; taskId?: string } }): Promise<{ ok: true } | { ok: false; reason: string }>
@@ -778,6 +782,8 @@ export interface IpcDeps {
   panelKits?: PanelKitHandlers;
   /** M894. The data key's state and the person's start-over (bootstrap/sealing-door.ts). */
   sealingDoor?: SealingDoor;
+  /** M1310. The phone's door (main/phone-wiring.ts). Absent: no phone is ever let in. */
+  phones?: PhoneHandlers;
 }
 
 export function registerIpcHandlers(deps: IpcDeps
@@ -997,6 +1003,14 @@ export function registerIpcHandlers(deps: IpcDeps
     const receipt = receiptFromBridge(r?.receipt)
     return rules === undefined || typeof r?.itemId !== 'string' || receipt === undefined ? { kind: 'none' } : rules.consider({ itemId: r.itemId, receipt, ...(r.room === true ? { room: true as const } : {}) })
   })
+  // M1310. An unwired process has no door, and an act it cannot read does nothing.
+  const phones = deps.phones
+  ipcMain.handle(IPC.PHONE_VIEW, () => phones?.view() ?? PHONE_OFF)
+  ipcMain.handle(IPC.PHONE_ACT, (_event, raw: unknown) => {
+    const act = readPhoneAct(raw)
+    if (phones === undefined || act === null) return { ok: false, reason: phones === undefined ? 'phones are not wired in this process' : 'that is not something this can do', view: phones?.view() ?? PHONE_OFF }
+    return phones.act(act)
+  })
   // M479. Shape-checked here; the radar reads each lane's repository itself.
   ipcMain.handle(IPC.LANE_RADAR, (_event, raw: unknown) => {
     const lanes = Array.isArray(raw) ? raw.filter((l): l is { id: string; path: string } => typeof l?.id === 'string' && typeof l.path === 'string' && l.path.startsWith('/')).slice(0, RADAR_LANES_MAX) : []
@@ -1052,7 +1066,8 @@ export function registerIpcHandlers(deps: IpcDeps
   // name a file nobody meant.
   ipcMain.handle(IPC.IMAGE_READ, (_event, path: string) => (typeof path === 'string' && path.startsWith('/') ? palette.imageRead(path) : { kind: 'missing' as const }))
   ipcMain.handle(IPC.STARTER_PREPARE, () => palette.starterPrepare())
-  ipcMain.handle(IPC.PRACTICE_PREPARE, () => palette.practicePrepare())
+  ipcMain.handle(IPC.PRACTICE_PREPARE, (_event, project?: unknown) => palette.practicePrepare(project === 'skyline' ? project : undefined))
+  ipcMain.handle(IPC.PRACTICE_PICTURE, (_event, dir: unknown, name: unknown) => (typeof dir === 'string' && typeof name === 'string' ? palette.practicePicture(dir, name) : { kind: 'refused' as const, reason: 'a folder and a name are needed' }))
   ipcMain.handle(IPC.AGENT_CREATE, (_event, spec: AgentSessionSpec) => agents.create(spec))
   ipcMain.handle(IPC.AGENT_SEND, (_event, id: string, text: string, attachments: ChatAttachment[] = []) => agents.send(id, text, Array.isArray(attachments) ? attachments : []))
   ipcMain.handle(IPC.AGENT_CLIPBOARD_IMAGE, () => agents.clipboardImage())

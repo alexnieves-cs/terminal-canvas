@@ -437,6 +437,9 @@ export class Notification extends EventEmitter {
   close(): void {}
 }
 
+/** M1310. The phone's door is never open here, so its certificate is never shared. */
+export class ShareMenu { popup(): void {} }
+
 export const globalShortcut = {
   register: (): boolean => false,
   isRegistered: (): boolean => false,
@@ -543,5 +546,5 @@ export { hub as __hubForVerify }
 
 export default {
   app, ipcMain, BrowserWindow, webContents, dialog, shell, clipboard, nativeImage, Menu, MenuItem,
-  Tray, Notification, globalShortcut, screen, powerSaveBlocker, powerMonitor, session, net, safeStorage
+  Tray, Notification, ShareMenu, globalShortcut, screen, powerSaveBlocker, powerMonitor, session, net, safeStorage
 }

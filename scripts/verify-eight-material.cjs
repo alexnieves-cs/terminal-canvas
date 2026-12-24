@@ -32,6 +32,14 @@ const { settingDef } = load('src/shared/settings-schema.ts', 'eight-settings.cjs
   ok('eight.switch.2 Full mode does not turn it on: only its own switch does', LABS.labsOff((id) => id === LABS.FULL_SETTING ? true : undefined).has('oneZoom') && !LABS.labsOff((id) => id === 'labs.oneZoom' ? true : undefined).has('oneZoom'))
 }
 
+// ── names in the prompt bar ─────────────────────────────────────────────────
+{
+  const { drawn, markAt } = load('src/renderer/eight/prompt-marks.tsx', 'eight-marks.cjs')
+  const m = (from, to) => ({ from, to, kind: 'room', label: 'x' })
+  const stale = markAt([m(4, 12)], 7, 7), over = [m(0, 8), m(0, 12)], touching = [m(0, 3), m(3, 6)]
+  ok('eight.marks.4 only a name that is drawn can be opened: not one the words no longer hold, and not one under another', stale === -1 && drawn(over, 12).join() === '0' && markAt(over, 12, 10) === -1 && markAt(touching, 6, 3) === 0 && markAt(touching, 6, 5) === 1 && markAt([m(2, 2)], 6, 2) === -1, say({ stale, over: drawn(over, 12) }))
+}
+
 // ── the tokens ──────────────────────────────────────────────────────────────
 const css = bare(readFileSync(join(EIGHT, 'tokens.css'), 'utf8'))
 const tokens = new Map([...css.slice(css.indexOf('[data-eight] {'), css.indexOf('}')).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
