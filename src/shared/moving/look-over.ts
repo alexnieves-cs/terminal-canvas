@@ -1,4 +1,5 @@
 import { handoverOpen, handoverState, recordHandover, reviewRoom, roomPaused, waitingFor, workingHere, type AgentId, type Room, type RoomFacts, type RoomResult } from '../rooms'
+import { look, type LeadFacts } from '../lead/look'
 import type { WorkItemState } from '../work-items'
 
 /**
@@ -18,13 +19,18 @@ export const HELD: Partial<Record<WorkItemState, string>> = {
 const REASONS = Object.values(HELD)
 export const isHeld = (why: string): boolean => REASONS.includes(why)
 
-export interface Started { itemId: string; state: WorkItemState }
+export interface Started {
+  itemId: string
+  state: WorkItemState
+  /** It landed, wherever it was made. The room writes that down by itself and builds nothing. */
+  merged?: boolean
+}
 
 /** What an agent would take up, and what was begun before it came here, which nobody in a room has touched. In the room's order. */
 export function startsIn(room: Room, items: readonly Started[]): { fresh: string[]; begun: Started[] } {
   const open = room.plan.flatMap((w) => {
     const item = items.find((i) => i.itemId === w.itemId), s = handoverState(room.handovers.find((h) => h.itemId === w.itemId))
-    if (item === undefined || !handoverOpen(s) || s.stage === 'deciding' || s.stuck || s.blocked !== undefined) return []
+    if (item === undefined || item.merged === true || !handoverOpen(s) || s.stage === 'deciding' || s.stuck || s.blocked !== undefined) return []
     // Under way in the room it came from: it goes on from there, whatever the board says.
     return [{ itemId: item.itemId, state: item.state, held: s.stage === 'building' && HELD[item.state] !== undefined }]
   })
@@ -51,20 +57,30 @@ export type Comes =
   | { kind: 'starts' }
   /** Nobody is in it, and the lead brings somebody in for work. */
   | { kind: 'hires' }
-  /** Only conversations without a name: they are given no work, and the lead sees the room as staffed. */
-  | { kind: 'nobody' }
+  /** Only conversations without a name, which are given no work while the lead sees the room as staffed; or nobody, and the lead cannot bring anybody. */
+  | { kind: 'nobody'; empty: boolean }
   /** So much waits for the person that the room gives out nothing new. */
   | { kind: 'paused'; waiting: number }
   | { kind: 'stopped' }
 
-export function comesOf(room: Room, items: readonly Started[], start: ReadonlySet<string>, facts: RoomFacts, takesWork: (agent: AgentId) => boolean): { work: string[]; comes: Comes } {
+export function comesOf(room: Room, items: readonly Started[], start: ReadonlySet<string>, facts: RoomFacts, takesWork: (agent: AgentId) => boolean, leadBrings: (opened: Room, work: readonly string[]) => boolean): { work: string[]; comes: Comes } {
   const { fresh, begun } = startsIn(room, items), held = new Set(begun.flatMap((b) => (start.has(b.itemId) ? [] : [b.itemId])))
   const work = room.plan.flatMap((w) => (!held.has(w.itemId) && (fresh.includes(w.itemId) || begun.some((b) => b.itemId === w.itemId)) ? [w.itemId] : []))
   if (work.length === 0) return { work, comes: { kind: 'nothing' } }
   const opened = lookOver(room, items, { start, stop: false, at: 0 }), next = opened.ok ? opened.value : room
   if (next.stopped !== undefined) return { work, comes: { kind: 'stopped' } }
+  const team = workingHere(next)
+  if (team.length > 0 && !team.some(takesWork)) return { work, comes: { kind: 'nobody', empty: false } }
   const waiting = waitingFor(next, facts)
   if (roomPaused(waiting)) return { work, comes: { kind: 'paused', waiting: waiting.length } }
-  const team = workingHere(next)
-  return { work, comes: { kind: team.length === 0 ? 'hires' : team.some(takesWork) ? 'starts' : 'nobody' } }
+  if (team.length > 0) return { work, comes: { kind: 'starts' } }
+  return { work, comes: leadBrings(next, work) ? { kind: 'hires' } : { kind: 'nobody', empty: true } }
+}
+
+/** Asked of the lead itself. It names each piece that it can bring nobody for: most often it does not know the folder, which it tells from a room's own agents. */
+export function leadBrings(rooms: readonly Room[], facts: LeadFacts): (opened: Room, work: readonly string[]) => boolean {
+  return (opened, work) => {
+    const { asks } = look(rooms.map((r) => (r.id === opened.id ? opened : r)), facts)
+    return work.some((itemId) => !asks.some((a) => a.kind === 'hands' && a.roomId === opened.id && a.itemId === itemId))
+  }
 }

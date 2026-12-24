@@ -22,8 +22,11 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
   that says why, and the person turns on what they do want built there.
 - **The look over does not guess what will start.** `comesOf` asks the room's own rules. Two pieces that had begun wait
   for the person, and a room gives out nothing new while two things do. A conversation with no name is given no work.
-  An empty room is different: the lead brings somebody in, and that uses the person's plan. The first version said
-  "Agents here begin on this" in all three.
+  In an empty room the lead is asked, by its own code, whether it can bring somebody in. For a moved one it mostly
+  cannot: it tells the folder from a room's own agents. The first version said "Agents here begin on this" in all of
+  these.
+- **What was merged on the canvas since is left alone.** The room writes that down by itself, so it is neither held nor
+  said to start.
 - **Yes means the plan on screen.** Pressed while a change is still being worked out, the yes shows that answer and asks
   again. When the canvas changed meanwhile, the new plan is shown and nothing is made.
 - **The step is for every unread room**, not only moved ones: a room from a file or from somebody else has the same
@@ -40,7 +43,8 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
   undone, changed meanwhile, refused, put off, newer, and all of it by keyboard. 200 panels and 200 tasks open as a plan
   in under a second.
 - `door.look.*` in `scripts/verify-one-moving-door.cjs`: what the look over says is held against what the room's own
-  runner then does, over every moved room, every state its work was in and every choice; that a stopped room starts
+  runner then does and what the lead's own look would, over every moved room, every state its work was in and every
+  choice; that a stopped room starts
   nothing; and which move can be undone.
 - Pictures in light and dark were looked at: `npm run dev:web`, then `/one-moving/` (`?theme=dark&rooms=1&many=200`).
 
@@ -48,7 +52,8 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
 
 - A room with only unnamed conversations has work and nobody to do it, and the lead does not see that: it counts them as
   able to take it (`src/shared/lead/look.ts`). The look over says so. Asked of the lead.
-- That the lead brings somebody into an empty room is read from its code. `door.look.4` runs the runner, not the lead.
+- An empty moved room gets nobody by itself, because nothing tells the lead its folder. The look over says so, and to
+  hire somebody or ask for a plan there.
 - With "Restore panel layout" off since the launch, nothing is offered and nothing is said about it.
 - Not tried in the packaged app, on a Mac, or with a person's own canvas. The stand-in for main is a page.
 - The floor says of an unread room that it came from somewhere else, and names an agent by its folder. Asked of the lead.

@@ -1,10 +1,15 @@
 import { useId, useState, type JSX } from 'react'
 import { Button, Sheet, Switch } from '@renderer/eight'
-import { comesOf, lookOver, startsIn, type Comes, type Started } from '@shared/moving'
+import { comesOf, leadBrings, lookOver, startsIn, type Comes, type Started } from '@shared/moving'
 import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
+import { factsFor } from '../lead/desk-for'
 import { roomFacts } from '../room/facts'
 import { count } from './words'
+
+/** A team plan of the current app that is at it is somebody at it, whatever the board says. */
+const startedOf = (i: OneEngine['workItems'][number]): Started =>
+  ({ itemId: i.id, state: i.plan?.run !== undefined && i.plan.run.doneAt === undefined ? 'working' : i.state, merged: i.merged !== undefined })
 
 function sentence(comes: Comes, n: number): string {
   const it = n === 1 ? 'this' : `these ${n}`
@@ -12,8 +17,10 @@ function sentence(comes: Comes, n: number): string {
     case 'nothing': return 'Nothing here would start by itself. Once the room is open, you and the lead can give it work.'
     case 'starts': return `Agents here begin on ${it}, in this order, as they come free. They use your plan or key.`
     case 'hires': return `Nobody works here yet. The lead brings agents in, and they begin on ${it}. They use your plan or key.`
-    case 'nobody': return `Nobody here takes work by themselves: these are conversations without a name. So nothing starts until you hire somebody for ${it}.`
-    case 'paused': return `${comes.waiting} things here would wait for you, and a room gives out nothing new while two do. So ${n === 1 ? 'this waits' : `these ${n} wait`} until you have dealt with them.`
+    case 'nobody': return comes.empty
+      ? `Nobody works here yet, and the lead cannot tell whom to bring in. Nothing starts until you hire somebody for ${it}, or ask for a plan here.`
+      : `Nobody here is given work, because a conversation without a name takes none. Nothing starts until you hire somebody for ${it}.`
+    case 'paused': return `${comes.waiting} things here would wait for you, and a room gives out nothing new while two do. Once fewer than two are left, agents begin on ${it}. They use your plan or key.`
     case 'stopped': return `Everybody in this room was stopped. Nothing starts until you press Go on in it.`
   }
 }
@@ -28,11 +35,12 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const id = useId()
-  const items = engine.workItems.map((i): Started => ({ itemId: i.id, state: i.state }))
+  const items = engine.workItems.map(startedOf)
   const { begun } = startsIn(room, items)
   const title = (itemId: string): string => engine.workItems.find((i) => i.id === itemId)?.title ?? itemId
   const notes = room.memory.filter((n) => n.by === 'import')
-  const { work, comes } = comesOf(room, items, start, roomFacts(room), (a) => a.startsWith('t:') && (engine.teammates?.some((t) => a === `t:${t.id}`) ?? true))
+  const { work, comes } = comesOf(room, items, start, roomFacts(room), (a) => a.startsWith('t:') && (engine.teammates?.some((t) => a === `t:${t.id}`) ?? true),
+    (opened, open) => leadBrings(engine.rooms.get() ?? [], factsFor(engine, engine.teammates ?? []))(opened, open))
   const starts = comes.kind === 'starts' || comes.kind === 'hires'
 
   const done = async (stop: boolean): Promise<void> => {
@@ -43,7 +51,7 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
         const now = rooms.find((x) => x.id === room.id)
         if (now === undefined) return { ok: false, reason: 'That room is not here' }
         // Its state as it is now: an agent may have finished it while this was read.
-        const next = lookOver(now, engine.workItemsRef.current.map((i) => ({ itemId: i.id, state: i.state })), { start, stop, at: Date.now() })
+        const next = lookOver(now, engine.workItemsRef.current.map(startedOf), { start, stop, at: Date.now() })
         return next.ok ? { ok: true, value: rooms.map((x) => (x === now ? next.value : x)) } : next
       })
       if (r.ok) onClose()
@@ -56,7 +64,7 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
       title={`Look over “${room.name}”`} modal className="one-look" onClose={onClose}
       actions={
         <>
-          {starts && <Button look="quiet" disabled={busy} onClick={() => { void done(true) }}>Open it, start nothing</Button>}
+          {(starts || comes.kind === 'paused') && <Button look="quiet" disabled={busy} onClick={() => { void done(true) }}>Open it, start nothing</Button>}
           <Button look="main" disabled={busy} onClick={() => { void done(false) }}>{starts ? 'Start the room' : 'Open the room'}</Button>
         </>
       }
