@@ -95,7 +95,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   }
 
   function lateness(): void {
-    if (read()) late = false
+    if (read() || !open()) late = false
     if (read() || !open()) { if (lateTimer !== null) clearTimeout(lateTimer); lateTimer = null } else if (!late && lateTimer === null) lateTimer = setTimeout(() => { lateTimer = null; late = true; tell() }, READY_MS)
   }
 
@@ -115,6 +115,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     if (win !== null && news !== null) void toWindow(win.webContents, { kind: 'away', on: hidden })
   }
   function openHidden(): void {
+    late = false
     heard(null)
     deps.openHidden()
     const win = appWindow()
@@ -171,6 +172,8 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     wc.on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) forget() })
     wc.on('render-process-gone', forget)
     window.on('close', (event) => {
+      // A dead page is doing nothing, and closing it is how a person gets a new one.
+      if (wc.isCrashed()) return
       if (!hidesInstead({ one: oneZoomOpen(deps.settings), going, quitting })) return
       event.preventDefault()
       // Hidden while full screen, a window leaves its black space behind it.
@@ -234,7 +237,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     made.on('blur', () => { if (made.isVisible()) blurred = Date.now(); hide() })
     // Made again the next time it is asked for.
     wc.on('render-process-gone', () => { if (!made.isDestroyed()) made.destroy() })
-    made.on('closed', () => { if (panel === made) panel = null })
+    made.on('closed', () => { if (panel !== made) return; panel = null; watch(); lateness() })
     wc.on('will-navigate', (event) => event.preventDefault())
     wc.on('will-attach-webview', (event) => event.preventDefault())
     wc.setWindowOpenHandler(() => ({ action: 'deny' }))

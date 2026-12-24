@@ -19,6 +19,7 @@
 5. Click the menu bar item twice: the panel opens and goes.
 6. Click the Dock icon: the window is back. ⌘Q quits with the window hidden.
 7. The mark in the menu bar reads well in light, dark and over a busy wallpaper. The other mouse button opens the menu.
+8. Turn notifications on, close the window with work going on, and click the one that comes: the window is back.
 
 **For the others**
 - The app's window can be hidden for hours with work going on. `document.hidden` is true then, though Chromium does not know it: use it to stop drawing, never to stop work, and do not wait for a paint before work goes on.

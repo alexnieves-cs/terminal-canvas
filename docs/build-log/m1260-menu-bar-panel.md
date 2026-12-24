@@ -13,7 +13,8 @@ Talking to it is the next step.
   keyboard and the app you were in stays the one in front.
 - **Closing the window hides it while work goes on**, and the panel says so the first time (`voice.json` remembers).
   "Work goes on" is a plan being written or waiting, or a task in a room that is not over and that you did not stop.
-  With nothing going on, on quit, and with the switch off, closing is closing. The Dock brings a hidden window back.
+  While the page loads again, what was last known decides.
+  With nothing going on, on quit, with a page that crashed for good, and with the switch off, closing is closing. The Dock brings a hidden window back.
 - **What the page may ask is checked twice.** Main reads four asks and drops the rest (`parseQuickAsk`). The app's window starts
   work only in the folder it last offered, and starts a plan only when its version is the one that was read.
 - **What is going on is worked out only while the panel is open**, because it reads every agent's state.
@@ -34,7 +35,8 @@ Checks: `verify-one-voice.cjs` (no window: the bridge, what may cross, the place
 - Finished work is opened in the app, not shown or accepted here. That comes with the proof lane's one door for answering.
 - A question typed here starts a room. Answers come with the lead's lane.
 - The number beside the mark is still the Dock's, which does not count plans that wait to be read.
-- While the app is still opening its rooms, Start asks you to wait a moment.
+- While the app is still opening its rooms, Start asks you to wait a moment. After half a minute it says that they did not
+  open, and offers the app.
 - `tc open` and `tc focus` bring a hidden window forward, as they always did.
 - "Work goes on" is about the open workspace. A plan being written in another one does not keep a closed window.
 - App Nap was not measured. By hand on a Mac: the steps are in `docs/eight/state/YV.md`.

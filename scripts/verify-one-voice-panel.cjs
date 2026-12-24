@@ -118,6 +118,12 @@ async function run(v) {
     await p.js(`window.quick.close()`); await v.main.js(`require('electron').app.show()`); await sleep(500)
   }
 
+  for (let i = 0; i < 4; i += 1) { await v.inApp('(w) => { w.webContents.forcefullyCrashRenderer() }'); await sleep(1800) }
+  await p.js(`window.quick.close()`); await v.tray()
+  ok('one-voice.dead.1 with a page that stays dead, the panel says so after half a minute', await has(p, 'has not opened its rooms', 36000), await words(p))
+  await p.js(press('Open Terminal Canvas'))
+  ok('one-voice.dead.2 and opening it from there loads it again', await until(async () => (await shown('app')) && !(await v.inApp('(w) => w.webContents.isCrashed()')) && await v.inApp(`(w) => w.webContents.executeJavaScript("document.querySelector('.one') !== null")`), 20000), say(await v.windows()))
+
   // ── With the switch off, all of this is as it was ──
   // By main: on a Mac the page this file first held is gone with its window.
   await v.inApp(`(w) => w.webContents.executeJavaScript("window.canvas.settings.set('labs.oneZoom', false).then(() => true)")`); await sleep(1200)

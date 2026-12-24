@@ -82,8 +82,13 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
 
   const folder = view?.folder
   const opening = state === null || state.app !== 'here', stuck = state?.app === 'stuck'
+  const tooLong = (): boolean => {
+    if (text.length <= QUICK_TEXT_MAX) return false
+    setSaid({ words: `Say it in under ${QUICK_TEXT_MAX} characters`, trouble: true })
+    return true
+  }
   const send = async (): Promise<void> => {
-    if (text.length > QUICK_TEXT_MAX) { setSaid({ words: `Say it in under ${QUICK_TEXT_MAX} characters`, trouble: true }); return }
+    if (tooLong()) return
     // Its first second: which repository is not known yet, and handing the words over would open the app for nothing.
     if (opening) { setSaid({ words: stuck ? 'Your rooms are not open, so nothing was started. Open Terminal Canvas and look there' : 'Your rooms are still opening. Press Start once it says where the work goes' }); return }
     // Sent words stay until it is known that they arrived.
@@ -112,7 +117,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
         {stuck ? <>The app has not opened its rooms<Button look="quiet" onClick={() => go({ level: 'floor' })}>Open Terminal Canvas</Button></>
           : opening ? 'Opening your rooms'
           : folder === undefined ? 'The app will ask which repository this is for'
-            : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { void ask({ kind: 'hand', text }, 'say').then((ok) => { if (ok) setText('') }) }}>Somewhere else</Button></>}
+            : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { if (!tooLong()) void ask({ kind: 'hand', text }, 'say').then((ok) => { if (ok) setText('') }) }}>Somewhere else</Button></>}
       </p>
       {/* There before its words are, or a screen reader does not hear them arrive. */}
       <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.words}</p>
