@@ -1,5 +1,5 @@
 import {
-  busyWith, handoverBegun, handoverOpen, handoverState, makeMove, orderProblem, standingEvents, startProblem, whoCouldTake, workingHere,
+  busyWith, handoverBegun, handoverOpen, handoverState, makeMove, orderProblem, ROOM_TEAM_MAX, standingEvents, startProblem, whoCouldTake, workingHere,
   type AgentId, type HandoverStage, type HandoverState, type Room, type RoomMove, type RoomWork, type WaitingItem
 } from '../rooms'
 import { TEAMMATES_MAX, type PersistedTeammate } from '../teammates'
@@ -128,8 +128,8 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
     if (here.some(may)) continue
     const because = p.state.stuck
       ? `${said(p.title)} came back broken ${p.state.rounds} times`
-      : `Nobody here may ${VERB[p.state.stage]} ${said(p.title)}: ${here.length > 0 ? 'they have all had a part in it' : workingHere(p.room).length === 0 ? 'the room is empty' : 'the conversations in it have folders of their own'}`
-    const out = p.room.team.find((s) => s.lentTo !== undefined && rooms.find((r) => r.id === s.lentTo)?.stopped === undefined && may(s.agentId) && free(rooms, s.agentId, facts) && lentByLead(moves, s.agentId) && !undidLike(idOf('return', s.agentId, p.room.id, '')))
+      : `Nobody here may ${VERB[p.state.stage]} ${said(p.title)}: ${here.length > 0 ? 'they have all had a part in it' : workingHere(p.room).length === 0 ? 'the room is empty' : 'nobody in it can be given work'}`
+    const out = p.room.team.find((s) => s.lentTo !== undefined && rooms.find((r) => r.id === s.lentTo)?.stopped === undefined && facts.takes(s.agentId) && may(s.agentId) && free(rooms, s.agentId, facts) && lentByLead(moves, s.agentId) && !undidLike(idOf('return', s.agentId, p.room.id, '')))
     if (out !== undefined) {
       yield { move: { id: nth(moves, idOf('return', out.agentId, p.room.id, '')), why: `${because}, so ${facts.nameOf(out.agentId)} comes back`, act: { kind: 'return', roomId: p.room.id, agentId: out.agentId } } }
       continue
@@ -146,6 +146,7 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
     const folder = facts.folder(p.room)
     const cannot = tookBackHire(p.room) || undidLike(idOf('hire', p.work.itemId, step, '')) || undidLend(undid, p) ? 'You took back the last one I brought in, so bring in whoever you like'
       : made(id) ? 'The one I brought in is not here any more, so bring in whoever you like'
+        : p.room.team.length >= ROOM_TEAM_MAX ? `The room holds ${ROOM_TEAM_MAX} agents, the most it can, so take somebody out first`
         : here.length >= growCap(facts.limit) ? `The room already has ${here.length} agents, which is the most it may have`
           : known !== undefined ? null
             : folder === undefined ? 'I do not know which folder this room works in'

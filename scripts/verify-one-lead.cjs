@@ -246,8 +246,13 @@ check('lead.look.4 broken three times: what went wrong is written down as the ag
 check('lead.look.17 conversations from the canvas are not hands: somebody is brought in for them as for an empty room, once, and not when a profile is there', () => {
   const r = newRoom('r', { team: ['p1', 'p2'].map((p) => ({ agentId: `p:${p}`, panelId: p })), plan: work('x') })
   const l = M.look([r], facts()), next = does([r], l), gone = newRoom('r', { team: seats('t:gone'), plan: work('x') })
-  return l.move?.act.kind === 'hire' && /folders of their own/.test(l.move.why) && next.ok && M.look(next.value, facts()).move === undefined &&
+  return l.move?.act.kind === 'hire' && /nobody in it can be given work/.test(l.move.why) && next.ok && M.look(next.value, facts()).move === undefined &&
     M.look([gone], facts({ takes: (a) => M.takesWork(a, () => false) })).move?.act.kind === 'hire' && M.look([gone], facts()).move === undefined || [l, next]
+})
+check('lead.look.18 a room with no seat left says so, and one with a seat left is given somebody', () => {
+  const full = newRoom('r', { team: Array.from({ length: R.ROOM_TEAM_MAX }, (_, i) => ({ agentId: `p:${i}`, panelId: `${i}` })), plan: work('x') })
+  const l = M.look([full], facts()), one = M.look([{ ...full, team: full.team.slice(1) }], facts())
+  return l.move === undefined && l.asks[0]?.kind === 'hands' && /take somebody out first/.test(l.asks[0].say) && one.move?.act.kind === 'hire' || [l, one]
 })
 check('lead.look.16 a room you stopped is left alone: nobody is hired for it, lent to it or out of it, or sent home', () => {
   const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', STUCK), idle = newRoom('q', { team: seats('t:c'), plan: [] })

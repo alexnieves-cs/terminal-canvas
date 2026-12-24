@@ -21,7 +21,7 @@ to take your recipes with you” waits for your answer." **Show me** opens where
 - **A press in the lead's plan that waits on main has a time limit** (M1136 had none). The same buttons between two agents
   in the room are the room's own and still have none. After 45 seconds the button comes back and the lead says
   that the app has not answered yet. The press itself is not given up: pressed again it is joined, never sent twice, and
-  the line goes once it has worked. If main never answers that press, only opening the app again frees the task.
+  the line goes once it has worked. If main never answers that press, only opening the app again frees that press.
 - **"Try again" in a stopped room** now reads "Press Go on before you try again", because nothing can be tried there. The
   line above the bar and the answers say it too.
 - **Conversations moved over from the canvas are not hands.** They work in folders of their own, so the room's runner gives
