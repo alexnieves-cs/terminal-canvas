@@ -16,7 +16,10 @@ import type { Workspace } from '../shared/layout-schema/types'
 const TITLE_MAX = 200, GOAL_MAX = 600, WHY_MAX = 300
 /** Scrubbed first and cut after: half a key is not a shape the scrubber knows. */
 export function said(text: string, max: number): string {
-  const clean = outward(text, 'the phone').text.replace(/\s+/g, ' ').trim()
+  const once = outward(text, 'the phone')
+  // A line break written out, as JSON shows it (`\\n`, `\\u000a`): its last letter stands against a key that begins the next line and hides it.
+  const again = outward(once.text.replace(/\\+(?:u[0-9a-f]{4}|x[0-9a-f]{2}|[nrtbfv])/gi, ' '), 'the phone')
+  const clean = (again.redacted > 0 ? again : once).text.replace(/\s+/g, ' ').trim()
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`
 }
 

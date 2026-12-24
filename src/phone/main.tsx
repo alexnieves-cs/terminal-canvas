@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { Button, Chip, IconButton } from '@renderer/eight'
 import type { DecideItem } from '@shared/decide'
 import type { PhoneHome, PhoneRoom } from '@shared/phone-page'
-import { home, known, leave, pair } from './door'
-import { Item, Next } from './Item'
-import { ago, KIND, opens, PAIR_WRONG, roomLine, taskLine, taskMark, things } from './words'
+import { home, known, leave, outdated, pair } from './door'
+import { Item, Next, Waits } from './Item'
+import { ago, PAIR_WRONG, roomLine, taskLine, taskMark, things } from './words'
 import './page.css'
 
 /**
@@ -44,9 +44,9 @@ function Connect({ code: offered, onIn }: { code: string; onIn: () => void }): J
     setWrong(r.kind === 'refused' ? PAIR_WRONG[r.error] ?? 'The Mac refused. Show a new code there and scan it.' : `No answer from ${MAC}. Check that this phone is on the same Wi-Fi and the Mac is awake, then try again.`)
   }
   return (
-    <Door title={`Connect to ${MAC}`} action={spent ? undefined : <Button look="main" big disabled={busy} onClick={() => { void go() }}>{busy ? 'Connecting' : 'Connect this phone'}</Button>}>
+    <Door title={`Connect to ${MAC}`} action={spent ? (known() ? <Button big onClick={onIn}>Open your rooms</Button> : undefined) : <Button look="main" big disabled={busy} onClick={() => { void go() }}>{busy ? 'Connecting' : 'Connect this phone'}</Button>}>
       {wrong === null
-        ? <p>You will see its rooms and what waits for you there. This phone cannot type to an agent, start one, or open a file.</p>
+        ? <p>You will see its rooms and what waits for you there. You can also turn a request down, or send work back to be gone over again. Everything else is done on the Mac.</p>
         : <p role="alert" className="wrong">{wrong}</p>}
     </Door>
   )
@@ -55,12 +55,6 @@ function Connect({ code: offered, onIn }: { code: string; onIn: () => void }): J
 const Dots = ({ room }: { room: PhoneRoom }): JSX.Element => (
   <span className="dots" aria-hidden="true">{room.tasks.slice(0, 24).map((t, i) => <i key={i} data-mark={taskMark(t)} data-full={t.stage === 'accepted' || undefined} />)}</span>
 )
-
-/** Something that waits, as a row. What can only be answered on the Mac says so and is not a button that leads nowhere. */
-function Waits({ item, open }: { item: DecideItem; open: (id: string) => void }): JSX.Element {
-  const inside = <><span className="wait__kind"><i aria-hidden="true" />{KIND[item.kind]}{item.room === undefined ? '' : ` in ${item.room.name}`}</span><b>{item.title}</b><span className={item.kind === 'request' ? 'wait__why wait__code' : 'wait__why'}>{item.why}</span></>
-  return <li>{opens(item) ? <button type="button" className="wait" onClick={() => open(item.id)}><span>{inside}</span><Next /></button> : <div className="wait"><span>{inside}</span></div>}</li>
-}
 
 function Rooms({ data, open, openItem }: { data: PhoneHome; open: (id: string) => void; openItem: (id: string) => void }): JSX.Element {
   const items = data.items ?? []
@@ -113,7 +107,8 @@ function App(): JSX.Element {
   const [lost, setLost] = useState(false)
   const [data, setData] = useState<PhoneHome | null>(null)
   const [answered, setAnswered] = useState<number | null>(null)
-  const [silent, setSilent] = useState(false)
+  /** Why there is nothing new: no answer, or a refusal, as when too much was asked at once. */
+  const [silent, setSilent] = useState<false | 'none' | 'refused'>(false)
   const [now, setNow] = useState(Date.now)
   /** Where the person is, the innermost last. The phone's own Back takes one off. */
   const [path, setPath] = useState<NonNullable<Where>[]>([])
@@ -131,10 +126,9 @@ function App(): JSX.Element {
     setNow(Date.now())
     if (r.kind === 'unpaired') lose()
     else if (r.kind === 'ok') {
-      // This page is from before the Mac's app was updated. Once: a page that still differs after loading again would load for ever.
-      if (r.value.page !== PAGE && sessionStorage.getItem('tc-again') !== r.value.page) { sessionStorage.setItem('tc-again', r.value.page); location.reload(); return }
+      if (outdated(r.value.page, PAGE)) { location.reload(); return }
       setData(r.value); setAnswered(Date.now()); setSilent(false)
-    } else setSilent(true)
+    } else setSilent(r.kind === 'refused' ? 'refused' : 'none')
   }, [lose])
 
   useEffect(() => {
@@ -167,8 +161,8 @@ function App(): JSX.Element {
   }
   if (data === null) {
     return (
-      <Door title={silent ? `No answer from ${MAC}` : `Asking ${MAC}`} action={silent ? <Button look="main" big onClick={() => { void look() }}>Try again</Button> : undefined}>
-        {silent && <p>It may be asleep, on another network, or have this turned off. This page keeps trying.</p>}
+      <Door title={silent === 'refused' ? `${MAC} is busy` : silent ? `No answer from ${MAC}` : `Asking ${MAC}`} action={silent ? <Button look="main" big onClick={() => { void look() }}>Try again</Button> : undefined}>
+        {silent && <p>{silent === 'none' && 'It may be asleep, on another network, or have this turned off. '}This page keeps trying.</p>}
       </Door>
     )
   }
@@ -186,7 +180,7 @@ function App(): JSX.Element {
       </header>
       {/* The words change under a finger otherwise; read out once when they do. */}
       <div role="status">
-        {silent && <p className="note">No answer from the Mac. It may be asleep or on another network. This is from {ago(answered ?? now, now)}.</p>}
+        {silent && <p className="note">{silent === 'refused' ? 'The Mac is busy.' : 'No answer from the Mac. It may be asleep or on another network.'} This is from {ago(answered ?? now, now)}.</p>}
         {!silent && data.closed !== undefined && <p className="note">{data.closed} These rooms are as they were last saved.</p>}
       </div>
       {at === null ? <Rooms data={data} open={open} openItem={openItem} />

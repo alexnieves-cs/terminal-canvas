@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } fr
 import { Button, Chip } from '@renderer/eight'
 import type { DecideAct, DecideItem, DecideShort } from '@shared/decide'
 import { PHONE_WORDS_MAX, PLAIN_BUTTON } from '@shared/phone-page'
-import { answer, show } from './door'
-import { counted, KIND, RISK } from './words'
+import { press, show } from './door'
+import { counted, KIND, opens, RISK } from './words'
 
 /**
  * M1311. ONE THING THAT WAITS, and the answer to it.
@@ -22,14 +22,17 @@ type Now =
   | { at: 'silent'; act?: DecideAct }
 
 const LABEL: Record<DecideAct, string> = { accept: 'Accept', 'send-back': 'Send back', 'send-back-plain': PLAIN_BUTTON, allow: 'Allow once', deny: 'Deny' }
-/** A Mac that is only slow gets asked again by itself, this often, before a person is. */
-const TRIES = 4
-const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
 export const Next = (): JSX.Element => <svg className="next" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5" /></svg>
 const Part = ({ title, children }: { title: string; children: ReactNode }): JSX.Element => <section className="part"><h2>{title}</h2>{children}</section>
 
-function Proof({ s }: { s: DecideShort }): JSX.Element {
+/** Something that waits, as a row. What can only be answered on the Mac says so and is not a button that leads nowhere. */
+export function Waits({ item, open }: { item: DecideItem; open: (id: string) => void }): JSX.Element {
+  const inside = <><span className="wait__kind"><i aria-hidden="true" />{KIND[item.kind]}{item.room === undefined ? '' : ` in ${item.room.name}`}</span><b>{item.title}</b><span className={item.kind === 'request' ? 'wait__why wait__code' : 'wait__why'}>{item.why}</span></>
+  return <li>{opens(item) ? <button type="button" className="wait" onClick={() => open(item.id)}><span>{inside}</span><Next /></button> : <div className="wait"><span>{inside}</span></div>}</li>
+}
+
+export function Proof({ s }: { s: DecideShort }): JSX.Element {
   const c = s.changed
   return (
     <>
@@ -86,27 +89,21 @@ export function Item({ item, onDone, onUnpaired }: { item: DecideItem; onDone: (
     if (seen === null) return
     setNow({ at: 'sending', act, slow: false })
     const slow = setTimeout(() => { if (here.current) setNow((n) => (n.at === 'sending' ? { ...n, slow: true } : n)) }, 4000)
-    for (let n = 0; n < TRIES && here.current; n++) {
-      if (n > 0) await pause(1500 * n)
-      const r = await answer(seen.key, act, act === 'send-back' ? words?.trim() : undefined)
-      if (r.kind === 'unreachable') continue
-      clearTimeout(slow)
-      if (!here.current) return
-      if (r.kind === 'unpaired') return onUnpaired()
-      if (r.kind === 'refused') return setNow({ at: 'said', ok: false, text: 'The Mac did not take that answer, so nothing was done. Answer it there.', again: false })
-      setNow({ at: 'said', ok: r.value.ok, text: r.value.ok ? r.value.said : r.value.reason, again: !r.value.ok && ['moved', 'old', 'quiet'].includes(r.value.no) })
-      if (r.value.ok) onDone()
-      return
-    }
+    const r = await press(seen.key, act, act === 'send-back' ? words?.trim() : undefined, () => here.current)
     clearTimeout(slow)
-    if (here.current) setNow({ at: 'silent', act })
+    if (!here.current) return
+    if (r === null) return setNow({ at: 'silent', act })
+    if (r.kind === 'unpaired') return onUnpaired()
+    if (r.kind === 'refused') return setNow({ at: 'said', ok: false, text: 'The Mac could not take that answer. Look at how it stands before you answer again.', again: true })
+    setNow({ at: 'said', ok: r.value.ok, text: r.value.ok ? r.value.said : r.value.reason, again: !r.value.ok && ['moved', 'old', 'quiet', 'closed'].includes(r.value.no) })
+    if (r.value.ok) onDone()
   }
 
   const s = seen?.short, can = s?.can ?? []
   // What this phone is not let do is said, not left as a gap.
   const only = s === undefined || s.cannot !== undefined ? s?.cannot
     : s.item.kind === 'work' && !can.includes('accept') ? 'Accepting it is done on the Mac.' : s.item.kind === 'request' && !can.includes('allow') ? 'Allowing it is done on the Mac.' : undefined
-  const press = (act: DecideAct, look2: 'main' | 'soft' | 'danger' = 'soft'): JSX.Element | null => (can.includes(act) ? <Button key={act} look={look2} big onClick={() => { void send(act) }}>{LABEL[act]}</Button> : null)
+  const button = (act: DecideAct, look2: 'main' | 'soft' | 'danger' = 'soft'): JSX.Element | null => (can.includes(act) ? <Button key={act} look={look2} big onClick={() => { void send(act) }}>{LABEL[act]}</Button> : null)
 
   return (
     <main className="item">
@@ -127,9 +124,9 @@ export function Item({ item, onDone, onUnpaired }: { item: DecideItem; onDone: (
           : <>
               {only !== undefined && <p>{only}</p>}
               {can.includes('accept') && s?.landing !== undefined && <p>{s.landing}</p>}
-              {press('accept', 'main')}{press('allow', 'main')}
-              {can.includes('send-back') ? <Button big onClick={() => setWords('')}>Send back</Button> : press('send-back-plain')}
-              {press('deny', 'danger')}
+              {button('accept', 'main')}{button('allow', 'main')}
+              {can.includes('send-back') ? <Button big onClick={() => setWords('')}>Send back</Button> : button('send-back-plain')}
+              {button('deny', 'danger')}
             </>)}
         {now.at === 'sending' && <p role="status">{now.slow ? 'The Mac has not answered yet. It is asked again with the same answer, which counts once.' : 'Sending'}</p>}
         {now.at === 'said' && <><p className={now.ok ? 'good' : 'wrong'}>{now.text}</p>{now.again && <Button look="main" big onClick={() => { void look() }}>Look again</Button>}{now.ok && <Button big onClick={() => history.back()}>Back</Button>}</>}

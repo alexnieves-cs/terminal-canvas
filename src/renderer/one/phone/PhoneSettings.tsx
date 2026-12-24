@@ -47,7 +47,9 @@ export function PhoneSettings(): JSX.Element | null {
   useEffect(() => () => { void window.canvas.phone.act({ act: 'stop-pairing' }).catch(() => undefined) }, [])
   // The phone that was being added is in: its row is the answer.
   const count = view?.phones.length ?? 0
-  useEffect(() => { setAdding(false) }, [count])
+  // One that was in before and paired again is a new row in place of the old one, so the count alone would miss it.
+  const newest = Math.max(0, ...(view?.phones.map((p) => p.pairedAt) ?? []))
+  useEffect(() => { setAdding(false) }, [count, newest])
   if (view === null) return null
 
   const live = pairing !== undefined && pairing.expiresAt > now
@@ -57,8 +59,8 @@ export function PhoneSettings(): JSX.Element | null {
     <div className="phone-set">
       <SwitchLine title="Follow your rooms from a phone" on={view.on} disabled={waiting} problem={wrong}
         words={!view.on
-          ? 'See your rooms and what waits for you, over your own network and never through the internet. Nothing listens until you turn it on.'
-          : view.open ? `On, for this network only (${view.network}). It closes when you leave it, and when the app quits.` : view.problem ?? 'Closed for now.'}
+          ? 'See your rooms, turn a request down and send work back, over your own network and never through the internet. Nothing listens until you turn it on.'
+          : view.open ? `On, for this network only (${view.network}). It closes when you leave it or quit the app, and opens again when you are back.` : view.problem ?? 'Closed for now.'}
         onChange={(on) => { void act({ act: on ? 'turn-on' : 'turn-off' }) }} />
       {view.on && !view.open && <div className="phone-set__acts"><Button disabled={waiting} onClick={() => { void act({ act: 'turn-on' }) }}>Turn on here</Button></div>}
 
@@ -79,6 +81,7 @@ export function PhoneSettings(): JSX.Element | null {
               <Button look="quiet" disabled={waiting} onClick={() => { void act({ act: 'certificate', how: 'show' }) }}>Show the file</Button>
             </div>
             <p>On an iPhone, open Settings and tap Profile Downloaded to install it. Then go to General, About, Certificate Trust Settings, and switch it on.</p>
+            <p>On Android, send yourself the file. Then search the settings for “CA certificate” and install it there.</p>
             <details><summary>Check that it is the right one</summary><p>The phone shows these SHA-256 numbers under More Details. They must be the same.</p><code>{view.certificate.fingerprint}</code></details>
           </li>
           <li>

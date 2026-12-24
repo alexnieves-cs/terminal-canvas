@@ -18,8 +18,12 @@ buildSync({
     export { SEND_BACK_PLAIN } from './src/shared/decide'
     export * from './src/main/phone-pages'
     export * from './src/phone/words'
+    export * as door from './src/phone/door'
+    export { Proof, Waits } from './src/phone/Item'
+    export { createElement } from 'react'
+    export { renderToStaticMarkup } from 'react-dom/server'
     export { handoverState, applyEvent } from './src/shared/rooms'` },
-  outfile: out, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, external: ['*.css'], loader: { '.woff2': 'empty' }
+  outfile: out, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, jsx: 'automatic', loader: { '.css': 'empty', '.woff2': 'empty' }
 })
 const T = require(out)
 const say = (x) => JSON.stringify(x)
@@ -146,6 +150,57 @@ const main = async () => {
   ok('one-phone-page.page.1 everything the page asks for is one of the files the door has', asked.length === 3 && fonts.length === 4 && [...asked, ...fonts].every((p) => pages.files.has(p)) && pages.files.has('/') && !pages.files.has('/id'), say([asked, fonts, [...pages.files.keys()]]))
   ok('one-phone-page.page.2 nothing is written into the page that its own rules would refuse: no script or style in the HTML', !/<script(?![^>]*\ssrc=)[^>]*>/.test(html) && !/<style|\sstyle=|\son\w+=/.test(html), html)
   ok('one-phone-page.page.3 the page carries the name the Mac calls it by, and the same source makes the same name', html.includes(`content="${pages.id}"`) && /^[0-9a-f]{16}$/.test(pages.id) && built2.get('id').equals(built1.get('id')), pages.id)
+
+  const gh = `ghp_${'a1B2'.repeat(9)}`, hidden = [`a\\n${gh}`, `a\\u000a${gh}`, `a\\\\n${gh}`, `a\n${gh}`].map((t) => T.said(t, 200))
+  ok('one-phone-page.leaves.key a key behind a written-out line break does not leave, and a plain backslash is left alone', hidden.every((t) => !t.includes('a1B2')) && T.said('C:\\new\\table', 200) === 'C:\\new\\table', say(hidden))
+
+  /* ---- what the page does with an answer --------------------------------------- */
+  const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v) }, removeItem: (k) => { m.delete(k) } } }
+  globalThis.localStorage = store()
+  globalThis.sessionStorage = store()
+  const sent = []
+  let replies = []
+  globalThis.fetch = async (path, o) => {
+    sent.push([path, o.body, o.headers['x-tc-phone']])
+    const [status, body] = replies.shift() ?? [0]
+    if (status === 0) throw new TypeError('Failed to fetch')
+    return { ok: status === 200, status, json: async () => body }
+  }
+  const { door } = T, waits = []
+  const press = (here = () => true) => door.press('KEY', 'deny', undefined, here, async (ms) => { waits.push(ms) })
+  localStorage.setItem('tc-phone', 'WORD')
+  replies = [[0], [0], [200, { ok: true, said: 'Denied.' }]]
+  const late = await press(), same = sent.splice(0)
+  ok('one-phone-page.does.1 with no answer the same press is sent again, word for word, and only the Mac\'s own reply ends it', late.value.said === 'Denied.' && same.length === 3 && new Set(same.map(say)).size === 1 && waits.length === 2, say([late, same, waits]))
+  replies = []
+  const never = await press(), tries = sent.splice(0).length
+  ok('one-phone-page.does.2 it gives up after four, and then says that nobody knows, not that it was done', never === null && tries === 4, say([never, tries]))
+  const left = await press(() => false)
+  ok('one-phone-page.does.3 nothing is sent once the person has gone from it', left === null && sent.length === 0, say(sent))
+  replies = [[403, { error: 'code' }]]
+  const stale = await door.pair('OLD'), kept = door.known(), withIt = sent.splice(0)
+  replies = []
+  const asleep = await door.pair('OLD'), keptToo = door.known()
+  sent.length = 0
+  ok('one-phone-page.does.4 an old code, or a Mac that is asleep, does not put out a phone that is in', stale.error === 'code' && asleep.kind === 'unreachable' && kept && keptToo && withIt[0][2] === undefined, say([stale, asleep, kept, keptToo, withIt]))
+  replies = [[200, { word: 'NEW' }], [401, { error: 'not-paired' }]]
+  const isIn = await door.pair('GOOD'), now = localStorage.getItem('tc-phone'), out2 = await door.home()
+  ok('one-phone-page.does.5 a good code changes the key, and a phone the Mac no longer knows forgets it', isIn.kind === 'ok' && now === 'NEW' && out2.kind === 'unpaired' && !door.known(), say([isIn, now, out2]))
+  localStorage.setItem('tc-phone', 'BEFORE')
+  replies = [[401, { error: 'not-paired' }]]
+  const slowTab = door.home()
+  localStorage.setItem('tc-phone', 'AFTER')
+  await slowTab
+  ok('one-phone-page.does.10 an old tab that is refused does not wipe the key a new one was just given', localStorage.getItem('tc-phone') === 'AFTER', String(localStorage.getItem('tc-phone')))
+  const turns = [door.outdated('b', 'a'), door.outdated('b', 'a'), door.outdated('a', 'a'), door.outdated('c', 'a')]
+  ok('one-phone-page.does.6 an old page loads itself again once for each new one, never round and round', say(turns) === '[true,false,false,true]', say(turns))
+  const draw = (what, props) => T.renderToStaticMarkup(T.createElement(what, props))
+  const rows = ['work', 'stopped', 'request', 'question', 'plan', 'sign-in'].map((kind) => draw(T.Waits, { item: { id: 'x', kind, title: 'T', why: 'W' }, open: () => {} }).includes('<button'))
+  ok('one-phone-page.does.7 a question, a plan and a sign-in are listed and cannot be opened', say(rows) === '[true,true,true,false,false,false]', say(rows))
+  const proof = draw(T.Proof, { s: { item: { id: 'x', kind: 'work', title: 'T', why: 'W' }, story: [{ did: 'Ann built it', said: ['It works <b>now</b>'], saw: ['npm test passed'] }], changed: { files: 9, added: 1, removed: 0, list: [{ path: 'new.md', added: 0, removed: 0, note: 'new' }], more: 8 }, checks: [], open: ['Not tried'], can: [] } })
+  ok('one-phone-page.does.8 an agent\'s words are in quotation marks and are only words, and what the app saw is not', proof.includes('<q>It works &lt;b&gt;now&lt;/b&gt;</q>') && proof.includes('<span>npm test passed</span>') && proof.includes('Not tried'), proof)
+  ok('one-phone-page.does.9 a new file with no count yet says new and not nought, and the rest are counted', />new </.test(proof) && !proof.includes('+0') && proof.includes('8 more files'), proof)
+
   const src = readFileSync(join(ROOT, 'src/phone/main.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/phone/Item.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/phone/door.ts'), 'utf8')
   ok('one-phone-page.page.4 the page sets no markup from text, and asks for nothing by a full address', !/dangerouslySetInnerHTML|innerHTML|https?:\/\//.test(src), '')
 }

@@ -11,7 +11,9 @@ export function usePhone(): { view: PhoneView | null; busy: PhoneAct['act'] | nu
     const read = (): void => { window.canvas.phone.view().then((v) => { if (here) setView(v) }, () => { if (here) setView((v) => v ?? PHONE_OFF) }) }
     read()
     const off = window.canvas.phone.onChanged(read)
-    return () => { here = false; off() }
+    // A visit does not announce itself, so "last here" is asked for.
+    const timer = setInterval(read, 20_000)
+    return () => { here = false; off(); clearInterval(timer) }
   }, [])
   const act = useCallback(async (a: PhoneAct): Promise<void> => {
     setBusy(a.act)

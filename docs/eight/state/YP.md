@@ -18,7 +18,7 @@
 3. Open the address in Safari: no warning. Before step 2 there must be one.
 4. The same on Android: install it as a CA certificate, and see whether Chrome finds the `.local` name.
 5. Take the Mac to another Wi-Fi: it says it is closed, and opens again at home. Sleep it in between.
-6. Pair by scanning the code with the camera app. The page opens in the browser, signed in, with rooms and what waits. Add it to the home screen and open it from there.
+6. Pair by scanning the code with the camera app. The page opens in the browser, signed in, with rooms and what waits. Add it to the home screen and open it from there: iOS may keep that copy's storage apart, and then it says it is not connected.
 7. Deny a request, and send one piece of work back. The Mac shows both at once.
 8. Lock the phone for an hour, or close the Mac's lid: the page says it has lost the Mac, and what it shows is old.
 
