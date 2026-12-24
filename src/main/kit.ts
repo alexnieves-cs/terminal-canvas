@@ -1,3 +1,4 @@
+import type { ReplayGitRequest, ReplayGitResult } from '../shared/replay'
 import type { LaneClashes, LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '../shared/lane-merge'
 import type { LanePublishRequest, LanePublishResult } from '../shared/lane-publish'
 import type { RadarLane, RadarReport } from '../shared/collision-radar'
@@ -46,6 +47,8 @@ export interface KitHandlers {
   learn?: LearnDoors
   /** M1111. Bring the main tree's branch into a lane (main/lane-merge.ts). Optional, like the M321 doors. */
   laneUpdate?: (lane: string) => Promise<LaneUpdateResult>
+  /** M1211. Every file of a change at each commit it was made in (main/replay-git.ts). Optional, like the M321 doors. */
+  replayHistory?: (req: ReplayGitRequest) => Promise<ReplayGitResult>
   /** M1210. The window says that what waits for you is not what it was. */
   decideChanged?: () => void
   /** M1111. What a merge has left unsettled in a lane. Optional, like the M321 doors. */

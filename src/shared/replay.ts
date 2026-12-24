@@ -201,3 +201,47 @@ export function sinceStartWords(at: number, start: number): string {
   const h = Math.floor(m / 60), rm = m % 60
   return `${h}h ${String(rm).padStart(2, '0')}m in`
 }
+
+/* ── M1211. What git knows about how a change was made (`main/replay-git.ts`) ── */
+
+/** A file's content at one moment, or why it cannot be shown as text. */
+export type ReplayBlob = { text: string } | { not: 'binary' | 'large' | 'link' | 'unread' }
+
+export interface ReplayCommit {
+  sha: string
+  /** The start of the second it was made in: git keeps no more. */
+  at: number
+  /** The change's files that this commit wrote, by path: the blob, or null where it took the file away. */
+  files: Record<string, string | null>
+  /** Only for a merge that brought the other branch in: the change's files as that branch has them. The change is counted from there on. */
+  base?: Record<string, string | null>
+}
+
+export interface ReplayGit {
+  /** Where the work began. */
+  base: string
+  /** The last commit of the work itself. */
+  tip: string
+  /** It landed without a merge, often as one commit, so the ones on the way may not be in the repository's history. */
+  squashed: boolean
+  /** The folder the edits were made in, by each of its names. */
+  folders: string[]
+  /** Every file of the change where it began. Null: there was none. */
+  files: Record<string, string | null>
+  /** Oldest first. */
+  commits: ReplayCommit[]
+  blobs: Record<string, ReplayBlob>
+}
+
+export interface ReplayGitRequest {
+  /** The commit the first recorded change was counted from. */
+  base: string
+  /** The work's folder, while it is there. */
+  lane?: string
+  /** The merge that accepted it. Absent: it is still open, and ends where its folder does. */
+  merged?: string
+  /** The paths of the recorded edits, as the agents gave them. */
+  edited: string[]
+}
+
+export type ReplayGitResult = ({ kind: 'read' } & ReplayGit) | { kind: 'gone'; reason: string }

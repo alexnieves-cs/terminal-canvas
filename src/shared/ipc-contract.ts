@@ -1,3 +1,4 @@
+import type { ReplayGitRequest, ReplayGitResult } from './replay'
 import type { TeamDraftRequest, TeamDraftResult } from './goal-team'
 import type { LeadPlanRequest, LeadPlanResult } from './lead/plan'
 import type { JudgeRequest, JudgeResult } from './answers/judge'
@@ -801,6 +802,8 @@ export const IPC = {
   LANE_UPDATE: 'lane:update',
   /** M1111. What a merge has left unsettled in a lane. Only read. */
   LANE_CLASHES: 'lane:clashes',
+  /** M1211. Every file of a change at each commit it was made in (main/replay-git.ts). Only read. */
+  REPLAY_HISTORY: 'replay:history',
   /**
    * M858 (WF2). The loop's last step: commit what was reviewed, push the
    * lane, open the pull request with gh (shared/lane-publish.ts). `dryRun`
@@ -2260,6 +2263,8 @@ export interface CanvasBridge {
     update(lane: string): Promise<LaneUpdateResult>
     /** M1111. See LANE_CLASHES. Null when git could not say. */
     clashes(lane: string): Promise<LaneClashes | null>
+    /** M1211. See REPLAY_HISTORY. Whole files, not scrubbed: whoever shows any of it does that. */
+    history(req: ReplayGitRequest): Promise<ReplayGitResult>
     /** M858. See LANE_PUBLISH. */
     publish(req: LanePublishRequest): Promise<LanePublishResult>
     /** M479. See LANE_RADAR. */

@@ -399,8 +399,9 @@ app.whenReady().then(() => {
   // own network. `act` is a closed list, and only the window sends it.
   // +1: practice:picture (M1290), what the practice project draws for a name: its
   // own script, run in a folder main made. No file is written.
+  // +1: replay:history (M1211), every file of a change at each commit it was made in. Only read.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 248
+  const EXPECTED_CHANNELS = 249
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

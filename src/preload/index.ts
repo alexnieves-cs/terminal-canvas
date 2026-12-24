@@ -264,6 +264,7 @@ const bridge: CanvasBridge = {
     merge: (req: unknown) => ipcRenderer.invoke(IPC.LANE_MERGE, req),
     update: (lane: string) => ipcRenderer.invoke(IPC.LANE_UPDATE, lane),
     clashes: (lane: string) => ipcRenderer.invoke(IPC.LANE_CLASHES, lane),
+    history: (req) => ipcRenderer.invoke(IPC.REPLAY_HISTORY, req),
     publish: (req: unknown) => ipcRenderer.invoke(IPC.LANE_PUBLISH, req),
     radar: (lanes: unknown) => ipcRenderer.invoke(IPC.LANE_RADAR, lanes)
   },

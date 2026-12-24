@@ -285,7 +285,8 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     worktree: decisions.worktree,
     lane: {
       ...decisions.lane,
-      async radar() { return { at: 0, collisions: [], unread: [] } }
+      async radar() { return { at: 0, collisions: [], unread: [] } },
+      async history() { return { kind: 'gone', reason: 'the browser demo has no repository' } }
     },
     cloud: {
       async radar() { return { at: 0, collisions: [], unread: [] } }

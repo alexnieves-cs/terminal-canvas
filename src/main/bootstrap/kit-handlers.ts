@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path'
 import { app, shell } from 'electron'
 import { whichFromEnv } from '../shell-env'
 import { createCombineRunner } from '../combine-runner'
+import { createReplayGit } from '../replay-git'
 import { createClashReader, createLaneMerger, createLaneUpdater } from '../lane-merge'
 import { createLanePublisher } from '../lane-publish'
 import type { LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '../../shared/lane-merge'
@@ -156,6 +157,8 @@ export function createKitHandlers(state: MainState, stores: Stores, userData: st
     recipeDelete: (id) => recipes.remove(id),
     laneMerge: (req) => laneMerge(req),
     laneUpdate,
+    // The lane's repository is where it was made; once the lane is gone, any folder the app has worked in may be the one.
+    replayHistory: createReplayGit({ run: gitRunner, roots: () => [...new Set([...layoutStore.worktrees().map((w) => w.root), ...layoutStore.recentDirectories(), ...layoutStore.baselineIds().flatMap((id) => layoutStore.baseline(id)?.root ?? [])])] }),
     decideChanged: () => state.decide?.changed(),
     laneClashes: createClashReader({ run: gitRunner, commonRootOf: (p) => reviewEngine.commonRootOf(p) }),
     lanePublish,
