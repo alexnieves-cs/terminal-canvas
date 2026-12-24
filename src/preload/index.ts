@@ -634,7 +634,8 @@ const bridge: CanvasBridge = {
   },
   practice: {
     prepare: (project) => ipcRenderer.invoke(IPC.PRACTICE_PREPARE, project),
-    picture: (dir, name) => ipcRenderer.invoke(IPC.PRACTICE_PICTURE, dir, name)
+    picture: (dir, name) => ipcRenderer.invoke(IPC.PRACTICE_PICTURE, dir, name),
+    room: () => ipcRenderer.invoke(IPC.PRACTICE_ROOM)
   },
   platform: process.platform,
   telemetry: { enabled: telemetryEnabled },

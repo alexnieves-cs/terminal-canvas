@@ -557,8 +557,9 @@ ok('orch-zoom.3 three and @react-three/fiber are imported only by OrchestrationC
     // M427 rollup factors three into a shared lazy chunk named after
     // three's own index, reached only through the preload map of a dynamic import().
     const html = existsSync(join(root, 'out/renderer/index.html')) ? readFileSync(join(root, 'out/renderer/index.html'), 'utf8') : ''
-    const entry = (/<script[^>]*src="\.\/assets\/([^"]+\.js)"/.exec(html) ?? [])[1]
-    if (entry === undefined) return false
+    // Every script the page names: with a second page in the build (M1292), what they share is one, and the app is another.
+    const entries = [...html.matchAll(/<script[^>]*src="\.\/assets\/([^"]+\.js)"/g)].map((m) => m[1])
+    if (entries.length === 0) return false
     const seen = new Set()
     const walk = (f) => {
       if (seen.has(f) || !existsSync(join(assets, f))) return
@@ -566,7 +567,7 @@ ok('orch-zoom.3 three and @react-three/fiber are imported only by OrchestrationC
       const src = readFileSync(join(assets, f), 'utf8')
       for (const m of src.matchAll(/(?:^|[;}\n])\s*import\s*(?:[\w$*{},\s]+from\s*)?"\.\/([^"]+\.js)"/g)) walk(m[1])
     }
-    walk(entry)
+    entries.forEach(walk)
     return seen.size > 0 && [...seen].every((f) => !readFileSync(join(assets, f), 'utf8').includes('WebGLRenderer'))
   })(),
   'three belongs behind the lazily-loaded island and its bloom door')
