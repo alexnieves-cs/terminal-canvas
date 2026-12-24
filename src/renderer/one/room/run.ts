@@ -6,8 +6,8 @@ import type { LaneClashes, LaneUpdateResult } from '@shared/lane-merge'
 import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
-import { couldHaveWritten, goingOf, inside, type Going } from './talk'
-import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_VERDICT, NOT_TIDY, readOrder, refOf, saying, stoodAt, verdictIn, type Task } from './words'
+import { couldHaveWritten, goingOf, inside, refusals, type Going } from './talk'
+import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, verdictIn, type Task } from './words'
 
 /**
  * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
@@ -78,7 +78,8 @@ export interface Hands {
   /** Brings that branch into the lane. */
   update(lane: Lane): Promise<LaneUpdateResult>
   /** Allow it, on the word of the room's rule. */
-  allow(panelId: string, requestId: string, itemId: string): Promise<void>
+  /** False: the rule no longer says yes, and it is looked at again. */
+  allow(panelId: string, requestId: string, itemId: string): Promise<boolean>
 }
 
 /** An agent that has written nothing for this long is not working any more. */
@@ -122,6 +123,8 @@ export function createRunner(hands: Hands): Runner {
   const busy = new Set<string>()
   const fails = new Map<string, number>()
   const looks = new Set<Promise<unknown>>()
+  /** By reference: when an agent was last seen waiting for an answer. */
+  const heard = new Map<string, number>()
   /** By reference: when this window told an agent, and whether the folder was seen untouched after its turn. */
   const sent = new Map<string, number>(), clean = new Set<string>()
   /** Since when nobody could take it, when finished work was last measured, and the requests already answered. */
@@ -335,7 +338,9 @@ export function createRunner(hands: Hands): Runner {
         await say(orderFor(item, s, events, lane, await hands.head(lane), ref, room.memory))
         return
       case 'at-it':
-        if (!going.waits && hands.now() - going.quietSince >= QUIET_MS) await stop(`${name} has written nothing for half an hour. Look at the screen. ${again}`)
+        // Answered after an hour, it has had no time yet to write anything.
+        if (going.waits) heard.set(ref, hands.now())
+        else if (hands.now() - Math.max(going.quietSince, heard.get(ref) ?? 0) >= QUIET_MS) await stop(`${name} has written nothing for half an hour. Look at the screen. ${again}`)
         return
       case 'cut-off': await say(goOn(ref)); return
       case 'stopped': await stop(`${name} was stopped before the work was done. ${again}`); return
@@ -355,14 +360,20 @@ export function createRunner(hands: Hands): Runner {
     return no === null
   }
 
+  /** What the person said no to in this folder, whoever asked: the conversations keep it, so a restart forgets none. */
+  function refusedIn(lane: Lane): Refused[] {
+    // All of them as one, because a yes to the fixer answers what the builder was refused.
+    return refusals(hands.chats().filter((c) => inside(lane.path, c.cwd)).flatMap((c) => hands.chat(c.panelId).turns.map((t) => ({ ...t, blocks: t.blocks.map((b) => (b.type === 'tool_use' ? { ...b, id: `${c.panelId}/${b.id}` } : b.type === 'tool_result' ? { ...b, toolUseId: `${c.panelId}/${b.toolUseId}` } : b)) }))).sort((a, b) => a.at - b.at))
+  }
+
   function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string, memory: Room['memory']): string {
-    const base = s.change?.base ?? lane.base
-    if (s.stage === 'building') return buildOrder(item, ref, memory)
-    if (s.stage === 'breaking') return breakOrder(item, base, head, ref, memory)
+    const base = s.change?.base ?? lane.base, refused = refusedIn(lane)
+    if (s.stage === 'building') return buildOrder(item, ref, memory, refused)
+    if (s.stage === 'breaking') return breakOrder(item, base, head, ref, memory, refused)
     if (s.stage === 'reading') return readOrder(item, base, head, ref, memory)
     const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back' || e.kind === 'updated').pop()
-    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref, memory)
-    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref, memory)
+    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref, memory, refused)
+    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref, memory, refused)
   }
 
   async function seat(agent: AgentId, panelId: string): Promise<string | null> {
@@ -397,7 +408,7 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage !== 'breaking' && s.stage !== 'reading') return
     const stage = s.stage, was = s.change as ReviewIdentity
     // The work moved after it answered, so that answer was about something else.
-    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(stage === 'breaking' ? breakOrder(item, was.base, head, g.ref, room.memory) : readOrder(item, was.base, head, g.ref, room.memory)); return }
+    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(orderFor(item, s, [], lane, head, g.ref, room.memory)); return }
     const verdict = verdictIn(going.text, stage)
     if (verdict === null) {
       if (going.told.some((t) => t.startsWith(NO_VERDICT))) await stop(`${name} did not say whether the work ${stage === 'breaking' ? 'holds' : 'is right'}. ${saying(going.text)}. ${again}`)
@@ -493,6 +504,7 @@ export function createRunner(hands: Hands): Runner {
 
   /* ── What the room's rule answers ──────────────────────────────────────── */
 
+  /** One that cannot be looked at must not keep the others waiting. */
   async function answer(room: Room): Promise<void> {
     if (room.reviewed === false || room.stopped !== undefined) return
     for (const h of room.handovers) {
@@ -501,13 +513,13 @@ export function createRunner(hands: Hands): Runner {
       const panelId = room.team.find((x) => x.agentId === s.agent)?.panelId
       if (panelId === undefined || hands.held(panelId)) continue
       // Seated from its last piece of work until it is told about this one: what it asked for there is not about this.
-      const lane = await hands.lane(h.itemId), cwd = hands.chat(panelId).snapshot?.cwd
+      const lane = await hands.lane(h.itemId).catch(() => null), cwd = hands.chat(panelId).snapshot?.cwd
       if (stopped || lane === null || cwd === undefined || !inside(lane.path, cwd)) continue
       for (const p of hands.facts(room).requests.filter((r) => r.agentId === s.agent)) {
         const key = `${panelId}/${p.id}`
         if (answered.has(key) || answerRequest(room.rule, p).who !== 'rule') continue
         answered.add(key)
-        await hands.allow(panelId, p.id, h.itemId).catch(() => { answered.delete(key) })
+        if (!await hands.allow(panelId, p.id, h.itemId).catch(() => false)) answered.delete(key)
       }
     }
   }

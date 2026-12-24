@@ -43,12 +43,14 @@ import { readUsageSummary } from './usage-summary'
 import { sweepOrphans } from './bootstrap/orphan-sweep'
 import { createWatchWiring } from './bootstrap/watch-handlers'
 import { createKitHandlers } from './bootstrap/kit-handlers'
+import { createDecideWiring } from './bootstrap/decide-wiring'
 import { createPanelKits } from './panel-kits'
 import { installKitProtocol, registerKitScheme } from './kit-protocol'
 import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
 import { createPhoneWiring, type PhoneHandlers } from './phone-wiring'
+import { createMoving } from './moving'
 import { createSealingDoor } from './bootstrap/sealing-door'
 import {
   createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
@@ -56,7 +58,7 @@ import {
 } from './bootstrap/panel-handlers'
 import {
   createAssetHandlers, createBoardHandlers, createDocxHandlers, createNodeFetchHandlers,
-  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring,
+  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring, createJudgeWiring,
   createUpdateHandlers
 } from './bootstrap/workspace-handlers'
 
@@ -248,6 +250,8 @@ const control = createControlWiring(state, stores, places, tokens, account, shar
 // M311–M314. Built at module scope with the other collaborators; every
 // closure inside reads `state` at the point of use (context.ts's rule).
 const kit = createKitHandlers(state, stores, app.getPath('userData'))
+// M1210. Accept, send back, allow and deny from outside the window: `state.decide.for('the menu bar', [...])` is the only way in.
+state.decide = createDecideWiring(state, stores)
 
 // M54. The URL door. Registered at module scope because macOS delivers a
 // launch-time URL before whenReady's body runs. The URL never reaches the
@@ -418,6 +422,8 @@ app.whenReady().then(async () => {
     diagnosticsDir: join(app.getPath('userData'), 'diagnostics'),
     // M874 (FB3). The export now carries the crash log, scrubbed again.
     crashLogFile: join(app.getPath('userData'), 'crash-log.jsonl'),
+    // M1301. The canvas from before a move is kept here, and nothing trims it.
+    moving: createMoving({ dir: join(app.getPath('userData'), 'before-rooms'), store: stores.layoutStore }),
     scrubPaths: () => ({ userData: app.getPath('userData'), home: app.getPath('home') }),
     worktrees: createWorktreeHandlers(stores),
     scrollback: createScrollbackHandlers(stores),
@@ -446,6 +452,7 @@ app.whenReady().then(async () => {
     tools: createToolGeneratorWiring(state),
     team: createTeamDrafterWiring(state),
     lead: createLeadPlannerWiring(state, kit.setupRead, stores.runLedger),
+    judge: createJudgeWiring(state, stores.runLedger),
     pack: createPackWiring(state, stores, menu.afterPresetChange, which),
     publisher: createPublishHandlers(state, stores, control),
     // M300. The durable record's two doors, on the SAME ledger the M52 read

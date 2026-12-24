@@ -84,6 +84,11 @@ check('lead.plan.1 every task runs the repository\'s checks, may add from the li
   const r = plan([T('a', { checks: ['npm run lint', 'npm test', 'echo fine'] }), T('b')])
   return r.kind === 'plan' && eq(r.plan.tasks.map((t) => t.checks), [['npm test', 'npm run lint'], ['npm test']]) && r.plan.notes.length === 1 && /Do a/.test(r.plan.notes[0]) || r
 })
+check('lead.plan.9 a task is small only when the planner says so, never from its words', () => {
+  const p = M.readPlan({ why: 'w', tasks: [true, 'yes', undefined].map((small, i) => ({ id: `t${i}`, title: `Fix word ${i}`, detail: 'x', done: '', after: [], checks: [], small })) }, { always: ['npm test'], more: [], notes: [], scripts: {} }).plan
+  const w = M.planFromWords('Fix a word', { always: ['npm test'], more: [], notes: [], scripts: {} })
+  return p.tasks.map((t) => t.small === true).join() === 'true,false,false' && !('small' in p.tasks[1]) && !JSON.stringify(w).includes('small') || [p, w]
+})
 check('lead.plan.2 tasks come after what they wait for, a ring is broken and said, and ids that clash are kept apart', () => {
   const a = plan([T('b', { after: ['a', 'nobody', 'b'] }), T('a')])
   const ring = plan([T('x', { after: ['y'] }), T('y', { after: ['x'] })])

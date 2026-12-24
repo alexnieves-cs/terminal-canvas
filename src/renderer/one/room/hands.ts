@@ -1,17 +1,18 @@
 import type { MutableRefObject } from 'react'
-import { getChat, isAnswered, markAnswered, unmarkAnswered } from '@renderer/chat/chat-store'
+import { getChat, isAnswered, markAnswered, touchChat, unmarkAnswered } from '@renderer/chat/chat-store'
 import { isChatPanel } from '@renderer/panels/panels'
 import { adoptedRunId, permissionRecordTitle, recordOrchEvent } from '@renderer/orchestration/orch-record'
 import { toolArgument } from '@renderer/chat/chat-model'
 import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
-import { ROOM_PROMPT } from '@shared/rooms'
+import { answerRequest, busyWith, ownWork, ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
-import { BACKENDS } from '@shared/agent-backends'
+import { BACKENDS, backendOf } from '@shared/agent-backends'
+import { startOn } from '@shared/agent-engine'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
 import { handsOn } from '../screen/hands'
-import { roomFacts } from './facts'
+import { leaveToYou, noLink, noteChecks, noteLane, roomFacts } from './facts'
 import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
 
@@ -32,6 +33,17 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
   const bases = new Map<string, string>()
 
   async function lane(itemId: string, again?: true): Promise<Lane | null> {
+    // While nobody can say where its work is, nothing is answered for it, so what it asks is yours to see.
+    try { const l = await laneOf(itemId, again); note(itemId, l?.path ?? null); return l } catch (e) { note(itemId, null); throw e }
+  }
+
+  /** Whoever counts what waits read the conversation before this was known. */
+  function note(itemId: string, path: string | null): void {
+    if (!noteLane(itemId, path)) return
+    for (const r of rooms.get() ?? []) for (const s of r.team) if (s.panelId !== undefined && busyWith(r, s.agentId) === itemId) touchChat(s.panelId)
+  }
+
+  async function laneOf(itemId: string, again?: true): Promise<Lane | null> {
     const item = engine().workItemsRef.current.find((i) => i.id === itemId)
     if (item?.worktreeId === undefined) return null
     const row = (await window.canvas.worktree.list()).find((w) => w.id === item.worktreeId)
@@ -83,7 +95,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     rooms,
     item: (id) => engine().workItemsRef.current.find((i) => i.id === id),
     mate: (id) => (engine().teammates ?? []).find((t) => t.id === id)?.name,
-    facts: (room) => roomFacts(room),
+    facts: (room) => { noteChecks(engine().workItemsRef.current); return roomFacts(room) },
     still,
     lane,
     chats: () => engine().panelsRef.current.filter(isChatPanel).map((p) => ({ panelId: p.rect.id, cwd: p.chat.cwd, ...(p.chat.teammateId === undefined ? {} : { teammateId: p.chat.teammateId }) })),
@@ -96,10 +108,11 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       return r.kind === 'started' && r.panelId !== undefined ? { ok: true, panelId: r.panelId } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
     async join(l, teammateId, item) {
-      const backend = item.backend ?? 'claude'
+      // M1250. What this agent runs on, before what the task says.
+      const start = startOn((engine().teammates ?? []).find((t) => t.id === teammateId), item, true)
       // The canvas's own verb takes a standing order for the agent; the contract's type only names what most callers use.
       // After a relaunch main gives it again (`roomPromptFor`).
-      const opts = { cwd: l.path, teammateId, title: item.title, ...(item.backend === undefined ? {} : { backend }), ...(BACKENDS[backend].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
+      const opts = { cwd: l.path, teammateId, title: item.title, ...start, ...(BACKENDS[backendOf(start)].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
       const r = await engine().beginNewChat(opts)
       return r.kind === 'spawned' && r.id !== undefined ? { ok: true, panelId: r.id } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
@@ -137,14 +150,25 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     behind: (itemId) => roomWaitingOf(itemId)?.behind === true,
     update: (l) => window.canvas.lane.update(l.path),
     async allow(panelId, requestId, itemId) {
-      if (isAnswered(panelId, requestId)) return
+      if (isAnswered(panelId, requestId)) return true
       const asked = getChat(panelId).snapshot?.pending.find((p) => p.requestId === requestId)
-      if (asked === undefined) return
+      const room = rooms.get()?.find((r) => r.plan.some((w) => w.itemId === itemId))
+      if (asked === undefined || room === undefined) return true
+      const cwd = getChat(panelId).snapshot?.cwd ?? '', use = ownWork(asked.toolName, asked.input, cwd, engine().workItemsRef.current.find((i) => i.id === itemId)?.checks)
+      // What the rule said yes to a moment ago may not be so now: a check left its task, or the agent went to other work.
+      noteChecks(engine().workItemsRef.current)
+      const now = roomFacts(room).requests.find((r) => r.id === requestId && room.team.some((s) => s.agentId === r.agentId && s.panelId === panelId))
+      if (now === undefined || answerRequest(room.rule, now).who !== 'rule') return false
+      // A rule that says yes to the same thing anywhere in the folder has nothing to ask the disk.
+      if (room.rule === 'ask' && (use === null || !await noLink(cwd, use.places, async (path) => window.canvas.files.list(path, true)).catch(() => false))) { leaveToYou(panelId, requestId); return true }
+      // The disk took a moment, and the person may have been quicker.
+      if (isAnswered(panelId, requestId)) return true
       markAnswered(panelId, requestId)
       const took = await window.canvas.agentSession.answer({ id: panelId, requestId, answer: { allow: true } }).catch((e: unknown) => { unmarkAnswered(panelId, requestId); throw e })
-      if (!took) return
+      if (!took) return true
       // The app answered, by the rule. The record must not say that a person did.
       void recordOrchEvent({ runId: adoptedRunId(panelId), panelId, itemId, event: 'permission', source: 'app', key: `p:${requestId}`, title: permissionRecordTitle(true, undefined, { toolName: asked.toolName, argument: toolArgument(asked.input) }), detail: 'By the rule of its room' })
+      return true
     }
   }
 }

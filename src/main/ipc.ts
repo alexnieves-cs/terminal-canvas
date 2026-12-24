@@ -55,9 +55,11 @@ import type { PersistedRoutine } from '../shared/routines'
 import type { Shelf } from '../shared/skills'
 import type { PresetTemplate, SessionBackendInfo, PresetListRow, CapturedPanel, MergedWorkspace, FileReadRequest, FileWriteRequest, FileCreateRequest, ToolboxReadRequest, ToolboxPermissionsRequest, WorktreeListRow, WorktreeRemoveResult } from '../shared/ipc-contract'
 import { INERT_EXPORTERS, type Exporters } from './export'
+import { INERT_MOVING, type Moving } from './moving'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
 import { INERT_TEAM, type TeamHandlers } from './team-draft'
 import { INERT_LEAD, type LeadPlanner } from './lead-planner'
+import { INERT_JUDGE, type Judge } from './answers'
 import type { ReviewSubject, ReviewDiffRequest, ReviewCommitRequest, ReviewCommitResult, ReviewDiscardRequest, ReviewDiscardResult } from '../shared/review'
 import type { NightFilmExportRequest, NightFilmRecordRequest, PanelTextExportRequest } from '../shared/export'
 import type { PtyManager } from './pty-manager'
@@ -642,6 +644,8 @@ export interface IpcDeps {
    * alone, scrubbed for secrets.
    */
   crashLogFile?: string;
+  /** M1301. A canvas into rooms. Refuses by default, so a harness has a handler on every channel. */
+  moving?: Moving;
   scrubPaths?: () => ScrubPaths;
   /**
    * M37. The worktree verbs. Optional with an inert default, so a harness
@@ -722,6 +726,7 @@ export interface IpcDeps {
   team?: TeamHandlers;
   /** M1131. */
   lead?: LeadPlanner;
+  judge?: Judge;
   /** M253. */
   pack?: PackHandlers;
   /** M255. */
@@ -802,6 +807,7 @@ export function registerIpcHandlers(deps: IpcDeps
     toolboxCache,
     diagnosticsDir,
     crashLogFile,
+    moving = INERT_MOVING,
     scrubPaths,
     worktrees = INERT_WORKTREES,
     scrollback = INERT_SCROLLBACK,
@@ -836,6 +842,7 @@ export function registerIpcHandlers(deps: IpcDeps
     tools = INERT_TOOLS,
     team = INERT_TEAM,
     lead = INERT_LEAD,
+    judge = INERT_JUDGE,
     pack = INERT_PACK,
     publisher = INERT_PUBLISH,
     ledgerTimeline = async () => ({ entries: [], reachedStart: false }),
@@ -977,6 +984,7 @@ export function registerIpcHandlers(deps: IpcDeps
   })
   // M1111. Shape-checked here; the updater reads the repository itself.
   ipcMain.handle(IPC.LANE_UPDATE, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneUpdate !== undefined ? kit.laneUpdate(lane) : { kind: 'refused', reason: 'bringing a lane up to date names the lane' }))
+  ipcMain.handle(IPC.DECIDE_CHANGED, () => { kit.decideChanged?.() })
   ipcMain.handle(IPC.LANE_CLASHES, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneClashes !== undefined ? kit.laneClashes(lane) : null))
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {
@@ -1057,6 +1065,8 @@ export function registerIpcHandlers(deps: IpcDeps
     ...(typeof req?.cwd === 'string' ? { cwd: req.cwd } : {}),
     ...(typeof req?.check === 'string' ? { check: req.check } : {})
   }))
+  // M1231. Read field by field on the other side (`readJudgeRequest`), and scrubbed there.
+  ipcMain.handle(IPC.LEAD_ANSWER, (_event, req: unknown) => judge.ask(req))
   ipcMain.handle(IPC.UPDATE_CHECK, () => update.check())
   // M250. The renderer names a path (or none, for the chooser) and nothing
   // else; a non-string is treated as absent rather than trusted.
@@ -1358,6 +1368,9 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.TEAMMATE_CHOOSE_PLACE, () => palette.choosePlace())
   ipcMain.handle(IPC.ROOM_LIST, (_event, workspaceId: string) => layoutStore.rooms(workspaceId))
   ipcMain.handle(IPC.ROOM_SAVE, (_event, workspaceId: string, save: RoomsSave) => layoutStore.saveRooms(workspaceId, save))
+  ipcMain.handle(IPC.MOVING_LOOK, (_event, workspaceId: unknown, changes: unknown) => moving.look(workspaceId, changes))
+  ipcMain.handle(IPC.MOVING_MAKE, (_event, workspaceId: unknown, changes: unknown, seal: unknown) => moving.make(workspaceId, changes, seal))
+  ipcMain.handle(IPC.MOVING_UNDO, (_event, workspaceId: unknown, moveId: unknown) => moving.undo(workspaceId, moveId))
   ipcMain.handle(IPC.ROUTINE_LIST, () => palette.listRoutines())
   ipcMain.handle(IPC.ROUTINE_SAVE, (_event, routine: PersistedRoutine) => palette.saveRoutine(routine))
   ipcMain.handle(IPC.ROUTINE_DELETE, (_event, id: string) => palette.removeRoutine(id))
@@ -1377,8 +1390,9 @@ export function registerIpcHandlers(deps: IpcDeps
   // wrong here. A directory that vanished under an expanded tree node must
   // reach readDir's own `gone` arm, not silently render $HOME's contents
   // under a heading that still names the deleted directory.
-  ipcMain.handle(IPC.FS_LIST, (_event, path: string) =>
-    readDir(expandTilde(path), { showHidden: layoutStore.getSetting('files.showHidden') === true })
+  // M1240. `all` is for looking for links on the way to a file: one that Settings hides leads out of a folder all the same.
+  ipcMain.handle(IPC.FS_LIST, (_event, path: string, all?: unknown) =>
+    readDir(expandTilde(path), { showHidden: all === true || layoutStore.getSetting('files.showHidden') === true })
   )
 
   ipcMain.handle(IPC.SETTINGS_LIST, () =>

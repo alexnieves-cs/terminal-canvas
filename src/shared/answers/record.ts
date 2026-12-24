@@ -77,13 +77,13 @@ export function told(f: AnswerFacts, p: Piece, e: Told): Claim {
 /** A merge outside the room is recorded when it is noticed, which can be days later. */
 export const timeOf = (e: Told): number => (e.kind === 'accepted' ? e.merged.at : e.at)
 
-export interface Trouble { at: number; text: string; from: Source; run?: { command: string; exitCode: number; at: number; outputId?: string } }
+export interface Trouble { /** It could not go on, which merging it answers. */ block?: true; at: number; text: string; from: Source; run?: { command: string; exitCode: number; at: number; outputId?: string } }
 
 /** This event, when it is something going wrong. */
 export function wentWrong(f: AnswerFacts, p: Piece, e: Told): Trouble | undefined {
   if (!(e.kind === 'blocked' || e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean) || (e.kind === 'updated' && e.conflicts.length > 0))) return undefined
   const t = told(f, p, e)
-  return { at: e.at, text: t.text, from: t.from[0], ...(e.kind === 'found' && e.check !== undefined ? { run: e.check } : {}) }
+  return { ...(e.kind === 'blocked' ? { block: true as const } : {}), at: e.at, text: t.text, from: t.from[0], ...(e.kind === 'found' && e.check !== undefined ? { run: e.check } : {}) }
 }
 
 type Ran = NonNullable<TaskNow['receipt']>['checks'][number]
@@ -114,7 +114,7 @@ export function since(p: Piece, t: Trouble): string {
   const later = p.events.filter((e) => e.at > t.at)
   if (later.some((e) => ['built', 'fixed', 'changed', 'updated', 'held'].includes(e.kind) || (e.kind === 'read' && e.clean)) || (t.run !== undefined && p.task.receipt?.checks.some((c) => c.command === t.run?.command && c.exitCode === 0 && c.at > t.at) === true)) return ', and the work has gone on since'
   if (p.state.stage === 'dropped') return ', and the task was dropped after that'
-  return p.state.stage === 'accepted' ? ', and it was merged with nothing recorded as done about it' : ''
+  return p.state.stage !== 'accepted' ? '' : t.block === true ? ', and it was merged after that' : ', and it was merged with nothing recorded as done about it'
 }
 
 /* ── Cards ───────────────────────────────────────────────────────────────── */

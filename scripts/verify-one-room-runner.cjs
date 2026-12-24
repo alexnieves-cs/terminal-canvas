@@ -96,7 +96,7 @@ function world(o = {}) {
   const client = () => M.createRoomsClient(door, 'w')
   let rooms = client()
   const makeHands = () => ({
-    now, rooms, item: (i) => items.get(i), mate: (m) => m[0].toUpperCase() + m.slice(1), facts: (r) => M.roomFacts(r, chatOf),
+    now, rooms, item: (i) => items.get(i), mate: (m) => m[0].toUpperCase() + m.slice(1), facts: (r) => M.roomFacts(r, chatOf, (i) => items.get(i)?.checks ?? []),
     lane: async (i) => (laneMade && items.get(i).worktreeId ? { path: lane, root, base: git(lane, 'merge-base', 'HEAD', git(root, 'rev-parse', 'HEAD')) } : null),
     chats: () => [...chats.values()], chat: chatOf, held: (p) => o.held?.(p) === true,
     start: async (i, mate) => {
@@ -121,7 +121,7 @@ function world(o = {}) {
     runs: async () => o.lost ? [] : M.checksFromWatchers([...watchers].map(([w, spec]) => ({ id: w, cwd: lane, ...spec, ...watch.stateOf(w) })), undefined).map((c) => ({ ...c, tail: watch.stateOf(c.panelId)?.tail })),
     run: async (_i, command) => { log.push(`run ${command}`); const a = M.watcherArgv(command); const w = `w${watchers.size + 1}`; watchers.set(w, a); watch.add({ id: w, cwd: lane, trigger: { kind: 'manual' }, ...a }); watch.fire(w); return null },
     behind: () => w.behind, update: async (l) => updater(l.path),
-    allow: async (p, r) => { allowed.push(r); const c = chats.get(p); c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: c.state.snapshot.pending.filter((x) => x.requestId !== r) } } }
+    allow: async (p, r) => { allowed.push(r); const c = chats.get(p); c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: c.state.snapshot.pending.filter((x) => x.requestId !== r) } }; return true }
   })
   let runner = M.createRunner(makeHands())
   // Past the moment restored conversations get to come back, or how fast this machine is decides what is seen.
@@ -584,13 +584,15 @@ for (const [id, step, words] of [
 check('one-room.end.4 an agent that has written nothing for half an hour is said to be stuck, and one that waits for an answer is not', async () => {
   const w = await world({ script: { ann: ['hang'] } })
   await w.until(() => w.told.length === 1)
-  const c = [...w.chats.values()][0], pending = [{ requestId: 'q', toolName: 'Bash', input: { command: 'ls' } }]
+  const c = [...w.chats.values()][0], pending = [{ requestId: 'q', toolName: 'Bash', input: { command: 'npm install' } }]
   c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending } }
   w.pass(31 * 60_000); await w.look()
   const asked = w.state().blocked
   c.state = { ...c.state, snapshot: { ...c.state.snapshot, pending: [] } }
   await w.look()
-  return { pass: asked === undefined && /half an hour/.test(w.state().blocked ?? ''), asked, s: w.state() }
+  const answered = w.state().blocked
+  w.pass(31 * 60_000); await w.look()
+  return { pass: asked === undefined && answered === undefined && /half an hour/.test(w.state().blocked ?? ''), asked, s: w.state() }
 })
 check('one-room.end.5 a refused start and a refused message each say why, and trying again goes on from there', async () => {
   let no = 'over the $5.00 budget'
@@ -671,12 +673,12 @@ check('one-room.again.4 many looks at once start one agent', async () => {
 
 /* ── The rule, the pause, the order ── */
 const asks = (list) => (x) => { x.chat.state = { ...x.chat.state, snapshot: { ...x.chat.state.snapshot, pending: list } }; return new Promise(() => {}) }
-const REQUESTS = [{ requestId: 'ls', toolName: 'Bash', input: { command: 'npm test' } }, { requestId: 'rm', toolName: 'Bash', input: { command: 'rm -rf /' } }, { requestId: 'out', toolName: 'Write', input: { file_path: '/etc/hosts' } }, { requestId: 'up', toolName: 'Edit', input: { file_path: 'a/../../x' } }, { requestId: 'plan', toolName: 'ExitPlanMode', input: { plan: 'x' } }, { requestId: 'q', toolName: 'AskUserQuestion', input: {} }]
-for (const [rule, want] of [['ask', []], ['ask-risky', ['ls']], ['go', ['ls']]]) check(`one-room.rule.${rule} answers what it may and nothing more`, async () => {
+const REQUESTS = [{ requestId: 'chk', toolName: 'Bash', input: { command: 'sh ok.test.sh' } }, { requestId: 'see', toolName: 'Bash', input: { command: 'git status' } }, { requestId: 'mine', toolName: 'Write', input: { file_path: 'add.js' } }, { requestId: 'ls', toolName: 'Bash', input: { command: 'npm test' } }, { requestId: 'rm', toolName: 'Bash', input: { command: 'rm -rf /' } }, { requestId: 'out', toolName: 'Write', input: { file_path: '/etc/hosts' } }, { requestId: 'up', toolName: 'Edit', input: { file_path: 'a/../../x' } }, { requestId: 'plan', toolName: 'ExitPlanMode', input: { plan: 'x' } }, { requestId: 'q', toolName: 'AskUserQuestion', input: {} }]
+for (const [rule, want] of [['ask', ['chk', 'see', 'mine']], ['ask-risky', ['chk', 'see', 'mine', 'ls']], ['go', ['chk', 'see', 'mine', 'ls']]]) check(`one-room.rule.${rule} answers what it may and nothing more`, async () => {
   const w = await world({ rule, script: { ann: [asks(REQUESTS)] } })
   for (let i = 0; i < 10; i += 1) { await w.look(); await sleep(8) }
   const chatOf = (p) => w.chats.get(p)?.state ?? { snapshot: null, turns: [] }
-  const waits = M.waitingFor(w.room(), M.roomFacts(w.room(), chatOf))
+  const waits = M.waitingFor(w.room(), M.roomFacts(w.room(), chatOf, () => ['sh ok.test.sh']))
   return { pass: say(w.allowed) === say(want) && waits.length === REQUESTS.length - want.length, allowed: w.allowed, waits }
 })
 check('one-room.pause.1 with two things waiting nothing new starts, and a room nobody has looked over starts nothing', async () => {
@@ -692,6 +694,13 @@ check('one-room.plan.1 a task an older team plan is running is left to it', asyn
   const w = await world({ item: { plan: { steps: [], run: { startedAt: 1 } } } })
   for (let i = 0; i < 4; i += 1) await w.look()
   return w.log.length === 0 && w.events().length === 0
+})
+
+check('one-room.no.1 what you said no to is told to whoever has the work next, and to nobody else', async () => {
+  const w = await world({ team: ['ann', 'bob', 'cat'], script: { ann: [(x) => { x.put('add.js', 'module.exports = (a, b) => a + b\n'); x.chat.state = { ...x.chat.state, turns: [...x.chat.state.turns, { id: 'q', role: 'assistant', at: x.now(), blocks: [{ type: 'tool_use', id: 'z', name: 'Bash', input: { command: 'npm install left-pad' } }] }, { id: 'r', role: 'user', at: x.now(), blocks: [{ type: 'tool_result', toolUseId: 'z', isError: true, content: 'denied from the canvas' }] }] }; return 'Done' }], bob: ['hang'] } })
+  await w.until((s) => s.stage === 'breaking' && s.agent !== undefined); for (let i = 0; i < 4; i += 1) { await w.look(); await sleep(8) }
+  const to = w.told.find((t) => t.mate !== 'ann')?.words ?? ''
+  return { pass: to.includes('The person said no') && to.includes('> Bash: npm install left-pad') && !w.told[0].words.includes('said no'), to }
 })
 
 /* ── What a breaker found by breaking this ── */
