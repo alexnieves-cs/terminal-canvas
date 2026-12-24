@@ -148,12 +148,12 @@ const DRIVE = `window.__bench = (() => {
 
 const live = { stop: null }
 
-/** One run has about ten steps a phase; a run that has said nothing for this long is stuck, and a job cut off at its limit says nothing either. */
-const STUCK_MS = 240_000
+/** A phase takes seconds. An app that has not finished one in this long answers nobody, which is a result: it is printed, and that tree is not run again. */
+const STUCK_MS = 90_000
 
 async function runOnce(tree, f, index) {
-  let watch
-  const say = (s) => { clearTimeout(watch); watch = setTimeout(() => { console.error(`stuck since: ${s}`); void app.kill(); process.exitCode = 2 }, STUCK_MS); console.log(`[one ${new Date().toISOString().slice(11, 19)}] ${tree.label} run ${index + 1}: ${s}`) }
+  let watch, out = null, at = '', stuck = false
+  const say = (s) => { clearTimeout(watch); watch = setTimeout(() => { stuck = true; void app.kill() }, STUCK_MS); console.log(`[one ${new Date().toISOString().slice(11, 19)}] ${tree.label} run ${index + 1}: ${s}`) }
   // A home of its own, whose only `claude` is the busy one.
   const machine = W.cleanMachine('one')
   const { userData, repo } = machine
@@ -211,10 +211,11 @@ async function runOnce(tree, f, index) {
     const idOf = { screen: chats[0], terminal: terminals[0], pinch: chats[0], fly: chats[1] ?? chats[0] }
     const go = (p, ms) => app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)}).then(() => window.__bench.run('${p}', ${ms}, ${JSON.stringify(idOf[p] ?? null)}))`)
     say(`${terminals.length} terminals and ${chats.length} chats at work (gpu: ${gpu})`)
-    // Warm: once through, kept out of the numbers.
-    for (const p of f.only) { await go(p, 2000); say(`warm: ${p}`) }
-    const out = { tree: tree.label, run: index + 1, gpu, phases: { bare }, profile: {} }
+    out = { tree: tree.label, run: index + 1, gpu, phases: { bare }, profile: {} }
     for (const p of f.only) {
+      at = p
+      // Once through first, kept out of the numbers.
+      await go(p, 1500)
       const r = await go(p, f.seconds * 1000)
       if (r.failed !== null) throw new Error(`${p}: ${r.failed}`)
       out.phases[p] = r
@@ -224,9 +225,13 @@ async function runOnce(tree, f, index) {
     const busy = await app.js(`window.canvas.agentSession.list().then((l) => l.filter((s) => s.status === 'streaming').length).catch(() => null)`)
     out.busyChats = busy
     out.memoryMb = Math.round(R.processTree(app.pid).filter((x) => /electron|crashpad/i.test(x.comm)).reduce((a, x) => a + x.rssKb, 0) / 1024)
-    if (f.profile && index === 0) for (const p of f.only) { await app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)})`); out.profile[p] = await profiled(app, () => app.js(`window.__bench.run('${p}', 3000, ${JSON.stringify(idOf[p] ?? null)}).then(() => 0)`)) }
+    if (f.profile && index === 0) for (const p of f.only) { at = `${p}, profiled`; await app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)})`); out.profile[p] = await profiled(app, () => app.js(`window.__bench.run('${p}', 3000, ${JSON.stringify(idOf[p] ?? null)}).then(() => 0)`)) }
     say(['bare', ...f.only].map((p) => { const s = stats(out.phases[p].dts); return `${p} ${s.p95}/${s.max}` }).join(', ') + ` (p95/longest), ${busy} chats still at work`)
     return out
+  } catch (e) {
+    if (!stuck || out === null) throw e
+    console.log(`STUCK ${tree.label}: in ${at} the app answered nothing for ${STUCK_MS / 1000} s, and was closed`)
+    return { ...out, stuck: at }
   } finally {
     clearTimeout(watch)
     await app.quit(20_000).catch(() => app.kill())
@@ -241,21 +246,24 @@ async function runOnce(tree, f, index) {
   for (const t of trees) if (!existsSync(join(t.dir, 'out', 'main', 'index.js'))) throw new Error(`no build in ${t.dir}: run npm run build there first`)
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { void (async () => { if (live.stop) await live.stop(); process.exit(130) })() })
   const runs = []
-  for (let i = 0; i < f.runs; i++) for (const t of i % 2 ? [...trees].reverse() : trees) runs.push(await runOnce(t, f, i))
+  for (let i = 0; i < f.runs; i++) for (const t of i % 2 ? [...trees].reverse() : trees) if (!runs.some((r) => r.tree === t.label && r.stuck)) runs.push(await runOnce(t, f, i))
 
+  // The base may be stuck: that is what it is compared for.
+  if (runs.some((r) => r.stuck && r.tree !== 'before')) process.exitCode = 2
   const summary = {}
   console.log(`\nONE ZOOM: ${f.terminals} terminals and ${f.chats} chats at work, ${f.runs} runs of ${f.seconds} s a phase, ${process.platform} ${os.cpus()[0]?.model}, gpu ${runs[0].gpu}`)
   console.log(['phase', 'tree', 'frames', 'p50', 'p95', 'p95 by run', 'longest', `>${LIMIT_MS}ms %`, `>${WORST_MS}ms`, 'canvas renders/s'].map((x, i) => x.padEnd(i === 5 ? 26 : 10)).join(''))
   for (const p of ['bare', ...f.only]) for (const t of trees) {
-    const mine = runs.filter((r) => r.tree === t.label).map((r) => r.phases[p])
+    const mine = runs.filter((r) => r.tree === t.label && r.phases[p]).map((r) => r.phases[p])
+    if (mine.length === 0) { console.log(`${p.padEnd(10)}${t.label.padEnd(10)}nothing: the app was stuck`); continue }
     const dts = mine.flatMap((r) => r.dts), s = stats(dts)
     const row = { ...s, over: round(100 * dts.filter((d) => d > LIMIT_MS).length / dts.length), worst: dts.filter((d) => d > WORST_MS).length, p95ByRun: mine.map((r) => stats(r.dts).p95), canvasPerS: round(mine.reduce((a, r) => a + (r.canvas ?? 0), 0) / mine.reduce((a, r) => a + r.took / 1000, 0)), hidden: mine.some((r) => r.hidden), levels: [...new Set(mine.flatMap((r) => r.levels))] }
     ;(summary[t.label] ??= {})[p] = row
     console.log([p, t.label, s.frames, s.p50, s.p95, row.p95ByRun.join(' '), s.max, row.over, row.worst, row.canvasPerS].map((x, i) => String(x).padEnd(i === 5 ? 26 : 10)).join('') + (row.hidden ? ' WINDOW HIDDEN: these time a throttle' : ''))
   }
-  for (const t of trees) console.log(`memory ${t.label}: ${runs.filter((r) => r.tree === t.label).map((r) => r.memoryMb).join(', ')} MB`)
+  for (const t of trees) console.log(`memory ${t.label}: ${runs.filter((r) => r.tree === t.label).map((r) => r.memoryMb ?? 'stuck').join(', ')} MB`)
   for (const t of trees) for (const p of f.only) {
-    const slow = runs.filter((r) => r.tree === t.label).flatMap((r) => r.phases[p].slowest).sort((a, b) => b.ms - a.ms).slice(0, 4)
+    const slow = runs.filter((r) => r.tree === t.label).flatMap((r) => r.phases[p]?.slowest ?? []).sort((a, b) => b.ms - a.ms).slice(0, 4)
     for (const e of slow) console.log(`LONG ${t.label} ${p}: ${e.ms} ms, of it rendering ${e.render} (style and layout ${e.layout}). ${e.scripts.join(' | ')}`)
   }
   for (const r of runs) for (const [p, a] of Object.entries(r.profile)) {
