@@ -20,8 +20,8 @@ before. Claude can build, Codex break and something else read. There is no scree
   ACP, Gemini, OpenCode, a custom one): no way to tell them has been measured, and a choice that reached nobody would be shown as made.
 - **Codex in a lane gets `workspace-write` and never asks.** `codex exec` starts read-only. An agent that was to build there said
   it was done and had changed nothing. This holds for a room, a task dispatched on the canvas, a plan step's
-  new agent when the step is in the task's lane, and a tournament's entrant. Anywhere else Codex keeps its own default, which is
-  read-only. It comes before a sandbox the person set in Codex's own settings. It cannot commit there (git's folder stays read-only), so
+  new agent when the step is in the task's lane, and a tournament's entrant. Anywhere else Codex
+  starts as the person's own Codex settings say, read-only by default. In a lane `workspace-write` comes before those settings. It cannot commit there (git's folder stays read-only), so
   the app makes the commit, and it has no network unless the person's Codex settings give it one.
 
 ## Six faults this found in the Codex door
