@@ -56,6 +56,9 @@ app.whenReady().then(async () => {
   const layer = await a.js(`const l = [...document.querySelectorAll('.one-feel')]; return { hidden: l.every((x) => x.ariaHidden === 'true'), pointer: l.map((x) => getComputedStyle(x).pointerEvents).join() }`)
   const up = `document.querySelector('.one-feel__here').childElementCount`
   await a.until(`${up} > 0`, 'something drawn on the floor')
+  // The talk between the agents goes to its newest line by itself. One is stood in for it here.
+  const stays = await a.js(`const was = ${up}, list = document.createElement('div'); list.style.cssText = 'position:absolute;height:20px;width:20px;overflow:auto;opacity:0'; list.innerHTML = '<div style="height:900px"></div>'; document.querySelector('.one-layer[data-here]').append(list); const now = await new Promise((r) => { list.addEventListener('scroll', () => r(${up})); setTimeout(() => r(-1), 3000); list.scrollTop = 900 }); list.remove(); return { was, now }`)
+  ok('one.feel.page.11 a list that scrolls by itself beside a mark does not take it away', stays.was > 0 && stays.now > 0, say(stays))
   const scrolled = await a.js(`const was = ${up}; document.querySelector('[data-room-card]').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 })); return { was, now: ${up} }`)
   ok('one.feel.page.8 what stood by a card goes when the floor is scrolled under it', scrolled.was > 0 && scrolled.now === 0, say(scrolled))
   // Into the room while the words are up: they go with what they stood by.

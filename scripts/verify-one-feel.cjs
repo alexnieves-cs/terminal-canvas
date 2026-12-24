@@ -50,7 +50,8 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const merged = { into: 'main', sha: 's', at: T }
   const ends = (e) => M.momentsBetween([room([])], [room([e])], T)[0]
   const night = ends({ kind: 'accepted', at: T, by: 'outside', merged: { ...merged, at: T - 25 * 3_600_000 } })
-  ok('one.feel.record.6 a merge made while the app was closed is not news when it is written down in the morning', night === undefined, say(night))
+  const soon = ends({ kind: 'accepted', at: T, by: 'outside', merged: { ...merged, at: T - 70_000 } })
+  ok('one.feel.record.6 a merge made while the app was closed is not news when it is written down in the morning, and one the room waited a minute to write is', night === undefined && soon?.kind === 'accepted', say({ night, soon }))
   const clean = ends({ kind: 'read', at: T, agent: 'p:b', change, clean: true, said: '' }), not = ends({ kind: 'read', at: T, agent: 'p:b', change, clean: false, said: '' }), yes = ends({ kind: 'accepted', at: T, by: 'rule', rule: 'go', risk: 'low', change, merged })
   ok('one.feel.record.3 a clean read is good, one that is not is a break, and accepting says who did', clean.kind === 'read' && not.kind === 'broken' && yes.kind === 'accepted' && /rule/.test(M.wordsOf(yes, undefined, 'x')), say({ clean, not, yes }))
 }
@@ -82,7 +83,8 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const after = (...chats) => { let up = new Map(), said = []; for (const c of chats) { const r = M.hearFailures(up, seat(c), T); up = r.up; said = r.moments } return kinds(said) }
   const crash = chat({ status: 'exited', exitCode: 1 })
   ok('one.feel.failed.1 a program that ends badly is told once, and one that was down or not read yet when it was first looked at is not', after(chat(), crash) === 'failed' && after(chat(), crash, crash) === '' && after(crash) === '' && after(null, crash) === '')
-  ok('one.feel.failed.2 stopped by a person or a limit is not a failure, and red is not shown for it', [143, 130, 0, null, undefined].every((exitCode) => after(chat(), chat({ status: 'exited', exitCode })) === '') && after(chat(), { ...crash, withYou: { state: 'yours' } }) === '' && after(chat(), chat({ status: 'exited', exitCode: 137 })) === 'failed')
+  ok('one.feel.failed.2 stopped by a person or a limit is not a failure, and red is not shown for it', [143, 130, 0, null, undefined].every((exitCode) => after(chat(), chat({ status: 'exited', exitCode })) === '') && after(chat(), { ...crash, withYou: { state: 'yours' } }) === '' && after(chat(), chat({ status: 'exited', exitCode: 137 })) === 'failed' && after(chat(), chat({ status: 'exited', exitCode: null, exitSignal: 'SIGSEGV' })) === 'failed' && after(chat(), chat({ status: 'exited', exitCode: null, exitSignal: 'SIGTERM' })) === '')
+  ok('one.feel.failed.4 a new turn is under way: the error of the one before it is not told again', after(chat({ status: 'streaming' }), chat({ status: 'streaming', lastTurn: { kind: 'error', at: T } })) === '')
   const wrong = (at) => chat({ lastTurn: { kind: 'error', at } })
   ok('one.feel.failed.3 a turn that ends in an error is a failure though the program lives, unless it is an old one read back', after(chat({ status: 'streaming' }), wrong(T)) === 'failed' && after(chat(), wrong(T - 60_000)) === '')
 }

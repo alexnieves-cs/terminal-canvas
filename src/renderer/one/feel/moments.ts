@@ -37,6 +37,8 @@ export const toneOf = (m: Moment): Mark => m.work ?? TONE[m.kind]
 
 /** Older than this when it is heard, it is history: a room brought in from elsewhere, a Mac that slept. */
 export const FRESH_MS = 20_000
+/** Git says so, and a room asks git and waits a minute before it writes that down. */
+const OUTSIDE_MS = 180_000
 
 /** What was added since. A record only grows at its end; one that did not is another record, and nothing in it is new. */
 function added(before: readonly HandoverEvent[], after: readonly HandoverEvent[]): HandoverEvent[] {
@@ -105,7 +107,7 @@ export function momentsBetween(before: readonly Room[] | null, after: readonly R
       }
     }
   }
-  return out.filter((m) => Math.abs(now - m.at) < FRESH_MS)
+  return out.filter((m) => Math.abs(now - m.at) < (m.by === 'outside' ? OUTSIDE_MS : FRESH_MS))
 }
 
 /* ── Something that needs you ────────────────────────────────────────────── */
@@ -139,13 +141,15 @@ export function hearNeeds(was: Needs | null, items: readonly Needing[], now: num
 /* ── Somebody stopped ────────────────────────────────────────────────────── */
 
 /** What is known of an agent's conversation. Null while it has not been read. */
-export interface Seat { roomId: string; agent: AgentId; chat: { status: string; exitCode?: number | null; withYou?: unknown; lastTurn?: { kind: string; at?: number } } | null }
+export interface Seat { roomId: string; agent: AgentId; chat: { status: string; exitCode?: number | null; exitSignal?: string | null; withYou?: unknown; lastTurn?: { kind: string; at?: number } } | null }
 
 /** Ended by an interrupt or by being told to: a person, a limit, or the app closing it. The program says so in its code, not by having none. */
 const TOLD_TO = new Set([129, 130, 143])
+/** These no person and no app sends: the program itself went wrong. */
+const CRASHED = new Set(['SIGSEGV', 'SIGABRT', 'SIGBUS', 'SIGILL', 'SIGTRAP', 'SIGFPE'])
 function down(chat: NonNullable<Seat['chat']>, now: number): boolean {
   if (chat.withYou !== undefined) return false
-  if (chat.status === 'exited') return typeof chat.exitCode === 'number' && chat.exitCode !== 0 && !TOLD_TO.has(chat.exitCode)
+  if (chat.status === 'exited') return CRASHED.has(chat.exitSignal ?? '') || typeof chat.exitCode === 'number' && chat.exitCode !== 0 && !TOLD_TO.has(chat.exitCode)
   // The turn failed and the program is still there. Read back from the file it would be old, and is not news.
   return chat.status !== 'streaming' && chat.status !== 'starting' && chat.lastTurn?.kind === 'error' && chat.lastTurn.at !== undefined && Math.abs(now - chat.lastTurn.at) < FRESH_MS
 }

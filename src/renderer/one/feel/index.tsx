@@ -25,7 +25,7 @@ const PATIENCE_MS = 3_000
 
 const chatOf = (panelId: string): Seat['chat'] => {
   const { snapshot: s, lastTurn } = getChat(panelId)
-  return s === null ? null : { status: s.status, ...(s.exitCode === undefined ? {} : { exitCode: s.exitCode }), ...(s.withYou === undefined ? {} : { withYou: s.withYou }), ...(lastTurn === undefined ? {} : { lastTurn }) }
+  return s === null ? null : { status: s.status, ...(s.exitCode === undefined ? {} : { exitCode: s.exitCode }), ...(s.exitSignal === undefined ? {} : { exitSignal: s.exitSignal }), ...(s.withYou === undefined ? {} : { withYou: s.withYou }), ...(lastTurn === undefined ? {} : { lastTurn }) }
 }
 
 /**
@@ -38,6 +38,7 @@ export default function FeelPart(props: PartProps): JSX.Element {
   const light = useSetting<boolean>('one.light').value, when = useSetting<SoundWhen>('one.sound').value
   const now = useRef({ engine, place, light, when })
   now.current = { engine, place, light, when }
+  const off = !light && when === 'off'
   const heard = useRef<{ client: typeof engine.rooms; rooms: Room[] | null; needs: Needs | null; up: Map<AgentId, boolean> }>({ client: engine.rooms, rooms: null, needs: null, up: new Map() })
   const waiting = useRef<Moment[]>([])
   const play = useRef<(moments: Moment[]) => void>(() => {}), dark = useRef(() => {})
@@ -84,11 +85,12 @@ export default function FeelPart(props: PartProps): JSX.Element {
     const camera = root.querySelector('.one-stage'), set = new MutationObserver(() => { if (stage.moving) stage.leave() })
     if (camera !== null) set.observe(camera, { attributes: true, attributeFilter: ['data-moving'] })
     // The floor and a room's lists are scrolled without the camera setting off, and what was drawn stands still.
-    const scrolled = (): void => stage.leave()
-    root.addEventListener('wheel', scrolled, { passive: true, capture: true })
+    const gone = (): void => stage.leave(), scrolled = (e: Event): void => { if (e.target instanceof Node) stage.leave(e.target) }
+    const wheel = (): void => { if (now.current.place.level === 'floor') stage.leave() }
+    root.addEventListener('wheel', wheel, { passive: true, capture: true })
     root.addEventListener('scroll', scrolled, { passive: true, capture: true })
-    window.addEventListener('resize', scrolled)
-    return () => { root.removeEventListener('wheel', scrolled, { capture: true }); root.removeEventListener('scroll', scrolled, { capture: true }); window.removeEventListener('resize', scrolled); set.disconnect(); clearTimeout(timer); waiting.current = []; play.current = () => {}; stage.clear() }
+    window.addEventListener('resize', gone)
+    return () => { root.removeEventListener('wheel', wheel, { capture: true }); root.removeEventListener('scroll', scrolled, { capture: true }); window.removeEventListener('resize', gone); set.disconnect(); clearTimeout(timer); waiting.current = []; play.current = () => {}; stage.clear() }
   }, [])
 
   // Turned off: what is up goes too.
@@ -98,7 +100,7 @@ export default function FeelPart(props: PartProps): JSX.Element {
   const rooms = useRooms(engine.rooms)
   useEffect(() => {
     // Another workspace: its rooms are not news about these.
-    if (heard.current.client !== engine.rooms) { heard.current = { client: engine.rooms, rooms: null, needs: null, up: new Map() }; waiting.current = [] }
+    if (heard.current.client !== engine.rooms) { heard.current = { client: engine.rooms, rooms: null, needs: null, up: new Map() }; waiting.current = []; dark.current() }
     if (rooms === null) return
     const before = heard.current.rooms
     heard.current.rooms = rooms
@@ -107,14 +109,14 @@ export default function FeelPart(props: PartProps): JSX.Element {
 
   // What needs you, and who stopped: read from the conversations, a little after they change.
   const chats = useChatsVersion(), asked = useRoomWaitings()
-  const reading = useRef(0), off = !light && when === 'off'
+  const reading = useRef(0)
   useEffect(() => {
     const read = (): void => {
       reading.current = 0
       const h = heard.current, all = h.client.get()
       if (all === null) return
       // Nobody would see it or hear it, and it is the dearest thing here. Turned on again it is a first look.
-      if (off) { h.needs = null; h.up = new Map(); return }
+      if (!now.current.light && now.current.when === 'off') { h.needs = null; h.up = new Map(); return }
       const out: Moment[] = [], at = Date.now()
       const r = hearNeeds(h.needs, all.flatMap((room) => needing(room.id, waitingFor(room, roomFacts(room)))), at)
       h.needs = r.needs
