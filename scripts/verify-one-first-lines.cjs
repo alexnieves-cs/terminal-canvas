@@ -4,7 +4,7 @@
 'use strict'
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const load = require('./lib/load-ts.cjs').createLoader('one-first-lines')
-const { linesFor } = load('src/renderer/one/first/lines.ts', 'lines').mod
+const { linesFor, stillSo } = load('src/renderer/one/first/lines.ts', 'lines').mod
 const { handoverState } = load('src/shared/rooms/index.ts', 'rooms').mod
 
 const change = (n) => ({ base: 'abc123', content: n.toString(16).padStart(32, '0') })
@@ -25,6 +25,8 @@ const say = JSON.stringify
 
 const back = words(room(found))
 ok('first-lines.1 work that was broken names who broke it and who has it now', stage(found) === 'fixing' && back.length === 1 && back[0].startsWith('Bram broke it, so it went back to Ada.'), say(back))
+const turns = words(room([...breaking, give(CY, 4), give(BRAM, 5), { kind: 'found', agent: BRAM, at: 6, change: change(1), findings: ['Two clicks'] }, give(ADA, 7)]))
+ok('first-lines.7 it names the one that found it, and not the one who was given it last', turns[0]?.startsWith('Bram broke it'), say(turns))
 
 const others = { reader: [...reading, read(false), give(ADA, 7)], you: [...deciding, { kind: 'sent-back', at: 7, by: 'you', words: 'Bigger' }, give(ADA, 8)], clash: [...deciding, { kind: 'updated', at: 7, change: change(2), from: 'the other task', conflicts: ['a.sh'] }, give(ADA, 8)] }
 const went = Object.fromEntries(Object.entries(others).map(([k, e]) => [k, [stage(e), ...words(room(e))]]))
@@ -42,6 +44,9 @@ ok('first-lines.5 being asked less is offered only where it would help', /Ask if
 const all = words(room(found, breaking), at, true, 'less')
 const away = [{ level: 'floor' }, { level: 'screen', roomId: 'r', panelId: 'p' }].flatMap((p) => words(room(found, deciding), p, true, 'less'))
 ok('first-lines.6 what waits for you comes before what only happens, and only the room and the proof say anything', /waits until you answer/.test(all[0]) && /press Start/.test(all[1]) && all.length === 4 && away.length === 0, say({ all, away }))
+
+const so = { a: stillSo(room(found, breaking, deciding), true, 'less'), b: stillSo(room(reading), false, null) }
+ok('first-lines.8 what a line is about is known wherever you are, by the task', say(so) === say({ a: ['ask', 'plan', 'fix i0', 'break i1', 'proof i2'], b: [] }), say(so))
 
 const failed = results.filter((r) => !r.pass)
 console.log(`${results.length - failed.length}/${results.length} passed`)

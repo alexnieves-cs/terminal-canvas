@@ -9,7 +9,7 @@ const fs = require('node:fs'), { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { openGallery } = require('./lib/eight-gallery.cjs')
 const say = (x) => JSON.stringify(x)
-const watchdog = setTimeout(() => { console.log('FAIL  first-hints.watchdog did not finish in 170s'); app.exit(1) }, 170000)
+const watchdog = setTimeout(() => { console.log('FAIL  first-hints.watchdog did not finish in 300s'); app.exit(1) }, 300000)
 
 app.whenReady().then(async () => {
   const page = await openGallery('try')
@@ -59,7 +59,6 @@ app.whenReady().then(async () => {
   ok('first-hints.5 after the first Accept there is nothing more to say, and it is remembered', last.stored === 'null' && last.hint === null && /Accepted/.test(last.standing ?? ''), say(last))
 
   // Other rooms are here and that one is not (thrown away, or in another workspace), and what is stored in no shape at all.
-  await js(`localStorage.setItem('tc-first-steps', '{"roomId":"gone","said":["plan"]}'); return true`)
   await js(`localStorage.clear(); return true`)
   await win.loadURL(page.url('pace=0.35'))
   const old = await js(`await until(() => $('.one-floor__card')); await until(() => localStorage.getItem('tc-first-steps') !== null, 60); $('.one-floor__card').click(); await until(() => $('.one-layer[data-here] .lead-plan')); await rest(600); const at = localStorage.getItem('tc-first-steps'); localStorage.setItem('tc-first-steps', '{"roomId":"gone","said":["plan"]}'); return { stored: at, hint: hint() }`)
@@ -77,6 +76,8 @@ app.whenReady().then(async () => {
   win.setContentSize(1280, 800)
   const answered = await js(`press(/^Allow once$/); await until(() => !/waits until/.test(hint()?.words)); return { hint: hint(), said: JSON.parse(localStorage.getItem('tc-first-steps')).said }`)
   ok('first-hints.8 the first permission says that the agent waits and how to be asked less, under the question, and goes with your answer', asked?.n === 1 && /choose “Ask if risky”/.test(asked.words) && /room__talk/.test(asked.at) && asked.under && asked.seen && asked.no && asked.bar && answered.said.includes('ask'), say({ asked, answered }))
+  const left = await js(`await until(() => /Its job is to break it/.test(hint()?.words)); press(/^Floor$/, '.one-bar__path'); await until(() => JSON.parse(localStorage.getItem('tc-first-steps')).said.includes('break')); return { floor: $('.one-layer[data-here] .one-floor__card') !== null, said: JSON.parse(localStorage.getItem('tc-first-steps')).said }`)
+  ok('first-hints.11 a line whose thing ends while you look elsewhere has been said', left.floor && left.said.includes('break'), say(left))
   ok('first-hints.7 no error on the page', errors.length === 0, errors.slice(0, 3).join('\n'))
 
   clearTimeout(watchdog)

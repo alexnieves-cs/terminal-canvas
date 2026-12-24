@@ -6,7 +6,7 @@ import { answerRequest, handoverState, waitingFor, type Room } from '@shared/roo
 import type { PartProps } from '../contract'
 import { deskFor, useDesk } from '../lead/desk-for'
 import { roomFacts } from '../room/facts'
-import { linesFor } from './lines'
+import { linesFor, stillSo } from './lines'
 import { firstIsOver, said, type First, type HintId } from './progress'
 import { SeeIt } from './SeeIt'
 
@@ -40,16 +40,14 @@ function InRoom({ engine, place, go, first, room }: PartProps & { first: First; 
   const works = room.plan.map((w) => ({ itemId: w.itemId, stage: handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage }))
   const accepted = works.filter((w) => w.stage === 'accepted').map((w) => w.itemId)
 
-  // Said when what it was about is over. Stepping out to look at a screen is not that.
-  const shown = useRef<{ place: string; ids: Set<HintId> }>({ place: '', ids: new Set() })
-  const active = lines.map((l) => l.id).join(), where = JSON.stringify(place)
+  // Said when what it was about is over, wherever you are by then: you may have answered on the agent's own screen, and a
+  // more pressing line may have stood in its place. Looking away does not end it.
+  const shown = useRef(new Map<string, HintId>())
+  const still = stillSo(room, planReady, asked).join('|')
   useEffect(() => {
-    if (shown.current.place !== where) shown.current = { place: where, ids: new Set() }
-    const { ids } = shown.current
-    // A more pressing line may stand in the place of one whose thing ends meanwhile. That one was said too.
-    for (const id of ids) if (!active.split(',').includes(id)) { said(id); ids.delete(id) }
-    if (line !== undefined) ids.add(line.id)
-  }, [active, where, line?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    for (const [about, id] of shown.current) if (!still.split('|').includes(about)) { shown.current.delete(about); said(id) }
+    if (line !== undefined) shown.current.set(line.about, line.id)
+  }, [still, line?.about]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // In the practice project a lead may cut the work in more than one: the name is there when all of it is.
   const done = accepted.length > 0 && (first.picture === undefined || works.every((w) => w.stage === 'accepted' || w.stage === 'dropped'))
