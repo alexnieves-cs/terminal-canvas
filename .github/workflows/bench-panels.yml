@@ -33,6 +33,7 @@ on:
     paths:
       - 'scripts/bench-panels.cjs'
       - 'scripts/lib/perf-agent.cjs'
+      - 'scripts/lib/frame-profile.cjs'
       - '.github/workflows/bench-panels.yml'
       - 'src/renderer/session/**'
       - 'src/renderer/terminal/**'

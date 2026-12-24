@@ -553,6 +553,8 @@ body {
 
 /* M1271. The covered app keeps its size and goes on running, and none of it is styled, laid out or painted: xterm
    stops drawing by itself, because nothing in there is on the screen. Not `display: none`, which would size every
-   terminal to nothing, and not `visibility: hidden`, which still lays all of it out. */
-body[data-one-zoom] .app { content-visibility: hidden; }
+   terminal to nothing, and not `visibility: hidden`, which still lays all of it out.
+   Never round a web page: a `<webview>` in there is told it is hidden, its page stops drawing, and an agent reading
+   that page gets "loading" for good. With one open, each of the other panels is left out by itself. */
+body[data-one-zoom] :is(.app:not(:has(webview)), .app .panel:not(:has(webview))) { content-visibility: hidden; }
 

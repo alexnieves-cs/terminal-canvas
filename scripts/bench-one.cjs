@@ -21,7 +21,9 @@
      pinch    the same with a pinch, a room further: floor, room, screen and back
      fly      a press goes in, a key goes out: floor, room, screen, room, floor
 
-   THE NUMBERS are animation-frame deltas pooled over the runs. LIMIT_MS is not
+   THE NUMBERS are animation-frame deltas pooled over the runs. A movement counts
+   only the frames in which the camera moves (`data-moving`): its pauses are rest,
+   and would hide it. One that did not get where it goes stops the run. LIMIT_MS is not
    16.7: a hosted Mac's clock wobbles to 18.7 on an empty page. A frame that shows
    30 ms here missed one on any machine. The timed pass runs without a profiler, and
    says what its longest frames were spent on through the browser's own
@@ -68,6 +70,7 @@ function flags(argv) {
     else throw new Error(`unknown flag ${a}`)
   }
   for (const k of ['terminals', 'chats', 'runs', 'seconds', 'every']) if (!Number.isInteger(f[k]) || f[k] < 1) throw new Error(`--${k} must be a whole number`)
+  if (f.seconds > 30) throw new Error('--seconds is at most 30: a phase that takes longer than the watchdog looks stuck')
   for (const p of f.only) if (!PHASES.includes(p)) throw new Error(`no phase ${p}`)
   return f
 }
@@ -128,17 +131,21 @@ const DRIVE = `window.__bench = (() => {
       const watch = new PerformanceObserver((list) => { for (const e of list.getEntries()) long.push(e) })
       watch.observe({ type: 'long-animation-frame', buffered: false })
       window.__panelRenders?.forget()
-      const t0 = performance.now(), levels = new Set()
-      const step = (now) => { if (!on) return; if (last >= 0) dts.push(now - last); last = now; if (document.hidden) hidden = true; levels.add(level()); requestAnimationFrame(step) }
+      const t0 = performance.now(), levels = new Set(), names = new Set()
+      let was = false
+      const step = (now) => { if (!on) return; const busy = moves[phase] === undefined || !still(); if (last >= 0 && (busy || was)) dts.push(now - last); was = busy; last = now; names.add(q('.one-layer[data-here]')?.getAttribute('aria-label')); if (document.hidden) hidden = true; levels.add(level()); requestAnimationFrame(step) }
       requestAnimationFrame(step)
       let times = 0
       if (moves[phase] === undefined) await sleep(ms)
       else while (performance.now() - t0 < ms) { try { await moves[phase](id) } catch (e) { failed = String(e); break } times += 1 }
       on = false; watch.disconnect()
+      const goes = { zoom: 'room', pinch: 'screen', fly: 'screen' }[phase]
+      if (failed === null && goes !== undefined && !levels.has(goes)) failed = 'it never got to a ' + goes
+      if (failed === null && phase === 'pan' && names.size < 2) failed = 'it never got to another room'
       const took = performance.now() - t0
       const slowest = long.sort((a, b) => b.duration - a.duration).slice(0, 4).map((e) => ({
         ms: Math.round(e.duration), blocked: Math.round(e.blockingDuration), render: Math.round(e.renderStart === 0 ? 0 : e.startTime + e.duration - e.renderStart), layout: Math.round(e.styleAndLayoutStart === 0 ? 0 : e.startTime + e.duration - e.styleAndLayoutStart),
-        scripts: e.scripts.sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => Math.round(s.duration) + ' ms ' + s.invoker + ' > ' + (s.sourceFunctionName || '?') + ' ' + (s.sourceURL.split('/').pop() ?? '') + ':' + s.sourceCharPosition + (s.forcedStyleAndLayoutDuration > 1 ? ' (layout ' + Math.round(s.forcedStyleAndLayoutDuration) + ')' : '')) }))
+        scripts: [...e.scripts].sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => Math.round(s.duration) + ' ms ' + s.invoker + ' > ' + (s.sourceFunctionName || '?') + ' ' + (s.sourceURL.split('/').pop() ?? '') + ':' + s.sourceCharPosition + (s.forcedStyleAndLayoutDuration > 1 ? ' (layout ' + Math.round(s.forcedStyleAndLayoutDuration) + ')' : '')) }))
       return { dts, hidden, times, took, failed, slowest, levels: [...levels], canvas: window.__panelRenders?.canvas() ?? null }
     }
   }
@@ -226,7 +233,7 @@ async function runOnce(tree, f, index) {
     const busy = await app.js(`window.canvas.agentSession.list().then((l) => l.filter((s) => s.status === 'streaming').length).catch(() => null)`)
     out.busyChats = busy
     out.memoryMb = Math.round(R.processTree(app.pid).filter((x) => /electron|crashpad/i.test(x.comm)).reduce((a, x) => a + x.rssKb, 0) / 1024)
-    if (f.profile && index === 0) for (const p of f.only) { at = `${p}, profiled`; await app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)})`); out.profile[p] = await profiled(app, () => app.js(`window.__bench.run('${p}', 3000, ${JSON.stringify(idOf[p] ?? null)}).then(() => 0)`)) }
+    if (f.profile && index === 0) for (const p of f.only) { at = `${p}, profiled`; say(`${p}, profiled`); await app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)})`); out.profile[p] = await profiled(app, () => app.js(`window.__bench.run('${p}', 3000, ${JSON.stringify(idOf[p] ?? null)}).then(() => 0)`)) }
     say(['bare', ...f.only].map((p) => { const s = stats(out.phases[p].dts); return `${p} ${s.p95}/${s.max}` }).join(', ') + ` (p95/longest), ${busy} chats still at work`)
     return out
   } catch (e) {

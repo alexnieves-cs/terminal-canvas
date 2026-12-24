@@ -63,7 +63,8 @@ export interface ChatState {
 }
 
 const states = new Map<string, ChatState>()
-/** How far behind the readers of a covered canvas may be, and those of one chat in it. */
+/** While the canvas is covered: how late a change is to whoever reads across chats (the One zoom window's room and
+ *  lead do too, and a fifth of a second is not seen there), and to a 7.x reader of one chat. */
 const VERSION_MS = 200
 const CHAT_MS = 1000
 

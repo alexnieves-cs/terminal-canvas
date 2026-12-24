@@ -117,7 +117,7 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const frames = await js(`window.__one.stop()`)
   // A slow machine paints too few frames of a flight to say anything: it flies again, and every frame of every flight counts.
   let most = frames.length
-  // The first flight alone: a room that jumps the first time it is opened, and never again, is a fault. Asked at the
+  // The first flight, unless it had too few frames to show growing: a room that jumps the first time it is opened, and never again, is a fault. Asked at the
   // moment the room is put in the page, not on the next painted frame: a busy Mac paints that one when it can be seen already.
   const born = await js(`window.__one.born`), first = [...frames], growing = (fs) => fs.some((f) => { const r = f.find((l) => l.level === 'room'); return r !== undefined && r.seen > 0.1 && r.w < W * 0.9 })
   for (let i = 0; i < 4 && most <= 12; i += 1) {

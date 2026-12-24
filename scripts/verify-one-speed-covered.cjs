@@ -72,7 +72,7 @@ ok('one-speed.covered.7 a panel that went away while it waited is not told, and 
 
 /* The rule the numbers rest on. `display: none` would size every terminal to nothing. */
 const css = readFileSync(join(ROOT, 'src/renderer/styles/theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-ok('one-speed.covered.8 the covered app is neither styled nor laid out nor painted, and keeps its size', /body\[data-one-zoom\] \.app \{ content-visibility: hidden; \}/.test(css))
+ok('one-speed.covered.8 the covered app is neither styled nor laid out nor painted, and keeps its size', /body\[data-one-zoom\] :is\(\.app:not\(:has\(webview\)\)[^{]*\{ content-visibility: hidden; \}/.test(css))
 
 if (failed > 0) { console.error(`${failed} failed`); process.exit(1) }
 console.log('one-speed covered: all passed')
