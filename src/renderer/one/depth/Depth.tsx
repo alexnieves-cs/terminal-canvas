@@ -236,14 +236,14 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     g.letGo()
     setPair(null)
   }
-  // Another thing in its place is not what was moving.
-  useLayoutEffect(() => { halt.current() }, [level, id])
-  // More of it came, and with it a form: it stops, but at what was asked for.
+  // Another thing in its place is not what was moving. More of the same thing, with another form: it stops, but at what was asked for.
+  const drew = useRef({ id, has: has.join() })
   useLayoutEffect(() => {
-    const aim = go.current?.aim ?? null
+    const was = drew.current, aim = was.id === id && was.has !== has.join() ? go.current?.aim ?? null : null
+    drew.current = { id, has: has.join() }
     halt.current()
     if (aim !== null) setDepth(room, id, aim)
-  }, [has.join()])
+  }, [level, id, has.join()])
   useLayoutEffect(() => { if (pair === null) heading.current = null }, [pair])
   useImperativeHandle(ref, () => ({ to: (d) => acts.current.step(nearest(d)) }))
 

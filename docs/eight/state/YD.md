@@ -5,9 +5,9 @@ Lane YD, one control for how much you see. Only this lane writes here.
 **Done**
 - M1220: `<Depth>`, the pinch and its hand over, the keys, what is remembered, one control for a room.
 - M1221: short forms of words, runs, changes and plans, by rule, and the full view of a change.
+- M1222: they are in an agent's own screen.
 
 **Next**
-- M1222: the agent's screen (`ChatWork.tsx`).
 - Asked for: `<DepthRoom>` in `OneZoom.tsx` (YS), and the control for everything in `extras.tsx` (the lead).
 - Then the room, the plan and the proof, with YM, YA, YB and YR.
 

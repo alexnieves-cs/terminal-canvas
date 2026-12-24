@@ -50,15 +50,16 @@ const rowsIn = (b: string): number => { const lines = b.split('\n'), at = lines.
 const isMute = (b: string): boolean => /^(?:-{3,}|\*{3,}|_{3,})\s*$/.test(b) || /^---\n[\s\S]*\n---\s*$/.test(b)
 /** A fence still open has no last line of its own. */
 const codeLines = (b: string): number => { const l = b.split('\n'); return Math.max(0, l.length - (l.length > 1 && FENCE.test(l[l.length - 1] ?? '') ? 2 : 1)) }
-/** Its items at the left edge, each with the lines it runs on to, up to a list of its own. */
+/** Its items at the left edge, each with the lines it runs on to and what is listed under it. */
 function items(b: string): string[] {
-  const out: string[][] = []
-  let on = true
+  const out: string[] = []
+  let under = 0
   for (const l of b.split('\n')) {
-    if (/^(?:[-*+]|\d+[.)])\s+/.test(l)) { out.push([l.replace(ITEM, '')]); on = true } else if (ITEM.test(l)) on = false
-    else if (on && l !== '') out[out.length - 1]?.push(l)
+    const text = l.replace(ITEM, '').replace(/^\s*\[ \]\s+/, 'To do: ').replace(/^\s*\[x\]\s+/i, 'Done: ').trim(), last = out.length - 1
+    if (/^(?:[-*+]|\d+[.)])\s+/.test(l)) { out.push(text); under = 0 } else if (last < 0 || l.trim() === '') continue
+    else if (ITEM.test(l)) { out[last] += `${under === 0 ? (/[:,;.!?]$/.test(out[last] ?? '') ? '' : ':') : ','} ${text}`; under += 1 } else out[last] += ` ${text}`
   }
-  return out.map((l) => bare(l.join(' ')))
+  return out.map(bare)
 }
 const wordsIn = (b: string): number => bare(b).split(' ').filter((w) => w !== '').length
 
@@ -66,7 +67,7 @@ const wordsIn = (b: string): number => bare(b).split(' ').filter((w) => w !== ''
 function firstWords(blocks: readonly string[]): string {
   if (blocks.length === 0) return ''
   const i = blocks.findIndex((b) => !isCode(b) && !isHead(b) && !isMute(b) && said(b) !== ''), b = i === -1 ? undefined : said(blocks[i] ?? '')
-  if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); const t = blocks.find((x) => rowsIn(x) > 0); return h !== undefined ? bare(h.replace(/\n[=-]+\s*$/, '')) : t !== undefined ? `A table of ${some(rowsIn(t), 'row')}` : some(n, 'line of code', 'lines of code') }
+  if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); const t = blocks.find((x) => rowsIn(x) > 0); return h !== undefined ? bare(h.replace(/\n[=-]+\s*$/, '')) : t !== undefined ? `A table of ${some(rowsIn(t), 'row')}` : n > 0 ? some(n, 'line of code', 'lines of code') : bare(blocks.join(' ')) }
   if (ITEM.test(b)) { const all = items(b); return all.length > 1 ? `${all[0]} And ${all.length - 1} more.`.replace(/([^.!?:;,]) And/, '$1. And') : all[0] ?? bare(b) }
   // A heading may run straight into its text with no blank line between them.
   const text = bare(b.replace(/^#{1,6}\s.*\n(?=\S)/, ''))
@@ -112,11 +113,11 @@ const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_
 const RESULT = [
   /^\W*(?:Tests?|Test Suites|Test Files|Suites)\b\W.*\b\d+ (?:passed|failed|skipped|total)/i,
   /^\W*\d[\d,]*(?:\s*\/\s*\d[\d,]*)? (?:tests? |checks? |specs? )?(?:passed|failed|passing|failing)(?=\s*(?:$|[,;|(.]|in\b|and\b|\d))/i,
-  /^=+ .*\b\d+ (?:passed|failed|errors?)\b.* =+$/, /^test result: /, /^(?:FAILED|OK) \(.*\)$/, /^\W*(?:pass \d+|(?:fail|cancelled) [1-9]\d*)$/,
+  /^\W*\d+ examples?, \d+ failures?\b/, /\bTests run: \d+, Failures: \d+/, /^BUILD (?:FAILED|SUCCESS(?:FUL)?)\b/, /^=+ .*\b\d+ (?:passed|failed|errors?)\b.* =+$/, /^test result: /, /^(?:FAILED|OK) \(.*\)$/, /^\W*(?:pass \d+|(?:fail|cancelled) [1-9]\d*)$/,
   /^\W*Found \d+ errors?\b/, /^\W*\d+ problems? \(/
 ]
 /** "0 failed" is not a failure, whatever the case of its letters. */
-const isBad = (l: string): boolean => /\b(?!0\b)\d[\d,]* (?:failed|failing|errors?\b)|\b(?:fail|cancelled) (?!0\b)\d+/i.test(l) || /\bFAILED\b/.test(l)
+const isBad = (l: string): boolean => /\b(?!0\b)\d[\d,]* (?:failed|failing|failures?\b|errors?\b)|\b(?:fail|cancelled) (?!0\b)\d+|\b(?:failures|errors): (?!0\b)\d/i.test(l) || /\bFAILED\b/.test(l)
 const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not found|denied|refused|no such|failed|failure)\b|^\s*(?:✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
 /** A line that begins as one: it is taken before one that has a word like it somewhere. */
 const PLAIN = /^\s*(?:(?:uncaught )?[\w.]*(?:error|exception|fatal|panic)\b[^:]{0,40}:|✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
@@ -136,7 +137,10 @@ export function runForms(output: string, state: 'running' | 'done' | 'error' | '
   const result = results.filter((i) => isBad(lines[i] ?? '')).pop() ?? (state === 'error' ? undefined : results[results.length - 1])
   const plain = state === 'error' ? lines.findIndex((l) => PLAIN.test(l) && !FINE.test(l)) : -1
   const trouble = state !== 'error' || plain !== -1 ? plain : lines.findIndex((l) => !FINE.test(l) && TROUBLE.test(l.replace(NONE, '')))
-  const says = result ?? (trouble !== -1 ? trouble : state === 'error' ? n - 1 : n === 1 ? 0 : undefined)
+  // Its last line, but never one that says all was well.
+  let last: number | undefined
+  if (state === 'error') for (let i = n - 1; i >= 0 && last === undefined; i -= 1) if ((lines[i] ?? '').trim() !== '' && !results.includes(i) && !FINE.test(lines[i] ?? '')) last = i
+  const says = result ?? (trouble !== -1 ? trouble : state === 'error' ? last : n === 1 ? 0 : undefined)
   const line = says === undefined ? `Printed ${some(n, 'line')}` : (lines[says] ?? '').trim().replace(/^=+ | =+$/g, '')
   // Where it went wrong, and how it ended: the two places somebody looks.
   const want = new Set<number>()

@@ -1,7 +1,7 @@
 # M1220: a thing can be one line, short, or all of it, and a pinch goes between them
 
-`<Depth>` in `src/renderer/one/depth/` draws one thing in up to three forms. Nothing in the app uses it yet: the agent's
-screen is next, then the room, the plan and the proof through the lanes that own them. Behind `labs.oneZoom`.
+`<Depth>` in `src/renderer/one/depth/` draws one thing in up to three forms. The first to use it is
+an agent's screen (M1222). The room, the plan and the proof come through the lanes that own them. Behind `labs.oneZoom`.
 
 - **The ways to do it.** Pinch or ⌘ scroll over it, one wheel click with ctrl, `+` and `-`, three marks (one slider), a
   press on its line, and a press on what says how much more there is. One control sets everything in the room.

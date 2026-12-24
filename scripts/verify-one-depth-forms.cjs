@@ -26,7 +26,7 @@ table('forms.words.1', 'the line is the first thing it says, in whole sentences 
   ['Use v1.2.3 of it, e.g. from npm. Then run it.', 'Use v1.2.3 of it, e.g. from npm. Then run it.'.slice(0, 32)],
   ['Look at `src/**/*.ts` and `test/**/*.ts`, or `handlers[name](event)`.', 'Look at src/**/*.ts and test/**/*.ts, or handlers[name](event).'],
   ['See [docs](https://x.com/a_(b)) for it.', 'See docs for it.'], ['It fails in some browsers, e.g. Chrome and Safari. The rest work.', 'It fails in some browsers, e.g. Chrome and Safari.'],
-  ['- Fixed the login\n  on everything except Safari\n- Tests pass', 'Fixed the login on everything except Safari. And 1 more.'],
+  ['- Fixed the login\n  on everything except Safari\n- Tests pass', 'Fixed the login on everything except Safari. And 1 more.'], ['- Works on:\n  - Mac only\n  - new ones\n- b', 'Works on: Mac only, new ones. And 1 more.'], ['- [ ] The login\n- [x] b', 'To do: The login. And 1 more.'], ['---', '---'],
   ['| Test | Result |\n|---|---|\n| a | b |', 'A table of 1 row'], ['| T | R |\n|---|---|\n| a | b |\nBut the login still fails.', 'But the login still fails.'], ['Here is how it went\n| T | R |\n|---|---|\n| a | b |', 'Here is how it went'],
   ['1. Fixed it\n\n   But only on Mac\n2. b', 'Fixed it But only on Mac. And 1 more.'], ['<!-- x -->\nIt holds up well.', 'It holds up well.'], ['<!-- x -->\n\n| a | b |\n|---|---|\n| a | b |\n\nAll of them hold up well.', 'All of them hold up well.'], ['', ''], ['```\na\nb', '2 lines of code'],
   ['```\na\nb\n```', '2 lines of code'], ['# Only a heading', 'Only a heading']
@@ -52,6 +52,7 @@ table('forms.run.1', 'the line is the tool\'s own last word, where it has one', 
 ok('forms.run.2 without a result, one that failed shows its first trouble, and never says it passed', run([...many, 'error: Cannot find module x', ...many], 'error').line === 'error: Cannot find module x' && run(['12 passed', 'coverage is under 80%'], 'error').line === 'coverage is under 80%' && run(['boom', 'bang'], 'error').line === 'bang' && run('', 'running').line === 'Nothing printed yet' && run('', 'no result').line === 'Nobody saw how it ended')
 table('forms.run.6', 'of a command that failed, never what passed', [
   [['running 4 tests', 'test result: FAILED. 4 passed; 1 failed; 0 ignored', 'Doc-tests', 'test result: ok. 0 passed; 0 failed; 0 ignored'], 'test result: FAILED. 4 passed; 1 failed; 0 ignored'],
+  [['  3 passed'], 'Printed 1 line'], [['Tests  5 passed (5)', 'bye', ''], 'bye'],
   [['test result: ok. 20 passed; 0 failed', 'error: this loop never ends'], 'error: this loop never ends'],
   [['Tests  2 failed | 3 passed (5)', '✖ 1 problem (0 errors, 1 warning)'], 'Tests  2 failed | 3 passed (5)'],
   [['✓ a.test.ts > shows an error when offline', 'ERROR: Coverage for lines (60%) is under 80%'], 'ERROR: Coverage for lines (60%) is under 80%'],
@@ -59,6 +60,7 @@ table('forms.run.6', 'of a command that failed, never what passed', [
   [['ok  x/internal/error 0.01s', '--- FAIL: TestB (0.00s)', 'exit status 1'], '--- FAIL: TestB (0.00s)'], [['test handles_error ... ok', 'thread main panicked: error at 3'], 'thread main panicked: error at 3'],
   [['/w/x.js:3', '  foo()', '  ^', '', 'ReferenceError: foo is not defined', ...Array.from({ length: 9 }, (_, i) => `    at f${i} (x.js:3)`), '', 'Node.js v20.1.0'], 'ReferenceError: foo is not defined']
 ], (l) => run(l, 'error').line)
+table('forms.run.7', 'and of one that went on after a failure, the failure', [[['12 examples, 2 failures', '3 passed'], '12 examples, 2 failures'], [['Tests run: 5, Failures: 1, Errors: 0', '5 passed'], 'Tests run: 5, Failures: 1, Errors: 0'], [['BUILD FAILED in 3s', '12 passed'], 'BUILD FAILED in 3s'], [['12 examples, 0 failures', 'bye'], '12 examples, 0 failures']], (l) => run(l).line)
 const mixed = run([...many, '5 passed', 'FAIL b.test.ts', '2 failed', '9 passed', ...many])
 ok('forms.run.3 of several results, one that failed is told before one that passed', mixed.line === '2 failed', mixed.line)
 const adds = [run([...many, 'Error: x', ...many, ...many], 'error'), run(many), run(many.slice(0, 8)), run([...many, '2 failed', ...many], 'error')]

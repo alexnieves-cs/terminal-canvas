@@ -1,0 +1,6 @@
+/* M1222. Depths in an agent's own screen (one/screen/ChatWork.tsx). */
+/* An order from the room is on the side its orders come from, and no wider than its words until it is opened. */
+[data-eight] .zv-order { justify-self: end; max-width: 86%; }
+[data-eight] .zv-order[data-depth="full"], [data-eight] .zv-order[data-moving] { width: 86%; }
+[data-eight] .zv-order small { display: block; color: var(--z-fail-ink); font-size: var(--z-fs-small); }
+[data-eight] .zv-order .zd__form > p { margin: 0; padding: var(--z-3); background: var(--z-solid); white-space: pre-wrap; overflow-wrap: anywhere; }

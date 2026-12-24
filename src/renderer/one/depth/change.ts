@@ -193,7 +193,7 @@ const closed = (s: string): boolean => (s.match(/[([{]/g)?.length ?? 0) === (s.m
 /** One line that took another's place, short enough to be told as itself. "retries: 3, → 5,": what stayed is said once. */
 function swap(gone: ChangeLine, came: ChangeLine): string | null {
   const a = gone.text.trim(), b = came.text.trim()
-  if (a.replace(/\s+/g, ' ') === b.replace(/\s+/g, ' ')) return gone.bare !== came.bare ? 'Only the newline at its end changed' : gone.text.replace(/\r$/, '') === came.text.replace(/\r$/, '') ? 'Only its line ending changed' : 'Only spaces changed'
+  if (a.replace(/\s+/g, ' ') === b.replace(/\s+/g, ' ')) return a === b && gone.bare !== came.bare && gone.text === came.text ? 'Only the newline at its end changed' : gone.text.replace(/\r$/, '') === came.text.replace(/\r$/, '') ? 'Only its line ending changed' : 'Only spaces changed'
   if (a === '' || b === '') return null
   let at = 0
   while (at < Math.min(a.length, b.length) && a[at] === b[at]) at += 1
