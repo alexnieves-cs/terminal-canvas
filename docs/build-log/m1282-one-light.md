@@ -8,7 +8,7 @@ depth: cards were flat fills. Now there is one light, from above and a little to
   colour, darker. A violet one made yellow look dirty.
 - **Paper** has a lit top, an edge you can see and a shadow in three steps. It is all in `--z-edge` and `--z-lift-1`, so everything that
   already drew its edge with them has it, the floor and the room included.
-- **Paper with something waiting on it** is lit amber from above (`--z-edge-need`), and not filled with it. In the dark a fill was olive.
+- **Paper with something waiting on it** is lit amber from above (`--z-edge-need`), and in the dark it is filled less than it was: a fill alone was olive.
 - **The lead** is a drop of glass: a far side seen through the near one, light gathered at the lower right, one highlight. It is a little
   larger in the prompt bar.
 - **The ground's dots** take the colour of the light that falls on them.

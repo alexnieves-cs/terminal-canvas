@@ -45,10 +45,12 @@ export function AgentShape({ id, name, mark, progress = null, helpers = 0, away 
   const deep = `color-mix(in oklab, ${fill} 62%, #000)`
   const d = FORM_PATHS[form % FORM_PATHS.length]!
   const said = word === undefined ? undefined : `${name}, ${word}${helpers > 0 ? `, with ${helpers} ${helpers === 1 ? 'helper' : 'helpers'}` : ''}${away ? ', handing over' : ''}`
+  // On one this small the shade, the glint and the colour on the paper cannot be seen, and a room's talk draws forty.
+  const small = size !== undefined && size < 30
   const badge = away ? undefined : BADGE[mark]
   return (
     <span
-      ref={ref} className="z8-agent" data-mark={mark} data-small={(size !== undefined && size < 30) || undefined} data-calm={(size !== undefined && size < 40) || undefined} data-away={away || undefined}
+      ref={ref} className="z8-agent" data-mark={mark} data-small={small || undefined} data-calm={(size !== undefined && size < 40) || undefined} data-away={away || undefined}
       data-unknown={(progress === null && (mark === 'build' || mark === 'check')) || undefined} data-agent-id={id}
       style={size === undefined ? undefined : { width: size }}
       {...(said === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': said })}
@@ -58,7 +60,7 @@ export function AgentShape({ id, name, mark, progress = null, helpers = 0, away 
           bodies took a Mac from 17 ms a frame to 20 to 80. So a small agent moves one thing (`data-calm`). */}
       <svg viewBox="0 0 100 100" className="z8-agent__track">
         {/* Its colour, falling on whatever it stands on. Here and not under the body, where it would be a layer of its own. */}
-        {!away && <><defs><radialGradient id={`${lit}s`}><stop offset=".45" stopColor={fill} /><stop offset="1" stopColor={fill} stopOpacity="0" /></radialGradient></defs><circle className="z8-agent__cast" cx="50" cy="62" r="36" fill={`url(#${lit}s)`} /></>}
+        {!away && !small && <><defs><radialGradient id={`${lit}s`}><stop offset=".45" stopColor={fill} /><stop offset="1" stopColor={fill} stopOpacity="0" /></radialGradient></defs><circle className="z8-agent__cast" cx="50" cy="62" r="36" fill={`url(#${lit}s)`} /></>}
         <circle cx="50" cy="50" r="46" />
       </svg>
       {!away && mark !== 'idle' && <svg viewBox="0 0 100 100" className="z8-agent__ring"><circle cx="50" cy="50" r="46" pathLength={100} strokeDasharray={ringDash(mark, progress)} /></svg>}
@@ -83,14 +85,14 @@ export function AgentShape({ id, name, mark, progress = null, helpers = 0, away 
       {!away && (
         <svg viewBox="0 0 100 100" className="z8-agent__face">
           <defs>
-            <radialGradient id={lit}><stop offset="0" stopColor="#fff" stopOpacity=".5" /><stop offset=".5" stopColor="#fff" stopOpacity=".17" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
-            <radialGradient id={`${lit}d`}><stop offset="0" style={{ stopColor: deep }} stopOpacity=".38" /><stop offset="1" style={{ stopColor: deep }} stopOpacity="0" /></radialGradient>
-            <radialGradient id={`${lit}g`}><stop offset=".2" stopColor="#fff" stopOpacity=".5" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+            <radialGradient id={lit}><stop offset="0" stopColor="#fff" stopOpacity=".4" /><stop offset=".5" stopColor="#fff" stopOpacity=".13" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+            {!small && <radialGradient id={`${lit}d`}><stop offset="0" style={{ stopColor: deep }} stopOpacity=".38" /><stop offset="1" style={{ stopColor: deep }} stopOpacity="0" /></radialGradient>}
+            {!small && <radialGradient id={`${lit}g`}><stop offset=".2" stopColor="#fff" stopOpacity=".5" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>}
           </defs>
           {/* Shade, light and the glint. Each inside every form at every turn (`eight.agent.6`): they stand still while the body goes round under them. */}
-          <circle className="z8-agent__light" cx="58" cy="60" r="16.5" fill={`url(#${lit}d)`} />
+          {!small && <circle className="z8-agent__light" cx="58" cy="60" r="16.5" fill={`url(#${lit}d)`} />}
           <circle className="z8-agent__light" cx="42" cy="39" r="16" fill={`url(#${lit})`} />
-          <circle className="z8-agent__light" cx="37.5" cy="34.5" r="7" fill={`url(#${lit}g)`} />
+          {!small && <circle className="z8-agent__light" cx="37.5" cy="34.5" r="7" fill={`url(#${lit}g)`} />}
           <text x="50" y="61.5" fontSize="33" fill={letter}>{letterOf(name)}</text>
           {badge !== undefined && <g key={mark} className="z8-agent__badge" transform="translate(83 83)"><circle r="15" /><g transform="scale(1.35)">{badge}</g></g>}
         </svg>

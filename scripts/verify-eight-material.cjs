@@ -168,6 +168,9 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
     // Large text: 3 to 1.
     stops.forEach((c, i) => see(`${t} headline stop ${i} on the ground`, ratio(c[t], g) * 1.5))
   }
+  // Paper you cannot see through carries the same light.
+  for (const t of ['light', 'dark']) for (const [paper, edge, inks] of [['--z-solid', '--z-sheet', ['--z-ink', '--z-ink-2', '--z-ink-3', '--z-pri']], ['--z-need-bg', '--z-sheet-need', ['--z-ink', '--z-ink-2', '--z-need-ink']]])
+    for (const ink of inks) see(`${t} ${ink} on ${paper} where light falls on it`, ratio(colour(ink, t), over(glow[edge][t], colour(paper, t))))
   const low = [...worst].filter(([, r]) => r < 4.5)
   ok('eight.contrast.2 text on the bare ground, through a sheet, and in the headline clears AA at the ground\'s worst moment', stops.length === 3 && low.length === 0, low.map(([n, r]) => `${n} ${r.toFixed(2)}`).join(', '))
 }
@@ -187,6 +190,9 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   const bay = Math.min(...L.FORM_PATHS.map((d) => Math.min(...d.slice(1, -1).split('L').map((p) => { const [x, y] = p.split(' ').map(Number); return Math.hypot(x - 50, y - 50) }))))
   const lit = [...shape.matchAll(/z8-agent__light" cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map((m) => Math.hypot(m[1] - 50, m[2] - 50) + Number(m[3]))
   ok('eight.agent.6 the light and shade on an agent stay inside its shape at every turn', lit.length === 3 && Math.max(...lit) <= bay + 0.05, say({ bay, lit }))
+  // Thinking, the drop swells: past the edge of its picture it would be cut flat.
+  const orb = readFileSync(join(EIGHT, 'orb.ts'), 'utf8'), room = Number(/\*2\.-1\.\)\*([\d.]+);/.exec(orb)?.[1]), [, a, b, c] = (/e=1\.\+\(([\d.]+)\+([\d.]+)\*A\)\*sin.+?\+([\d.]+)\*A\*sin/.exec(orb) ?? []).map(Number)
+  ok('eight.orb.1 the lead at its liveliest fits inside its picture', 1 + a + b + c <= room, say({ reach: 1 + a + b + c, room }))
   // Said without colour: every state draws a different ring or a different badge.
   const rings = P.MARKS.map((m) => `${L.ringDash(m, m === 'build' || m === 'check' ? 0.5 : null)} ${/need|done|fail/.test(m) ? m : ''}`)
   ok('eight.agent.3 no two states draw the same ring and sign, so none is told by colour alone', new Set(rings).size === P.MARKS.length && L.ringDash('build', null) !== L.ringDash('build', 0.5), say(rings))

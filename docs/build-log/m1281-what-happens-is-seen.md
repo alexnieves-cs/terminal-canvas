@@ -16,7 +16,7 @@ happened: it writes the room's record, which it does anyway.
 | Stopped with an error | the ring sinks, red | the same | one low note |
 | Hired | a ring grows | nothing more than words | none |
 
-Words stand beside each, so colour is never the only thing that tells it. With Reduce Motion a still ring and the same words stand
+Words stand beside each (where two would lie on each other, beside the one that matters most), so colour is never the only thing that tells it. With Reduce Motion a still ring and the same words stand
 for under three seconds.
 
 ## Decided here
