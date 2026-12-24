@@ -14,7 +14,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | YV | Voice and menu bar | | no state file yet | |
 | YS | Speed | | no state file yet | |
 | YL | Light and sound | | no state file yet | |
-| YF | First run | | no state file yet | |
+| [YF](state/YF.md) | First run | 1 | M1291: the first card on an empty floor | **By hand**; Agreed with YO: with no rooms, the first card shows only when the canvas has no panels and no tasks and the first run is not finished or put away (`isNewHere`... |
 | YO | Move old work over | | no state file yet | |
 | YP | Phone view | | no state file yet | |
 | [ZS](state/ZS.md) | Split the styling | 1 | finished | For the lead: `verify:styles` does not hold CSS written beside a component to the token rules |
