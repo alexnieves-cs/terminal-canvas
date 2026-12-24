@@ -263,6 +263,14 @@ const ev = (agentId, seq, type, payload, extra = {}) => ({ agentId, seq, ts: 100
     const all = JSON.stringify(out)
     ok('world.feed.8 a token never reaches a card: scrubbed in a summary, a thought, a message and a failure\'s detail — and BEFORE the clip, so one cut in half by the clip cannot slip the pattern',
       !/ghp_/.test(all) && /redacted github token/.test(all), all.slice(0, 400))
+    // The window cuts as well as the clip. Blank space in front collapses, so what the cut left of a key would be all there is to read.
+    const part = (key, keep) => [...Array(key.length + 4).keys()].map((n) => F.worldText(`key${' '.repeat(1999 - n)}${key} tail`, 280)).filter((t) => keep.test(t))
+    const pem = `-----BEGIN RSA PRIVATE KEY-----\n${'MIIEowIBAAKCAQEAx7Vq\n'.repeat(160)}-----END RSA PRIVATE KEY-----`
+    const got = { token: part(token, /ghp_/), url: part('postgres://amy:hunter2hunter2@db.example.com', /hunter/), pem: F.worldText(`here it is\n${pem}`, 280),
+      // Exactly as long as the window with a word at its end, and one character more.
+      ends: [F.worldText(`a${' '.repeat(1996)}end`, 280), F.worldText(`a${' '.repeat(1996)}end b`, 280)], one: F.worldText('x'.repeat(5000), 280).length }
+    ok('world.feed.window.1 a key the 2,000-character window cuts in half does not reach a card, at any place of the cut, nor does a private key longer than the window; a whole word at the end stays, and one long word is still shown',
+      got.token.length === 0 && got.url.length === 0 && got.pem === 'here it is [redacted private key]' && got.ends.join('|') === 'a end|a end' && got.one === 280, JSON.stringify(got).slice(0, 500))
     const res = out.find((e) => e.type === 'tool_result')
     ok('world.feed.9 a failure says why (its first line, clipped); a success says nothing of its content',
       res.payload.status === 'failed' && res.payload.detail.startsWith('401 bad credentials') && !/second line/.test(res.payload.detail))

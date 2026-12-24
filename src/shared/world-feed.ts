@@ -96,10 +96,25 @@ const REMEMBER = 64
 /** What is scrubbed is at most this long, so a pasted file in a result is not run through every pattern. */
 const SCRUB_WINDOW = 2000
 
-/** Scrub, then collapse whitespace, then clip — in that order (see (1)). Empty in, empty out. */
+/**
+ * Scrub, then collapse whitespace, then clip — in that order (see (1)). Empty in, empty out.
+ *
+ * M1400. The window cuts too, before the scrubber looks, and what it cut in half is no longer
+ * the shape of a key. So the word the window ends in goes, and so does everything after the
+ * header of a private key whose footer is not there: the key of a real server is longer than the window.
+ */
 export function worldText(raw: unknown, max: number): string {
   if (typeof raw !== 'string') return ''
-  const scrubbed = redactSecrets(raw.slice(0, SCRUB_WINDOW)).text.replace(/\s+/g, ' ').trim()
+  let seen = raw
+  if (raw.length > SCRUB_WINDOW) {
+    // One character more than the window, so a word that ends exactly there is whole and stays.
+    const lead = raw.slice(0, SCRUB_WINDOW + 1).search(/\s\S*$/)
+    // One word as long as the window is kept, or a line with no spaces would show nothing.
+    seen = raw.slice(0, lead === -1 ? SCRUB_WINDOW : lead)
+  }
+  const scrubbed = redactSecrets(seen).text
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]')
+    .replace(/\s+/g, ' ').trim()
   return scrubbed.length > max ? `${scrubbed.slice(0, max - 1).trimEnd()}…` : scrubbed
 }
 

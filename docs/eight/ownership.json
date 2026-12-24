@@ -168,6 +168,9 @@
       "src/shared/practice.ts",
       "src/shared/onboarding.ts",
       "src/main/practice-repo.ts",
+      "src/main/practice-window.ts",
+      "src/renderer/practice.html",
+      "src/renderer/practice.ts",
       "src/web/try/**",
       "scripts/verify-practice-room.cjs",
       "scripts/verify-one-first*.cjs"
