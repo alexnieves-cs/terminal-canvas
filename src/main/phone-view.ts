@@ -82,7 +82,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
     const code = door.offered()
     const why = s.problem ?? (s.on && !held && !open ? problem : undefined)
     let certificate: PhoneView['certificate']
-    if (s.cert !== null) try { certificate = { host: s.cert.host, fingerprint: fingerprintOf(s.cert.authority), expiresAt: certEnds(s.cert) } } catch { /* said when it opens */ }
+    if (s.cert !== null && certEnds(s.cert) > 0) try { certificate = { host: s.cert.host, fingerprint: fingerprintOf(s.cert.authority), expiresAt: certEnds(s.cert) } } catch { /* said when it opens */ }
     const address = s.cert === null ? undefined : `https://${s.cert.host}:${s.port}/`
     return {
       on: s.on && !held, open, phones: book.phones(),
@@ -138,10 +138,10 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
     if (cert === null || cert.host !== s.cert.host) return shut('Closed: the saved certificate is damaged. Start over to make a new one.')
     if (cert.expiresAt <= deps.now()) return shut(RUN_OUT)
     // Turned off while the keychain was asking.
-    if (held || stopped) return
+    if (held || stopped || !deps.allowed()) return
     try { await door.open({ address: here.address, port: s.port, host, range: here.range, cert: s.cert.cert, key }) } catch (e) {
       const busy = (e as NodeJS.ErrnoException).code === 'EADDRINUSE'
-      return shut(busy ? `Closed: another program is using port ${s.port} on this Mac. Quit it, or start over to use another port.` : 'Closed: this Mac did not let it listen on the network.')
+      return shut(busy ? `Closed: another program is using port ${s.port} on this Mac. Quit it. Starting over uses another port, but then every phone has to be set up again.` : 'Closed: this Mac did not let it listen on the network.')
     }
     at = { address: here.address, id: here.id, host, addresses: deps.addresses() }
     problem = undefined
@@ -222,13 +222,15 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   return {
     view,
     act: (a) => {
+      const no = (): PhoneResult => ({ ok: false, reason: 'This is part of the new window, which is off.', view: view() })
+      if (!deps.allowed()) return Promise.resolve(no())
       // What takes something away is done now, not after whatever is still being waited for.
       if (a.act === 'turn-off') { held = true; void door.close() }
       if (a.act === 'stop-pairing') door.withdraw()
       if (a.act === 'start-over') { void door.close(); try { book.removeAll() } catch { /* said when its turn comes */ } }
       if (a.act === 'remove') return Promise.resolve(answer(doRemove(a.id)))
       return inTurn(async () => {
-        if (!deps.allowed()) return { ok: false, reason: 'This is part of the new window, which is off.', view: view() }
+        if (!deps.allowed()) return no()
         let reason: string | null
         try { reason = await doIt(a) } catch { reason = 'That could not be saved. Check the disk, then try again.' }
         return answer(reason)
@@ -241,7 +243,9 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
       if (!wanted && !door.isOpen()) { lastAddresses = ''; return }
       const addresses = wanted ? deps.addresses() : ''
       const moved = addresses !== lastAddresses
-      if (wanted && how === 'glance' && !moved && unsure === 0) return
+      // Shut with no reason: One zoom went off and on again between two looks.
+      const owed = !door.isOpen() && problem === undefined
+      if (wanted && how === 'glance' && !moved && !owed && unsure === 0) return
       // One look at a time: a keychain question left on the screen must not gather a line of them.
       if (looking && how !== 'woke') return
       lastAddresses = addresses

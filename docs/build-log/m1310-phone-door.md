@@ -20,7 +20,7 @@ iPhone, so the network never carries it), install it, and on an iPhone also swit
 Certificate Trust Settings. Then scan the code.
 
 A certificate a phone trusts is dangerous to leave about, so this one can do almost nothing. Its key signs the door's
-certificate once and is thrown away inside that call. It may vouch only for this Mac's `.local` name and for no
+certificate once and is thrown away inside that call. It is written to vouch only for this Mac's `.local` name and for no
 address. It runs out after 800 days. Node cannot write certificates, so `phone-cert.ts` writes this one shape itself;
 OpenSSL in strict mode, Node's reader and real handshakes check it.
 
@@ -34,13 +34,13 @@ OpenSSL in strict mode, Node's reader and real handshakes check it.
 - **The phone's key is two halves.** A cookie the page cannot read, and a word the page keeps and sends in a header. A cookie goes to
   every port of a name, so a site an agent runs on this same Mac would be handed it when it is opened on the phone, and a
   server can write any `Origin` it likes. The word is kept by origin, port and all, so that site never gets it. The Mac keeps only a hash
-  of both, and looks it up on every request, so Remove works from the next word. A cost: Safari may clear the word after seven days of not opening the page, and then the phone pairs again.
+  of both, and looks it up on every request, so Remove works from the next word. A cost: Safari may clear the word after seven days of not opening the page, and then the phone pairs again, as the phone it was.
 - **`Origin` is compared exactly.** Another server on the same Mac shares the name, and to a browser it is the same site.
 - **One look that cannot name the network does not shut the door; two in a row do**, seconds apart. A different network shuts it at once.
 - **The door's key is wrapped by the keychain directly**, not by the data key, whose reach is a closed list. No keychain, no door.
 - **What was turned on stays on** after a restart, on that network only.
 - **Taking something away waits for nothing.** Remove, hide the code and turn off act before whatever look is still waiting for a program or the keychain.
-- **When every line is taken, the one longest without a key is dropped**, so neighbours holding lines cannot keep a paired phone out.
+- **When every line is taken, the one longest without a key is dropped**, so neighbours holding lines cannot keep a paired phone out or cut it off. A phone in the middle of pairing can be dropped, and its code still works.
 - **A network behind a shared virtual router** (some offices) has the same router address elsewhere, so two such networks with the same range look like one.
 - **For whoever adds a verb that changes something:** a phone removed while it runs is not told the answer, and the verb still finishes. Look the phone up again before acting.
 - Only the window can open the door, pair or remove (`one-phone.act.2`). There is no `tc` verb, setting or workflow node.

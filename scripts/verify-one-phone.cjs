@@ -96,13 +96,14 @@ const main = async () => {
   ok('one-phone.net.5 the name is the one the Mac answers to, or none', say(named) === say(['alexs-mac.local', null, null]), say(named))
 
   /* ---- the door ------------------------------------------------------------ */
-  let clock = now
+  // `setBack` moves the clock a person can set, and not the one that only counts.
+  let clock = now, setBack = 0
   const file = join(dir, 'phones.json')
   let book = T.createPhoneBook({ file, now: () => clock })
   let changes = 0, asked = [], noted = 0
   const pages = () => new Map([['/', { type: 'html', body: '<!doctype html>hello' }]])
   const verbs = new Map([['GET /api/broken', () => { throw new Error('PRIVATE WORDS') }], ['POST /api/note', () => { noted++; return { status: 200, body: {} } }], ['GET /api/rooms', (phone) => { asked.push(phone.name); return { status: 200, body: { rooms: [] } } }], ['POST /api/slow', async () => { await new Promise((r) => setTimeout(r, 150)); return { status: 200, body: { secret: 1 } } }]])
-  const door = T.createPhoneDoor({ book, now: () => clock, pages, verbs, onChanged: () => { changes++ } })
+  const door = T.createPhoneDoor({ book, now: () => clock - setBack, ticks: () => clock, pages, verbs, onChanged: () => { changes++ } })
   const port = await freePort()
   const place = { address: '127.0.0.1', port, host: HOST, range: { base: '127.0.0.0', prefix: 8 }, cert: c.cert, key: c.key }
   await door.open(place)
@@ -146,9 +147,12 @@ const main = async () => {
   const fell = await ask(at, 'GET', '/api/broken', { key })
   ok('one-phone.door.6 when something goes wrong here the phone is told that and no words', fell.status === 503 && !fell.text.includes('PRIVATE'), say(fell))
   const back = door.offer()
-  clock -= 3_600_000
-  ok('one-phone.pair.10 a clock set back does not make a code last longer', door.offered() === null && back.expiresAt > clock, '')
-  clock += 3_600_000
+  clock += 60_000
+  setBack = 59_000
+  const nudged = door.offered()
+  clock += T.PAIR_TTL_MS - 60_000
+  ok('one-phone.pair.10 a clock set back does not end a code, or make it last longer', nudged?.code === back.code && nudged.expiresAt === clock - setBack && door.offered() === null, say(nudged))
+  setBack = 0
   const h = first.headers
   ok('one-phone.door.7 no page may frame it, nothing it hands out is read as something else, and it talks only to itself', /frame-ancestors 'none'/.test(h['content-security-policy']) && /connect-src 'self'/.test(h['content-security-policy']) && h['x-content-type-options'] === 'nosniff' && h['cross-origin-resource-policy'] === 'same-origin', say(h))
   const outer = Object.values(require('node:os').networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address
@@ -189,10 +193,17 @@ const main = async () => {
 
   // Loopback has many addresses only on Linux, which is where every pull request is checked.
   if (process.platform === 'linux') {
+    // A line the phone was already speaking on, opened before anybody else's.
+    const own2 = new https.Agent({ keepAlive: true, maxSockets: 1 })
+    const onIt = () => new Promise((done) => https.get({ host: '127.0.0.1', port, path: '/api/me', agent: own2, setHost: false, servername: HOST, ca: c.authority, headers: { host: `${HOST}:${port}`, cookie: `${T.COOKIE}=${key.cookie}`, [T.WORD]: key.word } }, (r) => { r.resume(); r.on('end', () => done([r.statusCode, r.socket?.localPort ?? r.req.socket.localPort])) }).on('error', (e) => done([e.code])))
+    const before = await onIt()
     const crowd = []
     for (let i = 0; i < 70; i++) crowd.push(await new Promise((done) => { const s = net.connect({ port, host: '127.0.0.1', localAddress: `127.0.0.${10 + Math.floor(i / 10)}` }); s.resume(); s.on('error', () => {}); s.on('connect', () => done(s)) }))
     const through = await ask(at, 'GET', '/api/me', { key })
     ok('one-phone.attack.9 several neighbours holding every line do not keep the phone out', through.status === 200, say(through))
+    const after = await onIt()
+    ok('one-phone.attack.11 nor do they cost it the line it was speaking on', before[0] === 200 && say(before) === say(after), say([before, after]))
+    own2.destroy()
     crowd.forEach((s) => s.destroy())
     await new Promise((r) => setTimeout(r, 50))
   }
@@ -230,7 +241,11 @@ const main = async () => {
   const o3 = door.offer()
   const twice = await ask(at, 'POST', '/api/pair', { key: again.key, body: { code: o3.code } })
   ok('one-phone.pair.9 a phone that pairs again is one phone still, and its old key is dead', twice.json?.phone === 'iPhone' && book.phones().length === 1 && book.whose(again.key) === null, say(book.phones()))
-  const bye = await ask(at, 'POST', '/api/leave', { key: twice.key, body: {} })
+  clock += 61_000
+  const o4 = door.offer()
+  const third = await ask(at, 'POST', '/api/pair', { key: { cookie: twice.key.cookie }, body: { code: o4.code } })
+  ok('one-phone.pair.11 a phone whose page forgot its half, as Safari makes it after a week, pairs again as the same phone', third.json?.phone === 'iPhone' && book.phones().length === 1 && book.whose(twice.key) === null, say(book.phones()))
+  const bye = await ask(at, 'POST', '/api/leave', { key: third.key, body: {} })
   ok('one-phone.remove.3 a phone can take itself out', bye.status === 200 && book.phones().length === 0 && /Max-Age=0/.test(String(bye.headers['set-cookie'])), say(bye))
   const fill = []
   clock += 61_000
@@ -273,7 +288,7 @@ const main = async () => {
     const f = join(mkdtempSync(join(dir, 'desk-')), 'phones.json')
     const make = () => {
       const bk = T.createPhoneBook({ file: f, now: () => clock })
-      const dr = T.createPhoneDoor({ book: bk, now: () => clock, pages, onChanged: () => {} })
+      const dr = T.createPhoneDoor({ book: bk, now: () => clock, ticks: () => clock, pages, onChanged: () => {} })
       return { bk, dr, desk: T.createPhoneDesk({
         book: bk, door: dr, allowed: () => s.allowed, networks: async () => { s.asked++; await s.block; if (s.throws) throw new Error('no'); return s.nets }, addresses: () => s.addresses, host: async () => s.host,
         seal: async (k) => (s.keychain ? Buffer.from(k).toString('base64') : null), unseal: async (k) => { s.unsealed++; await s.wait; return s.keychain ? Buffer.from(k, 'base64').toString() : null },
@@ -422,7 +437,13 @@ const main = async () => {
   G.desk.view()
   await new Promise((r) => setTimeout(r, 20))
   ok('one-phone.desk.25 with One zoom off, "off" is said only of a door that is shut', !G.dr.isOpen(), '')
+  G.bk.add('iPad')
+  await G.desk.act({ act: 'start-over' })
+  ok('one-phone.desk.28 with One zoom off, a press that is refused changes nothing', G.bk.phones().length === 1, say(G.bk.phones()))
+  G.bk.removeAll()
   G.s.allowed = true
+  await G.desk.look()
+  ok('one-phone.desk.29 One zoom off and on again between two looks opens it at the next one', G.dr.isOpen(), say(G.desk.view()))
   G.bk.change({ cert: { ...G.bk.read().cert, cert: 'nonsense' } })
   const mended = await G.desk.act({ act: 'turn-on' })
   ok('one-phone.desk.26 a damaged certificate no phone relies on is replaced', mended.ok && mended.view.open, say(mended))

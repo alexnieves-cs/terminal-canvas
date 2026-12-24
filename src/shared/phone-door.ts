@@ -47,7 +47,7 @@ export type PhoneResult = { ok: true; view: PhoneView } | { ok: false; reason: s
  * - `turn-on`: for the network the Mac is on now. `turn-off` closes the door at once and forgets the code; paired phones stay.
  * - `pair`: a new code, in place of any other. `stop-pairing` takes it back.
  * - `remove`: that phone's key opens nothing from here on.
- * - `start-over`: a new certificate. Every phone is removed, because each must trust the new one.
+ * - `start-over`: a new certificate at a new port. Every phone is removed, because each must trust the new one.
  */
 export type PhoneAct =
   | { act: 'turn-on' } | { act: 'turn-off' } | { act: 'pair' } | { act: 'stop-pairing' }

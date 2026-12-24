@@ -40,8 +40,10 @@ export interface DoorPage { type: 'html' | 'js' | 'css' | 'json' | 'png' | 'svg'
 export type DoorAnswer = { status: 200 | 400 | 404 | 409 | 503; body: unknown }
 
 export interface PhoneDoorDeps {
-  book: Pick<PhoneBook, 'phones' | 'add' | 'whose' | 'remove'>
+  book: Pick<PhoneBook, 'phones' | 'add' | 'whose' | 'holds' | 'remove'>
   now: () => number
+  /** Milliseconds that no clock setting moves. */
+  ticks: () => number
   /** The page's own files by path, asked for only when somebody knocks. They hold nothing private, because they are what an unpaired phone gets. */
   pages: () => ReadonlyMap<string, DoorPage>
   /** What a paired phone may ask and do, by `METHOD /path`. Nothing else is reachable. */
@@ -71,7 +73,7 @@ const BODY_MAX = 4096
 export const TRIES_A_MINUTE = 10
 export const STRANGER_A_MINUTE = 120
 /** What somebody without a key gets. The line is closed with it: they have no use for it. */
-const KNOWN_NOBODY: ReadonlySet<number> = new Set([401, 403, 421, 429])
+const HANG_UP_AFTER: ReadonlySet<number> = new Set([401, 403, 421, 429])
 const SOCKETS = 64
 const SOCKETS_EACH = 12
 
@@ -101,11 +103,14 @@ export function phoneName(agent: string | undefined): string {
 }
 
 const HALF = /^[A-Za-z0-9_-]{43}$/
-const keyIn = (headers: IncomingMessage['headers']): PhoneKey | null => {
-  const word = headers[WORD]
+const cookieIn = (headers: IncomingMessage['headers']): string | null => {
   const found = (headers.cookie ?? '').split(';').map((c) => c.trim()).filter((c) => c.startsWith(`${COOKIE}=`))
   const cookie = found[0]?.slice(COOKIE.length + 1) ?? ''
-  return found.length === 1 && HALF.test(cookie) && typeof word === 'string' && HALF.test(word) ? { cookie, word } : null
+  return found.length === 1 && HALF.test(cookie) ? cookie : null
+}
+const keyIn = (headers: IncomingMessage['headers']): PhoneKey | null => {
+  const cookie = cookieIn(headers), word = headers[WORD]
+  return cookie !== null && typeof word === 'string' && HALF.test(word) ? { cookie, word } : null
 }
 const same = (a: string, b: string): boolean => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 
@@ -135,29 +140,37 @@ async function bodyOf(req: IncomingMessage): Promise<unknown> {
 export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
   let server: Server | null = null
   let place: DoorPlace | null = null
-  let code: { code: string; expiresAt: number } | null = null
-  /** Every line that is open, oldest first, and whether a paired phone has spoken on it. */
-  const sockets = new Map<Socket, boolean>()
+  let code: { code: string; expiresAt: number; end: number } | null = null
+  /**
+   * Every line that is open, oldest first, and whether a paired phone has spoken on it. Named by where it comes from:
+   * a request knows the TLS socket and 'connection' hands over the bare one under it, which are two objects.
+   */
+  const sockets = new Map<string, { socket: Socket; known: boolean }>()
+  const lineOf = (s: Socket): string => `${s.remoteAddress} ${s.remotePort}`
   const mayTry = counter(TRIES_A_MINUTE, deps.now)
   const mayAsk = counter(STRANGER_A_MINUTE, deps.now)
-  const live = (): typeof code => {
-    // Too far ahead is a clock that was set back: the two minutes are over then as well.
-    if (code !== null && (code.expiresAt <= deps.now() || code.expiresAt > deps.now() + PAIR_TTL_MS)) code = null
-    return code
+  /** Both must have time left: the Mac's clock can be set back, and the other one stands still while the Mac sleeps. */
+  const live = (): { code: string; expiresAt: number } | null => {
+    if (code === null) return null
+    const left = Math.min(code.expiresAt - deps.now(), code.end - deps.ticks())
+    if (left <= 0) { code = null; return null }
+    return { code: code.code, expiresAt: deps.now() + left }
   }
 
   const send = (res: ServerResponse, status: number, body: unknown, more: Record<string, string> = {}): void => {
-    res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', ...(KNOWN_NOBODY.has(status) ? { Connection: 'close' } : {}), ...more })
+    res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', ...(HANG_UP_AFTER.has(status) ? { Connection: 'close' } : {}), ...more })
     res.end(JSON.stringify(body))
   }
   /** One answer for everybody the door does not know, whatever they asked for, so it tells them nothing. */
   const stranger = (res: ServerResponse): void => send(res, 401, { error: 'not-paired' })
 
-  const pair = (req: IncomingMessage, res: ServerResponse, body: unknown, was: PairedPhone | null): void => {
+  const pair = (req: IncomingMessage, res: ServerResponse, body: unknown): void => {
     const said = (body as { code?: unknown } | null)?.code
     const offer = live()
     if (typeof said !== 'string' || offer === null || !same(said, offer.code)) return send(res, 403, { error: 'code' })
     code = null
+    // The phone it already was, known by the half its browser kept: Safari clears the page's half after a week unused, and each time would add one more phone to the list.
+    const kept = cookieIn(req.headers), was = kept === null ? null : deps.book.holds(kept)
     let added: ReturnType<PhoneBook['add']>
     try { added = deps.book.add(phoneName(req.headers['user-agent']), was?.id) } catch { deps.onChanged(); return send(res, 503, { error: 'not-saved' }) }
     deps.onChanged()
@@ -172,7 +185,8 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     const site = req.headers['sec-fetch-site']
     const key = keyIn(req.headers)
     const phone = key === null ? null : deps.book.whose(key)
-    if (phone !== null && sockets.has(req.socket)) sockets.set(req.socket, true)
+    const line = sockets.get(lineOf(req.socket))
+    if (phone !== null && line !== undefined) line.known = true
     if (phone === null && !mayAsk(from)) return send(res, 429, { error: 'slow' })
 
     if (method === 'GET') {
@@ -194,7 +208,7 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     if (method === 'POST') try { body = await bodyOf(req) } catch { return send(res, 400, { error: 'body' }, { Connection: 'close' }) }
     // The door may have been shut, or this phone removed, while its body was still arriving.
     if (place !== at) { req.socket.destroy(); return }
-    if (pairing) return pair(req, res, body, phone)
+    if (pairing) return pair(req, res, body)
     if (phone === null || !deps.book.phones().some((p) => p.id === phone.id)) return stranger(res)
 
     if (method === 'GET' && path === '/api/me') return send(res, 200, { phone: phone.name })
@@ -216,7 +230,7 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     place = null
     const s = server
     server = null
-    for (const socket of sockets.keys()) socket.destroy()
+    for (const { socket } of sockets.values()) socket.destroy()
     sockets.clear()
     if (s !== null) await new Promise<void>((done) => { s.close(() => done()) })
   }
@@ -236,17 +250,18 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
       // 'connection' is the bare socket, before anybody has said anything.
       s.on('connection', (socket: Socket) => {
         const from = socket.remoteAddress ?? ''
-        const mine = [...sockets.keys()].filter((x) => x.remoteAddress === from).length
+        const mine = [...sockets.values()].filter((x) => x.socket.remoteAddress === from).length
         if (place !== next || !allowed.check(from, 'ipv4') || mine >= SOCKETS_EACH) { socket.destroy(); return }
         // Full: the one who has waited longest without a key goes, so several neighbours holding every line cannot keep a phone out.
         if (sockets.size >= SOCKETS) {
-          const idle = [...sockets].find(([, known]) => !known)?.[0]
+          const idle = [...sockets].find(([, l]) => !l.known)
           if (idle === undefined) { socket.destroy(); return }
-          sockets.delete(idle)
-          idle.destroy()
+          sockets.delete(idle[0])
+          idle[1].socket.destroy()
         }
-        sockets.set(socket, false)
-        socket.once('close', () => sockets.delete(socket))
+        const name = lineOf(socket)
+        sockets.set(name, { socket, known: false })
+        socket.once('close', () => { if (sockets.get(name)?.socket === socket) sockets.delete(name) })
         socket.on('error', () => { /* a phone that walked away */ })
       })
       s.on('tlsClientError', () => { /* a phone that does not trust the certificate yet */ })
@@ -261,8 +276,8 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     close,
     isOpen: () => server !== null,
     offer() {
-      code = { code: randomBytes(20).toString('base64url'), expiresAt: deps.now() + PAIR_TTL_MS }
-      return code
+      code = { code: randomBytes(20).toString('base64url'), expiresAt: deps.now() + PAIR_TTL_MS, end: deps.ticks() + PAIR_TTL_MS }
+      return { code: code.code, expiresAt: code.expiresAt }
     },
     offered: live,
     withdraw() { code = null }

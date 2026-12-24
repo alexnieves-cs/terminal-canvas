@@ -45,7 +45,7 @@ export function createPhoneWiring(state: MainState, stores: Stores): PhoneHandle
   const book = createPhoneBook({ file: join(userData, 'phones.json'), now: Date.now })
   const desk = createPhoneDesk({
     book,
-    door: createPhoneDoor({ book, now: Date.now, pages: () => new Map(), onChanged: changed }),
+    door: createPhoneDoor({ book, now: Date.now, ticks: () => performance.now(), pages: () => new Map(), onChanged: changed }),
     allowed: () => oneZoomOpen(stores.layoutStore),
     networks: () => networksOf(network),
     addresses: () => addressesOf(network),

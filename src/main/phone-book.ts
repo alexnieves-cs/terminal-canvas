@@ -16,7 +16,11 @@ import { writeFileAtomic } from './atomic-file'
  * is kept beside the new one, and never written over.
  */
 export interface SavedCert { host: string; authority: string; cert: string; sealedKey: string }
-interface SavedPhone extends PairedPhone { key: string }
+interface SavedPhone extends PairedPhone {
+  key: string
+  /** The hash of the cookie half alone. It opens nothing; it says which phone is pairing again. */
+  half: string
+}
 export interface PhoneBookState {
   on: boolean
   /** The same port each time, so what the phone saved still works. 0 until one is chosen. */
@@ -41,8 +45,8 @@ export function parsePhoneBook(raw: unknown): PhoneBookState | null {
   if (c !== null && !(text(c?.host, 80) && text(c.authority, 8000) && text(c.cert, 8000) && text(c.sealedKey, 8000))) return null
   const phones: SavedPhone[] = []
   for (const p of r.phones as SavedPhone[]) {
-    if (!(text(p?.id, 64) && text(p.name, 40) && when(p.pairedAt) && when(p.seenAt) && typeof p.key === 'string' && HASH.test(p.key))) return null
-    phones.push({ id: p.id, name: p.name, pairedAt: p.pairedAt, seenAt: p.seenAt, key: p.key })
+    if (!(text(p?.id, 64) && text(p.name, 40) && when(p.pairedAt) && when(p.seenAt) && [p.key, p.half].every((h) => typeof h === 'string' && HASH.test(h)))) return null
+    phones.push({ id: p.id, name: p.name, pairedAt: p.pairedAt, seenAt: p.seenAt, key: p.key, half: p.half })
   }
   return {
     on: r.on, port: r.port as number, phones,
@@ -65,11 +69,14 @@ export interface PhoneBook {
   removeAll(): void
   /** The phone this key belongs to. */
   whose(key: PhoneKey): PairedPhone | null
+  /** The phone whose browser was given this cookie. Not proof of anything: only a code and this together replace it. */
+  holds(cookie: string): PairedPhone | null
 }
 /** `cookie` is the browser's to hold and the page cannot read it; `word` is the page's, and only this door's own page can. */
 export interface PhoneKey { cookie: string; word: string }
 
 const hash = (key: PhoneKey): Buffer => createHash('sha256').update(`${key.cookie}.${key.word}`).digest()
+const hashOfCookie = (cookie: string): string => createHash('sha256').update(cookie).digest('hex')
 
 export function createPhoneBook(deps: { file: string; now: () => number }): PhoneBook {
   let state: PhoneBookState = EMPTY
@@ -92,7 +99,7 @@ export function createPhoneBook(deps: { file: string; now: () => number }): Phon
     state = next
     written = new Map(next.phones.map((p) => [p.id, p.seenAt]))
   }
-  const shown = ({ key: _key, ...phone }: SavedPhone): PairedPhone => phone
+  const shown = ({ key: _key, half: _half, ...phone }: SavedPhone): PairedPhone => phone
 
   return {
     read: () => ({ ...state, ...(problem === undefined ? {} : { problem }) }),
@@ -105,7 +112,7 @@ export function createPhoneBook(deps: { file: string; now: () => number }): Phon
       let called = name
       for (let n = 2; taken.has(called); n++) called = `${name} ${n}`
       const half = (): string => randomBytes(32).toString('base64url'), key = { cookie: half(), word: half() }, at = deps.now()
-      const phone: SavedPhone = { id: randomUUID(), name: called, pairedAt: at, seenAt: at, key: hash(key).toString('hex') }
+      const phone: SavedPhone = { id: randomUUID(), name: called, pairedAt: at, seenAt: at, key: hash(key).toString('hex'), half: hashOfCookie(key.cookie) }
       write({ ...state, phones: [...others, phone] })
       return { phone: shown(phone), key }
     },
@@ -121,6 +128,10 @@ export function createPhoneBook(deps: { file: string; now: () => number }): Phon
       const next = { ...state, phones: [] }
       state = next
       write(next)
+    },
+    holds(cookie) {
+      const h = hashOfCookie(cookie), found = state.phones.find((p) => p.half === h)
+      return found === undefined ? null : shown(found)
     },
     whose(key) {
       const h = hash(key)
