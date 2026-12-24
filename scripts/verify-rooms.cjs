@@ -467,20 +467,39 @@ const body = (rs) => rs.map(({ moves: _m, ...r }) => r)
 const ACTS = [
   { kind: 'plan', roomId: 'web', work: works(2, 'n'), at: 1 }, { kind: 'unplan', roomId: 'web', itemId: 'w2' }, { kind: 'reorder', roomId: 'web', order: ['w3', 'w1', 'w4', 'w2'] },
   { kind: 'hire', roomId: 'web', agentId: 't:eve', panelId: 'c5' }, { kind: 'release', roomId: 'web', agentId: ADA }, { kind: 'lend', roomId: 'web', agentId: BO, to: 'pay' },
-  { kind: 'remember', roomId: 'web', note: { id: 'k', text: 'Money code waits', by: ADA, at: 5 } }, { kind: 'goal', roomId: 'web', goal: 'Another goal' }, { kind: 'rename', roomId: 'web', name: 'Site' }, { kind: 'rule', roomId: 'web', rule: 'go' }]
+  { kind: 'remember', roomId: 'web', note: { id: 'k', text: 'Money code waits', by: ADA, at: 5 } }, { kind: 'goal', roomId: 'web', goal: 'Another goal' }, { kind: 'rename', roomId: 'web', name: 'Site' }, { kind: 'rule', roomId: 'web', rule: 'go' }, { kind: 'bring', roomId: 'web', panelIds: ['y1', 'y2', 'y3'] }]
 check('move.undo.1 every kind of move, taken back, leaves the rooms exactly as they were', () => {
   const bad = []
   const all = ACTS.map((a) => [rooms(), a])
   const lent = M.makeMove(rooms(), { kind: 'lend', roomId: 'web', agentId: BO, to: 'pay' }, by('lead')).value
   all.push([lent, { kind: 'return', roomId: 'web', agentId: BO }], [lent, { kind: 'return', roomId: 'pay', agentId: BO }])
   all.push([M.makeMove(rooms(), ACTS[6], by('you')).value, { kind: 'forget', roomId: 'web', noteId: 'k' }])
+  const brought = M.makeMove(rooms(), ACTS[10], by('you')).value
+  all.push([brought, { kind: 'take-out', roomId: 'web', panelIds: ['y2'] }], [brought, { kind: 'take-out', roomId: 'web', panelIds: ['y1', 'y2', 'y3'] }], [brought, { kind: 'bring', roomId: 'pay', panelIds: ['y2'] }], [brought, { kind: 'hire', roomId: 'pay', agentId: 'p:y1' }])
   for (const [before, a] of all) {
     const s = by('you'), was = JSON.stringify(before), done = M.makeMove(before, a, s)
     const back = done.ok ? M.undoMove(done.value, s.id, { at: 99, by: 'you' }) : done
     if (!back.ok || eq(body(done.value), body(before)) || !eq(body(back.value), body(before)) || JSON.stringify(before) !== was) bad.push({ kind: a.kind, back })
     else if (back.value.flatMap((r) => r.moves).find((m) => m.id === s.id)?.undone?.by !== 'you' || M.undoMove(back.value, s.id, { at: 100, by: 'you' }).ok) bad.push({ kind: a.kind, twice: true })
   }
-  return { pass: bad.length === 0 && new Set(all.map(([, a]) => a.kind)).size === 12, bad }
+  return { pass: bad.length === 0 && new Set(all.map(([, a]) => a.kind)).size === 14, bad }
+})
+check('move.bring.1 what you opened yourself is in one room, never an agent\'s too, at most so many, and only you put it there', () => {
+  const go = (rs, a, who = 'you') => M.makeMove(rs, a, by(who)), bring = (roomId, panelIds) => ({ kind: 'bring', roomId, panelIds })
+  const r = go(rooms(), bring('web', ['y1', 'y1', 'y2'])).value, moved = go(r, bring('pay', ['y1'])).value
+  const hired = go(r, { kind: 'hire', roomId: 'web', agentId: 'p:y1' }, 'lead'), sat = M.seatPanel(r, BO, 'y2')
+  const no = [go(r, bring('web', ['y1'])), go(r, bring('web', [])), go(r, bring('web', [''])), go(r, bring('pay', ['c1'])), go(r, bring('pay', ['y3']), 'lead'), go(r, { kind: 'take-out', roomId: 'web', panelIds: ['y1'] }, 'lead'), go(r, { kind: 'take-out', roomId: 'pay', panelIds: ['y1'] }), go(r, bring('web', Array.from({ length: M.ROOM_YOURS_MAX - 1 }, (_, i) => `z${i}`)))]
+  const full_ = go(r, bring('web', Array.from({ length: M.ROOM_YOURS_MAX - 2 }, (_, i) => `z${i}`)))
+  const unseen = go([{ ...rooms()[0], reviewed: false }, rooms()[1]], bring('web', ['y1']))
+  return { pass: eq(r[0].yours, ['y1', 'y2']) && eq([moved[0].yours, moved[1].yours], [['y2'], ['y1']]) && hired.ok && eq(hired.value[0].yours, ['y2']) && sat.ok && eq(sat.value[0].yours, ['y1']) && no.every((x) => !x.ok) && full_.ok && unseen.ok && unseen.value[0].reviewed === false, no: no.map((x) => x.reason) }
+})
+check('move.bring.2 no undo puts a panel in two rooms, or beside the agent that works in it by now', () => {
+  const s = by('you'), t = by('you')
+  const r = M.makeMove(rooms(), { kind: 'bring', roomId: 'web', panelIds: ['y1'] }, by('you')).value
+  const elsewhere = M.makeMove(M.makeMove(r, { kind: 'take-out', roomId: 'web', panelIds: ['y1'] }, s).value, { kind: 'bring', roomId: 'pay', panelIds: ['y1'] }, by('you')).value
+  const worked = M.makeMove(M.makeMove(r, { kind: 'take-out', roomId: 'web', panelIds: ['y1'] }, t).value, { kind: 'hire', roomId: 'pay', agentId: 'p:y1' }, by('you')).value
+  const back = [M.undoMove(elsewhere, s.id, { at: 99, by: 'you' }), M.undoMove(worked, t.id, { at: 99, by: 'you' })]
+  return { pass: back.every((x) => !x.ok), back: back.map((x) => x.reason) }
 })
 check('move.record.1 a lead\'s move says who, when and why in one line, and is refused without a reason', () => {
   const s = by('lead', 'Search is\n behind'), r = M.makeMove(rooms(), ACTS[5], s)
@@ -777,6 +796,8 @@ const full = () => {
   r = M.makeMove(r, { kind: 'remember', roomId: 'web', note: { id: 'k2', text: 'Search is slow', by: 'lead', at: 6 } }, by('lead')).value
   r = M.makeMove(r, { kind: 'remember', roomId: 'web', note: { id: 'k3', text: 'Exports are big', by: CY, at: 7 } }, by('lead')).value
   r = M.undoMove(r, r[0].moves[2].id, { at: 99, by: 'you' }).value
+  r = M.makeMove(r, ACTS[10], by('you')).value
+  r = M.makeMove(r, { kind: 'take-out', roomId: 'web', panelIds: ['y2'] }, by('you')).value
   return [{ ...r[0], handovers: [{ itemId: 'w1', events: [...TO_DECIDE, E.back('you', 8), { ...E.give(CY, 8), panelId: 'c3' }, E.read(CY, 1, 9), E.rule(1, 10, 'go', 'low')] }, { itemId: 'w2', events: [...breaking, E.found(BO, 1, 5)] }] }, r[1]]
 }
 
@@ -794,6 +815,11 @@ check('saved.bad.1 a malformed room is dropped by name and the others are kept',
 check('saved.bad.2 a bad seat, note, move or piece of work costs itself and says so', () => {
   const x = edit((r) => { r.team.push({ agentId: 'nobody' }); r.memory.push({ id: 'q' }); r.moves[0].changes.push({ part: 'soul' }); r.plan.push({ itemId: 'w1' }) })
   return { pass: x.warnings.length === 4 && x.rooms.length === 2 && x.rooms[0].plan.length === full()[0].plan.length && x.rooms[0].moves.length === full()[0].moves.length - 1, x: x.warnings }
+})
+check('saved.yours.1 a thing of yours that cannot be read costs itself, one in two rooms stays in the first, and one an agent works in is the agent\'s', () => {
+  const x = edit((r, all) => { r.yours.push(5, '', 'c1', 'y1', 'y9'); all[1].yours = ['y1', 'y4'] }), odd = edit((r) => { r.yours = 'y1' }), old = edit((r) => { delete r.yours })
+  const lead = edit((r) => { r.moves.at(-1).by = 'lead' })
+  return { pass: eq([x.rooms[0].yours, x.rooms[1].yours], [['y1', 'y3', 'y9'], ['y4']]) && x.warnings.length === 5 && odd.rooms.length === 2 && !('yours' in odd.rooms[0]) && !('yours' in old.rooms[0]) && old.warnings.length === 0 && lead.rooms[0].moves.length === full()[0].moves.length - 1, w: x.warnings, lead: lead.warnings }
 })
 check('saved.forged.1 a file cannot claim a stage it has no evidence for', () => {
   const bad = [
@@ -886,14 +912,15 @@ check('saved.fuzz.1 any one field of a saved room, spoilt any way: never a crash
     const x = parse(JSON.parse(JSON.stringify(r))), again = parse(JSON.parse(JSON.stringify(x.rooms)))
     if (again.warnings.length > 0 || !eq(again.rooms, x.rooms) || M.roomsProblem(x.rooms) !== null) bad.push(['unsteady', p.join('.'), String(v)])
     if (v === ' ') at[k] = '' // trimmed, which loses nothing
+    if (k === 'yours' && eq(v, [])) delete at[k] // an empty list is none
     if (bad.at(-1)?.[1] !== p.join('.') && x.warnings.length === 0 && !eq(x.rooms, r) && !quiet.test(`.${p.join('.')}`)) bad.push(['silent', p.join('.'), String(v)])
   }
   return { pass: parse(JSON.parse(text)).warnings.length === 0 && paths.length > 300 && bad.length === 0, n: paths.length, bad: bad.slice(0, 40), count: bad.length, w: parse(JSON.parse(text)).warnings }
 })
 check('saved.rename.1 panels given new ids keep the same agents in every seat, event and move', () => {
-  const r = M.renamePanels(full(), (id) => (/^c[135]$/.test(id) ? `${id}0` : id)), x = parse(JSON.parse(JSON.stringify(r)))
+  const r = M.renamePanels(full(), (id) => (/^(c[135]|y[123])$/.test(id) ? `${id}0` : id)), x = parse(JSON.parse(JSON.stringify(r)))
   const text = JSON.stringify(r)
-  return { pass: x.warnings.length === 0 && eq(x.rooms, r) && !text.includes('"p:c3"') && text.includes('"p:c30"') && !/"c[135]"/.test(text) && r[0].moves.flatMap((m) => m.changes).some((c) => c.part === 'team' && c.after?.prev === 'p:c30') && M.handoverState(r[0].handovers[0]).readers[0] === 'p:c30', w: x.warnings }
+  return { pass: x.warnings.length === 0 && eq(x.rooms, r) && !text.includes('"p:c3"') && text.includes('"p:c30"') && !/"(c[135]|y[123])"/.test(text) && eq(r[0].yours, ['y10', 'y30']) && r[0].moves.flatMap((m) => m.changes).some((c) => c.part === 'team' && c.after?.prev === 'p:c30') && M.handoverState(r[0].handovers[0]).readers[0] === 'p:c30', w: x.warnings }
 })
 
 /* ── In the layout, and through the door ──────────────────────────────── */

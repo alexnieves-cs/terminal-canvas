@@ -1,0 +1,32 @@
+/* M1242. What a room has learned: the lines in its side panel, and the sheet. */
+[data-eight] .memory > button { display: grid; gap: 4px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-radius: var(--z-r-m); background: var(--z-tone); color: var(--z-ink-2); font: inherit; text-align: left; cursor: pointer; }
+[data-eight] .memory > button:hover { background: var(--z-tone-2); }
+[data-eight] :is(.memory > button, .memory textarea):focus-visible { outline: 2px solid var(--z-pri); }
+[data-eight] .memory > button > b { font-size: var(--z-fs-small); font-weight: 500; color: var(--z-ink-3); }
+[data-eight] .memory > button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+[data-eight] .memory > button > small { color: var(--z-ink-3); font-size: var(--z-fs-small); }
+[data-eight] .memory > button > em { font-style: normal; font-weight: 600; color: var(--z-need-ink); }
+[data-eight] .memory[data-offers] > button { background: var(--z-need-bg); }
+@media (max-height: 760px) { [data-eight] .memory > button > :is(span:nth-of-type(n + 2), small) { display: none; } [data-eight] .memory > button > span { -webkit-line-clamp: 1; } }
+
+[data-eight] .memory__all { display: grid; gap: var(--z-6); outline: 0; }
+[data-eight] .memory__all :where(h3, p, ul) { margin: 0; padding: 0; list-style: none; }
+[data-eight] .memory__all h3 { font: 500 var(--z-fs-small)/1.3 var(--z-ui); color: var(--z-ink-3); }
+[data-eight] .memory__all ul { display: grid; margin-top: var(--z-2); }
+[data-eight] .memory__all li { display: grid; gap: 4px; padding: var(--z-3) 0; border-top: 1px solid var(--z-rule); overflow-wrap: anywhere; }
+[data-eight] .memory__all li:first-child { padding-top: 0; border-top: 0; }
+[data-eight] .memory__all li > p { color: var(--z-ink); font-size: var(--z-fs-sub); line-height: 1.35; }
+[data-eight] .memory__all small { color: var(--z-ink-2); font-size: var(--z-fs-small); line-height: 1.45; }
+[data-eight] .memory__all li.memory__offer { gap: var(--z-2); margin-bottom: var(--z-2); padding: var(--z-4); border: 0; border-radius: var(--z-r-l, 20px); background: var(--z-need-bg); }
+[data-eight] .memory__all li.memory__offer > p { color: var(--z-ink-2); font-size: var(--z-fs-ui); line-height: 1.45; }
+[data-eight] .memory__all label { font-size: var(--z-fs-small); font-weight: 500; color: var(--z-ink-3); }
+[data-eight] .memory__offer label { color: var(--z-need-ink); }
+[data-eight] .memory__all textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--z-r-s); background: var(--z-tone); color: var(--z-ink); font: inherit; font-size: var(--z-fs-body); line-height: 1.4; resize: none; field-sizing: content; }
+[data-eight] .memory__offer textarea { background: var(--z-solid); }
+[data-eight] .memory__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--z-2); }
+[data-eight] .memory__acts > .z8-btn[data-look="quiet"]:first-child { margin-left: -10px; }
+[data-eight] .memory__add { display: grid; gap: var(--z-2); margin-top: var(--z-3); }
+[data-eight] .memory__idle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--z-2); padding: var(--z-2) var(--z-3); border-radius: var(--z-r-m); background: var(--z-need-bg); color: var(--z-need-ink); font-size: var(--z-fs-ui); }
+[data-eight] .memory__idle > span { flex: 1 1 200px; }
+[data-eight] .memory__problem { padding: 10px 14px; border-radius: var(--z-r-s); background: var(--z-fail-bg); color: var(--z-fail-ink); }
+@media (forced-colors: active) { [data-eight] :is(.memory > button, .memory__all li.memory__offer, .memory__idle, .memory__all textarea) { border: 1px solid; } }

@@ -4,7 +4,7 @@ import { RULES_MAX, RULE_TEXT_MAX, ruleText, suggestionsOf } from './learned'
 import { answerWork, startProblem, type AgentRequest, type WaitingItem } from './rule'
 import { roomLine, roomText } from './text'
 import {
-  ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PASSED_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
+  ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PASSED_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, ROOM_YOURS_MAX, isAgentId, isRoomId, isTime,
   type AgentId, type HandoverEvent, type Placed, type Room, type RoomChange, type RoomHandover, type RoomMove, type RoomNote, type RoomPassed, type RoomResult, type RoomRule, type RoomSeat, type RoomWork, type WorkRisk
 } from './types'
 
@@ -61,13 +61,16 @@ export type RoomAct =
   | { kind: 'keep'; roomId: string; noteId: string }
   /** Not a rule. It is not suggested again. */
   | { kind: 'pass'; roomId: string; key: string }
+  /** M1243. Put panels you opened yourself in this room, out of any other; or take them out. It starts nothing, so a room nobody has looked over takes them too. */
+  | { kind: 'bring'; roomId: string; panelIds: string[] }
+  | { kind: 'take-out'; roomId: string; panelIds: string[] }
   | { kind: 'goal'; roomId: string; goal: string }
   | { kind: 'rename'; roomId: string; name: string }
   | { kind: 'rule'; roomId: string; rule: RoomRule }
 
 export interface MoveStamp { id: string; at: number; by: 'lead' | 'you'; why?: string }
 
-export const YOURS: readonly RoomAct['kind'][] = ['learn', 'share', 'keep', 'pass', 'goal', 'rename', 'rule']
+export const YOURS: readonly RoomAct['kind'][] = ['learn', 'share', 'keep', 'pass', 'bring', 'take-out', 'goal', 'rename', 'rule']
 
 const yes = <T>(value: T): RoomResult<T> => ({ ok: true, value })
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
@@ -107,6 +110,16 @@ export function waitsForItself(plan: readonly RoomWork[]): string | undefined {
 /** It waits for you, so the lead may not take it out of the plan either. */
 const waitsForYou = (room: Room, itemId: string): boolean => { const s = stateOf(room, itemId); return handoverOpen(s) && (s.stuck || s.blocked !== undefined) }
 
+const AN_AGENTS = 'An agent works in that one, so it is in the room already or belongs to another'
+
+/** Out of every room, and no empty list left behind. */
+const letGo = (rooms: readonly Room[], panelIds: readonly string[]): void => {
+  for (const r of rooms) if (r.yours?.some((id) => panelIds.includes(id))) {
+    r.yours = r.yours.filter((id) => !panelIds.includes(id))
+    if (r.yours.length === 0) delete r.yours
+  }
+}
+
 /** What does not fit together across all the rooms, or null: one home and one place for an agent, one plan for a task, and no two tasks that wait for each other. */
 export function roomsProblem(rooms: readonly Room[]): string | null {
   const tasks = new Set<string>()
@@ -132,6 +145,12 @@ export function roomsProblem(rooms: readonly Room[]): string | null {
     if (s.from !== undefined) continue
     if (homes.has(s.agentId)) return `It already works in ${homes.get(s.agentId)?.name}`
     homes.set(s.agentId, r)
+  }
+  const kept = new Set<string>()
+  for (const id of rooms.flatMap((r) => r.yours ?? [])) {
+    if (kept.has(id)) return 'That is already in a room'
+    if (panels.has(id)) return AN_AGENTS
+    kept.add(id)
   }
   for (const r of rooms) for (const s of r.team) {
     if (s.from !== undefined && (s.lentTo !== undefined || rooms.find((x) => x.id === s.from)?.team.some((x) => x.agentId === s.agentId && x.lentTo === r.id) !== true)) return 'It is on loan from a room that did not lend it'
@@ -186,6 +205,8 @@ function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you', now: number): string
       if (room.team.length >= ROOM_TEAM_MAX) return `A room holds at most ${ROOM_TEAM_MAX} agents`
       const panelId = a.panelId ?? (a.agentId.startsWith('p:') ? a.agentId.slice(2) : undefined)
       if (panelId !== undefined && !isRoomId(panelId)) return 'That is not a panel'
+      // Its conversation was one of yours: now it is where an agent works.
+      if (panelId !== undefined) letGo(rooms, [panelId])
       room.team.push({ agentId: a.agentId, ...(panelId === undefined ? {} : { panelId }) })
       return null
     }
@@ -282,6 +303,20 @@ function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you', now: number): string
       passOn(room, { id: s.key, text: s.text, at: now })
       return null
     }
+    case 'bring': {
+      const ids = [...new Set(a.panelIds)].filter((id) => room.yours?.includes(id) !== true)
+      if (!ids.every(isRoomId)) return 'That is not a panel'
+      if (ids.length === 0) return a.panelIds.length === 0 ? 'There is nothing to bring' : 'It is already in this room'
+      if (rooms.some((r) => r.team.some((s) => s.panelId !== undefined && ids.includes(s.panelId)))) return AN_AGENTS
+      if ((room.yours?.length ?? 0) + ids.length > ROOM_YOURS_MAX) return `A room holds at most ${ROOM_YOURS_MAX} things of yours`
+      letGo(rooms, ids)
+      room.yours = [...(room.yours ?? []), ...ids]
+      return null
+    }
+    case 'take-out':
+      if (!a.panelIds.some((id) => room.yours?.includes(id))) return 'It is not in this room'
+      letGo([room], a.panelIds)
+      return null
     case 'goal': {
       const goal = roomText(a.goal, ROOM_GOAL_MAX)
       if (goal === room.goal) return 'That is already the goal'
@@ -333,11 +368,11 @@ function strandedBy(rooms: readonly Room[], changes: readonly RoomChange[]): str
 
 /* ── The difference between two rooms, and putting it back ───────────────── */
 
-type Keyed = { team: RoomSeat; plan: RoomWork; memory: RoomNote; passed: RoomPassed }
+type Keyed = { team: RoomSeat; plan: RoomWork; memory: RoomNote; passed: RoomPassed; yours: string }
 export const keyOf = (part: keyof Keyed, value: unknown): string => (KEY[part] as (v: unknown) => string)(value)
 /** Whether it is about a rule of yours, which only you make, change and remove. */
 export const isYours = (c: RoomChange): boolean => c.part === 'memory' && [c.before, c.after].some((p) => p?.value.by === 'you')
-const KEY: { [P in keyof Keyed]: (v: Keyed[P]) => string } = { team: (s) => s.agentId, plan: (w) => w.itemId, memory: (n) => n.id, passed: (p) => p.id }
+const KEY: { [P in keyof Keyed]: (v: Keyed[P]) => string } = { team: (s) => s.agentId, plan: (w) => w.itemId, memory: (n) => n.id, passed: (p) => p.id, yours: (id) => id }
 
 /** A seat's panel is where the agent happens to be, not part of who sits here: it moves without anybody deciding anything. */
 const same = (part: keyof Keyed, a: unknown, b: unknown): boolean => {
@@ -364,7 +399,8 @@ export function diffRoom(before: Room, after: Room): RoomChange[] {
     ...diffList(roomId, 'team', before.team, after.team),
     ...diffList(roomId, 'plan', before.plan, after.plan),
     ...diffList(roomId, 'memory', before.memory, after.memory),
-    ...diffList(roomId, 'passed', before.passed ?? [], after.passed ?? [])
+    ...diffList(roomId, 'passed', before.passed ?? [], after.passed ?? []),
+    ...diffList(roomId, 'yours', before.yours ?? [], after.yours ?? [])
   ]
   const was = before.plan.map((w) => w.itemId), is = after.plan.map((w) => w.itemId)
   const wasKept = was.filter((id) => is.includes(id)), isKept = is.filter((id) => was.includes(id))
@@ -379,6 +415,7 @@ function putBack(room: Room, changes: readonly RoomChange[]): string | null {
   // Additions out first, then removals back in from the front, so every index means what it meant.
   const keyed = changes.filter((c): c is Extract<RoomChange, { key: string }> => 'key' in c)
   if (keyed.some((c) => c.part === 'passed')) room.passed ??= []
+  if (keyed.some((c) => c.part === 'yours')) room.yours ??= []
   for (const c of keyed) {
     const list = room[c.part] as Keyed[keyof Keyed][]
     const now = list.find((v) => (KEY[c.part] as (x: unknown) => string)(v) === c.key)
@@ -409,6 +446,7 @@ function putBack(room: Room, changes: readonly RoomChange[]): string | null {
     }
   }
   if (room.passed?.length === 0) delete room.passed
+  if (room.yours?.length === 0) delete room.yours
   return null
 }
 
@@ -455,13 +493,14 @@ function seatWhereItIs(rooms: readonly Room[], move: RoomMove): void {
 }
 
 const capProblem = (rooms: readonly Room[]): string | null =>
-  rooms.some((r) => r.plan.length > ROOM_PLAN_MAX || r.team.length > ROOM_TEAM_MAX || r.memory.length > ROOM_MEMORY_MAX || rulesOf(r).length > RULES_MAX) || rooms.flatMap(rulesOf).filter((n) => n.everywhere === true).length > RULES_MAX ? 'The room is full, so there is no place to put it back' : null
+  rooms.some((r) => r.plan.length > ROOM_PLAN_MAX || r.team.length > ROOM_TEAM_MAX || r.memory.length > ROOM_MEMORY_MAX || (r.yours?.length ?? 0) > ROOM_YOURS_MAX || rulesOf(r).length > RULES_MAX) || rooms.flatMap(rulesOf).filter((n) => n.everywhere === true).length > RULES_MAX ? 'The room is full, so there is no place to put it back' : null
 
 /** An agent's conversation moved to another panel. A fact, not a move: nothing to undo and nobody to ask why. */
 export function seatPanel(rooms: readonly Room[], agentId: AgentId, panelId: string | undefined): RoomResult<Room[]> {
   if (panelId !== undefined && !isRoomId(panelId)) return no('That is not a panel')
   const next = clone(rooms as Room[])
   for (const r of next) for (const s of r.team) if (s.agentId === agentId) { if (panelId === undefined) delete s.panelId; else s.panelId = panelId }
+  if (panelId !== undefined && next.some((r) => r.team.some((s) => s.panelId === panelId))) letGo(next, [panelId])
   const why = roomsProblem(next)
   return why === null ? yes(next) : no(why)
 }

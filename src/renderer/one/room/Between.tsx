@@ -51,7 +51,7 @@ function Said({ l, name }: { l: Line; name: InRoom['name'] }): JSX.Element {
   return (
     <li>
       {l.from === 'you' ? <span className="room__you" aria-hidden="true" /> : <AgentShape id={l.from} name={name(l.from)} mark="idle" size={26} />}
-      <div><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p><p>{l.text}</p></div>
+      <div><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p><p>{l.text}</p>{l.breaks && <small>Breaks a rule you made</small>}</div>
     </li>
   )
 }

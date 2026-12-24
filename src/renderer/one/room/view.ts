@@ -10,7 +10,7 @@ import { handoverOpen, handoverState, standingEvents, type AgentId, type Handove
  */
 
 export type Speaker = AgentId | 'you'
-export interface Line { key: string; at: number; itemId: string; from: Speaker; to?: Speaker; text: string }
+export interface Line { key: string; at: number; itemId: string; from: Speaker; to?: Speaker; text: string; /** The app read this off the rules it gave: an agent that only writes the sentence does not get it. */ breaks?: true }
 
 const LINE_MAX = 220
 
@@ -34,7 +34,7 @@ function linesOf(itemId: string, events: readonly HandoverEvent[]): Line[] {
     const key = `${itemId}/${i}`
     const next = events.slice(i + 1).find((x) => x.kind === 'assigned')
     const to = next?.kind === 'assigned' ? next.agent : undefined
-    const line = (from: Speaker, text: string, whom?: Speaker): void => { out.push({ key, at: e.at, itemId, from, text, ...(whom === undefined || whom === from ? {} : { to: whom }) }) }
+    const line = (from: Speaker, text: string, whom?: Speaker): void => { out.push({ key, at: e.at, itemId, from, text, ...((e.kind === 'found' || e.kind === 'read') && e.rules?.some((r) => !r.kept) ? { breaks: true as const } : {}), ...(whom === undefined || whom === from ? {} : { to: whom }) }) }
     switch (e.kind) {
       case 'built': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'I built it. Try to break it.', to); break
       case 'fixed': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'Fixed. Try again.', to); break

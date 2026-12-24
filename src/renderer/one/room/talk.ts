@@ -1,4 +1,5 @@
 import type { ChatState } from '@renderer/chat/chat-store'
+import { holdWords, NOT_DELIVERED_STOPPED } from '@shared/agent-session'
 import { DENY_MESSAGE, type TranscriptTurn } from '@shared/transcript'
 
 /**
@@ -29,7 +30,8 @@ export type Going =
   | { kind: 'ended'; text: string; /** Every message about this go, in order. */ told: string[]; at: number }
   /** The app closed in the middle of it. */
   | { kind: 'cut-off' }
-  | { kind: 'stopped' }
+  /** `held`: a limit of its own ended the turn, and this says which. */
+  | { kind: 'stopped'; held?: string }
   | { kind: 'failed'; why: string }
 
 /**
@@ -41,6 +43,10 @@ export type Going =
 export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>, ref: string, first: boolean, sentAt: number | undefined): Going {
   const snap = chat.snapshot
   if (snap === null) return { kind: 'untold' }
+  // You stopped it while its order was still waiting for another agent to finish: it was told nothing, and is not told again by itself.
+  const asked = chat.turns.filter((t) => t.role === 'user' && (first ? textOf(t) !== '' : endsOn(t, ref))).pop()
+  const letGo = asked?.delivery === 'not-delivered' && asked.deliveryNote === NOT_DELIVERED_STOPPED && snap.queued === 0 && snap.status !== 'starting' && snap.status !== 'streaming'
+  if (letGo) return { kind: 'stopped' }
   const mine = chat.turns.map((t, i) => ({ t, i })).filter(({ t }) => t.role === 'user' && t.delivery !== 'not-delivered' && endsOn(t, ref))
   const opening = first && mine.length === 0 ? chat.turns.findIndex((t) => t.role === 'user' && t.delivery !== 'not-delivered' && textOf(t) !== '') : -1
   const from = mine.length > 0 ? (mine[mine.length - 1] as { i: number }).i : opening
@@ -50,7 +56,7 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
   const last = since[since.length - 1] as TranscriptTurn
   if (snap.status === 'starting' || snap.status === 'streaming' || snap.queued > 0 || snap.pending.length > 0) return { kind: 'at-it', quietSince: Math.max(last.at, sentAt ?? 0), waits: snap.pending.length > 0 || snap.queued > 0 }
   const end = chat.lastTurn !== undefined && chat.lastTurn.at >= Math.max(toldAt, sentAt ?? 0) ? chat.lastTurn : undefined
-  if (end?.kind === 'interrupted') return { kind: 'stopped' }
+  if (end?.kind === 'interrupted') return { kind: 'stopped', ...(snap.meter?.held === undefined ? {} : { held: holdWords(snap.meter.held) }) }
   if (end?.kind === 'error' || end?.kind === 'aborted') return { kind: 'failed', why: end.reason ?? '' }
   if (end?.kind === 'ok' || (isLast(last) && last.at >= (sentAt ?? 0))) {
     const text = since.filter((t) => t.role === 'assistant').map(textOf).filter((t) => t !== '').pop() ?? ''

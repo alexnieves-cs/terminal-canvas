@@ -3,11 +3,12 @@ import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import type { CheckRecord } from '@shared/check-evidence'
 import type { LaneClashes, LaneUpdateResult } from '@shared/lane-merge'
+import { takesWork } from '@shared/lead'
 import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
 import { couldHaveWritten, goingOf, inside, refusals, type Going } from './talk'
-import { askRules, askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_RULES, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, type Verdict, verdictIn, suggestedIn, theRules, type Task } from './words'
+import { askRules, askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_RULES, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, type Verdict, verdictIn, suggestedIn, theNotes, theRules, type Task } from './words'
 
 /**
  * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
@@ -174,7 +175,7 @@ export function createRunner(hands: Hands): Runner {
    * round as often as it needs to: a second breaker would leave nobody to read.
    */
   function pick(room: Room, item: RunnerItem, s: HandoverState): AgentId | 'wait' | 'nobody' | { no: string } {
-    const team = workingHere(room).filter((a) => a.startsWith('t:') && hands.mate(a.slice(2)) !== undefined)
+    const team = workingHere(room).filter((a) => takesWork(a, (id) => hands.mate(id) !== undefined))
     const side = (s.stage === 'fixing' ? (s.builder === undefined ? s.builders : [s.builder]) : s.stage === 'breaking' ? s.breakers : s.stage === 'reading' ? s.readers : []).filter((a) => team.includes(a))
     const could = side.length > 0 ? whoCouldTake(s, side) : whoCouldTake(s, team)
     if (could.length === 0) return 'nobody'
@@ -309,7 +310,7 @@ export function createRunner(hands: Hands): Runner {
       if (stopped) return
       sent.set(ref, hands.now())
       const rules = inForce(room)
-      const r = await hands.start(item.id, mate, theRules(rules).trim()).catch((e: unknown) => { sent.delete(ref); throw e })
+      const r = await hands.start(item.id, mate, `${theRules(rules)}${theNotes(room.memory)}`.trim()).catch((e: unknown) => { sent.delete(ref); throw e })
       if (!r.ok) { sent.delete(ref); await stop(`${name} could not start: ${r.reason}`); return }
       await seat(agent, r.panelId)
       await toldOf(room, item, agent, rules)
@@ -364,7 +365,7 @@ export function createRunner(hands: Hands): Runner {
         else if (hands.now() - Math.max(going.quietSince, heard.get(ref) ?? 0) >= QUIET_MS) await stop(`${name} has written nothing for half an hour. Look at the screen. ${again}`)
         return
       case 'cut-off': { const rules = inForce(room); await say(goOn(ref, rules, s.stage === 'breaking' || s.stage === 'reading'), rules); return }
-      case 'stopped': await stop(`${name} was stopped before the work was done. ${again}`); return
+      case 'stopped': await stop(going.held === undefined ? `${name} was stopped before the work was done. ${again}` : `${name} ${going.held}, and the work is not done. Raise that first. ${again}`); return
       case 'failed': await stop(`${name} stopped with an error${going.why === '' ? '' : `: ${going.why.replace(/[.\s]+$/, '')}`}. ${again}`); return
       case 'ended': await ended({ room, item, s, agent, name, panelId, lane, ref, going, say, stop })
     }
@@ -428,7 +429,7 @@ export function createRunner(hands: Hands): Runner {
     if (broken.length > 0) return { good: false, findings: v.good ? broken : [...broken, ...v.findings], said }
     if (!v.good && v.findings.length > 0) return { good: false, findings: v.findings, said }
     const removed = (code: string): boolean => (room.told ?? []).some((t) => t.agent === agent && t.itemId === itemId && t.code === codeIn(code) && !rules.some((r) => r.note.id === t.noteId))
-    return v.unsure || unknown.some((x) => !x.kept && !removed(x.rule)) ? null : { good: true, findings: v.good ? v.findings : [], said }
+    return (v.unsure && (rules.length > 0 || !v.good)) || unknown.some((x) => !x.kept && !removed(x.rule)) ? null : { good: true, findings: v.good ? v.findings : [], said }
   }
 
   interface Go { room: Room; item: RunnerItem; s: HandoverState; agent: AgentId; name: string; panelId: string; lane: Lane; ref: string; going: Extract<Going, { kind: 'ended' }>; say: (text: string, rules?: readonly RuleInForce[]) => Promise<void>; stop: (words: string) => Promise<string | null> }

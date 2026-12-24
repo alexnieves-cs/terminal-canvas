@@ -1426,7 +1426,8 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.SETTINGS_SET, (_event, id: string, value: SettingValue) => {
     layoutStore.setPreference(id, value)
     // M351. The Settings caps are every agent's default: re-read them now, not at the next send.
-    if (id === 'agents.nodeCapUsd' || id === 'agents.nodeCapContextK') agents.capsChanged?.()
+    // M1243. And the canvas's own limits: an agent that waits for one is served when it goes up.
+    if (['agents.nodeCapUsd', 'agents.nodeCapContextK', 'agents.maxConcurrent', 'agents.budgetUsd', 'agents.budgetWindowPercent'].includes(id)) agents.capsChanged?.()
     // The Restore submenu renders checkbox state from the same schema, so a
     // toggle made in the palette has to redraw it or the two surfaces disagree
     // until the next unrelated rebuild.

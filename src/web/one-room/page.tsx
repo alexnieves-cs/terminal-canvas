@@ -3,7 +3,7 @@
  * `npm run dev:web`, then /one-room/. Not in the published site. The room, its
  * record and its verbs are the app's own; only the agents' words are written here.
  *
- *   ?scene=busy|brought|asks|stuck|stopped|nine|empty   &theme=light|dark
+ *   ?scene=busy|brought|asks|stuck|stopped|nine|empty|learned   &theme=light|dark
  */
 import '../install-bridge'
 import '@renderer/tokens.css'
@@ -58,7 +58,18 @@ if (scene !== 'empty') {
     say(0, { kind: 'read', agent: agent(2), change: change(2), clean: true, said: 'It does what was asked and nothing else.' })
     if (scene === 'busy') give(1, 2)
   }
-  NAMES.forEach((_, i) => { if (!rooms[0]!.handovers.some((h) => h.itemId === `w${i + 1}`) && !(scene === 'busy' && i === 2) && !(scene === 'stuck' && i > 1)) give(i + 2 > 9 ? i : i + 1 === 1 ? 4 : i + 1, i) })
+  NAMES.forEach((_, i) => { if (!rooms[0]!.handovers.some((h) => h.itemId === `w${i + 1}`) && !(scene === 'busy' && i === 2) && !(scene === 'stuck' && i > 1) && !(scene === 'learned' && i === 0)) give(i + 2 > 9 ? i : i + 1 === 1 ? 4 : i + 1, i) })
+}
+if (scene === 'learned') {
+  // Sent back once, and two rules that have been about: one that came up in a check, one nobody has needed for a month.
+  say(0, { kind: 'sent-back', by: 'you', words: 'The file opens with the newest recipe last. Lists in this app always start with the newest, and I say this every time.' })
+  give(0, 0)
+  say(0, { kind: 'fixed', agent: agent(0), change: change(3), said: 'Newest first now.', rule: 'Show every list with the newest item first.' })
+  const room = rooms[0]!, day = 86_400_000, old = Date.now() - 45 * day
+  move({ kind: 'remember', roomId: 'web', note: { id: 'nl', text: 'Two clicks in a row ran the export twice.', by: agent(1) as `t:${string}`, at: tick() } })
+  rooms = [{ ...rooms[0]!, memory: rooms[0]!.memory.map((n) => (n.id === 'n0' ? { ...n, at: old, taught: { key: 'w9/1', itemId: 'w1', by: 'you' as const, at: old, words: 'There is no test that shows this was ever broken.' } } : n.id === 'n1' ? { ...n, at: old } : n)),
+    told: ['n0', 'n1'].flatMap((noteId) => TASKS.slice(1, 7).map((_, i) => ({ noteId, code: noteId, agent: agent(i % 3) as `t:${string}`, itemId: `w${i + 1}`, at: old + (i + 1) * day }))),
+    handovers: room.handovers.map((h) => ({ ...h, events: h.events.map((e) => (e.kind === 'held' ? { ...e, rules: [{ noteId: 'n0', text: 'A failing test first, then the fix', kept: true, how: 'The first commit is the test, and it fails without the second.' }] } : e)) })) }]
 }
 if (scene === 'stopped') rooms = [{ ...rooms[0]!, stopped: clock }]
 let stored = rooms

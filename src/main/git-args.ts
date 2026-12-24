@@ -601,6 +601,11 @@ export function buildChangedSinceArgs(root: string, sha: string): string[] {
   return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', sha, '--']
 }
 
+/** M1243. The files here that this commit does not have: where one that was renamed since has gone. */
+export function buildAddedSinceArgs(root: string, sha: string): string[] {
+  return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', '--no-ext-diff', sha, '--']
+}
+
 /** M1111. The merges made on this branch that the other one does not have, each with its parents. */
 export function buildMergesArgs(root: string, notIn: string): string[] {
   return ['-C', root, 'rev-list', '--merges', '--first-parent', '--parents', '--max-count=50', 'HEAD', `^${notIn}`]

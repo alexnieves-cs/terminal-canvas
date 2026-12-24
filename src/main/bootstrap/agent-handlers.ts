@@ -66,10 +66,10 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       const windowPct = Number(layoutStore.getSetting('agents.budgetWindowPercent')) || 0
       const util = windowUtilization(state.agents?.rateLimit() ?? RATE_LIMIT_NONE)
       if (windowPct > 0 && util !== undefined && util >= windowPct / 100) {
-        return { refused: `over the ${windowPct}% usage-window budget for this canvas; raise agents.budgetWindowPercent in settings, or wait for a window to reset` }
+        return { refused: `over the ${windowPct}% usage-window budget for this canvas; raise “Stop at this % of the usage window” in Settings, or wait for a window to reset` }
       }
       const limit = Number(layoutStore.getSetting('agents.budgetUsd')) || 0
-      return { refused: `over the $${limit.toFixed(2)} budget for this canvas; raise it in settings, or start a new canvas` }
+      return { refused: `over the $${limit.toFixed(2)} budget for this canvas; raise “Budget for this canvas” in Settings, then send again` }
     }
     // M350. This agent's own cap, in the figures that crossed it.
     if (answer === 'refused-cap') {
