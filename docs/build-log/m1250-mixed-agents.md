@@ -25,7 +25,7 @@ before. Claude can build, Codex break and something else read. There is no scree
   A lane that is gone is opened as the home folder, and there Codex may only read, whatever it was to do in the lane. In a lane it cannot commit (git's folder stays read-only), so
   the app makes the commit, and it has no network unless the person's Codex settings give it one.
 
-## Six faults this found in the Codex door
+## Faults this found in the Codex door
 
 Measured with codex-cli 0.180.0.
 
@@ -58,9 +58,11 @@ Claude was real and signed in. **Codex was the real CLI with a scripted model be
 **An older app** (7.0.0) that opens and saves the same file drops what an agent runs on. Nothing else changes.
 
 The approval setting and the sandbox were read back from Codex's own record of a thread: both turns `never` and `workspace-write` in a
-lane, both turns `read-only` with no folder.
+lane, both turns `read-only` with no folder. After the folder was named on a resume, the real CLI was run again: a conversation goes on in the folder
+the app opens, with that folder's rights, both ways.
 
 **Left as they were**
+- A message to Codex that starts with a dash is read as an option and refused, as before this. M1251 mends it.
 - A Codex conversation saved before this has no lane options, so it stays read-only. A new one is needed.
 - The start sheet shows the task's backend and does not know the agent's.
 - An arrangement of several agents needs a CLI that takes an appended prompt. If the agent runs on Codex it is refused, and the
