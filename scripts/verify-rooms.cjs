@@ -256,6 +256,18 @@ check('handover.updated.1 the branch moved on: the work is checked again, or its
   const no = [refuses(TO_READ, up(2, 9), 'still being worked on'), refuses(TO_DECIDE, up(1, 8), 'same change'), refuses([...TO_DECIDE, up(2, 8)], E.back('you', 9), 'cannot be taken back'), refuses([...TO_DECIDE, up(2, 8)], E.mine(1, 9)), refuses(later, E.fixed(ADA, 2, 14), 'found broken')]
   return { pass: clean.stage === 'breaking' && clash.stage === 'fixing' && eq(clash.findings, ['a.ts']) && kept.stage === 'breaking' && kept.settle === undefined && no.every((x) => x === true), clean, clash, kept, no }
 })
+check('handover.updated.2 the branch moving on never answers what waits for you, a clash needs its files named, and a room saved before that was so keeps its history', () => {
+  const up = (conflicts) => ({ kind: 'updated', at: 9, change: change(2), from: 'main', conflicts }), room = (events) => base({ plan: works(1), handovers: [{ itemId: 'w1', events }] })
+  const stuck = [...TO_DECIDE, E.blocked(8, 'It could not be merged')], says = (events, e) => { const r = rec(room(events), 'w1', e); return r.ok ? 'kept' : r.reason }
+  const old = [...stuck, up(['a.ts'])], read = parse([room(old)])
+  const t = [says(stuck, up([])), says(stuck, up(['a.ts'])), says(TO_DECIDE, up([' ', 'a.ts'])), says(TO_DECIDE, up(['a.ts'])), says(TO_DECIDE, up([]))]
+  return { pass: t.slice(0, 2).every((x) => x.includes('waits for you')) && t[2].includes('only spaces') && t[3] === 'kept' && t[4] === 'kept' && read.warnings.length === 0 && read.rooms[0].handovers[0].events.length === old.length, t, read }
+})
+check('rule.stopped.2 in a stopped room begun work is given on by you alone', () => {
+  const room = base({ rule: 'go', plan: works(1), handovers: [{ itemId: 'w1', events: TO_BREAK }], team: [{ agentId: ADA }, { agentId: BO }], stopped: 5 }), { stopped: _s, ...going } = room
+  const give = (r, by) => M.recordHandover(r, 'w1', E.give(BO, 9, by), []).ok
+  return { pass: !give(room, 'lead') && give(room, 'you') && give(going, 'lead') }
+})
 check('rule.stopped.1 in a stopped room the lead starts nothing and no rule accepts, and anything unreadable there still counts as stopped', () => {
   const room = base({ rule: 'go', plan: works(1), handovers: [{ itemId: 'w1', events: TO_DECIDE }] })
   const held = parse([{ ...room, stopped: 5 }]).rooms[0], odd = parse([{ ...room, stopped: 'yes' }]).rooms[0], free = parse([room]).rooms[0]
