@@ -2,6 +2,7 @@
 
 **Done**
 - M1310: the door on your own network and who may use it: `src/main/phone-*.ts`, `verify:one-phone`. Merged (#325).
+- M1312: the app's scrubber finds a key whatever stands against it (`src/shared/redact.ts`, asked for by the lead). #337, `verify:one-redact`.
 
 **In review**
 - M1311: the phone's page (`src/phone`), pairing in the settings sheet, what waits with its proof, Deny and "Send back, I'll explain at the Mac". `verify:one-phone-page`.
@@ -9,8 +10,8 @@
 **Next**
 - Accept, Allow and Send back with a sentence are built and stay off (`PHONE_MAY`) until the wave-3 review has passed the channel.
 
-**Blocked**
-- M1311 merges after YR's `decide`.
+**Known, and not this lane's file**
+- `worldText` (`src/shared/world-feed.ts`) cuts at 2,000 characters before it scrubs, so a key across that line can show its first part on a card.
 
 **By hand** (nobody has done these; they need a Mac and a phone)
 1. Turn it on. macOS may ask whether to let the app accept connections: allow it. `lsof -iTCP -sTCP:LISTEN` shows it on one address, not `*`.
