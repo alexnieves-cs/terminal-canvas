@@ -234,6 +234,11 @@ const bridge: CanvasBridge = {
     list: (workspaceId: string) => ipcRenderer.invoke(IPC.ROOM_LIST, workspaceId),
     save: (workspaceId: string, save) => ipcRenderer.invoke(IPC.ROOM_SAVE, workspaceId, save)
   },
+  moving: {
+    look: (workspaceId, changes) => ipcRenderer.invoke(IPC.MOVING_LOOK, workspaceId, changes),
+    make: (workspaceId, changes, seal) => ipcRenderer.invoke(IPC.MOVING_MAKE, workspaceId, changes, seal),
+    undo: (workspaceId, moveId) => ipcRenderer.invoke(IPC.MOVING_UNDO, workspaceId, moveId)
+  },
   // M127. The shelf, read and written whole.
   shelf: {
     list: () => ipcRenderer.invoke(IPC.SHELF_LIST),

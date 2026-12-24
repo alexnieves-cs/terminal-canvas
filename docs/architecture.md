@@ -85,6 +85,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        teammate:list / teammate:save / teammate:delete
                        teammate:choose-place
                        room:list / room:save
+                       moving:look / moving:make / moving:undo
                        lead:plan
                        quick:view (M1260: what the menu bar panel may show, told only while it is open)
                        lead:answer
