@@ -62,6 +62,8 @@ ok('one-proof.offer.3 a failed check, a stop, work that keeps coming back and a 
   && /by the room's rule/.test(lineOf({ ...ready, verdict: 'accepted' }, { ...state(all), stage: 'accepted', accepted: { by: 'rule' } })) && !/Yours/.test(lineOf(ready, state(all), false)), say([lineOf({ ...ready, verdict: 'failed' }, state(all)), lineOf(ready, state(stop)), lineOf(ready, state(all), false), lineOf({ ...ready, verdict: 'accepted' }, { ...state(all), stage: 'accepted', accepted: { by: 'rule' } }), lineOf(ready, { ...state(all), stuck: true, rounds: 3 })]))
 const back = T.hopsOf([...all, { kind: 'sent-back', at: 99, by: 'you', words: 'again' }], C(2)).at(-1)
 ok('one-proof.offer.4 a step has one colour, in the story and on the track', back.mark === 'fail' && T.markOfEvent({ kind: 'sent-back' }) === 'fail', say(back))
+const came = T.eventWords({ kind: 'updated', at: 1, change: C(3), from: 'main', conflicts: ['a.ts'] })
+ok('one-proof.story.6 a newer branch brought in names no one, and a clash is not called the same lines: a file may be gone on one side', !/the app|same lines/i.test(say(came)) && /a\.ts/.test(say(came.saw)), say(came))
 const moved = (conflicts) => T.goes([...all, { kind: 'updated', at: 96, change: C(3), from: 'main', conflicts }, { kind: 'assigned', at: 97, by: 'lead', ...who(conflicts.length > 0 ? 1 : 2) }], 99).at(-1).mark
 ok('one-proof.moved.1 after the branch moved on, a clash is a go at building, and no clash is a go at checking', moved(['a.ts']) === 'build' && moved([]) === 'check', say([moved(['a.ts']), moved([])]))
 const elsewhere = [{ handovers: [{ itemId: 't', events: all }] }, { handovers: [{ itemId: 'u', events: [{ kind: 'assigned', at: 1, by: 'lead', ...who(2) }] }] }]
