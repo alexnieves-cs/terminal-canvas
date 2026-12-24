@@ -24,6 +24,10 @@ table('forms.words.1', 'the line is the first thing it says, in whole sentences 
   ['- the lock was never let go\n- the retry', 'the lock was never let go. And 1 more.'],
   ['It broke in add_two_numbers and 2 * 3 * 4 stayed the same as before.', 'It broke in add_two_numbers and 2 * 3 * 4 stayed the same as before.'],
   ['Use v1.2.3 of it, e.g. from npm. Then run it.', 'Use v1.2.3 of it, e.g. from npm. Then run it.'.slice(0, 32)],
+  ['Look at `src/**/*.ts` and `test/**/*.ts`, or `handlers[name](event)`.', 'Look at src/**/*.ts and test/**/*.ts, or handlers[name](event).'],
+  ['See [docs](https://x.com/a_(b)) for it.', 'See docs for it.'], ['It fails in some browsers, e.g. Chrome and Safari. The rest work.', 'It fails in some browsers, e.g. Chrome and Safari.'],
+  ['- Fixed the login\n  on everything except Safari\n- Tests pass', 'Fixed the login on everything except Safari. And 1 more.'],
+  ['| Test | Result |\n|---|---|\n| a | b |', 'A table of 1 row'], ['<!-- x -->\n\n| a | b |\n|---|---|\n| a | b |\n\nAll of them hold up well.', 'All of them hold up well.'], ['', ''], ['```\na\nb', '2 lines of code'],
   ['```\na\nb\n```', '2 lines of code'], ['# Only a heading', 'Only a heading']
 ], (t) => F.wordForms(t).line)
 const LONG = Array.from({ length: 9 }, (_, i) => `Paragraph ${i} says one thing about the work and then another thing about it, in about twenty words or so.`).join('\n\n') + '\n\n```\nx\ny\nz\n```'
@@ -45,11 +49,18 @@ table('forms.run.1', 'the line is the tool\'s own last word, where it has one', 
   [['\x1b[32m  12 passed\x1b[39m (3s)', '', ''], '12 passed (3s)'], [['10%\r50%\r100%'], '100%'], ['', 'It printed nothing']
 ], (l) => run(l).line)
 ok('forms.run.2 without a result, one that failed shows its first trouble, and never says it passed', run([...many, 'error: Cannot find module x', ...many], 'error').line === 'error: Cannot find module x' && run(['12 passed', 'coverage is under 80%'], 'error').line === 'coverage is under 80%' && run(['boom', 'bang'], 'error').line === 'bang' && run('', 'running').line === 'Nothing printed yet' && run('', 'no result').line === 'Nobody saw how it ended')
+table('forms.run.6', 'of a command that failed, never what passed', [
+  [['running 4 tests', 'test result: FAILED. 4 passed; 1 failed; 0 ignored', 'Doc-tests', 'test result: ok. 0 passed; 0 failed; 0 ignored'], 'test result: FAILED. 4 passed; 1 failed; 0 ignored'],
+  [['test result: ok. 20 passed; 0 failed', 'error: this loop never ends'], 'error: this loop never ends'],
+  [['Tests  2 failed | 3 passed (5)', '✖ 1 problem (0 errors, 1 warning)'], 'Tests  2 failed | 3 passed (5)'],
+  [['✓ a.test.ts > shows an error when offline', 'ERROR: Coverage for lines (60%) is under 80%'], 'ERROR: Coverage for lines (60%) is under 80%'],
+  [['ok  x/internal/error 0.01s', '--- FAIL: TestB (0.00s)', 'exit status 1'], '--- FAIL: TestB (0.00s)'], [['test handles_error ... ok', 'thread main panicked: error at 3'], 'thread main panicked: error at 3']
+], (l) => run(l, 'error').line)
 const mixed = run([...many, '5 passed', 'FAIL b.test.ts', '2 failed', '9 passed', ...many])
 ok('forms.run.3 of several results, one that failed is told before one that passed', mixed.line === '2 failed', mixed.line)
 const adds = [run([...many, 'Error: x', ...many, ...many], 'error'), run(many), run(many.slice(0, 8)), run([...many, '2 failed', ...many], 'error')]
 ok('forms.run.4 the lines it shows and the lines it counts are all of them, each where it was', adds.every((r) => { const shown = r.short.reduce((n, s) => n + s.lines.length, 0); return shown + Number(/^(\d*)/.exec(r.more)[1] || 0) === r.lines.length && r.short.every((s) => s.lines.every((l, i) => r.lines[s.from + i] === l)) }), say(adds.map((r) => r.more)))
-ok('forms.run.5 a word like "failed" in what it read is not a result', run([...many, 'const failed = 3', 'the 2 failed attempts were logged']).line === 'Printed 32 lines', run([...many, 'const failed = 3', 'the 2 failed attempts were logged']).line)
+ok('forms.run.5 a word like "failed" in what it read is not a result', run([...many, 'const failed = 3', 'the 2 failed attempts were logged', '3 failed logins now lock the account']).line === 'Printed 33 lines', run([...many, 'const failed = 3', 'the 2 failed attempts were logged']).line)
 
 // ── A change ──
 const P = `diff --git a/src/a.ts b/src/a.ts
@@ -83,19 +94,34 @@ deleted file mode 100644
 -b
 `
 const files = F.readPatch(P)
-ok('forms.change.1 a git patch: names, moves, pictures, what came and went; a line that looks like a head is a line', same(files.map((f) => [f.path, f.is, f.from ?? null, f.note ?? null]), [['src/a.ts', 'changed', null, null], ['new name.ts', 'changed', 'old name.ts', 'Moved, and nothing in it changed'], ['logo.png', 'added', null, 'Not text, so its lines cannot be shown'], ['gone.ts', 'deleted', null, null]]) && same(F.tallyOf(files), { added: 2, gone: 4 }), say(files.map((f) => [f.path, f.is, f.from, f.note])))
+ok('forms.change.1 a git patch: names, moves, pictures, what came and went; a line that looks like a head is a line', same(files.map((f) => [f.path, f.is, f.from ?? null, f.note ?? null]), [['src/a.ts', 'changed', null, null], ['new name.ts', 'changed', 'old name.ts', 'Was old name.ts. Nothing else in it changed'], ['logo.png', 'added', null, 'Not text, so its lines cannot be shown'], ['gone.ts', 'deleted', null, null]]) && same(F.tallyOf(files), { added: 2, gone: 4 }), say(files.map((f) => [f.path, f.is, f.from, f.note])))
 ok('forms.change.2 each line has its number on its own side', same(files[0].hunks[0].lines.map((l) => [l.sign, l.was ?? 0, l.now ?? 0]), [[' ', 3, 3], ['-', 4, 0], ['+', 0, 4], ['+', 0, 5], [' ', 5, 6], [' ', 6, 7]]), say(files[0].hunks[0].lines))
 const forms = (fs) => { const rows = F.rowsOf(fs); return { rows, ...F.changeForms(fs, rows) } }
 const one = (before, after) => [{ path: 'src/config.ts', is: 'changed', hunks: [{ lines: [...(before === null ? [] : [{ sign: '-', text: before }]), ...(after === null ? [] : [{ sign: '+', text: after }])] }] }]
 table('forms.change.3', 'one small line is told as itself, more as how much and where', [
-  [one('  retries: 3,', '  retries: 5,'), 'retries: 3, → retries: 5,'], [one(null, '  retries: 5,'), '+ retries: 5,'], [one('x()', null), '− x()'],
-  [files, '4 files +2 −4: a.ts, new name.ts, logo.png, gone.ts'], [[files[1]], 'Moved, and nothing in it changed'], [[files[3]], 'Deleted, 2 lines'], [[], 'Nothing changed'], [[files[0]], '+2 −2']
+  [one('  retries: 3,', '  retries: 5,'), 'retries: 3, → 5,'], [one('const v = 1.2.3 // x', 'const v = 1.3.3 // x'), 'const v = 1.2.3 // x → const v = 1.3.3 // x'], [one('y ', 'y'), 'Only spaces changed'], [one(null, '  retries: 5,'), '+ retries: 5,'], [one('x()', null), '− x()'],
+  [files, '4 files +2 −4: a.ts, new name.ts, logo.png, gone.ts'], [[files[1]], 'Was old name.ts. Nothing else in it changed'], [[files[2]], 'New. Not text, so its lines cannot be shown'], [[files[3]], 'Deleted, 2 lines'], [[], 'Nothing changed'], [[files[0]], '+2 −2']
 ], (fs) => forms(fs).line)
+const H = '@@ -1,1 +1,1 @@\n-one\n+two', read = (p) => { const [f] = F.readPatch(p); return [f.path, f.is, forms([f]).line] }
+table('forms.change.8', 'what git also prints: a merge, a copy, permissions, other prefixes, colours, letters of other languages', [
+  ['diff --cc src/a.ts\nindex 1,2..3\n--- a/src/a.ts\n+++ b/src/a.ts\n@@@ -1,1 -1,1 +1,1 @@@\n- a\n -b\n++c', ['src/a.ts', 'changed', 'A merge of two changes, which is not read here']],
+  ['diff --git a/a.ts b/b.ts\nsimilarity index 100%\ncopy from a.ts\ncopy to b.ts', ['b.ts', 'changed', 'Copied from a.ts. Nothing else in it changed']],
+  ['diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755', ['run.sh', 'changed', 'It can be run now. Nothing else in it changed']],
+  ['diff --git a/x.ts b/y.ts\nrename from x.ts\nrename to y.ts\n--- a/x.ts\n+++ b/y.ts\n' + H, ['y.ts', 'changed', 'Was x.ts, +1 −1']],
+  ['diff --git a/deep.txt a/deep.txt\n--- a/deep.txt\n+++ a/deep.txt\n' + H, ['a/deep.txt', 'changed', 'one → two']],
+  ['diff --git i/a/deep.txt w/a/deep.txt\n--- i/a/deep.txt\n+++ w/a/deep.txt\n' + H, ['a/deep.txt', 'changed', 'one → two']],
+  ['diff --git "a/mode \\303\\251.sh" "b/mode \\303\\251.sh"\nold mode 100755\nnew mode 100644', ['mode é.sh', 'changed', 'It can no longer be run. Nothing else in it changed']],
+  ['\x1b[1mdiff --git a/c.ts b/c.ts\x1b[m\n\x1b[1m--- a/c.ts\x1b[m\n\x1b[1m+++ b/c.ts\x1b[m\n\x1b[36m@@ -1,1 +1,1 @@\x1b[m\n\x1b[31m-one\x1b[m\n\x1b[32m+two\x1b[m', ['c.ts', 'changed', 'one → two']],
+  ['--- a/n.ts\n+++ b/n.ts\n@@ -1,1 +1,1 @@\n-y\n+y\n\\ No newline at end of file', ['n.ts', 'changed', 'Only the newline at its end changed']]
+], read)
+const apart = [{ path: 'a.ts', is: 'changed', hunks: [{ lines: [{ sign: '-', text: 'checkAuth(user)' }] }, { lines: [{ sign: '+', text: 'log(1)' }] }] }]
+ok('forms.change.9 a line that went and one that came somewhere else did not become each other', forms(apart).line === '+1 −1', forms(apart).line)
+ok('forms.change.10 a file that moved or can be run now says so over its lines, alone too', forms(F.readPatch('diff --git a/x.ts b/y.ts\nold mode 100644\nnew mode 100755\nrename from x.ts\nrename to y.ts\n--- a/x.ts\n+++ b/y.ts\n' + H)).rows[0].words === 'Was x.ts. It can be run now')
 const big = F.readPatch(Array.from({ length: 6 }, (_, f) => `--- a/f${f}.ts\n+++ b/f${f}.ts\n${Array.from({ length: 5 }, (_, h) => `@@ -${h * 100 + 1},8 +${h * 100 + 1},9 @@\n a\n b\n c\n-old ${h}\n+new ${h}\n+more ${h}\n d\n e\n f\n g`).join('\n')}`).join('\n'))
 const b = forms(big), shownChanged = b.short.filter((r) => r.kind === 'line' && r.line.sign !== ' ').length
 ok('forms.change.4 what the short form shows and what it counts are all of the change, and files not shown are said', b.more === `${90 - shownChanged} more changed lines, ${6 - new Set(b.short.map((r) => r.file)).size} more files` && shownChanged >= 5 && b.short.length < 26, say([b.more, shownChanged, b.short.length]))
 ok('forms.change.5 every line shown is a line of the whole, in its order, under its own file\'s name', (() => { const at = b.short.filter((r) => r.kind !== 'gap').map((r) => b.rows.findIndex((x) => x.key === r.key)); return at.every((x, i) => x !== -1 && (i === 0 || x > at[i - 1])) && b.short[0].kind === 'file' })())
-table('forms.change.6', 'the part of a line that changed, and nothing when the two are not the same line at all', [[['retries: 3,', 'retries: 5,'], [9, 10]], [['abc', 'xyz'], null], [['foo(a)', 'foo(a, b)'], null], [['foo(a, b)', 'foo(a)'], [5, 8]]], ([x, y]) => F.differs(x, y))
+table('forms.change.6', 'the part of a line that changed, and nothing when the two are not the same line at all', [[['retries: 3,', 'retries: 5,'], [9, 10]], [['abc', 'xyz'], null], [['foo(a)', 'foo(a, b)'], null], [['foo(a, b)', 'foo(a)'], [5, 8]], [['status is 😀 now', 'status is 😁 now'], [10, 12]]], ([x, y]) => F.differs(x, y))
 const t0 = Date.now(), huge = F.readPatch(`--- a/x\n+++ b/x\n@@ -0,0 +1,50000 @@\n${Array.from({ length: 50000 }, (_, i) => `+${i}`).join('\n')}`); forms(huge)
 ok('forms.change.7 fifty thousand lines are read in well under a second', Date.now() - t0 < 900, `${Date.now() - t0} ms`)
 

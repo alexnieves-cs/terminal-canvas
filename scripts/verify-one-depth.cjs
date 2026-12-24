@@ -10,6 +10,7 @@ const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { buildDepthPage } = require('./lib/one-depth-page.cjs')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const say = (x) => JSON.stringify(x)
+const same = (a, b) => say(a) === say(b)
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
 const watchdog = setTimeout(() => { console.log('FAIL  depth.watchdog did not finish in 200s'); app.exit(1) }, 200000)
@@ -17,9 +18,10 @@ const watchdog = setTimeout(() => { console.log('FAIL  depth.watchdog did not fi
 /* In the page: a hand, and what it sees. A push is wheel events a frame apart, as a trackpad sends them. */
 const HELP = `
   const frame = () => new Promise(requestAnimationFrame), wait = (ms) => new Promise((r) => setTimeout(r, ms))
-  const card = (id) => document.querySelector('[data-depth-of="' + id + '"]')
+  const here = () => document.querySelector('.one-layer[data-here]') ?? document
+  const card = (id) => here().querySelector('[data-depth-of="' + id + '"]')
   const at = (id) => card(id)?.dataset.depth
-  const list = (n = 0) => document.querySelector('[data-col="' + n + '"]')
+  const list = (n = 0) => here().querySelector('[data-col="' + n + '"]')
   const cam = () => ({ moving: document.querySelector('.one-stage').hasAttribute('data-moving'), level: document.querySelector('.one-layer[data-here]')?.dataset.oneLevel })
   const wheel = (x, y, dy, more = {}) => { const e = new WheelEvent('wheel', { deltaY: dy, clientX: x, clientY: y, ctrlKey: true, bubbles: true, cancelable: true, ...more }); document.elementFromPoint(x, y).dispatchEvent(e); return e }
   const push = async (x, y, total, n = 12, each) => { for (let i = 0; i < n; i += 1) { wheel(x, y, total / n); await frame(); each?.() } }
@@ -61,8 +63,9 @@ app.whenReady().then(async () => {
   // ── Whose pinch it is ──
   const hand = await js(`card('0:small').querySelector('[data-mark="line"]').click(); await settled(); const p = mid(card('0:small').querySelector('.zd__line')); const last = card('0:small').querySelectorAll('[data-mark]').length; let e = null, leaned = false
     await push(p.x, p.y, -90, 30, () => { leaned ||= card('0:small').hasAttribute('data-leaning') }); const same = cam(); const lean = card('0:small').hasAttribute('data-leaning'); await settled(); const rest = { ...cam(), leaning: card('0:small').hasAttribute('data-leaning'), at: at('0:small') }
-    await push(p.x, p.y, 6, 3); const next = cam(); await settled(); return { last, same, rest, leaned, next, now: at('0:small') }`)
-  ok('depth.hand.1 a push that reaches the last form leans there and is not passed on to the camera', hand.same.level === 'room' && !hand.same.moving && !hand.rest.moving && !hand.rest.leaning && hand.leaned && hand.rest.at === 'short', say(hand))
+    await push(p.x, p.y, 22, 8); const next = cam(); await settled(); return { last, same, rest, leaned, next, now: at('0:small') }`)
+  ok('depth.hand.1 a push that reaches the last form leans there and is not passed on to the camera', hand.same.level === 'room' && !hand.same.moving && !hand.rest.moving && !hand.rest.leaning && hand.leaned && hand.rest.at === 'short' && !hand.next.moving && hand.now === 'line', say(hand))
+  await js(`card('0:small').querySelector('[data-mark="short"]').click(); await settled()`)
   const next = await js(`const p = mid(card('0:small').querySelector('.zd__line')); let took = false; for (let i = 0; i < 6; i += 1) { wheel(p.x, p.y, -6); await frame(); took ||= cam().moving } const now = at('0:small'); await wait(900); return { took, now, after: cam() }`)
   ok('depth.hand.2 and the next push the same way is the camera\'s', next.took && next.now === 'short', say(next))
   await open()
@@ -72,12 +75,25 @@ app.whenReady().then(async () => {
   const ground = await js(`const r = list(0).getBoundingClientRect(); let took = false; for (let i = 0; i < 6; i += 1) { wheel(r.x - 10, 500, 6); await frame(); took ||= cam().moving } return { took, any: document.querySelector('.zd[data-moving]') !== null }`)
   ok('depth.hand.4 over the ground it is the camera\'s at once', ground.took && !ground.any, say(ground))
   await open()
-  const nest = await js(`await bring('0:outer'); const o = card('0:outer'); let p = mid(o.querySelector('.zd__line')); wheel(p.x, p.y, -100); await settled(); await bring('0:outer'); p = mid(card('0:inner').querySelector('.zd__line')); const a = [at('0:outer'), at('0:inner')]; wheel(p.x, p.y, -100); await settled(); const b = [at('0:outer'), at('0:inner')]; p = mid((card('0:inner') ?? o).querySelector('.zd__line')); wheel(p.x, p.y, 100); await settled(); const c = [at('0:outer'), at('0:inner')]; return { a, b, c }`)
-  ok('depth.hand.5 a card in a card: the inner one first, and when it has no more the one it is in', nest.a[0] === 'short' && nest.a[1] === 'short' && nest.b[0] === 'full' && nest.c[0] === 'short', say(nest))
+  const nest = await js(`await bring('0:outer'); const o = card('0:outer'); let p = mid(o.querySelector('.zd__line')); wheel(p.x, p.y, -100); await settled(); await bring('0:outer'); p = mid(card('0:inner').querySelector('.zd__line')); const a = [at('0:outer'), at('0:inner')]; wheel(p.x, p.y, -100); await settled(); const b = [at('0:outer'), at('0:inner')]; p = mid(card('0:inner').querySelector('.zd__line')); wheel(p.x, p.y, -100); await settled(); const c = [at('0:outer'), at('0:inner')]; return { a, b, c }`)
+  ok('depth.hand.5 a card in a card: the inner one first, and when it has no more the one it is in', same(nest, { a: ['short', 'line'], b: ['short', 'short'], c: ['full', null] }), say(nest))
   const trusted = await js(`await bring('1:plan'); return mid(card('1:plan').querySelector('.zd__line'))`)
   for (let i = 0; i < 8; i += 1) { await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x: trusted.x, y: trusted.y, deltaX: 0, deltaY: -4, modifiers: 2 }); await sleep(12) }
   await sleep(700)
   ok('depth.hand.6 a pinch as Chromium itself sends it', await js(`return at('1:plan') === 'short' && !cam().moving && cam().level === 'room'`), await js(`return JSON.stringify([at('1:plan'), cam()])`))
+
+  // Under a hand, a card becomes another, runs empty, goes away; two move at once.
+  await open()
+  const swap = (to, more = '') => js(`await bring('swap:a'); const c = card('swap:a'), p = mid(c.querySelector('.zd__line')); await push(p.x, p.y, -10, 5); swap('${to}'); await frame(); ${more}; await wait(500); const now = card('swap:a') ?? card('swap:b'); const out = { moving: document.querySelector('.zd[data-moving]') !== null, style: now?.querySelector('.zd__stage')?.getAttribute('style') || null, anchor: list(2).style.overflowAnchor, a: at('swap:a') ?? null, b: at('swap:b') ?? null, cam: cam() }; swap('a'); await wait(100); if (at('swap:a') !== 'line') { card('swap:a').querySelector('[data-mark="line"]').click(); await settled() } return out`)
+  const empty = await swap('empty'), gone = await swap('gone', 'const r = list(2).getBoundingClientRect(); for (let i = 0; i < 12; i += 1) { wheel(r.x - 8, 500, 6); await frame() }'), other = await swap('b')
+  ok('depth.swap.1 one that runs empty under the fingers is let go of whole', !empty.moving && empty.style === null && empty.anchor === '', say(empty))
+  ok('depth.swap.2 one that goes away does not hand the rest of the push to the camera', !gone.moving && gone.anchor === '' && !gone.cam.moving && gone.cam.level === 'room', say(gone))
+  ok('depth.swap.3 one that becomes another thing does not open it', !other.moving && other.b === 'line' && other.style === null, say(other))
+  const twice = await js(`await bring('0:plan', 200); card('0:plan').querySelector('[data-mark="full"]').click(); await wait(60); card('0:outer').querySelector('[data-mark="short"]').click(); await settled(); return { anchor: list(0).style.overflowAnchor, at: [at('0:plan'), at('0:outer')] }`)
+  ok('depth.swap.4 two that move at once give the list back as it was', twice.anchor === '' && same(twice.at, ['full', 'short']), say(twice))
+  await js(`page.go({ level: 'screen', roomId: 'web', panelId: 'x' }); await wait(1500)`)
+  const slow = await js(`await bring('0:small'); card('0:small').querySelector('[data-mark="line"]').click(); await settled(); let heard = 0; const l = () => { heard += 1 }; document.addEventListener('wheel', l, { capture: true }); const p = mid(card('0:small').querySelector('.zd__line')); for (let i = 0; i < 24; i += 1) { wheel(p.x, p.y, 1); await frame() } document.removeEventListener('wheel', l, { capture: true }); return heard`)
+  ok('depth.hand.7 a slow pinch that is the camera\'s reaches it whole, not every second part of it', slow >= 22, `${slow} of 24`)
 
   // ── The place that is kept ──
   await open()
@@ -122,34 +138,45 @@ app.whenReady().then(async () => {
   ok('depth.all.1 one control sets everything in the room, and the first thing in view stays there', all.n > 20 && all.full === 0 && all.line === 0 && Math.abs(all.moved) < 2, say(all))
   await shot('all-line')
 
+  const mid1 = await js(`const c = card('0:plan'); c.querySelector('[data-mark="full"]').click(); await wait(60); const moving = c.hasAttribute('data-moving'); [...document.querySelectorAll('.zd-all button, .zd-all [role="radio"]')].find((b) => b.textContent === 'One line').click(); await wait(500); const all = document.querySelector('.zd-all [aria-checked="true"], .zd-all [aria-pressed="true"]')?.textContent ?? null; const p = mid(card('0:change').querySelector('.zd__line')); await push(p.x, p.y, -6, 4); await settled(); return { moving, now: at('0:plan'), all, after: document.querySelector('.zd-all [aria-checked="true"], .zd-all [aria-pressed="true"]')?.textContent ?? null }`)
+  ok('depth.all.2 it holds for one that was on its way somewhere else, and a nudge that springs back does not undo it', mid1.moving && mid1.now === 'line' && mid1.all === 'One line' && mid1.after === 'One line', say(mid1))
+
   // ── Reduce Motion ──
   await open()
   await media('reduce')
   await js(`while (!matchMedia('(prefers-reduced-motion: reduce)').matches) await wait(16)`)
-  const calm = await js(`await bring('0:plan'); const c = card('0:plan'); let between = 0; c.querySelector('[data-mark="full"]').click(); const now = at('0:plan'); for (let i = 0; i < 20; i += 1) { await frame(); if (c.hasAttribute('data-moving')) between += 1 } return { now, between }`)
-  ok('depth.calm.1 with Reduce Motion the other form is simply there', calm.now === 'full' && calm.between === 0, say(calm))
+  const calm = await js(`await bring('0:plan'); const c = card('0:plan'); let between = 0; c.querySelector('[data-mark="full"]').click(); const now = at('0:plan'); for (let i = 0; i < 20; i += 1) { await frame(); if (c.hasAttribute('data-moving')) between += 1 } const p = mid(c.querySelector('.zd__line')); await push(p.x, p.y, 22, 11, () => { if (c.hasAttribute('data-moving')) between += 1 }); await settled(); return { now, between, pinched: at('0:plan') }`)
+  ok('depth.calm.1 with Reduce Motion the other form is simply there', calm.now === 'full' && calm.between === 0 && calm.pinched !== 'full', say(calm))
   await media('no-preference')
 
   // ── Five thousand changed lines ──
   await open({ big: '5000' })
+  await wc.debugger.sendCommand('Performance.enable')
+  const metrics = async () => Object.fromEntries((await wc.debugger.sendCommand('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]))
+  const m0 = await metrics()
   const big = await js(`await bring('0:change', 120); const c = card('0:change'); c.querySelector('[data-mark="full"]').click(); await settled(); const l = c.querySelector('.zd-lines'); let rows = 0, blank = 0; const times = []; let last = await frame(); for (let i = 0; i < 90; i += 1) { l.scrollTop += 900; const now = await frame(); times.push(now - last); last = now; rows = Math.max(rows, l.querySelectorAll('.zd-row').length); const b = l.getBoundingClientRect(); if (document.elementFromPoint(b.x + 200, b.y + b.height / 2)?.closest('.zd-row') === null) blank += 1 } times.sort((a, b) => a - b); const end = l.scrollHeight; l.scrollTop = 1e9; await frame(); await frame(); const tail = [...l.querySelectorAll('.zd-row')].pop().textContent; l.scrollTop = 0; await frame(); l.querySelector('.zd-lines__head button:last-of-type').click(); await frame(); await frame(); return { rows, blank, end, p95: Math.round(times[85]), head: l.querySelector('.zd-lines__head b').textContent, tail, wide: l.scrollWidth > l.clientWidth, line: c.querySelector('.zd-change').textContent }`)
+  const m1b = await metrics()
+  // The work of the page, apart from a build machine drawing without a GPU.
+  big.work = Number(((['ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration'].reduce((n, k) => n + m1b[k] - m0[k], 0) * 1000) / 110).toFixed(1))
+  ok('depth.big.2 and a frame of scrolling through it leaves room in 16 ms', big.work < 16, `${big.work} ms a frame`)
   ok('depth.big.1 five thousand changed lines: only what is in view is on the page, it never scrolls to nothing, and you can go by file', big.rows < 110 && big.blank === 0 && big.end > 90000 && big.head === 'src/export/quote.ts' && big.tail.includes('}'), say(big))
   await shot('big')
 
   // ── What it costs while thirty others write (asked by the camera's lane) ──
   await open({ lists: '30' })
-  await wc.debugger.sendCommand('Performance.enable')
-  const layout = async () => Object.fromEntries((await wc.debugger.sendCommand('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]))
+  const layout = async () => ({ ...await metrics() })
   const busy = `let frames = 0; const until = performance.now() + 1200; const t = []; let last = performance.now();`
   const idle0 = await layout()
-  await js(`${busy} while (performance.now() < until) { page.tick(); const n = await frame(); t.push(n - last); last = n; frames += 1 } return frames`)
+  await wc.debugger.sendCommand('Performance.enable')
+  const idleFrames = await js(`${busy} while (performance.now() < until) { page.tick(); const n = await frame(); t.push(n - last); last = n; frames += 1 } return frames`)
   const idle1 = await layout()
   await js(`await bring('0:test', 120)`)
   const cost = await js(`${busy} let i = 0; while (performance.now() < until) { page.tick(); const p = mid(card('0:test').querySelector('.zd__line')); wheel(p.x, p.y, (i++ % 24) < 12 ? -3 : 3); const n = await frame(); t.push(n - last); last = n; frames += 1 } t.sort((a, b) => a - b); return { frames, p50: Math.round(t[t.length >> 1]), p95: Math.round(t[Math.floor(t.length * 0.95)]) }`)
   const run1 = await layout()
-  const per = (a, b, k) => ((b[k] - a[k]) * 1000) / Math.max(1, b.LayoutCount - a.LayoutCount)
-  const each = { writing: Number(per(idle0, idle1, 'LayoutDuration').toFixed(2)), moving: Number(per(idle1, run1, 'LayoutDuration').toFixed(2)) }
-  ok('depth.cost.1 a card in motion lays out its own list, not the thirty others', cost.frames > 5 && each.moving < each.writing + 4, say({ ...cost, ...each }))
+  // By frame, not by layout: a movement asks for many small ones, and their average falls as the frame gets dearer.
+  const per = (a, b, n) => Number((((b.LayoutDuration - a.LayoutDuration) * 1000) / n).toFixed(2))
+  const each = { writing: per(idle0, idle1, idleFrames), moving: per(idle1, run1, cost.frames) }
+  ok('depth.cost.1 with thirty lists writing, a card in motion adds little to what a frame spends on layout', cost.frames > 5 && each.moving < each.writing + 5, say({ ...cost, ...each }))
   await shot('thirty')
 
   await open({ theme: 'dark' })
@@ -158,6 +185,6 @@ app.whenReady().then(async () => {
   ok('depth.quiet.1 the page said nothing in its console', errors.length === 0, errors.slice(0, 3).join(' | '))
   clearTimeout(watchdog)
   const failed = results.filter((r) => !r.pass).length
-  console.log(`\n${results.length - failed}/${results.length} passed (frames ${cost.p50}/${cost.p95} ms, layout ${each.writing} ms writing, ${each.moving} ms moving; 5,000 lines ${big.p95} ms)`)
+  console.log(`\n${results.length - failed}/${results.length} passed (frames ${cost.p50}/${cost.p95} ms, layout ${each.writing} ms writing, ${each.moving} ms moving; 5,000 lines ${big.work} ms of work)`)
   app.exit(failed === 0 ? 0 : 1)
 }).catch((e) => { console.log('FAIL  depth.crash ' + (e?.stack ?? e)); app.exit(1) })

@@ -1,8 +1,8 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { Button } from '@renderer/eight'
-import { DEPTH_WORDS, DEPTHS, setAllDepths, setDepth, useDepthOf, useDepthRoom, type DepthName } from './store'
-import { keepAt, paint, partAt, run, scrollerOf, type Pair, type Spot } from './motion'
+import { Button, isStill } from '@renderer/eight'
+import { DEPTH_WORDS, DEPTHS, setAllDepths, setDepth, stayIn, useDepthOf, useDepthRoom, type DepthName } from './store'
+import { hold, keepAt, paint, partAt, run, scrollerOf, type Pair, type Spot } from './motion'
 import { takesPinch, type Pinched } from './pinch'
 import './depth.css'
 
@@ -40,6 +40,8 @@ const ONE_FORM = 0.42
 const ENOUGH = 0.3
 /** What is on the page now, by room. */
 const mountedIn = new Map<string, Set<HTMLElement>>()
+/** What stops each of them where it is. */
+const halts = new Map<HTMLElement, () => void>()
 const watching = new Set<() => void>()
 export const onDepthsHere = (l: () => void): (() => void) => { watching.add(l); return () => { watching.delete(l) } }
 export const depthsHere = (room: string): number => mountedIn.get(room)?.size ?? 0
@@ -65,10 +67,10 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
   const stage = useRef<HTMLDivElement>(null)
   const slider = useRef<HTMLDivElement>(null)
   const forms = useRef<(HTMLDivElement | null)[]>([])
-  const now = useRef({ has, level, room, id })
-  now.current = { has, level, room, id }
+  const now = useRef({ has, level, room, id, pair })
+  now.current = { has, level, room, id, pair }
   /** One movement, from the first touch until it is at rest in a form. */
-  const go = useRef<{ p: number; from: number; low: number; spot: Spot; y: number; list: HTMLElement | null; anchor: string; lean: number; /** The keyboard was in it. A form that goes lets go of it long before the end. */ keys: boolean; stop: () => void } | null>(null)
+  const go = useRef<{ p: number; from: number; low: number; spot: Spot; y: number; list: HTMLElement | null; letGo: () => void; lean: number; /** No hand is on it: it is on its way to a form. */ settling: boolean; /** The keyboard was in it. A form that goes lets go of it long before the end. */ keys: boolean; stop: () => void } | null>(null)
 
   const lay = (): void => {
     const g = go.current, a = g === null ? null : forms.current[g.low] ?? null, b = g === null ? null : forms.current[g.low + 1] ?? null
@@ -106,9 +108,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     if (go.current !== null) { go.current.stop(); return }
     const list = scrollerOf(box)
     const p = now.current.level
-    go.current = { p, from: p, low: -1, spot: { a: 0, b: 0 }, y, list, anchor: list?.style.overflowAnchor ?? '', lean: 0, keys: box.contains(document.activeElement), stop: () => {} }
-    // The browser's own way of holding a list still would pull against this one.
-    if (list !== null) list.style.overflowAnchor = 'none'
+    go.current = { p, from: p, low: -1, spot: { a: 0, b: 0 }, y, list, letGo: hold(list), lean: 0, settling: false, keys: box.contains(document.activeElement), stop: () => {} }
     pointer.current = held ? y : box.getBoundingClientRect().top
   }
   const pointer = useRef(0)
@@ -142,11 +142,13 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     if (g === null) return
     const at = Math.round(g.p), top = g.list === null ? 0 : card.current?.getBoundingClientRect().top ?? 0
     go.current = null
-    const { has: all, room: r, id: i } = now.current
-    flushSync(() => { setPair((q) => { if (q !== null && at !== q.from) setCame(q.at); return null }); setDepth(r, i, all[at] ?? 'line') })
+    const { has: all, room: r, id: i, level: was, pair: q } = now.current
+    // Sprung back, it is where it was, and nobody chose anything.
+    flushSync(() => { if (q !== null && at !== q.from) setCame(q.at); setPair(null); if (at !== was) setDepth(r, i, all[at] ?? 'line') })
     clear()
     const box = card.current
-    if (g.list !== null) { if (box !== null) keepAt(g.list, box, top); g.list.style.overflowAnchor = g.anchor }
+    if (g.list !== null) { if (box !== null) keepAt(g.list, box, top) }
+    g.letGo()
     // What had the keyboard went with its form: it goes to the marks, not to nowhere, where Escape is not heard.
     if (g.keys && box !== null && (document.activeElement === null || document.activeElement === document.body)) slider.current?.focus({ preventScroll: true })
   }
@@ -156,6 +158,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     if (g === null) return
     g.stop()
     g.lean = 0
+    g.settling = true
     delete card.current?.dataset.leaning
     g.stop = run(g.p, to, (p) => move(p, held), rest)
   }
@@ -170,6 +173,8 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
   // Made once: what it reads is always this render's.
   const acts = useRef({ step, move, settle, begin })
   acts.current = { step, move, settle, begin }
+  /** Of a pinch with Reduce Motion, which goes from form to form and shows nothing between them. */
+  const still = useRef(0)
   const count = has.length
   useEffect(() => {
     const el = card.current
@@ -177,10 +182,16 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     const held: Pinched = {
       can: (inward) => { const at = go.current === null ? now.current.level : Math.round(go.current.p); return inward ? at < now.current.has.length - 1 : at > 0 },
       push: (by, y) => {
+        if (isStill()) {
+          still.current += by / ONE_FORM
+          if (Math.abs(still.current) >= 0.5) { held.notch(still.current > 0, y); still.current -= Math.sign(still.current) }
+          return
+        }
         acts.current.begin(y, true)
         const g = go.current
         if (g === null) return
-        if (heading.current !== null) { heading.current = null; g.from = Math.round(g.p) }
+        // Caught on its way, it is weighed from the form it is nearest to.
+        if (g.settling) { g.settling = false; heading.current = null; g.from = Math.round(g.p) }
         const want = g.p + g.lean + by / ONE_FORM, last = now.current.has.length - 1
         const at = Math.max(0, Math.min(last, want))
         acts.current.move(at, true)
@@ -197,28 +208,33 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
       },
       release: () => {
         const g = go.current
-        if (g === null || heading.current !== null) return
+        still.current = 0
+        if (g === null || g.settling) return
         const whole = Math.trunc(g.p - g.from), over = g.p - g.from - whole
         acts.current.settle(g.from + whole + (over > ENOUGH ? 1 : over < -ENOUGH ? -1 : 0), true)
       }
     }
-    const leave = takesPinch(el, held)
+    const leave = takesPinch(el, held), out = stayIn(room)
+    halts.set(el, () => halt.current())
     const mates = mountedIn.get(room) ?? new Set()
     mountedIn.set(room, mates.add(el))
     changed()
-    return () => { leave(); mates.delete(el); if (mates.size === 0 && mountedIn.get(room) === mates) mountedIn.delete(room); changed() }
+    return () => { halt.current(); leave(); out(); halts.delete(el); mates.delete(el); if (mates.size === 0 && mountedIn.get(room) === mates) mountedIn.delete(room); changed() }
   }, [count >= 2, room])
   // Gone in the middle of a movement: the list is given back as it was.
-  useEffect(() => () => { const g = go.current; go.current = null; if (g !== null) { g.stop(); if (g.list !== null) g.list.style.overflowAnchor = g.anchor } }, [])
+  useEffect(() => () => { const g = go.current; go.current = null; if (g !== null) { g.stop(); g.letGo() } }, [])
   // Said from outside, with everything in the room: it is simply there.
-  useLayoutEffect(() => {
+  const halt = useRef(() => {})
+  halt.current = () => {
     const g = go.current
     if (g === null) return
     g.stop(); go.current = null; heading.current = null
     clear()
-    if (g.list !== null) g.list.style.overflowAnchor = g.anchor
+    g.letGo()
     setPair(null)
-  }, [level])
+  }
+  // Another thing in its place, or other forms, is not what was moving.
+  useLayoutEffect(() => { halt.current() }, [level, id, has.join()])
   useLayoutEffect(() => { if (pair === null) heading.current = null }, [pair])
   useImperativeHandle(ref, () => ({ to: (d) => acts.current.step(nearest(d)) }))
 
@@ -276,19 +292,20 @@ function Marks({ name, has, at, onTo, ref }: { name: string; has: readonly Depth
 
 /** Everything in a room at once. In each list, the first thing you can see stays where it is. */
 export function setEverything(room: string, depth: DepthName): void {
-  const held = new Map<HTMLElement, { card: HTMLElement; top: number; anchor: string }>()
+  const held = new Map<HTMLElement, { card: HTMLElement; top: number }>()
+  flushSync(() => { for (const card of mountedIn.get(room) ?? []) halts.get(card)?.() })
   for (const card of mountedIn.get(room) ?? []) {
     const list = scrollerOf(card)
     if (list === null) continue
     const box = list.getBoundingClientRect(), r = card.getBoundingClientRect(), best = held.get(list)
     if (r.bottom <= box.top + 1 || r.top >= box.bottom || (best !== undefined && best.top <= r.top)) continue
-    held.set(list, { card, top: r.top, anchor: list.style.overflowAnchor })
+    held.set(list, { card, top: r.top })
   }
-  for (const list of held.keys()) list.style.overflowAnchor = 'none'
+  const letGo = [...held.keys()].map(hold)
   flushSync(() => setAllDepths(room, depth))
   for (const [list, h] of held) {
     // One that began above the edge would leave you in the middle of something new: its top is brought down to it.
     keepAt(list, h.card, Math.max(h.top, list.getBoundingClientRect().top))
-    list.style.overflowAnchor = h.anchor
   }
+  for (const l of letGo) l()
 }

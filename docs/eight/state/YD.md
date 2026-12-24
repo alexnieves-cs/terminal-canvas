@@ -8,6 +8,7 @@ Lane YD, one control for how much you see. Only this lane writes here.
 
 **Next**
 - M1222: the agent's screen (`ChatWork.tsx`).
+- Asked for: `<DepthRoom>` in `OneZoom.tsx` (YS), and the control for everything in `extras.tsx` (the lead).
 - Then the room, the plan and the proof, with YM, YA, YB and YR.
 
 **Blocked**
@@ -16,12 +17,13 @@ Lane YD, one control for how much you see. Only this lane writes here.
 ## How to use it (for the other lanes)
 
 ```tsx
-import { Depth, WordsDepth, RunDepth, ChangeDepth, readPatch, planForms } from '@renderer/one/depth'
+import { Depth, WordsDepth, RunDepth, ChangeDepth, PlanDepth, readPatch } from '@renderer/one/depth'
 
 <Depth id={`work:${itemId}`} name={title} line={whatHappened} short={<Few />} full={<All />} more="3 more findings" />
 <WordsDepth id={id} name="What Ada said" text={markdown} />
 <RunDepth id={id} command="npm test" output={text} state="error" />
 <ChangeDepth id={id} files={readPatch(gitDiff)} />
+<PlanDepth id={id} steps={[{ id, title, says: 'Bram is trying to break it', is: 'under way' }]} />
 ```
 
 - `line` says what happened, not what kind of thing it is, and is enough to decide whether to open it.
@@ -30,9 +32,17 @@ import { Depth, WordsDepth, RunDepth, ChangeDepth, readPatch, planForms } from '
 - `more` says what the short form leaves out. Count it; never write "more".
 - Give a part that is in two forms the same `data-at`: that is what stays under the pointer.
 - Your list scrolls (`overflow-y: auto`) and the card is somewhere inside it. Do nothing else.
-- `<DepthRoom id={roomId}>` goes round everything of a room. It is mounted once, in `OneZoom.tsx`.
+- `title={false}` for words, whose first sentence is in the other forms too. Otherwise the line stays on top as a title.
+- `start` is how deep it is until somebody says otherwise: `'line'`, `'short'` or `'full'`.
+- `WordsDepth`: `live` while it is still being written, `after` for something said under every form.
+- `RunDepth`: `state` is `'running'`, `'done'`, `'error'` or `'no result'`. `ChangeDepth`: `problem` when it was not made.
+- `PlanDepth`: `is` is `'done'`, `'needs you'`, `'under way'`, `'to come'` or `'dropped'`.
+- `<DepthRoom id={roomId}>` goes round each of a room's layers. Until it is in `OneZoom.tsx`, put your own round your part, or
+  what is open is remembered only while your cards are on the page.
+- `setEverything(roomId, 'short')` sets a whole room. The default export is the control that does it.
 
 ## By hand
 
 `node_modules/electron/dist/electron scripts/verify-one-depth.cjs` builds `out/one-depth-page/index.html`. Open it in Chrome
 and pinch over a card with the trackpad. `?theme=dark`, `?big=5000`, `?lists=30`.
+With a mouse on a Mac: hold ctrl and turn the wheel one click. It should go one whole form.

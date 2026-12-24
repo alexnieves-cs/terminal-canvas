@@ -1,7 +1,7 @@
 /**
  * M1221. THE SHORT FORMS, MADE BY RULE. No model is asked: they cost nothing,
  * and they say only what is in the content, in its own words or as a count of
- * it. What is left out is always counted, in `more`. Pure; `verify-one-depth.cjs`.
+ * it. What is left out is counted, in `more`. Pure; `verify-one-depth-forms.cjs`.
  */
 export const some = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
@@ -28,24 +28,43 @@ export function blocksOf(text: string): string[] {
 }
 
 /** What somebody reads, without the marks round it. Only what Markdown reads as a mark: `add_two` and `a * b` are what was written. */
-export const bare = (text: string): string => text
-  .replace(/^\s*(?:#{1,6}|>)\s+/gm, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`+([^`]*)`+/g, '$1')
-  .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(^|[\s(])([*_])(?=\S)([^*_]*\S)\2(?=$|[\s).,;:!?])/gm, '$1$3').replace(/\s+/g, ' ').trim()
+export function bare(text: string): string {
+  // What is in backticks is code: `src/**/*.ts` has no bold in it.
+  const code: string[] = []
+  return text.replace(/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g, (_, _marks, inside: string) => `\uE000${code.push(inside.trim()) - 1}\uE001`)
+    .replace(/^\s*(?:#{1,6}|>)\s+/gm, '').replace(/!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(^|[\s(])([*_])(?=\S)([^*_]*\S)\2(?=$|[\s).,;:!?])/gm, '$1$3')
+    .replace(/\uE000(\d+)\uE001/g, (_, i: string) => code[Number(i)] ?? '').replace(/\s+/g, ' ').trim()
+}
 
 const isCode = (b: string): boolean => FENCE.test(b)
-const isHead = (b: string): boolean => /^#{1,6}\s/.test(b) && !b.includes('\n')
-const codeLines = (b: string): number => Math.max(0, b.split('\n').length - 2)
-const items = (b: string): string[] => b.split('\n').filter((l) => /^(?:[-*+]|\d+[.)])\s+/.test(l)).map((l) => bare(l.replace(ITEM, '')))
+const isHead = (b: string): boolean => (/^#{1,6}\s/.test(b) && !b.includes('\n')) || /^[^\n]+\n(?:=+|-{2,})\s*$/.test(b)
+const isTable = (b: string): boolean => /^[^\n]*\|[^\n]*\n\s*\|?\s*:?-{3,}/.test(b)
+/** A rule, a comment or the settings at the top of a file: not something it says. */
+const isMute = (b: string): boolean => /^(?:-{3,}|\*{3,}|_{3,})\s*$/.test(b) || /^<!--[\s\S]*-->\s*$/.test(b) || /^---\n[\s\S]*\n---\s*$/.test(b)
+/** A fence still open has no last line of its own. */
+const codeLines = (b: string): number => { const l = b.split('\n'); return Math.max(0, l.length - (l.length > 1 && FENCE.test(l[l.length - 1] ?? '') ? 2 : 1)) }
+/** Its items at the left edge, each with the lines it runs on to, up to a list of its own. */
+function items(b: string): string[] {
+  const out: string[][] = []
+  let on = true
+  for (const l of b.split('\n')) {
+    if (/^(?:[-*+]|\d+[.)])\s+/.test(l)) { out.push([l.replace(ITEM, '')]); on = true } else if (ITEM.test(l) || l === '') on = false
+    else if (on) out[out.length - 1]?.push(l)
+  }
+  return out.map((l) => bare(l.join(' ')))
+}
 const wordsIn = (b: string): number => bare(b).split(' ').filter((w) => w !== '').length
 
 /** The first thing it says, in whole sentences. "Done." alone says nothing yet, so what follows goes with it. */
 function firstWords(blocks: readonly string[]): string {
-  const i = blocks.findIndex((b) => !isCode(b) && !isHead(b)), b = blocks[i]
-  if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); return h !== undefined ? bare(h) : some(n, 'line of code', 'lines of code') }
+  if (blocks.length === 0) return ''
+  const i = blocks.findIndex((b) => !isCode(b) && !isHead(b) && !isTable(b) && !isMute(b)), b = blocks[i]
+  if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); const t = blocks.find(isTable); return h !== undefined ? bare(h.replace(/\n[=-]+\s*$/, '')) : t !== undefined ? `A table of ${some(t.split('\n').length - 2, 'row')}` : some(n, 'line of code', 'lines of code') }
   if (ITEM.test(b)) { const all = items(b); return all.length > 1 ? `${all[0]} And ${all.length - 1} more.`.replace(/([^.!?:;,]) And/, '$1. And') : all[0] ?? bare(b) }
   // A heading may run straight into its text with no blank line between them.
   const text = bare(b.replace(/^#{1,6}\s.*\n(?=\S)/, ''))
-  const parts = text.split(/(?<=[.!?]["”’)]?)\s+(?=["“‘(]?[A-Z0-9])/)
+  const parts = text.split(/(?<!\b(?:e\.g|i\.e|vs|cf)\.)(?<=[.!?]["”’)]?)\s+(?=["“‘(]?[A-Z0-9])/)
   let line = parts.shift() ?? ''
   while (parts.length > 0 && line.length < 24 && line.length + (parts[0] ?? '').length < 140) line += ` ${parts.shift()}`
   const next = blocks[i + 1]
@@ -86,12 +105,15 @@ const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_
 /** A line that says how it all came out, in the words of the test tools and compilers people use. */
 const RESULT = [
   /^\W*(?:Tests?|Test Suites|Test Files|Suites)\b\W.*\b\d+ (?:passed|failed|skipped|total)/i,
-  /^\W*\d[\d,]*(?:\s*\/\s*\d[\d,]*)? (?:tests? |checks? |specs? )?(?:passed|failed|passing|failing)\b/i,
-  /^=+ .*\b\d+ (?:passed|failed|errors?)\b.* =+$/, /^test result: /, /^(?:FAILED|OK) \(.*\)$/, /^\W*(?:pass|fail) \d+$/,
+  /^\W*\d[\d,]*(?:\s*\/\s*\d[\d,]*)? (?:tests? |checks? |specs? )?(?:passed|failed|passing|failing)(?=\s*(?:$|[,;|(.]|in\b|and\b|\d))/i,
+  /^=+ .*\b\d+ (?:passed|failed|errors?)\b.* =+$/, /^test result: /, /^(?:FAILED|OK) \(.*\)$/, /^\W*(?:pass \d+|fail [1-9]\d*)$/,
   /^\W*Found \d+ errors?\b/, /^\W*\d+ problems? \(/
 ]
-const BAD = /\b(?!0\b)\d[\d,]* (?:failed|failing|errors?\b)|\bfail (?!0\b)\d+|\bFAILED\b|\bproblems? \(/i
-const TROUBLE = /\b(?:error|fatal|panic|exception|cannot|could not|not found|denied|refused|no such|failed|failure)\b|^\s*(?:✗|✖|×|FAIL\b|not ok\b)/i
+/** "0 failed" is not a failure, whatever the case of its letters. */
+const isBad = (l: string): boolean => /\b(?!0\b)\d[\d,]* (?:failed|failing|errors?\b)|\bfail (?!0\b)\d+/i.test(l) || /\bFAILED\b/.test(l)
+const TROUBLE = /\b(?:error|fatal|panic|exception|cannot|could not|not found|denied|refused|no such|failed|failure)\b|^\s*(?:✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
+/** The name of a test that passed is often the name of a trouble, and "0 errors" is none. */
+const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|\.\.\. ok$|\b(?:0|no) (?:errors?|failed|failures?|failing)\b/i
 
 const AROUND = 2, TAIL = 6, WHOLE = 8
 export function runForms(output: string, state: 'running' | 'done' | 'error' | 'no result'): RunForms {
@@ -101,8 +123,8 @@ export function runForms(output: string, state: 'running' | 'done' | 'error' | '
   if (n === 0) return { line: state === 'running' ? 'Nothing printed yet' : state === 'no result' ? 'Nobody saw how it ended' : 'It printed nothing', quoted: false, lines, short: [], more: '' }
   const results = lines.flatMap((l, i) => (RESULT.some((r) => r.test(l.trim())) ? [i] : []))
   // Its tests passed and it failed all the same: what passed is not the news.
-  const result = results.filter((i) => BAD.test(lines[i] ?? '')).pop() ?? (state === 'error' ? undefined : results[results.length - 1])
-  const trouble = state === 'error' ? lines.findIndex((l) => TROUBLE.test(l)) : -1
+  const result = results.filter((i) => isBad(lines[i] ?? '')).pop() ?? (state === 'error' ? undefined : results[results.length - 1])
+  const trouble = state === 'error' ? lines.findIndex((l) => TROUBLE.test(l) && !FINE.test(l)) : -1
   const says = result ?? (trouble !== -1 ? trouble : state === 'error' ? n - 1 : n === 1 ? 0 : undefined)
   const line = says === undefined ? `Printed ${some(n, 'line')}` : (lines[says] ?? '').trim().replace(/^=+ | =+$/g, '')
   // Where it went wrong, and how it ended: the two places somebody looks.

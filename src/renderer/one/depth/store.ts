@@ -25,7 +25,12 @@ export function depthIn(room: string, id: string, start: DepthName): DepthName {
   const r = rooms.get(room)
   return r?.each.get(id) ?? r?.all ?? start
 }
-export function setDepth(room: string, id: string, depth: DepthName): void { roomFor(room).each.set(id, depth); tell() }
+export function setDepth(room: string, id: string, depth: DepthName): void {
+  const r = roomFor(room)
+  if (r.all === depth) r.each.delete(id)
+  else r.each.set(id, depth)
+  tell()
+}
 /** Everything in the room, and whatever comes into it next. */
 export function setAllDepths(room: string, depth: DepthName): void { const r = roomFor(room); r.all = depth; r.each.clear(); tell() }
 /** What everything is at, or null when things differ. */

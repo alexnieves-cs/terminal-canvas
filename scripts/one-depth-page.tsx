@@ -2,12 +2,12 @@
    `scripts/verify-one-depth.cjs` builds and drives it. By hand: run that once, then open
    out/one-depth-page/index.html?theme=dark in Chrome. ?big=5000 gives the change that many lines,
    ?lists=30 thirty lists that each write a line on every tick. */
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { ZoomStage, type ZoomHandle } from '@renderer/one/camera/ZoomStage'
 import type { OneEngine, Place } from '@renderer/one/contract'
-import DepthPart, { ChangeDepth, Depth, DepthRoom, planForms, readPatch, RunDepth, WordsDepth, type PlanStep } from '@renderer/one/depth'
+import DepthPart, { ChangeDepth, Depth, DepthRoom, PlanDepth, readPatch, RunDepth, WordsDepth, type PlanStep } from '@renderer/one/depth'
 import '@renderer/one/one.css'
 
 const q = new URLSearchParams(location.search)
@@ -49,11 +49,18 @@ const PLAN: PlanStep[] = [
   { id: 'a', title: 'Export recipes to CSV', says: 'accepted by you', is: 'done' }, { id: 'b', title: 'Search that forgives typos', says: 'Bram is trying to break it', is: 'under way' },
   { id: 'c', title: 'Faster first load', says: 'asks which browsers count', is: 'needs you' }, { id: 'd', title: 'Print view for recipes', says: 'next', is: 'to come' }, { id: 'e', title: 'Share a recipe by link', says: 'after the print view', is: 'to come' }
 ]
-const list = (steps: readonly PlanStep[]): JSX.Element => <ul style={{ margin: 0, padding: '0 12px 8px 28px', fontSize: 'var(--z-fs-small)' }}>{steps.map((s) => <li key={s.id} data-at={s.id} style={{ padding: '4px 0' }}><b>{s.title}</b><br />{s.says}</li>)}</ul>
+
+type Swapped = 'a' | 'b' | 'empty' | 'gone'
+/** One that becomes another, runs empty or goes away, for a check to do in the middle of a pinch. */
+function Swap(): JSX.Element | null {
+  const [is, set] = useState<Swapped>('a')
+  Object.assign(window, { swap: (x: Swapped) => { flushSync(() => set(x)) } })
+  return is === 'gone' ? null : <ChangeDepth id={is === 'empty' ? 'swap:a' : `swap:${is}`} start="line" files={is === 'empty' ? NONE : CHANGE} name="Swapped" />
+}
+const NONE: never[] = []
 
 function Column({ n, live }: { n: number; live: number }): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
-  const plan = useMemo(() => planForms(PLAN), [])
   const id = (k: string): string => `${n}:${k}`
   return (
     <div ref={box} className="col" data-col={n} style={{ overflowY: 'auto', height: LISTS > 3 ? 260 : '100%', padding: 16, borderRadius: 20, background: 'var(--z-sheet)', color: 'var(--z-ink)', display: 'grid', gap: 12, alignContent: 'start' }}>
@@ -62,9 +69,10 @@ function Column({ n, live }: { n: number; live: number }): JSX.Element {
       <RunDepth id={id('test')} command="npm test" output={TEST} state="error" />
       <ChangeDepth id={id('small')} files={SMALL} />
       <ChangeDepth id={id('change')} files={CHANGE} />
-      <Depth id={id('plan')} name="The plan" line={plan.line} short={list(plan.short)} full={list(PLAN)} more={plan.more} />
-      <Depth id={id('outer')} name="A card with one in it" line="Ada wrote the export, and Bram ran it" short={<div style={{ padding: 8 }}><p data-at="w">Two things happened in it.</p><RunDepth id={id('inner')} command="node export.js" output={'wrote 41 recipes'} state="done" /></div>} full={<div style={{ padding: 8 }}><p data-at="w">Two things happened in it.</p><p>And a third.</p></div>} more="1 more thing" />
+      <PlanDepth id={id('plan')} steps={PLAN} />
+      <Depth id={id('outer')} name="A card with one in it" line="Ada wrote the export, and Bram ran it" short={<div style={{ padding: 8 }}><p data-at="w">Two things happened in it.</p><RunDepth start="line" id={id('inner')} command="node export.js" output={'wrote 41 recipes'} state="done" /></div>} full={<div style={{ padding: 8 }}><p data-at="w">Two things happened in it.</p><p>And a third.</p></div>} more="1 more thing" />
       {Array.from({ length: 6 }, (_, i) => <RunDepth key={i} id={id(`run${i}`)} command={`git log --stat -${i + 3}`} output={Array.from({ length: 30 + i }, (_, k) => `${k} changed`).join('\n')} state="done" />)}
+      {n === 2 && LISTS === 3 && <Swap />}
       {LISTS > 3 && Array.from({ length: live }, (_, i) => <p key={i} className="live">line {i} of what it is writing</p>).slice(-30)}
       <p className="plain">The last line</p>
     </div>

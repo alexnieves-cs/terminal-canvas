@@ -13,14 +13,15 @@
 [data-eight] .zd[data-moving] .zd__form { position: absolute; inset: 0 0 auto; }
 [data-eight] .zd__form { min-width: 0; }
 [data-eight] .zd__form::after { content: ''; display: table; clear: both; }
-[data-eight] .zd:not([data-title]) .zd__form { padding-right: 84px; }
+/* The marks take room from the first line only. The same while an answer is still coming, or it would wrap anew at its end. */
+[data-eight] .zd:not([data-title]) .zd__form::before, [data-eight] .zd-plain::before { content: ''; float: right; width: 84px; height: 22px; }
+[data-eight] .zd__words { display: flow-root; }
 [data-eight] .zd__words { cursor: pointer; }
 [data-eight] p.zd__more { margin: 0; color: var(--z-ink-2); font-size: var(--z-fs-small); }
 [data-eight] .zd[data-title] .zd__more { margin: var(--z-1) var(--z-2); }
 
-[data-eight] .zd__marks { flex: none; display: flex; border-radius: var(--z-r-full); cursor: pointer; opacity: 0.7; transition: opacity var(--z-t-1) var(--z-ease); }
+[data-eight] .zd__marks { flex: none; display: flex; border-radius: var(--z-r-full); cursor: pointer; }
 [data-eight] .zd:not([data-title]) > .zd__marks { position: absolute; z-index: 1; top: 0; right: 0; }
-[data-eight] .zd:hover > .zd__marks, [data-eight] .zd:hover > .zd__line > .zd__marks, [data-eight] .zd__marks:focus-visible { opacity: 1; }
 [data-eight] .zd__marks:focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
 [data-eight] .zd__marks i { display: grid; place-items: center; width: 24px; height: 26px; }
 [data-eight] .zd__marks i::before { content: ''; width: 4px; height: 5px; border-radius: var(--z-r-full); background: var(--z-ink-3); transition: scale var(--z-t-1) var(--z-ease), background var(--z-t-1) var(--z-ease); }

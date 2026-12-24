@@ -4,7 +4,7 @@ import { Markdown } from '@renderer/chat/Markdown'
 import { Depth, type ComingAt, type DepthProps } from './Depth'
 import { Lines } from './Lines'
 import { baseName, changeForms, differs, rowsOf, tally, tallyOf, type ChangeFile, type Row } from './change'
-import { runForms, wordForms, type Stretch } from './forms'
+import { planForms, runForms, wordForms, type PlanStep, type Stretch } from './forms'
 import './kinds.css'
 
 /** M1221. The things agents make, each at three depths. The forms are `forms.ts` and `change.ts`; this draws them. */
@@ -15,7 +15,7 @@ export const WordsDepth = memo(function WordsDepth({ text, name, live = false, a
   const f = useMemo(() => wordForms(text), [text])
   const show = (n: number): JSX.Element => <div className="zd-words">{f.blocks.slice(0, n).map((b, i) => <div key={i} data-at={`b${i}`}><Markdown text={b} /></div>)}{after}</div>
   // Nothing to fold, or still being written: as it is.
-  if (live || f.whole) return <div className={of.className}>{show(f.blocks.length)}</div>
+  if (live || f.whole || f.blocks.length === 0) return <div className={`zd-plain${of.className === undefined ? '' : ` ${of.className}`}`}>{show(f.blocks.length)}</div>
   const all = f.short >= f.blocks.length
   return <Depth {...of} name={name} title={false} start={start} line={<div className="zd-words zd-words--line"><p data-at="b0" title={f.line}>{f.line}</p>{after}</div>} short={f.short === 0 ? undefined : show(f.short)} full={all ? undefined : () => show(f.blocks.length)} more={f.more} />
 })
@@ -57,7 +57,7 @@ export const ChangeDepth = memo(function ChangeDepth({ files, name, state, probl
   const much = tally(tallyOf(files)), own = problem ?? f.line
   return (
     <Depth {...of} name={one === undefined ? name ?? `${files.length} files` : one.path || 'A file'} start={start} state={state}
-      line={<div className="zd-change">{called !== '' && <b title={one?.path}>{called}</b>}{own !== much && <span title={own}>{own}</span>}{one !== undefined && problem === undefined && <Tallied much={much} />}</div>}
+      line={<div className="zd-change">{called !== '' && <b title={one?.path}>{called}</b>}{name === undefined && one !== undefined && one.path.includes('/') && <span className="zd-where" title={one.path}>{one.path.slice(0, one.path.lastIndexOf('/'))}</span>}{own !== much && <span title={own}>{own}</span>}{one !== undefined && problem === undefined && <Tallied much={much} />}</div>}
       short={problem !== undefined ? <pre className="zd-problem">{problem}</pre> : rows.length === 0 ? undefined : <div className="zd-rows">{f.short.map((r) => <div key={r.key} data-at={r.key} className="zd-row" data-kind={r.kind}><OneRow row={r} files={files} /></div>)}</div>}
       full={problem !== undefined || f.more === '' ? undefined : (at) => <WholeChange files={files} rows={rows} at={at} />}
       more={f.more} />
@@ -90,5 +90,13 @@ const OneRow = memo(function OneRow({ row, files, much }: { row: Row; files: rea
   if (row.kind !== 'line') return <div className="zd-gap">{row.words}</div>
   const { sign, text, was, now } = row.line, part = row.twin === undefined ? null : differs(text, row.twin)
   // The sign is written as well as coloured, so it reads without the colour and aloud.
-  return <code className="zd-diff" data-sign={sign}><i data-n={sign === '+' ? now : was} /><u>{sign}</u>{part === null ? text : <>{text.slice(0, part[0])}<mark>{text.slice(...part)}</mark>{text.slice(part[1])}</>}</code>
+  return <code className="zd-diff" data-sign={sign}><i data-n={sign === '+' ? now : was} /><u>{sign}</u>{part === null ? text : <>{text.slice(0, part[0])}<mark>{text.slice(...part)}</mark>{text.slice(part[1])}</>}{row.line.bare === true && <em> no newline at the end</em>}</code>
+})
+
+const MARK: Record<PlanStep['is'], string> = { done: '✓', 'needs you': '!', 'under way': '◐', 'to come': '○', dropped: '–' }
+/** A plan: how far it is and what needs you, then what is left, then every task. */
+export const PlanDepth = memo(function PlanDepth({ steps, name = 'The plan', start, ...of }: Of & { steps: readonly PlanStep[]; name?: string }): JSX.Element {
+  const f = useMemo(() => planForms(steps), [steps])
+  const list = (some: readonly PlanStep[]): JSX.Element => <ul className="zd-plan">{some.map((s) => <li key={s.id} data-at={s.id} data-is={s.is}><i aria-hidden="true">{MARK[s.is]}</i><span><b>{s.title}</b><small>{s.says}</small></span></li>)}</ul>
+  return <Depth {...of} name={name} start={start} line={f.line} short={f.short.length === 0 ? undefined : list(f.short)} full={f.more === '' ? undefined : list(steps)} more={f.more} />
 })

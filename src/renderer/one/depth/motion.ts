@@ -13,9 +13,10 @@ export interface Pair { a: HTMLElement; b: HTMLElement }
 export interface Spot { a: number; b: number }
 
 const between = (a: number, b: number, t: number): number => a + (b - a) * t
-/** Read through each other, two texts are neither: the one that goes is nearly gone before the other is there. */
-const goes = (t: number): number => Math.max(0, 1 - t * 1.8)
-const comes = (t: number): number => Math.max(0, Math.min(1, (t - 0.35) / 0.65))
+const clamp = (x: number): number => Math.max(0, Math.min(1, x))
+/** Each half there in the middle: a finger may rest there, and the line it holds, which is in both, must not fade. */
+const goes = (t: number): number => 1 - clamp((t - 0.3) / 0.5)
+const comes = (t: number): number => clamp((t - 0.2) / 0.5)
 
 /** The nearest thing round it that scrolls up and down, inside its level. */
 export function scrollerOf(el: Element): HTMLElement | null {
@@ -48,6 +49,26 @@ export function paint(card: HTMLElement, stage: HTMLElement, forms: Pair, spot: 
   forms.a.style.transform = `translateY(${at - spot.a}px)`
   forms.b.style.transform = `translateY(${at - spot.b}px)`
   if (list !== null) keepAt(list, card, y - at)
+}
+
+/**
+ * The browser's own way of holding a list still would pull against this one. Counted: two cards of one list can move
+ * at the same time, and the second gave back the `none` it had found, for good.
+ */
+const holds = new Map<HTMLElement, { n: number; was: string }>()
+export function hold(list: HTMLElement | null): () => void {
+  if (list === null) return () => {}
+  const h = holds.get(list) ?? { n: 0, was: list.style.overflowAnchor }
+  h.n += 1
+  holds.set(list, h)
+  list.style.overflowAnchor = 'none'
+  let held = true
+  return () => {
+    if (!held) return
+    held = false
+    h.n -= 1
+    if (h.n === 0) { holds.delete(list); list.style.overflowAnchor = h.was }
+  }
 }
 
 /** Scrolls the list until the card's top is at that height, or as near as there is room for. */
