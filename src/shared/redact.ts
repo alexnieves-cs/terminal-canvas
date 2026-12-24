@@ -83,14 +83,19 @@ function envelopes(text: string): Cut[] {
   return cuts
 }
 
-/** By hand too: from the first `eyJ` of a run that no letter precedes and no later one, because a run that fails there fails everywhere. */
+/**
+ * By hand too. `keyJsonSchema.properties.description` has the shape of one, so a letter before it is allowed only when
+ * the middle part begins `eyJ` as well. The end of a run is found once, and a run that fails for its lengths fails everywhere.
+ */
 function jwts(text: string): Cut[] {
   const cuts: Cut[] = [], other = /[^\w-]/g, starts = new RegExp(`${APART}eyJ`, 'y')
   const ends = (from: number): number => { other.lastIndex = from; return other.exec(text)?.index ?? text.length }
+  let one = -1
   for (let i = text.indexOf('eyJ'); i !== -1; i = text.indexOf('eyJ', i)) {
+    if (one < i) one = ends(i)
     starts.lastIndex = i
-    if (!starts.test(text)) { i += 3; continue }
-    const one = ends(i), two = ends(one + 1), three = ends(two + 1)
+    if (!text.startsWith('eyJ', one + 1) && !starts.test(text)) { i += 3; continue }
+    const two = ends(one + 1), three = ends(two + 1)
     const is = text[one] === '.' && text[two] === '.' && one - i > 10 && two - one > 8 && three - two > 8
     if (is) cuts.push({ from: i, to: three, put: '[redacted jwt]' })
     i = is ? three : one

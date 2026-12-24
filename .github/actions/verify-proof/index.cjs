@@ -122,13 +122,15 @@ function jwts(text) {
     other.lastIndex = from;
     return other.exec(text)?.index ?? text.length;
   };
+  let one = -1;
   for (let i = text.indexOf("eyJ"); i !== -1; i = text.indexOf("eyJ", i)) {
+    if (one < i) one = ends(i);
     starts.lastIndex = i;
-    if (!starts.test(text)) {
+    if (!text.startsWith("eyJ", one + 1) && !starts.test(text)) {
       i += 3;
       continue;
     }
-    const one = ends(i), two = ends(one + 1), three = ends(two + 1);
+    const two = ends(one + 1), three = ends(two + 1);
     const is = text[one] === "." && text[two] === "." && one - i > 10 && two - one > 8 && three - two > 8;
     if (is) cuts.push({ from: i, to: three, put: "[redacted jwt]" });
     i = is ? three : one;

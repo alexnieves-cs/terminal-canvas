@@ -18,7 +18,7 @@ const KEYS = {
   bearer: `Bea${'rer '}${body(30)}`, api: `sk${'-'}ant-${body(40)}`, stripe: `sk${'_live_'}${body(24)}`, npm: `np${'m_'}${body(36)}`, 'hugging face': `h${'f_'}${body(34)}`
 }
 /** Their prefix also ends ordinary words, so a letter right before one is taken for a word. */
-const WORDY = new Set(['api', 'github short', 'jwt', 'stripe', 'stripe rk', 'npm', 'hugging face', 'bearer'])
+const WORDY = new Set(['api', 'github short', 'stripe', 'stripe rk', 'npm', 'hugging face', 'bearer'])
 const ESC = '\x1b'
 const BESIDE = {
   nothing: '', digit: '1', underscore: '_', 'KEY_': 'KEY_', equals: 'KEY=', quote: '"',
@@ -55,7 +55,7 @@ const PLAIN = [
   'task-management-system-for-everybody', 'risk-assessment-of-the-payment-flow', 'disk-usage-by-folder-2026-12-24', 'kiosk-mode-for-the-front-desk-tablet', '[ask-me-anything-about-the-release]', '\\task-runner-configuration-file.json', 'C:\\new\\task-runner-configuration-file',
   'risk_test_environmentvariables', 'disk_live_migrationcheckpoint', 'shelf_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'pnpm_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'npm_config_registry_and_the_rest_of_the_settings_there',
   '3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', '550e8400-e29b-41d4-a716-446655440000', 'sha512-' + Buffer.from('an integrity hash from a lock file, sixty-four bytes long, ok').toString('base64'),
-  '/Users/somebody/projects/terminal-canvas/src/shared/a-very-long-file-name-that-goes-on-and-on.ts', 'https://example.com:8080/a/b?c=d@e', 'me@example.com: hello', 'http://localhost:5173/', 'the token is in the token field', 'highp_vec4', 'import OAuth2PasswordBearer\nlogging.basicConfig(level=1)', 'highs_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'highp_fragmentShaderPrecisionOfTheWholeOfTheThing', 'messages_sk-SK-translations-bundle.json', 'http://:8080,a@b', 'C:\\docs\\ask-the-team-about-the-release.md', 'eyJa.bbbbbbbbbb.cccccccccc', 'eyJaaaaaaaaaa.b.cccccccccc', 'eyJaaaaaaaaaa.bbbbbbbbbb.c', 'config.keyJsonSchema.properties.description', 'monkeyJavascript.prototype.constructor'
+  '/Users/somebody/projects/terminal-canvas/src/shared/a-very-long-file-name-that-goes-on-and-on.ts', 'https://example.com:8080/a/b?c=d@e', 'me@example.com: hello', 'http://localhost:5173/', 'the token is in the token field', 'highp_vec4', 'import OAuth2PasswordBearer\nlogging.basicConfig(level=1)', 'highs_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'highp_fragmentShaderPrecisionOfTheWholeOfTheThing', 'messages_sk-SK-translations-bundle.json', 'http://:8080,a@b', 'C:\\docs\\ask-the-team-about-the-release.md', 'keyJson.eyJsonSchema.description', 'eyJa.bbbbbbbbbb.cccccccccc', 'eyJaaaaaaaaaa.b.cccccccccc', 'eyJaaaaaaaaaa.bbbbbbbbbb.c', 'config.keyJsonSchema.properties.description', 'monkeyJavascript.prototype.constructor'
 ]
 const touched = PLAIN.filter((x) => { const r = redactSecrets(x); return r.count !== 0 || r.text !== x })
 ok('one-redact.7 ordinary words, hashes, paths and addresses stay whole', touched.length === 0, touched.join(' | '))
@@ -65,7 +65,7 @@ const pem = (n, b) => `-----BEGIN ${n}PRIVATE KEY-----\n${b}\n-----END ${n}PRIVA
 const pems = redactSecrets(`a ${pem('RSA ', 'AAA')} b ${pem('', `x ${KEYS.github}`)} c -----BEGIN PRIVATE KEY-----`)
 ok('one-redact.9 two private keys are two, one inside is not counted apart, and what is between them stays', pems.count === 2 && pems.text === 'a [redacted private key] b [redacted private key] c -----BEGIN PRIVATE KEY-----', say(pems))
 
-const HOSTILE = ['eyJ', 'xeyJ', `x${ESC}[1meyJ`, 'eyJ-', 'eyJaaaaaaaa.', 'a.', 'a-', 'a://', 'a:', 'a://b:', 'ghp_', 'sk-', '_sk-', 'sk_live_', 'Bearer ', 'Bearer', 'AKIA', 'AIza', 'xoxb-', 'npm_', '\\', '\\u', '%0', '[1', '[', ESC, `${ESC}[`, `${ESC}[1m`, `${ESC}[1`, `${ESC}(`, '\x9b', '-----BEGIN PRIVATE KEY-----', '-----BEGIN ', '-----BEGIN A', '-----END PRIVATE KEY-----', '-', ' ', 'A', '1', '\n', `${ESC}[1meyJ`, `${KEYS.github} `, `${ESC}[1m${KEYS.github}${ESC}[m `]
+const HOSTILE = ['eyJ', 'xeyJ', 'xeyJaaaaaaaa.', 'xeyJ.eyJ', `x${ESC}[1meyJ`, 'eyJ-', 'eyJaaaaaaaa.', 'a.', 'a-', 'a://', 'a:', 'a://b:', 'ghp_', 'sk-', '_sk-', 'sk_live_', 'Bearer ', 'Bearer', 'AKIA', 'AIza', 'xoxb-', 'npm_', '\\', '\\u', '%0', '[1', '[', ESC, `${ESC}[`, `${ESC}[1m`, `${ESC}[1`, `${ESC}(`, '\x9b', '-----BEGIN PRIVATE KEY-----', '-----BEGIN ', '-----BEGIN A', '-----END PRIVATE KEY-----', '-', ' ', 'A', '1', '\n', `${ESC}[1meyJ`, `${KEYS.github} `, `${ESC}[1m${KEYS.github}${ESC}[m `]
 const slow = HOSTILE.map((x) => { const text = x.repeat(Math.ceil(400_000 / x.length)), t = performance.now(); redactSecrets(text); return [x, Math.round(performance.now() - t)] }).sort((a, b) => b[1] - a[1])
 ok('one-redact.10 400,000 characters of anything take well under a second', slow[0][1] < 1000, say(slow.slice(0, 4)))
 

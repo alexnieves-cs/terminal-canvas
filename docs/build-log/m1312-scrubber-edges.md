@@ -5,7 +5,7 @@ The scrubber every export, answer and shared view goes through (`src/shared/reda
 ## Decided
 
 - **A key is known by its own beginning.** The boundary is gone from both ends of every pattern whose beginning is no word's ending.
-- **Some keep "no letter before it"**: `Bearer`, `gh?_`, `sk-`, `sk_live_`, `npm_`, `hf_` and a JWT's `eyJ`. Without it "PasswordBearer", "keyJsonSchema.…", "highs_" before a hash, "task-…", "risk_test_…", "pnpm_" and "shelf_" would be taken for keys. A letter that ends an escape or a terminal code does not count as one, and a GitHub token made as they are made is known even then.
+- **Some keep "no letter before it"**: `Bearer`, `gh?_`, `sk-`, `sk_live_`, `npm_`, `hf_` and a JWT's `eyJ`. Without it "PasswordBearer", "keyJsonSchema.…", "highs_" before a hash, "task-…", "risk_test_…", "pnpm_" and "shelf_" would be taken for keys. A letter that ends an escape or a terminal code does not count as one, and a GitHub token made as they are made is known even then, as is a JWT whose middle part begins `eyJ` too.
 - **Colours are taken out to look, and put back.** A search tool colours part of a key, which cut it in two. What is not a key keeps every code at its place, and a code inside what is replaced follows the placeholder. A code that moves the cursor parts two words, so it is left in. A window's title and a link's address are words, so they are read as words.
 - **What is joined to the end of a key goes with it** when it could be more of the key. Nobody can tell where it ends.
 - **Every pattern reads the text once.** The old one for addresses, and the one for private keys, began again at each possible start, so a long printed line could hold up the app.
