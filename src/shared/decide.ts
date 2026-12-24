@@ -38,10 +38,10 @@ export interface DecideItem {
 
 export interface DecideRoom { id: string; name: string; goal: string; /** One line: who is at work, and what waits. */ state: string }
 
-/** The proof, short. Everything on it was recorded; what was not is absent, or said to be missing. */
 /** `note`: "new", "binary", or the name it had. A new file that is not committed yet has no counts, and that is not nought. */
 export interface DecideFile { path: string; added: number; removed: number; note?: string }
 
+/** The proof, short. Everything on it was recorded; what was not is absent, or said to be missing. */
 export interface DecideShort {
   item: DecideItem
   /** Where it stands, as the proof says it. */

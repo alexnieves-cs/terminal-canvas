@@ -92,7 +92,7 @@ export function DecideDoor({ engine }: { engine: OneEngine }): JSX.Element {
     if (p === undefined || item.kind !== 'request') return { kind: 'show', short: { ...short, cannot: item.why }, subject: { thing: '' } }
     const a = approvalAction(p.input)
     // The card in the app has its own line for this, and it can be the very thing that is sent.
-    const why = p.input.description, about = typeof why === 'string' && why !== a.action && a.rest?.includes(JSON.stringify(why)) !== true ? why : undefined
+    const why = p.input.description, about = why === undefined || why === a.action ? undefined : typeof why === 'string' ? why : JSON.stringify(why, null, 2)
     const rest = [about, a.rest].filter((t) => t !== undefined).join('\n\n')
     return {
       kind: 'show', subject: { thing: JSON.stringify([p.toolName, p.input]) },

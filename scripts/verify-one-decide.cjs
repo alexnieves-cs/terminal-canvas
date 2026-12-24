@@ -264,6 +264,9 @@ async function windowHalf() {
   ok('one-decide.ask.3 a request that became another one under the same number is not allowed; the one that was read is, this once', !swapped.ok && swapped.no === 'moved' && yes.ok && say(e.answers) === say([{ id: 'solo', requestId: '1', answer: { allow: true } }]), say([swapped, yes, e.answers]))
   e.chat('solo', { pending: [pend('7', 'mcp__wiki__edit', { path: 'home', description: 'everything it would write' })] })
   const told = await e.door.show(T.askId('solo', '7'))
+  e.chat('solo', { pending: [pend('8', 'mcp__tracker__create', { summary: 'a bug', description: { type: 'doc', content: ['PAYLOAD'] } })] })
+  const formed = await e.door.show(T.askId('solo', '8'))
+  ok('one-decide.ask.6 so is a description that is not text', /PAYLOAD/.test(formed.short.request.rest), say(formed.short?.request))
   ok('one-decide.ask.5 what a tool is given as its description is part of what you allow, and is shown', told.short.can.includes('allow') && /everything it would write/.test(told.short.request.rest), say(told.short?.request))
   const mine = T.askId(`${e.id}c1`, '1'), k3 = await e.door.show(mine); e.refuse = true
   const beaten = await e.door.answer(k3.key, 'deny')

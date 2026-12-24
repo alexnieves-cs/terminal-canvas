@@ -38,7 +38,7 @@ door.onChanged(() => { /* ask for the list again */ })
 
 ## What it does not do
 
-- See work in a workspace that is not open. Rooms move on only in the open one, so nothing new waits there.
+- See work in a workspace that is not open. Agents there keep running and may need you, and this list does not show them. Say "in the open workspace" where it is empty.
 - Answer with the window closed. The lane for the menu bar keeps it open and hidden.
 - List a room you have not looked over. Its line says to do that.
 - Say who else is waiting on another computer: a team's own requests stay in the app.

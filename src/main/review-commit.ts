@@ -61,8 +61,9 @@ const warnStaleIndex = (r: GitResult): void => {
  * Turn the work a review node reports into a commit, without ever writing the
  * repository's own index.
  *
- * Seven calls, or eight when the commit deleted something. Two of them are the
- * HEAD reads that bracket the preparation and one more reads the new sha back;
+ * Seven calls, or eight when the commit deleted something, and two more for an
+ * accept, which holds the commit's tree against the one that was read (M1210).
+ * Two of them are the HEAD reads that bracket the preparation and one more reads the new sha back;
  * of the rest, four run against a scratch GIT_INDEX_FILE and the reconciles at
  * the end deliberately do not, because they are the ones meant to write the
  * real index — one staging what the commit contains by blob sha, and one
@@ -121,6 +122,9 @@ export function createReviewCommitter(
       const staged = await deps.run(buildStageArgs(req.root, req.paths), scratch)
       if (!staged.ok) return { kind: 'failed', detail: detailOf(staged) }
 
+      // M1210. What was read, as a tree: a hook may stage something else, and the commit then holds what nobody read.
+      const meant = req.expect === undefined ? null : await deps.run(['-C', req.root, 'write-tree'], scratch)
+
       // THE SECOND HEAD READ, and its POSITION is the guard. The scratch index
       // is seeded from HEAD at the top and this commit parents on HEAD here,
       // so a commit that landed in between is silently reverted for every file
@@ -138,9 +142,6 @@ export function createReviewCommitter(
       // moved" are different facts, and refusing on the first would make an
       // unreadable HEAD a permanently unusable commit button; the transaction
       // below is no worse off than it was before this guard existed.
-      // M1210. What was read, as a tree: a hook may stage something else, and the commit then holds what nobody read.
-      const meant = req.expect === undefined ? null : await deps.run(['-C', req.root, 'write-tree'], scratch)
-
       const now = await deps.run(buildHeadArgs(req.root))
       if (now.ok && now.stdout.trim() !== before.stdout.trim()) return { kind: 'head-moved' }
 
