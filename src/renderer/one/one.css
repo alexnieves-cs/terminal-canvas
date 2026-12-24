@@ -10,6 +10,11 @@
   font-size: var(--z-fs-body);
 }
 
+/* M1271. The covered app keeps its size and goes on running, and none of it is styled, laid out or painted: xterm
+   stops drawing by itself, because nothing in there is on the screen. Not `display: none`, which would size every
+   terminal to nothing, and not `visibility: hidden`, which still lays all of it out. */
+body[data-one-zoom] > * .app, body[data-one-zoom] > .app { content-visibility: hidden; }
+
 [data-eight] .one__stage {
   position: absolute;
   inset: 0;

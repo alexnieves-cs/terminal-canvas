@@ -1,3 +1,4 @@
+import { isCovered, onCoverChange } from '../covered'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import type { ChatPanel } from '@renderer/panels/panels'
 import { displayPath } from '@shared/display-path'
@@ -84,8 +85,10 @@ type ToolDiff =
 
 /** M167. The turn's time as a clock reading — hours and minutes, the day on the title. */
 function clockOf(at: number): string {
-  return new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return CLOCK.format(at)
 }
+/** One for every row: `toLocaleTimeString` with options builds a formatter on every call, and every row asks on every render. */
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
 const ToolRow = memo(function ToolRow({ row, panelId, reveal }: { row: Extract<ChatRow, { kind: 'tool' }>; panelId: string; reveal?: () => void }): JSX.Element {
   const [open, setOpen] = useState(false)
@@ -326,11 +329,16 @@ export function ChatConversation(props: ChatConversationProps): JSX.Element {
   useEffect(() => {
     const el = bodyRef.current
     if (!el) return
-    if (stickRef.current) el.scrollTop = el.scrollHeight
+    // Covered, nobody sees it, and asking for the height lays the whole transcript out. The effect below catches up.
+    if (stickRef.current && !isCovered()) el.scrollTop = el.scrollHeight
     // The pending count is a dependency too: the question block pinned under
     // the well shrinks it, and without this the newest line hid behind the
     // question the moment it mattered (M76's critic).
   }, [rows, snapshot?.pending.length])
+  useEffect(() => onCoverChange(() => {
+    const el = bodyRef.current
+    if (el && stickRef.current && !isCovered()) el.scrollTop = el.scrollHeight
+  }), [])
   const onScroll = (): void => {
     const el = bodyRef.current
     if (!el) return

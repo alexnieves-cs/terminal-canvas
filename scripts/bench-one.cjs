@@ -31,6 +31,7 @@
    Trees take turns, run by run. Only trees of one job can be compared.
 
    Flags: --tree <dir> --base <dir> --terminals 15 --chats 15 --runs 3 --seconds 6
+          --every 50   milliseconds between two pieces of a sentence a chat writes
           --only floor,fly --no-profile --out <file> --shots <dir> */
 'use strict'
 
@@ -49,7 +50,7 @@ const PHASES = ['floor', 'room', 'screen', 'terminal', 'pan', 'zoom', 'pinch', '
 const BUSY_BIN = join(R.ROOT, 'scripts', 'fixtures', 'busy-agent')
 
 function flags(argv) {
-  const f = { tree: R.ROOT, base: null, terminals: 15, chats: 15, runs: 3, seconds: 6, only: PHASES, profile: true, shots: null, out: join(R.ROOT, 'out', 'bench-one.json') }
+  const f = { tree: R.ROOT, base: null, terminals: 15, chats: 15, runs: 3, seconds: 6, every: 50, only: PHASES, profile: true, shots: null, out: join(R.ROOT, 'out', 'bench-one.json') }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const val = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${a} needs a value`); return v }
@@ -59,13 +60,14 @@ function flags(argv) {
     else if (a === '--chats') f.chats = Number(val())
     else if (a === '--runs') f.runs = Number(val())
     else if (a === '--seconds') f.seconds = Number(val())
+    else if (a === '--every') f.every = Number(val())
     else if (a === '--only') f.only = val().split(',')
     else if (a === '--out') f.out = resolve(val())
     else if (a === '--shots') f.shots = resolve(val())
     else if (a === '--no-profile') f.profile = false
     else throw new Error(`unknown flag ${a}`)
   }
-  for (const k of ['terminals', 'chats', 'runs', 'seconds']) if (!Number.isInteger(f[k]) || f[k] < 1) throw new Error(`--${k} must be a whole number`)
+  for (const k of ['terminals', 'chats', 'runs', 'seconds', 'every']) if (!Number.isInteger(f[k]) || f[k] < 1) throw new Error(`--${k} must be a whole number`)
   for (const p of f.only) if (!PHASES.includes(p)) throw new Error(`no phase ${p}`)
   return f
 }
@@ -160,7 +162,7 @@ async function runOnce(tree, f, index) {
   chmodSync(join(BUSY_BIN, 'claude'), 0o755)
   const socket = `one-${'x'.repeat(120)}` // too long for tmux, so the app takes its direct backend (perf-stage1.cjs says why)
   // `__m73Chat` and the render counts are the harness's doors, open under TC_FULL as in every suite.
-  const app = R.launchApp({ userData, socket, root: tree.dir, env: W.walkEnv(machine, { TC_FULL: '1', PATH: `${BUSY_BIN}:${process.env.PATH}` }) })
+  const app = R.launchApp({ userData, socket, root: tree.dir, env: W.walkEnv(machine, { TC_FULL: '1', TC_BUSY_EVERY: String(f.every), PATH: `${BUSY_BIN}:${process.env.PATH}` }) })
   live.stop = async () => { await app.kill(); R.cleanup(userData, socket) }
   try {
     await app.ready()

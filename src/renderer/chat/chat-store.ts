@@ -1,10 +1,11 @@
 import { approvalRisk } from '@shared/approval-risk'
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { addTotals } from '@shared/cost'
 import type { AgentSessionEvent, AgentSessionSnapshot, CapHold } from '@shared/agent-session'
 import type { TranscriptTurn } from '@shared/transcript'
 import type { AutoStatus } from '@shared/auto'
 import { approvalAction, toolArgument, type LiveMessage } from './chat-model'
+import { isCovered, onCoverChange } from '../covered'
 import type { PendingApproval } from '@renderer/shell/rail-sections'
 
 /**
@@ -62,6 +63,23 @@ export interface ChatState {
 }
 
 const states = new Map<string, ChatState>()
+/** How far behind the readers of a covered canvas may be, and those of one chat in it. */
+const VERSION_MS = 200
+const CHAT_MS = 1000
+
+/**
+ * M1271. `run` at once, as ever, while the canvas is seen. While the One zoom window covers it, at most once in
+ * `ms`: thirty agents at work change a chat some eighty times a second, and each change rendered a canvas nobody
+ * could see. Nothing is dropped: what came in between is told at the end of the wait, or when the cover goes.
+ */
+function whileCovered(ms: number, run: () => void): (() => void) & { stop(): void } {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = (): void => { if (timer === undefined) return; clearTimeout(timer); timer = undefined; run() }
+  const off = onCoverChange(flush)
+  const tell = (): void => { if (!isCovered()) run(); else timer ??= setTimeout(flush, ms) }
+  return Object.assign(tell, { stop: () => { off(); clearTimeout(timer); timer = undefined } })
+}
+
 const listeners = new Map<string, Set<() => void>>()
 
 const EMPTY: ChatState = Object.freeze({ snapshot: null, turns: [], live: null, refusal: null }) as ChatState
@@ -76,9 +94,15 @@ function notify(id: string): void {
  * M105. One version for every chat at once, for the few readers that count
  * ACROSS chats (the dock's capsules) — a primitive, so useSyncExternalStore
  * re-renders only when some chat's state object was replaced.
+ *
+ * M1271. MORE WORDS IN AN ANSWER DO NOT MOVE IT. Every reader of this asks for
+ * a chat's status, turns, holds or whether it is writing, never for the text so
+ * far, and the canvas is one of them: thirty chats writing rendered all of it
+ * tens of times a second. The text is for the panel's own subscription.
  */
 let chatsVersion = 0
 const versionListeners = new Set<() => void>()
+const tellVersion = whileCovered(VERSION_MS, () => { for (const cb of [...versionListeners]) cb() })
 export function useChatsVersion(): number {
   return useSyncExternalStore(
     (cb) => { versionListeners.add(cb); return () => { versionListeners.delete(cb) } },
@@ -87,11 +111,17 @@ export function useChatsVersion(): number {
   )
 }
 
+/** The same state with more of the live answer's text. Nothing that is read across chats changed. */
+function updateText(id: string, next: ChatState): void {
+  states.set(id, next)
+  notify(id)
+}
+
 function update(id: string, next: ChatState): void {
   states.set(id, next)
   chatsVersion += 1
   notify(id)
-  for (const cb of versionListeners) cb()
+  tellVersion()
   syncApprovals()
   syncHolds()
 }
@@ -244,8 +274,14 @@ export function subscribeChat(id: string, cb: () => void): () => void {
   }
 }
 
+/** For the 7.x app: a chat the One zoom window covers catches up once a second. The new window takes `subscribeChat`. */
 export function useChat(id: string): ChatState {
-  return useSyncExternalStore((cb) => subscribeChat(id, cb), () => getChat(id), () => getChat(id))
+  const subscribe = useCallback((cb: () => void) => {
+    const tell = whileCovered(CHAT_MS, cb)
+    const off = subscribeChat(id, tell)
+    return () => { off(); tell.stop() }
+  }, [id])
+  return useSyncExternalStore(subscribe, () => getChat(id), () => getChat(id))
 }
 
 /** `agent:create` and `agent:transcript` answered: seed what a restored panel renders. */
@@ -480,7 +516,7 @@ export function applyChatEvent(event: AgentSessionEvent): void {
       const live = prev.live
       if (!live) return
       const blocks = live.blocks.map((b) => (b.index === event.index ? { ...b, text: b.text + event.text } : b))
-      update(event.id, { ...prev, live: { ...live, blocks } })
+      updateText(event.id, { ...prev, live: { ...live, blocks } })
       return
     }
     case 'turn': {
