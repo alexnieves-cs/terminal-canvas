@@ -1205,9 +1205,10 @@ export class AgentSessionManager {
       session.priorUsd = (session.priorUsd ?? 0) + session.procUsd
       session.procUsd = undefined
     }
+    const run = `r-${session.turnStem}-${++session.userTurns}`
     proc.onData((chunk) => {
       if (this.sessions.get(session.id) !== session || session.proc !== proc) return
-      const { events, carry } = adapter.parseChunk(chunk, session.carry, { sessionId: session.sessionId })
+      const { events, carry } = adapter.parseChunk(chunk, session.carry, { sessionId: session.sessionId, run })
       session.carry = carry
       for (const event of events) this.handle(session, event)
       this.settle(session)
