@@ -22,6 +22,10 @@ const make = (className: string, tone?: Mark): HTMLElement => { const el = docum
 
 export class FeelStage {
   private readonly live = new Set<() => void>()
+  /** What the marks stand by, until they are gone. */
+  private readonly by = new Set<Element>()
+  /** The words of the gesture being drawn. */
+  private saying: HTMLElement[] = []
   /** What stands by something on the page, and goes when the camera takes that away. */
   private readonly here: HTMLElement
   /** `under` lies behind the level bar and the lead: light may shine on the page and not over its words. */
@@ -37,6 +41,7 @@ export class FeelStage {
     if (b.width < 1 || b.bottom < o.top || b.top > o.bottom || b.right < o.left || b.left > o.right) return null
     const list = el.closest('.room__brought, .room__feed')?.getBoundingClientRect()
     if (list !== undefined && (b.top > list.bottom - 8 || b.bottom < list.top + 8)) return null
+    this.by.add(el)
     return { x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height }
   }
   private layer(place: Place): Element | null { return this.root.querySelector(`.one-layer[data-one-level="${place.level}"][data-here]`) ?? this.root.querySelector(`.one-layer[data-one-level="${place.level}"]`) }
@@ -65,6 +70,8 @@ export class FeelStage {
     const still = isStill()
     // What stands still would stand beside the next one, and two rings at once say nothing about which is news.
     if (still) this.clear()
+    if (this.here.childElementCount === 0) this.by.clear()
+    this.saying = []
     let elsewhere = 0
     gesture.glances.forEach(({ moment, more }) => {
       const at = this.anchor(place, moment), told = tell(moment, more), tone = toneOf(moment)
@@ -172,7 +179,10 @@ export class FeelStage {
     el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`
     // The next thing may be told before the last has gone. Where the two would lie on each other the newer one stands.
     const lies = (o: HTMLElement): boolean => o.offsetLeft < x + wide && x < o.offsetLeft + o.offsetWidth && o.offsetTop < y + high && y < o.offsetTop + o.offsetHeight
+    // In one gesture what matters most is said first, and nothing said after it takes its place.
+    if (this.saying.some(lies)) { el.remove(); return }
     for (const old of this.host.querySelectorAll<HTMLElement>('.one-feel__said')) if (old !== el && lies(old)) old.remove()
+    this.saying.push(el)
     if (still) { this.stand(el, STAND_MS); return }
     const from = `translateY(${box === null ? -8 : 8}px) scale(0.96)`
     this.run(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none', offset: 0.09 }, { opacity: 1, transform: 'none', offset: 0.9 }, { opacity: 0, transform: 'none' }], { duration: STAND_MS })
@@ -201,8 +211,9 @@ export class FeelStage {
     this.run(caught, [{ transform: 'scale(0.9)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.3 }, { transform: 'scale(1.35)', opacity: 0 }], { duration: 620, delay: delay + duration * 0.9 })
   }
 
-  /** The camera has set off: what was drawn by an agent would be left hanging where it stood. */
-  leave(): void { this.here.replaceChildren() }
+  /** The camera has set off: what was drawn by an agent would be left hanging where it stood. With a list that scrolled, only
+   *  if something in it is what was marked: the talk between the agents goes to its newest line by itself, all day. */
+  leave(scrolled?: Node): void { if (scrolled === undefined || [...this.by].some((el) => scrolled.contains(el))) this.here.replaceChildren() }
   /** Everything off the page, now. */
   clear(): void { for (const over of [...this.live]) over() }
 }

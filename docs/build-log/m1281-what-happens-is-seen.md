@@ -39,15 +39,18 @@ for under three seconds.
   and would be played in the morning as news.
 - **Stopped is not failed.** An agent told to stop by a person, a limit or the app ends with code 143 or 130, not with none. Only an ending
   of its own, or a turn that ended in an error in the last seconds, is red (`hearFailures`).
-- **A bell that comes on the heels of another sound waits** 0.9 seconds and is not left out: each thing that needs you rings once.
-- **Scrolling takes the marks away** as the camera does. The floor scrolls without the camera setting off.
+- **A bell that comes on the heels of another sound waits** 0.9 seconds and is not left out: at most one waits, the one that matters most.
+- **Scrolling what a mark stands by takes it away** as the camera does. The floor scrolls without the camera setting off.
 - **With light and sound both off nothing is read.** What needs you is worked out from every conversation, which is the dear part.
-- **Words never lie on words.** The next thing may be told before the last has gone; where they would overlap the newer one stands.
+- **Words never lie on words.** The next thing may be told before the last has gone; where they would overlap the newer one stands, and in one gesture the one that matters most.
 - Lending is a ring at the room the agent left, and where it went. The floor draws the agent's own way across, as before.
 - Two programs both number their questions from 0, so a question is known by whose it is as well.
 - A crash is heard twice, once as the stop and about a second later as what it asks of you. They are two things.
 
 ## Not done
+
+An agent that is started again and fails within half a second is not shown failing a second time, and neither is a new one whose program ends
+at once: both are told as what then waits for you.
 
 Folding an accepted proof into its room waits for the proof to leave by itself, which lane YR is building. Nothing was heard on a real
 Mac: the sounds were checked as numbers, and by a stand-in that writes down what would play. The cost with thirty agents is for lane YS
