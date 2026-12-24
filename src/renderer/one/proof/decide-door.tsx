@@ -7,10 +7,11 @@ import { busyWith, handoverState, type Room } from '@shared/rooms'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import { approvalAction } from '@renderer/chat/chat-model'
 import { answerRequest } from '@renderer/chat/ChatConversation'
-import { getChat, isAnswered, useApprovals } from '@renderer/chat/chat-store'
+import { getChat, isAnswered, subscribeChat, useApprovals } from '@renderer/chat/chat-store'
 import { behindOf, landAccept, planAccept, type AcceptPlan } from '@renderer/decisions/accept-change'
 import { openPoints } from '@renderer/decisions/decisions-model'
 import { useRoomWaitings } from '@renderer/rules/ask-room'
+import { isChatPanel } from '@renderer/panels/panels'
 import { onAgentTransition } from '@renderer/session/agent-state-store'
 import type { OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
@@ -39,7 +40,7 @@ const STILL_MS = 300
 const TELL_MS = 250
 
 const no = (kind: DecideNo, reason: string): DecideReply => ({ kind: 'no', no: kind, reason })
-const GONE = no('gone', 'That does not wait for you any more.')
+const GONE = no('gone', 'That does not wait for you any more in the workspace that is open.')
 const MOVED = no('moved', 'It moved while you were looking, so nothing was done. Open it again to see it as it is now.')
 
 /** One reading of a piece of work. `whole`: everything was read, and the folder still held exactly this. */
@@ -78,9 +79,12 @@ export function DecideDoor({ engine }: { engine: OneEngine }): JSX.Element {
     const short: DecideShort = { item, story: [], checks: [], open: [], can: [] }
     if (p === undefined || item.kind !== 'request') return { kind: 'show', short: { ...short, cannot: item.why }, subject: { thing: '' } }
     const a = approvalAction(p.input)
+    // The card in the app has its own line for this, and it can be the very thing that is sent.
+    const why = p.input.description, about = typeof why === 'string' && why !== a.action && a.rest?.includes(JSON.stringify(why)) !== true ? why : undefined
+    const rest = [about, a.rest].filter((t) => t !== undefined).join('\n\n')
     return {
       kind: 'show', subject: { thing: JSON.stringify([p.toolName, p.input]) },
-      short: { ...short, request: { tool: p.toolName, action: a.action, risk: approvalRisk(p.toolName, p.input), ...(a.rest === undefined ? {} : { rest: a.rest }) }, can: ['allow', 'deny'] }
+      short: { ...short, request: { tool: p.toolName, action: a.action, risk: approvalRisk(p.toolName, p.input), ...(rest === '' ? {} : { rest }) }, can: ['allow', 'deny'] }
     }
   }
 
@@ -137,7 +141,7 @@ export function DecideDoor({ engine }: { engine: OneEngine }): JSX.Element {
       const kept = await now.current.engine.rooms.change((rs) => recordYourAccept(rs, itemId, change, merged, Date.now()))
       if (!kept.ok) console.warn(`the room could not record a merge: ${kept.reason}`)
     })
-    return r.merged ? { kind: 'done', said: r.said, itemId } : no('refused', r.said)
+    return r.merged ? { kind: 'done', said: r.said, itemId } : r.moved === true ? no('moved', 'It moved while it was being accepted, so nothing was merged. Open it again to see it as it is now.') : no('refused', r.said)
   }
 
   const sendBack = async (itemId: string, subject: DecideSubject, words: string): Promise<DecideReply> => {
@@ -248,8 +252,12 @@ function useTell(engine: OneEngine, rooms: readonly Room[] | null): void {
     }, TELL_MS)
   }, [])
   useEffect(soon, [soon, asks, rules, rooms, engine.workItems, engine.panels, engine.teammates])
+  // A chat too: you taking one over makes what it asks yours.
+  const chats = engine.panels.filter(isChatPanel).map((p) => p.rect.id).join('\n')
   useEffect(() => {
-    const off = [onAgentTransition(soon), engine.registry.subscribe(soon)]
-    return () => { for (const stop of off) stop(); if (timer.current !== null) clearTimeout(timer.current); timer.current = null }
-  }, [soon, engine.registry])
+    const off = [onAgentTransition(soon), engine.registry.subscribe(soon), ...(chats === '' ? [] : chats.split('\n').map((id) => subscribeChat(id, soon)))]
+    return () => { for (const stop of off) stop() }
+  }, [soon, engine.registry, chats])
+  // The new window was turned off: nothing waits here any more, and main says why.
+  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current); timer.current = null; window.canvas.decide?.changed() }, [])
 }

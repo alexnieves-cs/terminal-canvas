@@ -137,7 +137,11 @@ export function createDecide(deps: DecideDeps): Decide {
           s.answering = true
           s.answered = send(s, act, said)
           // The result is kept for as long again: a reply that was lost is asked for after it was made.
-          void s.answered.then(() => { s.until = now() + KEY_MS; s.answering = false })
+          void s.answered.then((r) => {
+            s.until = now() + KEY_MS; s.answering = false
+            // Nothing was asked of anybody, so the same press can be made again.
+            if (!r.ok && r.no === 'closed') s.answered = undefined
+          })
           return s.answered
         },
         onChanged(cb) { listeners.add(cb); return () => { listeners.delete(cb) } }

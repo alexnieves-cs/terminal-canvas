@@ -39,9 +39,9 @@ export async function planAccept(ctx: ReviewTaskContext, change: ReviewIdentity)
 /** The branch it would land on, when that has commits this change was never checked with. */
 export const behindOf = (plan: AcceptPlan): string | null => (plan.intoHead !== undefined && plan.intoHead !== plan.change.base ? plan.into : null)
 
-export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly ReviewFile[] | null, onMerged?: OnMerged): Promise<{ said: string; merged: boolean }> {
+export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly ReviewFile[] | null, onMerged?: OnMerged): Promise<{ said: string; merged: boolean; /** It, or the branch it lands on, is not what was read. */ moved?: true }> {
   const now = await window.canvas.review.identity({ root: ctx.lanePath, base: p.change.base })
-  if (!sameReviewIdentity(now ?? undefined, p.change)) return { said: MOVED, merged: false }
+  if (!sameReviewIdentity(now ?? undefined, p.change)) return { said: MOVED, merged: false, moved: true }
   let head = p.head
   if (p.uncommitted === true) {
     if (files === null) return { said: 'The list of changed files has not been read yet. Try again in a moment.', merged: false }
@@ -49,13 +49,13 @@ export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: r
       root: ctx.lanePath, message: ctx.title, expect: p.change,
       paths: files.flatMap((f) => (f.renamedFrom === undefined ? [f.path] : [f.renamedFrom, f.path]))
     })
-    if (done.kind === 'subject-moved' || done.kind === 'head-moved') return { said: MOVED, merged: false }
-    if (done.kind === 'nothing-to-commit') return { said: MOVED, merged: false }
+    if (done.kind === 'subject-moved' || done.kind === 'head-moved') return { said: MOVED, merged: false, moved: true }
+    if (done.kind === 'nothing-to-commit') return { said: MOVED, merged: false, moved: true }
     if (done.kind !== 'committed') return { said: `Nothing was accepted. The commit was refused: ${done.detail}`, merged: false }
     head = done.sha
   }
   const r = await window.canvas.lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head, expectInto: p.into, ...(p.intoHead === undefined ? {} : { expectIntoHead: p.intoHead }) })
-  if (r.kind !== 'merged') return { said: laneMergeOutcome(r), merged: false }
+  if (r.kind !== 'merged') return { said: laneMergeOutcome(r), merged: false, ...(r.kind === 'moved' ? { moved: true as const } : {}) }
   // It is merged whatever becomes of this record, so neither a failure here nor a save that never answers stops the task from being told.
   if (onMerged !== undefined) await Promise.race([onMerged(r, p.change), new Promise<never>((_, no) => { setTimeout(() => no(new Error('no answer')), RECORD_MS) })]).catch((e: unknown) => { console.warn(`the merge could not be recorded: ${String(e)}`) })
   // Recorded only once it landed: a cancelled or refused press read nothing into the record.

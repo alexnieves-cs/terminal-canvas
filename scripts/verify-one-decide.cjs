@@ -84,6 +84,8 @@ async function mainHalf() {
   const e = make({ closed: 'The window is closed.' }), se = [await e.menu.list(), await e.menu.show(item.id)]
   e.closed = null; const ke = await e.menu.show(item.id); e.closed = 'The window is closed.'; se.push(await e.menu.answer(ke.key, 'accept'))
   ok('one-decide.closed.1 with no window every question gets the sentence, and nothing is asked', se.every((r) => !r.ok && r.no === 'closed' && r.reason === 'The window is closed.') && e.asked.length === 1, say(se))
+  e.closed = null; const open = await e.menu.answer(ke.key, 'accept')
+  ok('one-decide.closed.2 what was refused because nobody could be asked can be pressed again once somebody can', open.ok, say(open))
 
   const secret = `ghp_${'a1B2'.repeat(9)}`
   const all = { item: { ...item, title: secret, why: secret, who: secret, room: { id: 'r', name: secret } }, standing: secret, asked: secret, changed: { files: 1, added: 1, removed: 0, list: [{ path: secret, added: 1, removed: 0 }] }, story: [{ did: secret, said: [secret], saw: [secret] }], checks: [{ command: secret, outcome: 'passed', onThisChange: true }], open: [secret], landing: secret, cannot: secret, can: [], extra: secret }
@@ -218,7 +220,7 @@ async function windowHalf() {
   const race = await scene(), wasRace = await race.door.show(race.work)
   race.beforeMerge = async () => { put(race.root, 'a.ts', 'let a = 3\n'); g(race.root, 'commit', '-qam', 'other') }
   const lost = await race.door.answer(wasRace.key, 'accept')
-  ok('one-decide.moved.2 main moving in the last moment, after it was compared, lands nothing either', !lost.ok && race.merges() === 0, say(lost))
+  ok('one-decide.moved.2 main moving in the last moment, after it was compared, lands nothing either', !lost.ok && lost.no === 'moved' && /Open it again/.test(lost.reason) && race.merges() === 0, say(lost))
   race.close()
 
   const b = await scene(), sb = await b.door.show(b.work), back = await b.door.answer(sb.key, 'send-back', 'Handle refunds too')
@@ -253,6 +255,9 @@ async function windowHalf() {
   e.chat('solo', { pending: [pend('1', 'Bash', { command: 'rm -rf ~' })] })
   const swapped = await e.door.answer(k.key, 'allow'), kk = await e.door.show(solo), yes = await e.door.answer(kk.key, 'allow')
   ok('one-decide.ask.3 a request that became another one under the same number is not allowed; the one that was read is, this once', !swapped.ok && swapped.no === 'moved' && yes.ok && say(e.answers) === say([{ id: 'solo', requestId: '1', answer: { allow: true } }]), say([swapped, yes, e.answers]))
+  e.chat('solo', { pending: [pend('7', 'mcp__wiki__edit', { path: 'home', description: 'everything it would write' })] })
+  const told = await e.door.show(T.askId('solo', '7'))
+  ok('one-decide.ask.5 what a tool is given as its description is part of what you allow, and is shown', told.short.can.includes('allow') && /everything it would write/.test(told.short.request.rest), say(told.short?.request))
   const mine = T.askId(`${e.id}c1`, '1'), k3 = await e.door.show(mine); e.refuse = true
   const beaten = await e.door.answer(k3.key, 'deny')
   ok('one-decide.ask.4 one that main says was answered already is not reported as done', !beaten.ok && beaten.no === 'answered', say(beaten))
@@ -262,6 +267,8 @@ async function windowHalf() {
   ok('one-decide.inert.1 a room that came from somewhere else gives nothing to answer until you have looked it over', lf.ok && lf.items.length === 0 && /Look it over/.test(lf.rooms[0].state) && !(await f.door.show(f.work)).ok, say(lf))
   await wait(300); const before = f.told; f.render(); f.render(); await wait(300); const same = f.told; f.chat(`${f.id}c1`, {}); f.close()
   ok('one-decide.tell.1 the window tells main once about a list, and not again when nothing in it changed', before === 1 && same === 1, say([before, same]))
+  const u = await scene({ panels: ['solo'], unread: true }); await wait(300); const quietNow = u.told; u.chat('solo', { pending: [pend('1', 'Bash', { command: 'ls' })] }); await wait(300); const asked = u.told; u.close(); await wait(50)
+  ok('one-decide.tell.2 it tells main when an agent starts to ask, and when the new window is turned off', asked === quietNow + 1 && u.told === asked + 1, say([quietNow, asked, u.told]))
 }
 
 /* ── How it is wired ─────────────────────────────────────────────────────── */
