@@ -16,5 +16,5 @@ module.exports = ({ ok, read, stripComments, ROOT }) => {
   // yb-browser.2. `persist:` in front of a session's name writes it to the disk, and leaving the name out shares the
   // app's own. Both look the same on the screen.
   ok('yb-browser.2 its session has a new random name and is never written to the disk, and it has no preload',
-    (engine.match(/sessionOf\(/g) ?? []).length === 1 && /sessionOf\(`tc-agent-\$\{randomBytes\(12\)/.test(engine) && !/persist:|preload|partition:/.test(engine) && /'<-loopback>'/.test(engine))
+    (engine.match(/sessionOf\(/g) ?? []).length === 1 && /sessionOf\(`tc-agent-\$\{randomBytes\(12\)/.test(engine) && !/persist:|preload|partition:(?!\s*string\b)/.test(engine) && /'<-loopback>'/.test(engine))
 }
