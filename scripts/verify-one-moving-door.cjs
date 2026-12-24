@@ -187,6 +187,31 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     for (let i = 0; i < 5; i += 1) { clock += 120_000; await w.runner.look() }
     return eq([open.length > 0, quiet, w.did.some((d) => d.startsWith('start '))], [true, [0, true], true])
   })
+  await check('door.look.1 looked over, work that had begun waits for the person and says why, the rest starts, and it can still be undone', async () => {
+    const a = app(), was = a.disk(); moved(a)
+    const items = a.store.current().workspaces.find((x) => x.id === a.ws).workItems.map((i) => ({ itemId: i.id, state: i.state }))
+    const rooms = a.store.rooms(a.ws), begun = rooms.flatMap((r) => M.startsIn(r, items).begun.map((b) => b.itemId))
+    const looked = rooms.map((r) => M.lookOver(r, items, { start: new Set([begun[0]]), stop: false, at: clock }).value)
+    a.store.saveRooms(a.ws, { rooms: looked, removed: [] })
+    const kept = a.store.rooms(a.ws), blocked = kept.flatMap((r) => r.handovers.filter((h) => R.handoverState(h).blocked !== undefined).map((h) => h.itemId))
+    const left = kept.flatMap((r) => M.startsIn(r, items).begun.map((b) => b.itemId))
+    const last = M.lastMove(kept), undone = a.moving.undo(a.ws, last.moveId), back = a.disk()
+    return eq([begun.length > 1, blocked.sort(), left, kept.every((r) => r.reviewed === undefined), undone.kind, back === was], [true, begun.slice(1).sort(), [begun[0]], true, 'undone', true])
+  })
+  await check('door.look.2 opened with nothing started, the runner starts nothing; a room somebody else looked over first is left as it is', async () => {
+    const a = app(); moved(a)
+    const items = a.store.current().workspaces.find((x) => x.id === a.ws).workItems.map((i) => ({ itemId: i.id, state: i.state }))
+    const w = watched(a); await w.rooms.load()
+    await w.rooms.change((rs) => ({ ok: true, value: rs.map((r) => M.lookOver(r, items, { start: new Set(items.map((i) => i.itemId)), stop: true, at: clock }).value) }))
+    for (let i = 0; i < 3; i += 1) { clock += 120_000; await w.runner.look() }
+    const r = w.rooms.get()[0], twice = M.lookOver(r, items, { start: new Set(), stop: false, at: clock })
+    return eq([w.did.filter((d) => d.startsWith('start ')), w.rooms.get().every((x) => x.stopped !== undefined), twice.value === r], [[], true, true])
+  })
+  await check('door.look.3 the last move is the one that can still be undone', () => {
+    const a = app(), s = a.moving.look(a.ws), one = moved(a, { without: [s.plan.rooms[0].key] }), two = moved(a), rooms = a.store.rooms(a.ws)
+    const used = rooms.map((r) => (two.roomIds.includes(r.id) ? { ...r, moves: [...r.moves, { ...r.moves[0], id: 'later' }] } : r))
+    return eq([M.lastMove(rooms).moveId, M.lastMove(used).moveId, M.lastMove([])], [two.moveId, one.moveId, null])
+  })
   await check('door.old.1 7.0.0 opens the moved canvas with nothing missing, and what it saves opens here', () => {
     const a = app(), was = old.parseLayout(a.disk()); moved(a)
     const there = old.parseLayout(a.disk())

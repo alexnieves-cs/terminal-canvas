@@ -59,15 +59,16 @@ export function createMoving(deps: MovingDeps): Moving {
   const refused = (reason: string): { kind: 'refused'; reason: string } => ({ kind: 'refused', reason })
 
   const restores = (): boolean => resolveSetting(deps.store.current().preferences, 'restore.layout') !== false
-  // As it was when the window got its canvas: turned on since, the file is still the older one.
-  const restored = restores()
+  // As it was when the window got its canvas, or at any look since: turned on again, the file is still the older one.
+  let wasOff = !restores()
 
   function look(workspaceId: unknown, changes?: unknown): MoveLook {
     // Said and not planned: "nothing to bring" would be wrong of a canvas this app cannot read.
-    if (deps.store.backupWritten()) return refused('A newer Terminal Canvas saved your canvas, and this one cannot read it. It is kept beside this app’s own file, with .bak on the end of its name')
+    if (deps.store.backupWritten()) return { kind: 'refused', newer: true, reason: 'A newer Terminal Canvas saved your canvas, and this one cannot read it. It is kept beside this app’s own file, with .bak on the end of its name' }
     // Then the file still holds the panels from before that was turned off, and the canvas on screen is another one. It does not
     // say to turn it on: the next save would put what is on screen over them.
-    if (!restored || !restores()) return refused('“Restore panel layout” is off in Settings, so the app does not keep the canvas you see, and nothing can be brought into rooms')
+    if (!restores()) wasOff = true
+    if (wasOff) return refused('“Restore panel layout” is off, or was when the app opened, so the app has not kept the canvas you see and cannot bring it into rooms')
     const plan = text(workspaceId) ? planMove(deps.store.current(), workspaceId, changesFrom(changes)) : null
     if (plan === null) return refused('That workspace is not here')
     return { kind: 'plan', plan, seal: sealOf(plan) }
