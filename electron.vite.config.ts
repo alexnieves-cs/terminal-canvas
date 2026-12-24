@@ -2,6 +2,8 @@ import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import * as esbuild from 'esbuild'
+import { version } from './package.json'
+import { doorShapes } from './scripts/lib/door-shapes-plugin'
 import { buildPhonePage } from './src/phone/build.mjs'
 
 /** M1311. The phone's page, left beside main's bundle as `out/main/phone/`: main is what hands it out (`main/phone-pages.ts`). */
@@ -46,7 +48,9 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
-    plugins: [react()],
+    plugins: [react(), doorShapes(__dirname)],
+    // Read by the practice room only (src/web/fake-bridge.ts); the app asks main.
+    define: { __TC_VERSION__: JSON.stringify(version) },
     build: {
       // M770. electron-vite leaves the renderer unminified, and the first chunk
       // the window parses before anything paints was 6.9MB of it. Whitespace
@@ -59,7 +63,8 @@ export default defineConfig({
       // here says its 0.9MB costs the first paint anything.
       cssMinify: false,
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') }
+        // M1292. The practice room is the same window over a played bridge, in a page of its own.
+        input: { index: resolve(__dirname, 'src/renderer/index.html'), practice: resolve(__dirname, 'src/renderer/practice.html') }
       }
     },
     esbuild: { minifyIdentifiers: false },
