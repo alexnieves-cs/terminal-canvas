@@ -19,11 +19,11 @@ before. Claude can build, Codex break and something else read. There is no scree
 - **A model is refused where the app cannot pass it on.** `takesModel` in the registry is `false` for the ACP rows (Copilot over
   ACP, Gemini, OpenCode, a custom one): no way to tell them has been measured, and a choice that reached nobody would be shown as made.
 - **Codex in a lane gets `workspace-write` and never asks.** `codex exec` starts read-only. An agent that was to build there said
-  it was done and had changed nothing. This holds for a room and for a task dispatched on the canvas,
-  and comes before a sandbox the person set in Codex's own settings. It cannot commit there (git's folder stays read-only), so
+  it was done and had changed nothing. This holds for a room, a task dispatched on the canvas, a plan step's
+  new agent and a tournament's entrant, and comes before a sandbox the person set in Codex's own settings. It cannot commit there (git's folder stays read-only), so
   the app makes the commit, and it has no network unless the person's Codex settings give it one.
 
-## Four faults this found in the Codex door
+## Six faults this found in the Codex door
 
 Measured with codex-cli 0.180.0.
 
@@ -31,6 +31,8 @@ Measured with codex-cli 0.180.0.
 |---|---|
 | `exec resume` starts read-only again, whatever the first turn had | It could build and then not fix. The setting and the model are now said on every turn. |
 | `exec resume` has no `--sandbox` | The second message of a chat with no folder was refused by the CLI. It goes in as `-c sandbox_mode=…`. |
+| A resume is refused in a folder that is no repository | The second message of a chat with no folder, again. The first turn's `--skip-git-repo-check` now goes on every turn. |
+| `--ask-for-approval` in front of `exec` is taken and does nothing | The thread's own record still said `on-request`, and Codex turned each request down itself. It goes in as `-c approval_policy=…`. |
 | Edits made with `apply_patch` (`file_change`) were left out of the conversation, tool calls and searches too | A room took the agent's own edit for the person's. An item the reader does not know is now kept as unknown, not dropped. |
 | Items are counted from 0 in every process, and every message is a process | The second answer took the place of the first. The process is now part of the id. |
 
@@ -52,7 +54,16 @@ Claude was real and signed in. **Codex was the real CLI with a scripted model be
 
 **An older app** (7.0.0) that opens and saves the same file drops what an agent runs on. Nothing else changes.
 
-**Left as they were:** a tournament's Codex entrant and a plan step's Codex agent do not go through `startOn`, so they still start
-read-only. The start sheet shows the task's backend and does not know the agent's.
+The last two rows of flags were read back from Codex's own record of a thread: both turns `never` and `workspace-write` in a
+lane, both turns `read-only` with no folder.
+
+**Left as they were**
+- A Codex conversation saved before this has no lane options, so it stays read-only. A new one is needed.
+- The start sheet shows the task's backend and does not know the agent's.
+- An arrangement of several agents needs a CLI that takes an appended prompt. If the agent runs on Codex it is refused, and the
+  refusal does not say the choice is the agent's. Only the first seat gets the agent's model.
+- Codex cannot commit in its lane, and *Open pull request* on the canvas refuses a lane with no commits. A room is not affected.
+- A room counts a helper that Codex started (an unknown item) as nothing done, so its edit is put down to the person. The runner's
+  lane has been told.
 
 **Not tried:** Codex with its own model. Copilot, Gemini and OpenCode in a room: Gemini's part is played by a stand-in.

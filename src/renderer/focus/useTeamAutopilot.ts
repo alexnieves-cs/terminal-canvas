@@ -6,6 +6,8 @@ import { autopilotMoves, noteDone, noteStart, pauseRun, runBriefSuffix } from '@
 import { planView, stepBrief, withStep, type TaskPlan } from '@shared/task-plan'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { AgentBackend } from '@shared/agent-session'
+import type { startOn } from '@shared/agent-engine'
+import type { AgentOptions } from '@shared/cost'
 import type { SpawnResult } from '@shared/ipc-contract'
 
 /**
@@ -34,11 +36,13 @@ export interface TeamAutopilotDeps {
   runsOf: (itemId: string) => readonly { command: string; exitCode: number | null; at: number }[]
   contextOf: (itemId: string) => { lanePath: string; onRunChecks?: (itemId: string, command: string) => Promise<string | null> } | undefined
   patchPlan: (itemId: string, plan: TaskPlan) => void
-  spawnChat: (opts: { cwd?: string; title: string; backend?: AgentBackend; teammateId?: string }) => Promise<SpawnResult>
+  /** M1250. What a step's new conversation runs on: the agent's own choice, or the task's. */
+  startOf: (item: PersistedWorkItem) => ReturnType<typeof startOn>
+  spawnChat: (opts: { cwd?: string; title: string; backend?: AgentBackend; agentOptions?: AgentOptions; teammateId?: string }) => Promise<SpawnResult>
 }
 
 export function useTeamAutopilot(deps: TeamAutopilotDeps): void {
-  const { workItems, itemOf, panels, runsOf, contextOf, patchPlan, spawnChat } = deps
+  const { workItems, itemOf, panels, runsOf, contextOf, patchPlan, startOf, spawnChat } = deps
   const version = useChatsVersion()
   // itemId → when its action counts as landed IN THE RENDERED RECORD. Settling
   // the promise is not enough: the patch reaches `workItems` a render later,
@@ -97,7 +101,7 @@ export function useTeamAutopilot(deps: TeamAutopilotDeps): void {
       void spawnChat({
         title: step.title,
         ...(cwd === undefined ? {} : { cwd }),
-        ...(item.backend === undefined ? {} : { backend: item.backend }),
+        ...startOf(item),
         ...(item.teammateId === undefined ? {} : { teammateId: item.teammateId })
       }).then(async (r) => {
         const now = latestPlan()

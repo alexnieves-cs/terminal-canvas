@@ -1647,16 +1647,14 @@ const isResult = (l) => l.includes('"type":"result"')
       later[0] === 'exec' && later[1] === 'resume' && later[2] === 'thread-1' && later[3] === 'again' && later.includes('--json'),
     JSON.stringify({ first, later }))
 
-  // M723 — codex.1.f. `--ask-for-approval` is a GLOBAL codex option: codex-cli
-  // 0.174.0 refuses it after `exec` ("unexpected argument") and exits, so a
-  // codex chat with an approval policy never started. handcheck 14 found it by
-  // reading the app's argv against `codex --help` and `codex exec --help`.
+  // codex.1.f. `--ask-for-approval` is refused after `exec` (M723, 0.174.0), and in front of it codex-cli 0.180.0
+  // takes it and does nothing: the thread's record still said `on-request` (M1250). Only the setting reaches it.
   const ruled = C.codexArgs({ cwd: '/w', text: 'go', resume: false, sessionId: '', agentOptions: { approvalPolicy: 'never', sandbox: 'read-only' } })
   const ruledLater = C.codexArgs({ cwd: '/w', text: 'go on', resume: true, sessionId: 'thread-1', agentOptions: { approvalPolicy: 'on-request' } })
-  ok('codex.1.f an approval policy goes in FRONT of `exec` (a global option), on the first turn and on a resume; the exec flags stay after it and the prompt stays last',
-    JSON.stringify(ruled.slice(0, 3)) === JSON.stringify(['--ask-for-approval', 'never', 'exec']) && ruled.indexOf('--ask-for-approval') === ruled.lastIndexOf('--ask-for-approval') &&
+  ok('codex.1.f an approval policy goes in as the setting, on the first turn and on a resume, and never as the flag codex ignores; the prompt stays last, and a resume in a folder with no repository is not refused',
+    ruled[0] === 'exec' && ruled[ruled.indexOf('-c') + 1] === 'approval_policy="never"' && !ruled.concat(ruledLater).includes('--ask-for-approval') &&
       ruled[ruled.indexOf('--sandbox') + 1] === 'read-only' && ruled.indexOf('--sandbox') > ruled.indexOf('exec') && ruled[ruled.length - 1] === 'go' &&
-      JSON.stringify(ruledLater) === JSON.stringify(['--ask-for-approval', 'on-request', 'exec', 'resume', 'thread-1', 'go on', '--json']),
+      JSON.stringify(ruledLater) === JSON.stringify(['exec', 'resume', 'thread-1', 'go on', '--json', '--skip-git-repo-check', '-c', 'approval_policy="on-request"']),
     JSON.stringify({ ruled, ruledLater }))
 }
 

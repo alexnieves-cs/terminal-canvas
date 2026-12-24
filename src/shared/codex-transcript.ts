@@ -1,5 +1,4 @@
 import type { TokenTotals, AgentOptions } from './cost'
-import { AGENT_CAPABILITIES } from './cost'
 import type { TranscriptEvent } from './transcript'
 import { isRecord } from './guards'
 
@@ -105,7 +104,7 @@ function itemCompleted(item: unknown, run: string): TranscriptEvent | Transcript
       return used(id, `${String(item.server ?? 'mcp')}.${String(item.tool ?? 'tool')}`, isRecord(item.arguments) ? item.arguments : {}, error ?? said, error !== undefined || item.status === 'failed')
     }
     case 'web_search':
-      return used(id, 'web_search', { query: typeof item.query === 'string' ? item.query : '' }, '', false)
+      return used(id, 'WebSearch', { query: typeof item.query === 'string' ? item.query : '' }, '', false)
     case 'reasoning':
     case 'todo_list':
     case 'error':
@@ -157,43 +156,27 @@ export interface CodexArgsInput {
 }
 
 /**
- * The argv. First turn: `[--ask-for-approval …] exec --json -C <cwd>
- * --skip-git-repo-check [--sandbox …] [--model …] <prompt>`. Later turns:
- * `[--ask-for-approval …] exec resume <thread> <prompt> --json [--model …]
- * [-c sandbox_mode=…]` — the resume
- * subcommand takes the prompt positionally after the id and accepts the JSON
- * flag after it. `--skip-git-repo-check` because a chat's directory need not
- * be a repository and codex refuses to start in one that is not, with a
- * prompt this app has no stdin to answer.
+ * The argv. First turn: `exec --json -C <cwd> --skip-git-repo-check
+ * [--sandbox …] [--model …] [-c approval_policy=…] <prompt>`. Later turns:
+ * `exec resume <thread> <prompt> --json --skip-git-repo-check [--model …]
+ * [-c approval_policy=…] [-c sandbox_mode=…]`: the resume subcommand takes the
+ * prompt positionally after the id and its flags after that.
+ * `--skip-git-repo-check` because a chat's directory need not be a repository
+ * and codex refuses to start in one that is not, on every turn, with a prompt
+ * this app has no stdin to answer.
  *
- * M723. `--ask-for-approval` is a GLOBAL option, not an `exec` one: codex-cli
- * 0.174.0 answers `exec --ask-for-approval never` with "unexpected argument"
- * and exits, so a codex chat with an approval policy set never started. Found
- * by handcheck 14 (the app's argv against `codex exec --help`). It goes in
- * front of the subcommand, where the TUI preset has always put it.
+ * M1250. The approval policy is the SETTING and not `--ask-for-approval`. That
+ * flag is refused after `exec` (M723), and in front of it codex-cli 0.180.0
+ * takes it and does nothing: the thread's own record still said `on-request`.
  */
-const CODEX_GLOBAL_OPTIONS: readonly (keyof AgentOptions)[] = ['approvalPolicy']
+const setting = (key: string, value: string | undefined): string[] => (value === undefined ? [] : ['-c', `${key}="${value}"`])
 
 export function codexArgs(input: CodexArgsInput): string[] {
-  const flags = AGENT_CAPABILITIES.codex.flags
-  const options: AgentOptions = input.agentOptions ?? {}
-  const global: string[] = []
-  for (const key of CODEX_GLOBAL_OPTIONS) {
-    const value = options[key]
-    const flag = flags[key]
-    if (value !== undefined && flag !== undefined) global.push(flag, value)
-  }
+  const { model, sandbox, approvalPolicy }: AgentOptions = input.agentOptions ?? {}
+  const told = [...(model === undefined ? [] : ['--model', model]), ...setting('approval_policy', approvalPolicy)]
   // M1250. A resume keeps the thread's model and NOT its sandbox: it goes back to the settings' own, which is
   // read-only, so an agent that could write in its first turn could fix nothing in its second. `exec resume` has no
   // --sandbox, only the setting behind it. Both measured with 0.180.0.
-  if (input.resume) return [...global, 'exec', 'resume', input.sessionId, input.text, '--json', ...(options.model === undefined ? [] : ['--model', options.model]), ...(options.sandbox === undefined ? [] : ['-c', `sandbox_mode="${options.sandbox}"`])]
-  const args = [...global, 'exec', '--json', '-C', input.cwd, '--skip-git-repo-check']
-  for (const key of Object.keys(flags) as (keyof AgentOptions)[]) {
-    if (CODEX_GLOBAL_OPTIONS.includes(key)) continue
-    const value = options[key]
-    const flag = flags[key]
-    if (value !== undefined && flag !== undefined) args.push(flag, value)
-  }
-  args.push(input.text)
-  return args
+  if (input.resume) return ['exec', 'resume', input.sessionId, input.text, '--json', '--skip-git-repo-check', ...told, ...setting('sandbox_mode', sandbox)]
+  return ['exec', '--json', '-C', input.cwd, '--skip-git-repo-check', ...(sandbox === undefined ? [] : ['--sandbox', sandbox]), ...told, input.text]
 }

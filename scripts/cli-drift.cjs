@@ -83,7 +83,7 @@ const flagPlan = (app) => {
   ]
   const codex = app.codexArgs({ cwd: '/w', text: 'x', resume: false, sessionId: 'x', agentOptions: { model: 'm', sandbox: 'read-only', approvalPolicy: 'on-request' } })
   const at = codex.indexOf('exec')
-  const resumed = app.codexArgs({ cwd: '/w', text: 'x', resume: true, sessionId: 'x', agentOptions: { model: 'm', sandbox: 'workspace-write' } })
+  const resumed = app.codexArgs({ cwd: '/w', text: 'x', resume: true, sessionId: 'x', agentOptions: { model: 'm', sandbox: 'workspace-write', approvalPolicy: 'never' } })
   const copilot = [...app.copilotArgs({ cwd: '/w', text: 'x', resume: true, sessionId: 'x', agentOptions: { model: 'm' }, attachments: ['/w/a.png'] }), ...(app.BACKENDS.copilot.sandboxArgs || [])]
   return {
     claude: [{ help: ['--help'], flags: flagsOf(claude) }],

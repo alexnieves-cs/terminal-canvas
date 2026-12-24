@@ -36,6 +36,8 @@ buildSync({
     export { createReviewCommitter } from './src/main/review-commit'
     export { createClashReader } from './src/main/lane-merge'
     export { createWatchRunner } from './src/main/watch-runner'
+    export { indexToolFiles } from './src/shared/tool-index'
+    export { toolArgument } from './src/renderer/chat/chat-model'
     export { watcherArgv } from './src/shared/task-flow'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['electron'], loader: { '.css': 'empty', '.woff2': 'empty' }, alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
 })
@@ -70,7 +72,9 @@ function runnerOf(turn, spawns) {
       const flag = (n) => (spec.args.includes(n) ? spec.args[spec.args.indexOf(n) + 1] : undefined)
       // As 0.180.0 does it: `exec resume` has no --sandbox and refuses it, and without the setting it is read-only again.
       if (resumed && spec.args.includes('--sandbox')) { await sleep(1); exit(2); return }
-      const sandbox = resumed ? /^sandbox_mode="(.*)"$/.exec(flag('-c') ?? '')?.[1] : flag('--sandbox')
+      // And in a folder that is no repository it starts nothing without this, in any turn.
+      if (!fs.existsSync(join(spec.cwd, '.git')) && !spec.args.includes('--skip-git-repo-check')) { await sleep(1); exit(1); return }
+      const sandbox = resumed ? /sandbox_mode="([^"]*)"/.exec(spec.args.join(' '))?.[1] : flag('--sandbox')
       const text = await go(resumed ? spec.args[at + 3] : spec.args.at(-1), sandbox === 'workspace-write')
       let k = 0 // codex counts from 0 in every process
       emit({ type: 'thread.started', thread_id: resumed ? spec.args[at + 2] : `thread-${spawns.length}` }); emit({ type: 'turn.started' })
@@ -214,7 +218,7 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     await w.until(over)
     const turns = M.getChat(w.panels[0].rect.id).turns.map((t) => t.role + t.blocks.map((b) => b.text ?? b.type).join('|'))
     const texts = ['Done.', 'It always said 3.'].map((x) => turns.findIndex((t) => t.startsWith('assistant') && t.endsWith(x)))
-    return { pass: w.state().stage === 'deciding' && w.state().blocked === undefined && !w.kinds().includes('changed') && fs.readFileSync(join(w.lane, 'add.js'), 'utf8') === good && texts[0] >= 0 && texts[1] > texts[0], turns: turns.map((t) => t.slice(0, 60)), ...said(w) }
+    return { pass: w.state().stage === 'deciding' && w.state().blocked === undefined && !w.kinds().includes('changed') && fs.readFileSync(join(w.lane, 'add.js'), 'utf8') === good && texts[0] >= 0 && texts[1] > texts[0] && w.spawns.filter((s) => s.cli === 'codex').every((s) => s.args.includes('approval_policy="never"')), turns: turns.map((t) => t.slice(0, 60)), ...said(w) }
   })
   await check('one-agents.keep.1 a change is for the next piece of work: whoever is in the middle of one goes on with what it began with', async () => {
     const w = await world({
@@ -240,7 +244,7 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
   })
   await check('one-agents.sandbox.1 a codex chat with no folder stays read-only after its first message, by a flag codex has there', () => {
     const args = (resume) => M.BACKEND_ADAPTERS.codex.args({ cwd: '/w', text: 'x', sessionId: 's', resume, sandbox: true, agentOptions: { sandbox: 'workspace-write' } }).join(' ')
-    return { pass: args(false).includes('--sandbox read-only x') && !args(false).includes('workspace-write') && args(true).includes('-c sandbox_mode="read-only"') && !args(true).includes('--sandbox'), first: args(false), later: args(true) }
+    return { pass: args(false).includes('--sandbox read-only x') && !args(false).includes('workspace-write') && args(true).includes('-c sandbox_mode="read-only"') && !args(true).includes('--sandbox') && args(true).includes('--skip-git-repo-check'), first: args(false), later: args(true) }
   })
 
   await check('one-agents.record.2 what codex changed, called and did not say is in its conversation, and its second answer does not take the place of its first', () => {
@@ -249,8 +253,11 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     const edit = read({ id: 'item_0', type: 'file_change', changes: [{ path: '/w/a.js', kind: 'add' }], status: 'completed' })
     const tool = read({ id: 'item_1', type: 'mcp_tool_call', server: 'gh', tool: 'merge', arguments: { pr: 1 }, status: 'completed', result: { content: [{ type: 'text', text: 'ok' }] } })
     const helper = read({ id: 'item_2', type: 'collab_tool_call', tool: 'spawn_agent' })[0], thought = read({ id: 'item_3', type: 'reasoning', text: 'x' })[0]
+    const failed = [{ type: 'file_change', changes: [], status: 'failed' }, { type: 'mcp_tool_call', status: 'failed' }].every((x) => read(x)[1].blocks[0].isError === true) && edit[1].blocks[0].isError === false
+    const looked = read({ type: 'web_search', query: 'q' })[0].blocks[0], two = { changes: [{ path: '/w/a.js' }, { path: '/w/b.js' }] }
+    const touched = M.indexToolFiles([{ id: 't', at: 1, role: 'assistant', blocks: [{ type: 'tool_use', id: 'u', name: 'edit', input: two }] }]).map((t) => t.path).join()
     const ids = ['a', 'b'].map((run) => read({ id: 'item_0', type: 'agent_message', text: 'x' }, run)[0].messageId)
-    return { pass: edit[0].blocks[0].name === 'edit' && edit[0].blocks[0].input.changes[0].path === '/w/a.js' && edit[1].blocks[0].content === '' && tool[0].blocks[0].name === 'gh.merge' && tool[1].blocks[0].content === 'ok' && helper.blocks[0].type === 'unknown' && thought.type === 'ignored' && ids[0] !== ids[1], edit, tool, helper, ids }
+    return { pass: edit[0].blocks[0].name === 'edit' && edit[0].blocks[0].input.changes[0].path === '/w/a.js' && edit[1].blocks[0].content === '' && tool[0].blocks[0].name === 'gh.merge' && tool[1].blocks[0].content === 'ok' && helper.blocks[0].type === 'unknown' && thought.type === 'ignored' && ids[0] !== ids[1] && failed && looked.name === 'WebSearch' && touched === '/w/a.js,/w/b.js' && M.toolArgument(two) === '/w/a.js and 1 more', arg: M.toolArgument(two), failed, looked, touched, edit, tool, helper, ids }
   })
 
   const ann = M.emptyTeammate('ann', 'Ann'), on = (t, to, how = {}) => M.changeEngine(t, to, { by: 'lead', at: 2, ...how })
@@ -273,9 +280,13 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     const bad = [{ backend: 'nobody', by: 'you', at: 1 }, { model: '--yolo', by: 'you', at: 1 }, { by: 'me', at: 1 }, 'codex', null].map(read)
     return { pass: say(read(JSON.parse(JSON.stringify(t.engine))).engine) === say(t.engine) && say(M.carryTeammate(t).engine) === say(t.engine) && bad.every((b) => b.name === 'Ann' && !('engine' in b)) && warnings.length === 5 && !('engine' in M.carryTeammate(ann)), read: read(t.engine), bad, warnings }
   })
+  await check('one-agents.door.2 a plan step\'s new agent and a tournament\'s entrant get what a lane needs too (read from their source)', () => {
+    const read = (f) => fs.readFileSync(join(ROOT, 'src', f), 'utf8'), pages = read('renderer/canvas/CenterPages.tsx')
+    return { pass: (pages.match(/startOn\(teammates/g) ?? []).length === 2 && !/backend: item\.backend/.test(pages + read('renderer/focus/useTeamAutopilot.ts')) && read('renderer/focus/useTeamAutopilot.ts').includes('...startOf(item)') && read('main/tournament-runner.ts').includes('...BACKENDS[s.backend].laneOptions') }
+  })
   await check('one-agents.door.1 the canvas\'s dispatch, which starts the building, asks the agent first (read from its source: the stand-in for it above does not run it)', () => {
     const verbs = fs.readFileSync(join(ROOT, 'src/renderer/canvas/useBoardVerbs.ts'), 'utf8').split('const dispatchWorkItemAttempt')[1].split('const dispatchWorkItem =')[0]
-    return { pass: /const start = startOn\(teammatesRef/.test(verbs) && (verbs.match(/\.\.\.start,/g) ?? []).length === 2 && !/carryBackend\(item\)|backendOf\((item|current)\)/.test(verbs) }
+    return { pass: verbs.includes('backendOf(standingPanel === undefined ? start : standingPanel.chat)') && /const start = startOn\(teammatesRef/.test(verbs) && (verbs.match(/\.\.\.start,/g) ?? []).length === 2 && !/carryBackend\(item\)|backendOf\((item|current)\)/.test(verbs) }
   })
   fs.rmSync(base, { recursive: true, force: true })
   const bad = results.filter((r) => !r.pass)
