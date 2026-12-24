@@ -400,9 +400,9 @@ check('handover.walk.1 4,000 random walks: nobody checks their own work, and no 
 
 /* ── When it asks you ─────────────────────────────────────────────────── */
 
-check('rule.request.1 Ask me asks everything; the other two answer what is not high risk; nothing ever answers high risk for you', () => {
+check('rule.request.1 Ask me asks everything that is not known to stay in its own copy; the other two answer what is not high risk; nothing ever answers high risk for you', () => {
   const who = (rule, r) => M.answerRequest(rule, r).who
-  return { pass: who('ask', ls) === 'you' && who('ask-risky', ls) === 'rule' && who('go', ls) === 'rule' && M.ROOM_RULES.every((r) => who(r, rm) === 'you') && who('nonsense', ls) === 'you' }
+  return { pass: who('ask', ls) === 'you' && who('ask-risky', ls) === 'rule' && who('go', ls) === 'rule' && M.ROOM_RULES.every((r) => who(r, rm) === 'you' && who(r, { ...rm, own: 'reads' }) === 'you' && who(r, { ...ls, own: 'reads' }) === 'rule') && who('nonsense', ls) === 'you' }
 })
 check('rule.request.2 a request that reaches outside the folder of the work is yours under every rule', () => {
   const who = (rule, r) => M.answerRequest(rule, r).who
@@ -422,7 +422,7 @@ check('pause.1 one waiting item goes on, two pause the room, and answering one s
   const one = base({ plan: works(3), handovers: two.slice(0, 1) }), both = base({ plan: works(3), handovers: two })
   const a = M.waitingFor(one, facts()), b = M.waitingFor(both, facts())
   const answered = base({ plan: works(3), handovers: [two[0], { itemId: 'w2', events: [...TO_DECIDE, E.mine(1, 9)] }] })
-  return { pass: a.length === 1 && !M.roomPaused(a) && M.startProblem(one, a) === null && b.length === 2 && M.roomPaused(b) && M.startProblem(both, b) !== null && !M.roomPaused(M.waitingFor(answered, facts())) && M.startProblem({ ...one, reviewed: false }, []).includes('somewhere else'), a, b }
+  return { pass: a.length === 1 && !M.roomPaused(a) && M.startProblem(one, a) === null && b.length === 2 && M.roomPaused(b) && M.startProblem(both, b) !== null && !M.roomPaused(M.waitingFor(answered, facts())) && M.startProblem({ ...one, reviewed: false }, []).includes('looked this room over'), a, b }
 })
 check('pause.2 work the rule will accept is not waiting for you; a request, a question and stuck work are', () => {
   const room = base({ rule: 'ask-risky', plan: works(3), handovers: two })

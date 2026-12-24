@@ -2244,7 +2244,8 @@ export interface CanvasBridge {
   }
   files: {
     /** `path` is absolute and UNEXPANDED `~` is allowed: main resolves it. */
-    list: (path: string) => Promise<DirResult>
+    /** `all`: names that start with a dot too, whatever Settings says. */
+    list: (path: string, all?: true) => Promise<DirResult>
   }
   /** M311. See COMBINE_RUN. */
   combine: {
