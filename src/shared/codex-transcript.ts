@@ -10,7 +10,7 @@ import { isRecord } from './guards'
  *
  * The shape differences that matter, each handled here and nowhere else:
  *   - The prompt is an ARGUMENT and the process runs ONE turn, so there is
- *     no stdin encoder and `codexArgs` takes the text. `exec resume <id>`
+ *     no stdin encoder and `codexArgs` takes the text. `exec -C <cwd> resume <id>`
  *     names the thread on every later turn (the CLI mints the id; the
  *     runtime adopts it from `thread.started`).
  *   - No deltas: an `agent_message` arrives complete, as one assistant
@@ -158,8 +158,8 @@ export interface CodexArgsInput {
 /**
  * The argv. First turn: `exec --json -C <cwd> --skip-git-repo-check
  * [--sandbox …] [--model …] [-c approval_policy=…] <prompt>`. Later turns:
- * `exec resume <thread> <prompt> --json --skip-git-repo-check [--model …]
- * [-c approval_policy=…] [-c sandbox_mode=…]`: the resume subcommand takes the
+ * `exec -C <cwd> resume <thread> <prompt> --json --skip-git-repo-check
+ * [--model …] [-c approval_policy=…] [-c sandbox_mode=…]`: the resume subcommand takes the
  * prompt positionally after the id and its flags after that.
  * `--skip-git-repo-check` because a chat's directory need not be a repository
  * and codex refuses to start in one that is not, on every turn, with a prompt
@@ -177,6 +177,8 @@ export function codexArgs(input: CodexArgsInput): string[] {
   // M1250. A resume keeps the thread's model and NOT its sandbox: it goes back to the settings' own, which is
   // read-only, so an agent that could write in its first turn could fix nothing in its second. `exec resume` has no
   // --sandbox, only the setting behind it. Both measured with 0.180.0.
-  if (input.resume) return ['exec', 'resume', input.sessionId, input.text, '--json', '--skip-git-repo-check', ...told, ...setting('sandbox_mode', sandbox)]
+  // And it keeps the FOLDER it began in, so one that began in the home folder because its lane was gone would
+  // write there once the lane was back. The folder is `exec`'s own option: `exec resume` has none.
+  if (input.resume) return ['exec', '-C', input.cwd, 'resume', input.sessionId, input.text, '--json', '--skip-git-repo-check', ...told, ...setting('sandbox_mode', sandbox)]
   return ['exec', '--json', '-C', input.cwd, '--skip-git-repo-check', ...(sandbox === undefined ? [] : ['--sandbox', sandbox]), ...told, input.text]
 }

@@ -34,6 +34,7 @@ Measured with codex-cli 0.180.0.
 | `exec resume` starts read-only again, whatever the first turn had | It could build and then not fix. The setting and the model are now said on every turn. |
 | `exec resume` has no `--sandbox` | The second message of a chat with no folder was refused by the CLI. It goes in as `-c sandbox_mode=…`. |
 | A resume is refused in a folder that is no repository | The second message of a chat with no folder, again. The first turn's `--skip-git-repo-check` now goes on every turn. |
+| A resume goes on in the folder the conversation began in | One that began in the home folder, because its lane was gone, would have written there once the lane was back. The folder is named on every turn. |
 | `--ask-for-approval` in front of `exec` is taken and does nothing | The thread's own record still said `on-request`, and Codex turned each request down itself. It goes in as `-c approval_policy=…`. |
 | Edits made with `apply_patch` (`file_change`) were left out of the conversation, tool calls and searches too | A room took the agent's own edit for the person's. An item the reader does not know is now kept as unknown, not dropped. |
 | Items are counted from 0 in every process, and every message is a process | The second answer took the place of the first. The process is now part of the id. |

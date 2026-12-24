@@ -68,16 +68,16 @@ function runnerOf(turn, spawns) {
     spawns.push(rec)
     const go = async (words, can) => { rec.prompts.push(words); rec.wrote = []; await sleep(2); return turn(cli, spec.cwd, words, can, rec) }
     if (cli === 'codex') void (async () => {
-      const at = spec.args.indexOf('exec'), resumed = spec.args[at + 1] === 'resume'
+      const at = spec.args.indexOf('resume'), resumed = at !== -1
       const flag = (n) => (spec.args.includes(n) ? spec.args[spec.args.indexOf(n) + 1] : undefined)
       // As 0.180.0 does it: `exec resume` has no --sandbox and refuses it, and without the setting it is read-only again.
       if (resumed && spec.args.includes('--sandbox')) { await sleep(1); exit(2); return }
       // And in a folder that is no repository it starts nothing without this, in any turn.
       if (!fs.existsSync(join(spec.cwd, '.git')) && !spec.args.includes('--skip-git-repo-check')) { await sleep(1); exit(1); return }
       const sandbox = resumed ? /sandbox_mode="([^"]*)"/.exec(spec.args.join(' '))?.[1] : flag('--sandbox')
-      const text = await go(resumed ? spec.args[at + 3] : spec.args.at(-1), sandbox === 'workspace-write')
+      const text = await go(resumed ? spec.args[at + 2] : spec.args.at(-1), sandbox === 'workspace-write')
       let k = 0 // codex counts from 0 in every process
-      emit({ type: 'thread.started', thread_id: resumed ? spec.args[at + 2] : `thread-${spawns.length}` }); emit({ type: 'turn.started' })
+      emit({ type: 'thread.started', thread_id: resumed ? spec.args[at + 1] : `thread-${spawns.length}` }); emit({ type: 'turn.started' })
       if (rec.wrote.length > 0) emit({ type: 'item.completed', item: { id: `item_${k++}`, type: 'file_change', changes: rec.wrote.map((path) => ({ path, kind: 'update' })), status: 'completed' } })
       emit({ type: 'item.completed', item: { id: `item_${k++}`, type: 'agent_message', text } })
       emit({ type: 'turn.completed', usage: { input_tokens: 9, cached_input_tokens: 0, output_tokens: 1 } }); exit(0)

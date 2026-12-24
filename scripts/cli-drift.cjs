@@ -90,8 +90,8 @@ const flagPlan = (app) => {
     codex: [
       // Before `exec` would be global options (codex --help). The app passes none since M1250; the rest are exec's.
       { help: ['--help'], flags: flagsOf(codex.slice(0, at)) },
-      { help: ['exec', '--help'], flags: flagsOf(codex.slice(at)) },
-      { help: ['exec', 'resume', '--help'], flags: flagsOf(resumed.slice(resumed.indexOf('exec'))) },
+      { help: ['exec', '--help'], flags: [...new Set([...flagsOf(codex.slice(at)), ...flagsOf(resumed.slice(0, resumed.indexOf('resume')))])] },
+      { help: ['exec', 'resume', '--help'], flags: flagsOf(resumed.slice(resumed.indexOf('resume'))) },
       // The opt-in app-server door (M722) is a subcommand, not a flag.
       { help: ['app-server', '--help'], flags: [] }
     ],
@@ -248,7 +248,9 @@ const selfTest = () => {
   const app = loadApp()
   const plan = flagPlan(app)
   ok('drift.5 claude gets the headless flags', plan.claude[0].flags.includes('--output-format') && plan.claude[0].flags.includes('--disallowed-tools') && plan.claude[0].flags.length > 5)
-  ok('drift.6 codex splits global and exec flags, and checks app-server', plan.codex[0].flags.length > 0 && plan.codex[1].flags.length > 0 && plan.codex[2].help[0] === 'app-server')
+  const codexHelp = (...help) => plan.codex.find((p) => p.help.join(' ') === help.join(' '))?.flags ?? null
+  ok('drift.6 codex: nothing goes before exec, the folder is asked of exec and not of exec resume, and app-server is checked',
+    codexHelp('--help')?.length === 0 && ['--sandbox', '-C', '-c'].every((f) => codexHelp('exec', '--help').includes(f)) && codexHelp('exec', 'resume', '--help').includes('--skip-git-repo-check') && !codexHelp('exec', 'resume', '--help').includes('-C') && codexHelp('app-server', '--help') !== null)
   ok('drift.7 copilot checks the sandbox flags and --acp', plan.copilot[0].flags.includes('--deny-tool') && plan.copilot[0].flags.includes('--acp'))
   ok('drift.8 every flag plan names a row in AGENT_SUPPORT', Object.keys(plan).every((id) => app.AGENT_SUPPORT.some((r) => r.id === id)))
   const t = report([{ id: 'a', label: 'A', watched: true, pkg: 'a', version: '1.0.0', checked: 3, problems: ['`a --help` no longer lists `--x`'] }, { id: 'b', label: 'B', watched: false, why: 'x' }], 'd')

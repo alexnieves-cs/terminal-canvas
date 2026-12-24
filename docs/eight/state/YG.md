@@ -6,7 +6,6 @@
 **Next**
 - M1251: model lists and plan use, only as the service reports them, and who should run on what, for the lead to call.
 - Then the agent's profile, opened from its shape anywhere, and what a room does near a limit.
-- In M1251: name the folder when a Codex conversation is resumed (`exec -C <folder> resume`). It keeps the folder it began in, so one that began in the home folder, because its lane was gone, could write there after a relaunch once the lane is back.
 
 **Blocked**
 - Nothing.
