@@ -41,7 +41,7 @@ export function eventWords(e: HandoverEvent): { did: string; words: string[]; sa
     case 'held': return { did: 'tried to break it and could not', words: e.said ? [e.said] : [], saw: e.checks.map(ran) }
     case 'read': return { did: e.clean ? 'read it cold and would accept it' : 'read it cold and would not accept it', words: [e.said], saw: [] }
     case 'changed': return { did: e.by === 'you' ? 'You changed it by hand' : e.agent === undefined ? 'It changed, and nobody saw who did it' : 'changed it', words: [], saw: [] }
-    case 'updated': return { did: `${e.from} moved on, and this work now has it too`, words: [], saw: e.conflicts.map((f) => `The two clashed in ${f}`) }
+    case 'updated': return { did: `${e.from} moved on, and this work now has it too`, words: [], saw: e.conflicts.map((f) => `a clash in ${f}`) }
     case 'blocked': return { did: `It stopped. ${e.why}`, words: [], saw: [] }
     case 'sent-back': return { did: 'You sent it back', words: [e.words], saw: [] }
     case 'accepted': return { did: e.by === 'you' ? `You accepted it into ${e.merged.into}` : e.by === 'rule' ? `The room's rule, ${ROOM_RULE_WORDS[e.rule]}, accepted it into ${e.merged.into}` : `It was merged into ${e.merged.into} outside this room`, words: [], saw: [] }
