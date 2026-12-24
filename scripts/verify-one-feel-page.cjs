@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const say = (x) => JSON.stringify(x)
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
-const watchdog = setTimeout(() => { console.log('FAIL  one.feel.watchdog did not finish in 150s'); app.exit(1) }, 150000)
+const watchdog = setTimeout(() => { console.log('FAIL  one.feel.watchdog did not finish in 240s'); app.exit(1) }, 240000)
 
 /** Hears sounds without a sound card, and writes down every element that is put on the layers. */
 const WATCH = `
@@ -49,9 +49,14 @@ app.whenReady().then(async () => {
   const kind = (list, what, mark) => list.filter((s) => s.what === what && (mark === undefined || s.mark === mark))
   ok('one.feel.page.1 work is seen to go from one agent to the other, and a break, a clean read and what needs you each have a shape of their own and words',
     kind(seen, 'spark').length >= 4 && kind(seen, 'pieces', 'fail').length > 0 && kind(seen, 'round', 'done').length > 0 && seen.some((s) => s.what === 'said' && s.mark === 'fail' && /found a problem in “/.test(s.words)) && seen.some((s) => /found nothing wrong in “/.test(s.words)) && kind(seen, 'said', 'need').length === 1, say(seen.map((s) => `${s.what} ${s.mark} ${s.words}`)))
-  ok('one.feel.page.2 with Reduce Motion nothing moves and everything is still told, by a ring and by words', calm.length > 0 && calm.every((s) => s.what === 'ring' || s.what === 'said') && ['fail', 'done', 'need'].every((m) => kind(calm, 'said', m).length > 0 && kind(calm, 'ring', m).length > 0) && calm.every((s) => s.moves === 0), say(calm.map((s) => `${s.what} ${s.mark} ${s.moves}`)))
+  ok('one.feel.page.2 with Reduce Motion nothing moves and everything is still told, by a ring and by words', calm.length > 0 && calm.every((s) => s.what === 'ring' || s.what === 'said') && ['fail', 'done', 'need'].every((m) => kind(calm, 'said', m).length > 0 && kind(calm, 'ring', m).length > 0) && calm.every((s) => s.moves === 0) && calm.some((s) => / has “.+” now$/.test(s.words)), say(calm.map((s) => `${s.what} ${s.mark} ${s.moves}`)))
   const layer = await a.js(`const l = [...document.querySelectorAll('.one-feel')]; return { hidden: l.every((x) => x.ariaHidden === 'true'), pointer: l.map((x) => getComputedStyle(x).pointerEvents).join() }`)
+  const up = `document.querySelector('.one-feel__here').childElementCount`
+  await a.until(`${up} > 0`, 'something drawn on the floor')
+  const scrolled = await a.js(`const was = ${up}; document.querySelector('[data-room-card]').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 })); return { was, now: ${up} }`)
+  ok('one.feel.page.8 what stood by a card goes when the floor is scrolled under it', scrolled.was > 0 && scrolled.now === 0, say(scrolled))
   // Into the room while the words are up: they go with what they stood by.
+  await a.until(`${up} > 0`, 'something drawn on the floor again')
   await a.js(`[...document.querySelectorAll('[data-room-card] button')].find((b) => /Faster photos/.test(b.textContent) || /Faster photos/.test(b.closest('[data-room-card]').textContent)).click()`)
   await sleep(250)
   const left = await a.js(`return document.querySelector('.one-feel__here').childElementCount`)
@@ -70,11 +75,11 @@ app.whenReady().then(async () => {
   await a.until(`seen.some((s) => s.what === 'ring' && s.mark === 'done')`, 'the light of accepting', 100).catch(async (e) => { throw new Error(`${e.message}: ${await a.js(`return document.querySelector('.one-layer[data-here]')?.innerText.slice(-300) + JSON.stringify(seen.map((s) => s.what + s.mark))`)}`) })
   const lit = await a.js(`const r = document.querySelector('.one-feel__ring'), s = document.querySelector('.proof.z8-sheet'), q = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.width] }; return r === null ? null : { ring: q(r), sheet: q(s) }`)
   ok('one.feel.page.4 accepting lights the proof itself', lit !== null && Math.abs(lit.ring[0] - lit.sheet[0]) < 3 && Math.abs(lit.ring[1] - lit.sheet[1]) < 3 && Math.abs(lit.ring[2] - lit.sheet[2]) < lit.sheet[2] * 0.06, say(lit))
-  const sounds = await a.js('return { made, notes }'), none = await still.js('return made'), behind = await dark.js('return { made, seen: seen.length }')
+  const sounds = await a.js('return { made, notes }'), none = await still.js('return made'), behind = await dark.js('return { made, seen: seen.length, happened: document.querySelectorAll("[data-room-card][data-needs-you], [data-room-card] [data-needs-you]").length }')
   const fell = [494, 330], bell = [440, 659]
   const has = (pair) => pair.every((hz) => sounds.notes.some((n) => n[1] === hz))
   ok('one.feel.page.5 turned on, a break falls and what needs you rings, on one audio context; it is silent until it is turned on, and in the background means not while you are here', sounds.made === 1 && has(fell) && has(bell) && none === 0 && behind.made === 0, say({ made: sounds.made, heard: sounds.notes.map((n) => n[1]), none, behind }))
-  ok('one.feel.page.6 with the light turned off nothing is drawn', behind.seen === 0, say(behind))
+  ok('one.feel.page.6 with the light turned off nothing is drawn', behind.seen === 0 && behind.happened > 0, say(behind))
   // The agents go on working, so it is asked of each thing by itself: is it still there well after its time?
   await a.js(`window.old = [...document.querySelectorAll('.one-feel__here > *, .one-feel > :not(.one-feel__here)')]`)
   await sleep(4200)

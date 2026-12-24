@@ -1,5 +1,5 @@
 import { heard, LOUDNESS, NOTES, type Note, type SoundWhen } from './notes'
-import type { MomentKind } from './moments'
+import { RANK, type MomentKind } from './moments'
 
 /** Made here and fetched from nowhere. Nothing exists until the first sound, and the Mac's audio is let go when it has died away. */
 let context: AudioContext | null = null
@@ -52,13 +52,20 @@ async function play(notes: readonly Note[]): Promise<void> {
   }
 }
 
-/** Returns whether it was played, which is what a check can ask. */
-export function sound(kind: MomentKind, when: SoundWhen): boolean {
-  const now = performance.now(), notes = heard(kind, when, document.hasFocus(), now - last)
-  if (notes === null) return false
+let later: { timer: number; kind: MomentKind } | null = null
+/** `when` is asked again when a sound that was put off comes due: it may have been turned off since. */
+export function sound(kind: MomentKind, when: () => SoundWhen): void {
+  const now = performance.now(), said = heard(kind, when(), document.hasFocus(), now - last)
+  if (said === null) return
+  if (said.after > 0) {
+    // One waits, the one that matters most.
+    if (later !== null && RANK.indexOf(later.kind) <= RANK.indexOf(kind)) return
+    if (later !== null) window.clearTimeout(later.timer)
+    later = { kind, timer: window.setTimeout(() => { later = null; sound(kind, when) }, said.after + 20) }
+    return
+  }
   last = now
-  void play(notes)
-  return true
+  void play(said.notes)
 }
 /** What it is like, for somebody who has just turned it on. */
 export function sample(): void { last = performance.now(); void play(NOTES['needs-you']!) }

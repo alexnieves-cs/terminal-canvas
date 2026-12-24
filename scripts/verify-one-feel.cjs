@@ -40,10 +40,14 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const shorter = M.momentsBetween([room([...old, built, found])], [room(old)], T)
   const takenBack = M.momentsBetween([room(old)], [room([...old, found, { kind: 'undone', at: T, by: 'you' }])], T)
   ok('one.feel.record.2 what is a minute old, another record under the same name, a step taken back: none of it is played', late.length + other.length + shorter.length + takenBack.length === 0, say({ late, other, shorter, takenBack }))
+  const again = M.momentsBetween([room(old)], [room([...old, found, { kind: 'undone', at: T, by: 'you' }, given('p:kit')])], T)
+  ok('one.feel.record.5 what is done after a step was taken back is still heard, in the same reading', kinds(again) === 'handed' && again[0].agent === 'p:kit', say(again))
 }
 {
   const merged = { into: 'main', sha: 's', at: T }
   const ends = (e) => M.momentsBetween([room([])], [room([e])], T)[0]
+  const night = ends({ kind: 'accepted', at: T, by: 'outside', merged: { ...merged, at: T - 25 * 3_600_000 } })
+  ok('one.feel.record.6 a merge made while the app was closed is not news when it is written down in the morning', night === undefined, say(night))
   const clean = ends({ kind: 'read', at: T, agent: 'p:b', change, clean: true, said: '' }), not = ends({ kind: 'read', at: T, agent: 'p:b', change, clean: false, said: '' }), yes = ends({ kind: 'accepted', at: T, by: 'rule', rule: 'go', risk: 'low', change, merged })
   ok('one.feel.record.3 a clean read is good, one that is not is a break, and accepting says who did', clean.kind === 'read' && not.kind === 'broken' && yes.kind === 'accepted' && /rule/.test(M.wordsOf(yes, undefined, 'x')), say({ clean, not, yes }))
 }
@@ -54,7 +58,7 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const was = [room(null), room(null, { id: 'r2' })]
   const hired = M.momentsBetween(was, [room(null, { moves: [move('hire', 1, [{ roomId: 'r1', part: 'team', key: 't:kit', after: seat() }])] }), was[1]], T)
   const lent = M.momentsBetween(was, [room(null, { moves: [lend] }), room(null, { id: 'r2', moves: [lend] })], T)
-  ok('one.feel.record.4 an agent is hired once, and lending one is one thing though two rooms write it down', kinds(hired) === 'hired' && lent.length === 1 && lent[0].kind === 'lent' && lent[0].toRoom === 'r2', say({ hired, lent }))
+  ok('one.feel.record.4 an agent is hired once, and lending one is one thing though two rooms write it down', kinds(hired) === 'hired' && lent.length === 1 && lent[0].kind === 'lent' && lent[0].toRoom === 'r2' && M.gestureOf(lent).glances.length === 1 && M.wordsOf(lent[0], 'Kit', undefined, 'Search') === 'Kit was lent to Search', say({ hired, lent }))
 }
 {
   const ask = [{ key: 'q 1', roomId: 'r1', agent: 'p:ada' }]
@@ -63,6 +67,15 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const ruled = M.hearNeeds(came.needs, [], 10_500)
   ok('one.feel.needs.1 it is told once, after a moment in which a rule may answer, and never for what waited when the app opened',
     open.moments.length + after.moments.length === 0 && came.moments.length === 0 && came.next === 11_200 && soon.moments.length === 0 && kinds(due.moments) === 'needs-you' && again.moments.length === 0 && ruled.moments.length === 0, say({ open: open.moments, after: after.moments, came, soon: soon.next, due: due.moments, again: again.moments }))
+}
+{
+  const chat = (over) => ({ status: 'idle', ...over }), seat = (c) => [{ roomId: 'r1', agent: 'p:ada', chat: c }]
+  const after = (...chats) => { let up = new Map(), said = []; for (const c of chats) { const r = M.hearFailures(up, seat(c), T); up = r.up; said = r.moments } return kinds(said) }
+  const crash = chat({ status: 'exited', exitCode: 1 })
+  ok('one.feel.failed.1 a program that ends badly is told once, and one that was down or not read yet when it was first looked at is not', after(chat(), crash) === 'failed' && after(chat(), crash, crash) === '' && after(crash) === '' && after(null, crash) === '')
+  ok('one.feel.failed.2 stopped by a person or a limit is not a failure, and red is not shown for it', [143, 130, 0, null, undefined].every((exitCode) => after(chat(), chat({ status: 'exited', exitCode })) === '') && after(chat(), { ...crash, withYou: { state: 'yours' } }) === '' && after(chat(), chat({ status: 'exited', exitCode: 137 })) === 'failed')
+  const wrong = (at) => chat({ lastTurn: { kind: 'error', at } })
+  ok('one.feel.failed.3 a turn that ends in an error is a failure though the program lives, unless it is an old one read back', after(chat({ status: 'streaming' }), wrong(T)) === 'failed' && after(chat(), wrong(T - 60_000)) === '')
 }
 {
   const many = Array.from({ length: 30 }, (_, i) => ({ kind: ['handed', 'read', 'broken', 'fixed', 'needs-you'][i % 5], roomId: `r${i % 6}`, itemId: `w${i}`, agent: `p:${i}`, at: T + i }))
@@ -77,8 +90,10 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   ok('one.feel.words.1 every kind has a colour and its own words, and red is only what broke or stopped', every.length === Object.keys(M.TONE).length && new Set(words).size === words.length && reds.join() === 'failed,broken' && words.every((w) => !w.includes('—')), say({ words, reds }))
 }
 {
-  const at = (kind, when, focused, since) => M.heard(kind, when, focused, since) !== null
+  const at = (kind, when, focused, since) => M.heard(kind, when, focused, since)?.after === 0
   ok('one.feel.sound.1 off is silent, in the background means only behind another window, and quiet news keeps its distance', !at('needs-you', 'off', false, 1e9) && !at('needs-you', 'behind', true, 1e9) && at('needs-you', 'behind', false, 1e9) && at('read', 'on', true, 1e9) && !at('read', 'on', true, 3000) && at('needs-you', 'on', true, 3000) && !at('needs-you', 'on', true, 300) && !at('handed', 'on', true, 1e9))
+  const late = M.heard('needs-you', 'on', true, 300)
+  ok('one.feel.sound.3 what needs you is told once, so on the heels of another sound it waits and is not left out', late !== null && late.after === 600 && M.heard('read', 'on', true, 300) === null, say(late))
   const longest = Math.max(...Object.values(M.NOTES).flat().map((n) => n.after + n.soft + n.rings)), loudest = Math.max(...Object.values(M.NOTES).map((ns) => ns.reduce((s, n) => s + n.loud, 0))) * M.LOUDNESS
   ok('one.feel.sound.2 every sound is short and quiet', longest < 1.3 && loudest < 0.2, say({ longest, loudest }))
 }

@@ -49,7 +49,7 @@ void main(){
   for(int i=0;i<${MAX_LIGHTS};i++){vec4 l=L[i];if(l.w<=0.)continue;vec2 d=v-l.xy;float a=l.w*exp(-dot(d,d)/(l.z*l.z));acc+=K[i]*a;w+=a;}
   float lo=pow(s.y/R.y,3.2)*(.42+.55*Q),m=.5+.5*sin(v.x*.0042+T*.45),n=.5+.5*sin(v.x*.0067-T*.36+2.);
   vec3 g=mix(mix(${glsl(BASE_RGB[0]!)},${glsl(BASE_RGB[1]!)},m),${glsl(BASE_RGB[2]!)},n*.55);g=mix(g,${glsl(BASE_RGB[3]!)},pow(m*n,3.)*.7);acc+=g*lo;w+=lo;
-  if(W.z>=0.){float r=length(W.xy-s),b=exp(-pow((r-W.z*U.x)/U.y,2.))*exp(-W.z*U.z)*U.w*min(1.,W.z*6.);acc+=V*b;w+=b;}
+  if(W.z>=0.){float r=(length(W.xy-s)-W.z*U.x)/U.y,b=exp(-r*r)*exp(-W.z*U.z)*U.w*min(1.,W.z*6.);acc+=V*b;w+=b;}
   vec3 k=acc/max(w,1e-3);float a=1.-exp(-w);
   vec3 light=mix(${glsl(GROUND.light.paper)},mix(vec3(1.),k,${GROUND.light.tint}),a*${GROUND.light.amount});
   vec3 dark=mix(${glsl(GROUND.dark.paper)},k*${GROUND.dark.tint},a*${GROUND.dark.amount});

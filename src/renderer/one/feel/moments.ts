@@ -43,9 +43,9 @@ function added(before: readonly HandoverEvent[], after: readonly HandoverEvent[]
   if (after.length <= before.length) return []
   const last = before[before.length - 1], same = after[before.length - 1]
   if (last !== undefined && (same === undefined || same.kind !== last.kind || same.at !== last.at)) return []
-  const more = after.slice(before.length)
-  // Taken back in the same breath: it did not happen.
-  return more.some((e) => e.kind === 'undone') ? [] : more
+  // Taken back in the same breath: it did not happen. What was done after that did.
+  const stands = new Set<HandoverEvent>(standingEvents(after))
+  return after.slice(before.length).filter((e) => stands.has(e))
 }
 
 /** Who had it before this: the last agent the record names. */
@@ -75,7 +75,8 @@ function fromEvents(roomId: string, itemId: string, events: readonly HandoverEve
       case 'fixed': return [{ kind: 'fixed', ...about, agent: e.agent }]
       // Read, and not good: it goes back to be fixed, as one that was broken does.
       case 'read': return [{ kind: e.clean ? 'read' : 'broken', ...about, agent: e.agent }]
-      case 'accepted': return [{ kind: 'accepted', ...about, by: e.by }]
+      // When it was merged, not when that was written down: a merge made while the app was closed is written as it opens.
+      case 'accepted': return [{ kind: 'accepted', ...about, at: e.merged.at, by: e.by }]
       default: return []
     }
   })
@@ -134,6 +135,32 @@ export function hearNeeds(was: Needs | null, items: readonly Needing[], now: num
   return { needs: { since, seen }, moments, next }
 }
 
+/* ── Somebody stopped ────────────────────────────────────────────────────── */
+
+/** What is known of an agent's conversation. Null while it has not been read. */
+export interface Seat { roomId: string; agent: AgentId; chat: { status: string; exitCode?: number | null; withYou?: unknown; lastTurn?: { kind: string; at?: number } } | null }
+
+/** Ended by an interrupt or by being told to: a person, a limit, or the app closing it. The program says so in its code, not by having none. */
+const TOLD_TO = new Set([129, 130, 143])
+function down(chat: NonNullable<Seat['chat']>, now: number): boolean {
+  if (chat.withYou !== undefined) return false
+  if (chat.status === 'exited') return typeof chat.exitCode === 'number' && chat.exitCode !== 0 && !TOLD_TO.has(chat.exitCode)
+  // The turn failed and the program is still there. Read back from the file it would be old, and is not news.
+  return chat.status !== 'streaming' && chat.status !== 'starting' && chat.lastTurn?.kind === 'error' && chat.lastTurn.at !== undefined && Math.abs(now - chat.lastTurn.at) < FRESH_MS
+}
+
+/** Who has gone down since the last reading. One that was down, or not read yet, when it was first looked at did not go down now. */
+export function hearFailures(was: ReadonlyMap<AgentId, boolean>, seats: readonly Seat[], now: number): { up: Map<AgentId, boolean>; moments: Moment[] } {
+  const up = new Map<AgentId, boolean>(), moments: Moment[] = []
+  for (const { roomId, agent, chat } of seats) {
+    if (chat === null) continue
+    const fell = down(chat, now)
+    if (fell && was.get(agent) === true) moments.push({ kind: 'failed', roomId, agent, at: now })
+    up.set(agent, !fell)
+  }
+  return { up, moments }
+}
+
 /* ── Many at once are one ────────────────────────────────────────────────── */
 
 export interface Gesture {
@@ -151,8 +178,8 @@ export function gestureOf(moments: readonly Moment[]): Gesture | null {
   const all = [...moments].sort(byRank), main = all[0]
   if (main === undefined) return null
   const rooms = new Map<string, Moment[]>()
-  // Handing over and lending are seen as the journey itself.
-  for (const m of all) if (m.kind !== 'handed' && m.kind !== 'lent') rooms.set(m.roomId, [...(rooms.get(m.roomId) ?? []), m])
+  // Handing over is seen as the journey itself.
+  for (const m of all) if (m.kind !== 'handed') rooms.set(m.roomId, [...(rooms.get(m.roomId) ?? []), m])
   return {
     main,
     glances: [...rooms.values()].slice(0, MOST).map((ms) => ({ moment: ms[0]!, more: new Set(ms.slice(1).filter((m) => m.itemId === undefined || m.itemId !== ms[0]!.itemId).map((m) => m.itemId ?? m.agent)).size })),
@@ -161,7 +188,7 @@ export function gestureOf(moments: readonly Moment[]): Gesture | null {
 }
 
 /** What stands beside the light, so that colour is never the only thing that says it. A title is anybody's words and may be long, so it is last and is what gets cut. */
-export function wordsOf(m: Moment, name: string | undefined, title: string | undefined): string {
+export function wordsOf(m: Moment, name: string | undefined, title: string | undefined, toRoom?: string): string {
   const what = title === undefined ? 'a piece of work' : `“${title}”`, who = name ?? 'An agent'
   switch (m.kind) {
     case 'broken': return `${who} found a problem in ${what}`
@@ -171,7 +198,7 @@ export function wordsOf(m: Moment, name: string | undefined, title: string | und
     case 'failed': return `${who} stopped with an error`
     case 'needs-you': return m.itemId === undefined ? `${who} asks you something` : `Waiting for you: ${what}`
     case 'hired': return `${who} joined`
-    case 'lent': return `${who} was lent out`
+    case 'lent': return `${who} was lent to ${toRoom ?? 'another room'}`
     case 'handed': return `${who} has ${what} now`
   }
 }

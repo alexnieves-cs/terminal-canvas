@@ -10,7 +10,7 @@ import { toneOf, type Gesture, type Moment, type MomentKind } from './moments'
  * opacity alone, which the compositor does without drawing anything again. It takes no pointer and no focus,
  * and it is hidden from a screen reader: the floor, the room and the lead say the same in words that stay.
  */
-export interface Told { words: string; /** What a parcel has written on it. */ title?: string; /** How many more things happened there. */ more: number; /** The room, when it is not the one in front. */ where?: string }
+export interface Told { words: string; /** What a parcel has written on it. */ title?: string; /** How many more things happened there. */ more: number; /** The room. Said only where the words stand by nothing on the page. */ where?: string }
 
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)', CARRY = 'cubic-bezier(0.5, 0.05, 0.25, 1)'
 /** How long the words stand. Long enough to look over and read them. */
@@ -76,17 +76,19 @@ export class FeelStage {
       if (moment === gesture.main) this.wave(moment, at?.box ?? null)
     })
     if (!still) gesture.trips.forEach((m, i) => this.trip(m, place, tell(m, 0), i * 110))
-    // Nothing travels, so the one who has it now is what is shown. What it has is written beside it already.
+    // Nothing travels, so the one who has it now is what is shown, and said. A room says one thing at a time.
     else for (const m of gesture.trips) {
-      const to = m.agent === undefined ? null : this.agent(place, m.roomId, m.agent)
-      if (to !== null) this.mark('handed', toneOf(m), { box: to, round: true }, true)
+      const at = this.anchor(place, m)
+      if (at === null) continue
+      this.mark('handed', toneOf(m), at, true)
+      if (!gesture.glances.some((g) => g.moment.roomId === m.roomId)) this.say(tell(m, 0), toneOf(m), at.clear, true, at.round && at.clear === at.box)
     }
   }
 
   /** Light that goes out over the whole ground from where it happened: seen across the room, and beside what you are reading. */
   private wave(m: Moment, box: Box | null): void {
     const o = this.host.getBoundingClientRect(), x = box === null ? o.width / 2 : box.x + box.w / 2, y = box === null ? 0 : box.y + box.h / 2
-    const how = m.kind === 'accepted' ? 'wide' : m.kind === 'needs-you' ? 'slow' : m.kind === 'hired' ? null : 'small'
+    const how = m.kind === 'accepted' ? 'wide' : m.kind === 'needs-you' ? 'slow' : m.kind === 'hired' || m.kind === 'lent' ? null : 'small'
     if (how !== null) rippleGround(o.left + x, o.top + y, toneOf(m), how)
   }
 
@@ -158,7 +160,7 @@ export class FeelStage {
 
   private say(told: Told, tone: Mark, box: Box | null, still: boolean, beside: boolean): void {
     const el = make('one-feel__said', tone), dot = document.createElement('i'), words = document.createElement('span')
-    words.textContent = `${told.where === undefined ? '' : `${told.where}: `}${told.words}${told.more > 0 ? `, and ${told.more} more` : ''}`
+    words.textContent = `${told.where === undefined || box !== null ? '' : `${told.where}: `}${told.words}${told.more > 0 ? `, and ${told.more} more` : ''}`
     words.dir = 'auto'
     el.append(dot, words);
     (box === null ? this.host : this.here).append(el)

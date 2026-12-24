@@ -35,6 +35,15 @@ for under three seconds.
   time, or when the camera sets off, because what they stood beside is then somewhere else.
 - **The ground takes a wave from anywhere** (`rippleGround` in `renderer/eight`), in the light of what happened and in one of three shapes.
 
+- **A merge counts from when it was made, not from when it was written down.** One made while the app was closed is written as it opens,
+  and would be played in the morning as news.
+- **Stopped is not failed.** An agent told to stop by a person, a limit or the app ends with code 143 or 130, not with none. Only an ending
+  of its own, or a turn that ended in an error in the last seconds, is red (`hearFailures`).
+- **A bell that comes on the heels of another sound waits** 0.9 seconds and is not left out: each thing that needs you rings once.
+- **Scrolling takes the marks away** as the camera does. The floor scrolls without the camera setting off.
+- **With light and sound both off nothing is read.** What needs you is worked out from every conversation, which is the dear part.
+- A crash is heard twice, once as the stop and about a second later as what it asks of you. They are two things.
+
 ## Not done
 
 Folding an accepted proof into its room waits for the proof to leave by itself, which lane YR is building. Nothing was heard on a real

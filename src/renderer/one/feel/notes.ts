@@ -26,9 +26,12 @@ export const APART_MS = 5_000
 const ALWAYS: readonly MomentKind[] = ['needs-you', 'failed', 'accepted']
 
 export type SoundWhen = 'off' | 'behind' | 'on'
-/** `focused`: the person is in this window. */
-export function heard(kind: MomentKind, when: SoundWhen, focused: boolean, sinceLast: number): readonly Note[] | null {
-  if (when === 'off' || (when === 'behind' && focused)) return null
-  if (sinceLast < (ALWAYS.includes(kind) ? 900 : APART_MS)) return null
-  return NOTES[kind] ?? null
+/** Those three are told once, so one that comes on the heels of another sound is put off and not left out. */
+const HEELS_MS = 900
+/** Null is silence. `after`: how long to wait first. `focused`: the person is in this window. */
+export function heard(kind: MomentKind, when: SoundWhen, focused: boolean, sinceLast: number): { notes: readonly Note[]; after: number } | null {
+  const notes = NOTES[kind]
+  if (notes === undefined || when === 'off' || (when === 'behind' && focused)) return null
+  if (ALWAYS.includes(kind)) return { notes, after: Math.max(0, HEELS_MS - sinceLast) }
+  return sinceLast < APART_MS ? null : { notes, after: 0 }
 }
