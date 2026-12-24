@@ -58,7 +58,7 @@ export function goes(events: readonly HandoverEvent[], now: number): Go[] {
     if (e.kind === 'changed' && e.by === 'you') next = 'check'
     if (e.kind === 'undone' || e.kind === 'blocked' || e.kind === 'changed') continue
     end(e.at)
-    next = e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean) ? 'build' : 'check'
+    next = e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean) || (e.kind === 'updated' && e.conflicts.length > 0) ? 'build' : 'check'
   }
   end(now)
   return out

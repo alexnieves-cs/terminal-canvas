@@ -136,6 +136,7 @@ function eventLine(e: HandoverEvent, title: string, name: (id: AgentId) => strin
     case 'blocked': return { text: `${title} cannot go on. ${e.why}`, at: e.at }
     case 'dropped': return { text: `${title} was dropped. ${e.why}`, at: e.at }
     case 'changed': return { ...(e.by === 'you' ? { who: 'You' } : e.agent === undefined ? {} : { who: name(e.agent) }), text: e.by === 'you' || e.agent !== undefined ? `changed ${title}` : `${title} was changed, and nothing recorded by whom`, at: e.at }
+    case 'updated': return { text: e.conflicts.length === 0 ? `${e.from} moved on, and ${title} has it now` : `${e.from} changed the same lines as ${title}, so it goes back to its builder`, at: e.at }
     case 'undone': return null
   }
 }

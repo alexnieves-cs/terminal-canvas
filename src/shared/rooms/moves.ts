@@ -468,6 +468,7 @@ export function orderProblem(room: Room, itemId: string): string | null {
  */
 export function ruleAccepts(room: Room, itemId: string, requests: readonly AgentRequest[] | null): RoomResult<{ rule: RoomRule; risk: WorkRisk; change: ReviewIdentity }> {
   if (room.reviewed === false) return no('This room came from somewhere else. Look it over first')
+  if (room.stopped !== undefined) return no('You stopped everybody here')
   const s = stateOf(room, itemId)
   if (s.stage !== 'deciding' || s.change === undefined || !room.plan.some((w) => w.itemId === itemId)) return no('It has not been built, broken and read yet')
   if (s.blocked !== undefined) return no(s.blocked)

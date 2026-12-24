@@ -109,5 +109,6 @@ export const roomPaused = (waiting: readonly WaitingItem[]): boolean => waiting.
  */
 export function startProblem(room: Room, waiting: readonly WaitingItem[]): string | null {
   if (room.reviewed === false) return 'This room came from somewhere else. Look it over first'
+  if (room.stopped !== undefined) return 'You stopped everybody here'
   return roomPaused(waiting) ? `${waiting.length} things wait for you, so nothing new starts` : null
 }

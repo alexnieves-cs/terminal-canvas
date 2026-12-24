@@ -127,7 +127,9 @@ function parseOne(raw: unknown, warnings: string[]): { room: Room } | { reason: 
       moves: list('move', raw.moves, move, (m) => m.id, ROOM_MOVES_MAX),
       createdAt: raw.createdAt,
       rev: Number.isInteger(raw.rev) && (raw.rev as number) >= 0 ? (raw.rev as number) : 0,
-      ...(raw.reviewed === undefined ? {} : { reviewed: false as const })
+      ...(raw.reviewed === undefined ? {} : { reviewed: false as const }),
+      // Anything there at all means somebody stopped it: the safe reading is that it still is.
+      ...(raw.stopped === undefined ? {} : { stopped: isTime(raw.stopped) ? raw.stopped : 0 })
     }
   }
 }

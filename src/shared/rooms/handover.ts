@@ -22,7 +22,7 @@ import { HANDOVER_EVENTS_MAX, isAgentId, type AgentId, type HandoverCheck, type 
  *   after the breaker took it and passed on exactly this change. A read needs
  *   what the reader said. Accepted needs the merge.
  * - **Evidence is about one exact change.** When the work moves after it was
- *   checked, it goes back to be checked (`changed`).
+ *   checked, it goes back to be checked (`changed`, `updated`).
  * - **Nobody holds work they were not given.** A piece that comes back is
  *   nobody's until it is given again; `builder` says who built it last. The
  *   builder may be busy, lent out or gone, and only the room knows.
@@ -57,6 +57,8 @@ export interface HandoverState {
   readers: AgentId[]
   /** What is wrong with it, while it is being fixed. */
   findings: string[]
+  /** The other branch was brought in and clashed. Keeping this side's version is an answer too, so its builder may change nothing. */
+  settle?: true
   /** Times it has come back broken since you last stepped in. */
   rounds: number
   /** Came back too often: it waits for you. */
@@ -101,8 +103,8 @@ type Live = Exclude<HandoverEvent, { kind: 'undone' }>
 
 /** The next stage, held by nobody, with whatever blocked it over. */
 function onTo(s: HandoverState, stage: HandoverStage, at: number, more: Partial<HandoverState> = {}): HandoverState {
-  const { agent: _a, blocked: _b, ...rest } = s
-  return { ...rest, stage, since: at, stuck: false, ...more }
+  const { agent: _a, blocked: _b, settle, ...rest } = s
+  return { ...rest, ...(settle === true && stage === s.stage ? { settle } : {}), stage, since: at, stuck: false, ...more }
 }
 
 const back = (s: HandoverState, at: number, findings: string[], rounds = s.rounds + 1): HandoverState => onTo(s, 'fixing', at, { findings, rounds, stuck: rounds >= ROUNDS_MAX })
@@ -160,6 +162,10 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
       const waiting = mine ? { rounds: 0 } : { stuck: s.stuck, ...(s.blocked === undefined ? {} : { blocked: s.blocked }) }
       return yes(onTo(s, 'breaking', e.at, { change: e.change, ...sides, ...waiting, ...(e.agent === undefined ? {} : { builder: e.agent }), ...(keep ? { agent: s.agent } : {}) }))
     }
+    case 'updated':
+      if (s.stage !== 'deciding') return no('It is still being worked on')
+      if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was checked')
+      return yes(e.conflicts.length === 0 ? onTo(s, 'breaking', e.at, { change: e.change }) : onTo(s, 'fixing', e.at, { change: e.change, findings: [...e.conflicts], settle: true }))
     case 'blocked':
       return e.why === '' ? no('Say what is in the way') : yes(onTo(s, s.stage, s.since, { blocked: e.why, stuck: s.stuck }))
     case 'sent-back':
@@ -185,7 +191,7 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
       if (s.agent !== e.agent) return no(s.agent === undefined ? 'Nobody has been given this yet' : 'Another agent has this')
       if (e.kind === 'built' || e.kind === 'fixed') {
         if (e.change.content === NO_CHANGE) return no('Nothing was changed')
-        if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was found broken')
+        if (s.settle !== true && sameReviewIdentity(s.change, e.change)) return no('It is the same change that was found broken')
         return yes(onTo(s, 'breaking', e.at, { change: e.change, builder: e.agent, findings: [] }))
       }
       if (!sameReviewIdentity(s.change, e.change)) return no('That is about a different change from the one handed over')
@@ -217,7 +223,7 @@ export function undoProblem(events: readonly HandoverEvent[], by: 'lead' | 'you'
   const last = standingEvents(events).pop()
   if (last === undefined) return 'Nothing has happened to take back'
   if (last.kind === 'accepted') return 'It is merged. Undoing that is a change of its own'
-  if (last.kind === 'changed') return 'The work did change, so that cannot be taken back'
+  if (last.kind === 'changed' || last.kind === 'updated') return 'The work did change, so that cannot be taken back'
   // The lead takes back its own moves. Taking back what a breaker found would be hiding it.
   if (by === 'lead' && !((last.kind === 'assigned' || last.kind === 'dropped') && last.by === 'lead')) return 'Only you can take that back'
   return null
@@ -285,7 +291,7 @@ export function handoverBegun(h: Pick<RoomHandover, 'events'> | undefined): bool
 }
 
 /** Said however long the record is: facts about the world, and the ways out. */
-const ALWAYS: readonly HandoverEvent['kind'][] = ['accepted', 'dropped', 'undone', 'changed', 'blocked']
+const ALWAYS: readonly HandoverEvent['kind'][] = ['accepted', 'dropped', 'undone', 'changed', 'updated', 'blocked']
 
 function admit(f: Fold, count: number, raw: HandoverEvent): RoomResult<HandoverEvent> {
   // Kept at the time it was said, even when the clock was set back: the order of the record is the order things
