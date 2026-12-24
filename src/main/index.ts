@@ -10,6 +10,7 @@ import { resolveSocket } from './tmux-args'
 import { createControlServer } from './control-server'
 import { parseControlUrl, CONTROL_SCHEME } from './control-protocol'
 import { launcherScript, writeLauncher } from './launcher'
+import { isPracticeRoom } from './practice-window'
 import { runQuit } from './quit'
 import { webContents } from 'electron'
 import { IPC_EVENTS, type BootProgressEvent } from '../shared/ipc-contract'
@@ -50,6 +51,7 @@ import { createAgentHandlers } from './bootstrap/agent-handlers'
 import { createPaletteWiring } from './bootstrap/palette-handlers'
 import { createToolboxHandlers } from './bootstrap/toolbox-handlers'
 import { createPhoneWiring, type PhoneHandlers } from './phone-wiring'
+import { createMoving } from './moving'
 import { createSealingDoor } from './bootstrap/sealing-door'
 import {
   createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
@@ -124,6 +126,8 @@ const crashGuard = installCrashGuard({
 // Only the app's own window: a browser pane's guest is a `webview`, and its
 // node already says "crashed" and offers the reload itself.
 app.on('render-process-gone', (_event, contents, details) => {
+  // The practice room closes itself. Counted here, its crashes would use up the reloads the app's own window has.
+  if (isPracticeRoom(contents)) return
   // getType() throws on a destroyed webContents, so that is asked first.
   const type = contents.isDestroyed() ? 'destroyed' : contents.getType()
   crashGuard.report('renderer-gone', new Error(`${type} renderer gone: ${details.reason} (exit ${details.exitCode})`))
@@ -421,6 +425,8 @@ app.whenReady().then(async () => {
     diagnosticsDir: join(app.getPath('userData'), 'diagnostics'),
     // M874 (FB3). The export now carries the crash log, scrubbed again.
     crashLogFile: join(app.getPath('userData'), 'crash-log.jsonl'),
+    // M1301. The canvas from before a move is kept here, and nothing trims it.
+    moving: createMoving({ dir: join(app.getPath('userData'), 'before-rooms'), store: stores.layoutStore }),
     scrubPaths: () => ({ userData: app.getPath('userData'), home: app.getPath('home') }),
     worktrees: createWorktreeHandlers(stores),
     scrollback: createScrollbackHandlers(stores),

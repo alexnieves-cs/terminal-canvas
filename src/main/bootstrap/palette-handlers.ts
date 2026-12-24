@@ -11,6 +11,7 @@ import { readVault } from '../vault-read'
 import { readImage } from '../image-read'
 import { prepareStarter } from '../starter-prepare'
 import { practicePicture, preparePractice, prepareSkyline } from '../practice-repo'
+import { openPracticeRoom } from '../practice-window'
 import { whichFromEnv } from '../shell-env'
 import { createRoutineRunner } from '../routine-runner'
 import { routineRefusal, ROUTINE_MIN_MS } from '../../shared/routines'
@@ -208,6 +209,7 @@ export function createPaletteWiring(
       ? prepareSkyline(join(app.getPath('userData'), 'practice'), whichFromEnv('git', state.loginEnv), state.loginEnv)
       : preparePractice(tmpdir(), whichFromEnv('git', state.loginEnv))),
     practicePicture: (dir, name) => practicePicture(join(app.getPath('userData'), 'practice'), dir, name, state.loginEnv),
+    practiceRoom: () => openPracticeRoom(state.window),
     snapshotRestore: (at, afterId) => {
       const path = join(app.getPath('userData'), 'layout-snapshots', `${at}.json`)
       let bytes: string

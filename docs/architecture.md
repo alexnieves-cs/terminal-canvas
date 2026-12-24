@@ -85,6 +85,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        teammate:list / teammate:save / teammate:delete
                        teammate:choose-place
                        room:list / room:save
+                       moving:look / moving:make / moving:undo
                        lead:plan
                        lead:answer
                        routine:list / routine:save / routine:delete / routine:run
@@ -104,7 +105,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        skill:trail
                        agent:pool-start / agent:pool-stop
                        update:check
-                       image:read / starter:prepare / practice:prepare / practice:picture
+                       image:read / starter:prepare / practice:prepare / practice:picture / practice:room
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
                        decide:changed (what waits is not what it was)

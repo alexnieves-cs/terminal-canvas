@@ -34,7 +34,7 @@ if (!ask.has('keep')) localStorage.clear()
 const FOLDER = '/Users/me/Library/Application Support/Terminal Canvas/practice/first-a1/skyline'
 
 /** What the page did, and the computer it plays, for the suite that drives it. */
-const log = { have: ask.get('have') ?? 'ready', git: ask.get('git') ?? 'yes', reports: [] as boolean[], prepared: [] as unknown[], plans: [] as unknown[], places: [] as Place[], move: (): void => {} }
+const log = { practice: 0, have: ask.get('have') ?? 'ready', git: ask.get('git') ?? 'yes', reports: [] as boolean[], prepared: [] as unknown[], plans: [] as unknown[], places: [] as Place[], move: (): void => {} }
 Object.assign(window, { firstLog: log })
 
 const report = async (again?: boolean): Promise<EnvReport> => {
@@ -52,7 +52,7 @@ if (ask.get('rooms') === '1') { const r = newRoom({ id: 'r1', name: 'Web app', g
 const never = (): (() => void) => () => {}
 Object.assign(window, { canvas: {
   env: { report },
-  practice: { prepare: async (project: unknown) => { log.prepared.push(project); await new Promise((r) => setTimeout(r, 120)); return log.git === 'none' ? { kind: 'refused', reason: 'git was not found on this computer' } : { kind: 'ready', dir: FOLDER, git: true } } },
+  practice: { room: async () => { log.practice += 1 }, prepare: async (project: unknown) => { log.prepared.push(project); await new Promise((r) => setTimeout(r, 120)); return log.git === 'none' ? { kind: 'refused', reason: 'git was not found on this computer' } : { kind: 'ready', dir: FOLDER, git: true } } },
   lead: { plan: async (req: { goal: string }): Promise<LeadPlanResult> => { log.plans.push(req); await new Promise((r) => setTimeout(r, 100)); return planFromWords(req.goal, { always: ['make test'], more: [], notes: [], scripts: {} }, 'This is a page') } },
   settings: { list: async () => [], onChanged: never },
   worktree: { list: async () => [] },

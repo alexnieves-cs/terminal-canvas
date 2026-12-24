@@ -9,6 +9,8 @@
   color: var(--z-ink);
   transition: background-color var(--z-t-2);
 }
+/* On anything that says so, a room's card on the floor too: they all draw their edge with this name. */
+[data-eight] [data-needs-you] { --z-edge: var(--z-edge-need); }
 [data-eight] .z8-card[data-needs-you] { background: var(--z-sheet-need); }
 [data-eight] .z8-card :is(h2, h3), [data-eight] .z8-sheet .z8-sheet__head h2 { margin: 0; font-family: var(--z-ui); font-weight: 600; font-size: var(--z-fs-head); letter-spacing: -0.02em; line-height: 1.15; color: var(--z-ink); min-width: 0; overflow-wrap: anywhere; }
 [data-eight] :is(.z8-card h2, .z8-sheet .z8-sheet__head h2) { font-size: var(--z-fs-title); }
@@ -37,7 +39,7 @@
 [data-eight] .z8-sheet__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--z-sheet-x) var(--z-5); color: var(--z-ink-2); font-size: var(--z-fs-body); }
 [data-eight] .z8-sheet__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--z-2); padding: 14px var(--z-sheet-x) 18px; border-top: 1px solid var(--z-rule); }
 
-[data-eight] .z8-brought { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 13px; padding: var(--z-4); border-radius: 24px; background: var(--z-need-bg); box-shadow: var(--z-edge); color: var(--z-ink); }
+[data-eight] .z8-brought { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 13px; padding: var(--z-4); border-radius: 24px; background: var(--z-need-bg); box-shadow: var(--z-edge-need); color: var(--z-ink); }
 [data-eight] .z8-brought h3 { margin: 0; font: 600 var(--z-fs-sub)/1.25 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.005em; overflow-wrap: anywhere; }
 [data-eight] .z8-brought__who { display: block; margin-bottom: 2px; font-weight: 500; font-size: var(--z-fs-small); color: var(--z-need-ink); }
 [data-eight] .z8-brought p { margin: 5px 0 0; color: var(--z-ink-2); font-size: var(--z-fs-ui); line-height: 1.42; overflow-wrap: anywhere; }
@@ -49,8 +51,8 @@
 @media (forced-colors: active) { [data-eight] :is(.z8-card, .z8-sheet, .z8-brought) { border: 1px solid; } }
 
 [data-eight] .z8-headline { text-align: center; }
-[data-eight] .z8-headline h1 { margin: 0; font: 500 var(--z-fs-hero)/1.12 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.03em; color: var(--z-ink); text-wrap: balance; overflow-wrap: anywhere; }
-[data-eight] .z8-headline h1 span { padding-bottom: 0.12em; background: var(--z-lit); background-clip: text; -webkit-text-fill-color: transparent; }
+[data-eight] .z8-headline h1 { margin: 0; font: 420 var(--z-fs-hero)/1.12 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.035em; color: var(--z-ink); text-wrap: balance; overflow-wrap: anywhere; }
+[data-eight] .z8-headline h1 span { font-weight: 620; padding-bottom: 0.12em; background: var(--z-lit); background-clip: text; -webkit-text-fill-color: transparent; }
 [data-eight] .z8-headline p { margin: 8px 0 0; font-size: var(--z-fs-sub); color: var(--z-ink-2); }
 @media (forced-colors: active) { [data-eight] .z8-headline h1 span { background: none; -webkit-text-fill-color: currentColor; } }
 
