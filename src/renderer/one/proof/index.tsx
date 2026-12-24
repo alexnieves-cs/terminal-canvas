@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type JSX, type KeyboardEvent, type RefObject } from 'react'
-import { ROOM_TEXT_MAX, type Room } from '@shared/rooms'
+import { ROOM_TEXT_MAX, standingEvents, type Room } from '@shared/rooms'
 import { openComments } from '@shared/review-comments'
 import type { PersistedWorkItem } from '@shared/work-items'
 import { Button, Sheet } from '@renderer/eight'
@@ -74,13 +74,13 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   // What the first version of it was counted from: the branch it lands on moves on, and the work began there.
   const began = events.flatMap((e) => ('change' in e && e.change !== undefined ? [e.change.base] : []))[0]
   const sheet = useRef<HTMLElement | null>(null)
-  const [landed, setLanded] = useState<{ said: string; mind: boolean; at: number } | null>(null)
+  const [landed, setLanded] = useState<{ said: string; mind: boolean } | null>(null)
   const [before, setBefore] = useState(() => late.get(item.id) ?? null)
   // Read once it is in front of you: a pinch that is let go draws it and takes it away again.
   useEffect(() => { if (shown) late.delete(item.id) }, [item.id, shown])
   const tellLate = (said: string): void => { late.set(item.id, said); notifyRefused(`${item.title} was not accepted`, said) }
   const accept = useDecisionAccept({
-    context, receipt, files, refresh, onLanded: (said, mind) => setLanded({ said, mind, at: performance.now() }),
+    context, receipt, files, refresh, onLanded: (said, mind) => setLanded({ said, mind }),
     onLate: tellLate,
     onMerged: async (r, change) => {
       if (room === undefined) return
@@ -129,6 +129,10 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
 
   // Accepted here, and there is more to decide: it stays and offers that. Otherwise it goes out to the room by itself, unless there is something to read or you are still busy with it.
   const next = landed === null || room === undefined ? null : nextIn(engine, rooms, room.id, item.id)
+  // It comes in where another button was, and a press meant for that one has not read it.
+  const showing = accepted && next !== null ? next.itemId : null
+  const offered = useRef({ id: showing, at: 0 })
+  if (offered.current.id !== showing) offered.current = { id: showing, at: performance.now() }
   const [stay, setStay] = useState(false)
   const out = useRef(close)
   out.current = close
@@ -138,8 +142,9 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
     const el = sheet.current, keep = (): void => setStay(true)
     el?.addEventListener('pointerdown', keep)
     el?.addEventListener('keydown', keep)
+    el?.addEventListener('wheel', keep, { passive: true })
     const t = setTimeout(() => out.current(), OUT_MS)
-    return () => { clearTimeout(t); el?.removeEventListener('pointerdown', keep); el?.removeEventListener('keydown', keep) }
+    return () => { clearTimeout(t); el?.removeEventListener('pointerdown', keep); el?.removeEventListener('keydown', keep); el?.removeEventListener('wheel', keep) }
   }, [leaves])
 
   const stopped = room !== undefined && !accepted && noBack !== null && (state.blocked !== undefined || state.stuck) ? `Send back is off: ${noBack}.` : null
@@ -169,7 +174,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
           {!accepted && !offer.offer && note === null && <p className="proof__note">Accept is off: {offer.reason}.</p>}
           {receipt.change !== undefined && <span className="proof__change" title="The first letters of what the change is. Any edit gives it another.">Change {receipt.change.content.slice(0, 7)}</span>}
           <Button big ref={accepted && next === null ? main : undefined} onClick={close}>{accepted ? 'Close' : 'Later'}</Button>
-          {accepted && next !== null && <Button big ref={main} look="main" className="proof__next" data-proof-next={next.itemId} onKeyDown={once} onClick={() => { if (landed !== null && performance.now() - landed.at > READ_MS) openNext(next.itemId) }}>Next: {next.title}</Button>}
+          {accepted && next !== null && <Button big ref={main} look="main" className="proof__next" data-proof-next={next.itemId} onKeyDown={once} onClick={() => { if (performance.now() - offered.current.at > READ_MS) openNext(next.itemId) }}>Next: {next.title}</Button>}
           {!accepted && room !== undefined && <Button big data-proof-send-back disabled={noBack !== null || accept.busy} title={noBack === null ? undefined : `Not now: ${noBack}`} onClick={() => setSending(true)}>Send back</Button>}
           {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={() => { setBefore(null); accept.arm() }}>
             {accept.busy ? 'Reading…' : offer.offer && offer.anyway ? 'Accept anyway' : 'Accept'}
@@ -180,7 +185,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   )
 
   const hops = hopsOf(events, receipt.change ?? state.change)
-  const trust = trustOf(receipt, hops, left, nameOf, room !== undefined)
+  const trust = trustOf(receipt, hopsOf(standingEvents(events), receipt.change ?? state.change), left, nameOf, room !== undefined, checks === null)
   return (
     <Level title={item.title} onClose={close} actions={actions}>
       <div ref={(el) => { sheet.current = el?.closest<HTMLElement>('.z8-sheet') ?? null }} data-proof={item.id} data-proof-verdict={receipt.verdict} data-proof-stage={state.stage}>

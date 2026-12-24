@@ -12,7 +12,7 @@ import { safe, typedOf, type Phase, type Step } from './steps'
 /** For each step, the place in `history.moments` whose files it shows. -1: where the work began. */
 export function ordersOf(steps: readonly Step[], history: Pick<History, 'moments' | 'holes'>): number[] {
   const byEdit = new Map<number, number>(), commits: Array<{ from: number; order: number }> = []
-  history.moments.forEach((m: Moment, order) => { if ('edit' in m) byEdit.set(m.edit, order); else commits.push({ from: m.at - 999, order }) })
+  history.moments.forEach((m: Moment, order) => { if ('edit' in m) byEdit.set(m.edit, order); else commits.push({ from: Math.floor(m.at / 1000) * 1000, order }) })
   const { from } = typedOf(steps)
   const holes = [...history.holes]
   let now = -1, c = 0

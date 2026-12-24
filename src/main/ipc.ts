@@ -1,4 +1,4 @@
-import type { ReplayGitRequest } from '../shared/replay'
+import { replayRequestFrom } from '../shared/replay'
 import type { SnapshotMeta, ClipboardFile } from '@shared/ipc-contract'
 import { homedir } from 'node:os'
 import { statusPlaceFacts } from './home-dir'
@@ -988,7 +988,12 @@ export function registerIpcHandlers(deps: IpcDeps
   // M1111. Shape-checked here; the updater reads the repository itself.
   ipcMain.handle(IPC.LANE_UPDATE, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneUpdate !== undefined ? kit.laneUpdate(lane) : { kind: 'refused', reason: 'bringing a lane up to date names the lane' }))
   ipcMain.handle(IPC.DECIDE_CHANGED, () => { kit.decideChanged?.() })
-  ipcMain.handle(IPC.REPLAY_HISTORY, (_event, req: ReplayGitRequest) => (kit.replayHistory === undefined ? { kind: 'gone', reason: 'this build cannot read it' } : kit.replayHistory(req)))
+  // M1212. Shape-checked here; the reader only opens a repository the app already works in.
+  ipcMain.handle(IPC.REPLAY_HISTORY, (_event, req: unknown) => {
+    const asked = replayRequestFrom(req)
+    if (asked === null) return { kind: 'gone', reason: 'It was not asked for in a way this app knows.' }
+    return kit.replayHistory === undefined ? { kind: 'gone', reason: 'This build cannot read it.' } : kit.replayHistory(asked)
+  })
   ipcMain.handle(IPC.LANE_CLASHES, (_event, lane: unknown) => (typeof lane === 'string' && lane.startsWith('/') && kit.laneClashes !== undefined ? kit.laneClashes(lane) : null))
   // M858 (WF2). Shape-checked here; the publisher re-reads the repository itself.
   ipcMain.handle(IPC.LANE_PUBLISH, (_event, req: unknown) => {

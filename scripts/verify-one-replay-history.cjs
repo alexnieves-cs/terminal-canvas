@@ -16,7 +16,7 @@ buildSync({
   stdin: { resolveDir: ROOT, loader: 'ts', contents: `
     export * from './src/renderer/one/proof/history'
     export { createReplayGit, foldersOf } from './src/main/replay-git'
-    export { underFolder } from './src/shared/replay'
+    export { underFolder, replayRequestFrom } from './src/shared/replay'
     export { walkOf, typedOf } from './src/renderer/one/proof/steps'
     export { createGitRunner } from './src/main/git-runner'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, logLevel: 'error'
@@ -49,7 +49,7 @@ function room(name, files) {
   r.commit = (msg = 'as it was handed on', ms = 1200) => { clock += ms; g(lane, 'add', '-A'); g(lane, 'commit', '-qm', msg) }
   r.read = async (o = {}) => {
     const typed = T.typedOf(T.walkOf([{ kind: 'assigned', at: 0, by: 'lead', agent: 'p:1', panelId: '1' }], () => r.turns, Infinity)).typed
-    const git = await T.createReplayGit({ run, roots: () => [root] })({ base: r.base, lane, edited: typed.map((t) => t.path), ...o })
+    const git = await T.createReplayGit({ run, roots: () => [root] })({ base: r.base, read: Infinity, lane, edited: typed.map((t) => t.path), ...o })
     if (git.kind !== 'read') return { git, typed }
     return { git, typed, h: T.historyOf(git, typed, (p) => T.underFolder(p, git.folders)) }
   }
@@ -136,7 +136,62 @@ async function main() {
   o.edit('a b/ü"\'.ts', 'a', 'b'); o.edit('[x]*.ts', 'a', 'b'); fs.writeFileSync(join(o.lane, 'pic.bin'), Buffer.from([0, 1, 2, 255])); fs.writeFileSync(join(o.lane, 'latin.txt'), Buffer.from([0xe9, 10])); fs.writeFileSync(join(o.lane, 'big.txt'), 'x'.repeat(1100000)); fs.writeFileSync(join(o.lane, 'empty.txt'), ''); fs.symlinkSync('a b', join(o.lane, 'link')); o.commit()
   const ho = await o.read(), last = ho.h.moments.length - 1
   ok('one-replay-history.odd.1 odd names are found, an empty file is an empty text, and what is no text says what it is', ho.h.stood('a b/ü"\'.ts', last).text === 'b\n' && ho.h.stood('[x]*.ts', last).text === 'b\n' && ho.h.stood('empty.txt', last).text === '' && ho.h.stood('pic.bin', last).not === 'binary' && ho.h.stood('latin.txt', last).not === 'binary' && ho.h.stood('big.txt', last).not === 'large', say(ho.h.paths.map((p) => [p, ho.h.stood(p, last)?.not])))
-  ok('one-replay-history.folder.1 a lane that is gone is found by its files, by either of its names on a Mac, and nothing outside it is taken for it', say(T.foldersOf(undefined, ['/private/var/w/src/a.ts', '/private/var/w/b.ts', '/elsewhere/b.ts'], new Set(['src/a.ts', 'b.ts']))) === say(['/private/var/w', '/var/w']) && T.underFolder('/elsewhere/b.ts', ['/var/w']) === null && T.underFolder('/var/w/../x.ts', ['/var/w']) === null && T.underFolder('src/a.ts', ['/var/w']) === 'src/a.ts')
+  ok('one-replay-history.folder.1 a lane that is gone is found by its files, by either of its names on a Mac, and nothing outside it is taken for it', say(T.foldersOf(undefined, ['/private/var/w/src/a.ts', '/private/var/w/b.ts', '/elsewhere/b.ts'], new Set(['src/a.ts', 'b.ts']))) === say(['/private/var/w', '/var/w']) && T.underFolder('/elsewhere/b.ts', ['/var/w']) === null && T.underFolder('/var/w/../x.ts', ['/var/w']) === null && T.underFolder('../x.ts', ['/var/w']) === null && T.underFolder('/var/w//src/./a.ts', ['/var/w']) === 'src/a.ts' && T.underFolder('./src/a.ts', ['/var/w']) === 'src/a.ts' && T.underFolder('src/a.ts', ['/var/w']) === 'src/a.ts')
+
+  /* ── What a reviewer found: a file is not shown as it never was without a word about it ── */
+  const fo = room('format', { 'a.ts': 'a\n', 'b.ts': 'b\n' })
+  fo.write('n.ts', 'x=1\n'); fs.writeFileSync(join(fo.lane, 'n.ts'), 'x = 1\n'); fo.edit('b.ts', 'b', 'B'); fo.commit()
+  const hd = await fo.read(), upTo = hd.h.moments.length - 1
+  ok('one-replay-history.doubt.1 formatted right after it was written: every stop before the hand-over that shows it says that the file may have looked different, and the files that did not are not in doubt', hd.h.holes.length === 1 && hd.h.doubt('n.ts', 0) && hd.h.doubt('n.ts', 1) && !hd.h.doubt('n.ts', upTo) && !hd.h.doubt('b.ts', 1) && !hd.h.doubt('n.ts', -1), say(hd.h.holes))
+  const how = (d) => T.hunksOf(d)[0].how, put = (was, d) => { const r = T.apply(was, how(d)); return r === null ? null : r.text }
+  const twice = 'a\nif\n  x\nend\nif\n  x\nend\n'
+  ok('one-replay-history.hunk.1 a hunk goes to the line it names and matches whole lines, and one that does not stand there is not put somewhere else',
+    put(twice, '--- a/f\n+++ b/f\n@@ -5,3 +5,3 @@\n if\n-  x\n+  y\n end') === 'a\nif\n  x\nend\nif\n  y\nend\n'
+    && put('timeout\nout\n', '*** Update File: f\n@@\n-out\n+in') === 'timeout\nin\n' && put('b\na\n', '--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+c') === null
+    && put('1\n2\n3\n4\n', '--- a/f\n+++ b/f\n@@ -1 +1,3 @@\n-1\n+x\n+y\n+z\n@@ -4 +6 @@\n-4\n+w') === 'x\ny\nz\n2\n3\nw\n' && put('1\n2\n', '--- a/f\n+++ b/f\n@@ -1,0 +2 @@\n+new') === '1\nnew\n2\n'
+    && put(twice, '*** Update File: f\n@@ end\n-  x\n+  y') === 'a\nif\n  x\nend\nif\n  y\nend\n'
+    && put('a\nb', '--- a/f\n+++ b/f\n@@ -2 +2 @@\n-b\n\\ No newline at end of file\n+c') === 'a\nc\n' && put('a\nb\n', '--- a/f\n+++ b/f\n@@ -2 +2 @@\n-b\n+c\n\\ No newline at end of file') === 'a\nc', '')
+  const gone = T.typedBy('Edit', { file_path: '/f', old_string: 'two', new_string: '' }, 'ok')[0].how, lf = T.typedBy('Edit', { file_path: '/f', old_string: 'b', new_string: 'B' }, 'ok')[0].how
+  ok('one-replay-history.line.1 a line taken out goes with its line end, as the tool does it, and a file with both kinds of line end is not guessed', T.apply('one\ntwo\nthree\n', gone).text === 'one\nthree\n' && T.apply('a two', gone).text === 'a ' && T.apply('a\r\nb\nc\r\n', lf) === null && T.apply('a\r\nb\r\n', lf).text === 'a\r\nB\r\n', '')
+
+  /* ── The folder as it is ── */
+  const no = room('now', { 'a.ts': 'a\n', 'b.ts': 'b\n', '.gitignore': '.env\n' })
+  no.edit('a.ts', 'a', 'A'); no.commit(); no.edit('a.ts', 'A', 'AA'); no.put(no.lane, 'b.ts', 'by hand\n'); no.put(no.lane, 'new.ts', 'by hand\n'); no.put(no.lane, '.env', 'K=1\n'); no.tool('Write', { file_path: join(no.lane, '.env'), content: 'K=1\n' }); no.tool('Edit', { file_path: join(no.lane, '.git/x'), old_string: 'a', new_string: 'b' })
+  const hn = await no.read(), lastNow = hn.h.moments.length - 1, nowText = (p) => hn.h.stood(p, lastNow)?.text
+  ok('one-replay-history.now.1 what somebody did by hand and nobody committed is a hole at the end, and the end is the folder as it is', say(hn.h.holes.map((x) => [x.paths, x.now])) === say([[['b.ts', 'new.ts'], true]]) && nowText('a.ts') === 'AA\n' && nowText('b.ts') === 'by hand\n' && nowText('new.ts') === 'by hand\n', say([hn.h.holes, nowText('a.ts')]))
+  ok('one-replay-history.now.2 a file git was told not to keep is no hole and not gone: it is what was typed, or not known, and says why', nowText('.env') === 'K=1\n' && hn.h.stood('.env', 0)?.not === 'apart' && hn.h.stood('.git/x', lastNow)?.not === 'apart' && hn.h.seen('.env', lastNow) === 'edited', say(hn.git.apart))
+  const before = await no.read({ read: Date.now() - 3_600_000 })
+  ok('one-replay-history.now.3 what was written after the conversations were read is not a hole', before.h.holes.length === 0, say(before.h.holes))
+  const odd = await no.read({ lane: `${no.lane}/` }), dots = await no.read({ lane: no.lane.replace('/now', '//./now') })
+  ok('one-replay-history.path.1 a folder with a stray slash is the same folder', [odd, dots].every((x) => say(x.h?.paths) === say(hn.h.paths)), say([odd.h?.paths, dots.h?.paths]))
+
+  /* ── Other ways to land, and other ways to follow the other branch ── */
+  const ff = room('forward', { 'a.ts': 'a\n', 'z.ts': 'z\n' })
+  ff.edit('a.ts', 'a', 'b'); ff.commit(); ff.put(ff.root, 'z.ts', 'theirs\n'); ff.g(ff.root, 'commit', '-qam', 'theirs'); const moved = ff.g(ff.root, 'rev-parse', 'HEAD')
+  clock += 1000; ff.g(ff.lane, 'merge', '-q', '--no-ff', '-m', 'Bring main in', 'main'); ff.g(ff.root, 'merge', '-q', '--ff-only', 'task'); const fwd = ff.g(ff.root, 'rev-parse', 'HEAD')
+  ff.g(ff.root, 'worktree', 'remove', '--force', ff.lane)
+  const hw2 = await ff.read({ merged: fwd, from: moved })
+  ok('one-replay-history.land.1 landed without a merge of its own, on a commit that brought main in: it ends on that, and not on main', hw2.git.tip === fwd && hw2.h.holes.length === 0 && say(hw2.h.paths) === say(['a.ts']) && hw2.h.stood('a.ts', hw2.h.moments.length - 1).text === 'b\n', say([hw2.git.tip === fwd, hw2.h?.paths, hw2.h?.holes]))
+  const sq2 = room('squash2', { 'a.ts': '1\n2\n3\n4\n5\n' })
+  sq2.edit('a.ts', '1', 'one'); sq2.commit(); sq2.put(sq2.root, 'a.ts', '1\n2\n3\n4\nFIVE\n'); sq2.g(sq2.root, 'commit', '-qam', 'theirs'); sq2.put(sq2.root, 'a.ts', 'one\n2\n3\n4\nFIVE\n'); sq2.g(sq2.root, 'commit', '-qam', 'squashed')
+  const hs2 = await sq2.read({ merged: sq2.g(sq2.root, 'rev-parse', 'HEAD') }), e2 = hs2.h.moments.length - 1
+  ok('one-replay-history.land.2 landed as one commit on a file somebody else had changed: their lines are not ours and not a hole', hs2.h.holes.length === 0 && hs2.h.base('a.ts', e2).text.includes('FIVE') && hs2.h.base('a.ts', 0).text.includes('5'), say(hs2.h.holes))
+  const re = room('rebase', { 'a.ts': '1\n2\n3\n4\n5\n', 'z.ts': 'z\n' })
+  re.edit('a.ts', '1', 'one'); re.commit(); re.edit('a.ts', '2', 'two'); re.commit(); re.put(re.root, 'a.ts', '1\n2\n3\n4\nFIVE\n'); re.put(re.root, 'z.ts', 'theirs\n'); re.g(re.root, 'commit', '-qam', 'theirs'); const on = re.g(re.root, 'rev-parse', 'HEAD')
+  clock += 5000; re.g(re.lane, 'rebase', '-q', 'main'); re.edit('a.ts', '3', 'three'); re.commit()
+  const hr = await re.read({ from: on }), ra = against(re, hr)
+  ok('one-replay-history.land.3 put on top of main as it moved on: main\'s files are not listed as ours, and nothing is a hole', say(hr.h.paths) === say(['a.ts']) && hr.h.holes.length === 0 && ra.wrong.length === 0 && ra.lost === 0 && hr.h.stood('a.ts', hr.h.moments.length - 1).text === 'one\ntwo\nthree\n4\nFIVE\n', say([hr.h.paths, hr.h.holes, ra]))
+  const qk = room('quick', { 'a.ts': '0\n' }); clock = Math.ceil(clock / 1000) * 1000
+  qk.edit('a.ts', '0', '1', { ms: 100 }); qk.commit('quick', 50); const handed = clock + 10; qk.edit('a.ts', '1', '2', { ms: 100 }); qk.commit('later', 3000)
+  const hq2 = await qk.read(), atCommit = hq2.h.moments.findIndex((m) => 'commit' in m)
+  ok('one-replay-history.second.2 the hand-over shows the file as handed over, and not what was typed in the rest of that second', hq2.h.moments[atCommit].at < handed + 100 && hq2.h.stood('a.ts', atCommit).text === '1\n' && hq2.h.stood('a.ts', atCommit + 1).text === '2\n', say(hq2.h.moments))
+  fs.symlinkSync('0', join(qk.lane, 'ln')); qk.commit(); const hl2 = await qk.read()
+  ok('one-replay-history.link.1 a link is said to be one', hl2.h.stood('ln', hl2.h.moments.length - 1)?.not === 'link', '')
+
+  /* ── Whose repository ── */
+  const away = await T.createReplayGit({ run, roots: () => [fo.root] })({ base: no.base, lane: no.lane, edited: [] }), none2 = await T.createReplayGit({ run, roots: () => [] })({ base: no.base, lane: no.lane, edited: [] })
+  ok('one-replay-history.door.1 only a repository this app works in is read, whatever folder is named', away.kind === 'gone' && none2.kind === 'gone' && /^[A-Z].*\.$/.test(away.reason), say([away, none2]))
+  ok('one-replay-history.door.2 what is not a request is not passed on', [undefined, null, 7, {}, { base: 'a' }, { base: 'a', edited: [], lane: 7 }, { base: 'a', edited: [], read: 'x' }].every((x) => T.replayRequestFrom(x) === null) && say(T.replayRequestFrom({ base: 'a', edited: ['x', 3], lane: '/l', more: 1 })) === say({ base: 'a', edited: ['x'], lane: '/l' }), '')
 
   /* ── A long one ── */
   let seed = 7; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
@@ -144,7 +199,7 @@ async function main() {
   for (const n of names) files[n] = text[n] = Array.from({ length: 900 }, (_, i) => `${n} line ${i} ${'x'.repeat(30)}`).join('\n')
   const L = 5000, typed = [], blobs = {}, commits = [], truth = new Map(); let id = 0
   const blob = (t) => { const k = `b${(id += 1)}`; blobs[k] = { text: t }; return k }
-  const git = { base: 'b', tip: 't', squashed: false, folders: ['/w'], files: Object.fromEntries(names.map((n) => [n, blob(files[n])])), commits, blobs }
+  const git = { base: 'b', tip: 't', squashed: false, folders: ['/w'], files: Object.fromEntries(names.map((n) => [n, blob(files[n])])), apart: [], commits, blobs }
   for (let i = 0; i < L; i++) {
     const n = names[rnd(12)], line = rnd(900), old = text[n].split('\n')[line], now = `${n} line ${line} e${i}`
     text[n] = text[n].replace(old, () => now); typed.push({ at: 10_000 + i * 2000, path: `/w/${n}`, how: { pairs: [{ old, new: now, all: false }] } })

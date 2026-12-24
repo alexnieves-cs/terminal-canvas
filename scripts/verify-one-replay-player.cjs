@@ -11,7 +11,7 @@ buildSync({
   stdin: { resolveDir: ROOT, loader: 'tsx', contents: `
     export { historyOf } from './src/renderer/one/proof/history'
     export * from './src/renderer/one/proof/stops'
-    export { walkOf, typedOf, withHoles, opensAt } from './src/renderer/one/proof/steps'
+    export { walkOf, typedOf, withHoles, goes, safe, opensAt } from './src/renderer/one/proof/steps'
     export { hopsOf, trustOf } from './src/renderer/one/proof/hops'
     export { FileSheet } from './src/renderer/one/proof/FileSheet'
     export { createElement } from 'react'
@@ -45,7 +45,7 @@ const blobs = {}, id = (x) => { if (x === null) return null; blobs[`b:${x}`] = {
 const git = { kind: 'read', base: 'a', tip: 'c1', squashed: false, folders: ['/'], files: Object.fromEntries(Object.entries(files).map(([p, v]) => [p, id(v[0])])),
   commits: [11, 35].map((n, i) => ({ sha: `c${i}`, at: t(n), files: Object.fromEntries(Object.entries(files).map(([p, v]) => [p, id(v[i + 1])])) })), blobs }
 const plain = T.walkOf(events, (p) => turns[p] ?? null, t(60)), history = T.historyOf(git, T.typedOf(plain).typed, same)
-const steps = T.withHoles(plain, history.holes), orders = T.ordersOf(steps, history)
+const gos = T.goes(events, t(60)), steps = T.withHoles(plain, history.holes, gos), orders = T.ordersOf(steps, history)
 const names = steps.map((s) => (s.kind === 'event' ? s.event.kind : s.kind)), at = (n) => names.indexOf(n)
 const shown = (path, i) => { const s = i < 0 ? history.base(path, 0) : history.stood(path, orders[i]); return s === null ? null : s.text ?? s.not }
 
@@ -96,9 +96,23 @@ ok('one-replay.sheet.4 for four hundred pairs of files the difference is the sho
 const token = `ghp_${'aB3dE5'.repeat(6)}`, pem = ['-----BEGIN RSA PRIVATE KEY-----', ...Array.from({ length: 6 }, (_, i) => `MIIsecret${i}${'A'.repeat(50)}`), '-----END RSA PRIVATE KEY-----'].join('\n')
 const held1 = T.sheetOf(F(`const k = "${token}"\n${pem}\nend\n`), F('end\n'), F('end\n')), after = T.sheetOf(F('end\n'), F(`const k = "${token}"\n${pem}\nend\n`), F('end\n'))
 ok('one-replay.scrub.1 a secret that stood in a file for one step is shown neither while it is there nor on its way out', !/ghp_|MIIsecret/.test(say([held1, after])) && held1.added > 0 && after.removed > 0, say([held1, after]))
-const one = { ...history, paths: ['k.ts'], stood: () => F(`const k = "${token}"\n`), base: () => null }
+const one = { ...history, paths: ['k.ts'], stood: () => F(`const k = "${token}"\n`), base: () => null, doubt: () => false }
 const html = T.renderToStaticMarkup(T.createElement(T.FileSheet, { path: 'k.ts', history: one, order: 0, before: -1, since: 'in this step', calm: true }))
 ok('one-replay.scrub.2 nor by the page that draws the file', html.length > 100 && !/ghp_/.test(html), html)
+
+ok('one-replay.scrub.3 a file whose name is a secret is not named, not even where nobody looks', !/ghp_/.test(T.renderToStaticMarkup(T.createElement(T.FileSheet, { path: `${token}.txt`, history: { ...one, stood: () => F('a\n') }, order: 0, before: -1, since: '', calm: true }))), '')
+const body = pem.split('\n').slice(1), pgp = ['-----BEGIN PGP PRIVATE KEY BLOCK-----', 'Version: x', '', `lQOYsecret${'A'.repeat(50)}`, '=aB3d', '-----END PGP PRIVATE KEY BLOCK-----']
+const forms = { commented: body.map((l) => `# ${l}`), slashes: body.map((l) => `  // ${l}`), joined: body.map((l) => `  "${l}\\n" +`), python: body.map((l) => `    '${l}\\n' \\`), pgp, 'pgp without its start': pgp.slice(3), 'pgp without its end': pgp.slice(0, 5) }
+const leaks = Object.entries(forms).filter(([, l]) => /secret/.test(T.safe(['before', ...l, 'after'].join('\n'))))
+ok('one-replay.scrub.4 a private key is hidden when its start is missing, commented out, joined from strings, or of the other kind', leaks.length === 0 && T.safe(['before', ...forms.commented, 'after'].join('\n')).startsWith('before\n') && T.safe('a plain file\nwith two lines') === 'a plain file\nwith two lines', say(leaks))
+const swap = (a, b) => T.renderToStaticMarkup(T.createElement(T.FileSheet, { path: 'k.ts', history: { ...one, stood: (_, o) => F(o === 0 ? a : b) }, order: 0, before: -1, since: '', calm: true }))
+ok('one-replay.scrub.5 one secret put in the place of another is not said to be no change', swap(`${token}\n`, `${token}x\n`).includes('hidden') && swap('a\n', 'a\n').includes('Not changed'), '')
+
+/* Whose hole it is, and what is said of a file in doubt */
+const late = [{ kind: 'assigned', at: t(1), by: 'lead', ...who(1) }, { kind: 'built', at: t(5), change: C(1), ...who(1) }, { kind: 'assigned', at: t(6), by: 'lead', ...who(2) }, { kind: 'found', at: t(10), change: C(1), findings: ['x'], ...who(2) }, { kind: 'assigned', at: t(11), by: 'lead', ...who(1) }, { kind: 'fixed', at: t(20), change: C(2), ...who(1) }]
+const whose = T.withHoles(T.walkOf(late, () => null, t(30)), [{ at: t(20) - 1, order: 0, paths: ['a'] }], T.goes(late, t(30)), () => true).find((s) => s.kind === 'hole')
+ok('one-replay.hole.1 a hole is in the go of whoever had the work then, and not of the last one who said something, and says when that conversation was not kept', whose.agent === 'p:1' && whose.lost !== undefined, say(whose))
+ok('one-replay.hole.2 a file in doubt is shown with the reason', T.renderToStaticMarkup(T.createElement(T.FileSheet, { path: 'k.ts', history: { ...one, stood: () => F('a\n'), doubt: () => true }, order: 0, before: -1, since: '', calm: true })).includes('may have looked different'), '')
 
 /* What it says at a glance */
 const receipt = { change: C(2), checks: [{ command: 'npm test', outcome: 'passed', how: 'witnessed', at: 2, onThisChange: true }, { command: 'npm test', outcome: 'failed', how: 'witnessed', at: 1, onThisChange: true }, { command: 'old', outcome: 'passed', how: 'witnessed', at: 1, onThisChange: false }] }
@@ -108,6 +122,12 @@ ok('one-replay.glance.1 why it can be trusted is said in three short lines, abou
 const early = T.hopsOf(events.slice(0, 4), C(1))
 ok('one-replay.glance.2 what broke, and what has not happened, is said in the same place', say(trust({ checks: [] }, early, ['breaking', 'reading'])) === say(['idle: No check has run on it', 'fail: Bram broke it', 'idle: Nobody has read it cold']) && say(trust({ checks: [] }, T.hopsOf(events, C(9)), ['breaking', 'reading'])) === say(['idle: No check has run on it', 'idle: Nobody has tried to break it', 'idle: Nobody has read it cold']), say(trust({ checks: [] }, T.hopsOf(events, C(9)), ['breaking', 'reading'])))
 ok('one-replay.glance.3 work outside a room is not said to be missing what only a room does', trust(receipt, [], [], false).length === 1, '')
+
+const again = (...more) => T.hopsOf([...events.slice(0, 4), ...more], C(1)), back = { kind: 'held', at: t(21), change: C(1), checks: [{ command: 'npm test', exitCode: 0, outputId: 'o', at: t(21), change: C(1) }], required: [], said: '', ...who(2) }
+ok('one-replay.glance.4 of what was said about it the last word stands', trust(receipt, again(back), ['reading'])[1] === 'done: Bram could not break it' && trust(receipt, T.hopsOf([back, events.find((e) => e.kind === 'found')], C(1)), ['breaking'])[1] === 'fail: Bram broke it', say(trust(receipt, again(back), ['reading'])))
+const words = (r, h, reading) => T.trustOf(r, h, [], name, true, reading)[0].said
+ok('one-replay.glance.5 checks that are being read, or run, or cannot be tied to what was merged are not said never to have run', words({ change: C(1), checks: [] }, [], true) === 'Its checks are being read' && words({ change: C(1), checks: [{ command: 'npm test', outcome: 'running', at: 1, onThisChange: true }] }, []) === 'npm test is running' && words({ checks: [{ command: 'x', outcome: 'passed', at: 1, onThisChange: false }] }, []) === 'Its checks cannot be tied to what was merged' && words({ checks: [] }, again(back)) === 'npm test passed', say([words({ checks: [] }, again(back))]))
+ok('one-replay.glance.6 a secret in the command is not said', !/ghp_/.test(words({ change: C(1), checks: [{ command: `TOKEN=${token} npm test`, outcome: 'passed', at: 1, onThisChange: true }] }, [])), '')
 
 /* A long one */
 const big = Array.from({ length: 1500 }, (_, i) => `line ${i}`).join('\n') + '\n', N = 5000

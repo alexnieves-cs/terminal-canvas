@@ -10,7 +10,11 @@ import type { ReplayGit } from '@shared/replay'
  * NOTHING IS MADE UP. An edit that does not fit what the file held, and a file
  * that is not what the edits make of it at the next commit, are both a hole:
  * the file is unknown from there to the commit, which says that the record
- * does not have it, and the walk goes on from what git has.
+ * does not have it, and the walk goes on from what git has. The edits before
+ * it that did fit are in doubt: nobody recorded when the other change came.
+ *
+ * What git cannot show either is a file that a command changed and changed
+ * back between two commits.
  *
  * What is in here is NOT scrubbed, because half a scrubbed file matches no
  * edit. Whoever shows any of it puts it through `safe` (`steps.ts`) first.
@@ -23,13 +27,18 @@ export type Stood = { text: string } | { not: Unknown } | null
 export type Unknown =
   /** From an edit that did not fit until the next commit. */
   | 'lost'
+  /** Git was told not to keep it, so it is only known where it was typed whole. */
+  | 'apart'
   | 'binary' | 'large' | 'link' | 'unread'
+
+/** `line`: with nothing put in its place, the end of its line goes with it. */
+interface Pair { old: string; new: string; all: boolean; line?: true }
 
 /** One recorded change to a file: what was typed, against what was there. */
 export interface Typed {
   at: number
   path: string
-  how: { whole: string } | { pairs: ReadonlyArray<{ old: string; new: string; all: boolean }> } | { gone: true } | null
+  how: { whole: string } | { pairs: readonly Pair[] } | { hunks: readonly Hunk[] } | { gone: true } | null
 }
 
 /** One moment at which a file changed. `typed`: the edit's place in the list it came in. */
@@ -40,15 +49,20 @@ interface Track {
   marks: Mark[]
   /** By mark: from an edit that did not fit until the next thing that is known. */
   lost: boolean[]
+  /** By mark: it is what the edits make of it, and by the next commit it was something else. */
+  doubt: boolean[]
+  apart: boolean
 }
 
 /** What the record does not have: these files are not what the edits make of them. */
-export interface Hole { at: number; order: number; paths: string[] }
+export interface Hole { at: number; order: number; paths: string[]; /** Found in the folder as it is, and not at a commit. */ now?: true }
 
 export interface History {
   paths: readonly string[]
   /** `order`: a place in `moments`. */
   stood(path: string, order: number): Stood
+  /** Whether something the record does not hold may have changed it by then: it is what the edits make of it, and the next commit says otherwise. */
+  doubt(path: string, order: number): boolean
   /** What the change is counted from at that moment: the other branch moves on, and is then brought in. */
   base(path: string, order: number): Stood
   /** What has become of a file by then, without working out what is in it. Null: nothing yet. */
@@ -63,9 +77,23 @@ export type Moment = { at: number; edit: number } | { at: number; commit: number
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+/** One place in a file, by whole lines: what stood there, and what stands there now. */
+export interface Hunk {
+  old: string[]
+  new: string[]
+  /** The line it begins at in the file before any of it, from 0, when the record says. */
+  line?: number
+  /** A line to look for first (`@@ function pay`). */
+  below?: string
+  /** It is the end of the file. */
+  end?: true
+  /** The file had, or has, no line end after its last line. */
+  bare?: { old?: true; new?: true }
+}
+
 /** The hunks of a patch or a unified diff, by file: what each takes out and what it puts there, context on both sides. */
 export function hunksOf(patch: string): Array<{ path: string; how: Typed['how'] }> {
-  const files: Array<{ path: string; kind: 'add' | 'delete' | 'update'; hunks: Array<{ old: string[]; new: string[] }> }> = []
+  const files: Array<{ path: string; kind: 'add' | 'delete' | 'update'; hunks: Hunk[] }> = []
   let open = false
   const all = patch.split('\n')
   for (let i = 0; i < all.length; i++) {
@@ -80,10 +108,18 @@ export function hunksOf(patch: string): Array<{ path: string; how: Typed['how'] 
       i++
       continue
     }
-    if (l.startsWith('*** ') || l.startsWith('diff ') || l.startsWith('index ')) { open = false; continue }
-    if (l.startsWith('@@')) { files.at(-1)?.hunks.push({ old: [], new: [] }); open = true; continue }
     const h = files.at(-1)?.hunks.at(-1)
-    if (!open || h === undefined || l.startsWith('\\')) continue
+    if (l === '*** End of File') { if (open && h !== undefined) h.end = true; open = false; continue }
+    if (l.startsWith('*** ') || l.startsWith('diff ') || l.startsWith('index ')) { open = false; continue }
+    if (l.startsWith('@@')) {
+      const at = /^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/.exec(l), below = l.slice(2).trim()
+      // With nothing taken out, the number is the line it goes after.
+      files.at(-1)?.hunks.push({ old: [], new: [], ...(at !== null ? { line: Number(at[1]) - (at[2] === '0' ? 0 : 1) } : below !== '' && below !== '@@' ? { below } : {}) })
+      open = true
+      continue
+    }
+    if (!open || h === undefined) continue
+    if (l.startsWith('\\')) { const s = all[i - 1]?.[0]; h.bare = { ...h.bare, ...(s === '+' ? {} : { old: true as const }), ...(s === '-' ? {} : { new: true as const }) }; continue }
     if (l[0] === '-' ) h.old.push(l.slice(1))
     else if (l[0] === '+') h.new.push(l.slice(1))
     else if (l[0] === ' ' || (l === '' && i < all.length - 1)) { h.old.push(l.slice(1)); h.new.push(l.slice(1)) }
@@ -91,11 +127,39 @@ export function hunksOf(patch: string): Array<{ path: string; how: Typed['how'] 
   return files.map((f) => ({
     path: f.path,
     how: f.kind === 'delete' ? { gone: true as const }
-      : f.kind === 'add' ? { whole: f.hunks.flatMap((h) => h.new).map((t) => `${t}\n`).join('') }
+      : f.kind === 'add' ? { whole: f.hunks.flatMap((h) => h.new).map((t) => `${t}\n`).join('').replace(/\n$/, f.hunks.at(-1)?.bare?.new === true ? '' : '\n') }
         // A hunk with nothing to find has no place: it is not guessed.
-        : f.hunks.length === 0 || f.hunks.some((h) => h.old.length === 0) ? null
-          : { pairs: f.hunks.map((h) => ({ old: h.old.join('\n'), new: h.new.join('\n'), all: false })) }
+        : f.hunks.length === 0 || f.hunks.some((h) => h.old.length === 0 && h.line === undefined) ? null
+          : { hunks: f.hunks }
   }))
+}
+
+/** The hunks put where they say they go, or null when one of them does not stand there. By whole lines: `out` is not found in `timeout`. */
+function patched(text: string, hunks: readonly Hunk[]): string | null {
+  const lines = text.split('\n')
+  // The line end after the last line, which is no line.
+  let bare = lines.at(-1) !== ''
+  if (!bare) lines.pop()
+  const stands = (at: number, old: readonly string[]): boolean => at >= 0 && at + old.length <= lines.length && old.every((l, i) => lines[at + i] === l)
+  let from = 0, moved = 0
+  for (const h of hunks) {
+    let at = -1
+    if (h.line !== undefined) at = h.line + moved
+    else {
+      if (h.below !== undefined) { const i = lines.findIndex((l, k) => k >= from && l.trim() === h.below); if (i === -1) return null; from = i + 1 }
+      // The first place after the last one, which is where the tool that takes these puts it.
+      if (h.end === true && stands(lines.length - h.old.length, h.old)) at = lines.length - h.old.length
+      else for (let i = from; i + h.old.length <= lines.length; i++) if (stands(i, h.old)) { at = i; break }
+    }
+    if (!stands(at, h.old)) return null
+    const last = at + h.old.length === lines.length
+    if (h.bare?.old === true && !(last && bare)) return null
+    lines.splice(at, h.old.length, ...h.new)
+    if (last && h.bare !== undefined) bare = h.bare.new === true
+    from = at + h.new.length
+    moved += h.new.length - h.old.length
+  }
+  return lines.length === 0 ? '' : `${lines.join('\n')}${bare ? '' : '\n'}`
 }
 
 /** What one tool call typed, by file. An edit whose text the record does not hold is null: it changed the file, and nobody can say to what. */
@@ -109,12 +173,12 @@ export function typedBy(name: string, input: Record<string, unknown>, result: st
   if (n === 'apply_patch') return hunksOf(str(input.patch) ?? str(input.input) ?? '')
   const path = str(input.file_path) ?? str(input.notebook_path) ?? str(input.path)
   if (path === undefined) return []
-  const pair = (e: Record<string, unknown>): { old: string; new: string; all: boolean } | null => {
+  const pair = (e: Record<string, unknown>): Pair | null => {
     const old = str(e.old_string) ?? str(e.old_str), now = str(e.new_string) ?? str(e.new_str)
-    return old === undefined || now === undefined ? null : { old, new: now, all: e.replace_all === true }
+    return old === undefined || now === undefined ? null : { old, new: now, all: e.replace_all === true, ...(now === '' && !old.endsWith('\n') && (n === 'edit' || n === 'multiedit') ? { line: true as const } : {}) }
   }
   if (n === 'write' || n === 'write_file' || n === 'create') { const whole = str(input.content) ?? str(input.file_text); return [{ path, how: whole === undefined ? null : { whole } }] }
-  if (n === 'multiedit' && Array.isArray(input.edits)) { const pairs = input.edits.map((e) => (isRecord(e) ? pair(e) : null)); return [{ path, how: pairs.some((p) => p === null) ? null : { pairs: pairs as Array<{ old: string; new: string; all: boolean }> } }] }
+  if (n === 'multiedit' && Array.isArray(input.edits)) { const pairs = input.edits.map((e) => (isRecord(e) ? pair(e) : null)); return [{ path, how: pairs.some((p) => p === null) ? null : { pairs: pairs as Pair[] } }] }
   if (n === 'edit' || n === 'edit_file' || n === 'str_replace') { const p = pair(input); return [{ path, how: p === null ? null : { pairs: [p] } }] }
   if (n === 'notebookedit') return [{ path, how: null }]
   return []
@@ -126,22 +190,25 @@ export function apply(was: string | null, how: Typed['how']): { text: string } |
   if ('gone' in how) return was === null ? null : { none: true }
   if ('whole' in how) return { text: how.whole }
   // A tool that edits a file with Windows line ends is given and gives plain ones, and writes them back as they were.
-  const windows = was !== null && was.includes('\r\n') && !how.pairs.some((p) => p.old.includes('\r\n'))
+  const windows = was !== null && was.includes('\r\n') && !('pairs' in how && how.pairs.some((p) => p.old.includes('\r\n')))
   let text = was === null ? null : windows ? was.replaceAll('\r\n', '\n') : was
+  // With both kinds of line end, which of them it leaves is the tool's own affair.
+  if (windows && /(^|[^\r])\n/.test(was)) return null
+  if ('hunks' in how) { const now = text === null ? null : patched(text, how.hunks); return now === null ? null : { text: windows ? now.replaceAll('\n', '\r\n') : now } }
   for (const p of how.pairs) {
     // An edit from nothing is how some tools make a file.
     if (p.old === '') { if (text === null || text === '') { text = p.new; continue } return null }
     if (text === null) return null
-    const i = text.indexOf(p.old)
+    const old = p.line === true && text.includes(`${p.old}\n`) ? `${p.old}\n` : p.old, i = text.indexOf(old)
     if (i === -1) return null
-    text = p.all ? text.replaceAll(p.old, () => p.new) : text.slice(0, i) + p.new + text.slice(i + p.old.length)
+    text = p.all ? text.replaceAll(old, () => p.new) : text.slice(0, i) + p.new + text.slice(i + old.length)
   }
   return text === null ? null : { text: windows ? text.replaceAll('\n', '\r\n') : text }
 }
 
 /** The same on a file that may not be known: only being typed whole, or taken away, makes one known again. */
 function after(was: Stood, how: Typed['how']): Stood {
-  if (was !== null && 'not' in was && (how === null || 'pairs' in how)) return { not: 'lost' }
+  if (was !== null && 'not' in was && (how === null || 'pairs' in how || 'hunks' in how)) return { not: 'lost' }
   if (was !== null && 'not' in was) return how !== null && 'whole' in how ? { text: how.whole } : null
   const next = apply(was === null ? null : was.text, how)
   return next === null ? { not: 'lost' } : 'none' in next ? null : next
@@ -150,19 +217,20 @@ function after(was: Stood, how: Typed['how']): Stood {
 /** Playing a file starts again from a text kept every so many edits, so that any moment of a long history is near one. */
 const KEEP = 40
 
-export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (path: string) => string | null): History {
+export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (path: string) => string | null, said: ReadonlyMap<number, number> = new Map()): History {
   // One order for both. A commit's time is a whole second, so it goes after everything typed in that second and the playing says where it belongs.
-  const commitAt = (c: number): number => (git.commits[c] as ReplayGit['commits'][number]).at + 999
+  const commitAt = (c: number): number => said.get(c) ?? (git.commits[c] as ReplayGit['commits'][number]).at + 999
   const edits = typed.map((t, i) => ({ ...t, i, rel: relative(t.path) })).filter((t) => t.rel !== null).sort((a, b) => a.at - b.at || a.i - b.i)
   const moments: Moment[] = []
   {
     let c = 0
     // Commits are in git's own order whatever their clocks say.
     for (const e of edits) {
-      while (c < git.commits.length && commitAt(c) < e.at) moments.push({ at: commitAt(c), commit: c++ })
+      while (c < git.commits.length && git.commits[c]?.now !== true && commitAt(c) < e.at) moments.push({ at: commitAt(c), commit: c++ })
       moments.push({ at: e.at, edit: e.i })
     }
-    while (c < git.commits.length) moments.push({ at: commitAt(c), commit: c++ })
+    // The folder as it is has everything that was typed in it.
+    while (c < git.commits.length) moments.push({ at: git.commits[c]?.now === true ? Math.max(commitAt(c), (edits.at(-1)?.at ?? 0) + 999) : commitAt(c), commit: c++ })
   }
 
   const text = (blob: string | null): Stood => {
@@ -170,10 +238,12 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     const b = git.blobs[blob]
     return b === undefined ? { not: 'unread' } : b
   }
-  const tracks = new Map<string, Track>()
+  const tracks = new Map<string, Track>(), apart = new Set(git.apart)
+  /** Where a file shows that a commit was made before something typed in its second. */
+  const early = new Map<number, number>()
   const track = (path: string): Track => {
     let t = tracks.get(path)
-    if (t === undefined) tracks.set(path, t = { path, marks: [{ at: -Infinity, order: -1, to: { blob: git.files[path] ?? null } }], lost: [] })
+    if (t === undefined) tracks.set(path, t = { path, marks: [{ at: -Infinity, order: -1, to: { blob: git.files[path] ?? null } }], lost: [], doubt: [], apart: apart.has(path) })
     return t
   }
   for (const path of Object.keys(git.files)) track(path)
@@ -182,11 +252,15 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     const commit = git.commits[m.commit] as ReplayGit['commits'][number]
     // A commit vouches for every file it holds, the ones it did not write as well.
     for (const [path, t] of tracks) {
+      if (t.apart) continue
       const last = lastBlob(t)
       const now = path in commit.files ? commit.files[path] as string | null : last
-      if (path in commit.files || 'edit' in (t.marks.at(-1) as Mark).to) t.marks.push({ at: m.at, order, to: { blob: now, ...(commit.base === undefined ? {} : { brought: true as const }) } })
+      if (path in commit.files || 'edit' in (t.marks.at(-1) as Mark).to) t.marks.push({ at: m.at, order, to: { blob: now, ...(commit.base === undefined || commit.base[path] === (baseBy(m.commit)[path] ?? null) ? {} : { brought: true as const }) } })
     }
   })
+
+  /** What the change was counted from until this commit. */
+  function baseBy(c: number): Record<string, string | null> { for (let i = c - 1; i >= 0; i--) { const b = git.commits[i]?.base; if (b !== undefined) return b } return git.files }
 
   const kept = new Map<string, Map<number, Stood>>()
   const holes = new Map<number, Set<string>>()
@@ -195,11 +269,13 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     kept.set(t.path, saved)
     settle(t, saved)
   }
+  // Told once more with those commits in their places, so that a hand-over does not show what was typed after it.
+  if (early.size > 0 && said.size === 0) return historyOf(git, typed, relative, early)
 
   /** Plays one file through, and marks what cannot be known. */
   function settle(t: Track, saved: Map<number, Stood>): void {
-    let was: Stood = null, since = 0, brokeAt = -1, played = 0
-    for (let i = 0; i < t.marks.length; i++) {
+    let was: Stood = t.apart ? { not: 'apart' } : null, since = 0, brokeAt = -1, played = 0
+    for (let i = t.apart ? 1 : 0; i < t.marks.length; i++) {
       const m = t.marks[i] as Mark
       if ('blob' in m.to) {
         const said = text(m.to.blob)
@@ -208,7 +284,8 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
           const late = laterThan(t, i, said)
           if (late !== null) {
             const [moved] = t.marks.splice(i, 1)
-            const next = t.marks[late] as Mark
+            const next = t.marks[late] as Mark, c = (moments[(moved as Mark).order] as { commit: number }).commit
+            early.set(c, Math.min(early.get(c) ?? Infinity, next.at - 0.5))
             t.marks.splice(late, 0, { ...(moved as Mark), at: next.at, order: next.order - 0.5 })
             // Again from the last thing git vouched for.
             for (const k of saved.keys()) if (k > since) saved.delete(k)
@@ -220,6 +297,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
             const set = holes.get(m.order) ?? new Set<string>()
             set.add(t.path)
             holes.set(m.order, set)
+            for (let k = since + 1; k < i; k++) t.doubt[k] = true
           }
         }
         // What came between is only lost from where it stopped fitting.
@@ -232,7 +310,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       if (brokeAt !== -1) {
         // The whole file typed again is known again, whatever happened before it.
         const how = (typed[m.to.edit] as Typed).how
-        if (how === null || 'pairs' in how) continue
+        if (how === null || 'pairs' in how || 'hunks' in how) continue
         for (let k = brokeAt; k < i; k++) t.lost[k] = true
         brokeAt = -1
       }
@@ -258,7 +336,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     let k = i
     while (k > 0 && 'edit' in (t.marks[k] as Mark).to && kept.get(t.path)?.has(k) !== true) k--
     const at = t.marks[k] as Mark
-    let was = 'blob' in at.to ? text(at.to.blob) : kept.get(t.path)?.get(k) ?? null
+    let was: Stood = 'blob' in at.to ? t.apart ? { not: 'apart' } : text(at.to.blob) : kept.get(t.path)?.get(k) ?? null
     for (k++; k <= i; k++) was = after(was, (typed[((t.marks[k] as Mark).to as { edit: number }).edit] as Typed).how)
     return was
   }
@@ -269,16 +347,17 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     return lo
   }
   const bases = git.commits.flatMap((c, i) => (c.base === undefined ? [] : [{ order: moments.findIndex((m) => 'commit' in m && m.commit === i), base: c.base }]))
+  const nowOrder = git.commits.at(-1)?.now === true ? moments.length - 1 : -1
   let last: { path: string; i: number; was: Stood } | null = null
   return {
     paths: [...tracks.keys()].sort(),
     moments,
-    holes: [...holes].sort((a, b) => a[0] - b[0]).map(([order, paths]) => ({ at: (moments[Math.ceil(order)] as Moment).at, order: Math.ceil(order), paths: [...paths].sort() })),
+    holes: [...holes].sort((a, b) => a[0] - b[0]).map(([order, paths]) => ({ at: (moments[Math.ceil(order)] as Moment).at, order: Math.ceil(order), paths: [...paths].sort(), ...(nowOrder === Math.ceil(order) ? { now: true as const } : {}) })),
     stood(path, order) {
       const t = tracks.get(path)
       if (t === undefined) return null
       const i = markAt(t, order)
-      if (t.lost[i] === true) return { not: 'lost' }
+      if (t.lost[i] === true) return { not: t.apart ? 'apart' : 'lost' }
       if (last?.path === path && last.i === i) return last.was
       last = { path, i, was: play(t, i) }
       return last.was
@@ -291,9 +370,10 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       if (t.lost[i] === true) return 'lost'
       const { to } = t.marks[i] as Mark
       const none = 'blob' in to ? to.blob === null : (() => { const how = (typed[to.edit] as Typed).how; return how !== null && 'gone' in how })()
-      return none ? 'gone' : (git.files[path] ?? null) === null ? 'new' : 'edited'
+      return none ? 'gone' : !t.apart && (git.files[path] ?? null) === null ? 'new' : 'edited'
     },
-    base(path, order) { return text((bases.filter((b) => b.order <= order).at(-1)?.base ?? git.files)[path] ?? null) }
+    doubt(path, order) { const t = tracks.get(path); return t !== undefined && t.doubt[markAt(t, order)] === true },
+    base(path, order) { return apart.has(path) ? { not: 'apart' } : text((bases.filter((b) => b.order <= order).at(-1)?.base ?? git.files)[path] ?? null) }
   }
 }
 

@@ -1,4 +1,6 @@
-import { underFolder, type ReplayBlob, type ReplayCommit, type ReplayGit, type ReplayGitRequest, type ReplayGitResult } from '../shared/replay'
+import { lstat, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tidyPath, underFolder, type ReplayBlob, type ReplayCommit, type ReplayGit, type ReplayGitRequest, type ReplayGitResult } from '../shared/replay'
 import type { GitRunner } from './review-engine'
 
 /**
@@ -9,6 +11,9 @@ import type { GitRunner } from './review-engine'
  * agent left them. They stay in the repository after the lane's folder is
  * removed, because the merge that accepted the work holds them.
  *
+ * While the work is open its folder is read too: what is not committed yet is
+ * part of it all the same.
+ *
  * Only read. Nothing is written to the repository, no ref and no object.
  */
 
@@ -16,12 +21,14 @@ import type { GitRunner } from './review-engine'
 const BLOB_MAX = 1024 * 1024
 /** All of it together: git's answer has to fit the runner's 64 MB, one byte to a character. */
 const ALL_MAX = 48 * 1024 * 1024
+/** More files than this lying about are not the work: somebody forgot a `.gitignore`. */
+const LOOSE_MAX = 2000
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/
 const NONE = /^0+$/
 
 export interface ReplayGitDeps {
   run: GitRunner
-  /** The folders whose repository could hold the work, when its own folder is gone. */
+  /** The folders of the repositories this app works in. No other repository is read, whatever is asked. */
   roots: () => readonly string[]
 }
 
@@ -53,8 +60,18 @@ export function foldersOf(lane: string | undefined, edited: readonly string[], c
 export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) => Promise<ReplayGitResult> {
   const line = async (args: string[]): Promise<string | null> => { const r = await deps.run(args); return r.ok ? r.stdout.trim() : null }
 
+  /** Where a folder's repository keeps its commits: the same for a lane and for the folder it was cut from. */
+  const storeOf = (folder: string): Promise<string | null> => line(['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir'])
+
   async function rootWith(req: ReplayGitRequest, wanted: string): Promise<string | null> {
-    for (const root of new Set([...(req.lane === undefined || req.lane === '' ? [] : [req.lane]), ...deps.roots()].filter((r) => r.startsWith('/')))) {
+    const roots = [...new Set(deps.roots())].filter((r) => r.startsWith('/'))
+    // The page names the lane, so it is only taken for one when its repository is one of the app's own.
+    let own: string[] = []
+    if (req.lane !== undefined && req.lane !== '') {
+      const store = await storeOf(req.lane)
+      if (store !== null) for (const r of roots) if (r === req.lane || await storeOf(r) === store) { own = [req.lane]; break }
+    }
+    for (const root of new Set([...own, ...roots])) {
       if (await line(['-C', root, 'cat-file', '-e', `${wanted}^{commit}`]) !== null && await line(['-C', root, 'cat-file', '-e', `${req.base}^{commit}`]) !== null) return root
     }
     return null
@@ -62,14 +79,16 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
 
   /** The end of the work: what was merged, and not the merge, which also holds whatever landed beside it. */
   async function tipOf(root: string, req: ReplayGitRequest): Promise<{ tip: string; squashed: boolean } | null> {
+    const head = req.lane !== undefined && root === req.lane ? await line(['-C', req.lane, 'rev-parse', '--verify', 'HEAD^{commit}']) : null
     if (req.merged === undefined) {
-      const head = req.lane === undefined ? null : await line(['-C', req.lane, 'rev-parse', '--verify', 'HEAD^{commit}'])
       return head === null ? null : { tip: head, squashed: false }
     }
     const said = await line(['-C', root, 'rev-list', '--no-walk', '--parents', req.merged])
     if (said === null) return null
     const [own, , second, more] = said.split(' ')
     if (own === undefined) return null
+    // Landed without a merge of its own, on a commit that had brought the other branch in: that is the end, and not what it brought.
+    if (own === head || (second !== undefined && req.from !== undefined && await line(['-C', root, 'merge-base', '--is-ancestor', second, req.from]) !== null)) return { tip: own, squashed: false }
     if (second !== undefined && more === undefined && await line(['-C', root, 'merge-base', '--is-ancestor', req.base, second]) !== null) return { tip: second, squashed: false }
     return { tip: own, squashed: second === undefined }
   }
@@ -91,7 +110,7 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
   async function blobsOf(root: string, wanted: ReadonlyMap<string, string>): Promise<Record<string, ReplayBlob> | null> {
     const out: Record<string, ReplayBlob> = {}
     const ask: string[] = []
-    for (const [sha, mode] of wanted) { if (mode === '160000') out[sha] = { not: 'link' }; else ask.push(sha) }
+    for (const [sha, mode] of wanted) { if (mode === '160000' || mode === '120000') out[sha] = { not: 'link' }; else ask.push(sha) }
     if (ask.length === 0) return out
     const sizes = await deps.run(['-C', root, 'cat-file', '--batch-check=%(objectname) %(objectsize)'], { input: `${ask.join('\n')}\n` })
     if (!sizes.ok) return null
@@ -124,23 +143,62 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
     return out
   }
 
-  return async (req) => {
+  /** What is in the folder and in no commit: by path, what the file is now. Null where it was taken away. */
+  async function looseIn(lane: string, read: number): Promise<{ at: number; files: Map<string, ReplayBlob | null> } | null> {
+    const top = await line(['-C', lane, 'rev-parse', '--show-toplevel'])
+    const r = top === null ? null : await deps.run(['-C', lane, '--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--ignore-submodules=all'])
+    if (top === null || r === null || !r.ok) return null
+    const paths = r.stdout.split('\0').filter((l) => l.length > 3).map((l) => l.slice(3))
+    if (paths.length > LOOSE_MAX) return null
+    const files = new Map<string, ReplayBlob | null>()
+    let at = 0, all = 0
+    for (const p of paths) {
+      const file = join(top, p)
+      try {
+        const is = await lstat(file)
+        // Written after the conversations were read: they do not have it yet, and that is no hole.
+        if (is.mtimeMs > read) continue
+        at = Math.max(at, is.mtimeMs)
+        if (is.isSymbolicLink() || !is.isFile()) { files.set(p, { not: 'link' }); continue }
+        if (is.size > BLOB_MAX || all + is.size > ALL_MAX) { files.set(p, { not: 'large' }); continue }
+        all += is.size
+        const raw = await readFile(file, 'latin1')
+        files.set(p, raw.includes('\0') ? { not: 'binary' } : textOf(raw))
+      } catch (e) { files.set(p, (e as { code?: string }).code === 'ENOENT' ? null : { not: 'unread' }) }
+    }
+    return { at: at === 0 ? read : at, files }
+  }
+
+  /** Which of these git was told not to keep. */
+  async function apartOf(root: string, paths: readonly string[]): Promise<string[]> {
+    const inside = paths.filter((p) => p === '.git' || p.startsWith('.git/')), rest = paths.filter((p) => !inside.includes(p))
+    if (rest.length === 0) return inside
+    const r = await deps.run(['-C', root, 'check-ignore', '-z', '--stdin'], { input: `${rest.join('\0')}\0` })
+    const said = new Set(r.stdout.split('\0'))
+    return [...inside, ...rest.filter((p) => said.has(p))]
+  }
+
+  return async (asked) => {
+    // One spelling of every path, or a folder with a stray slash is a folder with nothing in it.
+    const lane = asked.lane === undefined || asked.lane === '' ? undefined : tidyPath(asked.lane) ?? asked.lane
+    const { lane: _, ...rest } = asked
+    const req: ReplayGitRequest = { ...rest, ...(lane === undefined ? {} : { lane }), edited: asked.edited.flatMap((p) => tidyPath(p) ?? []) }
     const gone = (reason: string): ReplayGitResult => ({ kind: 'gone', reason })
-    if (!SHA.test(req.base) || (req.merged !== undefined && !SHA.test(req.merged)) || (req.lane !== undefined && req.lane !== '' && !req.lane.startsWith('/'))) return gone('the record does not say which commits these were')
+    if (!SHA.test(req.base) || (req.merged !== undefined && !SHA.test(req.merged)) || (req.lane !== undefined && !req.lane.startsWith('/'))) return gone('The record does not say which commits these were.')
     const root = await rootWith(req, req.merged ?? req.base)
-    if (root === null) return gone('the repository no longer has the commits it was made in')
+    if (root === null) return gone('The repository no longer has the commits it was made in, or it is not one this app works in.')
     const end = await tipOf(root, req)
-    if (end === null) return gone('git could not say how it ended')
+    if (end === null) return gone('Git could not say how it ended.')
     const base = await line(['-C', root, 'merge-base', req.base, end.tip])
-    if (base === null || !SHA.test(base)) return gone('git could not say where it began')
+    if (base === null || !SHA.test(base)) return gone('Git could not say where it began.')
 
     // `--first-parent`: a merge on the way is one step, told as what it did to the work and not as everybody else's commits.
-    const log = await deps.run(['-C', root, '-c', 'core.quotePath=false', 'log', '--first-parent', '--diff-merges=first-parent', '--reverse', '--raw', '--no-renames', '--no-abbrev', '-z', '--format=%x01%H %ct %P', `${base}..${end.tip}`])
-    if (!log.ok) return gone('git could not read the commits it was made in')
-    const commits: Array<ReplayCommit & { parents: string[]; modes: Map<string, string> }> = []
+    const log = await deps.run(['-C', root, '-c', 'core.quotePath=false', 'log', '--first-parent', '--diff-merges=first-parent', '--reverse', '--raw', '--no-renames', '--no-abbrev', '-z', '--format=%x01%H %ct %at %P', `${base}..${end.tip}`])
+    if (!log.ok) return gone('Git could not read the commits it was made in.')
+    const commits: Array<ReplayCommit & { parents: string[]; modes: Map<string, string>; /** Written again somewhere else, by a rebase. */ moved: boolean }> = []
     for (const part of log.stdout.split('\x01').slice(1)) {
       const fields = part.split('\0')
-      const [sha, ct, ...parents] = (fields[0] as string).trim().split(' ') as [string, string, ...string[]]
+      const [sha, ct, wrote, ...parents] = (fields[0] as string).trim().split(' ') as [string, string, string, ...string[]]
       const files: Record<string, string | null> = {}
       const modes = new Map<string, string>()
       for (let i = 1; i < fields.length; i++) {
@@ -152,11 +210,22 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
         files[path] = blob
         if (blob !== null) modes.set(blob, m[2] as string)
       }
-      commits.push({ sha, at: Number(ct) * 1000, files, parents, modes })
+      commits.push({ sha, at: Number(ct) * 1000, files, parents, modes, moved: ct !== wrote })
     }
 
     // Landed without a merge, other people's commits may lie between, and none of them says what the lane held: only the last one is known to be ours.
     if (end.squashed) commits.splice(0, commits.length - 1)
+    // Put on top of the other branch as that moved on. What is there up to where the last change was counted from is not ours, and of
+    // our own commits, written again together, only the last says what the folder held then.
+    let onto: string | undefined = end.squashed ? commits[0]?.parents[0] : undefined
+    const under = req.from === undefined || req.from === base ? -1 : commits.findIndex((c) => c.sha === req.from)
+    if (!end.squashed && under !== -1) {
+      commits.splice(0, under + 1)
+      let last = 0
+      while (commits[last]?.moved === true && commits[last + 1]?.moved === true) last++
+      commits.splice(0, last)
+      onto = req.from
+    }
 
     // The files of THIS change. What a merge brought in is somebody else's, unless the work has that file too.
     const ours = new Set<string>()
@@ -164,11 +233,13 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
     for (const c of commits) {
       if (c.parents.length < 2) continue
       const both = await deps.run(['-C', root, 'diff-tree', '-c', '-r', '-z', '--name-only', '--no-commit-id', c.sha])
-      if (!both.ok) return gone('git could not read a merge it was made with')
+      if (!both.ok) return gone('Git could not read a merge it was made with.')
       for (const p of both.stdout.split('\0')) if (p !== '') ours.add(p)
     }
     const folders = foldersOf(req.lane, req.edited, ours)
     for (const p of req.edited) { const rel = underFolder(p, folders); if (rel !== null) ours.add(rel) }
+    const loose = req.merged === undefined && req.lane !== undefined ? await looseIn(req.lane, req.read ?? Date.now()) : null
+    for (const p of loose?.files.keys() ?? []) ours.add(p)
     const paths = [...ours].sort()
 
     const wanted = new Map<string, string>()
@@ -180,22 +251,32 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
       return files
     }
     const began = await at(base)
-    if (began === null) return gone('git could not read the commit it began from')
+    if (began === null) return gone('Git could not read the commit it began from.')
     const out: ReplayCommit[] = []
     for (const c of commits) {
-      const files: Record<string, string | null> = {}
+      // On top of the other branch all of it is new, and not only what this commit wrote.
+      const whole = onto !== undefined && c === commits[0]
+      const files: Record<string, string | null> = whole ? await at(c.sha) ?? {} : {}
       for (const [p, blob] of Object.entries(c.files)) {
         if (!ours.has(p)) continue
         files[p] = blob
         if (blob !== null) wanted.set(blob, c.modes.get(blob) ?? '100644')
       }
-      const brought = c.parents[1] === undefined ? undefined : await at(c.parents[1])
-      if (brought === null) return gone('git could not read a commit that was brought in')
+      const other = whole ? onto : c.parents[1]
+      const brought = other === undefined ? undefined : await at(other)
+      if (brought === null) return gone('Git could not read a commit that was brought in.')
       out.push({ sha: c.sha, at: c.at, files, ...(brought === undefined ? {} : { base: brought }) })
     }
+    const kept = new Set([began, ...out.map((c) => c.files)].flatMap((f) => Object.keys(f).filter((p) => f[p] !== null)))
+    const apart = await apartOf(root, paths.filter((p) => !kept.has(p) && !(loose?.files.has(p) ?? false)))
     const blobs = await blobsOf(root, wanted)
-    if (blobs === null) return gone('git could not read the files')
-    const read: ReplayGit = { base, tip: end.tip, squashed: end.squashed, folders, files: began, commits: out, blobs }
+    if (blobs === null) return gone('Git could not read the files.')
+    if (loose !== null && loose.files.size > 0) {
+      const files: Record<string, string | null> = {}
+      for (const [p, is] of loose.files) { files[p] = is === null ? null : `now:${p}`; if (is !== null) blobs[`now:${p}`] = is }
+      out.push({ sha: 'now', at: Math.floor(loose.at / 1000) * 1000, now: true, files })
+    }
+    const read: ReplayGit = { base, tip: end.tip, squashed: end.squashed, folders, files: began, apart, commits: out, blobs }
     return { kind: 'read', ...read }
   }
 }

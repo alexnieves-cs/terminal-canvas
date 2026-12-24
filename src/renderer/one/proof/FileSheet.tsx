@@ -10,6 +10,7 @@ const WIDE = 2000
 
 const NOT: Record<string, string> = {
   lost: 'The record does not say what was in this file here. It is known again at the next hand-over.',
+  apart: 'Git was told not to keep this file, so what was in it here is not known.',
   binary: 'This is not a text file, so it is not shown.', large: 'This file is over 1 MB, so it is not shown.',
   link: 'This is a link to another file.', unread: 'Git could not read this file.'
 }
@@ -45,18 +46,21 @@ export function FileSheet({ path, history, order, before, since, calm }: { path:
     setTop(el.scrollTop)
   }, [sheet]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const not = nots(is)
-  if (sheet === null) return <div className="proof-file proof-file--none" data-proof-file={path}><p>{not}</p></div>
-  if (is === null && sheet.rows.length === 0) return <div className="proof-file proof-file--none" data-proof-file={path}><p>{was === null ? 'This file did not exist yet.' : 'This file is gone.'}</p></div>
+  const not = nots(is), doubt = history.doubt(path, order)
+  // What went and what came can both be a key, and then the lines look the same.
+  const quiet = is !== null && was !== null && 'text' in is && 'text' in was && is.text !== was.text
+  if (sheet === null) return <div className="proof-file proof-file--none" data-proof-file={quoted(path)}><p>{not}</p></div>
+  if (is === null && sheet.rows.length === 0) return <div className="proof-file proof-file--none" data-proof-file={quoted(path)}><p>{was === null ? 'This file did not exist yet.' : 'This file is gone.'}</p></div>
   const from = Math.max(0, Math.floor(top / ROW) - OVER), to = Math.min(sheet.rows.length, Math.ceil((top + high) / ROW) + OVER)
   const unsure = nots(was)
   return (
-    <div className="proof-file" data-proof-file={path}>
+    <div className="proof-file" data-proof-file={quoted(path)}>
       <p className="proof-file__head">
         <span title={quoted(path)}>{quoted(path)}</span>
-        <span>{unsure !== null ? 'What changed here is not in the record' : sheet.added + sheet.removed === 0 ? (is === null ? 'Taken away' : 'Not changed in this step') : <>{count(sheet.added, '+')} {count(sheet.removed, '−')} {since}</>}</span>
+        <span>{unsure !== null ? 'What changed here is not in the record' : sheet.added + sheet.removed === 0 ? (is === null ? 'Taken away' : quiet ? 'What changed here is hidden, or is only a line end' : 'Not changed in this step') : <>{count(sheet.added, '+')} {count(sheet.removed, '−')} {since}</>}</span>
         <span className="proof-file__all">{count(sheet.all.added, '+')} {count(sheet.all.removed, '−')} so far</span>
       </p>
+      {doubt && <p className="proof-file__doubt">This is what the recorded edits make of it. Something else changed it too before the next hand-over, so it may have looked different here.</p>}
       <div className="proof-file__box" ref={box} tabIndex={0} role="group" aria-label={`${quoted(path)}, as it stood`} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
         <pre style={{ height: sheet.rows.length * ROW, minWidth: `calc(${Math.min(sheet.wide, WIDE)}ch + 76px)` }}>
           {sheet.rows.slice(from, to).map((r, i) => (

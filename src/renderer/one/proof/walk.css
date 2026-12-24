@@ -7,7 +7,7 @@
 [data-eight] .proof-walk__said { min-width: 0; margin: 0; }
 [data-eight] .proof-walk__said b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--z-ink); }
 
-[data-eight] .proof-walk__body { display: grid; grid-template-columns: 196px minmax(0, 1fr); height: clamp(180px, calc(100vh - 590px), 420px); border-block: 1px solid var(--z-rule); }
+[data-eight] .proof-walk__body { display: grid; grid-template-columns: 196px minmax(0, 1fr); height: clamp(132px, calc(100vh - 590px), 420px); border-block: 1px solid var(--z-rule); }
 [data-eight] .proof-walk__body--alone { grid-template-columns: minmax(0, 1fr); }
 [data-eight] .proof-walk__side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--z-rule); }
 [data-eight] .proof-walk__side ul { position: relative; flex: 1; min-height: 0; margin: 0; padding: 0 var(--z-2) var(--z-2); overflow-y: auto; list-style: none; }
@@ -34,6 +34,8 @@
 [data-eight] .proof-walk__log > [data-sign="add"] { background: var(--z-done-bg); }
 [data-eight] .proof-walk__log > [data-sign="del"] { background: var(--z-fail-bg); }
 
+[data-eight] .proof-walk .proof-walk__why { margin: 0; padding: var(--z-2) var(--z-4); border-bottom: 1px solid var(--z-rule); color: var(--z-ink-3); font-size: var(--z-fs-small); }
+
 /* a file */
 [data-eight] .proof-file { display: flex; flex-direction: column; height: 100%; background: var(--z-solid); }
 [data-eight] .proof-file--none { display: grid; place-items: center; padding: var(--z-4); color: var(--z-ink-2); text-align: center; text-wrap: balance; }
@@ -41,6 +43,7 @@
 [data-eight] .proof-file__head > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--z-mono); color: var(--z-ink); }
 [data-eight] .proof-file__head > :not(:first-child) { flex: none; }
 [data-eight] .proof-file__head b { font-weight: 600; }
+[data-eight] .proof-walk .proof-file__doubt { flex: none; margin: 0; padding: 0 var(--z-4) var(--z-2); color: var(--z-need-ink); font-size: var(--z-fs-small); }
 [data-eight] .proof-file__all { margin-left: auto; }
 [data-eight] .proof-file__box { flex: 1; min-height: 0; overflow: auto; }
 [data-eight] .proof-file__box > pre { position: relative; margin: 0; box-sizing: border-box; }

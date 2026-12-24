@@ -153,7 +153,7 @@ function Checks({ receipt, records, subject }: { receipt: Receipt; records: read
           <li key={c.command} data-receipt-check={c.outcome}>
             <button type="button" className="receipt__row receipt__row--press" aria-expanded={on} title={record === undefined ? undefined : checkWords(record)} {...shellControl(() => setOpen(on ? null : c.command))}>
               <span className="receipt__mark" data-tone={o.tone} aria-hidden="true">{o.mark}</span>
-              <code className="receipt__command">{c.command}</code>
+              <code className="receipt__command">{outward(c.command, 'a check').text}</code>
               <span className="receipt__row-end">{o.word}<span className="receipt__quiet">{formatAgo(c.at)}</span></span>
             </button>
             {on && <CheckRunOutput outputId={c.outputId} subject={subject} />}

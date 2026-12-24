@@ -24,13 +24,13 @@ export type Step =
   | { kind: 'event'; at: number; mark: Mark; event: HandoverEvent; /** The panel whose conversation holds nothing of what it typed on the way here. */ lost?: string }
   | { kind: 'edit'; at: number; mark: Mark; phase: Phase; agent: AgentId; path: string; /** What it did to each file, as recorded. */ made: Typed[]; /** Read when they are looked at: a long history has thousands. */ readonly lines: Line[]; readonly more: number }
   | { kind: 'run'; at: number; mark: Mark; phase: Phase; agent: AgentId; command: string; /** As recorded: `outputOf` is what may be shown. */ output: string; failed: boolean }
-  | { kind: 'hole'; at: number; mark: Mark; /** Changed, and not by anything the record holds. */ paths: string[]; /** Who had the work then. */ agent?: AgentId }
+  | { kind: 'hole'; at: number; mark: Mark; /** Changed, and not by anything the record holds. */ paths: string[]; /** Who had the work then. */ agent?: AgentId; /** Their panel, when its conversation holds nothing: then it may well have been them. */ lost?: string; /** Found in the folder as it is now. */ now?: true }
 
 /** Which part of the work somebody was at. */
 export type Phase = 'build' | 'break' | 'fix' | 'read'
 
 /** One agent's go at it: from being given it to what it said at the end. */
-interface Go { agent: AgentId; panelId: string; from: number; to: number; mark: Mark; phase: Phase }
+export interface Go { agent: AgentId; panelId: string; from: number; to: number; mark: Mark; phase: Phase }
 
 /** A step is looked at, not studied: the file's own diff is further down the receipt. */
 export const LINES_MAX = 400
@@ -101,8 +101,9 @@ export const opensAt = (steps: readonly Step[]): number => { const i = steps.map
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
 
 /** What a line of a key holds, in colour or quotes, behind a diff sign, a file's name or a line number: '' when it is empty, null when it is no such line. */
-const keyLine = (line: string): string | null => /^["'`]?[-+> \t]{0,8}(?:(?:[^\s:]{1,200}:)?\d{1,6}[ \t:|→-]{1,8})?[-+> \t]{0,8}["'`]?([A-Za-z0-9+/=]*)(?:\\n)?["'`]?,?$/.exec(line.replace(/\u001b\[[0-9;]{0,20}m/g, '').trim())?.[1] ?? null
+const keyLine = (line: string): string | null => /^["'`]?[-+> \t]{0,8}(?:(?:[^\s:]{1,200}:)?\d{1,6}[ \t:|→-]{1,8})?[-+> \t#/*;%.]{0,12}["'`]?([A-Za-z0-9+/=]*)(?:\\[rn]){0,2}["'`]?[ \t,+.;\\)]{0,6}$/.exec(line.replace(/\u001b\[[0-9;]{0,20}m/g, '').trim())?.[1] ?? null
 
+const KEY = /PRIVATE KEY(?: BLOCK)?-----/, PGP = /-----BEGIN [A-Z ]*PRIVATE KEY BLOCK-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY BLOCK-----/g
 /**
  * Scrubbed WHOLE, before anything is cut from it: half a key matches no
  * pattern. A key whose end was never recorded goes from where it starts, and
@@ -110,10 +111,10 @@ const keyLine = (line: string): string | null => /^["'`]?[-+> \t]{0,8}(?:(?:[^\s
  */
 export function safe(text: string): string {
   const all = outward(text, 'an agent').text
-  if (!all.includes('PRIVATE KEY-----')) return all
+  if (!KEY.test(all)) return all
   const kept: string[] = []
-  for (const line of all.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$/, '[redacted private key]').split('\n')) {
-    const end = /^[\s\S]*-----END [A-Z ]*PRIVATE KEY-----/.exec(line)
+  for (const line of all.replace(PGP, '[redacted private key]').replace(/-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*$/, '[redacted private key]').split('\n')) {
+    const end = /^[\s\S]*-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/.exec(line)
     if (end === null) { kept.push(line); continue }
     // Back over the lines of the key. Only the last of them may be short. Each line is taken off once, so a long log costs its length and no more.
     let top = kept.length, short = true
@@ -143,7 +144,7 @@ function scrubbed(all: Line[]): Line[] {
   const runs: Line[][] = []
   for (const l of all) { if (runs.at(-1)?.[0]?.sign === l.sign) runs.at(-1)?.push(l); else runs.push([l]) }
   const text = (of: Line[]): string => of.map((l) => l.text).join('\n')
-  if (runs.some((r) => outward(text(r), 'an agent').text.includes('PRIVATE KEY-----'))) return lines(' ', text(all))
+  if (runs.some((r) => KEY.test(outward(text(r), 'an agent').text))) return lines(' ', text(all))
   return runs.flatMap((r) => lines((r[0] as Line).sign, text(r)))
 }
 
@@ -232,12 +233,17 @@ export function typedOf(steps: readonly Step[]): { typed: Typed[]; from: number[
 }
 
 /** The holes in their places: each before the first thing recorded after the commit that shows it, which is the hand-over it was made for. */
-export function withHoles(steps: readonly Step[], holes: readonly Hole[]): Step[] {
+export function withHoles(steps: readonly Step[], holes: readonly Hole[], gos: readonly Go[] = [], silent: (panelId: string) => boolean = () => false): Step[] {
   const out: Step[] = []
-  let h = 0, had: AgentId | undefined
-  const put = (until: number): void => { for (; h < holes.length && (holes[h] as Hole).at - 999 <= until; h++) out.push({ kind: 'hole', at: (holes[h] as Hole).at, mark: 'idle', paths: (holes[h] as Hole).paths, ...(had === undefined ? {} : { agent: had }) }) }
+  let h = 0
+  const put = (until: number): void => { for (; h < holes.length && (holes[h] as Hole).at - 999 <= until; h++) {
+    const { at, paths, now } = holes[h] as Hole
+    // Whose go the commit ended, by its whole second: it is made just before that go is written down as over.
+    const go = gos.find((g) => g.from <= at && g.to >= at - 999)
+    out.push({ kind: 'hole', at, mark: 'idle', paths, ...(go === undefined ? {} : { agent: go.agent, ...(silent(go.panelId) ? { lost: go.panelId } : {}) }), ...(now === true ? { now } : {}) })
+  } }
   for (const s of steps) {
-    if (s.kind === 'event') { if (out.length > 0) put(s.at); if ('agent' in s.event) had = s.event.agent } else had = 'agent' in s ? s.agent : had
+    if (s.kind === 'event' && out.length > 0) put(s.at)
     out.push(s)
   }
   put(Infinity)

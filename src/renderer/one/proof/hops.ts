@@ -1,3 +1,4 @@
+import { outward } from '@shared/outward'
 import type { Receipt } from '@shared/receipt'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import { ROOM_RULE_WORDS, handoverState, standingEvents, type AgentId, type HandoverEvent, type HandoverStage, type HandoverState } from '@shared/rooms'
@@ -137,17 +138,25 @@ export function sendBackProblem(s: HandoverState): string | null {
  * break it and who read it, each about THIS change. What did not happen is said
  * in the same place, so a gap is as easy to see as a pass.
  */
-export function trustOf(receipt: Pick<Receipt, 'checks' | 'change'>, hops: readonly Hop[], left: readonly HandoverStage[], nameOf: (agent: AgentId) => string, room: boolean): Array<{ mark: 'done' | 'fail' | 'idle'; said: string }> {
-  const newest = new Map(receipt.checks.filter((c) => c.onThisChange && (c.outcome === 'passed' || c.outcome === 'failed')).sort((a, b) => a.at - b.at).map((c) => [c.command, c]))
-  const ran = [...newest.values()], bad = ran.filter((c) => c.outcome === 'failed')
-  const count = (n: number, one: string): string => (n === 1 ? one : `${n} checks`)
-  const checks = ran.length === 0 ? { mark: 'idle' as const, said: 'No check has run on it' }
-    : bad.length > 0 ? { mark: 'fail' as const, said: `${count(bad.length, bad[0]?.command ?? '')} failed` } : { mark: 'done' as const, said: `${count(ran.length, ran[0]?.command ?? '')} passed` }
-  if (!room) return [checks]
+export function trustOf(receipt: Pick<Receipt, 'checks' | 'change'>, hops: readonly Hop[], left: readonly HandoverStage[], nameOf: (agent: AgentId) => string, room: boolean, reading = false): Array<{ mark: 'done' | 'fail' | 'idle'; said: string }> {
+  // Of what was said of this change, by anybody, the last word stands.
   const now = hops.filter((h) => !h.earlier && h.agent !== undefined)
-  const who = (starts: string): string | null => { const h = now.filter((x) => x.did.startsWith(starts)).at(-1); return h?.agent === undefined ? null : nameOf(h.agent) }
-  const broke = who('broke it'), held = left.includes('breaking') ? null : who('tried to break it'), no = who('read it cold and would not'), read = left.includes('reading') ? null : who('read it cold and would accept')
+  const lastOf = (...starts: string[]): Hop | undefined => now.filter((h) => starts.some((s) => h.did.startsWith(s))).at(-1)
+  const broken = lastOf('broke it', 'tried to break it'), cold = lastOf('read it cold')
+  const newest = new Map(receipt.checks.filter((c) => c.onThisChange && ['passed', 'failed', 'running'].includes(c.outcome)).sort((a, b) => a.at - b.at).map((c) => [c.command, c]))
+  const ran = [...newest.values()], bad = ran.filter((c) => c.outcome === 'failed'), good = ran.filter((c) => c.outcome === 'passed'), on = ran.filter((c) => c.outcome === 'running')
+  const count = (all: readonly { command: string }[], one: string, more: string): string => (all.length === 1 ? `${outward(all[0]?.command ?? '', 'a check').text} ${one}` : `${all.length} checks ${more}`)
+  // Merged and gone, the change has no name on the receipt, and no check can be held against it. The room kept what ran.
+  const kept = receipt.change === undefined && broken?.did.startsWith('tried') === true ? broken.saw : []
+  const checks = bad.length > 0 ? { mark: 'fail' as const, said: count(bad, 'failed', 'failed') }
+    : on.length > 0 ? { mark: 'idle' as const, said: count(on, 'is running', 'are running') }
+      : good.length > 0 ? { mark: 'done' as const, said: count(good, 'passed', 'passed') }
+        : kept.length > 0 ? { mark: 'done' as const, said: kept.length === 1 ? outward(kept[0] as string, 'a check').text : `${kept.length} checks passed` }
+          : reading ? { mark: 'idle' as const, said: 'Its checks are being read' }
+            : { mark: 'idle' as const, said: receipt.change === undefined && receipt.checks.length > 0 ? 'Its checks cannot be tied to what was merged' : 'No check has run on it' }
+  if (!room) return [checks]
+  const who = (h: Hop): string => nameOf(h.agent as AgentId)
   return [checks,
-    held !== null ? { mark: 'done', said: `${held} could not break it` } : broke !== null ? { mark: 'fail', said: `${broke} broke it` } : { mark: 'idle', said: 'Nobody has tried to break it' },
-    read !== null ? { mark: 'done', said: `${read} would accept it` } : no !== null ? { mark: 'fail', said: `${no} would not accept it` } : { mark: 'idle', said: 'Nobody has read it cold' }]
+    broken === undefined || (broken.did !== 'broke it' && left.includes('breaking')) ? { mark: 'idle', said: 'Nobody has tried to break it' } : broken.did === 'broke it' ? { mark: 'fail', said: `${who(broken)} broke it` } : { mark: 'done', said: `${who(broken)} could not break it` },
+    cold === undefined || (cold.mark === 'check' && left.includes('reading')) ? { mark: 'idle', said: 'Nobody has read it cold' } : cold.mark === 'check' ? { mark: 'done', said: `${who(cold)} would accept it` } : { mark: 'fail', said: `${who(cold)} would not accept it` }]
 }

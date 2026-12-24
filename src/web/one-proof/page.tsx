@@ -144,7 +144,7 @@ const merged = { into: 'main', sha: 'd'.repeat(40), at: tick() }
 if (scene === 'accepted' || scene === 'gone') say({ kind: 'accepted', by: 'you', change: change(2), merged })
 
 /* ── The bridge, with the few answers the proof needs ── */
-const git: ReplayGitResult = { kind: 'read', base: BASE, tip: 'c1', squashed: false, folders: [LANE], files: Object.fromEntries(Object.keys(files).map((p) => [p, p in first ? blob(first[p]!) : null])), commits, blobs }
+const git: ReplayGitResult = { kind: 'read', base: BASE, tip: 'c1', squashed: false, folders: [LANE], apart: [], files: Object.fromEntries(Object.keys(files).map((p) => [p, p in first ? blob(first[p]!) : null])), commits, blobs }
 delete git.files['README.md']
 for (const c of commits) delete c.files['README.md']
 const seen = Object.keys(git.files).sort().map((path) => ({ path, added: 20, removed: 1, status: ' M' }))
