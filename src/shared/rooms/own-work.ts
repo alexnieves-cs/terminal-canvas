@@ -81,7 +81,8 @@ export function commandsOf(all: string): Command[] | null {
     if (word === null) return true
     // A pattern may only stand after something: alone it could turn into an option, and `.*` is the folder above.
     // In the middle of a path it could go through a link nobody looked at.
-    if (wild && (/^[*?-]/.test(word) || /[*?].*\//.test(word) || word.split('/').some((p) => p.startsWith('.') && /[*?]/.test(p)))) return false
+    // An option that is named before it stays that option.
+    if (wild && (/^([*?]|-(?!-[a-z-]+=))/.test(word) || /[*?].*\//.test(word) || word.split('/').some((p) => p.startsWith('.') && /[*?]/.test(p)))) return false
     words.push(word); word = null; wild = false
     return true
   }
@@ -178,6 +179,8 @@ function allHere(words: readonly string[], folder: string, places: string[]): bo
   for (const w of words) {
     // `main..HEAD` and `HEAD~2..` are two commits. A path says `..` between slashes, or after what gives an option its value.
     if (/(^|[/=:])\.\.($|\/)|\.\.\//.test(w)) return false
+    // Which names to look at or leave out, and no file of its own.
+    if (/^--(in|ex)clude(-dir)?=[^/]*$/.test(w)) continue
     const path = w.startsWith('-') ? /^(?:--[^=]*=|-\w)([\s\S]*)$/.exec(w)?.[1] ?? '' : w
     if (away(path, folder)) return false
     if (path !== '') places.push(path)

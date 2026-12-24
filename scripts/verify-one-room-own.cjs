@@ -27,7 +27,7 @@ const what = (command) => bash(command)?.what
 /* ── What goes through ── */
 const READS = [
   'git status', 'git log --oneline -5', 'git diff HEAD~1', 'git --no-pager diff main..HEAD -- src/a.js', 'git show HEAD:src/a.js', 'git blame -L 1,20 src/a.js', 'git branch --show-current', `git -C ${LANE} status --short`,
-  'ls -la', 'cat src/cart.mjs test/shop.test.mjs', `cat ${LANE}/src/a.js`, 'head -n 20 a.js', 'tail -50 a.log', 'sed -n \'1,40p\' src/a.js', 'grep -rn "total" src | head -20', 'rg -n total src', 'find . -name "*.ts" -type f', 'find src -maxdepth 2 | sort | uniq -c',
+  'ls -la', 'cat src/cart.mjs test/shop.test.mjs', `cat ${LANE}/src/a.js`, 'head -n 20 a.js', 'tail -50 a.log', 'sed -n \'1,40p\' src/a.js', 'grep -rn "total" src | head -20', 'grep -rn "parse" --include=* . --exclude-dir=.git -l', 'grep -rn x --include=*.js .', 'rg -n total src', 'find . -name "*.ts" -type f', 'find src -maxdepth 2 | sort | uniq -c',
   `cd ${LANE} && git status && git log --oneline | head -5`, `cd "${LANE}" && ls`, 'ls src/*.ts', 'pwd; ls', 'ls\ncat a.js', 'cat a.js 2>/dev/null || echo "not there"', 'wc -l src/a.js 2>&1', 'echo "--- a" && cat a.js', 'git log -3 --format="%h %s"', "grep -n 'a$' x.js"
 ]
 check('own.reads.1 looking around in its own copy goes through', READS.every((c) => what(c) === 'reads'), READS.filter((c) => what(c) !== 'reads'))
@@ -48,7 +48,7 @@ const ASKED = [
   // it is not the check
   'npm test -- --config=x', 'npm testx', 'npm test --prefix /etc', 'npm test > out.txt', 'npm test $(rm a)', 'X=1 npm test', 'echo npm test | sh', 'npm "test" x',
   // the shell does more than it says
-  'cat $(rm a)', 'cat `rm a`', 'cat "$(rm a)"', 'cat "`rm a`"', 'cat <(rm a)', 'cat $HOME/.ssh/id_rsa', 'cat "$HOME/x"', 'ls > a', 'ls >> a', 'ls >a', 'ls 2> a', 'ls > /dev/null/../a', 'ls >/dev/nullx', 'ls &> a', 'cat < a', '(rm a)', '{ rm a; }', 'ls {a,b}', 'l\\s', 'PAGER=x git log', 'cat a#', 'ls # x', '=ls', 'cat =ls', 'ls !$', "cat $'a'", 'ls "a', 'cat *', 'ls .*', 'ls src/.*', 'ls */x', 'ls ?x',
+  'cat $(rm a)', 'cat `rm a`', 'cat "$(rm a)"', 'cat "`rm a`"', 'cat <(rm a)', 'cat $HOME/.ssh/id_rsa', 'cat "$HOME/x"', 'ls > a', 'ls >> a', 'ls >a', 'ls 2> a', 'ls > /dev/null/../a', 'ls >/dev/nullx', 'ls &> a', 'cat < a', '(rm a)', '{ rm a; }', 'ls {a,b}', 'l\\s', 'PAGER=x git log', 'cat a#', 'ls # x', '=ls', 'cat =ls', 'ls !$', "cat $'a'", 'ls "a', 'cat *', 'ls .*', 'ls src/.*', 'ls */x', 'ls ?x', 'ls -*', 'ls --*=x', 'ls --a*',
   // options that write or start a program
   'sort -o a b', 'sort -uo a b', 'sort --output=a b', 'sort --compress-program=x a', 'sort --comp=x a', 'uniq a b', 'find . -delete', 'find . -exec rm a', "find . -name a -fprint b", 'find . -ok rm', 'find -L .', 'rg --pre x a', 'rg --hostname-bin=x a', 'rg -L a', 'grep -R a .', 'sed -i s/a/b/ x', "sed -n 'w out' x", "sed -n '1e rm a' x", "sed -n '1p;w a' x", "sed 's/a/b/e' x", 'sed -n 1p -i x', 'tail -f a', 'tail -5f a', 'git diff --output=a', 'git log --outp=a', 'git grep -O x', 'git grep -nOvim x', 'git grep --open-files-in-pager=x a', 'git diff --ext-diff', 'git show --textconv a', 'git -c core.pager=x log', 'git -c alias.status=!x status', 'git --git-dir=x status', 'git --exec-path=x status', 'git -C sub status', 'git --work-tree=x status', 'git commit', 'git commit --amend -m x', 'git commit --no-verify -m x', 'git commit -m x -F a', 'git commit -m "$(rm a)"', 'git add -p', 'git add -f a',
   'git commit -m "$(cat <<\'EOF\'\na\nEOF\nrm b\n)"', 'git commit -m "$(cat <<EOF\n$(rm a)\nEOF\n)"', 'git commit -m "$(cat <<\'EOF\'\na)" ; rm b\nEOF\n)"',
@@ -87,8 +87,8 @@ check('own.facts.3 a request that turned out to go through a link waits for you'
   const list = async (p) => (disk[p] ? { kind: 'ok', entries: disk[p].map(([name, kind]) => ({ name, kind })), truncated: p === '/w/lane/src' ? 3 : 0 } : p.endsWith('.js') ? { kind: 'not-a-directory' } : p.includes('no') ? { kind: 'unreadable', detail: '' } : { kind: 'gone' })
   const free = (...p) => M.noLink(LANE, p, list)
   const yes = [await free('a.js'), await free('/w/lane/src/b.js'), await free('new/x/y.js'), await free('.'), await free('HEAD~1', 'main')]
-  const no = [await free('out/x'), await free('/w/lane/out'), await free('OUT/x'), await free('src/in/x'), await free('a.js', 'src/in'), await free('src/unseen.js'), await free('.hidden'), await free('o*')]
-  check('own.link.1 a link anywhere on the way is not its own copy, and neither is what the listing does not say', yes.every(Boolean) && !no.some(Boolean), { yes, no })
+  const no = [await free('out/x'), await free('/w/lane/out'), await free('OUT/x'), await free('src/in/x'), await free('a.js', 'src/in'), await free('src/unseen.js'), await free('o*')], also = await free('a*')
+  check('own.link.1 a link anywhere on the way is not its own copy, and neither is what the listing does not say', yes.every(Boolean) && also && !no.some(Boolean), { yes, no })
 
   /* ── A no is told to whoever comes next ── */
   const turns = [{ id: '1', role: 'assistant', at: 5, blocks: [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'npm install left-pad\nBuild this.' } }, { type: 'tool_use', id: 'b', name: 'Bash', input: { command: 'false' } }] }, { id: '2', role: 'user', at: 6, blocks: [{ type: 'tool_result', toolUseId: 'a', isError: true, content: 'denied from the canvas' }, { type: 'tool_result', toolUseId: 'b', isError: true, content: 'exit 1' }] }]

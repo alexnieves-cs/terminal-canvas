@@ -141,7 +141,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       const asked = getChat(panelId).snapshot?.pending.find((p) => p.requestId === requestId)
       if (asked === undefined) return
       const cwd = getChat(panelId).snapshot?.cwd ?? '', use = ownWork(asked.toolName, asked.input, cwd, engine().workItemsRef.current.find((i) => i.id === itemId)?.checks)
-      if (use !== null && !await noLink(cwd, use.places, async (path) => window.canvas.files.list(path))) { leaveToYou(panelId, requestId); return }
+      if (use !== null && !await noLink(cwd, use.places, async (path) => window.canvas.files.list(path, true))) { leaveToYou(panelId, requestId); return }
       // The disk took a moment, and the person may have been quicker.
       if (isAnswered(panelId, requestId)) return
       markAnswered(panelId, requestId)

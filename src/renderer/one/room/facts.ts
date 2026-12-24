@@ -58,9 +58,12 @@ const asRequest = (tool: string, input: Record<string, unknown>, folder: string 
 const named = new Map<string, readonly string[]>()
 export function noteChecks(items: readonly { id: string; checks?: readonly string[] }[]): void { named.clear(); for (const i of items) named.set(i.id, i.checks ?? []) }
 
+/** Whether a name fits a pattern of `*` and `?`. */
+const fits = (pattern: string, name: string): boolean => new RegExp(`^${pattern.replace(/[.+^$()|\\\]]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test(name)
+
 /**
  * Whether none of these goes through a link, which can lead out of the folder whatever its name says. A listing that
- * could not be read or does not say is not a yes: names with a dot are left out of it unless Settings shows them.
+ * could not be read, or left names out, is not a yes.
  */
 export async function noLink(folder: string, places: readonly string[], list: (path: string) => Promise<DirResult>): Promise<boolean> {
   const root = folder.replace(/(.)\/+$/, '$1'), seen = new Map<string, Promise<DirResult>>()
@@ -73,10 +76,10 @@ export async function noLink(folder: string, places: readonly string[], list: (p
       // Nothing is there yet, or it is a file and the rest was never a path.
       if (here.kind === 'gone' || here.kind === 'not-a-directory') break
       if (here.kind !== 'ok') return false
-      // A pattern stands for whatever is there.
-      const like = /[*?[{]/.test(part) ? here.entries : here.entries.filter((e) => e.name.toLowerCase() === part.toLowerCase())
+      // A pattern stands for whatever fits it, and one with many stars, which is slow to try, for everything there.
+      const like = /[[{]|(\*[^*]+){3}/.test(part) ? here.entries : /[*?]/.test(part) ? here.entries.filter((e) => fits(part, e.name)) : here.entries.filter((e) => e.name.toLowerCase() === part.toLowerCase())
       if (like.some((e) => e.kind === 'symlink')) return false
-      if (like.length === 0) { if (here.truncated > 0 || part.startsWith('.')) return false; break }
+      if (like.length === 0) { if (here.truncated > 0) return false; break }
       if (/[*?[{]/.test(part)) { if (here.truncated > 0) return false; break }
       dir = `${dir}/${part}`
     }
