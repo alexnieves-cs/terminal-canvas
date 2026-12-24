@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getChat, subscribeChat } from '@renderer/chat/chat-store'
 import { chatStateInput } from '@renderer/chat/chat-model'
 import { getAgentState, onAgentTransition } from '@renderer/session/agent-state-store'
-import { panelName } from '@renderer/palette/panel-name'
 import { panelState, type PanelStateWord } from '@renderer/panels/panel-state'
 import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
 import type { Room } from '@shared/rooms'
@@ -10,6 +9,7 @@ import type { OneEngine } from '../contract'
 import { roomFacts } from '../room/facts'
 import { handsOn } from '../screen/hands'
 import { useRooms } from '../use-rooms'
+import { agentName, panelAgentName } from './agent-name'
 import { floorRoom, outsideRooms, NOBODY, type FloorRoom, type FloorSource, type Outside } from './facts'
 
 /** Agents change state in bursts: the floor reads them again at most this often. */
@@ -44,13 +44,9 @@ function stateOf(engine: OneEngine, panelId: string): PanelStateWord | undefined
 
 /** Where the floor's facts come from, as they are now. Also for whoever reads the floor once, outside React (the lead's answers). */
 export function floorSource(engine: OneEngine, rooms: readonly Room[]): FloorSource {
-  const { panels, workItems, teammates } = engine
+  const { workItems } = engine
   return {
-    nameOf: (agentId, panelId) => {
-      if (agentId.startsWith('t:')) return teammates?.find((t) => t.id === agentId.slice(2))?.name
-      const panel = panels.find((p) => p.rect.id === (panelId ?? agentId.slice(2)))
-      return panel === undefined ? undefined : panelName(panel)
-    },
+    nameOf: (agentId, panelId) => agentName(engine, agentId, panelId),
     stateOf: (panelId) => stateOf(engine, panelId),
     titleOf: (itemId) => workItems.find((w) => w.id === itemId)?.title,
     roomNameOf: (roomId) => rooms.find((r) => r.id === roomId)?.name,
@@ -69,7 +65,7 @@ export function useFloor(engine: OneEngine): { rooms: FloorRoom[] | null; outsid
     void tick
     if (rooms === null) return { rooms: null, outside: NOBODY }
     const from = floorSource(engine, rooms)
-    const agents = panels.filter((p) => isChatPanel(p) || isTerminalPanel(p)).map((p) => ({ panelId: p.rect.id, name: panelName(p) }))
+    const agents = panels.filter((p) => isChatPanel(p) || isTerminalPanel(p)).map((p) => ({ panelId: p.rect.id, name: panelAgentName(engine, p.rect.id) ?? 'An agent' }))
     return { rooms: rooms.map((r) => floorRoom(r, from)), outside: outsideRooms(rooms, agents, from.stateOf) }
   }, [rooms, tick, panels, workItems, teammates, engine.registry])
 }
