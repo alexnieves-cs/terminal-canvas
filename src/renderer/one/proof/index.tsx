@@ -12,7 +12,8 @@ import { outOf, type OneEngine, type PartProps } from '../contract'
 import { useRooms } from '../use-rooms'
 import { recordEvent, recordYourAccept } from './record'
 import { Story } from './Story'
-import { hopsOf, sendBackProblem } from './hops'
+import { nextIn } from './decide-list'
+import { hopsOf, sendBackProblem, trustOf } from './hops'
 import { commentsThatFit } from './send-back'
 import { Walk } from './Walk'
 import { useProof } from './use-proof'
@@ -36,9 +37,10 @@ export default function ProofPart({ engine, place, go, shown }: PartProps): JSX.
   const item = engine.workItems.find((w) => w.id === place.itemId)
   const room = rooms?.find((r) => r.id === place.roomId)
   const close = (): void => go(outOf(place))
+  const open = (itemId: string): void => go({ level: 'proof', roomId: place.roomId, itemId })
   return item === undefined
     ? <Level title="This work is gone" onClose={close}><p>The task was removed, and its receipt with it.</p></Level>
-    : <Proof key={item.id} engine={engine} item={item} rooms={rooms ?? NO_ROOMS} room={room} close={close} shown={shown} />
+    : <Proof key={item.id} engine={engine} item={item} rooms={rooms ?? NO_ROOMS} room={room} close={close} open={open} shown={shown} />
 }
 
 /** A sheet takes the keyboard as it is drawn. Out of the hands of somebody writing outside the levels, to the lead, it is given back. */
@@ -51,6 +53,8 @@ function Level(props: Omit<ComponentProps<typeof Sheet>, 'className'>): JSX.Elem
 const NO_ROOMS: readonly Room[] = []
 /** Longer than a double click, shorter than reading the sentence. */
 const READ_MS = 600
+/** Long enough to see that it was accepted. */
+const OUT_MS = 700
 /** What you had typed to send back, by task, for when the sheet closes under it. */
 const drafts = new Map<string, string>()
 /** Why it did not merge, when that was only known after you had closed it. */
@@ -62,19 +66,21 @@ const once = (e: KeyboardEvent): void => { if (e.repeat) e.preventDefault() }
 /** Whether the keyboard is this sheet's to move: in it, or with the camera or nobody. Not when the person is writing to the lead. */
 const holds = (sheet: HTMLElement | null): boolean => { const has = document.activeElement; return sheet !== null && (has === null || has.contains(sheet) || sheet.contains(has)) }
 
-function Proof({ engine, item, rooms, room, close, shown }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void; shown: boolean }): JSX.Element {
+function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { engine: OneEngine; item: PersistedWorkItem; rooms: readonly Room[]; room: Room | undefined; close: () => void; open: (itemId: string) => void; shown: boolean }): JSX.Element {
   const [token, setToken] = useState(0)
   const again = useCallback(() => setToken((n) => n + 1), [])
-  const { receipt, checks, files, refresh, context, events, state, missing, waiting, line, offer, accepted, nameOf } = useProof(engine, item, rooms, room, token, again)
+  const { receipt, checks, files, refresh, context, events, state, left, missing, waiting, line, offer, accepted, nameOf } = useProof(engine, item, rooms, room, token, again)
 
+  // What the first version of it was counted from: the branch it lands on moves on, and the work began there.
+  const began = events.flatMap((e) => ('change' in e && e.change !== undefined ? [e.change.base] : []))[0]
   const sheet = useRef<HTMLElement | null>(null)
-  const [landed, setLanded] = useState<string | null>(null)
+  const [landed, setLanded] = useState<{ said: string; mind: boolean; at: number } | null>(null)
   const [before, setBefore] = useState(() => late.get(item.id) ?? null)
   // Read once it is in front of you: a pinch that is let go draws it and takes it away again.
   useEffect(() => { if (shown) late.delete(item.id) }, [item.id, shown])
   const tellLate = (said: string): void => { late.set(item.id, said); notifyRefused(`${item.title} was not accepted`, said) }
   const accept = useDecisionAccept({
-    context, receipt, files, refresh, onLanded: setLanded,
+    context, receipt, files, refresh, onLanded: (said, mind) => setLanded({ said, mind, at: performance.now() }),
     onLate: tellLate,
     onMerged: async (r, change) => {
       if (room === undefined) return
@@ -121,8 +127,23 @@ function Proof({ engine, item, rooms, room, close, shown }: { engine: OneEngine;
     if (accept.busy || document.activeElement === null || document.activeElement === document.body) sheet.current?.focus({ preventScroll: true })
   }, [planned, accepted, accept.busy, sending, shown]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Accepted here, and there is more to decide: it stays and offers that. Otherwise it goes out to the room by itself, unless there is something to read or you are still busy with it.
+  const next = landed === null || room === undefined ? null : nextIn(engine, rooms, room.id, item.id)
+  const [stay, setStay] = useState(false)
+  const out = useRef(close)
+  out.current = close
+  const leaves = landed !== null && !landed.mind && accepted && shown && next === null && !stay && room !== undefined
+  useEffect(() => {
+    if (!leaves) return undefined
+    const el = sheet.current, keep = (): void => setStay(true)
+    el?.addEventListener('pointerdown', keep)
+    el?.addEventListener('keydown', keep)
+    const t = setTimeout(() => out.current(), OUT_MS)
+    return () => { clearTimeout(t); el?.removeEventListener('pointerdown', keep); el?.removeEventListener('keydown', keep) }
+  }, [leaves])
+
   const stopped = room !== undefined && !accepted && noBack !== null && (state.blocked !== undefined || state.stuck) ? `Send back is off: ${noBack}.` : null
-  const note = accept.outcome === null ? landed ?? (accepted ? null : before) ?? stopped : room !== undefined && noBack !== null ? `${accept.outcome} Send back is off: ${noBack}.` : accept.outcome
+  const note = accept.outcome === null ? landed?.said ?? (accepted ? null : before) ?? stopped : room !== undefined && noBack !== null ? `${accept.outcome} Send back is off: ${noBack}.` : accept.outcome
   const open = [...openPoints(receipt), ...missing].length
   const anyway = accept.behind !== null || (offer.offer && offer.anyway)
   const actions = sending ? (
@@ -147,7 +168,8 @@ function Proof({ engine, item, rooms, room, close, shown }: { engine: OneEngine;
         <>
           {!accepted && !offer.offer && note === null && <p className="proof__note">Accept is off: {offer.reason}.</p>}
           {receipt.change !== undefined && <span className="proof__change" title="The first letters of what the change is. Any edit gives it another.">Change {receipt.change.content.slice(0, 7)}</span>}
-          <Button big ref={accepted ? main : undefined} onClick={close}>{accepted ? 'Close' : 'Later'}</Button>
+          <Button big ref={accepted && next === null ? main : undefined} onClick={close}>{accepted ? 'Close' : 'Later'}</Button>
+          {accepted && next !== null && <Button big ref={main} look="main" className="proof__next" data-proof-next={next.itemId} onKeyDown={once} onClick={() => { if (landed !== null && performance.now() - landed.at > READ_MS) openNext(next.itemId) }}>Next: {next.title}</Button>}
           {!accepted && room !== undefined && <Button big data-proof-send-back disabled={noBack !== null || accept.busy} title={noBack === null ? undefined : `Not now: ${noBack}`} onClick={() => setSending(true)}>Send back</Button>}
           {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={() => { setBefore(null); accept.arm() }}>
             {accept.busy ? 'Reading…' : offer.offer && offer.anyway ? 'Accept anyway' : 'Accept'}
@@ -157,15 +179,22 @@ function Proof({ engine, item, rooms, room, close, shown }: { engine: OneEngine;
     </>
   )
 
+  const hops = hopsOf(events, receipt.change ?? state.change)
+  const trust = trustOf(receipt, hops, left, nameOf, room !== undefined)
   return (
     <Level title={item.title} onClose={close} actions={actions}>
       <div ref={(el) => { sheet.current = el?.closest<HTMLElement>('.z8-sheet') ?? null }} data-proof={item.id} data-proof-verdict={receipt.verdict} data-proof-stage={state.stage}>
+        {receipt.asked.brief !== undefined && <p className="proof__asked">{receipt.asked.brief}</p>}
         <p className="proof__standing" data-mark={line.mark} role="status">{line.word}</p>
+        <ul className="proof__trust" aria-label="Why it can be trusted">
+          {receipt.changed !== null && <li>{receipt.changed.files} file{receipt.changed.files === 1 ? '' : 's'} <b data-sign="add">+{receipt.changed.added}</b> <b data-sign="del">−{receipt.changed.removed}</b></li>}
+          {trust.map((t) => <li key={t.said} data-mark={t.mark}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d={t.mark === 'done' ? 'M3.5 8.500l3 3 6-7' : t.mark === 'fail' ? 'M4 4l8 8M12 4l-8 8' : 'M13 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0z'} /></svg>{t.said}</li>)}
+        </ul>
         <RuleNote item={item} noSettings />
         {!accepted && waiting !== null && <p className="rule-note" data-proof-waiting>The room's rule has not accepted this: {waiting.reason}.</p>}
-        <Walk events={events} nameOf={nameOf} root={context?.lanePath} />
-        <ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} missing={missing}
-          {...(room === undefined ? {} : { story: <Story hops={hopsOf(events, receipt.change ?? state.change)} nameOf={nameOf} /> })} />
+        <Walk events={events} nameOf={nameOf} root={context?.lanePath} base={began ?? receipt.change?.base} merged={state.accepted?.merged.sha ?? item.merged?.sha} />
+        <ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} missing={missing} told={receipt.asked.brief !== undefined}
+          {...(room === undefined ? {} : { story: <Story hops={hops} nameOf={nameOf} /> })} />
       </div>
     </Level>
   )

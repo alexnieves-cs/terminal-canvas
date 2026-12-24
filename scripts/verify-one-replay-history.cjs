@@ -15,7 +15,9 @@ const out = join(tmpdir(), `tc-one-replay-history-${process.pid}.cjs`)
 buildSync({
   stdin: { resolveDir: ROOT, loader: 'ts', contents: `
     export * from './src/renderer/one/proof/history'
-    export { createReplayGit, foldersOf, underFolder } from './src/main/replay-git'
+    export { createReplayGit, foldersOf } from './src/main/replay-git'
+    export { underFolder } from './src/shared/replay'
+    export { walkOf, typedOf } from './src/renderer/one/proof/steps'
     export { createGitRunner } from './src/main/git-runner'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, logLevel: 'error'
 })
@@ -46,7 +48,7 @@ function room(name, files) {
   r.write = (f, text) => { put(lane, f, text); r.tool('Write', { file_path: join(lane, f), content: text }) }
   r.commit = (msg = 'as it was handed on', ms = 1200) => { clock += ms; g(lane, 'add', '-A'); g(lane, 'commit', '-qm', msg) }
   r.read = async (o = {}) => {
-    const typed = T.typedIn(r.turns, 0, Infinity)
+    const typed = T.typedOf(T.walkOf([{ kind: 'assigned', at: 0, by: 'lead', agent: 'p:1', panelId: '1' }], () => r.turns, Infinity)).typed
     const git = await T.createReplayGit({ run, roots: () => [root] })({ base: r.base, lane, edited: typed.map((t) => t.path), ...o })
     if (git.kind !== 'read') return { git, typed }
     return { git, typed, h: T.historyOf(git, typed, (p) => T.underFolder(p, git.folders)) }

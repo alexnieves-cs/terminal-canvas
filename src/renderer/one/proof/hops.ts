@@ -131,3 +131,23 @@ export function sendBackProblem(s: HandoverState): string | null {
   if (s.stuck) return 'it is on its way back already, and the room asks you who should have it next'
   return s.stage === 'fixing' ? 'it is already being fixed' : 'it has not reached you yet'
 }
+
+/**
+ * M1213. Why it can be trusted, at a glance: what a check said, who tried to
+ * break it and who read it, each about THIS change. What did not happen is said
+ * in the same place, so a gap is as easy to see as a pass.
+ */
+export function trustOf(receipt: Pick<Receipt, 'checks' | 'change'>, hops: readonly Hop[], left: readonly HandoverStage[], nameOf: (agent: AgentId) => string, room: boolean): Array<{ mark: 'done' | 'fail' | 'idle'; said: string }> {
+  const newest = new Map(receipt.checks.filter((c) => c.onThisChange && (c.outcome === 'passed' || c.outcome === 'failed')).sort((a, b) => a.at - b.at).map((c) => [c.command, c]))
+  const ran = [...newest.values()], bad = ran.filter((c) => c.outcome === 'failed')
+  const count = (n: number, one: string): string => (n === 1 ? one : `${n} checks`)
+  const checks = ran.length === 0 ? { mark: 'idle' as const, said: 'No check has run on it' }
+    : bad.length > 0 ? { mark: 'fail' as const, said: `${count(bad.length, bad[0]?.command ?? '')} failed` } : { mark: 'done' as const, said: `${count(ran.length, ran[0]?.command ?? '')} passed` }
+  if (!room) return [checks]
+  const now = hops.filter((h) => !h.earlier && h.agent !== undefined)
+  const who = (starts: string): string | null => { const h = now.filter((x) => x.did.startsWith(starts)).at(-1); return h?.agent === undefined ? null : nameOf(h.agent) }
+  const broke = who('broke it'), held = left.includes('breaking') ? null : who('tried to break it'), no = who('read it cold and would not'), read = left.includes('reading') ? null : who('read it cold and would accept')
+  return [checks,
+    held !== null ? { mark: 'done', said: `${held} could not break it` } : broke !== null ? { mark: 'fail', said: `${broke} broke it` } : { mark: 'idle', said: 'Nobody has tried to break it' },
+    read !== null ? { mark: 'done', said: `${read} would accept it` } : no !== null ? { mark: 'fail', said: `${no} would not accept it` } : { mark: 'idle', said: 'Nobody has read it cold' }]
+}

@@ -44,7 +44,7 @@ export function pointWords(point: string): string {
   return said[point] ?? `${point.charAt(0).toUpperCase()}${point.slice(1)}.`
 }
 
-export function ReceiptView({ receipt, checks, files, context, onChecksStarted, story, missing = [] }: {
+export function ReceiptView({ receipt, checks, files, context, onChecksStarted, story, missing = [], told = false }: {
   receipt: Receipt
   checks: readonly CheckRecord[] | null
   files: readonly ReviewFile[] | null
@@ -54,13 +54,15 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
   story?: React.ReactNode
   /** M1141. What a room knows did not happen, as sentences. Said after an acceptance too: it stays true. */
   missing?: readonly string[]
+  /** M1213. What was asked for is said above it already, so only its criteria are drawn. */
+  told?: boolean
 }): JSX.Element {
   const points = openPoints(receipt)
   const accepted = receipt.verdict === 'accepted'
   return (
     <div className="receipt" data-receipt={receipt.itemId} data-receipt-verdict={receipt.verdict}>
-      <Section name="Asked for" id="asked">
-        <p className="receipt__text">{receipt.asked.brief ?? receipt.title}</p>
+      {(!told || receipt.asked.criteria.length > 0) && <Section name={told ? 'It has to' : 'Asked for'} id="asked">
+        {!told && <p className="receipt__text">{receipt.asked.brief ?? receipt.title}</p>}
         {receipt.asked.criteria.length > 0 && (
           <ul className="receipt__criteria">
             {receipt.asked.criteria.map((c) => (
@@ -74,7 +76,7 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
             ))}
           </ul>
         )}
-      </Section>
+      </Section>}
 
       {story !== undefined && <Section name="How it got here" id="story">{story}</Section>}
 

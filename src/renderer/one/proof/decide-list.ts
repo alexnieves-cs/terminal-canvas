@@ -1,4 +1,4 @@
-import { askId, workId, type DecideItem, type DecideRoom } from '@shared/decide'
+import { askId, readId, workId, type DecideItem, type DecideRoom } from '@shared/decide'
 import { busyWith, type AgentId, type Room, type WaitingItem } from '@shared/rooms'
 import { PLAN_TOOL } from '@shared/transcript'
 import { getChat, isAnswered } from '@renderer/chat/chat-store'
@@ -103,4 +103,13 @@ export function decideList(engine: OneEngine, rooms: readonly Room[]): DecideLis
 function workItem(room: Room, w: Extract<WaitingItem, { itemId: string }>, title: string, at: NonNullable<DecideItem['room']>, name: (a: AgentId) => string): DecideItem {
   const by = bringerOf(room, w)
   return { id: workId(w.itemId), kind: w.kind === 'decide' ? 'work' : 'stopped', title, why: w.why, room: at, since: w.since, ...(by === undefined ? {} : { who: name(by) }) }
+}
+
+/** M1213. The next piece of work in this room that waits for you, by the same list. */
+export function nextIn(engine: OneEngine, rooms: readonly Room[], roomId: string, but: string): { itemId: string; title: string } | null {
+  for (const i of decideList(engine, rooms).items) {
+    const id = i.kind === 'work' && i.room?.id === roomId ? readId(i.id) : null
+    if (id !== null && 'itemId' in id && id.itemId !== but) return { itemId: id.itemId, title: i.title }
+  }
+  return null
 }

@@ -2,11 +2,15 @@ import type { AgentId, HandoverEvent, Room } from '@shared/rooms'
 import { outward } from '@shared/outward'
 import type { TranscriptTurn } from '@shared/transcript'
 import type { Mark } from '@renderer/eight'
+import { typedBy, type Hole, type Typed } from './history'
 
 /**
  * M1141. HOW A PIECE OF WORK WAS MADE, one recorded thing after another: every
  * event in the room's record, and between them what each agent's own
  * conversation holds from the time it had the work.
+ *
+ * M1212. Where git shows a file that the conversations do not account for, that
+ * is a step too: the record has a hole there, and it says so.
  *
  * Nothing is filled in. An edit counts from its RESULT, so one that was denied
  * or failed is not shown as made (`shared/replay.ts` has the same rule). When a
@@ -18,11 +22,15 @@ export interface Line { sign: '+' | '-' | ' '; text: string }
 
 export type Step =
   | { kind: 'event'; at: number; mark: Mark; event: HandoverEvent; /** The panel whose conversation holds nothing of what it typed on the way here. */ lost?: string }
-  | { kind: 'edit'; at: number; mark: Mark; agent: AgentId; path: string; lines: Line[]; more: number }
-  | { kind: 'run'; at: number; mark: Mark; agent: AgentId; command: string; /** As recorded: `outputOf` is what may be shown. */ output: string; failed: boolean }
+  | { kind: 'edit'; at: number; mark: Mark; phase: Phase; agent: AgentId; path: string; /** What it did to each file, as recorded. */ made: Typed[]; /** Read when they are looked at: a long history has thousands. */ readonly lines: Line[]; readonly more: number }
+  | { kind: 'run'; at: number; mark: Mark; phase: Phase; agent: AgentId; command: string; /** As recorded: `outputOf` is what may be shown. */ output: string; failed: boolean }
+  | { kind: 'hole'; at: number; mark: Mark; /** Changed, and not by anything the record holds. */ paths: string[]; /** Who had the work then. */ agent?: AgentId }
+
+/** Which part of the work somebody was at. */
+export type Phase = 'build' | 'break' | 'fix' | 'read'
 
 /** One agent's go at it: from being given it to what it said at the end. */
-interface Go { agent: AgentId; panelId: string; from: number; to: number; mark: Mark }
+interface Go { agent: AgentId; panelId: string; from: number; to: number; mark: Mark; phase: Phase }
 
 /** A step is looked at, not studied: the file's own diff is further down the receipt. */
 export const LINES_MAX = 400
@@ -41,23 +49,32 @@ export const markOfEvent = (e: HandoverEvent): Mark => {
 
 const panelOf = (e: { agent: AgentId; panelId?: string }): string | undefined => e.panelId ?? (e.agent.startsWith('p:') ? e.agent.slice(2) : undefined)
 
+const PHASE_OF: Partial<Record<HandoverEvent['kind'], Phase>> = { built: 'build', fixed: 'fix', found: 'break', held: 'break', read: 'read' }
+
 /** Every go, a step that was taken back included: the agent did the work all the same. */
 export function goes(events: readonly HandoverEvent[], now: number): Go[] {
   const out: Go[] = []
   let open: Go[] = []
-  const end = (at: number): void => { out.push(...open.map((g) => ({ ...g, to: at }))); open = [] }
+  const end = (at: number, by?: HandoverEvent): void => {
+    // What it said at the end is what it was doing. A go that ended without a word is what it was given it for.
+    const did = by !== undefined ? PHASE_OF[by.kind] : undefined
+    out.push(...open.map((g) => ({ ...g, to: at, ...(did !== undefined && by !== undefined && 'agent' in by && by.agent === g.agent ? { phase: did } : {}) })))
+    open = []
+  }
   // Given it to build, unless what came before was something to check.
-  let next: Mark = 'build'
+  let next: Mark = 'build', built = false, held = false
   for (const e of events) {
     if (e.kind === 'assigned') {
       end(e.at)
       const panelId = panelOf(e)
-      if (panelId !== undefined) open = [{ agent: e.agent, panelId, from: e.at, to: e.at, mark: next }]
+      if (panelId !== undefined) open = [{ agent: e.agent, panelId, from: e.at, to: e.at, mark: next, phase: next === 'build' ? (built ? 'fix' : 'build') : held ? 'read' : 'break' }]
       continue
     }
     if (e.kind === 'changed' && e.by === 'you') next = 'check'
     if (e.kind === 'undone' || e.kind === 'blocked' || e.kind === 'changed') continue
-    end(e.at)
+    end(e.at, e)
+    if (e.kind === 'built') built = true
+    held = e.kind === 'held'
     next = e.kind === 'found' || e.kind === 'sent-back' || (e.kind === 'read' && !e.clean) || (e.kind === 'updated' && e.conflicts.length > 0) ? 'build' : 'check'
   }
   end(now)
@@ -130,25 +147,28 @@ function scrubbed(all: Line[]): Line[] {
   return runs.flatMap((r) => lines((r[0] as Line).sign, text(r)))
 }
 
-/** What one tool call changed, or null when it is not one that changes a file. An edit whose text the record does not hold has no lines, and says so where it is drawn. */
-export function editOf(name: string, input: Record<string, unknown>, result: string): { path: string; lines: Line[] } | null {
+/** The file one tool call changed, or null when it is not one that changes a file. */
+function pathOf(name: string, input: Record<string, unknown>): string | null {
   const n = name.toLowerCase()
-  const path = str(input.file_path) ?? str(input.notebook_path) ?? str(input.path)
-  if (n === 'edit' && Array.isArray(input.changes)) {
-    const at = input.changes.filter(isRecord).map((c) => str(c.path) ?? '').filter((p) => p !== '')
-    return at.length === 0 ? null : { path: at.join(', '), lines: diffLines(result) }
-  }
+  if (n === 'edit' && Array.isArray(input.changes)) return input.changes.filter(isRecord).map((c) => str(c.path) ?? '').filter((p) => p !== '').join(', ') || null
   if (n === 'apply_patch') {
     const patch = str(input.patch) ?? str(input.input)
-    if (patch === undefined) return null
-    return { path: [...patch.matchAll(/\*\*\* (?:Update|Add|Delete) File: (.+)/g)].map((m) => (m[1] as string).trim()).join(', ') || 'a file', lines: diffLines(patch) }
+    return patch === undefined ? null : [...patch.matchAll(/\*\*\* (?:Update|Add|Delete) File: (.+)/g)].map((m) => (m[1] as string).trim()).join(', ') || 'a file'
   }
-  if (path === undefined) return null
+  const path = str(input.file_path) ?? str(input.notebook_path) ?? str(input.path)
+  return path !== undefined && (['write', 'write_file', 'create', 'edit', 'edit_file', 'str_replace', 'notebookedit'].includes(n) || (n === 'multiedit' && Array.isArray(input.edits))) ? path : null
+}
+
+/** What one tool call changed, or null when it is not one that changes a file. An edit whose text the record does not hold has no lines, and says so where it is drawn. */
+export function editOf(name: string, input: Record<string, unknown>, result: string): { path: string; lines: Line[] } | null {
+  const n = name.toLowerCase(), path = pathOf(name, input)
+  if (path === null) return null
+  if (n === 'edit' && Array.isArray(input.changes)) return { path, lines: diffLines(result) }
+  if (n === 'apply_patch') return { path, lines: diffLines(str(input.patch) ?? str(input.input) ?? '') }
   if (n === 'write' || n === 'write_file' || n === 'create') return { path, lines: lines('+', str(input.content) ?? str(input.file_text)) }
-  if (n === 'multiedit' && Array.isArray(input.edits)) return { path, lines: input.edits.filter(isRecord).flatMap((e) => [...lines('-', str(e.old_string)), ...lines('+', str(e.new_string))]) }
-  if (n === 'edit' || n === 'edit_file' || n === 'str_replace') return { path, lines: [...lines('-', str(input.old_string) ?? str(input.old_str)), ...lines('+', str(input.new_string) ?? str(input.new_str))] }
+  if (n === 'multiedit') return { path, lines: (input.edits as unknown[]).filter(isRecord).flatMap((e) => [...lines('-', str(e.old_string)), ...lines('+', str(e.new_string))]) }
   if (n === 'notebookedit') return { path, lines: lines('+', str(input.new_source)) }
-  return null
+  return { path, lines: [...lines('-', str(input.old_string) ?? str(input.old_str)), ...lines('+', str(input.new_string) ?? str(input.new_str))] }
 }
 
 const RUNS = new Set(['bash', 'shell', 'execute', 'exec_command', 'run_terminal_cmd'])
@@ -163,14 +183,20 @@ function during(go: Go, turns: readonly TranscriptTurn[]): Step[] {
       if (b.type !== 'tool_result' || turn.at <= go.from || turn.at > go.to) continue
       const use = uses.get(b.toolUseId)
       if (use === undefined) continue
-      const base = { at: turn.at, mark: go.mark, agent: go.agent }
+      const base = { at: turn.at, mark: go.mark, phase: go.phase, agent: go.agent }
       if (RUNS.has(use.name.toLowerCase())) {
         const command = commandOf(use.input)
         if (command !== '') out.push({ kind: 'run', ...base, command, output: b.content, failed: b.isError })
         continue
       }
-      const edit = b.isError ? null : editOf(use.name, use.input, b.content)
-      if (edit !== null) out.push({ kind: 'edit', ...base, path: edit.path, lines: edit.lines.slice(0, LINES_MAX), more: Math.max(0, edit.lines.length - LINES_MAX) })
+      const path = b.isError ? null : pathOf(use.name, use.input)
+      if (path === null) continue
+      let read: Line[] | null = null
+      const all = (): Line[] => (read ??= editOf(use.name, use.input, b.content)?.lines ?? [])
+      out.push({
+        kind: 'edit', ...base, path, made: typedBy(use.name, use.input, b.content).map((t) => ({ at: turn.at, ...t })),
+        get lines() { return all().slice(0, LINES_MAX) }, get more() { return Math.max(0, all().length - LINES_MAX) }
+      })
     }
   }
   return out
@@ -191,19 +217,38 @@ export function walkOf(events: readonly HandoverEvent[], turnsOf: (panelId: stri
     out.push({ kind: 'event', at: e.at, mark: starts?.mark ?? markOfEvent(e), event: e, ...(lost ? { lost: go.panelId } : {}) })
   }
   // What is going on now, and a go that ended without a word from the agent, in the place it happened.
-  for (const steps of said.values()) {
-    for (const s of steps) {
-      const i = out.findIndex((o) => o.at > s.at)
-      out.splice(i === -1 ? out.length : i, 0, s)
-    }
-  }
-  // Being given it shows nothing, and what was done with it is the next step. Kept only while there is none.
-  return out.filter((s, i) => s.kind !== 'event' || s.event.kind !== 'assigned' || i === out.length - 1)
+  const left = [...said.values()].flat()
+  // A step made at the same time as an event comes after it.
+  const told = left.length === 0 ? out : [...out.map((s, i) => ({ s, i })), ...left.map((s, i) => ({ s, i: out.length + i }))].sort((a, b) => a.s.at - b.s.at || a.i - b.i).map((x) => x.s)
+  // Being given it is where the walk starts, with nothing made yet. After that it shows nothing, and what was done with it is the next step.
+  return told.filter((s, i) => s.kind !== 'event' || s.event.kind !== 'assigned' || i === 0 || i === told.length - 1)
 }
 
-/** The track under the slider: each step's colour, across the part of the track that is nearest to it. */
+/** Every recorded edit of the walk, in one list, and where in it each step's own begin. */
+export function typedOf(steps: readonly Step[]): { typed: Typed[]; from: number[] } {
+  const typed: Typed[] = [], from: number[] = []
+  for (const s of steps) { from.push(typed.length); if (s.kind === 'edit') typed.push(...s.made) }
+  return { typed, from }
+}
+
+/** The holes in their places: each before the first thing recorded after the commit that shows it, which is the hand-over it was made for. */
+export function withHoles(steps: readonly Step[], holes: readonly Hole[]): Step[] {
+  const out: Step[] = []
+  let h = 0, had: AgentId | undefined
+  const put = (until: number): void => { for (; h < holes.length && (holes[h] as Hole).at - 999 <= until; h++) out.push({ kind: 'hole', at: (holes[h] as Hole).at, mark: 'idle', paths: (holes[h] as Hole).paths, ...(had === undefined ? {} : { agent: had }) }) }
+  for (const s of steps) {
+    if (s.kind === 'event') { if (out.length > 0) put(s.at); if ('agent' in s.event) had = s.event.agent } else had = 'agent' in s ? s.agent : had
+    out.push(s)
+  }
+  put(Infinity)
+  return out
+}
+
+/** The track under the slider: each step's colour, across the part of the track that is nearest to it. Steps alike are one stretch, or a long history costs a stop each. */
 export function trackOf(steps: readonly Pick<Step, 'mark'>[]): string {
   const n = Math.max(1, steps.length - 1)
   const pc = (x: number): string => `${(Math.min(1, Math.max(0, x / n)) * 100).toFixed(2)}%`
-  return `linear-gradient(90deg, ${steps.map((s, i) => `var(--z-${s.mark}) ${pc(i - 0.5)} ${pc(i + 0.5)}`).join(', ') || 'var(--z-idle) 0 100%'})`
+  const runs: Array<{ mark: Mark; from: number; to: number }> = []
+  steps.forEach((s, i) => { const r = runs.at(-1); if (r !== undefined && r.mark === s.mark) r.to = i; else runs.push({ mark: s.mark, from: i, to: i }) })
+  return `linear-gradient(90deg, ${runs.map((r) => `var(--z-${r.mark}) ${pc(r.from - 0.5)} ${pc(r.to + 0.5)}`).join(', ') || 'var(--z-idle) 0 100%'})`
 }

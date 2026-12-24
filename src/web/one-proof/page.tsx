@@ -1,0 +1,188 @@
+/**
+ * M1212. One finished piece of work, made up, to look at and to test by hand:
+ * `npm run dev:web`, then /one-proof/. Not in the published site. The proof is
+ * the app's own; what the agents typed and what git has of it are written here.
+ *
+ *   ?scene=ready|next|hook|accepted|gone|long   &theme=light|dark
+ */
+import shapes from 'virtual:tc-door-shapes'
+import cast from '../../../scripts/fixtures/rd-sample/workspace.json'
+import { createDemoBridge } from '../fake-bridge'
+import type { Cast } from '../demo-layout'
+import '@renderer/tokens.css'
+import '@renderer/styles.css'
+import { useState, type JSX } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Ground } from '@renderer/eight'
+import '@renderer/one/one.css'
+import ProofPart from '@renderer/one/proof'
+import type { OneEngine, Place } from '@renderer/one/contract'
+import { seedChat } from '@renderer/chat/chat-store'
+import { makeChatPanel, makePanel } from '@renderer/panels/panels'
+import { createRoomsClient } from '@renderer/rooms/rooms-client'
+import { makeMove, newRoom, recordHandover, saveRooms, type HandoverEvent, type Room, type RoomAct, type RoomResult } from '@shared/rooms'
+import type { ReplayBlob, ReplayCommit, ReplayGitResult } from '@shared/replay'
+import type { TranscriptTurn } from '@shared/transcript'
+import type { AgentSessionSnapshot } from '@shared/agent-session'
+
+const ask = new URLSearchParams(location.search)
+const scene = ask.get('scene') ?? 'ready'
+const NAMES = ['Ada', 'Bram', 'Cleo'], LANE = '/work/recipes-export', BASE = 'a'.repeat(40)
+const must = <T,>(r: RoomResult<T>): T => { if (!r.ok) throw new Error(r.reason); return r.value }
+const change = (n: number): { base: string; content: string } => ({ base: BASE, content: String(n).repeat(32) })
+const who = (i: number): { agent: string; panelId: string } => ({ agent: `t:${NAMES[i]!.toLowerCase()}`, panelId: `p${i}` })
+
+let clock = Math.floor((Date.now() - 50 * 60_000) / 1000) * 1000
+const tick = (s = 40): number => (clock += s * 1000)
+
+/* ── The files, and everything done to them ── */
+const LIST = `import { useState } from 'react'
+import { useRecipes } from '../recipes/use-recipes'
+import { Button } from '../ui/Button'
+import { RecipeCard } from './RecipeCard'
+
+/** Every recipe of a member, newest first. */
+export function RecipeList({ memberId }: { memberId: string }) {
+  const recipes = useRecipes(memberId)
+  const [query, setQuery] = useState('')
+  const shown = recipes.filter((r) => r.name.toLowerCase().includes(query.toLowerCase()))
+
+  return (
+    <section className="recipes">
+      <header>
+        <h1>Your recipes</h1>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+      </header>
+      <ul>
+        {shown.map((r) => <RecipeCard key={r.id} recipe={r} />)}
+      </ul>
+    </section>
+  )
+}
+`
+const CSV = `import type { Recipe } from '../recipes/types'
+
+const HEADINGS = ['Name', 'Serves', 'Minutes', 'Ingredients']
+
+/** One recipe to a row. */
+export function toCsv(recipes: Recipe[]): string {
+  const rows = recipes.map((r) => [r.name, r.serves, r.minutes, r.ingredients.join(', ')].join(','))
+  return [HEADINGS.join(','), ...rows].join('\\n')
+}
+`
+const TEST = `import { expect, test } from 'vitest'
+import { toCsv } from './to-csv'
+
+const soup = { id: '1', name: 'Soup, the quick one', serves: 2, minutes: 15, ingredients: ['leek', 'stock'] }
+
+test('a name with a comma stays in one cell', () => {
+  expect(toCsv([soup]).split('\\n')[1]).toBe('"Soup, the quick one",2,15,"leek, stock"')
+})
+`
+const files: Record<string, string> = { 'src/list/RecipeList.tsx': LIST, 'README.md': '# Recipes\n\nCook something.\n' }
+const first = { ...files }, blobs: Record<string, ReplayBlob> = {}, commits: ReplayCommit[] = [], ids = new Map<string, string>()
+const blob = (text: string): string => { let id = ids.get(text); if (id === undefined) { ids.set(text, id = `b${ids.size}`); blobs[id] = { text } } return id }
+const turns: TranscriptTurn[][] = [[], [], []]
+let uses = 0
+const did = (i: number, name: string, input: Record<string, unknown>, out = 'ok', isError = false): void => {
+  const id = `u${(uses += 1)}`, at = tick(25)
+  turns[i]!.push({ id: `a${id}`, role: 'assistant', at: at - 500, blocks: [{ type: 'tool_use', id, name, input }] } as TranscriptTurn, { id: `r${id}`, role: 'user', at, blocks: [{ type: 'tool_result', toolUseId: id, content: out, isError }] } as TranscriptTurn)
+}
+const write = (i: number, path: string, content: string): void => { files[path] = content; did(i, 'Write', { file_path: `${LANE}/${path}`, content }) }
+const edit = (i: number, path: string, old: string, now: string): void => {
+  if (!files[path]!.includes(old)) throw new Error(`no such text in ${path}: ${old}`)
+  files[path] = files[path]!.replace(old, () => now)
+  did(i, 'Edit', { file_path: `${LANE}/${path}`, old_string: old, new_string: now })
+}
+const commit = (): void => { commits.push({ sha: `c${commits.length}`, at: tick(5), files: Object.fromEntries(Object.entries(files).map(([p, t]) => [p, blob(t)])) }); clock += 1000 }
+
+/* ── What happened ── */
+let rooms: Room[] = [must(newRoom({ id: 'web', name: 'Web app', goal: 'Members can take their recipes with them', at: tick() }))]
+let moves = 0
+const move = (act: RoomAct): void => { rooms = must(makeMove(rooms, act, { id: `m${(moves += 1)}`, at: tick(1), by: 'you' })) }
+const say = (event: Record<string, unknown>): void => { rooms = [must(recordHandover(rooms[0]!, 'w0', { at: tick(2), ...event } as HandoverEvent, []))] }
+const ran = (n: number, exitCode: number): Record<string, unknown> => { const at = tick(20); return { key: `k${n}`, panelId: 'check', command: 'npm test', exitCode, startedAt: at - 9000, at, tested: change(n), change: change(n) } }
+move({ kind: 'plan', roomId: 'web', work: [{ itemId: 'w0' }, { itemId: 'w1' }] })
+NAMES.forEach((_, i) => move({ kind: 'hire', roomId: 'web', agentId: who(i).agent, panelId: `p${i}` }))
+say({ kind: 'assigned', ...who(0), by: 'lead' })
+write(0, 'src/export/to-csv.ts', CSV)
+edit(0, 'src/list/RecipeList.tsx', "import { RecipeCard } from './RecipeCard'\n", "import { toCsv } from '../export/to-csv'\nimport { download } from '../ui/download'\nimport { RecipeCard } from './RecipeCard'\n")
+edit(0, 'src/list/RecipeList.tsx', '      </header>\n', "        <Button onClick={() => download('recipes.csv', toCsv(shown))}>Export</Button>\n      </header>\n")
+write(0, 'src/export/to-csv.test.ts', TEST)
+did(0, 'Bash', { command: 'npm test -- to-csv' }, ' FAIL  src/export/to-csv.test.ts\n  × a name with a comma stays in one cell\n    expected "Soup, the quick one,2,15,leek, stock"\n    to be    "\\"Soup, the quick one\\",2,15,\\"leek, stock\\""\n\n 1 failed', true)
+edit(0, 'src/export/to-csv.ts', '/** One recipe to a row. */\n', "const cell = (v: string | number) => (/[\",\\n]/.test(String(v)) ? `\"${String(v).replaceAll('\"', '\"\"')}\"` : String(v))\n\n/** One recipe to a row. */\n")
+edit(0, 'src/export/to-csv.ts', "r.ingredients.join(', ')].join(','))", "r.ingredients.join(', ')].map(cell).join(','))")
+if (scene === 'long') for (let n = 0; n < 5000; n++) edit(0, 'src/export/to-csv.ts', n === 0 ? '/** One recipe to a row. */' : `/** One recipe to a row, take ${n}. */`, `/** One recipe to a row, take ${n + 1}. */`)
+did(0, 'Bash', { command: 'npm test' }, ' ✓ src/export/to-csv.test.ts (1 test)\n\n 14 passed')
+files['src/ui/download.ts'] = "/** Written by `npm run gen:ui`. */\nexport function download(name: string, text: string): void {\n  const a = document.createElement('a')\n  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))\n  a.download = name\n  a.click()\n}\n"
+commit()
+say({ kind: 'built', ...who(0), change: change(1), said: 'Members can export what they see in the list. A name with a comma stays in one cell.' })
+say({ kind: 'assigned', ...who(1), by: 'lead' })
+did(1, 'Bash', { command: 'node scripts/click-twice.mjs' }, 'two files were saved: recipes.csv, recipes (1).csv')
+say({ kind: 'found', ...who(1), change: change(1), findings: ['Two quick clicks save the file twice, and with 4,000 recipes the page stands still for three seconds in between.'], check: ran(1, 1) })
+say({ kind: 'assigned', ...who(0), by: 'lead' })
+edit(0, 'src/list/RecipeList.tsx', "  const [query, setQuery] = useState('')\n", "  const [query, setQuery] = useState('')\n  const [saving, setSaving] = useState(false)\n")
+edit(0, 'src/list/RecipeList.tsx', "        <Button onClick={() => download('recipes.csv', toCsv(shown))}>Export</Button>\n", "        <Button disabled={saving} onClick={() => void save()}>{saving ? 'Exporting…' : 'Export'}</Button>\n")
+edit(0, 'src/list/RecipeList.tsx', '\n  return (\n', "\n  async function save() {\n    setSaving(true)\n    try { await download('recipes.csv', toCsv(shown)) } finally { setSaving(false) }\n  }\n\n  return (\n")
+did(0, 'Bash', { command: 'npm test' }, ' 15 passed')
+commit()
+say({ kind: 'fixed', ...who(0), change: change(2), said: 'The button waits until the first file is saved.' })
+say({ kind: 'assigned', ...who(1), by: 'lead' })
+say({ kind: 'held', ...who(1), change: change(2), checks: [ran(2, 0)], required: ['npm test'], said: 'I clicked it ten times, and tried an empty list and a recipe with quotes in its name.' })
+say({ kind: 'assigned', ...who(2), by: 'lead' })
+say({ kind: 'read', ...who(2), change: change(2), clean: true, said: 'It does what was asked and nothing else.' })
+if (scene === 'next') {
+  const now = (event: Record<string, unknown>): void => { rooms = [must(recordHandover(rooms[0]!, 'w1', { at: tick(2), ...event } as HandoverEvent, []))] }
+  now({ kind: 'assigned', ...who(0), by: 'lead' })
+  now({ kind: 'built', ...who(0), change: change(5), said: 'Soup is found when you type sopu.' })
+  now({ kind: 'assigned', ...who(1), by: 'lead' })
+  now({ kind: 'held', ...who(1), change: change(5), checks: [ran(5, 0)], required: ['npm test'], said: 'Forty misspelled names all found the right recipe.' })
+  now({ kind: 'assigned', ...who(2), by: 'lead' })
+  now({ kind: 'read', ...who(2), change: change(5), clean: true, said: 'Short and easy to follow.' })
+}
+const merged = { into: 'main', sha: 'd'.repeat(40), at: tick() }
+if (scene === 'accepted' || scene === 'gone') say({ kind: 'accepted', by: 'you', change: change(2), merged })
+
+/* ── The bridge, with the few answers the proof needs ── */
+const git: ReplayGitResult = { kind: 'read', base: BASE, tip: 'c1', squashed: false, folders: [LANE], files: Object.fromEntries(Object.keys(files).map((p) => [p, p in first ? blob(first[p]!) : null])), commits, blobs }
+delete git.files['README.md']
+for (const c of commits) delete c.files['README.md']
+const seen = Object.keys(git.files).sort().map((path) => ({ path, added: 20, removed: 1, status: ' M' }))
+window.canvas = createDemoBridge({ cast: cast as Cast, shapes, notice: () => {}, over: {
+  lane: { history: async () => (scene === 'gone' ? { kind: 'gone', reason: 'The repository has moved, or it is not open in this workspace.' } : structuredClone(git)), merge: async (req: { dryRun?: boolean }) => req.dryRun === true ? { kind: 'ready', branch: 'export', into: 'main', commits: 2, head: 'c1', root: '/work/recipes', intoHead: BASE }
+    : { kind: 'merged', branch: 'export', into: 'main', commits: 2, sha: merged.sha, ...(scene === 'hook' ? { hooked: ['src/ui/generated.ts'] } : {}) } },
+  agentSession: { transcript: async (id: string) => ({ turns: scene === 'gone' ? [] : turns[Number(id.slice(1))] ?? [], snapshot: null }), list: async () => [], grants: async () => [] },
+  review: { identity: async () => change(2), at: async () => ({ kind: 'changes', files: seen, identity: change(2) }), across: async () => ({ kind: 'ready', files: seen }) },
+  ledger: { list: async () => [{ panelId: 'check', command: 'npm test', cwd: LANE, startedAt: clock - 9000, endedAt: clock, exitCode: 0, tested: change(2) }], output: async () => ({ kind: 'missing' }), event: async () => true }
+} as never }).bridge
+
+let stored = rooms
+const client = createRoomsClient({ list: async () => structuredClone(stored), save: async (_w, save) => { const a = saveRooms(stored, save); if (a.kind === 'saved') stored = a.rooms; return a } }, 'web')
+NAMES.forEach((_, i) => seedChat(`p${i}`, { snapshot: { id: `p${i}`, status: 'idle', cwd: LANE, pending: [], queued: 0, costUsd: 0.4 * (i + 1) } as unknown as AgentSessionSnapshot, turns: [] }))
+const panels = [makePanel('check', { x: 0, y: 0 }, 9, { cwd: LANE } as never), ...NAMES.map((name, i) => makeChatPanel(`p${i}`, { x: 0, y: 0 }, i, { cwd: LANE, sessionId: `s${i}`, teammateId: name.toLowerCase() }))]
+let items: Record<string, unknown>[] = [{ id: 'w0', title: 'Export recipes to a file', brief: 'A member can save the recipes they see as a file their spreadsheet opens.', source: 'typed', state: 'doing', createdAt: 1, updatedAt: 1, ...(scene === 'accepted' || scene === 'gone' ? { state: 'done', merged } : {}) }, { id: 'w1', title: 'Search that forgives typos', source: 'typed', state: 'doing', createdAt: 1, updatedAt: 1 }]
+const handoff = { state: 'ready', standing: 'none', changes: { files: seen.length, added: 60, removed: 3, signature: 's', identity: change(2) } }
+const none = (): (() => void) => () => {}
+let redraw = (): void => {}
+const engine = {
+  panels, panelsRef: { current: panels }, taskMemberships: () => [{ members: [] }], taskQueue: [], presetRows: [], pendingApprovals: [], get workItems() { return items }, workItemsRef: { get current() { return items } },
+  taskContextFor: (id: string) => (id === 'w0' ? { itemId: id, title: String(items[0]!.title), lanePath: LANE, handoff, paths: seen.map((f) => f.path), watchers: [], onRefresh: () => {}, onMarkReviewed: () => {}, onAccepted: () => { items = items.map((i) => (i.id === 'w0' ? { ...i, state: 'done', merged } : i)); redraw() } } : undefined),
+  teammates: NAMES.map((name, i) => ({ id: name.toLowerCase(), name, brief: '', skills: [], chats: [`p${i}`], places: ['/work/web'] })), workspaceId: 'web', workspaceName: 'Web', rooms: client,
+  registry: { subscribe: none, get: () => undefined, version: () => 0, asking: () => false }
+} as unknown as OneEngine
+
+function Page(): JSX.Element {
+  const [place, setPlace] = useState<Place>({ level: 'proof', roomId: 'web', itemId: 'w0' } as Place)
+  const [, again] = useState(0)
+  redraw = () => again((n) => n + 1)
+  return (
+    <div className="one" data-eight data-level={place.level}>
+      <Ground lights={[]} />
+      <main className="one__stage">{place.level === 'proof' ? <ProofPart engine={engine} place={place} go={setPlace} shown /> : <button type="button" onClick={() => setPlace({ level: 'proof', roomId: 'web', itemId: 'w0' } as Place)}>{JSON.stringify(place)}</button>}</main>
+    </div>
+  )
+}
+
+document.head.append(Object.assign(document.createElement('style'), { textContent: '.tc-demo-strip, .tc-tour { display: none !important }' }))
+document.documentElement.dataset.theme = ask.get('theme') === 'dark' ? 'dark' : 'light'
+void client.load().then(() => createRoot(document.getElementById('root')!).render(<Page />))

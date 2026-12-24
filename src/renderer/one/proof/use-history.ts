@@ -1,0 +1,77 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { HandoverEvent } from '@shared/rooms'
+import type { TranscriptTurn } from '@shared/transcript'
+import { underFolder, type ReplayGitResult } from '@shared/replay'
+import { historyOf, type History } from './history'
+import { ordersOf } from './stops'
+import { typedOf, walkOf, walkPanels, withHoles, type Step } from './steps'
+
+/** 'unread' is a read that failed, which says nothing about whether the conversation was kept. */
+type Turns = ReadonlyMap<string, readonly TranscriptTurn[] | 'unread'>
+
+export interface Made {
+  steps: readonly Step[]
+  /** For each step, the moment of the history it stands at. */
+  orders: readonly number[]
+  /** Null: git does not have it, and `why` says so. The recorded edits are shown on their own then. */
+  history: History | null
+  why: string | null
+  /** The way there was made one commit when it landed, so only its end is certain. */
+  squashed: boolean
+  relative: (path: string) => string | null
+  /** What became of a conversation that holds nothing. */
+  lost: (panelId: string) => 'gone' | 'unread'
+}
+
+export interface Work {
+  events: readonly HandoverEvent[]
+  /** The folder it was made in, gone or not. */
+  root: string | undefined
+  /** The commit it is counted from. */
+  base: string | undefined
+  /** The merge that accepted it. */
+  merged: string | undefined
+}
+
+const plain = (path: string): string | null => path
+
+/** M1212. The conversations of everybody who had it and what git has of it, put together. Null until both are read. Read again whenever the room records something. */
+export function useHistory({ events, root, base, merged }: Work): Made | null {
+  const panels = useMemo(() => walkPanels(events), [events])
+  const [turns, setTurns] = useState<Turns | null>(null)
+  const key = `${events.length}\n${panels.join('\n')}`
+  useEffect(() => {
+    let live = true
+    void Promise.all(panels.map(async (id): Promise<[string, readonly TranscriptTurn[] | 'unread']> => {
+      try { return [id, (await window.canvas.agentSession.transcript(id)).turns] } catch { return [id, 'unread'] }
+    })).then((read) => { if (live) setTurns(new Map(read)) })
+    return () => { live = false }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const told = useMemo(() => {
+    if (turns === null) return null
+    const steps = walkOf(events, (id) => { const t = turns.get(id); return t === undefined || t === 'unread' ? null : t }, Date.now())
+    return { steps, typed: typedOf(steps).typed }
+  }, [events, turns])
+
+  const [git, setGit] = useState<{ of: unknown; is: ReplayGitResult } | null>(null)
+  useEffect(() => {
+    if (told === null) return undefined
+    let live = true
+    const say = (is: ReplayGitResult): void => { if (live) setGit({ of: told, is }) }
+    const door = window.canvas.lane?.history
+    if (base === undefined) say({ kind: 'gone', reason: 'Nothing has been handed over yet, so there is no version of the files to start from.' })
+    else if (typeof door !== 'function') say({ kind: 'gone', reason: 'This build cannot read it.' })
+    else door({ base, edited: [...new Set(told.typed.map((t) => t.path))], ...(root === undefined || root === '' ? {} : { lane: root }), ...(merged === undefined || merged === '' ? {} : { merged }) }).then(say, (e: unknown) => say({ kind: 'gone', reason: e instanceof Error ? e.message : 'It could not be read.' }))
+    return () => { live = false }
+  }, [told, base, root, merged])
+
+  return useMemo(() => {
+    if (told === null || turns === null || git === null || git.of !== told) return null
+    const lost = (id: string): 'gone' | 'unread' => (turns.get(id) === 'unread' ? 'unread' : 'gone')
+    if (git.is.kind === 'gone') return { steps: told.steps, orders: told.steps.map(() => -1), history: null, why: git.is.reason, squashed: false, relative: plain, lost }
+    const { folders } = git.is, relative = (path: string): string | null => underFolder(path, folders)
+    const history = historyOf(git.is, told.typed, relative), steps = withHoles(told.steps, history.holes)
+    return { steps, orders: ordersOf(steps, history), history, why: null, squashed: git.is.squashed, relative, lost }
+  }, [told, turns, git])
+}

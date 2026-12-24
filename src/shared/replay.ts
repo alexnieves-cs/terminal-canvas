@@ -245,3 +245,10 @@ export interface ReplayGitRequest {
 }
 
 export type ReplayGitResult = ({ kind: 'read' } & ReplayGit) | { kind: 'gone'; reason: string }
+
+/** A path as the change has it, or null when it is not in the folder the work was done in. */
+export const underFolder = (path: string, folders: readonly string[]): string | null => {
+  const at = folders.find((f) => path.startsWith(`${f}/`))
+  const rel = at === undefined ? path.startsWith('/') ? null : path : path.slice(at.length + 1)
+  return rel === null || rel === '' || rel.split('/').includes('..') ? null : rel
+}

@@ -1,4 +1,4 @@
-import type { ReplayBlob, ReplayCommit, ReplayGit, ReplayGitRequest, ReplayGitResult } from '../shared/replay'
+import { underFolder, type ReplayBlob, type ReplayCommit, type ReplayGit, type ReplayGitRequest, type ReplayGitResult } from '../shared/replay'
 import type { GitRunner } from './review-engine'
 
 /**
@@ -48,12 +48,6 @@ export function foldersOf(lane: string | undefined, edited: readonly string[], c
   }
   const best = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0]
   return best === undefined ? [] : [best, twin(best)]
-}
-
-export const underFolder = (path: string, folders: readonly string[]): string | null => {
-  const at = folders.find((f) => path.startsWith(`${f}/`))
-  const rel = at === undefined ? path.startsWith('/') ? null : path : path.slice(at.length + 1)
-  return rel === null || rel === '' || rel.split('/').includes('..') ? null : rel
 }
 
 export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) => Promise<ReplayGitResult> {

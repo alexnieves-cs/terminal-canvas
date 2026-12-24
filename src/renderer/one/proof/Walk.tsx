@@ -1,104 +1,208 @@
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import type { HandoverEvent } from '@shared/rooms'
-import type { TranscriptTurn } from '@shared/transcript'
-import { replayPath, sinceStartWords } from '@shared/replay'
+import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { sinceStartWords } from '@shared/replay'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
-import { AgentShape, IconButton } from '@renderer/eight'
+import { AgentShape, Button, IconButton, useStill } from '@renderer/eight'
+import { FileSheet } from './FileSheet'
 import { agentIn, eventWords } from './hops'
 import { quoted, type NameOf } from './Story'
-import { opensAt, outputOf, safe, trackOf, walkOf, walkPanels, type Step } from './steps'
+import { opensAt, outputOf, safe, trackOf, type Step } from './steps'
+import { PHASE_WORDS, breaksOf, comparedWith, filesAt, paceOf, phaseOf } from './stops'
+import { useHistory, type Made, type Work } from './use-history'
+import './walk.css'
 
-const STEP_MS = 650
+const TOLD = 'told'
+const NO_STEPS: readonly Step[] = []
+const and = (all: readonly string[]): string => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1] as string}`)
+const some = (paths: readonly string[]): string => and(paths.length > 3 ? [...paths.slice(0, 2).map(quoted), `${paths.length - 2} more files`] : paths.map(quoted))
 
-/** 'unread' is a read that failed, which says nothing about whether the conversation was kept. */
-type Turns = ReadonlyMap<string, readonly TranscriptTurn[] | 'unread'>
-
-/** The conversations of everybody who had it, read again whenever the room records something. Null until they are here. */
-function useTurns(panels: readonly string[], recorded: number): Turns | null {
-  const [turns, setTurns] = useState<Turns | null>(null)
-  const key = `${recorded}\n${panels.join('\n')}`
-  useEffect(() => {
-    let live = true
-    void Promise.all(panels.map(async (id): Promise<[string, readonly TranscriptTurn[] | 'unread']> => {
-      try { return [id, (await window.canvas.agentSession.transcript(id)).turns] } catch { return [id, 'unread'] }
-    })).then((read) => { if (live) setTurns(new Map(read)) })
-    return () => { live = false }
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return turns
-}
-
-/** M1141. Drag back through how it was made. Everything shown was recorded while it happened. */
-export function Walk({ events, nameOf, root }: { events: readonly HandoverEvent[]; nameOf: NameOf; root: string | undefined }): JSX.Element | null {
-  const turns = useTurns(useMemo(() => walkPanels(events), [events]), events.length)
-  const steps = useMemo(() => walkOf(events, (id) => { const t = turns?.get(id); return t === undefined || t === 'unread' ? null : t }, Date.now()), [events, turns])
+/**
+ * M1212. Drag back through how it was made: every file as it stood, what had
+ * just come into it, who had it, what broke and what fixed it. All of it was
+ * recorded while it happened, and where the record has a hole it says so.
+ *
+ * Grew out of the walk of M1141. `useHistory` reads it, `stops.ts` says where it stands.
+ */
+export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Element | null {
+  const made = useHistory(work)
+  const steps = made?.steps ?? NO_STEPS
   // Until you touch it, it stands on the last thing that was made. 'end' is the end wherever that is: more can be recorded while this is open.
   const [picked, setPicked] = useState<number | 'end' | null>(null)
   const [playing, setPlaying] = useState(false)
+  /** What you chose to look at. Null: whatever the step is about. */
+  const [pinned, setPinned] = useState<string | null>(null)
+  const [dragged, setDragged] = useState(false)
+  const still = useStill()
+  const track = useMemo(() => trackOf(steps), [steps]), pace = useMemo(() => paceOf(steps), [steps]), breaks = useMemo(() => breaksOf(steps), [steps])
   const last = steps.length - 1
   const at = picked === null ? opensAt(steps) : picked === 'end' ? last : Math.min(picked, last)
+  const go = (n: number, by: 'drag' | 'play' | 'press'): void => { setDragged(by === 'drag'); setPicked(n >= last ? 'end' : Math.max(0, n)) }
+  const next = pace.find((p) => p.at > at)?.at ?? last
+
   useEffect(() => {
     if (!playing) return undefined
-    const timer = setTimeout(() => { if (at >= last) setPlaying(false); else setPicked(at + 1 === last ? 'end' : at + 1) }, STEP_MS)
+    if (at >= last || still) { setPlaying(false); return undefined }
+    const timer = setTimeout(() => go(next, 'play'), pace.find((p) => p.at >= at)?.ms ?? 700)
     return () => clearTimeout(timer)
-  }, [playing, at, last])
+  }, [playing, at, last, next, still]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (work.events.length === 0) return null
+  if (made === null) return <section className="proof-walk" aria-label="How it was made" aria-busy="true"><p className="proof-walk__wait">Reading how it was made…</p></section>
   const step = steps[at]
   if (step === undefined) return null
-  const said = sentence(step, nameOf, root)
-  const when = sinceStartWords(step.at, steps[0]!.at)
+
+  const play = (): void => {
+    if (playing) { setPlaying(false); return }
+    const over = picked === null || at >= last
+    // With Reduce Motion nothing runs by itself: each press goes on to the next stop.
+    if (still) { go(over ? 0 : next, 'press'); return }
+    if (over) go(0, 'play')
+    setPlaying(true)
+  }
+  /** The hand-over before or after this one: what the shift key steps by. */
+  const moment = (by: 1 | -1): number => { let i = at + by; while (i > 0 && i < last && steps[i]?.kind !== 'event' && steps[i]?.kind !== 'hole') i += by; return i }
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !(e.target instanceof HTMLElement)) return
+    const on = e.target.matches('input[type="range"]')
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.shiftKey && !e.target.matches('pre, .proof-file__box')) { e.preventDefault(); setPlaying(false); go(moment(e.key === 'ArrowRight' ? 1 : -1), 'press') }
+    else if (e.key === ' ' && on) { e.preventDefault(); if (!e.repeat) play() }
+  }
+
+  const said = sentence(step, made, nameOf)
+  const when = sinceStartWords(step.at, (steps[0] as Step).at)
+  const phase = phaseOf(step)
+  const pressTo = (n: number): void => { setPlaying(false); setPinned(null); go(n, 'press') }
   return (
-    <section className="proof-walk" aria-label="How it was made" data-proof-walk={steps.length}>
-      <div className="proof-walk__pane"><Pane key={at} step={step} nameOf={nameOf} lost={turns === null || step.kind !== 'event' || step.lost === undefined ? null : turns.get(step.lost) === 'unread' ? 'unread' : 'gone'} /></div>
+    <section className="proof-walk" aria-label="How it was made" data-proof-walk={steps.length} onKeyDown={onKey}>
+      <div className="proof-walk__top" data-mark={step.mark}>
+        {phase !== null && <em>{PHASE_WORDS[phase]}</em>}
+        <p className="proof-walk__said" data-proof-step={at}><b>{said}</b></p>
+        <span>{when}</span>
+      </div>
+      <Stop key={made.history === null ? at : undefined} made={made} at={at} nameOf={nameOf} pinned={pinned} setPinned={setPinned} calm={dragged || still} go={pressTo} breaks={breaks} />
       <div className="proof-walk__foot">
-        <p className="proof-walk__said" data-proof-step={at}><b data-mark={step.mark}>{said}</b><span>{when}, {at + 1} of {steps.length}</span></p>
+        <IconButton label={still ? 'Next step' : playing ? 'Pause' : 'Play it back'} onClick={play}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d={playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : still ? 'M6 5.2v13.6L15.500 12zM16 5h2.600v14H16z' : 'M8 5.2v13.6L19 12z'} /></svg>
+        </IconButton>
         <div className="proof-walk__track">
-          <IconButton label={playing ? 'Pause' : 'Play it back'} onClick={() => { if (!playing && (picked === null || at >= last)) setPicked(0); setPlaying(!playing) }}>
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d={playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5.2v13.6L19 12z'} /></svg>
-          </IconButton>
-          <input type="range" min={0} max={last} step={1} value={at} aria-label="Step" aria-valuetext={`${said}, ${when}`} style={{ '--z-proof-track': trackOf(steps) } as React.CSSProperties}
-            onChange={(e) => { const n = Number(e.target.value); setPlaying(false); setPicked(n >= last ? 'end' : n) }} />
+          <div className="proof-walk__marks">
+            {breaks.map((b) => <button key={b.at} type="button" data-on={b.at === at} style={{ left: `${(b.at / Math.max(1, last)) * 100}%` }} title={`Where it broke, ${sinceStartWords((steps[b.at] as Step).at, (steps[0] as Step).at)}`} aria-label="Go to where it broke" onClick={() => pressTo(b.at)}>
+              <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path fill="currentColor" d="M8 12 1 1h5l1.500 3L9 1h6z" /></svg>
+            </button>)}
+          </div>
+          <input type="range" min={0} max={last} step={1} value={at} aria-label="Step" aria-valuetext={`${phase === null ? '' : `${PHASE_WORDS[phase]}. `}${said}, ${when}`} style={{ '--z-proof-track': track } as React.CSSProperties}
+            onChange={(e) => { setPlaying(false); go(Number(e.target.value), 'drag') }} />
         </div>
+        <span className="proof-walk__at">{at + 1} of {steps.length}</span>
       </div>
     </section>
   )
 }
 
-function sentence(s: Step, nameOf: NameOf, root: string | undefined): string {
-  if (s.kind === 'edit') return `${nameOf(s.agent)} changed ${quoted(replayPath(s.path, root))}`
+function sentence(s: Step, made: Made, nameOf: NameOf): string {
+  if (s.kind === 'edit') return `${nameOf(s.agent)} changed ${some(s.made.length === 0 ? [s.path] : s.made.map((t) => made.relative(t.path) ?? t.path))}`
   if (s.kind === 'run') return `${nameOf(s.agent)} ran a command${s.failed ? ', and it failed' : ''}`
+  if (s.kind === 'hole') return `${some(s.paths)} changed, and the record does not say how`
   const agent = agentIn(s.event), { did } = eventWords(s.event)
   return agent === undefined ? quoted(did) : `${nameOf(agent)} ${did}`
 }
 
-function Pane({ step, lost, nameOf }: { step: Step; lost: 'gone' | 'unread' | null; nameOf: NameOf }): JSX.Element {
+const SEEN = { new: 'new', edited: '', gone: 'gone', lost: 'not known here' } as const
+
+/** What is in front of you at one step: the files of the change down the side, and one of them, or what happened. */
+function Stop({ made, at, nameOf, pinned, setPinned, calm, go, breaks }: { made: Made; at: number; nameOf: NameOf; pinned: string | null; setPinned: (p: string | null) => void; calm: boolean; go: (at: number) => void; breaks: ReturnType<typeof breaksOf> }): JSX.Element {
+  const { steps, orders, history, relative } = made, step = steps[at] as Step
+  const order = orders[at] as number, back = comparedWith(steps, at), before = back < 0 ? -1 : orders[back] as number
+  const here = filesAt(steps, at, relative)
+  const about = step.kind === 'edit' || step.kind === 'hole' ? here.find((p) => history?.paths.includes(p) === true) ?? TOLD : TOLD
+  const open = pinned ?? about
+  const side = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const ul = side.current, li = ul?.querySelector<HTMLElement>('[aria-pressed="true"]')?.parentElement
+    if (ul == null || li == null || li.parentElement !== ul) return
+    if (li.offsetTop < ul.scrollTop || li.offsetTop + li.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = li.offsetTop - ul.clientHeight / 2
+  }, [open])
+  const told = <Told made={made} at={at} nameOf={nameOf} go={go} breaks={breaks} files={here} open={setPinned} />
+  if (history === null) return <div className="proof-walk__body proof-walk__body--alone"><div className="proof-walk__pane">{told}</div></div>
+  const event = back < 0 ? undefined : steps[back]
+  const since = back === at - 1 ? 'in this step' : event?.kind === 'event' && event.event.kind === 'assigned' ? 'since the work began' : 'since the last hand-over'
+  return (
+    <div className="proof-walk__body">
+      <div className="proof-walk__side">
+        <button type="button" className="proof-walk__told" aria-pressed={open === TOLD} onClick={() => setPinned(TOLD)}>What happened</button>
+        <ul ref={side} aria-label="The files of this change">
+          {history.paths.map((p) => {
+            const seen = history.seen(p, order), cut = p.lastIndexOf('/') + 1
+            return (
+              <li key={p}><button type="button" title={quoted(p)} aria-pressed={open === p} data-seen={seen ?? 'not yet'} data-here={here.includes(p)} onClick={() => setPinned(p)}>
+                <span>{quoted(p.slice(cut))}</span>{cut > 0 && <small>{quoted(p.slice(0, cut - 1))}</small>}
+                {seen !== null && SEEN[seen] !== '' && <em>{SEEN[seen]}</em>}
+              </button></li>
+            )
+          })}
+        </ul>
+        {pinned !== null && <button type="button" className="proof-walk__follow" onClick={() => setPinned(null)}>Follow each step</button>}
+      </div>
+      <div className="proof-walk__pane" data-calm={calm}>
+        {open === TOLD ? told : <FileSheet key={open} path={open} history={history} order={order} before={before} since={since} calm={calm} />}
+      </div>
+    </div>
+  )
+}
+
+/** What happened at a step, in the words it was recorded in. */
+function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: number; nameOf: NameOf; go: (at: number) => void; breaks: ReturnType<typeof breaksOf>; files: readonly string[]; open: (path: string) => void }): JSX.Element {
+  const step = made.steps[at] as Step
   const box = useRef<HTMLPreElement>(null)
   // A command's end is where it says how it went.
   useEffect(() => { const el = box.current; if (el !== null && step.kind === 'run') el.scrollTop = el.scrollHeight }, [step])
-  if (step.kind === 'run') {
-    return <pre ref={box} tabIndex={0} aria-label="What it ran"><b>$ {safe(step.command)}</b>{'\n'}{outputOf(step.output)}</pre>
-  }
+  if (step.kind === 'run') return <pre className="proof-walk__log" ref={box} tabIndex={0} aria-label="What it ran"><b>$ {safe(step.command)}</b>{'\n'}{outputOf(step.output)}</pre>
   if (step.kind === 'edit') {
-    if (step.lines.length === 0) return <p>The record has the name of the file and not what was typed in it.</p>
+    if (step.lines.length === 0) return <div className="proof-walk__event" tabIndex={0}><p>The record has the name of the file and not what was typed in it.</p></div>
     return (
-      <pre ref={box} tabIndex={0} aria-label="What it changed">
+      <pre className="proof-walk__log" ref={box} tabIndex={0} aria-label="What it changed">
         {step.lines.map((l, i) => <span key={i} data-sign={l.sign === '+' ? 'add' : l.sign === '-' ? 'del' : undefined}>{l.sign} {l.text}{'\n'}</span>)}
         {step.more > 0 && <span>{`… and ${step.more} more lines`}</span>}
       </pre>
+    )
+  }
+  if (step.kind === 'hole') {
+    return (
+      <div className="proof-walk__event" tabIndex={0}><div>
+        <p>By the next hand-over {step.paths.length === 1 ? 'this file was' : 'these files were'} not what the recorded edits make of {step.paths.length === 1 ? 'it' : 'them'}. A command or a person changed {step.paths.length === 1 ? 'it' : 'them'} in between{step.agent === undefined ? '' : `, while ${nameOf(step.agent)} had the work`}. From here on it shows what git has.</p>
+        <Files paths={step.paths} open={open} />
+      </div></div>
     )
   }
   const { event } = step
   const { words } = eventWords(event)
   const runs = event.kind === 'held' ? event.checks : event.kind === 'found' && event.check !== undefined ? [event.check] : []
   const agent = agentIn(event)
+  const broke = breaks.find((b) => b.at === at), answers = event.kind === 'fixed' || event.kind === 'built' ? breaks.filter((b) => b.fix === at).at(-1) : undefined
+  const asked = answers === undefined ? undefined : made.steps[answers.at]
+  const lost = step.lost === undefined ? null : made.lost(step.lost)
+  const last = at === made.steps.length - 1
   return (
-    <div className="proof-walk__event" tabIndex={0}>
+    <div className="proof-walk__event" tabIndex={0} data-broke={broke !== undefined || undefined}>
       {agent !== undefined && <AgentShape id={agent} name={nameOf(agent)} mark={step.mark} progress={1} size={56} />}
       <div>
-      {words.map((w, i) => <blockquote key={i}>{quoted(w)}</blockquote>)}
-      {words.length === 0 && runs.length === 0 && <p>{'change' in event ? `The app read the change as ${event.change.content.slice(0, 7)}.` : 'Nothing more was recorded about this step.'}</p>}
-      {lost !== null && <p>{lost === 'unread' ? 'Its conversation could not be read just now, so what it typed is not shown.' : 'Its conversation was not kept, so what it typed cannot be shown.'}</p>}
-      {runs.map((c, i) => <CheckRunOutput key={i} outputId={c.outputId} subject="a check" fallback={`${c.command} ended with exit ${c.exitCode}. Its output was not kept.`} />)}
+        {asked?.kind === 'event' && <p className="proof-walk__asked">It answers this: {eventWords(asked.event).words.map((w) => quoted(w)).join(' ')}</p>}
+        {words.map((w, i) => <blockquote key={i}>{quoted(w)}</blockquote>)}
+        {at === 0 && event.kind === 'assigned' && <p>Nothing has been changed yet. This is where the work began.</p>}
+        {words.length === 0 && runs.length === 0 && at !== 0 && <p>{event.kind === 'accepted' ? 'What was read here is what was merged.' : 'change' in event ? `The app read the change as ${event.change.content.slice(0, 7)}.` : 'Nothing more was recorded about this step.'}</p>}
+        {lost !== null && <p>{lost === 'unread' ? 'Its conversation could not be read just now, so what it typed is not shown.' : 'Its conversation was not kept, so what it typed cannot be shown step by step.'}</p>}
+        {last && made.squashed && <p>It landed as one commit, so the versions on the way there were not kept by git.</p>}
+        {last && made.why !== null && <p>The files as they stood cannot be shown. {quoted(made.why)}</p>}
+        {files.length > 0 && <Files paths={files} open={open} />}
+        {runs.map((c, i) => <CheckRunOutput key={i} outputId={c.outputId} subject="a check" fallback={`${quoted(c.command)} ended with exit ${c.exitCode}. Its output was not kept.`} />)}
+        {(broke?.fix !== undefined || answers !== undefined) && <p className="proof-walk__jump">
+          {broke?.fix !== undefined && <Button onClick={() => go(broke.fix as number)}>See the fix</Button>}
+          {answers !== undefined && <Button onClick={() => go(answers.at)}>Back to where it broke</Button>}
+        </p>}
       </div>
     </div>
   )
+}
+
+function Files({ paths, open }: { paths: readonly string[]; open: (path: string) => void }): JSX.Element {
+  return <ul className="proof-walk__files">{paths.slice(0, 12).map((p) => <li key={p}><button type="button" onClick={() => open(p)}>{quoted(p)}</button></li>)}{paths.length > 12 && <li>and {paths.length - 12} more</li>}</ul>
 }

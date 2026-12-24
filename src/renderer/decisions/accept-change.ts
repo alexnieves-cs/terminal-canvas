@@ -62,7 +62,7 @@ async function prepare(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly Re
   return head
 }
 
-export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly ReviewFile[] | null, onMerged?: OnMerged): Promise<{ said: string; merged: boolean; /** It, or the branch it lands on, is not what was read. */ moved?: true }> {
+export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly ReviewFile[] | null, onMerged?: OnMerged): Promise<{ said: string; merged: boolean; /** It, or the branch it lands on, is not what was read. */ moved?: true; /** It merged, and something about it still has to be read. */ mind?: true }> {
   // Nothing has landed until the merge at the end, so whatever goes wrong before it is a plain no.
   const head = await prepare(p, ctx, files).catch((e: unknown) => ({ said: `Nothing was accepted: ${String(e)}`, merged: false as const }))
   if (typeof head !== 'string') return head
@@ -74,5 +74,5 @@ export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: r
   const sig = ctx.handoff.changes?.signature
   if (sig !== undefined) ctx.onMarkReviewed(ctx.itemId, sig, ctx.paths.length, p.change)
   ctx.onAccepted?.(ctx.itemId, r)
-  return { said: laneMergeOutcome(r), merged: true }
+  return { said: laneMergeOutcome(r), merged: true, ...(r.hooked === undefined ? {} : { mind: true as const }) }
 }

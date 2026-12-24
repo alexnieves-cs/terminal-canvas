@@ -1,5 +1,4 @@
 import type { ReplayGit } from '@shared/replay'
-import type { TranscriptTurn } from '@shared/transcript'
 
 /**
  * M1211. EVERY FILE AT EVERY STEP, from two records that know different
@@ -52,10 +51,13 @@ export interface History {
   stood(path: string, order: number): Stood
   /** What the change is counted from at that moment: the other branch moves on, and is then brought in. */
   base(path: string, order: number): Stood
+  /** What has become of a file by then, without working out what is in it. Null: nothing yet. */
+  seen(path: string, order: number): Seen | null
   /** Every moment there is something new, oldest first. */
   moments: readonly Moment[]
   holes: readonly Hole[]
 }
+export type Seen = 'new' | 'edited' | 'gone' | 'lost'
 export type Moment = { at: number; edit: number } | { at: number; commit: number }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
@@ -116,21 +118,6 @@ export function typedBy(name: string, input: Record<string, unknown>, result: st
   if (n === 'edit' || n === 'edit_file' || n === 'str_replace') { const p = pair(input); return [{ path, how: p === null ? null : { pairs: [p] } }] }
   if (n === 'notebookedit') return [{ path, how: null }]
   return []
-}
-
-/** Every edit in a conversation that went through, from its RESULT: one that was denied or failed changed nothing. */
-export function typedIn(turns: readonly TranscriptTurn[], from: number, to: number): Typed[] {
-  const uses = new Map<string, { name: string; input: Record<string, unknown> }>()
-  const out: Typed[] = []
-  for (const turn of turns) {
-    for (const b of turn.blocks) {
-      if (b.type === 'tool_use') { uses.set(b.id, b); continue }
-      if (b.type !== 'tool_result' || b.isError || turn.at <= from || turn.at > to) continue
-      const use = uses.get(b.toolUseId)
-      if (use !== undefined) for (const t of typedBy(use.name, use.input, b.content)) out.push({ at: turn.at, ...t })
-    }
-  }
-  return out
 }
 
 /** One edit on a file as it stood, or null when it does not fit. */
@@ -295,6 +282,16 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       if (last?.path === path && last.i === i) return last.was
       last = { path, i, was: play(t, i) }
       return last.was
+    },
+    seen(path, order) {
+      const t = tracks.get(path)
+      if (t === undefined) return null
+      const i = markAt(t, order)
+      if (i === 0) return null
+      if (t.lost[i] === true) return 'lost'
+      const { to } = t.marks[i] as Mark
+      const none = 'blob' in to ? to.blob === null : (() => { const how = (typed[to.edit] as Typed).how; return how !== null && 'gone' in how })()
+      return none ? 'gone' : (git.files[path] ?? null) === null ? 'new' : 'edited'
     },
     base(path, order) { return text((bases.filter((b) => b.order <= order).at(-1)?.base ?? git.files)[path] ?? null) }
   }

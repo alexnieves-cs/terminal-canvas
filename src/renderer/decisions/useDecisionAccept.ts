@@ -26,7 +26,8 @@ export function useDecisionAccept(input: {
   receipt: Receipt
   files: readonly ReviewFile[] | null
   refresh: () => void
-  onLanded: (sentence: string) => void
+  /** `mind`: there is something in the sentence that has to be read. */
+  onLanded: (sentence: string, mind: boolean) => void
   /** M1141. It merged, at this change: told before the task is, so a room can write down who accepted it before anything reads the task as merged by somebody else. */
   onMerged?: OnMerged
   /** M1141. It did not merge, and whoever pressed it has left the receipt. */
@@ -56,8 +57,8 @@ export function useDecisionAccept(input: {
   const confirm = (): void => {
     if (plan === null || context === undefined || busy) return
     setBusy(true)
-    void landAccept(plan, context, files, onMerged).catch((e: unknown) => ({ said: `Nothing was accepted: ${String(e)}`, merged: false })).then((r) => {
-      if (r.merged) onLanded(r.said)
+    void landAccept(plan, context, files, onMerged).catch((e: unknown) => ({ said: `Nothing was accepted: ${String(e)}`, merged: false, mind: undefined })).then((r) => {
+      if (r.merged) onLanded(r.said, r.mind === true)
       else if (!mounted.current) onLate?.(r.said)
       if (!mounted.current) return
       setBusy(false)

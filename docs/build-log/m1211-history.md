@@ -1,6 +1,6 @@
 # M1211: every file of a change, as it stood at every step it was made in
 
-`main/replay-git.ts` reads what git has, `renderer/one/proof/history.ts` plays the recorded edits between that. No screen uses it yet; the slider is the next one.
+`main/replay-git.ts` reads what git has, `renderer/one/proof/history.ts` plays the recorded edits between that. The slider on the proof is drawn from it (M1212).
 
 ```ts
 const git = await window.canvas.lane.history({ base, lane, merged, edited })   // the files at each commit, or { kind: 'gone', reason }
