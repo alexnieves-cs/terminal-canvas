@@ -58,6 +58,7 @@ import { INERT_EXPORTERS, type Exporters } from './export'
 import { INERT_TOOLS, type ToolHandlers } from './tool-generate'
 import { INERT_TEAM, type TeamHandlers } from './team-draft'
 import { INERT_LEAD, type LeadPlanner } from './lead-planner'
+import { INERT_JUDGE, type Judge } from './answers'
 import type { ReviewSubject, ReviewDiffRequest, ReviewCommitRequest, ReviewCommitResult, ReviewDiscardRequest, ReviewDiscardResult } from '../shared/review'
 import type { NightFilmExportRequest, NightFilmRecordRequest, PanelTextExportRequest } from '../shared/export'
 import type { PtyManager } from './pty-manager'
@@ -722,6 +723,7 @@ export interface IpcDeps {
   team?: TeamHandlers;
   /** M1131. */
   lead?: LeadPlanner;
+  judge?: Judge;
   /** M253. */
   pack?: PackHandlers;
   /** M255. */
@@ -836,6 +838,7 @@ export function registerIpcHandlers(deps: IpcDeps
     tools = INERT_TOOLS,
     team = INERT_TEAM,
     lead = INERT_LEAD,
+    judge = INERT_JUDGE,
     pack = INERT_PACK,
     publisher = INERT_PUBLISH,
     ledgerTimeline = async () => ({ entries: [], reachedStart: false }),
@@ -1058,6 +1061,8 @@ export function registerIpcHandlers(deps: IpcDeps
     ...(typeof req?.cwd === 'string' ? { cwd: req.cwd } : {}),
     ...(typeof req?.check === 'string' ? { check: req.check } : {})
   }))
+  // M1231. Read field by field on the other side (`readJudgeRequest`), and scrubbed there.
+  ipcMain.handle(IPC.LEAD_ANSWER, (_event, req: unknown) => judge.ask(req))
   ipcMain.handle(IPC.UPDATE_CHECK, () => update.check())
   // M250. The renderer names a path (or none, for the chooser) and nothing
   // else; a non-string is treated as absent rather than trusted.
