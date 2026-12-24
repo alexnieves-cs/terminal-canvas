@@ -25,6 +25,6 @@ export function createDecideWiring(state: MainState, stores: Pick<Stores, 'layou
     key: () => randomBytes(18).toString('base64url'),
     record: (row) => { void recordDecision(stores.runLedger, stores.decisionAudit, decideRow(row, Date.now())) }
   })
-  ipcMain.on(IPC.DECIDE_CHANGED, () => decide.changed())
+  ipcMain.handle(IPC.DECIDE_CHANGED, () => decide.changed())
   return decide
 }

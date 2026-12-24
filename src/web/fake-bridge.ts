@@ -341,6 +341,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     rules: {
       async list() { return { on: true, rules: [], uses: [] } }
     },
+    decide: {
+      // M1210. Nothing outside the page asks, so there is nobody to tell.
+      changed: () => {}
+    },
     kits: {
       // M702. The browser demo serves no tc-kit:// pages, so it lists no kits.
       async list() { return { kits: [] } }

@@ -675,7 +675,7 @@ const bridge: CanvasBridge = {
       ipcRenderer.on(IPC_EVENTS.DECIDE_ASK, wrapped)
       return () => ipcRenderer.removeListener(IPC_EVENTS.DECIDE_ASK, wrapped)
     },
-    changed: () => ipcRenderer.send(IPC.DECIDE_CHANGED)
+    changed: () => { void ipcRenderer.invoke(IPC.DECIDE_CHANGED) }
   },
   boot: {
     onProgress: (listener) => {
