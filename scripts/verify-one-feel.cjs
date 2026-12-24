@@ -40,6 +40,9 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const shorter = M.momentsBetween([room([...old, built, found])], [room(old)], T)
   const takenBack = M.momentsBetween([room(old)], [room([...old, found, { kind: 'undone', at: T, by: 'you' }])], T)
   ok('one.feel.record.2 what is a minute old, another record under the same name, a step taken back: none of it is played', late.length + other.length + shorter.length + takenBack.length === 0, say({ late, other, shorter, takenBack }))
+  const same = M.momentsBetween([room(old)], [room([...old, given('p:ada')])], T), back = [...old, built, { kind: 'sent-back', at: T, by: 'you', reasons: ['x'] }]
+  const anew = M.momentsBetween([room(back)], [room([...back, given('p:kit')])], T)
+  ok('one.feel.record.8 given back to the one who had it nothing travels, and after it was sent back it comes from the lead', same.length === 0 && anew.length === 1 && anew[0].from === undefined, say({ same, anew }))
   const again = M.momentsBetween([room(old)], [room([...old, found, { kind: 'undone', at: T, by: 'you' }, given('p:kit')])], T)
   ok('one.feel.record.5 what is done after a step was taken back is still heard, in the same reading', kinds(again) === 'handed' && again[0].agent === 'p:kit', say(again))
 }
@@ -57,6 +60,9 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const lend = move('lend', 2, [{ roomId: 'r1', part: 'team', key: 't:kit', before: seat(), after: seat({ lentTo: 'r2' }) }, { roomId: 'r2', part: 'team', key: 't:kit', after: seat({ lentFrom: 'r1' }) }])
   const was = [room(null), room(null, { id: 'r2' })]
   const hired = M.momentsBetween(was, [room(null, { moves: [move('hire', 1, [{ roomId: 'r1', part: 'team', key: 't:kit', after: seat() }])] }), was[1]], T)
+  const undone = M.momentsBetween(was, [room(null, { moves: [{ ...move('hire', 1, [{ roomId: 'r1', part: 'team', key: 't:kit', after: seat() }]), undone: { at: T, by: 'you' } }] }), was[1]], T)
+  const one = move('hire', 1, [{ roomId: 'r1', part: 'team', key: 't:kit', after: seat() }]), known = M.momentsBetween([room(null, { moves: [one] })], [room(null, { rev: 2, moves: [one] })], T)
+  ok('one.feel.record.7 a hire that was taken back, or was in the last reading, is not played', undone.length + known.length === 0, say({ undone, known }))
   const lent = M.momentsBetween(was, [room(null, { moves: [lend] }), room(null, { id: 'r2', moves: [lend] })], T)
   ok('one.feel.record.4 an agent is hired once, and lending one is one thing though two rooms write it down', kinds(hired) === 'hired' && lent.length === 1 && lent[0].kind === 'lent' && lent[0].toRoom === 'r2' && M.gestureOf(lent).glances.length === 1 && M.wordsOf(lent[0], 'Kit', undefined, 'Search') === 'Kit was lent to Search', say({ hired, lent }))
 }
@@ -64,6 +70,9 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const ask = [{ key: 'q 1', roomId: 'r1', agent: 'p:ada' }]
   const open = M.hearNeeds(null, ask, 0), after = M.hearNeeds(open.needs, ask, 60_000)
   const quiet = M.hearNeeds(null, [], 0).needs, came = M.hearNeeds(quiet, ask, 10_000), soon = M.hearNeeds(came.needs, ask, 10_400), due = M.hearNeeds(soon.needs, ask, 11_300), again = M.hearNeeds(due.needs, ask, 20_000)
+  const ask0 = (agentId) => ({ kind: 'request', agentId, requestId: '0' })
+  const two = M.needing('r1', [ask0('p:ada'), ask0('p:kit'), { ...ask0('p:ada'), kind: 'question', questionId: '0' }])
+  ok('one.feel.needs.2 two agents that number their questions alike are both told', new Set(two.map((n) => n.key)).size === 3, say(two))
   const ruled = M.hearNeeds(came.needs, [], 10_500)
   ok('one.feel.needs.1 it is told once, after a moment in which a rule may answer, and never for what waited when the app opened',
     open.moments.length + after.moments.length === 0 && came.moments.length === 0 && came.next === 11_200 && soon.moments.length === 0 && kinds(due.moments) === 'needs-you' && again.moments.length === 0 && ruled.moments.length === 0, say({ open: open.moments, after: after.moments, came, soon: soon.next, due: due.moments, again: again.moments }))

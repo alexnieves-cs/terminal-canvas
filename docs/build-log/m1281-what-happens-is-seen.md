@@ -42,6 +42,9 @@ for under three seconds.
 - **A bell that comes on the heels of another sound waits** 0.9 seconds and is not left out: each thing that needs you rings once.
 - **Scrolling takes the marks away** as the camera does. The floor scrolls without the camera setting off.
 - **With light and sound both off nothing is read.** What needs you is worked out from every conversation, which is the dear part.
+- **Words never lie on words.** The next thing may be told before the last has gone; where they would overlap the newer one stands.
+- Lending is a ring at the room the agent left, and where it went. The floor draws the agent's own way across, as before.
+- Two programs both number their questions from 0, so a question is known by whose it is as well.
 - A crash is heard twice, once as the stop and about a second later as what it asks of you. They are two things.
 
 ## Not done

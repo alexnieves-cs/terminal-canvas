@@ -170,6 +170,9 @@ export class FeelStage {
     // Above it, so that what an agent does is still read under its name; below where there is no room above.
     const y = box === null ? 60 : beside ? box.y + (box.h - high) / 2 : box.y - high - 10 < 56 ? box.y + Math.min(box.h, 200) + 10 : box.y - high - 10
     el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`
+    // The next thing may be told before the last has gone. Where the two would lie on each other the newer one stands.
+    const lies = (o: HTMLElement): boolean => o.offsetLeft < x + wide && x < o.offsetLeft + o.offsetWidth && o.offsetTop < y + high && y < o.offsetTop + o.offsetHeight
+    for (const old of this.host.querySelectorAll<HTMLElement>('.one-feel__said')) if (old !== el && lies(old)) old.remove()
     if (still) { this.stand(el, STAND_MS); return }
     const from = `translateY(${box === null ? -8 : 8}px) scale(0.96)`
     this.run(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none', offset: 0.09 }, { opacity: 1, transform: 'none', offset: 0.9 }, { opacity: 0, transform: 'none' }], { duration: STAND_MS })

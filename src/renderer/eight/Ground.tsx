@@ -61,7 +61,7 @@ export function Ground({ lights, thinking = 0, ref }: GroundProps): JSX.Element 
   useLayoutEffect(() => { painter.current?.setLights(lights) }, [lights])
   useLayoutEffect(() => { painter.current?.setThinking(thinking) }, [thinking])
 
-  const ripple = useCallback<GroundHandle['ripple']>((x, y, mark, kind) => { const b = host.current?.getBoundingClientRect(); if (b) painter.current?.ripple(x - b.left, y - b.top, mark, kind) }, [])
+  const ripple = useCallback<GroundHandle['ripple']>((x, y, mark, kind) => { const box = host.current, b = box?.getBoundingClientRect(); if (!box || !b) return; /* What a check can ask: a wave leaves nothing else to read. */ box.dataset.wave = `${mark ?? 'done'} ${kind ?? 'wide'}`; painter.current?.ripple(x - b.left, y - b.top, mark, kind) }, [])
   useLayoutEffect(() => { grounds.add(ripple); return () => { grounds.delete(ripple) } }, [ripple])
   useImperativeHandle(ref, () => ({
     setCamera: (c) => { camera.current = c; painter.current?.setCamera(c) },

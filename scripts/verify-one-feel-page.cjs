@@ -21,7 +21,8 @@ const WATCH = `
   window.made = 0; window.notes = [];
   const node = () => ({ connect: (to) => to, disconnect() {}, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { value: 0 }, Q: { value: 0 }, start(at) { notes.push([Math.round(performance.now()), Math.round(this.frequency.value)]) }, stop() {} });
   window.AudioContext = class { constructor() { made += 1; this.state = 'running'; this.currentTime = 0; this.destination = node() } createBiquadFilter() { return node() } createGain() { return node() } createOscillator() { return node() } resume() { return Promise.resolve() } suspend() { return Promise.resolve() } };
-  window.seen = [];
+  window.seen = []; window.overlaps = 0;
+  setInterval(() => { const b = [...document.querySelectorAll('.one-feel__said')].map((e) => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]); b.forEach((p, i) => b.slice(i + 1).forEach((q) => { if (p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3]) overlaps += 1 })) }, 100);
   const see = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && /one-feel__/.test(n.className)) seen.push({ at: Math.round(performance.now()), what: n.className.replace('one-feel__', ''), mark: n.dataset.mark, words: n.textContent, moves: n.getAnimations().length }) });
   for (const l of document.querySelectorAll('.one-feel')) see.observe(l, { childList: true, subtree: true });`
 
@@ -50,6 +51,8 @@ app.whenReady().then(async () => {
   ok('one.feel.page.1 work is seen to go from one agent to the other, and a break, a clean read and what needs you each have a shape of their own and words',
     kind(seen, 'spark').length >= 4 && kind(seen, 'pieces', 'fail').length > 0 && kind(seen, 'round', 'done').length > 0 && seen.some((s) => s.what === 'said' && s.mark === 'fail' && /found a problem in “/.test(s.words)) && seen.some((s) => /found nothing wrong in “/.test(s.words)) && kind(seen, 'said', 'need').length === 1, say(seen.map((s) => `${s.what} ${s.mark} ${s.words}`)))
   ok('one.feel.page.2 with Reduce Motion nothing moves and everything is still told, by a ring and by words', calm.length > 0 && calm.every((s) => s.what === 'ring' || s.what === 'said') && ['fail', 'done', 'need'].every((m) => kind(calm, 'said', m).length > 0 && kind(calm, 'ring', m).length > 0) && calm.every((s) => s.moves === 0) && calm.some((s) => / has “.+” now$/.test(s.words)), say(calm.map((s) => `${s.what} ${s.mark} ${s.moves}`)))
+  const wave = await a.js(`return document.querySelector('.z8-ground').dataset.wave`)
+  ok('one.feel.page.9 the ground answers what happened, and what needs you swells slowly', wave === 'need slow', say(wave))
   const layer = await a.js(`const l = [...document.querySelectorAll('.one-feel')]; return { hidden: l.every((x) => x.ariaHidden === 'true'), pointer: l.map((x) => getComputedStyle(x).pointerEvents).join() }`)
   const up = `document.querySelector('.one-feel__here').childElementCount`
   await a.until(`${up} > 0`, 'something drawn on the floor')
@@ -83,6 +86,7 @@ app.whenReady().then(async () => {
   // The agents go on working, so it is asked of each thing by itself: is it still there well after its time?
   await a.js(`window.old = [...document.querySelectorAll('.one-feel__here > *, .one-feel > :not(.one-feel__here)')]`)
   await sleep(4200)
+  ok('one.feel.page.10 no words lie on other words', await a.js(`return overlaps`) === 0)
   const after = await a.js(`return old.filter((e) => e.isConnected).map((e) => e.className)`)
   const count = await a.js(`return old.length`)
   ok('one.feel.page.7 nothing it drew stays on the page', count > 0 && after.length === 0, say({ count, after }))

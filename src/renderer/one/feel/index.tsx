@@ -40,7 +40,7 @@ export default function FeelPart(props: PartProps): JSX.Element {
   now.current = { engine, place, light, when }
   const heard = useRef<{ client: typeof engine.rooms; rooms: Room[] | null; needs: Needs | null; up: Map<AgentId, boolean> }>({ client: engine.rooms, rooms: null, needs: null, up: new Map() })
   const waiting = useRef<Moment[]>([])
-  const play = useRef<(moments: Moment[]) => void>(() => {})
+  const play = useRef<(moments: Moment[]) => void>(() => {}), dark = useRef(() => {})
 
   useEffect(() => {
     const el = host.current, root = el?.closest<HTMLElement>('.one')
@@ -72,6 +72,7 @@ export default function FeelPart(props: PartProps): JSX.Element {
         return { words: wordsOf(m, nameOf(m.agent), title, m.toRoom === undefined ? undefined : roomOf(m.toRoom)), more, ...(title === undefined ? {} : { title }), ...(here ? {} : { where: roomOf(m.roomId) }) }
       })
     }
+    dark.current = () => stage.clear()
     play.current = (moments) => {
       if (moments.length === 0) return
       // The sound is at once and is one, whatever the camera is doing.
@@ -86,8 +87,12 @@ export default function FeelPart(props: PartProps): JSX.Element {
     const scrolled = (): void => stage.leave()
     root.addEventListener('wheel', scrolled, { passive: true, capture: true })
     root.addEventListener('scroll', scrolled, { passive: true, capture: true })
-    return () => { root.removeEventListener('wheel', scrolled, { capture: true }); root.removeEventListener('scroll', scrolled, { capture: true }); set.disconnect(); clearTimeout(timer); waiting.current = []; play.current = () => {}; stage.clear() }
+    window.addEventListener('resize', scrolled)
+    return () => { root.removeEventListener('wheel', scrolled, { capture: true }); root.removeEventListener('scroll', scrolled, { capture: true }); window.removeEventListener('resize', scrolled); set.disconnect(); clearTimeout(timer); waiting.current = []; play.current = () => {}; stage.clear() }
   }, [])
+
+  // Turned off: what is up goes too.
+  useEffect(() => { if (!light) dark.current() }, [light])
 
   // The record.
   const rooms = useRooms(engine.rooms)

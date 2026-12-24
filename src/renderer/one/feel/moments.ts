@@ -118,8 +118,9 @@ export const SETTLE_MS = 4_000
 export interface Needs { since: number; seen: ReadonlyMap<string, { at: number; told: boolean }> }
 export interface Needing { key: string; roomId: string; itemId?: string; agent?: AgentId }
 
+/** With whose it is: two programs both number their questions from 0. */
 export const needing = (roomId: string, items: readonly WaitingItem[]): Needing[] => items.map((w) =>
-  w.kind === 'request' ? { key: `r ${w.requestId}`, roomId, agent: w.agentId } : w.kind === 'question' ? { key: `q ${w.questionId}`, roomId, agent: w.agentId } : { key: `${w.kind} ${roomId} ${w.itemId}`, roomId, itemId: w.itemId })
+  w.kind === 'request' ? { key: `r ${w.agentId} ${w.requestId}`, roomId, agent: w.agentId } : w.kind === 'question' ? { key: `q ${w.agentId} ${w.questionId}`, roomId, agent: w.agentId } : { key: `${w.kind} ${roomId} ${w.itemId}`, roomId, itemId: w.itemId })
 
 /** One reading more. `next` is when to read again though nothing changed, because something has not waited long enough yet. */
 export function hearNeeds(was: Needs | null, items: readonly Needing[], now: number): { needs: Needs; moments: Moment[]; next: number | null } {
@@ -189,7 +190,7 @@ export function gestureOf(moments: readonly Moment[]): Gesture | null {
 
 /** What stands beside the light, so that colour is never the only thing that says it. A title is anybody's words and may be long, so it is last and is what gets cut. */
 export function wordsOf(m: Moment, name: string | undefined, title: string | undefined, toRoom?: string): string {
-  const what = title === undefined ? 'a piece of work' : `“${title}”`, who = name ?? 'An agent'
+  const what = title === undefined || title.trim() === '' ? 'a piece of work' : `“${title}”`, who = name ?? 'An agent'
   switch (m.kind) {
     case 'broken': return `${who} found a problem in ${what}`
     case 'fixed': return `${who} fixed ${what}`
