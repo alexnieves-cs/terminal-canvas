@@ -8,8 +8,11 @@ import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-eviden
 import { ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS } from '@shared/agent-backends'
+import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
+import { handsOn } from '../screen/hands'
 import { roomFacts } from './facts'
+import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
 
 /**
@@ -25,15 +28,15 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     if (live.current.workspaceId !== workspaceId) throw new Error('another workspace is open')
     return live.current
   }
-  /** Where each lane began. It does not move while the work is under way, and asking reads every lane there is. */
+  /** Where each lane began. It moves only when another branch is brought in, and asking reads every lane there is. */
   const bases = new Map<string, string>()
 
-  async function lane(itemId: string): Promise<Lane | null> {
+  async function lane(itemId: string, again?: true): Promise<Lane | null> {
     const item = engine().workItemsRef.current.find((i) => i.id === itemId)
     if (item?.worktreeId === undefined) return null
     const row = (await window.canvas.worktree.list()).find((w) => w.id === item.worktreeId)
     if (row === undefined) return null
-    let base = bases.get(row.id)
+    let base = again === true ? undefined : bases.get(row.id)
     if (base === undefined) {
       const all = await window.canvas.review.across(row.root)
       if (all.kind !== 'across') throw new Error(all.kind === 'git-missing' ? 'git is not installed' : all.detail)
@@ -81,11 +84,11 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     item: (id) => engine().workItemsRef.current.find((i) => i.id === id),
     mate: (id) => (engine().teammates ?? []).find((t) => t.id === id)?.name,
     facts: (room) => roomFacts(room),
+    still,
     lane,
     chats: () => engine().panelsRef.current.filter(isChatPanel).map((p) => ({ panelId: p.rect.id, cwd: p.chat.cwd, ...(p.chat.teammateId === undefined ? {} : { teammateId: p.chat.teammateId }) })),
     chat: getChat,
-    // Lane ZV's `handsOn` goes here when it lands: a person can then take an agent over.
-    held: () => false,
+    held: (panelId) => handsOn(panelId) !== null,
     async start(itemId, teammateId) {
       const root = await rootFor(itemId, teammateId)
       if (root === null) return { ok: false, reason: 'it is not clear which repository this is for. Give the agent one folder to work in, then try again' }
@@ -113,6 +116,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       return 'detail' in r ? r.detail : 'its files were still changing'
     },
     loose: (l) => loose(l).catch(() => null),
+    clashes: (l) => window.canvas.lane.clashes(l.path),
     async head(l) {
       const s = await window.canvas.board.laneStatus({ path: l.path, root: l.root })
       return s.kind === 'lane' ? s.head ?? null : null
@@ -130,6 +134,8 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       const on = engine().taskContextFor(itemId)?.onRunChecks
       return on === undefined ? 'its folder has not been read yet' : on(itemId, command)
     },
+    behind: (itemId) => roomWaitingOf(itemId)?.behind === true,
+    update: (l) => window.canvas.lane.update(l.path),
     async allow(panelId, requestId, itemId) {
       if (isAnswered(panelId, requestId)) return
       const asked = getChat(panelId).snapshot?.pending.find((p) => p.requestId === requestId)

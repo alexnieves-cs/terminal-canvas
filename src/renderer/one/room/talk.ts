@@ -61,3 +61,6 @@ export function goingOf(chat: Pick<ChatState, 'snapshot' | 'turns' | 'lastTurn'>
   if (sentAt !== undefined) return { kind: 'at-it', quietSince: sentAt, waits: false }
   return { kind: 'cut-off' }
 }
+
+/** Whether a conversation works in this folder. */
+export const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)

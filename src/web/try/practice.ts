@@ -400,7 +400,10 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
         const plan = { branch: l.branch, into: 'main', commits: Math.max(1, l.commits) }
         if (req.dryRun === true) return { kind: 'ready', ...plan, head: l.head, root, intoHead: MAIN, ...(loose(l).length > 0 ? { uncommitted: true as const } : {}) }
         return { kind: 'merged', ...plan, sha: merge(l).sha }
-      }
+      },
+      // Nobody else works here: the branch it goes into never moves on by itself, and nothing clashes.
+      update: async () => ({ kind: 'current', into: 'main' }),
+      clashes: async () => ({ open: false, marked: [] })
     },
     rules: {
       // In short: the app also reads the lane's own check and its changes again before it merges.

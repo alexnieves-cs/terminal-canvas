@@ -61,3 +61,27 @@ export function laneMergeOutcome(result: LaneMergeResult): string {
     case 'failed': return `Nothing was merged. Git said: ${result.detail}`
   }
 }
+
+/** M1111. What merges have left behind in a lane, by asking git which files clashed in each and not by reading differences. */
+export interface LaneClashes {
+  /** A merge is under way in the folder, or files in it are still waiting to be settled. */
+  open: boolean
+  /** Files that clashed in a merge of this branch and still have git's marks in them. */
+  marked: string[]
+}
+
+/**
+ * M1111. The other way round: the main tree's branch brought into a lane, so
+ * that what is checked next is what a merge would give. Only the lane is written.
+ *
+ * Where both changed the same lines git leaves both versions between marks, and
+ * that is committed on the lane's branch: its agent may not merge, so the app
+ * does, and what is left for the agent is an ordinary edit.
+ */
+export type LaneUpdateResult =
+  /** `base`: the commit brought in, which is where the lane's own change is now counted from. */
+  | { kind: 'updated'; into: string; base: string; conflicts: string[] }
+  /** It already has everything. */
+  | { kind: 'current'; into: string }
+  /** Nothing was written, or what was is taken back. */
+  | { kind: 'refused'; reason: string }

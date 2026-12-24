@@ -8,7 +8,7 @@ import type { CrashReportDraft, UsageSummaryResult } from './feedback'
 import type { CheckOutputRead } from './check-output'
 import type { CombineRunResult } from './combine'
 import type { CombineInputsResult, IntegrateRequest, IntegrateResult, IntegrationReceipt } from './integration'
-import type { LaneMergeRequest, LaneMergeResult } from './lane-merge'
+import type { LaneClashes, LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from './lane-merge'
 import type { LanePublishRequest, LanePublishResult } from './lane-publish'
 import type { RadarLane, RadarReport } from './collision-radar'
 import type { LearnDecideRequest, LearnDecideResult, LearnProposeRequest, LearnProposeResult, LearnProveRequest, LearnProveResult, LearnRead, LearnRecordResult } from './learn'
@@ -792,6 +792,10 @@ export const IPC = {
    * same way, and writes only if the lane is still at the HEAD the person saw.
    */
   LANE_MERGE: 'lane:merge',
+  /** M1111. The main tree's branch brought into a lane, so that what is checked next is what a merge would give. Writes the lane only. */
+  LANE_UPDATE: 'lane:update',
+  /** M1111. What a merge has left unsettled in a lane. Only read. */
+  LANE_CLASHES: 'lane:clashes',
   /**
    * M858 (WF2). The loop's last step: commit what was reviewed, push the
    * lane, open the pull request with gh (shared/lane-publish.ts). `dryRun`
@@ -2229,6 +2233,10 @@ export interface CanvasBridge {
   /** M315. See LANE_MERGE. */
   lane: {
     merge(req: LaneMergeRequest): Promise<LaneMergeResult>
+    /** M1111. See LANE_UPDATE. */
+    update(lane: string): Promise<LaneUpdateResult>
+    /** M1111. See LANE_CLASHES. Null when git could not say. */
+    clashes(lane: string): Promise<LaneClashes | null>
     /** M858. See LANE_PUBLISH. */
     publish(req: LanePublishRequest): Promise<LanePublishResult>
     /** M479. See LANE_RADAR. */

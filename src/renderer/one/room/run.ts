@@ -2,11 +2,12 @@ import { agentIdOf, answerRequest, busyWith, handoverBegun, handoverCheckOf, han
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import type { CheckRecord } from '@shared/check-evidence'
+import type { LaneClashes, LaneUpdateResult } from '@shared/lane-merge'
 import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
-import { couldHaveWritten, goingOf, type Going } from './talk'
-import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, NO_VERDICT, NOT_TIDY, readOrder, refOf, saying, stoodAt, verdictIn, type Task } from './words'
+import { couldHaveWritten, goingOf, inside, type Going } from './talk'
+import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_VERDICT, NOT_TIDY, readOrder, refOf, saying, stoodAt, verdictIn, type Task } from './words'
 
 /**
  * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
@@ -46,8 +47,10 @@ export interface Hands {
   /** A teammate's name, or undefined when it is gone. */
   mate(teammateId: string): string | undefined
   facts(room: Room): RoomFacts
+  /** Ends the turn an agent is in. False when it would not end. */
+  still(panelId: string): Promise<boolean>
   /** The work's own folder, or null when it has none. */
-  lane(itemId: string): Promise<Lane | null>
+  lane(itemId: string, /** Where it begins is asked again: another branch may have been brought in. */ again?: true): Promise<Lane | null>
   chats(): readonly AgentChat[]
   chat(panelId: string): ChatState
   /** A person has taken this agent over: a turn that ends now is not the agent's answer. */
@@ -63,11 +66,17 @@ export interface Hands {
   commit(lane: Lane, message: string): Promise<string | null>
   /** The files that are not committed, or null when git could not say. */
   loose(lane: Lane): Promise<Loose[] | null>
+  /** What merges have left unsettled there. Null when git could not say. */
+  clashes(lane: Lane): Promise<LaneClashes | null>
   /** The commit the lane is at. */
   head(lane: Lane): Promise<string | null>
   /** Of the task's checks, in the lane's own folder and nowhere under it. */
   runs(itemId: string, lane: Lane): Promise<CheckRun[]>
   run(itemId: string, command: string, lane: Lane): Promise<string | null>
+  /** The room's rule would take it, but the branch it goes into has moved on. */
+  behind(itemId: string): boolean
+  /** Brings that branch into the lane. */
+  update(lane: Lane): Promise<LaneUpdateResult>
   /** Allow it, on the word of the room's rule. */
   allow(panelId: string, requestId: string, itemId: string): Promise<void>
 }
@@ -184,6 +193,13 @@ export function createRunner(hands: Hands): Runner {
     await record(room.id, item.id, { kind: 'assigned', at: hands.now(), agent: who, by: 'lead' })
   }
 
+  /** Never in the middle of a merge: a commit ends it as it stands, with whatever nobody has settled yet. */
+  async function commit(lane: Lane, message: string): Promise<string | null> {
+    const left = await hands.clashes(lane)
+    if (left === null) return 'git could not read the folder'
+    return left.open ? 'a merge there is not finished. Finish it or call it off' : hands.commit(lane, message)
+  }
+
   /**
    * The folder is not what was last recorded. Who did it: the one agent on this
    * work that has used anything since that could change a file, or nobody the app saw, which is the
@@ -194,6 +210,15 @@ export function createRunner(hands: Hands): Runner {
     if (lane === null || s.change === undefined) return false
     const now = await hands.identity(lane.path, s.change.base)
     if (now === null || sameReviewIdentity(now, s.change)) return false
+    // The other branch is in it and the record does not say so: the app closed between the two. Counted from where it
+    // was, everything that landed there would be this work's, and somebody would be said to have written it.
+    // Or it was merged there by hand, with marks left in it.
+    if (s.stage === 'deciding') {
+      const at = (await hands.lane(item.id, true))?.base ?? s.change.base, left = await hands.clashes(lane)
+      const change = at === s.change.base ? now : await hands.identity(lane.path, at)
+      if (left === null) { await block(room.id, item.id, NO_GIT); return true }
+      if (change !== null && !left.open && (at !== s.change.base || left.marked.length > 0)) { await broughtIn(room, item, { kind: 'updated', into: 'The branch it goes into', base: at, /* What clashed went with the record that was never made. The marks are still there. */ conflicts: left.marked }, change); return true }
+    }
     const wrote = new Map<AgentId, string>(), events = standingEvents(handoverOf(room, item.id)?.events ?? []), since = seenAt(events, s)
     for (const e of events) {
       if (!('agent' in e) || e.agent === undefined || e.panelId === undefined) continue
@@ -203,12 +228,33 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage === 'fixing' && wrote.size === 0) return false
     const only = wrote.size === 1 ? [...wrote][0] : undefined
     // Committed first and measured after: for git a new file is another change once it is committed.
-    const no = await hands.commit(lane, `As it was handed on: ${item.title}`)
+    const no = await commit(lane, `As it was handed on: ${item.title}`)
     if (no !== null) { await block(room.id, item.id, uncommitted(no)); return true }
     const kept = await hands.identity(lane.path, s.change.base)
     if (kept === null || sameReviewIdentity(kept, s.change)) return false
     // Refused when it is nothing new, such as a builder already at it again: then there is no reason to wait.
     return (await record(room.id, item.id, { kind: 'changed', at: hands.now(), change: kept, ...(wrote.size === 0 ? { by: 'you' as const } : only === undefined ? {} : { agent: only[0], panelId: only[1] }) })) === null
+  }
+
+  /**
+   * What was checked is no longer what would land. The app brings the other
+   * branch in, and the work goes round once more: from the checks when nothing
+   * clashed, from its builder when something did.
+   */
+  async function bringUp(room: Room, item: RunnerItem): Promise<void> {
+    const lane = await hands.lane(item.id)
+    if (lane === null || stopped) return
+    const r = await hands.update(lane)
+    if (r.kind === 'current') return
+    if (r.kind === 'refused') { measured.delete(item.id); await block(room.id, item.id, `It is behind the branch it goes into, and could not be brought up to date: ${r.reason}. When that is sorted out, try again`); return }
+    const change = await hands.identity(lane.path, r.base)
+    if (change === null) { await block(room.id, item.id, NO_GIT); return }
+    await broughtIn(room, item, r, change)
+  }
+
+  async function broughtIn(room: Room, item: RunnerItem, r: Extract<LaneUpdateResult, { kind: 'updated' }>, change: ReviewIdentity): Promise<void> {
+    if (change.content === NO_CHANGE) { await block(room.id, item.id, `${r.into} already does all of this, so nothing is left to accept. Drop it, or send it back with what is missing`); return }
+    await report(room.id, item.id, { kind: 'updated', at: hands.now(), change, from: r.into, conflicts: r.conflicts.slice(0, 200) })
   }
 
   /* ── The agent that has it ─────────────────────────────────────────────── */
@@ -221,6 +267,14 @@ export function createRunner(hands: Hands): Runner {
     const mate = agent.startsWith('t:') ? agent.slice(2) : undefined
     const name = (mate === undefined ? undefined : hands.mate(mate)) ?? 'The agent'
     const stop = (words: string): Promise<string | null> => block(room.id, item.id, words)
+    /** Still this go, and nobody stopped the room: starting an agent takes long enough for you to change your mind. */
+    const wanted = (): boolean => {
+      const now = roomNow(room.id), h = now === undefined ? undefined : handoverOf(now, item.id)
+      return now !== undefined && now.stopped === undefined && h !== undefined && handoverOpen(handoverState(h)) && h.events.map((e) => e.kind).lastIndexOf('assigned') === at
+    }
+
+    /** It began and is not wanted any more. One that will not stop still writes in the folder, so nobody else may have it. */
+    const end = async (panelId: string): Promise<void> => { if (!await hands.still(panelId)) await stop(`${name} would not stop. Close its conversation, then try again`) }
 
     const given = events[at]
     const seated = room.team.find((x) => x.agentId === agent)?.panelId
@@ -238,6 +292,7 @@ export function createRunner(hands: Hands): Runner {
       const r = await hands.start(item.id, mate).catch((e: unknown) => { sent.delete(ref); throw e })
       if (!r.ok) { sent.delete(ref); await stop(`${name} could not start: ${r.reason}`); return }
       await seat(agent, r.panelId)
+      if (!wanted()) await end(r.panelId)
       return
     }
 
@@ -262,10 +317,11 @@ export function createRunner(hands: Hands): Runner {
     const first = s.stage === 'building' && panelId === item.panelId && (chat.turns.find((t) => t.role === 'user')?.at ?? 0) >= (events[at]?.at ?? 0)
     const going = goingOf(chat, ref, first, sent.get(ref))
     const say = async (text: string): Promise<void> => {
-      if (stopped) return
+      if (stopped || !wanted()) return
       sent.set(ref, hands.now())
       const no = await hands.send(panelId, text)
       if (no !== null) { sent.delete(ref); await stop(`${name} could not be told what to do: ${no}`) }
+      else if (!wanted()) await end(panelId)
     }
     switch (going.kind) {
       case 'untold':
@@ -276,7 +332,7 @@ export function createRunner(hands: Hands): Runner {
           clean.delete(ref)
         }
         if (!await handedOn(item, lane, stop)) return
-        await say(orderFor(item, s, events, lane, await hands.head(lane), ref))
+        await say(orderFor(item, s, events, lane, await hands.head(lane), ref, room.memory))
         return
       case 'at-it':
         if (!going.waits && hands.now() - going.quietSince >= QUIET_MS) await stop(`${name} has written nothing for half an hour. Look at the screen. ${again}`)
@@ -294,18 +350,19 @@ export function createRunner(hands: Hands): Runner {
    */
   async function handedOn(item: RunnerItem, lane: Lane, stop: (words: string) => Promise<string | null>): Promise<boolean> {
     if (stopped) return false
-    const no = await hands.commit(lane, `As it was handed on: ${item.title}`)
+    const no = await commit(lane, `As it was handed on: ${item.title}`)
     if (no !== null) await stop(uncommitted(no))
     return no === null
   }
 
-  function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string): string {
+  function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string, memory: Room['memory']): string {
     const base = s.change?.base ?? lane.base
-    if (s.stage === 'building') return buildOrder(item, ref)
-    if (s.stage === 'breaking') return breakOrder(item, base, head, ref)
-    if (s.stage === 'reading') return readOrder(item, base, head, ref)
-    const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back').pop()
-    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref)
+    if (s.stage === 'building') return buildOrder(item, ref, memory)
+    if (s.stage === 'breaking') return breakOrder(item, base, head, ref, memory)
+    if (s.stage === 'reading') return readOrder(item, base, head, ref, memory)
+    const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back' || e.kind === 'updated').pop()
+    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref, memory)
+    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref, memory)
   }
 
   async function seat(agent: AgentId, panelId: string): Promise<string | null> {
@@ -322,18 +379,25 @@ export function createRunner(hands: Hands): Runner {
     const { room, item, s, agent, name, lane, going, stop } = g
     const from = { at: hands.now(), agent }
     if (s.stage === 'building' || s.stage === 'fixing') {
-      const done = await hands.commit(lane, item.title)
+      const done = await commit(lane, item.title)
       if (done !== null) { await stop(`What ${name} did could not be committed: ${done}`); return }
-      const change = await hands.identity(lane.path, s.change?.base ?? lane.base)
+      const idle = `${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`
+      const left = await hands.clashes(lane)
+      if (left === null) { await stop(NO_GIT); return }
+      if (left.marked.length > 0) { await stop(`${name} left both versions in ${left.marked.slice(0, 3).join(', ')}. ${saying(going.text)}. ${again}`); return }
+      // Counted from where it was first: the main folder may be on another branch now, and that is nobody's fix.
+      if (s.stage === 'fixing' && s.settle !== true && s.change !== undefined && sameReviewIdentity(await hands.identity(lane.path, s.change.base) ?? undefined, s.change)) { await stop(idle); return }
+      // Asked again: the other branch may have come in without a step of its own, and what landed there is not this work's.
+      const change = await hands.identity(lane.path, (s.stage === 'fixing' ? (await hands.lane(item.id, true))?.base : undefined) ?? s.change?.base ?? lane.base)
       if (change === null) { await stop(NO_GIT); return }
-      if (change.content === NO_CHANGE || sameReviewIdentity(change, s.change)) { await stop(`${name} finished without changing anything. ${saying(going.text)}. Try again, give it to somebody else, or drop it if there is nothing to do`); return }
+      if (change.content === NO_CHANGE) { await stop(idle); return }
       await report(room.id, item.id, { kind: s.stage === 'building' ? 'built' : 'fixed', ...from, at: hands.now(), change, ...(going.text === '' ? {} : { said: going.text }) })
       return
     }
     if (s.stage !== 'breaking' && s.stage !== 'reading') return
     const stage = s.stage, was = s.change as ReviewIdentity
     // The work moved after it answered, so that answer was about something else.
-    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(stage === 'breaking' ? breakOrder(item, was.base, head, g.ref) : readOrder(item, was.base, head, g.ref)); return }
+    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(stage === 'breaking' ? breakOrder(item, was.base, head, g.ref, room.memory) : readOrder(item, was.base, head, g.ref, room.memory)); return }
     const verdict = verdictIn(going.text, stage)
     if (verdict === null) {
       if (going.told.some((t) => t.startsWith(NO_VERDICT))) await stop(`${name} did not say whether the work ${stage === 'breaking' ? 'holds' : 'is right'}. ${saying(going.text)}. ${again}`)
@@ -352,14 +416,14 @@ export function createRunner(hands: Hands): Runner {
       if (!(stage === 'breaking' && !verdict.good && left.test)) {
         if (!going.told.some((t) => t.startsWith(NOT_TIDY))) { await g.say(askTidy(stage, g.ref)); return }
         // It has edited the work, so from here on it is one of its builders.
-        const done = await hands.commit(lane, item.title)
+        const done = await commit(lane, item.title)
         if (done !== null) { await stop(`What ${name} left in the folder could not be committed: ${done}`); return }
         const change = await hands.identity(lane.path, was.base)
         if (change === null) { await stop(NO_GIT); return }
         await report(room.id, item.id, { kind: 'changed', at: hands.now(), change, agent, panelId: g.panelId })
         return
       }
-      const done = await hands.commit(lane, `A failing test: ${item.title}`)
+      const done = await commit(lane, `A failing test: ${item.title}`)
       if (done !== null) { await stop(`${name}'s failing test could not be committed: ${done}`); return }
       const on = await hands.identity(lane.path, was.base)
       if (on === null) { await stop(NO_GIT); return }
@@ -430,7 +494,7 @@ export function createRunner(hands: Hands): Runner {
   /* ── What the room's rule answers ──────────────────────────────────────── */
 
   async function answer(room: Room): Promise<void> {
-    if (room.reviewed === false) return
+    if (room.reviewed === false || room.stopped !== undefined) return
     for (const h of room.handovers) {
       const s = handoverState(h)
       if (s.agent === undefined || !handoverOpen(s) || !room.plan.some((w) => w.itemId === h.itemId)) continue
@@ -452,7 +516,7 @@ export function createRunner(hands: Hands): Runner {
 
   async function advance(roomId: string, itemId: string): Promise<void> {
     const room = roomNow(roomId), item = hands.item(itemId)
-    if (room === undefined || room.reviewed === false || item === undefined) return
+    if (room === undefined || room.reviewed === false || room.stopped !== undefined || item === undefined) return
     const s = handoverState(handoverOf(room, itemId))
     if (s.stage === 'accepted') return
     // Landed by something that is not this room. A minute, because whoever lands it for the room records that itself.
@@ -468,7 +532,8 @@ export function createRunner(hands: Hands): Runner {
     if (s.stage === 'deciding') {
       if (hands.now() - (measured.get(itemId) ?? 0) < LOOK_MS) return
       measured.set(itemId, hands.now())
-      await moved(room, item, s)
+      if (await moved(room, item, s)) return
+      if (hands.behind(itemId)) await bringUp(room, item)
       return
     }
     await (s.agent === undefined ? give(room, item, s) : follow(room, item, s, s.agent))
@@ -513,5 +578,3 @@ const flat = (command: string): string => command.trim().split(/\s+/).join(' ')
 /** The task's check as a run of it is recorded: with a mark of the shell's in it, it went through `/bin/sh -c`. */
 const recorded = (command: string): string => { const a = watcherArgv(command); return flat(a === null ? command : [a.command, ...a.args].join(' ')) }
 const startedAt = (r: CheckRecord): number => Number(/:(\d+)$/.exec(r.key)?.[1] ?? 0)
-
-const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(`${folder.replace(/\/$/, '')}/`)

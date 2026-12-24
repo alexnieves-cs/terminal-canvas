@@ -1,18 +1,37 @@
-import { realpathSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
   buildBranchArgs,
+  buildCommitArgs,
   buildCountAheadArgs,
+  buildDifferingArgs,
   buildFullStatusArgs,
+  buildGitDirArgs,
+  buildGoOnToArgs,
   buildHeadArgs,
+  buildHooksPathArgs,
+  buildLooseAtArgs,
   buildMergeAbortArgs,
+  buildMarkedArgs,
   buildMergeArgs,
+  buildMergesArgs,
+  buildMergingArgs,
+  buildRepoRootArgs,
+  buildScratchAddArgs,
+  buildScratchRemoveArgs,
+  buildScratchResetArgs,
+  buildStageEverythingArgs,
   buildSymbolicHeadArgs,
   buildTrackedStatusArgs,
+  buildTrialMergeArgs,
   buildUnmergedArgs,
-  parseNulList
+  buildWorktreeListArgs,
+  parseNulList,
+  parseWorktreeList
 } from './git-args'
 import type { GitResult, GitRunner } from './review-engine'
-import type { LaneMergeRequest, LaneMergeResult } from '@shared/lane-merge'
+import type { LaneClashes, LaneMergeRequest, LaneMergeResult, LaneUpdateResult } from '@shared/lane-merge'
 
 // git answers the common root with symlinks resolved (/var is /private/var on a
 // Mac); the lane is the path it was given. Compare real folders (M867, as in
@@ -119,5 +138,180 @@ export function createLaneMerger(deps: LaneMergeDeps): (req: LaneMergeRequest) =
     const after = await deps.run(buildHeadArgs(root))
     // The merge LANDED; a failed read-back is a reporting gap, never a failure.
     return { kind: 'merged', branch, into, commits, sha: after.ok ? after.stdout.trim() : '' }
+  }
+}
+
+const LEFT = /[\\/]tc-bring-[A-Za-z0-9]{6}[\\/]work$/
+
+/**
+ * M1111. Bring the main tree's branch into a lane. See `LaneUpdateResult`. The main tree is only read.
+ *
+ * The merge is made in a checkout of its own, with the repository's hooks, and the lane then goes on to it in one
+ * step. A merge made in the lane and refused by a hook had to be taken back there, and no way of doing that is safe:
+ * the hook, or a person, may have saved a file in it meanwhile. Here a no costs a folder nobody works in.
+ */
+export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promise<LaneUpdateResult> {
+  const no = (reason: string): LaneUpdateResult => ({ kind: 'refused', reason: ended(reason) })
+  const ended = (words: string): string => words.replace(/[.\s]+$/, '')
+
+  /** Never in the way of the answer: once the lane has moved, a folder that will not go must not read as a no. */
+  async function clear(root: string, at: string): Promise<void> {
+    await deps.run(buildScratchRemoveArgs(root, at))
+    try { rmSync(dirname(at), { recursive: true, force: true, maxRetries: 3 }) } catch { /* a hook still writes there; it is in the system's own temporary folder, which is cleared */ }
+  }
+
+  /**
+   * A repository may keep its hooks in a folder git ignores, as Husky does. The checkout has none then, and git would
+   * ask nobody without a word. What is missing is copied and not pointed at, links as they are written: a hook finds the
+   * files it works on from where it is.
+   */
+  async function bringHooks(lane: string, at: string): Promise<string | null> {
+    const where = await deps.run(buildHooksPathArgs(lane)), top = await deps.run(buildRepoRootArgs(lane))
+    if (!where.ok || !top.ok) return `git could not say where the hooks are: ${firstLine(where.stderr || top.stderr)}`
+    const from = where.stdout.replace(/\r?\n$/, ''), inside = relative(top.stdout.replace(/\r?\n$/, ''), from)
+    if (inside === '' || isAbsolute(inside) || inside.split(sep)[0] === '..' || !existsSync(from)) return null
+    try { cpSync(from, join(at, inside), { recursive: true, verbatimSymlinks: true, filter: (_from, to) => { const there = lstatSync(to, { throwIfNoEntry: false }); return there === undefined || there.isDirectory() } }); return null } catch (e) { return `the hooks of this repository could not be copied: ${e instanceof Error ? e.message : String(e)}` }
+  }
+
+  /**
+   * Where the merge is not what git alone makes of it and has one side's old version instead. A hook may tidy a file.
+   * One that works on another folder than the one it was called in puts back what the other branch changed, and once
+   * that is merged nothing would ever show it.
+   */
+  async function undone(at: string, tree: string, sha: string, ours: string, theirs: string): Promise<string[] | null> {
+    const [off, fromOurs, fromTheirs] = await Promise.all([buildDifferingArgs(at, tree, sha), buildDifferingArgs(at, ours, sha), buildDifferingArgs(at, theirs, sha)].map((a) => deps.run(a)))
+    if (off?.ok !== true || fromOurs?.ok !== true || fromTheirs?.ok !== true) return null
+    const a = new Set(parseNulList(fromOurs.stdout)), b = new Set(parseNulList(fromTheirs.stdout))
+    return parseNulList(off.stdout).filter((f) => !a.has(f) || !b.has(f))
+  }
+
+  /** The merge as a commit, and what clashed in it; or why there is none. */
+  async function merge(at: string, into: string, base: string): Promise<{ sha: string; conflicts: string[] } | string> {
+    const message = `Bring in ${into}`
+    // An answer git remembers would leave nothing to settle and a merge it still calls unfinished.
+    const plain = (args: string[]): Promise<GitResult> => deps.run(['-c', 'rerere.enabled=false', ...args])
+    // A hook may want something only the lane has, and then no second try here helps.
+    const byHand = `. You can merge ${into} yourself in the folder of this work`
+    const was = await deps.run(buildHeadArgs(at))
+    if (!was.ok) return `git could not read the folder it was tried in: ${firstLine(was.stderr)}`
+    const merged = await plain(buildMergeArgs(at, base, message))
+    let conflicts: string[] = []
+    if (!merged.ok) {
+      const unmerged = await deps.run(buildUnmergedArgs(at))
+      conflicts = unmerged.ok ? parseNulList(unmerged.stdout) : []
+      if (conflicts.length === 0) return `${into} could not be brought in: ${ended(firstLine(detailOf(merged))) || 'git gave no reason, or was not done in the time the app gives it'}${byHand}`
+      const staged = await deps.run(buildStageEverythingArgs(at))
+      const kept = staged.ok ? await plain(buildCommitArgs(at, message)) : staged
+      if (!kept.ok) return `${into} and this work changed the same lines, and git would not keep both versions side by side: ${ended(firstLine(detailOf(kept)))}${byHand}`
+    }
+    const sha = await deps.run(buildHeadArgs(at))
+    if (!sha.ok) return `git could not read the merge: ${firstLine(sha.stderr)}`
+    // What it has to give, by git alone: in the same checkout, put back to where the merge began, so that the attributes
+    // are the same and the sides have the same names. After the merge, since a driver that writes to a file would be in its way.
+    const again = await deps.run(buildScratchResetArgs(at, was.stdout.trim()))
+    const trial = again.ok ? await deps.run(buildTrialMergeArgs(at, 'HEAD', base)) : again
+    if (!trial.ok && trial.code !== 1) return `git could not work out what bringing in ${into} has to give: ${ended(firstLine(trial.stderr))}${byHand}`
+    const back = await undone(at, parseNulList(trial.stdout)[0] ?? '', sha.stdout.trim(), was.stdout.trim(), base)
+    if (back === null) return `git could not compare the merge with what it has to be${byHand}`
+    if (back.length > 0) return `a hook of this repository undid part of the merge, in ${back.slice(0, 3).join(', ')}${byHand}`
+    return { sha: sha.stdout.trim(), conflicts }
+  }
+
+  return async (lane) => {
+    const branch = await deps.run(buildSymbolicHeadArgs(lane))
+    if (!branch.ok) return no('the folder of this work is not on a branch, or git could not read it')
+    const root = await deps.commonRootOf(lane)
+    if (sameFolder(root, lane)) return no('this is the main folder of the repository, so there is nothing to bring into it')
+    const from = await deps.run(buildBranchArgs(root)), tip = await deps.run(buildHeadArgs(root))
+    const into = from.stdout.trim()
+    if (!from.ok || !tip.ok || into === '' || into === 'HEAD') return no('the main folder of the repository is not on a branch')
+    const dirty = await deps.run(buildFullStatusArgs(lane))
+    if (!dirty.ok) return no(`git could not read the folder of this work: ${firstLine(dirty.stderr)}`)
+    if (dirty.stdout.trim() !== '') return no('there are changes in the folder of this work that are not committed')
+    // The commit and not the name: it is what the change is counted from afterwards, whatever lands meanwhile.
+    const base = tip.stdout.trim()
+    const behind = await deps.run(buildCountAheadArgs(lane, 'HEAD', base)), head = await deps.run(buildHeadArgs(lane))
+    if (!behind.ok || !head.ok) return no(`git could not compare it with ${into}: ${firstLine(behind.stderr || head.stderr)}`)
+    if (Number(behind.stdout.trim()) === 0) return { kind: 'current', into }
+
+    // One the app was closed in the middle of. These run one at a time, so none of them is in use.
+    const trees = await deps.run(buildWorktreeListArgs(root))
+    for (const t of trees.ok ? parseWorktreeList(trees.stdout) : []) if (LEFT.test(t.path)) await clear(root, t.path)
+
+    let at: string
+    try { at = join(mkdtempSync(join(tmpdir(), 'tc-bring-')), 'work') } catch (e) { return no(`there is no room to work it out in: ${e instanceof Error ? e.message : String(e)}`) }
+    try {
+      const made = await deps.run(buildScratchAddArgs(root, at, head.stdout.trim()))
+      if (!made.ok) return no(`git could not make a folder to work it out in: ${firstLine(made.stderr)}`)
+      const hooks = await bringHooks(lane, at)
+      if (hooks !== null) return no(`${hooks}. You can merge ${into} yourself in the folder of this work`)
+      const done = await merge(at, into, base)
+      if (typeof done === 'string') return no(done)
+      const still = await deps.run(buildSymbolicHeadArgs(lane)), now = await deps.run(buildHeadArgs(lane))
+      if (!still.ok || still.stdout.trim() !== branch.stdout.trim()) return no('the folder of this work was put on another branch while this was tried')
+      if (!now.ok || now.stdout.trim() !== head.stdout.trim()) return no('something was committed in the folder of this work, or taken back there, while this was tried')
+      const moved = await deps.run(buildGoOnToArgs(lane, done.sha))
+      if (moved.ok) return { kind: 'updated', into, base, conflicts: done.conflicts }
+      // Git names what it would have written over one to a line, after a tab.
+      const named = moved.stderr.split('\n').filter((l) => l.startsWith('\t')).map((l) => l.trim()), over: string[] = []
+      for (const path of named) {
+        // It may name a folder that holds kept files too. What it would lose there is what it does not keep.
+        const loose = await deps.run(buildLooseAtArgs(lane, path)), files = loose.ok ? parseNulList(loose.stdout) : []
+        over.push(...(files.length === 0 ? [path] : files))
+      }
+      return no(over.length === 0
+        ? `git would not take ${into} into the folder of this work: ${firstLine(detailOf(moved))}`
+        : `the folder of this work has ${over.slice(0, 3).join(', ')}, and ${into} would write over ${over.length === 1 ? 'it' : 'them'}. Nothing was changed. Move ${over.length === 1 ? 'it' : 'them'} away, unless it is an edit you want in this work`)
+    } finally {
+      await clear(root, at)
+    }
+  }
+}
+
+/** M1111. See `LaneClashes`. Each merge of the branch is worked out again, so it holds whoever made it and whatever was recorded. */
+export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promise<LaneClashes | null> {
+  /** grep says 1 for "none". */
+  const marked = async (lane: string, at: readonly string[], files: readonly string[]): Promise<string[] | null> => {
+    const out: string[] = []
+    for (let i = 0; i < files.length; i += 500) {
+      const r = await deps.run(buildMarkedArgs(lane, at, files.slice(i, i + 500)))
+      if (!r.ok && r.code !== 1) return null
+      out.push(...parseNulList(r.stdout))
+    }
+    return out
+  }
+  return async (lane) => {
+    const root = await deps.commonRootOf(lane)
+    const [merging, unmerged, tip] = await Promise.all([deps.run(buildMergingArgs(lane)), deps.run(buildUnmergedArgs(lane)), deps.run(buildHeadArgs(root))])
+    if (!unmerged.ok || !tip.ok) return null
+    const merges = await deps.run(buildMergesArgs(lane, tip.stdout.trim()))
+    if (!merges.ok) return null
+    const marks = merges.stdout.trim() === '' ? [] : await inThese(lane, merges.stdout.split('\n'))
+    return marks === null ? null : { open: merging.ok || unmerged.stdout !== '', marked: marks }
+  }
+
+  async function inThese(lane: string, merges: readonly string[]): Promise<string[] | null> {
+    const own = await deps.run(buildGitDirArgs(lane))
+    if (!own.ok) return null
+    let empty: string
+    try { empty = mkdtempSync(join(tmpdir(), 'tc-clash-')) } catch { return null }
+    try { return await marksOf(lane, own.stdout.replace(/\r?\n$/, ''), empty, merges) } finally { try { rmSync(empty, { recursive: true, force: true }) } catch { /* the system clears its own folder */ } }
+  }
+
+  async function marksOf(lane: string, gitDir: string, empty: string, merges: readonly string[]): Promise<string[] | null> {
+    const left = new Set<string>()
+    for (const line of merges) {
+      const [, ours, theirs] = line.trim().split(' ')
+      if (ours === undefined || theirs === undefined) continue
+      const trial = await deps.run(buildTrialMergeArgs(empty, ours, theirs, gitDir))
+      if (!trial.ok && trial.code !== 1) return null
+      const files = trial.ok ? [] : [...new Set(parseNulList(trial.stdout).slice(1))]
+      const now = await marked(lane, [], files), before = await marked(lane, [ours, theirs], files)
+      if (now === null || before === null) return null
+      // A file that had such lines on one side already is about them, or was never settled there. It is not this merge's.
+      const had = new Set(before.map((f) => f.slice(f.indexOf(':') + 1)))
+      for (const f of now) if (!had.has(f)) left.add(f)
+    }
+    return [...left]
   }
 }

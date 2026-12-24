@@ -543,7 +543,8 @@ export function buildTrackedStatusArgs(root: string): string[] {
 
 /** M315. Everything, untracked included — a lane with work not yet committed is not ready to land. */
 export function buildFullStatusArgs(root: string): string[] {
-  return ['-C', root, 'status', '--porcelain']
+  // Said out loud: with `status.showUntrackedFiles=no` a new file would not be there, and the folder would read as clean.
+  return ['-C', root, 'status', '--porcelain', '--untracked-files=normal']
 }
 
 /**
@@ -556,6 +557,78 @@ export function buildFullStatusArgs(root: string): string[] {
  */
 export function buildMergeArgs(root: string, branch: string, message: string): string[] {
   return ['-C', root, 'merge', '--no-ff', '--commit', '--no-edit', '-m', message, branch]
+}
+
+/** M1111. Everything in a checkout, for the commit that ends a merge. Only in a checkout the app made for it. */
+export function buildStageEverythingArgs(lane: string): string[] {
+  return ['-C', lane, 'add', '-A']
+}
+
+/** M1111. A checkout of its own at the commit a lane is at, on no branch, for a merge that must not happen in the lane. */
+export function buildScratchAddArgs(root: string, path: string, sha: string): string[] {
+  return ['-C', root, 'worktree', 'add', '--quiet', '--detach', path, sha]
+}
+
+/** M1111. Only ever for a checkout made by `buildScratchAddArgs`: nobody has worked in it, so nothing in it is lost by force. Twice, or one a hook locked stays. */
+export function buildScratchRemoveArgs(root: string, path: string): string[] {
+  return ['-C', root, 'worktree', 'remove', '--force', '--force', path]
+}
+
+/** M1111. What a merge of these two gives, as a tree, with nothing written but objects. Exits 1 when files clash, and then names them.
+ * A merge driver of the repository runs here too, and may write to the file by its name: `root` is a folder with nobody's
+ * work in it. With a `gitDir` it is an empty one, where git does not see the repository's attributes. */
+export function buildTrialMergeArgs(root: string, ours: string, theirs: string, gitDir?: string): string[] {
+  return ['-C', root, ...(gitDir === undefined ? [] : [`--git-dir=${gitDir}`, `--work-tree=${root}`]), 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs]
+}
+
+/** M1111. Puts a checkout the app made for itself back to a commit. Never for a folder somebody works in: it keeps nothing. */
+export function buildScratchResetArgs(at: string, sha: string): string[] {
+  return ['-C', at, 'reset', '-q', '--hard', sha]
+}
+
+/** M1111. Where git keeps what it knows of this one checkout. */
+export function buildGitDirArgs(root: string): string[] {
+  return ['-C', root, 'rev-parse', '--absolute-git-dir']
+}
+
+/** M1111. Every path that is not the same in the two. No renames: each name is asked about by itself. */
+export function buildDifferingArgs(root: string, a: string, b: string): string[] {
+  return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', a, b, '--']
+}
+
+/** M1111. The merges made on this branch that the other one does not have, each with its parents. */
+export function buildMergesArgs(root: string, notIn: string): string[] {
+  return ['-C', root, 'rev-list', '--merges', '--first-parent', '--parents', '--max-count=50', 'HEAD', `^${notIn}`]
+}
+
+/** M1111. Which of these files have a line that git writes around a clash: in the folder, or in `at`. As text whatever an attribute says, since a lock file is often called binary. */
+export function buildMarkedArgs(root: string, at: readonly string[], files: readonly string[]): string[] {
+  return ['-C', root, '--literal-pathspecs', 'grep', '--no-color', '-l', '-z', '-a', '-E', '-e', '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
+}
+
+/** M1111. The commit being merged in here, if a merge is under way. */
+export function buildMergingArgs(root: string): string[] {
+  return ['-C', root, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']
+}
+
+/** M1111. Where this folder's hooks are. A path of the person's may be relative and ignored, as Husky's is, so another checkout has none there. */
+export function buildHooksPathArgs(root: string): string[] {
+  return ['-C', root, 'rev-parse', '--path-format=absolute', '--git-path', 'hooks']
+}
+
+/** M1111. What stands under this path and git does not keep. The path is a name, not a pattern. */
+export function buildLooseAtArgs(lane: string, path: string): string[] {
+  return ['-C', lane, '--literal-pathspecs', 'ls-files', '-o', '-z', '--', path]
+}
+
+/**
+ * M1111. A lane goes on to a commit made elsewhere. Git looks before it writes: a file saved meanwhile, or one it
+ * ignores, stops all of it and the folder stays as it was. `--no-overwrite-ignore` works for this kind of merge
+ * only, and without it an ignored file is written over in silence. `--no-squash` and `--no-autostash`, because a
+ * setting of the person's can ask for either: one leaves the lane where it was, the other puts their edit away and back.
+ */
+export function buildGoOnToArgs(lane: string, sha: string): string[] {
+  return ['-C', lane, 'merge', '--ff-only', '--no-squash', '--no-autostash', '--no-overwrite-ignore', '--quiet', sha]
 }
 
 /** M961. The checked-out branch by its FULL name; the short one changes when a tag is called the same. */

@@ -12,7 +12,7 @@ import type { Receipt } from '@shared/receipt'
  */
 export interface RoomWaiting {
   reason: string
-  /** Its branch is behind yours. The builder brings it up to date and it is checked again; nothing else helps. */
+  /** Its branch is behind yours. The app brings that in and it is checked again; nothing else helps. */
   behind: boolean
   /** The room leaves this one to you, because something risky or unrecorded was done. Show it as waiting for you: nothing else will, and it never becomes a block. */
   yours: boolean
@@ -37,6 +37,12 @@ export function noteRoom(itemId: string, now: { reason: string; behind?: true; y
   for (const l of [...listeners]) l()
   return next
 }
+
+/** The same, for what is not a component, and a number that moves when any of them does. */
+export const roomWaitingOf = (itemId: string): RoomWaiting | null => said.get(itemId) ?? null
+let moves = 0
+listeners.add(() => { moves += 1 })
+export const useRoomWaitings = (): number => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => moves)
 
 /** Why the room's rule has not accepted this, or null. */
 export function useRoomWaiting(itemId: string): RoomWaiting | null {

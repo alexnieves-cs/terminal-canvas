@@ -390,8 +390,11 @@ app.whenReady().then(() => {
   // tools, given names and script lines only.
   // +2: agent:take-over / agent:hand-back (M1122), a chat agent's folder held
   // by the person, and given back with what they changed.
+  // +1: lane:update (M1111) — the main tree's branch brought into a lane, by the
+  // app because the lane's agent may not merge. Writes the lane, never the main tree.
+  // +1: lane:clashes (M1111), what a merge has left unsettled in a lane. Only read.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 241
+  const EXPECTED_CHANNELS = 243
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
