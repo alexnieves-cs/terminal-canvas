@@ -33,8 +33,9 @@ const BEGINS = String.raw`(?:\x1b|\\x1[bB]|\\u001[bB]|\\033|\\e|\^\[)`
 /**
  * For a beginning that also ends ordinary words (`task-`, `risk_test_`, `shelf_`, `pnpm_`, `highp_`, `PasswordBearer`, `keyJson`):
  * no letter before it, unless that letter ends an escape or a terminal code, whole or with its first byte lost.
+ * `\a` is not one: it is how `C:\docs\ask-the-team` reads.
  */
-const APART = String.raw`(?:(?<![A-Za-z])|(?<=${BEGINS}(?:\[[0-9;:?]{0,60}|[()])?[A-Za-z]|\x9b[0-9;:?]{0,60}[A-Za-z]|\[(?:[0-9;:?]{1,60}[A-Za-z]|m)|\\(?:[abefnrtv]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}))`
+const APART = String.raw`(?:(?<![A-Za-z])|(?<=${BEGINS}(?:\[[0-9;:?]{0,60}|[()])?[A-Za-z]|\x9b[0-9;:?]{0,60}[A-Za-z]|\[(?:[0-9;:?]{1,60}[A-Za-z]|m)|\\(?:[befnrtv]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}))`
 
 /** The beginning is looked for first and what is before it after: looked at from every letter, it took five times as long. */
 const apart = (begins: string, rest: string): RegExp => new RegExp(`${begins}(?<=${APART}${begins})${rest}`, 'g')

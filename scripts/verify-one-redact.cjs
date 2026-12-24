@@ -14,15 +14,16 @@ const KEYS = {
   aws: `AK${'IA'}Q1W2E3R4T5Y6U7I8`, github: `gh${'p_'}${body(36)}`, 'github fine': `github${'_pat_'}${body(40)}`, slack: `xo${'xb-'}${body(24)}`,
   google: `AI${'za'}${body(35)}`, gitlab: `gl${'pat-'}${body(20)}`, jwt: `ey${'J'}${body(20)}.ey${'J'}${body(20)}.${body(30)}`,
   ...Object.fromEntries(['o', 'u', 's', 'r'].map((x) => [`github ${x}`, `gh${x}_${body(36)}`])), ...Object.fromEntries(['a', 'p', 'o', 'r', 's'].map((x) => [`slack ${x}`, `xox${x}-${body(24)}`])), 'stripe rk': `rk${'_test_'}${body(24)}`,
+  'github short': `gh${'p_'}${body(24)}`,
   bearer: `Bea${'rer '}${body(30)}`, api: `sk${'-'}ant-${body(40)}`, stripe: `sk${'_live_'}${body(24)}`, npm: `np${'m_'}${body(36)}`, 'hugging face': `h${'f_'}${body(34)}`
 }
 /** Their prefix also ends ordinary words, so a letter right before one is taken for a word. */
-const WORDY = new Set(['api', 'jwt', 'stripe', 'stripe rk', 'npm', 'hugging face', 'bearer'])
+const WORDY = new Set(['api', 'github short', 'jwt', 'stripe', 'stripe rk', 'npm', 'hugging face', 'bearer'])
 const ESC = '\x1b'
 const BESIDE = {
   nothing: '', digit: '1', underscore: '_', 'KEY_': 'KEY_', equals: 'KEY=', quote: '"',
   colour: `${ESC}[32m`, 'colour after a word': `word${ESC}[32m`, 'long colour': `${ESC}[38;2;255;255;255;48;2;100;100;100m`, 'colon colour': `${ESC}[38:2::255:100:0m`, reset: `${ESC}(B${ESC}[m`, cursor: `${ESC}[?25l`, 'one byte': '\x9b32m',
-  clear: `word${ESC}[K`, home: `word${ESC}[H`, move: `word${ESC}[2;1H`, index: `${ESC}M`, 'written clear': '\\x1b[K', 'written set': '\\x1b(B', 'written e': '\\e[m', 'written b': '\\b', 'written a': '\\a', 'written f': '\\f', 'written v': '\\v',
+  clear: `word${ESC}[K`, home: `word${ESC}[H`, move: `word${ESC}[2;1H`, index: `${ESC}M`, 'written clear': '\\x1b[K', 'written set': '\\x1b(B', 'written e': '\\e[m', 'written b': '\\b', 'written f': '\\f', 'written v': '\\v',
   'lost escape': '[32m', caret: '^[[32m', 'written colour': '\\u001b[32m', 'written x': '\\x1b[0m', 'written octal': '\\033[1;31m',
   'written newline': '\\n', twice: '\\\\n', 'written u': '\\u000a', 'written U': '\\U0000000a', 'written 012': '\\012', percent: '%0A', 'percent space': '%20'
 }
@@ -41,7 +42,7 @@ ok('one-redact.1 a key is found whatever stands right before it', before.length 
 ok('one-redact.2 and whatever comes right after it', after.length === 0, after.join(', '))
 ok('one-redact.3 a letter before it hides none but the kinds whose beginning ends ordinary words', letters.length === 0, letters.join(', '))
 
-const split = Object.entries(KEYS).filter(([, key]) => { const r = redactSecrets(`a ${ESC}[1m${key.slice(0, 9)}${ESC}[m${ESC}[K${key.slice(9)}${ESC}[0m z`); return r.count !== 1 || !/^a \x1b\[1m(?:Bearer )?\[redacted [a-z ]+\]\x1b\[m\x1b\[K\x1b\[0m z$/.test(r.text) })
+const split = Object.entries(KEYS).filter(([, key]) => { const r = redactSecrets(`a ${ESC}[1m${key.slice(0, 9)}${ESC}(B${ESC}[m${ESC}[K${key.slice(9)}${ESC}[0m z`); return r.count !== 1 || !/^a \x1b\[1m(?:Bearer )?\[redacted [a-z ]+\]\x1b\(B\x1b\[m\x1b\[K\x1b\[0m z$/.test(r.text) })
 ok('one-redact.4 a key with colours inside it goes whole, and every colour stays', split.length === 0, split.map(([k]) => k).join(', '))
 const bright = `${ESC}[31mred${ESC}[0m plain ${ESC}[1;4mtask-list-for-the-whole-of-next-week${ESC}[m\n`
 ok('one-redact.5 coloured text with no key in it comes back byte for byte', redactSecrets(bright).text === bright && redactSecrets(bright).count === 0, say(redactSecrets(bright)))
@@ -54,7 +55,7 @@ const PLAIN = [
   'task-management-system-for-everybody', 'risk-assessment-of-the-payment-flow', 'disk-usage-by-folder-2026-12-24', 'kiosk-mode-for-the-front-desk-tablet', '[ask-me-anything-about-the-release]', '\\task-runner-configuration-file.json', 'C:\\new\\task-runner-configuration-file',
   'risk_test_environmentvariables', 'disk_live_migrationcheckpoint', 'shelf_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'pnpm_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'npm_config_registry_and_the_rest_of_the_settings_there',
   '3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', '550e8400-e29b-41d4-a716-446655440000', 'sha512-' + Buffer.from('an integrity hash from a lock file, sixty-four bytes long, ok').toString('base64'),
-  '/Users/somebody/projects/terminal-canvas/src/shared/a-very-long-file-name-that-goes-on-and-on.ts', 'https://example.com:8080/a/b?c=d@e', 'me@example.com: hello', 'http://localhost:5173/', 'the token is in the token field', 'highp_vec4', 'import OAuth2PasswordBearer\nlogging.basicConfig(level=1)', 'highs_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'highp_fragmentShaderPrecisionOfTheWholeOfTheThing', 'messages_sk-SK-translations-bundle.json', 'http://:8080,a@b', 'config.keyJsonSchema.properties.description', 'monkeyJavascript.prototype.constructor'
+  '/Users/somebody/projects/terminal-canvas/src/shared/a-very-long-file-name-that-goes-on-and-on.ts', 'https://example.com:8080/a/b?c=d@e', 'me@example.com: hello', 'http://localhost:5173/', 'the token is in the token field', 'highp_vec4', 'import OAuth2PasswordBearer\nlogging.basicConfig(level=1)', 'highs_3f2a9c1be0d74f5a8b6c7d8e9f0a1b2c3d4e5f60', 'highp_fragmentShaderPrecisionOfTheWholeOfTheThing', 'messages_sk-SK-translations-bundle.json', 'http://:8080,a@b', 'C:\\docs\\ask-the-team-about-the-release.md', 'eyJa.bbbbbbbbbb.cccccccccc', 'eyJaaaaaaaaaa.b.cccccccccc', 'eyJaaaaaaaaaa.bbbbbbbbbb.c', 'config.keyJsonSchema.properties.description', 'monkeyJavascript.prototype.constructor'
 ]
 const touched = PLAIN.filter((x) => { const r = redactSecrets(x); return r.count !== 0 || r.text !== x })
 ok('one-redact.7 ordinary words, hashes, paths and addresses stay whole', touched.length === 0, touched.join(' | '))

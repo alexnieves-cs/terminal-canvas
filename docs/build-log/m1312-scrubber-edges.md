@@ -9,7 +9,7 @@ The scrubber every export, answer and shared view goes through (`src/shared/reda
 - **Colours are taken out to look, and put back.** A search tool colours part of a key, which cut it in two. What is not a key keeps every code at its place, and a code inside what is replaced follows the placeholder. A code that moves the cursor parts two words, so it is left in. A window's title and a link's address are words, so they are read as words.
 - **What is joined to the end of a key goes with it** when it could be more of the key. Nobody can tell where it ends.
 - **Every pattern reads the text once.** The old one for addresses, and the one for private keys, began again at each possible start, so a long printed line could hold up the app.
-- **An address with a password and no user** (`redis://:secret@host`) loses it too, and one already scrubbed is not counted again.
+- **An address with a password and no user** (`redis://:secret@host`) loses it too, but not in `http` and `https`, where that is how a port is written. One already scrubbed is not counted again.
 
 ## Not covered
 
