@@ -19,9 +19,9 @@ before. Claude can build, Codex break and something else read. There is no scree
 - **A model is refused where the app cannot pass it on.** `takesModel` in the registry is `false` for the ACP rows (Copilot over
   ACP, Gemini, OpenCode, a custom one): no way to tell them has been measured, and a choice that reached nobody would be shown as made.
 - **Codex in a lane gets `workspace-write` and never asks.** `codex exec` starts read-only. An agent that was to build there said
-  it was done and had changed nothing. This holds for every Codex lane, a task dispatched on the canvas included, and comes
-  before a sandbox the person set in Codex's own settings. It cannot commit there (git's folder stays read-only) or use the
-  network; the app makes the commit.
+  it was done and had changed nothing. This holds for a room and for a task dispatched on the canvas,
+  and comes before a sandbox the person set in Codex's own settings. It cannot commit there (git's folder stays read-only), so
+  the app makes the commit, and it has no network unless the person's Codex settings give it one.
 
 ## Four faults this found in the Codex door
 
@@ -34,12 +34,13 @@ Measured with codex-cli 0.180.0.
 | Edits made with `apply_patch` (`file_change`) were left out of the conversation, tool calls and searches too | A room took the agent's own edit for the person's. An item the reader does not know is now kept as unknown, not dropped. |
 | Items are counted from 0 in every process, and every message is a process | The second answer took the place of the first. The process is now part of the id. |
 
-`accept-rules.ts` still treats only Claude Code's record as whole, so under *Ask if risky* work Codex touched is yours.
+The rule that accepts work (`main/bootstrap/accept-rules-wiring.ts`) still reads only Claude Code's record as whole, so under *Ask if risky* work Codex touched is yours.
 
 ## Checks
 
-`scripts/verify-one-agents.cjs`: stand-ins that speak each maker's protocol, with everything between them and the room being the
-app's own, over a real repository.
+`scripts/verify-one-agents.cjs`: stand-ins that speak each maker's protocol. The session manager, adapters, codecs, runner and
+review engine are the app's, over a real repository. The canvas's own verbs are small ones made for the check, so the real
+dispatch is covered by reading its source and by the live runs. `scripts/cli-drift.cjs` now looks at `exec resume` too.
 
 Tried in the built app with nobody pressing anything (`scripts/one-room-live.cjs`, which takes `TC_LIVE_ENGINES` now), 2026-12-24.
 Claude was real and signed in. **Codex was the real CLI with a scripted model behind it**, since nothing here is signed in to it.
@@ -48,5 +49,8 @@ Claude was real and signed in. **Codex was the real CLI with a scripted model be
   seconds on a thousand spaces; the builder fixed it; Codex tried again; the reader said clean. 218 seconds.
 - Codex built it wrong, Claude broke it with a failing test, Codex fixed it in the same conversation, Claude held. The reader then
   asked for a file to be removed, which the script had no answer for, and the room said it was blocked.
+
+**Left as they were:** a tournament's Codex entrant and a plan step's Codex agent do not go through `startOn`, so they still start
+read-only. The start sheet shows the task's backend and does not know the agent's.
 
 **Not tried:** Codex with its own model. Copilot, Gemini and OpenCode in a room: Gemini's part is played by a stand-in.

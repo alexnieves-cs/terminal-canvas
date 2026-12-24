@@ -26,8 +26,9 @@ import { isRecord } from './guards'
  *
  * Absent / malformed / unknown, as everywhere: a broken line is `malformed`,
  * a top-level type this version has not seen is `unknown` BY KIND (a counter
- * on the session, never a shorter transcript), and an item kind this app
- * does not render (`reasoning`, `todo_list`…) is `ignored` by kind.
+ * on the session, never a shorter transcript), an item kind this app
+ * does not render (`reasoning`, `todo_list`…) is `ignored` by kind, and one it
+ * does not know is kept as an `unknown` block.
  */
 
 const PREVIEW_MAX = 80
@@ -93,10 +94,11 @@ function itemCompleted(item: unknown, run: string): TranscriptEvent | Transcript
       return { type: 'assistant', messageId: id, blocks: [{ type: 'text', text: typeof item.text === 'string' ? item.text : '' }] }
     case 'command_execution':
       return used(id, 'Bash', { command: typeof item.command === 'string' ? item.command : '' }, typeof item.aggregated_output === 'string' ? item.aggregated_output : '', typeof item.exit_code === 'number' && item.exit_code !== 0)
-    // M1250. Everything else it did is kept as well: who changed a file, and what a room's rule may take
-    // unseen, are both read from this record, and an edit through `apply_patch` was in none.
+    // M1250. Everything else it did is kept as well: a room reads from here who changed a file, and an edit through
+    // `apply_patch` was in no record. The lines themselves are not sent, so there is no result to show. The same
+    // facts under the app-server's names are in `codex-app-transcript.ts`.
     case 'file_change':
-      return used(id, 'edit', { changes: records(item.changes).map((c) => ({ path: String(c.path ?? ''), kind: String(c.kind ?? '') })) }, records(item.changes).map((c) => String(c.path ?? '')).join('\n'), item.status === 'failed')
+      return used(id, 'edit', { changes: records(item.changes).map((c) => ({ path: String(c.path ?? ''), kind: String(c.kind ?? '') })) }, '', item.status === 'failed')
     case 'mcp_tool_call': {
       const error = isRecord(item.error) ? String(item.error.message ?? 'it failed') : undefined
       const said = isRecord(item.result) ? records(item.result.content).map((p) => (typeof p.text === 'string' ? p.text : '')).join('\n') : ''
@@ -157,7 +159,8 @@ export interface CodexArgsInput {
 /**
  * The argv. First turn: `[--ask-for-approval …] exec --json -C <cwd>
  * --skip-git-repo-check [--sandbox …] [--model …] <prompt>`. Later turns:
- * `[--ask-for-approval …] exec resume <thread> <prompt> --json` — the resume
+ * `[--ask-for-approval …] exec resume <thread> <prompt> --json [--model …]
+ * [-c sandbox_mode=…]` — the resume
  * subcommand takes the prompt positionally after the id and accepts the JSON
  * flag after it. `--skip-git-repo-check` because a chat's directory need not
  * be a repository and codex refuses to start in one that is not, with a

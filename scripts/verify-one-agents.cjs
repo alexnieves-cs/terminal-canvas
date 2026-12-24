@@ -3,9 +3,11 @@
    M1250. A room whose agents run on different CLIs and models.
 
    The agents here are stand-ins that speak each vendor's own protocol: argv and
-   JSONL for codex, a line on stdin for claude, JSON-RPC for gemini. Everything
-   between them and the room is the app's: the session manager, the adapters,
-   the codecs, the runner and its hands, over a real repository. The codex one
+   JSONL for codex, a line on stdin for claude, JSON-RPC for gemini. The app's
+   own are the session manager, the adapters, the codecs, the runner, its hands
+   and the review engine, over a real repository. The canvas is not here: its
+   two verbs (`startWork`, `beginNewChat`), the bridge and the rooms' file are
+   small ones made below. The codex one
    keeps the real one's sandbox, which is the part that fails without a word:
    an agent that cannot write says it is done all the same. */
 const { buildSync } = require('esbuild')
@@ -114,7 +116,7 @@ async function world({ mates, script, item = {}, binaries = ['claude', 'codex', 
   skew = 0
   const now = () => Date.now()
   const spawns = [], panels = [], items = [{ id: `${id}t`, title: 'Add two numbers', checks: ['sh ok.test.sh'], ...item }]
-  const itemId = items[0].id, steps = structuredClone({}); for (const [k, v] of Object.entries(script)) steps[k] = [...v]
+  const itemId = items[0].id, steps = {}; for (const [k, v] of Object.entries(script)) steps[k] = [...v]
   const roster = mates.map(([name, engine]) => ({ ...M.emptyTeammate(name, name), places: [root], ...(engine === undefined ? {} : { engine: { by: 'lead', at: 1, ...engine } }) }))
   const turn = (_cli, cwd, words, can, rec) => {
     const whose = panels.find((p) => p.busy)?.chat.teammateId
@@ -225,7 +227,7 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     return { pass: w.state().stage === 'deciding' && w.chatOf('ann').backend === undefined && w.chatOf('ann').agentOptions.model === 'small-1' && w.panels.filter((p) => p.chat.teammateId === 'ann').length === 1 && w.chatOf('bob').backend === 'codex' && w.chatOf('bob').agentOptions.model === 'other-2', ann: w.chatOf('ann'), bob: w.chatOf('bob'), ...said(w) }
   })
   await check('one-agents.task.1 an agent nobody chose anything for runs on what the task says, or on the default', () => {
-    const plain = M.startOn({}, {}), task = M.startOn(undefined, { backend: 'copilot' }), own = M.startOn({ engine: { by: 'you', at: 1 } }, { backend: 'copilot' })
+    const plain = M.startOn({}, {}), task = M.startOn(undefined, { backend: 'copilot' }), own = M.startOn({ engine: { backend: 'claude', by: 'you', at: 1 } }, { backend: 'copilot' })
     return { pass: say(plain) === '{}' && task.backend === 'copilot' && say(own) === '{}', plain, task, own }
   })
   await check('one-agents.model.1 every CLI that is said to take a model is told it, on its first turn and after it', () => {
@@ -248,17 +250,18 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     const tool = read({ id: 'item_1', type: 'mcp_tool_call', server: 'gh', tool: 'merge', arguments: { pr: 1 }, status: 'completed', result: { content: [{ type: 'text', text: 'ok' }] } })
     const helper = read({ id: 'item_2', type: 'collab_tool_call', tool: 'spawn_agent' })[0], thought = read({ id: 'item_3', type: 'reasoning', text: 'x' })[0]
     const ids = ['a', 'b'].map((run) => read({ id: 'item_0', type: 'agent_message', text: 'x' }, run)[0].messageId)
-    return { pass: edit[0].blocks[0].name === 'edit' && edit[0].blocks[0].input.changes[0].path === '/w/a.js' && tool[0].blocks[0].name === 'gh.merge' && tool[1].blocks[0].content === 'ok' && helper.blocks[0].type === 'unknown' && thought.type === 'ignored' && ids[0] !== ids[1], edit, tool, helper, ids }
+    return { pass: edit[0].blocks[0].name === 'edit' && edit[0].blocks[0].input.changes[0].path === '/w/a.js' && edit[1].blocks[0].content === '' && tool[0].blocks[0].name === 'gh.merge' && tool[1].blocks[0].content === 'ok' && helper.blocks[0].type === 'unknown' && thought.type === 'ignored' && ids[0] !== ids[1], edit, tool, helper, ids }
   })
 
   const ann = M.emptyTeammate('ann', 'Ann'), on = (t, to, how = {}) => M.changeEngine(t, to, { by: 'lead', at: 2, ...how })
   await check('one-agents.change.1 a change says who made it and why, and one step back is always there', () => {
     const a = on(ann, { backend: 'codex', model: 'big' }, { why: 'It breaks what claude builds' }).teammate, b = on(a, { model: 'small' }).teammate, back = M.undoEngine(b, 9).teammate
-    return { pass: a.engine.why === 'It breaks what claude builds' && a.engine.by === 'lead' && back.engine.backend === 'codex' && back.engine.model === 'big' && back.engine.by === 'you' && !M.undoEngine(back, 9).ok && say(M.startOn(M.undoEngine(a, 9).teammate)) === '{}', a, b, back }
+    return { pass: a.engine.why === 'It breaks what claude builds' && a.engine.by === 'lead' && back.engine.backend === 'codex' && back.engine.model === 'big' && back.engine.by === 'you' && !M.undoEngine(back, 9).ok && say(M.startOn(M.undoEngine(a, 9).teammate)) === '{}' && M.startOn(M.undoEngine(a, 9).teammate, { backend: 'codex' }).backend === 'codex' && M.startOn(on(ann, { backend: 'claude' }).teammate, { backend: 'codex' }).backend === undefined, a, b, back }
   })
   await check('one-agents.change.2 the lead leaves alone what you fixed, and you may still change it', () => {
     const fixed = on(ann, { model: 'big' }, { by: 'you', fixed: true }).teammate, no = on(fixed, { model: 'small' }), kept = on(on(ann, { model: 'big' }).teammate, { model: 'big' }, { by: 'you', fixed: true }).teammate
-    return { pass: !no.ok && /You fixed/.test(no.reason) && on(fixed, { model: 'small' }, { by: 'you' }).ok && kept.engine.fixed === true && say(kept.engine.before) === '{}', no, kept }
+    const back = M.undoEngine(on(fixed, { model: 'small' }, { by: 'you' }).teammate, 9).teammate, cheat = on(ann, { model: 'big' }, { fixed: true }).teammate
+    return { pass: back.engine.model === 'big' && back.engine.fixed === true && cheat.engine.fixed === undefined && !no.ok && /You fixed/.test(no.reason) && on(fixed, { model: 'small' }, { by: 'you' }).ok && kept.engine.fixed === true && say(kept.engine.before) === '{}', no, kept, back, cheat }
   })
   await check('one-agents.change.3 a model a CLI cannot be told, and a name that would be a flag, are refused in words', () => {
     const acp = on(ann, { backend: 'gemini', model: 'big' }), flag = on(ann, { model: '--yolo' })
@@ -270,7 +273,7 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     const bad = [{ backend: 'nobody', by: 'you', at: 1 }, { model: '--yolo', by: 'you', at: 1 }, { by: 'me', at: 1 }, 'codex', null].map(read)
     return { pass: say(read(JSON.parse(JSON.stringify(t.engine))).engine) === say(t.engine) && say(M.carryTeammate(t).engine) === say(t.engine) && bad.every((b) => b.name === 'Ann' && !('engine' in b)) && warnings.length === 5 && !('engine' in M.carryTeammate(ann)), read: read(t.engine), bad, warnings }
   })
-  await check('one-agents.door.1 both doors that start a conversation for a room ask the agent first', () => {
+  await check('one-agents.door.1 the canvas\'s dispatch, which starts the building, asks the agent first (read from its source: the stand-in for it above does not run it)', () => {
     const verbs = fs.readFileSync(join(ROOT, 'src/renderer/canvas/useBoardVerbs.ts'), 'utf8').split('const dispatchWorkItemAttempt')[1].split('const dispatchWorkItem =')[0]
     return { pass: /const start = startOn\(teammatesRef/.test(verbs) && (verbs.match(/\.\.\.start,/g) ?? []).length === 2 && !/carryBackend\(item\)|backendOf\((item|current)\)/.test(verbs) }
   })

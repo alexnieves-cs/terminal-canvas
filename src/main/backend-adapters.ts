@@ -66,7 +66,7 @@ export interface BackendArgsInput {
   sessionId: string
   agentOptions?: AgentOptions
   appendSystemPrompt?: string
-  /** M120. A chat with no place: the row's `sandboxArgs` are appended. */
+  /** M120. A chat with no place: the row's `sandboxArgs` are appended (codex, whose resume has no such flag, is told in its options). */
   sandbox?: true
   /** M725. The turn's images as files, for a row that takes them by path (copilot's `--attachment`). */
   attachments?: readonly string[]

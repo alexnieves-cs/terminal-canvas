@@ -21,11 +21,11 @@ import type { ReviewBaseline } from '../review'
 import { HANDOFF_TRIGGERS, type HandoffTrigger } from '../handoff'
 import { TEMPLATES_MAX, type PersistedTemplate, type TemplateEdge, type TemplateNode } from '../templates'
 import { parseWorkflowNode } from '../workflow-nodes'
-import { carryChoice, TEAMMATES_MAX, type AgentEngine, type EngineChoice, type PersistedTeammate } from '../teammates'
-import { BACKEND_IDS, type AgentBackend } from '../agent-backends'
+import { TEAMMATES_MAX, type PersistedTeammate } from '../teammates'
+import { readEngine } from '../agent-engine'
 import { ROUTINES_MAX, ROUTINE_MIN_MS, type PersistedRoutine } from '../routines'
 import { TIMER_MAX_MS } from '../watch-trigger'
-import { AGENT_KINDS, MODEL_PATTERN, type AgentKind } from '../cost'
+import { AGENT_KINDS, type AgentKind } from '../cost'
 import { isNum, isRecord, isStr, parseAgentOptions, parseEnvMap, parseWorktreeFlag } from './fields'
 import type { Preset, Prompt, WorktreeRecord } from './types'
 import { ID_PATTERN } from './types'
@@ -456,23 +456,6 @@ export function parseTemplates(raw: unknown, warnings: string[]): PersistedTempl
   return out.slice(0, TEMPLATES_MAX)
 }
 
-/** M1250. One backend this build knows and a model that can be a name, or nothing: half a choice would run the agent on something nobody chose. */
-function parseChoice(raw: unknown): EngineChoice | undefined {
-  if (!isRecord(raw)) return undefined
-  const { backend, model } = raw
-  if (backend !== undefined && !(BACKEND_IDS as readonly unknown[]).includes(backend)) return undefined
-  if (model !== undefined && !(isStr(model) && MODEL_PATTERN.test(model))) return undefined
-  return carryChoice({ backend: backend as AgentBackend | undefined, model })
-}
-
-function parseEngine(raw: unknown, label: string, warnings: string[]): AgentEngine | undefined {
-  if (raw === undefined) return undefined
-  const choice = parseChoice(raw)
-  if (choice === undefined || !isRecord(raw) || (raw.by !== 'you' && raw.by !== 'lead') || !Number.isFinite(raw.at)) { warnings.push(`${label}: dropped what it runs on, which was not one the app knows`); return undefined }
-  const before = parseChoice(raw.before)
-  return { ...choice, by: raw.by, at: raw.at as number, ...(isStr(raw.why) ? { why: raw.why } : {}), ...(raw.fixed === true ? { fixed: true as const } : {}), ...(before === undefined ? {} : { before }) }
-}
-
 /**
  * M100. The roster, with the record rules: absent is every pre-existing
  * file (no warning); a record whose lists are not lists, whose name is empty
@@ -506,7 +489,9 @@ export function parseTeammates(raw: unknown, warnings: string[]): PersistedTeamm
       if (parsed === null) { warnings.push(`teammate ${entry.id}: dropped skills — not a list of strings`); skills = undefined }
       else skills = parsed
     }
-    const engine = parseEngine(entry.engine, `teammate ${entry.id}`, warnings)
+    // M1250. What it runs on. One that cannot be trusted costs only itself.
+    const engine = entry.engine === undefined ? null : readEngine(entry.engine)
+    if (entry.engine !== undefined && engine === null) warnings.push(`teammate ${entry.id}: dropped what it runs on, which was not one the app knows`)
     seen.add(entry.id)
     out.push({
       id: entry.id,
@@ -515,7 +500,7 @@ export function parseTeammates(raw: unknown, warnings: string[]): PersistedTeamm
       places: absolute,
       services,
       ...(skills !== undefined ? { skills } : {}),
-      ...(engine !== undefined ? { engine } : {}),
+      ...(engine !== null ? { engine } : {}),
       memory: isStr(entry.memory) && entry.memory.trim() !== '' ? entry.memory : entry.id,
       chats,
       messaging: entry.messaging === true,

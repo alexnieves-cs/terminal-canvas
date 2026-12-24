@@ -83,6 +83,7 @@ const flagPlan = (app) => {
   ]
   const codex = app.codexArgs({ cwd: '/w', text: 'x', resume: false, sessionId: 'x', agentOptions: { model: 'm', sandbox: 'read-only', approvalPolicy: 'on-request' } })
   const at = codex.indexOf('exec')
+  const resumed = app.codexArgs({ cwd: '/w', text: 'x', resume: true, sessionId: 'x', agentOptions: { model: 'm', sandbox: 'workspace-write' } })
   const copilot = [...app.copilotArgs({ cwd: '/w', text: 'x', resume: true, sessionId: 'x', agentOptions: { model: 'm' }, attachments: ['/w/a.png'] }), ...(app.BACKENDS.copilot.sandboxArgs || [])]
   return {
     claude: [{ help: ['--help'], flags: flagsOf(claude) }],
@@ -90,6 +91,7 @@ const flagPlan = (app) => {
       // Before `exec` are global options (codex --help); the rest are exec's.
       { help: ['--help'], flags: flagsOf(codex.slice(0, at)) },
       { help: ['exec', '--help'], flags: flagsOf(codex.slice(at)) },
+      { help: ['exec', 'resume', '--help'], flags: flagsOf(resumed.slice(resumed.indexOf('exec'))) },
       // The opt-in app-server door (M722) is a subcommand, not a flag.
       { help: ['app-server', '--help'], flags: [] }
     ],
