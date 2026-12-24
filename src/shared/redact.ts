@@ -31,7 +31,7 @@ export interface Redaction {
 /** What begins a terminal code: the byte itself, or how a log, JSON or a shell writes it. */
 const BEGINS = String.raw`(?:\x1b|\\x1[bB]|\\u001[bB]|\\033|\\e|\^\[)`
 /**
- * For a beginning that also ends ordinary words (`task-`, `risk_test_`, `shelf_`, `pnpm_`, `highp_`, `PasswordBearer`):
+ * For a beginning that also ends ordinary words (`task-`, `risk_test_`, `shelf_`, `pnpm_`, `highp_`, `PasswordBearer`, `keyJson`):
  * no letter before it, unless that letter ends an escape or a terminal code, whole or with its first byte lost.
  */
 const APART = String.raw`(?:(?<![A-Za-z])|(?<=${BEGINS}(?:\[[0-9;:?]{0,60}|[()])?[A-Za-z]|\x9b[0-9;:?]{0,60}[A-Za-z]|\[(?:[0-9;:?]{1,60}[A-Za-z]|m)|\\(?:[abefnrtv]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}))`
@@ -82,11 +82,13 @@ function envelopes(text: string): Cut[] {
   return cuts
 }
 
-/** By hand too: from the first `eyJ` of a run and no later one, because a run that fails there fails everywhere. */
+/** By hand too: from the first `eyJ` of a run that no letter precedes and no later one, because a run that fails there fails everywhere. */
 function jwts(text: string): Cut[] {
-  const cuts: Cut[] = [], other = /[^\w-]/g
+  const cuts: Cut[] = [], other = /[^\w-]/g, starts = new RegExp(`${APART}eyJ`, 'y')
   const ends = (from: number): number => { other.lastIndex = from; return other.exec(text)?.index ?? text.length }
   for (let i = text.indexOf('eyJ'); i !== -1; i = text.indexOf('eyJ', i)) {
+    starts.lastIndex = i
+    if (!starts.test(text)) { i += 3; continue }
     const one = ends(i), two = ends(one + 1), three = ends(two + 1)
     const is = text[one] === '.' && text[two] === '.' && one - i > 10 && two - one > 8 && three - two > 8
     if (is) cuts.push({ from: i, to: three, put: '[redacted jwt]' })

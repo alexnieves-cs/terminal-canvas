@@ -117,12 +117,17 @@ function envelopes(text) {
   return cuts;
 }
 function jwts(text) {
-  const cuts = [], other = /[^\w-]/g;
+  const cuts = [], other = /[^\w-]/g, starts = new RegExp(`${APART}eyJ`, "y");
   const ends = (from) => {
     other.lastIndex = from;
     return other.exec(text)?.index ?? text.length;
   };
   for (let i = text.indexOf("eyJ"); i !== -1; i = text.indexOf("eyJ", i)) {
+    starts.lastIndex = i;
+    if (!starts.test(text)) {
+      i += 3;
+      continue;
+    }
     const one = ends(i), two = ends(one + 1), three = ends(two + 1);
     const is = text[one] === "." && text[two] === "." && one - i > 10 && two - one > 8 && three - two > 8;
     if (is) cuts.push({ from: i, to: three, put: "[redacted jwt]" });
