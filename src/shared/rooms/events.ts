@@ -3,7 +3,7 @@ import { isRecord } from '../guards'
 import { parseReviewIdentity, sameReviewIdentity, type ReviewIdentity } from '../review-identity'
 import { roomLine, roomText } from './text'
 import {
-  FINDINGS_MAX, ROOM_LINE_MAX, ROOM_RULES, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
+  FINDINGS_MAX, ROOM_LINE_MAX, ROOM_RULES, ROOM_TEXT_MAX, ROOM_WHY_MAX, isAgentId, isRoomId, isTime,
   type HandoverCheck, type HandoverEvent, type HandoverMerge, type RoomRule, type WorkRisk
 } from './types'
 
@@ -43,7 +43,11 @@ export function parseHandoverEvent(raw: unknown): HandoverEvent | null {
     case 'changed':
       if (change === undefined || (raw.agent !== undefined && !isAgentId(raw.agent)) || (raw.panelId !== undefined && (!isRoomId(raw.panelId) || raw.agent === undefined)) || (raw.by !== undefined && raw.by !== 'you') || (raw.agent !== undefined && raw.by !== undefined)) return null
       return { kind: 'changed', at, change, ...(raw.agent === undefined ? {} : { agent: raw.agent as string }), ...(raw.panelId === undefined ? {} : { panelId: raw.panelId as string }), ...(raw.by === undefined ? {} : { by: 'you' as const }) }
-    case 'blocked': return { kind: 'blocked', at, why: roomLine(text(raw.why), ROOM_LINE_MAX) }
+    case 'updated': {
+      const conflicts = texts(raw.conflicts, 200)
+      return change === undefined || !isStr(raw.from) || roomLine(raw.from, ROOM_LINE_MAX) === '' || conflicts === null ? null : { kind: 'updated', at, change, from: roomLine(raw.from, ROOM_LINE_MAX), conflicts }
+    }
+    case 'blocked': return { kind: 'blocked', at, why: roomLine(text(raw.why), ROOM_WHY_MAX) }
     case 'sent-back': return raw.by === 'you' ? { kind: 'sent-back', at, by: 'you', words: text(raw.words) } : null
     case 'dropped': return isWho(raw.by) ? { kind: 'dropped', at, by: raw.by, why: roomLine(text(raw.why), ROOM_LINE_MAX) } : null
     case 'undone': return isWho(raw.by) ? { kind: 'undone', at, by: raw.by } : null
