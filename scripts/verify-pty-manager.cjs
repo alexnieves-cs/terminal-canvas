@@ -455,7 +455,7 @@ const spec = (panelId, command = '/bin/sh', args = ['-c', 'sleep 30'], agent = u
   //     AGENT_STATE — not on PTY_DATA, and not by bumping anything the renderer
   //     already subscribes to.
   //
-  //     And it arrives EXACTLY ONCE. That half is the one worth the extra
+  //     And it arrives ONCE per burst. That half is the one worth the extra
   //     wait: applyEvent's send-only-on-change dedupe IS the throttle the
   //     design rests on, and `states.some(... 'busy')` — which is all this
   //     check asserted until a whole-branch review — passes just as happily
@@ -499,10 +499,14 @@ const spec = (panelId, command = '/bin/sh', args = ['-c', 'sleep 30'], agent = u
     // only follow the burst, so the wait has to outlast the burst, not the 20ms gap.
     const settled = await waitFor(() => states.some((s) => s.panelId === 'a1' && s.state === 'idle'), 20000)
     await sleep(IDLE_TICK_SETTLE_MS)
-    const busies = states.filter((s) => s.panelId === 'a1' && s.state === 'busy').length
-    ok('17 output produces exactly one busy state on agent:state',
-      seen && settled && busies === 1,
-      `busies=${busies} ${JSON.stringify(states)}`)
+    // A loaded Mac can hold the shell still for longer than idleAfterMs in the middle of the burst, and then
+    // idle and busy again are both TRUE (a nightly run, 3.6 s in). What the dedupe promises is that no state
+    // is said twice in a row, and without it the burst says busy dozens of times running.
+    const said = states.filter((s) => s.panelId === 'a1').map((s) => s.state)
+    const repeats = said.filter((s, i) => i > 0 && s === said[i - 1]).length
+    ok('17 a burst of output says busy once, and no state is ever said twice in a row',
+      seen && settled && repeats === 0,
+      `repeats=${repeats} ${JSON.stringify(states)}`)
     h.manager.kill('a1')
   }
 

@@ -159,7 +159,8 @@ app.whenReady().then(async () => {
   await given('w3', 'c1', '3'); await click('Take over')
   await run(`s.go({ level: 'room', roomId: 'r' }); await sleep(200); s.event({ id: 'c1', type: 'with-you', withYou: { since: 1, state: 'yours' } }); await sleep(200)
     s.identity = { base: 'aaaa', content: '4'.repeat(32) }; s.go({ level: 'screen', roomId: 'r', panelId: 'c1' }); await sleep(500)`)
-  await click('Hand back'); await sleep(300)
+  // Waited for: git is asked twice before the room is told, and a busy Mac took longer than any fixed wait.
+  await click('Hand back'); await soon(`s.rooms[0].handovers.find((h) => h.itemId === 'w3')?.events.at(-1).by === 'you'`)
   ok('view.chat.12 yours after you left its screen: what you changed from then on is told to the room', (await last('w3')).by === 'you', JSON.stringify(await last('w3')))
   await run(`s.event({ id: 'c1', type: 'with-you', withYou: { since: 1, state: 'yours' } }); await sleep(400); return s.registry.get('hands-c1') !== undefined`)
   const there = await run(`return s.registry.get('hands-c1') !== undefined`)
