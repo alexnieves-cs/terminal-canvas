@@ -1,0 +1,304 @@
+/**
+ * M1200. THE RULES OF AN AGENT'S OWN BROWSER, with nothing running.
+ *
+ * An agent asks for a page in words; main decides. These are the decisions that need no browser: which address is
+ * allowed, what a field or a button is, how a page is written out for an agent, and what a person is asked. The engine
+ * (`src/main/browser-engine.ts`) keeps them. Nothing here trusts a page: every fact about one is a claim it made.
+ */
+
+import { browserRefusal, isReadableUrl } from './browser-panel'
+
+/** What an agent may ask its browser for. `ref` is a name from the last read, such as `e7`. */
+export type BrowserCommand =
+  | { do: 'open'; url: string }
+  | { do: 'read' }
+  /** `ok` answers OK to a question box this click brings up; without it the answer is Cancel. */
+  | { do: 'click'; ref: string; ok?: boolean }
+  | { do: 'type'; ref: string; text: string; add?: boolean; enter?: boolean }
+  | { do: 'press'; key: string; ok?: boolean }
+  | { do: 'scroll'; to: string }
+  | { do: 'wait'; text?: string; gone?: string; ms?: number }
+  | { do: 'picture' }
+  | { do: 'back' }
+  | { do: 'upload'; ref: string; path: string }
+  | { do: 'status' }
+  | { do: 'close' }
+
+export type BrowserAnswer =
+  | { ok: true; text: string; url: string; title: string; picture?: string }
+  /** `waiting`: the person has been asked and has not answered. The same command again waits for the same question. */
+  | { ok: false; why: string; waiting?: true }
+
+/** A socket a room's own process listens on, as one exact address. Never a wildcard: `browser-servers.ts` resolves it. */
+export interface OwnServer { address: string; port: number }
+
+export interface BrowserLimits {
+  servers: readonly OwnServer[]
+  /** Origins the person allowed for this room, as `siteOf` spells them. */
+  sites: readonly string[]
+}
+
+export type SiteVerdict =
+  /** `dial` is the exact socket to connect to. Absent: a name to look up, which must not lead back to this machine. */
+  | { kind: 'ok'; site: string; dial?: { host: string; port: number } }
+  | { kind: 'ask'; site: string }
+  | { kind: 'never'; why: string }
+
+/** `scheme://host:port` with the default port left out, or null. A web socket belongs to the page's own scheme. */
+export function siteOf(url: string): string | null {
+  let u: URL
+  try { u = new URL(url) } catch { return null }
+  const scheme = u.protocol === 'ws:' ? 'http:' : u.protocol === 'wss:' ? 'https:' : u.protocol
+  if ((scheme !== 'http:' && scheme !== 'https:') || u.hostname === '') return null
+  const host = u.hostname.replace(/\.$/, '')
+  if (host === '') return null
+  const usual = scheme === 'http:' ? '80' : '443'
+  return `${scheme}//${host}${u.port === '' || u.port === usual ? '' : `:${u.port}`}`
+}
+
+const bare = (host: string): string => host.replace(/^\[|\]$/g, '').toLowerCase()
+
+/** This machine, by any of its names. The URL parser has already turned `127.1` and `2130706433` into `127.0.0.1`. */
+export function isLoopbackHost(host: string): boolean {
+  const h = bare(host)
+  return h === 'localhost' || h.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(h) || h === '::1'
+}
+
+const portOf = (u: URL): number => u.port !== '' ? Number(u.port) : u.protocol === 'https:' ? 443 : 80
+
+/**
+ * May this address be asked for? A room's own server matches by exact address and port. `localhost` is not an address:
+ * it is answered by the room's own socket, never by whatever else listens on the other loopback.
+ */
+export function judgeSite(url: string, limits: BrowserLimits): SiteVerdict {
+  const site = siteOf(url)
+  if (site === null) return { kind: 'never', why: isReadableUrl(url) ? 'that address names no site' : browserRefusal(url) }
+  const u = new URL(site)
+  const port = portOf(u)
+  const host = bare(u.hostname)
+  if (isLoopbackHost(host)) {
+    const byName = host === 'localhost' || host.endsWith('.localhost')
+    const own = limits.servers.filter((s) => s.port === port && (byName ? s.address === '127.0.0.1' || s.address === '::1' : s.address === host))
+    const pick = own.find((s) => s.address === '127.0.0.1') ?? own[0]
+    if (pick !== undefined) return { kind: 'ok', site, dial: { host: pick.address, port } }
+  }
+  if (limits.sites.includes(site)) {
+    // The person allowed this very address, so an address on this machine or this network is what they meant.
+    const literal = isLoopbackHost(host) || host.includes(':') || /^\d+\.\d+\.\d+\.\d+$/.test(host)
+    return literal ? { kind: 'ok', site, dial: { host: host.endsWith('.localhost') ? 'localhost' : host, port } } : { kind: 'ok', site }
+  }
+  return { kind: 'ask', site }
+}
+
+/** What an element says it is. Read in a world of its own, so a page's scripts cannot answer for it. */
+export interface ElementFacts {
+  tag: string
+  type: string
+  autocomplete: string
+  /** `name` and `id` attributes, joined. */
+  names: string
+  label: string
+  placeholder: string
+  /** Drawn as dots whatever its type says. */
+  masked: boolean
+  editable: boolean
+  disabled: boolean
+  href: string
+  /** Its form holds a card field. */
+  formCard: boolean
+  /** What the button that would send its form says; empty when it has none. */
+  formSend: string
+}
+
+const PASSWORD_WORDS = /pass[\s_-]?(?:word|code|phrase)|\bpwd\b|passwd|\bpin\b|one[\s_-]?time|\botp\b|verification[\s_-]?code|security[\s_-]?code|\b2fa\b|\bmfa\b|\btotp\b|api[\s_-]?key|secret[\s_-]?key|recovery[\s_-]?(?:code|phrase)/i
+const CARD_WORDS = /card[\s_-]?(?:number|no\b|num\b)|cardnumber|\bcvv\b|\bcvc\b|\bcsc\b|\biban\b|account[\s_-]?number|routing[\s_-]?number|sort[\s_-]?code|expir(?:y|ation)[\s_-]?date/i
+const PAY_WORDS = /\bpay(?:ment)?\b|\bbuy\b|\bpurchase\b|\bplace (?:your |my |the )?order\b|\border now\b|\bcomplete (?:your |my |the )?(?:order|booking)\b|\bconfirm (?:your |my |and |& |the )*(?:order|booking|payment|transfer)\b|\bsubscribe\b|\bdonate\b|\bcheck ?out\b|\bstart (?:my |your |free )*trial\b|\bsend money\b|\btransfer funds\b/i
+
+/** Splits `cardNumber` and `newPassword2` into words, so a name written for a program reads like a label. */
+const words = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ')
+
+export type FieldKind = 'password' | 'card' | 'file' | 'plain'
+
+/** What typing here would hand over. A page can hide what a field is for; this reads everything it lets be seen. */
+export function fieldKind(f: ElementFacts): FieldKind {
+  if (f.tag === 'input' && f.type === 'file') return 'file'
+  const auto = f.autocomplete.toLowerCase()
+  const said = [f.names, words(f.names), f.label, f.placeholder].join(' \n ')
+  if (/\bcc-/.test(auto) || CARD_WORDS.test(said)) return 'card'
+  if (f.type === 'password' || f.masked || /password|one-time-code/.test(auto) || PASSWORD_WORDS.test(said)) return 'password'
+  return 'plain'
+}
+
+export const saysPay = (label: string): boolean => PAY_WORDS.test(label)
+
+/** Would pressing this pay for something, as far as the page lets it be known? */
+export function wouldPay(f: ElementFacts): boolean {
+  const button = f.tag === 'button' || (f.tag === 'input' && /^(?:submit|image|button)$/.test(f.type)) || f.tag === 'a' || f.tag === 'summary' || !f.editable
+  if (!button) return false
+  if (saysPay(f.label)) return true
+  const sends = (f.tag === 'button' && f.type !== 'button' && f.type !== 'reset') || (f.tag === 'input' && /^(?:submit|image)$/.test(f.type))
+  return sends && f.formCard
+}
+
+/** Enter in a field sends its form, which is the same as pressing the form's button. */
+export const enterWouldPay = (f: ElementFacts): boolean => f.formCard || saysPay(f.formSend) || (!f.editable && wouldPay(f))
+
+/** What a person is asked. Main writes every word but the ones in quotes, and those are the page's. */
+export type BrowserQuestion =
+  | { kind: 'site'; site: string; from: string }
+  | { kind: 'download'; name: string; from: string; bytes: number }
+  | { kind: 'upload'; name: string; path: string; bytes: number; to: string }
+  | { kind: 'password'; field: string; letters: number; on: string }
+  | { kind: 'pay'; button: string; on: string }
+
+/** A page's words inside a sentence of ours: one line, short, and in quotes it cannot close. */
+export function quoted(text: string, most = 80): string {
+  // eslint-disable-next-line no-control-regex
+  const flat = text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/["\u201c\u201d]/g, "'")
+  return `"${flat.length > most ? `${flat.slice(0, most - 1)}…` : flat}"`
+}
+
+const size = (bytes: number): string => bytes <= 0 ? 'size not given' : bytes < 1024 ? `${bytes} bytes` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`
+
+export function questionText(q: BrowserQuestion): string {
+  switch (q.kind) {
+    case 'site': return `Let this room's browsers open ${q.site}? ${isLoopbackHost(new URL(q.site).hostname) ? 'It is on this computer, and this room did not start it.' : 'It is not on this room\'s list.'}`
+    case 'download': return `Save a file from ${q.from}? It is called ${quoted(q.name)} (${size(q.bytes)}).`
+    case 'upload': return `Give ${q.to} the file ${q.path} (${size(q.bytes)})?`
+    case 'password': return `Type ${q.letters} letters into ${quoted(q.field)} on ${q.on}? It looks like a password, a code or a card number.`
+    case 'pay': return `Press ${quoted(q.button)} on ${q.on}? It looks like a payment.`
+  }
+}
+
+/** The one line that says what was asked for, for the agent. */
+export function questionShort(q: BrowserQuestion): string {
+  switch (q.kind) {
+    case 'site': return `open ${q.site}`
+    case 'download': return `save ${quoted(q.name)}`
+    case 'upload': return `give ${q.to} the file ${q.name}`
+    case 'password': return `type into ${quoted(q.field)}`
+    case 'pay': return `press ${quoted(q.button)}`
+  }
+}
+
+/** One node of a page's accessibility tree, as `Accessibility.getFullAXTree` gives it. */
+export interface AxNode {
+  nodeId: string
+  ignored?: boolean
+  role?: { value?: unknown }
+  name?: { value?: unknown }
+  value?: { value?: unknown }
+  properties?: readonly { name: string; value?: { value?: unknown } }[]
+  parentId?: string
+  childIds?: readonly string[]
+  backendDOMNodeId?: number
+}
+
+const ACTS = new Set(['button', 'link', 'textbox', 'searchbox', 'checkbox', 'radio', 'combobox', 'listbox', 'option', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'tab', 'switch', 'slider', 'spinbutton', 'treeitem', 'DisclosureTriangle', 'Date', 'DateTime', 'InputTime', 'ColorWell', 'PopUpButton'])
+const QUIET = new Set(['generic', 'none', 'presentation', 'InlineTextBox', 'LineBreak', 'RootWebArea', 'StaticText', 'LayoutTableCell', 'LayoutTable', 'LayoutTableRow'])
+const STATES = ['checked', 'pressed', 'expanded', 'selected', 'disabled', 'required', 'focused'] as const
+
+const str = (v: { value?: unknown } | undefined): string => typeof v?.value === 'string' ? v.value : typeof v?.value === 'number' ? String(v.value) : ''
+
+export interface WriteOut {
+  /** The name to give an element, stable while the page stays. */
+  refOf: (backendId: number, role: string, name: string) => string
+  /** Fields whose value is never written, whatever type they are now. */
+  hide: (backendId: number) => boolean
+  /** What a frame holds, by the frame element's id: null when this browser cannot read it. */
+  frame: (backendId: number) => readonly AxNode[] | null
+}
+
+/** A field's own words are what somebody typed, not what the page says: its value is written beside it, or hidden. */
+const FIELDS = new Set(['textbox', 'searchbox'])
+
+/** What the page says, for waiting on: without what stands in its fields. */
+export function pageWords(nodes: readonly AxNode[]): string {
+  const fields = new Set(nodes.filter((n) => FIELDS.has(str(n.role))).map((n) => n.nodeId))
+  return nodes.filter((n) => n.ignored !== true && str(n.role) !== 'InlineTextBox' && !(n.parentId !== undefined && fields.has(n.parentId))).map((n) => str(n.name)).join('\n')
+}
+
+/**
+ * A page as lines an agent can read and point at. Every word of the page's is inside JSON quotes, so text on a page
+ * cannot spell a `[e7]` or a line of its own.
+ */
+export function writeOut(nodes: readonly AxNode[], how: WriteOut, depth = 0, deep = 0): string[] {
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]))
+  const root = nodes.find((n) => n.parentId === undefined || !byId.has(n.parentId))
+  if (root === undefined || deep > 5) return []
+  const out: string[] = []
+  // A stack, not recursion: a page may nest ten thousand boxes.
+  const todo: { id: string; pad: number; above: string }[] = [{ id: root.nodeId, pad: depth, above: '' }]
+  const seen = new Set<string>()
+  while (todo.length > 0) {
+    const next = todo.pop()!
+    const n = byId.get(next.id)
+    if (n === undefined || seen.has(next.id)) continue
+    seen.add(next.id)
+    const role = str(n.role)
+    const name = str(n.name).replace(/\s+/g, ' ').trim()
+    const pad = '  '.repeat(Math.min(next.pad, 12))
+    let below = next.pad
+    let above = next.above
+    const id = n.backendDOMNodeId
+    if (n.ignored !== true) {
+      if (role === 'StaticText') {
+        if (name !== '' && !next.above.includes(name)) out.push(`${pad}${JSON.stringify(name)}`)
+      } else if (role === 'Iframe') {
+        const inner = id === undefined ? null : how.frame(id)
+        out.push(`${pad}- frame${name === '' ? '' : ` ${JSON.stringify(name)}`}${inner === null ? ' (not readable here)' : ''}`)
+        if (inner !== null) out.push(...writeOut(inner, how, next.pad + 1, deep + 1))
+      } else {
+        const focusable = n.properties?.some((p) => p.name === 'focusable' && p.value?.value === true) === true
+        const acts = ACTS.has(role) || (focusable && role !== 'RootWebArea')
+        if (acts || (!QUIET.has(role) && (name !== '' || role === 'list' || role === 'table' || role === 'form' || role === 'dialog'))) {
+          const states = STATES.flatMap((s) => {
+            const v = n.properties?.find((p) => p.name === s)?.value?.value
+            return v === undefined || v === false || v === 'false' ? [] : [v === true || v === 'true' ? s : `${s}: ${String(v)}`]
+          })
+          const value = str(n.value)
+          const shown = value === '' || value === name ? '' : id !== undefined && how.hide(id) ? ' = (hidden)' : ` = ${JSON.stringify(value.slice(0, 400))}`
+          out.push(`${pad}- ${role}${name === '' ? '' : ` ${JSON.stringify(name.slice(0, 400))}`}${shown}${states.length === 0 ? '' : ` (${states.join(', ')})`}${acts && id !== undefined ? ` [${how.refOf(id, role, name)}]` : ''}`)
+          below += 1
+          above = name
+        }
+      }
+    }
+    const kids = FIELDS.has(role) || (id !== undefined && how.hide(id)) ? [] : n.childIds ?? []
+    for (let i = kids.length - 1; i >= 0; i--) todo.push({ id: kids[i], pad: below, above })
+  }
+  return out
+}
+
+/** Keys `press` takes, with what Chromium needs to hear. No letters: words go through `type`, which looks at the field first. */
+export const BROWSER_KEYS: Readonly<Record<string, { key: string; code: string; keyCode: number; text?: string; shift?: true }>> = {
+  Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
+  Space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
+  Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
+  'Shift+Tab': { key: 'Tab', code: 'Tab', keyCode: 9, shift: true },
+  Escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
+  Backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
+  Delete: { key: 'Delete', code: 'Delete', keyCode: 46 },
+  ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
+  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
+  ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
+  ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+  PageUp: { key: 'PageUp', code: 'PageUp', keyCode: 33 },
+  PageDown: { key: 'PageDown', code: 'PageDown', keyCode: 34 },
+  Home: { key: 'Home', code: 'Home', keyCode: 36 },
+  End: { key: 'End', code: 'End', keyCode: 35 }
+}
+
+/** One thing a browser did, for the record. */
+export interface BrowserAct {
+  panelId: string
+  roomId: string
+  at: number
+  /** `Clicked "Save"`: words main wrote, with anything typed already scrubbed. */
+  what: string
+  url: string
+  /** A picture taken after it, as a path. */
+  picture?: string
+  /** It was refused or stopped, and why. */
+  refused?: string
+}
