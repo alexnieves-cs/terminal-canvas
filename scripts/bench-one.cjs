@@ -23,7 +23,7 @@
 
    THE NUMBERS are animation-frame deltas pooled over the runs. A movement counts
    only the frames in which the camera moves (`data-moving`): its pauses are rest,
-   and would hide it. One that did not get where it goes stops the run. LIMIT_MS is not
+   and would hide it. One that did not get where it goes is said, and the job is red. LIMIT_MS is not
    16.7: a hosted Mac's clock wobbles to 18.7 on an empty page. A frame that shows
    30 ms here missed one on any machine. The timed pass runs without a profiler, and
    says what its longest frames were spent on through the browser's own
@@ -119,7 +119,7 @@ const DRIVE = `window.__bench = (() => {
   const seen = {}
   const moves = {
     fly: async (id) => { card().click(); await rest('room'); await sleep(150); tile(id).querySelector('.room__screen').click(); await rest('screen'); await sleep(150); key('Escape'); await rest('room'); await sleep(150); key('Escape'); await rest('floor'); await sleep(150) },
-    zoom: async () => { await push(card(), 12, { deltaY: -60 }); await settled(); await push(q('.one-stage'), 12, { deltaY: 60 }); await settled(); if (level() !== 'floor') await toFloor() },
+    zoom: async () => { await push(card(), 20, { deltaY: -60 }); await settled(); await push(q('.one-stage'), 20, { deltaY: 60 }); await settled(); if (level() !== 'floor') await toFloor() },
     pinch: async (id) => { await push(card(), 24, { deltaY: -9, ctrlKey: true }); await settled(); if (level() === 'room') { await push(tile(id), 24, { deltaY: -9, ctrlKey: true }); await settled() } for (let i = 0; i < 4 && level() !== 'floor'; i += 1) { await push(q('.one-stage'), 24, { deltaY: 9, ctrlKey: true }); await settled() } },
     pan: async () => { for (const d of [1, -1]) { const here = q('.one-layer[data-here]'); await push(here, 24, { deltaX: d * 40 }); await settled() } if (level() !== 'room') await toRoom() }
   }
@@ -140,7 +140,7 @@ const DRIVE = `window.__bench = (() => {
       else while (performance.now() - t0 < ms) { try { await moves[phase](id) } catch (e) { failed = String(e); break } times += 1 }
       on = false; watch.disconnect()
       const goes = { zoom: 'room', pinch: 'screen', fly: 'screen' }[phase]
-      if (failed === null && goes !== undefined && !levels.has(goes)) failed = 'it never got to a ' + goes
+      if (failed === null && goes !== undefined && !levels.has(goes)) failed = 'it never got to a ' + goes + ' in ' + times + ' tries, in a window of ' + innerWidth + ' by ' + innerHeight
       if (failed === null && phase === 'pan' && names.size < 2) failed = 'it never got to another room'
       const took = performance.now() - t0
       const slowest = long.sort((a, b) => b.duration - a.duration).slice(0, 4).map((e) => ({
@@ -225,7 +225,8 @@ async function runOnce(tree, f, index) {
       // Once through first, kept out of the numbers.
       await go(p, 1500)
       const r = await go(p, f.seconds * 1000)
-      if (r.failed !== null) throw new Error(`${p}: ${r.failed}`)
+      // Its frames are still true, and so are the runs before it.
+      if (r.failed !== null) { console.log(`FAILED ${tree.label} ${p}: ${r.failed}`); process.exitCode = 1 }
       out.phases[p] = r
       say(`${p}: 95 of 100 under ${stats(r.dts).p95} ms, longest ${stats(r.dts).max}`)
       if (f.shots !== null && index === 0) { mkdirSync(f.shots, { recursive: true }); const { data } = await app.page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(f.shots, `${tree.label}-${p}.png`), Buffer.from(data, 'base64')) }

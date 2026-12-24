@@ -45,6 +45,13 @@ runPanelsSuite('speedapp', WATCHDOG_MS, async (ctx) => {
   ok('one-speed.app.6 its new lines are drawn when the cover goes, and not before', drawn === 20 && covered === 20 && (await lines()) === 30, say([drawn, covered, await lines()]))
   const after = await well()
   ok('one-speed.app.2 a chat that was at its end is at its new end when the cover goes', before !== null && after !== null && after.long > before.long + 200 && after.left < 4, say([before, after]))
+  // Only the well around it got smaller, and no line is new.
+  await setOne(true); await settle()
+  wc.send(IPC_EVENTS.AGENT_EVENT, { id: chat, type: 'permission-request', requestId: 'r1', toolName: 'Bash', input: { command: 'ls' } })
+  await sleep(1300); await setOne(false); await sleep(300)
+  const asked = await well()
+  ok('one-speed.app.7 one that asked something meanwhile is at its end too, above the question', asked !== null && asked.left < 4 && asked.top > after.top, say([after, asked]))
+  wc.send(IPC_EVENTS.AGENT_EVENT, { id: chat, type: 'permission-dropped', requestId: 'r1' }); await sleep(200)
   await scroll(200); await sleep(200)
   await setOne(true); await settle(); turns(4); await sleep(1300); await setOne(false); await sleep(300)
   const kept = await well()

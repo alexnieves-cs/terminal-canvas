@@ -271,13 +271,14 @@ export function answerRequest(id: string, snapshot: AgentSessionSnapshot | null,
     }, () => { unmarkAnswered(id, requestId); withdrawApprovalOutcome(requestId) })
 }
 
+const useCovered = (): boolean => useSyncExternalStore(onCoverChange, isCovered, isCovered)
 /**
  * M1271. What was last seen of `value`, for as long as the One zoom window covers the canvas. A transcript only gets
  * longer: fifteen agents at work for a few minutes had fifteen hidden ones drawn anew every second, a little slower
  * each time, until the window over them stopped answering. It is drawn once, when somebody can see it again.
  */
 function useHeldWhileCovered<T>(value: T): T {
-  const covered = useSyncExternalStore(onCoverChange, isCovered, isCovered)
+  const covered = useCovered()
   const held = useRef(value)
   if (!covered) held.current = value
   return held.current
@@ -342,15 +343,16 @@ export function ChatConversation(props: ChatConversationProps): JSX.Element {
   // Auto-scroll to the newest row unless the user has scrolled away; the
   // decision is read from the scroll position BEFORE the rows change, so a
   // person reading an earlier turn is not dragged to the bottom by a token.
+  const covered = useCovered()
   useEffect(() => {
     const el = bodyRef.current
     if (!el) return
-    // Covered, nobody sees it, and asking for the height lays the whole transcript out. The rows change when the cover goes.
-    if (stickRef.current && !isCovered()) el.scrollTop = el.scrollHeight
+    // Covered, nobody sees it, and asking for the height lays the whole transcript out. It catches up when the cover goes.
+    if (stickRef.current && !covered) el.scrollTop = el.scrollHeight
     // The pending count is a dependency too: the question block pinned under
     // the well shrinks it, and without this the newest line hid behind the
     // question the moment it mattered (M76's critic).
-  }, [rows, snapshot?.pending.length])
+  }, [rows, snapshot?.pending.length, covered])
   const onScroll = (): void => {
     const el = bodyRef.current
     // Covered, nobody scrolls: the event is one the page sent late, and what came in since is not a person's scrolling up.
