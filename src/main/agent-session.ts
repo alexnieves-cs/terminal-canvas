@@ -164,6 +164,10 @@ export interface AgentSessionDeps {
    * claim. Absent means `env` for every session (every pre-M102 check).
    */
   envFor?: (id: string) => Record<string, string>
+  /** M1201. The person stopped this agent's turn: said at once, before the CLI has answered. */
+  onInterrupt?: (id: string) => void
+  /** M1201. Where this agent's browser puts its pictures, when it has a browser. Asked at every spawn. */
+  browserDir?: (id: string, cwd: string, order: string | undefined) => string | undefined
   newSessionId: () => string
   /**
    * M73. Whether the CLI already holds a transcript for this session id
@@ -685,6 +689,7 @@ export class AgentSessionManager {
     const requestId = `tc-int-${++this.requestSeq}`
     session.proc.write(BACKEND_ADAPTERS[session.backend].encodeInterrupt?.(session, requestId) ?? interruptLine(requestId))
     session.interrupting = true
+    this.deps.onInterrupt?.(id)
     this.clearInterruptTimer(session)
     const proc = session.proc
     session.interruptTimer = setTimeout(() => {
@@ -862,9 +867,9 @@ export class AgentSessionManager {
    * resolves the answer; the process is never written to for it, and the
    * question dies with the session (dispose, exit) as `false`.
    */
-  askExternal(id: string, toolName: string, input: Record<string, unknown>, description: string): Promise<boolean> {
+  askExternal(id: string, toolName: string, input: Record<string, unknown>, description: string, signal?: AbortSignal): Promise<boolean> {
     const session = this.sessions.get(id)
-    if (!session) return Promise.resolve(false)
+    if (!session || signal?.aborted === true) return Promise.resolve(false)
     if (this.deps.preAnswer?.(id, toolName, input) === true) {
       this.emit({ id, type: 'permission-auto-allowed', requestId: `tc-ext-${++this.requestSeq}`, toolName })
       return Promise.resolve(true)
@@ -874,6 +879,8 @@ export class AgentSessionManager {
       session.external.set(requestId, resolve)
       session.pending.set(requestId, { requestId, toolName, input, description })
       this.emit({ id, type: 'permission-request', requestId, toolName, input, description })
+      // M1201. The asker gave up: the question leaves the screen as a no, by the door a person's no goes through.
+      signal?.addEventListener('abort', () => { if (this.sessions.get(id) === session) this.answerPermission(id, requestId, { allow: false, message: 'it is no longer needed' }) }, { once: true })
     })
   }
 
@@ -1180,6 +1187,7 @@ export class AgentSessionManager {
     if (binary === undefined) return undefined
     const row: BackendDef = BACKENDS[session.backend]
     const adapter = BACKEND_ADAPTERS[session.backend]
+    const browserDir = this.deps.browserDir?.(session.id, session.cwd, session.appendSystemPrompt)
     const args = adapter.args({
       cwd: session.cwd,
       text: turn.text,
@@ -1187,12 +1195,14 @@ export class AgentSessionManager {
       sessionId: session.sessionId,
       agentOptions: session.agentOptions,
       ...(session.appendSystemPrompt === undefined ? {} : { appendSystemPrompt: session.appendSystemPrompt }),
+      ...(browserDir === undefined ? {} : { browserDir }),
       ...(session.sandbox ? { sandbox: true as const } : {}),
       ...(turn.attachments === undefined ? {} : { attachments: turn.attachments })
     })
     // `closeStdin` is written only when true: the fake runner records the
     // spawn as handed, and M71's checks compare the claude spawn by shape.
-    const proc = this.deps.runner({ command: binary, args, cwd: session.cwd, env: this.deps.envFor?.(session.id) ?? this.deps.env, ...(row.closeStdin ? { closeStdin: true } : {}) })
+    const env = this.deps.envFor?.(session.id) ?? this.deps.env
+    const proc = this.deps.runner({ command: binary, args, cwd: session.cwd, env: browserDir === undefined ? env : { ...env, TC_BROWSER: '1' }, ...(row.closeStdin ? { closeStdin: true } : {}) })
     session.proc = proc
     session.carry = ''
     session.exitCode = undefined

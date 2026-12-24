@@ -33,6 +33,7 @@ import type { WorldSim } from './world-sim'
 import { createShareControl } from './share-control'
 import { confirm } from './bootstrap/dialogs'
 import { createWindow, sendToRenderer } from './bootstrap/window'
+import { createBrowserWiring } from './bootstrap/browser-wiring'
 import { startAgentRuntime, createJobDoors } from './bootstrap/agent-runtime'
 import { createTaskDoors } from './bootstrap/task-handlers'
 import { withDigests } from './task-evidence'
@@ -228,6 +229,8 @@ state.teamAsks = createTeamAskWiring(state, stores, account, app.getPath('userDa
 const shareDoors = createShareDoors(state, stores, account)
 // The Team view's server rows, written from the hub's summary on its own slow beat.
 const teamReporter = createTeamReporterWiring(state.presence, account)
+// M1201. The agents' own browsers: nothing is made until an agent in a room asks for one.
+state.browsers = createBrowserWiring(state, stores, tokens)
 // SIMULATE_AGENTS=true only: the scripted world-event feed, started once the
 // window exists and stopped at quit. A no-op in every other launch.
 let worldSim: WorldSim | null = null
@@ -712,6 +715,7 @@ app.on('before-quit', () => {
   // leave now rather than after y-protocols' 30s timeout.
   state.presence?.stop()
   worldSim?.stop()
+  void state.browsers?.stopAll()
   // M573 (lane O). A lesson replay's agent is killed, never left running on
   // after the app, billing, in a scratch tree nobody will read.
   kit.learn?.stop()

@@ -25,6 +25,7 @@
  * without parsing prose. The reply is printed as JSON for the same reason.
  */
 import { parseStudioLine } from '../shared/studio/tc-studio'
+import { BROWSER_USAGE, browserAskOf } from '../shared/browser-ask'
 
 export type Connect = (socketPath: string, line: string) => Promise<string>
 
@@ -145,8 +146,17 @@ export function viewPlan(target: string, env: Record<string, string | undefined>
   return { kind: 'ok', line: `file-open ${path}` }
 }
 
+/** M1201. Only for an agent that main started with a browser. For everybody else the word is still a kit's to use. */
+const hasBrowser = (verb: string | undefined, env: Record<string, string | undefined>): boolean => verb === 'browser' && env['TC_BROWSER'] === '1'
+
 export function buildRequest(argv: readonly string[], env: Record<string, string | undefined> = {}): { kind: 'ok'; line: string } | { kind: 'usage'; error?: string } {
   const [verb, ...rest] = argv
+  if (hasBrowser(verb, env)) {
+    // M1201. The words are read here so a mistake costs no round trip, and read again by main.
+    const read = browserAskOf(rest, (path) => callerPath(path, env))
+    if (!read.ok) return { kind: 'usage', error: read.why }
+    return { kind: 'ok', line: JSON.stringify({ verb: 'browser', ask: read.command, token: env['TC_PANEL_TOKEN'] }) }
+  }
   switch (verb) {
     case 'plan': {
       const line = rest.join(' ').trim()
@@ -485,6 +495,13 @@ export async function ask(line: string, env: Record<string, string | undefined>,
   return { kind: 'down', error: String(lastError), notRunning: false }
 }
 
+/** M1201. A page is many lines, and an agent reads them better as lines than inside one JSON string. */
+function sayBrowser(reply: Record<string, unknown>, io: CliIo): number {
+  if (reply['ok'] !== true) { io.stderr(`tc: ${String(reply['error'] ?? 'no answer')}\n`); return 1 }
+  io.stdout(`${String(reply['text'] ?? '')}\n`)
+  return 0
+}
+
 export async function runCli(
   argv: readonly string[],
   env: Record<string, string | undefined>,
@@ -494,7 +511,8 @@ export async function runCli(
   const built = buildRequest(argv, env)
   if (built.kind === 'usage') {
     if (built.error !== undefined) io.stderr(`tc: ${built.error}\n`)
-    io.stderr(`${USAGE}\n`)
+    // An agent that got one word wrong in its browser needs those lines and not all of them.
+    io.stderr(`${hasBrowser(argv[0], env) ? BROWSER_USAGE.join('\n') : USAGE}\n`)
     return 1
   }
   const answer = await ask(built.line, env, connect)
@@ -503,6 +521,7 @@ export async function runCli(
     return 2
   }
   const reply = answer.reply as { ok?: boolean; status?: number }
+  if (hasBrowser(argv[0], env)) return sayBrowser(answer.reply, io)
   io.stdout(`${JSON.stringify(reply)}\n`)
   // A served 4xx/5xx is `ok: true` on the wire (the broker did its job) and
   // exit 1 here: an agent testing $? must not read GitHub's refusal as

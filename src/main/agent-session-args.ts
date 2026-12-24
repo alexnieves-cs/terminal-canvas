@@ -1,5 +1,6 @@
 import type { AgentOptions } from '@shared/cost'
 import { agentArgs } from './agent-args'
+import { BROWSER_ORDER } from '../shared/browser-ask'
 
 /**
  * M71. The argv for a headless `claude` process behind an agent session.
@@ -39,6 +40,8 @@ export interface HeadlessArgsInput {
    * without it would quietly stop being one.
    */
   appendSystemPrompt?: string
+  /** M1201. It has a browser, whose pictures land here. */
+  browserDir?: string
   /** The CLI session UUID this app minted (or adopted from a restored panel). */
   sessionId: string
   /**
@@ -60,13 +63,17 @@ export interface HeadlessArgsInput {
  */
 export function headlessArgs(input: HeadlessArgsInput): string[] {
   const base = [...CLAUDE_HEADLESS_ARGS]
-  if (input.appendSystemPrompt !== undefined && input.appendSystemPrompt !== '') {
-    base.push('--append-system-prompt', input.appendSystemPrompt)
+  // M1201. Using its browser is not asked about click by click: main judges every one of them, whoever sends it, and
+  // asks for what needs a person. The CLI's own rule still asks about anything joined to the command.
+  if (input.browserDir !== undefined) base.push('--allowed-tools', 'Bash(tc browser:*)', '--add-dir', input.browserDir)
+  const order = [input.appendSystemPrompt, input.browserDir === undefined ? undefined : BROWSER_ORDER].filter((x) => x !== undefined && x !== '').join('\n\n')
+  if (order !== '') {
+    base.push('--append-system-prompt', order)
     // A prompt that says "never push" is only a request; the CLI's deny list
     // makes it a fact. Keyed on the sentence itself, so the enforcement rides
     // exactly the prompts that state the rule (DISPATCH_PROMPT and the swarm
     // seats) and cannot drift from them.
-    if (input.appendSystemPrompt.includes(NO_PUBLISH_SENTENCE)) base.push('--disallowed-tools', ...NO_PUBLISH_TOOLS)
+    if (order.includes(NO_PUBLISH_SENTENCE)) base.push('--disallowed-tools', ...NO_PUBLISH_TOOLS)
   }
   if (input.resume) {
     base.push('--resume', input.sessionId)

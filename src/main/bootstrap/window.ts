@@ -58,6 +58,8 @@ export function createWindow(state: MainState, stores: Stores): void {
     // again (activate, second-instance) before a previous window's `closed`
     // lands, and clearing unconditionally would null out the LIVE window.
     if (state.window === window) state.window = null
+    // M1201. An agent's page is a hidden window. Off macOS the app would go on running behind it with nothing to see.
+    if (process.platform !== 'darwin') void state.browsers?.stopAll()
   })
   // Brief #20. A window closing while the app stays up (macOS) is a return
   // too: record what had a session BEFORE attachPtyLifecycle's `closed`

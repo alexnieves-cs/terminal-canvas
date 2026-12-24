@@ -19,6 +19,8 @@ import { normalizeCapability } from '../shared/toolbox-query'
 import { isRecord } from '../shared/guards'
 import { WIRE_ID, WIRE_PANEL, WIRE_PORT } from '../shared/studio/panel-wires'
 import { splitPortRef } from '../shared/wire-ask'
+import { readBrowserAsk } from '../shared/browser-ask'
+import type { BrowserCommand } from '../shared/browser-agent'
 import type { PortRef } from '../shared/studio/wires'
 
 export type ControlRequest =
@@ -130,6 +132,8 @@ export type ControlRequest =
   | { verb: 'wire'; op: 'list'; panel?: string }
   | { verb: 'wire'; op: 'add'; from: PortRef; to: PortRef; replace?: boolean; token?: string }
   | { verb: 'wire'; op: 'rm'; id: string; token?: string }
+  /** M1201. An agent's own browser. SOCKET ONLY. The token is required: it is how main knows whose browser it is. */
+  | { verb: 'browser'; ask: BrowserCommand; token: string }
 
 export type ParsedControl =
   | { kind: 'ok'; req: ControlRequest }
@@ -383,6 +387,12 @@ function fromFields(fields: Record<string, unknown>): ParsedControl {
         return { kind: 'ok', req: { verb: 'kit', op: 'verb', space, name, args: args as string[], ...(panel === undefined ? {} : { panel }) } }
       }
       return { kind: 'bad', error: `unknown kit op ${JSON.stringify(op)}; use list, add or a kit command` }
+    }
+    case 'browser': {
+      const token = optionalString(fields['token'])
+      if (token === null || token === undefined) return { kind: 'bad', error: 'only an agent this app started has a browser; run tc browser from inside its panel' }
+      const read = readBrowserAsk(fields['ask'])
+      return read.ok ? { kind: 'ok', req: { verb: 'browser', ask: read.command, token: token.slice(0, 128) } } : { kind: 'bad', error: read.why }
     }
     case 'wire': {
       // M703. Shape only here; whether the panels and ports exist, and the
