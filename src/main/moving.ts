@@ -53,15 +53,21 @@ export function changesFrom(v: unknown): MoveChanges {
 /** What the plan would DO. A panel renamed on the canvas between the look and the yes is no other plan unless a room says so. */
 export const sealOf = (plan: MovePlan): string => createHash('sha256').update(JSON.stringify([plan.workspaceId, plan.rooms, plan.unmet])).digest('hex')
 
+/** Made once the layout has been read, because it asks then whether the window was given that layout. */
 export function createMoving(deps: MovingDeps): Moving {
   const now = deps.now ?? Date.now
   const refused = (reason: string): { kind: 'refused'; reason: string } => ({ kind: 'refused', reason })
 
+  const restores = (): boolean => resolveSetting(deps.store.current().preferences, 'restore.layout') !== false
+  // As it was when the window got its canvas: turned on since, the file is still the older one.
+  const restored = restores()
+
   function look(workspaceId: unknown, changes?: unknown): MoveLook {
     // Said and not planned: "nothing to bring" would be wrong of a canvas this app cannot read.
     if (deps.store.backupWritten()) return refused('A newer Terminal Canvas saved your canvas, and this one cannot read it. It is kept beside this app’s own file, with .bak on the end of its name')
-    // Then the file still holds the panels from before that was turned off, and the canvas on screen is another one.
-    if (resolveSetting(deps.store.current().preferences, 'restore.layout') === false) return refused('“Restore panel layout” is off in Settings, so what the app has saved is not the canvas you see. Turn it on and open the app again')
+    // Then the file still holds the panels from before that was turned off, and the canvas on screen is another one. It does not
+    // say to turn it on: the next save would put what is on screen over them.
+    if (!restored || !restores()) return refused('“Restore panel layout” is off in Settings, so the app does not keep the canvas you see, and nothing can be brought into rooms')
     const plan = text(workspaceId) ? planMove(deps.store.current(), workspaceId, changesFrom(changes)) : null
     if (plan === null) return refused('That workspace is not here')
     return { kind: 'plan', plan, seal: sealOf(plan) }
@@ -87,7 +93,7 @@ export function createMoving(deps: MovingDeps): Moving {
         const { settings: _view, ...onDisk } = deps.store.current()
         writeFileAtomicDurable(copy, serialiseLayout(onDisk), { mkdir: true, mode: 0o600 })
       } catch (error) {
-        return refused(`Your canvas as it is now could not be kept, so nothing was moved (${(error as NodeJS.ErrnoException).code ?? 'the copy could not be made'}). Look whether the disk is full`)
+        return refused(`Your canvas as it is now could not be kept, so nothing was moved (${(error as NodeJS.ErrnoException).code ?? 'the copy could not be made'}). Check that the disk is not full and that the app may write to its own folder`)
       }
       const saved = deps.store.saveRooms(plan.workspaceId, { rooms: made.value, removed: [] })
       if (saved.kind === 'saved') return { kind: 'moved', moveId: id, roomIds: made.value.map((r) => r.id) }

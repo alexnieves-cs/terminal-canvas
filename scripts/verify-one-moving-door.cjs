@@ -44,11 +44,11 @@ function app(raw = YEAR, dir = join(base, `${(n += 1)}`)) {
   const store = M.createLayoutStore({ filePath: file, onWarning: (m) => warnings.push(m), schedule: () => () => {} })
   store.load()
   // What this app writes for that file, so that later it is compared with itself.
-  store.setPreference('restore.layout', true); store.flushSync()
+  store.setPreference('restore.camera', true); store.flushSync()
   const kept = join(dir, 'before-rooms')
   const moving = M.createMoving({ dir: kept, store, now: () => (clock += 1000) })
   const ws = store.activeWorkspaceId()
-  return { dir, file, kept, store, moving, ws, warnings, disk: () => { store.setPreference('restore.layout', true); store.flushSync(); return fs.readFileSync(file, 'utf8') }, again: () => app(null, dir) }
+  return { dir, file, kept, store, moving, ws, warnings, disk: () => { store.setPreference('restore.camera', true); store.flushSync(); return fs.readFileSync(file, 'utf8') }, again: () => app(null, dir) }
 }
 const moved = (a, changes = {}) => { const s = a.moving.look(a.ws, changes); return { ...a.moving.make(a.ws, changes, s.seal), look: s } }
 const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspaces) delete w.rooms; return l }
@@ -64,7 +64,7 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     const rooms = a.again().store.rooms(a.ws)
     return rooms.length === r.roomIds.length && rooms.every((x) => x.reviewed === false && r.roomIds.includes(x.id)) || rooms
   })
-  await check('door.seal.1 a canvas that changed since the person looked is shown again, and nothing is made', () => {
+  await check('door.seal.1 a yes to anything but what was shown is shown the plan again, and nothing is made', () => {
     const a = app(), s = a.moving.look(a.ws), was = a.disk()
     const other = a.moving.make(a.ws, { names: { [s.plan.rooms[0].key]: 'Not what was shown' } }, s.seal)
     const kept = fs.existsSync(a.kept)
@@ -147,9 +147,12 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
   })
 
   await check('door.read.2 with the layout not restored, the canvas in the file is not the one on screen, so it is not planned', () => {
-    const a = app(); a.store.setPreference('restore.layout', false)
+    const a = app(); a.store.setPreference('restore.layout', false); a.store.flushSync()
     const s = a.moving.look(a.ws)
-    return eq([s.kind, s.reason?.includes('Restore panel layout'), a.moving.make(a.ws, {}, 'x').kind], ['refused', true, 'refused'])
+    // Off when the window opened and on since: what it shows is still not what the file holds.
+    const b = a.again()
+    b.store.setPreference('restore.layout', true)
+    return eq([s.kind, s.reason?.includes('Restore panel layout'), a.moving.make(a.ws, {}, 'x').kind, b.moving.look(b.ws).kind], ['refused', true, 'refused', 'refused'])
   })
   await check('door.full.1 a workspace that holds all the rooms it can says so, and not that there is nothing to bring', () => {
     const l = JSON.parse(YEAR), w = l.workspaces[0], p = w.panels.find((x) => x.kind === 'chat')

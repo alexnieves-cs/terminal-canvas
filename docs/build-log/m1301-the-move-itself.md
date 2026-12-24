@@ -42,7 +42,8 @@ The rooms change behind the window's copy, so call `rooms.load()` after a move o
 ## Also
 
 - A chat goes with its tasks once all of them are in one room, whichever was put there first. Whoever leaves a full
-  room makes a place in it.
+  room with a task makes a place there for whoever comes with one. Somebody put there by name needs a free one first,
+  and is in `unmet` without it.
 
 ## Not done
 
@@ -54,5 +55,8 @@ The rooms change behind the window's copy, so call `rooms.load()` after a move o
   next opens it, looked over or not: `roomPromptFor` does not ask. Asked of that file's lane.
 - A task that was being worked on, or was in review, starts again at building once its room is looked over (M1300).
   The step that looks a room over has to say so.
-- With "Restore panel layout" off nothing is planned: the file then holds another canvas than the one on screen.
+- With "Restore panel layout" off, or turned on only since the app opened, nothing is planned: the file then holds an older canvas than the one on
+  screen. Turning it on puts the screen's over that older one at the next save, so a screen must not advise it.
+- `make` gives the move's id once and no call lists earlier moves. Every room of one is `moved-<id>-<n>`, so a
+  screen reads it from the rooms.
 - How quickly the new window opens on 200 panels is not timed, only the look and the move.
