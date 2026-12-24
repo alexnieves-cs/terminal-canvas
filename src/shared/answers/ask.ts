@@ -52,7 +52,7 @@ export function namesIn(text: string, names: readonly Name[]): Found[] {
 /** `#0` is the first name in the sentence. */
 const S = '(this(?: task| work| room| change)?|it|that|the (?:task|work|room|change)|#\\d+)'
 const WHEN = '(?: (today|yesterday|this morning|this week|so far today|since yesterday|so far|in total|altogether|lately|recently))?'
-const FORMS: readonly (readonly [Topic | 'merged', RegExp])[] = ([
+const FORMS: readonly (readonly [Topic | 'merged' | 'landed', RegExp])[] = ([
   ['merged', `what(?: has| have| was| were)?(?: been)? (?:merged|accepted)(?: (?:in|on|to|with) ${S})?${WHEN}`],
   ['changed', `what(?: has| have)?(?: been)? (?:changed|happened|finished)(?: (?:in|on|to|with) ${S})?${WHEN}`],
   ['changed', `what (?:was|got|has been|have been|is) (?:done|finished|built|new)(?: (?:in|on|to|with) ${S})?${WHEN}`],
@@ -79,7 +79,7 @@ const FORMS: readonly (readonly [Topic | 'merged', RegExp])[] = ([
   ['safe', `(?:is|are) (?:they|these|those|everything|anything) (?:safe|ready|ok|okay|good|fine) to (?:accept|merge|land|ship)`],
   ['safe', `(?:can|should|may) i (?:safely )?(?:accept|merge|land) ${S}(?: now)?`],
   ['safe', `(?:can|should|may|could) ${S} (?:safely )?be (?:safely )?(?:accepted|merged|landed|shipped)(?: now)?`],
-  ['safe', `(?:has|is|was) ${S} (?:been )?(?:merged|accepted|landed|shipped)(?: yet| already)?`],
+  ['landed', `(?:has|is|was) ${S} (?:been )?(?:merged|accepted|landed|shipped)(?: yet| already)?`],
   ['safe', 'what (?:can|should) i (?:safely )?(?:accept|merge|land)(?: now)?']
 ] as const).map(([topic, form]) => [topic, new RegExp(`^${form}$`)] as const)
 
@@ -127,15 +127,16 @@ export function readQuestion(text: string, names: readonly Name[], here: Here): 
   for (const [of, form] of FORMS) {
     const m = (called ? null : form.exec(bare)) ?? form.exec(masked)
     if (m === null) continue
-    const topic = of === 'merged' ? 'changed' : of
     const parts = m.slice(1).filter((x): x is string => x !== undefined)
     const subject = parts.find((p) => /^(?:#\d+|this|it|that|the )/.test(p) && !(p in PERIOD)), when = parts.find((p) => p in PERIOD || /^(?:so far|in total|altogether)$/.test(p))
-    const about = aboutOf(topic, subject, found, here)
+    const about = aboutOf(of === 'merged' ? 'changed' : of === 'landed' ? 'safe' : of, subject, found, here)
     if ('which' in about) return { kind: 'which', text: about.which[0]?.text ?? '', names: about.which }
+    // Of a room or an agent, "merged?" asks what was.
+    const topic: Topic = of === 'merged' || (of === 'landed' && about.subject.itemId === undefined) ? 'changed' : of === 'landed' ? 'safe' : of
     const named = when === undefined ? undefined : PERIOD[when] ?? 'all'
     // "Is Ada ok?" asks after Ada, not whether what it made may be merged.
-    const after = topic === 'safe' && about.subject.agentId !== undefined && !/ (?:to |accept|merge|land)/.test(m[0])
-    return { kind: 'known', question: { topic: after ? 'stuck' : topic, ...(of === 'merged' ? { only: 'merged' as const } : {}), about: about.subject, period: named ?? USUAL[topic], ...(named === undefined ? { loose: true as const } : {}), askedAt: here.at } }
+    const after = of === 'safe' && about.subject.agentId !== undefined && !/ (?:to |accept|merge|land)/.test(m[0])
+    return { kind: 'known', question: { topic: after ? 'stuck' : topic, ...(of === 'merged' || of === 'landed' ? { only: 'merged' as const } : {}), about: about.subject, period: named ?? (of === 'landed' ? 'all' : USUAL[topic]), ...(named === undefined && of !== 'landed' ? { loose: true as const } : {}), askedAt: here.at } }
   }
   // More than one sentence tells as well as asks, and what it tells may be work.
   const one = !/[.!?]\s+\S/.test(said)

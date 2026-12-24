@@ -27,18 +27,20 @@ import { brief, sentence } from './words'
 export const JUDGE_CARDS_MAX = 24
 export const QUESTION_MAX = 300
 const SAY_MAX = 3, LINE_MAX = 240
+/** A line is scrubbed whole before it is cut, and that takes longer the longer it is. Nothing honest is near this. */
+const RAW_MAX = 4000
 
-export interface Fact { id: string; line: string; /** How its runs ended, by what they are called. */ ran?: { passed: string[]; failed: string[] }; merged?: true }
-/** What crosses to main. The cards stay in the window: main only needs their lines. */
+export interface Fact { id: string; line: string; /** How its runs ended, by what they are called. */ ran?: { passed: string[]; failed: string[] }; merged?: true; /** The step its work is at. */ stage?: Stage }
+/** What crosses to main. The cards stay in the window: main needs their lines, and what a sentence about them is held to. */
 export interface JudgeRequest { question: string; facts: Fact[] }
 export interface Judged { say: { text: string; cards: string[] }[]; /** What would tell it, when the cards do not. */ missing?: string }
 export type JudgeResult = ({ kind: 'judged' } & Judged & { costUsd?: number }) | { kind: 'refused'; reason: string; costUsd?: number }
 
-interface Known { card: Card; line: string; rank: number; at: number; ran?: Fact['ran']; merged?: true }
+interface Known { card: Card; line: string; rank: number; at: number; ran?: Fact['ran']; merged?: true; stage?: Stage }
 /** The cards a question may be answered from: what it names, then where you are, then what waits, then the rest. */
 export function cardsFor(f: AnswerFacts, here: Subject, found: readonly Found[]): { cards: Card[]; facts: Fact[] } {
   const kept = known(f, here, new Set(found.flatMap((x) => [x.name, ...x.also]).map((n) => `${n.kind}:${n.id}`))).slice(0, JUDGE_CARDS_MAX)
-  return { cards: kept.map((x) => x.card), facts: kept.map((x, i): Fact => ({ id: `c${i + 1}`, line: oneLine(x.line, 600), ...(x.ran === undefined || x.ran.passed.length + x.ran.failed.length === 0 ? {} : { ran: x.ran }), ...(x.merged === true ? { merged: true } : {}) })) }
+  return { cards: kept.map((x) => x.card), facts: kept.map((x, i): Fact => ({ id: `c${i + 1}`, line: oneLine(x.line, 600), ...(x.ran === undefined || x.ran.passed.length + x.ran.failed.length === 0 ? {} : { ran: x.ran }), ...(x.merged === true ? { merged: true } : {}), ...(x.stage === undefined ? {} : { stage: x.stage }) })) }
 }
 function known(f: AnswerFacts, here: Subject, named: ReadonlySet<string>): Known[] {
   const out: Known[] = []
@@ -56,7 +58,7 @@ function known(f: AnswerFacts, here: Subject, named: ReadonlySet<string>): Known
       ...(p.task.missing.length > 0 ? [`missing: ${p.task.missing.join(' ')}`] : [])
     ]
     const runs = (r?.checks ?? []).filter((x) => x.onThisChange), ended = (how: string): string[] => [...new Set(runs.filter((x) => x.outcome === how).map((x) => commandName(x.command)))]
-    out.push({ card, line: facts.join('; '), rank: near, at: last, ran: { passed: ended('passed'), failed: ended('failed') }, ...(p.state.stage === 'accepted' ? { merged: true } : {}) })
+    out.push({ card, line: facts.join('; '), rank: near, at: last, stage: p.state.stage, ran: { passed: ended('passed'), failed: ended('failed') }, ...(p.state.stage === 'accepted' ? { merged: true } : {}) })
     if (t?.run !== undefined) out.push({ card: runCard(p, t.run), line: `a run of ${commandName(t.run.command)} on task ${name(card.title)}; failed with exit code ${t.run.exitCode}`, rank: near + 0.5, at: t.run.at, ran: { passed: [], failed: [commandName(t.run.command)] } })
   }
   for (const room of readRooms(f)) {
@@ -90,6 +92,7 @@ export function commandName(command: string): string {
   }).filter((x) => x !== '' && !/^(?:cd|export|source|set)\b/.test(x))
   return parts[0] === undefined ? 'a command' : oneLine(parts.slice(0, 3).join(', '), 80)
 }
+type Stage = keyof typeof STAGE
 const STAGE = {
   building: 'being built', breaking: 'built, and waiting for another agent to try to break it or being tried', fixing: 'came back broken and is being fixed', reading: 'another agent could not break it, and it is being read cold or waits for that',
   deciding: 'built, tried and read, and waiting to be accepted', accepted: 'merged', dropped: 'dropped'
@@ -123,13 +126,13 @@ export function judgePrompt(req: JudgeRequest): string {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 50) : [])
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 200).slice(0, 50) : [])
 
 /** What came from the window, field by field. Null when it is not a question about some cards. */
 export function readJudgeRequest(raw: unknown): JudgeRequest | null {
-  if (!isRecord(raw) || typeof raw.question !== 'string' || !Array.isArray(raw.facts)) return null
+  if (!isRecord(raw) || typeof raw.question !== 'string' || raw.question.length > RAW_MAX || !Array.isArray(raw.facts)) return null
   const question = oneLine(raw.question, QUESTION_MAX)
-  const facts = raw.facts.slice(0, JUDGE_CARDS_MAX).flatMap((x): Fact[] => (isRecord(x) && typeof x.id === 'string' && /^c\d{1,2}$/.test(x.id) && typeof x.line === 'string' ? [{ id: x.id, line: oneLine(x.line, 600), ...(isRecord(x.ran) ? { ran: { passed: strings(x.ran.passed), failed: strings(x.ran.failed) } } : {}), ...(x.merged === true ? { merged: true } : {}) }] : []))
+  const facts = raw.facts.slice(0, JUDGE_CARDS_MAX).flatMap((x): Fact[] => (isRecord(x) && typeof x.id === 'string' && /^c\d{1,2}$/.test(x.id) && typeof x.line === 'string' && x.line.length <= RAW_MAX ? [{ id: x.id, line: oneLine(x.line, 600), ...(isRecord(x.ran) ? { ran: { passed: strings(x.ran.passed), failed: strings(x.ran.failed) } } : {}), ...(x.merged === true ? { merged: true } : {}), ...(typeof x.stage === 'string' && Object.hasOwn(STAGE, x.stage) ? { stage: x.stage as Stage } : {}) }] : []))
   return question === '' ? null : { question, facts }
 }
 
@@ -143,14 +146,14 @@ export function parseJudgeReply(raw: string, facts: readonly Fact[]): JudgeResul
   const r = e.type === 'result' ? e.structured_output : e
   if (!isRecord(r) || !Array.isArray(r.say)) return { kind: 'refused', reason: 'The lead did not answer in a way that can be checked', ...cost }
   const say = r.say.flatMap((s: unknown): Judged['say'] => {
-    if (!isRecord(s) || typeof s.text !== 'string' || !Array.isArray(s.cards)) return []
+    if (!isRecord(s) || typeof s.text !== 'string' || s.text.length > RAW_MAX || !Array.isArray(s.cards)) return []
     const cards = [...new Set(s.cards)].filter((id): id is string => typeof id === 'string' && facts.some((x) => x.id === id)).slice(0, 3)
     const text = oneLine(s.text.replace(/\s*[([]\s*c\d+(?:\s*(?:,|and)\s*c\d+)*\s*[)\]]/g, ''), LINE_MAX)
     return text === '' || cards.length === 0 || !supported(text, facts.filter((x) => cards.includes(x.id))) ? [] : [{ text: sentence(text), cards }]
   }).slice(0, SAY_MAX)
-  const told = typeof r.missing === 'string' ? oneLine(r.missing, LINE_MAX) : ''
+  const told = typeof r.missing === 'string' && r.missing.length <= RAW_MAX ? oneLine(r.missing, LINE_MAX) : ''
   // It is said after "I do not know", where a verdict would read as the answer.
-  const missing = supported(told, facts) ? told : ''
+  const missing = advice(told, facts) ? told : ''
   return { kind: 'judged', say, ...(missing === '' ? {} : { missing: sentence(missing) }), ...cost }
 }
 
@@ -161,14 +164,54 @@ const wordNumber = (w: string): string[] => (UNITS.indexOf(w) > 1 || w === 'zero
 const numbersIn = (s: string): string[] => [...s.toLowerCase().matchAll(/\d+(?:[.,]\d+)*|\p{L}+/gu)].flatMap(([w]) => (/^\d/.test(w) ? [w.replace(/,/g, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')] : wordNumber(w)))
 
 /** Words for work that is good. The record holds what was done to it, and nobody's record holds that it is right. */
-const GOOD = String.raw`(?:safe(?:ly)?|bug-free|flawless(?:ly)?|correct(?:ly)?|verified|perfect(?:ly)?|finished|done|complete(?:d|ly)?|good|great|fine|ok(?:ay)?|excellent|solid|lgtm|well|works?|working (?:now|again|as)|as (?:expected|intended)|ready to \w+|go ahead|(?:can|may|should)(?: \w+)? (?:be )?(?:merge|accept|land|ship)(?:e?d)?|(?:no|zero|without)(?: \w+)? (?:problems?|issues?|bugs?|errors?|risks?|doubt)|nothing (?:is |was |went )?(?:wrong|broken|missing))`
+const GOOD = String.raw`(?:safe(?:ly)?|bug-free|flawless(?:ly)?|correct(?:ly)?|verified|perfect(?:ly)?|finished|done|complete(?:d|ly)?|good|great|fine|ok(?:ay)?|excellent|solid|lgtm|well|works?(?! on\b)|working (?:now|again|as)|as (?:expected|intended)|ready to \w+|go ahead|(?:can|could|may|might|should|must|would)(?: \w+)? (?:be )?(?:merge|accept|land|ship)(?:e?d)?|(?:no|zero|without)(?: \w+)? (?:problems?|issues?|bugs?|errors?|risks?|doubt)|nothing (?:is |was |went )?(?:wrong|broken|missing))`
 /** "It has not been shown to be correct" is what it may say. The "not" has to be about that word: "nothing failed, and it is safe" is not, and neither is "not only safe". */
 const NOT_GOOD = new RegExp(String.raw`\b(?:not(?! only\b| just\b| merely\b| in doubt\b)|\w+n't|cannot|never|nobody|nothing(?! (?:is |was |went )?(?:wrong|broken|missing))|whether)\b(?: (?!(?:and|but|so|then|because|which)\b)[\w'-]+){0,5}? ${GOOD}\b`, 'gi')
 const IS_GOOD = new RegExp(String.raw`\b${GOOD}\b`, 'i')
-const NONE = String.raw`\b(?:no|zero|none|nothing|nobody|never|not|without|\w+n't)\b[^.;]*`
+const NONE = String.raw`\b(?:no|zero|none|nothing|nobody|never|not|cannot|without|\w+n't)\b[^.;]*`
 const PASS = String.raw`\b(?:pass(?:e[sd]|ing)?|succeed(?:s|ed|ing)?|success\w*|green)\b`, FAIL = String.raw`\b(?:fail\w*|broke|red)\b`
 const said = (words: string): RegExp => new RegExp(words, 'i')
-const NONE_FAILED = said(NONE + FAIL), NONE_PASSED = said(NONE + PASS), PASSED = said(PASS), FAILED = said(FAIL), MERGED = /\b(?:merged|accepted|landed|shipped)\b/i, NOT_MERGED = said(NONE + MERGED.source)
+const NONE_FAILED = said(NONE + FAIL), NONE_PASSED = said(NONE + PASS), PASSED = said(PASS), FAILED = said(FAIL), A_RUN = /\b(?:runs?|checks?|tasks?)\b/i, A_TEST = /\btests?\b/i, MERGED = /\b(?:merged|accepted|landed|shipped)\b/i, NOT_MERGED = said(NONE + MERGED.source)
+
+const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+/** Steps other agents take, and how far the work must have come for them to have been taken. "It has not been tested" is no such claim. */
+const STEPS: readonly (readonly [RegExp, readonly Stage[]])[] = [
+  [/\b(?:tested|tried|held up|could(?: not|n't) break|failed to break)\b/i, ['reading', 'deciding', 'accepted']],
+  [/\b(?:reviewed|(?:has|have|was|been) (?:\w+ )?read|read (?:it|cold)|found nothing)\b/i, ['deciding', 'accepted']],
+  [/\b(?:wait\w*|ready)\b[^.;]*\b(?:accept\w*|your answer|your decision)\b/i, ['deciding']]
+]
+const stepsTaken = (claims: string, facts: readonly Fact[]): boolean => claims.split(/[.;,]|\bbut\b/i).every((c) => STEPS.every(([said, at]) => {
+  if (!said.test(c) || /\b(?:not|never|n't|nobody|yet to)\b(?! break)/i.test(c)) return true
+  const stages = facts.flatMap((f) => f.stage ?? [])
+  return stages.length > 0 && stages.every((s) => at.includes(s))
+}))
+
+/**
+ * Whether every run a sentence speaks of ended as it says. Clause by clause, because "npm test passed and npm run
+ * lint failed" is two claims. A run the cards do not have cannot be spoken of, and neither can "the tests": they may be ones nobody ran.
+ */
+function endedSo(claims: string, facts: readonly Fact[]): boolean {
+  const passed = new Set(facts.flatMap((f) => f.ran?.passed ?? [])), failed = new Set(facts.flatMap((f) => f.ran?.failed ?? []))
+  const runs = [...new Set([...passed, ...failed])].sort((a, b) => b.length - a.length)
+  // Its name first becomes one sign, or a "." or an "and" in it would cut it in two.
+  let text = claims
+  runs.forEach((c, i) => { text = text.replace(new RegExp(`(?<![\\w:./-])${escaped(c)}(?![\\w:/-]|\\.\\w)`, 'gi'), `\u0001${String.fromCharCode(0xe000 + i)}`) })
+  let named: string[] = []
+  for (const clause of text.split(/[.;,:]|\b(?:and|but|or|yet|while|whereas|though|although|because|when|then|after|before|which|so)\b/i)) {
+    named.push(...[...clause.matchAll(/\u0001(.)/g)].map((m) => runs[(m[1] as string).charCodeAt(0) - 0xe000] as string))
+    const good = NONE_FAILED.test(clause) || (PASSED.test(clause) && !NONE_PASSED.test(clause)), bad = NONE_PASSED.test(clause) || (FAILED.test(clause) && !NONE_FAILED.test(clause))
+    if (!good && !bad) continue
+    if (good && (bad || named.length === 0 || named.some((c) => failed.has(c) || !passed.has(c)))) return false
+    if (bad && (named.length === 0 ? failed.size === 0 || !(A_RUN.test(clause) || (A_TEST.test(clause) && [...failed].some((c) => /test|jest/i.test(c)))) : named.some((c) => !failed.has(c)))) return false
+    named = []
+  }
+  return true
+}
+
+/** The start of something to do, which claims nothing. */
+const DO = /^(?:run|open|read|look|ask|check|see|compare|try|start|wait|press|go|review|test|watch|find|reproduce|write|add|have|get|give|let)\b/i
+/** What would tell the person. What it says to find out is not said to be so: "run the tests and see if they pass". */
+const advice = (text: string, facts: readonly Fact[]): boolean => text.split(/(?<=[.!?])\s+/).every((s) => (DO.test(s) ? supported(s.replace(/\b(?:if|that|until|confirm|make sure)\b[^.;,]*/gi, ' ').replace(/\d+/g, ' '), facts) : supported(s, facts)))
 
 /** Whether the cards it names could carry it. */
 function supported(raw: string, facts: readonly Fact[]): boolean {
@@ -177,17 +220,16 @@ function supported(raw: string, facts: readonly Fact[]): boolean {
   if (/[^\P{N}0-9]/u.test(text)) return false
   // What a task is called is nobody's claim, in the sentence or on the card.
   const titles = facts.flatMap((f) => [...f.line.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string)).filter((t) => t.length > 3).sort((a, b) => b.length - a.length)
-  for (const t of titles) for (let at = text.toLowerCase().indexOf(t.toLowerCase()); at !== -1; at = text.toLowerCase().indexOf(t.toLowerCase())) text = `${text.slice(0, at)}"${text.slice(at + t.length)}`
+  for (const t of titles) text = text.replace(new RegExp(escaped(t), 'gi'), '"')
   const lines = facts.map((f) => f.line.replace(/"[^"]*"/g, '"'))
   if (IS_GOOD.test(text.replace(NOT_GOOD, ' '))) return false
   const claims = text.replace(/\bwhether\b[^.;,]*/gi, ' ')
   // How its runs ended is the one thing a wrong sentence is worst about, and the record says it outright.
-  const failed = facts.some((f) => (f.ran?.failed.length ?? 0) > 0), passed = facts.flatMap((f) => f.ran?.passed ?? [])
-  // "It passed" is said of a run by its name: "the tests" may be ones that nobody ran.
-  const names = passed.some((c) => claims.toLowerCase().includes(c.toLowerCase()))
-  if (NONE_FAILED.test(claims) ? failed || !names : FAILED.test(claims) && !failed) return false
-  if (NONE_PASSED.test(claims) ? !failed : PASSED.test(claims) && (failed || !names)) return false
-  if (MERGED.test(claims) && (NOT_MERGED.test(claims) ? facts.some((f) => f.merged === true) : !facts.every((f) => f.merged === true))) return false
+  // "And so did its tests" says it of something no rule below can see, and "accept it" is the person's to say.
+  if (/\b(?:so|as|neither|nor) (?:did|does|do|has|have|is|are|was|were)\b|\blikewise\b|(?:^|[.;,]\s*)(?:please )?(?:accept|merge|land|ship)\b/i.test(claims)) return false
+  if (!endedSo(claims, facts) || !stepsTaken(claims, facts)) return false
+  const landed = claims.replace(/\bto be (?:merged|accepted|landed|shipped)\b/gi, ' ')
+  if (MERGED.test(landed) && (NOT_MERGED.test(landed) ? facts.some((f) => f.merged === true) : !facts.every((f) => f.merged === true))) return false
   const has = new Set(lines.flatMap(numbersIn))
   // It may count what it names: "two tasks wait for you", on two cards.
   const counted = claims.replace(/\b(\w+)(?= (?:\w+ )?(?:tasks|agents|rooms)\b)/gi, (w) => (numbersIn(w)[0] === String(lines.length) ? '' : w))

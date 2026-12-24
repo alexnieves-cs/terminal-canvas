@@ -72,7 +72,9 @@ function changed(q: Question, f: AnswerFacts): Part {
   if (one !== undefined) {
     const e = [...one.seen].sort((a, b) => timeOf(b) - timeOf(a))[0] as Piece['events'][number]
     const c = one.p.task.changed
-    return { say: [{ ...claim(`${quoted(one.p.task.title)} ${merges ? 'was merged' : 'changed'} ${days.say}${c === undefined ? '' : `. It is ${count(c.files, 'file')} now, with ${count(c.added, 'line')} added and ${c.removed} removed`}`, proofOf(one.p)) }, told(f, one.p, e)], cards: [workCard(f, one.p)] }
+    // Merged in one room and built again in another: the second does not hide the first.
+    const into = merges ? undefined : news.filter((y) => y.p.itemId === one.p.itemId).flatMap((y) => y.p.events.filter((x) => x.kind === 'accepted' && x !== e && timeOf(x) >= days.from && timeOf(x) < days.to).map((x) => ({ p: y.p, e: x })))[0]
+    return { say: [{ ...claim(`${quoted(one.p.task.title)} ${merges ? 'was merged' : 'changed'} ${days.say}${c === undefined ? '' : `. It is ${count(c.files, 'file')} now, with ${count(c.added, 'line')} added and ${c.removed} removed`}`, proofOf(one.p)) }, ...(into === undefined ? [] : [told(f, into.p, into.e)]), told(f, one.p, e)], cards: [workCard(f, one.p)] }
   }
   // Merged in one room and built again in another is still merged: every room it was in is asked, not only the last to touch it.
   const merged = inDays.flatMap((x) => news.filter((y) => y.p.itemId === x.p.itemId).find((y) => y.p.events.some((e) => e.kind === 'accepted' && timeOf(e) >= days.from && timeOf(e) < days.to))?.p ?? [])
@@ -221,9 +223,9 @@ function stuck(q: Question, f: AnswerFacts): Part {
   // It left its room's plan, so it waits for nobody, and it still stands where it stopped.
   const left = q.about.itemId === undefined ? undefined : piecesOf(f, q.about)[0]
   if (left !== undefined && (left.state.blocked !== undefined || left.state.stuck)) return { say: troublesNow(f, left).slice(0, 2).map((t) => claim(t.text, t.from, t.at)), cards: [workCard(f, left)] }
-  // Held by nobody, and still not right: "it is not stuck" would hide what went wrong with it.
+  // Somebody is at it, or nobody has it, and it is still not right: "it is not stuck" would hide what went wrong with it.
   const bad = q.about.itemId === undefined && q.about.agentId === undefined ? undefined : piecesOf(f, q.about).filter((p) => q.about.agentId === undefined || p.state.agent === q.about.agentId).flatMap((p) => troublesNow(f, p).slice(0, 1).map((t) => ({ p, t })))[0]
-  if (bad !== undefined && yours.length === 0) return { say: [claim(q.about.itemId === undefined ? `${quoted(bad.p.task.title)}: ${lower(bad.p.task.line)}` : bad.p.task.line, proofOf(bad.p)), claim(bad.t.text, bad.t.from, bad.t.at)], cards: [...(bad.t.run === undefined ? [] : [runCard(bad.p, bad.t.run)]), workCard(f, bad.p)] }
+  if (bad !== undefined && yours.length === 0) return { say: [bad.p.state.agent === undefined ? claim(bad.p.task.line, proofOf(bad.p)) : claim(`${f.agent(bad.p.room, bad.p.state.agent).name} is at work on ${quoted(bad.p.task.title)} now`, agentSource(f, bad.p.room, bad.p.state.agent)), claim(bad.t.text, bad.t.from, bad.t.at)], cards: [...(bad.t.run === undefined ? [] : [runCard(bad.p, bad.t.run)]), workCard(f, bad.p)] }
   const say: Claim[] = [{ text: `${q.about.agentId !== undefined ? `${nameOf(q.about.agentId, f)} is not stuck` : q.about.itemId !== undefined ? 'It is not stuck' : `Nobody is stuck${within(q.about, f)}`}.`, from: proofs(piecesOf(f, q.about).filter(() => q.about.itemId !== undefined), q.about) }]
   if (yours.length > 0) say.push({ text: `${count(yours.length, 'task waits', 'tasks wait')} for your answer.`, from: sources(yours.map((h) => h.from), wide(q.about)) })
   return { say, cards: cardsOf(yours) }
@@ -242,6 +244,8 @@ function safe(q: Question, f: AnswerFacts): Part {
   const all = piecesOf(f, q.about)
   const ready = all.filter((p) => p.planned && p.state.stage === 'deciding' && p.state.blocked === undefined && !p.state.stuck)
   const one = q.about.itemId !== undefined ? all[0] : ready.length === 1 ? ready[0] : undefined
+  // "Is it merged yet?" is answered before anything else is.
+  if (q.only === 'merged' && one !== undefined && one.state.stage !== 'accepted') return { say: [claim(`${quoted(one.task.title)} is not merged`, proofOf(one)), claim(one.task.line, proofOf(one))], cards: [workCard(f, one)] }
   if (one !== undefined) return safeOne(f, one)
   if (ready.length === 0) return { say: [{ text: `Nothing${within(q.about, f)} is ready to accept.`, from: [wide(q.about)] }], cards: [] }
   const against = ready.map((p) => ({ p, no: whyNot(f, p) })), clear = against.filter((x) => x.no.length === 0).map((x) => x.p), not = against.filter((x) => x.no.length > 0).map((x) => x.p)
