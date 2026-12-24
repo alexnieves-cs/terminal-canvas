@@ -88,7 +88,19 @@ app.whenReady().then(async () => {
   const again = await open()
   await js(`hid.prepend(gone)`)
   await key('Escape')
-  ok('one.settings.5 no key pressed in the sheet moves the camera behind it, and when what opened it is gone the keyboard goes to the window', behind === 'floor' && lost === 'the window' && again, say({ behind, lost, again }))
+  // And still there, but in a level the camera has left meanwhile: a command from the app's menu does that.
+  await js(`document.querySelector('.one [data-room-card] button').focus()`)
+  await key(',', META)
+  await js(`document.querySelectorAll('.one-bar__path button')[1].click()`)
+  await until(`document.querySelector('.one').dataset.level === 'room'`, 'the room under the sheet')
+  await sleep(900)
+  await key('Escape')
+  const left = { has: await has(), open: await open() }
+  await key(',', META)
+  left.again = await open()
+  await key('Escape'); await key('Escape')
+  await until(`document.querySelector('.one').dataset.level === 'floor'`, 'the floor once more')
+  ok('one.settings.5 no key pressed in the sheet moves the camera behind it, and when what opened it is gone, or left behind, the keyboard goes to the window', behind === 'floor' && lost === 'the window' && again && left.has === 'the window' && !left.open && left.again, say({ behind, lost, again, left }))
   ok('one.settings.2 it opens inside a room too, Escape closes the sheet and not the room, and Ctrl and a comma stay with a terminal that has the keyboard', room && !stayed.open && stayed.level === 'room' && !ctrl && meta, say({ room, stayed, ctrl, meta }))
 
   // Pressed where it is drawn: a button nobody can see or reach answers click() all the same.

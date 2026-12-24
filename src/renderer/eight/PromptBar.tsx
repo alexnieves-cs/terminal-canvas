@@ -41,7 +41,7 @@ export interface PromptBarProps {
   disabled?: boolean
   /** Names in what is typed, sorted and apart: each is tinted and underlined where it stands. */
   marks?: readonly PromptMark[]
-  /** ⌘-click on one, ⌘Enter with the caret in it, or the button that stands over it. Absent, they are only shown. */
+  /** ⌘-click on one, ⌘Enter with the caret in it, or the button that comes in a line above the words. Absent, they are only shown. */
   onOpenMark?: (index: number) => void
   ref?: Ref<PromptHandle>
 }
@@ -74,6 +74,7 @@ export function PromptBar({
   const [caret, setCaret] = useState(-1)
   const [placed, setPlaced] = useState(false)
   const words = useRef(value)
+  const pressed = useRef(-1)
   // Only while the bar has the keyboard: a button over a bar nobody is in would be in the way.
   const at = onOpenMark === undefined || disabled || !focused ? -1 : markAt(marks, value.length, caret)
   // Not while a name is only being written: the button takes a line of its own, and the bar would jump at each one.
@@ -234,9 +235,13 @@ export function PromptBar({
             ref={text} rows={1} value={value} aria-label={placeholder} disabled={disabled} spellCheck
             onChange={(event) => onChange(event.target.value)} onKeyDown={onKey} onPaste={onPaste}
             onScroll={follow}
-            onClick={(event) => {
-              const hit = event.metaKey || event.ctrlKey ? markUnder(layer.current, event.clientX, event.clientY) : -1
-              if (hit >= 0) onOpenMark?.(hit)
+            // Asked when the button goes down: the caret comes into the name then, and the line for the button moves the words.
+            onMouseDown={(event) => { pressed.current = event.metaKey || event.ctrlKey ? markUnder(layer.current, event.clientX, event.clientY) : -1 }}
+            onClick={() => {
+              // Where the caret stood already, nothing else would say that it was put there.
+              setPlaced(true)
+              if (pressed.current >= 0) onOpenMark?.(pressed.current)
+              pressed.current = -1
             }}
           />
           {/* Next in the Tab order after the words, and drawn over them in a line of its own: whatever stands above the bar stays clear. */}

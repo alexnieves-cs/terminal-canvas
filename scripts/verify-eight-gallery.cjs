@@ -140,14 +140,17 @@ app.whenReady().then(async () => {
   await sleep(60)
   const outside = await opens()
   const steady = (await bar()).bar === barBefore.bar
-  const press = async (sel, modifiers) => {
-    const p = await js(`const b = document.querySelector('${sel}').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }`)
-    for (const kind of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: kind, ...p, button: 'left', clickCount: 1, modifiers })
-    await sleep(60)
+  const press = async (sel, modifiers, from = 0.5) => {
+    const p = await js(`const b = document.querySelector('${sel}').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * ${from} }`)
+    // As long as a finger is down: what the press itself moves has moved by then.
+    for (const kind of ['mousePressed', 'mouseReleased']) { await cdp('Input.dispatchMouseEvent', { type: kind, ...p, button: 'left', clickCount: 1, modifiers }); await sleep(90) }
   }
   await press('.z8-prompt__marks [data-kind="file"]', 0)
   const click = await told()
-  await press('.z8-prompt__marks [data-kind="file"]', 4)
+  // Near its top, with the caret elsewhere: the line for the button comes in while the finger is down, and moves the word.
+  await js(`document.querySelector('.z8-prompt textarea').setSelectionRange(1, 1)`)
+  await sleep(60)
+  await press('.z8-prompt__marks [data-kind="file"]', 4, 0.12)
   const held = await told()
   ok('eight.marks.2 a name opens from ⌘Enter, from the button Tab reaches next and from a ⌘-click, and a plain click, or the caret elsewhere, opens nothing', inName === 'Open Payments, a room' && byKey.line === 'Started: opened Payments, a room' && byKey.kept && inAda === 'Open Ada, an agent' && tabbed === 'z8-prompt__open' && byButton === 'Started: opened Ada, an agent' && writing === null && clear && seen && outside === null && click === byButton && held === 'Started: opened src/export.ts, a file' && steady, say({ writing, clear, seen, inName, byKey, inAda, tabbed, byButton, outside, click, held, steady }))
   // The key can come before the page has said where the caret is, and then it either starts work nobody meant to start or opens a name instead of sending.
