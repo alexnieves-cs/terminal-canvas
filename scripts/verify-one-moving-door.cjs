@@ -72,6 +72,14 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     const yes = a.moving.make(a.ws, { names: { [s.plan.rooms[0].key]: 'Not what was shown' } }, other.seal)
     return eq([other.kind, other.plan.rooms[0].name, none.kind, a.disk() === was, kept, yes.kind], ['changed', 'Not what was shown', 'changed', false, false, 'moved'])
   })
+  await check('door.seal.2 and so is one that is no longer the canvas they looked at, though they changed nothing', () => {
+    const a = app(), s = a.moving.look(a.ws), l = structuredClone(a.store.current()), w = l.workspaces.find((x) => x.id === a.ws)
+    const id = s.plan.rooms.flatMap((r) => r.tasks)[0].itemId
+    w.workItems = w.workItems.filter((i) => i.id !== id)
+    const moving = M.createMoving({ dir: a.kept, now: () => clock, store: { ...a.store, current: () => l } })
+    const r = moving.make(a.ws, {}, s.seal)
+    return eq([r.kind, r.plan?.rooms.flatMap((x) => x.tasks).some((t) => t.itemId === id), a.store.rooms(a.ws).length, fs.existsSync(a.kept)], ['changed', false, 0, false])
+  })
   await check('door.kept.1 the canvas from before is kept whole, for this person only, and by a second move as well', () => {
     const l = JSON.parse(YEAR); l.workspaces.push({ ...l.workspaces[0], id: 'w9', name: 'Another', panels: [], workItems: [], groups: [], runs: [], selectedId: null, focusedId: null })
     const a = app(JSON.stringify(l)), was = JSON.parse(a.disk()), s = a.moving.look(a.ws)
@@ -86,6 +94,13 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     fs.writeFileSync(a.kept, 'a file where the folder goes')
     const r = moved(a)
     return r.kind === 'refused' && r.reason.includes('nothing was moved') && a.disk() === was || r
+  })
+  await check('door.kept.3 two workspaces moved in one instant each keep their own copy, and a move that could not be saved leaves none', () => {
+    const l = JSON.parse(YEAR); l.workspaces.push({ ...l.workspaces[0], id: 'w9', name: 'Another', panels: l.workspaces[0].panels.map((p) => ({ ...p, id: `x${p.id}`, links: undefined, connectors: undefined, wires: undefined })), workItems: [], groups: [], runs: [], selectedId: null, focusedId: null })
+    const a = app(JSON.stringify(l)), moving = M.createMoving({ dir: a.kept, store: a.store, now: () => clock })
+    const both = [a.ws, 'w9'].map((ws) => moving.make(ws, {}, moving.look(ws).seal))
+    const b = app(), stale = M.createMoving({ dir: b.kept, now: () => clock, store: { ...b.store, saveRooms: () => ({ kind: 'stale', rooms: [] }) } })
+    return eq([both.map((r) => r.kind), new Set(both.map((r) => r.moveId)).size, fs.readdirSync(a.kept).length, stale.make(b.ws, {}, stale.look(b.ws).seal).kind, fs.readdirSync(b.kept)], [['moved', 'moved'], 2, 2, 'refused', []])
   })
   await check('door.undo.1 undone, the file is what it was to the last byte, and it can be done again', () => {
     const a = app(), was = a.disk(), r = moved(a)
@@ -129,6 +144,18 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
     const none = at(null), broken = at(YEAR.slice(0, 900)), newer = at(JSON.stringify({ ...JSON.parse(YEAR), version: 99 }))
     return eq([none.plan.fates.length, none.make.reason, broken.make.kind, newer.kind, newer.reason?.startsWith('A newer Terminal Canvas'), newer.make.kind, newer.bak, [none, broken, newer].some((x) => x.kept)],
       [0, 'There is nothing to bring into a room', 'refused', 'refused', true, 'refused', true, false])
+  })
+
+  await check('door.read.2 with the layout not restored, the canvas in the file is not the one on screen, so it is not planned', () => {
+    const a = app(); a.store.setPreference('restore.layout', false)
+    const s = a.moving.look(a.ws)
+    return eq([s.kind, s.reason?.includes('Restore panel layout'), a.moving.make(a.ws, {}, 'x').kind], ['refused', true, 'refused'])
+  })
+  await check('door.full.1 a workspace that holds all the rooms it can says so, and not that there is nothing to bring', () => {
+    const l = JSON.parse(YEAR), w = l.workspaces[0], p = w.panels.find((x) => x.kind === 'chat')
+    Object.assign(w, { panels: Array.from({ length: R.ROOMS_MAX + 5 }, (_, i) => ({ ...p, id: `n${i}`, links: undefined, chat: { ...p.chat, teammateId: undefined, sessionId: `s${i}`, cwd: `/w/${i}` } })), workItems: [], groups: [], runs: [] })
+    const a = app(JSON.stringify(l)), one = moved(a), two = moved(a)
+    return eq([one.roomIds.length, two.kind, two.reason], [R.ROOMS_MAX, 'refused', `A workspace holds at most ${R.ROOMS_MAX} rooms`])
   })
 
   /** Every hand the runner has, each one written down. What only reads answers for this canvas. */

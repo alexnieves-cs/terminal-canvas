@@ -8,7 +8,7 @@ import type { MoveChanges, MovePlan } from './types'
  * task that is not here, and it would be made into a room.
  */
 export type MoveLook =
-  /** `seal` stands for exactly this plan. Handed back with the yes, it says which one the person saw. */
+  /** `seal` stands for the rooms of this plan, and not for the list of what stays. Handed back with the yes, it says which rooms the person saw. */
   | { kind: 'plan'; plan: MovePlan; seal: string }
   | { kind: 'refused'; reason: string }
 

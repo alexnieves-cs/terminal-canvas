@@ -293,14 +293,21 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
   }
   // Whoever worked on what was put somewhere, and on nothing that is anywhere else, comes along, unless the person said
   // where they go. Asked once and last: task by task, it would hang on which of two was put first.
-  for (const id of new Set(carried.flatMap((task) => ties.get(task)?.sure ?? []))) {
+  const along = new Set(carried.flatMap((task) => ties.get(task)?.sure ?? []))
+  let going = [...m.agents.keys()].flatMap((id) => {
     const theirs = drafts.filter((d) => d.tasks.some((t) => ties.get(t)?.sure.includes(id) === true))
     const from = withAgent(id), to = theirs[0]
-    if (theirs.length !== 1 || to === undefined || from === undefined || from === to || placed.has(id) || to.agents.length >= ROOM_TEAM_MAX) continue
-    drop(id)
-    to.agents.push(id)
-    ;(to.added ??= new Set()).add(id)
+    return !along.has(id) || theirs.length !== 1 || to === undefined || from === undefined || from === to || placed.has(id) ? [] : [{ id, from, to }]
+  })
+  // Everybody at once, so that whoever leaves a full room makes a place in it. Where it is still too many, the last to come stays where they were.
+  const size = (d: Draft): number => d.agents.length + going.filter((g) => g.to === d).length - going.filter((g) => g.from === d).length
+  for (;;) {
+    const late = [...going].reverse().find((g) => size(g.to) > ROOM_TEAM_MAX)
+    if (late === undefined) break
+    going = going.filter((g) => g !== late)
   }
+  for (const { id } of going) drop(id)
+  for (const { id, to } of going) { to.agents.push(id); (to.added ??= new Set()).add(id) }
   for (const d of drafts) d.tasks.sort((a, b) => taskOf(m, a).createdAt - taskOf(m, b).createdAt)
   return { met, seats, out }
 }

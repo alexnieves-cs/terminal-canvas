@@ -4,7 +4,7 @@
 
 | The window asks | Main answers |
 |---|---|
-| `moving.look(workspaceId, changes?)` | The plan as it is now, and a `seal` that stands for exactly that plan |
+| `moving.look(workspaceId, changes?)` | The plan as it is now, and a `seal` that stands for the rooms in it |
 | `moving.make(workspaceId, changes, seal)` | `moved`; or `changed`, with the plan as it is now and nothing made; or why not |
 | `moving.undo(workspaceId, moveId)` | `undone`, or which room has been used since |
 
@@ -15,7 +15,8 @@ The rooms change behind the window's copy, so call `rooms.load()` after a move o
 - **Main plans.** Only main holds the whole layout: the other workspaces, the teammates, the lanes. The window
   sends what the person changed, never a plan, because a plan could name what is not here.
 - **You get what you saw.** The canvas goes on while somebody reads the plan. If what the move would do has
-  changed by the time they say yes, nothing is made and they are shown the new one.
+  changed by the time they say yes, nothing is made and they are shown the new one. The seal does not cover the
+  list of what stays: a note added meanwhile is on the canvas either way.
 - **A move only adds rooms.** It writes to no panel, task, conversation or teammate. So what is going keeps
   going, nothing is cut, and taking the rooms away is the whole undo.
 - **The canvas from before is written first**, to `before-rooms/<move id>.json` in the app's own data folder,
@@ -23,7 +24,8 @@ The rooms change behind the window's copy, so call `rooms.load()` after a move o
   twenty, and a day of work would push this one out. It is a safety net for a person or for support: undo does
   not need it, and nothing in the app opens it.
 - **A newer app's canvas is refused by name.** This app opens such a file as an empty canvas, and "nothing to
-  bring" would be wrong of it.
+  bring" would be wrong of it. Only for the launch that found it: the store puts the newer file aside as `.bak` and
+  keeps an empty canvas of its own, so after a relaunch there really is nothing here to bring.
 
 ## Proof
 
@@ -39,13 +41,18 @@ The rooms change behind the window's copy, so call `rooms.load()` after a move o
 
 ## Also
 
-- A chat goes with its tasks once all of them are in one room, whichever was put there first.
-- `plan.unmet` no longer lists a thing the person left out that stays for a reason of its own.
-- A room of loose work says "It has no one folder", which is true of none, one and several.
+- A chat goes with its tasks once all of them are in one room, whichever was put there first. Whoever leaves a full
+  room makes a place in it.
 
 ## Not done
 
 - The screen, and the step that looks a room over. Until then nothing calls these.
 - Not tried in the packaged app or on a Mac.
-- A canvas changed in the last moment before the yes is moved as main last heard of it. What is missing is on the
-  canvas still, and a second move brings it in as another room.
+- A canvas changed in the last moment before the yes is moved as main last heard of it. A task or a chat added then
+  stays on the canvas for a second look, and one removed then is in a room all the same.
+- A teammate's chat in a lane that a move seats is given the room's prompt and its "never push" list when the app
+  next opens it, looked over or not: `roomPromptFor` does not ask. Asked of that file's lane.
+- A task that was being worked on, or was in review, starts again at building once its room is looked over (M1300).
+  The step that looks a room over has to say so.
+- With "Restore panel layout" off nothing is planned: the file then holds another canvas than the one on screen.
+- How quickly the new window opens on 200 panels is not timed, only the look and the move.

@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto'
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { serialiseLayout, type LayoutSnapshot } from '../shared/layout-schema'
 import { makeRooms, planMove, unmakeRooms, type MoveChanges, type MoveLook, type MoveMade, type MovePlan, type MoveUndone } from '../shared/moving'
-import type { Room, RoomsSave, RoomsSaveResult } from '../shared/rooms'
+import { ROOMS_MAX, type Room, type RoomsSave, type RoomsSaveResult } from '../shared/rooms'
+import { STAYS } from '../shared/moving/words'
+import { resolveSetting } from '../shared/settings-schema'
 import { writeFileAtomicDurable } from './atomic-file'
 
 /**
@@ -56,7 +59,9 @@ export function createMoving(deps: MovingDeps): Moving {
 
   function look(workspaceId: unknown, changes?: unknown): MoveLook {
     // Said and not planned: "nothing to bring" would be wrong of a canvas this app cannot read.
-    if (deps.store.backupWritten()) return refused('A newer Terminal Canvas saved your canvas, and this one cannot read it. Open it there')
+    if (deps.store.backupWritten()) return refused('A newer Terminal Canvas saved your canvas, and this one cannot read it. It is kept beside this app’s own file, with .bak on the end of its name')
+    // Then the file still holds the panels from before that was turned off, and the canvas on screen is another one.
+    if (resolveSetting(deps.store.current().preferences, 'restore.layout') === false) return refused('“Restore panel layout” is off in Settings, so what the app has saved is not the canvas you see. Turn it on and open the app again')
     const plan = text(workspaceId) ? planMove(deps.store.current(), workspaceId, changesFrom(changes)) : null
     if (plan === null) return refused('That workspace is not here')
     return { kind: 'plan', plan, seal: sealOf(plan) }
@@ -69,19 +74,25 @@ export function createMoving(deps: MovingDeps): Moving {
       if (seen.kind === 'refused') return seen
       const { plan } = seen
       if (seen.seal !== seal) return { kind: 'changed', plan, seal: seen.seal }
-      if (plan.rooms.length === 0) return refused('There is nothing to bring into a room')
-      const at = now(), id = at.toString(36)
+      const full = STAYS.tooMany(ROOMS_MAX)
+      if (plan.rooms.length === 0) return refused(plan.fates.some((f) => f.fate.kind === 'stays' && f.fate.why === full) ? full : 'There is nothing to bring into a room')
+      let at = now()
+      // Two workspaces moved in one instant would share an id, and the second would write over the first one's copy.
+      while (existsSync(join(deps.dir, `${at.toString(36)}.json`))) at += 1
+      const id = at.toString(36), copy = join(deps.dir, `${id}.json`)
       const made = makeRooms(plan, deps.store.rooms(plan.workspaceId), { id, at })
       if (!made.ok) return refused(made.reason)
       try {
         // Everything the store writes, and only that: settings are a view of the preferences.
         const { settings: _view, ...onDisk } = deps.store.current()
-        writeFileAtomicDurable(join(deps.dir, `${id}.json`), serialiseLayout(onDisk), { mkdir: true, mode: 0o600 })
+        writeFileAtomicDurable(copy, serialiseLayout(onDisk), { mkdir: true, mode: 0o600 })
       } catch (error) {
-        return refused(`Your canvas as it is now could not be kept, so nothing was moved: ${error instanceof Error ? error.message : String(error)}`)
+        return refused(`Your canvas as it is now could not be kept, so nothing was moved (${(error as NodeJS.ErrnoException).code ?? 'the copy could not be made'}). Look whether the disk is full`)
       }
       const saved = deps.store.saveRooms(plan.workspaceId, { rooms: made.value, removed: [] })
       if (saved.kind === 'saved') return { kind: 'moved', moveId: id, roomIds: made.value.map((r) => r.id) }
+      // The canvas from before a move that was not made is only clutter.
+      try { rmSync(copy, { force: true }) } catch { /* it does no harm */ }
       return refused(saved.kind === 'stale' ? 'The rooms changed at the same moment. Try again' : saved.reason)
     },
     undo(workspaceId, moveId) {
@@ -91,7 +102,7 @@ export function createMoving(deps: MovingDeps): Moving {
       if (!left.ok) return refused(left.reason)
       const removed = before.filter((r) => !left.value.some((x) => x.id === r.id)).map(({ id, rev }) => ({ id, rev }))
       if (removed.length === 0) return refused('That move is not here')
-      // Somebody one of these rooms lent, or was lent, goes home, so those rooms changed too.
+      // Somebody one of these rooms was lent goes home, so the room they came from changed too.
       const was = new Map(before.map((r) => [r.id, JSON.stringify(r)]))
       const saved = deps.store.saveRooms(workspaceId, { rooms: left.value.filter((r) => was.get(r.id) !== JSON.stringify(r)), removed })
       if (saved.kind === 'saved') return { kind: 'undone', roomIds: removed.map((r) => r.id) }
