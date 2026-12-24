@@ -403,7 +403,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const target = e.target instanceof Element ? e.target : el
       const { place: here, plan: f, size: s } = now.current
       const means = wheelMeans(e, {
-        scrolls: scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
+        // Not asked during a pinch: it reads styles, and that makes the browser work out the last frame twice.
+        scrolls: !e.ctrlKey && !e.metaKey && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
         tall: here.level === 'floor' && hand.current === null && flying.current === null && f.height > s.height + 1
       })
       if (means.do === 'leave') return
