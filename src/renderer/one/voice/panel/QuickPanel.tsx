@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { Button, PromptBar, type PromptHandle } from '@renderer/eight'
 import { QUICK_TEXT_MAX, type QuickAsk, type QuickBridge, type QuickPanelState, type QuickWait } from '@shared/voice'
 import './panel.css'
@@ -18,7 +18,9 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const [state, setState] = useState<QuickPanelState | null>(null)
   const [text, setText] = useState('')
   const [said, setSaid] = useState<Said | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
+  /* What has been asked for and not answered yet. Starting a plan takes a while, and everything else goes on meanwhile. */
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const pending = useRef(new Set<string>())
   const [reading, setReading] = useState<string | null>(null)
   const bar = useRef<PromptHandle>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -51,19 +53,18 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     return () => seen.disconnect()
   }, [bridge])
 
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
-      e.preventDefault()
-      if (reading !== null) { setReading(null); bar.current?.focus() } else bridge.close()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [bridge, reading])
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing) return
+    e.preventDefault()
+    if (reading !== null) { setReading(null); bar.current?.focus() } else bridge.close()
+  }
+  // A button that went away with the keyboard on it leaves it nowhere, and then not even Escape is heard.
+  useEffect(() => { if (document.activeElement === document.body) bar.current?.focus() })
 
   const ask = async (what: QuickAsk, name: string): Promise<boolean> => {
-    if (busy !== null) return false
-    setBusy(name)
+    if (pending.current.has(name)) return false
+    pending.current.add(name)
+    setBusy(new Set(pending.current))
     setSaid(null)
     try {
       const a = await bridge.ask(what)
@@ -73,7 +74,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     } catch (e) {
       setSaid({ words: e instanceof Error ? e.message : String(e), trouble: true })
       return false
-    } finally { setBusy(null) }
+    } finally { pending.current.delete(name); setBusy(new Set(pending.current)) }
   }
 
   const folder = view?.folder
@@ -99,15 +100,15 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
 
   return (
     // Two boxes: the outer is as tall as the window, and the inner as tall as it would like the window to be.
-    <main className="quick"><div className="quick__all" ref={root}>
+    <main className="quick" tabIndex={-1} onKeyDown={onKeyDown}><div className="quick__all" ref={root}>
       <PromptBar
         ref={bar} value={text} onChange={setText} onSend={() => { void send() }} placeholder="Say what you want done"
-        sendLabel={!opening && folder === undefined ? 'Continue' : 'Start'} thinking={busy === 'say'} awake={rooms.some((r) => r.working)}
+        sendLabel={!opening && folder === undefined ? 'Continue' : 'Start'} thinking={busy.has('say')} awake={rooms.some((r) => r.working)}
       />
       <p className="quick__where">
         {opening ? 'Opening your rooms'
           : folder === undefined ? 'The app will ask which repository this is for'
-            : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { void ask({ kind: 'hand', text }, 'hand').then((ok) => { if (ok) setText('') }) }}>Somewhere else</Button></>}
+            : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { void ask({ kind: 'hand', text }, 'say').then((ok) => { if (ok) setText('') }) }}>Somewhere else</Button></>}
       </p>
       {/* There before its words are, or a screen reader does not hear them arrive. */}
       <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.words}</p>
@@ -130,7 +131,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
                     <ol>{w.plan.tasks.map((t, i) => <li key={i}><span>{t.title}</span><small>{t.checks.length === 0 ? 'No check yet' : `Checked by ${t.checks.join(', ')}`}</small></li>)}</ol>
                     {w.plan.not !== undefined && <p className="quick__not">{w.plan.not}</p>}
                     <div className="quick__acts">
-                      {w.plan.not === undefined && <Button look="main" disabled={busy !== null} onClick={() => { void begin(w) }}>{busy === w.id ? 'Starting' : 'Start it'}</Button>}
+                      {w.plan.not === undefined && <Button look="main" onClick={() => { void begin(w) }}>{busy.has(w.id) ? 'Starting' : 'Start it'}</Button>}
                       <Button look={w.plan.not === undefined ? 'soft' : 'main'} onClick={() => go(w.place)}>Change it in the app</Button>
                     </div>
                   </div>

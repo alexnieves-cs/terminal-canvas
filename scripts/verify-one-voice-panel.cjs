@@ -67,11 +67,16 @@ async function run(v) {
   const id = await p.js(`window.quick.hello().then((s) => s.view.waits[0].plan.draftId)`)
   const old = await p.js(`window.quick.ask({ kind: 'begin', draftId: ${say(id)}, version: 'old' })`)
   ok('one-voice.plan.2 a plan that is not the one you read does not start', old.ok === false && /has changed/.test(old.reason), say(old))
+  // The keyboard is on Start it when it goes away with the plan.
+  await p.js(`(() => { [...document.querySelectorAll('.quick button')].find((x) => x.textContent.trim() === 'Start it').focus() })()`)
   await p.js(press('Start it'))
   ok('one-voice.plan.3 Start it starts it', await until(async () => v.stored()[0].plan.length === 2, 15000), say(v.stored().map((r) => r.plan)))
 
+  await sleep(300)
+  await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  ok('one-voice.plan.4 and Escape still puts the panel away', await until(async () => !(await shown('panel'))), say(await v.windows()))
+
   // ── Closing the window with work going on ──
-  await p.js(`window.quick.close()`)
   await close()
   ok('one-voice.stay.1 closing the window hides it while a room goes on, and the panel says so', await until(async () => !(await shown('app')) && await shown('panel')) && await has(p, 'your rooms go on working'), say(await v.windows()))
   await shot(p, 'panel-stayed')
@@ -81,7 +86,7 @@ async function run(v) {
   await sleep(300); if (!await shown('panel')) await v.tray()
   ok('one-voice.stay.3 the panel works on with the window hidden', await p.js(`window.quick.hello().then((s) => s.app === 'here' && s.view.rooms.length === 1)`), await words(p))
   await p.js(`document.querySelector('.quick__rooms button, .quick__waits button').click()`)
-  ok('one-voice.stay.4 opening something brings the window back at that place, and the panel goes', await until(async () => (await shown('app')) && !(await shown('panel'))), say(await v.windows()))
+  ok('one-voice.stay.4 opening something brings the window back at that place, and the panel goes', await until(async () => (await shown('app')) && !(await shown('panel'))), say({ ...(await v.windows()), words: await words(p) }))
   await close(); await sleep(1500)
   ok('one-voice.stay.5 the second time it says nothing', !(await shown('app')) && !(await shown('panel')), say(await v.windows()))
   await v.main.js(`require('electron').app.emit('activate')`)

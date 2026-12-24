@@ -35,6 +35,8 @@ class App extends EventEmitter {
   /** True: the host is a deployment, and main gates its fixtures and dev paths on `!isPackaged`. */
   readonly isPackaged = process.env['TC_HOST_DEV'] !== '1'
   readonly dock = undefined
+  /** Chromium's switches (M1260). There is no Chromium here. */
+  readonly commandLine = { getSwitchValue: (): string => '', appendSwitch: (): void => {} }
   private readyPromise: Promise<void> | null = null
   private ready = false
 
@@ -341,6 +343,7 @@ export interface NativeImage {
   toPNG(): Buffer
   toDataURL(): string
   getSize(): { width: number; height: number }
+  setTemplateImage(on: boolean): void
 }
 
 function image(png: Buffer): NativeImage {
@@ -348,13 +351,16 @@ function image(png: Buffer): NativeImage {
     isEmpty: () => png.length === 0,
     toPNG: () => png,
     toDataURL: () => `data:image/png;base64,${png.toString('base64')}`,
-    getSize: () => ({ width: png.length >= 24 ? png.readUInt32BE(16) : 0, height: png.length >= 24 ? png.readUInt32BE(20) : 0 })
+    getSize: () => ({ width: png.length >= 24 ? png.readUInt32BE(16) : 0, height: png.length >= 24 ? png.readUInt32BE(20) : 0 }),
+    setTemplateImage: () => {}
   }
 }
 
 export const nativeImage = {
   createEmpty: (): NativeImage => image(Buffer.alloc(0)),
   createFromBuffer: (buffer: Buffer): NativeImage => image(buffer),
+  // Only the menu bar's mark (M1260), and there is no menu bar: nothing to encode.
+  createFromBitmap: (): NativeImage => image(Buffer.alloc(0)),
   createFromPath: (path: string): NativeImage => image(existsSync(path) ? readFileSync(path) : Buffer.alloc(0)),
   createFromDataURL: (url: string): NativeImage => image(Buffer.from(url.replace(/^data:[^,]*,/, ''), 'base64'))
 }
@@ -414,7 +420,17 @@ export class Tray extends EventEmitter {
   setToolTip(): void {}
   setTitle(): void {}
   setContextMenu(): void {}
+  popUpContextMenu(): void {}
+  getBounds(): { x: number; y: number; width: number; height: number } { return { x: 0, y: 0, width: 0, height: 0 } }
   destroy(): void {}
+}
+
+/** One plain display. Asked only by the menu bar panel (M1260), which nothing on a server opens. */
+const display = { workArea: { x: 0, y: 0, width: 1440, height: 900 } }
+export const screen = {
+  getCursorScreenPoint: (): { x: number; y: number } => ({ x: 0, y: 0 }),
+  getDisplayNearestPoint: (): typeof display => display,
+  getDisplayMatching: (): typeof display => display
 }
 
 export class Notification extends EventEmitter {
@@ -529,5 +545,5 @@ export { hub as __hubForVerify }
 
 export default {
   app, ipcMain, BrowserWindow, webContents, dialog, shell, clipboard, nativeImage, Menu, MenuItem,
-  Tray, Notification, globalShortcut, powerSaveBlocker, powerMonitor, session, net, safeStorage
+  Tray, Notification, globalShortcut, screen, powerSaveBlocker, powerMonitor, session, net, safeStorage
 }
