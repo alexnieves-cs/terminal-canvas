@@ -1,0 +1,39 @@
+# M1210: accept, send back, allow and deny from outside the window, through one door
+
+`main/decide.ts` and `renderer/one/proof/decide-door.tsx`, behind `labs.oneZoom`. For the menu bar (YV) and the phone (YP); nothing uses it yet.
+
+```ts
+const door = state.decide.for('the menu bar', ['accept', 'send-back', 'allow', 'deny'])
+await door.list()                       // { ok, items, rooms } or { ok: false, no, reason }
+const seen = await door.show(item.id)   // { ok, short, key, until }
+await door.answer(seen.key, 'accept')   // { ok, said } or { ok: false, no, reason }
+door.onChanged(() => { /* ask for the list again */ })
+```
+
+`short.can` says which buttons to draw and `short.cannot` why one is missing. `no` is for the code and `reason` for the person:
+`closed` (no window), `quiet` (no answer), `gone`, `moved` (look again), `answered` (somebody was faster), `old` (the key ran out), `refused`.
+
+## Decisions worth knowing
+
+- **Main asks and the window answers.** The rooms, the receipt and Accept live there. With no window the answer is a sentence.
+- **You answer what you were shown.** A look gives a key for that version. Before an accept the window reads the folder, the
+  checks, the room and the plan again and compares all of it; the merge then names its commits, as it does from the sheet.
+- **A key does one thing once.** Pressed again it gives the first result, so a phone that lost the reply can ask again.
+  It belongs to the place it was given to, and runs out after ten minutes.
+- **No answer is not a no.** If the window goes quiet after an answer was sent, it may have gone through. `quiet` says so.
+- **There is no "accept anyway" here.** With anything unproven, or a branch that moved on, Accept is only in the app, for every place.
+- **Plans, questions and sign-ins are listed and not answered here.** They have to be read, or they name a credential.
+- **A request that was cut or had a secret taken out can be denied and not allowed.** You would be allowing what you did not see.
+- **A request is compared by its tool and its input,** not by its number: numbers start again with a new session.
+- **Everything is scrubbed in main, field by field.** A field added in the window goes nowhere until it is added there.
+- **Send back carries your words only.** Comments you left on lines stay there, unsent, because nothing out here showed them to you.
+
+`landAccept` came out of `useDecisionAccept` and `useProof` out of the sheet, both unchanged, so there is one Accept and one reading.
+
+## What it does not do
+
+- Answer with the window closed. The lane for the menu bar keeps it open and hidden.
+- List a room you have not looked over. Its line says to do that.
+- Say who else is waiting on another computer: a team's own requests stay in the app.
+
+Check: `verify-one-decide.cjs`, both halves joined over real repositories, with the change moved six ways between the look and the answer.

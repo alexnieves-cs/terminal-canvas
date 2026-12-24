@@ -22,6 +22,7 @@ import type { EditorOpenResult, EditorTarget } from './editor-open'
 import type { Receipt } from './receipt'
 import type { Recipe } from './recipes'
 import type { AcceptRuleDraft, AcceptRulesRead, RuleConsiderResult, RuleSaveResult } from './accept-rules'
+import type { DecideAsk, DecideReply } from './decide'
 import type { ImageResult, StarterFiles } from './starter'
 import type { TemplateSaveResult } from './templates'
 import type { WatchTrigger } from './watch-trigger'
@@ -872,6 +873,8 @@ export const IPC = {
   RULES_PAUSE: 'rules:pause',
   RULES_SWITCH: 'rules:switch',
   RULES_CONSIDER: 'rules:consider',
+  /** M1210. The window says that what waits for the person is another list now. */
+  DECIDE_CHANGED: 'decide:changed',
   /**
    * M65. The spawn sheet: main resolves a preset (absent command included)
    * or a typed command into a template, refuses a directory that does not
@@ -1509,7 +1512,9 @@ export const IPC_EVENTS = {
   /** M703. `tc wire list | add | rm` asks the RENDERER, which owns the panels a wire lives on. */
   WIRE_ASK: 'wire:ask',
   /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
-  ONE_COMMAND: 'one:command'
+  ONE_COMMAND: 'one:command',
+  /** M1210. What waits, a short proof of one, or an answer from the menu bar or the phone. The window answers (`main/decide.ts`). */
+  DECIDE_ASK: 'decide:ask'
 } as const
 
 /** M543. A cloud lane as the renderer shows it: the record and the sentence its state was derived with. */
@@ -2839,6 +2844,11 @@ export interface CanvasBridge {
   /** M703. `tc wire`, answered by the canvas. Optional for the same reason as kits. */
   wires?: {
     onAsk(handle: (req: WireAsk) => WireAnswer): () => void
+  }
+  /** M1210. Deciding from outside the window. Optional for the same reason. */
+  decide?: {
+    onAsk(handle: (req: DecideAsk) => Promise<DecideReply>): () => void
+    changed(): void
   }
 }
 
