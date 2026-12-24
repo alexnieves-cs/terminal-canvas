@@ -200,8 +200,11 @@ function withoutHalfAtStart(text: string): string {
   return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
 }
 
-/** A folder path is made of the same letters, but its parts are words. */
-const isPath = (run: string): boolean => run.split('/').filter((x) => /^[A-Z]?[a-z]{2,}[0-9]{0,3}$/.test(x)).length >= 2
+/** A folder path is made of the same letters, but its parts are words. A long key has a part or two like that by chance, so count letters. */
+function isPath(run: string): boolean {
+  const words = run.split('/').filter((x) => /^[A-Z]?[a-z]{2,}[0-9]{0,3}$/.test(x))
+  return words.length >= 2 && words.join('').length * 2 > run.length
+}
 /** A row of a private key's body, or all of it on one line. Upper case, lower case and a digit: a rule of `=====` and a hash are not. */
 const isRow = (run: string): boolean => /[a-z]/.test(run) && /[A-Z]/.test(run) && /[0-9]/.test(run) && !isPath(run)
 /** What is left of a row, or the last one, which is short. A word is not. */
@@ -220,22 +223,30 @@ function rowsIn(line: string): { from: number; to: number } | null {
 /**
  * A private key that has lost its header, its footer or both. It is known by the rows of its body, wherever in a line
  * they stand: behind a log's name, a time, a diff mark, a quote. The short rows beside them go too. A header or footer
- * with no rows takes nothing with it, because people write about them. THE LIMITS: half rows alone (under 40
- * characters, with no header or footer beside them) stay, and a mixed-case name of 40 letters with a digit goes.
+ * with no rows takes nothing with it, because people write about them. What it still gets wrong is
+ * listed in `docs/build-log/m1400-cut-keys.md`.
  */
 function withoutRows(text: string): string {
   // A key inside JSON or code has its line ends written out. The odd places are what stood between two lines.
-  const parts = text.split(/(\r?\n|(?:\\r)?\\n)/), lines: string[] = []
+  const parts = text.split(/(\r?\n|\r|(?:\\r)?\\n)/), lines: string[] = []
   for (let i = 0; i < parts.length; i += 2) lines.push(parts[i] as string)
   const last = lines.length - 1, gone = new Map<number, { from: number; to: number }>()
   const at = (i: number): string => lines[i] ?? ''
   const all = (i: number, from = 0): void => { gone.set(i, { from, to: at(i).length }) }
   const headerIn = (i: number): number => at(i).search(/-----BEGIN [A-Z ]{0,40}PRIVATE KEY/)
+  const endsBare = (i: number): boolean => /-----[^\w]*$/.test(at(i).slice(-200))
   const isFooter = (i: number): boolean => /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.test(at(i))
   /** The line without what stood before the row next to it: the same width, or the same kind of thing. */
   const bare = (i: number, width: number): string => {
+    // A row is not this long, and a long line of spaces would be read again from each of them.
+    if (at(i).length > 400) return ''
     const cut = at(i).slice(width).replace(/["'\\\s│|]+$/, '')
     return isPart(cut) ? cut : at(i).replace(/^[\s"'>|+-]+|["'\\\s]+$/g, '')
+  }
+  /** What a cut left of a row, at the end of a line that may have lost what stood before the row. -1 for none. */
+  const tail = (i: number): number => {
+    const m = /[A-Za-z0-9+/]{1,76}={0,2}(?=["'`\\\s│|]{0,40}$)/.exec(at(i).slice(-120))
+    return m !== null && isPart(m[0]) ? Math.max(0, at(i).length - 120) + m.index : -1
   }
   /** In code a quote and a plus stand between two rows. */
   const isSeam = (i: number): boolean => i >= 0 && i <= last && /^[^\w]{0,8}$/.test(at(i))
@@ -244,7 +255,7 @@ function withoutRows(text: string): string {
   const headerOver = (i: number, width: number): number => {
     let up = i - 1
     while (up >= 0 && i - up <= 10 && headerIn(up) === -1 && isNote(up, width)) up--
-    return up >= 0 && i - up <= 10 && /-----[^\w]*$/.test(at(up)) ? (headerIn(up) === -1 ? -1 : up) : -1
+    return up >= 0 && i - up <= 10 && endsBare(up) ? (headerIn(up) === -1 ? -1 : up) : -1
   }
   for (let i = 0; i <= last; i++) {
     const rows = rowsIn(at(i))
@@ -254,31 +265,40 @@ function withoutRows(text: string): string {
     const over = headerOver(i, width)
     if (over !== -1) { all(over, headerIn(over)); for (let k = over + 1; k < i; k++) all(k) }
     // The cut fell in the row before this one.
-    else if (i === 1 && (isPart(bare(0, 0)) || isPart(bare(0, width)))) all(0)
+    else if (i === 1 && tail(0) !== -1) all(0, tail(0))
     const next = isSeam(i + 1) && (at(i + 1) !== '' || i + 2 === last) ? i + 2 : i + 1
     if (next <= last && rowsIn(at(next)) === null && isPart(bare(next, width))) {
       all(next)
       if (next === i + 2) all(i + 1)
       if (/^=/.test(bare(next + 1, width)) && isPart(bare(next + 1, width))) all(next + 1)
+    } else if (next === last && tail(last) !== -1) {
+      all(last, tail(last))
+      if (next === i + 2) all(i + 1)
     }
   }
   // No full row is left: a header and what the end was cut in, or the end of the last row and a footer.
   for (let i = 0; i <= last; i++) {
     if (gone.has(i)) continue
     const cipher = at(i).search(/DEK-Info: [\w-]+,/), width = headerIn(i) === -1 ? cipher : headerIn(i)
-    if (width !== -1 && (width === cipher || /-----[^\w]*$/.test(at(i)))) {
+    if (width !== -1 && (width === cipher || endsBare(i))) {
       let k = i + 1
-      while (k <= last && isNote(k, width)) k++
+      while (k <= last && k - i <= 10 && isNote(k, width)) k++
       const body = k
       while (k <= last && (isSeam(k) || isPart(bare(k, width)))) k++
       if (k > last && body <= last) { all(i, width); for (let j = i + 1; j <= last; j++) all(j) }
+    } else if (i === last && /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:\s+[A-Za-z-]{1,30}: \S{1,60})*\s*[A-Za-z0-9+/]{1,76}={0,2}$/.test(at(i)) && tail(i) !== -1) {
+      // The header, and what the end was cut in, on one line.
+      all(i, headerIn(i))
     } else if (isFooter(i) && !gone.has(i - 1)) {
       const foot = at(i).indexOf('-----END')
       let k = i - 1
       while (k > 0 && (isSeam(k) || isPart(bare(k, foot)))) k--
       // The first line lost its own start, so what stood before the row may be gone too.
-      if (k === 0 && (isSeam(0) || isPart(bare(0, 0)) || isPart(bare(0, foot)))) k--
+      if (k === 0 && (isSeam(0) || tail(0) !== -1)) k--
+      const over = bare(i - 1, foot)
       if (k < 0 && i > 0) for (let j = 0; j < i; j++) all(j)
+      // Right over a footer a part that no word looks like is the last row, whatever stands above it.
+      else if (isPart(over) && (over.endsWith('=') || (over.length >= 12 && isRow(over)))) all(i - 1)
     }
   }
   if (gone.size === 0) return text

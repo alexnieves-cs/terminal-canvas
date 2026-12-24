@@ -12,7 +12,9 @@ const say = (x) => JSON.stringify(x).slice(0, 500)
 /* Never the same six characters twice, so a piece of one is known wherever it turns up. Put together here, so that no scanner takes this file for a leak. */
 let seed = 7
 const body = (n) => Array.from({ length: n }, () => { seed = (seed * 1103515245 + 12345) % 2147483648; return 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[seed % 57] }).join('')
-const rows = (n) => Array.from({ length: n }, () => body(64)).join('\n')
+// A private key's letters have + and / in them too, and a slash is what a path has.
+const key64 = (n) => Array.from({ length: n }, () => { seed = (seed * 1103515245 + 12345) % 2147483648; return 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[Math.floor(seed / 2147483648 * 64)] }).join('')
+const rows = (n) => Array.from({ length: n }, () => key64(64)).join('\n')
 const S = Object.fromEntries(['github', 'api', 'stripe', 'jwt', 'bearer', 'slack', 'pass', 'google'].map((k) => [k, body(40)]))
 const KEYS = {
   github: [`gh${'p_'}${S.github}`, S.github], api: [`sk${'-'}ant-${S.api}`, S.api], stripe: [`sk${'_live_'}${S.stripe}`, S.stripe],
@@ -70,8 +72,18 @@ for (const [name, dress] of Object.entries(DRESS)) {
 }
 const json = JSON.stringify({ a: 1, key: pem, b: 'after' })
 for (let n = 40; n < json.length - 20; n += 7) if (shows(redactCut(json.slice(0, n), { end: true }).text, inside) || shows(redactCut(json.slice(n), { start: 'word' }).text, inside)) wrong.push(`json ${n}`)
-const LINE = { spaces: `export KEY="${pem.replace(/\n/g, ' ')}"`, unbroken: `KEY=${pem.replace(/Proc.*|DEK.*/g, '').replace(/\n/g, '')}` }
+const LINE = { returns: `before\r${pem.replace(/\n/g, '\r')}\rafter`,  spaces: `export KEY="${pem.replace(/\n/g, ' ')}"`, unbroken: `KEY=${pem.replace(/Proc.*|DEK.*/g, '').replace(/\n/g, '')}` }
 for (const [name, text] of Object.entries(LINE)) for (let n = 160; n < text.length - 100; n += 7) if (shows(redactCut(text.slice(0, n), { end: true }).text, inside) || shows(redactCut(text.slice(n), { start: 'word' }).text, inside)) wrong.push(`${name} ${n}`)
+// One fixed key cannot see a mistake that one key in fifty has.
+for (let n = 0; n < 1500; n++) {
+  const b = key64(3000), one = redactCut(`KEY=-----BEGIN RSA PRIVATE KEY-----${n % 2 ? ' ' : ''}${b}`, { end: true }).text
+  if (one !== 'KEY=[redacted private key]') wrong.push(`one line, body ${b.slice(0, 20)}`)
+}
+for (const start of ['abc', 'so', '']) if (/wpbG/.test(redactCut(`${start}\nwpbG1TB+abcDEF0123456789abcdySIQ==\n-----END EC PRIVATE KEY-----`, { start: 'word' }).text)) wrong.push(`last row under ${start}`)
+for (let n = 5; n < 40; n++) for (const [from, t] of [['spaces', `KEY="-----BEGIN RSA PRIVATE KEY----- ${inside.replace(/\n/g, ' ').slice(0, n)}`], ['a time', `:01 ${inside.split('\n')[1].slice(-n)}\n12:00:02 ${inside.split('\n')[2]}\n12:00:03 ${inside.split('\n')[3].slice(0, n)}`]]) {
+  const got = redactCut(t, { start: 'word', end: true }).text
+  if (shows(got, inside)) wrong.push(`${from}, part of a row ${n}: ${got.slice(0, 60)}`)
+}
 if (shows(redactCut(inside.split('\n')[3], { start: 'line' }).text, inside)) wrong.push('one row alone')
 ok('redact-cut.pem.1 a private key, PGP\'s too, does not show a row of itself wherever it is cut: at the end, the start, between two lines or on both sides; plain, indented, in a diff, numbered, in a log, a box, code or JSON, or all on one line', wrong.length === 0, say(wrong))
 
@@ -95,8 +107,9 @@ for (let n = 0; n < 60; n++) if (shows(redactClip(`${'b'.repeat(n)} ${jwts} ${KE
 ok('redact-cut.clip.1 a clip is made after the scrub, so a key across it does not show, nor one brought near by keys that shrank before it', clipped.length === 0 && redactClip('word '.repeat(5000), 80).length === 80, say(clipped))
 
 const HOSTILE = ['eyJ', 'sk-', 'Bearer ', 'a', 'a:', '://', '-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----', `${'A'.repeat(64)}\n`, '\n', ' ', '@', '\x1b[1m']
-const slow = HOSTILE.map((x) => { const t = x.repeat(Math.ceil(400_000 / x.length)), at = performance.now(); redactCut(t, { start: 'word', end: true }); return [x, Math.round(performance.now() - at)] }).sort((a, b) => b[1] - a[1])
-ok('redact-cut.speed.1 400,000 characters of anything take well under a second', slow[0][1] < 1000, say(slow.slice(0, 4)))
+const ROW = rows(1), BEHIND = [' ', '-', '"', '\\', '|', '/', '=', 'DEK-Info: a,\n', 'a: b\n', 'aB1 ', '-----BEGIN PRIVATE KEY----- '].flatMap((x) => [`${ROW}\n`, '-----BEGIN PRIVATE KEY-----\n', '-----BEGIN PRIVATE KEY-----', ''].map((h) => `${h}${x.repeat(Math.ceil(200_000 / x.length))}!`))
+const slow = [...HOSTILE.map((x) => x.repeat(Math.ceil(400_000 / x.length))), ...BEHIND].map((t) => { const at = performance.now(); redactCut(t, { start: 'word', end: true }); return [t.slice(0, 90), Math.round(performance.now() - at)] }).sort((a, b) => b[1] - a[1])
+ok('redact-cut.speed.1 200,000 characters of anything, behind a row or a header too, take well under a second', slow[0][1] < 1000, say(slow.slice(0, 4)))
 
 const failed = results.filter((x) => !x.pass)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)

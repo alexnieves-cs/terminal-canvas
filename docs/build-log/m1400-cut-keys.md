@@ -20,8 +20,9 @@ which ends were cut.
 What goes at a cut has no placeholder, except a private key, because nobody can say what it was.
 
 What it still gets wrong. Shown: half rows of a private key with no header, footer or full row beside them; half a key
-glued to a word (`saidsk-`); the second half of a password that has a raw `@` in it. Lost: a code name of 40 letters or
-more in mixed case with a digit, a row of a picture written as text, and one short word with a digit or a capital in
+glued to a word (`saidsk-`); the second half of a password that has a raw `@` in it. Lost, and called a private key: an
+`ssh-ed25519` public key, the hash in a `sha512-` line, any other run of 40 letters or more in mixed case with a digit
+(a code name, an id in an address, a row of a picture written as text), and one short word with a digit or a capital in
 it between a header or footer and the cut.
 
 `redactClip(text, max)` scrubs and then clips, for a short line from a long text.
