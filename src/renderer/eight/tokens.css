@@ -26,8 +26,8 @@
   --z-ink-2: light-dark(#494d56, #bcc0cb);
   --z-ink-3: light-dark(#5f646e, #a0a4b0);
   --z-rule: light-dark(rgb(30 50 90 / 0.11), rgb(255 255 255 / 0.09));
-  --z-sheet: light-dark(rgb(255 255 255 / 0.8), rgb(27 29 37 / 0.84));
-  --z-sheet-need: light-dark(rgb(255 250 236 / 0.88), rgb(43 37 24 / 0.88));
+  --z-sheet: light-dark(rgb(255 255 255 / 0.8), rgb(27 29 37 / 0.88));
+  --z-sheet-need: light-dark(rgb(255 250 236 / 0.88), rgb(39 34 28 / 0.88));
   --z-solid: light-dark(#ffffff, #1f212a);
   --z-tone: light-dark(#e9eef9, #2b2e3a);
   --z-tone-2: light-dark(#dbe4f6, #363a49);
@@ -62,7 +62,7 @@
   --z-ui: "Google Sans Flex", system-ui, -apple-system, sans-serif;
   --z-mono: "Google Sans Code", ui-monospace, Menlo, monospace;
   --z-round: "ROND" 100;
-  --z-fs-hero: clamp(27px, 3.5vw, 48px);
+  --z-fs-hero: clamp(27px, 3.9vw, 52px);
   --z-fs-title: 26px;
   --z-fs-head: 20px;
   --z-fs-lead: 17px;
@@ -106,9 +106,13 @@
   /* In the dark a shadow says nothing about where paper ends: a lit top edge does. */
   /* Light passing over a colour: never the paper, which in the dark would be a gap. */
   --z-glint: light-dark(#ffffff, #dbe7ff);
-  --z-edge: inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.08));
+  --z-edge: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 0.13)), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.7), rgb(190 210 255 / 0.055)), inset 0 34px 44px -34px light-dark(rgb(255 255 255 / 0.9), rgb(160 190 255 / 0.13));
+  /* Paper with something waiting on it is lit amber from above. The sentence on it says what waits. */
+  --z-edge-need: inset 0 1px 0 light-dark(#ffffff, rgb(255 224 150 / 0.42)), inset 0 0 0 1px light-dark(rgb(242 161 0 / 0.26), rgb(251 192 45 / 0.24)), inset 0 64px 64px -56px light-dark(rgb(255 190 60 / 0.32), rgb(251 180 45 / 0.2));
+  /* How much of an agent's own colour falls on the paper under it. */
+  --z-cast: 0.34;
   --z-lift-0: 0 1px 3px rgb(0 0 0 / 0.16);
-  --z-lift-1: 0 1px 2px light-dark(rgb(30 60 120 / 0.1), rgb(0 0 0 / 0.4)), 0 12px 36px -10px light-dark(rgb(40 80 170 / 0.2), rgb(0 0 0 / 0.6));
+  --z-lift-1: 0 1px 1px light-dark(rgb(30 60 120 / 0.07), rgb(0 0 0 / 0.4)), 0 4px 10px -3px light-dark(rgb(30 60 130 / 0.1), rgb(0 0 0 / 0.4)), 0 18px 40px -14px light-dark(rgb(36 76 170 / 0.26), rgb(0 0 0 / 0.75));
   --z-lift-2: var(--z-lift-1), 0 30px 80px -20px light-dark(rgb(30 60 140 / 0.35), rgb(0 0 0 / 0.9));
 
   /* motion. Reduce Motion takes the time out below, so a part that spells its
@@ -144,6 +148,9 @@
   --z-rule: light-dark(#6f7889, #858c9a);
   --z-sheet: var(--z-solid);
   --z-sheet-need: light-dark(rgb(255 250 236), rgb(43 37 24));
+  /* No light on it either: only its outline. */
+  --z-edge: inset 0 0 0 1px var(--z-rule);
+  --z-edge-need: inset 0 0 0 1px var(--z-need-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -10,12 +10,19 @@ import { tellAgent } from '../screen/tell'
 import { useLikelyFolder } from './say'
 import { unsentOf } from './unsent'
 import { folderName, nowLine } from './words'
+import { AnswerPanel } from '../answers/AnswerPanel'
+import { askLead, readHere } from '../answers/ask-lead'
+import { namesTyped } from '../answers/names'
+import { answersOf, useAnswers } from '../answers/store'
+import { useNews } from '../answers/use-news'
+import { placeOf } from '../answers/words'
 import './lead.css'
 
 /**
  * M1132. The prompt bar and the lead, at every level. What a sentence does
  * depends on where you are: on the floor it starts a room, in a room it adds to
- * that room's plan, on a screen it goes to that agent and to nobody else. The
+ * that room's plan, on a screen it goes to that agent and to nobody else. A
+ * question is asked of the lead instead, and answered above the bar (M1232). The
  * bar says which, in its words and on its button.
  */
 const pasteboard = typeof window === 'undefined' ? undefined : appPasteboard()
@@ -44,6 +51,11 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   const [chosen, setChosen] = useState<string>()
   const [open, setOpen] = useState(false)
   const bar = useRef<PromptHandle>(null)
+  const answers = answersOf(engine.workspaceId)
+  const asked = useAnswers(answers)
+  answers.travel.go = go
+  /** Asked of the lead, or done with: what you chose for this sentence, over what it looks like. */
+  const [as, setAs] = useState<{ what: 'ask' | 'do'; first: string }>()
 
   const teammates = engine.teammates ?? []
   const roomId = place.level === 'floor' ? undefined : place.roomId
@@ -60,13 +72,22 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
     const t = setTimeout(() => redraw((n) => n + 1), Math.max(0, now.until - Date.now()) + 50)
     return () => clearTimeout(t)
   }, [now?.until])
+  const writing = text.trim() !== '' || files.length > 0
+  // With files it is work, or something to show an agent: the lead reads no file.
+  const question = files.length === 0 && writing && readHere(engine, place, text).kind !== 'work'
+  // On a screen you are talking to that agent, and a question is most likely for it.
+  // What you chose was for the question you had. One that begins otherwise is another question.
+  const asking = question && ((as?.first === firstWord(text) ? as.what : undefined) ?? (place.level === 'screen' ? 'do' : 'ask')) === 'ask'
+  // With nothing in the bar there is no sentence it was chosen for.
+  useEffect(() => { if (text.trim() === '') setAs(undefined) }, [text])
+  // Never over what went wrong, a plan on its way, an answer, or a sentence you are writing.
+  const spoken = useNews(engine, place, open || (asked.open !== undefined && !asked.aside) || writing || (now !== null && now.undo === undefined))
   if (rooms === null) return null
 
   const seat = place.level === 'screen' ? room?.team.find((s) => s.panelId === place.panelId) : undefined
   const agent = place.level !== 'screen' ? undefined : teammates.find((t) => agentIdOf({ teammateId: t.id }) === seat?.agentId)?.name || 'this agent'
   const nameOf = (id: string): string => teammates.find((t) => `t:${t.id}` === id)?.name || 'an agent'
   const placeholder = agent !== undefined ? `Tell ${agent} something` : room !== undefined ? `Add something to “${room.name}”` : 'Say what you want done'
-  const writing = text.trim() !== '' || files.length > 0
   const thinking = state.drafts.filter((d) => d.state === 'thinking' && (roomId === undefined || d.roomId === roomId))
 
   const choose = async (): Promise<string | undefined> => {
@@ -79,7 +100,14 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
     return root
   }
 
+  const ask = (words: string): void => { setOpen(false); desk.clear(); void askLead(engine, place, words) }
+
   const send = async (): Promise<void> => {
+    if (unsent.get().sending) return
+    if (asking) { ask(text); unsent.sent(text, []); return }
+    await work(text)
+  }
+  const work = async (text: string): Promise<void> => {
     if (unsent.get().sending) return
     unsent.sending(true)
     try {
@@ -107,12 +135,28 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
     } finally { unsent.sending(false) }
   }
 
-  const asksWhere = writing && place.level !== 'screen' && (roomId === undefined || known === undefined)
+  const names = namesTyped(engine, text, place, folder)
+  const openName = (i: number): void => {
+    const to = names[i]?.opens
+    if (to === undefined) return
+    if ('place' in to) { go(to.place); return }
+    void window.canvas.editor.open({ path: to.file }).then((r) => { if (r.kind === 'refused') desk.say(r.reason) }, (e: unknown) => desk.say(e instanceof Error ? e.message : String(e)))
+  }
+
+  const doing = place.level === 'screen' ? `Tell ${agent}` : roomId === undefined ? 'Start it as work' : 'Add it as work'
+  const asksWhere = writing && !asking && place.level !== 'screen' && (roomId === undefined || known === undefined)
   return (
     <div className="lead" data-level={place.level}>
-      {open && <LeadSheet desk={desk} state={state} rooms={rooms} roomId={roomId} go={go} agentName={nameOf} onClose={() => setOpen(false)} />}
+      {open && <LeadSheet desk={desk} state={state} rooms={rooms} roomId={roomId} go={go} agentName={nameOf} onAsk={(q) => { ask(q); bar.current?.focus() }} onClose={() => setOpen(false)} />}
+      {!open && <AnswerPanel engine={engine} place={place} go={go} onDone={() => bar.current?.focus()} onWork={place.level === 'screen' ? undefined : { label: roomId === undefined ? 'Start a task from this' : 'Add a task from this', run: (words) => { answers.open(undefined); unsent.back([words], []); setAs({ what: 'do', first: firstWord(words) }); bar.current?.focus() } }} />}
       {/* There before its words are, or a screen reader does not hear them arrive. */}
-      <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{!open && now !== null && (now.trouble || (place.level !== 'screen' && !asksWhere)) && (
+      <div className="lead__line" role={now?.trouble ? 'alert' : 'status'}>{spoken !== undefined ? (
+        <div className="lead__now" data-spoken>
+          <span key={spoken.news.text} title={spoken.news.text}>{spoken.news.text}</span>
+          <Button look="quiet" onClick={() => { const to = spoken.news.from === undefined ? undefined : placeOf(spoken.news.from); spoken.told(); if (to !== undefined) go(to); else void askLead(engine, { level: 'floor' }, 'What is waiting for me?'); bar.current?.focus() }}>Show me</Button>
+          <Button look="quiet" onClick={() => { spoken.told(); bar.current?.focus() }}>Not now</Button>
+        </div>
+      ) : !open && now !== null && (now.trouble || (asked.open === undefined && place.level !== 'screen' && !asksWhere && !question)) && (
         <div className="lead__now" data-trouble={now.trouble}>
           <span key={now.line} title={now.line}>{now.line}</span>
           {now.go !== undefined && <Button look="quiet" onClick={() => go({ level: 'room', roomId: now.go as string })}>Read it</Button>}
@@ -127,14 +171,19 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
           {roomId === undefined && <small>{RULE_MEANS[rule]}</small>}
         </div>
       )}
+      {question && <div className="answer-ask"><Choice look="sel" label="What to do with this" value={asking ? 'ask' : 'do'} onChange={(v) => { setAs({ what: v, first: firstWord(text) }); bar.current?.focus() }} options={[{ id: 'ask', label: 'Ask the lead' }, { id: 'do', label: doing }]} /></div>}
       <PromptBar
         ref={bar} value={text} onChange={unsent.write} onSend={() => { void send() }} placeholder={placeholder}
-        sendLabel={place.level === 'screen' ? 'Send' : roomId === undefined ? 'Start' : 'Add'}
+        sendLabel={asking ? 'Ask' : place.level === 'screen' ? 'Send' : roomId === undefined ? 'Start' : 'Add'}
+        marks={names} onOpenMark={openName}
         attachments={files} onFiles={unsent.add} onRemoveAttachment={unsent.remove} pasteboard={pasteboard} onRefused={desk.say}
-        onLead={() => setOpen((o) => !o)} leadOpen={open}
+        onLead={() => { if (!open) answers.aside(true); setOpen((o) => !o) }} leadOpen={open}
         thinking={thinking.length > 0} onStop={room !== undefined && place.level === 'room' && thinking.length > 0 ? () => { unsent.back(thinking.flatMap((d) => (d.goal === ONLY_FILES ? [] : [d.goal])), thinking.flatMap((d) => d.files)); for (const d of thinking) desk.drop(d.id); bar.current?.focus() } : undefined}
+        onLeave={asked.open === undefined || asked.aside || open ? undefined : () => { answers.open(undefined); bar.current?.focus() }}
         awake={rooms.some((r) => r.team.some((s) => busyWith(r, s.agentId) !== undefined))}
       />
     </div>
   )
 }
+
+const firstWord = (s: string): string => s.trim().split(/\s+/)[0]?.toLowerCase() ?? ''

@@ -14,7 +14,7 @@
  * Lights are in WORLD coordinates and the camera is set apart from them, so a pan
  * or a pinch is one setCamera() call and no React.
  */
-import { BASE_RGB, GROUND, LIGHT_RGB, WAVE_RGB } from './ground-colour'
+import { BASE_RGB, GROUND, LIGHT_RGB, WAVES, type WaveKind } from './ground-colour'
 import type { EightTheme, Mark, Rgb } from './palette'
 
 export interface GroundLight {
@@ -33,8 +33,6 @@ export interface GroundCamera { x: number; y: number; scale: number }
 export const MAX_LIGHTS = 32
 const SHRINK = 8
 const DRIFT_MS = 1000 / 24
-/** A wave has faded out by now. */
-const WAVE_S = 2.4
 /** Something waiting for you breathes this long, then glows steadily: it may wait all night. */
 const CALL_MS = 20_000
 
@@ -43,7 +41,7 @@ const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
 
 /** Colour only, small. `P` is CSS pixels from the top left, the space the lights are in. */
 const COLOUR = `precision highp float;
-uniform vec2 R,S;uniform vec4 L[${MAX_LIGHTS}];uniform vec3 K[${MAX_LIGHTS}];uniform vec3 W;uniform float T,D,Q;
+uniform vec2 R,S;uniform vec4 L[${MAX_LIGHTS}];uniform vec3 K[${MAX_LIGHTS}];uniform vec3 W,V;uniform vec4 U;uniform float T,D,Q;
 void main(){
   vec2 s=vec2(gl_FragCoord.x,S.y-gl_FragCoord.y)/S*R,v=s;
   for(int i=0;i<3;i++){float f=float(i);v+=46.*vec2(sin(v.y*.0052*(1.+f*.6)+T*.33+f*2.1),cos(v.x*.0047*(1.+f*.5)-T*.27+f*1.3));}
@@ -51,7 +49,7 @@ void main(){
   for(int i=0;i<${MAX_LIGHTS};i++){vec4 l=L[i];if(l.w<=0.)continue;vec2 d=v-l.xy;float a=l.w*exp(-dot(d,d)/(l.z*l.z));acc+=K[i]*a;w+=a;}
   float lo=pow(s.y/R.y,3.2)*(.42+.55*Q),m=.5+.5*sin(v.x*.0042+T*.45),n=.5+.5*sin(v.x*.0067-T*.36+2.);
   vec3 g=mix(mix(${glsl(BASE_RGB[0]!)},${glsl(BASE_RGB[1]!)},m),${glsl(BASE_RGB[2]!)},n*.55);g=mix(g,${glsl(BASE_RGB[3]!)},pow(m*n,3.)*.7);acc+=g*lo;w+=lo;
-  if(W.z>=0.){float r=length(W.xy-s),b=exp(-pow((r-W.z*900.)/120.,2.))*exp(-W.z*1.3)*1.4;acc+=${glsl(WAVE_RGB)}*b;w+=b;}
+  if(W.z>=0.){float r=(length(W.xy-s)-W.z*U.x)/U.y,b=exp(-r*r)*exp(-W.z*U.z)*U.w*min(1.,W.z*6.);acc+=V*b;w+=b;}
   vec3 k=acc/max(w,1e-3);float a=1.-exp(-w);
   vec3 light=mix(${glsl(GROUND.light.paper)},mix(vec3(1.),k,${GROUND.light.tint}),a*${GROUND.light.amount});
   vec3 dark=mix(${glsl(GROUND.dark.paper)},k*${GROUND.dark.tint},a*${GROUND.dark.amount});
@@ -67,7 +65,10 @@ void main(){
   vec2 px=gl_FragCoord.xy,s=vec2(px.x,R.y*P-px.y)/P;
   vec3 c=texture2D(F,px/(R*P)).rgb;
   float d=max(dots(s-O,C),dots(s-O,C*.5)*A);
-  c=mix(c,mix(${glsl(GROUND.light.dot)},${glsl(GROUND.dark.dot)},D),d*mix(${GROUND.light.dotAmount.toFixed(3)},${GROUND.dark.dotAmount.toFixed(3)},D));
+  // Where light falls the dots catch it, so the ground reads as a surface and not as wallpaper.
+  vec3 p0=mix(${glsl(GROUND.light.paper)},${glsl(GROUND.dark.paper)},D),away=c-p0;float lit=min(1.,length(away)*2.6);
+  vec3 ink=mix(mix(${glsl(GROUND.light.dot)},${glsl(GROUND.dark.dot)},D),clamp(mix(c*c*.62,c*2.6+.12,D),0.,1.),lit*.75);
+  c=mix(c,ink,d*(.8+lit*.5)*mix(${GROUND.light.dotAmount.toFixed(3)},${GROUND.dark.dotAmount.toFixed(3)},D));
   c+=(fract(sin(dot(px,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;
   gl_FragColor=vec4(c,1.);
 }`
@@ -116,7 +117,7 @@ export class GroundPainter {
   private think = 0
   private pace = 0
   private drift = 40
-  private wave: { x: number; y: number; at: number } | null = null
+  private wave: { x: number; y: number; at: number; mark: Mark; kind: WaveKind } | null = null
   private width = 0
   private height = 0
   private ratio = 1
@@ -201,8 +202,12 @@ export class GroundPainter {
   setThinking(value: number): void { const v = finite(value, 0); if (v !== this.thinking) { this.thinking = Math.min(1, Math.max(0, v)); this.wake() } }
   /** Reduce Motion: nothing drifts, glides or waves; a change is simply there. */
   setStill(still: boolean): void { if (still !== this.still) { this.still = still; this.wave = null; this.wake() } }
-  /** One accepted piece of work, from a point in CSS pixels on the canvas. */
-  ripple(x: number, y: number): void { if (!this.still) { this.wave = { x, y, at: performance.now() }; this.wake() } }
+  /** Light that leaves a point, in CSS pixels on the canvas. One at a time: the newest. A small one does not cut off a wide one. */
+  ripple(x: number, y: number, mark: Mark = 'done', kind: WaveKind = 'wide'): void {
+    if (this.still || document.hidden || (kind === 'small' && this.wave?.kind === 'wide' && performance.now() - this.wave.at < 900)) return
+    this.wave = { x, y, at: performance.now(), mark, kind }
+    this.wake()
+  }
 
   setLights(list: readonly GroundLight[]): void {
     for (const s of this.shining.values()) s.to = null
@@ -277,7 +282,7 @@ export class GroundPainter {
     const want = this.busy && !this.still ? 1 : 0
     this.pace = this.still ? 0 : Math.abs(want - this.pace) < 0.02 ? want : this.pace + (want - this.pace) * (1 - Math.exp(-dt * 1.4))
     this.drift += dt * this.pace * (1 + this.think)
-    if (this.wave !== null && (now - this.wave.at) / 1000 > WAVE_S) this.wave = null
+    if (this.wave !== null && (now - this.wave.at) / 1000 > WAVES[this.wave.kind].lasts) this.wave = null
     this.dirty = false
 
     const { gl, colour, paper, u, frame, texture } = gpu
@@ -307,7 +312,10 @@ export class GroundPainter {
     gl.uniform2f(u(colour, 'S'), this.smallWidth, this.smallHeight)
     gl.uniform4fv(u(colour, 'L'), this.lights)
     gl.uniform3fv(u(colour, 'K'), this.colours)
-    gl.uniform3f(u(colour, 'W'), this.wave?.x ?? 0, this.wave?.y ?? 0, this.wave === null ? -1 : (now - this.wave.at) / 1000)
+    gl.uniform3f(u(colour, 'W'), this.wave?.x ?? 0, this.wave?.y ?? 0, this.wave === null ? -1 : Math.max(0, now - this.wave.at) / 1000)
+    const wave = WAVES[this.wave?.kind ?? 'wide'], hue = LIGHT_RGB[this.wave?.mark ?? 'done']
+    gl.uniform3f(u(colour, 'V'), hue[0], hue[1], hue[2])
+    gl.uniform4f(u(colour, 'U'), wave.speed, wave.width, wave.fades, wave.amount)
     gl.uniform1f(u(colour, 'T'), this.drift)
     gl.uniform1f(u(colour, 'D'), dark)
     gl.uniform1f(u(colour, 'Q'), this.think)
@@ -327,8 +335,9 @@ export class GroundPainter {
     gl.uniform1f(u(paper, 'D'), dark)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     this.frames += 1
-    if (this.dirty || gliding || this.wave !== null) return 'now'
-    return this.pace > 0 ? 'soon' : 'rest'
+    // The slow one is as smooth at the drift's own pace.
+    if (this.dirty || gliding || (this.wave !== null && this.wave.kind !== 'slow')) return 'now'
+    return this.pace > 0 || this.wave !== null ? 'soon' : 'rest'
   }
 
   private cancel(): void {

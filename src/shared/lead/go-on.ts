@@ -14,6 +14,8 @@ export function whoGoesOn(room: Room, itemId: string): AgentId | undefined {
   const at = h.events.at(-1)?.at ?? 0
   // The rooms' own answer: a record that is full, or an agent with work elsewhere, would make a button that never works.
   const may = whoCouldTake(s, workingHere(room)).filter((agent) => recordHandover(room, itemId, { kind: 'assigned', at, agent, by: 'you' }, []).ok)
+    // One that came over from the canvas starts nothing new, so it is offered last.
+    .sort((a, b) => Number(b.startsWith('t:')) - Number(a.startsWith('t:')))
   if (s.stuck) return may.find((a) => !s.builders.includes(a)) ?? may[0]
   const had = lastGiven(room, itemId)
   // Once more is worth trying. An agent you gave it to yourself, and that stopped all the same, will likely stop again.
