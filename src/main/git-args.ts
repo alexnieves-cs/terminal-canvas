@@ -575,9 +575,15 @@ export function buildScratchRemoveArgs(root: string, path: string): string[] {
 }
 
 /** M1111. What a merge of these two gives, as a tree, with nothing written but objects. Exits 1 when files clash, and then names them.
- * Worked out in an empty folder: a merge driver of the repository runs here too, and may write to the file by its name. */
-export function buildTrialMergeArgs(gitDir: string, empty: string, ours: string, theirs: string): string[] {
-  return ['-C', empty, `--git-dir=${gitDir}`, `--work-tree=${empty}`, 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs]
+ * A merge driver of the repository runs here too, and may write to the file by its name: `root` is a folder with nobody's
+ * work in it. With a `gitDir` it is an empty one, where git does not see the repository's attributes. */
+export function buildTrialMergeArgs(root: string, ours: string, theirs: string, gitDir?: string): string[] {
+  return ['-C', root, ...(gitDir === undefined ? [] : [`--git-dir=${gitDir}`, `--work-tree=${root}`]), 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs]
+}
+
+/** M1111. Puts a checkout the app made for itself back to a commit. Never for a folder somebody works in: it keeps nothing. */
+export function buildScratchResetArgs(at: string, sha: string): string[] {
+  return ['-C', at, 'reset', '-q', '--hard', sha]
 }
 
 /** M1111. Where git keeps what it knows of this one checkout. */

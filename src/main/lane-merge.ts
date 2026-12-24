@@ -1,4 +1,4 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
@@ -20,6 +20,7 @@ import {
   buildRepoRootArgs,
   buildScratchAddArgs,
   buildScratchRemoveArgs,
+  buildScratchResetArgs,
   buildStageEverythingArgs,
   buildSymbolicHeadArgs,
   buildTrackedStatusArgs,
@@ -191,11 +192,8 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     const plain = (args: string[]): Promise<GitResult> => deps.run(['-c', 'rerere.enabled=false', ...args])
     // A hook may want something only the lane has, and then no second try here helps.
     const byHand = `. You can merge ${into} yourself in the folder of this work`
-    // What it has to give, by git alone. Asked from here, so that both name the sides of a clash alike.
-    const own = await deps.run(buildGitDirArgs(at)), empty = join(dirname(at), 'trial')
-    mkdirSync(empty)
-    const trial = own.ok ? await deps.run(buildTrialMergeArgs(own.stdout.replace(/\r?\n$/, ''), empty, 'HEAD', base)) : own, was = await deps.run(buildHeadArgs(at))
-    if (!(trial.ok || trial.code === 1) || !was.ok) return `git could not work out what bringing in ${into} gives: ${ended(firstLine(trial.stderr || was.stderr))}${byHand}`
+    const was = await deps.run(buildHeadArgs(at))
+    if (!was.ok) return `git could not read the folder it was tried in: ${firstLine(was.stderr)}`
     const merged = await plain(buildMergeArgs(at, base, message))
     let conflicts: string[] = []
     if (!merged.ok) {
@@ -208,6 +206,11 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
     }
     const sha = await deps.run(buildHeadArgs(at))
     if (!sha.ok) return `git could not read the merge: ${firstLine(sha.stderr)}`
+    // What it has to give, by git alone: in the same checkout, put back to where the merge began, so that the attributes
+    // are the same and the sides have the same names. After the merge, since a driver that writes to a file would be in its way.
+    const again = await deps.run(buildScratchResetArgs(at, was.stdout.trim()))
+    const trial = again.ok ? await deps.run(buildTrialMergeArgs(at, 'HEAD', base)) : again
+    if (!trial.ok && trial.code !== 1) return `git could not work out what bringing in ${into} has to give: ${ended(firstLine(trial.stderr))}${byHand}`
     const back = await undone(at, parseNulList(trial.stdout)[0] ?? '', sha.stdout.trim(), was.stdout.trim(), base)
     if (back === null) return `git could not compare the merge with what it has to be${byHand}`
     if (back.length > 0) return `a hook of this repository undid part of the merge, in ${back.slice(0, 3).join(', ')}${byHand}`
@@ -300,7 +303,7 @@ export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promis
     for (const line of merges) {
       const [, ours, theirs] = line.trim().split(' ')
       if (ours === undefined || theirs === undefined) continue
-      const trial = await deps.run(buildTrialMergeArgs(gitDir, empty, ours, theirs))
+      const trial = await deps.run(buildTrialMergeArgs(empty, ours, theirs, gitDir))
       if (!trial.ok && trial.code !== 1) return null
       const files = trial.ok ? [] : [...new Set(parseNulList(trial.stdout).slice(1))]
       const now = await marked(lane, [], files), before = await marked(lane, [ours, theirs], files)
