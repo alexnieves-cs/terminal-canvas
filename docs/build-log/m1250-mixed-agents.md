@@ -50,6 +50,8 @@ Claude was real and signed in. **Codex was the real CLI with a scripted model be
 - Codex built it wrong, Claude broke it with a failing test, Codex fixed it in the same conversation, Claude held. The reader then
   asked for a file to be removed, which the script had no answer for, and the room said it was blocked.
 
+**An older app** (7.0.0) that opens and saves the same file drops what an agent runs on. Nothing else changes.
+
 **Left as they were:** a tournament's Codex entrant and a plan step's Codex agent do not go through `startOn`, so they still start
 read-only. The start sheet shows the task's backend and does not know the agent's.
 
