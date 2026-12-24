@@ -599,6 +599,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1002 | A room can take back a task nobody started, and ask who works in its folder. [Log](build-log/m1002-room-verbs.md). | ✅ done |
 | M1003 | Drafting a team or describing a tool no longer runs inside the folder it is about. [Log](build-log/m1003-planner-folder.md). | ✅ done |
 | M1004 | A practice room you can open from a link. [Log](build-log/m1004-practice-room.md). | ✅ done |
+| M1006 | A room can record that the branch moved on. [Log](build-log/m1006-branch-moved-on.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
 | M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
 | M1021 | The camera left React, and a pan or a zoom renders no panel. [Log](build-log/m1021-camera-store.md). | ✅ done |

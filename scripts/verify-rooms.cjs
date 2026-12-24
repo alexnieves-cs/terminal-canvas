@@ -248,6 +248,19 @@ check('handover.yours.1 a change you made yourself goes to be checked like any o
   const s = walk([E.give(ADA, 1), mine(1, 2)]).s
   return { pass: s.stage === 'breaking' && s.agent === undefined && s.builders.includes(ADA) && refuses(TO_BREAK, { ...mine(2, 3), agent: ADA }, 'missing something') === true && refuses([E.give(ADA, 1)], { ...mine(1, 2), change: EMPTY }, 'Nothing was changed') === true && refuses([...breaking, E.found(BO, 1, 5)], mine(1, 6), 'same change') === true, s }
 })
+check('handover.updated.1 the branch moved on: the work is checked again, or its builder settles the clash first, and keeping its own version is an answer', () => {
+  const up = (n, at, conflicts = []) => ({ kind: 'updated', at, change: change(n), from: 'main', conflicts })
+  const clean = walk([...TO_DECIDE, up(2, 8)]).s, clash = walk([...TO_DECIDE, up(2, 8, ['a.ts'])]).s
+  const kept = walk([...TO_DECIDE, up(2, 8, ['a.ts']), E.give(ADA, 9), E.fixed(ADA, 2, 10)]).s
+  const later = [...TO_DECIDE, up(2, 8, ['a.ts']), E.give(ADA, 9), E.fixed(ADA, 2, 10), E.give(BO, 11), E.found(BO, 2, 12), E.give(ADA, 13)]
+  const no = [refuses(TO_READ, up(2, 9), 'still being worked on'), refuses(TO_DECIDE, up(1, 8), 'same change'), refuses([...TO_DECIDE, up(2, 8)], E.back('you', 9), 'cannot be taken back'), refuses([...TO_DECIDE, up(2, 8)], E.mine(1, 9)), refuses(later, E.fixed(ADA, 2, 14), 'found broken')]
+  return { pass: clean.stage === 'breaking' && clash.stage === 'fixing' && eq(clash.findings, ['a.ts']) && kept.stage === 'breaking' && kept.settle === undefined && no.every((x) => x === true), clean, clash, kept, no }
+})
+check('rule.stopped.1 in a stopped room the lead starts nothing and no rule accepts, and anything unreadable there still counts as stopped', () => {
+  const room = base({ rule: 'go', plan: works(1), handovers: [{ itemId: 'w1', events: TO_DECIDE }] })
+  const held = parse([{ ...room, stopped: 5 }]).rooms[0], odd = parse([{ ...room, stopped: 'yes' }]).rooms[0], free = parse([room]).rooms[0]
+  return { pass: held.stopped === 5 && odd.stopped === 0 && !('stopped' in free) && [held, odd].every((r) => M.startProblem(r, []) !== null && !M.ruleAccepts(r, 'w1', [ls]).ok) && M.startProblem(free, []) === null && M.ruleAccepts(free, 'w1', [ls]).ok, held, odd }
+})
 check('handover.empty.1 work that came to nothing can be found wanting or accepted by you, never held, read or accepted by a rule', () => {
   const none = (e) => ({ ...e, change: EMPTY })
   const s = [...TO_BREAK, none(E.changed(1, 3)), E.give(BO, 4)]
