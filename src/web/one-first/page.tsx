@@ -82,7 +82,7 @@ function Page(): JSX.Element {
   const panels = ask.has('panels') ? [{ kind: 'terminal', rect: { id: 'p1', x: 0, y: 0, w: 1, h: 1 }, terminal: { cwd: '/Users/me/code' }, spec: { cwd: '/Users/me/code' } }] : []
   const engine = {
     workspaceId, workspaceName: 'Mine', rooms, panels, panelsRef: { current: panels }, workItems: items, workItemsRef: itemsRef, teammates,
-    reloadTeammates: async () => { setTeammates(structuredClone(team)) },
+    taskContextFor: () => undefined, reloadTeammates: async () => { setTeammates(structuredClone(team)) },
     paletteActions: {
       addWorkItem: (t: PersistedWorkItem) => set(upsertWorkItem(itemsRef.current, t, Date.now())),
       removeWorkItem: (id: string) => { const r = removeWorkItem(itemsRef.current, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; set(r.items); return { kind: 'ran' } }

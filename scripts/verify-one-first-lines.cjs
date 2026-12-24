@@ -34,9 +34,9 @@ ok('first-lines.2 work that went back for a reader, for you or for a clash is no
 
 const again = (from, n) => [{ kind: 'fixed', agent: ADA, at: from, change: change(n) }, give(BRAM, from + 1), { kind: 'found', agent: BRAM, at: from + 2, change: change(n), findings: ['Two clicks'] }, give(ADA, from + 3)]
 const stuck = [...found, ...again(6, 2), ...again(10, 3).slice(0, 3)]
-// Found broken and fixed, the fix taken back, and given to Ada again.
+// Found broken, fixed, held and sent back by the reader; all of it taken back to what Bram found, and given to Ada again.
 const undone = { kind: 'undone', at: 20, by: 'you' }
-const took = [...found, { kind: 'fixed', agent: ADA, at: 6, change: change(2) }, give(BRAM, 7), undone, undone, give(ADA, 21)]
+const took = [...found, { kind: 'fixed', agent: ADA, at: 6, change: change(2) }, give(BRAM, 7), { kind: 'held', agent: BRAM, at: 8, change: change(2), checks: [run(2, 8)], required: ['npm test'] }, give(CY, 9), { kind: 'read', agent: CY, at: 10, change: change(2), clean: false, said: 'No' }, undone, undone, undone, undone, undone, give(ADA, 21)]
 const odd = { stuck: words(room(stuck)), isStuck: handoverState({ itemId: 'i0', events: stuck }).stuck, took: words(room(took)), at: stage(took) }
 ok('first-lines.9 work that waits for you is not explained as going back, and a step taken back leaves the line it had', odd.isStuck && odd.stuck.length === 0 && odd.at === 'fixing' && odd.took[0]?.startsWith('Bram broke it') === true, say(odd))
 
