@@ -34,16 +34,16 @@ const press = (re) => app.js(`(() => { const b = [...document.querySelectorAll('
    own folder, and nothing that hides a second command. Anything else is a no. What the project's own
    scripts and tests do is not looked at: an agent may write those, and make test runs them as it would for a person. Only the place it runs in
    contains that, so it does not start unless TC_LIVE_HERE=1 says this place is meant for it (a container, a spare account). */
-const PROGRAMS = /^(?:cat|head|tail|grep|sed -n [\d,]+p|wc|diff|ls|echo|printf|cd [\w./]+|test|\[|true|pwd|xmllint|sh skyline\.sh|sh test\.sh|\.\/skyline\.sh|\.\/test\.sh|make test|git (?:--no-pager )?(?:status|diff|log|show|add|commit|ls-files|rev-parse|merge-base))(?:\s|$)/
+const PROGRAMS = /^(?:cat|head|tail|grep|sed -n [\d,]+p [\w.]+$|wc|diff|ls|echo|printf|cd [\w./]+|test|\[|true|pwd|xmllint|sh skyline\.sh|sh test\.sh|\.\/skyline\.sh|\.\/test\.sh|make test(?=\s*(?:\d?>|$))|git (?:--no-pager )?(?:status|diff|log|show|add|commit|ls-files|rev-parse|merge-base))(?:\s|$)/
 const inside = (path, cwd) => { const p = resolve(cwd, path); return p === cwd || p.startsWith(cwd + '/') }
 function fine(tool, input, cwd) {
   if (/^(?:Read|Edit|Write|MultiEdit|Glob|Grep)$/.test(tool)) return [input.file_path, input.path].every((p) => p === undefined || (typeof p === 'string' && !p.startsWith('~') && inside(p, cwd)))
   if (tool !== 'Bash' || typeof input.command !== 'string') return false
   const command = input.command
-  if (/[`~\\{}#]|\$(?!\?)|[<>]\(|\.\.(?:\/|\s|$)|--output|--no-index/.test(command)) return false
+  if (/[`~\\{}#]|\$(?!\?)|[<>]\(|\.\.(?:\/|\s|$)|--output|--no-index|\s-\w+[\/.]/.test(command)) return false
   for (const m of command.matchAll(/(?:^|[\s"'=<>:(])(\/[^\s"'<>;|&)]*)/g)) if (m[1] !== '/dev/null' && !inside(m[1], cwd)) return false
-  const plain = command.replace(/(sed -n) '([\d,]+p)'/g, '$1 $2').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, 'Q').replace(/\d?>&\d/g, '')
-  return !/['"]/.test(plain) && plain.split(/&&|\|\||[;|&\n]/).map((x) => x.trim()).filter(Boolean).every((x) => PROGRAMS.test(x))
+  const plain = command.replace(/(sed -n) '([\d,]+p)'/g, '$1 $2').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '\u0001').replace(/\d?>&\d/g, '')
+  return !/['"]|[^\s=(]\u0001|\u0001[^\s;|&)]/.test(plain) && plain.split(/&&|\|\||[;|&\n]/).map((x) => x.trim()).filter(Boolean).every((x) => PROGRAMS.test(x))
 }
 
 async function main() {

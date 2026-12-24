@@ -1,0 +1,28 @@
+# M1292: with no agent installed, one press opens a practice room with scripted agents
+
+*Lane YF, 2026-12-24. Behind `labs.oneZoom`.*
+
+The first card (M1291) sends somebody with no Claude Code to Terminal and back. That is one clear way to a real agent, and
+until then there was nothing to see. Now the card's picture has a button, **See a practice room**, on those two steps
+(not installed, not signed in) and nowhere else.
+
+It opens a second window: the app's own new window over the played bridge of M1004 (`src/web/try`), with two rooms
+at work, a sentence to try, and "Practice copy: the agents follow a script, and nothing runs on your computer".
+
+- **It is a window of its own** because the app has to stay as it is behind it. `window.canvas` is one object in a page,
+  and a page that swapped it for a played one would have to be trusted to swap it back.
+- **It can reach nothing real**, by what it is not given (`main/practice-window.ts`): no preload, a session of its own
+  that is not kept, no permission, no address but the app's own page files. A page on disk counts every file as
+  `'self'`, so the last one is enforced on the session and not by the page's policy.
+- **It has no menu keys.** The menu acts on the app's window, and ⌘N pressed in the practice room would open a terminal
+  there. ⌘W closes the practice room.
+- **The page is built with the app** (`src/renderer/practice.html`), so it is always the same version and
+  needs no network. It adds one file of about 0.2 MB; the rest is shared. `practice.ts` says why it imports the app
+  after the bridge and never beside it: built together, the static order is lost and the window stays empty.
+- The published practice page and the website are not changed.
+
+**Limits.** Copy and paste by keyboard do not work in the practice room on a Mac, because there they are menu keys.
+The window was looked at on Linux, not on a Mac.
+
+**Checks.** `scripts/verify-one-first-room.cjs` opens it in the built app from the card and looks for each of the above;
+`verify-one-first-way` 16 says when it is offered.
