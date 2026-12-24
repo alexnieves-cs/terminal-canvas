@@ -43,6 +43,10 @@ after two of those the same question is not put again.
 - A payment is stopped where it can be recognised: by the words on the button, in English, and by a card field in the
   form. A page that hides both gets through.
 - "Continue to payment" is a step to a page and does not ask. The press on that page does.
+- A clickable box with no role and more than 120 letters of its own, in a group that takes the keyboard and holds a
+  long text, is pressed without a question even when it says "Pay now". Found by the breaker, left for a later part.
+- A no to a payment is remembered with the words the person read. A page that changes the words before the button can
+  bring the question back. Each one still needs the person's yes.
 - A PDF is not shown. Its page reads as empty.
 - A button whose words count down ("Pay (9)") cannot be allowed until it has stopped.
 - Pictures are pixels. A token on a page is scrubbed from its text and not from a picture of it, the same as the
