@@ -7,7 +7,11 @@ import { fileName, type DiffLine, type Moment } from './moments'
 export const MomentView = memo(function MomentView({ moment: m, room }: { moment: Moment; room: number }): JSX.Element {
   switch (m.kind) {
     case 'said':
-      return <div className="zv-said">{room === Infinity ? <Markdown text={m.text} /> : <p>{plain(m.text)}</p>}</div>
+      return <div className="zv-said">{room === Infinity ? <Markdown text={m.text} /> : <p>{plain(m.text)}</p>}{m.verdict !== undefined && <b className="zv-verdict">{m.verdict}</b>}</div>
+    case 'told':
+      return room === Infinity
+        ? <details className="zv-told"><summary>{m.what}</summary><p>{m.text}</p>{m.undelivered !== undefined && <small>{m.undelivered}</small>}</details>
+        : <p className="zv-told">{m.what}</p>
     case 'you':
       return <div className="zv-you"><p>{m.text}</p>{m.undelivered !== undefined && <small>{m.undelivered}</small>}</div>
     case 'thinking':

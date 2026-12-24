@@ -1,5 +1,5 @@
-import { freshName, goOn, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, tasksOf, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask } from '@shared/lead'
-import { type AgentId, makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
+import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, tasksOf, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask, whoGoesOn } from '@shared/lead'
+import { type AgentId, handoverState, makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
 
@@ -71,6 +71,9 @@ export interface DeskDoors {
   titleOf: (itemId: string) => string | undefined
   /** For a check: how long until the board has surely been kept. */
   keptMs?: number
+  /** The room's own buttons: whoever is at it stops first, then the next begins. Null, or why not. */
+  giveTo: (roomId: string, itemId: string, agent: AgentId) => Promise<string | null>
+  unblock: (roomId: string, itemId: string) => Promise<string | null>
   limit: () => number
   store: { read(): string | null; write(text: string): void }
   now: () => number
@@ -130,6 +133,8 @@ export interface Desk {
   undo(moveId: string): Promise<Said>
   /** Send a piece that waits for the person on its way, to this agent. */
   goOn(roomId: string, itemId: string, agent: AgentId): Promise<Said>
+  /** What was in the way of finished work is put right: the app tries its step again. */
+  unblock(roomId: string, itemId: string): Promise<Said>
   /** This workspace is open again, or for the first time: what was started just before it went may be missing from its board. */
   back(): void
   /** The person has read what went wrong. */
@@ -158,6 +163,42 @@ export function createDesk(doors: DeskDoors): Desk {
     const mine = last.then(job)
     last = mine.catch(() => undefined)
     return mine
+  }
+
+  /**
+   * A press on a piece of work. Not in turn: giving it on waits until the last agent has stopped, and the lead's other
+   * work need not wait for that. Pressed again for the same agent meanwhile, it is the same press. What went wrong names the
+   * task, and goes with that task's next press or once it has gone on: another may be under way.
+   */
+  const pressing = new Map<string, Promise<Said>>()
+  const failed = new Map<string, string>()
+  const press = (itemId: string, key: string, act: () => Promise<string | null>): Promise<Said> => {
+    const going = pressing.get(key)
+    if (going !== undefined) return going
+    if (state.problem !== undefined && state.problem === failed.get(itemId)) set({ problem: undefined })
+    failed.delete(itemId)
+    const mine = (async (): Promise<Said> => {
+      let why: string | null
+      try { why = await doors.here() ? await act() : AWAY } catch (e) { why = e instanceof Error ? e.message : String(e) }
+      if (why === null) return done
+      const title = doors.titleOf(itemId), problem = title === undefined ? why : `“${title}”: ${why}`
+      failed.set(itemId, problem)
+      set({ problem })
+      return no(why)
+    })().finally(() => { pressing.delete(key) })
+    pressing.set(key, mine)
+    return mine
+  }
+
+  /** A task that went on by another way, or is over, has no trouble left to tell of. */
+  const settle = (): void => {
+    for (const [itemId, said] of failed) {
+      const room = doors.rooms.get()?.find((r) => r.plan.some((w) => w.itemId === itemId))
+      const s = handoverState(room?.handovers.find((h) => h.itemId === itemId))
+      if (room !== undefined && (s.stuck || s.blocked !== undefined)) continue
+      failed.delete(itemId)
+      if (state.problem === said) set({ problem: undefined })
+    }
   }
 
   /** The rooms say this plan was started. */
@@ -314,6 +355,7 @@ export function createDesk(doors: DeskDoors): Desk {
 
     look: (factsOf) => inTurn(async () => {
       if (doors.rooms.get() === null || !await doors.here()) return
+      settle()
       if (returned) { returned = false; for (const d of state.begun) putBack(d); if (state.begun.length > 0) set({ begun: state.begun.map((d) => ({ ...d, at: doors.now() })) }); forgetSoon() }
       else if (state.begun.some((d) => doors.now() - d.at > BOARD_KEPT_MS)) set({ begun: state.begun.filter((d) => doors.now() - d.at <= BOARD_KEPT_MS) })
       if (state.drafts.some((d) => roomOf(d.roomId) === undefined)) set({ drafts: state.drafts.filter((d) => roomOf(d.roomId) !== undefined) })
@@ -359,14 +401,14 @@ export function createDesk(doors: DeskDoors): Desk {
       const kept = move.changes.flatMap((c) => (c.part === 'plan' && c.before === undefined ? [doors.removeTask(c.key)] : [])).filter((r) => r.kind === 'refused')
       return kept.length === 0 ? done : no(`It is taken back, but ${kept.length === 1 ? 'one task stays' : `${kept.length} tasks stay`} on the board: ${(kept[0] as { reason: string }).reason}`)
     }),
-    goOn: (roomId, itemId, agent) => inTurn(async () => {
-      const no = (reason: string): Said => { set({ problem: reason }); return { ok: false, reason } }
-      if (!await doors.here()) return no(AWAY)
-      const r = await doors.rooms.change((rooms) => goOn(rooms, roomId, itemId, agent, doors.now()))
-      if (!r.ok) return no(r.reason)
-      if (state.problem !== undefined) set({ problem: undefined })
-      return done
+    goOn: (roomId, itemId, agent) => press(itemId, `${itemId}/${agent}`, async () => {
+      const room = roomOf(roomId)
+      // It has it already: the first press was done before the button went.
+      if (handoverState(room?.handovers.find((h) => h.itemId === itemId)).agent === agent) return null
+      // Somebody else would get it now than the one the button named.
+      return room === undefined || whoGoesOn(room, itemId) !== agent ? 'The room has moved on. Look again' : doors.giveTo(roomId, itemId, agent)
     }),
+    unblock: (roomId, itemId) => press(itemId, `${itemId}/`, () => doors.unblock(roomId, itemId)),
     back: () => { returned = true },
     clear: () => { if (state.problem !== undefined) set({ problem: undefined }) },
     say: (problem) => set({ problem }),

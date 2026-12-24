@@ -33,5 +33,7 @@ for (const idea of IDEAS) {
   })
   note.append(b)
 }
+// Your own sentence is begun with Enter, and the plan opens where the note lies.
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('.z8-prompt') !== null) note.open = false }, true)
 document.addEventListener('pointerdown', (e) => { if (!note.contains(e.target as Node)) note.open = false }, true)
 document.body.append(note)

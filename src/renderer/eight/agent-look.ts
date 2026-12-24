@@ -35,13 +35,19 @@ export const HUES: readonly { fill: string; letter: string }[] = [
 
 export interface AgentLook { form: number; hue: number }
 
-/** The same id always looks the same, on every canvas and after a restart. */
-export function lookOf(id: string): AgentLook {
+/**
+ * The same id always looks the same, on every canvas and after a restart. Agents
+ * hired together have ids that differ by the number at the end, and stand side by
+ * side: that number picks the next colour and shape, so no two of eight match.
+ */
+export function lookOf(whole: string): AgentLook {
+  const [, id = whole, end = '0'] = /^(.*\D)(\d{1,3})$/.exec(whole) ?? []
+  const nth = Number(end)
   let h = 2166136261
   for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619) }
   // FNV's low bits move together for ids that differ by one letter; these two shifts part them.
   const mixed = (h ^ (h >>> 15)) >>> 0
-  return { form: mixed % FORMS.length, hue: (mixed >>> 8) % HUES.length }
+  return { form: (mixed + nth + (nth >>> 3)) % FORMS.length, hue: ((mixed >>> 8) + nth * 3) % HUES.length }
 }
 
 /** The first thing in a name a person would read as a letter, or a dot for a name with none. */

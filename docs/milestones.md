@@ -599,6 +599,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1002 | A room can take back a task nobody started, and ask who works in its folder. [Log](build-log/m1002-room-verbs.md). | ✅ done |
 | M1003 | Drafting a team or describing a tool no longer runs inside the folder it is about. [Log](build-log/m1003-planner-folder.md). | ✅ done |
 | M1004 | A practice room you can open from a link. [Log](build-log/m1004-practice-room.md). | ✅ done |
+| M1005 | Wave one, joined. [Log](build-log/m1005-wave-one-joined.md). | ✅ done |
 | M1006 | A room can record that the branch moved on. [Log](build-log/m1006-branch-moved-on.md). | ✅ done |
 | M1010 | The stylesheet is split. [Log](build-log/m1010-split-the-styling.md). | ✅ done |
 | M1020 | Canvas.tsx split by job. [Log](build-log/m1020-canvas-split.md). | ✅ done |
@@ -619,6 +620,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1101 | The floor of the One zoom window shows every room, who is in it, what each is doing and what waits for you. [Log](build-log/m1101-the-floor.md). | ✅ done |
 | M1102 | One camera goes through Floor, Room, Screen and Proof. [Log](build-log/m1102-one-camera.md). | ✅ done |
 | M1110 | A room moves its own work on: one agent builds, another breaks it, the first fixes it, a third reads it cold. [Log](build-log/m1110-room-runner.md). | ✅ done |
+| M1111 | A person stops, hands over and sends back work in a room, and work that falls behind is brought up to date. [Log](build-log/m1111-room-hands.md). | ✅ done |
+| M1112 | The room, with every agent's screen in the middle and what they say beside it. [Log](build-log/m1112-room-screen.md). | ✅ done |
 | M1120 | A running terminal can be lent to another screen, taken over, and handed back with nothing lost. [Log](build-log/m1120-lend-a-terminal.md). | ✅ done |
 | M1121 | An agent's live screen at every size, with the controls under the full one. [Log](build-log/m1121-live-screens.md). | ✅ done |
 | M1122 | A chat agent can be taken over at a safe point, and is told what you changed when you hand it back. [Log](build-log/m1122-take-over-a-chat.md). | ✅ done |
@@ -629,6 +632,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1133 | The lead run on real goals with real agents, and what that showed. [Log](build-log/m1133-lead-live.md). | ✅ done |
 | M1134 | Work the lead planned can be accepted by the room's rule. [Log](build-log/m1134-lead-accepts.md). | ✅ done |
 | M1135 | A pull request says when a new channel is not counted. [Log](build-log/m1135-ipc-count.md). | ✅ done |
+| M1136 | The plan gives work on the way the room does, and says when it is stopped. [Log](build-log/m1136-plan-uses-the-rooms-buttons.md). | ✅ done |
 | M1140 | A room's rule lands finished work by itself. [Log](build-log/m1140-room-rule-lands.md). | ✅ done |
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 
