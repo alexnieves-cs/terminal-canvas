@@ -12,6 +12,8 @@
 **Small follow-ups**
 - `one/floor/facts.ts` says "changed the same lines" of every clash. It can also be a file one side removed or turned
   into a folder. ZP fixes the same words in `one/proof/hops.ts`.
+- What a limit says in a room is main's sentence (`agent-handlers.ts`, `capSentence`). It ends "or start a new canvas", and
+  names some settings by their id and not as Settings shows them.
 - A turn the budget ends half way reads "was stopped before the work was done". The next try names the budget.
 - An agent's screen shows the raw verdict it ends with (`{"verdict":"held",...}`). It should read as a sentence.
 - The first builder gets no notes from the room. After Stop from the keyboard, focus is nowhere. At 820 px the second row of screens is cut.
