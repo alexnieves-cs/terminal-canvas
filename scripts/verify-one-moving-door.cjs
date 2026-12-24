@@ -200,7 +200,7 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
   })
   await check('door.look.4 what the look over says will come of it is what the room does: in every moved room, whatever had begun and whatever they let start', async () => {
     const said = {}, wrong = []
-    for (const state of ['todo', 'working', 'review', 'mixed']) for (const let_ of ['none', 'one', 'all']) {
+    for (const state of ['todo', 'working', 'review', 'done', 'mixed']) for (const let_ of ['none', 'one', 'all']) {
       const a = app(); moved(a)
       const ws = a.store.current().workspaces.find((x) => x.id === a.ws), mates = a.store.current().teammates
       const items = ws.workItems.map((i, n) => ({ itemId: i.id, state: state === 'mixed' ? ['todo', 'working'][n % 2] : state }))
@@ -220,7 +220,7 @@ const without = (raw) => { const l = JSON.parse(raw); for (const w of l.workspac
         for (let i = 0; i < 3; i += 1) { clock += 120_000; await w.runner.look() }
         const given = w.rooms.get()[0].handovers.filter((h) => h.events.some((e) => e.kind === 'assigned')).map((h) => h.itemId)
         said[comes.kind] = (said[comes.kind] ?? 0) + 1
-        if ((given.length > 0) !== (comes.kind === 'starts') || given.some((x) => !work.includes(x))) wrong.push([state, let_, room.team.length, comes, given])
+        if ((state === 'done' && let_ === 'none' && given.length > 0) || (given.length > 0) !== (comes.kind === 'starts') || given.some((x) => !work.includes(x))) wrong.push([state, let_, room.team.length, comes, given])
       }
     }
     return (wrong.length === 0 && ['nothing', 'starts', 'hires', 'nobody', 'paused'].every((k) => said[k] > 0)) || { said, wrong: wrong.slice(0, 5) }

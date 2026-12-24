@@ -17,7 +17,7 @@ The screen over M1301, in `src/renderer/one/moving/`. In the new window only, be
 
 ## Decisions worth knowing
 
-- **Work that had begun waits.** A task that was being worked on, or that waited for a review, has nothing built in the
+- **Work that had begun waits.** A task that was being worked on, waited for a review, or was finished since, has nothing built in the
   room's own copy, so the room would build it again from nothing. The look over records it as blocked, with a sentence
   that says why, and the person turns on what they do want built there.
 - **The look over does not guess what will start.** `comesOf` asks the room's own rules. Two pieces that had begun wait

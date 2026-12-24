@@ -32,7 +32,7 @@ export function staying(plan: MovePlan): { why: string; things: Placement[] }[] 
 export function askedOf(c: MoveChanges): MoveChanges {
   const without = c.without ?? [], put = Object.entries(c.put ?? {}), gone = put.filter(([, to]) => without.includes(to))
   return {
-    names: Object.fromEntries(Object.entries(c.names ?? {}).filter(([, name]) => name.trim() !== '')),
+    names: Object.fromEntries(Object.entries(c.names ?? {}).filter(([, name]) => /[^\s\p{Cf}]/u.test(name))),
     without: [...new Set([...without, ...gone.map(([ref]) => ref)])],
     put: Object.fromEntries(put.filter(([, to]) => !without.includes(to)))
   }

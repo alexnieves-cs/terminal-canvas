@@ -11,7 +11,9 @@ import type { WorkItemState } from '../work-items'
  */
 export const HELD: Partial<Record<WorkItemState, string>> = {
   working: 'It was being worked on before it came into this room. Give it to somebody when it should go on',
-  review: 'It was waiting for your review before it came into this room. Give it to somebody when it should go on'
+  review: 'It was waiting for your review before it came into this room. Give it to somebody when it should go on',
+  // Finished on the canvas after the move: the plan of a move leaves such a task where it is, for the same reason.
+  done: 'It was finished on the canvas and no merge was recorded. Give it to somebody only if it should be built again'
 }
 const REASONS = Object.values(HELD)
 export const isHeld = (why: string): boolean => REASONS.includes(why)

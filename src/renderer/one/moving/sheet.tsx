@@ -39,26 +39,30 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
   const making = useRef(false)
   const { plan } = seen
 
+  const ask = useCallback((next: MoveChanges): Promise<MoveLook> => window.canvas.moving.look(workspaceId, next).catch((e: unknown): MoveLook => ({ kind: 'refused', reason: e instanceof Error ? e.message : String(e) })), [workspaceId])
   const change = useCallback((did: MoveChanges): void => {
     if (making.current) return
     setChanges(did)
     const next = askedOf(did)
     setProblem(null)
-    const mine = { changes: next, answer: window.canvas.moving.look(workspaceId, next).catch((e: unknown): MoveLook => ({ kind: 'refused', reason: e instanceof Error ? e.message : String(e) })) }
+    const mine = { changes: next, answer: ask(next) }
     newest.current = mine
     void mine.answer.then((look) => {
       if (!here.current || newest.current !== mine) return
       if (look.kind === 'plan') setSeen(look)
       else setProblem(look.reason)
     })
-  }, [workspaceId])
+  }, [ask])
 
   const make = async (): Promise<void> => {
     if (making.current) return
     making.current = true
     setBusy(true)
     try {
-      const drawn = seen.seal, asked = newest.current, look = await asked.answer
+      const drawn = seen.seal, asked = newest.current
+      let look = await asked.answer
+      // One that failed is asked again, or the button would give the same old answer for ever.
+      if (look.kind === 'refused') { look = await ask(asked.changes); asked.answer = Promise.resolve(look) }
       if (!here.current) return
       if (look.kind === 'refused') { setProblem(look.reason); return }
       if (look.seal !== drawn) {

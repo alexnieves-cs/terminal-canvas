@@ -117,7 +117,7 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
               <LeadLine onUndo={said?.undo === undefined ? undefined : () => { void undo(said.undo as string) }}>{said?.words ?? newer}</LeadLine>
             </div>)}
           {!card && !isNew && some && <Button look="quiet" onClick={() => { void begin() }}>Bring in work</Button>}
-          {last !== null && said?.undo === undefined && <Button look="quiet" disabled={busy} onClick={() => { void undo(last.moveId) }}>{`Undo bringing in ${count(last.rooms.length, 'room')}`}</Button>}
+          {last !== null && said?.undo === undefined && <Button look="quiet" disabled={busy} onClick={() => { void undo(last.moveId) }}>{`Undo bringing in “${last.rooms[0]?.name ?? ''}”${last.rooms.length > 1 ? ` and ${last.rooms.length - 1} more` : ''}`}</Button>}
         </div>)}
       {open && seen !== null && <MoveSheet workspaceId={workspaceId} first={seen} onClose={() => { setOpen(false) }} onMoved={(id, n) => { void moved(id, n) }} onShow={show} />}
     </>

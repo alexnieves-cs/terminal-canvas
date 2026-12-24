@@ -91,6 +91,13 @@ app.whenReady().then(async () => {
   await until(`document.querySelector('.one-move__trouble')`, 'the refusal')
   eq('moving.screen.6 a refusal is shown in the sheet, and the button is there to press again', await js(`return [document.querySelector('.one-move__trouble').textContent, btn('Make ').disabled, rooms().length]`), ['The disk is full', false, 0])
 
+  await open(''); await sheet()
+  await js(`window.realLook = canvas.moving.look; canvas.moving.look = async () => { throw new Error('No answer') }; field(cards()[1].querySelector('input'), 'Rate limits')`)
+  await until(`document.querySelector('.one-move__trouble')?.textContent === 'No answer'`, 'the failed look')
+  await js(`canvas.moving.look = window.realLook; btn('Make ').click()`); await until(`names()[1] === 'Rate limits' && document.querySelector('.one-move__trouble').textContent.startsWith('Your last')`, 'asked again')
+  await js(`btn('Make ').click()`); await until(`rooms().length === 5`, 'the rooms after a failed look')
+  eq('moving.screen.14 an answer that failed is asked for again by the button', await js(`return rooms().some((r) => r.name === 'Rate limits')`), true)
+
   // By keyboard alone.
   await open('')
   await js(`btn('See what').focus()`); await key('Enter'); await until(`cards().length > 0`, 'the plan by keyboard')
