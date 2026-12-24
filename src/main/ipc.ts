@@ -9,6 +9,8 @@ import { FULL_SETTING } from '../shared/labs'
 import { INERT_TASKS, type TaskHandlers } from './task-evidence'
 import { receiptFromBridge } from './proof-attach'
 import { NO_RULES } from '../shared/accept-rules'
+import { PHONE_OFF, readPhoneAct } from '../shared/phone-door'
+import type { PhoneHandlers } from './phone-wiring'
 import type { UsageRow } from '@shared/run-ledger'
 import type { SkillWriteRequest, SkillCreateRequest, SkillRenameRequest, SkillDeleteRequest } from '@shared/ipc-contract'
 import type { PreviewCaptureResult, AssetPutResult, NodeFetchResult, PortableWriteResult, PortableReadResult } from '@shared/ipc-contract'
@@ -778,6 +780,8 @@ export interface IpcDeps {
   panelKits?: PanelKitHandlers;
   /** M894. The data key's state and the person's start-over (bootstrap/sealing-door.ts). */
   sealingDoor?: SealingDoor;
+  /** M1310. The phone's door (main/phone-wiring.ts). Absent: no phone is ever let in. */
+  phones?: PhoneHandlers;
 }
 
 export function registerIpcHandlers(deps: IpcDeps
@@ -996,6 +1000,14 @@ export function registerIpcHandlers(deps: IpcDeps
     const r = req as { itemId?: unknown; receipt?: unknown; room?: unknown } | null
     const receipt = receiptFromBridge(r?.receipt)
     return rules === undefined || typeof r?.itemId !== 'string' || receipt === undefined ? { kind: 'none' } : rules.consider({ itemId: r.itemId, receipt, ...(r.room === true ? { room: true as const } : {}) })
+  })
+  // M1310. An unwired process has no door, and an act it cannot read does nothing.
+  const phones = deps.phones
+  ipcMain.handle(IPC.PHONE_VIEW, () => phones?.view() ?? PHONE_OFF)
+  ipcMain.handle(IPC.PHONE_ACT, (_event, raw: unknown) => {
+    const act = readPhoneAct(raw)
+    if (phones === undefined || act === null) return { ok: false, reason: phones === undefined ? 'phones are not wired in this process' : 'that is not something this can do', view: phones?.view() ?? PHONE_OFF }
+    return phones.act(act)
   })
   // M479. Shape-checked here; the radar reads each lane's repository itself.
   ipcMain.handle(IPC.LANE_RADAR, (_event, raw: unknown) => {
