@@ -6,6 +6,10 @@
 # hosted Macs are not the same machine. It prints and never fails on a number:
 # a hosted Mac's GPU is virtual, so no figure here is a limit. Five runs
 # of each tree since M1021; about fifteen minutes on one macOS runner.
+#
+# M1270. By hand, `what: one` runs scripts/bench-one.cjs instead: thirty busy
+# agents in the One zoom window. It never runs by itself on a pull request:
+# twelve lanes edit that window, and there are few hosted Macs.
 name: bench-panels
 
 on:
@@ -13,6 +17,16 @@ on:
     inputs:
       base:
         description: 'The ref to compare against (empty: this tree alone)'
+        required: false
+        default: ''
+      what:
+        description: 'panels: the canvas. one: the One zoom window'
+        required: false
+        type: choice
+        options: [panels, one]
+        default: panels
+      flags:
+        description: 'More flags for bench-one, such as --only floor,fly'
         required: false
         default: ''
   pull_request:
@@ -39,7 +53,7 @@ on:
       - src/renderer/styles/**
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.what || 'panels' }}
   cancel-in-progress: true
 
 permissions:
@@ -78,15 +92,29 @@ jobs:
             (cd "$RUNNER_TEMP/base" && npx electron-vite build)
           fi
       - name: Thirty live panels
+        if: inputs.what != 'one'
         shell: bash
         run: |
           set -euo pipefail
           args=(); if [ -n "$BASE" ]; then args=(--base "$RUNNER_TEMP/base"); fi
           caffeinate -dims node scripts/bench-panels.cjs --runs 5 ${args[@]+"${args[@]}"}
+      - name: Thirty agents in One zoom
+        if: inputs.what == 'one'
+        shell: bash
+        env:
+          FLAGS: ${{ inputs.flags }}
+        run: |
+          set -euo pipefail
+          args=(); if [ -n "$BASE" ]; then args=(--base "$RUNNER_TEMP/base"); fi
+          read -ra more <<< "$FLAGS"
+          caffeinate -dims node scripts/bench-one.cjs ${args[@]+"${args[@]}"} ${more[@]+"${more[@]}"}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bench-panels-${{ github.run_id }}
-          path: out/bench-panels.json
+          path: |
+            out/bench-panels.json
+            out/bench-one.json
+            out/bench-shots
           if-no-files-found: ignore
           retention-days: 30

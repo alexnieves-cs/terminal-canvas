@@ -1,0 +1,260 @@
+/* M1270. Thirty busy agents in the One zoom window of the BUILT app: how long a
+   frame takes, and what a slow one was spent on.
+
+     npm run build && node scripts/bench-one.cjs
+     node scripts/bench-one.cjs --base <a built worktree>    before and after, in turns
+     xvfb-run -a -s "-screen 0 1700x1100x24" node scripts/bench-one.cjs --runs 1   (Linux)
+
+   WHAT IS REAL. The app is out/main/index.js, launched as `npm start` does. Half
+   of the agents are terminals with a program that prints (lib/perf-agent.cjs), and
+   half are chats, each its own process that sends what the Claude CLI sends while
+   it works (fixtures/busy-agent/claude) and never stops. They stand in rooms made
+   with the app's own moves. The rooms have no tasks, so the lead and the runner idle.
+
+     bare     the new window before there is an agent: what this machine can do
+     floor    at rest on the floor, everybody working
+     room     at rest in the largest room, with every agent's screen
+     screen   at rest on one chat's screen
+     terminal at rest on one terminal's screen
+     pan      a room slid sideways to the next one and back
+     zoom     a mouse wheel in from the floor to a room, and out again
+     pinch    the same with a pinch, a room further: floor, room, screen and back
+     fly      a press goes in, a key goes out: floor, room, screen, room, floor
+
+   THE NUMBERS are animation-frame deltas pooled over the runs. LIMIT_MS is not
+   16.7: a hosted Mac's clock wobbles to 18.7 on an empty page. A frame that shows
+   30 ms here missed one on any machine. The timed pass runs without a profiler, and
+   says what its longest frames were spent on through the browser's own
+   long-animation-frame entries. A second pass is profiled (lib/frame-profile.cjs).
+
+   `canvas renders` is how often the covered 7.x canvas rendered while nobody could see it.
+   Trees take turns, run by run. Only trees of one job can be compared.
+
+   Flags: --tree <dir> --base <dir> --terminals 15 --chats 15 --runs 3 --seconds 6
+          --only floor,fly --no-profile --out <file> --shots <dir> */
+'use strict'
+
+const { chmodSync, existsSync, mkdirSync, writeFileSync } = require('node:fs')
+const { dirname, join, resolve } = require('node:path')
+const os = require('node:os')
+const { buildSync } = require('esbuild')
+const R = require('./lib/real-app.cjs')
+const W = require('./lib/first-run-walk.cjs')
+const { AGENT_SH } = require('./lib/perf-agent.cjs')
+const { SLOW_MS, profiled, stats, round } = require('./lib/frame-profile.cjs')
+
+const LIMIT_MS = 20
+const WORST_MS = 50
+const PHASES = ['floor', 'room', 'screen', 'terminal', 'pan', 'zoom', 'pinch', 'fly']
+const BUSY_BIN = join(R.ROOT, 'scripts', 'fixtures', 'busy-agent')
+
+function flags(argv) {
+  const f = { tree: R.ROOT, base: null, terminals: 15, chats: 15, runs: 3, seconds: 6, only: PHASES, profile: true, shots: null, out: join(R.ROOT, 'out', 'bench-one.json') }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    const val = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${a} needs a value`); return v }
+    if (a === '--tree') f.tree = resolve(val())
+    else if (a === '--base') f.base = resolve(val())
+    else if (a === '--terminals') f.terminals = Number(val())
+    else if (a === '--chats') f.chats = Number(val())
+    else if (a === '--runs') f.runs = Number(val())
+    else if (a === '--seconds') f.seconds = Number(val())
+    else if (a === '--only') f.only = val().split(',')
+    else if (a === '--out') f.out = resolve(val())
+    else if (a === '--shots') f.shots = resolve(val())
+    else if (a === '--no-profile') f.profile = false
+    else throw new Error(`unknown flag ${a}`)
+  }
+  for (const k of ['terminals', 'chats', 'runs', 'seconds']) if (!Number.isInteger(f[k]) || f[k] < 1) throw new Error(`--${k} must be a whole number`)
+  for (const p of f.only) if (!PHASES.includes(p)) throw new Error(`no phase ${p}`)
+  return f
+}
+
+/* ---- the rooms --------------------------------------------------------- */
+
+const rooms = (() => {
+  const { outputFiles } = buildSync({ entryPoints: [join(R.ROOT, 'src/shared/rooms/index.ts')], bundle: true, write: false, platform: 'node', format: 'cjs', alias: { '@shared': join(R.ROOT, 'src/shared') } })
+  const mod = { exports: {} }
+  new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, require)
+  return mod.exports
+})()
+
+/* The first room is large, the rest share what is left. Terminals and chats alternate, so every room has both. */
+const ROOMS = [['web', 'Web app', 'Members can take their recipes with them'], ['pay', 'Payments', 'No charge is ever taken twice'], ['api', 'Search API', 'Answers in 80 milliseconds'], ['doc', 'The guide', 'Every step has a picture'], ['mob', 'Phone app', 'It opens without a network'], ['ops', 'Deploys', 'A release takes one press']]
+function makeRooms(terminals, chats) {
+  const mixed = []
+  for (let i = 0; i < Math.max(terminals.length, chats.length); i += 1) mixed.push(...[terminals[i], chats[i]].filter((x) => x !== undefined))
+  const must = (x) => { if (!x.ok) throw new Error(x.reason); return x.value }
+  let at = Date.now() - 3_600_000, list = ROOMS.map(([id, name, goal]) => must(rooms.newRoom({ id, name, goal, at: at += 1000 })))
+  const large = Math.min(mixed.length, 10)
+  mixed.forEach((panelId, i) => {
+    const roomId = i < large ? ROOMS[0][0] : ROOMS[1 + (i - large) % (ROOMS.length - 1)][0]
+    list = must(rooms.makeMove(list, { kind: 'hire', roomId, agentId: `p:${panelId}`, panelId }, { id: `m${i}`, at: at += 1000, by: 'lead', why: 'The work needs somebody' }))
+  })
+  return { list, mixed }
+}
+
+/* ---- driving, in the page ------------------------------------------------ */
+
+const DRIVE = `window.__bench = (() => {
+  const q = (s) => document.querySelector(s), raf = () => new Promise(requestAnimationFrame), sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const level = () => q('.one-layer[data-here]')?.dataset.oneLevel
+  const still = () => !q('.one-stage').hasAttribute('data-moving')
+  const rest = async (want, ms = 8000) => { const end = performance.now() + ms; while (!(level() === want && still())) { if (performance.now() > end) throw new Error('never came to rest at ' + want + ', at ' + level()); await sleep(16) } }
+  const key = (k, more = {}) => (document.activeElement ?? q('.one-stage')).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more }))
+  const card = () => q('[data-room-card="web"] .one-floor__card')
+  const tile = (id) => q('.one-layer[data-one-level="room"] [data-screen-of="' + id + '"]')
+  const toFloor = async () => { if (level() !== 'floor') { q('.one-stage').focus(); key('0', { metaKey: true }) } await rest('floor') }
+  const toRoom = async () => { if (level() === 'room' && still()) return; await toFloor(); card().click(); await rest('room') }
+  const toScreen = async (id) => { await toRoom(); tile(id).querySelector('.room__screen').click(); await rest('screen') }
+  const middle = (el) => { const r = el.getBoundingClientRect(); return { clientX: r.x + r.width / 2, clientY: Math.min(innerHeight - 160, r.y + r.height / 2) } }
+  // One wheel event a frame, as a hand on a trackpad sends them, then a pause in which the camera settles.
+  const push = async (el, frames, more) => { const at = middle(el); for (let i = 0; i < frames; i += 1) { el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...at, ...more })); await raf() } await sleep(700) }
+  const settled = async () => { const end = performance.now() + 8000; while (!still() && performance.now() < end) await sleep(16) }
+  const seen = {}
+  const moves = {
+    fly: async (id) => { card().click(); await rest('room'); await sleep(150); tile(id).querySelector('.room__screen').click(); await rest('screen'); await sleep(150); key('Escape'); await rest('room'); await sleep(150); key('Escape'); await rest('floor'); await sleep(150) },
+    zoom: async () => { await push(card(), 12, { deltaY: -60 }); await settled(); await push(q('.one-stage'), 12, { deltaY: 60 }); await settled(); if (level() !== 'floor') await toFloor() },
+    pinch: async (id) => { await push(card(), 24, { deltaY: -9, ctrlKey: true }); await settled(); if (level() === 'room') { await push(tile(id), 24, { deltaY: -9, ctrlKey: true }); await settled() } for (let i = 0; i < 4 && level() !== 'floor'; i += 1) { await push(q('.one-stage'), 24, { deltaY: 9, ctrlKey: true }); await settled() } },
+    pan: async () => { for (const d of [1, -1]) { const here = q('.one-layer[data-here]'); await push(here, 24, { deltaX: d * 40 }); await settled() } if (level() !== 'room') await toRoom() }
+  }
+  return {
+    start: async (phase, id) => { if (phase === 'room' || phase === 'pan') await toRoom(); else if (phase === 'screen' || phase === 'terminal') await toScreen(id); else await toFloor(); await sleep(600); return level() },
+    /* Frame deltas for ms, while the phase's movement repeats. */
+    run: async (phase, ms, id) => {
+      const dts = [], long = []; let hidden = document.hidden, on = true, last = -1, failed = null
+      const watch = new PerformanceObserver((list) => { for (const e of list.getEntries()) long.push(e) })
+      watch.observe({ type: 'long-animation-frame', buffered: false })
+      window.__panelRenders?.forget()
+      const t0 = performance.now(), levels = new Set()
+      const step = (now) => { if (!on) return; if (last >= 0) dts.push(now - last); last = now; if (document.hidden) hidden = true; levels.add(level()); requestAnimationFrame(step) }
+      requestAnimationFrame(step)
+      let times = 0
+      if (moves[phase] === undefined) await sleep(ms)
+      else while (performance.now() - t0 < ms) { try { await moves[phase](id) } catch (e) { failed = String(e); break } times += 1 }
+      on = false; watch.disconnect()
+      const took = performance.now() - t0
+      const slowest = long.sort((a, b) => b.duration - a.duration).slice(0, 4).map((e) => ({
+        ms: Math.round(e.duration), blocked: Math.round(e.blockingDuration), render: Math.round(e.renderStart === 0 ? 0 : e.startTime + e.duration - e.renderStart), layout: Math.round(e.styleAndLayoutStart === 0 ? 0 : e.startTime + e.duration - e.styleAndLayoutStart),
+        scripts: e.scripts.sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => Math.round(s.duration) + ' ms ' + s.invoker + ' > ' + (s.sourceFunctionName || '?') + ' ' + (s.sourceURL.split('/').pop() ?? '') + ':' + s.sourceCharPosition + (s.forcedStyleAndLayoutDuration > 1 ? ' (layout ' + Math.round(s.forcedStyleAndLayoutDuration) + ')' : '')) }))
+      return { dts, hidden, times, took, failed, slowest, levels: [...levels], canvas: window.__panelRenders?.canvas() ?? null }
+    }
+  }
+})(); 0`
+
+/* ---- one run --------------------------------------------------------------- */
+
+const live = { stop: null }
+
+async function runOnce(tree, f, index) {
+  const say = (s) => console.log(`[one ${new Date().toISOString().slice(11, 19)}] ${tree.label} run ${index + 1}: ${s}`)
+  // A home of its own, whose only `claude` is the busy one.
+  const machine = W.cleanMachine('one')
+  const { userData, repo } = machine
+  const script = join(userData, 'agent.sh')
+  writeFileSync(script, AGENT_SH)
+  chmodSync(join(BUSY_BIN, 'claude'), 0o755)
+  const socket = `one-${'x'.repeat(120)}` // too long for tmux, so the app takes its direct backend (perf-stage1.cjs says why)
+  // `__m73Chat` and the render counts are the harness's doors, open under TC_FULL as in every suite.
+  const app = R.launchApp({ userData, socket, root: tree.dir, env: W.walkEnv(machine, { TC_FULL: '1', PATH: `${BUSY_BIN}:${process.env.PATH}` }) })
+  live.stop = async () => { await app.kill(); R.cleanup(userData, socket) }
+  try {
+    await app.ready()
+    // It must be the size of a real window whatever screen the runner has, and drawn as if in front.
+    await app.page.send('Page.bringToFront').catch(() => {})
+    await app.page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    // A hosted Mac asks for less motion, and then there is no flight to time.
+    await app.page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+    await R.waitUntil(() => app.js(`!!document.querySelector('[data-onboard-skip]')`), 6000, 100)
+    await app.js(`document.querySelector('[data-onboard-skip]')?.click(), true`)
+    await R.waitUntil(() => app.js(`!document.querySelector('.startup-splash')`), 8000, 100)
+    await app.js(`document.querySelector('[data-guide-skip]')?.click(), true`)
+    const gpu = await app.js(`(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'none'; const x = g.getExtension('WEBGL_debug_renderer_info'); const s = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return s })()`)
+    const setting = (id, v) => app.js(`window.canvas.settings.set(${JSON.stringify(id)}, ${JSON.stringify(v)}).then(() => true)`)
+    const over = (on) => setting('labs.oneZoom', on).then(() => R.waitUntil(() => app.js(`(document.querySelector('.one') !== null) === ${on}`), 15000, 50))
+    if (!(await over(true))) throw new Error('the new window never opened')
+    await app.js(DRIVE)
+    await R.sleep(1500)
+    const bare = await app.js(`window.__bench.run('bare', ${f.seconds * 1000})`)
+    await over(false)
+
+    const terminals = await R.openPanels(app, f.terminals, 15000, Array(f.terminals).fill(repo))
+    const before = new Set(await app.js(`[...document.querySelectorAll('.panel')].map((p) => p.dataset.panelId)`))
+    for (let i = 0; i < f.chats; i += 1) {
+      const r = await app.js(`window.__m73Chat(${JSON.stringify(repo)})`)
+      if (r.kind !== 'spawned') throw new Error(`a chat was not opened: ${r.reason}`)
+    }
+    const chats = (await app.js(`[...document.querySelectorAll('.panel[data-panel-kind="chat"]')].map((p) => p.dataset.panelId)`)).filter((id) => !before.has(id))
+    if (chats.length !== f.chats) throw new Error(`${chats.length} chats on the canvas, not ${f.chats}`)
+    for (const id of chats) {
+      const sent = await app.js(`window.canvas.agentSession.send(${JSON.stringify(id)}, 'Go on until it is done', [])`)
+      if (sent === undefined || sent.kind === 'refused') throw new Error(`a chat took no message: ${JSON.stringify(sent)}`)
+    }
+    for (let i = 0; i < terminals.length; i += 1) await app.js(`window.canvas.pty.write({ panelId: ${JSON.stringify(terminals[i])}, data: ${JSON.stringify(`sh '${script}' 1 ${i}\n`)} }).then(() => true)`)
+    const { list } = makeRooms(terminals, chats)
+    const workspace = await app.js(`window.canvas.workspace.list().then((l) => l.find((w) => w.active).id)`)
+    const saved = await app.js(`window.canvas.room.save(${JSON.stringify(workspace)}, { rooms: ${JSON.stringify(list.map((r) => ({ ...r, rev: 0 })))} })`)
+    if (saved.kind !== 'saved') throw new Error(`the rooms were not kept: ${saved.reason ?? saved.kind}`)
+    if (!(await over(true))) throw new Error('the new window never opened over the agents')
+    if (!(await R.waitUntil(() => app.js(`document.querySelectorAll('.one-floor__card').length === ${ROOMS.length}`), 8000, 50))) throw new Error('the floor never showed its rooms')
+    const idOf = { screen: chats[0], terminal: terminals[0], pinch: chats[0], fly: chats[1] ?? chats[0] }
+    const go = (p, ms) => app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)}).then(() => window.__bench.run('${p}', ${ms}, ${JSON.stringify(idOf[p] ?? null)}))`)
+    say(`${terminals.length} terminals and ${chats.length} chats at work (gpu: ${gpu})`)
+    // Warm: once through, kept out of the numbers.
+    for (const p of f.only) await go(p, 2000)
+    const out = { tree: tree.label, run: index + 1, gpu, phases: { bare }, profile: {} }
+    for (const p of f.only) {
+      const r = await go(p, f.seconds * 1000)
+      if (r.failed !== null) throw new Error(`${p}: ${r.failed}`)
+      out.phases[p] = r
+      if (f.shots !== null && index === 0) { mkdirSync(f.shots, { recursive: true }); const { data } = await app.page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(f.shots, `${tree.label}-${p}.png`), Buffer.from(data, 'base64')) }
+    }
+    const busy = await app.js(`window.canvas.agentSession.list().then((l) => l.filter((s) => s.status === 'busy' || s.status === 'working' || s.status === 'running').length).catch(() => null)`)
+    out.busyChats = busy
+    out.memoryMb = Math.round(R.processTree(app.pid).filter((x) => /electron|crashpad/i.test(x.comm)).reduce((a, x) => a + x.rssKb, 0) / 1024)
+    if (f.profile && index === 0) for (const p of f.only) { await app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)})`); out.profile[p] = await profiled(app, () => app.js(`window.__bench.run('${p}', 3000, ${JSON.stringify(idOf[p] ?? null)}).then(() => 0)`)) }
+    say(['bare', ...f.only].map((p) => { const s = stats(out.phases[p].dts); return `${p} ${s.p95}/${s.max}` }).join(', ') + ` (p95/longest), ${busy} chats still at work`)
+    return out
+  } finally {
+    await app.quit(20_000).catch(() => app.kill())
+    R.cleanup(userData, socket)
+    live.stop = null
+  }
+}
+
+;(async () => {
+  const f = flags(process.argv.slice(2))
+  const trees = [...(f.base ? [{ label: 'before', dir: f.base }] : []), { label: f.base ? 'after' : 'tree', dir: f.tree }]
+  for (const t of trees) if (!existsSync(join(t.dir, 'out', 'main', 'index.js'))) throw new Error(`no build in ${t.dir}: run npm run build there first`)
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { void (async () => { if (live.stop) await live.stop(); process.exit(130) })() })
+  const runs = []
+  for (let i = 0; i < f.runs; i++) for (const t of i % 2 ? [...trees].reverse() : trees) runs.push(await runOnce(t, f, i))
+
+  const summary = {}
+  console.log(`\nONE ZOOM: ${f.terminals} terminals and ${f.chats} chats at work, ${f.runs} runs of ${f.seconds} s a phase, ${process.platform} ${os.cpus()[0]?.model}, gpu ${runs[0].gpu}`)
+  console.log(['phase', 'tree', 'frames', 'p50', 'p95', 'p95 by run', 'longest', `>${LIMIT_MS}ms %`, `>${WORST_MS}ms`, 'canvas renders/s'].map((x, i) => x.padEnd(i === 5 ? 26 : 10)).join(''))
+  for (const p of ['bare', ...f.only]) for (const t of trees) {
+    const mine = runs.filter((r) => r.tree === t.label).map((r) => r.phases[p])
+    const dts = mine.flatMap((r) => r.dts), s = stats(dts)
+    const row = { ...s, over: round(100 * dts.filter((d) => d > LIMIT_MS).length / dts.length), worst: dts.filter((d) => d > WORST_MS).length, p95ByRun: mine.map((r) => stats(r.dts).p95), canvasPerS: round(mine.reduce((a, r) => a + (r.canvas ?? 0), 0) / mine.reduce((a, r) => a + r.took / 1000, 0)), hidden: mine.some((r) => r.hidden), levels: [...new Set(mine.flatMap((r) => r.levels))] }
+    ;(summary[t.label] ??= {})[p] = row
+    console.log([p, t.label, s.frames, s.p50, s.p95, row.p95ByRun.join(' '), s.max, row.over, row.worst, row.canvasPerS].map((x, i) => String(x).padEnd(i === 5 ? 26 : 10)).join('') + (row.hidden ? ' WINDOW HIDDEN: these time a throttle' : ''))
+  }
+  for (const t of trees) console.log(`memory ${t.label}: ${runs.filter((r) => r.tree === t.label).map((r) => r.memoryMb).join(', ')} MB`)
+  for (const t of trees) for (const p of f.only) {
+    const slow = runs.filter((r) => r.tree === t.label).flatMap((r) => r.phases[p].slowest).sort((a, b) => b.ms - a.ms).slice(0, 4)
+    for (const e of slow) console.log(`LONG ${t.label} ${p}: ${e.ms} ms, of it rendering ${e.render} (style and layout ${e.layout}). ${e.scripts.join(' | ')}`)
+  }
+  for (const r of runs) for (const [p, a] of Object.entries(r.profile)) {
+    if (!a) continue
+    console.log(`\nWHERE ${r.tree} ${p}: ${a.slowFrames} of ${a.frames} frames over ${SLOW_MS} ms, mean ${a.slowMeanMs} ms. Milliseconds a slow frame:`)
+    console.log(`  main thread   ${JSON.stringify(a.mainPerSlowFrameMs)}`)
+    console.log(`  other threads ${JSON.stringify(a.otherThreadsPerSlowFrameMs)}`)
+    console.log(`  in itself     ${a.selfPerSlowFrameMs.slice(0, 14).map(([k, ms]) => `${ms} ${k}`).join(' | ')}`)
+    console.log(`  with callees  ${a.inclusivePerSlowFrameMs.map(([k, ms]) => `${ms} ${k}`).join(' | ')}`)
+    console.log(`  every frame   ${JSON.stringify(a.mainPerFrameMs)}`)
+  }
+  mkdirSync(dirname(f.out), { recursive: true })
+  writeFileSync(f.out, JSON.stringify({ at: new Date().toISOString(), flags: f, summary, runs: runs.map((r) => ({ ...r, phases: Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, { ...v, dts: v.dts.map(round) }])) })) }, null, 1))
+  console.log(`\nJSON: ${f.out}`)
+})().catch(async (e) => { console.error(e); if (live.stop) await live.stop().catch(() => {}); process.exit(2) })
