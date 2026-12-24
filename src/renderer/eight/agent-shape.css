@@ -9,6 +9,8 @@
 [data-eight] .z8-agent svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 
 [data-eight] .z8-agent__track circle { fill: none; stroke: var(--z-tone-2); stroke-width: 5; }
+[data-eight] .z8-agent__track .z8-agent__cast { stroke: none; opacity: var(--z-cast); }
+[data-eight] .z8-agent[data-mark="idle"] .z8-agent__cast { opacity: calc(var(--z-cast) / 2); }
 [data-eight] .z8-agent__ring { transform: rotate(-90deg); }
 [data-eight] .z8-agent__ring circle { fill: none; stroke: var(--z-mark); stroke-width: 6; stroke-linecap: round; transition: stroke var(--z-t-2), stroke-dasharray var(--z-t-4) var(--z-ease); }
 [data-eight] .z8-agent[data-mark="check"] .z8-agent__ring circle { stroke-width: 7; }

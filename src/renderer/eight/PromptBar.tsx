@@ -200,7 +200,7 @@ export function PromptBar({
       if (files(event)) { event.preventDefault(); event.stopPropagation(); take(event.dataTransfer.files) }
     }
   }
-  const orb = <LeadOrb size={52} energy={thinking || listening ? 1 : focused && value !== '' ? 0.35 : 0} awake={awake || focused} />
+  const orb = <LeadOrb size={56} energy={thinking || listening ? 1 : focused && value !== '' ? 0.35 : 0} awake={awake || focused} />
 
   return (
     <form

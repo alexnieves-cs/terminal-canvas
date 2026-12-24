@@ -65,7 +65,10 @@ void main(){
   vec2 px=gl_FragCoord.xy,s=vec2(px.x,R.y*P-px.y)/P;
   vec3 c=texture2D(F,px/(R*P)).rgb;
   float d=max(dots(s-O,C),dots(s-O,C*.5)*A);
-  c=mix(c,mix(${glsl(GROUND.light.dot)},${glsl(GROUND.dark.dot)},D),d*mix(${GROUND.light.dotAmount.toFixed(3)},${GROUND.dark.dotAmount.toFixed(3)},D));
+  // Where light falls the dots catch it, so the ground reads as a surface and not as wallpaper.
+  vec3 p0=mix(${glsl(GROUND.light.paper)},${glsl(GROUND.dark.paper)},D),away=c-p0;float lit=min(1.,length(away)*2.6);
+  vec3 ink=mix(mix(${glsl(GROUND.light.dot)},${glsl(GROUND.dark.dot)},D),clamp(mix(c*c*.62,c*2.6+.12,D),0.,1.),lit*.75);
+  c=mix(c,ink,d*(.8+lit*.5)*mix(${GROUND.light.dotAmount.toFixed(3)},${GROUND.dark.dotAmount.toFixed(3)},D));
   c+=(fract(sin(dot(px,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;
   gl_FragColor=vec4(c,1.);
 }`

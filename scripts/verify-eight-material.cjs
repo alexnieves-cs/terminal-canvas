@@ -151,13 +151,20 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   const over = (top, under) => under.map((v, i) => v + (top[i] - v) * top[3])
   const head = tokens.get('--z-lit')
   const stops = [...head.matchAll(/light-dark\((#\w+), (#\w+)\)/g)].map((m) => ({ light: P.rgbOf(m[1]), dark: P.rgbOf(m[2]) }))
+  // The light from above, at its strongest, which is the last inset shadow of the paper's edge.
+  const fall = (name) => { const m = [...tokens.get(name).matchAll(/light-dark\(rgb\((.+?)\), rgb\((.+?)\)\)/g)].pop(), c = (v) => { const [r, gr, b, a] = v.split(/[ /]+/).map(Number); return [r / 255, gr / 255, b / 255, a] }; return { light: c(m[1]), dark: c(m[2]) } }
+  const glow = { '--z-sheet': fall('--z-edge'), '--z-sheet-need': fall('--z-edge-need') }
   const worst = new Map()
   const see = (name, r) => worst.set(name, Math.min(worst.get(name) ?? 99, r))
   for (const t of ['light', 'dark']) for (const k of blends) for (const s of [0, 0.5, 1]) {
     const g = G.litGround(t, k, s)
     for (const ink of ['--z-ink', '--z-ink-2']) see(`${t} ${ink} on the ground`, ratio(colour(ink, t), g))
     for (const [paper, inks] of [['--z-sheet', ['--z-ink', '--z-ink-2', '--z-ink-3', '--z-pri', '--z-need-ink']], ['--z-sheet-need', ['--z-ink', '--z-ink-2', '--z-need-ink']]])
-      for (const ink of inks) see(`${t} ${ink} on ${paper}`, ratio(colour(ink, t), over(colour(paper, t), g)))
+      for (const ink of inks) {
+        const flat = over(colour(paper, t), g)
+        see(`${t} ${ink} on ${paper}`, ratio(colour(ink, t), flat))
+        see(`${t} ${ink} on ${paper} where light falls on it`, ratio(colour(ink, t), over(glow[paper][t], flat)))
+      }
     // Large text: 3 to 1.
     stops.forEach((c, i) => see(`${t} headline stop ${i} on the ground`, ratio(c[t], g) * 1.5))
   }
@@ -175,6 +182,11 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   ok('eight.agent.2 an id always wears the same look, and ids one digit apart spread over every form and colour', say(L.lookOf('ada')) === say(L.lookOf('ada')) && seen.size === L.FORM_COUNT * L.HUES.length, `${seen.size} looks`)
   const matched = Array.from({ length: 300 }, (_, i) => Array.from({ length: 8 }, (_, n) => L.lookOf(`builder-${i % 7}-${i + n}`))).filter((team) => new Set(team.map((l) => l.hue)).size < 8 || new Set(team.map(say)).size < 8)
   ok('eight.agent.5 eight agents hired one after another wear eight colours', matched.length === 0, say(matched.slice(0, 2)))
+  // The light stands still while the body turns under it: past the shallowest bay of a form it would lie on the paper.
+  const shape = readFileSync(join(EIGHT, 'AgentShape.tsx'), 'utf8')
+  const bay = Math.min(...L.FORM_PATHS.map((d) => Math.min(...d.slice(1, -1).split('L').map((p) => { const [x, y] = p.split(' ').map(Number); return Math.hypot(x - 50, y - 50) }))))
+  const lit = [...shape.matchAll(/z8-agent__light" cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map((m) => Math.hypot(m[1] - 50, m[2] - 50) + Number(m[3]))
+  ok('eight.agent.6 the light and shade on an agent stay inside its shape at every turn', lit.length === 3 && Math.max(...lit) <= bay + 0.05, say({ bay, lit }))
   // Said without colour: every state draws a different ring or a different badge.
   const rings = P.MARKS.map((m) => `${L.ringDash(m, m === 'build' || m === 'check' ? 0.5 : null)} ${/need|done|fail/.test(m) ? m : ''}`)
   ok('eight.agent.3 no two states draw the same ring and sign, so none is told by colour alone', new Set(rings).size === P.MARKS.length && L.ringDash('build', null) !== L.ringDash('build', 0.5), say(rings))
