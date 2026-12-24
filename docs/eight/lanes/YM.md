@@ -19,3 +19,4 @@ and shows you. You approve it, change it or drop it. From then on every order to
 - Lessons and proposals exist (`src/main/learn.ts`, `lesson-proposal.ts`, `lesson-proof.ts`). A room's memory uses them; it is not a second learner.
 - A rule is text that goes into an agent. One that came from outside (an imported room) is inert until you have looked at it.
 - Many lanes ask you for a place in the room. Give each one a slot it fills from its own folder, not a copy in yours.
+- ZH left you a list in `docs/eight/state/ZH.md`. One is worth doing early: a clashed file renamed with git's marks still in it is not seen as a clash (`createClashReader`), so a room on Go ahead might accept it.
