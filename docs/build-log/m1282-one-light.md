@@ -18,8 +18,11 @@ No new part, layer or moving thing: the shapes have the same number of pictures 
 
 ## How it was judged
 
-A critic who saw pictures named A and B, and was not told which was which, was asked twice, with pictures in light and dark. See the pull request for what each said.
-What it named as faults the first time was taken in: a glint half as strong, amber down by a third, a larger and clearer lead, quieter dots.
+A critic who saw pictures named A and B, and was not told which was which, was asked twice, with pictures in light and dark. Both times
+ours won, by "clearly, not far": the first time on everything but the lead, which was split, and the second time on all five of depth, light
+on the shapes, type, the lead, and light and dark being equally good.
+What it named as faults the first time was taken in: a glint half as strong, amber down by a third, a larger and clearer lead, quieter dots. After the second the rings
+are a sixth thinner, so that a shape does not touch its ring.
 
 ## Checks
 
