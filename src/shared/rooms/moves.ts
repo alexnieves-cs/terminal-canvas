@@ -1,10 +1,11 @@
 import type { ReviewIdentity } from '../review-identity'
 import { applyEvent, handoverBegun, handoverOpen, handoverState, type HandoverState } from './handover'
+import { RULES_MAX, RULE_TEXT_MAX, ruleText, suggestionsOf } from './learned'
 import { answerWork, startProblem, type AgentRequest, type WaitingItem } from './rule'
 import { roomLine, roomText } from './text'
 import {
-  ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
-  type AgentId, type HandoverEvent, type Placed, type Room, type RoomChange, type RoomHandover, type RoomMove, type RoomNote, type RoomResult, type RoomRule, type RoomSeat, type RoomWork, type WorkRisk
+  ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PASSED_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
+  type AgentId, type HandoverEvent, type Placed, type Room, type RoomChange, type RoomHandover, type RoomMove, type RoomNote, type RoomPassed, type RoomResult, type RoomRule, type RoomSeat, type RoomWork, type WorkRisk
 } from './types'
 
 /**
@@ -25,7 +26,9 @@ import {
  * one move in two of them. An agent has one home and works in one place.
  *
  * The lead plans, hires, lends and remembers. The goal, the name and the rule
- * are yours alone: a lead that could set its own rule would have none.
+ * are yours alone: a lead that could set its own rule would have none. So is
+ * everything about what the room has learned: nothing binds an agent here
+ * without your yes (M1241).
  */
 
 /** Nothing is kept until it has been scrubbed, the first goal included. */
@@ -47,13 +50,24 @@ export type RoomAct =
   | { kind: 'return'; roomId: string; agentId: AgentId }
   | { kind: 'remember'; roomId: string; note: RoomNote }
   | { kind: 'forget'; roomId: string; noteId: string }
+  /**
+   * M1241. Your yes to a rule, in your words: a suggestion (`key`), a note somebody else wrote (`noteId` names it), or
+   * one of your own. With a rule that is there already, its new words.
+   */
+  | { kind: 'learn'; roomId: string; noteId: string; text: string; key?: string }
+  /** Lend a rule to every room, or stop. */
+  | { kind: 'share'; roomId: string; noteId: string; on: boolean }
+  /** It has not mattered for a long time, and you want it all the same. */
+  | { kind: 'keep'; roomId: string; noteId: string }
+  /** Not a rule. It is not suggested again. */
+  | { kind: 'pass'; roomId: string; key: string }
   | { kind: 'goal'; roomId: string; goal: string }
   | { kind: 'rename'; roomId: string; name: string }
   | { kind: 'rule'; roomId: string; rule: RoomRule }
 
 export interface MoveStamp { id: string; at: number; by: 'lead' | 'you'; why?: string }
 
-export const YOURS: readonly RoomAct['kind'][] = ['goal', 'rename', 'rule']
+export const YOURS: readonly RoomAct['kind'][] = ['learn', 'share', 'keep', 'pass', 'goal', 'rename', 'rule']
 
 const yes = <T>(value: T): RoomResult<T> => ({ ok: true, value })
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
@@ -128,8 +142,15 @@ export function roomsProblem(rooms: readonly Room[]): string | null {
 
 /* ── Making one ──────────────────────────────────────────────────────────── */
 
+const FORGOTTEN = 'The room does not remember that'
+const SETTLED = 'That suggestion is not there any more'
+const NOT_A_RULE = `Say the rule in one sentence of at most ${RULE_TEXT_MAX} letters, with nothing in it that cannot be seen`
+const FULL = `A room keeps at most ${RULES_MAX} rules, because every agent reads them all. Remove one first`
+const rulesOf = (room: Room): RoomNote[] => room.memory.filter((n) => n.by === 'you')
+const passOn = (room: Room, p: RoomPassed): void => { room.passed = [...(room.passed ?? []).filter((x) => x.id !== p.id), p].slice(-ROOM_PASSED_MAX) }
+
 /** `rooms` is a copy the caller owns; the sentence says why nothing should be kept of it. */
-function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you'): string | null {
+function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you', now: number): string | null {
   const room = rooms.find((r) => r.id === a.roomId)
   if (room === undefined) return 'That room is not here'
   switch (a.kind) {
@@ -199,21 +220,68 @@ function act(rooms: Room[], a: RoomAct, by: 'lead' | 'you'): string | null {
       return null
     }
     case 'remember': {
-      const text = roomText(a.note.text, ROOM_TEXT_MAX)
+      // A note in your name is a rule, whichever way it comes.
+      const text = a.note.by === 'you' ? ruleText(a.note.text) : roomText(a.note.text, ROOM_TEXT_MAX)
+      if (text === null) return NOT_A_RULE
       if (text === '') return 'There is nothing to remember'
       if (!isRoomId(a.note.id) || !isTime(a.note.at)) return 'That is not something to remember'
       // Nobody writes in your name but you.
       if (a.note.by !== by && !isAgentId(a.note.by)) return 'Say who learned that'
       if (room.memory.some((n) => n.id === a.note.id)) return 'The room already remembers that'
       if (room.memory.length >= ROOM_MEMORY_MAX) return `A room remembers at most ${ROOM_MEMORY_MAX} things. Forget one first`
+      if (a.note.by === 'you' && rulesOf(room).length >= RULES_MAX) return FULL
       room.memory.push({ id: a.note.id, text, by: a.note.by, at: a.note.at })
       return null
     }
     case 'forget':
-      if (!room.memory.some((n) => n.id === a.noteId)) return 'The room does not remember that'
+      if (!room.memory.some((n) => n.id === a.noteId)) return FORGOTTEN
       if (by === 'lead' && room.memory.some((n) => n.id === a.noteId && n.by === 'you')) return 'You wrote that, so only you can remove it'
+      // What taught it is still in the record, and would suggest it again.
+      for (const n of room.memory) if (n.id === a.noteId && n.taught?.itemId !== undefined) passOn(room, { id: n.taught.key, text: n.text, at: now })
       room.memory = room.memory.filter((n) => n.id !== a.noteId)
       return null
+    case 'learn': {
+      const text = ruleText(a.text)
+      if (text === null) return NOT_A_RULE
+      if (!isRoomId(a.noteId)) return 'A rule needs an id'
+      const has = room.memory.find((n) => n.id === a.noteId)
+      if (room.memory.some((n) => n !== has && n.by === 'you' && n.text === text)) return 'That is already a rule here'
+      if (has?.by === 'you') {
+        if (a.key !== undefined) return 'That is a rule already'
+        if (has.text === text) return 'It already says that'
+        // New words are a new start for how long nobody has needed it.
+        Object.assign(has, { text, keptAt: now })
+        return null
+      }
+      if (rulesOf(room).length >= RULES_MAX) return FULL
+      if (has !== undefined) {
+        has.taught ??= { key: `note/${has.id}`.slice(0, 200), by: has.by, at: has.at, words: has.text }
+        Object.assign(has, { text, by: 'you', at: now })
+        return null
+      }
+      const s = a.key === undefined ? undefined : suggestionsOf(room).find((x) => x.key === a.key)
+      if (a.key !== undefined && s === undefined) return SETTLED
+      if (room.memory.length >= ROOM_MEMORY_MAX) return `A room remembers at most ${ROOM_MEMORY_MAX} things. Forget one first`
+      room.memory.push({ id: a.noteId, text, by: 'you', at: now, ...(s === undefined ? {} : { taught: { key: s.key, itemId: s.itemId, by: s.by, at: s.at, words: s.words } }) })
+      return null
+    }
+    case 'share': case 'keep': {
+      const n = room.memory.find((x) => x.id === a.noteId)
+      if (n === undefined) return FORGOTTEN
+      if (n.by !== 'you') return 'It is a note, not a rule. Make it one first'
+      if (a.kind === 'keep') { if (n.keptAt === now) return 'You just said so'; n.keptAt = now; return null }
+      if ((n.everywhere === true) === a.on) return a.on ? 'Every room already has it' : 'Only this room has it'
+      if (!a.on) { delete n.everywhere; return null }
+      if (rooms.flatMap(rulesOf).filter((x) => x.everywhere === true).length >= RULES_MAX) return `At most ${RULES_MAX} rules are lent to every room. Take one back first`
+      n.everywhere = true
+      return null
+    }
+    case 'pass': {
+      const s = suggestionsOf(room).find((x) => x.key === a.key)
+      if (s === undefined) return SETTLED
+      passOn(room, { id: s.key, text: s.text, at: now })
+      return null
+    }
     case 'goal': {
       const goal = roomText(a.goal, ROOM_GOAL_MAX)
       if (goal === room.goal) return 'That is already the goal'
@@ -242,7 +310,7 @@ export function makeMove(rooms: readonly Room[], a: RoomAct, stamp: MoveStamp): 
   if (!isRoomId(stamp.id) || !isTime(stamp.at)) return no('A move needs an id and a time')
   if (rooms.some((r) => r.moves.some((m) => m.id === stamp.id))) return no('That was already done')
   const next = clone(rooms as Room[])
-  const problem = act(next, a, stamp.by) ?? roomsProblem(next)
+  const problem = act(next, a, stamp.by, stamp.at) ?? roomsProblem(next)
   if (problem !== null) return no(problem)
   const changes = rooms.flatMap((r, i) => diffRoom(r, next[i] as Room))
   const stranded = strandedBy(rooms, changes)
@@ -265,12 +333,15 @@ function strandedBy(rooms: readonly Room[], changes: readonly RoomChange[]): str
 
 /* ── The difference between two rooms, and putting it back ───────────────── */
 
-type Keyed = { team: RoomSeat; plan: RoomWork; memory: RoomNote }
-const KEY: { [P in keyof Keyed]: (v: Keyed[P]) => string } = { team: (s) => s.agentId, plan: (w) => w.itemId, memory: (n) => n.id }
+type Keyed = { team: RoomSeat; plan: RoomWork; memory: RoomNote; passed: RoomPassed }
+export const keyOf = (part: keyof Keyed, value: unknown): string => (KEY[part] as (v: unknown) => string)(value)
+/** Whether it is about a rule of yours, which only you make, change and remove. */
+export const isYours = (c: RoomChange): boolean => c.part === 'memory' && [c.before, c.after].some((p) => p?.value.by === 'you')
+const KEY: { [P in keyof Keyed]: (v: Keyed[P]) => string } = { team: (s) => s.agentId, plan: (w) => w.itemId, memory: (n) => n.id, passed: (p) => p.id }
 
 /** A seat's panel is where the agent happens to be, not part of who sits here: it moves without anybody deciding anything. */
 const same = (part: keyof Keyed, a: unknown, b: unknown): boolean => {
-  const plain = (v: unknown): string => JSON.stringify(v, Object.keys(v as object).filter((k) => !(part === 'team' && k === 'panelId')).sort())
+  const plain = (v: unknown): string => JSON.stringify(v, [...new Set(Object.entries(v as object).flatMap(([k, x]) => (part === 'team' && k === 'panelId' ? [] : [k, ...(part === 'memory' && x !== null && typeof x === 'object' ? Object.keys(x) : [])])))].sort())
   return a === undefined || b === undefined ? a === b : plain(a) === plain(b)
 }
 
@@ -292,7 +363,8 @@ export function diffRoom(before: Room, after: Room): RoomChange[] {
   const out: RoomChange[] = [
     ...diffList(roomId, 'team', before.team, after.team),
     ...diffList(roomId, 'plan', before.plan, after.plan),
-    ...diffList(roomId, 'memory', before.memory, after.memory)
+    ...diffList(roomId, 'memory', before.memory, after.memory),
+    ...diffList(roomId, 'passed', before.passed ?? [], after.passed ?? [])
   ]
   const was = before.plan.map((w) => w.itemId), is = after.plan.map((w) => w.itemId)
   const wasKept = was.filter((id) => is.includes(id)), isKept = is.filter((id) => was.includes(id))
@@ -306,6 +378,7 @@ const CHANGED = 'It has changed since, so it cannot be put back as it was'
 function putBack(room: Room, changes: readonly RoomChange[]): string | null {
   // Additions out first, then removals back in from the front, so every index means what it meant.
   const keyed = changes.filter((c): c is Extract<RoomChange, { key: string }> => 'key' in c)
+  if (keyed.some((c) => c.part === 'passed')) room.passed ??= []
   for (const c of keyed) {
     const list = room[c.part] as Keyed[keyof Keyed][]
     const now = list.find((v) => (KEY[c.part] as (x: unknown) => string)(v) === c.key)
@@ -335,6 +408,7 @@ function putBack(room: Room, changes: readonly RoomChange[]): string | null {
       ;(room as unknown as Record<string, string>)[c.part] = c.before
     }
   }
+  if (room.passed?.length === 0) delete room.passed
   return null
 }
 
@@ -346,6 +420,7 @@ export function undoMove(rooms: readonly Room[], moveId: string, stamp: { at: nu
   if (move === undefined) return no('That is too long ago to take back')
   if (move.undone !== undefined) return no('It was already taken back')
   if (stamp.by === 'lead' && move.by !== 'lead') return no('The lead only takes back its own moves')
+  if (stamp.by === 'lead' && move.changes.some(isYours)) return no('It is about a rule of yours, so only you can take it back')
   const later = rooms.flatMap((r) => r.moves).filter((m) => m !== move && m.undone === undefined && m.seq >= move.seq)
   if (later.some((m) => m.changes.some((c) => move.changes.some((d) => touches(c, d))))) return no(CHANGED)
   const next = clone(rooms as Room[])
@@ -380,7 +455,7 @@ function seatWhereItIs(rooms: readonly Room[], move: RoomMove): void {
 }
 
 const capProblem = (rooms: readonly Room[]): string | null =>
-  rooms.some((r) => r.plan.length > ROOM_PLAN_MAX || r.team.length > ROOM_TEAM_MAX || r.memory.length > ROOM_MEMORY_MAX) ? 'The room is full, so there is no place to put it back' : null
+  rooms.some((r) => r.plan.length > ROOM_PLAN_MAX || r.team.length > ROOM_TEAM_MAX || r.memory.length > ROOM_MEMORY_MAX || rulesOf(r).length > RULES_MAX) || rooms.flatMap(rulesOf).filter((n) => n.everywhere === true).length > RULES_MAX ? 'The room is full, so there is no place to put it back' : null
 
 /** An agent's conversation moved to another panel. A fact, not a move: nothing to undo and nobody to ask why. */
 export function seatPanel(rooms: readonly Room[], agentId: AgentId, panelId: string | undefined): RoomResult<Room[]> {

@@ -414,8 +414,8 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       })
     },
     /** M197. The executor, unchanged in shape: the same `dispatchWorkItem` every door already ran through, now answering. */
-    startWork: async (itemId, teammateId, root): Promise<StartWorkOutcome> =>
-      (await boardVerbsRef.current?.dispatch?.(itemId, teammateId, root)) ?? { kind: 'refused', reason: 'the canvas is not ready yet' },
+    startWork: async (itemId, teammateId, root, note): Promise<StartWorkOutcome> =>
+      (await boardVerbsRef.current?.dispatch?.(itemId, teammateId, root, note)) ?? { kind: 'refused', reason: 'the canvas is not ready yet' },
     /** M275. The arrangement's executor — Canvas's, installed the same way, and a no-op refusal before it is installed rather than a throw. */
     startSwarm: async (itemId, teammateId, root, preset): Promise<StartWorkOutcome> =>
       (await boardVerbsRef.current?.swarm?.(itemId, teammateId, root, preset)) ?? { kind: 'refused', reason: 'the canvas is not ready yet' },
