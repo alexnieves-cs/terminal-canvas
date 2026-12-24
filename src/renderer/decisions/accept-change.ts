@@ -25,6 +25,8 @@ import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
  */
 const MOVED = 'The change moved while you were reading it, so nothing was accepted. This is the new version.'
 
+const HOOK = 'A commit hook of this repository changed the work while it was being committed, so nothing was accepted. This is the new version.'
+
 const RECORD_MS = 5000
 
 export type AcceptPlan = Extract<LaneMergeResult, { kind: 'ready' }> & { change: ReviewIdentity }
@@ -32,14 +34,16 @@ export type OnMerged = (merged: Extract<LaneMergeResult, { kind: 'merged' }>, ch
 
 /** What Accept would do to this change, or why it cannot. Reads only. */
 export async function planAccept(ctx: ReviewTaskContext, change: ReviewIdentity): Promise<{ plan: AcceptPlan } | { problem: string }> {
-  const r = await window.canvas.lane.merge({ lane: ctx.lanePath, title: ctx.title, dryRun: true, planUncommitted: true })
+  const r = await window.canvas.lane.merge({ lane: ctx.lanePath, title: ctx.title, dryRun: true, planUncommitted: true }).catch((e: unknown) => String(e))
+  if (typeof r === 'string') return { problem: `What Accept would do could not be read: ${r}` }
   return r.kind === 'ready' ? { plan: { ...r, change } } : { problem: laneMergeOutcome(r) }
 }
 
 /** The branch it would land on, when that has commits this change was never checked with. */
 export const behindOf = (plan: AcceptPlan): string | null => (plan.intoHead !== undefined && plan.intoHead !== plan.change.base ? plan.into : null)
 
-export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly ReviewFile[] | null, onMerged?: OnMerged): Promise<{ said: string; merged: boolean; /** It, or the branch it lands on, is not what was read. */ moved?: true }> {
+/** The commit that may be merged: the one that was read, or the one just made of exactly what was read. */
+async function prepare(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly ReviewFile[] | null): Promise<string | { said: string; merged: false; moved?: true }> {
   const now = await window.canvas.review.identity({ root: ctx.lanePath, base: p.change.base })
   if (!sameReviewIdentity(now ?? undefined, p.change)) return { said: MOVED, merged: false, moved: true }
   let head = p.head
@@ -52,8 +56,16 @@ export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: r
     if (done.kind === 'subject-moved' || done.kind === 'head-moved') return { said: MOVED, merged: false, moved: true }
     if (done.kind === 'nothing-to-commit') return { said: MOVED, merged: false, moved: true }
     if (done.kind !== 'committed') return { said: `Nothing was accepted. The commit was refused: ${done.detail}`, merged: false }
+    if (done.rewritten === true) return { said: HOOK, merged: false, moved: true }
     head = done.sha
   }
+  return head
+}
+
+export async function landAccept(p: AcceptPlan, ctx: ReviewTaskContext, files: readonly ReviewFile[] | null, onMerged?: OnMerged): Promise<{ said: string; merged: boolean; /** It, or the branch it lands on, is not what was read. */ moved?: true }> {
+  // Nothing has landed until the merge at the end, so whatever goes wrong before it is a plain no.
+  const head = await prepare(p, ctx, files).catch((e: unknown) => ({ said: `Nothing was accepted: ${String(e)}`, merged: false as const }))
+  if (typeof head !== 'string') return head
   const r = await window.canvas.lane.merge({ lane: ctx.lanePath, title: ctx.title, expectHead: head, expectInto: p.into, ...(p.intoHead === undefined ? {} : { expectIntoHead: p.intoHead }) })
   if (r.kind !== 'merged') return { said: laneMergeOutcome(r), merged: false, ...(r.kind === 'moved' ? { moved: true as const } : {}) }
   // It is merged whatever becomes of this record, so neither a failure here nor a save that never answers stops the task from being told.

@@ -138,6 +138,9 @@ export function createReviewCommitter(
       // moved" are different facts, and refusing on the first would make an
       // unreadable HEAD a permanently unusable commit button; the transaction
       // below is no worse off than it was before this guard existed.
+      // M1210. What was read, as a tree: a hook may stage something else, and the commit then holds what nobody read.
+      const meant = req.expect === undefined ? null : await deps.run(['-C', req.root, 'write-tree'], scratch)
+
       const now = await deps.run(buildHeadArgs(req.root))
       if (now.ok && now.stdout.trim() !== before.stdout.trim()) return { kind: 'head-moved' }
 
@@ -153,6 +156,8 @@ export function createReviewCommitter(
       // not a failed commit, and telling the user otherwise invites them to
       // commit the same work twice.
       const sha = head.ok ? head.stdout.trim() : ''
+      const holds = meant === null ? null : await deps.run(['-C', req.root, 'rev-parse', '--verify', `${sha === '' ? 'HEAD' : sha}^{tree}`])
+      const rewritten = meant !== null && holds !== null && !(meant.ok && holds.ok && meant.stdout.trim() === holds.stdout.trim())
 
       // Everything below this line is tidiness for the AGENT's `git status`.
       // It runs after the irreversible half and can never change the answer.
@@ -177,7 +182,7 @@ export function createReviewCommitter(
         }
       }
 
-      return { kind: 'committed', sha }
+      return { kind: 'committed', sha, ...(rewritten ? { rewritten: true as const } : {}) }
     } finally {
       deps.removeTempIndex(index)
     }

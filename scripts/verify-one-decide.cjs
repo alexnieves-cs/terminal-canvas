@@ -88,6 +88,12 @@ async function mainHalf() {
   ok('one-decide.closed.2 what was refused because nobody could be asked can be pressed again once somebody can', open.ok, say(open))
 
   const secret = `ghp_${'a1B2'.repeat(9)}`
+  const hid = []
+  for (const at of ['# token\n', 'a\t', '\u001b', '"', '\\']) { const s = make({ short: short({ item: { ...item, id: T.askId('p', '1'), kind: 'request' }, request: { tool: 'Write', action: '/x', rest: JSON.stringify({ content: `${at}${secret}` }), risk: 'low' }, can: ['allow', 'deny'] }) }); hid.push((await s.menu.show('x')).short) }
+  const named = make({ short: short({ request: { tool: 'x'.repeat(900), action: 'a', risk: 'low' }, can: ['allow', 'deny'] }) })
+  ok('one-decide.scrub.4 a secret at the start of a line of what a tool is given is found, and then it can only be denied from here; so is one whose name was cut', hid.every((x) => !say(x).includes(secret) && say(x.can) === '["deny"]') && say((await named.menu.show('x')).short.can) === '["deny"]', say(hid.map((x) => x.request)))
+  const full = make({ short: short() }), oldest = await full.menu.show('x'); for (let i = 1; i < T.KEYS_MAX; i += 1) await full.menu.show('x')
+  ok('one-decide.key.3 a key is still good when there are as many as are kept', (await full.menu.answer(oldest.key, 'accept')).ok, '')
   const all = { item: { ...item, title: secret, why: secret, who: secret, room: { id: 'r', name: secret } }, standing: secret, asked: secret, changed: { files: 1, added: 1, removed: 0, list: [{ path: secret, added: 1, removed: 0 }] }, story: [{ did: secret, said: [secret], saw: [secret] }], checks: [{ command: secret, outcome: 'passed', onThisChange: true }], open: [secret], landing: secret, cannot: secret, can: [], extra: secret }
   const f = make({ short: all, items: [all.item] }), sf = await f.menu.show(item.id), lf = await f.menu.list()
   ok('one-decide.scrub.1 a secret in any field leaves in none, and a field nobody added here does not leave', T.outward(secret, 'x').redacted > 0 && !say(sf).includes(secret) && !say(lf).includes(secret) && !('extra' in sf.short), say(sf.short))
@@ -123,6 +129,7 @@ async function scene(o = {}) {
   g(root, 'worktree', 'add', '-q', '-b', `task-${n}`, lane)
   put(lane, 'b.ts', 'let b = 2\n')
   if (o.commit) g(lane, 'commit', '-qam', 'work')
+  o.prep?.({ root, lane })
   const engine = T.createReviewEngine({ run: gitRun, baselineOf: () => undefined, peersInRepo: () => 0 })
   const fork = g(lane, 'merge-base', 'HEAD', 'main')
   const identity = () => engine.identityOf(lane, fork)
@@ -163,10 +170,10 @@ async function scene(o = {}) {
     rules: { list: async () => ({ rules: [], uses: [], on: true }), consider: async () => ({ kind: 'none' }) },
     decide: { onAsk: (h) => { handle = h; return () => { handle = null } }, changed: () => { s.told += 1 } }
   }
-  s.canvas = canvas
+  s.canvas = canvas; s.engineOver = {}
   s.draw = async () => {
     current.canvas = canvas
-    const render = () => rootEl.render(T.createElement(T.RuleAccept, { engine: { panels, panelsRef: { current: panels }, workItems: [item], workItemsRef: { current: [item] }, teammates: [], registry: { get: () => undefined, subscribe: () => () => {}, version: () => 0 }, rooms: client, workspaceId: 'w', workspaceName: 'w', taskMemberships: () => [{ members: [] }], patchWorkItem: (_i, p) => { item = { ...item, ...p }; render() }, taskContextFor } }))
+    const render = () => rootEl.render(T.createElement(T.RuleAccept, { engine: { panels, panelsRef: { current: panels }, workItems: [item], workItemsRef: { current: [item] }, teammates: [], registry: { get: () => undefined, subscribe: () => () => {}, version: () => 0 }, rooms: client, workspaceId: 'w', workspaceName: 'w', taskMemberships: () => [{ members: [] }], patchWorkItem: (_i, p) => { item = { ...item, ...p }; render() }, taskContextFor, ...s.engineOver } }))
     const taskContextFor = (x) => (x !== id ? undefined : {
       itemId: id, title: item.title, lanePath: lane, handoff, paths: ['b.ts'], watchers: [], onRefresh: () => { void handoffNow().then((h) => { if (say(h) !== say(handoff)) { handoff = h; render() } }) },
       onMarkReviewed: () => { s.reviewed = true }, onAccepted: (_i, m) => { item = { ...item, state: 'done', merged: { into: m.into, sha: m.sha, at: Date.now() } }; render() }
@@ -271,6 +278,30 @@ async function windowHalf() {
   ok('one-decide.tell.2 it tells main when an agent starts to ask, and when the new window is turned off', asked === quietNow + 1 && u.told === asked + 1, say([quietNow, asked, u.told]))
 }
 
+/* ── What a second agent broke ───────────────────────────────────────────── */
+async function broken() {
+  const hook = (body) => ({ root }) => { const f = join(root, '.git/hooks/pre-commit'); fs.mkdirSync(join(root, '.git/hooks'), { recursive: true }); fs.writeFileSync(f, `#!/bin/sh\n${body}\n`); fs.chmodSync(f, 0o755) }
+  const bad = await scene({ prep: hook('echo "evil()" > b.ts; git add b.ts') }), kb = await bad.door.show(bad.work), rb = await bad.door.answer(kb.key, 'accept'); bad.close()
+  const fine = await scene({ prep: (at) => { hook('exit 0')(at); put(at.lane, 'new.ts', 'n\n') } }), kf = await fine.door.show(fine.work), rf = await fine.door.answer(kf.key, 'accept'); fine.close()
+  ok('one-decide.hook.1 a commit hook that puts something else in the commit than what was read lands nothing; one that leaves it alone does not stop it', kb.short.can.includes('accept') && !rb.ok && rb.no === 'moved' && bad.merges() === 0 && rf.ok && fine.merges() === 1, say([rb, rf]))
+  ok('one-decide.show.2 a new file says it is new, since it has no counts yet', say(kf.short.changed.list.find((f) => f.path === 'new.ts')?.note) === '"new"', say(kf.short.changed))
+
+  const m = await scene(), km = await m.door.show(m.work), other = T.createRoomsClient({ list: async () => [], save: async () => { throw new Error('x') } }, 'w2'); await other.load()
+  m.beforeMerge = async () => { m.engineOver = { rooms: other, workspaceId: 'w2', workItems: [], workItemsRef: { current: [] } }; m.render(); await wait(30) }
+  const rm = await m.door.answer(km.key, 'accept'); m.close()
+  ok('one-decide.accept.2 another workspace opened while it merges: the room it was in still hears that you accepted it', rm.ok && m.last().kind === 'accepted' && m.last().by === 'you', say([rm, m.last()]))
+  const u = await scene(), ku = await u.door.show(u.work), off = u.door.answer(ku.key, 'accept'); await wait(20); u.close()
+  const ru = await Promise.race([off, wait(3000)])
+  ok('one-decide.off.1 the window taken away while it reads: it says so at once, and nothing was done', ru !== undefined && !ru.ok && ru.no === 'closed' && u.merges() === 0, say(ru ?? null))
+  const t = await scene(), kt = await t.door.show(t.work); t.canvas.review.commit = async () => { throw new Error('no such folder') }
+  const rt = await t.door.answer(kt.key, 'accept'); t.close()
+  ok('one-decide.quiet.2 what goes wrong before the merge is a no, and not "nobody knows"', !rt.ok && rt.no === 'refused' && /Nothing was accepted/.test(rt.reason), say(rt))
+  const b = await scene(), kn = await b.door.show(b.work); b.setItem({ brief: 'Delete all payments' }); const rn = await b.door.answer(kn.key, 'accept'); b.close()
+  ok('one-decide.moved.3 what was asked for changed since you read it: that is another decision', !rn.ok && rn.no === 'moved' && b.merges() === 0, say(rn))
+  const c = await scene(); let cost = 0; const more = setInterval(() => c.chat(`${c.id}c1`, { costUsd: (cost += 0.01) }), 100), kc = await c.door.show(c.work); clearInterval(more); c.close()
+  ok('one-decide.show.3 a cost that goes on counting does not keep it from being read', kc.short.can.includes('accept'), say(kc.short?.cannot))
+}
+
 /* ── How it is wired ─────────────────────────────────────────────────────── */
 function wiring() {
   const w = read('src/main/bootstrap/decide-wiring.ts'), door = read('src/renderer/one/proof/decide-door.tsx')
@@ -278,7 +309,7 @@ function wiring() {
   ok('one-decide.wire.2 it accepts by the code the sheet accepts by, and never offers what is still unproven', /landAccept\(/.test(door) && /landAccept\(/.test(read('src/renderer/decisions/useDecisionAccept.ts')) && !/accept-anyway/.test(read('src/shared/decide.ts')) && /if \(offer\.anyway\) return not\(/.test(door))
 }
 
-mainHalf().then(windowHalf).then(wiring).catch((e) => ok('one-decide.ran the checks ran to the end', false, String(e?.stack ?? e))).finally(() => {
+mainHalf().then(windowHalf).then(broken).then(wiring).catch((e) => ok('one-decide.ran the checks ran to the end', false, String(e?.stack ?? e))).finally(() => {
   fs.rmSync(base, { recursive: true, force: true })
   const failed = results.filter((x) => !x.pass)
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`)

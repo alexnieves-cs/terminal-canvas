@@ -98,7 +98,8 @@ export function createDecide(deps: DecideDeps): Decide {
     const closed = deps.closed()
     if (closed !== null) return no('closed', closed)
     const r = await ask({ kind: 'answer', id: s.item.id, subject: s.subject, act, ...(words === undefined ? {} : { words }) }, act === 'accept' ? ACCEPT_MS : ANSWER_MS)
-    if (r?.kind === 'done') { deps.record?.({ from: s.from, act, item: s.item, ...(r.itemId === undefined ? {} : { itemId: r.itemId }) }); return { ok: true, said: line(r.said) } }
+    if (r?.kind === 'done') { try { deps.record?.({ from: s.from, act, item: s.item, ...(r.itemId === undefined ? {} : { itemId: r.itemId }) }) } catch (e) { console.error('an answer could not be recorded', e) }
+      return { ok: true, said: line(r.said) } }
     if (r?.kind === 'no') return no(r.no, r.reason)
     return no('quiet', 'The window stopped answering, so nobody can say whether this went through. Look at it in the app before you answer again.')
   }
@@ -126,9 +127,9 @@ export function createDecide(deps: DecideDeps): Decide {
           return { ok: true, short, key, until }
         },
         answer(key, act, words) {
-          sweep()
           const s = keys.get(key)
-          if (s === undefined || s.from !== from) return Promise.resolve(no('old', 'What you were looking at is too old to answer. Open it again.'))
+          sweep()
+          if (s === undefined || s.from !== from || (s.until <= now() && s.answering !== true)) return Promise.resolve(no('old', 'What you were looking at is too old to answer. Open it again.'))
           if (s.answered !== undefined) return s.answered
           if (!s.can.includes(act)) return Promise.resolve(no('refused', 'That cannot be answered from here.'))
           const said = act === 'send-back' ? (words ?? '').trim() : undefined
@@ -154,9 +155,15 @@ export function createDecide(deps: DecideDeps): Decide {
 
 /** Scrubbed whole, then cut, then scrubbed again: a cut can end a run of letters where a pattern looks for an end. */
 function out(text: string, max: number): { text: string; whole: boolean } {
-  const first = outward(text, 'a decision')
+  const first = scrub(text)
   if (first.text.length <= max) return { text: first.text, whole: first.redacted === 0 }
-  return { text: `${outward(first.text.slice(0, max), 'a decision').text}…`, whole: false }
+  return { text: `${scrub(first.text.slice(0, max)).text}…`, whole: false }
+}
+/** What a tool is given is shown as JSON, where a line break is `\\n`: its last letter stands against a key that begins the next line, and hides it from a pattern that looks for the start of a word. */
+const ESCAPED = /\\(?:u[0-9a-f]{4}|.)/gi, STOP = '\ue000'
+function scrub(text: string): { text: string; redacted: number } {
+  const r = outward(text.replaceAll(STOP, '').replace(ESCAPED, (e) => e + STOP), 'a decision')
+  return { text: r.text.replaceAll(STOP, ''), redacted: r.redacted }
 }
 const line = (text: string): string => out(text.replace(/\s+/g, ' ').trim(), LINE_MAX).text
 const prose = (text: string): string => out(text, TEXT_MAX).text
@@ -170,20 +177,21 @@ const outItem = (i: DecideItem): DecideItem => ({
 function outShort(s: DecideShort, may: readonly DecideAct[]): DecideShort {
   const action = s.request === undefined ? undefined : out(s.request.action, TEXT_MAX)
   const rest = s.request?.rest === undefined ? undefined : out(s.request.rest, TEXT_MAX)
-  const partly = action?.whole === false || rest?.whole === false
+  const tool = s.request === undefined ? undefined : out(s.request.tool, LINE_MAX)
+  const partly = tool?.whole === false || action?.whole === false || rest?.whole === false
   const can = s.can.filter((a) => may.includes(a) && !(partly && a === 'allow'))
   const cannot = partly && s.can.includes('allow') ? 'It cannot all be shown here, so it can only be allowed in the app.' : s.cannot
   return {
     item: outItem(s.item),
     ...(s.standing === undefined ? {} : { standing: line(s.standing) }),
     ...(s.asked === undefined ? {} : { asked: prose(s.asked) }),
-    ...(s.changed === undefined ? {} : { changed: { files: s.changed.files, added: s.changed.added, removed: s.changed.removed, ...(s.changed.list === undefined ? {} : { list: s.changed.list.slice(0, LIST_MAX).map((f) => ({ path: line(f.path), added: f.added, removed: f.removed })) }) } }),
+    ...(s.changed === undefined ? {} : { changed: { files: s.changed.files, added: s.changed.added, removed: s.changed.removed, ...(s.changed.list === undefined ? {} : { list: s.changed.list.slice(0, LIST_MAX).map((f) => ({ path: line(f.path), added: f.added, removed: f.removed, ...(f.note === undefined ? {} : { note: line(f.note) }) })), ...(s.changed.list.length > LIST_MAX ? { more: s.changed.list.length - LIST_MAX } : {}) }) } }),
     story: s.story.slice(-40).map((h) => ({ did: line(h.did), said: h.said.slice(0, 20).map(prose), saw: h.saw.slice(0, 20).map(line) })),
     checks: s.checks.slice(0, 40).map((c) => ({ command: line(c.command), outcome: c.outcome, onThisChange: c.onThisChange })),
     open: s.open.slice(0, 40).map(line),
     ...(s.costUsd === undefined ? {} : { costUsd: s.costUsd, ...(s.costPartial === true ? { costPartial: true as const } : {}) }),
     ...(s.landing === undefined ? {} : { landing: line(s.landing) }),
-    ...(s.request === undefined || action === undefined ? {} : { request: { tool: line(s.request.tool), action: action.text, ...(rest === undefined ? {} : { rest: rest.text }), risk: s.request.risk } }),
+    ...(s.request === undefined || action === undefined ? {} : { request: { tool: tool?.text ?? '', action: action.text, ...(rest === undefined ? {} : { rest: rest.text }), risk: s.request.risk } }),
     can,
     ...(cannot === undefined ? {} : { cannot: line(cannot) })
   }

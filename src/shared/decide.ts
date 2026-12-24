@@ -39,12 +39,15 @@ export interface DecideItem {
 export interface DecideRoom { id: string; name: string; goal: string; /** One line: who is at work, and what waits. */ state: string }
 
 /** The proof, short. Everything on it was recorded; what was not is absent, or said to be missing. */
+/** `note`: "new", "binary", or the name it had. A new file that is not committed yet has no counts, and that is not nought. */
+export interface DecideFile { path: string; added: number; removed: number; note?: string }
+
 export interface DecideShort {
   item: DecideItem
   /** Where it stands, as the proof says it. */
   standing?: string
   asked?: string
-  changed?: { files: number; added: number; removed: number; /** Absent when they could not be read. */ list?: { path: string; added: number; removed: number }[] }
+  changed?: { files: number; added: number; removed: number; /** Absent when they could not be read. */ list?: DecideFile[]; /** How many more there are than the list names. */ more?: number }
   /** Who built it, broke it, fixed it and read it, oldest first. `said` is the agent's own words, and must be shown as such. */
   story: { did: string; said: string[]; saw: string[] }[]
   checks: { command: string; outcome: string; onThisChange: boolean }[]

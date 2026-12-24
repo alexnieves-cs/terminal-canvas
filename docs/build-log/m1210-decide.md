@@ -26,9 +26,15 @@ door.onChanged(() => { /* ask for the list again */ })
 - **A request that was cut or had a secret taken out can be denied and not allowed.** You would be allowing what you did not see.
 - **A request is compared by its tool and its input,** not by its number: numbers start again with a new session.
 - **Everything is scrubbed in main, field by field.** A field added in the window goes nowhere until it is added there.
+- **What git committed is compared with what was read.** A commit hook can rewrite files. Before the merge the commit's tree is
+  held against the staged one, for the sheet's Accept as well; when they differ nothing is merged and you are asked to look again.
+- **What was asked for is part of what you decide.** A new title, brief or list of criteria since the look means `moved`.
+- **A secret is looked for behind an escape too.** A tool's input is JSON, so a token at the start of a line reads `\nghp_…`,
+  and the scrubber, which wants a word boundary, walked past it. `scrub` in `main/decide.ts` puts the boundary back.
+- **Anything that goes wrong before the merge is a plain no.** `quiet` is only for when nobody can know.
 - **Send back carries your words only.** Comments you left on lines stay there, unsent, because nothing out here showed them to you.
 
-`landAccept` came out of `useDecisionAccept` and `useProof` out of the sheet, both unchanged, so there is one Accept and one reading.
+`landAccept` came out of `useDecisionAccept` and `useProof` out of the sheet, so there is one Accept and one reading.
 
 ## What it does not do
 
