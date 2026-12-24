@@ -1,4 +1,5 @@
 import type { ChatRow } from '@renderer/chat/chat-model'
+import { orderIn, reportOf } from '../room/words'
 import { toolArgument, toolState, toolVerb } from '@renderer/chat/chat-model'
 
 /**
@@ -9,7 +10,9 @@ import { toolArgument, toolState, toolVerb } from '@renderer/chat/chat-model'
  */
 export type MomentState = 'running' | 'done' | 'error' | 'no result'
 export type Moment =
-  | { kind: 'said'; id: string; text: string; live: boolean }
+  | { kind: 'said'; id: string; text: string; live: boolean; verdict?: string }
+  /** What the room's runner told it: long, the same every time, and nothing a person wrote. */
+  | { kind: 'told'; id: string; what: string; text: string; undelivered?: string }
   | { kind: 'you'; id: string; text: string; undelivered?: string }
   | { kind: 'thinking'; id: string }
   | { kind: 'ran'; id: string; command: string; output: string; state: MomentState }
@@ -55,8 +58,11 @@ const FILE_ARG = ['file_path', 'path', 'notebook_path'] as const
 export function moments(rows: readonly ChatRow[]): Moment[] {
   const out: Moment[] = []
   for (const row of rows) {
-    if (row.kind === 'text') { if (row.text.trim() !== '') out.push({ kind: 'said', id: row.id, text: row.text, live: row.live }) }
-    else if (row.kind === 'user') out.push({ kind: 'you', id: row.id, text: row.text, ...(row.undelivered === undefined ? {} : { undelivered: row.undelivered }) })
+    if (row.kind === 'text') { const said = reportOf(row.text, row.live); if (said.text.trim() !== '' || said.verdict !== undefined) out.push({ kind: 'said', id: row.id, live: row.live, ...said }) }
+    else if (row.kind === 'user') {
+      const what = orderIn(row.text), rest = { id: row.id, text: row.text, ...(row.undelivered === undefined ? {} : { undelivered: row.undelivered }) }
+      out.push(what === null ? { kind: 'you', ...rest } : { kind: 'told', what, ...rest })
+    }
     // Only while it happens: what it thought is in the chat, and is not something it did.
     else if (row.kind === 'thinking') { if (row.live) out.push({ kind: 'thinking', id: row.id }) }
     else if (row.kind === 'tool') {
@@ -82,7 +88,8 @@ export function lineOf(list: readonly Moment[]): string {
   if (m === undefined) return ''
   const now = 'state' in m && m.state === 'running'
   switch (m.kind) {
-    case 'said': return oneLine(m.text)
+    case 'said': return m.verdict ?? oneLine(m.text)
+    case 'told': return m.undelivered === undefined ? m.what : 'The room could not reach it'
     case 'you': return m.undelivered === undefined ? `You: ${oneLine(m.text)}` : 'Your message did not reach it'
     case 'thinking': return 'Thinking'
     case 'ran': return `${now ? 'Running' : m.state === 'error' ? 'Failed' : 'Ran'} ${oneLine(m.command)}`

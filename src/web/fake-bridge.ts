@@ -142,7 +142,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
       attached.add(spec.panelId)
       if (!castPanels.has(spec.panelId)) {
         options.notice('pty.create')
-        queueMicrotask(() => data.emit({ panelId: spec.panelId, data: 'A new terminal runs a shell in the app. This page is a demo, so there is no shell here.\r\n' }))
+        queueMicrotask(() => data.emit({ panelId: spec.panelId, data: 'A new terminal runs a shell in the app.\r\nThis page is a demo, so there is no shell here.\r\n' }))
         return { ...ptyRow(spec.panelId), pid: 0, reattached: false }
       }
       const queued = backlog.get(spec.panelId) ?? []
