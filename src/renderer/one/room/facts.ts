@@ -77,18 +77,20 @@ function ownCopy(room: Room, agentId: string, panelId: string, cwd: string | und
  * Whether its shell may stand in another folder than the one it began in, where no name means what it says. A
  * command that first goes back to its own copy is sure of its place whatever came before.
  */
-function astray(turns: ReturnType<typeof getChat>['turns'], command: unknown, folder: string): boolean {
-  if (typeof command !== 'string') return false
+function astray(turns: ReturnType<typeof getChat>['turns'], input: Record<string, unknown>, folder: string): boolean {
+  const { command } = input
+  // A tool that names whole paths does not care where the shell stands.
+  if (typeof command !== 'string' && ['file_path', 'notebook_path', 'path'].some((k) => typeof input[k] === 'string' && (input[k] as string).startsWith('/'))) return false
   const home = (c: string): boolean => [folder, `'${folder}'`, `"${folder}"`].some((p) => c.startsWith(`cd ${p} &&`) || c.startsWith(`cd ${p}\n`))
-  if (home(command.trim())) return false
+  if (typeof command === 'string' && home(command.trim())) return false
   const before = turns.flatMap((t) => t.blocks.flatMap((b) => (b.type === 'tool_use' && typeof b.input['command'] === 'string' ? [b.input['command']] : [])))
   // The newest of the same words is this request itself.
-  const self = before.lastIndexOf(command)
-  return before.some((c, i) => i !== self && /\b(cd|pushd|popd)\b/.test(home(c.trim()) ? c.trim().slice(folder.length + 3) : c))
+  const self = typeof command === 'string' ? before.lastIndexOf(command) : -1
+  return before.some((c, i) => i !== self && /\b(cd|pushd|popd|source|eval)\b|(^|[;&|\n])\s*\.\s/.test((home(c.trim()) ? c.trim().slice(folder.length + 3) : c).replace(/["'\\]/g, '')))
 }
 
-/** Whether a name fits a pattern of `*` and `?`. */
-const fits = (pattern: string, name: string): boolean => new RegExp(`^${sameName(pattern).replace(/[.+^$()|\\\]]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test(sameName(name))
+/** Whether a name fits a pattern of `*` and `?`. One letter can be several here, so `?` is as wide as `*`. */
+const fits = (pattern: string, name: string): boolean => new RegExp(`^${sameName(pattern).replace(/[.+^$()|\\\]]/g, '\\$&').replace(/[*?]+/g, '.*')}$`, 'is').test(sameName(name))
 
 /**
  * Whether none of these goes through a link, which can lead out of the folder whatever its name says. A listing that
@@ -108,10 +110,13 @@ export async function noLink(folder: string, places: readonly string[], list: (p
       if (here.kind === 'gone' || here.kind === 'not-a-directory') break
       if (here.kind !== 'ok') return false
       // A pattern stands for whatever fits it, and one with many stars, which is slow to try, for everything there.
-      const like = /[[{]|(\*[^*]+){3}/.test(part) ? here.entries : /[*?]/.test(part) ? here.entries.filter((e) => fits(part, e.name)) : here.entries.filter((e) => sameName(e.name) === sameName(part))
+      const like = /[[{]|([*?][^*?]+){3}/.test(part) ? here.entries : /[*?]/.test(part) ? here.entries.filter((e) => fits(part, e.name)) : here.entries.filter((e) => sameName(e.name) === sameName(part))
       if (like.some((e) => e.kind === 'symlink')) return false
-      if (like.length === 0) { if (here.truncated > 0) return false; break }
-      if (/[*?[{]/.test(part)) { if (here.truncated > 0) return false; break }
+      if (like.length === 0 || /[*?[{]/.test(part)) {
+        if (here.truncated > 0) return false
+        // `app/[id]` is a pattern, and it may be a folder's name as well.
+        if (!here.entries.some((e) => sameName(e.name) === sameName(part))) break
+      }
       dir = `${dir}/${part}`
     }
   }
@@ -134,7 +139,7 @@ export function roomFacts(room: Room, chatOf: typeof getChat = getChat, checksOf
     for (const p of snap?.pending ?? []) {
       if (isQuestion(p.toolName)) questions.push({ id: p.requestId, agentId: seat.agentId })
       else {
-        const r = asRequest(p.toolName, p.input, snap?.cwd), own = copy === null || astray(chatOf(seat.panelId).turns, p.input['command'], copy.cwd) ? null : ownWork(p.toolName, p.input, copy.cwd, checksOf(copy.itemId))
+        const r = asRequest(p.toolName, p.input, snap?.cwd), own = copy === null || astray(chatOf(seat.panelId).turns, p.input, copy.cwd) ? null : ownWork(p.toolName, p.input, copy.cwd, checksOf(copy.itemId))
         requests.push({ id: p.requestId, agentId: seat.agentId, ...r, ...(linked.has(`${seat.panelId}/${p.requestId}`) ? { outside: true as const } : own === null ? {} : { own: own.what }) })
       }
     }

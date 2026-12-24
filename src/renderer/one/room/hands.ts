@@ -32,10 +32,14 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
   const bases = new Map<string, string>()
 
   async function lane(itemId: string, again?: true): Promise<Lane | null> {
+    // While nobody can say where its work is, nothing is answered for it, so what it asks is yours to see.
+    try { const l = await laneOf(itemId, again); noteLane(itemId, l?.path ?? null); return l } catch (e) { noteLane(itemId, null); throw e }
+  }
+
+  async function laneOf(itemId: string, again?: true): Promise<Lane | null> {
     const item = engine().workItemsRef.current.find((i) => i.id === itemId)
-    if (item?.worktreeId === undefined) { noteLane(itemId, null); return null }
+    if (item?.worktreeId === undefined) return null
     const row = (await window.canvas.worktree.list()).find((w) => w.id === item.worktreeId)
-    noteLane(itemId, row?.path ?? null)
     if (row === undefined) return null
     let base = again === true ? undefined : bases.get(row.id)
     if (base === undefined) {

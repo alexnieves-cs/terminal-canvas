@@ -61,7 +61,7 @@ export function ownWork(tool: string, input: Record<string, unknown>, folder: st
 
 /* ── A command line, read strictly ───────────────────────────────────────── */
 
-interface Command { words: string[]; raw: string; /** It writes this file, with text that is given as it stands. */ writes?: string }
+interface Command { words: string[]; /** One of them stands for whatever names fit it. */ wild?: true; raw: string; /** It writes this file, with text that is given as it stands. */ writes?: string }
 
 /** A message git reads as it stands. Nothing the shell or its parser could take for its own may be in it, and the first line that is the mark ends it. */
 const LITERAL = /^"\$\(cat <<'EOF'\n([^'"`$\\()]*?)\nEOF\n\s*\)"/
@@ -80,20 +80,22 @@ const WRITES = /^(?:git commit(?: -[aq]+)* -[aq]*F -[ \t]*<<[ \t]*'(\w+)'|cat[ \
 export function commandsOf(all: string): Command[] | null {
   let line = all
   const out: Command[] = []
-  let words: string[] = [], word: string | null = null, wild = false, from = 0, end = 0
+  let words: string[] = [], word: string | null = null, wild = false, wide = false, from = 0, end = 0
   const endWord = (): boolean => {
     if (word === null) return true
     // A pattern may only stand after something: alone it could turn into an option, and `.*` is the folder above.
     // In the middle of a path it could go through a link nobody looked at.
     // An option that is named before it stays that option.
     if (wild && (/^([*?]|-(?!-[a-z-]+=))/.test(word) || /[*?].*\//.test(word) || word.split('/').some((p) => p.startsWith('.') && /[*?]/.test(p)))) return false
+    wide ||= wild
     words.push(word); word = null; wild = false
     return true
   }
   const endCommand = (at: number): boolean => {
     if (!endWord()) return false
-    if (words.length > 0) out.push({ words, raw: line.slice(from, Math.max(from, end)).trim() })
+    if (words.length > 0) out.push({ words, raw: line.slice(from, Math.max(from, end)).trim(), ...(wide ? { wild: true as const } : {}) })
     words = []
+    wide = false
     from = end = at
     return true
   }
@@ -156,7 +158,7 @@ function shell(command: string, folder: string, checks: readonly string[]): OwnU
   if (named !== undefined && /\b(cd|pushd|popd)\b/.test(named) && list.length > (at === 0 ? 1 : 2)) return null
   let what: OwnWork = named === undefined ? 'reads' : 'checks'
   const places: string[] = []
-  for (const { words, raw, writes } of list) {
+  for (const { words, raw, writes, wild } of list) {
     if (writes !== undefined) {
       if (!mayWrite(writes, folder)) return null
       places.push(writes)
@@ -168,7 +170,8 @@ function shell(command: string, folder: string, checks: readonly string[]): OwnU
     if (checks.includes(raw)) { what = 'checks'; continue }
     if (name === 'git') {
       const use = git(args, home)
-      if (use === null) return null
+      // A name the shell finds elsewhere would go into what the commit says.
+      if (use === null || (wild === true && words.includes('commit'))) return null
       if (use.edits && what === 'reads') what = 'edits'
       if (!allHere(use.paths, folder, places)) return null
       continue
@@ -186,11 +189,12 @@ function shell(command: string, folder: string, checks: readonly string[]): OwnU
 }
 
 const GREPS = new Set(['grep', 'egrep', 'fgrep', 'rg'])
-/** What is looked for is words, not a place. It is the first that is no option, unless an option may have given it. */
+/** Options that take no file after them, so the first word that is no option is not one either. */
+const PLAIN = /^(-[A-Zabcdg-z]+\d*|--(in|ex)clude(-dir)?=.*|--colou?r(=\w+)?|--(line-number|ignore-case|recursive|files-with-matches|count|only-matching|word-regexp|fixed-strings|hidden|no-ignore|heading|no-heading))$/
+/** What is looked for is words, not a place. Whenever it is not plain which word that is, every one is taken for a place. */
 function afterPattern(args: readonly string[]): readonly string[] {
-  if (args.some((a) => /^-\w*[ef]/.test(a) || /^--(reg|fi|and|or|not)/.test(a))) return args
   const at = args.findIndex((a) => !a.startsWith('-'))
-  return args.filter((_, i) => i !== at)
+  return at === -1 || !args.slice(0, at).every((a) => PLAIN.test(a)) || args.some((a) => /^-\w*[ef]/.test(a) || /^--(reg|fi|and|or|not)?$|^--(reg|fi)/.test(a)) ? args : args.filter((_, i) => i !== at)
 }
 
 /** Every word is taken for a path, because which of them is one depends on the program. False when one is elsewhere. */
@@ -216,9 +220,10 @@ function allHere(words: readonly string[], folder: string, places: string[]): bo
 const none = (...no: RegExp[]) => (args: readonly string[]): boolean => !args.some((a) => a.startsWith('-') && no.some((re) => re.test(a)))
 const FIND = new Set(['-name', '-iname', '-path', '-ipath', '-type', '-maxdepth', '-mindepth', '-not', '-o', '-a', '-or', '-and', '-print', '-print0', '-size', '-newer', '-empty', '-prune'])
 
-/** Programs that only read, each with the options that would make it write, start another program, follow a link or never end. */
+/** `diff` is not one: given two folders it opens whatever has the same name in both, links and all. `git diff` does not.
+ * Programs that only read, each with the options that would make it write, start another program, follow a link or never end. */
 const LOOKS: Record<string, (args: string[]) => boolean> = {
-  cat: none(), ls: none(/^-\w*[LH]/, /^--d/), head: none(), wc: none(/^--f/), nl: none(), cut: none(), tr: none(), diff: none(/^-\w*[rNl]/, /^--(r|fr|to|pag|new)/), stat: none(), du: none(/^-\w*[LHD]/, /^--(d|f)/), basename: none(), dirname: none(),
+  cat: none(), ls: none(/^-\w*[LH]/, /^--d/), head: none(), wc: none(/^--f/), nl: none(), cut: none(), tr: none(), stat: none(), du: none(/^-\w*[LHD]/, /^--(d|f)/), basename: none(), dirname: none(),
   tail: none(/^-\w*[fF]/, /^--(f|r)/),
   grep: none(/^-\w*[RS]/, /^--de/), egrep: none(/^-\w*[RS]/, /^--de/), fgrep: none(/^-\w*[RS]/, /^--de/),
   rg: none(/^--(pre|host|search|fol)/, /^-\w*[zL]/),
@@ -234,7 +239,7 @@ const LOOKS: Record<string, (args: string[]) => boolean> = {
 
 const GIT_LOOKS = new Set(['status', 'log', 'diff', 'show', 'blame', 'ls-files', 'rev-parse', 'merge-base', 'describe', 'shortlog', 'grep'])
 /** Writes to a file, or opens another program. Git takes an option by its first letters. */
-const GIT_NO = [/^--(ou|op|ext|textc)/, /^-\w*O/, /%G/, /^--he/, /^--sh(o(w(-(s(i.*)?)?)?)?)?$/]
+const GIT_NO = [/^--(ou|op|ext|textc)/, /^-\w*O/, /%[-+ ]?G/, /^--he/, /^--sh(o(w(-(s(i.*)?)?)?)?)?$/]
 
 function git(all: string[], home: (p: string | undefined) => boolean): { edits: boolean; paths: readonly string[] } | null {
   let args = all

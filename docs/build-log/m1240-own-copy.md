@@ -26,6 +26,7 @@ Everything else is asked, as before. High risk is still asked every time, and so
   other two rules said yes to the same request before this, and still do.
 - **A shell that has moved is not trusted.** An agent's shell stays where it last went, so after a `cd` elsewhere only a
   command that first goes back to its own copy goes through. A check that changes folder goes through alone.
+- **`diff` is asked about.** Given two folders it opens whatever has the same name in both, through links. `git diff` is not.
 - **It is not a sandbox.** An agent that may write a test and run it can do what a test can do. The app has always run
   the same check itself once the work is built, so this opens nothing new, but do not read more into it.
 - **Its copy is the folder of the work in its hands**, and only while the room would answer for it. With no work, in your

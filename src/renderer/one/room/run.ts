@@ -503,6 +503,7 @@ export function createRunner(hands: Hands): Runner {
 
   /* ── What the room's rule answers ──────────────────────────────────────── */
 
+  /** One that cannot be looked at must not keep the others waiting. */
   async function answer(room: Room): Promise<void> {
     if (room.reviewed === false || room.stopped !== undefined) return
     for (const h of room.handovers) {
@@ -511,7 +512,7 @@ export function createRunner(hands: Hands): Runner {
       const panelId = room.team.find((x) => x.agentId === s.agent)?.panelId
       if (panelId === undefined || hands.held(panelId)) continue
       // Seated from its last piece of work until it is told about this one: what it asked for there is not about this.
-      const lane = await hands.lane(h.itemId), cwd = hands.chat(panelId).snapshot?.cwd
+      const lane = await hands.lane(h.itemId).catch(() => null), cwd = hands.chat(panelId).snapshot?.cwd
       if (stopped || lane === null || cwd === undefined || !inside(lane.path, cwd)) continue
       for (const p of hands.facts(room).requests.filter((r) => r.agentId === s.agent)) {
         const key = `${panelId}/${p.id}`
