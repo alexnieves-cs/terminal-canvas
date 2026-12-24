@@ -49,14 +49,39 @@ for (const name of ['RSA PRIVATE KEY', 'PRIVATE KEY', 'OPENSSH PRIVATE KEY', 'PG
     const s = redactCut(lines.slice(n).join('\n'), { start: 'line' }).text
     if (shows(s, inside) || !s.endsWith('after')) wrong.push(`${name} line ${n}`)
   }
-  if (shows(redactCut(inside.slice(30, 2000), { start: 'word', end: true }).text, inside.slice(30, 1900))) wrong.push(`${name} middle`)
+  for (let n = 0; n < 140; n += 7) for (const start of ['word', 'line']) {
+    const from = start === 'line' ? 65 : 30 + n
+    if (shows(redactCut(inside.slice(from, 1900 + n), { start, end: true }).text, inside)) wrong.push(`${name} middle ${start} ${n}`)
+    // The header lost its first letters, or stands in a file with notes under it.
+    if (shows(redactCut(`${pem.slice(4, 900 + n)}`, { start: 'word', end: true }).text, inside)) wrong.push(`${name} half header ${n}`)
+  }
 }
-ok('redact-cut.pem.1 a private key, PGP\'s too, does not show a row of itself wherever it is cut: at the end, the start, between two lines or on both sides', wrong.length === 0, say(wrong))
+const pem = `-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\n${rows(12)}\n${body(30)}==\n-----END RSA PRIVATE KEY-----`
+const inside = pem.replace(/-----[^\n]*-----|^[A-Z][\w-]*: .*$/gm, '').replace(/\n+/g, '\n').trim()
+const DRESS = { indented: (l) => `    ${l}`, 'a diff': (l) => `- ${l}`, 'a diff, tight': (l) => `+${l}`, 'a space after': (l) => `${l} `, numbered: (l, i) => `${String(i + 1).padStart(6)}\t${l}`, 'windows': (l) => `${l}\r` }
+for (const [name, dress] of Object.entries(DRESS)) {
+  const text = `before\n${pem.split('\n').map(dress).join('\n')}\nafter`
+  for (let n = 60; n < text.length - 60; n += 11) {
+    if (shows(redactCut(text.slice(0, n), { end: true }).text, inside)) wrong.push(`${name} end ${n}`)
+    if (shows(redactCut(text.slice(n), { start: 'word' }).text, inside)) wrong.push(`${name} start ${n}`)
+    if (shows(redactCut(text.slice(n, n + 200), { start: 'word', end: true }).text, inside)) wrong.push(`${name} middle ${n}`)
+  }
+}
+const json = JSON.stringify({ a: 1, key: pem, b: 'after' })
+for (let n = 40; n < json.length - 20; n += 7) if (shows(redactCut(json.slice(0, n), { end: true }).text, inside) || shows(redactCut(json.slice(n), { start: 'word' }).text, inside)) wrong.push(`json ${n}`)
+if (shows(redactCut(inside.split('\n')[3], { start: 'line' }).text, inside)) wrong.push('one row alone')
+ok('redact-cut.pem.1 a private key, PGP\'s too, does not show a row of itself wherever it is cut: at the end, the start, between two lines or on both sides; plain, indented, in a diff, numbered or inside JSON', wrong.length === 0, say(wrong))
 
 const same = ['', 'plain words', 'the last task is done', '修好了 測試都通過了', 'src/renderer/one/OneZoom.tsx', 'commit 4cede537f0d38b1c5619ba99e9611322be196f4e', 'see https://example.com/a', '{"a":1,"b":[2,3]}', 'an email to amy@example.com']
 const lost = same.filter((t) => redactCut(t, { end: true }).text !== t || redactCut(`first\n${t}`, { start: 'line' }).text !== `first\n${t}`)
-const long = `ok ${'測'.repeat(3000)}`, json = `{"list":[${'"some words",'.repeat(400)}`
-ok('redact-cut.words.1 ordinary text at a cut stays: words, paths, a commit, an address, JSON, and a long line with no spaces', lost.length === 0 && redactCut(long, { end: true }).text === long && redactCut(json, { end: true }).text === json, say(lost))
+const log = Array.from({ length: 300 }, (_, i) => `ok ${i} a line of a test run`).join('\n')
+const kept = [`${log}\ngrep "-----END RSA PRIVATE KEY-----" src`, `Fix the check for -----BEGIN PRIVATE KEY----- in src and go on\n${log}`, `${log}\n-----BEGIN PRIVATE KEY-----\nis the first line`,
+  `one\n${'='.repeat(70)}\nFAILED test_a.py`, `a\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}  file\nb`, `x\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}\ny`]
+for (const t of kept) for (const c of [{ start: 'line' }, { end: true }, { start: 'line', end: true }]) if (redactCut(t, c).text !== t) lost.push(`${say(c)} ${redactCut(t, c).text.slice(0, 60)}`)
+for (const t of ['open the task-list', 'docs/ask-the-team.md', 'the risk-free disk-usage', 'set npm_config_registry', 'npm run task-runner']) if (redactCut(t, { end: true }).text !== t && !t.includes('npm_')) lost.push(t)
+if (redactCut(' src/renderer/one/OneZoom.tsx changed', { start: 'word' }).text !== ' src/renderer/one/OneZoom.tsx changed') lost.push('a path after a space')
+const long = `ok ${'測'.repeat(3000)}`, flat = `{"list":[${'"some words",'.repeat(400)}`
+ok('redact-cut.words.1 ordinary text at a cut stays: words, paths, hashes, an address, JSON, a rule of ====, a sentence or 300 lines beside the header of a key, and a long line with no spaces', lost.length === 0 && redactCut(long, { end: true }).text === long && redactCut(flat, { end: true }).text === flat, say(lost))
 ok('redact-cut.words.2 with nothing cut it is redactSecrets, and a line kept from its start keeps its first word', redactCut(KEYS.github[0], {}).text === redactSecrets(KEYS.github[0]).text && redactCut('first word', { start: 'line' }).text === 'first word')
 
 const clipped = []

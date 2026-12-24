@@ -139,7 +139,12 @@ export function toolPath(name: string, input: Record<string, unknown>, cwd?: str
 }
 
 /** Where an address points: no scheme, and nothing of who signs in, since without the scheme its password is not known for one. */
-const hostOf = (url: string): string => (url.replace(/^\s*[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0] ?? '').split('@').pop() ?? ''
+function hostOf(url: string): string {
+  const rest = url.replace(/^\s*[a-z][a-z0-9+.-]*:\/\//i, ''), first = (s: string): string => s.split(/[/?#]/)[0] ?? ''
+  // A `#` or `/` inside a password ends the host too early, and what is left is a name and half the password.
+  const host = first(rest), cut = !host.includes('@') && /:(?!\d{0,5}$)/.test(host)
+  return first((cut ? rest : host).slice((cut ? rest : host).lastIndexOf('@') + 1)).replace(/:(?!\d{0,5}$).*$/, '')
+}
 
 /**
  * One line a person can read at a glance: `Edit …/auth/session.ts`, not the

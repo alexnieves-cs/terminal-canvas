@@ -106,8 +106,10 @@ var RULES = [
   // leave the user name on the phone (verify:mcp push.1).
   { pattern: /(?<=[a-z0-9+.-]):\/\/([^\s:/@]+|(?<!https?:\/\/)):(?!\[redacted\]@)[^\s/@]+@/gi, placeholder: "://$1:[redacted]@" }
 ];
+var HEADER = /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/;
+var FOOTER = /-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/;
 function envelopes(text) {
-  const cuts = [], begin = /-----BEGIN [A-Z ]*PRIVATE KEY-----/g, end = /-----END [A-Z ]*PRIVATE KEY-----/g;
+  const cuts = [], begin = new RegExp(HEADER, "g"), end = new RegExp(FOOTER, "g");
   for (let b = begin.exec(text); b !== null; b = begin.exec(text)) {
     end.lastIndex = begin.lastIndex;
     if (end.exec(text) === null) break;
@@ -184,6 +186,15 @@ function redactSecrets(text) {
   const second = scrub(parts.join(""), []);
   return { text: second.text, count: first.count + second.count };
 }
+var KEY_BEGINS = new RegExp([
+  ...["gh[pousr]_", "sk-", "[sr]k_(?:live|test)_", "npm_", "hf_", "eyJ"].map((begins) => `${begins}(?<=${APART}${begins})`),
+  "gh[pousr]_(?=[a-z0-9]*[A-Z])(?=[A-Za-z]*[0-9])",
+  "github_pat_",
+  "xox[abpors]-",
+  "AKIA",
+  "AIza",
+  "glpat-"
+].join("|"), "g");
 
 // src/shared/outward.ts
 function outward(text, source) {

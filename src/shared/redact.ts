@@ -21,7 +21,11 @@
  * whatever an agent printed and this runs in the main process: none may begin
  * again inside a run it has already read (`verify-one-redact.cjs` times them).
  *
- * Imports nothing; plain-node checked in verify:usage and verify-one-redact.
+ * M1400. All of that is `redactSecrets`, for a whole text. For a part of one there is `redactCut`, which cannot always
+ * name what it takes, and `redactClip` for a short line from a long text. Cutting first and calling `redactSecrets`
+ * after is the mistake they are for.
+ *
+ * Imports nothing; plain-node checked in verify:usage, verify-one-redact and verify-redact-cut.
  */
 export interface Redaction {
   text: string
@@ -170,57 +174,107 @@ function runAtEnd(text: string, is: RegExp): number {
   return i
 }
 
-const KEY_BEGINS = /gh[pousr]_|github_pat_|sk-|[sr]k_(?:live|test)_|xox[abpors]-|AKIA|AIza|glpat-|npm_|hf_|eyJ/
+/** The first letters of a key, with the rule each has above for what may stand before it, so that `task-runner` is not one. */
+const KEY_BEGINS = new RegExp([
+  ...['gh[pousr]_', 'sk-', '[sr]k_(?:live|test)_', 'npm_', 'hf_', 'eyJ'].map((begins) => `${begins}(?<=${APART}${begins})`),
+  'gh[pousr]_(?=[a-z0-9]*[A-Z])(?=[A-Za-z]*[0-9])', 'github_pat_', 'xox[abpors]-', 'AKIA', 'AIza', 'glpat-'
+].join('|'), 'g')
 
 /** M1400. What a cut left of a key at the end: it began, and the rest is not here, so no rule knows it. */
-function withoutHalfAtEnd(text: string): string {
-  let out = text
-  const header = HEADER.exec(out)
-  // Whole envelopes are gone by now, so a header that is left has no footer.
-  if (header !== null) out = `${out.slice(0, header.index)}[redacted private key]`
-  const word = runAtEnd(out, /[\w.-]/), key = KEY_BEGINS.exec(out.slice(word))
-  if (key !== null) return out.slice(0, word + key.index)
-  const token = runAtEnd(out, /[\w.~+/=-]/)
-  if (/Bearer\s+$/.test(out.slice(Math.max(0, token - 20), token))) return out.slice(0, token)
+function withoutHalfAtEnd(out: string): string {
+  KEY_BEGINS.lastIndex = runAtEnd(out, /[\w.-]/)
+  const key = KEY_BEGINS.exec(out)
+  if (key !== null) return out.slice(0, key.index)
+  const token = runAtEnd(out, /[\w.~+/=-]/), before = runAtEnd(out.slice(0, token), /\s/)
+  if (before < token && out.slice(0, before).endsWith('Bearer')) return out.slice(0, token)
   // `://user:pass` with its `@` cut off. A port looks the same and goes too; the host stays.
   const user = runAtEnd(out, /[^\s/@]/), colon = out.indexOf(':', user)
   return colon !== -1 && out.slice(Math.max(0, user - 3), user) === '://' ? out.slice(0, colon) : out
 }
 
-/** The same at the start. `line`: the cut fell between two lines, so only a private key can be in two. */
-function withoutHalfAtStart(text: string, at: 'word' | 'line'): string {
-  let out = text
-  const footer = FOOTER.exec(out)
-  if (footer !== null) out = `[redacted private key]${out.slice(footer.index + footer[0].length)}`
-  else {
-    // Longer than all that was kept: rows of its body, and neither end.
-    const body = /^[A-Za-z0-9+/=]{0,76}(?:\r?\n[A-Za-z0-9+/=]{60,76})+(?=\r?\n|$)/.exec(out)
-    if (body !== null) out = `[redacted private key]${out.slice(body[0].length)}`
+/** The same at the start, where nothing says what the end of a key is, so the whole word goes that the cut fell in. */
+function withoutHalfAtStart(text: string): string {
+  // The end of a password, up to its `@`.
+  const out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, '')
+  // `earer <token>`: the word before is all that says it is one. Cut right behind that word, a long word with a digit in it is taken for a token.
+  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
+}
+
+/** What a list, a diff, a quote or a numbered print puts before a line. */
+const MARGIN = /^\s{0,200}(?:\d{1,6}(?:\t|→|: ?|\| ?))?\s{0,200}(?:[+>|] ?|-(?!-))?\s{0,200}/
+/** What a line of a private key's body can look like: one run of its letters, of any length, since the last is short and a cut one can be shorter. */
+const isKeyish = (l: string): boolean => /^=?[A-Za-z0-9+/]{1,200}={0,2}$/.test(l)
+/** And one that can hardly be anything else. Upper case, lower case and a digit: a rule of `=====` and a list of hashes are not. */
+const isRow = (l: string): boolean => l.length >= 40 && isKeyish(l) && /[a-z]/.test(l) && /[A-Z]/.test(l) && /[0-9]/.test(l)
+
+/**
+ * A private key that has lost its header, its footer or both. It is known by its body: a block of key-like lines goes
+ * when it holds a full row, or stands right under a header or right over a footer. A header alone takes nothing with
+ * it, because it is a thing people write about. THE LIMIT: two half rows and nothing else (under 40 characters each) stay.
+ */
+function withoutRows(text: string): string {
+  // A key inside JSON has its line ends written out. The odd places are what stood between two lines.
+  const parts = text.split(/(\r?\n|(?:\\r)?\\n)/), lines: string[] = []
+  for (let i = 0; i < parts.length; i += 2) lines.push((parts[i] as string).replace(MARGIN, '').trimEnd().replace(/\\r?$/, ''))
+  const last = lines.length - 1, gone = new Set<number>()
+  const at = (i: number): string => lines[i] ?? ''
+  const opens = (i: number): boolean => /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----$/.test(at(i))
+  // The cut can leave the beginning of a footer on the last line.
+  const closes = (i: number): boolean => /^-{5,6}END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.test(at(i)) || (i === last && last > 0 && /^-{1,6}(?:END?[A-Z ]{0,60}-{0,5})?$/.test(at(i)))
+  const isNote = (i: number): boolean => at(i) === '' || /^[A-Za-z][A-Za-z-]{0,30}: /.test(at(i))
+  for (let i = 0; i <= last; i++) {
+    if (!isKeyish(at(i))) continue
+    let to = i
+    while (to < last && isKeyish(at(to + 1))) to++
+    // Notes and an empty line may stand between the header and the body.
+    let up = i - 1
+    while (up >= 0 && i - up <= 8 && !opens(up) && isNote(up)) up--
+    const under = up >= 0 && opens(up), over = to < last && closes(to + 1)
+    let from = i, end = to
+    if (!under && !over) {
+      while (from <= to && !isRow(at(from))) from++
+      while (end >= from && !isRow(at(end))) end--
+      // A short line beside a row is a word of its own, unless the text was cut there.
+      if (from <= to && i === 0) from = 0
+      if (end >= from && to === last) end = last
+    }
+    for (let k = under ? up : from; k <= (over ? to + 1 : end); k++) gone.add(k)
+    i = to
   }
-  if (at === 'line' || out.startsWith('[redacted private key]')) return out
-  // The end of a key says nothing of what it is, so the word goes; and the end of a password goes up to its `@`.
-  out = out.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, '')
-  // `earer <token>`: a bearer token is known only by the word before it.
-  return out.replace(/^(?:e?a?r?e?r)?\s+[A-Za-z0-9._~+/=-]{16,}|^[\w.~+/=-]+/, '')
+  if (gone.size === 0) return text
+  let out = ''
+  for (let i = 0; i <= last; i++) {
+    const raw = parts[i * 2] as string, between = i === 0 ? '' : (parts[i * 2 - 1] as string)
+    if (!gone.has(i)) { out += between + raw; continue }
+    // What stands on a line before the header or after the footer is not the key's.
+    const header = raw.indexOf('-----BEGIN '), footer = /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.exec(raw)
+    if (!gone.has(i - 1)) out += `${between}${header > 0 ? raw.slice(0, header) : ''}[redacted private key]`
+    if (footer !== null) out += raw.slice(footer.index + footer[0].length)
+  }
+  return out
 }
 
 /**
  * M1400. `redactSecrets` for a text that is only a PART of what was there. A rule knows a key by its whole shape, so a
- * text cut first and scrubbed after shows the half the cut left. Say which ends were cut. Colours go: they could stand in that half.
+ * text cut first and scrubbed after shows the half the cut left. Say which ends were cut; `line` is a cut between two lines.
+ *
+ * Unlike `redactSecrets` it drops: the half goes with no placeholder, since what it was cannot be named, and at the
+ * start an ordinary word goes too. Colours go as well, because one could stand in that half. Scrub BEFORE you put a
+ * "…" at the cut: with it the text no longer ends in the half.
  */
 export function redactCut(text: string, cut: { start?: 'word' | 'line' | false; end?: boolean }): Redaction {
-  // A colour can be what was cut in half, and then it is no colour and hides the key beside it.
+  // A code can be what was cut in half, and then it is no code and hides the key beside it.
   let plain = text.replace(CODE, '')
-  if (cut.end === true) plain = plain.replace(/[\x1b\x9b][[()0-9;:]{0,60}$/, '')
-  if (cut.start === 'word') plain = plain.replace(/^\[?[0-9;:]{0,60}[mK]/, '')
+  if (cut.end === true) plain = plain.replace(/(?:[\x1b\x9b][[()?0-9;:]{0,60}|\x1b\][^\x07\x1b]{0,400})$/, '')
+  if (cut.start === 'word') plain = plain.replace(/^(?:\[?[0-9;:]{0,60}[mK]|\([A-Z0-9])/, '')
   const { text: whole, count } = redactSecrets(plain)
-  let out = whole
-  if (cut.start) out = withoutHalfAtStart(out, cut.start)
+  let out = cut.start || cut.end === true ? withoutRows(whole) : whole
+  if (cut.start === 'word' && !out.startsWith('[redacted')) out = withoutHalfAtStart(out)
   if (cut.end === true) out = withoutHalfAtEnd(out)
   return { text: out, count: count + (out === whole ? 0 : 1) }
 }
 
-/** How much more than it needs a clip reads, so that keys which shrink to their placeholders do not bring the cut into view. */
+/** How much more than it needs a clip reads. Keys shrink to their placeholders, and with less the line would come out short. */
 const AHEAD = 4000
 
 /** Scrubbed first and clipped after, without reading all of a long text. Not for text a person is to act on: it says nothing of what it left out. */
