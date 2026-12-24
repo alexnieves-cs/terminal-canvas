@@ -394,8 +394,10 @@ app.whenReady().then(() => {
   // app because the lane's agent may not merge. Writes the lane, never the main tree.
   // +1: lane:clashes (M1111), what a merge has left unsettled in a lane. Only read.
   // +1: decide:changed (M1210), the window says that what waits is not what it was. Carries nothing.
+  // +1: practice:picture (M1290), what the practice project draws for a name: its
+  // own script, run in a folder main made. No file is written.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 244
+  const EXPECTED_CHANNELS = 245
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)
