@@ -107,6 +107,7 @@ Ships as: 7.0.0.
 - **M1312** A key is found whatever stands against it. ([log](build-log/m1312-scrubber-edges.md))
 - **M1311** The phone's page, and pairing on the Mac. ([log](build-log/m1311-phone-page.md))
 - **M1310** A door for your phone on your own network, and who may use it. ([log](build-log/m1310-phone-door.md))
+- **M1302** Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. ([log](build-log/m1302-bringing-your-work-along.md))
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
 - **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
 - **M1294** The first change, timed with a real agent: under three minutes in the middle of five runs. ([log](build-log/m1294-the-first-change-timed.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1291** A new person sees one thing to do, and their first room starts from it. ([log](build-log/m1291-the-way-in.md))
 - **M1290** A practice project a first room can work on, whose change can be seen. ([log](build-log/m1290-a-first-project.md))
 - **M1282** One light falls on everything in the new design, and it goes further than the prototype. ([log](build-log/m1282-one-light.md))
-- **M1281** What happens in a room is seen, and heard if you want. ([log](build-log/m1281-what-happens-is-seen.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
