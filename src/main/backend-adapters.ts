@@ -66,7 +66,7 @@ export interface BackendArgsInput {
   sessionId: string
   agentOptions?: AgentOptions
   appendSystemPrompt?: string
-  /** M120. A chat with no place: the row's `sandboxArgs` are appended. */
+  /** M120. A chat with no place: the row's `sandboxArgs` are appended (codex, whose resume has no such flag, is told in its options). */
   sandbox?: true
   /** M725. The turn's images as files, for a row that takes them by path (copilot's `--attachment`). */
   attachments?: readonly string[]
@@ -75,6 +75,8 @@ export interface BackendArgsInput {
 /** M118. What a parser may be TOLD: the id the host pinned, for a stream that never states its own (copilot). claude's and codex's parsers ignore it. */
 export interface ParseContext {
   sessionId: string
+  /** M1250. Which process of this conversation is talking, for a CLI that counts its items from 0 in each (codex). */
+  run?: string
 }
 
 /**
@@ -211,8 +213,9 @@ export const BACKEND_ADAPTERS: Readonly<Record<AgentBackend, BackendAdapter>> = 
     parseChunk: parseStreamChunk
   },
   codex: {
-    // codex takes its flags BEFORE the positional prompt: the tail goes in front of it.
-    args: (input) => { const a = codexArgs({ cwd: input.cwd, text: input.text, resume: input.resume, sessionId: input.sessionId, agentOptions: input.agentOptions }); const tail = sandboxTail('codex', input); return tail.length === 0 ? a : [...a.slice(0, -1), ...tail, a[a.length - 1] as string] },
+    // M1250. Read-only goes in as the option and not as the row's argv: `exec resume` has no --sandbox, so the
+    // second message of a chat with no folder was refused by the CLI.
+    args: (input) => codexArgs({ cwd: input.cwd, text: input.text, resume: input.resume, sessionId: input.sessionId, agentOptions: input.sandbox === true ? { ...input.agentOptions, sandbox: 'read-only' } : input.agentOptions }),
     parseChunk: parseCodexChunk
   },
   // M118. A row whose adapter has not landed THROWS by name rather than

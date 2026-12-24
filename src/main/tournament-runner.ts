@@ -229,7 +229,8 @@ export function createTournamentRunner(deps: TournamentDeps): TournamentRunner {
     const sessionId = deps.mintSessionId()
     const created = deps.create({
       id: s.panelId, cwd: lane.path, sessionId, backend: s.backend,
-      ...(s.model === undefined ? {} : { agentOptions: { model: s.model } }),
+      // M1250. In a lane to build, so with what the registry says a lane needs: codex starts read-only without it.
+      ...(s.model === undefined && BACKENDS[s.backend].laneOptions === undefined ? {} : { agentOptions: { ...BACKENDS[s.backend].laneOptions, ...(s.model === undefined ? {} : { model: s.model }) } }),
       ...(appends ? { appendSystemPrompt: TOURNAMENT_PROMPT } : {})
     })
     if (created.kind === 'refused') { settle(row, 'stuck', `no chat: ${created.reason}`); return }

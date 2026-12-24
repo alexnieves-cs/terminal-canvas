@@ -85,6 +85,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        teammate:list / teammate:save / teammate:delete
                        teammate:choose-place
                        room:list / room:save
+                       moving:look / moving:make / moving:undo
                        lead:plan
                        lead:answer
                        routine:list / routine:save / routine:delete / routine:run
