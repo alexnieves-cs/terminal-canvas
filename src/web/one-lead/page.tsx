@@ -73,6 +73,8 @@ const rooms = createRoomsClient({
   list: async () => structuredClone(stored),
   save: async (_w, s) => { const r = saveRooms(stored, s); if (r.kind === 'saved') stored = r.rooms; return structuredClone(r) }
 }, 'w')
+/** The room is changed as an agent or you would, from the suite. `n`: which task of the plan. */
+Object.assign(window, { leadPlay: (act: (room: Room, tell: (room: Room, n: number, e: object) => Room) => Room) => rooms.change((all) => ({ ok: true, value: [act({ ...all[0]! }, (room, n, e) => must(recordHandover(room, room.plan[n]!.itemId, { at: Date.now() + 100, ...e } as HandoverEvent, []))), ...all.slice(1)] })) })
 const must = <T,>(r: RoomResult<T>): T => { if (!r.ok) throw new Error(r.reason); return r.value }
 
 function Page(): JSX.Element {

@@ -95,6 +95,10 @@ app.whenReady().then(async () => {
   const slow = await js(`const line = () => all('.lead-plan__steps small').map((x) => x.textContent).find((t) => /^(Ada|Stopped while Ada) /.test(t)), wait = () => new Promise((r) => setTimeout(r, 200)), said = []
     leadChat.seedChat('chat-a', { snapshot: { status: 'streaming', cwd: '/Users/me/code/recipes', pending: [], messages: [], sessionId: 's' } }); await wait(); said.push(line())
     leadChat.applyChatEvent({ id: 'chat-a', type: 'status', status: 'ready' }); await wait(); said.push(line()); return said`)
+  await open('scene=halted')
+  const names = await js(`await until(() => /Stopped/.test($('.lead-plan__steps')?.textContent)); const label = () => $('.lead-plan__steps .z8-btn')?.textContent, wait = () => new Promise((r) => setTimeout(r, 200)), said = []
+    await leadPlay((now, tell) => { delete now.stopped; return tell(now, 2, { kind: 'blocked', why: 'It stopped' }) }); await wait(); said.push(label()); return said`)
+  ok('lead.bar.21 the button says it in the words of the room\'s card', names[0] === 'Try again with Ada', say(names))
   ok('lead.bar.20 one that has not stopped yet is shown at work until it has', slow[0] === 'Ada is building it' && slow[1] === 'Stopped while Ada was building it', say(slow))
   ok('lead.bar.19 in a room you stopped the plan says who was stopped at what', halted.rows.filter(([m, t]) => m === 'idle' && /^Stopped while \S+ was (trying to break|building) it$/.test(t)).length === 2 && halted.rows.every(([m]) => m === 'idle') && halted.buttons === 0, say(halted))
 

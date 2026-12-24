@@ -69,12 +69,13 @@ function GoOn({ room, itemId, title, desk, nameOf }: { room: Room; itemId: strin
   const again = s.stage === 'deciding' && s.blocked !== undefined && unblockable(room, itemId)
   if (to === undefined && !again) return null
   const words = to === undefined ? 'Try again' : `${to !== whoHad(room, itemId) ? 'Give it to' : s.stuck ? 'Keep going with' : 'Try again with'} ${nameOf(to)}`
-  return <Button aria-label={`${words}: ${title}`} aria-disabled={busy} onClick={(e) => {
+  const says = !busy ? words : to === undefined ? 'Trying again' : 'Stopping the last one first'
+  return <Button aria-label={`${says}: ${title}`} aria-disabled={busy} onClick={(e) => {
     if (busy) return
     toHeading(e)
     setBusy(true)
     void (to === undefined ? desk.unblock(room.id, itemId) : desk.goOn(room.id, itemId, to)).finally(() => setBusy(false))
-  }}>{!busy ? words : to === undefined ? 'Trying again' : 'Stopping the last one first'}</Button>
+  }}>{says}</Button>
 }
 
 function DraftPlan({ draft: d, room, rooms, desk, engine }: { draft: Draft; room: Room; rooms: readonly Room[]; desk: Desk; engine: OneEngine }): JSX.Element {

@@ -202,8 +202,9 @@ check('desk.words.4 in a stopped room nobody is said to be at work, unless that 
   const going = [at('assigned', 1, { agent: 't:a', by: 'lead' })]
   const breaking = [...going, at('built', 2, { agent: 't:a', change }), at('assigned', 3, { agent: 't:b', by: 'lead' })]
   const read = [...breaking, at('held', 5, { agent: 't:b', change, required: ['npm test'], checks: [{ key: 'l:4', panelId: 'checks', command: 'npm test', exitCode: 0, startedAt: 4, at: 5, tested: change, change }] }), at('assigned', 6, { agent: 't:c', by: 'lead' }), at('read', 7, { agent: 't:c', change, clean: true, said: 'Fine' })]
-  const got = [line(going), line(breaking), line(going, [], (a) => a === 't:a'), line(going, [{ kind: 'request', requestId: 'q', agentId: 't:a', why: '' }]), line(read), line(read, [{ kind: 'decide', itemId: 'x', since: 7, why: '' }]), line([...going, at('blocked', 2, { why: 'It is full' })]), line(breaking.slice(0, 2)), line([...breaking, at('found', 4, { agent: 't:b', change, findings: ['x'] })])].map((s) => [s.line, s.mark])
-  return eq(got, [['Stopped while a was building it', 'idle'], ['Stopped while b was trying to break it', 'idle'], ['a is building it', 'build'], ['a is asking you something, and waits for the answer', 'need'], ['Read and ready. Your rule accepts nothing while the room is stopped', 'idle'], ['Waiting for your answer', 'need'], ['It is full', 'need'], ['Waits for somebody to try to break it', 'idle'], ['It came back broken, and waits for somebody to fix it', 'idle']]) || got
+  const stuckOn = [1, 2, 3].reduce((all, n) => [...all, ...(n === 1 ? [] : [at('assigned', n * 10, { agent: 't:a', by: 'lead' }), at('fixed', n * 10 + 1, { agent: 't:a', change: { base: 'abc', content: String(n).repeat(32) } }), at('assigned', n * 10 + 2, { agent: 't:b', by: 'lead' })]), at('found', n * 10 + 3, { agent: 't:b', change: { base: 'abc', content: String(n).repeat(32) }, findings: ['x'] })], breaking)
+  const got = [line(going), line(breaking), line(going, [], (a) => a === 't:a'), line(going, [{ kind: 'request', requestId: 'q', agentId: 't:a', why: '' }]), line(read), line(read, [{ kind: 'decide', itemId: 'x', since: 7, why: '' }]), line([...going, at('blocked', 2, { why: 'It is full' })]), line(breaking.slice(0, 2)), line(stuckOn), line([...breaking, at('found', 4, { agent: 't:b', change, findings: ['x'] })])].map((s) => [s.line, s.mark])
+  return eq(got, [['Stopped while a was building it', 'idle'], ['Stopped while b was trying to break it', 'idle'], ['a is building it', 'build'], ['a is asking you something, and waits for the answer', 'need'], ['Read and ready. Your rule accepts nothing while the room is stopped', 'idle'], ['Waiting for your answer', 'need'], ['It is full', 'need'], ['Waits for somebody to try to break it', 'idle'], ['Came back broken 3 times. Press Go on before you send it on', 'need'], ['It came back broken, and waits for somebody to fix it', 'idle']]) || got
 })
 check('desk.go.1 a press gives it on once however often it is pressed, does not hold up the lead, and says what went wrong', async () => {
   const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' }), id = w.room(roomId).plan[0].itemId, [a, b] = w.room(roomId).team.map((s) => s.agentId)
@@ -226,6 +227,16 @@ check('desk.go.3 what went wrong with one task stays until that one is pressed a
   w.refuse = 'Not yet'; await w.desk.goOn(roomId, x, a); w.refuse = null
   const other = await w.desk.goOn(roomId, y, b), kept = w.desk.get().problem, same = await w.desk.goOn(roomId, x, a)
   return other.ok && /Not yet/.test(kept) && same.ok && w.desk.get().problem === undefined || [other, kept, same, w.desk.get().problem]
+})
+check('desk.go.4 trouble goes once the task has gone on another way, and asking for somebody else meanwhile is not the first press', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' }), x = w.room(roomId).plan[0].itemId, [a, b] = w.room(roomId).team.map((s) => s.agentId)
+  await w.tell(roomId, x, { kind: 'assigned', at: ++w.clock, agent: a, by: 'lead' }); await w.tell(roomId, x, { kind: 'blocked', at: ++w.clock, why: 'It stopped' })
+  w.refuse = 'Not yet'; await w.desk.goOn(roomId, x, a); w.refuse = null
+  await w.desk.look(facts(w)); const kept = w.desk.get().problem
+  await w.giveTo(roomId, x, b); await w.desk.look(facts(w)); const gone = w.desk.get().problem
+  await w.tell(roomId, x, { kind: 'blocked', at: ++w.clock, why: 'It stopped' })
+  w.wait = 40; const to = L.whoGoesOn(w.room(roomId), x), one = w.desk.goOn(roomId, x, to), two = await w.desk.goOn(roomId, x, to === a ? b : a), first = await one
+  return /Not yet/.test(kept) && gone === undefined && first.ok && !two.ok || [kept, gone, to, first, two]
 })
 check('desk.go.2 finished work that is blocked is tried again once, and nobody is given it', async () => {
   const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' }), id = w.room(roomId).plan[0].itemId, change = { base: 'abc', content: '1'.repeat(32) }

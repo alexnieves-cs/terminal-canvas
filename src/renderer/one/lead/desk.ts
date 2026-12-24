@@ -168,7 +168,7 @@ export function createDesk(doors: DeskDoors): Desk {
   /**
    * A press on a piece of work. Not in turn: giving it on waits until the last agent has stopped, and the lead's other
    * work need not wait for that. Pressed again for the same agent meanwhile, it is the same press. What went wrong names the
-   * task, and only that task's next press takes it away: another may be under way.
+   * task, and goes with that task's next press or once it has gone on: another may be under way.
    */
   const pressing = new Map<string, Promise<Said>>()
   const failed = new Map<string, string>()
@@ -188,6 +188,17 @@ export function createDesk(doors: DeskDoors): Desk {
     })().finally(() => { pressing.delete(key) })
     pressing.set(key, mine)
     return mine
+  }
+
+  /** A task that went on by another way, or is over, has no trouble left to tell of. */
+  const settle = (): void => {
+    for (const [itemId, said] of failed) {
+      const room = doors.rooms.get()?.find((r) => r.plan.some((w) => w.itemId === itemId))
+      const s = handoverState(room?.handovers.find((h) => h.itemId === itemId))
+      if (room !== undefined && (s.stuck || s.blocked !== undefined)) continue
+      failed.delete(itemId)
+      if (state.problem === said) set({ problem: undefined })
+    }
   }
 
   /** The rooms say this plan was started. */
@@ -344,6 +355,7 @@ export function createDesk(doors: DeskDoors): Desk {
 
     look: (factsOf) => inTurn(async () => {
       if (doors.rooms.get() === null || !await doors.here()) return
+      settle()
       if (returned) { returned = false; for (const d of state.begun) putBack(d); if (state.begun.length > 0) set({ begun: state.begun.map((d) => ({ ...d, at: doors.now() })) }); forgetSoon() }
       else if (state.begun.some((d) => doors.now() - d.at > BOARD_KEPT_MS)) set({ begun: state.begun.filter((d) => doors.now() - d.at <= BOARD_KEPT_MS) })
       if (state.drafts.some((d) => roomOf(d.roomId) === undefined)) set({ drafts: state.drafts.filter((d) => roomOf(d.roomId) !== undefined) })
