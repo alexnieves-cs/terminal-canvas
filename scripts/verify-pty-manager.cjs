@@ -455,7 +455,7 @@ const spec = (panelId, command = '/bin/sh', args = ['-c', 'sleep 30'], agent = u
   //     AGENT_STATE — not on PTY_DATA, and not by bumping anything the renderer
   //     already subscribes to.
   //
-  //     And it arrives EXACTLY ONCE. That half is the one worth the extra
+  //     And it arrives ONCE per burst. That half is the one worth the extra
   //     wait: applyEvent's send-only-on-change dedupe IS the throttle the
   //     design rests on, and `states.some(... 'busy')` — which is all this
   //     check asserted until a whole-branch review — passes just as happily
@@ -479,10 +479,11 @@ const spec = (panelId, command = '/bin/sh', args = ['-c', 'sleep 30'], agent = u
   //     transition, which can only arrive once a full tick has found no
   //     output for idleAfterMs, and then waits one further tick.
   {
-    const states = []
+    const states = [], came = []
     const h = makeHarness(DIRECT, {
       onSend: (channel, payload) => {
         if (channel === 'agent:state') states.push(payload)
+        if (channel === 'pty:data') came.push(Date.now())
       },
       idleAfterMs: 200
     })
@@ -499,10 +500,17 @@ const spec = (panelId, command = '/bin/sh', args = ['-c', 'sleep 30'], agent = u
     // only follow the burst, so the wait has to outlast the burst, not the 20ms gap.
     const settled = await waitFor(() => states.some((s) => s.panelId === 'a1' && s.state === 'idle'), 20000)
     await sleep(IDLE_TICK_SETTLE_MS)
-    const busies = states.filter((s) => s.panelId === 'a1' && s.state === 'busy').length
-    ok('17 output produces exactly one busy state on agent:state',
-      seen && settled && busies === 1,
-      `busies=${busies} ${JSON.stringify(states)}`)
+    // A loaded Mac can hold the shell still for longer than idleAfterMs in the middle of the burst, and then
+    // idle and busy again are both TRUE (a full run, 3.6 s in). So one more busy is allowed for each real pause
+    // in what came out, and no state is ever said twice in a row. The first half alone catches a state that
+    // flips on every read; the second, a missing dedupe.
+    const said = states.filter((s) => s.panelId === 'a1').map((s) => s.state)
+    const repeats = said.filter((s, i) => i > 0 && s === said[i - 1]).length
+    const busies = said.filter((s) => s === 'busy').length
+    const pauses = came.filter((t, i) => i > 0 && t - came[i - 1] >= 150).length
+    ok('17 output says busy once, and once more only after a real pause; no state is said twice in a row',
+      seen && settled && came.length > 1 && repeats === 0 && busies <= 1 + pauses,
+      `busies=${busies} pauses=${pauses} repeats=${repeats} ${JSON.stringify(states)}`)
     h.manager.kill('a1')
   }
 
