@@ -5,6 +5,9 @@ import { ROOM_TEAM_MAX } from '@shared/rooms'
 export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
 const and = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
 
+/** A name in the middle of a sentence. */
+export const short = (name: string): string => { const c = [...name]; return c.length > 32 ? `${c.slice(0, 31).join('').trimEnd()}…` : name }
+
 export const inRoom = (r: PlannedRoom): string => and([...(r.agents.length === 0 ? [] : [count(r.agents.length, 'agent')]), ...(r.tasks.length === 0 ? [] : [count(r.tasks.length, 'task')])])
 
 export function sumOf(plan: MovePlan): string {

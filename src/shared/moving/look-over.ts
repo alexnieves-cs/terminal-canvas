@@ -1,4 +1,4 @@
-import { handoverOpen, handoverState, recordHandover, reviewRoom, roomPaused, waitingFor, workingHere, type AgentId, type Room, type RoomFacts, type RoomResult } from '../rooms'
+import { handoverOpen, handoverState, orderProblem, recordHandover, reviewRoom, roomPaused, waitingFor, workingHere, type AgentId, type Room, type RoomFacts, type RoomResult } from '../rooms'
 import { look, type LeadFacts } from '../lead/look'
 import type { WorkItemState } from '../work-items'
 
@@ -65,22 +65,28 @@ export type Comes =
 
 export function comesOf(room: Room, items: readonly Started[], start: ReadonlySet<string>, facts: RoomFacts, takesWork: (agent: AgentId) => boolean, leadBrings: (opened: Room, work: readonly string[]) => boolean): { work: string[]; comes: Comes } {
   const { fresh, begun } = startsIn(room, items), held = new Set(begun.flatMap((b) => (start.has(b.itemId) ? [] : [b.itemId])))
+  // What comes after a piece that waits for the person waits with it.
+  for (let more = true; more;) {
+    more = false
+    for (const w of room.plan) if (!held.has(w.itemId) && w.after?.some((x) => held.has(x)) === true) { held.add(w.itemId); more = true }
+  }
   const work = room.plan.flatMap((w) => (!held.has(w.itemId) && (fresh.includes(w.itemId) || begun.some((b) => b.itemId === w.itemId)) ? [w.itemId] : []))
   if (work.length === 0) return { work, comes: { kind: 'nothing' } }
   const opened = lookOver(room, items, { start, stop: false, at: 0 }), next = opened.ok ? opened.value : room
   if (next.stopped !== undefined) return { work, comes: { kind: 'stopped' } }
   const team = workingHere(next)
-  if (team.length > 0 && !team.some(takesWork)) return { work, comes: { kind: 'nobody', empty: false } }
+  if (team.length === 0 ? !leadBrings(next, work) : !team.some(takesWork)) return { work, comes: { kind: 'nobody', empty: team.length === 0 } }
   const waiting = waitingFor(next, facts)
   if (roomPaused(waiting)) return { work, comes: { kind: 'paused', waiting: waiting.length } }
-  if (team.length > 0) return { work, comes: { kind: 'starts' } }
-  return { work, comes: leadBrings(next, work) ? { kind: 'hires' } : { kind: 'nobody', empty: true } }
+  return { work, comes: { kind: team.length === 0 ? 'hires' : 'starts' } }
 }
 
 /** Asked of the lead itself. It names each piece that it can bring nobody for: most often it does not know the folder, which it tells from a room's own agents. */
 export function leadBrings(rooms: readonly Room[], facts: LeadFacts): (opened: Room, work: readonly string[]) => boolean {
   return (opened, work) => {
-    const { asks } = look(rooms.map((r) => (r.id === opened.id ? opened : r)), facts)
-    return work.some((itemId) => !asks.some((a) => a.kind === 'hands' && a.roomId === opened.id && a.itemId === itemId))
+    // As it is once the pause is over: in a pause it brings nobody and says nothing.
+    const { asks } = look(rooms.map((r) => (r.id === opened.id ? opened : r)), { ...facts, waiting: (r) => (r.id === opened.id ? [] : facts.waiting(r)) })
+    // It says nothing of a piece whose turn has not come, so that is no yes.
+    return work.some((itemId) => orderProblem(opened, itemId) === null && !asks.some((a) => a.kind === 'hands' && a.roomId === opened.id && a.itemId === itemId))
   }
 }

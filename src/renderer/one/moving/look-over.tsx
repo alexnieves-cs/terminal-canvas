@@ -75,7 +75,7 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
       {begun.length > 0 && (
         <section>
           <h3>{count(begun.length, 'piece')} of work had begun already</h3>
-          <p>In a room it would be built from the beginning, so it waits for you. Turn one on to have it started here too.</p>
+          <p>In a room it would be built from the beginning, so it waits for you, and so does what comes after it. Turn one on to have it started here too.</p>
           <ul className="one-look__begun">
             {begun.map((b) => (
               <li key={b.itemId}>

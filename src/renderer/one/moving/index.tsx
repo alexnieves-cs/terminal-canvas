@@ -7,7 +7,7 @@ import { useNewHere } from '../first/new-here'
 import { useRooms } from '../use-rooms'
 import { LookOver } from './look-over'
 import { MoveSheet } from './sheet'
-import { count, sumOf } from './words'
+import { count, short, sumOf } from './words'
 import './moving.css'
 
 /**
@@ -117,7 +117,7 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
               <LeadLine onUndo={said?.undo === undefined ? undefined : () => { void undo(said.undo as string) }}>{said?.words ?? newer}</LeadLine>
             </div>)}
           {!card && !isNew && some && <Button look="quiet" onClick={() => { void begin() }}>Bring in work</Button>}
-          {last !== null && said?.undo === undefined && <Button look="quiet" disabled={busy} onClick={() => { void undo(last.moveId) }}>{`Undo bringing in “${last.rooms[0]?.name ?? ''}”${last.rooms.length > 1 ? ` and ${last.rooms.length - 1} more` : ''}`}</Button>}
+          {last !== null && said?.undo === undefined && <Button look="quiet" disabled={busy} onClick={() => { void undo(last.moveId) }}>{`Undo bringing in “${short(last.rooms[0]?.name ?? '')}”${last.rooms.length > 1 ? ` and ${last.rooms.length - 1} more` : ''}`}</Button>}
         </div>)}
       {open && seen !== null && <MoveSheet workspaceId={workspaceId} first={seen} onClose={() => { setOpen(false) }} onMoved={(id, n) => { void moved(id, n) }} onShow={show} />}
     </>
