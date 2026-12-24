@@ -43,6 +43,8 @@ export interface LeadTask {
   /** Tasks of this plan that are accepted before it starts. Always earlier in the list. */
   after: string[]
   checks: string[]
+  /** The planner said one contained change with no design to decide. Absent is not known: a short text is not small work. */
+  small?: true
 }
 
 export interface LeadPlan {
@@ -89,7 +91,8 @@ export const LEAD_SCHEMA = {
           detail: { type: 'string', description: 'What to do, in a few plain sentences, for an agent that sees only this task.' },
           done: { type: 'string', description: 'What is true when it is done, so somebody else can try to show it is not.' },
           after: { type: 'array', items: { type: 'string' }, description: 'Ids of tasks that must be merged before this one starts.' },
-          checks: { type: 'array', items: { type: 'string' }, description: 'Extra checks for this task, copied exactly from the list you were given. Usually empty.' }
+          checks: { type: 'array', items: { type: 'string' }, description: 'Extra checks for this task, copied exactly from the list you were given. Usually empty.' },
+          small: { type: 'boolean', description: 'True only for one contained change that needs no design decision, such as a wording or a value. Leave it out when unsure.' }
         }
       }
     }
@@ -167,7 +170,7 @@ export function readPlan(raw: unknown, checks: RepoChecks): LeadPlanResult {
     all.push({
       id, title, detail: line(t.detail, DETAIL_MAX) || title, done: line(t.done, DETAIL_MAX), after: [],
       asked: Array.isArray(t.after) ? t.after.filter((x): x is string => typeof x === 'string') : [],
-      checks: [...new Set([...checks.always, ...extra])]
+      checks: [...new Set([...checks.always, ...extra])], ...(t.small === true ? { small: true as const } : {})
     })
   }
   if (blank > 0) notes.push(`${blank} ${blank === 1 ? 'task had no name and was' : 'tasks had no name and were'} left out.`)

@@ -57,7 +57,7 @@ import {
 } from './bootstrap/panel-handlers'
 import {
   createAssetHandlers, createBoardHandlers, createDocxHandlers, createNodeFetchHandlers,
-  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring,
+  createPackWiring, createPortableHandlers, createPublishHandlers, createToolGeneratorWiring, createTeamDrafterWiring, createLeadPlannerWiring, createJudgeWiring,
   createUpdateHandlers
 } from './bootstrap/workspace-handlers'
 
@@ -449,6 +449,7 @@ app.whenReady().then(async () => {
     tools: createToolGeneratorWiring(state),
     team: createTeamDrafterWiring(state),
     lead: createLeadPlannerWiring(state, kit.setupRead, stores.runLedger),
+    judge: createJudgeWiring(state, stores.runLedger),
     pack: createPackWiring(state, stores, menu.afterPresetChange, which),
     publisher: createPublishHandlers(state, stores, control),
     // M300. The durable record's two doors, on the SAME ledger the M52 read
