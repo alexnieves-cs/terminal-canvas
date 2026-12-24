@@ -190,7 +190,9 @@ export function prepareSkyline(parent: string, git: string | null, env: Readonly
     try { rmSync(dirname(dir), { recursive: true, force: true }) } catch { /* what is left is a few small files */ }
     const said = String((e as { stderr?: unknown }).stderr ?? '').trim()
     // A Mac without Apple's developer tools has a `git` that only opens the window that installs them.
-    if (/xcode-select|xcrun|developer tools/i.test(said)) return { kind: 'refused', reason: 'git is not on this Mac yet. Your Mac has opened a window that installs it. Press Install there, and try again when it is done' }
+    if (/requesting install|install requested/i.test(said)) return { kind: 'refused', reason: 'git is not on this Mac yet. Your Mac has opened a window that installs it. Press Install there, and try again when it is done' }
+    // And one that lost them, usually in an update, says so and opens nothing.
+    if (/xcode-select|xcrun|developer tools/i.test(said)) return { kind: 'refused', reason: 'git on this Mac has lost the tools it needs. Run xcode-select --install in Terminal, press Install, and try again when it is done' }
     return { kind: 'refused', reason: `git could not make the project${said === '' ? '' : `: ${said.split('\n').pop()}`}` }
   }
 }
@@ -244,7 +246,8 @@ export function practicePicture(parent: string, dir: string, name: string, env: 
     child.on('close', (code, signal) => {
       const svg = Buffer.concat(out).toString('utf8').trim()
       if (code !== 0) end(refused(`the script failed: ${err.trim().split('\n').pop() || (signal === null ? `it ended with ${code}` : 'it was stopped')}`))
-      else if (!/^(?:<\?[^>]*>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|\s)*<svg[\s>]/i.test(svg)) end(refused('the script did not draw a picture'))
+      // Each comment ends at its FIRST `-->`. A pattern that may try the later ones too doubles its work with every comment, in main.
+      else if (!/^(?:<\?[^>]*>|<!--(?:(?!-->)[\s\S])*-->|<!DOCTYPE[^>]*>|\s)*<svg[\s>]/i.test(svg)) end(refused('the script did not draw a picture'))
       else end({ kind: 'picture', svg })
     })
   })

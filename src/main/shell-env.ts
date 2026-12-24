@@ -176,7 +176,7 @@ async function probeOnce(): Promise<Record<string, string>> {
         `NOT be found. Falling back to process.env.`,
       error
     )
-    cached = { ...process.env } as Record<string, string>
+    cached = withInstallFolder({ ...process.env } as Record<string, string>)
     // A killed probe (the timeout) is "the shell didn't answer" — a slow or
     // prompting rc file — and must never read as "not installed" downstream.
     const killed = typeof error === 'object' && error !== null && ((error as { killed?: boolean }).killed === true || (error as { signal?: string }).signal === 'SIGTERM')

@@ -22,10 +22,11 @@ it has something true to find. `make test` is its check, in a Makefile, because 
 **Limits.** The script an agent edited runs with the person's own access to files, as the project's own check does; main
 cannot tell a press from any other call by the window. Old practice projects are not cleared away.
 
-**An agent installed while the app is open can be started.** "Check again" found it and said so, and every start still
+**Claude Code installed while the app is open can be started.** "Check again" found it and said so, and every start still
 failed until the app was reopened, because the planner and the agents kept the path and the variables read at launch.
 They are now refreshed when Check again gets an answer. And Claude Code's own installer puts it in `~/.local/bin` without
-adding that folder to PATH, so the app looks there too. The other agents still need the app reopened.
+adding that folder to PATH, so the app looks there too. The other agents still need the app
+reopened, and so does a variable somebody took out of their shell: agents keep the old value until then.
 
 Nothing shows any of this yet. The first card (M1291) does.
 

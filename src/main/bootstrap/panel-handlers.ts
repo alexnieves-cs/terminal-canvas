@@ -123,7 +123,7 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
   const versions = new Map<string, string | null>()
   return async (again: boolean) => {
     const env2 = again ? await reprobeShellEnv() : state.loginEnv
-    // M1290. An agent installed while the app is open is found here, so it must be startable from here on:
+    // M1290. Claude Code installed while the app is open is found here, so it must be startable from here on (the other agents' programs are still read at launch):
     // before this, Check again said "found" and every start still said "not found" until the app was reopened.
     if (again && shellProbeOutcome().ok) adoptEnv(state, env2)
     const which2 = again ? (name: CliName) => whichFromEnv(name, env2) : which

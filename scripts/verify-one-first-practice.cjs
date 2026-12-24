@@ -87,6 +87,9 @@ const alive = (pid) => {
     const failed = await swap('echo "no such letter" >&2; exit 3')
     const page = await swap('echo "<html><script>1</script></html>"')
     const headed = await swap('echo "<?xml version=\\"1.0\\"?><!-- a city --><svg></svg>"')
+    const from = Date.now()
+    const comments = await swap("i=0; while [ $i -lt 400 ]; do printf '<!-- c -->'; i=$((i+1)); done; echo '<html>'")
+    ok('first-practice.15 four hundred comments before something that is no picture are read at once: main never waits on a pattern', comments.kind === 'refused' && Date.now() - from < 2000, `${Date.now() - from} ms`)
     const huge = await swap('printf "<svg>"; while :; do echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; done')
     ok('first-practice.7 a name is one short argument and never a command, and the script is not given what the login shell holds',
       hostile.kind === 'picture' && !fs.existsSync(join(tmp, 'ran')) && hostile.svg.includes('$(touch') && !hostile.svg.includes('sk-hidden') && hostile.svg.split('|')[0].length <= SKYLINE_NAME_MAX + 5, JSON.stringify(hostile))
@@ -98,8 +101,10 @@ const alive = (pid) => {
     fs.writeFileSync(broken, '#!/bin/sh\necho "xcode-select: note: No developer tools were found, requesting install." >&2\nexit 1\n', { mode: 0o755 })
     const before = fs.readdirSync(parent).length
     const noTools = prepareSkyline(parent, broken, env)
-    ok('first-practice.10 a path that is no folder is an answer and not a throw; a Mac without the developer tools is told what to press, and the half-made folder is taken away',
-      inside.kind === 'refused' && noTools.kind === 'refused' && /Press Install/.test(noTools.reason) && fs.readdirSync(parent).length === before, JSON.stringify([inside, noTools]))
+    fs.writeFileSync(broken, '#!/bin/sh\necho "xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools)" >&2\nexit 1\n')
+    const lostTools = prepareSkyline(parent, broken, env)
+    ok('first-practice.10 a path that is no folder is an answer and not a throw; a Mac without the developer tools is told what to press, one that lost them what to run, and the half-made folder is taken away',
+      inside.kind === 'refused' && noTools.kind === 'refused' && /Press Install/.test(noTools.reason) && /xcode-select --install/.test(lostTools.reason) && !/has opened/.test(lostTools.reason) && fs.readdirSync(parent).length === before, JSON.stringify([inside, noTools]))
 
     const quit = join(tmp, 'quit')
     fs.writeFileSync(script, `sleep 60 & echo $! > "${quit}"; wait`)
@@ -118,7 +123,7 @@ const alive = (pid) => {
     const held = { PATH: '/usr/bin', KEEP: '1' }, state = { loginEnv: held, claudePath: null }
     adoptEnv(state, added)
     const wired = fs.readFileSync(join(ROOT, 'src/main/bootstrap/panel-handlers.ts'), 'utf8'), runtime = fs.readFileSync(join(ROOT, 'src/main/bootstrap/agent-runtime.ts'), 'utf8')
-    ok('first-practice.13 an agent installed while the app is open can be started: Check again refreshes the variables everybody holds, and the path is read when it is used',
+    ok('first-practice.13 Claude Code installed while the app is open can be started: Check again refreshes the variables everybody holds, and the path is read when it is used',
       state.claudePath === join(bin, 'claude') && held.PATH === added.PATH && held.KEEP === '1' && /if \(again && shellProbeOutcome\(\)\.ok\) adoptEnv\(state, env2\)/.test(wired) && /get command\(\) \{ return state\.claudePath/.test(runtime), JSON.stringify(state))
 
     const pidFile = join(tmp, 'pid')
