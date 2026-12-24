@@ -141,14 +141,14 @@ canvas:shared-view workspace:share workspace:shares workspace:open-share workspa
 workspace:share-members text:open text:close text:update github:list broker:audit file:open
 file:read file:close fs:list toolbox:read toolbox:permissions file:write file:create
 diagnostics:sample diagnostics:export diagnostics:preview export:panel-text export:canvas-png
-export:flowchart film:night export:night-film tool:generate team:draft lead:plan env:report
-tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event check:output
-combine:run combine:inputs combine:integrate combine:receipts lane:merge lane:update
-lane:clashes lane:publish lane:radar learn:read learn:record learn:propose learn:decide
-learn:prove sealing:status sealing:start-over setup:read setup:save setup:prepare
+export:flowchart film:night export:night-film tool:generate team:draft lead:plan lead:answer
+env:report tmux:adoptable link:open ledger:list ledger:usage ledger:timeline ledger:event
+check:output combine:run combine:inputs combine:integrate combine:receipts lane:merge
+lane:update lane:clashes lane:publish lane:radar learn:read learn:record learn:propose
+learn:decide learn:prove sealing:status sealing:start-over setup:read setup:save setup:prepare
 setup:preflight editor:open recipe:list recipe:save recipe:delete recipe:history rules:list
-rules:save rules:remove rules:pause rules:switch rules:consider phone:view phone:act
-spawn:sheet spawn:recent spawn:recent-used agent:create agent:send agent:interrupt
+rules:save rules:remove rules:pause rules:switch rules:consider decide:changed phone:view
+phone:act spawn:sheet spawn:recent spawn:recent-used agent:create agent:send agent:interrupt
 agent:dispose agent:cancel-queued agent:terminate agent:take-over agent:hand-back
 agent:queue-edit agent:send-correction agent:answer agent:list agent:transcript agent:import
 agent:clipboard-image attachment:clipboard-file agent:auto-start agent:auto-stop tonight:start
@@ -169,7 +169,7 @@ team:flow-changed canvas:shared auth:changed text:remote world:events world:conn
 vm:lanes-changed watcher:state vault:changed session:live session:host session:recover
 subagent:state file:changed usage:panel routine:fire canvas:tidy canvas:feedback canvas:flip
 board:add canvas:plan pool:mint pool:event boot:progress cloud:changed rules:changed
-phone:changed kits:changed kit:add kit:verb kit:review wire:ask one:command
+phone:changed kits:changed kit:add kit:verb kit:review wire:ask one:command decide:ask
 ```
 <!-- /ipc:channels -->
 

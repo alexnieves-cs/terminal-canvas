@@ -149,12 +149,36 @@ const says = (problems, ...words) => problems.length === words.length && words.e
 {
   const wrong = []
   const want = (name, pass) => { if (!pass) wrong.push(name) }
+  const lent = (line, changed = ['src/b/x.ts'], lane = 'ZA') => ask({ pr: { body: GOOD.replace('ZA', lane) + line + '\n' }, changed })
+  want('a file its owner lent', lent('Lent by: ZB src/b/x.ts: yes, two lines').length === 0)
+  want('two of them, in Markdown dress', lent('- **Lent by:** ZB `src/b/x.ts`, `src/b/y.ts`: "yes"', ['src/b/x.ts', 'src/b/y.ts']).length === 0)
+  want('a loan covers only the file it names', says(lent('Lent by: ZB src/b/y.ts: yes'), 'src/b/x.ts belongs to lane ZB'))
+  want('a pattern or a folder is not a loan', ['src/b/*.ts', 'src/b/**', 'src/b/', 'src/b'].every((g) => lent(`Lent by: ZB ${g}: yes`).some((p) => p.includes('src/b/x.ts belongs to lane ZB'))))
+  want('only its owner can lend it', says(lent('Lent by: ZA src/b/x.ts: my own yes'), 'belongs to lane ZB') && says(lent('Lent by: lead src/b/x.ts: yes'), 'belongs to lane ZB'))
+  want('the lead\'s files, a state file and a built one are never lent', ['docs/eight/ownership.json', 'docs/eight/state/ZB.md', ...P.BUILT].every((f) => lent(`Lent by: ZB ${f}: yes`, [f]).length === 1))
+  want('what the owner said is part of it', lent('Lent by: ZB src/b/x.ts').some((p) => p.includes('cannot read "Lent by')) && lent('Lent by: ZB src/b/x.ts:').some((p) => p.includes('cannot read "Lent by')))
+  want('a loan in a comment is not one', says(lent('<!-- Lent by: ZB src/b/x.ts: yes -->'), 'belongs to lane ZB'))
+  want('a loan is not a review', says(ask({ pr: { body: 'Lane: ZA\nLent by: ZB src/b/x.ts: yes' }, changed: ['src/b/x.ts'] }), 'no "Broke it"', 'no "Read it"'))
+  want('work with no lane has no review, so it cannot borrow', says(ask({ pr: { body: 'Lane: none\nLent by: ZB src/b/x.ts: yes' }, changed: ['src/b/x.ts'] }), 'belongs to lane ZB'))
+  const printed = /"(Lent by: .*>)"/.exec(lent('')[0])
+  want('the line a refusal prints does not pass until it is filled in', printed !== null && lent(printed[1]).length === 2 && lent(printed[1].replace(/<.*>/, 'yes, two lines')).length === 0)
+  want('an answer nobody gave', ['""', '-', '...', '<yes>', 'pending', 'TODO.'].every((a) => lent(`Lent by: ZB src/b/x.ts: ${a}`).length === 2))
+  want('a pattern beside a name', lent('Lent by: ZB src/b/*x.ts: yes').length === 2 && lent('Lent by: ZB src/b/x*.ts: yes').length === 2)
+  want('nothing borrowed, said out loud', ['none', 'n/a', 'None.', '-'].every((a) => lent(`Lent by: ${a}`, ['src/a/x.ts']).length === 0))
+  ok('pr.lent.1 another lane\'s file passes when its owner lent it, named by its whole path and with what the owner said; never the lead\'s, a state file or a built one', wrong.length === 0, wrong.join('; '))
+}
+
+{
+  const wrong = []
+  const want = (name, pass) => { if (!pass) wrong.push(name) }
   const body = (text) => ({ pr: { body: text } })
   want('no record', says(ask(body('Lane: ZA')), 'no "Broke it"', 'no "Read it"'))
   want('half a record', says(ask(body('Lane: ZA\nBroke it: b @ abc1234: x')), 'no "Read it"'))
   want('one of them twice', says(ask(body('Lane: ZA\nBroke it: Bo @ abc1234: x\nRead it: bo @ abc1234: y')), 'They must be two'))
   want('no commit', says(ask(body('Lane: ZA\nBroke it: bo, all fine\nRead it: c @ abc1234: y')), 'cannot read', 'no "Broke it"'))
   want('nothing found is not said', says(ask(body('Lane: ZA\nBroke it: bo @ abc1234:\nRead it: c @ abc1234: y')), 'cannot read', 'no "Broke it"'))
+  want('a review still pending', says(ask(body('Lane: ZA\nBroke it: b @ abc1234: pending\nRead it: c @ abc1234: <what they found>')), 'cannot read', 'cannot read', 'no "Broke it"', 'no "Read it"'))
+  want('a review that found a pending thing', ask(body('Lane: ZA\nBroke it: b @ abc1234: pending rows stay, fine\nRead it: c @ abc1234: y')).length === 0)
   want('old commit', says(ask({ staleSince: () => ['src/a/x.ts'] }), 'source changed after it', 'source changed after it'))
   want('lost commit', says(ask({ staleSince: () => 'which is gone' }), 'which is gone', 'which is gone'))
   const round = GOOD + 'Broke it: breaker @ def5678: again, held\nRead it: critic @ def5678: fine\n'
