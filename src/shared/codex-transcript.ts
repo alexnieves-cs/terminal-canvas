@@ -157,10 +157,10 @@ export interface CodexArgsInput {
 
 /**
  * The argv. First turn: `exec --json -C <cwd> --skip-git-repo-check
- * [--sandbox …] [--model …] [-c approval_policy=…] <prompt>`. Later turns:
- * `exec -C <cwd> resume <thread> <prompt> --json --skip-git-repo-check
- * [--model …] [-c approval_policy=…] [-c sandbox_mode=…]`: the resume subcommand takes the
- * prompt positionally after the id and its flags after that.
+ * [--sandbox …] [--model …] [-c approval_policy=…] -- <prompt>`. Later turns:
+ * `exec -C <cwd> resume --json --skip-git-repo-check [--model …]
+ * [-c approval_policy=…] [-c sandbox_mode=…] -- <thread> <prompt>`. The `--` because a
+ * message may start with a dash (a pasted list), and codex took that for an option of its own (M1251).
  * `--skip-git-repo-check` because a chat's directory need not be a repository
  * and codex refuses to start in one that is not, on every turn, with a prompt
  * this app has no stdin to answer.
@@ -179,6 +179,6 @@ export function codexArgs(input: CodexArgsInput): string[] {
   // --sandbox, only the setting behind it. Both measured with 0.180.0.
   // And it keeps the FOLDER it began in, so one that began in the home folder because its lane was gone would
   // write there once the lane was back. The folder is `exec`'s own option: `exec resume` has none.
-  if (input.resume) return ['exec', '-C', input.cwd, 'resume', input.sessionId, input.text, '--json', '--skip-git-repo-check', ...told, ...setting('sandbox_mode', sandbox)]
-  return ['exec', '--json', '-C', input.cwd, '--skip-git-repo-check', ...(sandbox === undefined ? [] : ['--sandbox', sandbox]), ...told, input.text]
+  if (input.resume) return ['exec', '-C', input.cwd, 'resume', '--json', '--skip-git-repo-check', ...told, ...setting('sandbox_mode', sandbox), '--', input.sessionId, input.text]
+  return ['exec', '--json', '-C', input.cwd, '--skip-git-repo-check', ...(sandbox === undefined ? [] : ['--sandbox', sandbox]), ...told, '--', input.text]
 }

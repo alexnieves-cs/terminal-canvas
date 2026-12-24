@@ -75,9 +75,9 @@ function runnerOf(turn, spawns) {
       // And in a folder that is no repository it starts nothing without this, in any turn.
       if (!fs.existsSync(join(spec.cwd, '.git')) && !spec.args.includes('--skip-git-repo-check')) { await sleep(1); exit(1); return }
       const sandbox = resumed ? /sandbox_mode="([^"]*)"/.exec(spec.args.join(' '))?.[1] : flag('--sandbox')
-      const text = await go(resumed ? spec.args[at + 2] : spec.args.at(-1), sandbox === 'workspace-write')
+      const text = await go(spec.args.at(-1), sandbox === 'workspace-write')
       let k = 0 // codex counts from 0 in every process
-      emit({ type: 'thread.started', thread_id: resumed ? spec.args[at + 1] : `thread-${spawns.length}` }); emit({ type: 'turn.started' })
+      emit({ type: 'thread.started', thread_id: resumed ? spec.args.at(-2) : `thread-${spawns.length}` }); emit({ type: 'turn.started' })
       if (rec.wrote.length > 0) emit({ type: 'item.completed', item: { id: `item_${k++}`, type: 'file_change', changes: rec.wrote.map((path) => ({ path, kind: 'update' })), status: 'completed' } })
       emit({ type: 'item.completed', item: { id: `item_${k++}`, type: 'agent_message', text } })
       emit({ type: 'turn.completed', usage: { input_tokens: 9, cached_input_tokens: 0, output_tokens: 1 } }); exit(0)
@@ -244,7 +244,7 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
   })
   await check('one-agents.sandbox.1 a codex chat with no folder stays read-only after its first message, by a flag codex has there', () => {
     const args = (resume) => M.BACKEND_ADAPTERS.codex.args({ cwd: '/w', text: 'x', sessionId: 's', resume, sandbox: true, agentOptions: { sandbox: 'workspace-write' } }).join(' ')
-    return { pass: args(false).includes('--sandbox read-only x') && !args(false).includes('workspace-write') && args(true).includes('-c sandbox_mode="read-only"') && !args(true).includes('--sandbox') && args(true).includes('--skip-git-repo-check'), first: args(false), later: args(true) }
+    return { pass: args(false).includes('--sandbox read-only -- x') && !args(false).includes('workspace-write') && args(true).includes('-c sandbox_mode="read-only"') && !args(true).includes('--sandbox') && args(true).includes('--skip-git-repo-check'), first: args(false), later: args(true) }
   })
 
   await check('one-agents.record.2 what codex changed, called and did not say is in its conversation, and its second answer does not take the place of its first', () => {

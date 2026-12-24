@@ -252,6 +252,7 @@ const bridge: CanvasBridge = {
   },
   env: {
     report: (again?: boolean) => ipcRenderer.invoke(IPC.ENV_REPORT, again === true),
+    engines: (again?: boolean) => ipcRenderer.invoke(IPC.ENV_ENGINES, again === true),
     adoptable: () => ipcRenderer.invoke(IPC.TMUX_ADOPTABLE)
   },
   combine: {

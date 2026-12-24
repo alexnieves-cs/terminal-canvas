@@ -56,7 +56,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        kits:list / kits:set (M702: kit-switches.json, written only from the Kits sheet)
                        watcher:create / watcher:run / watcher:stop
                        watcher:dispose / watcher:list
-                       env:report / tmux:adoptable / link:open / ledger:list / ledger:usage / ledger:timeline / ledger:event
+                       env:report / env:engines / tmux:adoptable / link:open / ledger:list / ledger:usage / ledger:timeline / ledger:event
                        check:output / combine:run / lane:merge / lane:update / lane:clashes / lane:publish / lane:radar
                        rules:list / rules:save / rules:remove / rules:pause / rules:switch / rules:consider / rules:changed
                        phone:view / phone:act / phone:changed

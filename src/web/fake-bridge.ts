@@ -254,6 +254,7 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     },
     env: {
       async adoptable() { return { tmuxPath: null, sessions: [] } },
+      async engines() { return [] },
       async report() {
         return {
           probedAt: 0,

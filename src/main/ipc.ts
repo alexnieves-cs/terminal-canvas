@@ -28,6 +28,7 @@ import type { AgentSessionSpec, AgentCreateResult, SendAnswer, AgentSessionSnaps
 import type { PermissionAnswer } from '../shared/transcript'
 import { IPC, IPC_EVENTS, type SpawnRequest, type SpawnResult } from '../shared/ipc-contract'
 import { INERT_ENV_REPORT, type EnvReport } from '../shared/env-report'
+import type { EngineFacts } from '../shared/plan-use'
 import { INERT_LINKS, type LinkHandlers } from './link-open'
 import type { BrowserHandlers } from './browser-read'
 import type { ImageResult, StarterFiles } from '../shared/starter'
@@ -657,6 +658,8 @@ export interface IpcDeps {
   scrollback?: ScrollbackHandlers;
   /** M48. Inert by default. */
   envReport?: (again: boolean) => EnvReport | Promise<EnvReport>;
+  /** M1251. Inert by default: nothing is known. */
+  engines?: (again: boolean) => Promise<EngineFacts[]>;
   /** M51. Inert by default; the harness passes a recorder. */
   links?: LinkHandlers;
   /** M52. The run ledger's read half, inert by default. */
@@ -808,6 +811,7 @@ export function registerIpcHandlers(deps: IpcDeps
     worktrees = INERT_WORKTREES,
     scrollback = INERT_SCROLLBACK,
     envReport = () => INERT_ENV_REPORT,
+    engines = async () => [],
     links = INERT_LINKS,
     ledgerList = async () => [],
     reviewDiscard = async () => ({ kind: 'refused', detail: 'discard is not wired' }),
@@ -1285,6 +1289,7 @@ export function registerIpcHandlers(deps: IpcDeps
   ipcMain.handle(IPC.FEEDBACK_USAGE, () => usageSummary())
 
   ipcMain.handle(IPC.ENV_REPORT, (_event, again?: boolean) => envReport(again === true))
+  ipcMain.handle(IPC.ENV_ENGINES, (_event, again?: boolean) => engines(again === true))
   ipcMain.handle(IPC.EXPORT_PANEL_TEXT, (_event, req: PanelTextExportRequest) => exporters.panelText(req))
   ipcMain.handle(IPC.EXPORT_CANVAS_PNG, () => exporters.canvasPng())
   // M562–M563 (lane L). Optional on the object so a harness that builds its own exporters still registers.
