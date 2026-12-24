@@ -15,6 +15,7 @@ import './first.css'
  * one thing to do: a small project with one thing missing, and the button that
  * asks for it. The button spends money (the lead plans with your Claude Code),
  * so nothing here starts without a press, and the plan it leads to waits too.
+ * With no agent here yet, the picture opens the practice room instead (M1292).
  */
 export default function FirstPart(props: PartProps): JSX.Element | null {
   const { engine, place, go } = props
@@ -108,7 +109,8 @@ function WayInCard({ engine, go }: PartProps): JSX.Element {
     <section ref={card} className="one-first" aria-label="Your first room">
       <figure className="one-first__picture">
         <img src={`data:image/svg+xml,${encodeURIComponent(SKYLINE_BEFORE)}`} alt="A small city at dusk. Each building is a letter of the name Ada Byron." />
-        <figcaption>The name goes here</figcaption>
+        {step === undefined ? <figcaption>The name goes here</figcaption>
+          : <Button className="one-first__practice" onClick={() => { window.canvas.practice.room().catch((e: unknown) => setTrouble(e instanceof Error ? e.message : String(e))) }}>See a practice room</Button>}
       </figure>
       <div className="one-first__words">
         {step === undefined ? (

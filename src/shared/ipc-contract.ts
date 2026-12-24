@@ -1177,6 +1177,8 @@ export const IPC = {
   PRACTICE_PREPARE: 'practice:prepare',
   /** M1290. What the skyline project draws for a name now: its own script, run in main, in a folder main made. */
   PRACTICE_PICTURE: 'practice:picture',
+  /** M1292. Opens the practice room: a window of its own with scripted agents, which can reach nothing of this one. */
+  PRACTICE_ROOM: 'practice:room',
   /**
    * M250. A .docx becomes a NEW Markdown note beside it, converted in main
    * (mammoth + jszip are main-only dependencies). With no path, main opens the
@@ -2846,6 +2848,8 @@ export interface CanvasBridge {
     prepare(project?: import('./practice').PracticeProject): Promise<import('./practice').PracticeResult>
     /** M1290. See PRACTICE_PICTURE. Never rejects. */
     picture(dir: string, name: string): Promise<import('./practice').PracticePicture>
+    /** M1292. See PRACTICE_ROOM. */
+    room(): Promise<void>
   }
   platform: NodeJS.Platform
   /** M112. A FIELD, not a channel: main decided at launch and stamped an argv flag. */

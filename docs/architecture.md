@@ -105,7 +105,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        skill:trail
                        agent:pool-start / agent:pool-stop
                        update:check
-                       image:read / starter:prepare / practice:prepare / practice:picture
+                       image:read / starter:prepare / practice:prepare / practice:picture / practice:room
                        docx:import / flowchart:read / world:status / world:retry
                        fork:turns / fork:branch
                        decide:changed (what waits is not what it was)

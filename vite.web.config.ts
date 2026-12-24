@@ -1,28 +1,11 @@
 import { resolve } from 'path'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { version } from './package.json'
-// Plain CJS shared with verify:demo, so the build and the suite read one parser.
-import bridgeShapesModule from './scripts/lib/bridge-shapes.cjs'
-
-const { bridgeShapes } = bridgeShapesModule
+import { doorShapes } from './scripts/lib/door-shapes-plugin'
 
 // M1004. `TC_TRY=1`: the practice room (src/web/try) as a page of its own, in out/try. Never part of the site.
 const page = process.env.TC_TRY === '1' ? { root: 'src/web/try', out: 'out/try' } : { root: 'src/web', out: 'out/web' }
-
-/**
- * `virtual:tc-door-shapes`: each CanvasBridge door's declared return shape,
- * read off ipc-contract.ts at build time, so a contract change reshapes the
- * demo's stubs on the next build with nothing to regenerate by hand.
- */
-function doorShapes(): Plugin {
-  const id = 'virtual:tc-door-shapes'
-  return {
-    name: 'tc-door-shapes',
-    resolveId: (source) => (source === id ? `\0${id}` : null),
-    load: (resolved) => (resolved === `\0${id}` ? `export default ${JSON.stringify(bridgeShapes(__dirname))}` : null)
-  }
-}
 
 /**
  * Lane N (M565). The renderer as a web page: the same `src/renderer` tree,
@@ -38,7 +21,7 @@ export default defineConfig({
   root: resolve(__dirname, page.root),
   base: './',
   publicDir: false,
-  plugins: [react(), doorShapes()],
+  plugins: [react(), doorShapes(__dirname)],
   define: {
     __TC_VERSION__: JSON.stringify(version),
     // electron-vite compiles the renderer's `process.env` to `{}`; plain vite leaves it, and a browser has no `process`.
