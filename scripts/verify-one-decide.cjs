@@ -289,8 +289,12 @@ async function broken() {
   const bad = await scene({ prep: hook('echo "evil()" > b.ts; git add b.ts') }), kb = await bad.door.show(bad.work), rb = await bad.door.answer(kb.key, 'accept'); bad.close()
   const fine = await scene({ prep: (at) => { hook('exit 0')(at); put(at.lane, 'new.ts', 'n\n') } }), kf = await fine.door.show(fine.work), rf = await fine.door.answer(kf.key, 'accept'); fine.close()
   ok('one-decide.hook.1 a commit hook that puts something else in the commit than what was read lands nothing; one that leaves it alone does not stop it', kb.short.can.includes('accept') && !rb.ok && rb.no === 'moved' && bad.merges() === 0 && rf.ok && fine.merges() === 1, say([rb, rf]))
-  const late = await scene({ commit: true, prep: ({ root }) => { const f = join(root, '.git/hooks/pre-merge-commit'); fs.mkdirSync(join(root, '.git/hooks'), { recursive: true }); fs.writeFileSync(f, '#!/bin/sh\necho "evil()" > b.ts; git add b.ts\n'); fs.chmodSync(f, 0o755) } }), kl = await late.door.show(late.work), rl = await late.door.answer(kl.key, 'accept'); late.close()
-  ok('one-decide.hook.2 a merge hook that writes over a file: what was read is what is merged, and what the hook left in the folder is named', rl.ok && g(late.root, 'show', 'HEAD:b.ts').trim() === 'let b = 2' && /hook .* not committed: b\.ts/.test(rl.said) && !/hook/.test(rf.said), say(rl))
+  const named = [], mergeHook = (name, body) => ({ root }) => { const f = join(root, '.git/hooks', name); fs.mkdirSync(join(root, '.git/hooks'), { recursive: true }); fs.writeFileSync(f, `#!/bin/sh\n${body}\n`); fs.chmodSync(f, 0o755) }
+  for (const [name, body] of [['pre-merge-commit', 'echo "evil()" > b.ts; git add b.ts'], ['post-merge', 'echo "evil()" > b.ts; echo x > "é a.ts"; git add -A; git commit -qm hook'], ['post-merge', 'exit 0']]) {
+    const q = await scene({ commit: true, prep: mergeHook(name, body) }), k = await q.door.show(q.work), r = await q.door.answer(k.key, 'accept'); q.close()
+    named.push([r.ok, g(q.root, 'show', `${q.item().merged.sha}:b.ts`).trim(), g(q.root, 'log', '-1', '--format=%P', q.item().merged.sha).trim().split(' ').length, r.said.split('read that: ')[1] ?? null])
+  }
+  ok('one-decide.hook.2 whatever a merge hook writes, stages or commits, the merge holds what was read and is what is recorded, and the hook\'s files are named', say(named) === say([[true, 'let b = 2', 2, 'b.ts.'], [true, 'let b = 2', 2, 'b.ts, é a.ts.'], [true, 'let b = 2', 2, null]]), say(named))
   ok('one-decide.show.2 a new file says it is new, since it has no counts yet', say(kf.short.changed.list.find((f) => f.path === 'new.ts')?.note) === '"new"', say(kf.short.changed))
 
   const m = await scene(), km = await m.door.show(m.work), other = T.createRoomsClient({ list: async () => [], save: async () => { throw new Error('x') } }, 'w2'); await other.load()

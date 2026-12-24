@@ -28,8 +28,9 @@ door.onChanged(() => { /* ask for the list again */ })
 - **Everything is scrubbed in main, field by field.** A field added in the window goes nowhere until it is added there.
 - **What git committed is compared with what was read.** A commit hook can rewrite files. Before the merge the commit's tree is
   held against the staged one, for the sheet's Accept as well; when they differ nothing is merged and you are asked to look again.
-- **A merge hook cannot change what is merged, only what is left lying there.** Git works the merge out before it asks the hook,
-  so the branch holds what was read. What the hook wrote stays in the main folder, in no commit, and the result names it.
+- **A merge hook cannot change what is merged, and what it writes is named.** Git works the merge out before it asks the hook.
+  What a hook then stages, saves or commits on top is not in that commit, so the result lists every tracked file that is not as
+  the merge has it, and the record keeps the merge and not the hook's own commit.
 - **What was asked for is part of what you decide.** A new title, brief or list of criteria since the look means `moved`.
 - **A secret is looked for behind an escape too.** A tool's input is JSON, so a token at the start of a line reads `\nghp_…`,
   and the scrubber, which wants a word boundary, walked past it. `scrub` in `main/decide.ts` puts the boundary back, and again for text inside text.
