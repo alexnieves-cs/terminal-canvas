@@ -3,6 +3,7 @@ import { Button, IconButton } from './controls'
 import { CloseGlyph, FileGlyph, PictureGlyph, PlusGlyph, StopGlyph, VoiceGlyph } from './glyphs'
 import { LeadOrb } from './LeadOrb'
 import type { Pasteboard } from './pasteboard'
+import { MarkLayer, markAt, markUnder, type PromptMark } from './prompt-marks'
 import './prompt-bar.css'
 
 export interface PromptAttachment { id: string; name: string; kind: 'file' | 'picture'; /** It could not be taken, and why. Shown, never sent. */ problem?: string }
@@ -38,9 +39,14 @@ export interface PromptBarProps {
   /** Escape with nothing to close: hand the keyboard back to the canvas. */
   onLeave?: () => void
   disabled?: boolean
+  /** Names in what is typed, sorted and apart: each is tinted and underlined where it stands. */
+  marks?: readonly PromptMark[]
+  /** ⌘-click on one, ⌘Enter with the caret in it, or the button that stands over it. Absent, they are only shown. */
+  onOpenMark?: (index: number) => void
   ref?: Ref<PromptHandle>
 }
 
+const NO_MARKS: readonly PromptMark[] = []
 /** Room for about six lines, then it scrolls. */
 const MAX_HEIGHT = 168
 const ONE_LINE = 40
@@ -50,7 +56,7 @@ const TIGHT = 170
 /** The one place you say what you want. Enter sends, Shift and Enter breaks the line. */
 export function PromptBar({
   value, onChange, onSend, placeholder, sendLabel = 'Start', attachments = [], onFiles, onRemoveAttachment, pasteboard, onRefused, onLead, leadOpen,
-  onSpeak, listening = false, thinking = false, onStop, awake = true, onLeave, disabled = false, ref
+  onSpeak, listening = false, thinking = false, onStop, awake = true, onLeave, disabled = false, marks = NO_MARKS, onOpenMark, ref
 }: PromptBarProps): JSX.Element {
   const text = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -60,6 +66,32 @@ export function PromptBar({
   const [over, setOver] = useState(false)
   const quiet = useRef(0)
   const [tall, setTall] = useState(false)
+  const layer = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const [caret, setCaret] = useState(-1)
+  // Only while the bar has the keyboard: a button over a bar nobody is in would be in the way.
+  const at = onOpenMark === undefined || disabled || !focused ? -1 : markAt(marks, caret)
+  // React's onSelect waits for a key or the mouse, and dictated words come with neither.
+  const named = marks.length > 0 && onOpenMark !== undefined
+  useEffect(() => {
+    if (!named) return undefined
+    const read = (): void => { const el = text.current; if (el !== null && document.activeElement === el) setCaret(el.selectionStart === el.selectionEnd ? el.selectionStart : -1) }
+    read()
+    document.addEventListener('selectionchange', read)
+    return () => document.removeEventListener('selectionchange', read)
+  }, [named])
+  /** The layer has the field's own width, less its scrollbar, and is scrolled as far. */
+  const follow = (): void => {
+    const el = text.current, under = layer.current
+    if (el === null || under === null) return
+    under.style.left = `${el.offsetLeft}px`
+    under.style.top = `${el.offsetTop}px`
+    under.style.width = `${el.clientWidth}px`
+    under.style.height = `${el.clientHeight}px`
+    under.scrollTop = el.scrollTop
+    const word = under.querySelector<HTMLElement>(`[data-at="${at}"]`), over = opener.current
+    if (word !== null && over !== null) over.style.left = `${Math.max(0, Math.min(under.offsetLeft + word.offsetLeft, under.offsetWidth - over.offsetWidth))}px`
+  }
   useImperativeHandle(ref, () => ({ focus: () => text.current?.focus({ preventScroll: true }) }), [])
 
   const good = attachments.filter((a) => a.problem === undefined)
@@ -84,8 +116,10 @@ export function PromptBar({
     el.style.height = `${Math.min(MAX_HEIGHT, want)}px`
     el.style.overflowY = want > MAX_HEIGHT ? 'auto' : 'hidden'
     setTall(narrow < TIGHT || (el.value !== '' && wraps))
+    follow()
   }
   useLayoutEffect(grow, [value, tall, onSpeak === undefined, onFiles === undefined, sendLabel, stopping])
+  useLayoutEffect(follow, [marks, at, value])
   const latestGrow = useRef(grow)
   latestGrow.current = grow
   // A narrower window or a face that lands late wraps the same words differently.
@@ -104,7 +138,7 @@ export function PromptBar({
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // Enter picks a word in a Japanese or Chinese keyboard: that is not a send.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Enter' && !event.shiftKey && !event.altKey) { event.preventDefault(); if (!event.repeat) send() }
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey) { event.preventDefault(); if (event.repeat) return; if ((event.metaKey || event.ctrlKey) && at >= 0) onOpenMark?.(at); else send() }
     else if (event.key === 'Escape' && onLeave !== undefined) { event.preventDefault(); event.stopPropagation(); text.current?.blur(); onLeave() }
   }
   const take = (list: FileList | null | undefined): boolean => {
@@ -177,10 +211,18 @@ export function PromptBar({
           <div className="z8-prompt__field">
           {/* Drawn, because a textarea cuts its own placeholder mid-letter instead of ending it with an ellipsis. */}
           {value === '' && <span aria-hidden="true">{placeholder}</span>}
+          {marks.length > 0 && value !== '' && <MarkLayer ref={layer} value={value} marks={marks} />}
           <textarea
             ref={text} rows={1} value={value} aria-label={placeholder} disabled={disabled} spellCheck
             onChange={(event) => onChange(event.target.value)} onKeyDown={onKey} onPaste={onPaste}
+            onScroll={follow}
+            onClick={(event) => {
+              const hit = event.metaKey || event.ctrlKey ? markUnder(layer.current, event.clientX, event.clientY) : -1
+              if (hit >= 0) onOpenMark?.(hit)
+            }}
           />
+          {/* Next in the Tab order after the words, and over them, so that nothing in the bar moves. */}
+          {at >= 0 && <button ref={opener} type="button" className="z8-prompt__open" onClick={() => onOpenMark?.(at)}><span>Open {marks[at]!.label}</span><kbd aria-hidden="true">⌘↩</kbd></button>}
           </div>
           {onFiles !== undefined && (
             <>

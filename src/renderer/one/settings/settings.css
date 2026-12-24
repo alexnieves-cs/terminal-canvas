@@ -1,0 +1,17 @@
+/* M1280. The settings sheet of the new window, and the button that opens it. */
+/* Beside "Back to the current app", which one.css keeps in the corner. */
+[data-eight] .one-set__open { position: absolute; z-index: 21; top: 10px; right: 202px; width: 36px; height: 36px; -webkit-app-region: no-drag; }
+[data-eight] .z8-sheet.one-set { width: min(640px, calc(100vw - 28px)); }
+[data-eight] .one-set section + section { margin-top: var(--z-6); }
+[data-eight] .one-set h3 { margin: 0 0 var(--z-2); font: 600 var(--z-fs-sub)/1.25 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.01em; color: var(--z-ink); }
+[data-eight] .one-set__lines { border-radius: var(--z-r-l); background: var(--z-tone); }
+[data-eight] .one-set__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--z-2) var(--z-5); min-height: 60px; box-sizing: border-box; padding: var(--z-3) var(--z-4); }
+[data-eight] .one-set__line + .one-set__line { border-top: 1px solid var(--z-rule); }
+[data-eight] .one-set__line > div:first-child { flex: 1 1 220px; min-width: 0; }
+[data-eight] .one-set__line p { margin: 0; overflow-wrap: anywhere; }
+[data-eight] .one-set__line .one-set__title { color: var(--z-ink); font-size: var(--z-fs-body); font-weight: 500; }
+[data-eight] .one-set__line .one-set__words { margin-top: 2px; color: var(--z-ink-2); font-size: var(--z-fs-small); }
+[data-eight] .one-set__line .one-set__problem { margin-top: 4px; color: var(--z-fail-ink); font-size: var(--z-fs-small); }
+/* The choice lies on toned paper here, so its track is the next tone down. */
+[data-eight] .one-set__line .z8-choice { background: var(--z-tone-2); }
+[data-eight] .one-set__rest { margin: var(--z-5) 0 0; color: var(--z-ink-3); font-size: var(--z-fs-small); }
