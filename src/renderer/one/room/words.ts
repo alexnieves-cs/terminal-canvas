@@ -58,7 +58,7 @@ export function fixOrder(t: Task, s: Pick<HandoverState, 'findings'>, person: bo
 
 /** The app may merge here and the agent may not, so the merge is done and the marks git left are what there is to settle. */
 export function settleOrder(t: Task, from: string, files: readonly string[], ref: string, memory: readonly RoomNote[] = []): string {
-  return line(`${from} moved on while this was being checked. The app brought it into this branch, and the files below clash. Where both sides changed the same lines, git left both versions in the file, between the marks <<<<<<< and >>>>>>>. A file with no marks was deleted on one side, or is not text: decide which version should be there, if any. Settle each one so that what ${from} does and what this task asks for both still work, and leave no mark behind.\n\nThe files:\n${quoted(files.join('\n'))}\n\n${theTask(t)}${theChecks(t)}${theNotes(memory)}\n\n${LANE} The merge itself is done, so an ordinary commit is all it takes. When it is settled, say in a sentence or two how, and stop.`, ref)
+  return line(`${from} moved on while this was being checked. It is in this branch now, and the files below clash. Where both sides changed the same lines, git left both versions in the file, between the marks <<<<<<< and >>>>>>>. A file with no marks was deleted on one side, or is not text: decide which version should be there, if any. Settle each one so that what ${from} does and what this task asks for both still work, and leave no mark behind.\n\nThe files:\n${quoted(files.join('\n'))}\n\n${theTask(t)}${theChecks(t)}${theNotes(memory)}\n\n${LANE} The merge itself is done, so an ordinary commit is all it takes. When it is settled, say in a sentence or two how, and stop.`, ref)
 }
 
 const ANSWER = 'End your last message with this, on a line of its own:'
@@ -125,7 +125,7 @@ const ORDERS: readonly (readonly [RegExp, string])[] = [
   [/^Another agent built this\./, 'The room gave it this to break'],
   [/^The work in this folder has a problem\./, 'The room gave it this to fix'],
   [/^Read this change cold\./, 'The room gave it this to read cold'],
-  [/^.{1,300} moved on while this was being checked\. The app brought it into this branch/, 'The room gave it a clash to settle'],
+  [/^.{1,300} moved on while this was being checked\. (?:It is in this branch now|The app brought it into this branch)/, 'The room gave it a clash to settle'],
   [/^The app was closed while you were working on this\./, 'The room asked it to go on'],
   [new RegExp(`^(?:${NO_VERDICT}|${NOT_TIDY})`), 'The room asked for its answer again']
 ]

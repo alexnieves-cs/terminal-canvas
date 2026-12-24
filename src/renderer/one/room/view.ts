@@ -43,7 +43,7 @@ function linesOf(itemId: string, events: readonly HandoverEvent[]): Line[] {
       case 'read': line(e.agent, e.clean ? 'I read it cold and would keep it.' : plainly(e.said), e.clean ? 'you' : to ?? builder); break
       case 'sent-back': line('you', e.words, to ?? builder); break
       case 'changed': if (e.by === 'you') line('you', 'You changed it yourself, so it is checked again.'); else if (e.agent !== undefined) line(e.agent, 'I changed the work, so it is checked again.'); break
-      case 'updated': if (builder !== undefined) line(builder, e.conflicts.length === 0 ? `${e.from} moved on, so my work now has it too and is checked again.` : `${e.from} moved on, and ${e.conflicts.length === 1 ? 'one file needs' : `${e.conflicts.length} files need`} settling by hand.`, e.conflicts.length === 0 ? to : undefined); break
+      case 'updated': if (builder !== undefined) line(builder, e.conflicts.length === 0 ? `${e.from} moved on, so my work now has it too and is checked again.` : `${e.from} changed ${e.conflicts.length === 1 ? 'a file' : `${e.conflicts.length} files`} I changed too, and the two do not fit together, so that is settled first.`, e.conflicts.length === 0 ? to : undefined); break
       case 'accepted': if (e.by === 'you') line('you', `Accepted. It is in ${e.merged.into}.`); break
       default: break
     }

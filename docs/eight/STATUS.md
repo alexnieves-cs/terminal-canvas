@@ -6,7 +6,7 @@ From the state files merged into `dev`. For open pull requests too, run `npm run
 | Lane | What | Done | Next | Blocked |
 |---|---|---|---|---|
 | [ZF](state/ZF.md) | Camera and Floor | 3 | Look at the real room and proof under the camera, once they have landed |  |
-| [ZH](state/ZH.md) | Room and handovers | 3 | Drive the room in the built app, with real agents again. So far this part was driven in the practice room |  |
+| [ZH](state/ZH.md) | Room and handovers | 4 | Drive the room in the built app, with real agents again. So far this part was driven in the practice room |  |
 | [ZV](state/ZV.md) | Live screens | 4 | nothing listed |  |
 | [ZB](state/ZB.md) | The lead | 7 | Wave 2: a name tinted while it is typed, which needs a change in ZM's `PromptBar.tsx` | **For the others**; ZH: `LeadPlan` scrolls inside the box you give it. Until Start the room's `plan` is empty: there is nothing to run; ZH: when a step has nobody who may take it, wait. The lead looks within half a second and brings somebody, or says what it needs; ZF: the bar stands over the bottom 90 px of the window, at every level; `whoGoesOn` in `src/shared/lead/go-on.ts` says who gets a stuck or blocked piece when you press on. The room's card and the plan both ask it |
 | [ZP](state/ZP.md) | Proof | 2 | nothing listed | Nothing. Asked of ZH: let a merge by something else close a piece that was already dropped; **For other lanes**; Open it with `go({ level: 'proof', roomId, itemId })` from the card, which carries `data-proof-of={itemId}`. The camera brings it; `eventWords` in `one/proof/hops.ts` has the words for every event of a handover; `useRoomWaiting(itemId)` in `renderer/rules/ask-room.ts` says why a room's rule has not taken a piece |
