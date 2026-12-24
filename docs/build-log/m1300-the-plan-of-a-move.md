@@ -23,7 +23,7 @@ here, a room that is full or did not fit under the fifty, a second ask about one
   holds. A list inside one of a panel's own fields is not covered.
 - **No rule means it stays**, with a reason. A gap here leaves a thing where it already works.
 - **What belongs together is read from facts.** A task goes by its named group, then the run it was in, then
-  its repository. An agent goes with the work it did, and unfinished work outweighs any amount that is finished.
+  its repository, then where its teammate or whoever worked on it is. An agent goes with the work it did, and unfinished work outweighs any amount that is finished.
   Never from where panels sit or from words in a title.
 - **Rooms are worked out before anybody's changes**, and the changes are made to those. So a key means the same
   room whatever else is left out.
@@ -48,7 +48,7 @@ newer and oldest files, so **what the reader drops from a broken file is not cou
 6.3.0 saved (there is no fixture for 6.4.0 to 6.6.1), a year of work saved by 7.0.0's own code
 (`scripts/fixtures/moving/`), the samples, and 1,500 random layouts with random changes, a third of them moved
 and used before. Every plan is also made, saved, read back and undone. `moving.ties.1` asks the current app's
-own `taskMembership` and compares. 60 single changes to the code were each seen to turn it red.
+own `taskMembership` and compares. 61 single changes to the code were each seen to turn it red.
 200 panels with 200 tasks are planned and made in about 20 ms in the container.
 
 ## What a room has no place for

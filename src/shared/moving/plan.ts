@@ -134,7 +134,7 @@ export function planMove(layout: LayoutSnapshot, workspaceId: string, changes: M
   const said = things.map((thing) => ({ thing, fate: fates.get(thing.ref) ?? rest(thing) }))
   // Whatever was done on the way, what counts as done is where it ended.
   for (const { thing, fate } of said) {
-    if (out.has(thing.ref) && fate.kind === 'stays' && fate.why === STAYS.out) met.add(thing.ref)
+    if (out.has(thing.ref) && fate.kind === 'stays') met.add(thing.ref)
     const to = changes.put?.[thing.ref]
     if (to !== undefined && !out.has(thing.ref) && (fate.kind !== 'room' || fate.room !== to)) met.delete(thing.ref)
   }
@@ -273,10 +273,10 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
       from.tasks = from.tasks.filter((id) => id !== task)
       to.tasks.push(task)
       ;(to.added ??= new Set()).add(task)
-      // Whoever worked on this and on nothing else comes along, unless the person said where they go.
+      // Whoever worked on this and on nothing outside that room comes along, unless the person said where they go.
       for (const id of ties.get(task)?.sure ?? []) {
         if (placed.has(id) || !from.agents.includes(id) || to.agents.length >= ROOM_TEAM_MAX) continue
-        if (drafts.some((d) => d.tasks.some((t) => t !== task && ties.get(t)?.sure.includes(id) === true))) continue
+        if (drafts.some((d) => d !== to && d.tasks.some((t) => t !== task && ties.get(t)?.sure.includes(id) === true))) continue
         drop(id)
         to.agents.push(id)
         to.added.add(id)

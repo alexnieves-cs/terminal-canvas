@@ -125,7 +125,7 @@ function wrong(layout, ws, changes) {
   /* What was asked was done, or is named as not done. */
   const where = (ref) => { const f = plan.fates.find((x) => x.thing.ref === ref)?.fate; return f?.kind === 'room' ? f.room : undefined }
   for (const x of changes?.without ?? []) if (!plan.unmet.includes(x) && (byKey.has(x) || where(x) !== undefined)) return `${x} was left out and moves`
-  for (const x of plan.unmet) if ((changes.without ?? []).includes(x) && plan.fates.some((f) => f.thing.ref === x && f.fate.why === M.STAYS.out)) return `${x} was left out and is said not to be`
+  for (const x of plan.unmet) if ((changes.without ?? []).includes(x) && plan.fates.some((f) => f.thing.ref === x && f.fate.kind === 'stays')) return `${x} was left out and is said not to be`
   for (const r of plan.rooms) if (r.tasks.some((t, i) => i > 0 && ws.workItems.find((w) => w.id === t.itemId).createdAt < ws.workItems.find((w) => w.id === r.tasks[i - 1].itemId).createdAt)) return `${r.name} has a newer task before an older one`
   for (const [ref, to] of Object.entries(changes?.put ?? {})) if (!plan.unmet.includes(ref) && !(changes.without ?? []).includes(ref) && where(ref) !== to) return `${ref} was put in ${to} and is in ${where(ref)}`
   const made = M.makeRooms(plan, had, { id: 'm1', at: T })
@@ -183,7 +183,7 @@ check('moving.year.4 a room says what put it together and nothing that is not so
 check('moving.year.5 the names and reasons a person reads, written out', () => eq(
   ['panel:c-pay', 'panel:t-run-b', 'panel:c-ada-old', 'panel:b-docs', 'link:c-pay>n-pay'].map((ref) => yp.fates.find((f) => f.thing.ref === ref).thing.name).concat(yp.rooms[2].agents[0].name, fate(yp, 'panel:c-ada-old').why, yp.rooms[1].why, yp.rooms[3].why, yp.rooms[4].why, yp.rooms[0].why),
   ['Payments', 'codex in home', 'Ada in shop', 'page: example.com', '“Payments” to “Ask about the refund window”', 'Ada', 'Ada brings one conversation to a room, and another one is in shop', 'Work and conversations for /Users/me/api',
-    'Your group “Checkout rewrite” on the canvas, and what goes with it', 'Your run “Search spike”, and what goes with it', 'It does not all point to one folder']))
+    'Your group “Checkout rewrite” on the canvas, and what goes with it', 'Your run “Search spike”, and what goes with it', 'It has no one folder']))
 check('moving.year.2 what stays says why, and none of it by a rule for something else', () => {
   const why = (ref) => { const f = fate(yp, ref); return f?.kind === 'stays' ? f.why : f }
   return eq(['panel:c-ada-old', 'panel:n-pay', 'panel:t-shell', 'panel:c-boss', 'panel:k-gone', 'panel:k-old', 'task:old-done', 'teammate:cy', 'receipt:ro-1', 'command:my-claude'].map(why),
@@ -245,6 +245,13 @@ check('moving.change.12 who comes along with a task, and who does not', () => {
   const full = M.planMove(layout, 'w', changes)
   return eq([fate(both, 'teammate:ada').room, fate(alone, 'teammate:bo').room, alone.unmet, wrong(layout, layout.workspaces[0], changes), full.rooms.map((r) => [r.tasks.length, r.agents.length])],
     [keyOf('shop'), keyOf('shop'), ['panel:c-bo'], null, [[0, 1], [1, 24]]])
+})
+check('moving.change.15 a chat goes with its tasks when all of them are put in one room, and a room that was left out takes nothing', () => {
+  const p = planOf(bare([chat('c')], { workItems: [task('a', { panelId: 'c' }), task('b', { panelId: 'c' })] }), { put: { 'task:a': 'own:z', 'task:b': 'own:z' } })
+  const half = planOf(bare([chat('c')], { workItems: [task('a', { panelId: 'c' }), task('b', { panelId: 'c' })] }), { put: { 'task:a': 'own:z' } })
+  const no = planOf(bare([chat('c')]), { without: ['own:z'], put: { 'panel:c': 'own:z' } })
+  return eq([p.rooms.map((r) => [r.key, r.tasks.length, r.agents.length, r.why]), half.rooms.map((r) => [r.tasks.length, r.agents.length]).sort(), no.unmet.includes('panel:c'), no.rooms.map((r) => r.key)],
+    [[['own:z', 2, 1, 'You put these together']], [[1, 0], [1, 1]], true, ['place:/w/app']])
 })
 check('moving.change.13 of two chats of one teammate the first asked for goes, and a room of only what they put there says so', () => {
   const p = planned({ put: { 'panel:c-ada-old': keyOf('api'), 'panel:c-ada': keyOf('api') } })
@@ -331,7 +338,7 @@ check('moving.again.5 a move that was done is not done again, and never over a r
 })
 
 /* ── Caps ─────────────────────────────────────────────────────────────────── */
-const planOf = (raw) => { const layout = parse(JSON.stringify(raw)); const bad = layout.workspaces.map((ws) => wrong(layout, ws)).find((x) => x !== null); if (bad) throw new Error(bad); return M.planMove(layout, layout.workspaces[0].id) }
+function planOf(raw, changes) { const layout = parse(JSON.stringify(raw)); const bad = layout.workspaces.map((ws) => wrong(layout, ws, changes)).find((x) => x !== null); if (bad) throw new Error(bad); return M.planMove(layout, layout.workspaces[0].id, changes) }
 check('moving.caps.1 more agents than a room seats make a second room, and a task keeps its own', () => {
   const p = planOf(bare(Array.from({ length: 60 }, (_, i) => chat(`c${i}`)), { workItems: Array.from({ length: 60 }, (_, i) => task(`t${i}`, { panelId: `c${i}`, createdAt: 100 - i })) }))
   return eq([p.rooms.map((r) => r.name), p.rooms.every((r) => r.tasks.every((t) => r.agents.some((a) => a.panelId === `c${t.itemId.slice(1)}`)))], [['app', 'app (2)', 'app (3)'], true])

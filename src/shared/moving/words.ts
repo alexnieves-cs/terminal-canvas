@@ -64,7 +64,7 @@ export const TOGETHER = {
   run: (name: string): string => `Your run “${name}”, and what goes with it`,
   place: (path: string): string => `Work and conversations for ${path}`,
   own: 'You put these together',
-  loose: 'It does not all point to one folder',
+  loose: 'It has no one folder',
   added: 'You put some of it here'
 } as const
 
