@@ -61,8 +61,9 @@ const warnStaleIndex = (r: GitResult): void => {
  * Turn the work a review node reports into a commit, without ever writing the
  * repository's own index.
  *
- * Seven calls, or eight when the commit deleted something. Two of them are the
- * HEAD reads that bracket the preparation and one more reads the new sha back;
+ * Seven calls, or eight when the commit deleted something, and two more for an
+ * accept, which holds the commit's tree against the one that was read (M1210).
+ * Two of them are the HEAD reads that bracket the preparation and one more reads the new sha back;
  * of the rest, four run against a scratch GIT_INDEX_FILE and the reconciles at
  * the end deliberately do not, because they are the ones meant to write the
  * real index — one staging what the commit contains by blob sha, and one
@@ -121,6 +122,9 @@ export function createReviewCommitter(
       const staged = await deps.run(buildStageArgs(req.root, req.paths), scratch)
       if (!staged.ok) return { kind: 'failed', detail: detailOf(staged) }
 
+      // M1210. What was read, as a tree: a hook may stage something else, and the commit then holds what nobody read.
+      const meant = req.expect === undefined ? null : await deps.run(['-C', req.root, 'write-tree'], scratch)
+
       // THE SECOND HEAD READ, and its POSITION is the guard. The scratch index
       // is seeded from HEAD at the top and this commit parents on HEAD here,
       // so a commit that landed in between is silently reverted for every file
@@ -153,6 +157,8 @@ export function createReviewCommitter(
       // not a failed commit, and telling the user otherwise invites them to
       // commit the same work twice.
       const sha = head.ok ? head.stdout.trim() : ''
+      const holds = meant === null ? null : await deps.run(['-C', req.root, 'rev-parse', '--verify', `${sha === '' ? 'HEAD' : sha}^{tree}`])
+      const rewritten = meant !== null && holds !== null && !(meant.ok && holds.ok && meant.stdout.trim() === holds.stdout.trim())
 
       // Everything below this line is tidiness for the AGENT's `git status`.
       // It runs after the irreversible half and can never change the answer.
@@ -177,7 +183,7 @@ export function createReviewCommitter(
         }
       }
 
-      return { kind: 'committed', sha }
+      return { kind: 'committed', sha, ...(rewritten ? { rewritten: true as const } : {}) }
     } finally {
       deps.removeTempIndex(index)
     }
