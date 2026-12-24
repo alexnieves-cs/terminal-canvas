@@ -31,8 +31,12 @@ OpenSSL in strict mode, Node's reader and real handshakes check it.
   person's own `http://their-mac.local:5173` for a year. The cost: somebody who taps through a certificate warning is not stopped. The page's setup says never to. Wave 3's review should look at this again.
 - **The network is known by its router** (address, hardware address, range), because macOS tells an app the Wi-Fi name only
   with location permission. It guards against carrying the Mac elsewhere, not against somebody copying a router.
-- **The phone's key is a cookie its page cannot read.** The Mac keeps only a hash. Every request looks it up, so Remove works from the next word.
-- **`Origin` is compared exactly.** Another server on the same Mac shares the name, and not every browser holds a cookie back between ports.
+- **The phone's key is two halves.** A cookie the page cannot read, and a word the page keeps and sends in a header. A cookie goes to
+  every port of a name, so a site an agent runs on this same Mac would be handed it when it is opened on the phone, and a
+  server can write any `Origin` it likes. The word is kept by origin, port and all, so that site never gets it. The Mac keeps only a hash
+  of both, and looks it up on every request, so Remove works from the next word. A cost: Safari may clear the word after seven days of not opening the page, and then the phone pairs again.
+- **`Origin` is compared exactly.** Another server on the same Mac shares the name, and to a browser it is the same site.
+- **One look that cannot name the network does not shut the door; two in a row do**, seconds apart. A different network shuts it at once.
 - **The door's key is wrapped by the keychain directly**, not by the data key, whose reach is a closed list. No keychain, no door.
 - **What was turned on stays on** after a restart, on that network only.
 - Only the window can open the door, pair or remove (`one-phone.act.2`). There is no `tc` verb, setting or workflow node.

@@ -40,17 +40,17 @@ const ask = (at, method, path, over = {}) => new Promise((done) => {
   const headers = {
     host: `${HOST}:${at.port}`, 'user-agent': IPHONE,
     ...(method === 'POST' ? { origin: `https://${HOST}:${at.port}`, 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' } : {}),
-    ...(over.key === undefined ? {} : { cookie: `${T.COOKIE}=${over.key}` }), ...over.headers
+    ...(over.key === undefined ? {} : { cookie: `${T.COOKIE}=${over.key.cookie}`, [T.WORD]: over.key.word }), ...over.headers
   }
   for (const k of Object.keys(headers)) if (headers[k] === undefined) delete headers[k]
   const req = https.request({
-    host: at.address ?? '127.0.0.1', port: at.port, method, path, headers, agent: false, setHost: false, servername: HOST, ca: at.ca, timeout: 4000
+    host: '127.0.0.1', port: at.port, method, path, headers, agent: false, setHost: false, servername: HOST, ca: at.ca, timeout: 4000
   }, (res) => {
     let text = ''
     res.setEncoding('utf8').on('data', (d) => { text += d }).on('end', () => {
       let json = null
       try { json = JSON.parse(text) } catch { /* not every answer is JSON */ }
-      done({ status: res.statusCode, headers: res.headers, text, json, key: /__Host-tc-phone=([^;]*)/.exec(String(res.headers['set-cookie'] ?? ''))?.[1] })
+      done({ status: res.statusCode, headers: res.headers, text, json, key: { cookie: /__Host-tc-phone=([^;]*)/.exec(String(res.headers['set-cookie'] ?? ''))?.[1], word: json?.word } })
     })
   })
   req.on('timeout', () => req.destroy(new Error('timeout'))).on('error', (e) => done({ status: 0, error: e.code ?? e.message }))
@@ -127,8 +127,8 @@ const main = async () => {
   ok('one-phone.pair.3 a code works once, even when two phones send it at the same moment', winners.length === 1 && [good, twin].some((r) => r.status === 403) && book.phones().length === 1 && door.offered() === null, say([good.status, twin.status]))
   const win = winners[0]
   const cookie = String(win.headers['set-cookie'])
-  ok('one-phone.pair.4 the key is a cookie no page can read, for this name only', /^__Host-/.test(cookie) && /; Secure/.test(cookie) && /; HttpOnly/.test(cookie) && /; SameSite=Strict/.test(cookie) && /; Path=\/;/.test(cookie) && !/Domain/i.test(cookie) && !win.text.includes(win.key), cookie)
-  ok('one-phone.pair.5 what is written down opens nothing: a hash, in a file only this person can read', !readFileSync(file, 'utf8').includes(win.key) && (statSync(file).mode & 0o777) === 0o600 && win.json.phone === 'iPhone', readFileSync(file, 'utf8'))
+  ok('one-phone.pair.4 the key is a cookie no page can read, for this name only', /^__Host-/.test(cookie) && /; Secure/.test(cookie) && /; HttpOnly/.test(cookie) && /; SameSite=Strict/.test(cookie) && /; Path=\/;/.test(cookie) && !/Domain/i.test(cookie) && !win.text.includes(win.key.cookie) && win.key.word.length === 43, cookie)
+  ok('one-phone.pair.5 what is written down opens nothing: a hash, in a file only this person can read', !readFileSync(file, 'utf8').includes(win.key.cookie) && !readFileSync(file, 'utf8').includes(win.key.word) && (statSync(file).mode & 0o777) === 0o600 && win.json.phone === 'iPhone', readFileSync(file, 'utf8'))
   const key = win.key
   const me = await ask(at, 'GET', '/api/me', { key })
   ok('one-phone.door.4 the paired phone is known, and may ask what is on the list and nothing else', me.json?.phone === 'iPhone' && (await ask(at, 'GET', '/api/rooms', { key })).status === 200 && (await ask(at, 'GET', '/api/files', { key })).status === 404 && (await ask(at, 'POST', '/api/rooms', { key, body: {} })).status === 404 && say(asked) === '["iPhone"]', say(me))
@@ -159,8 +159,11 @@ const main = async () => {
   fake.close()
   const plain = await new Promise((done) => { const q = http.request({ host: '127.0.0.1', port, path: '/', headers: { host: `${HOST}:${port}` } }, (r) => { r.resume(); done(r.statusCode) }); q.on('error', (e) => done(e.code)); q.end() })
   ok('one-phone.attack.4 plain HTTP gets nothing at all', typeof plain === 'string', String(plain))
-  const twoKeys = await ask(at, 'GET', '/api/me', { headers: { cookie: `${T.COOKIE}=${'A'.repeat(43)}; ${T.COOKIE}=${key}` } })
-  const badKeys = await Promise.all(['', 'x', 'A'.repeat(43), `${key}A`, key.slice(1)].map((k) => ask(at, 'GET', '/api/me', { key: k })))
+  const twoKeys = await ask(at, 'GET', '/api/me', { headers: { cookie: `${T.COOKIE}=${'A'.repeat(43)}; ${T.COOKIE}=${key.cookie}`, [T.WORD]: key.word } })
+  const badKeys = await Promise.all(['', 'x', 'A'.repeat(43), `${key.cookie}A`, key.cookie.slice(1)].map((k) => ask(at, 'GET', '/api/me', { key: { ...key, cookie: k } })))
+  /* A site an agent runs on this Mac at another port: the phone's browser hands it the cookie, and it can send any header. */
+  const neighbour = await Promise.all([undefined, 'A'.repeat(43), key.cookie].map((word) => ask(at, 'POST', '/api/leave', { key: { cookie: key.cookie, word }, body: {} })))
+  ok('one-phone.attack.8 the cookie alone, which any port of this name is given, answers nothing', neighbour.every((r) => r.status === 401) && book.phones().length === 1, say(neighbour.map((r) => r.status)))
   ok('one-phone.attack.5 a wrong key, a cut one, or two at once is nobody', twoKeys.status === 401 && badKeys.every((r) => r.status === 401), say([twoKeys.status, badKeys.map((r) => r.status)]))
   const big = await ask(at, 'POST', '/api/leave', { key, body: `{"a":"${'x'.repeat(5000)}"}` })
   const junk = await ask(at, 'POST', '/api/leave', { key, body: '{' })
@@ -183,7 +186,11 @@ const main = async () => {
   const again = await ask(at, 'POST', '/api/pair', { body: { code: o2.code } })
   const reopened = T.createPhoneBook({ file, now: () => clock })
   ok('one-phone.remove.2 after a restart the paired phone is still known, and the removed one still is not', reopened.whose(again.key)?.name === 'iPhone' && reopened.whose(key) === null, say(reopened.phones()))
-  const bye = await ask(at, 'POST', '/api/leave', { key: again.key, body: {} })
+  clock += 61_000
+  const o3 = door.offer()
+  const twice = await ask(at, 'POST', '/api/pair', { key: again.key, body: { code: o3.code } })
+  ok('one-phone.pair.9 a phone that pairs again is one phone still, and its old key is dead', twice.json?.phone === 'iPhone' && book.phones().length === 1 && book.whose(again.key) === null, say(book.phones()))
+  const bye = await ask(at, 'POST', '/api/leave', { key: twice.key, body: {} })
   ok('one-phone.remove.3 a phone can take itself out', bye.status === 200 && book.phones().length === 0 && /Max-Age=0/.test(String(bye.headers['set-cookie'])), say(bye))
   const fill = []
   clock += 61_000
@@ -222,21 +229,21 @@ const main = async () => {
 
   /* ---- when it is open ----------------------------------------------------- */
   const stage = (over = {}) => {
-    const s = { allowed: true, nets: [{ id: 'home', label: '192.168.1.x', address: '127.0.0.1', range: { base: '127.0.0.0', prefix: 8 } }], host: HOST, keychain: true, addresses: 'a', asked: 0, ...over }
+    const s = { allowed: true, nets: [{ id: 'home', label: '192.168.1.x', address: '127.0.0.1', range: { base: '127.0.0.0', prefix: 8 } }], host: HOST, keychain: true, addresses: 'a', asked: 0, unsealed: 0, ...over }
     const f = join(mkdtempSync(join(dir, 'desk-')), 'phones.json')
     const make = () => {
       const bk = T.createPhoneBook({ file: f, now: () => clock })
       const dr = T.createPhoneDoor({ book: bk, now: () => clock, pages, onChanged: () => {} })
       return { bk, dr, desk: T.createPhoneDesk({
         book: bk, door: dr, allowed: () => s.allowed, networks: async () => { s.asked++; return s.nets }, addresses: () => s.addresses, host: async () => s.host,
-        seal: async (k) => (s.keychain ? Buffer.from(k).toString('base64') : null), unseal: async (k) => (s.keychain ? Buffer.from(k, 'base64').toString() : null),
+        seal: async (k) => (s.keychain ? Buffer.from(k).toString('base64') : null), unseal: async (k) => { s.unsealed++; await s.wait; return s.keychain ? Buffer.from(k, 'base64').toString() : null },
         give: () => true, now: () => clock, onChanged: () => {}
       }) }
     }
     return { s, f, make, ...make() }
   }
   const A = stage()
-  await A.desk.look(true)
+  await A.desk.look('sure')
   ok('one-phone.desk.1 until a person turns it on nothing listens, nothing is looked at and nothing is written', !A.dr.isOpen() && A.s.asked === 0 && !existsSync(A.f) && say(A.desk.view()) === say(T.PHONE_OFF), say(A.desk.view()))
   ok('one-phone.desk.2 a code needs an open door', (await A.desk.act({ act: 'pair' })).ok === false, '')
   const on = await A.desk.act({ act: 'turn-on' })
@@ -244,7 +251,7 @@ const main = async () => {
   const code = (await A.desk.act({ act: 'pair' })).view.pairing
   ok('one-phone.desk.4 the code is in the part of the link a browser keeps to itself', code.link.startsWith(`${on.view.address}#pair=`) && !say(on).includes('PRIVATE') && !readFileSync(A.f, 'utf8').includes('PRIVATE'), say(code))
   A.s.nets = [{ ...A.s.nets[0], id: 'cafe' }]
-  await A.desk.look(true)
+  await A.desk.look('sure')
   const away = A.desk.view()
   ok('one-phone.desk.5 on another network it shuts, says why, and drops the code; it is still what the person asked for', !away.open && away.on && /not the network/.test(away.problem) && away.pairing === undefined, say(away))
   A.s.nets = [{ ...A.s.nets[0], id: 'home' }]
@@ -255,27 +262,30 @@ const main = async () => {
   await A.desk.look()
   ok('one-phone.desk.7 while no address changes, looking runs no program', A.s.asked === looked, `${A.s.asked} ${looked}`)
   A.s.host = 'renamed.local'
-  await A.desk.look(true)
+  await A.desk.look('sure')
   const renamed = A.desk.view()
   A.s.host = HOST
   A.s.keychain = false
-  await A.desk.look(true)
-  const locked = A.desk.view()
+  await A.desk.look('sure')
+  const locked = A.desk.view(), before8 = A.s.unsealed
+  for (let i = 0; i < 5; i++) await A.desk.look('sure')
+  const nagged = A.s.unsealed - before8
   A.s.keychain = true
-  await A.desk.look(true)
+  await A.desk.look('woke')
   ok('one-phone.desk.8 a Mac with a new name, or a locked keychain, says so and does not open', !renamed.open && /no longer called/.test(renamed.problem) && !locked.open && /keychain/.test(locked.problem) && A.desk.view().open, say([renamed, locked]))
+  ok('one-phone.desk.16 a keychain that refused is not asked again and again', nagged === 0, String(nagged))
   await A.desk.stop()
   const B = A.make()
   const beforeLook = B.dr.isOpen()
-  await B.desk.look(true)
+  await B.desk.look('sure')
   ok('one-phone.desk.9 the app started again on the same network opens it again, for what was turned on stays on', !beforeLook && B.desk.view().open, say(B.desk.view()))
   A.s.allowed = false
   await B.desk.look()
   ok('one-phone.desk.10 with One zoom off it shuts, tells nothing and does nothing', !B.dr.isOpen() && say(B.desk.view()) === say(T.PHONE_OFF) && (await B.desk.act({ act: 'turn-on' })).ok === false, say(B.desk.view()))
   A.s.allowed = true
-  await B.desk.look(true)
-  const race = await Promise.all([B.desk.look(true), B.desk.act({ act: 'turn-off' }), B.desk.look(true)])
-  await B.desk.look(true)
+  await B.desk.look('sure')
+  const race = await Promise.all([B.desk.look('sure'), B.desk.act({ act: 'turn-off' }), B.desk.look('sure')])
+  await B.desk.look('sure')
   ok('one-phone.desk.11 turned off while the network is changing, it stays off', race[1].ok && !B.dr.isOpen() && B.desk.view().on === false, say(B.desk.view()))
   B.bk.add('iPhone')
   const before = B.bk.read().cert.authority
@@ -291,18 +301,50 @@ const main = async () => {
   await D.desk.stop()
   const squat = net.createServer().listen(D.bk.read().port, '127.0.0.1')
   await new Promise((r) => squat.once('listening', r))
-  await D.desk.look(true)
+  await D.desk.look('sure')
   ok('one-phone.desk.14 a port somebody else has is said, not worked around', !D.dr.isOpen() && /another program is using port/.test(D.desk.view().problem), say(D.desk.view()))
   squat.close()
   const E = stage()
   await E.desk.act({ act: 'turn-on' })
   rmSync(resolve(E.f, '..'), { recursive: true }); writeFileSync(resolve(E.f, '..'), 'in the way')
   const off = await E.desk.act({ act: 'turn-off' })
-  await E.desk.look(true)
+  await E.desk.look('sure')
   ok('one-phone.desk.15 turned off with a full disk it is off now, and says it could not be written', !off.ok && !E.dr.isOpen() && E.desk.view().on === false, say(off))
 
   /* ---- who can reach it ----------------------------------------------------- */
   const acts = [null, 1, {}, { act: 'x' }, { act: 'remove' }, { act: 'certificate', how: 'mail' }, { act: 'constructor' }].map(T.readPhoneAct)
+  const F = stage()
+  await F.desk.act({ act: 'turn-on' })
+  await F.desk.act({ act: 'pair' })
+  const nets = F.s.nets
+  F.s.nets = []
+  await F.desk.look('sure')
+  const once = F.desk.view()
+  await F.desk.look()
+  const still = F.desk.view()
+  ok('one-phone.desk.17 one look that could not name the network keeps the door and the code; the next one, seconds later, shuts it and says that', once.open && once.pairing !== undefined && !still.open && /cannot tell which network/.test(still.problem), say([once, still]))
+  const quiet = F.s.asked
+  for (let i = 0; i < 5; i++) await F.desk.look()
+  ok('one-phone.desk.18 while it is shut and no address changes, a glance runs no program', F.s.asked === quiet, String(F.s.asked - quiet))
+  F.s.nets = nets
+  let answer
+  F.s.wait = new Promise((r) => { answer = r })
+  const asking = F.desk.look('sure')
+  await new Promise((r) => setTimeout(r, 20))
+  const lined = F.s.asked
+  const more = [F.desk.look('sure'), F.desk.look('sure')], offNow = F.desk.act({ act: 'turn-off' })
+  answer()
+  await Promise.all([asking, ...more, offNow])
+  ok('one-phone.desk.19 turned off while the keychain is still asking, it never opens, and no looks pile up behind it', F.s.asked === lined && !F.dr.isOpen() && F.desk.view().on === false, String(F.s.asked - lined))
+  F.s.wait = undefined
+  await F.desk.act({ act: 'turn-on' })
+  const oldPort = F.bk.read().port
+  await F.desk.act({ act: 'start-over' })
+  ok('one-phone.desk.20 starting over takes another port too', F.desk.view().open && F.bk.read().port !== oldPort, say([oldPort, F.bk.read().port]))
+  clock += 801 * 86_400_000
+  await F.desk.look('sure')
+  ok('one-phone.desk.21 an open door shuts when its certificate runs out', !F.dr.isOpen() && /run out/.test(F.desk.view().problem), say(F.desk.view()))
+
   ok('one-phone.act.1 what is not on the list is not an act', acts.every((a) => a === null) && say(T.readPhoneAct({ act: 'remove', id: 'a', more: 1 })) === '{"act":"remove","id":"a"}', say(acts))
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   const walk = (d) => require('node:fs').readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []))

@@ -35,21 +35,33 @@ export interface PhoneViewDeps {
 export interface PhoneDesk {
   view(): PhoneView
   act(act: PhoneAct): Promise<PhoneResult>
-  /** Look again. `sure` runs the programs that name the network even if no address changed: after a sleep, and now and then. */
-  look(sure?: boolean): Promise<void>
+  /**
+   * Look again. `glance`: only if an address changed. `sure`: run the programs that name the network
+   * anyway. `woke`: that, and ask the keychain again if it had refused.
+   */
+  look(how?: 'glance' | 'sure' | 'woke'): Promise<void>
   stop(): Promise<void>
 }
 
+/** How many looks in a row may fail to name the network, at an address that did not change, before the door shuts. One slow program is not a new network. */
+const UNSURE_MAX = 2
 const NO_NETWORK = 'This Mac is not on a network this works on. It needs Wi-Fi or a cable, with a router, and a private address.'
+
+const RUN_OUT = 'Closed: the certificate has run out. Start over to make a new one.'
 
 export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   const { book, door } = deps
   let problem: string | undefined
   /** Where it is open now, to notice when that stops being right. */
-  let at: { address: string; id: string; host: string } | null = null
+  let at: { address: string; id: string; host: string; addresses: string } | null = null
   let lastAddresses = ''
   /** Turned off by hand this run. The file is what the next launch reads; this holds even if it could not be written. */
   let held = false
+  /** Looks in a row that could not say which network this is. */
+  let unsure = 0
+  /** The sealed key the keychain would not open. Asking again every few seconds could put its question up every few seconds. */
+  let refused: string | null = null
+  let looking = false
   let last: Promise<unknown> = Promise.resolve()
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
     const next = last.then(work, work)
@@ -93,21 +105,33 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   const settle = async (): Promise<void> => {
     const s = book.read()
     if (!deps.allowed() || held || !s.on || s.network === null || s.cert === null) { at = null; await door.close(); return }
-    const here = (await deps.networks()).find((n) => n.id === s.network!.id)
-    if (here === undefined) return shut(`Closed: this is not the network you turned it on for (${s.network.label}). It opens again there, or turn it on again here.`)
+    if (door.isOpen() && certEnds(s.cert) <= deps.now()) return shut(RUN_OUT)
+    const all = await deps.networks()
+    const here = all.find((n) => n.id === s.network!.id)
+    if (here === undefined) {
+      // Nobody could name the network at the address it is open on. That is a slow program or a quiet router, until it goes on.
+      if (at !== null && door.isOpen() && deps.addresses() === at.addresses && !all.some((n) => n.address === at!.address) && ++unsure < UNSURE_MAX) return
+      unsure = 0
+      return shut(all.length === 0
+        ? `Closed: this Mac cannot tell which network it is on. It opens again by itself on the one you turned it on for (${s.network.label}).`
+        : `Closed: this is not the network you turned it on for (${s.network.label}). It opens again there, or turn it on again here.`)
+    }
+    unsure = 0
     const host = await deps.host()
     if (host !== s.cert.host) return shut(`Closed: this Mac is no longer called ${s.cert.host}, which is the name your phone trusts. Give it that name back, or start over.`)
     if (door.isOpen() && at?.address === here.address && at.id === here.id && at.host === host) return
-    const key = await deps.unseal(s.cert.sealedKey)
-    if (key === null) return shut('Closed: the keychain did not give back the key for the certificate. Unlock it, or start over.')
+    const key = refused === s.cert.sealedKey ? null : await deps.unseal(s.cert.sealedKey)
+    if (key === null) { refused = s.cert.sealedKey; return shut('Closed: the keychain did not give back the key for the certificate. Unlock it, then turn this off and on. If that does not help, start over.') }
     const cert = readPhoneCert({ authority: s.cert.authority, cert: s.cert.cert, key })
     if (cert === null || cert.host !== s.cert.host) return shut('Closed: the saved certificate is damaged. Start over to make a new one.')
-    if (cert.expiresAt <= deps.now()) return shut('Closed: the certificate has run out. Start over to make a new one.')
+    if (cert.expiresAt <= deps.now()) return shut(RUN_OUT)
+    // Turned off while the keychain was asking.
+    if (held) return
     try { await door.open({ address: here.address, port: s.port, host, range: here.range, cert: s.cert.cert, key }) } catch (e) {
       const busy = (e as NodeJS.ErrnoException).code === 'EADDRINUSE'
-      return shut(busy ? `Closed: another program is using port ${s.port} on this Mac.` : 'Closed: this Mac did not let it listen on the network.')
+      return shut(busy ? `Closed: another program is using port ${s.port} on this Mac. Quit it, or start over to use another port.` : 'Closed: this Mac did not let it listen on the network.')
     }
-    at = { address: here.address, id: here.id, host }
+    at = { address: here.address, id: here.id, host, addresses: deps.addresses() }
     problem = undefined
   }
 
@@ -120,6 +144,9 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
     return { host, authority: made.authority, cert: made.cert, sealedKey }
   }
 
+  /** Above every port a service is given, and the same until the person starts over. */
+  const newPort = (): number => randomInt(49152, 65536)
+
   /** Null when it was done, or a sentence saying why not. */
   const doIt = async (a: PhoneAct): Promise<string | null> => {
     const s = book.read()
@@ -129,12 +156,12 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
         const here = all.find((n) => n.id === s.network?.id) ?? all[0]
         if (here === undefined) return NO_NETWORK
         held = false
+        refused = null
         // With no phone paired nobody relies on the old one, so one that no longer fits is simply replaced.
         const stale = s.cert !== null && s.phones.length === 0 && (s.cert.host !== await deps.host() || certEnds(s.cert) <= deps.now())
         const cert = s.cert === null || stale ? await makeCert() : s.cert
         if (typeof cert === 'string') return cert
-        // Above every port a service is given, and the same from now on.
-        book.change({ on: true, network: { id: here.id, label: here.label }, cert, port: s.port || randomInt(49152, 65536) })
+        book.change({ on: true, network: { id: here.id, label: here.label }, cert, port: s.port || newPort() })
         await settle()
         return door.isOpen() ? null : problem ?? 'It could not be opened.'
       }
@@ -159,10 +186,11 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
       case 'start-over': {
         await door.close()
         at = null
-        book.removeAll()
+        refused = null
+        try { book.removeAll() } catch { return 'Every phone is shut out now, but that could not be written down, so they would be let in after a restart. Free some space on the disk, then start over again.' }
         const cert = await makeCert()
         if (typeof cert === 'string') { book.change({ on: false, cert: null }); return cert }
-        book.change({ cert })
+        book.change({ cert, port: newPort() })
         await settle()
         return null
       }
@@ -175,25 +203,34 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
 
   return {
     view,
-    act: (a) => inTurn(async () => {
-      if (!deps.allowed()) return { ok: false, reason: 'This is part of the new window, which is off.', view: view() }
-      let reason: string | null
-      try { reason = await doIt(a) } catch { reason = 'That could not be saved. Check the disk, then try again.' }
-      deps.onChanged()
-      return reason === null ? { ok: true, view: view() } : { ok: false, reason, view: view() }
-    }),
-    async look(sure = false) {
+    act: (a) => {
+      // Off is now, not after whatever is still being waited for.
+      if (a.act === 'turn-off') { held = true; void door.close() }
+      return inTurn(async () => {
+        if (!deps.allowed()) return { ok: false, reason: 'This is part of the new window, which is off.', view: view() }
+        let reason: string | null
+        try { reason = await doIt(a) } catch { reason = 'That could not be saved. Check the disk, then try again.' }
+        deps.onChanged()
+        return reason === null ? { ok: true, view: view() } : { ok: false, reason, view: view() }
+      })
+    },
+    async look(how = 'glance') {
       const s = book.read()
       const wanted = deps.allowed() && s.on && !held
-      if (!wanted && !door.isOpen()) return
+      if (!wanted && !door.isOpen()) { lastAddresses = ''; return }
       const addresses = wanted ? deps.addresses() : ''
-      if (!sure && wanted && addresses === lastAddresses && door.isOpen()) return
+      const moved = addresses !== lastAddresses
+      if (wanted && how === 'glance' && !moved && unsure === 0) return
+      // One look at a time: a keychain question left on the screen must not gather a line of them.
+      if (looking && how !== 'woke') return
       lastAddresses = addresses
+      if (how === 'woke' || moved) refused = null
+      looking = true
       await inTurn(async () => {
         const before = JSON.stringify([door.isOpen(), problem])
         await settle()
         if (JSON.stringify([door.isOpen(), problem]) !== before) deps.onChanged()
-      })
+      }).finally(() => { looking = false })
     },
     stop: () => inTurn(async () => { at = null; await door.close() })
   }

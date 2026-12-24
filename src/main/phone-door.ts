@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createServer, type Server } from 'node:https'
 import { BlockList, type Socket } from 'node:net'
 import { PAIR_TTL_MS, type PairedPhone } from '../shared/phone-door'
-import type { PhoneBook } from './phone-book'
+import type { PhoneBook, PhoneKey } from './phone-book'
 
 /**
  * M1310. THE DOOR ON YOUR OWN NETWORK. A small HTTPS server that answers a
@@ -19,15 +19,18 @@ import type { PhoneBook } from './phone-book'
  * - **`Host` must be the Mac's own name.** A page elsewhere can point its own
  *   name at this Mac (DNS rebinding); the browser then still says that name.
  * - **A write must come from the door's own page**, by `Origin`, exactly.
- *   Another server on this Mac shares its name and differs only by port, and some browsers
- *   send cookies between the two, so a same-site cookie is not enough.
+ *   Another server on this Mac shares its name and differs only by port, so to a browser it is the same site.
  * - **A closed list of routes.** What is not in `route` does not exist. No path
  *   from a request ever reaches a file.
  * - **One code at a time**, 160 random bits, once, for two minutes. It is spent
  *   before the answer leaves. A wrong guess costs the guesser's address a try and
  *   never costs the person their code.
- * - **A key is a cookie the page cannot read** (`HttpOnly`, `Secure`, `__Host-`),
- *   looked up on every request, so Remove works from the next one on.
+ * - **A key is two halves, and one alone is nothing.** A cookie the page cannot
+ *   read (`HttpOnly`, `Secure`, `__Host-`), and a word the page keeps and sends in a header.
+ *   A cookie goes to every port of a name: a site an agent runs on this same Mac, opened
+ *   on the phone, is handed it, and could then answer for the person. The word is
+ *   kept by origin, port and all, so that site never sees it. Both are looked up on every
+ *   request, so Remove works from the next one on.
  *
  * No Strict-Transport-Security: that header covers every port of a name, and
  * this name is the Mac's, so the person's phone would stop opening the
@@ -62,6 +65,7 @@ export interface PhoneDoor {
 }
 
 export const COOKIE = '__Host-tc-phone'
+export const WORD = 'x-tc-phone'
 const BODY_MAX = 4096
 /** Per address: codes tried, and anything asked without a key, a minute. */
 export const TRIES_A_MINUTE = 10
@@ -94,10 +98,12 @@ export function phoneName(agent: string | undefined): string {
   return /\bMacintosh\b/.test(agent ?? '') ? 'iPad or Mac' : 'Browser'
 }
 
-const keyIn = (header: string | undefined): string | null => {
-  const found = (header ?? '').split(';').map((c) => c.trim()).filter((c) => c.startsWith(`${COOKIE}=`))
-  const key = found[0]?.slice(COOKIE.length + 1) ?? ''
-  return found.length === 1 && /^[A-Za-z0-9_-]{43}$/.test(key) ? key : null
+const HALF = /^[A-Za-z0-9_-]{43}$/
+const keyIn = (headers: IncomingMessage['headers']): PhoneKey | null => {
+  const word = headers[WORD]
+  const found = (headers.cookie ?? '').split(';').map((c) => c.trim()).filter((c) => c.startsWith(`${COOKIE}=`))
+  const cookie = found[0]?.slice(COOKIE.length + 1) ?? ''
+  return found.length === 1 && HALF.test(cookie) && typeof word === 'string' && HALF.test(word) ? { cookie, word } : null
 }
 const same = (a: string, b: string): boolean => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 
@@ -143,16 +149,16 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
   /** One answer for everybody the door does not know, whatever they asked for, so it tells them nothing. */
   const stranger = (res: ServerResponse): void => send(res, 401, { error: 'not-paired' })
 
-  const pair = (req: IncomingMessage, res: ServerResponse, body: unknown): void => {
+  const pair = (req: IncomingMessage, res: ServerResponse, body: unknown, was: PairedPhone | null): void => {
     const said = (body as { code?: unknown } | null)?.code
     const offer = live()
     if (typeof said !== 'string' || offer === null || !same(said, offer.code)) return send(res, 403, { error: 'code' })
     code = null
     let added: ReturnType<PhoneBook['add']>
-    try { added = deps.book.add(phoneName(req.headers['user-agent'])) } catch { deps.onChanged(); return send(res, 503, { error: 'not-saved' }) }
+    try { added = deps.book.add(phoneName(req.headers['user-agent']), was?.id) } catch { deps.onChanged(); return send(res, 503, { error: 'not-saved' }) }
     deps.onChanged()
     if (added === null) return send(res, 409, { error: 'full' })
-    send(res, 200, { phone: added.phone.name }, { 'Set-Cookie': `${COOKIE}=${added.key}; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Strict` })
+    send(res, 200, { phone: added.phone.name, word: added.key.word }, { 'Set-Cookie': `${COOKIE}=${added.key.cookie}; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Strict` })
   }
 
   const route = async (req: IncomingMessage, res: ServerResponse, at: DoorPlace, from: string): Promise<void> => {
@@ -160,7 +166,7 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     if (req.headers.host?.toLowerCase() !== home) return send(res, 421, { error: 'host' })
     const method = req.method ?? '', path = req.url ?? ''
     const site = req.headers['sec-fetch-site']
-    const key = keyIn(req.headers.cookie)
+    const key = keyIn(req.headers)
     const phone = key === null ? null : deps.book.whose(key)
     if (phone === null && !mayAsk(from)) return send(res, 429, { error: 'slow' })
 
@@ -183,7 +189,7 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     if (method === 'POST') try { body = await bodyOf(req) } catch { return send(res, 400, { error: 'body' }, { Connection: 'close' }) }
     // The door may have been shut, or this phone removed, while its body was still arriving.
     if (place !== at) { req.socket.destroy(); return }
-    if (pairing) return pair(req, res, body)
+    if (pairing) return pair(req, res, body, phone)
     if (phone === null || !deps.book.phones().some((p) => p.id === phone.id)) return stranger(res)
 
     if (method === 'GET' && path === '/api/me') return send(res, 200, { phone: phone.name })

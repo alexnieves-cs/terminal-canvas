@@ -11,11 +11,12 @@ import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign, X
  * - **Its key is thrown away.** The authority signs exactly one certificate,
  *   the door's own, inside `issuePhoneCert`, and its private key never leaves that
  *   call. Nobody can sign a second with it, not even this app.
- * - **It could only ever vouch for one name.** The constraint is critical and
+ * - **It is written to vouch for one name.** (Apple's rules hold an authority a
+ *   person installed to this; Android's are not checked here, so the thrown-away key is what counts.) The constraint is critical and
  *   names the Mac's own `.local` name; every IP address is excluded, because a
  *   constraint that names only DNS says nothing about addresses.
- * - **It runs out** after `CERT_DAYS`, under the 825 days Apple allows an
- *   authority a person installed.
+ * - **It runs out** after `CERT_DAYS`, under the 825 days Apple allows the
+ *   certificate a server shows.
  *
  * Node reads certificates and does not write them. The writer here is the small
  * part of DER this one shape needs, checked against Node's own reader, OpenSSL

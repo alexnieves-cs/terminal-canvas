@@ -69,11 +69,11 @@ export function createPhoneWiring(state: MainState, stores: Stores): PhoneHandle
   })
 
   let looks = 0
-  const look = (sure: boolean): void => { desk.look(sure).catch(() => { /* the next look tries again */ }) }
-  look(true)
-  const timer = setInterval(() => look(++looks % SURE_EVERY === 0), LOOK_MS)
+  const look = (how: 'glance' | 'sure' | 'woke'): void => { desk.look(how).catch(() => { /* the next look tries again */ }) }
+  look('sure')
+  const timer = setInterval(() => look(++looks % SURE_EVERY === 0 ? 'sure' : 'glance'), LOOK_MS)
   timer.unref()
   // A Mac that slept may have woken up somewhere else, at the same address.
-  powerMonitor.on('resume', () => look(true))
+  powerMonitor.on('resume', () => look('woke'))
   return { view: () => desk.view(), act: (a) => desk.act(a), stop: () => { clearInterval(timer); return desk.stop() } }
 }

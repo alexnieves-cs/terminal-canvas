@@ -8,8 +8,8 @@ import { writeFileAtomic } from './atomic-file'
  * restart: ONE file in the app's own folder, 0600. Not a setting and not in the layout,
  * because both of those can arrive from somebody else.
  *
- * A phone's key is random, given once and kept here only as its SHA-256, so
- * the file opens nothing by itself. The door's own key is sealed by the
+ * A phone's key is two random halves, given once and kept here only as one SHA-256
+ * of both, so the file opens nothing by itself. Why two: `phone-door.ts`. The door's own key is sealed by the
  * keychain before it gets here (`sealedKey`); this module never sees it open.
  *
  * A file that cannot be read means the door is shut and no phone is known. It
@@ -59,15 +59,17 @@ export interface PhoneBook {
   /** Throws when it cannot be written: whoever changed something has to say so. */
   change(next: Partial<Omit<PhoneBookState, 'phones'>>): void
   phones(): PairedPhone[]
-  /** Pairs one and hands back its key, once. Null when there is no room. */
-  add(name: string): { phone: PairedPhone; key: string } | null
+  /** Pairs one and hands back its key, once. `instead`: the phone it already was, whose old key stops. Null when there is no room. */
+  add(name: string, instead?: string): { phone: PairedPhone; key: PhoneKey } | null
   remove(id: string): boolean
   removeAll(): void
   /** The phone this key belongs to. */
-  whose(key: string): PairedPhone | null
+  whose(key: PhoneKey): PairedPhone | null
 }
+/** `cookie` is the browser's to hold and the page cannot read it; `word` is the page's, and only this door's own page can. */
+export interface PhoneKey { cookie: string; word: string }
 
-const hash = (key: string): Buffer => createHash('sha256').update(key).digest()
+const hash = (key: PhoneKey): Buffer => createHash('sha256').update(`${key.cookie}.${key.word}`).digest()
 
 export function createPhoneBook(deps: { file: string; now: () => number }): PhoneBook {
   let state: PhoneBookState = EMPTY
@@ -96,14 +98,15 @@ export function createPhoneBook(deps: { file: string; now: () => number }): Phon
     read: () => ({ ...state, ...(problem === undefined ? {} : { problem }) }),
     change: (next) => write({ ...state, ...next }),
     phones: () => state.phones.map(shown),
-    add(name) {
-      if (state.phones.length >= PHONES_MAX) return null
-      const taken = new Set(state.phones.map((p) => p.name))
+    add(name, instead) {
+      const others = state.phones.filter((p) => p.id !== instead)
+      if (others.length >= PHONES_MAX) return null
+      const taken = new Set(others.map((p) => p.name))
       let called = name
       for (let n = 2; taken.has(called); n++) called = `${name} ${n}`
-      const key = randomBytes(32).toString('base64url'), at = deps.now()
+      const half = (): string => randomBytes(32).toString('base64url'), key = { cookie: half(), word: half() }, at = deps.now()
       const phone: SavedPhone = { id: randomUUID(), name: called, pairedAt: at, seenAt: at, key: hash(key).toString('hex') }
-      write({ ...state, phones: [...state.phones, phone] })
+      write({ ...state, phones: [...others, phone] })
       return { phone: shown(phone), key }
     },
     remove(id) {
