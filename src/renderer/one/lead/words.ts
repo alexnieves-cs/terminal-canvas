@@ -1,5 +1,5 @@
 import type { LeadAsk } from '@shared/lead'
-import { handoverOpen, handoverState, orderProblem, type Room, type RoomMove, type RoomWork, type WaitingItem } from '@shared/rooms'
+import { handoverOpen, handoverState, orderProblem, type HandoverStage, type Room, type RoomMove, type RoomWork, type WaitingItem } from '@shared/rooms'
 import type { Mark } from '@renderer/eight'
 import type { DeskState, Draft } from './desk'
 
@@ -7,8 +7,8 @@ import type { DeskState, Draft } from './desk'
 
 export interface Step { work: RoomWork; title: string; line: string; mark: Mark; rank: number }
 
-/** One task of a running plan: what is happening to it now, in one line. `waiting` is `waitingFor`'s answer. */
-export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent: string) => string, titleOf: (itemId: string) => string | undefined, waiting: readonly WaitingItem[]): Step {
+/** One task of a running plan: what is happening to it now, in one line. `waiting` is `waitingFor`'s answer; `on`: that agent is in a turn, so it has not stopped whatever you asked. */
+export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent: string) => string, titleOf: (itemId: string) => string | undefined, waiting: readonly WaitingItem[], on: (agent: string) => boolean = () => false): Step {
   const s = handoverState(room.handovers.find((h) => h.itemId === work.itemId))
   const who = s.agent === undefined ? undefined : nameOf(s.agent)
   const is = (line: string, mark: Mark, rank: number): Step => ({ work, title, line, mark, rank })
@@ -18,8 +18,9 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   if (s.stuck) return is(`Came back broken ${s.rounds} times. It waits for you`, 'need', 0)
   // It is in the middle of its work and may not go on by itself: said here, or a room where nothing moves looks busy.
   if (waiting.some((w) => (w.kind === 'request' || w.kind === 'question') && w.agentId === s.agent)) return is(`${who} is asking you something, and waits for the answer`, 'need', 0)
+  if (room.stopped !== undefined && s.agent !== undefined && !on(s.agent)) return is(`Stopped while ${who} was ${DOING[s.stage] ?? 'at it'}`, 'idle', 1)
   // It is read, and the room's rule may be about to take it: then nobody is waited for.
-  if (s.stage === 'deciding' && !waiting.some((w) => w.kind === 'decide' && w.itemId === work.itemId)) return is('Read and ready. Your rule is accepting it', 'check', 1)
+  if (s.stage === 'deciding' && !waiting.some((w) => w.kind === 'decide' && w.itemId === work.itemId)) return room.stopped === undefined ? is('Read and ready. Your rule is accepting it', 'check', 1) : is('Read and ready. Nothing is accepted while the room is stopped', 'idle', 1)
   if (s.stage === 'deciding') return is('Waiting for your answer', 'need', 0)
   if (s.stage === 'building' && who === undefined) {
     if (orderProblem(room, work.itemId) === null) return is('Next', 'idle', 2)
@@ -32,6 +33,8 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   if (s.stage === 'breaking') return is(who === undefined ? 'Waits for somebody to try to break it' : `${who} is trying to break it`, 'check', 1)
   return is(who === undefined ? 'Waits for somebody who has not seen it' : `${who} is reading it cold`, 'check', 1)
 }
+
+const DOING: Partial<Record<HandoverStage, string>> = { building: 'building it', fixing: 'fixing it', breaking: 'trying to break it', reading: 'reading it cold' }
 
 export interface Deed { move: RoomMove; room: Room }
 

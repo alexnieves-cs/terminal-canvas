@@ -44,10 +44,17 @@ function world(answers = [planOf([T('a'), T('b', ['a'])])]) {
       addTask: (t) => { w.items = M.upsertWorkItem(w.items, { ...t, state: 'todo' }, 1) },
       removeTask: (id) => { const r = M.removeWorkItem(w.items, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; w.items = r.items; return { kind: 'ran' } },
       titleOf: (id) => w.items.find((i) => i.id === id)?.title, limit: () => 0,
+      giveTo: (r, i, a) => w.giveTo(r, i, a), unblock: (r, i) => w.unblock(r, i),
       store: { read: () => w.text, write: (t) => { w.text = t } }, now: () => ++w.clock, newId: () => `n${++w.n}`
     })
     return w
   }
+  w.told = []; w.wait = 0; w.refuse = null
+  const tell = async (roomId, itemId, event) => { w.told.push(event.kind); if (w.wait > 0) await new Promise((r) => setTimeout(r, w.wait)); if (w.refuse !== null) return w.refuse
+    const r = await w.rooms.change((all) => { const n = R.recordHandover(all.find((x) => x.id === roomId), itemId, event, []); return n.ok ? { ok: true, value: all.map((x) => (x.id === roomId ? n.value : x)) } : n }); return r.ok ? null : r.reason }
+  w.giveTo = (r, i, agent) => tell(r, i, { kind: 'assigned', at: ++w.clock, agent, by: 'you' })
+  w.unblock = (r, i) => tell(r, i, { kind: 'undone', at: ++w.clock, by: 'you' })
+  w.tell = tell
   w.settle = async () => { for (let i = 0; i < 6; i += 1) { await tick(); await w.desk.idle() } }
   w.room = (id) => w.rooms.get().find((r) => r.id === id)
   return w
@@ -188,6 +195,41 @@ check('desk.words.2 the plan says who waits for whom: an agent that asks you, an
   const ask = (agentId) => [{ kind: 'request', requestId: 'q', agentId, why: '' }]
   const got = [line(going, []), line(going, ask('t:a')), line(going, ask('t:b')), line(read, []), line(read, [{ kind: 'decide', itemId: 'x', since: 7, why: '' }])].map((s) => [s.line, s.mark])
   return eq(got, [['a is building it', 'build'], ['a is asking you something, and waits for the answer', 'need'], ['a is building it', 'build'], ['Read and ready. Your rule is accepting it', 'check'], ['Waiting for your answer', 'need']]) || got
+})
+check('desk.words.4 in a stopped room nobody is said to be at work, unless that one has not stopped yet, and what waits for you still does', () => {
+  const at = (kind, n, more) => ({ kind, at: n, ...more }), change = { base: 'abc', content: '1'.repeat(32) }
+  const line = (events, waiting = [], on) => M.stepOf({ id: 'r', rule: 'go', stopped: 9, team: [], plan: [{ itemId: 'x' }], handovers: [{ itemId: 'x', events }] }, { itemId: 'x' }, 'X', (a) => a.slice(2), () => 'X', waiting, on)
+  const going = [at('assigned', 1, { agent: 't:a', by: 'lead' })]
+  const breaking = [...going, at('built', 2, { agent: 't:a', change }), at('assigned', 3, { agent: 't:b', by: 'lead' })]
+  const read = [...breaking, at('held', 5, { agent: 't:b', change, required: ['npm test'], checks: [{ key: 'l:4', panelId: 'checks', command: 'npm test', exitCode: 0, startedAt: 4, at: 5, tested: change, change }] }), at('assigned', 6, { agent: 't:c', by: 'lead' }), at('read', 7, { agent: 't:c', change, clean: true, said: 'Fine' })]
+  const got = [line(going), line(breaking), line(going, [], (a) => a === 't:a'), line(going, [{ kind: 'request', requestId: 'q', agentId: 't:a', why: '' }]), line(read), line(read, [{ kind: 'decide', itemId: 'x', since: 7, why: '' }]), line([...going, at('blocked', 2, { why: 'It is full' })])].map((s) => [s.line, s.mark])
+  return eq(got, [['Stopped while a was building it', 'idle'], ['Stopped while b was trying to break it', 'idle'], ['a is building it', 'build'], ['a is asking you something, and waits for the answer', 'need'], ['Read and ready. Nothing is accepted while the room is stopped', 'idle'], ['Waiting for your answer', 'need'], ['It is full', 'need']]) || got
+})
+check('desk.go.1 a press gives it on once however often it is pressed, does not hold up the lead, and says what went wrong', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' }), id = w.room(roomId).plan[0].itemId, [a, b] = w.room(roomId).team.map((s) => s.agentId)
+  await w.tell(roomId, id, { kind: 'assigned', at: ++w.clock, agent: a, by: 'lead' }); await w.tell(roomId, id, { kind: 'blocked', at: ++w.clock, why: 'It stopped' })
+  w.told = []
+  const wrong = await w.desk.goOn(roomId, id, b), told = w.desk.get().problem
+  w.refuse = 'Ann has not stopped yet'; const late = await w.desk.goOn(roomId, id, a), late2 = w.desk.get().problem; w.refuse = null
+  const door = w.giveTo; w.giveTo = async () => { throw new Error('gone') }; const threw = await w.desk.goOn(roomId, id, a); w.giveTo = door
+  w.open = false; const away = await w.desk.goOn(roomId, id, a); w.open = true
+  w.told = []; w.wait = 60
+  let over = false
+  const one = w.desk.goOn(roomId, id, a), two = w.desk.goOn(roomId, id, a); void one.then(() => { over = true })
+  await w.desk.look(facts(w)); const looked = !over
+  const both = [await one, await two], after = await w.desk.goOn(roomId, id, a)
+  return !wrong.ok && /moved on/.test(told) && !late.ok && late2 === 'Ann has not stopped yet' && threw.reason === 'gone' && /Another workspace/.test(away.reason) && looked && both.every((r) => r.ok) && after.ok && eq(w.told, ['assigned']) && w.desk.get().problem === undefined || [wrong, told, late, late2, threw, away, looked, both, after, w.told, w.desk.get().problem]
+})
+check('desk.go.2 finished work that is blocked is tried again once, and nobody is given it', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' }), id = w.room(roomId).plan[0].itemId, change = { base: 'abc', content: '1'.repeat(32) }
+  const [a, b, c] = w.room(roomId).team.map((s) => s.agentId)
+  const from = w.clock, all = [{ kind: 'assigned', agent: a, by: 'lead' }, { kind: 'built', agent: a, change }, { kind: 'assigned', agent: b, by: 'lead' }, { kind: 'held', agent: b, change, required: ['npm test'], checks: [{ key: 'l:4', panelId: 'checks', command: 'npm test', exitCode: 0, startedAt: from + 32, at: from + 33, tested: change, change }] }, { kind: 'assigned', agent: c, by: 'lead' }, { kind: 'read', agent: c, change, clean: true, said: 'Fine' }, { kind: 'blocked', why: 'The branch is not clean' }]
+  const said = []
+  for (const [i, e] of all.entries()) said.push(await w.tell(roomId, id, { ...e, at: from + 10 * (i + 1) }))
+  w.clock = from + 100
+  w.told = []; w.wait = 20
+  const both = await Promise.all([w.desk.unblock(roomId, id), w.desk.unblock(roomId, id)]), s = R.handoverState(w.room(roomId).handovers[0])
+  return said.every((x) => x === null) && both.every((r) => r.ok) && eq(w.told, ['undone']) && s.stage === 'deciding' && s.blocked === undefined && s.agent === undefined || [said, both, w.told, s]
 })
 check('desk.words.3 after a start the line above the bar tells of the plan, not of the last one who was brought in', async () => {
   const w = await world([planOf([T('a')])]).make(), { roomId } = await ask(w, { rule: 'go' })

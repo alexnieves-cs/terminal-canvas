@@ -96,7 +96,8 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
   const made = (id: string): boolean => moves.some((m) => m.id === id)
   const undid = (is: (m: RoomMove) => boolean): boolean => moves.some((m) => m.by === 'lead' && m.undone?.by === 'you' && is(m))
   const undidLike = (prefix: string): boolean => undid((m) => m.id.startsWith(prefix))
-  const pieces = new Map(rooms.map((r) => [r.id, r.reviewed === false ? [] : r.plan.flatMap((work): Piece[] => {
+  // A room you stopped is left as it is until you say go on: nobody is brought in, lent out or sent back.
+  const pieces = new Map(rooms.map((r) => [r.id, r.reviewed === false || r.stopped !== undefined ? [] : r.plan.flatMap((work): Piece[] => {
     const t = facts.task(work.itemId)
     return t === undefined ? [] : [{ room: r, work, state: stateOf(r, work.itemId), title: t.title, checks: t.checks }]
   })]))
@@ -126,7 +127,7 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
     const because = p.state.stuck
       ? `${said(p.title)} came back broken ${p.state.rounds} times`
       : `Nobody here may ${VERB[p.state.stage]} ${said(p.title)}: ${here.length === 0 ? 'the room is empty' : 'they have all had a part in it'}`
-    const out = p.room.team.find((s) => s.lentTo !== undefined && may(s.agentId) && free(rooms, s.agentId, facts) && lentByLead(moves, s.agentId) && !undidLike(idOf('return', s.agentId, p.room.id, '')))
+    const out = p.room.team.find((s) => s.lentTo !== undefined && rooms.find((r) => r.id === s.lentTo)?.stopped === undefined && may(s.agentId) && free(rooms, s.agentId, facts) && lentByLead(moves, s.agentId) && !undidLike(idOf('return', s.agentId, p.room.id, '')))
     if (out !== undefined) {
       yield { move: { id: nth(moves, idOf('return', out.agentId, p.room.id, '')), why: `${because}, so ${facts.nameOf(out.agentId)} comes back`, act: { kind: 'return', roomId: p.room.id, agentId: out.agentId } } }
       continue
@@ -159,7 +160,7 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
   // 3. A loan that is over: nothing is left to do there, or its own room is short.
   for (const r of rooms) for (const s of r.team) {
     const home = rooms.find((x) => x.id === s.from)
-    if (home === undefined || !free(rooms, s.agentId, facts) || !lentByLead(moves, s.agentId)) continue
+    if (home === undefined || home.stopped !== undefined || r.stopped !== undefined || !free(rooms, s.agentId, facts) || !lentByLead(moves, s.agentId)) continue
     const prefix = idOf('return', s.agentId, home.id, '')
     // A piece that is not over may come back to anybody who had it, so the loan lasts as long as the work.
     const useHere = r.plan.some((w) => handoverOpen(stateOf(r, w.itemId)))
@@ -222,7 +223,7 @@ interface Lender { from: Room; agent: AgentId }
 /** Idle agents of other rooms that have nothing waiting there for them. */
 function lenders(rooms: readonly Room[], wanting: readonly Piece[], p: Piece, facts: LeadFacts, may: (a: AgentId) => boolean): Lender[] {
   const hands = new Set(facts.roster(p.room).filter((h) => h.here).map((h) => `t:${h.teammateId}`))
-  return rooms.filter((from) => from !== p.room && from.reviewed !== false).flatMap((from) => from.team.flatMap((s): Lender[] =>
+  return rooms.filter((from) => from !== p.room && from.reviewed !== false && from.stopped === undefined).flatMap((from) => from.team.flatMap((s): Lender[] =>
     s.from === undefined && s.lentTo === undefined && hands.has(s.agentId) && may(s.agentId) && free(rooms, s.agentId, facts) &&
     !wanting.some((x) => x.room === from && whoCouldTake(x.state, [s.agentId]).length > 0) ? [{ from, agent: s.agentId }] : []))
 }

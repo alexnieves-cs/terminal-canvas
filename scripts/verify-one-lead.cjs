@@ -237,23 +237,34 @@ check('lead.look.4 broken three times: what went wrong is written down as the ag
   return one.move.act.kind === 'remember' && /Bug 1[\s\S]*Bug 2[\s\S]*Bug 3/.test(one.move.act.note.text) && /words of the agents/.test(one.move.act.note.text) &&
     two.move.act.kind === 'hire' && /fresh eyes/.test(two.move.why) && M.look(all.value, facts()).move === undefined && !lead.ok && you.ok || [one, two]
 })
-check('lead.go.1 one press sends a stuck piece to somebody who has not built it, and a stopped one back to whoever had it', () => {
+check('lead.look.16 a room you stopped is left alone: nobody is hired for it, lent to it or out of it, or sent home', () => {
+  const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', STUCK), idle = newRoom('q', { team: seats('t:c'), plan: [] })
+  const lent = R.makeMove([idle, newRoom('p', { team: seats('t:d'), plan: [] })], { kind: 'lend', roomId: 'q', agentId: 't:c', to: 'p' }, { id: 'lead/lend/x', at: 2, by: 'lead', why: 'Because' })
+  const has = (rooms) => M.look(rooms, facts()).move !== undefined, stop = (rooms, id) => rooms.map((x) => (x.id === id ? { ...x, stopped: 5 } : x))
+  const need = after(newRoom('r', { team: seats('t:a'), plan: work('x') }), 'x', [give('t:a', 2), built('t:a', 1, 3)])
+  const act = (rooms) => M.look(rooms, facts({ roster: () => [{ teammateId: 'c', name: 'c', here: true }] })).move?.act.kind
+  const got = [has([r]), has(stop([r], 'r')), has(lent.value), has(stop(lent.value, 'p')), has(stop(lent.value, 'q')), act([need, idle]), act(stop([need, idle], 'q')), act(stop([need, idle], 'r'))]
+  return eq(got, [true, false, true, false, false, 'lend', 'hire', undefined]) || [got, lent]
+})
+/** What the room's own button records, once whoever was at it has stopped. */
+const goOn = (room, itemId, agent, at) => R.recordHandover(room, itemId, { kind: 'assigned', at, agent, by: 'you' }, [])
+check('lead.go.1 a stuck piece goes to somebody who has not built it, a stopped one back to whoever had it, and none while you stopped the room', () => {
   const stuck = after(newRoom('r', { team: seats('t:a', 't:b', 't:c'), plan: work('x', 'y') }), 'x', STUCK)
-  const on = M.goOn([stuck], 'r', 'x', 't:c', 90)
+  const on = goOn(stuck, 'x', 't:c', 90)
   const only = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', STUCK)
   const busy = after(stuck, 'y', [give('t:c', 80, 'you')])
   const stopped = after(newRoom('r', { team: seats('t:a', 't:b', 't:c'), plan: work('x') }), 'x', [give('t:b', 2), { kind: 'blocked', at: 3, why: 'It stopped' }])
-  const again = M.goOn([stopped], 'r', 'x', 't:b', 4)
-  const s = R.handoverState(on.value?.[0].handovers[0])
+  const again = goOn(stopped, 'x', 't:b', 4)
+  const s = R.handoverState(on.value?.handovers[0])
   let long = stopped
-  for (let i = 5; i < 400; i += 2) { const r = M.goOn([long], 'r', 'x', M.whoGoesOn(long, 'x'), i), b = r.ok ? R.recordHandover(r.value[0], 'x', { kind: 'blocked', at: i + 1, why: 'It stopped' }, []) : r; if (!b.ok) { if (r.ok) long = r.value[0]; break } long = b.value }
-  const twice = R.recordHandover(again.value[0], 'x', { kind: 'blocked', at: 5, why: 'It stopped' }, []).value
+  for (let i = 5; i < 400; i += 2) { const r = goOn(long, 'x', M.whoGoesOn(long, 'x'), i), b = r.ok ? R.recordHandover(r.value, 'x', { kind: 'blocked', at: i + 1, why: 'It stopped' }, []) : r; if (!b.ok) { if (r.ok) long = r.value; break } long = b.value }
+  const twice = R.recordHandover(again.value, 'x', { kind: 'blocked', at: 5, why: 'It stopped' }, []).value
   const full = R.handoverState(long.handovers[0])
   return eq([M.whoGoesOn(stuck, 'x'), M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x'), M.whoGoesOn(stopped, 'x'), M.whoGoesOn(stuck, 'y')], ['t:c', 't:a', 't:a', 't:b', undefined]) &&
-    s.agent === 't:c' && s.stage === 'fixing' && !s.stuck && s.rounds === 0 && again.ok && R.handoverState(again.value[0].handovers[0]).blocked === undefined &&
-    !M.goOn([stuck], 'r', 'x', 't:a', 90).ok && M.whoGoesOn({ ...stuck, reviewed: false }, 'x') === undefined &&
-    // Pressed twice: the second finds it done. And a record that is full takes nobody, so nobody is offered.
-    M.goOn(on.value, 'r', 'x', 't:c', 91).ok && eq(M.goOn(on.value, 'r', 'x', 't:c', 91).value, on.value) && full.blocked !== undefined && M.whoGoesOn(long, 'x') === undefined && M.whoGoesOn(twice, 'x') === 't:a' && M.whoHad(stopped, 'x') === 't:b' || [on, again, M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x')]
+    s.agent === 't:c' && s.stage === 'fixing' && !s.stuck && s.rounds === 0 && again.ok && R.handoverState(again.value.handovers[0]).blocked === undefined &&
+    [{ reviewed: false }, { stopped: 5 }].every((p) => M.whoGoesOn({ ...stuck, ...p }, 'x') === undefined && M.whoGoesOn({ ...stopped, ...p }, 'x') === undefined) &&
+    // A record that is full takes nobody, so nobody is offered.
+    full.blocked !== undefined && M.whoGoesOn(long, 'x') === undefined && M.whoGoesOn(twice, 'x') === 't:a' && M.whoHad(stopped, 'x') === 't:b' || [on, again, M.whoGoesOn(only, 'x'), M.whoGoesOn(busy, 'x')]
 })
 const TWO = () => [
   after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x', 'y') }), 'x', [give('t:a', 2)]),
@@ -391,9 +402,9 @@ function walk(seed) {
     if (x.s.stage === 'deciding') { tell(x.room, x.id, { kind: 'accepted', by: 'rule', rule: 'go', risk: 'low', at, change: x.s.change, merged: { into: 'main', sha: 'f00d', at } }); continue }
     if (x.s.agent === undefined) {
       if (x.s.stuck) {
-        const to = M.whoGoesOn(x.room, x.id), on = to === undefined ? undefined : M.goOn(rooms, x.room.id, x.id, to, at)
+        const to = M.whoGoesOn(x.room, x.id), on = to === undefined ? undefined : goOn(x.room, x.id, to, at)
         if (on !== undefined && !on.ok) return fail(`go on: ${on.reason}`)
-        if (on !== undefined) rooms = on.value
+        if (on !== undefined) rooms = rooms.map((y) => (y === x.room ? on.value : y))
       } else tell(x.room, x.id, give(who[0], at))
       continue
     }
