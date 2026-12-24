@@ -54,7 +54,7 @@ import { createPhoneWiring, type PhoneHandlers } from './phone-wiring'
 import { createMoving } from './moving'
 import { createSealingDoor } from './bootstrap/sealing-door'
 import {
-  createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
+  createEngineReaderWiring, createEnvReporter, createExportHandlers, createFlowchartHandlers, createLinkHandlers, createPreviewHandlers,
   createScrollbackHandlers, createTrailReader, createWorktreeHandlers
 } from './bootstrap/panel-handlers'
 import {
@@ -431,6 +431,7 @@ app.whenReady().then(async () => {
     worktrees: createWorktreeHandlers(stores),
     scrollback: createScrollbackHandlers(stores),
     envReport: createEnvReporter(state, stores, which),
+    engines: createEngineReaderWiring(state, stores, which),
     links: createLinkHandlers(stores, kit.editorOpen),
     // M52. The ledger's read half.
     ledgerList: (panelId, limit) => stores.runLedger.list(panelId, limit),

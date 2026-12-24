@@ -11,6 +11,11 @@ import { searchPanels } from '../panel-search'
 import { SEARCH_MAX_HITS, SEARCH_MAX_PER_PANEL } from '../scrollback-log'
 import { resolveLinkOpen } from '../link-open'
 import { buildEnvReport, discoverBinary, REPORTED_CLIS, type CliName } from '../env-report'
+import { createEngineReader } from '../plan-use'
+import { claudeCliRunner } from '../claude-cli-runner'
+import { cliPathOf } from './agent-handlers'
+import type { EngineFacts } from '../../shared/plan-use'
+import { RATE_LIMIT_NONE } from '../../shared/rate-limit'
 import { signInEvidence } from '../sign-in-evidence'
 import { execFile, execFileSync } from 'node:child_process'
 import { probeVmRuntimesLive } from '../vm-runtime'
@@ -165,6 +170,19 @@ export function createEnvReporter(state: MainState, stores: Stores, which: (comm
       dataFreeBytes: dataFreeBytes(app.getPath('userData'))
     })
   }
+}
+
+/** M1251. What each agent CLI says about itself (`main/plan-use.ts`). */
+export function createEngineReaderWiring(state: MainState, stores: Stores, which: (command: string) => string | null): (again: boolean) => Promise<EngineFacts[]> {
+  const report = createEnvReporter(state, stores, which)
+  const cwd = join(app.getPath('userData'), 'engines')
+  const reader = createEngineReader({
+    runner: claudeCliRunner, env: () => state.loginEnv, cwd, now: Date.now,
+    report,
+    commandOf: (backend) => cliPathOf(state, backend) ?? undefined,
+    told: () => state.agents?.rateLimit() ?? RATE_LIMIT_NONE
+  })
+  return (again) => { mkdirSync(cwd, { recursive: true }); return reader.read(again) }
 }
 
 /** RL3. Free bytes for this user on the volume holding `dir`; null when statfs cannot say. */

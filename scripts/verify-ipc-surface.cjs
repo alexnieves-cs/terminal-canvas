@@ -404,7 +404,9 @@ app.whenReady().then(() => {
   // +3: moving:look / moving:make / moving:undo (M1301) — a canvas into rooms: what
   // would come of it, the move, and the move taken back. Main plans; it only adds rooms.
   // `verify:meta` ipc-count.1 checks this number on every pull request.
-  const EXPECTED_CHANNELS = 252
+  // +1: env:engines (M1251), what each agent CLI says about itself: models,
+  // a sign-in as yes or no, plan use. No model is run and no account named.
+  const EXPECTED_CHANNELS = 253
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

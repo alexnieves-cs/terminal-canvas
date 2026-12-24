@@ -39,6 +39,7 @@ import type { PanelTextExportRequest, PanelTextExportResult, CanvasPngExportResu
 import type { FlowchartExportRequest, FlowchartExportResult, FlowchartReadRequest, FlowchartReadResult } from './flowchart-files'
 import type { ToolGenerateRequest, ToolGenerateResult } from './tool-spec'
 import type { EnvReport } from './env-report'
+import type { EngineFacts } from './plan-use'
 import type { BrowserReadRequest, BrowserReadResult } from './browser-panel'
 import type { Discovery as PreviewDiscovery } from './preview'
 import type { Trail } from './skill-trail'
@@ -745,6 +746,8 @@ export const IPC = {
   LEAD_ANSWER: 'lead:answer',
   /** M48. The environment report: what main found at startup, key names only. */
   ENV_REPORT: 'env:report',
+  /** M1251. What each agent CLI says about itself: its models, a sign-in, plan use. Asked over its own protocol, no model run; a yes or no, never an account. */
+  ENV_ENGINES: 'env:engines',
   /** The UX pass (5.5). The claude/codex sessions already running in the person's own tmux. Read-only: `list-panes` on their default server, nothing else. */
   TMUX_ADOPTABLE: 'tmux:adoptable',
   /** M51. Open a Cmd-clicked path or URL — only main opens anything. */
@@ -2473,6 +2476,8 @@ export interface CanvasBridge {
     /** M48. The startup probe's facts — PATH entries, each CLI found or absent, tmux, the layout file. Names, never values. */
     /** M107. `again: true` asks the login shell once more (Check again) and reports what it found; the app's own environment applies on relaunch. */
     report(again?: boolean): Promise<EnvReport>
+    /** M1251. See ENV_ENGINES. Kept for a few minutes; `again` asks now. */
+    engines(again?: boolean): Promise<EngineFacts[]>
     /** The UX pass (5.5). Agents already running in the person's own tmux; `tmuxPath` null means no tmux was found. */
     adoptable(): Promise<{ tmuxPath: string | null; sessions: AdoptableSession[] }>
   }

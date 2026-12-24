@@ -30,6 +30,12 @@ import type { MainState } from './context'
 /** M322. What a relaunch says about a message that was still waiting when the app closed. */
 const NOT_DELIVERED_CLOSED = 'not delivered: the app closed before this message was sent'
 
+/** The program behind each row of the registry, as the probe found it. */
+export function cliPathOf(state: MainState, backend: AgentBackend): string | null {
+  const paths: Record<AgentBackend, string | null> = { claude: state.claudePath, codex: state.codexPath, copilot: state.copilotPath, acp: state.copilotPath, 'codex-app': state.codexPath, gemini: state.geminiPath, opencode: state.opencodePath, 'acp-custom': customAcpCommand()?.command ?? null }
+  return paths[backend]
+}
+
 /**
  * M73. The chat panel's verbs over the runtime and the transcript log.
  *
@@ -86,8 +92,7 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       // M99. Refused by the backend's ROW: the probe's path for that binary,
       // and the row's own `noCli` sentence. A lookup, never a switch.
       const backend = backendOf(spec)
-      const cliPath: Record<AgentBackend, string | null> = { claude: state.claudePath, codex: state.codexPath, copilot: state.copilotPath, acp: state.copilotPath, 'codex-app': state.codexPath, gemini: state.geminiPath, opencode: state.opencodePath, 'acp-custom': customAcpCommand()?.command ?? null }
-      if (cliPath[backend] === null) return { kind: 'refused', reason: BACKENDS[backend].reasons.noCli }
+      if (cliPathOf(state, backend) === null) return { kind: 'refused', reason: BACKENDS[backend].reasons.noCli }
       // M120. A chat with NO place: the app's own folder, made here; the Places
       // gate is bypassed BY CONSTRUCTION (the folder is the app's), and a
       // teammate beside it is refused first — a teammate has places.
