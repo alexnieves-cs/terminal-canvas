@@ -1,5 +1,15 @@
 # YV: the lead from the menu bar, and by voice
 
+**PAUSED by Alex on 2026-12-24, 04:06Z. Pick up here**
+- M1260 is pull request #338, not merged. Its source is as reviewed at `fb298bb`: Mako and Wren found nothing that must be fixed there, and three Mac rounds passed 30 of 30. The pull request still names them at `0135ec7`, so `line` is red.
+- One thing is open. On one Mac round of `0135ec7`, `stay.1` failed: the note "your rooms go on working" was gone too soon after the window closed. Not explained yet. Two guesses, neither proven: the panel's `blur` hides it, or a late `show` of the app's window does (Electron's `show` on a Mac follows whether the window is covered). Both are in `src/main/voice-panel.ts`.
+- `scripts/verify-one-voice-probe.cjs` writes down those events on a Mac. Its first run (51504858428) was cancelled by the pause. Run it: `verify-full.yml`, `only=one-voice-probe`, `times=3`. Then delete it: it must not reach `dev`.
+- `stay.7` is explained: with the window visible the runner takes 1.7 to 4.0 s for the same loop, so hiding is not what slows it. One earlier round took 5,989 ms, close to the 6 s limit.
+- Small, from Wren: `dead.3` can go red on a slow Mac when the crash guard's 60 s have passed. Crash again until `isCrashed()` stays true, up to four times.
+- Then: merge `dev` in, a last look by both, new commit names in the pull request, merge, tell the lead thread.
+- After that, the second pull request. `sayToLead(engine, { text, roomId? })` is on `dev` (#336, `src/renderer/one/answers/say.ts`), and so is `state.decide.for('the menu bar', …)` (#333).
+- Voice, looked into and not decided: `sherpa-onnx` 2.0.4 (Apache-2.0, WASM, 16.8 MB, nothing native to sign) in a process of its own, with a streaming English model of about 72 MB that is asked for before it is fetched. The dependency needs the lead's yes.
+
 **Done**
 - M1260: the panel, by typing: `src/main/voice-panel.ts`, `src/renderer/one/voice/`, `src/quick/preload.ts`. Closing the window hides it while work goes on.
 
