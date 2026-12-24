@@ -26,13 +26,14 @@ export type Row =
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/
 const unquote = (p: string): string => { if (!p.startsWith('"')) return p; try { return new TextDecoder().decode(Uint8Array.from([...p.slice(1, -1).matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/g)].flatMap((m) => (m[1] !== undefined ? [parseInt(m[1], 8)] : m[2] !== undefined ? [({ n: 10, t: 9 } as Record<string, number>)[m[2]] ?? m[2].charCodeAt(0)] : [...new TextEncoder().encode(m[3] ?? '')])))) } catch { return p } }
-const side = (p: string, plain: boolean): string => { const name = unquote(p.replace(/\t.*$/, '')); return plain ? name : name.replace(/^[abciwo]\//, '') }
+const side = (p: string, prefix: RegExp | null): string => { const name = unquote(p.replace(/\t.*$/, '')); return prefix === null ? name : name.replace(prefix, '') }
 /** The name in "diff --git a/x b/x", and whether git was told to leave the a/ and b/ out. */
 function headOf(rest: string): { path: string; plain: boolean } {
   const quoted = rest.includes('"') ? (rest.match(/"(?:\\.|[^"\\])*"|\S+/g) ?? []).map(unquote) : null
   const mid = (rest.length - 1) / 2
   const [a, b] = quoted?.length === 2 ? quoted as [string, string] : rest[mid] === ' ' && rest.slice(1, mid).replace(/^\//, '') === rest.slice(mid + 2).replace(/^\//, '') ? [rest.slice(0, mid), rest.slice(mid + 1)] : /^(\w\/.*) (\w\/.*)$/.exec(rest)?.slice(1) as [string, string] | undefined ?? ['', '']
-  return a === b ? { path: b, plain: true } : { path: b.replace(/^\w\//, ''), plain: false }
+  // Git's two are never the same letter, so "a/x a/y" is a file that moved inside the folder a.
+  return a === b || a[0] === b[0] ? { path: b, plain: true } : { path: b.replace(/^\w\//, ''), plain: false }
 }
 
 /** What `git diff` prints. `path` names a patch that has no head of its own. */
@@ -40,18 +41,19 @@ export function readPatch(patch: string, path = ''): ChangeFile[] {
   const out: ChangeFile[] = []
   // Printed for a terminal, each line is wrapped in its colours.
   if (/^\x1b\[/.test(patch)) patch = patch.replace(/\x1b\[[0-9;]*[mK]/g, '')
-  let plain = false
+  if (/^[^\n]*\r\n/.test(patch)) patch = patch.replace(/\r\n/g, '\n')
+  let prefix: RegExp | null = /^[ab]\//, picture = false
   let file: ChangeFile | undefined, hunk: Hunk | undefined, modes = '', copied = '', was = 0, now = 0, oldLeft = 0, newLeft = 0
   const over = (): void => {
     if (file === undefined || file.note !== undefined) return
     const able = modes === '100644 100755' ? 'can be run now' : modes === '100755 100644' ? 'can no longer be run' : modes === '' ? '' : 'has other permissions now'
     const none = file.hunks.length === 0
     const words = [file.from !== undefined ? `Was ${file.from}` : copied !== '' ? `Copied from ${copied}` : '', able === '' ? '' : `It ${able}`].filter((x) => x !== '').join('. ')
-    const only = none ? (words !== '' ? 'Nothing else in it changed' : file.is === 'added' ? 'An empty file' : file.is === 'deleted' ? 'It was empty' : 'What changed in it could not be read') : ''
+    const only = none ? (picture ? 'Not text, so its lines cannot be shown' : words !== '' ? 'Nothing else in it changed' : file.is === 'added' ? 'An empty file' : file.is === 'deleted' ? 'It was empty' : 'What changed in it could not be read') : ''
     const note = [words, only].filter((x) => x !== '').join('. ')
     if (note !== '') file.note = note
   }
-  const begin = (p: string): ChangeFile => { over(); modes = ''; copied = ''; file = { path: p, is: 'changed', hunks: [] }; hunk = undefined; out.push(file); return file }
+  const begin = (p: string): ChangeFile => { over(); modes = ''; copied = ''; picture = false; file = { path: p, is: 'changed', hunks: [] }; hunk = undefined; out.push(file); return file }
   for (const line of patch.replace(/\n$/, '').split('\n')) {
     // Counted, not guessed from its first letter: a removed line of "-- x" looks like a file's head.
     if (hunk !== undefined && (oldLeft > 0 || newLeft > 0)) {
@@ -70,9 +72,9 @@ export function readPatch(patch: string, path = ''): ChangeFile[] {
       was = Number(h[1]); now = Number(h[3]); oldLeft = Number(h[2] ?? 1); newLeft = Number(h[4] ?? 1)
       hunk = { lines: [], ...(h[5] === '' || h[5] === undefined ? {} : { within: h[5] }) }
       file.hunks.push(hunk)
-    } else if (line.startsWith('diff --git ')) { const head = headOf(line.slice(11)); begin(head.path || path); plain = head.plain }
-    else if (line.startsWith('--- ')) { if (file === undefined || file.hunks.length > 0) begin(path); const p = side(line.slice(4), plain); if (file !== undefined && p === '/dev/null') file.is = 'added'; else if (file !== undefined && file.path === '') file.path = p }
-    else if (line.startsWith('+++ ') && file !== undefined) { const p = side(line.slice(4), plain); if (p === '/dev/null') file.is = 'deleted'; else file.path = p }
+    } else if (line.startsWith('diff --git ')) { const head = headOf(line.slice(11)); begin(head.path || path); prefix = head.plain ? null : /^[abciwo]\// }
+    else if (line.startsWith('--- ')) { if (file === undefined || file.hunks.length > 0) begin(path); const p = side(line.slice(4), prefix); if (file !== undefined && p === '/dev/null') file.is = 'added'; else if (file !== undefined && file.path === '') file.path = p }
+    else if (line.startsWith('+++ ') && file !== undefined) { const p = side(line.slice(4), prefix); if (p === '/dev/null') file.is = 'deleted'; else file.path = p }
     else if (file !== undefined && line.startsWith('new file')) file.is = 'added'
     else if (file !== undefined && line.startsWith('deleted file')) file.is = 'deleted'
     else if (line.startsWith('old mode ')) modes = line.slice(9)
@@ -81,7 +83,7 @@ export function readPatch(patch: string, path = ''): ChangeFile[] {
     else if (file !== undefined && line.startsWith('copy to ')) file.path = unquote(line.slice(8))
     else if (file !== undefined && line.startsWith('rename from ')) file.from = unquote(line.slice(12))
     else if (file !== undefined && line.startsWith('rename to ')) file.path = unquote(line.slice(10))
-    else if (file !== undefined && (line.startsWith('Binary files ') || line === 'GIT binary patch')) file.note = 'Not text, so its lines cannot be shown'
+    else if (file !== undefined && (line.startsWith('Binary files ') || line === 'GIT binary patch')) picture = true
   }
   over()
   return out
@@ -186,16 +188,18 @@ export function changeForms(files: readonly ChangeFile[], rows: readonly Row[]):
   return { line, short, more }
 }
 
+/** Half a call reads as broken code. */
+const closed = (s: string): boolean => (s.match(/[([{]/g)?.length ?? 0) === (s.match(/[)\]}]/g)?.length ?? 0) && (s.match(/["'`]/g)?.length ?? 0) % 2 === 0
 /** One line that took another's place, short enough to be told as itself. "retries: 3, → 5,": what stayed is said once. */
 function swap(gone: ChangeLine, came: ChangeLine): string | null {
   const a = gone.text.trim(), b = came.text.trim()
-  if (a === b) return gone.bare !== came.bare ? 'Only the newline at its end changed' : 'Only spaces changed'
+  if (a.replace(/\s+/g, ' ') === b.replace(/\s+/g, ' ')) return gone.bare !== came.bare ? 'Only the newline at its end changed' : gone.text.replace(/\r$/, '') === came.text.replace(/\r$/, '') ? 'Only its line ending changed' : 'Only spaces changed'
   if (a === '' || b === '') return null
   let at = 0
   while (at < Math.min(a.length, b.length) && a[at] === b[at]) at += 1
   at = a.lastIndexOf(' ', at - 1) + 1
   const from = a.slice(at), to = b.slice(at)
-  const words = at > 0 && from !== '' && to !== '' && !from.includes(' ') && !to.includes(' ') ? `${a.slice(0, at)}${from} → ${to}` : `${a} → ${b}`
+  const words = at > 0 && from !== '' && to !== '' && !from.includes(' ') && !to.includes(' ') && closed(from) && closed(to) ? `${a.slice(0, at)}${from} → ${to}` : `${a} → ${b}`
   return words.length > 100 ? null : words
 }
 

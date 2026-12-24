@@ -39,9 +39,15 @@ export function bare(text: string): string {
 
 const isCode = (b: string): boolean => FENCE.test(b)
 const isHead = (b: string): boolean => (/^#{1,6}\s/.test(b) && !b.includes('\n')) || /^[^\n]+\n(?:=+|-{2,})\s*$/.test(b)
-const isTable = (b: string): boolean => /^[^\n]*\|[^\n]*\n\s*\|?\s*:?-{3,}/.test(b)
-/** A rule, a comment or the settings at the top of a file: not something it says. */
-const isMute = (b: string): boolean => /^(?:-{3,}|\*{3,}|_{3,})\s*$/.test(b) || /^<!--[\s\S]*-->\s*$/.test(b) || /^---\n[\s\S]*\n---\s*$/.test(b)
+const RULED = /^\s*\|?\s*:?-{3,}[-:|\s]*\|[-:|\s]*$|^\s*\|\s*:?-{3,}:?\s*$/
+/** What a block says beside a table or a comment in it. */
+function said(b: string): string {
+  const lines = b.replace(/<!--[\s\S]*?-->/g, '').split('\n'), at = lines.findIndex((l) => RULED.test(l))
+  return (at < 1 ? lines : lines.filter((l, i) => i < at - 1 || (i > at && !l.includes('|')))).join('\n').trim()
+}
+const rowsIn = (b: string): number => { const lines = b.split('\n'), at = lines.findIndex((l) => RULED.test(l)); return at < 1 ? 0 : lines.filter((l, i) => i > at && l.includes('|')).length }
+/** A rule or the settings at the top of a file: not something it says. */
+const isMute = (b: string): boolean => /^(?:-{3,}|\*{3,}|_{3,})\s*$/.test(b) || /^---\n[\s\S]*\n---\s*$/.test(b)
 /** A fence still open has no last line of its own. */
 const codeLines = (b: string): number => { const l = b.split('\n'); return Math.max(0, l.length - (l.length > 1 && FENCE.test(l[l.length - 1] ?? '') ? 2 : 1)) }
 /** Its items at the left edge, each with the lines it runs on to, up to a list of its own. */
@@ -49,8 +55,8 @@ function items(b: string): string[] {
   const out: string[][] = []
   let on = true
   for (const l of b.split('\n')) {
-    if (/^(?:[-*+]|\d+[.)])\s+/.test(l)) { out.push([l.replace(ITEM, '')]); on = true } else if (ITEM.test(l) || l === '') on = false
-    else if (on) out[out.length - 1]?.push(l)
+    if (/^(?:[-*+]|\d+[.)])\s+/.test(l)) { out.push([l.replace(ITEM, '')]); on = true } else if (ITEM.test(l)) on = false
+    else if (on && l !== '') out[out.length - 1]?.push(l)
   }
   return out.map((l) => bare(l.join(' ')))
 }
@@ -59,8 +65,8 @@ const wordsIn = (b: string): number => bare(b).split(' ').filter((w) => w !== ''
 /** The first thing it says, in whole sentences. "Done." alone says nothing yet, so what follows goes with it. */
 function firstWords(blocks: readonly string[]): string {
   if (blocks.length === 0) return ''
-  const i = blocks.findIndex((b) => !isCode(b) && !isHead(b) && !isTable(b) && !isMute(b)), b = blocks[i]
-  if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); const t = blocks.find(isTable); return h !== undefined ? bare(h.replace(/\n[=-]+\s*$/, '')) : t !== undefined ? `A table of ${some(t.split('\n').length - 2, 'row')}` : some(n, 'line of code', 'lines of code') }
+  const i = blocks.findIndex((b) => !isCode(b) && !isHead(b) && !isMute(b) && said(b) !== ''), b = i === -1 ? undefined : said(blocks[i] ?? '')
+  if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); const t = blocks.find((x) => rowsIn(x) > 0); return h !== undefined ? bare(h.replace(/\n[=-]+\s*$/, '')) : t !== undefined ? `A table of ${some(rowsIn(t), 'row')}` : some(n, 'line of code', 'lines of code') }
   if (ITEM.test(b)) { const all = items(b); return all.length > 1 ? `${all[0]} And ${all.length - 1} more.`.replace(/([^.!?:;,]) And/, '$1. And') : all[0] ?? bare(b) }
   // A heading may run straight into its text with no blank line between them.
   const text = bare(b.replace(/^#{1,6}\s.*\n(?=\S)/, ''))
@@ -106,14 +112,18 @@ const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_
 const RESULT = [
   /^\W*(?:Tests?|Test Suites|Test Files|Suites)\b\W.*\b\d+ (?:passed|failed|skipped|total)/i,
   /^\W*\d[\d,]*(?:\s*\/\s*\d[\d,]*)? (?:tests? |checks? |specs? )?(?:passed|failed|passing|failing)(?=\s*(?:$|[,;|(.]|in\b|and\b|\d))/i,
-  /^=+ .*\b\d+ (?:passed|failed|errors?)\b.* =+$/, /^test result: /, /^(?:FAILED|OK) \(.*\)$/, /^\W*(?:pass \d+|fail [1-9]\d*)$/,
+  /^=+ .*\b\d+ (?:passed|failed|errors?)\b.* =+$/, /^test result: /, /^(?:FAILED|OK) \(.*\)$/, /^\W*(?:pass \d+|(?:fail|cancelled) [1-9]\d*)$/,
   /^\W*Found \d+ errors?\b/, /^\W*\d+ problems? \(/
 ]
 /** "0 failed" is not a failure, whatever the case of its letters. */
-const isBad = (l: string): boolean => /\b(?!0\b)\d[\d,]* (?:failed|failing|errors?\b)|\bfail (?!0\b)\d+/i.test(l) || /\bFAILED\b/.test(l)
+const isBad = (l: string): boolean => /\b(?!0\b)\d[\d,]* (?:failed|failing|errors?\b)|\b(?:fail|cancelled) (?!0\b)\d+/i.test(l) || /\bFAILED\b/.test(l)
 const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not found|denied|refused|no such|failed|failure)\b|^\s*(?:✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
-/** The name of a test that passed is often the name of a trouble, and "0 errors" is none. */
-const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|\.\.\. ok$|\b(?:0|no) (?:errors?|failed|failures?|failing)\b/i
+/** A line that begins as one: it is taken before one that has a word like it somewhere. */
+const PLAIN = /^\s*(?:(?:uncaught )?[\w.]*(?:error|exception|fatal|panic)\b[^:]{0,40}:|✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
+/** The name of a test that passed is often the name of a trouble. */
+const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|\.\.\. ok$|^\s*=== /i
+/** And "0 errors" is none. */
+const NONE = /\b(?:0|no) (?:errors?|failed|failures?|failing)\b/gi
 
 const AROUND = 2, TAIL = 6, WHOLE = 8
 export function runForms(output: string, state: 'running' | 'done' | 'error' | 'no result'): RunForms {
@@ -124,7 +134,8 @@ export function runForms(output: string, state: 'running' | 'done' | 'error' | '
   const results = lines.flatMap((l, i) => (RESULT.some((r) => r.test(l.trim())) ? [i] : []))
   // Its tests passed and it failed all the same: what passed is not the news.
   const result = results.filter((i) => isBad(lines[i] ?? '')).pop() ?? (state === 'error' ? undefined : results[results.length - 1])
-  const trouble = state === 'error' ? lines.findIndex((l) => TROUBLE.test(l) && !FINE.test(l)) : -1
+  const plain = state === 'error' ? lines.findIndex((l) => PLAIN.test(l) && !FINE.test(l)) : -1
+  const trouble = state !== 'error' || plain !== -1 ? plain : lines.findIndex((l) => !FINE.test(l) && TROUBLE.test(l.replace(NONE, '')))
   const says = result ?? (trouble !== -1 ? trouble : state === 'error' ? n - 1 : n === 1 ? 0 : undefined)
   const line = says === undefined ? `Printed ${some(n, 'line')}` : (lines[says] ?? '').trim().replace(/^=+ | =+$/g, '')
   // Where it went wrong, and how it ended: the two places somebody looks.

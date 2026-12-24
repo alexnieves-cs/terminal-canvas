@@ -27,7 +27,8 @@ table('forms.words.1', 'the line is the first thing it says, in whole sentences 
   ['Look at `src/**/*.ts` and `test/**/*.ts`, or `handlers[name](event)`.', 'Look at src/**/*.ts and test/**/*.ts, or handlers[name](event).'],
   ['See [docs](https://x.com/a_(b)) for it.', 'See docs for it.'], ['It fails in some browsers, e.g. Chrome and Safari. The rest work.', 'It fails in some browsers, e.g. Chrome and Safari.'],
   ['- Fixed the login\n  on everything except Safari\n- Tests pass', 'Fixed the login on everything except Safari. And 1 more.'],
-  ['| Test | Result |\n|---|---|\n| a | b |', 'A table of 1 row'], ['<!-- x -->\n\n| a | b |\n|---|---|\n| a | b |\n\nAll of them hold up well.', 'All of them hold up well.'], ['', ''], ['```\na\nb', '2 lines of code'],
+  ['| Test | Result |\n|---|---|\n| a | b |', 'A table of 1 row'], ['| T | R |\n|---|---|\n| a | b |\nBut the login still fails.', 'But the login still fails.'], ['Here is how it went\n| T | R |\n|---|---|\n| a | b |', 'Here is how it went'],
+  ['1. Fixed it\n\n   But only on Mac\n2. b', 'Fixed it But only on Mac. And 1 more.'], ['<!-- x -->\nIt holds up well.', 'It holds up well.'], ['<!-- x -->\n\n| a | b |\n|---|---|\n| a | b |\n\nAll of them hold up well.', 'All of them hold up well.'], ['', ''], ['```\na\nb', '2 lines of code'],
   ['```\na\nb\n```', '2 lines of code'], ['# Only a heading', 'Only a heading']
 ], (t) => F.wordForms(t).line)
 const LONG = Array.from({ length: 9 }, (_, i) => `Paragraph ${i} says one thing about the work and then another thing about it, in about twenty words or so.`).join('\n\n') + '\n\n```\nx\ny\nz\n```'
@@ -54,6 +55,7 @@ table('forms.run.6', 'of a command that failed, never what passed', [
   [['test result: ok. 20 passed; 0 failed', 'error: this loop never ends'], 'error: this loop never ends'],
   [['Tests  2 failed | 3 passed (5)', '✖ 1 problem (0 errors, 1 warning)'], 'Tests  2 failed | 3 passed (5)'],
   [['✓ a.test.ts > shows an error when offline', 'ERROR: Coverage for lines (60%) is under 80%'], 'ERROR: Coverage for lines (60%) is under 80%'],
+  [['=== RUN   TestParseError', '--- PASS: TestParseError', '=== RUN   TestB', '--- FAIL: TestB (0.00s)'], '--- FAIL: TestB (0.00s)'], [['Error: expected no errors but got 3', '  at x', 'Node.js v22'], 'Error: expected no errors but got 3'], [['Build failed with 0 errors and 1 crash', 'bye'], 'Build failed with 0 errors and 1 crash'], [['ℹ pass 2', 'ℹ fail 0', 'ℹ cancelled 1', 'ℹ skipped 0'], 'ℹ cancelled 1'],
   [['ok  x/internal/error 0.01s', '--- FAIL: TestB (0.00s)', 'exit status 1'], '--- FAIL: TestB (0.00s)'], [['test handles_error ... ok', 'thread main panicked: error at 3'], 'thread main panicked: error at 3'],
   [['/w/x.js:3', '  foo()', '  ^', '', 'ReferenceError: foo is not defined', ...Array.from({ length: 9 }, (_, i) => `    at f${i} (x.js:3)`), '', 'Node.js v20.1.0'], 'ReferenceError: foo is not defined']
 ], (l) => run(l, 'error').line)
@@ -100,7 +102,7 @@ ok('forms.change.2 each line has its number on its own side', same(files[0].hunk
 const forms = (fs) => { const rows = F.rowsOf(fs); return { rows, ...F.changeForms(fs, rows) } }
 const one = (before, after) => [{ path: 'src/config.ts', is: 'changed', hunks: [{ lines: [...(before === null ? [] : [{ sign: '-', text: before }]), ...(after === null ? [] : [{ sign: '+', text: after }])] }] }]
 table('forms.change.3', 'one small line is told as itself, more as how much and where', [
-  [one('  retries: 3,', '  retries: 5,'), 'retries: 3, → 5,'], [one('const v = 1.2.3 // x', 'const v = 1.3.3 // x'), 'const v = 1.2.3 // x → const v = 1.3.3 // x'], [one('y ', 'y'), 'Only spaces changed'], [one(null, '  retries: 5,'), '+ retries: 5,'], [one('x()', null), '− x()'],
+  [one('  retries: 3,', '  retries: 5,'), 'retries: 3, → 5,'], [one('const v = 1.2.3 // x', 'const v = 1.3.3 // x'), 'const v = 1.2.3 // x → const v = 1.3.3 // x'], [one('y ', 'y'), 'Only spaces changed'], [one('a  = 1', 'a = 1'), 'Only spaces changed'], [one('y\r', 'y'), 'Only its line ending changed'], [one('foo(a, b)', 'foo(a, c)'), 'foo(a, b) → foo(a, c)'], [one(null, '  retries: 5,'), '+ retries: 5,'], [one('x()', null), '− x()'],
   [files, '4 files +2 −4: a.ts, new name.ts, logo.png, gone.ts'], [[files[1]], 'Was old name.ts. Nothing else in it changed'], [[files[2]], 'New. Not text, so its lines cannot be shown'], [[files[3]], 'Deleted, 2 lines'], [[], 'Nothing changed'], [[files[0]], '+2 −2']
 ], (fs) => forms(fs).line)
 const H = '@@ -1,1 +1,1 @@\n-one\n+two', read = (p) => { const [f] = F.readPatch(p); return [f.path, f.is, forms([f]).line] }
@@ -110,6 +112,9 @@ table('forms.change.8', 'what git also prints: a merge, a copy, permissions, oth
   ['diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755', ['run.sh', 'changed', 'It can be run now. Nothing else in it changed']],
   ['diff --git a/x.ts b/y.ts\nrename from x.ts\nrename to y.ts\n--- a/x.ts\n+++ b/y.ts\n' + H, ['y.ts', 'changed', 'Was x.ts, +1 −1']],
   ['diff --git a/deep.txt a/deep.txt\n--- a/deep.txt\n+++ a/deep.txt\n' + H, ['a/deep.txt', 'changed', 'one → two']],
+  ['diff --git a/deep.txt a/deep2.txt\nrename from a/deep.txt\nrename to a/deep2.txt\n--- a/deep.txt\n+++ a/deep2.txt\n' + H, ['a/deep2.txt', 'changed', 'Was a/deep.txt, +1 −1']],
+  ['--- c/main.go\n+++ c/main.go\n' + H, ['c/main.go', 'changed', 'one → two']], ['--- a/x\r\n+++ b/x\r\n' + H.replace(/\n/g, '\r\n') + '\r\n', ['x', 'changed', 'one → two']],
+  ['diff --git a/x.png b/y.png\nrename from x.png\nrename to y.png\nBinary files a/x.png and b/y.png differ', ['y.png', 'changed', 'Was x.png. Not text, so its lines cannot be shown']],
   ['diff --git i/a/deep.txt w/a/deep.txt\n--- i/a/deep.txt\n+++ w/a/deep.txt\n' + H, ['a/deep.txt', 'changed', 'one → two']],
   ['diff --git "a/mode \\303\\251.sh" "b/mode \\303\\251.sh"\nold mode 100755\nnew mode 100644', ['mode é.sh', 'changed', 'It can no longer be run. Nothing else in it changed']],
   ['\x1b[1mdiff --git a/c.ts b/c.ts\x1b[m\n\x1b[1m--- a/c.ts\x1b[m\n\x1b[1m+++ b/c.ts\x1b[m\n\x1b[36m@@ -1,1 +1,1 @@\x1b[m\n\x1b[31m-one\x1b[m\n\x1b[32m+two\x1b[m', ['c.ts', 'changed', 'one → two']],

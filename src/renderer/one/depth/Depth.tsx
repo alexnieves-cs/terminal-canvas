@@ -70,7 +70,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
   const now = useRef({ has, level, room, id, pair })
   now.current = { has, level, room, id, pair }
   /** One movement, from the first touch until it is at rest in a form. */
-  const go = useRef<{ p: number; from: number; low: number; spot: Spot; y: number; list: HTMLElement | null; letGo: () => void; lean: number; /** No hand is on it: it is on its way to a form. */ settling: boolean; /** The keyboard was in it. A form that goes lets go of it long before the end. */ keys: boolean; stop: () => void } | null>(null)
+  const go = useRef<{ p: number; from: number; low: number; spot: Spot; y: number; list: HTMLElement | null; letGo: () => void; lean: number; /** No hand is on it: it is on its way to this form. */ aim: DepthName | null; /** Where a hand caught it on its way. */ caught: number | null; /** The keyboard was in it. A form that goes lets go of it long before the end. */ keys: boolean; stop: () => void } | null>(null)
 
   const lay = (): void => {
     const g = go.current, a = g === null ? null : forms.current[g.low] ?? null, b = g === null ? null : forms.current[g.low + 1] ?? null
@@ -108,7 +108,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     if (go.current !== null) { go.current.stop(); return }
     const list = scrollerOf(box)
     const p = now.current.level
-    go.current = { p, from: p, low: -1, spot: { a: 0, b: 0 }, y, list, letGo: hold(list), lean: 0, settling: false, keys: box.contains(document.activeElement), stop: () => {} }
+    go.current = { p, from: p, low: -1, spot: { a: 0, b: 0 }, y, list, letGo: hold(list), lean: 0, aim: null, caught: null, keys: box.contains(document.activeElement), stop: () => {} }
     pointer.current = held ? y : box.getBoundingClientRect().top
   }
   const pointer = useRef(0)
@@ -158,7 +158,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     if (g === null) return
     g.stop()
     g.lean = 0
-    g.settling = true
+    g.aim = now.current.has[to] ?? null
     delete card.current?.dataset.leaning
     g.stop = run(g.p, to, (p) => move(p, held), rest)
   }
@@ -174,7 +174,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
   const acts = useRef({ step, move, settle, begin })
   acts.current = { step, move, settle, begin }
   /** Of a pinch with Reduce Motion, which goes from form to form and shows nothing between them. */
-  const still = useRef(0)
+  const still = useRef(0), stepped = useRef(false)
   const count = has.length
   useEffect(() => {
     const el = card.current
@@ -184,14 +184,13 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
       push: (by, y) => {
         if (isStill()) {
           still.current += by / ONE_FORM
-          if (Math.abs(still.current) >= 0.5) { held.notch(still.current > 0, y); still.current = 0 }
+          if (Math.abs(still.current) >= (stepped.current ? 1 : ENOUGH)) { held.notch(still.current > 0, y); still.current = 0; stepped.current = true }
           return
         }
         acts.current.begin(y, true)
         const g = go.current
         if (g === null) return
-        // Caught on its way, it is weighed from the form it is nearest to.
-        if (g.settling) { g.settling = false; heading.current = null; g.from = Math.round(g.p) }
+        if (g.aim !== null) { g.aim = null; g.caught = g.p; heading.current = null }
         const want = g.p + g.lean + by / ONE_FORM, last = now.current.has.length - 1
         const at = Math.max(0, Math.min(last, want))
         acts.current.move(at, true)
@@ -208,8 +207,11 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
       },
       release: () => {
         const g = go.current
-        still.current = 0
-        if (g === null || g.settling) return
+        still.current = 0; stepped.current = false
+        if (g === null || g.aim !== null) return
+        // Caught on its way, it goes on the way it was pushed last. A further form asks for as much as always.
+        if (g.caught !== null && Math.floor(g.p) === Math.floor(g.caught)) { acts.current.settle(g.p < g.caught ? Math.floor(g.p) : Math.ceil(g.p), true); return }
+        if (g.caught !== null) g.from = g.p > g.caught ? Math.ceil(g.caught) : Math.floor(g.caught)
         const whole = Math.trunc(g.p - g.from), over = g.p - g.from - whole
         acts.current.settle(g.from + whole + (over > ENOUGH ? 1 : over < -ENOUGH ? -1 : 0), true)
       }
@@ -234,8 +236,14 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     g.letGo()
     setPair(null)
   }
-  // Another thing in its place, or other forms, is not what was moving.
-  useLayoutEffect(() => { halt.current() }, [level, id, has.join()])
+  // Another thing in its place is not what was moving.
+  useLayoutEffect(() => { halt.current() }, [level, id])
+  // More of it came, and with it a form: it stops, but at what was asked for.
+  useLayoutEffect(() => {
+    const aim = go.current?.aim ?? null
+    halt.current()
+    if (aim !== null) setDepth(room, id, aim)
+  }, [has.join()])
   useLayoutEffect(() => { if (pair === null) heading.current = null }, [pair])
   useImperativeHandle(ref, () => ({ to: (d) => acts.current.step(nearest(d)) }))
 

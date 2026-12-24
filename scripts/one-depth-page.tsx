@@ -50,12 +50,12 @@ const PLAN: PlanStep[] = [
   { id: 'c', title: 'Faster first load', says: 'asks which browsers count', is: 'needs you' }, { id: 'd', title: 'Print view for recipes', says: 'next', is: 'to come' }, { id: 'e', title: 'Share a recipe by link', says: 'after the print view', is: 'to come' }
 ]
 
-type Swapped = 'a' | 'b' | 'empty' | 'gone'
+type Swapped = 'a' | 'b' | 'less' | 'empty' | 'gone'
 /** One that becomes another, runs empty or goes away, for a check to do in the middle of a pinch. */
 function Swap(): JSX.Element | null {
   const [is, set] = useState<Swapped>('a')
   Object.assign(window, { swap: (x: Swapped) => { flushSync(() => set(x)) } })
-  return is === 'gone' ? null : <ChangeDepth id={is === 'empty' ? 'swap:a' : `swap:${is}`} start="line" files={is === 'empty' ? NONE : CHANGE} name="Swapped" />
+  return is === 'gone' ? null : <ChangeDepth id={is === 'empty' || is === 'less' ? 'swap:a' : `swap:${is}`} start="line" files={is === 'empty' ? NONE : is === 'less' ? SMALL : CHANGE} name="Swapped" />
 }
 const NONE: never[] = []
 
