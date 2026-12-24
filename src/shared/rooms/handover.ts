@@ -22,7 +22,7 @@ import { HANDOVER_EVENTS_MAX, isAgentId, type AgentId, type HandoverCheck, type 
  *   after the breaker took it and passed on exactly this change. A read needs
  *   what the reader said. Accepted needs the merge.
  * - **Evidence is about one exact change.** When the work moves after it was
- *   checked, it goes back to be checked (`changed`).
+ *   checked, it goes back to be checked (`changed`, `updated`).
  * - **Nobody holds work they were not given.** A piece that comes back is
  *   nobody's until it is given again; `builder` says who built it last. The
  *   builder may be busy, lent out or gone, and only the room knows.
