@@ -4,7 +4,7 @@
 - M1110: the runner, with no screen. `docs/build-log/m1110-room-runner.md`.
 - M1111: stop, go on, hand over, send back; work that falls behind is brought up to date. `docs/build-log/m1111-room-hands.md`.
 - M1112: the room's screen. `docs/build-log/m1112-room-screen.md`.
-- M1113: a stopped room hands nothing on, and limits are named. `docs/build-log/m1113-room-limits.md`.
+- M1113: a stopped room hands nothing on, and the branch moving on never answers for you. `docs/build-log/m1113-room-limits.md`.
 
 **Next**
 - Drive the room in the built app, with real agents again. So far this part was driven in the practice room.

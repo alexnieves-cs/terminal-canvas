@@ -165,8 +165,6 @@ function step(s: HandoverState, e: Live, notTheirs: (panelId: string) => boolean
     case 'updated':
       if (s.stage !== 'deciding') return no('It is still being worked on')
       if (sameReviewIdentity(s.change, e.change)) return no('It is the same change that was checked')
-      // Only you answer what waits for you. The branch moving on is no answer, and a rule could accept it afterwards.
-      if (waits) return no('It is blocked, so it waits for you')
       return yes(e.conflicts.length === 0 ? onTo(s, 'breaking', e.at, { change: e.change }) : onTo(s, 'fixing', e.at, { change: e.change, findings: [...e.conflicts], settle: true }))
     case 'blocked':
       return e.why === '' ? no('Say what is in the way') : yes(onTo(s, s.stage, s.since, { blocked: e.why, stuck: s.stuck }))

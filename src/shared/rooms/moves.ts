@@ -439,6 +439,14 @@ export function recordHandover(room: Room, itemId: string, event: HandoverEvent,
     const why = event.by === 'you' || handoverBegun(h) ? null : startProblem(room, waiting) ?? orderProblem(room, itemId)
     if (why !== null) return no(why)
   }
+  // Refused only as it is recorded, and not where a saved room is read: one from before this must not lose its history.
+  if (event.kind === 'updated') {
+    const s = handoverState(h)
+    // Only you answer what waits for you. The branch moving on is no answer, and a rule could accept it afterwards.
+    if (s.stuck || s.blocked !== undefined) return no('It is blocked, so it waits for you')
+    // Files that clashed and have no name are not the same as none that did.
+    if (event.conflicts.some((f) => f.trim() === '')) return no('A file that clashed has a name of only spaces. Rename it, then try again')
+  }
   // The rule it was given under, even if you have changed it since, or stopped the room: `ruleAccepts` asked before the merge, and the merge has happened.
   if (event.kind === 'accepted' && event.by === 'rule' && !rulesSince(room, handoverState(h).since).includes(event.rule)) return no('This room did not have that rule once this was ready')
   // Where its team sits now is known only here; `applyEvent` knows where the work was done from.

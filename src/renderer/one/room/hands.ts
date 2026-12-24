@@ -3,6 +3,7 @@ import { getChat, isAnswered, markAnswered, unmarkAnswered } from '@renderer/cha
 import { isChatPanel } from '@renderer/panels/panels'
 import { adoptedRunId, permissionRecordTitle, recordOrchEvent } from '@renderer/orchestration/orch-record'
 import { toolArgument } from '@renderer/chat/chat-model'
+import { sendRefusalSentence } from '@shared/agent-session'
 import { checksFromWatchers, type WatcherCheckInput } from '@shared/check-evidence'
 import { ROOM_PROMPT } from '@shared/rooms'
 import { watcherArgv } from '@shared/task-flow'
@@ -13,7 +14,6 @@ import { handsOn } from '../screen/hands'
 import { roomFacts } from './facts'
 import { still } from './still'
 import type { CheckRun, Hands, Lane, Loose } from './run'
-import { refusedWords } from './words'
 
 /**
  * M1110. The runner's hands in the app: the canvas's own verbs, and main's
@@ -105,7 +105,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     },
     async send(panelId, text) {
       engine()
-      return refusedWords(await window.canvas.agentSession.send(panelId, text, []))
+      return sendRefusalSentence(await window.canvas.agentSession.send(panelId, text, []))
     },
     identity: (root, base) => window.canvas.review.identity({ root, base }),
     async commit(l, message) {

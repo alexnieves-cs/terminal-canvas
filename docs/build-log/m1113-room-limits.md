@@ -1,4 +1,4 @@
-# M1113: a room that is stopped hands nothing on, and a limit that stops one is named as Settings names it
+# M1113: a room that is stopped hands nothing on, and the branch moving on never answers for you
 
 Behind `labs.oneZoom`. After M1111, from what its reviewers and the run's lead found.
 
@@ -7,10 +7,11 @@ Behind `labs.oneZoom`. After M1111, from what its reviewers and the run's lead f
 - **In a stopped room the lead gives nobody anything**, begun work included. You still may. A rule's acceptance is asked
   for before the merge (`ruleAccepts` says no in a stopped room), and is recorded afterwards even if you stopped the
   room in between: by then it is a fact.
-- **A clash whose files have no name left is refused**, and not read as no clash.
-- **A limit you set says which setting it is.** Main holds every message to the budget, the cap for each agent and the
-  most agents at once, whoever sends it. Past the budget the task says which setting to raise, and goes on after that.
-  An agent that waits for its turn is not called stuck.
+- **A clash whose files have no name is refused**, and not read as no clash.
+- These are asked when something is recorded, and not when a saved room is read: a room from before this keeps its history.
+- **The limits in Settings hold in a room.** Main holds every message to the budget, the cap for each agent and the most
+  agents at once, whoever sends it. Past the budget the task says so in main's words, and goes on once there is money
+  again. An agent that waits for its turn is not called stuck.
 
 Not done: a turn that the budget ends half way reads "was stopped before the work was done". The next try names the budget.
 
