@@ -28,6 +28,8 @@ at work, a sentence to try, and "Practice copy: the agents follow a script, and 
 **Limits.** On a Mac, keys that belong to the menu bar do nothing in the practice room: copy and paste, and also hide,
 minimise and quit. A menu row that is clicked still acts on the app's own window. On Linux the window has no menu bar.
 The window was looked at on Linux, not on a Mac.
+A call between pages (WebRTC) goes round the session's filter: direct UDP is turned off, a TCP relay is not. Only the app's own
+code runs there. With a bare `%` in the path the app is installed at, the room stays empty.
 
 **Two older checks had gone blind.** `chart.lazy.1` and `orch-zoom.3` read the first script the app's page names. With a
 second page in the build there are two, and the first is only what the pages share, so both would have passed with the
