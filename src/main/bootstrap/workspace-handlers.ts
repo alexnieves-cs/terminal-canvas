@@ -12,6 +12,7 @@ import { createPackHandlers } from '../pack-handlers'
 import { createToolGenerator } from '../tool-generate'
 import { createTeamDrafter } from '../team-draft'
 import { createLeadPlanner } from '../lead-planner'
+import { createJudge } from '../answers'
 import type { SetupRead } from '../repo-setup-store'
 import { claudeCliRunner } from '../claude-cli-runner'
 import { putAsset } from '../asset-store'
@@ -320,6 +321,14 @@ export function createLeadPlannerWiring(state: MainState, setupRead: (cwd: strin
   return createLeadPlanner({
     runner: claudeCliRunner, command: () => state.claudePath ?? 'claude', env: () => state.loginEnv,
     savedChecks: async (cwd) => { const r = await setupRead(cwd); return r.kind === 'saved' ? r.setup.checks : null },
+    spent: (byModel) => { void ledger.append({ kind: 'usage', panelId: 'lead', byModel, turns: 1, endedAt: Date.now() }) }
+  })
+}
+
+/** M1231. A question for the lead: the same binary, environment and ledger row as its plans. */
+export function createJudgeWiring(state: MainState, ledger: Pick<Stores['runLedger'], 'append'>) {
+  return createJudge({
+    runner: claudeCliRunner, command: () => state.claudePath ?? 'claude', env: () => state.loginEnv,
     spent: (byModel) => { void ledger.append({ kind: 'usage', panelId: 'lead', byModel, turns: 1, endedAt: Date.now() }) }
   })
 }
