@@ -4,7 +4,8 @@
    Run with: npm run build && node scripts/one-first-live.cjs     Headless: xvfb-run -a node …     Both with TC_LIVE_HERE=1 (see fine)
 
    Not a verify: suite: it costs money, and how long an agent takes is not a pass or a fail. TC_LIVE_MINUTES is the
-   longest it waits, TC_LIVE_SHOTS a folder for pictures. The model is the CLI's own default unless ANTHROPIC_MODEL says otherwise. */
+   longest it waits, TC_LIVE_SHOTS a folder for pictures,
+   TC_LIVE_READ how many seconds a person takes to read before each press (0). The model is the CLI's own default unless ANTHROPIC_MODEL says otherwise. */
 'use strict'
 const { mkdirSync, writeFileSync, readFileSync } = require('node:fs')
 const { execFileSync } = require('node:child_process')
@@ -19,6 +20,8 @@ const secs = () => Math.round((Date.now() - T0) / 1000)
 const say = (...a) => console.log(`${String(secs()).padStart(4)}s`, ...a)
 const stored = () => { try { return JSON.parse(readFileSync(join(userData, 'layout.json'), 'utf8')).workspaces.flatMap((w) => (w.rooms ?? []).map((r) => ({ ...r, items: w.workItems ?? [] })))[0] } catch { return undefined } }
 
+/** A person reads before they press. TC_LIVE_READ is how many seconds, before every press and every answer. */
+const reading = () => R.sleep(Number(process.env.TC_LIVE_READ ?? 0) * 1000)
 let app = null, shots = 0
 const shot = async (name) => {
   const dir = process.env.TC_LIVE_SHOTS
@@ -40,7 +43,7 @@ function fine(tool, input, cwd) {
   if (/^(?:Read|Edit|Write|MultiEdit|Glob|Grep)$/.test(tool)) return [input.file_path, input.path].every((p) => p === undefined || (typeof p === 'string' && !p.startsWith('~') && inside(p, cwd)))
   if (tool !== 'Bash' || typeof input.command !== 'string') return false
   const command = input.command
-  if (/[`~\\{}#]|\$(?!\?)|[<>]\(|(?<!\w)\.\.|\.\.(?!\w)|--output|--no-index|\s-\w+[\/.]/.test(command)) return false
+  if (/[`~\\{}#]|\$(?!\?)|[<>]\(|(?<![\w.])\.\.|\.\.+(?![\w.])|(?:^|[\s\/])\.[*?[]|--output|--no-index|\s-\w+[\/.]/.test(command)) return false
   for (const m of command.matchAll(/(?:^|[\s"'=<>:(])(\/[^\s"'<>;|&)]*)/g)) if (m[1] !== '/dev/null' && !inside(m[1], cwd)) return false
   // Quoted text is nothing to look into, but only as a whole word: joined to letters ("--out"put=x) it makes another one.
   const plain = command.replace(/(sed -n) '([\d,]+p)'/g, '$1 $2').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '\u0001').replace(/\d?>&\d/g, '')
@@ -57,6 +60,7 @@ async function main() {
   await shot('card-looking')
   if (!await R.waitUntil(async () => /is here|did not say/.test(await text(".one-first__note")), 20000, 200)) throw new Error('the card is not ready: ' + await text('.one-first'))
   say('CARD', await text('.one-first__note')); await shot('card')
+  await reading()
   if (!await press('/^Ask for it$/')) throw new Error('no button')
   const marks = { asked: secs() }
   const mark = (name) => { if (marks[name] === undefined) { marks[name] = secs(); say(`== ${name}`) } }
@@ -79,13 +83,14 @@ async function main() {
       seen.set(h.itemId, h.events.length)
     }
     if (over) break
-    const now = [await text('.lead-plan'), await text('.lead__now'), await text('.one-first__trouble')].join('\n')
+    const now = [await text('.lead-plan'), await text('.lead__now'), await text('.one-first__trouble'), await text('.one-hint')].join('\n')
     if (now !== line) { line = now; say('ON SCREEN', now) }
+    if (marks.started === undefined && /Start with/.test(await text('.lead-plan__acts'))) { await R.sleep(400); await shot('plan'); await reading() }
     const began = marks.started === undefined ? await press('/^Start with/') : ''
-    if (began) { await shot('plan'); mark('started'); say('PRESSED', began); moved = Date.now() }
+    if (began) { mark('started'); say('PRESSED', began); moved = Date.now() }
     const asks = await app.js(`window.canvas.agentSession.list().then((l) => l.flatMap((s) => (s.pending ?? []).map((p) => ({ id: s.id, requestId: p.requestId, cwd: s.cwd, toolName: p.toolName, input: p.input }))))`).catch(() => [])
     for (const p of asks) {
-      mark('permission'); await shot('asks')
+      mark('permission'); await R.sleep(400); await shot('asks'); await reading()
       const yes = fine(p.toolName, p.input ?? {}, p.cwd)
       // Answered by its own id: a press on the first "Allow once" could be the answer to another agent's question.
       await app.js(`window.canvas.agentSession.answer(${JSON.stringify({ id: p.id, requestId: p.requestId, answer: yes ? { allow: true } : { allow: false, message: p.toolName === 'AskUserQuestion' ? 'Decide that yourself: the simplest thing that does what the task asks.' : 'No. Go on without it.' } })})`)
@@ -94,6 +99,7 @@ async function main() {
     // What waits for a person is reached the way the window offers it, and then accepted there.
     if (marks.started !== undefined) {
       // The last press first: the yes that confirms it, then Accept on the proof, then the way to the proof.
+      if (await app.js(`document.querySelector('.one [data-proof-confirm]:not(:disabled), .one [data-proof-accept]:not(:disabled), .one [data-proof-of] button') !== null`).catch(() => false)) await reading()
       const sure = await app.js(`(() => { const b = document.querySelector('.one [data-proof-confirm]'); if (b && !b.disabled) b.click(); return b ? b.textContent.trim() : '' })()`).catch(() => '')
       const done = sure || await press('/^Accept/') || await press('/^See the proof$/')
       if (done) { mark(sure ? 'pressed-yes' : done === 'See the proof' ? 'proof' : 'pressed-accept'); say('PRESSED', done); moved = Date.now(); await R.sleep(1500); await shot(sure ? 'after-yes' : 'proof') }
@@ -101,6 +107,7 @@ async function main() {
     if (Date.now() - moved > 6 * 60000) { say('nothing has moved for six minutes'); break }
   }
   await R.sleep(2000); await shot('end')
+  if (over && await press('/^See it working$/')) { await R.sleep(1500); await shot('see-it') }
   const room = stored()
   for (const w of room?.plan ?? []) console.log('     ', room.items.find((i) => i.id === w.itemId)?.title, ':', (room.handovers.find((h) => h.itemId === w.itemId)?.events ?? []).map((e) => e.kind).join(' '))
   const dir = await app.js(`JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('tc-lead:')))).folder`).catch(() => '')

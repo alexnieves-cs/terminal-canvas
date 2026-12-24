@@ -28,3 +28,6 @@ The project's script was changed by agents, so it runs on that press and not bef
 
 **Checks.** `scripts/verify-one-first-hints.cjs` drives a whole first room, from the sentence to Accept, in the real window with
 scripted agents. `verify-one-first-way` 17 and 18 are the picture.
+
+`npm run affected` now knows the practice page as a way into the app, and `one-first-live.cjs` can read before it presses
+(`TC_LIVE_READ`), so that a timed run is nearer to a person's.

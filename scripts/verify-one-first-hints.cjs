@@ -64,10 +64,12 @@ app.whenReady().then(async () => {
   ok('first-hints.6 a first room that is not there, or a note about it that cannot be read, says nothing and breaks nothing', gone.hint === null && !gone.card && gone.broken.hint === null && gone.broken.drawn, say(gone))
 
   await win.loadURL(page.url('first&pace=0.35'))
-  const asked = await js(`${begin(1)} press(/^Start/); await until(() => /waits until you answer/.test(hint()?.words)); await until(() => hint()?.seen); return hint()`)
+  win.setContentSize(1024, 700)
+  const asked = await js(`${begin(1)} press(/^Start/); await until(() => /waits until you answer/.test(hint()?.words)); await until(() => hint()?.seen); await rest(400); const b = $('.room__brought').getBoundingClientRect(), h = $('.one-hint').getBoundingClientRect(); return { ...hint(), under: h.top >= b.bottom - 1 && h.bottom < $('.room__talk h2').getBoundingClientRect().top }`)
   await shot('ask')
+  win.setContentSize(1280, 800)
   const answered = await js(`press(/^Allow once$/); await until(() => !/waits until/.test(hint()?.words)); return { hint: hint(), said: JSON.parse(localStorage.getItem('tc-first-steps')).said }`)
-  ok('first-hints.8 the first permission says that the agent waits and how to be asked less, under the question, and goes with your answer', asked?.n === 1 && /choose “Ask if risky”/.test(asked.words) && /room__brought/.test(asked.at) && asked.seen && answered.said.includes('ask'), say({ asked, answered }))
+  ok('first-hints.8 the first permission says that the agent waits and how to be asked less, under the question, and goes with your answer', asked?.n === 1 && /choose “Ask if risky”/.test(asked.words) && /room__talk/.test(asked.at) && asked.under && asked.seen && answered.said.includes('ask'), say({ asked, answered }))
   ok('first-hints.7 no error on the page', errors.length === 0, errors.slice(0, 3).join('\n'))
 
   clearTimeout(watchdog)

@@ -25,7 +25,7 @@ export function linesFor(room: Room, place: Place, planReady: boolean, asked: bo
   }
   if (place.level !== 'room') return []
   const lines: Line[] = []
-  if (asked) lines.push({ id: 'ask', words: `The agent waits until you answer.${room.rule === 'ask' ? ' To be asked less, choose “Ask if risky”.' : ''}`, at: '.room__brought' })
+  if (asked) lines.push({ id: 'ask', words: `The agent waits until you answer.${room.rule === 'ask' ? ' To be asked less, choose “Ask if risky”.' : ''}`, at: '.room__talk' })
   if (planReady) lines.push({ id: 'plan', words: 'Nothing is built until you press Start. You can change the plan first.', at: '.lead-plan__acts' })
   for (const { s } of works) {
     if (s.stuck || s.blocked !== undefined || s.agent === undefined) continue

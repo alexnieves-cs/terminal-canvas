@@ -15,7 +15,7 @@ Lane YF, the first ten minutes. Only this lane writes here.
 - Nothing.
 
 **By hand**
-- The first room's lines stand in `.lead-plan`, `.lead-plan__acts`, `.room__brought` and `.proof .z8-sheet__acts`. Whoever renames one
+- The first room's lines stand in `.lead-plan`, `.lead-plan__acts`, `.room__talk` and `.proof .z8-sheet__acts`. Whoever renames one
   tells YF; `verify-one-first-hints` goes red.
 - Agreed with YO: with no rooms, the first card shows only when the canvas has no panels and no tasks, and there
   was never a room or a "Not now" on this computer (`useNewHere` in `one/first/new-here.ts`). Everything else is YO's.
