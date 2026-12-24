@@ -99,9 +99,9 @@ const main = async () => {
   let clock = now
   const file = join(dir, 'phones.json')
   let book = T.createPhoneBook({ file, now: () => clock })
-  let changes = 0, asked = []
-  const pages = new Map([['/', { type: 'html', body: '<!doctype html>hello' }]])
-  const verbs = new Map([['GET /api/rooms', (phone) => { asked.push(phone.name); return { status: 200, body: { rooms: [] } } }], ['POST /api/slow', async () => { await new Promise((r) => setTimeout(r, 150)); return { status: 200, body: { secret: 1 } } }]])
+  let changes = 0, asked = [], noted = 0
+  const pages = () => new Map([['/', { type: 'html', body: '<!doctype html>hello' }]])
+  const verbs = new Map([['GET /api/broken', () => { throw new Error('PRIVATE WORDS') }], ['POST /api/note', () => { noted++; return { status: 200, body: {} } }], ['GET /api/rooms', (phone) => { asked.push(phone.name); return { status: 200, body: { rooms: [] } } }], ['POST /api/slow', async () => { await new Promise((r) => setTimeout(r, 150)); return { status: 200, body: { secret: 1 } } }]])
   const door = T.createPhoneDoor({ book, now: () => clock, pages, verbs, onChanged: () => { changes++ } })
   const port = await freePort()
   const place = { address: '127.0.0.1', port, host: HOST, range: { base: '127.0.0.0', prefix: 8 }, cert: c.cert, key: c.key }
@@ -143,6 +143,18 @@ const main = async () => {
   door.withdraw()
   ok('one-phone.pair.7 a code taken back is gone', (await ask(at, 'POST', '/api/pair', { body: { code: fresh.code } })).status === 403, '')
 
+  const fell = await ask(at, 'GET', '/api/broken', { key })
+  ok('one-phone.door.6 when something goes wrong here the phone is told that and no words', fell.status === 503 && !fell.text.includes('PRIVATE'), say(fell))
+  const back = door.offer()
+  clock -= 3_600_000
+  ok('one-phone.pair.10 a clock set back does not make a code last longer', door.offered() === null && back.expiresAt > clock, '')
+  clock += 3_600_000
+  const h = first.headers
+  ok('one-phone.door.7 no page may frame it, nothing it hands out is read as something else, and it talks only to itself', /frame-ancestors 'none'/.test(h['content-security-policy']) && /connect-src 'self'/.test(h['content-security-policy']) && h['x-content-type-options'] === 'nosniff' && h['cross-origin-resource-policy'] === 'same-origin', say(h))
+  const outer = Object.values(require('node:os').networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address
+  const elseAt = outer === undefined ? 'ECONNREFUSED' : await new Promise((done) => { const s = net.connect(port, outer, () => done('open')); s.on('error', (e) => done(e.code)); s.on('close', () => done('closed')) })
+  ok('one-phone.door.8 it listens at the one address it was given', elseAt === 'ECONNREFUSED', String(elseAt))
+
   /* ---- the attackers ------------------------------------------------------- */
   const names = await Promise.all(['evil.com', `evil.com:${port}`, HOST, `${HOST}:1`, `127.0.0.1:${port}`, `localhost:${port}`, `${HOST}.evil.com:${port}`].map((host) => ask(at, 'GET', '/api/me', { key, headers: { host } })))
   ok('one-phone.attack.1 a name somebody else pointed at this Mac is refused, even with a good key', names.every((r) => r.status === 421), say(names.map((r) => r.status)))
@@ -159,7 +171,7 @@ const main = async () => {
   fake.close()
   const plain = await new Promise((done) => { const q = http.request({ host: '127.0.0.1', port, path: '/', headers: { host: `${HOST}:${port}` } }, (r) => { r.resume(); done(r.statusCode) }); q.on('error', (e) => done(e.code)); q.end() })
   ok('one-phone.attack.4 plain HTTP gets nothing at all', typeof plain === 'string', String(plain))
-  const twoKeys = await ask(at, 'GET', '/api/me', { headers: { cookie: `${T.COOKIE}=${'A'.repeat(43)}; ${T.COOKIE}=${key.cookie}`, [T.WORD]: key.word } })
+  const twoKeys = await ask(at, 'GET', '/api/me', { headers: { cookie: `${T.COOKIE}=${key.cookie}; ${T.COOKIE}=${'A'.repeat(43)}`, [T.WORD]: key.word } })
   const badKeys = await Promise.all(['', 'x', 'A'.repeat(43), `${key.cookie}A`, key.cookie.slice(1)].map((k) => ask(at, 'GET', '/api/me', { key: { ...key, cookie: k } })))
   /* A site an agent runs on this Mac at another port: the phone's browser hands it the cookie, and it can send any header. */
   const neighbour = await Promise.all([undefined, 'A'.repeat(43), key.cookie].map((word) => ask(at, 'POST', '/api/leave', { key: { cookie: key.cookie, word }, body: {} })))
@@ -175,12 +187,40 @@ const main = async () => {
   idle.forEach((s) => s.destroy())
   await new Promise((r) => setTimeout(r, 50))
 
+  // Loopback has many addresses only on Linux, which is where every pull request is checked.
+  if (process.platform === 'linux') {
+    const crowd = []
+    for (let i = 0; i < 70; i++) crowd.push(await new Promise((done) => { const s = net.connect({ port, host: '127.0.0.1', localAddress: `127.0.0.${10 + Math.floor(i / 10)}` }); s.resume(); s.on('error', () => {}); s.on('connect', () => done(s)) }))
+    const through = await ask(at, 'GET', '/api/me', { key })
+    ok('one-phone.attack.9 several neighbours holding every line do not keep the phone out', through.status === 200, say(through))
+    crowd.forEach((s) => s.destroy())
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  const flood = []
+  for (let i = 0; i < 125; i++) flood.push(ask(at, 'GET', '/api/me'))
+  const flooded = []
+  for (const f of flood.splice(0)) flooded.push((await f).status)
+  while (flooded.filter((s) => s === 401 || s === 429).length < 121) flooded.push((await ask(at, 'GET', '/api/me')).status)
+  ok('one-phone.attack.10 a stranger is answered only so often, and the paired phone all the same', flooded.at(-1) === 429 && (await ask(at, 'GET', '/api/me', { key })).status === 200, say(flooded.slice(-4)))
+  clock += 61_000
+
   /* ---- taking it back ------------------------------------------------------ */
   const slow = ask(at, 'POST', '/api/slow', { key, body: {} })
   await new Promise((r) => setTimeout(r, 60))
   book.remove(book.phones()[0].id)
   const cut = await slow
   ok('one-phone.remove.1 a phone that is removed is out from the next word, even one already on its way', cut.status === 401 && !cut.text.includes('secret') && (await ask(at, 'GET', '/api/me', { key })).status === 401, say(cut))
+  ok('one-phone.remove.4 a phone that is removed while its words are still arriving does nothing', await (async () => {
+    clock += 61_000
+    const o = door.offer(), late2 = await ask(at, 'POST', '/api/pair', { body: { code: o.code } })
+    const req = https.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/note', agent: false, setHost: false, servername: HOST, ca: c.authority, headers: { host: `${HOST}:${port}`, origin: `https://${HOST}:${port}`, 'content-type': 'application/json', cookie: `${T.COOKIE}=${late2.key.cookie}`, [T.WORD]: late2.key.word, 'content-length': 2 } })
+    const got = new Promise((done) => req.on('response', (r) => { r.resume(); done(r.statusCode) }).on('error', () => done(0)))
+    req.write('{')
+    await new Promise((r) => setTimeout(r, 80))
+    book.remove(book.phones()[0].id)
+    req.end('}')
+    return (await got) === 401 && noted === 0
+  })(), String(noted))
   clock += 61_000
   const o2 = door.offer()
   const again = await ask(at, 'POST', '/api/pair', { body: { code: o2.code } })
@@ -235,7 +275,7 @@ const main = async () => {
       const bk = T.createPhoneBook({ file: f, now: () => clock })
       const dr = T.createPhoneDoor({ book: bk, now: () => clock, pages, onChanged: () => {} })
       return { bk, dr, desk: T.createPhoneDesk({
-        book: bk, door: dr, allowed: () => s.allowed, networks: async () => { s.asked++; return s.nets }, addresses: () => s.addresses, host: async () => s.host,
+        book: bk, door: dr, allowed: () => s.allowed, networks: async () => { s.asked++; await s.block; if (s.throws) throw new Error('no'); return s.nets }, addresses: () => s.addresses, host: async () => s.host,
         seal: async (k) => (s.keychain ? Buffer.from(k).toString('base64') : null), unseal: async (k) => { s.unsealed++; await s.wait; return s.keychain ? Buffer.from(k, 'base64').toString() : null },
         give: () => true, now: () => clock, onChanged: () => {}
       }) }
@@ -301,8 +341,9 @@ const main = async () => {
   await D.desk.stop()
   const squat = net.createServer().listen(D.bk.read().port, '127.0.0.1')
   await new Promise((r) => squat.once('listening', r))
-  await D.desk.look('sure')
-  ok('one-phone.desk.14 a port somebody else has is said, not worked around', !D.dr.isOpen() && /another program is using port/.test(D.desk.view().problem), say(D.desk.view()))
+  const D2 = D.make()
+  await D2.desk.look('sure')
+  ok('one-phone.desk.14 a port somebody else has is said, not worked around', !D2.dr.isOpen() && /another program is using port/.test(D2.desk.view().problem), say(D2.desk.view()))
   squat.close()
   const E = stage()
   await E.desk.act({ act: 'turn-on' })
@@ -327,7 +368,9 @@ const main = async () => {
   for (let i = 0; i < 5; i++) await F.desk.look()
   ok('one-phone.desk.18 while it is shut and no address changes, a glance runs no program', F.s.asked === quiet, String(F.s.asked - quiet))
   F.s.nets = nets
-  let answer
+  let opened = 0, answer
+  const open = F.dr.open
+  F.dr.open = (p) => { opened++; return open(p) }
   F.s.wait = new Promise((r) => { answer = r })
   const asking = F.desk.look('sure')
   await new Promise((r) => setTimeout(r, 20))
@@ -335,7 +378,7 @@ const main = async () => {
   const more = [F.desk.look('sure'), F.desk.look('sure')], offNow = F.desk.act({ act: 'turn-off' })
   answer()
   await Promise.all([asking, ...more, offNow])
-  ok('one-phone.desk.19 turned off while the keychain is still asking, it never opens, and no looks pile up behind it', F.s.asked === lined && !F.dr.isOpen() && F.desk.view().on === false, String(F.s.asked - lined))
+  ok('one-phone.desk.19 turned off while the keychain is still asking, it never opens, and no looks pile up behind it', F.s.asked === lined && opened === 0 && !F.dr.isOpen() && F.desk.view().on === false, String(F.s.asked - lined))
   F.s.wait = undefined
   await F.desk.act({ act: 'turn-on' })
   const oldPort = F.bk.read().port
@@ -344,6 +387,49 @@ const main = async () => {
   clock += 801 * 86_400_000
   await F.desk.look('sure')
   ok('one-phone.desk.21 an open door shuts when its certificate runs out', !F.dr.isOpen() && /run out/.test(F.desk.view().problem), say(F.desk.view()))
+
+  const G = stage()
+  await G.desk.act({ act: 'turn-on' })
+  await G.desk.act({ act: 'pair' })
+  const kid = G.bk.add('iPhone')
+  let free
+  const real2 = G.s.nets
+  G.s.block = new Promise((r) => { free = r })
+  const stuck = G.desk.look('sure')
+  await new Promise((r) => setTimeout(r, 10))
+  await G.desk.act({ act: 'remove', id: kid.phone.id })
+  const gone2 = G.bk.whose(kid.key) === null
+  void G.desk.act({ act: 'stop-pairing' })
+  const hidden = G.dr.offered() === null
+  free()
+  await stuck
+  G.s.block = undefined
+  ok('one-phone.desk.22 removing a phone and hiding the code wait for nothing', gone2 && hidden, say([gone2, hidden]))
+  G.s.throws = true
+  await G.desk.look('sure'); await G.desk.look('sure')
+  const threw2 = G.desk.view()
+  G.s.throws = false
+  await G.desk.look('sure')
+  ok('one-phone.desk.23 a program that fails outright shuts the door like one that says nothing', !threw2.open && G.desk.view().open, say(threw2))
+  G.s.host = null
+  await G.desk.look('sure')
+  const unnamed = G.desk.view().open
+  await G.desk.look('sure')
+  ok('one-phone.desk.24 one look that could not say what the Mac is called keeps it open, two do not, and the Mac is not said to be renamed', unnamed && !G.desk.view().open && !/no longer/.test(G.desk.view().problem), say(G.desk.view()))
+  G.s.host = HOST
+  await G.desk.look('sure')
+  G.s.allowed = false
+  G.desk.view()
+  await new Promise((r) => setTimeout(r, 20))
+  ok('one-phone.desk.25 with One zoom off, "off" is said only of a door that is shut', !G.dr.isOpen(), '')
+  G.s.allowed = true
+  G.bk.change({ cert: { ...G.bk.read().cert, cert: 'nonsense' } })
+  const mended = await G.desk.act({ act: 'turn-on' })
+  ok('one-phone.desk.26 a damaged certificate no phone relies on is replaced', mended.ok && mended.view.open, say(mended))
+  G.s.nets = real2
+  await G.desk.stop()
+  await G.desk.look('woke')
+  ok('one-phone.desk.27 once it has stopped, waking up opens nothing', !G.dr.isOpen(), '')
 
   ok('one-phone.act.1 what is not on the list is not an act', acts.every((a) => a === null) && say(T.readPhoneAct({ act: 'remove', id: 'a', more: 1 })) === '{"act":"remove","id":"a"}', say(acts))
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')

@@ -36,14 +36,14 @@ import type { PhoneBook, PhoneKey } from './phone-book'
  * this name is the Mac's, so the person's phone would stop opening the
  * sites they are building on it, for a year, with no word why.
  */
-export interface DoorPage { type: 'html' | 'js' | 'css' | 'json' | 'png' | 'svg'; body: string | Buffer }
+export interface DoorPage { type: 'html' | 'js' | 'css' | 'json' | 'png' | 'svg' | 'woff2'; body: string | Buffer }
 export type DoorAnswer = { status: 200 | 400 | 404 | 409 | 503; body: unknown }
 
 export interface PhoneDoorDeps {
   book: Pick<PhoneBook, 'phones' | 'add' | 'whose' | 'remove'>
   now: () => number
-  /** The page's own files by path. They hold nothing private, because they are what an unpaired phone gets. */
-  pages: ReadonlyMap<string, DoorPage>
+  /** The page's own files by path, asked for only when somebody knocks. They hold nothing private, because they are what an unpaired phone gets. */
+  pages: () => ReadonlyMap<string, DoorPage>
   /** What a paired phone may ask and do, by `METHOD /path`. Nothing else is reachable. */
   verbs?: ReadonlyMap<string, (phone: PairedPhone, body: unknown) => Promise<DoorAnswer> | DoorAnswer>
   /** A phone paired or left, or a code was used up. */
@@ -70,12 +70,14 @@ const BODY_MAX = 4096
 /** Per address: codes tried, and anything asked without a key, a minute. */
 export const TRIES_A_MINUTE = 10
 export const STRANGER_A_MINUTE = 120
+/** What somebody without a key gets. The line is closed with it: they have no use for it. */
+const KNOWN_NOBODY: ReadonlySet<number> = new Set([401, 403, 421, 429])
 const SOCKETS = 64
 const SOCKETS_EACH = 12
 
 const TYPES: Record<DoorPage['type'], string> = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
-  json: 'application/manifest+json', png: 'image/png', svg: 'image/svg+xml'
+  json: 'application/manifest+json', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2'
 }
 /** Everything the page may do is spelled out; it can reach only the door it came from. */
 const HEADERS: Record<string, string> = {
@@ -134,16 +136,18 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
   let server: Server | null = null
   let place: DoorPlace | null = null
   let code: { code: string; expiresAt: number } | null = null
-  const sockets = new Set<Socket>()
+  /** Every line that is open, oldest first, and whether a paired phone has spoken on it. */
+  const sockets = new Map<Socket, boolean>()
   const mayTry = counter(TRIES_A_MINUTE, deps.now)
   const mayAsk = counter(STRANGER_A_MINUTE, deps.now)
   const live = (): typeof code => {
-    if (code !== null && code.expiresAt <= deps.now()) code = null
+    // Too far ahead is a clock that was set back: the two minutes are over then as well.
+    if (code !== null && (code.expiresAt <= deps.now() || code.expiresAt > deps.now() + PAIR_TTL_MS)) code = null
     return code
   }
 
   const send = (res: ServerResponse, status: number, body: unknown, more: Record<string, string> = {}): void => {
-    res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', ...more })
+    res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', ...(KNOWN_NOBODY.has(status) ? { Connection: 'close' } : {}), ...more })
     res.end(JSON.stringify(body))
   }
   /** One answer for everybody the door does not know, whatever they asked for, so it tells them nothing. */
@@ -168,10 +172,11 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     const site = req.headers['sec-fetch-site']
     const key = keyIn(req.headers)
     const phone = key === null ? null : deps.book.whose(key)
+    if (phone !== null && sockets.has(req.socket)) sockets.set(req.socket, true)
     if (phone === null && !mayAsk(from)) return send(res, 429, { error: 'slow' })
 
     if (method === 'GET') {
-      const page = deps.pages.get(path)
+      const page = deps.pages().get(path)
       if (page !== undefined) {
         res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[page.type] })
         res.end(page.body)
@@ -211,7 +216,7 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
     place = null
     const s = server
     server = null
-    for (const socket of sockets) socket.destroy()
+    for (const socket of sockets.keys()) socket.destroy()
     sockets.clear()
     if (s !== null) await new Promise<void>((done) => { s.close(() => done()) })
   }
@@ -231,9 +236,16 @@ export function createPhoneDoor(deps: PhoneDoorDeps): PhoneDoor {
       // 'connection' is the bare socket, before anybody has said anything.
       s.on('connection', (socket: Socket) => {
         const from = socket.remoteAddress ?? ''
-        const mine = [...sockets].filter((x) => x.remoteAddress === from).length
-        if (place !== next || !allowed.check(from, 'ipv4') || sockets.size >= SOCKETS || mine >= SOCKETS_EACH) { socket.destroy(); return }
-        sockets.add(socket)
+        const mine = [...sockets.keys()].filter((x) => x.remoteAddress === from).length
+        if (place !== next || !allowed.check(from, 'ipv4') || mine >= SOCKETS_EACH) { socket.destroy(); return }
+        // Full: the one who has waited longest without a key goes, so several neighbours holding every line cannot keep a phone out.
+        if (sockets.size >= SOCKETS) {
+          const idle = [...sockets].find(([, known]) => !known)?.[0]
+          if (idle === undefined) { socket.destroy(); return }
+          sockets.delete(idle)
+          idle.destroy()
+        }
+        sockets.set(socket, false)
         socket.once('close', () => sockets.delete(socket))
         socket.on('error', () => { /* a phone that walked away */ })
       })

@@ -39,6 +39,10 @@ OpenSSL in strict mode, Node's reader and real handshakes check it.
 - **One look that cannot name the network does not shut the door; two in a row do**, seconds apart. A different network shuts it at once.
 - **The door's key is wrapped by the keychain directly**, not by the data key, whose reach is a closed list. No keychain, no door.
 - **What was turned on stays on** after a restart, on that network only.
+- **Taking something away waits for nothing.** Remove, hide the code and turn off act before whatever look is still waiting for a program or the keychain.
+- **When every line is taken, the one longest without a key is dropped**, so neighbours holding lines cannot keep a paired phone out.
+- **A network behind a shared virtual router** (some offices) has the same router address elsewhere, so two such networks with the same range look like one.
+- **For whoever adds a verb that changes something:** a phone removed while it runs is not told the answer, and the verb still finishes. Look the phone up again before acting.
 - Only the window can open the door, pair or remove (`one-phone.act.2`). There is no `tc` verb, setting or workflow node.
 
 ## Tested

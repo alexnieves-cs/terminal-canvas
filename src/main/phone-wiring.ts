@@ -45,7 +45,7 @@ export function createPhoneWiring(state: MainState, stores: Stores): PhoneHandle
   const book = createPhoneBook({ file: join(userData, 'phones.json'), now: Date.now })
   const desk = createPhoneDesk({
     book,
-    door: createPhoneDoor({ book, now: Date.now, pages: new Map(), onChanged: changed }),
+    door: createPhoneDoor({ book, now: Date.now, pages: () => new Map(), onChanged: changed }),
     allowed: () => oneZoomOpen(stores.layoutStore),
     networks: () => networksOf(network),
     addresses: () => addressesOf(network),
@@ -74,6 +74,7 @@ export function createPhoneWiring(state: MainState, stores: Stores): PhoneHandle
   const timer = setInterval(() => look(++looks % SURE_EVERY === 0 ? 'sure' : 'glance'), LOOK_MS)
   timer.unref()
   // A Mac that slept may have woken up somewhere else, at the same address.
-  powerMonitor.on('resume', () => look('woke'))
-  return { view: () => desk.view(), act: (a) => desk.act(a), stop: () => { clearInterval(timer); return desk.stop() } }
+  const woke = (): void => look('woke')
+  powerMonitor.on('resume', woke)
+  return { view: () => desk.view(), act: (a) => desk.act(a), stop: () => { clearInterval(timer); powerMonitor.off('resume', woke); return desk.stop() } }
 }

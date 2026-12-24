@@ -11,7 +11,7 @@ import type { NetworkInterfaceInfo } from 'node:os'
  * key are what stop a person who means harm.
  *
  * Only a real network card counts, with a private address and a router that
- * answered. A VPN's or a phone hotspot's odd shapes read as "no network", never as a guess.
+ * answered. A VPN reads as "no network", never as a guess. A phone's hotspot is a network like any other.
  */
 export interface Network {
   /** Compared, never shown. */
