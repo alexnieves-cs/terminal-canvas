@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1312** A key is found whatever stands against it. ([log](build-log/m1312-scrubber-edges.md))
 - **M1310** A door for your phone on your own network, and who may use it. ([log](build-log/m1310-phone-door.md))
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
 - **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1231** A question that needs judgment can be asked of the lead's planner. ([log](build-log/m1231-ask-the-planner.md))
 - **M1230** The lead answers questions from the record, with cards you can check. ([log](build-log/m1230-answers.md))
 - **M1210** Accept, send back, allow and deny from outside the window, through one door. ([log](build-log/m1210-decide.md))
-- **M1200** An agent can have a browser of its own, and main keeps its limits. ([log](build-log/m1200-agent-browser.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
