@@ -33,8 +33,8 @@ deleted in M727; `approval.png` (the review guide's picture) is the last of them
 Agents need a real repository and real CLIs, so this is a hand step. A 60 to 90 second take that
 shows the product's own story works best:
 
-1. **Start.** Empty canvas, `Cmd+Option+N` (New task), type a sentence and pick a repository.
-2. **Fan out.** Add a second agent (`Cmd+N` or the palette), drag from a port to spawn a connected
+1. **Start.** Empty canvas, `Cmd+N` (New task), type a sentence and pick a repository.
+2. **Fan out.** Add a second agent (from the palette, `Cmd+K`), drag from a port to spawn a connected
    test watcher, and let two agents work.
 3. **Attention.** Wait for a permission prompt. Show the panel edge, the dock count and `Cmd+J` flying to it.
 4. **Review.** Open the review layer on one agent, show the diff since it started, commit.
