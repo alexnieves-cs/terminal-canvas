@@ -3,7 +3,7 @@ import { GearGlyph, IconButton, Sheet } from '@renderer/eight'
 import type { PartProps } from '../contract'
 import { ChoiceLine, SwitchLine } from './parts'
 import { filledSections, type SectionProps } from './sections'
-import { useSetting } from './use-setting'
+import { settingNow, useSetting, useUnread } from './use-setting'
 import './settings.css'
 
 /**
@@ -27,6 +27,8 @@ export default function SettingsPart(part: PartProps): JSX.Element {
     root.addEventListener('keydown', onKey)
     return () => root.removeEventListener('keydown', onKey)
   }, [])
+  // Read as the window opens, for whatever obeys a setting without being drawn.
+  useEffect(() => { settingNow('appearance.theme') }, [])
   const close = useCallback(() => setOpen(false), [])
   return (
     <>
@@ -46,8 +48,10 @@ const THEMES: readonly { id: Theme; label: string }[] = [{ id: 'system', label: 
 function Sections(props: SectionProps): JSX.Element {
   const theme = useSetting<Theme>('appearance.theme')
   const contrast = useSetting<boolean>('accessibility.highContrast')
+  const unread = useUnread()
   return (
     <>
+      {unread !== null && <p className="one-set__unread" role="alert">Your settings could not be read, so these may not be what you chose. Close this and open it again to try once more. ({unread})</p>}
       <Section title="Look">
         <ChoiceLine title="Theme" value={theme.value} options={THEMES} onChange={theme.set} problem={theme.problem} />
         <SwitchLine title="Increase contrast" words="Stronger lines, and no see-through paper." on={contrast.value} onChange={contrast.set} problem={contrast.problem} />

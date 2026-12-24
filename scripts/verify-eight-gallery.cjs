@@ -119,7 +119,13 @@ app.whenReady().then(async () => {
   ok('eight.marks.1 with no names there is no layer, and with them each tint lies on its own word, wrapped and scrolled as the field is', plain && short.length === 2 && near(short) && near(deep.fits) && deep.scrolled.by > 0 && deep.scrolled.same, say({ plain, short, deep }))
   const opens = () => js(`return document.querySelector('.z8-prompt__open span')?.textContent ?? null`)
   const barBefore = await bar()
+  // Being written, it can be opened and offers nothing: the button takes a line of its own, and the bar would jump at every name.
+  const writing = await opens()
+  await js(`const t = document.querySelector('.z8-prompt textarea'), n = t.value.length; t.setSelectionRange(n - 2, n - 2)`)
+  await sleep(60)
   const inName = await opens()
+  const clear = await js(`const b = document.querySelector('.z8-prompt__open').getBoundingClientRect(), p = document.querySelector('.z8-prompt__paper').getBoundingClientRect(), t = document.querySelector('.z8-prompt textarea').getBoundingClientRect(); return b.top >= p.top && b.bottom <= t.top + 1 && b.height >= 32`)
+  const seen = await js(`const css = getComputedStyle(document.querySelector('.z8-prompt__marks mark')); return !/, 0\\)$|transparent/.test(css.backgroundColor) && css.textDecorationLine === 'underline'`)
   await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 4 })
   await sleep(60)
   const byKey = { line: await told(), kept: (await bar()).value === barBefore.value }
@@ -143,7 +149,18 @@ app.whenReady().then(async () => {
   const click = await told()
   await press('.z8-prompt__marks [data-kind="file"]', 4)
   const held = await told()
-  ok('eight.marks.2 a name opens from ⌘Enter, from the button Tab reaches next and from a ⌘-click, and a plain click, or the caret elsewhere, opens nothing', inName === 'Open Payments, a room' && byKey.line === 'Started: opened Payments, a room' && byKey.kept && inAda === 'Open Ada, an agent' && tabbed === 'z8-prompt__open' && byButton === 'Started: opened Ada, an agent' && outside === null && click === byButton && held === 'Started: opened src/export.ts, a file' && steady, say({ inName, byKey, inAda, tabbed, byButton, outside, click, held, steady }))
+  ok('eight.marks.2 a name opens from ⌘Enter, from the button Tab reaches next and from a ⌘-click, and a plain click, or the caret elsewhere, opens nothing', inName === 'Open Payments, a room' && byKey.line === 'Started: opened Payments, a room' && byKey.kept && inAda === 'Open Ada, an agent' && tabbed === 'z8-prompt__open' && byButton === 'Started: opened Ada, an agent' && writing === null && clear && seen && outside === null && click === byButton && held === 'Started: opened src/export.ts, a file' && steady, say({ writing, clear, seen, inName, byKey, inAda, tabbed, byButton, outside, click, held, steady }))
+  // The key can come before the page has said where the caret is, and then it either starts work nobody meant to start or opens a name instead of sending.
+  const write = (text) => js(`const t = document.querySelector('.z8-prompt textarea'); t.focus(); t.select(); document.execCommand('insertText', false, ${JSON.stringify(text)})`)
+  const quick = []
+  for (let i = 0; i < 3; i += 1) {
+    await write('Tell'); await sleep(80)
+    await js(`document.execCommand('insertText', false, ' Ada'); document.querySelector('.z8-prompt textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))`)
+    await sleep(60); quick.push(await told())
+    await js(`document.execCommand('insertText', false, ' go'); document.querySelector('.z8-prompt textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))`)
+    await sleep(60); quick.push(await told())
+  }
+  ok('eight.marks.3 ⌘Enter goes by where the caret is and not by where it was', quick.every((q, i) => q === (i % 2 === 0 ? 'Started: opened Ada, an agent' : 'Started: Tell Ada go')), say(quick))
 
   // ── a choice and a sheet ──────────────────────────────────────────────────
   await open('view=parts')

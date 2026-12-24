@@ -1,7 +1,15 @@
 /* M1280. The settings sheet of the new window, and the button that opens it. */
+/* The level bar grows from the middle, and a long room name took it under this button and under the way back. */
+[data-eight] .one-bar { padding-inline: 246px; }
+[data-eight] :is(.one-bar__path, .one-bar__path ol) { min-width: 0; max-width: 100%; }
 /* Beside "Back to the current app", which one.css keeps in the corner. */
 [data-eight] .one-set__open { position: absolute; z-index: 21; top: 10px; right: 202px; width: 36px; height: 36px; -webkit-app-region: no-drag; }
 [data-eight] .z8-sheet.one-set { width: min(640px, calc(100vw - 28px)); }
+/* Narrow, there is no room on both sides of the way back: it goes to the other end, clear of the Mac's own buttons. */
+@media (max-width: 1000px) {
+  [data-eight] .one-bar { padding-inline: 196px; }
+  [data-eight] .one-set__open { right: auto; left: 150px; }
+}
 [data-eight] .one-set section + section { margin-top: var(--z-6); }
 [data-eight] .one-set h3 { margin: 0 0 var(--z-2); font: 600 var(--z-fs-sub)/1.25 var(--z-ui); font-variation-settings: var(--z-round); letter-spacing: -0.01em; color: var(--z-ink); }
 [data-eight] .one-set__lines { border-radius: var(--z-r-l); background: var(--z-tone); }
@@ -14,4 +22,5 @@
 [data-eight] .one-set__line .one-set__problem { margin-top: 4px; color: var(--z-fail-ink); font-size: var(--z-fs-small); }
 /* The choice lies on toned paper here, so its track is the next tone down. */
 [data-eight] .one-set__line .z8-choice { background: var(--z-tone-2); }
+[data-eight] .one-set__unread { margin: 0 0 var(--z-4); padding: var(--z-3) var(--z-4); border-radius: var(--z-r-l); background: var(--z-fail-bg); color: var(--z-fail-ink); font-size: var(--z-fs-small); overflow-wrap: anywhere; }
 [data-eight] .one-set__rest { margin: var(--z-5) 0 0; color: var(--z-ink-3); font-size: var(--z-fs-small); }

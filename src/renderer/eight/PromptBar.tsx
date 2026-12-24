@@ -53,6 +53,9 @@ const ONE_LINE = 40
 /** Under this there is no room to say anything beside the buttons, so the words always go above them. */
 const TIGHT = 170
 
+/** Where the caret stands, or -1 with something selected. */
+const caretOf = (el: HTMLTextAreaElement): number => (el.selectionStart === el.selectionEnd ? el.selectionStart : -1)
+
 /** The one place you say what you want. Enter sends, Shift and Enter breaks the line. */
 export function PromptBar({
   value, onChange, onSend, placeholder, sendLabel = 'Start', attachments = [], onFiles, onRemoveAttachment, pasteboard, onRefused, onLead, leadOpen,
@@ -69,13 +72,26 @@ export function PromptBar({
   const layer = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const [caret, setCaret] = useState(-1)
+  const [placed, setPlaced] = useState(false)
+  const words = useRef(value)
   // Only while the bar has the keyboard: a button over a bar nobody is in would be in the way.
-  const at = onOpenMark === undefined || disabled || !focused ? -1 : markAt(marks, caret)
+  const at = onOpenMark === undefined || disabled || !focused ? -1 : markAt(marks, value.length, caret)
+  // Not while a name is only being written: the button takes a line of its own, and the bar would jump at each one.
+  const offered = placed ? at : -1
   // React's onSelect waits for a key or the mouse, and dictated words come with neither.
   const named = marks.length > 0 && onOpenMark !== undefined
   useEffect(() => {
     if (!named) return undefined
-    const read = (): void => { const el = text.current; if (el !== null && document.activeElement === el) setCaret(el.selectionStart === el.selectionEnd ? el.selectionStart : -1) }
+    let was = -1
+    const read = (): void => {
+      const el = text.current
+      if (el === null || document.activeElement !== el) return
+      const now = caretOf(el), wrote = el.value !== words.current
+      words.current = el.value
+      if (wrote) setPlaced(false); else if (now !== was) setPlaced(true)
+      was = now
+      setCaret(now)
+    }
     read()
     document.addEventListener('selectionchange', read)
     return () => document.removeEventListener('selectionchange', read)
@@ -89,8 +105,8 @@ export function PromptBar({
     under.style.width = `${el.clientWidth}px`
     under.style.height = `${el.clientHeight}px`
     under.scrollTop = el.scrollTop
-    const word = under.querySelector<HTMLElement>(`[data-at="${at}"]`), over = opener.current
-    if (word !== null && over !== null) over.style.left = `${Math.max(0, Math.min(under.offsetLeft + word.offsetLeft, under.offsetWidth - over.offsetWidth))}px`
+    const word = under.querySelector<HTMLElement>(`[data-at="${offered}"]`), over = opener.current
+    if (word !== null && over !== null) over.style.marginLeft = `${Math.max(0, Math.min(under.offsetLeft + word.offsetLeft, under.offsetWidth - over.offsetWidth))}px`
   }
   useImperativeHandle(ref, () => ({ focus: () => text.current?.focus({ preventScroll: true }) }), [])
 
@@ -119,7 +135,7 @@ export function PromptBar({
     follow()
   }
   useLayoutEffect(grow, [value, tall, onSpeak === undefined, onFiles === undefined, sendLabel, stopping])
-  useLayoutEffect(follow, [marks, at, value])
+  useLayoutEffect(follow, [marks, offered, value])
   const latestGrow = useRef(grow)
   latestGrow.current = grow
   // A narrower window or a face that lands late wraps the same words differently.
@@ -135,10 +151,12 @@ export function PromptBar({
 
   // With nothing to send the button puts you in the field: it is never dead, and never sends nothing.
   const send = (): void => { if (ready) { setSends((n) => n + 1); onSend() } else text.current?.focus({ preventScroll: true }) }
+  // Asked of the field, and not of what was last heard: that comes after the key, and this one would start work.
+  const nameHere = (el: HTMLTextAreaElement): number => (onOpenMark === undefined ? -1 : markAt(marks, value.length, caretOf(el)))
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // Enter picks a word in a Japanese or Chinese keyboard: that is not a send.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Enter' && !event.shiftKey && !event.altKey) { event.preventDefault(); if (event.repeat) return; if ((event.metaKey || event.ctrlKey) && at >= 0) onOpenMark?.(at); else send() }
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey) { event.preventDefault(); if (event.repeat) return; const name = event.metaKey || event.ctrlKey ? nameHere(event.currentTarget) : -1; if (name >= 0) onOpenMark?.(name); else send() }
     else if (event.key === 'Escape' && onLeave !== undefined) { event.preventDefault(); event.stopPropagation(); text.current?.blur(); onLeave() }
   }
   const take = (list: FileList | null | undefined): boolean => {
@@ -183,7 +201,7 @@ export function PromptBar({
 
   return (
     <form
-      className="z8-prompt" data-over={(over && !disabled) || undefined} data-tall={tall || undefined} data-round={(!tall && attachments.length === 0) || undefined}
+      className="z8-prompt" data-over={(over && !disabled) || undefined} data-tall={tall || undefined} data-round={(!tall && attachments.length === 0 && offered < 0) || undefined}
       data-lit={thinking || listening ? 'high' : focused ? 'on' : awake ? 'low' : undefined}
       onSubmit={(event) => { event.preventDefault(); send() }}
       onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}
@@ -221,8 +239,8 @@ export function PromptBar({
               if (hit >= 0) onOpenMark?.(hit)
             }}
           />
-          {/* Next in the Tab order after the words, and over them, so that nothing in the bar moves. */}
-          {at >= 0 && <button ref={opener} type="button" className="z8-prompt__open" onClick={() => onOpenMark?.(at)}><span>Open {marks[at]!.label}</span><kbd aria-hidden="true">⌘↩</kbd></button>}
+          {/* Next in the Tab order after the words, and drawn over them in a line of its own: whatever stands above the bar stays clear. */}
+          {offered >= 0 && <button ref={opener} type="button" className="z8-prompt__open" onClick={() => onOpenMark?.(offered)}><span>Open {marks[offered]!.label}</span><kbd aria-hidden="true">⌘↩</kbd></button>}
           </div>
           {onFiles !== undefined && (
             <>

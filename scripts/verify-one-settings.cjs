@@ -3,9 +3,11 @@
      xvfb-run -a node_modules/electron/dist/electron --no-sandbox scripts/verify-one-settings.cjs
    M1280. The new window's settings, in the practice room (src/web/try): the real window, with real keys.
    What goes wrong silently: the current app is covered and hears no key, so a ⌘, bound the usual way does
-   nothing; and a sheet that closes without giving the keyboard back leaves Escape and + dead. */
+   nothing; and a sheet that closes without giving the keyboard back leaves Escape and + dead.
+   The sections other lanes fill are asked of the list itself: no lane fills one here. */
 'use strict'
 const { app, BrowserWindow } = require('electron')
+const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { openGallery } = require('./lib/eight-gallery.cjs')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -14,6 +16,11 @@ app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
 const watchdog = setTimeout(() => { console.log('FAIL  one.settings.watchdog did not finish in 90s'); app.exit(1) }, 90000)
 
+function sections() {
+  const outfile = join(__dirname, '../out/verify/one-settings-sections.cjs')
+  require('esbuild').buildSync({ entryPoints: [join(__dirname, '../src/renderer/one/settings/sections.ts')], outfile, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' })
+  return require(outfile)
+}
 app.whenReady().then(async () => {
   const page = await openGallery('try')
   const win = new BrowserWindow({ width: 1280, height: 820, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false, contextIsolation: true } })
@@ -64,9 +71,29 @@ app.whenReady().then(async () => {
   const meta = await open()
   await key('Escape')
   await js(`document.querySelector('#stand-in').remove()`)
+  // The camera is behind the sheet. Worked from in here it took away what the keyboard was to go back to, and then no key was heard.
+  await js(`document.querySelector('.one').focus()`)
+  await key('Escape')
+  await until(`document.querySelector('.one').dataset.level === 'floor'`, 'the floor again')
+  await sleep(900)
+  await js(`document.querySelector('.one [data-room-card] button').focus()`)
+  await key(',', META)
+  for (const m of [0, META]) await key('=', m)
+  await sleep(300)
+  const behind = await js(`return document.querySelector('.one').dataset.level`)
+  await js(`window.gone = document.querySelector('.one [data-room-card] button'); window.hid = gone.parentNode; gone.remove()`)
+  await key('Escape')
+  const lost = await has()
+  await key(',', META)
+  const again = await open()
+  await js(`hid.prepend(gone)`)
+  await key('Escape')
+  ok('one.settings.5 no key pressed in the sheet moves the camera behind it, and when what opened it is gone the keyboard goes to the window', behind === 'floor' && lost === 'the window' && again, say({ behind, lost, again }))
   ok('one.settings.2 it opens inside a room too, Escape closes the sheet and not the room, and Ctrl and a comma stay with a terminal that has the keyboard', room && !stayed.open && stayed.level === 'room' && !ctrl && meta, say({ room, stayed, ctrl, meta }))
 
-  await js(`document.querySelector('.one-set__open').click()`)
+  // Pressed where it is drawn: a button nobody can see or reach answers click() all the same.
+  const at = await js(`const e = document.querySelector('.one-set__open'), b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, seen: getComputedStyle(e).opacity }`)
+  for (const type of ['mousePressed', 'mouseReleased']) await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
   await sleep(200)
   await js(`document.querySelector('.one-set [data-choice="dark"]').click()`)
   await until(`document.documentElement.dataset.theme === 'dark'`, 'the dark theme')
@@ -77,8 +104,43 @@ app.whenReady().then(async () => {
   await sleep(200)
   const elsewhere = await js(`return document.querySelector('.one-set [role="switch"]').getAttribute('aria-checked')`)
   ok('one.settings.3 a choice is kept and obeyed at once, a switch has a name, and a change made elsewhere shows here', kept.theme === 'dark' && kept.contrast === true && kept.shown === 'true' && kept.page === 'high' && kept.name === 'Increase contrast' && elsewhere === 'false', say({ kept, elsewhere }))
+  // What is said when nothing can be kept, or read.
+  const words = () => js(`return { line: document.querySelector('.one-set__problem')?.textContent ?? null, top: document.querySelector('.one-set__unread')?.textContent ?? null }`)
+  await js(`const s = window.canvas.settings; window.real = { set: s.set, list: s.list }; let n = 0
+    s.set = (id, v) => (n += 1) === 1 ? new Promise((_, no) => setTimeout(() => no(new Error('an older one')), 120)) : n === 2 ? real.set(id, v) : Promise.reject(new Error("Error invoking remote method 'settings:set': Error: the disk is full"))
+    document.querySelector('.one-set [data-choice="light"]').click(); await new Promise((r) => setTimeout(r, 30)); document.querySelector('.one-set [data-choice="system"]').click()`)
+  await sleep(300)
+  const older = await words()
+  await js(`document.querySelector('.one-set [data-choice="dark"]').click()`)
+  await sleep(100)
+  const failed = await words()
+  await js(`window.canvas.settings.list = () => Promise.reject(new Error('locked')); await real.set('accessibility.highContrast', true)`)
+  await sleep(150)
+  const unread = await words()
+  await js(`window.canvas.settings.list = real.list; window.canvas.settings.set = real.set`)
+  await key('Escape'); await key(',', META)
+  await sleep(150)
+  const after = await words()
+  ok('one.settings.6 it says when a choice was not kept or the settings could not be read, in the reason’s own words, and reads again when it is opened again', older.line === null && failed.line === 'That was not saved: the disk is full' && /could not be read/.test(unread.top) && unread.top.includes('(locked)') && after.top === null && at.seen === '1', say({ older, failed, unread, after, seen: at.seen }))
+  await key('Escape')
   const box = await js(`const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom } }; return { gear: b('.one-set__open'), leave: b('.one__leave'), path: b('.one-bar__path') }`)
   ok('one.settings.4 its button stands clear of the way back and of the level bar', box.gear.r <= box.leave.l + 1 && box.gear.l > box.path.r && box.gear.t >= 0, say(box))
+  // A long name, and a narrow window: the button, the way back and the levels each keep their own place.
+  const places = []
+  await js(`document.querySelector('.one').focus()`)
+  await key('=', META)
+  await until(`document.querySelector('.one').dataset.level === 'room'`, 'the room again')
+  for (const width of [1280, 1000, 700, 640]) {
+    win.setContentSize(width, 820)
+    await sleep(250)
+    places.push(await js(`const names = [...document.querySelectorAll('.one-bar__path button')]; names[1].textContent = 'A room whose name is as long as names of rooms get'; const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] }; return { width: innerWidth, gear: b('.one-set__open'), path: b('.one-bar__path'), leave: b('.one__leave') }`))
+  }
+  const apart = (a, b) => a[1] <= b[0] + 1 || b[1] <= a[0] + 1
+  ok('one.settings.7 nothing in the top bar lies on anything else, with a long room name and down to 640 across', places.every((p) => apart(p.gear, p.path) && apart(p.gear, p.leave) && apart(p.path, p.leave)), say(places))
+  const { fillSection, filledSections } = sections()
+  const none = filledSections().length
+  fillSection('phone', () => null); fillSection('agents', () => null)
+  ok('one.settings.8 a lane fills its section, in the sheet’s order, and an empty one is not there', none === 0 && filledSections().map((s) => s.title).join() === 'Agents and plans,Phone')
   page.close()
 }).catch((e) => { ok(`one.settings threw: ${e.stack ?? e}`, false) }).finally(() => {
   clearTimeout(watchdog)

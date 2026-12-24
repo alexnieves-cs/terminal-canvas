@@ -3,8 +3,17 @@ import { Fragment, type JSX, type Ref } from 'react'
 /** A name in what is being typed: where it stands in `value`, and what it is said as ("Payments, a room"). */
 export interface PromptMark { from: number; to: number; kind: 'work' | 'agent' | 'room' | 'file'; label: string }
 
-/** The mark the caret is in or touches, or -1. Between two that touch, the one it has just been typed into. */
-export const markAt = (marks: readonly PromptMark[], caret: number): number => marks.findIndex((m) => m.from < m.to && caret >= m.from && caret <= m.to)
+/**
+ * Which of them stand in these words and are drawn. One that does not fit is the host a keystroke behind, and one that
+ * lies over another has no place of its own: neither may be opened, because nobody can see that it is there.
+ */
+export function drawn(marks: readonly PromptMark[], length: number): number[] {
+  let end = 0
+  return marks.flatMap((m, i) => { if (m.from < end || m.to <= m.from || m.to > length) return []; end = m.to; return [i] })
+}
+
+/** The mark the caret is in or touches, or -1. Between two that touch, the first. */
+export const markAt = (marks: readonly PromptMark[], length: number, caret: number): number => drawn(marks, length).find((i) => caret >= marks[i]!.from && caret <= marks[i]!.to) ?? -1
 
 /** The mark under a point, from the boxes that are drawn: past the end of a line the caret says a word nobody pressed. */
 export function markUnder(layer: Element | null, x: number, y: number): number {
@@ -23,10 +32,8 @@ export function MarkLayer({ value, marks, ref }: { value: string; marks: readonl
   let end = 0
   return (
     <div ref={ref} className="z8-prompt__marks" aria-hidden="true">
-      {marks.map((m, i) => {
-        // One that no longer fits the words is the host a keystroke behind: it is not drawn on a word it does not name.
-        if (m.from < end || m.to <= m.from || m.to > value.length) return null
-        const before = value.slice(end, m.from)
+      {drawn(marks, value.length).map((i) => {
+        const m = marks[i]!, before = value.slice(end, m.from)
         end = m.to
         return <Fragment key={i}>{before}<mark data-at={i} data-kind={m.kind}>{value.slice(m.from, m.to)}</mark></Fragment>
       })}
