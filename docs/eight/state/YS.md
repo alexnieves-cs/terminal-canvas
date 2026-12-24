@@ -2,10 +2,12 @@
 
 **Done**
 - M1270: the measure. `scripts/bench-one.cjs` runs the built app with fifteen terminals and fifteen chats at work and times rest, pan, zoom, pinch and flight.
-  On a Mac: Actions, `bench-panels`, `what: one` (add `base: dev` to compare with dev). The first numbers are in `docs/build-log/m1270-the-measure.md`.
+  On a Mac: Actions, `bench-panels`, `what: one` (add `base: dev` to compare with dev). The numbers are in `docs/build-log/m1271-the-covered-canvas.md`.
+- M1271: the covered canvas draws nothing, and thirty agents no longer stop the app. At rest it is at the goal but for its longest frames; movement is not.
 
 **Next**
-- M1271: the covered canvas costs nothing that is not needed.
+- M1272: the floor counts the rooms to look over, and names an agent one way.
+- The covered canvas still renders fifteen times a second.
 - The slowest frames of a zoom, a pinch and a flight. Then a check that goes red when a part gets slower.
 
 **Blocked**
