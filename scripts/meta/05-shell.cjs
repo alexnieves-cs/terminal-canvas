@@ -192,7 +192,10 @@ module.exports = ({ ROOT, read, stripComments, ok }) => {
   const settingOk = entry !== '' && /type: 'boolean'/.test(entry) && /default: true/.test(entry) && !/planWritable/.test(entry)
   const moduleSrc = stripComments(read('src/main/update-check.ts') ?? '')
   const moduleOk = moduleSrc !== '' && !/['"](node:)?https['"]/.test(moduleSrc) && /export (async )?function checkForUpdate/.test(moduleSrc)
-  const offenders = readdirSync(join(ROOT, 'scripts')).filter((n) => /\.cjs$/.test(n))
+  // M1310. One suite speaks TLS, to a server it starts itself: allowed while every address in it is this machine's.
+  const own = read('scripts/verify-one-phone.cjs') ?? ''
+  const ownOnly = [...own.matchAll(/\bhost: '([^']+)'/g)].every((m) => m[1] === '127.0.0.1') && !/https?\.(?:get|request)\(\s*['"`]/.test(own)
+  const offenders = readdirSync(join(ROOT, 'scripts')).filter((n) => /\.cjs$/.test(n) && !(n === 'verify-one-phone.cjs' && ownOnly))
     .filter((f) => /https\.get\(|['"](node:)?https['"]|api\.github\.com\/repos\/\$\{/.test(stripComments(read(join('scripts', f)) ?? '')))
   ok('update.1 update.checkOnLaunch is a boolean, default true, not planWritable; main/update-check.ts imports no https (the fetcher is injected); no script under scripts/ holds https.get, an https import or a templated api.github.com url',
     settingOk && moduleOk && offenders.length === 0,
