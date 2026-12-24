@@ -76,42 +76,88 @@ async function contentTree(run, root, opts = {}) {
 }
 
 // src/shared/redact.ts
+var APART = String.raw`(?:(?<![A-Za-z])|(?<=\\(?:[nrt]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|%[0-9A-Fa-f]{2}|[\[\x9b][0-9;:?]{1,60}[A-Za-z]|[\[\x9b]m|\x1b[()][A-Z]))`;
 var RULES = [
-  // Envelopes first, so a key inside one is one replacement, not many.
-  { pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, placeholder: "[redacted private key]" },
-  { pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g, placeholder: "Bearer [redacted bearer token]" },
-  { pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, placeholder: "[redacted jwt]" },
-  { pattern: /\bAKIA[0-9A-Z]{16}\b/g, placeholder: "[redacted aws key]" },
-  { pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, placeholder: "[redacted github token]" },
-  { pattern: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, placeholder: "[redacted github token]" },
-  { pattern: /\bsk-[A-Za-z0-9_-]{20,}\b/g, placeholder: "[redacted api key]" },
-  { pattern: /\bxox[abpors]-[A-Za-z0-9-]{10,}\b/g, placeholder: "[redacted slack token]" },
+  { pattern: /Bearer\s+[A-Za-z0-9._~+/=-]{16,}/g, placeholder: "Bearer [redacted bearer token]" },
+  // From the first `eyJ` of a run and no later one: a run that fails there fails everywhere.
+  { pattern: /(?<![\w-])((?:(?!eyJ)[\w-])*)eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, placeholder: "$1[redacted jwt]" },
+  { pattern: /AKIA[0-9A-Z]{16}/g, placeholder: "[redacted aws key]" },
+  { pattern: /gh[pousr]_[A-Za-z0-9]{20,}/g, placeholder: "[redacted github token]" },
+  { pattern: /github_pat_[A-Za-z0-9_]{20,}/g, placeholder: "[redacted github token]" },
+  { pattern: new RegExp(`${APART}sk-[A-Za-z0-9_-]{20,}`, "g"), placeholder: "[redacted api key]" },
+  { pattern: /xox[abpors]-[A-Za-z0-9-]{10,}/g, placeholder: "[redacted slack token]" },
   // The 2026-11-09 audit's additions: shapes an agent prints just as often as
   // the ones above, none of which the `sk-` rule reaches (Stripe's separator is
   // an underscore). Each has a distinctive prefix, so none can touch a sha.
-  { pattern: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g, placeholder: "[redacted stripe key]" },
-  { pattern: /\bAIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g, placeholder: "[redacted google api key]" },
-  { pattern: /\bglpat-[A-Za-z0-9_-]{20,}/g, placeholder: "[redacted gitlab token]" },
-  { pattern: /\bnpm_[A-Za-z0-9]{36}\b/g, placeholder: "[redacted npm token]" },
-  { pattern: /\bhf_[A-Za-z0-9]{30,}\b/g, placeholder: "[redacted hugging face token]" },
+  { pattern: new RegExp(`${APART}(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`, "g"), placeholder: "[redacted stripe key]" },
+  { pattern: /AIza[A-Za-z0-9_-]{35,}/g, placeholder: "[redacted google api key]" },
+  { pattern: /glpat-[A-Za-z0-9_-]{20,}/g, placeholder: "[redacted gitlab token]" },
+  { pattern: new RegExp(`${APART}npm_[A-Za-z0-9]{36,}`, "g"), placeholder: "[redacted npm token]" },
+  { pattern: new RegExp(`${APART}hf_[A-Za-z0-9]{30,}`, "g"), placeholder: "[redacted hugging face token]" },
   // A password inside a URL (`https://user:pass@host`, a database DSN). The
   // scheme, the user and the host stay so the line still says where it points;
   // only the password goes. A URL with no userinfo is never touched (redact.3).
   // The placeholder holds NO SPACE, unlike the others: phoneText cuts a word at
   // its last `@`, and a space inside the userinfo would split the word first and
   // leave the user name on the phone (verify:mcp push.1).
-  { pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+):[^\s/@]+@/gi, placeholder: "$1:[redacted]@" }
+  { pattern: /(?<![a-z0-9+.-])([a-z0-9+.-]+:\/\/[^\s:/@]*):(?!\[redacted\]@)[^\s/@]+@/gi, placeholder: "$1:[redacted]@" }
 ];
-function redactSecrets(text) {
-  let count = 0;
-  let out = text;
-  for (const rule of RULES) {
-    out = out.replace(rule.pattern, (_match, group1) => {
-      count += 1;
-      return typeof group1 === "string" ? rule.placeholder.replace("$1", () => group1) : rule.placeholder;
-    });
+function envelopes(text) {
+  const cuts = [], begin = /-----BEGIN [A-Z ]*PRIVATE KEY-----/g, end = /-----END [A-Z ]*PRIVATE KEY-----/g;
+  for (let b = begin.exec(text); b !== null; b = begin.exec(text)) {
+    end.lastIndex = begin.lastIndex;
+    if (end.exec(text) === null) break;
+    cuts.push({ from: b.index, to: end.lastIndex, put: "[redacted private key]" });
+    begin.lastIndex = end.lastIndex;
+  }
+  return cuts;
+}
+function found(text, rule) {
+  const cuts = [];
+  for (const m of text.matchAll(rule.pattern)) {
+    cuts.push({ from: m.index, to: m.index + m[0].length, put: rule.placeholder.replace("$1", () => m[1] ?? "") });
+  }
+  return cuts;
+}
+function scrub(text, codes) {
+  let count = 0, out = text;
+  for (const cuts of [envelopes, ...RULES.map((r) => (t) => found(t, r))]) {
+    const all = cuts(out);
+    if (all.length === 0) continue;
+    count += all.length;
+    let next = "", last = 0, c = 0, shift = 0;
+    for (const { from, to, put } of all) {
+      next += out.slice(last, from) + put;
+      last = to;
+      for (; c < codes.length && codes[c].at <= from; c++) codes[c].at += shift;
+      for (; c < codes.length && codes[c].at < to; c++) codes[c].at = next.length;
+      shift = next.length - to;
+    }
+    for (; c < codes.length; c++) codes[c].at += shift;
+    out = next + out.slice(last);
   }
   return { text: out, count };
+}
+var CODE = /(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|\x1b[()][ -~]/g;
+function redactSecrets(text) {
+  if (!/[\x1b\x9b]/.test(text)) return scrub(text, []);
+  const codes = [];
+  let plain2 = "", last = 0;
+  for (const m of text.matchAll(CODE)) {
+    plain2 += text.slice(last, m.index);
+    codes.push({ at: plain2.length, code: m[0] });
+    last = m.index + m[0].length;
+  }
+  const first = scrub(plain2 + text.slice(last), codes);
+  const parts = [];
+  last = 0;
+  for (const { at, code } of codes) {
+    parts.push(first.text.slice(last, at), code);
+    last = at;
+  }
+  parts.push(first.text.slice(last));
+  const second = scrub(parts.join(""), []);
+  return { text: second.text, count: first.count + second.count };
 }
 
 // src/shared/outward.ts
