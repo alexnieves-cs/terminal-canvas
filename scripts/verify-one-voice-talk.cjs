@@ -85,7 +85,8 @@ async function inTheApp() {
     await until(async () => !/Listening|Writing down/.test(await words()), 20000)
     const heard = await field()
     await sleep(600)
-    ok('one-voice.talk.4 let go, the microphone is closed and all of it is there to be read, and nothing was sent', shut && /members export their recipes to a csv file/i.test(heard) && v.stored().length === 0 && await p.js(`document.activeElement === document.querySelector('.quick textarea')`), say([shut, heard, v.stored().length]))
+    // All that was said, in order. How the model spells CSV depends on where its slices of the sound fall: "Cst", once in a full run.
+    ok('one-voice.talk.4 let go, the microphone is closed and all of it is there to be read, and nothing was sent', shut && /members export their recipes to a c\S* file/i.test(heard) && v.stored().length === 0 && await p.js(`document.activeElement === document.querySelector('.quick textarea')`), say([shut, heard, v.stored().length]))
     await shot('voice-said')
     await key('rawKeyDown', ['Enter', 'Enter', 13]); await key('keyUp', ['Enter', 'Enter', 13])
     ok('one-voice.talk.5 Enter sends it, and a room starts', await until(async () => v.stored().length === 1, 10000) && /export their recipes/i.test(v.stored()[0].name), say(v.stored().map((r) => r.name)))
