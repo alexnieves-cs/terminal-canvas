@@ -115,7 +115,7 @@ const SECRET = 'the words on my screen'
   eq('yours.door.8 a wire an agent asks for is refused at either end, and made between two others', [await wire('mine', 'loose'), await wire('loose', 'mine'), await wire('loose', 'late'), made], ['refused', 'refused', 'ok', ['loose>late']])
   ok('yours.door.9 the canvas answers every such wire through that', /onAsk\(\(req\) => answerWireAsk\(req, [\s\S]{0,400}yoursRefusal\)\)/.test(readFileSync(join(ROOT, 'src/renderer/wires/useWires.ts'), 'utf8')))
 
-  eq('yours.door.10 a new panel never gets the id of one a room still names, closed or not', M.seedAfter(['n1', ...await M.namedInRooms(['other', 'w'])], 1), 8)
+  eq('yours.door.10 a new panel never gets the id of one a room still names, closed or not', [M.seedAfter(['n1', ...await M.namedInRooms(['other', 'w'])], 1), /allPanelIds = \[\.\.\.allPanelIds, \.\.\.await namedInRooms\(/.test(readFileSync(join(ROOT, 'src/renderer/main.tsx'), 'utf8'))], [8, true])
   await client.close(); await server.close?.(); rmSync(dir, { recursive: true, force: true })
   const bad = results.filter((r) => !r.pass).length
   console.log(`\n${results.length - bad}/${results.length} passed`)

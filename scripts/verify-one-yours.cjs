@@ -34,6 +34,7 @@ import { makePanel } from '@renderer/panels/panels'
 import { makeMove, newRoom, saveRooms } from '@shared/rooms'
 import RoomPart from '@renderer/one/room'
 import ScreenPart from '@renderer/one/screen'
+import { ZoomStage } from '@renderer/one/camera/ZoomStage'
 const { ipcRenderer } = require('electron')
 const registry = createRegistry({ bridge: { pty: {
   create: (s) => ipcRenderer.invoke('create', s), write: (r) => ipcRenderer.invoke('write', r),
@@ -47,6 +48,7 @@ if (unread) stored = must(makeMove(stored, { kind: 'bring', roomId: 'web', panel
 if (crew.length > 0) { stored = must(makeMove(stored, { kind: 'bring', roomId: 'web', panelIds: ['far', 'odd'] }, { id: 'b', at: 2, by: 'you' })); for (const id of crew) stored = must(makeMove(stored, { kind: 'hire', roomId: 'web', agentId: 'p:' + id, panelId: id }, { id: 'h' + id, at: 3, by: 'you' })) }
 const rooms = createRoomsClient({ list: async () => structuredClone(stored), save: async (_w, save) => { const a = saveRooms(stored, save); if (a.kind === 'saved') stored = a.rooms; return a } }, 'web')
 let add = () => {}
+const roomIds = ['web'], clear = { top: 186, bottom: 132, screen: 128 }
 const shell = (id, title, cwd) => ({ ...makePanel(id, { x: 0, y: 0 }, 1, { cwd, args: [] }), title })
 const none = () => () => {}
 window.asked = []; window.refuse = null; window.draws = 0; window.strays = []
@@ -66,6 +68,9 @@ function App() {
   const engine = { panels, panelsRef: ref, taskMemberships: [], taskQueue: [], presetRows: [], pendingApprovals: [], workItems: [], workItemsRef: { current: [] }, teammates: [], workspaceId: 'web', workspaceName: 'Web', rooms, registry,
     paletteActions: { closePanel: (id) => { void registry.dispose(id); setPanels((was) => was.filter((p) => p.rect.id !== id)) }, startPanel: () => {}, restartPanel: (id) => { void registry.dispose(id).then(() => { registry.ensure(id, { panelId: id, ...ref.current.find((p) => p.rect.id === id).spec }, { dormant: false }); registry.touch(id); registry.bumpVersion() }) } } }
   const props = { engine, place, go: setPlace, shown: true }
+  const part = (p, shown) => p.level === 'room' ? <RoomPart {...props} place={p} shown={shown} /> : <ScreenPart {...props} place={p} shown={shown} />
+  if (query.has('camera')) return <div className="one" data-eight data-level={place.level} tabIndex={-1}><main className="one__stage">
+    <ZoomStage place={place} go={setPlace} roomIds={roomIds} clear={clear} lightsOf={() => []} nameOf={(p) => p.level} floor={() => <div />} part={part} /></main></div>
   return <div className="one" data-eight data-level={place.level} tabIndex={-1} onKeyDown={(e) => strays.push(e.key)}><main className="one__stage">
     <Profiler id="all" onRender={() => { window.draws += 1 }}>{place.level === 'room' ? <RoomPart {...props} /> : <ScreenPart {...props} />}</Profiler></main></div>
 }
@@ -197,6 +202,22 @@ app.whenReady().then(async () => {
     await js(`btn('Start it again').click()`)
     await until(`document.activeElement.closest('.xterm')`, 'it again')
     ok('yours.end.1 one that ended says so and starts again where it is, with the keyboard in it', born.filter((x) => x === 'odd').length === 3)
+
+    /* The same through the real camera, which puts the keyboard on the level when it lands. */
+    await open({ camera: '1' })
+    await js(`btn('Bring one in').click()`); await until(`document.querySelector('.yours-bring')`, 'the list')
+    await js(`document.querySelectorAll('.yours-bring input').forEach((i) => i.click()); btn('Bring 2 in').click()`)
+    await until(`registry.get('odd')?.status.kind === 'running'`, 'the shells'); await sleep(200)
+    await js(`const b = document.querySelectorAll('.yours__who > button')[2]; b.focus(); b.click()`)
+    await until(`document.activeElement.closest('.yours-full .xterm')`, 'the keyboard in it after the flight')
+    key('echo by-$((20+3)); exit\r')
+    await until(`document.activeElement.textContent === 'Start it again'`, 'the keyboard on the way back')
+    const typed = await js(`return tail('odd').includes('by-23')`)
+    await js(`document.activeElement.click()`)
+    await until(`document.activeElement.closest('.yours-full .xterm')`, 'the keyboard in it again')
+    await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, modifiers: 4 })
+    await until(`document.activeElement.closest('[data-screen-of="odd"]')`, 'the keyboard on its tile')
+    ok('yours.camera.1 flown to, it takes the keyboard, when it ends and starts again too, and on the way out the keyboard is on its tile', typed)
 
     await open({ agents: '4' }); await sleep(500)
     const box = `[...document.querySelectorAll('.room__screen, .yours__tiles > li, .yours__add')].map((x) => x.getBoundingClientRect())`

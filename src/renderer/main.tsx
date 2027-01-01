@@ -172,7 +172,8 @@ async function boot(): Promise<void> {
     allPanelIds = rows.flatMap((w) => w.panelIds)
     allPanelIds = [...allPanelIds, ...await namedInRooms(rows.map((w) => w.id))]
   } catch (error: unknown) {
-    // Degrades to the active workspace's ids — the M4b behaviour. The failure
+    // Degrades to the active workspace's ids — the M4b behaviour — or, when only
+    // the rooms fail, to every workspace's without what a room still names. The failure
     // direction matters: a SHORTER list can collide, so this is logged loudly
     // rather than swallowed.
     console.warn('[boot] could not read every workspace and its rooms; ids may seed too low', error)
