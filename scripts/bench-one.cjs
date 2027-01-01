@@ -62,6 +62,14 @@ const PARTS = {
   motion: '.one *, .one *::before, .one *::after { animation: none !important; transition: none !important }',
   fades: '.one [data-room-card] > * > * { opacity: 1 !important } .one .one-layer::before { opacity: 1 !important }'
 }
+/* Not taken away but drawn another way, to see what that would buy. */
+const KEPT = '.one-stage .one-layer { will-change: transform, opacity !important }'
+const LIFTED = '.one-stage .one-layer::before, .one-stage [data-room-card][style*="--z-one-open"] > * > * { will-change: opacity !important }'
+Object.assign(PARTS, {
+  kept: KEPT, lifted: LIFTED, both: `${KEPT} ${LIFTED}`,
+  noglow: `${KEPT} ${LIFTED} [data-eight] { --z-edge: inset 0 0 0 1px rgb(255 255 255 / 0.7) !important; --z-edge-need: inset 0 0 0 1px rgb(242 161 0 / 0.3) !important }`,
+  flat: `${KEPT} ${LIFTED} .one * { box-shadow: none !important }`
+})
 const BUSY_BIN = join(R.ROOT, 'scripts', 'fixtures', 'busy-agent')
 
 function flags(argv) {

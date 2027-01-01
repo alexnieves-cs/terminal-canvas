@@ -73,7 +73,7 @@ runPanelsSuite('speedcost', 120000, async (ctx) => {
   let stored = list
   ipcMain.handle('room:list', () => stored)
   ipcMain.handle('room:save', (_e, _w, save) => { const r = model.saveRooms(stored, save); if (r.kind === 'saved') stored = r.rooms; return r })
-  wc.debugger.attach('1.3')
+  if (!wc.debugger.isAttached()) wc.debugger.attach('1.3') // on a Mac the harness has
   await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
   await js(`window.canvas.settings.set('labs.oneZoom', true)`)
   wc.send(IPC_EVENTS.SETTINGS_CHANGED, 'labs.oneZoom')
