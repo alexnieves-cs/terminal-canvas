@@ -8,6 +8,7 @@ import {
   boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, MEANT, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
   type Box, type Clear, type FloorPlan
 } from './levels'
+import { setCoverMoving } from '@renderer/covered'
 import './camera.css'
 
 /**
@@ -50,6 +51,8 @@ const REST_MS = 170
 /** Past the last level and back: `restingLevel` brings it home. */
 const LIMITS = { min: 0.6, max: 600 }
 const HINT_MS = 90
+/** How long a room is kept ready for somebody who pointed at it. */
+const HINT_KEPT_MS = 4000
 const FADE_MS = 200
 
 interface Hand { began: number; /** How far it has slid. Not how far the camera has moved: zooming about the pointer moves it too. */ slid: Point; timer: ReturnType<typeof setTimeout> | null; held: boolean; /** It has chosen what it goes to. */ aimed: boolean }
@@ -77,6 +80,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   const [last, setLast] = useState(place)
   const [leaving, setLeaving] = useState<readonly Place[]>([])
   const [moving, setMoving] = useState(false)
+  // What the covered canvas has to catch up with waits for the camera.
+  useLayoutEffect(() => { setCoverMoving(moving); return () => { setCoverMoving(false) } }, [moving])
   // While rendering, so the level being left is never unmounted for a frame, nor told it is at rest.
   if (!samePlace(last, place)) { setLast(place); setLeaving([...leaving.filter((p) => !samePlace(p, place)), last]); setMoving(true) }
 
@@ -403,7 +408,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const target = e.target instanceof Element ? e.target : el
       const { place: here, plan: f, size: s } = now.current
       const means = wheelMeans(e, {
-        scrolls: scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
+        // Not asked during a pinch: it reads styles, and that makes the browser work out the last frame twice.
+        scrolls: !e.ctrlKey && !e.metaKey && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
         tall: here.level === 'floor' && hand.current === null && flying.current === null && f.height > s.height + 1
       })
       if (means.do === 'leave') return
@@ -462,13 +468,18 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     }
   }, [camera, settle, slide, zoomBy])
 
-  // A room somebody points at or tabs to is drawn before they ask for it.
+  // A room somebody points at or tabs to is drawn before they ask for it, and let go of if they do not: it is hidden,
+  // and everybody in it is drawn again at every word they write. The keyboard is left on a card each time you step
+  // back to the floor, so without an end that was every room you had been in last, for as long as you stayed here.
   const hinting = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hint = useCallback((roomId: string | null): void => {
     if (hinting.current !== null) clearTimeout(hinting.current)
+    const idle = (): boolean => hand.current === null && flying.current === null && now.current.place.level === 'floor'
+    const letGo = (): void => { hinting.current = setTimeout(() => { hinting.current = null; if (idle()) setAim(null) }, HINT_KEPT_MS) }
     hinting.current = null
-    if (roomId === null || now.current.place.level !== 'floor') return
-    hinting.current = setTimeout(() => { if (hand.current === null && flying.current === null && now.current.place.level === 'floor') setAim({ level: 'room', roomId }) }, HINT_MS)
+    if (now.current.place.level !== 'floor') return
+    if (roomId === null) { if (now.current.aim !== null) letGo(); return }
+    hinting.current = setTimeout(() => { hinting.current = null; if (idle()) { setAim({ level: 'room', roomId }); letGo() } }, HINT_MS)
   }, [])
   useEffect(() => () => { if (hinting.current !== null) clearTimeout(hinting.current) }, [])
 

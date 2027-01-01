@@ -25,7 +25,7 @@ async function profiled(app, run) {
   })
   await app.page.send('Profiler.enable')
   await app.page.send('Profiler.setSamplingInterval', { interval: 500 })
-  await app.page.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['toplevel', 'devtools.timeline', 'v8', 'blink.user_timing'], excludedCategories: ['*'] } })
+  await app.page.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['toplevel', 'devtools.timeline', 'v8', 'blink.user_timing', 'cc', 'gpu', 'viz'], excludedCategories: ['*'] } })
   await app.page.send('Profiler.start')
   await run()
   const { profile } = await app.page.send('Profiler.stop')
@@ -79,6 +79,17 @@ function account(events, profile) {
     if (o.busy > 0) other[name] = (other[name] || 0) + o.busy
   }
 
+  // The worst frames by themselves, on every thread there is: the page may be doing nothing while it waits for the
+  // threads that draw it.
+  const worst = [...windows].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, 3).map(([x, y]) => ({
+    ms: Math.round((y - x) / 1000),
+    threads: [...threads].map(([k, name]) => {
+      const o = {}
+      selfTimes(complete.filter((e) => `${e.pid}:${e.tid}` === k && e.ts < y && e.ts + e.dur > x), [[x, y]], o, (e) => e.name)
+      return { name, at: Object.entries(o).map(([n, us]) => [n, Math.round(us / 1000)]).filter(([, ms]) => ms >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5) }
+    }).filter((th) => th.at.length > 0).sort((a, b) => b.at[0][1] - a.at[0][1]).slice(0, 7)
+  }))
+
   // The profiler's samples inside the same slow windows: self, and inclusive
   // (every function on the stack once).
   const nodes = new Map(profile.nodes.map((n) => [n.id, n]))
@@ -104,7 +115,7 @@ function account(events, profile) {
   const n = Math.max(1, windows.length)
   const per = (o) => Object.entries(o).map(([k, us]) => [k, Math.round(us / n / 100) / 10]).filter(([, ms]) => ms >= 0.2).sort((a, b) => b[1] - a[1])
   return {
-    frames: starts.length, slowFrames: windows.length, slowMeanMs: Math.round(slowUs / n / 100) / 10,
+    worst, frames: starts.length, slowFrames: windows.length, slowMeanMs: Math.round(slowUs / n / 100) / 10,
     mainPerFrameMs: Object.fromEntries(Object.entries(all).map(([k, us]) => [k, Math.round(us / Math.max(1, starts.length - 1) / 10) / 100])),
     mainPerSlowFrameMs: Object.fromEntries(per(kinds)), otherThreadsPerSlowFrameMs: Object.fromEntries(per(other)),
     selfPerSlowFrameMs: per(self).filter(([k]) => k !== '(idle)').slice(0, 25),

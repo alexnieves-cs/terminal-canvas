@@ -79,6 +79,21 @@ export function createTerminal(theme: ITheme = LIGHT_TERMINAL_THEME): TerminalHa
 }
 
 /**
+ * M1277. Gives a box its size before it is measured. While the One zoom window covers the app, `.app` is left out of
+ * the page (theme.css). Chromium lays such a part out when it is measured, except below a `display: contents`
+ * (`.pf__keep`) that was never drawn: there the host says 0 by 0, and the fit tells a running program that it is two
+ * columns wide. So then the app is put back, laid out and left out again, in this one task and so never painted. It
+ * keeps its sizes from there on, so the first terminal pays for all of them.
+ */
+function layOut(host: HTMLElement): void {
+  const { dataset } = document.body, covered = dataset.oneZoom
+  if (covered === undefined || host.clientWidth > 0) return
+  delete dataset.oneZoom
+  void host.clientWidth
+  dataset.oneZoom = covered
+}
+
+/**
  * Puts a terminal on screen: open once, take a WebGL context, fit.
  * The host must already be in the document.
  *
@@ -86,6 +101,7 @@ export function createTerminal(theme: ITheme = LIGHT_TERMINAL_THEME): TerminalHa
  * panel; `gpu: false` skips the context, for one measured out of sight.
  */
 export function attachTerminal(handles: TerminalHandles, host: HTMLElement, { fit = true, gpu = true } = {}): void {
+  if (fit) layOut(host)
   if (!handles.opened) {
     handles.term.open(host)
     handles.opened = true

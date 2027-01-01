@@ -49,6 +49,11 @@ export function cover(): () => void {
   }
 }
 
+/** M1274. The new window's camera is on its way. What a covered canvas has to catch up with can wait for it. */
+let moving = false
+export function setCoverMoving(on: boolean): void { moving = on }
+export function isCoverMoving(): boolean { return moving && covers > 0 }
+
 const forBoth = new WeakSet<EventListenerOrEventListenerObject>()
 
 /**

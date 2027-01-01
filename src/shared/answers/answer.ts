@@ -244,7 +244,9 @@ function stuck(q: Question, f: AnswerFacts): Part {
 function waiting(q: Question, f: AnswerFacts): Part {
   const held = heldFor(q, f).filter((h) => h.kind !== 'quiet' && h.kind !== 'halted')
   if (held.length === 0) return { say: [{ text: `Nothing${within(q.about, f)} is waiting for you.`, from: [wide(q.about)] }], cards: [] }
-  const head: Claim[] = held.length < 2 ? [] : [{ text: `${held.length} things wait for you.`, from: sources(held.map((h) => h.from), wide(q.about)) }]
+  // Each thing and not each agent, as the floor counts them: two requests of one agent are two. One agent alone says its own number.
+  const n = held.reduce((sum, h) => sum + (h.ids?.length ?? 1), 0)
+  const head: Claim[] = held.length < 2 ? [] : [{ text: `${n} things wait for you.`, from: sources(held.map((h) => h.from), wide(q.about)) }]
   return { say: [...head, ...sayHeld(held, q.about).slice(0, CARDS)], cards: cardsOf(held) }
 }
 

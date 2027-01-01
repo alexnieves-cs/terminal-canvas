@@ -18,6 +18,7 @@ import { stampBootTheme } from './canvas/useTheme'
 import { noteBootIssue } from './session/boot-issues'
 import { connectAgentWorld } from './feed/agent-world-store'
 import { captureBootSpawns } from './session/boot-spawns'
+import { openToFloor } from './canvas/one-first'
 
 // Installed before React mounts, and never uninstalled: an unhandled file drop
 // navigates the renderer, which kills every PTY in the window. Nothing about
@@ -114,6 +115,13 @@ async function boot(): Promise<void> {
     init({ defaultIntegrations: false, integrations: [globalHandlersIntegration()], dataCollection: NO_DATA_COLLECTION, beforeBreadcrumb: () => null })
   }
 
+  // M1277. Asked for together: one after the other, each waited for an answer that had nothing to do with it. Each is
+  // awaited where its own failure is handled below, and one that fails before that is not an unhandled rejection.
+  const ask = <T,>(read: () => Promise<T>): Promise<T> => { const answer = (async () => read())(); answer.catch(() => undefined); return answer }
+  const asked = { layout: ask(() => window.canvas.layout.load()), sessions: ask(() => window.canvas.pty.list()), workspaces: ask(() => window.canvas.workspace.list()), settings: ask(() => window.canvas.settings.list()) }
+  // Without a workspace to show, the new window never comes.
+  void Promise.all([asked.settings, asked.workspaces]).then(([rows, spaces]) => { if (rows.some((r) => r.id === 'labs.oneZoom' && r.value === true) && spaces.some((w) => w.active)) openToFloor() }, () => undefined)
+
   // A failed load must still open a WORKING canvas. parseLayout never throws
   // and the store's initial() is built not to throw, precisely so a corrupt
   // file degrades instead of failing — but the IPC hop between them had no
@@ -123,7 +131,7 @@ async function boot(): Promise<void> {
   // symptom in verify:canvas while M4b was being built.
   let initial: CanvasState
   try {
-    initial = await window.canvas.layout.load()
+    initial = await asked.layout
   } catch (error: unknown) {
     console.error('[layout] could not load the saved canvas; opening a fresh one', error)
     noteBootIssue('The saved canvas could not be read, so a fresh one opened in its place.')
@@ -147,7 +155,7 @@ async function boot(): Promise<void> {
   // reattachable panel is not dormant and never consults that precedence.
   let liveSessionIds = new Set<string>()
   try {
-    const sessions = await window.canvas.pty.list()
+    const sessions = await asked.sessions
     liveSessionIds = new Set(sessions.map((s) => s.panelId))
   } catch (error: unknown) {
     // An empty set means "everything restores dormant" — the M4b behaviour,
@@ -168,7 +176,7 @@ async function boot(): Promise<void> {
   // not see.
   let allPanelIds: string[] = initial.panels.map((p) => p.id)
   try {
-    const rows = await window.canvas.workspace.list()
+    const rows = await asked.workspaces
     allPanelIds = rows.flatMap((w) => w.panelIds)
     allPanelIds = [...allPanelIds, ...await namedInRooms(rows.map((w) => w.id))]
   } catch (error: unknown) {
@@ -191,7 +199,7 @@ async function boot(): Promise<void> {
   // history — the harness flag, not a failed read, is what keeps suites still.
   let startupEnabled = true
   try {
-    const rows = await window.canvas.settings.list()
+    const rows = await asked.settings
     const row = rows.find((r) => r.id === 'appearance.startupAnimation')
     if (row !== undefined && row.value === false) startupEnabled = false
     stampBootTheme(rows.find((r) => r.id === 'appearance.theme')?.value)

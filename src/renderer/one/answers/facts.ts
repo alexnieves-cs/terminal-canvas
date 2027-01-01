@@ -2,9 +2,9 @@ import { bindCheckFreshness, checksFromLedger, checksFromWatchers, type CheckRec
 import type { AgentNow, AnswerFacts, Name, Spent, TaskNow } from '@shared/answers'
 import { receiptOf } from '@shared/receipt'
 import type { ReviewIdentity } from '@shared/review-identity'
-import { busyWith, handoverState, waitingFor, type AgentId, type Room } from '@shared/rooms'
+import { busyWith, handoverState, type AgentId, type Room, type WaitingItem } from '@shared/rooms'
 import type { RunRow } from '@shared/run-ledger'
-import { approvals, getChat } from '@renderer/chat/chat-store'
+import { getChat } from '@renderer/chat/chat-store'
 import { panelName } from '@renderer/palette/panel-name'
 import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
 import { getWatch } from '@renderer/watcher/watcher-store'
@@ -15,7 +15,6 @@ import { deskFor } from '../lead/desk-for'
 import { stepOf } from '../lead/words'
 import { leftWords, stepsLeft } from '../proof/hops'
 import { goes } from '../proof/steps'
-import { roomFacts } from '../room/facts'
 import { going } from '../room/still'
 import { answersOf } from './store'
 
@@ -82,9 +81,8 @@ export function factsNow(engine: OneEngine, runs: Runs, now = Date.now()): Answe
   const rooms = engine.rooms.get()
   if (rooms === null) return undefined
   const from = floorSource(engine, rooms), floors = new Map(rooms.map((r) => [r.id, floorRoom(r, from)]))
-  const open = new Set(approvals().map((a) => a.requestId))
-  // One you have just answered is still in the facts until the agent has heard it.
-  const waits = new Map(rooms.map((r) => [r.id, waitingFor(r, roomFacts(r)).filter((w) => (w.kind === 'request' ? open.has(w.requestId) : w.kind === 'question' ? open.has(w.questionId) : true))]))
+  // The floor's own list, so what the lead says waits is what the floor counts.
+  const waits = new Map([...floors].map(([id, f]) => [id, f.waiting]))
   const nameOf = (agent: string): string => from.nameOf(agent, undefined) ?? 'An agent no longer here'
   const tasks = new Map<string, TaskNow | undefined>()
   return {
@@ -103,7 +101,7 @@ export function factsNow(engine: OneEngine, runs: Runs, now = Date.now()): Answe
   }
 }
 
-function taskNow(engine: OneEngine, rooms: readonly Room[], runs: Runs, id: string, nameOf: (a: string) => string, titleOf: (id: string) => string | undefined, waits: ReadonlyMap<string, ReturnType<typeof waitingFor>>): TaskNow | undefined {
+function taskNow(engine: OneEngine, rooms: readonly Room[], runs: Runs, id: string, nameOf: (a: string) => string, titleOf: (id: string) => string | undefined, waits: ReadonlyMap<string, readonly WaitingItem[]>): TaskNow | undefined {
   const item = engine.workItems.find((w) => w.id === id)
   if (item === undefined) return undefined
   const room = rooms.find((r) => r.plan.some((w) => w.itemId === id)) ?? [...rooms].reverse().find((r) => r.handovers.some((h) => h.itemId === id))

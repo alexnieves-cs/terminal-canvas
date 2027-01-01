@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerFacts } from '@shared/answers'
 import { useApprovals, useChatsVersion } from '@renderer/chat/chat-store'
+import { useRoomWaitings } from '@renderer/rules/ask-room'
 import { onAgentTransition } from '@renderer/session/agent-state-store'
 import type { OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
@@ -24,7 +25,7 @@ export const useFacts = (engine: OneEngine, wanted: boolean): AnswerFacts | unde
 export const useStanding = (engine: OneEngine): AnswerFacts | undefined => useMade(engine, true, false, 0)
 
 function useMade(engine: OneEngine, wanted: boolean, withRuns: boolean, chats: number): AnswerFacts | undefined {
-  const rooms = useRooms(engine.rooms), asks = useApprovals()
+  const rooms = useRooms(engine.rooms), asks = useApprovals(), left = useRoomWaitings()
   const [runs, setRuns] = useState<Runs>()
   const [beat, setBeat] = useState(0)
   const ref = useRef(engine)
@@ -42,5 +43,5 @@ function useMade(engine: OneEngine, wanted: boolean, withRuns: boolean, chats: n
     return () => { live = false }
   }, [wanted, withRuns, rooms, beat])
   const ran = withRuns ? runs : NO_RUNS
-  return useMemo(() => (wanted && ran !== undefined ? factsNow(engine, ran) : undefined), [engine, wanted, ran, chats, asks, rooms, beat]) // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => (wanted && ran !== undefined ? factsNow(engine, ran) : undefined), [engine, wanted, ran, chats, asks, left, rooms, beat]) // eslint-disable-line react-hooks/exhaustive-deps
 }

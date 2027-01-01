@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { AgentShape, Headline, isStill, type GroundLight } from '@renderer/eight'
 import type { Room } from '@shared/rooms'
 import { stepFrom, type FloorPlan } from '../camera/levels'
@@ -34,13 +34,16 @@ const elsewhere = ({ needs }: Outside): string => (needs.length === 0 ? '' : `${
 
 export function headline(floor: readonly FloorRoom[], hour: number, outside: Outside = NOBODY): { hello: string; about: string; sub: string } {
   const waits = floor.reduce((n, r) => n + r.needs, outside.needs.length)
+  // A room nobody has looked over starts nothing until somebody does: that is waiting for you too, and it is not a question.
+  const strange = floor.filter((r) => r.unread).length
+  const look = strange === 0 ? '' : `${strange} ${strange === 1 ? 'room waits' : 'rooms wait'} to be looked over`
   const at = floor.flatMap((r) => r.agents.filter((a) => a.lentTo === undefined))
   const busy = at.filter((a) => a.mark === 'build' || a.mark === 'check').length
   const work = at.length === 0 ? 'No agents in your rooms yet' : busy === 0 ? 'No agent in a room is working right now' : `${busy} of ${at.length} ${at.length === 1 ? 'agent' : 'agents'} working`
   return {
     hello: `Good ${partOfDay(hour)}.`,
-    about: waits === 0 ? 'Nothing needs you.' : `${waits} ${waits === 1 ? 'thing needs' : 'things need'} you.`,
-    sub: outside.needs.length === 0 ? work : `${work}. ${elsewhere(outside)}`
+    about: waits === 0 ? (look === '' ? 'Nothing needs you.' : `${look}.`) : `${waits} ${waits === 1 ? 'thing needs' : 'things need'} you.`,
+    sub: [work, elsewhere(outside), waits === 0 ? '' : look].filter((s) => s !== '').join('. ')
   }
 }
 
@@ -75,6 +78,8 @@ function seating(card: { w: number; h: number }, count: number): { size: number;
 export default function Floor({ floor, outside, unread, rooms, plan, shown, go, hint }: FloorProps): JSX.Element {
   const [at, setAt] = useState<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
+  // M1275. When the rooms were first there to be seen, for scripts/bench-one-open.cjs. One mark for the life of the page.
+  useEffect(() => { if (floor !== null && performance.getEntriesByName('one:floor').length === 0) requestAnimationFrame(() => { performance.mark('one:floor') }) }, [floor])
   if (floor === null) return <div className="one-floor__empty">{unread === null ? <p>Reading the rooms</p> : <p role="alert">The rooms could not be read. {unread}</p>}</div>
   if (floor.length === 0) return <div className="one-floor__empty"><Headline sub={outside.needs.length === 0 ? 'A room is a team of agents with one goal.' : elsewhere(outside)}>No rooms yet.</Headline></div>
   const top = headline(floor, new Date().getHours(), outside)

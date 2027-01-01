@@ -296,6 +296,10 @@ check('answer.waiting.1 how many, then the first two, those who stopped mid-work
   const a = ask('waiting', f), none = ask('waiting', facts([room('r1', 'Shop', { cart: built(T0) })]))
   return /^4 things wait for you\. (Ada is asking you a question|Bo is asking whether it may go on)\./.test(said(a)) && a.cards.every((c) => c.kind === 'agent') && said(none) === 'Nothing is waiting for you.' || [a, none]
 })
+check('answer.waiting.5 two requests of one agent are two things, as the floor counts them', () => {
+  const f = facts([room('r1', 'Shop', { cart: built(T0) })], { waiting: (r) => R.waitingFor(r, { requests: [{ id: 'q1', agentId: BO, risk: 'high' }, { id: 'q2', agentId: BO, risk: 'high' }], questions: [{ id: 'q', agentId: ADA }], requestsOf: () => [] }) })
+  return /^3 things wait for you\. .*Bo is asking whether it may go on, about 2 things\./.test(said(ask('waiting', f))) || ask('waiting', f)
+})
 check('answer.safe.1 nothing is ever called safe: what was shown, or what is missing', () => {
   const rs = [room('r1', 'Shop', { cart: read(T0) })]
   const good = ask('safe', facts(rs)), dark = ask('safe', facts(rs, { task: () => ({ title: 'Build the cart', line: 'l', mark: 'need', missing: [] }) }))
