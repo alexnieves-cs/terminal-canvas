@@ -14,7 +14,7 @@ import './panel.css'
  * read what waits for you and answer it, see what is going on. Small on purpose. Whatever needs more than a
  * glance opens in the app, at the place it is about.
  */
-interface Said { words: string; trouble?: true; /** The system's settings are where it is put right. */ mic?: true | undefined; /** It came while the panel was away, so it is kept for the next time it opens. */ missed?: true | undefined }
+interface Said { words: string; /** For whoever listens to the screen: what was written down. */ heard?: string | undefined; /** Seen and not read aloud: with the microphone open that would be written down too. */ hint?: string | undefined; trouble?: true; /** The system's settings are where it is put right. */ mic?: true | undefined; /** It came while the panel was away, so it is kept for the next time it opens. */ missed?: true | undefined }
 
 /** M1261. What is open, as it was when it was opened. `turn` tells it from the same thing opened again. */
 interface Open { w: QuickWait; door: string; turn: number; seen?: QuickLook; /** It stopped waiting since, or became something else. Never answered. */ stale?: true }
@@ -48,8 +48,8 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   /** Words the app says are work and not a question. */
   const [work, setWork] = useState<string | null>(null)
   /* As they are now: an answer can take a minute, and what it finds then is not what was there when it was asked for. */
-  const latest = useRef({ deciding, words, open })
-  latest.current = { deciding, words, open }
+  const latest = useRef({ deciding, words, open, text })
+  latest.current = { deciding, words, open, text }
   /* M1262. Talking. `base` is what stood in the field when it began, and what is heard goes after it. */
   const [setup, setSetup] = useState(false)
   const base = useRef('')
@@ -57,18 +57,22 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const into = (where: string, whole: string): void => { if (where === SAY) setText(whole); else setWords((now) => ({ ...now, [where]: whole })) }
   const talk = useTalk(bridge, {
     words: (where, said) => into(where, joined(base.current, said)),
-    end: (where, { text: said, trouble, fix, short }) => {
-      if (fix === 'model') { setSetup(true); return }
+    end: (where, { text: said, trouble, fix, short, long }) => {
+      if (fix === 'model') { explain(); return }
       // What was written down before it went wrong is kept: it was said.
       if (said === '' && trouble === undefined && short === undefined) into(where, base.current)
       if (trouble !== undefined) setSaid({ words: trouble, trouble: true, mic: fix === 'mic' || undefined })
       else if (short === true) setSaid({ words: 'Hold it for as long as you talk' })
       else if (said === '') setSaid({ words: 'I heard nothing. Look whether the right microphone is chosen in the sound settings' })
+      else setSaid({ heard: said, words: `${long === true ? 'One minute is the most at once, so it stopped there. ' : ''}${where === SAY ? 'Read it, then press Enter' : 'Read it, then press Send it back'}` })
       // Enter sends it, once it has been seen.
       if (where === SAY) bar.current?.focus()
     }
   })
   const talking = talk.stage !== 'off'
+  const listening = useRef(talking)
+  listening.current = talking
+  const explain = (): void => { setSetup(true); setSaid({ words: 'Talking needs a download first. What and why is below' }) }
   const bar = useRef<PromptHandle>(null)
   const root = useRef<HTMLDivElement>(null)
 
@@ -95,14 +99,14 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const letSpace = (): void => { if (space.current !== null && space.current !== 'held') clearTimeout(space.current); space.current = null }
   const talkInto = (where: string, before: string): void => {
     hush()
-    if (state?.voice.model.state !== 'ready') { setSetup(true); return }
+    if (state?.voice.model.state !== 'ready') { explain(); return }
     setSaid(null)
     base.current = before
     talk.start(where)
   }
   /* Held, it listens while it is down. Pressed for a moment, it goes on until it is pressed again, for whoever cannot hold. */
   const mic = (where: string, before: string): { label: string; onPointerDown: (e: PointerEvent<HTMLButtonElement>) => void; onClick: (e: MouseEvent<HTMLButtonElement>) => void } => ({
-    label: 'Hold to talk',
+    label: 'Talk: hold, or press once',
     onPointerDown: (e) => {
       if (e.button !== 0) return
       // The keyboard stays in the field, where Enter sends.
@@ -121,13 +125,15 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const keyDown = (e: KeyboardEvent): void => {
     // What is being said is thrown away, and the same press closes nothing else.
     if (e.key === 'Escape' && talking) { e.preventDefault(); e.stopPropagation(); talk.drop(); into(talk.into ?? SAY, base.current); return }
+    // Somebody who types fast has the next letter down before Space is up.
+    if (e.key !== ' ' && space.current !== 'held') letSpace()
     if (e.key !== ' ' || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     // Let go of somewhere else, as over the system's own question, so nothing was heard of it.
     if (space.current === 'held' && !e.repeat && !talking) space.current = null
     if (space.current === null && (talking || text !== '' || state?.voice === undefined || !(e.target instanceof HTMLTextAreaElement) || e.target.id === 'quick-back')) return
     e.preventDefault()
     e.stopPropagation()
-    if (space.current === null && !e.repeat) space.current = setTimeout(() => { space.current = 'held'; talkInto(SAY, '') }, SPACE_MS)
+    if (space.current === null && !e.repeat) space.current = setTimeout(() => { if (latest.current.text !== '') { space.current = null; return } space.current = 'held'; talkInto(SAY, '') }, SPACE_MS)
   }
   const keyUp = (e: KeyboardEvent): void => {
     if (e.key !== ' ' || space.current === null) return
@@ -208,13 +214,17 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     const a = await ask({ kind: 'say', text: went, ...(folder === undefined ? {} : { folder: folder.path }), ...(asks ? { question: true as const } : {}) }, 'say')
     if (a?.ok === false && a.work) setWork(went)
     if (a?.ok !== true) return
-    setText((now) => (now === went ? '' : now))
+    // Somebody went on talking after it: what was sent goes, and what came after it stays.
+    const on = base.current === went
+    if (on) base.current = ''
+    setText((now) => (now === went ? '' : on && now.startsWith(went) ? now.slice(went.length).trimStart() : now))
     // It was asked for, so it is not left under something else. Under a sentence that has been begun it waits, and is not seen yet.
     const under = latest.current.open !== null && latest.current.words[latest.current.open.door] !== undefined
     setTold(a.told === undefined ? null : { ...a.told, missed: document.hidden || under || undefined })
     if (a.told === undefined) return
     if (!under) setOpen(null)
-    if (state?.voice.aloud === true && !document.hidden) speak(a.told.said)
+    // Never into an open microphone, which would write it down.
+    if (state?.voice.aloud === true && !document.hidden && !listening.current) speak(a.told.said)
   }
   const read = async (w: QuickWait): Promise<void> => {
     if (reading === w.id || (open !== null && open.door === w.decide)) { close(); return }
@@ -251,10 +261,10 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   // What stopped waiting is closed, and what comes back later is read again. With a sentence begun it stays, or the next letters would land in the prompt.
   useEffect(() => { if (lost) setOpen((now) => (now === null ? null : words[now.door] === undefined ? null : { ...now, stale: true })) }, [lost]) // eslint-disable-line react-hooks/exhaustive-deps
   // The sentence it goes into has gone, and with it the button that would stop it.
-  useEffect(() => { if (talk.into !== null && talk.into !== SAY && talk.into !== open?.door) talk.drop() })
+  useEffect(() => { if (talk.into !== null && talk.into !== SAY && talk.into !== open?.door) talk.drop(); else if (talk.into !== null && talk.into !== SAY && open?.stale === true) talk.stop() })
   const unread = told?.missed === true && only === undefined
   useEffect(() => { if (unread && !document.hidden) setTold((now) => (now === null ? null : { ...now, missed: undefined })) }, [unread])
-  const ear: Said | null = talk.stage === 'open' ? { words: 'Listening. Let go when you have said it, or press again' } : talk.stage === 'writing' ? { words: 'Writing down the last of it' } : talk.stage === 'opening' ? { words: 'Opening the microphone' } : null
+  const ear: Said | null = talk.stage === 'open' ? { words: 'Listening', hint: '. Let go when you have said it, or press again' } : talk.stage === 'writing' ? { words: talk.long ? 'One minute is the most at once. Writing down the last of it' : 'Writing down the last of it' } : talk.stage === 'opening' ? { words: 'Opening the microphone' } : null
   const line: Said | null = ear ?? said ?? (state?.stayed && only === undefined ? { words: 'The window is closed and your rooms go on working. I am up here when you want me' } : null)
 
   return (
@@ -272,9 +282,9 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
             : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { if (!tooLong()) void ask({ kind: 'hand', text }, 'say').then((a) => { if (a?.ok === true) setText('') }) }}>Somewhere else</Button></>}
       </p>
       {/* There before its words are, or a screen reader does not hear them arrive. */}
-      <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.words}{line?.mic === true && <Button look="quiet" onClick={() => bridge.voice('mic')}>Open System Settings</Button>}</p>
+      <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.heard !== undefined && <span className="quick__heard">{`${line.heard} `}</span>}{line?.words}{line?.hint !== undefined && <span aria-hidden="true">{line.hint}</span>}{line?.mic === true && <Button look="quiet" onClick={() => bridge.voice('mic')}>Open System Settings</Button>}</p>
 
-      {setup && state !== null && <Setup model={state.voice.model} onAct={(act) => bridge.voice(act)} onClose={() => { setSetup(false); bar.current?.focus() }} />}
+      {setup && state !== null && <Setup model={state.voice.model} onAct={(act) => bridge.voice(act)} onClose={() => { setSetup(false); setSaid(null); bar.current?.focus() }} />}
 
       {/* Both at once would not fit, and a command is read before it is allowed. */}
       <p className="quick__wait" role="status">{told !== null && only !== undefined ? 'The lead’s answer is here when you close this' : null}</p>
@@ -296,7 +306,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
                   ? <Look
                       key={open.turn} look={open.seen} stale={open.stale === true} words={words[open.door]} sending={deciding[open.door]}
                       onWords={(now) => setWords((all) => ({ ...all, [open.door]: now }))} onAnswer={(act, sentence) => { if (open.seen !== undefined) void decide(open, open.seen.key, act, sentence) }} onOpen={() => go(w.place)}
-                      speak={mic(open.door, words[open.door] ?? '')} talking={talk.into === open.door ? talk.stage : 'off'}
+                      speak={mic(open.door, words[open.door] ?? '')} talking={talk.into === open.door ? talk.stage : 'off'} onQuiet={() => { talk.drop(); into(open.door, base.current); return base.current }}
                     />
                   : <p className="quick__wait" role="status">Reading how it is now</p>)}
                 {w.plan !== undefined && reading === w.id && (

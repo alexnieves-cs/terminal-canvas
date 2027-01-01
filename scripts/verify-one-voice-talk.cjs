@@ -106,15 +106,28 @@ async function inTheApp() {
     await p.js(`${MIC}.click()`)
     ok('one-voice.talk.7 not allowed by macOS, it says so and where to allow it, and opens nothing', await has('does not let Terminal Canvas use the microphone', 4000) && (await words()).includes('Open System Settings') && await p.js('window.mics.length') === before, await words())
     await shot('voice-denied')
+    await v.main.js(`(() => { const e = require('electron'); e.systemPreferences.getMediaAccessStatus = () => 'not-determined'; e.systemPreferences.askForMediaAccess = async () => { e.BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('panel.html')).emit('blur'); return true }; return true })()`)
+    await p.js(`${MIC}.click()`)
+    ok('one-voice.talk.11 macOS’s own question takes the keyboard and the panel stays, and says to hold again', await has('The microphone is allowed now. Hold again', 4000) && await v.main.js(`require('electron').BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('panel.html')).isVisible()`), await words())
     await v.main.js(`(() => { Object.defineProperty(process, 'platform', { value: globalThis.was0 }); return true })()`)
     if (mac) await mayUse('granted')
     await p.js(typed('What is waiting for me?')); await sleep(150); await p.js(press('Ask'))
     ok('one-voice.talk.8 and typing still does everything', await until(() => p.js(`document.querySelector('.quick__answer')?.innerText.length > 5`), 15000), await words())
 
+    // ── The speech process, stuck and then left alone. Main's own long waits are made short ──
+    const speech = () => v.main.js(`require('electron').app.getAppMetrics().filter((m) => m.name === 'Terminal Canvas speech' || m.serviceName === 'Terminal Canvas speech').map((m) => m.pid)`)
+    await v.main.js(`(() => { const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => real(f, ms === 45000 || ms === 180000 ? 700 : ms, ...a); return true })()`)
+    await p.js(typed('')); await sleep(100)
+    await p.js(`${MIC}.click()`); await until(async () => await p.js(LIVE) === 1); const stuck = (await speech())[0]; process.kill(stuck, 'SIGSTOP'); await p.js(`${MIC}.click()`)
+    ok('one-voice.talk.12 if the last words never come it says so, and the process is ended', stuck > 0 && await has('took too long', 6000) && await until(async () => !(await speech()).includes(stuck), 4000), say([stuck, await speech(), await words()]))
+    await p.js(`${MIC}.click()`); await until(async () => await p.js(LIVE) === 1); const before3 = (await speech()).length
+    await v.main.js(`(() => { require('electron').BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('panel.html')).webContents.forcefullyCrashRenderer(); return true })()`)
+    ok('one-voice.talk.13 unused for three minutes it ends, also when the panel broke while it listened', before3 === 1 && await until(async () => (await speech()).length === 0, 5000), say([before3, await speech()]))
+
     const files = (at) => readdirSync(at, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(at, f.name)) : f.isFile() ? [join(at, f.name)] : []))
     const sounds = files(v.userData).filter((f) => /\.(wav|pcm|webm|ogg|mp3|raw)$/i.test(f) || readFileSync(f).subarray(0, 4).toString() === 'RIFF')
     const kept = readdirSync(join(v.userData, 'voice'), { recursive: true }).filter((f) => statSync(join(v.userData, 'voice', f)).isFile())
-    ok('one-voice.talk.9 no sound was written anywhere, and nothing else was asked of the server', sounds.length === 0 && kept.length === 3 && gets.length === 3, say([sounds, kept, gets]))
+    ok('one-voice.talk.9 no sound file was written, and nothing else was asked of the server', sounds.length === 0 && kept.length === 3 && gets.length === 3, say([sounds, kept, gets]))
 
     // ── The app's settings ──
     const model = (act) => v.js(`window.canvas.voice.model(${say(act)})`)
@@ -128,10 +141,10 @@ async function inTheApp() {
 async function byItself() {
   const preload = join(ROOT, 'out/verify/voice-talk-preload.cjs')
   mkdirSync(join(ROOT, 'out/verify'), { recursive: true })
-  writeFileSync(preload, `const t = window.t = { asks: [], on: {}, closed: 0, acts: [], sound: 0, dones: [], drops: [], ids: [], may: { ok: true }, answer: { ok: true, said: '' } }
+  writeFileSync(preload, `const t = window.t = { asks: [], on: {}, closed: 0, acts: [], sound: 0, dones: [], drops: [], ids: [], gate: null, may: { ok: true }, answer: { ok: true, said: '' } }
     const on = (k) => (f) => { t.on[k] = f; return () => {} }
     window.quick = { hello: () => new Promise(() => {}), close: () => { t.closed += 1 }, size: () => {}, onState: on('state'), onShown: on('shown'), onGone: on('gone'), onHeard: on('heard'),
-      ask: async (a) => { t.asks.push(a); return structuredClone(a.kind === 'look' ? t.look : t.answer) }, voice: (a) => { t.acts.push(a) }, listen: async (id) => { t.ids.push(id); return structuredClone(t.may) },
+      ask: async (a) => { t.asks.push(a); return structuredClone(a.kind === 'look' ? t.look : t.answer) }, voice: (a) => { t.acts.push(a) }, listen: async (id) => { t.ids.push(id); await t.gate; return structuredClone(t.may) },
       sound: (id, s) => { if (s instanceof Float32Array) t.sound += s.length }, done: (id) => { t.dones.push(id) }, drop: (id) => { t.drops.push(id) } }`)
   const w = new BrowserWindow({ show: false, width: 560, height: 680, webPreferences: { preload, contextIsolation: false, sandbox: false, offscreen: true } })
   await w.loadFile(join(ROOT, 'out/renderer/one/voice/panel/panel.html'))
@@ -166,17 +179,24 @@ async function byItself() {
   key('keyDown', 'Space'); const up = await open(); await until(async () => await js('t.sound') > 4000)
   await heard('Put the'); const so = await field()
   key('keyDown', 'Return'); key('keyUp', 'Return'); await sleep(150)
-  const held = (await js('t.asks')).length
+  const held = (await js('t.asks')).length, hint = await js(`document.querySelector('.quick__said [aria-hidden]')?.textContent ?? ''`)
   key('keyUp', 'Space'); await until(async () => (await js('t.dones')).length === 1)
   const closed = await live(), writing = await words(); key('keyDown', 'Return'); key('keyUp', 'Return'); await sleep(150)
   ok('one-voice.space.2 held, it listens; Enter sends nothing while it does, nor before the last word is there', up && so === 'Put the' && held === 0 && closed === 0 && writing.includes('Writing down the last of it') && (await js('t.asks')).length === 0, say([up, so, held, closed, writing]))
   await heard('Put the date first.', { done: true })
+  const line = await js(`document.querySelector('.quick__said').textContent`)
+  ok('one-voice.space.5 a screen reader hears what was written and what sends it, and is not made to talk into the microphone', line === 'Put the date first. Read it, then press Enter' && hint.includes('Let go when'), say([line, hint]))
   ok('one-voice.space.3 then it can be read and sent', await field() === 'Put the date first.' && (await js('t.asks')).length === 0 && await js(`document.activeElement.tagName`) === 'TEXTAREA', await field())
   key('keyDown', 'Space'); key('char', ' '); await sleep(300); key('keyUp', 'Space'); await sleep(80)
   ok('one-voice.space.4 with words there Space is a space', await field() === 'Put the date first. ' && (await js('t.ids')).length === 1, say(await field()))
 
+  await js(typed('')); await sleep(80); key('keyDown', 'Space'); await sleep(40); key('keyDown', 'a'); key('char', 'a'); await sleep(350); key('keyUp', 'a'); key('keyUp', 'Space'); await sleep(80)
+  ok('one-voice.space.6 a letter typed before Space is up is kept, and nothing listens', await field() === 'a' && (await js('t.ids')).length === 1, say([await field(), await js('t.ids')]))
+  await js(typed('Put the date first. ')); await sleep(80)
+
   // ── The button ──
-  const box = await js(`(() => { const r = ${MIC}.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } })()`)
+  const where = () => js(`(() => { const r = ${MIC}.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } })()`)
+  let box = await where()
   const mouse = (type) => w.webContents.sendInputEvent({ type, button: 'left', clickCount: 1, ...box })
   mouse('mouseDown'); await open(); await heard('And keep the title.'); await sleep(400)
   const more = await field(); mouse('mouseUp'); await until(async () => (await js('t.dones')).length === 2); await heard('And keep the title.', { done: true })
@@ -194,6 +214,14 @@ async function byItself() {
   await js('window.instead = undefined; window.slow = null; 0'); await js(`window.instead = (c) => new Promise((r) => { window.slow = r }); 0`); await js(`${MIC}.click()`); await until(() => js('window.slow !== null')); await js('t.on.gone()')
   await js(`(async () => { window.instead = undefined; const n = window.mics.length; window.slow(await navigator.mediaDevices.getUserMedia({ audio: true })); return n })()`); await sleep(300)
   ok('one-voice.press.7 put away before the microphone was open, it is closed as it opens', await live() === 0, say(await live()))
+  await js(`window.mics = []; t.drops = []; t.gate = new Promise((r) => { window.may = r }); 0`); await js(`${MIC}.click()`); await sleep(80); await js('t.on.gone()'); await js('window.may(); t.gate = null; 0'); await sleep(400)
+  ok('one-voice.press.8 put away before it was known that it may, the microphone is never opened, and main hears that it is over', await js('window.mics.length') === 0 && (await js('t.drops')).at(-1) === (await js('t.ids')).at(-1), say([await js('window.mics.length'), await js('t.drops')]))
+  await js(`t.gate = new Promise((r) => { window.may = r }); 0`); box = await where(); mouse('mouseDown'); await sleep(450); mouse('mouseUp'); await js('window.may(); t.gate = null; 0')
+  ok('one-voice.press.9 let go before it listened, it says to hold it', await has('Hold it for as long as you talk') && await js('window.mics.length') === 0, say([await words(), await js('window.mics.length')]))
+  await js(`(() => { const real = window.wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms === 60000 ? 300 : ms, ...a); return true })()`); const n = (await js('t.dones')).length
+  await js(`${MIC}.click()`); await open(); await until(async () => (await js('t.dones')).length === n + 1); const most = await words(), off = await live(); await heard('so much', { done: true })
+  ok('one-voice.press.10 after a minute it stops by itself, and says that this is the most', most.includes('One minute is the most at once') && off === 0 && (await words()).includes('One minute is the most at once') && (await field()).endsWith('so much'), say([most, off]))
+  await js('window.setTimeout = window.wait; 0')
 
   // ── Into a sentence for Send back ──
   await js(`t.look = ${say({ ok: true, said: '', look: { key: 'k', short: { item: { id: 'work/t', kind: 'work', title: 'Write it', why: '' }, story: [], checks: [], open: [], landing: 'Merge it into main?', can: ['accept', 'send-back'] } } })}`)
@@ -204,7 +232,14 @@ async function byItself() {
   await shot('voice-send-back')
   await js(`${inLook}.click()`); await until(async () => await live() === 0); await heard('Yes, accept it', { done: true }); await sleep(200)
   ok('one-voice.back.5 spoken into Send back it goes there, and no word of it answers anything', say(spoken) === say(['Yes, accept it', '', true]) && (await js('t.asks')).every((a) => a.kind === 'look'), say([spoken, await js('t.asks')]))
-  await js(`${inLook}.click()`); await open(); await tell(state({}, { waits: [] })); await js(press('Close')); await sleep(200)
+  await js(`${inLook}.click()`); await open(); await heard('and more'); await js(press('Not now')); await sleep(200)
+  const quit = [await live(), await js(`document.querySelector('.quick').dataset.listening ?? ''`)]; await js(press('Send back')); await sleep(150)
+  ok('one-voice.back.7 Not now closes the microphone, and what was being said is not kept', say(quit) === say([0, '']) && await js(`document.querySelector('#quick-back').value`) === 'Yes, accept it', say([quit, await js(`document.querySelector('#quick-back').value`)]))
+  await js(`${inLook}.click()`); const listens = await open(); await tell(state({}, { waits: [] })); const late = await until(async () => await live() === 0, 2000); await heard('', { done: true })
+  ok('one-voice.back.8 when it stops waiting the microphone closes, since its button no longer answers', listens === true && late === true && (await words()).includes('It has changed since you read it'), say([listens, late, await words()]))
+  await tell(state()); await js(press('Close')); await sleep(150)
+  await js(press('Read it')); await until(() => js(`[...document.querySelectorAll('.quick__look button')].some((b) => b.textContent === 'Send back' || b.textContent === 'Not now')`)); await js(`[...document.querySelectorAll('.quick__look button')].find((b) => b.textContent === 'Send back')?.click()`); await sleep(150)
+  await js(`${inLook}.click()`); await open(); await js(press('Close')); await sleep(200)
   ok('one-voice.back.6 with that card closed the microphone is too', await live() === 0, say(await live()))
 
   // ── Aloud ──
@@ -214,6 +249,10 @@ async function byItself() {
   await tell(state({ aloud: true })); await ask(); const loud = (await js('window.spoken')).filter(Boolean)
   await js('t.on.gone()'); await sleep(50)
   ok('one-voice.aloud.1 an answer is read aloud only where that is turned on, by a voice of this Mac, and stops when the panel goes', quiet.length === 0 && say(loud) === say([['npm test failed twice.', 'Near']]) && (await js('window.spoken')).at(-1) === null, say([quiet, loud]))
+  await tell(state({ aloud: true })); await js(`window.spoken = []; t.hold = new Promise((r) => { window.reply = r }); window.quick.ask = async (a) => { await t.hold; return structuredClone(t.answer) }; 0`)
+  await js(typed('What failed today?')); await sleep(80); await js(press('Ask')); await sleep(80); await js(`${MIC}.click()`); await open(); await heard('and then'); await js('window.reply(); 0'); await sleep(200); await heard('and then')
+  ok('one-voice.aloud.3 an answer that comes while you talk is not read into your microphone, and only what you say now is left to send', (await js('window.spoken')).filter(Boolean).length === 0 && await field() === 'and then', say([await js('window.spoken'), await field()]))
+  await heard('and then', { done: true }); await js(typed(''))
   await js('window.voices.pop(); window.spoken = []'); await ask()
   ok('one-voice.aloud.2 with no voice of its own nothing is said: the others are a service somewhere', (await js('window.spoken')).filter(Boolean).length === 0)
   w.destroy()

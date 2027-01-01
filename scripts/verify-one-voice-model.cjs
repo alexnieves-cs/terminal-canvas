@@ -12,6 +12,9 @@ const { ok, results } = require('./lib/checks.cjs').createChecks()
 const say = (x) => JSON.stringify(x), alias = { '@shared': join(ROOT, 'src/shared') }
 const until = async (fn) => { for (let i = 0; i < 200; i++) { if (fn()) return true; await new Promise((r) => setTimeout(r, 10)) } return false }
 
+let done = false
+// What never comes leaves node with nothing to do, and it would end as if all were well.
+process.on('exit', () => { if (!done) { console.log('FAIL  one-voice.model.ended it ended before its checks did'); process.exitCode = 1 } })
 async function main() {
   const out = join(ROOT, 'out/verify/one-voice-model.cjs')
   await build({ stdin: { resolveDir: ROOT, loader: 'ts', contents: `export * from './src/shared/voice-speech'\nexport * from './src/main/voice-model'` }, outfile: out, bundle: true, platform: 'node', format: 'cjs', alias, logLevel: 'error' })
@@ -63,6 +66,15 @@ async function main() {
   const mid = [slow.model.state().state, slow.left()]
   slow.model.stop(); await going
   ok('one-voice.model.9 stopped, it stops, leaves no half file and is no failure', mid[0] === 'getting' && mid[1][0].endsWith('.part') && slow.model.state().state === 'none' && slow.left().length === 0, say([mid, slow.model.state(), slow.left()]))
+  let midway = null
+  const w = one((name, _n, init) => new Response(new ReadableStream({ start(s) { init.signal.addEventListener('abort', () => setTimeout(() => s.error(new Error('aborted')), 5)) }, pull(s) { if (midway === null) return; s.enqueue(of(name).subarray(0, 100)); midway() } }, { highWaterMark: 0 })))
+  midway = () => { midway = null; w.model.stop() }
+  await w.model.get(); await new Promise((r) => setTimeout(r, 50))
+  ok('one-voice.model.11 stopped while a piece is being written, it does not say afterwards that it is still coming', w.model.state().state === 'none' && w.left().length === 0, say([w.model.state(), w.left()]))
+  let hang = true
+  const g = one((name, _n, init) => (hang ? new Response(new ReadableStream({ start(s) { s.enqueue(of(name).subarray(0, 100)); init.signal.addEventListener('abort', () => setTimeout(() => s.error(new Error('aborted')), 30)) } })) : new Response(new ReadableStream({ async start(s) { s.enqueue(of(name).subarray(0, 100)); await new Promise((r) => setTimeout(r, 60)); s.enqueue(of(name).subarray(100)); s.close() } }))))
+  const first = g.model.get(); await until(() => g.left().length > 0); hang = false; g.model.stop(); await Promise.all([first, g.model.get()])
+  ok('one-voice.model.12 stopped and asked for again at once, the first takes nothing from the second', g.model.state().state === 'ready' && Object.values(g.asked).reduce((a, b) => a + b) === 4, say([g.model.state(), g.asked]))
   const f = one((name) => new Response(of(name)))
   mkdirSync(f.model.dir, { recursive: true }); writeFileSync(join(f.model.dir, `${names[0]}.part`), 'x'); writeFileSync(join(f.model.dir, M.SPEECH_MODEL.files[0].name), other(M.SPEECH_MODEL.files[0].name))
   await Promise.all([f.model.get(), f.model.get()])
@@ -78,12 +90,13 @@ async function main() {
   const worker = await build({ entryPoints: [join(ROOT, 'src/main/voice-worker.ts')], bundle: true, write: false, metafile: true, platform: 'node', format: 'cjs', external: ['sherpa-onnx'], alias, logLevel: 'error' })
   const needs = Object.values(worker.metafile.inputs).flatMap((i) => i.imports).filter((i) => i.external).map((i) => i.path).sort()
   const engine = readFileSync(join(ROOT, 'node_modules/sherpa-onnx/sherpa-onnx-wasm-nodejs.js'), 'utf8')
-  ok('one-voice.process.1 it needs the engine and a way to join a path: nothing that reaches the network', say([...new Set(needs)]) === say(['node:path', 'sherpa-onnx']) && !/require\(["'](?:node:)?(?:https?|net|tls|dgram|http2)["']\)/.test(engine) && !/fetch\(|writeFile|WebSocket/.test(worker.outputFiles[0].text), say(needs))
+  ok('one-voice.process.1 it needs the engine and a way to join a path: no part of Node that reaches the network, and our own part asks for nothing', say([...new Set(needs)]) === say(['node:path', 'sherpa-onnx']) && !/require\(["'](?:node:)?(?:https?|net|tls|dgram|http2)["']\)/.test(engine) && !/fetch\(|writeFile|WebSocket/.test(worker.outputFiles[0].text), say(needs))
   const ear = readFileSync(join(ROOT, 'src/main/voice-ear.ts'), 'utf8')
   ok('one-voice.process.2 it is given none of the app’s environment, where keys can be, and main writes no sound', /env: \{\}/.test(ear) && !/writeFile|appendFile|createWriteStream/.test(ear))
   const mac = require('../build/builder-config.cjs').buildConfig({})
-  ok('one-voice.process.3 every build says why it asks for the microphone, and carries both licences', /hold to talk/i.test(mac.mac.extendInfo.NSMicrophoneUsageDescription) && mac.extraResources.some((r) => r.from === 'build/licenses/speech') && readdirSync(join(ROOT, 'build/licenses/speech')).length === 2)
+  ok('one-voice.process.3 every build says why it asks for the microphone, and carries the licences of the speech parts', /hold to talk/i.test(mac.mac.extendInfo.NSMicrophoneUsageDescription) && mac.extraResources.some((r) => r.from === 'build/licenses/speech') && readdirSync(join(ROOT, 'build/licenses/speech')).length === 3)
 
+  done = true
   const bad = results.filter((r) => !r.pass)
   console.log(`\n${results.length - bad.length}/${results.length} passed`)
   process.exit(bad.length === 0 ? 0 : 1)

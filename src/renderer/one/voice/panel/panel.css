@@ -101,3 +101,5 @@ html[data-eight], html[data-eight] body { margin: 0; background: transparent; ov
 [data-eight] .quick__setup progress::-webkit-progress-value { background: var(--z-pri); border-radius: var(--z-r-full); transition: inline-size var(--z-t-2) var(--z-ease); }
 [data-eight] .quick__setup small { color: var(--z-ink-3); font-variant-numeric: tabular-nums; }
 [data-eight] .quick__backhead { display: flex; align-items: center; justify-content: space-between; }
+/* Heard by a screen reader, and seen in the field already. */
+[data-eight] .quick__heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

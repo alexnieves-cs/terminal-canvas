@@ -15,6 +15,8 @@ export interface VoiceEar {
   /** They let go: the rest is worked out and comes as the last one. */
   done(id: string): void
   drop(id: string): void
+  /** The panel's page is gone, and nobody else would say that the hold is over. */
+  gone(): void
   /** The system's own page for who may use the microphone. */
   micSettings(): void
 }
@@ -32,7 +34,7 @@ const LAST_MS = 45_000
 const MAX_PIECE = SPEECH_RATE
 
 export function installVoiceEar(deps: VoiceEarDeps): VoiceEar {
-  const model = createVoiceModel({ root: join(app.getPath('userData'), 'voice'), fetch: (url, init) => net.fetch(url, init), changed: deps.changed, from: process.env['TC_VOICE_FROM'] })
+  const model = createVoiceModel({ root: join(app.getPath('userData'), 'voice'), fetch: (url, init) => net.fetch(url, init), changed: deps.changed, from: app.isPackaged ? undefined : process.env['TC_VOICE_FROM'] })
   let child: UtilityProcess | null = null
   let now: string | null = null
   let idle: ReturnType<typeof setTimeout> | null = null
@@ -103,6 +105,7 @@ export function installVoiceEar(deps: VoiceEarDeps): VoiceEar {
       last = setTimeout(() => { end(); fail('That took too long, so nothing was written down. Try again, or type it') }, LAST_MS)
     },
     drop: (id) => { if (id !== now) return; tell({ kind: 'drop', id }); over() },
+    gone: () => { if (now !== null) { tell({ kind: 'drop', id: now }); over() } },
     micSettings: () => { void shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone') }
   }
 }

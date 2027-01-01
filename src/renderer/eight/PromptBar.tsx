@@ -30,7 +30,7 @@ export interface PromptBarProps {
   leadOpen?: boolean
   /** Absent where the app cannot listen: a microphone that does nothing is worse than none. */
   onSpeak?: () => void
-  /** M1262. For a microphone that is held: its own presses, in place of the click `onSpeak` is. */
+  /** M1262. For a microphone that is held: its own presses, in place of the click `onSpeak` is. Nothing without `onSpeak`, which is what puts the button there. `onClick` is how the keyboard and a screen reader press it. */
   speak?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'onPointerDown'> & { label: string }
   listening?: boolean
   /** The lead is thinking: the ring quickens. With `onStop`, the button stops it. */

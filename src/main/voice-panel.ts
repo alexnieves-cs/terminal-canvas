@@ -274,7 +274,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     made.on('blur', () => { if (!keyed || asked) return; if (made.isVisible()) blurred = Date.now(); hide() })
     // Made again the next time it is asked for.
     wc.on('render-process-gone', () => { if (!made.isDestroyed()) made.destroy() })
-    made.on('closed', () => { if (panel !== made) return; panel = null; watch(); lateness() })
+    made.on('closed', () => { if (panel !== made) return; panel = null; ear.gone(); watch(); lateness() })
     wc.on('will-navigate', (event) => event.preventDefault())
     wc.on('will-attach-webview', (event) => event.preventDefault())
     wc.setWindowOpenHandler(() => ({ action: 'deny' }))

@@ -39,13 +39,17 @@ export function createVoiceModel(deps: VoiceModelDeps): VoiceModel {
   const dir = join(deps.root, SPEECH_MODEL.name)
   let going: AbortController | null = null
   let now: SpeechModel
+  let runs = 0
   const there = (f: { name: string; bytes: number }): boolean => { try { return statSync(join(dir, f.name)).size === f.bytes } catch { return false } }
   const kept = (): SpeechModel => (SPEECH_MODEL.files.every(there) ? { state: 'ready' } : { state: 'none' })
+  /** What a run that was stopped or a crash left. A run of its own name never has its file taken by the one before it. */
+  const sweep = (): void => { if (existsSync(dir)) for (const name of readdirSync(dir)) if (name.endsWith('.part')) rmSync(join(dir, name), { force: true }) }
   now = kept()
+  try { sweep() } catch { /* it is tried again before the next download */ }
   const say = (next: SpeechModel): void => { now = next; deps.changed() }
 
-  async function one(file: (typeof SPEECH_MODEL.files)[number], signal: AbortSignal, came: (bytes: number) => void): Promise<void> {
-    const part = join(dir, `${file.name}.part`), quiet = new AbortController()
+  async function one(run: number, file: (typeof SPEECH_MODEL.files)[number], signal: AbortSignal, came: (bytes: number) => void): Promise<void> {
+    const part = join(dir, `${file.name}.${run}.part`), quiet = new AbortController()
     let timer = setTimeout(() => quiet.abort(), QUIET_MS)
     const out = await open(part, 'w', 0o600)
     try {
@@ -79,15 +83,18 @@ export function createVoiceModel(deps: VoiceModelDeps): VoiceModel {
   async function get(): Promise<void> {
     if (going !== null || now.state === 'ready') return
     const mine = going = new AbortController()
+    const run = runs += 1
     let before = 0, told = 0
-    const progress = (got: number): void => { const at = Date.now(); if (at - told < TELL_MS) return; told = at; say({ state: 'getting', got, of: SPEECH_BYTES }) }
+    // Stopped while a piece was being written: whoever stopped it has been told already.
+    const progress = (got: number): void => { const at = Date.now(); if (mine.signal.aborted || at - told < TELL_MS) return; told = at; say({ state: 'getting', got, of: SPEECH_BYTES }) }
     say({ state: 'getting', got: 0, of: SPEECH_BYTES })
     try {
       await mkdir(dir, { recursive: true })
+      sweep()
       for (const file of SPEECH_MODEL.files) {
         if (!there(file) || !(await rightSum(join(dir, file.name), file.sha256))) {
           for (let n = 1; ; n++) {
-            try { await one(file, mine.signal, (bytes) => progress(before + bytes)); break } catch (error) {
+            try { await one(run, file, mine.signal, (bytes) => progress(before + bytes)); break } catch (error) {
               if (mine.signal.aborted || n === TRIES) throw error
               await new Promise((done) => setTimeout(done, (deps.pauseMs ?? 1500) * n))
             }

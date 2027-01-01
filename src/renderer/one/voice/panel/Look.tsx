@@ -26,6 +26,8 @@ export interface LookProps {
   /** M1262. Its own microphone: the words go into this sentence. */
   speak: { label: string; onPointerDown: (e: PointerEvent<HTMLButtonElement>) => void; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
   talking: TalkStage
+  /** Closes it and throws away what was being said. Gives back what stood there before. */
+  onQuiet: () => string
 }
 
 /** The last of them say where it stands. All of it is in the app. */
@@ -34,7 +36,7 @@ const FILES = 4
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 const RAN: Record<string, string> = { passed: 'passed', failed: 'failed', running: 'still running', 'not-run': 'not run', stale: 'on an earlier version' }
 
-export function Look({ look: { short: s }, sending, stale, words, onWords, onAnswer, onOpen, speak, talking }: LookProps): JSX.Element {
+export function Look({ look: { short: s }, sending, stale, words, onWords, onAnswer, onOpen, speak, talking, onQuiet }: LookProps): JSX.Element {
   const [all, setAll] = useState(false)
   const c = s.changed, files = c?.list ?? [], shown = all ? files : files.slice(0, FILES)
   const can = (act: QuickAct): boolean => !stale && s.can.includes(act)
@@ -61,7 +63,7 @@ export function Look({ look: { short: s }, sending, stale, words, onWords, onAns
   // Said aloud when it arrives, and then the arrows scroll it. Only from the button that opened it, never out of a field.
   useEffect(() => { if (!writing && document.activeElement?.getAttribute('aria-expanded') === 'true') proof.current?.focus({ preventScroll: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // The field goes away with the keyboard in it, and on nothing at all no key is heard.
-  const notNow = (): void => { proof.current?.focus({ preventScroll: true }); setWriting(false); if (words === '') onWords(undefined) }
+  const notNow = (): void => { proof.current?.focus({ preventScroll: true }); setWriting(false); if ((talking === 'off' ? words : onQuiet()) === '') onWords(undefined) }
   const label = (act: QuickAct, word: string, going: string): string => (sending === act ? going : word)
   const keys = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
