@@ -35,7 +35,7 @@ export function Page({ step, ahead, pause }: { step: Browse; ahead: Step | undef
     return () => { live = false }
   }, [did.picture, next])
   // A page is read from its top. What a refusal says twice is said once.
-  const whole = said === undefined ? '' : safe(said).trim(), all = did.refused !== undefined && whole === quoted(did.refused).trim() ? '' : whole
+  const why = did.refused === undefined ? '' : quoted(did.refused).trim(), whole = said === undefined ? '' : safe(said).trim(), all = why !== '' && whole.startsWith(why) ? whole.slice(why.length).trim() : whole
   const text = all.length > TEXT_MAX ? `${all.slice(0, TEXT_MAX)}\n… and ${(all.length - TEXT_MAX).toLocaleString('en-US')} more letters` : all
   return (
     <div className="proof-walk__event proof-page" tabIndex={0} data-picture={image?.kind === 'data'} data-big={big}>
