@@ -20,7 +20,7 @@
 
 /* The screens. Every one keeps the shape of a screen, and they are as large as the space lets them be. */
 [data-eight] .room__team { grid-area: team; container: team / size; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--z-5); min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--z-1); }
-[data-eight] .room__screens { --z-room-cap: 58px; --z-room-gap: 18px; display: grid; gap: var(--z-room-gap); grid-template-columns: repeat(var(--z-room-cols), min((100cqw - (var(--z-room-cols) - 1) * var(--z-room-gap)) / var(--z-room-cols), max(240px, ((100cqh - 90px) / var(--z-room-rows) - var(--z-room-cap) - var(--z-room-gap)) * 1.6))); justify-content: center; width: 100%; }
+[data-eight] .room__screens { --z-room-cap: 58px; --z-room-gap: 18px; display: grid; gap: var(--z-room-gap); grid-template-columns: repeat(var(--z-room-cols), min((100cqw - (var(--z-room-cols) - 1) * var(--z-room-gap)) / var(--z-room-cols), max(240px, ((100cqh - var(--z-room-under, 90px)) / var(--z-room-rows) - var(--z-room-cap) - var(--z-room-gap)) * 1.6))); justify-content: center; width: 100%; }
 [data-eight] .room__screens > li { min-width: 0; animation: room-in var(--z-t-3) var(--z-ease) backwards; }
 [data-eight] .room__screen { aspect-ratio: 16 / 10; cursor: zoom-in; }
 [data-eight] .room__who { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: var(--z-3); min-height: 46px; margin-top: var(--z-3); }
@@ -104,10 +104,10 @@
 }
 /* Two rows of screens do not fit over the plan here, so they stand in one, as far as four go. */
 @media (min-width: 700px) and (max-width: 900px) {
-  [data-eight] .room__screens { --z-room-cols: var(--z-room-row) !important; --z-room-rows: 1 !important; grid-template-columns: repeat(var(--z-room-cols), min((100cqw - (var(--z-room-cols) - 1) * var(--z-room-gap)) / var(--z-room-cols), max(160px, (100cqh - 90px - var(--z-room-cap) - var(--z-room-gap)) * 1.6))); }
+  [data-eight] .room__screens { --z-room-cols: var(--z-room-row) !important; --z-room-rows: 1 !important; grid-template-columns: repeat(var(--z-room-cols), min((100cqw - (var(--z-room-cols) - 1) * var(--z-room-gap)) / var(--z-room-cols), max(160px, (100cqh - var(--z-room-under, 90px) - var(--z-room-cap) - var(--z-room-gap)) * 1.6))); }
 }
 @media (max-width: 560px) {
-  [data-eight] .room { grid-template: "side" auto "team" auto "talk" auto / minmax(0, 1fr); overflow-y: auto; }
+  [data-eight] .room { grid-template: "side" max-content "team" max-content "talk" max-content / minmax(0, 1fr); overflow-y: auto; }
   [data-eight] :is(.room__side, .room__talk) { overflow: visible; }
   [data-eight] .room__team { container-type: inline-size; overflow: visible; }
   [data-eight] .room__screens { --z-room-cols: 1 !important; grid-template-columns: minmax(0, 1fr); }

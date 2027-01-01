@@ -671,9 +671,9 @@ const bridge: CanvasBridge = {
   wires: {
     onAsk: (handle) => {
       const wrapped = (_event: IpcRendererEvent, envelope: { replyChannel: string; req: Parameters<typeof handle>[0] }): void => {
-        let reply: ReturnType<typeof handle>
-        try { reply = handle(envelope.req) } catch { reply = { kind: 'refused', reason: 'the canvas could not answer that wire line' } }
-        ipcRenderer.send(envelope.replyChannel, reply)
+        Promise.resolve().then(() => handle(envelope.req)).then(
+          (reply) => ipcRenderer.send(envelope.replyChannel, reply),
+          () => ipcRenderer.send(envelope.replyChannel, { kind: 'refused', reason: 'the canvas could not answer that wire line' }))
       }
       ipcRenderer.on(IPC_EVENTS.WIRE_ASK, wrapped)
       return () => ipcRenderer.removeListener(IPC_EVENTS.WIRE_ASK, wrapped)
