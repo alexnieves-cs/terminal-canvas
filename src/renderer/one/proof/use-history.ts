@@ -5,7 +5,7 @@ import { underFolder, type ReplayGitResult } from '@shared/replay'
 import { BROWSED_MAX, browsedOf, browserRun, cutShort, type Browsed } from './browse'
 import { historyOf, type History } from './history'
 import { ordersOf } from './stops'
-import { goes, typedOf, walkOf, walkPanels, withHoles, writingNow, type Step } from './steps'
+import { browses, goes, typedOf, walkOf, walkPanels, withHoles, writingNow, type Step } from './steps'
 
 /** 'unread' is a read that failed, which says nothing about whether the conversation was kept. */
 type Turns = ReadonlyMap<string, readonly TranscriptTurn[] | 'unread'>
@@ -75,7 +75,9 @@ export function useHistory({ itemId, events, root, base, merged }: Work): Made |
     if (turns === null) return null
     const now = Date.now(), turnsOf = (id: string): readonly TranscriptTurn[] | null => { const t = turns.get(id); return t === undefined || t === 'unread' ? null : t }
     const steps = walkOf(events, turnsOf, now, (id) => pages.by.get(id) ?? []), gos = goes(events, now)
-    return { steps, typed: typedOf(steps).typed, gos, writing: writingNow(gos, now, turnsOf) }
+    // The record is cut for everybody at once. Somebody who never used a browser has nothing missing.
+    const browsed = steps.some((s) => s.kind === 'browse') || [...turns.values()].some((t) => t !== 'unread' && browses(t))
+    return { steps, unbrowsed: pages.missing === 'cut' && !browsed ? null : pages.missing, typed: typedOf(steps).typed, gos, writing: writingNow(gos, now, turnsOf) }
   }, [events, turns, pages])
 
   const [git, setGit] = useState<{ of: unknown; is: ReplayGitResult } | null>(null)
@@ -93,13 +95,13 @@ export function useHistory({ itemId, events, root, base, merged }: Work): Made |
   const made = useMemo((): Made | null => {
     if (told === null || turns === null || git === null || git.of !== told) return null
     const lost = (id: string): 'gone' | 'unread' => (turns.get(id) === 'unread' ? 'unread' : 'gone')
-    if (git.is.kind === 'gone') return { steps: told.steps, orders: told.steps.map(() => -1), history: null, why: git.is.reason, squashed: false, more: 0, relative: plain, lost, unbrowsed: pages.missing }
+    if (git.is.kind === 'gone') return { steps: told.steps, orders: told.steps.map(() => -1), history: null, why: git.is.reason, squashed: false, more: 0, relative: plain, lost, unbrowsed: told.unbrowsed }
     const { folders } = git.is, relative = (path: string): string | null => underFolder(path, folders)
     const writing = told.writing.flatMap((p) => relative(p) ?? []), end = git.is.commits.at(-1)
     const read = writing.length === 0 || end?.now !== true ? git.is : { ...git.is, commits: [...git.is.commits.slice(0, -1), { ...end, later: [...end.later ?? [], ...writing] }] }
     const history = historyOf(read, told.typed, relative), steps = withHoles(told.steps, history.holes, told.gos, (id) => { const t = turns.get(id); return t === undefined || t === 'unread' || t.length === 0 })
-    return { steps, orders: ordersOf(steps, history), history, why: null, squashed: git.is.squashed, more: end?.more ?? 0, relative, lost, unbrowsed: pages.missing }
-  }, [told, turns, pages, git])
+    return { steps, orders: ordersOf(steps, history), history, why: null, squashed: git.is.squashed, more: end?.more ?? 0, relative, lost, unbrowsed: told.unbrowsed }
+  }, [told, turns, git])
   // A room records something every few seconds. The player stays where you have it while that is read.
   const before = useRef<Made | null>(null)
   useEffect(() => { if (made !== null) before.current = made }, [made])

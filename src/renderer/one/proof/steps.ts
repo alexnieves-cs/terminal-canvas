@@ -2,7 +2,7 @@ import type { AgentId, HandoverEvent, Room } from '@shared/rooms'
 import { outward } from '@shared/outward'
 import type { TranscriptTurn } from '@shared/transcript'
 import type { Mark } from '@renderer/eight'
-import { askedOf, type Browsed } from './browse'
+import { askedOf, verbOf, type Browsed } from './browse'
 import { typedBy, type Hole, type Typed } from './history'
 
 /**
@@ -193,7 +193,7 @@ function during(go: Go, turns: readonly TranscriptTurn[], browsed: readonly Brow
       const command = RUNS.has(use.name.toLowerCase()) ? commandOf(use.input) : null, asked = askedOf(use.name, use.input, command)
       if (asked !== null) {
         // The same thing twice: the app saw it happen, and the conversation has what the agent got back. It is one step.
-        const page = pages.filter((p) => !told.has(p) && p.at >= use.at && p.at <= turn.at).at(-1)
+        const page = pages.find((p) => !told.has(p) && p.at >= use.at && p.at <= turn.at && (verbOf(p.did.what) ?? asked) === asked)
         if (page !== undefined) { page.said = b.content; told.add(page); continue }
         if (asked === 'read' && !b.isError) { out.push({ kind: 'browse', ...base, did: { at: turn.at, what: 'Read the page' }, said: b.content }); continue }
       }
@@ -235,6 +235,9 @@ export function walkOf(events: readonly HandoverEvent[], turnsOf: (panelId: stri
   // Being given it is where the walk starts, with nothing made yet. After that it shows nothing, and what was done with it is the next step.
   return told.filter((s, i) => s.kind !== 'event' || s.event.kind !== 'assigned' || i === 0 || i === told.length - 1)
 }
+
+/** Whether a conversation asks anything of the browser, shown or not. */
+export const browses = (turns: readonly TranscriptTurn[]): boolean => turns.some((t) => t.blocks.some((b) => b.type === 'tool_use' && askedOf(b.name, b.input, RUNS.has(b.name.toLowerCase()) ? commandOf(b.input) : null) !== null))
 
 /** The files somebody is at this moment writing: asked for, with no answer yet. What is in them now is theirs, and recorded when it is done. */
 export function writingNow(gos: readonly Go[], now: number, turnsOf: (panelId: string) => readonly TranscriptTurn[] | null): string[] {

@@ -24,8 +24,9 @@ export const browserRun = (panelId: string): string => `browser:${panelId}`
 /** As many as the record gives at once. */
 export const BROWSED_MAX = 200
 
-const ADDRESS = /^[a-z][a-z0-9+.-]*:\S*$/i
 const NO_PAGE = /^about:/i
+/** How main begins what did not go through, and only that. */
+const TRIED_TO = /^Tried to (\w+)$/
 
 /** The rows of one agent for one piece of work, oldest first. What it did for another piece is that piece's. */
 export function browsedOf(read: TimelineRead, panelId: string, itemId: string): Browsed[] {
@@ -33,31 +34,44 @@ export function browsedOf(read: TimelineRead, panelId: string, itemId: string): 
   return mine.reverse().map(one)
 }
 
-/** The record had more than it gave, and what it gave does not go back to where the work began. */
-export function cutShort(read: TimelineRead, began: number): boolean {
-  const oldest = read.entries.at(-1)
-  return !read.reachedStart && oldest !== undefined && oldest.kind !== 'command' && oldest.row.at > began
+/**
+ * Steps of this work may be missing: the record gave its newest and they do not go back to where the work began, or the whole
+ * record was cut since then. It is kept to a number of lines for everything the app does, and a cut leaves a gap row.
+ */
+export const cutShort = (read: TimelineRead, began: number): boolean => {
+  const oldest = read.entries.filter((e) => e.kind === 'event').at(-1)
+  return read.entries.some((e) => e.kind === 'gap' && e.row.at > began) || (!read.reachedStart && oldest !== undefined && oldest.row.at > began)
 }
 
-/** The address is on the first line, and a refusal's reason on those after it. A browser that had no page yet has only the reason. */
+/** The address is the first line, and a refusal's reason is on those after it. A browser that had no page yet has only the reason. The address may hold spaces: what was secret in it is words now. */
 function one(row: EventRow): Browsed {
-  const said = row.detail ?? '', [top = '', ...rest] = said.split('\n')
-  const url = ADDRESS.test(top) ? top : undefined, refused = (url === undefined ? said : rest.join('\n')).trim()
+  const said = (row.detail ?? '').split('\n'), tried = TRIED_TO.test(row.title)
+  const url = !tried || (said.length > 1 && /^[a-z][a-z0-9+.-]*:/i.test(said[0] as string)) ? said[0] as string : ''
+  const refused = tried ? (url === '' ? said : said.slice(1)).join('\n').trim() || 'No reason was recorded.' : undefined
   const picture = row.paths?.[0]
-  return { at: row.at, what: row.title, ...(url === undefined || NO_PAGE.test(url) ? {} : { url }), ...(refused === '' ? {} : { refused }), ...(picture === undefined ? {} : { picture }) }
+  return { at: row.at, what: row.title, ...(url === '' || NO_PAGE.test(url) ? {} : { url }), ...(refused === undefined ? {} : { refused }), ...(picture === undefined ? {} : { picture }) }
 }
 
-const SHELLED = /^\s*(?:\S*\/)?tc\s+browser\s+([a-z]+)\b[^\n;&|`$<>]*$/
-/** What one tool call asked of the browser, or null when it asked nothing of it. A line that does more than that is a command. */
+const DID: Readonly<Record<string, string>> = { opened: 'open', clicked: 'click', typed: 'type', pressed: 'press', went: 'back', gave: 'upload' }
+/** Which ask a row answers, or null when its words are not known here. */
+export const verbOf = (what: string): string | null => TRIED_TO.exec(what)?.[1] ?? DID[/^\w+/.exec(what)?.[0].toLowerCase() ?? ''] ?? null
+
+/** One line that asks the browser and does nothing else: bare words, and quoted ones that a shell leaves as they are. */
+const SHELLED = /^\s*(?:\S*\/)?tc[ \t]+browser[ \t]+([a-z]+)(?:[ \t]+(?:'[^']*'|"(?:[^"$`\\]|\\["\\$`])*"|\\[^\n]|[^\s"'`$;&|<>()\\])+)*(?:[ \t]+2>&1)?\s*$/
+/** Codex hands its commands to a shell. */
+const WRAPPED = /^(?:\S*\/)?(?:ba|z)?sh -l?c (?:'((?:[^']|'\\'')*)'|"((?:[^"\\]|\\[\s\S])*)"|([^'"][\s\S]*))$/
+const bare = (command: string): string => { const m = WRAPPED.exec(command.trim()); return m === null ? command : m[1]?.replaceAll("'\\''", "'") ?? m[2]?.replace(/\\(["\\$`])/g, '$1') ?? m[3] ?? command }
+/** What one tool call asked of the browser, or null when it asked nothing of it. A line that does more than that is a command. Another server's tool of that name is another browser. */
 export function askedOf(name: string, input: Record<string, unknown>, command: string | null): string | null {
-  if (command !== null) return SHELLED.exec(command)?.[1] ?? null
-  return /^mcp__.*__browser$/.test(name) && typeof input.do === 'string' ? input.do : null
+  if (command !== null) return SHELLED.exec(bare(command))?.[1] ?? null
+  return /^(?:mcp__)?terminal[-_]canvas(?:__|\.)browser$/.test(name) && typeof input.do === 'string' ? input.do : null
 }
 
 /** What main writes after "Tried to", as a whole sentence. */
 const TRIED: Readonly<Record<string, string>> = { open: 'open a page', back: 'go back', click: 'click something', type: 'type something', press: 'press a key', upload: 'give it a file', picture: 'take a picture' }
-/** `Ada clicked "Save"`, and for one that did not happen, that it did not. */
+/** `Ada clicked "Save"`. One that was stopped may have happened all the same, as when the page never settled after it, so it is not said that it did not. */
 export function browsedWords(b: Pick<Browsed, 'what' | 'refused'>): string {
-  const did = `${b.what.slice(0, 1).toLowerCase()}${b.what.slice(1)}`
-  return b.refused === undefined ? did : `${did.replace(/^tried to (\w+)$/, (all, verb: string) => (TRIED[verb] === undefined ? all : `tried to ${TRIED[verb]}`))}, and could not`
+  const verb = b.refused === undefined ? undefined : TRIED_TO.exec(b.what)?.[1]
+  if (verb === undefined) return `${b.what.slice(0, 1).toLowerCase()}${b.what.slice(1)}`
+  return verb === 'wait' ? 'waited, and what it waited for did not come' : `tried to ${TRIED[verb] ?? verb}, and was refused or stopped`
 }

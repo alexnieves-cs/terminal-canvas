@@ -68,8 +68,8 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
   const onKey = (e: KeyboardEvent): void => {
     if (e.altKey || e.ctrlKey || e.metaKey || !(e.target instanceof HTMLElement)) return
     const on = e.target.matches('input[type="range"]')
-    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.shiftKey && !e.target.matches('pre, .proof-file__box')) { e.preventDefault(); setPlaying(false); go(moment(e.key === 'ArrowRight' ? 1 : -1), 'press') }
-    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.shiftKey && !on && !e.target.matches('pre, .proof-file__box, .proof-walk__event')) { e.preventDefault(); setPlaying(false); go(at + (e.key === 'ArrowRight' ? 1 : -1), 'press') }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.shiftKey && !e.target.matches('pre, .proof-file__box')) { e.preventDefault(); setPlaying(false); go(moment(e.key === 'ArrowRight' ? 1 : -1), 'press'); keep() }
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.shiftKey && !on && !e.target.matches('pre, .proof-file__box, .proof-walk__event')) { e.preventDefault(); setPlaying(false); go(at + (e.key === 'ArrowRight' ? 1 : -1), 'press'); keep() }
     else if (e.key === ' ' && on) { e.preventDefault(); if (!e.repeat) play() }
   }
 
