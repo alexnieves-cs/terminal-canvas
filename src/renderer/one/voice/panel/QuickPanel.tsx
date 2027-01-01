@@ -75,7 +75,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const talking = talk.stage !== 'off'
   const listening = useRef(talking)
   listening.current = talking
-  const explain = (): void => { setSetup(true); setSaid({ words: 'Talking needs a download first. What and why is below' }) }
+  const explain = (): void => { setSetup(true); if (state?.voice.model.state !== 'getting') setSaid({ words: 'Talking needs a download first. What and why is below' }) }
   const bar = useRef<PromptHandle>(null)
   const root = useRef<HTMLDivElement>(null)
 
@@ -214,6 +214,8 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     // Its first second: which repository is not known yet, and handing the words over would open the app for nothing.
     if (opening) { setSaid({ words: stuck ? 'Your rooms are not open, so nothing was started. Open Terminal Canvas and look there' : `Your rooms are still opening. Press ${asks ? 'Ask' : 'Start'} again in a moment` }); return }
     // Sent words stay until it is known that they arrived.
+    // The one before it is still on its way.
+    if (pending.current.has('say')) return
     const went = text
     after.current = false
     const a = await ask({ kind: 'say', text: went, ...(folder === undefined ? {} : { folder: folder.path }), ...(asks ? { question: true as const } : {}) }, 'say')

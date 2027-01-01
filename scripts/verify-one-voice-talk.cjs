@@ -167,7 +167,7 @@ async function byItself() {
 
   // ── No model yet ──
   await focus(); key('keyDown', 'Space'); await sleep(400); key('keyUp', 'Space')
-  ok('one-voice.setup.1 while it comes it says how far, and nothing listens', await has('52 of 141 MB') && (await js('t.ids')).length === 0 && await live() === 0, await words())
+  ok('one-voice.setup.1 while it comes it says how far, and nothing listens', await has('52 of 141 MB') && !(await words()).includes('needs a download first') && (await js('t.ids')).length === 0 && await live() === 0, await words())
   await shot('voice-getting')
   await tell(state({ model: { state: 'failed', reason: 'There is no room left on the disk' } })); const failed = await words()
   await js(press('Try again')); await sleep(80)
@@ -217,7 +217,7 @@ async function byItself() {
   ok('one-voice.press.7 put away before the microphone was open, it is closed as it opens', await live() === 0, say(await live()))
   await js(`window.mics = []; t.drops = []; t.gate = new Promise((r) => { window.may = r }); 0`); await js(`${MIC}.click()`); await sleep(80); await js('t.on.gone()'); await js('window.may(); t.gate = null; 0'); await sleep(400)
   ok('one-voice.press.8 put away before it was known that it may, the microphone is never opened, and main hears that it is over', await js('window.mics.length') === 0 && (await js('t.drops')).at(-1) === (await js('t.ids')).at(-1), say([await js('window.mics.length'), await js('t.drops')]))
-  await js(`t.gate = new Promise((r) => { window.may = r }); 0`); box = await where(); mouse('mouseDown'); await sleep(450); mouse('mouseUp'); await js('window.may(); t.gate = null; 0')
+  await js(`t.gate = new Promise((r) => { window.may = r }); 0`); box = await where(); await js(`window.ups = 0; window.addEventListener('pointerup', () => { window.ups += 1 }); 0`); mouse('mouseDown'); await sleep(450); mouse('mouseUp'); await until(async () => await js('window.ups') === 1); await js('window.may(); t.gate = null; 0')
   ok('one-voice.press.9 let go before it listened, it says to hold it', await has('Hold it for as long as you talk') && await js('window.mics.length') === 0, say([await words(), await js('window.mics.length')]))
   await js(`(() => { const real = window.wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms === 60000 ? 300 : ms, ...a); return true })()`); const n = (await js('t.dones')).length
   await js(`${MIC}.click()`); await open(); await until(async () => (await js('t.dones')).length === n + 1); const most = await words(), off = await live(); await heard('so much', { done: true })
@@ -254,6 +254,9 @@ async function byItself() {
   await js(typed('What failed today?')); await sleep(80); await js(press('Ask')); await sleep(80); await js(`${MIC}.click()`); await open(); await heard('and then', { done: true }); await js(`${MIC}.click()`); await open(); await heard('what now'); await js('window.reply(); 0'); await sleep(200)
   ok('one-voice.aloud.3 an answer that comes while you talk is not read into your microphone, and only what you say now is left to send', (await js('window.spoken')).filter(Boolean).length === 0 && await field() === 'and then what now', say([await js('window.spoken'), await field()]))
   await heard('what now', { done: true }); await js(typed(''))
+  await js(`t.hold = new Promise((r) => { window.reply = r }); 0`)
+  await js(typed('What failed today?')); await sleep(80); await js(press('Ask')); await sleep(80); await js(`${MIC}.click()`); await open(); await heard('and then', { done: true }); key('keyDown', 'Return'); key('keyUp', 'Return'); await sleep(100); await js('window.reply(); 0'); await sleep(200)
+  ok('one-voice.aloud.4 Enter before that answer came changes nothing about it', await field() === 'and then', say(await field())); await js(typed(''))
   await js('window.voices.pop(); window.spoken = []'); await ask()
   ok('one-voice.aloud.2 with no voice of its own nothing is said: the others are a service somewhere', (await js('window.spoken')).filter(Boolean).length === 0)
   w.destroy()
