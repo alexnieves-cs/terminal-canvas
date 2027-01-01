@@ -28,7 +28,6 @@ Closing an agent takes its spending with it. If that makes room in the budget, w
 Limits:
 - When a usage window starts anew, the app hears of it from the next agent that works, not from the clock.
 - A message you queued for the very agent that works still goes out when its turn reaches the budget. Everybody else waits.
-- Changing a message that waits puts it at the back of its agent's own line.
 - "Stop everybody" in a room takes back an order that only waits, so it does not stay in the conversation as never sent.
 
 ## A clashed file that was renamed
@@ -59,5 +58,5 @@ and "no violations" is not a violation.
 ## Checks
 
 - `scripts/verify-one-room-limits.cjs`: a room behind the real keeper, for how many work at once and for what may be spent.
-- `scripts/verify-one-room-clashes.cjs`: five ways to leave, move or settle a clash, in real repositories.
+- `scripts/verify-one-room-clashes.cjs`: six ways to leave, move or settle a clash, in real repositories.
 - `move.bring`, `saved.yours` in `scripts/verify-rooms.cjs`.
