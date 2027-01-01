@@ -13,7 +13,7 @@ import {
 import { BACKEND_ADAPTERS } from './backend-adapters'
 import type { AgentExitInfo, AgentProcess, AgentRunner } from './agent-runner'
 import { busyWith, handBackNote, together } from './agent-hands'
-import { capCrossing, contextTokens, imagesAllowed } from '@shared/agent-session'
+import { capCrossing, contextTokens, imagesAllowed, NOT_DELIVERED_STOPPED } from '@shared/agent-session'
 import {
   budgetCrossing,
   foldRateLimit,
@@ -327,6 +327,13 @@ interface QueueEntry {
   correction?: true
 }
 
+/** M1243. It has no turn of its own to end, and something it was told waits for a place among those that work. */
+const waitsForRoom = (s: Session): boolean => s.queue.some((q) => q.reason === 'concurrency')
+/** It works. So does one that ended its turn while its program is still closing (Codex, Copilot): its own next message goes out at that exit. */
+const takesAPlace = (s: Session): boolean => s.inFlight || (BACKENDS[s.backend].oneProcessPerTurn && s.proc !== undefined)
+/** Closing panels one after another is over within this. */
+const AFTER_CLOSING_MS = 300
+
 /** M322. What the transcript says about a message the agent never received because its process ended. */
 const NOT_DELIVERED_EXIT = 'not delivered: the agent stopped before this message was sent'
 
@@ -462,7 +469,6 @@ export class AgentSessionManager {
     // snapshot no longer carries it (the renderer's dismiss is local; this is
     // main's half, so a workspace switch does not resurrect a dismissed chip).
     if (session.auto === undefined && session.autoLast !== undefined) session.autoLast = undefined
-    const limits = this.deps.limits?.() ?? { maxConcurrent: 0, budgetUsd: 0, budgetWindowPercent: 0 }
     if (this.crossing() !== null) {
       // Nothing stored: a refused message is not a turn, and a transcript that
       // held it would show the user a message the agent never received.
@@ -477,8 +483,7 @@ export class AgentSessionManager {
       this.enqueue(session, text, images, 'with-you')
       return 'queued'
     }
-    const busy = [...this.sessions.values()].filter((s) => s.inFlight).length
-    if (limits.maxConcurrent > 0 && !session.inFlight && busy >= limits.maxConcurrent) {
+    if (!takesAPlace(session) && this.full()) {
       this.enqueue(session, text, images, 'concurrency')
       return 'queued'
     }
@@ -493,7 +498,8 @@ export class AgentSessionManager {
       return 'queued'
     }
     // M1122. The canvas's budget was raised since: what a person changed, and what waited while they had it, is heard first.
-    if (session.queue[0]?.news !== undefined || session.queue[0]?.reason === 'with-you') {
+    // M1243. And a limit may have gone up: what waited for it was said first.
+    if (session.queue[0]?.news !== undefined || session.queue[0]?.reason === 'with-you' || session.queue[0]?.reason === 'concurrency') {
       this.enqueue(session, text, images, 'in-flight')
       this.serveIfIdle(session)
       return 'queued'
@@ -534,7 +540,7 @@ export class AgentSessionManager {
     session.queue.splice(at < 0 ? session.queue.length : at, 0, { ...entry, correction: true })
     this.emitQueue(session)
     // M1122. Already being stopped, at a place where that breaks nothing.
-    return { result, interrupted: session.withYou === undefined && this.interrupt(id, 'correction') }
+    return { result, interrupted: session.withYou === undefined && this.cut(id, 'correction') }
   }
 
   /**
@@ -676,8 +682,26 @@ export class AgentSessionManager {
     this.writeUser(session, text, images)
   }
 
-  /** True when a request was written; false with no turn in flight. */
+  /**
+   * A person stops it. M1243: one that is only waiting for another agent to finish has no turn to cut, and stopping that
+   * other one would start it. So its message is kept in the conversation, marked as never sent.
+   */
   interrupt(id: string, why: InterruptWhy = 'stop'): boolean {
+    const session = this.sessions.get(id)
+    if (session === undefined || session.inFlight || session.withYou !== undefined || !waitsForRoom(session)) return this.cut(id, why)
+    // M97. An automatic run that waited is over, as it is when its turn is stopped.
+    this.resolveAuto(session, 'stopped')
+    // M1122. What a person changed in its folder stays true, and is heard when it next runs.
+    const dropped = session.queue.filter((q) => q.news === undefined)
+    session.queue = session.queue.filter((q) => q.news !== undefined).map((q) => ({ ...q, reason: 'in-flight' }))
+    this.markUndelivered(session, dropped, NOT_DELIVERED_STOPPED)
+    if (dropped.length > 0) this.emit({ id, type: 'queue-dropped', count: dropped.length })
+    this.emitQueue(session)
+    return true
+  }
+
+  /** True when a request was written; false with no turn in flight. */
+  private cut(id: string, why: InterruptWhy): boolean {
     const session = this.sessions.get(id)
     if (!session || !session.inFlight || !session.proc) return false
     // M90. codex has no interrupt door: the only stop is a kill, which the
@@ -779,7 +803,7 @@ export class AgentSessionManager {
     if (session.interrupting) { this.cutting(session, taken); return }
     const asking = [...session.pending.values()].filter((p) => !session.external.has(p.requestId))
     const busy = session.awaitingHandshake ? undefined : busyWith(session.turns, asking)
-    if (row.interrupts && (now || busy === undefined) && this.interrupt(session.id, 'taken')) {
+    if (row.interrupts && (now || busy === undefined) && this.cut(session.id, 'taken')) {
       taken.stopped = true
       session.stoppedForYou = true
       this.cutting(session, taken)
@@ -833,7 +857,7 @@ export class AgentSessionManager {
         this.emitQueue(session)
       }
       // Past the canvas's budget it waits, like everything else.
-      if (this.crossing() === null) this.serveIfIdle(session)
+      this.serveIfIdle(session)
       return { changed, told: note === null ? false : session.queue.some((q) => q.news !== undefined) ? 'later' : true, waited }
     })()
     return taken.giving
@@ -853,8 +877,34 @@ export class AgentSessionManager {
     return session.held === undefined && session.withYou === undefined ? this.takeNext(session) : undefined
   }
 
+  /**
+   * M1243. A turn ended, so another agent may work. One that was idle when its message had to wait has no turn of its
+   * own to end, so nothing else would ever send it. Whoever has waited longest is first.
+   */
+  private serveWaiting(): void {
+    if (this.crossing() !== null) return
+    const since = (s: Session): number => Math.min(...s.queue.map((q) => s.turns.find((t) => t.id === q.turnId)?.at ?? 0))
+    const waiting = [...this.sessions.values()].filter((s) => !takesAPlace(s) && waitsForRoom(s)).sort((a, b) => since(a) - since(b))
+    for (const s of waiting) {
+      if (this.full()) return
+      this.serveIfIdle(s)
+    }
+  }
+
+  /** As many work as may work at once. */
+  private full(): boolean {
+    const most = this.deps.limits?.().maxConcurrent ?? 0
+    return most > 0 && [...this.sessions.values()].filter(takesAPlace).length >= most
+  }
+
   private serveIfIdle(session: Session): void {
     if (session.inFlight || (BACKENDS[session.backend].oneProcessPerTurn && session.proc !== undefined)) return
+    // M1243. Handed back, or let go by its cap, while others fill the places or the budget is spent: it waits like anybody else.
+    if (this.full() || this.crossing() !== null) {
+      // All of them, or taking the first one back would leave the rest waiting for nothing.
+      if (session.queue.some((q) => q.reason !== 'concurrency')) { for (const q of session.queue) q.reason = 'concurrency'; this.emitQueue(session) }
+      return
+    }
     const next = this.nextFor(session)
     if (next === undefined) return
     this.startTurn(session, next.text, next.images)
@@ -941,7 +991,7 @@ export class AgentSessionManager {
     const session = this.sessions.get(id)
     if (!session || session.auto === undefined) return false
     this.resolveAuto(session, 'stopped')
-    if (session.inFlight) this.interrupt(id)
+    if (session.inFlight) this.cut(id, 'stop')
     return true
   }
 
@@ -1087,10 +1137,23 @@ export class AgentSessionManager {
     }
     session.status = 'disposed'
     this.emit({ id, type: 'status', status: 'disposed' })
+    this.serveSoon()
+  }
+
+  /**
+   * M1243. A closed agent leaves room for one that waits. Not at once: the panels of a workspace are closed one after
+   * another, and none of them may begin in between.
+   */
+  private soon: ReturnType<typeof setTimeout> | undefined
+  private serveSoon(): void {
+    clearTimeout(this.soon)
+    this.soon = setTimeout(() => this.roomAgain(), AFTER_CLOSING_MS)
+    this.soon.unref?.()
   }
 
   disposeAll(): void {
     for (const id of [...this.sessions.keys()]) this.dispose(id)
+    clearTimeout(this.soon)
   }
 
   list(): AgentSessionSnapshot[] {
@@ -1309,13 +1372,18 @@ export class AgentSessionManager {
       case 'ignored':
         session.counters.ignored += 1
         return
-      case 'rate-limit':
+      case 'rate-limit': {
         // Canvas-wide, not per session: the last event from any conversation
         // is the account's truth for the gauge and the window budget.
         this.rateLimitState = foldRateLimit(this.rateLimitState, event, this.now())
         this.emit({ id, ...event })
+        const stopped = this.budgetStopped
         this.enforceBudget()
+        // M1243. The window began anew: whoever waited through it goes on. Only here, where no agent is between ending a
+        // turn and taking its own next message: then two would begin for one place.
+        if (stopped && !this.budgetStopped) this.serveWaiting()
         return
+      }
       case 'unknown':
         session.counters.unknown += 1
         this.emit({ id, ...event })
@@ -1424,6 +1492,7 @@ export class AgentSessionManager {
         }
         if (continueAuto) this.autoContinue(session)
         session.stoppedForYou = undefined
+        this.serveWaiting()
         return
       }
       case 'permission-request':
@@ -1487,6 +1556,7 @@ export class AgentSessionManager {
         this.spawnTurnProcess(session, next.text, next.images)
         this.emit({ id, type: 'dequeued', text: next.text })
       }
+      this.serveWaiting()
       return
     }
     session.turnEnded = false
@@ -1534,7 +1604,8 @@ export class AgentSessionManager {
       ...(session.resumeLost === undefined ? {} : { resumeLost: session.resumeLost })
     })
     // M1122. Handed back while it was still being stopped: its message is waiting, and nothing else would send it.
-    if (kept && this.crossing() === null) this.serveIfIdle(session)
+    if (kept) this.serveIfIdle(session)
+    this.serveWaiting()
   }
 
   private dropAsks(session: Session): void {
@@ -1684,6 +1755,15 @@ export class AgentSessionManager {
       else this.holdAtSend(session)
       this.meterChanged(session)
     }
+    // M1243. More may work at once now, or more may be spent: whoever waited for that begins, and the next time the
+    // budget is reached is a new one, which stops them again.
+    this.roomAgain()
+  }
+
+  /** Something outside a turn made room: a limit went up, or an agent was closed and took what it had spent with it. */
+  private roomAgain(): void {
+    if (this.crossing() === null) this.budgetStopped = false
+    this.serveWaiting()
   }
 
   /**
@@ -1701,7 +1781,7 @@ export class AgentSessionManager {
     if (session.inFlight) {
       if (!BACKENDS[session.backend].interrupts) {
         if (session.proc) { session.abortReason = 'cap'; session.proc.kill() }
-      } else this.interrupt(session.id, 'limit')
+      } else this.cut(session.id, 'limit')
     }
     if (session.auto !== undefined) this.resolveAuto(session, 'stuck', 'cap')
     this.meterChanged(session)
@@ -1757,7 +1837,7 @@ export class AgentSessionManager {
         if (s.proc) { s.abortReason = 'budget'; s.proc.kill(); interrupted += 1 }
         continue
       }
-      if (this.interrupt(s.id, 'limit')) interrupted += 1
+      if (this.cut(s.id, 'limit')) interrupted += 1
     }
     for (const s of this.sessions.values()) {
       this.emit({ id: s.id, type: 'budget', spent: crossing.spent, limit: crossing.limit, interrupted, unit: crossing.unit })
