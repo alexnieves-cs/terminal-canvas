@@ -53,6 +53,15 @@ function world() {
   return { d, tell, check, until, canvas: p.canvas }
 }
 
+/** The slider on the proof: what was typed leads to what each commit holds, with nothing in between that nobody recorded. */
+async function playedBack(d, lane, agents, holds) {
+  const h = await d.lane.history({ base: 'c0ffee0', lane, edited: [] }), typed = []
+  for (const p of agents) for (const t of (await d.agentSession.transcript(p)).turns) for (const b of t.blocks) if (b.type === 'tool_use') for (const e of M.typedBy(b.name, b.input, '')) typed.push({ at: t.at, ...e })
+  const played = h.kind === 'read' ? M.historyOf(h, typed.sort((x, y) => x.at - y.at), (p) => p.slice(lane.length + 1)) : null, last = (played?.moments.length ?? 0) - 1
+  const lost = (played?.paths ?? []).filter((p) => played.moments.some((_, n) => 'not' in (played.stood(p, n) ?? {})) || played.stood(p, last) === null)
+  return typed.length === 0 || played === null || played.holes.length > 0 || lost.length > 0 || !played.paths.includes(holds) ? [`history: ${JSON.stringify([h.kind, played?.holes, lost])}`] : []
+}
+
 async function story(goal, s, i) {
   const w = world(), itemId = `draft-${s.id}`, seen = []
   const planned = await w.d.lead.plan({ goal })
@@ -83,12 +92,7 @@ async function story(goal, s, i) {
   if (!(await w.d.review.at({ repoRoot: lane.path, baselineSha: checked.tested?.base ?? '' })).files?.some((f) => f.path === 'docs/changes.md')) seen.push('what a person asked for changed nothing')
   const ready = await w.d.lane.merge({ lane: lane.path, dryRun: true }), merged = await w.d.lane.merge({ lane: lane.path, expectHead: ready.head })
   if (ready.kind !== 'ready' || merged.kind !== 'merged') seen.push(`merge: ${ready.kind}, ${merged.kind}`)
-  // The slider on the proof: what was typed leads to what each commit holds, with nothing in between that nobody recorded.
-  const h = await w.d.lane.history({ base: 'c0ffee0', lane: lane.path, edited: [] }), typed = []
-  for (const p of ['a', 'b', 'c']) for (const t of (await w.d.agentSession.transcript(p)).turns) for (const b of t.blocks) if (b.type === 'tool_use') for (const e of M.typedBy(b.name, b.input, '')) typed.push({ at: t.at, ...e })
-  const played = h.kind === 'read' ? M.historyOf(h, typed.sort((x, y) => x.at - y.at), (p) => p.slice(lane.path.length + 1)) : null, last = (played?.moments.length ?? 0) - 1
-  const lost = (played?.paths ?? []).filter((p) => played.moments.some((_, n) => 'not' in (played.stood(p, n) ?? {})) || played.stood(p, last) === null)
-  if (typed.length === 0 || played === null || played.holes.length > 0 || lost.length > 0 || !played.paths.includes('docs/changes.md')) seen.push(`history: ${JSON.stringify([h.kind, played?.holes, lost])}`)
+  seen.push(...await playedBack(w.d, lane.path, ['a', 'b', 'c'], 'docs/changes.md'))
   return seen
 }
 
@@ -140,6 +144,24 @@ void (async () => {
       if (told !== 'queued' || queued !== 1 || given.waited !== 1 || answers.some((t) => t.includes('"held"')) || !answers.some((t) => t.includes('"broken"'))) lost.push([wait, told, queued, given, answers.slice(-2)])
     }
     ok('practice.hands.2 one that breaks things, taken over at any step, still reports what it found; what is sent meanwhile waits', lost.length === 0, JSON.stringify(lost).slice(0, 700))
+
+    const cut = []
+    for (const nth of [1, 2]) {
+      const x = world().d, one = M.goalFor(M.IDEAS[0]).stories[0]
+      await x.lead.plan({ goal: M.IDEAS[0] })
+      const at2 = await x.board.lane({ itemId: `e-${one.id}`, chatPanelId: 'a' })
+      await x.agentSession.create({ id: 'a', cwd: at2.path })
+      let edits = 0, held = null
+      x.agentSession.onEvent((e) => { if (held === null && e.type === 'turn' && e.turn.blocks.some((b) => b.type === 'tool_result' && /^(Wrote|Changed)/.test(b.content)) && (edits += 1) === nth) held = x.agentSession.takeOver('a') })
+      await x.agentSession.send('a', M.buildOrder({ id: 'x', title: one.title }, M.refOf('x', 1)))
+      for (let i = 0; i < 1500 && held === null; i += 1) await sleep(2)
+      await sleep(10)
+      cut.push(...await playedBack(x, at2.path, ['a'], one.builds[0].path))
+      await x.agentSession.handBack('a')
+      for (let i = 0; i < 1500 && (await x.board.laneStatus({ path: at2.path })).ahead === 0; i += 1) await sleep(2)
+      cut.push(...await playedBack(x, at2.path, ['a'], one.builds[0].path), ...((await x.board.laneStatus({ path: at2.path })).ahead === 1 ? [] : ['it never went on']))
+    }
+    ok('practice.hands.3 one taken over right after an edit has made that edit, and the slider shows no hole then or later', cut.length === 0, cut.join('; '))
 
     const other = ['Find out why login fails', 'Make sign-in faster', 'Use more color on the home page', 'Download the logs'].map((g) => M.goalFor(g))
     ok('practice.words.1 a sentence no story fits says so in its plan, and two of them are two tasks', other.every((g) => /not what you asked for/.test(g.why)) && new Set(other.map((g) => g.stories[0].id)).size === 4)

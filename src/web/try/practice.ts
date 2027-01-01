@@ -140,13 +140,14 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
       putTurn(a, { id: messageId, role: 'assistant', at: now(), blocks: [{ type: 'text', text: words }] })
       await rest(420)
     }
-    const use = async (name: string, input: Record<string, unknown>, result: string, ms: number, bad = false): Promise<void> => {
+    const use = async (name: string, input: Record<string, unknown>, result: string, ms: number, bad = false, /** What it did. Before its result is told, or an agent stopped right after that has said what it never did. */ does?: () => void): Promise<void> => {
       const messageId = id('m'), toolUseId = id('u')
       const block: ContentBlock = { type: 'tool_use', id: toolUseId, name, input }
       emit({ id: a.snap.id, type: 'message-start', messageId })
       emit({ id: a.snap.id, type: 'block-start', index: 0, block })
       putTurn(a, { id: messageId, role: 'assistant', at: now(), blocks: [block] })
       await rest(ms)
+      does?.()
       putTurn(a, { id: id('r'), role: 'user', at: now(), blocks: [{ type: 'tool_result', toolUseId, content: result, isError: bad }] })
       await rest(260)
     }
@@ -167,9 +168,8 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
     }
     const change = async (l: Lane, c: Change): Promise<void> => {
       const had = l.files.get(c.path), is = sideOf(c, '-')
-      if (c.isNew === true && had === undefined) await use('Write', { file_path: `${l.path}/${c.path}`, content: is }, `Wrote ${c.path}`, 2600)
-      else await use('Edit', { file_path: `${l.path}/${c.path}`, ...editFor(had === undefined ? sideOf(c, '+') : sideOf(had, '-'), is) }, `Changed ${c.path}`, 2400)
-      write(l, c)
+      if (c.isNew === true && had === undefined) await use('Write', { file_path: `${l.path}/${c.path}`, content: is }, `Wrote ${c.path}`, 2600, false, () => write(l, c))
+      else await use('Edit', { file_path: `${l.path}/${c.path}`, ...editFor(had === undefined ? sideOf(c, '+') : sideOf(had, '-'), is) }, `Changed ${c.path}`, 2400, false, () => write(l, c))
     }
     const tests = (l: Lane): Promise<void> => {
       const bad = l.fault === 'shown'
