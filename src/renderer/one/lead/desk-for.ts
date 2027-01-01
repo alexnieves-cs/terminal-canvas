@@ -26,10 +26,11 @@ export function opened(workspaceId: string): () => void {
 const desks = new WeakMap<RoomsClient, { desk: Desk; engine: { current: OneEngine } }>()
 
 let limit = 0
+let optIn = false
 let reading = false
-/** `agents.maxConcurrent`, read again whenever a setting changes. */
+/** `agents.maxConcurrent` and `labs.agents`, read again whenever a setting changes. */
 function readLimit(): void {
-  const read = (): void => { void window.canvas.settings.list().then((rows) => { const v = rows.find((r) => r.id === 'agents.maxConcurrent')?.value; limit = typeof v === 'number' && v > 0 ? v : 0 }, () => undefined) }
+  const read = (): void => { void window.canvas.settings.list().then((rows) => { const v = rows.find((r) => r.id === 'agents.maxConcurrent')?.value; limit = typeof v === 'number' && v > 0 ? v : 0; optIn = rows.find((r) => r.id === 'labs.agents')?.value === true }, () => undefined) }
   if (reading) return
   reading = true
   read()
@@ -52,6 +53,7 @@ export function deskFor(engine: OneEngine): Desk {
     here: async () => (await window.canvas.workspace.list()).find((w) => w.active)?.id === engine.workspaceId && open === engine.workspaceId,
     plan: (req) => window.canvas.lead.plan(req),
     teammates: window.canvas.teammate,
+    engines: async () => ({ facts: await window.canvas.env.engines(), optIn }),
     rosterChanged: () => ref.current.reloadTeammates(),
     addTask: (t) => { ref.current.paletteActions.addWorkItem({ ...t, state: WORK_ITEM_STATES[0] as PersistedWorkItem['state'] }) },
     removeTask: (id) => (item(id) === undefined ? { kind: 'ran' } : ref.current.paletteActions.removeWorkItem(id)),

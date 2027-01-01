@@ -5,21 +5,18 @@ import type { ReviewIdentity } from '@shared/review-identity'
 import { busyWith, handoverState, waitingFor, type AgentId, type Room } from '@shared/rooms'
 import type { RunRow } from '@shared/run-ledger'
 import { approvals, getChat } from '@renderer/chat/chat-store'
-import { chatStateInput } from '@renderer/chat/chat-model'
 import { panelName } from '@renderer/palette/panel-name'
-import { panelState, type PanelStateWord } from '@renderer/panels/panel-state'
 import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
-import { getAgentState } from '@renderer/session/agent-state-store'
 import { getWatch } from '@renderer/watcher/watcher-store'
 import type { OneEngine, Place } from '../contract'
-import { floorRoom, type FloorSource } from '../floor/facts'
+import { floorRoom } from '../floor/facts'
+import { floorSource } from '../floor/use-floor'
 import { deskFor } from '../lead/desk-for'
 import { stepOf } from '../lead/words'
 import { leftWords, stepsLeft } from '../proof/hops'
 import { goes } from '../proof/steps'
 import { roomFacts } from '../room/facts'
 import { going } from '../room/still'
-import { handsOn } from '../screen/hands'
 import { answersOf } from './store'
 
 /**
@@ -68,29 +65,10 @@ function checksOf(engine: OneEngine, itemId: string, rows: RunRow[] | null): Che
   ]
 }
 
-function stateOf(engine: OneEngine, panelId: string): PanelStateWord | undefined {
-  const panel = engine.panels.find((p) => p.rect.id === panelId)
-  if (panel === undefined) return undefined
-  if (isChatPanel(panel)) {
-    const chat = getChat(panelId), input = chatStateInput(chat.snapshot, chat.turns.length > 0)
-    return panelState({ kind: 'chat', status: undefined, dormant: false, ...(input === undefined ? {} : { chat: input }) }, undefined)
-  }
-  if (!isTerminalPanel(panel)) return undefined
-  const session = engine.registry.get(panelId)
-  return panelState({ kind: 'terminal', status: session?.status, dormant: session?.dormant === true }, getAgentState(panelId))
-}
-
 const nameIn = (engine: OneEngine) => (agent: AgentId, panelId?: string): string | undefined => {
   if (agent.startsWith('t:')) return engine.teammates?.find((t) => t.id === agent.slice(2))?.name
   const panel = engine.panels.find((p) => p.rect.id === (panelId ?? agent.slice(2)))
   return panel === undefined ? undefined : panelName(panel)
-}
-
-function sourceOf(engine: OneEngine, rooms: readonly Room[]): FloorSource {
-  return {
-    nameOf: nameIn(engine), stateOf: (panelId) => stateOf(engine, panelId), titleOf: (id) => engine.workItems.find((w) => w.id === id)?.title,
-    roomNameOf: (id) => rooms.find((r) => r.id === id)?.name, factsOf: roomFacts, handsOn: (panelId) => handsOn(panelId) !== null
-  }
 }
 
 /** The person's own days: midnight to midnight here, however long daylight saving makes one. */
@@ -103,7 +81,7 @@ export function dayOf(at: number): { from: number; to: number } {
 export function factsNow(engine: OneEngine, runs: Runs, now = Date.now()): AnswerFacts | undefined {
   const rooms = engine.rooms.get()
   if (rooms === null) return undefined
-  const from = sourceOf(engine, rooms), floors = new Map(rooms.map((r) => [r.id, floorRoom(r, from)]))
+  const from = floorSource(engine, rooms), floors = new Map(rooms.map((r) => [r.id, floorRoom(r, from)]))
   const open = new Set(approvals().map((a) => a.requestId))
   // One you have just answered is still in the facts until the agent has heard it.
   const waits = new Map(rooms.map((r) => [r.id, waitingFor(r, roomFacts(r)).filter((w) => (w.kind === 'request' ? open.has(w.requestId) : w.kind === 'question' ? open.has(w.questionId) : true))]))
