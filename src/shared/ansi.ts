@@ -15,7 +15,8 @@
 const OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g
 const DCS = /\x1b[PX^_][^\x1b]*\x1b\\/g
 const CSI = /\x1b\[[0-?]*[ -/]*[@-~]/g
-const ESC_SHORT = /\x1b[@-Z\\-_]/g
+/** Two letters, and the three of a character set. `7` and `8` save the cursor and put it back: left in, they parted a key and hid it from the scrubber (M1405). */
+const ESC_SHORT = /\x1b(?:[@-Z\\-_=>78c]|[()*+\-./#%][0-9A-Za-z@<=>])/g
 const BEL = /\x07/g
 
 export function stripAnsi(text: string): string {

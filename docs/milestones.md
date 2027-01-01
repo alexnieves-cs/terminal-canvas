@@ -672,6 +672,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1254 | The sheet that starts a task shows the program its agent really runs on. [Log](build-log/m1254-start-sheet-engine.md). | ✅ done |
 | M1260 | The lead opens under the menu bar, and a closed window goes on working. [Log](build-log/m1260-menu-bar-panel.md). | ✅ done |
 | M1261 | Ask the lead, and answer what waits, from the menu bar panel. [Log](build-log/m1261-menu-bar-answers.md). | ✅ done |
+| M1262 | Hold to talk to the lead, with speech turned into text on the Mac. [Log](build-log/m1262-hold-to-talk.md). | ✅ done |
 | M1270 | Thirty busy agents in the One zoom window are timed on a Mac, movement by movement. [Log](build-log/m1270-the-measure.md). | ✅ done |
 | M1271 | The canvas under the One zoom window draws nothing, and hidden conversations are not drawn at all. [Log](build-log/m1271-the-covered-canvas.md). | ✅ done |
 | M1272 | The floor says which rooms wait to be looked over, and calls an agent the same thing everywhere. [Log](build-log/m1272-floor-words.md). | ✅ done |
@@ -705,6 +706,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1402 | One control sets how much you see of what an agent did, and its room remembers it. [Log](build-log/m1402-depth-everywhere.md). | ✅ done |
 | M1403 | A notification about a terminal you keep in a room opens it there. [Log](build-log/m1403-show-yours.md). | ✅ done |
 | M1404 | What counts as touching a terminal that was shown from outside. [Log](build-log/m1404-touched.md). | ✅ done |
+| M1405 | A password sent as Basic, and a key with a saved cursor in it. [Log](build-log/m1405-basic.md). | ✅ done |
+| M1406 | Three checks that failed on the Mac. [Log](build-log/m1406-mac-checks.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

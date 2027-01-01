@@ -112,6 +112,104 @@ function jwts(text: string): Cut[] {
   return cuts
 }
 
+/** The header that says what follows is a sign-in, as curl, JSON, code, YAML and a log write it. */
+const HEADS = /authorization\W{0,12}(?:value\W{0,6}|b["'])?$/i
+/** `Basic` and, for docker and npm, `auth`, with whatever a program puts between that and the letters. */
+const LEADS = /(basic|auth)(?:[\s"'`:=+\\]|%20){1,20}/gi
+/** JSON may write a slash as `\/`. No longer than this: a pattern that takes one letter or two at a time runs out of room in millions. */
+const TOKEN = String.raw`(?:[A-Za-z0-9+/_-]|\\/){4,65536}={0,2}`
+const BREAK = String.raw`(?:\r?\n|(?:\\r)?\\n)[ \t]{0,20}`
+/** Not a word, for behind the header, where the password may be in letters nobody can read here. */
+const MIXED = /[0-9+/=]|[a-z][A-Z]|[A-Z]{2}/
+
+/** A name and a password in base64 are letters with a colon. "Basic authentication" has the same shape and comes out as noise. */
+function signIn(token: string, half: boolean): boolean {
+  const letters = token.replace(/\\[rn]|[\\=\s]/g, '').replace(/-/g, '+').replace(/_/g, '/')
+  if ((letters.length < (half ? 6 : 8) && !token.endsWith('=')) || !MIXED.test(token)) return false
+  try {
+    const bytes = Uint8Array.from(atob(letters.slice(0, letters.length - (letters.length % 4 === 1 ? 1 : 0))), (c) => c.charCodeAt(0))
+    // `stream` forgives a last letter that is cut in two.
+    const plain = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true })
+    return /^[^\x00-\x08\x0b-\x1f\x7f-\x9f]+$/.test(plain) && (half || plain.includes(':'))
+  } catch { return false }
+}
+
+/** What each letter of base64 stands for. */
+const SIX = new Int8Array(128).fill(-1)
+for (const [i, c] of [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].entries()) SIX[c.charCodeAt(0)] = i
+SIX[45] = 62; SIX[95] = 63
+
+/**
+ * Where a name and a password in base64 that begin at `from` end, or -1. Read letter by letter and given up at the first
+ * that no text has: a log can have a first word on every line, and whatever stands behind each is read for it.
+ */
+function signInEnd(text: string, from: number): number {
+  const on = new RegExp(BREAK, 'y')
+  let end = -1, letters = 0, bits = 0, have = 0, more = 0, colon = false
+  for (let at = from, line = 0; line <= 12; line++) {
+    const begun = at
+    let here = 0, good = true
+    for (; at < text.length; at++) {
+      let c = text.charCodeAt(at)
+      if (c === 92 && text.charCodeAt(at + 1) === 47) { at++; c = 47 }
+      const six = c < 128 ? SIX[c] as number : -1
+      if (six === -1) break
+      // Long enough to be sure of: the rest of the word is its. With no colon yet it is none, or every `auth+` in one long
+      // word would be read to the end of it.
+      if (letters + here++ > 1200) { if (colon) continue; good = false; break }
+      bits = ((bits << 6) | six) & 0xfff; have += 6
+      if (have < 8) continue
+      have -= 8
+      const byte = (bits >> have) & 0xff
+      if (more > 0) { if (byte >> 6 !== 2) { good = false; break } more-- }
+      // `echo name:password | base64` has the line end in it.
+      else if ((byte < 32 && byte !== 9 && byte !== 10) || (byte > 126 && byte < 194) || byte > 244) { good = false; break }
+      else if (byte === 58) colon = true
+      else if (byte > 127) more = byte < 224 ? 1 : byte < 240 ? 2 : 3
+    }
+    if (!good || here < 2) break
+    letters += here
+    const pads = text.startsWith('==', at) ? 2 : text[at] === '=' ? 1 : 0
+    at += pads
+    // In the next line only when nothing else is in that word, and it is not one as short as `OK`.
+    if (line > 0 && (/[\w/+=-]/.test(text.charAt(at)) || (pads === 0 && here < 4))) break
+    if (colon && (letters >= 8 || pads > 0)) end = at
+    // And on from there only under a line as long as a wrapped one is.
+    if (pads > 0 || letters > 1200 || (line > 0 && here < 20)) break
+    on.lastIndex = at
+    if (!on.test(text) || on.lastIndex === begun) break
+    at = on.lastIndex
+  }
+  return end
+}
+
+/** M1405. `Authorization: Basic …` is a name and a password that anybody can read. */
+function basics(text: string): Cut[] {
+  const cuts: Cut[] = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, 'y'), on = new RegExp(`${BREAK}(${TOKEN})(?![\\w/+=.:-])`, 'y')
+  for (let m = leads.exec(text); m !== null; m = leads.exec(text)) {
+    const from = leads.lastIndex
+    let to = signInEnd(text, from)
+    if (m[1]!.length === 5 && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index))) {
+      // In letters that do not decode here. Known by the header before it, and by not being a word.
+      token.lastIndex = from
+      // What did decode may be only the first lines of it.
+      let last = to === -1 ? token.exec(text)?.[0] : text.slice(from, to).split(/[\r\n \t]|\\n/).pop()
+      if (to === -1 && last !== undefined && MIXED.test(last)) to = from + last.length
+      while (to !== -1 && last !== undefined && last.length >= 40 && !last.endsWith('=')) {
+        on.lastIndex = to
+        last = on.exec(text)?.[1]
+        if (last !== undefined && MIXED.test(last)) to = on.lastIndex
+        else break
+      }
+    }
+    // Refused, the next one may begin in what was just read: `"auth": "Basic …"`.
+    if (to === -1) { leads.lastIndex = m.index + m[1]!.length; continue }
+    cuts.push({ from, to, put: '[redacted password]' })
+    leads.lastIndex = to
+  }
+  return cuts
+}
+
 function found(text: string, rule: (typeof RULES)[number]): Cut[] {
   const cuts: Cut[] = []
   for (const m of text.matchAll(rule.pattern)) {
@@ -128,7 +226,7 @@ type Codes = { at: number; code: string }[]
 /** Every rule in turn, envelopes first, so a key inside one is one replacement and not many. A code inside what is replaced is kept, after it. */
 function scrub(text: string, codes: Codes): Redaction {
   let count = 0, out = text
-  for (const cuts of [envelopes, jwts, ...RULES.map((r) => (t: string) => found(t, r))]) {
+  for (const cuts of [envelopes, basics, jwts, ...RULES.map((r) => (t: string) => found(t, r))]) {
     const all = cuts(out)
     if (all.length === 0) continue
     count += all.length
@@ -146,8 +244,8 @@ function scrub(text: string, codes: Codes): Redaction {
   return { text: out, count }
 }
 
-/** Colours, "clear to the end of the line" and character sets: what a tool puts inside a word. A code that moves the cursor parts two words, and stays. */
-const CODE = /(?:\x1b\[|\x9b)[0-9;:]*[mK]|\x1b[()][A-Z0-9]/g
+/** Colours, "clear to the end of the line", modes and character sets: what a tool puts inside a word. A code that moves the cursor parts two words, and stays. */
+const CODE = /(?:\x1b\[|\x9b)(?:[0-9;:]*[mK]|\?[0-9;]*[hl])|\x1b(?:[()*+][A-Z0-9]|[=>7])/g
 
 export function redactSecrets(text: string): Redaction {
   if (!/[\x1b\x9b]/.test(text)) return scrub(text, [])
@@ -189,6 +287,11 @@ function withoutHalfAtEnd(out: string): string {
   if (key !== null) return out.slice(0, key.index)
   const token = runAtEnd(out, /[\w.~+/=-]/), before = runAtEnd(out.slice(0, token), /\s/)
   if (before < token && out.slice(0, before).endsWith('Bearer')) return out.slice(0, token)
+  const tail = out.slice(-8000), lead = [...tail.matchAll(LEADS)].at(-1)
+  if (lead !== undefined) {
+    const from = lead.index + lead[0].length, half = tail.slice(from)
+    if (/^[\w+/=\\\s-]+$/.test(half) && ((lead[1]!.length === 5 && !/\s/.test(half) && HEADS.test(tail.slice(Math.max(0, lead.index - 40), lead.index))) || signIn(half, true))) return out.slice(0, out.length - half.length)
+  }
   // `://user:pass` with its `@` cut off. A port looks the same and stays when what is before it is a host's name.
   const user = runAtEnd(out, /[^\s/@]/), colon = out.indexOf(':', user)
   if (colon === -1 || out.slice(Math.max(0, user - 3), user) !== '://') return out
@@ -198,9 +301,12 @@ function withoutHalfAtEnd(out: string): string {
 /** The same at the start, where nothing says what the end of a key is, so the whole word goes that the cut fell in. */
 function withoutHalfAtStart(text: string): string {
   // The end of a password, up to its `@`.
-  const out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, '')
+  let out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, '')
+  // Of `"auth": "…"` and `Basic …` the word before is cut, and the whole password is here.
+  const login = new RegExp(`^\\w{0,5}(?:[\\s"'\`:=+\\\\]|%?20){1,20}(${TOKEN})`).exec(out)
+  if (login !== null && signIn(login[1] as string, false)) out = out.slice(login[0].length)
   // `earer <token>`: the word before is all that says it is one. Cut right behind that word, a long word with a digit in it is taken for a token.
-  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
+  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^(?:a?s?ic|c)\s+(?=[\w+/-]{0,200}(?:[0-9=]|[a-z][A-Z]))[\w+/=-]{8,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
 }
 
 const WORD = /^(?:[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,}){0,5}|[a-z]?[A-Z]{1,4}|[a-zA-Z])[0-9]{0,4}$/
@@ -374,7 +480,7 @@ export function redactCut(text: string, cut: CutEnds): Redaction {
   // A code can be what was cut in half, and then it is no code and hides the key beside it.
   let plain = text.replace(CODE, '')
   if (cut.end === true) plain = plain.replace(/(?:[\x1b\x9b][[()?0-9;:]{0,60}|\x1b\][^\x07\x1b]{0,400})$/, '')
-  if (cut.start === 'word') plain = plain.replace(/^(?:\[?[0-9;:]{0,60}[mK]|\([A-Z0-9])/, '')
+  if (cut.start === 'word') plain = plain.replace(/^(?:\[?\??[0-9;:]{0,60}[mKhl]|[()*+][A-Z0-9])/, '')
   const { text: whole, count } = redactSecrets(plain)
   let out = cut.start || cut.end === true ? withoutRows(whole) : whole
   if (cut.start === 'word' && !out.startsWith('[redacted')) out = withoutHalfAtStart(out)

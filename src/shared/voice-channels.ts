@@ -13,5 +13,13 @@ export const PANEL = {
   SIZE: 'panel:size',
   /** Main to panel. */
   STATE: 'panel:state',
-  SHOWN: 'panel:shown'
+  SHOWN: 'panel:shown',
+  GONE: 'panel:gone',
+  /** M1262. Talking: panel to main, and the words back. */
+  VOICE: 'panel:voice',
+  LISTEN: 'panel:listen',
+  SOUND: 'panel:sound',
+  DONE: 'panel:done',
+  DROP: 'panel:drop',
+  HEARD: 'panel:heard'
 } as const
