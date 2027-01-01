@@ -641,6 +641,9 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 | M1200 | An agent can have a browser of its own, and main keeps its limits. [Log](build-log/m1200-agent-browser.md). | ✅ done |
 | M1210 | Accept, send back, allow and deny from outside the window, through one door. [Log](build-log/m1210-decide.md). | ✅ done |
+| M1220 | A thing can be one line, short, or all of it, and a pinch goes between them. [Log](build-log/m1220-three-depths.md). | ✅ done |
+| M1221 | Short forms of words, runs, changes and plans, made by rule. [Log](build-log/m1221-short-forms.md). | ✅ done |
+| M1222 | What an agent said, ran and changed opens and folds in its own screen. [Log](build-log/m1222-depths-in-an-agents-screen.md). | ✅ done |
 | M1230 | The lead answers questions from the record, with cards you can check. [Log](build-log/m1230-answers.md). | ✅ done |
 | M1231 | A question that needs judgment can be asked of the lead's planner. [Log](build-log/m1231-ask-the-planner.md). | ✅ done |
 | M1232 | A question in the prompt bar is answered above it, and everything it says can be opened. [Log](build-log/m1232-answers-on-the-bar.md). | ✅ done |
