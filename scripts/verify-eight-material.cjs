@@ -28,8 +28,8 @@ const { settingDef } = load('src/shared/settings-schema.ts', 'eight-settings.cjs
 // ── the switch ──────────────────────────────────────────────────────────────
 {
   const def = settingDef('labs.oneZoom')
-  ok('eight.switch.1 the One zoom switch is a declared setting, off by default', def !== undefined && def.type === 'boolean' && def.default === false && def.planWritable !== true && LABS.labsOff(() => undefined).has('oneZoom'))
-  ok('eight.switch.2 Full mode does not turn it on: only its own switch does', LABS.labsOff((id) => id === LABS.FULL_SETTING ? true : undefined).has('oneZoom') && !LABS.labsOff((id) => id === 'labs.oneZoom' ? true : undefined).has('oneZoom'))
+  ok('eight.switch.1 the One zoom switch is a declared setting, on by default since M1407, and no plan can write it', def !== undefined && def.type === 'boolean' && def.default === true && def.planWritable !== true && !LABS.labsOff(() => undefined).has('oneZoom'))
+  ok('eight.switch.2 Full mode does not turn it back on: only its own switch does', LABS.labsOff((id) => id === LABS.FULL_SETTING ? true : id === 'labs.oneZoom' ? false : undefined).has('oneZoom'))
 }
 
 // ── names in the prompt bar ─────────────────────────────────────────────────

@@ -21,9 +21,9 @@ class Guard extends Component<{ children: ReactNode }, { why: string | null }> {
     if (this.state.why === null) return this.props.children
     return (
       <div role="alert" style={{ position: 'fixed', insetInline: 0, bottom: 0, zIndex: 1000, padding: 16, background: 'var(--s-3)', color: 'var(--fg)' }}>
-        The new design stopped: {this.state.why}. Your agents are still running.{' '}
+        Your rooms stopped: {this.state.why}. Your agents are still running.{' '}
         <button type="button" onClick={() => this.setState({ why: null })}>Try again</button>{' '}
-        <button type="button" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Turn it off</button>
+        <button type="button" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Go to the canvas</button>
       </div>
     )
   }

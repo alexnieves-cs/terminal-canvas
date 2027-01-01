@@ -87,7 +87,7 @@ export function quickView(k: Known): QuickView {
     for (const a of room.asking) waits.push({ ...door.asked(a.panelId), id: `${room.id}/asking/${a.id}`, room: room.name, line: text({ who: a.name, text: a.word }), place: a.panelId === undefined ? here : { level: 'screen', roomId: room.id, panelId: a.panelId } })
     for (const a of k.desk.asks.filter((x) => x.roomId === room.id && !room.waiting.some((w) => 'itemId' in w && w.itemId === x.itemId))) waits.push({ id: `${room.id}/lead/${a.kind}/${a.itemId}`, room: room.name, line: sentence(a.say), place: here })
   }
-  if (k.outside.needs.length > 0) waits.push({ id: 'outside', room: 'The current app', line: `${k.outside.needs.join(', ')} ${k.outside.needs.length === 1 ? 'needs' : 'need'} you, outside any room`, place: { level: 'floor' } })
+  if (k.outside.needs.length > 0) waits.push({ id: 'outside', room: 'The canvas', line: `${k.outside.needs.join(', ')} ${k.outside.needs.length === 1 ? 'needs' : 'need'} you, outside any room`, place: { level: 'floor' } })
   return {
     ...shown, waits,
     rooms: k.floor.map((r) => {

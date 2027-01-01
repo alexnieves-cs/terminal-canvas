@@ -10,13 +10,13 @@ import './settings.css'
 
 /**
  * M1280. THE NEW WINDOW'S SETTINGS: one sheet, from the button at the top right and from ⌘, at every level.
- * It has what the new window itself obeys. The rest is still in the current app, and it says so.
+ * It has what the new window itself obeys. The rest is still on the canvas, and it says so.
  */
 export default function SettingsPart(part: PartProps): JSX.Element {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    // On the window's own root and never on `window`, which hears no key while the current app is covered (covered.ts).
+    // On the window's own root and never on `window`, which hears no key while the canvas is covered (covered.ts).
     const root = button.current?.closest<HTMLElement>('.one')
     if (root == null) return undefined
     const onKey = (e: KeyboardEvent): void => {
@@ -66,7 +66,7 @@ function Sections(props: SectionProps): JSX.Element {
         <ChoiceLine title="Sounds" words="One quiet sound when something needs you, and for what breaks, is fixed or is accepted. In the background means only while you are in another window." value={sounds.value} options={SOUNDS} onChange={(v) => { sounds.set(v); if (v !== 'off') sample() }} problem={sounds.problem} />
       </Section>
       {filledSections().map(({ id, title, Body }) => <Section key={id} title={title}><Body {...props} /></Section>)}
-      <p className="one-set__rest">Everything else is in the current app’s settings.</p>
+      <p className="one-set__rest">Everything else is in Settings on the canvas.</p>
     </>
   )
 }

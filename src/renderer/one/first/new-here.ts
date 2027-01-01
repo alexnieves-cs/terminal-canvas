@@ -8,8 +8,8 @@ import type { OneEngine } from '../contract'
  * lane shows them that instead; it asks this same question, so the two are
  * never on the floor together.
  *
- * Not asked: whether they used 7.x. Everybody who can turn the new window on
- * has been through 7.x's setup, so that would be nobody. (Ask again when `labs.oneZoom` is on for everybody.) Somebody with work in
+ * Not asked: whether they used 7.x. The window is on for everybody (M1407), so
+ * somebody new lands here first and 7.x's setup waits on the canvas. Somebody with work in
  * another workspace can see the card in an empty one, and "Not now" ends it.
  *
  * False while the rooms are not read yet. Reads only.

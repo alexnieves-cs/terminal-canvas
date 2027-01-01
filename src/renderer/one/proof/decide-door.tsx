@@ -43,7 +43,7 @@ const BUSY_MS = 6 * 60_000
 
 const no = (kind: DecideNo, reason: string): DecideReply => ({ kind: 'no', no: kind, reason })
 const GONE = no('gone', 'That does not wait for you any more in the workspace that is open.')
-const OFF = no('closed', 'The new window was closed in the middle of this, before anything was done. Open it and try again.')
+const OFF = no('closed', 'Your rooms were closed in the middle of this, before anything was done. Open them and try again.')
 const MOVED = no('moved', 'It moved while you were looking, so nothing was done. Open it again to see it as it is now.')
 
 /** One reading of a piece of work. `whole`: everything was read, and the folder still held exactly this. */

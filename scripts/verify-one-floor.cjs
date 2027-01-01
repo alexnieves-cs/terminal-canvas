@@ -57,7 +57,7 @@ const { roomScene } = require('./one-floor-scene.cjs')
   const out = F.outsideRooms(before, [{ panelId: 'a6', name: 'Finn' }, { panelId: 'z1', name: 'Iris' }, { panelId: 'z2', name: 'Kit' }], (p) => (p === 'z2' ? work : need))
   const calm = see(before, { stateOf: () => undefined }).map((r) => ({ ...r, waiting: [], needs: 0 }))
   const told = H.headline(calm, 9, out)
-  ok('one-floor.facts.13 an agent in no room that needs you is counted once and named, with where it is', out.needs.length === 1 && out.needs[0] === 'Iris' && told.about === '1 thing needs you.' && told.sub.endsWith('. Iris needs you in the current app, outside any room') && H.headline(calm, 9).about === 'Nothing needs you.', say([out, told]))
+  ok('one-floor.facts.13 an agent in no room that needs you is counted once and named, with where it is', out.needs.length === 1 && out.needs[0] === 'Iris' && told.about === '1 thing needs you.' && told.sub.endsWith('. Iris needs you on the canvas, outside any room') && H.headline(calm, 9).about === 'Nothing needs you.', say([out, told]))
   const strange = structuredClone(scene.now())[0]
   strange.reviewed = false
   const alone = H.headline([{ ...calm[0], unread: true }, { ...calm[1], unread: true }], 9), both2 = H.headline([{ ...calm[0], unread: true }, { ...calm[1], needs: 1 }], 9)

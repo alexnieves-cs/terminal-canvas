@@ -25,6 +25,7 @@ import { DepthRoom } from './depth'
 import { Extras } from './extras'
 import { keptAsYours } from '@renderer/canvas/yours-guard'
 import { panelName } from '@renderer/palette/panel-name'
+import { notifyDone } from '@renderer/shell/toast'
 
 /** Kept free of cards on the floor: the headline, and the lead's prompt bar. */
 const CLEAR = { top: 186, bottom: 132, /** What camera.css leaves under a screen. */ screen: 128 }
@@ -35,16 +36,16 @@ const UNDER = '.app, body > .mv, body > .skills-ws, body > [data-rd-settings-hos
 /** Long enough to read twice, and gone before it is old news. */
 const SAID_MS = 8000
 
-/** What a menu command that belongs to the current app's canvas gets for an answer. Never silence: a dead menu row reads as a broken one. */
+/** What a menu command that belongs to the canvas gets for an answer. Never silence: a dead menu row reads as a broken one. */
 const ELSEWHERE: Record<Exclude<OneCommand['kind'], 'show'>, string> = {
-  'new-task': 'New task is in the current app for now.',
-  'new-panel': 'New panel is in the current app.',
-  'spawn-saved': 'Nothing was started. Saved commands open in the current app.',
-  'save-command': 'Nothing was saved. Save a panel as a command in the current app.',
-  tidy: 'Tidy works in the current app.',
-  flip: 'Flip works in the current app.',
-  feedback: 'Prepare feedback works in the current app.',
-  reset: 'Nothing was reset. The canvas can be reset in the current app.'
+  'new-task': 'New task is on the canvas for now.',
+  'new-panel': 'New panel is on the canvas.',
+  'spawn-saved': 'Nothing was started. Saved commands open on the canvas.',
+  'save-command': 'Nothing was saved. Save a panel as a command on the canvas.',
+  tidy: 'Tidy works on the canvas.',
+  flip: 'Flip works on the canvas.',
+  feedback: 'Prepare feedback works on the canvas.',
+  reset: 'Nothing was reset. The canvas is reset while it is in front.'
 }
 
 /**
@@ -139,7 +140,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
         if (room !== undefined) setPlace({ level: 'screen', roomId: room.id, panelId: id, outside: true })
         // Null is "not read", which is not "in no room". And only this workspace's rooms are held.
         else if (all == null) say('The rooms could not be read, so that agent was not found.')
-        else if (panelsRef.current.some((p) => p.rect.id === id)) say('That is not in a room. It is in the current app.')
+        else if (panelsRef.current.some((p) => p.rect.id === id)) say('That is not in a room. It is on the canvas.')
         else say('That agent is not in this workspace.')
       }
       if (client.get() === null) client.load().then(show, show)
@@ -203,7 +204,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
       <LeadKeeper engine={engine} />
       <RuleAccept engine={engine} />
       {/* The switch lives in Settings, and Settings is under this window. Without a way out here, turning it on is a trap. */}
-      <Button look="quiet" className="one__leave" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Back to the current app</Button>
+      <Button look="quiet" className="one__leave" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false).then(() => notifyDone('This is the canvas', 'View, then Your Rooms, goes back to your rooms')) }}>Back to the canvas</Button>
     </div>,
     document.body
   )

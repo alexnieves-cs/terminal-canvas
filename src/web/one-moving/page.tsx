@@ -103,7 +103,7 @@ function Page(): JSX.Element {
       <LevelBar place={place} go={go} nameOf={nameOf} inward={() => {}} />
       <LeadPart engine={engine} place={place} go={go} shown />
       <MovingPart engine={engine} place={place} go={go} shown />
-      <button type="button" className="z8-btn one__leave" data-look="quiet">Back to the current app</button>
+      <button type="button" className="z8-btn one__leave" data-look="quiet">Back to the canvas</button>
     </div>
   )
 }

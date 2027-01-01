@@ -11,7 +11,9 @@ import { FULL_SETTING, isFullMode, labsOff, type LabId } from '@shared/labs'
  * so a launch never flashes a hidden door and then takes it away.
  */
 
-let off: ReadonlySet<LabId> = labsOff(() => undefined)
+// M1407. Except the One zoom window, which waits for the answer: it is a whole
+// window, and a person who went back to the canvas would see it come and go at every launch.
+let off: ReadonlySet<LabId> = new Set<LabId>([...labsOff(() => undefined), 'oneZoom'])
 // M642. Simple until the first read says otherwise, for the same no-flash reason.
 let full = false
 const listeners = new Set<() => void>()

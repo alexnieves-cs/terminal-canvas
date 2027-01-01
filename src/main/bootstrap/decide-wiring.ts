@@ -16,7 +16,7 @@ import type { Stores } from './stores'
  */
 export function createDecideWiring(state: MainState, stores: Pick<Stores, 'layoutStore' | 'runLedger' | 'decisionAudit'>): Decide {
   const decide = createDecide({
-    closed: () => (!oneZoomOpen(stores.layoutStore) ? 'The new window is off, so nothing can be answered from here. Turn it on in Settings.'
+    closed: () => (!oneZoomOpen(stores.layoutStore) ? 'The app is showing the canvas, so nothing can be answered from here. Choose View, then Your Rooms.'
       : liveContents(state) === null ? 'The window is closed, so nothing can be answered from here. Open Terminal Canvas first.'
         : readyContents(state) === null ? 'The window is still opening. Try again in a moment.' : null),
     ask: async (req, ms) => {
