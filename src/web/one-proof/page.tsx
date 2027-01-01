@@ -149,7 +149,7 @@ if (scene === 'format') commits[0]!.files['src/export/to-csv.ts'] = blob(`// for
 const git: ReplayGitResult = { kind: 'read', base: BASE, tip: 'c1', squashed: false, folders: [LANE], apart: [], files: Object.fromEntries(Object.keys(files).map((p) => [p, p in first ? blob(first[p]!) : null])), commits, blobs }
 delete git.files['README.md']
 for (const c of commits) delete c.files['README.md']
-const seen = Object.keys(git.files).sort().map((path) => ({ path, added: 20, removed: 1, status: ' M' }))
+const seen = Object.keys(git.files).sort().map((path) => ({ path, added: diffOf(path).filter((l) => l.kind === 'add').length, removed: diffOf(path).filter((l) => l.kind === 'del').length, status: ' M' }))
 /** From its first line that is not the same to its last: close enough to git's to look at. */
 function diffOf(path: string): Array<{ kind: string; text: string }> {
   const text = (b: string | null | undefined): string[] => { const t = b == null ? undefined : blobs[b]; return t !== undefined && 'text' in t ? t.text.replace(/\n$/, '').split('\n') : [] }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
+import { outward } from '@shared/outward'
 import { checkOutputShown, type CheckOutputRead } from '@shared/check-output'
 import { displayPath } from '@shared/display-path'
 
@@ -79,7 +80,7 @@ export function CheckRunOutput({ outputId, subject, fallback }: {
   return (
     <div className="check-run" data-check-run="ok" data-check-run-id={r.runId}>
       <dl className="check-run__facts">
-        <dt>Command</dt><dd><code>{r.command}</code></dd>
+        <dt>Command</dt><dd><code>{outward(r.command, subject).text}</code></dd>
         <dt>Directory</dt><dd title={r.cwd}>{displayPath(r.cwd).short}</dd>
         <dt>Ran</dt><dd>{new Date(r.startedAt).toLocaleString()} · {formatDuration(r.endedAt - r.startedAt)}</dd>
         <dt>Ended</dt><dd data-check-run-ended>{endedWords(r.exitCode, r.signal)}</dd>

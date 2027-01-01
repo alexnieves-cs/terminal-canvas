@@ -9,7 +9,7 @@ const { ok, results } = require('./lib/checks.cjs').createChecks()
 const dir = fs.mkdtempSync(join(tmpdir(), 'tc-one-made-')), out = join(dir, 'made.cjs')
 buildSync({ stdin: { resolveDir: ROOT, loader: 'ts', contents: `
   export { asChange } from './src/renderer/one/proof/as-change'
-  export { tallyOf } from './src/renderer/one/depth/change'
+  export { tallyOf, changeForms, rowsOf } from './src/renderer/one/depth/change'
   export { parseDiffLines } from './src/main/git-args'` }, outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') } })
 const T = require(out), say = (x) => JSON.stringify(x)
 const repo = join(dir, 'r'); fs.mkdirSync(repo)
@@ -17,10 +17,11 @@ const g = (...a) => { try { return execFileSync('git', ['-C', repo, '-c', 'user.
 const put = (f, t) => fs.writeFileSync(join(repo, f), t)
 const KEY = ['-----BEGIN RSA PRIVATE KEY-----', ...Array.from({ length: 6 }, (_, i) => `MIIEow${String(i).repeat(58)}`), '-----END RSA PRIVATE KEY-----'], TOKEN = `ghp_${'a1B2'.repeat(9)}`
 const many = Array.from({ length: 40 }, (_, i) => `line ${i}`)
-g('init', '-q', '-b', 'main'); put('a.ts', many.join('\n') + '\n'); put('gone.ts', 'x\n'); put('dash.sql', '-- one\n-- two\n'); put('long.ts', 'x\n'); g('add', '-A'); g('commit', '-qm', 'base')
+g('init', '-q', '-b', 'main'); put('a.ts', many.join('\n') + '\n'); put('gone.ts', 'x\n'); put('dash.sql', '-- one\n-- two\n'); put('long.ts', 'x\n'); put('old.pem', KEY.join('\n') + '\n'); put('swap.ts', `t = ${TOKEN}\n`); put('ren.ts', many.join('\n') + '\n'); g('add', '-A'); g('commit', '-qm', 'base')
 put('a.ts', many.map((l, i) => (i === 3 ? 'LINE 3' : i === 30 ? `token = ${TOKEN}` : l)).join('\n') + '\nend')
-fs.rmSync(join(repo, 'gone.ts')); put('dash.sql', '-- two\n'); put('new.pem', [...KEY, 'after', ''].join('\n')); put('long.ts', Array.from({ length: 900 }, (_, i) => `n${i}`).join('\n'))
-const read = (path, untracked = false) => { const p = T.parseDiffLines(untracked ? g('diff', '--no-index', '--', '/dev/null', path) : g('diff', 'HEAD', '--', path)); return T.asChange({ path, added: 0, removed: 0, binary: false, untracked }, { kind: 'diff', ...p }) }
+fs.rmSync(join(repo, 'gone.ts')); fs.rmSync(join(repo, 'old.pem')); put('swap.ts', `t = ${TOKEN.replace('a1B2', 'Z9y8')}\n`); g('mv', 'ren.ts', 'renamed.ts'); put('renamed.ts', many.join('\n') + '\nmore\n'); put('dash.sql', '-- two\n'); put('new.pem', [...KEY, 'after', ''].join('\n')); put('long.ts', Array.from({ length: 900 }, (_, i) => `n${i}`).join('\n'))
+const read = (path, untracked = false, renamedFrom) => { const [added, removed] = g('diff', '-M', 'HEAD', '--numstat', '--', ...(renamedFrom ? [renamedFrom] : []), path).split('\t').map(Number)
+  const p = T.parseDiffLines(untracked ? g('diff', '--no-index', '--', '/dev/null', path) : g('diff', 'HEAD', '--', path)); return T.asChange({ path, added, removed, binary: false, untracked, ...(renamedFrom ? { renamedFrom } : {}) }, { kind: 'diff', ...p }) }
 const count = (c) => { const t = T.tallyOf(c); return [c.length, c[0].path, c[0].is, t.added, t.gone] }
 
 const a = read('a.ts')
@@ -29,6 +30,10 @@ ok('one-proof.made.2 a deleted file, a new one, and removed lines that begin wit
 const words = say([a, read('new.pem', true)])
 ok('one-proof.made.3 no key is in it, on one line or over many, and what stands after one still is', !words.includes(TOKEN) && !words.includes('MIIEow') && words.includes('"after"'), words.slice(-300))
 ok('one-proof.made.4 where only the start is known, or there is no text, there is nothing to count', read('long.ts') === null && T.asChange({ path: 'p' }, { kind: 'binary' }) === null && T.asChange({ path: 'p' }, { kind: 'unavailable' }) === null, '')
+const key = read('old.pem'), swap = read('swap.ts'), line = T.changeForms(swap, T.rowsOf(swap)).line
+ok('one-proof.made.5 a key that was taken out is gone with every line git counts', say(count(key)) === say([1, 'old.pem', 'deleted', 0, KEY.length]) && !say(key).includes('MIIEow'), say(count(key)))
+ok('one-proof.made.6 one key in place of another is told as a change, and not as a line ending', /another one, hidden here/.test(line) && !say(swap).includes('ghp_'), line)
+ok('one-proof.made.7 a renamed file is not told as a new one, and neither is a count that is not what git counted', read('renamed.ts', false, 'ren.ts') === null && T.asChange({ path: 'a.ts', added: 9, removed: 2, untracked: false }, { kind: 'diff', ...T.parseDiffLines(g('diff', 'HEAD', '--', 'a.ts')) }) === null, '')
 fs.rmSync(dir, { recursive: true, force: true })
 const bad = results.filter((r) => !r.pass)
 console.log(`${results.length - bad.length}/${results.length} checks passed`)

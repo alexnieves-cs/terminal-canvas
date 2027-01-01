@@ -199,9 +199,11 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
     </>
   )
 
+  // What it is remembered by is written on the page too.
+  const made = (kind: string, name: string): string => `proof:${item.id}:${kind}:${outward(name, 'a name').text}`
   const draw: Drawn = {
-    file: (f, base, root, plain) => <MadeFile id={`proof:${item.id}:file:${f.path}`} file={f} base={base} root={root} now={receipt.change?.content ?? ''} plain={plain} />,
-    check: (c, row) => <MadeCheck id={`proof:${item.id}:check:${c.command}`} command={c.command} outcome={c.outcome} outputId={c.outputId} subject={item.title} row={row} />
+    file: (f, base, root, plain) => <MadeFile id={made('file', f.path)} file={f} base={base} root={root} now={receipt.change?.content ?? ''} plain={plain} />,
+    check: (c, row) => <MadeCheck id={made('check', c.command)} command={c.command} outcome={c.outcome} outputId={c.outputId} subject={item.title} row={row} />
   }
   const hops = hopsOf(events, receipt.change ?? state.change)
   const trust = trustOf(receipt, hopsOf(standingEvents(events), receipt.change ?? state.change), nameOf, room !== undefined, checks === null)

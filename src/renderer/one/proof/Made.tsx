@@ -18,16 +18,18 @@ import { asChange } from './as-change'
 const AT_ONCE = 4
 let busy = 0
 const waiting: Array<() => void> = []
+/** The next that somebody still waits for. */
+function more(): void { while (busy < AT_ONCE && waiting.length > 0) waiting.shift()?.() }
 function inTurn<T>(go: () => Promise<T>): { done: Promise<T>; drop: () => void } {
   let dropped = false
   const done = new Promise<T>((resolve, reject) => {
-    const begin = (): void => {
-      if (dropped) { waiting.shift()?.(); return }
+    waiting.push(() => {
+      if (dropped) return
       busy += 1
-      void go().then(resolve, reject).finally(() => { busy -= 1; waiting.shift()?.() })
-    }
-    if (busy < AT_ONCE) begin(); else waiting.push(begin)
+      void Promise.resolve().then(go).then(resolve, reject).finally(() => { busy -= 1; more() })
+    })
   })
+  more()
   return { done, drop: () => { dropped = true } }
 }
 
@@ -40,7 +42,7 @@ export function MadeFile({ id, file, root, base, now, plain }: { id: string; fil
     void read.done.then((d) => { if (live) setDiff(d) }, () => { if (live) setDiff({ kind: 'unavailable' }) })
     return () => { live = false; read.drop() }
   }, [root, base, file.path, file.untracked, now])
-  const made = useMemo(() => (diff === null ? null : asChange(file, diff)), [diff, file.path, file.untracked]) // eslint-disable-line react-hooks/exhaustive-deps
+  const made = useMemo(() => (diff === null ? null : asChange(file, diff)), [diff]) // eslint-disable-line react-hooks/exhaustive-deps
   return made === null ? <>{plain}</> : <ChangeDepth id={id} files={made} start="line" />
 }
 
