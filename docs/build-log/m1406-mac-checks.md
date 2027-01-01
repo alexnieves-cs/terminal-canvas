@@ -10,7 +10,8 @@ check's mistake, and both can be seen on Linux with `--force-device-scale-factor
   pointer: on the Mac the field, with words in it, where the first Escape leaves the field and the second closes the sheet. The
   check puts the keyboard on the sheet first, and says where it had been.
 - `depth.hand.3` read a card of a room that the camera had just left, and `depth.hand.1` once had a frame as long as the
-  pause between two pushes. The first keeps the last answer it had; the second pushes again.
+  pause between two pushes. The first keeps the last answer it had; the second pushes again. `depth.all.2`
+  looked for a card on its way after 60 ms, when a slow machine had it there already; it goes on as soon as the card moves.
 
 Also here
 
@@ -19,4 +20,4 @@ Also here
 - `sherpa-onnx` 2.0.4 is a dependency (Apache-2.0, no install script, nothing under it). Nothing uses it yet: it is for hold to
   talk (M1262), which hears on this computer and sends nothing.
 
-Checks: the four above, and `verify:one-redact` 14.
+Checks: those above, and `verify:one-redact` 14.
