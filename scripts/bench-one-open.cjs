@@ -50,12 +50,15 @@ const model = (() => {
     for (let i = 0; i < RUNS; i += 1) {
       app = launch()
       await app.ready()
+      // The startup splash is over everything until it has gone: what a person sees. Looked for every 16 ms from here.
+      const gone = app.js(`new Promise((r) => { const look = () => document.querySelector('.startup-splash, .rd-splash') === null && performance.getEntriesByName('one:floor').length > 0 ? r(performance.now()) : setTimeout(look, 16); look() })`)
       if (!(await R.waitUntil(() => app.js(`performance.getEntriesByName('one:floor').length > 0`), 30000, 100))) throw new Error('the floor never showed its rooms')
       const t = await app.js(`(() => { const p = performance.getEntriesByName('first-paint')[0]?.startTime ?? null, f = performance.getEntriesByName('one:floor')[0].startTime; return { window: p, floor: f, cards: document.querySelectorAll('.one-floor__card').length, panels: document.querySelectorAll('.panel').length } })()`)
       if (t.window === null || t.cards !== ROOMS) throw new Error(`nothing to measure: ${JSON.stringify(t)}`)
+      const seen = await gone
       all.push(t.floor - t.window)
       if (process.argv.includes('--why')) console.log(JSON.stringify(await app.js(`[...performance.getEntriesByType('resource').map((r) => r.name.split('/').pop().slice(0, 28) + ' ' + Math.round(r.startTime) + '-' + Math.round(r.responseEnd)), ...performance.getEntriesByType('mark').map((m) => 'mark ' + m.name + ' ' + Math.round(m.startTime))]`), null, 1))
-      console.log(`open ${i + 1}: window ${Math.round(t.window)} ms, floor ${Math.round(t.floor)} ms, so ${Math.round(t.floor - t.window)} ms after it (${t.cards} rooms, ${t.panels} panels)`)
+      console.log(`open ${i + 1}: window ${Math.round(t.window)} ms, floor ${Math.round(t.floor)} ms, so ${Math.round(t.floor - t.window)} ms after it, and seen at ${Math.round(seen)} (${t.cards} rooms, ${t.panels} panels)`)
       await app.quit()
     }
     const middle = [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)]
