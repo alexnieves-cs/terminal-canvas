@@ -20,7 +20,7 @@
 2. Press Escape and type: the letters land in the other app.
 3. The same over an app in full screen, and with a second display.
 4. Start something, close the window. The panel says once that the rooms go on. Leave it ten minutes: the room has moved on.
-5. Click the menu bar item twice: the panel opens and goes.
+5. Click the menu bar item twice: the panel opens and goes. Open it and click in another app: it goes.
 6. Click the Dock icon: the window is back. ⌘Q quits with the window hidden.
 7. The mark in the menu bar reads well in light, dark and over a busy wallpaper. The other mouse button opens the menu.
 8. Turn notifications on, close the window with work going on, and click the one that comes: the window is back.

@@ -39,6 +39,8 @@ async function run(v) {
   ok('one-voice.open.4 the window is as tall as what is in it', Math.abs(at.height - tall) <= 1 && at.width === 560, say({ at, tall }))
   await v.tray()
   ok('one-voice.open.5 a second click puts it away', await until(async () => !(await shown('panel'))), say(await v.windows()))
+  await sleep(500); await v.tray(); await until(async () => (await v.windows()).panel.focused); await v.inApp('(w) => w.focus()')
+  ok('one-voice.open.6 and so does a click somewhere else', await until(async () => !(await shown('panel'))), say(await v.windows()))
   await v.folder()
 
   // ── A sentence becomes a room, from the panel ──
@@ -84,7 +86,7 @@ async function run(v) {
   ok('one-voice.stay.1 closing the window hides it while a room goes on, and the panel says so', await until(async () => !(await shown('app')) && await shown('panel')) && await has(p, 'your rooms go on working'), say(await v.windows()))
   await shot(p, 'panel-stayed')
   // macOS says what happened up to 50 ms late. Said on purpose here: that the window was shown, and that the panel lost the keyboard it had before.
-  await v.inApp(`(w, e) => { w.emit('show'); e.BrowserWindow.getAllWindows().find((x) => x !== w).emit('blur') }`); await sleep(400)
+  await v.inApp(`(w, e) => { w.emit('show'); w.emit('restore'); e.BrowserWindow.getAllWindows().find((x) => x !== w).emit('blur') }`); await sleep(400)
   ok('one-voice.stay.11 late word about the time before does not put that away', await shown('panel') && (await words(p)).includes('your rooms go on working') && !(await shown('app')), say(await v.windows()))
   // Hidden while it draws, a page Chromium knows is hidden can stop until it is shown again, and every room with it.
   const goes = await Promise.race([v.js(page), sleep(8000).then(() => null)])
@@ -97,12 +99,16 @@ async function run(v) {
   await v.tray()
   await sleep(300); if (!await shown('panel')) await v.tray()
   ok('one-voice.stay.3 the panel works on with the window hidden', await p.js(`window.quick.hello().then((s) => s.app === 'here' && s.view.rooms.length === 1)`), await words(p))
+  const where = await p.js(`window.quick.hello().then((s) => s.view.folder)`)
+  ok('one-voice.say.4 with an agent at work in a copy of its own, the next sentence still goes to the repository', where?.path === v.repo, say(where))
   await p.js(`document.querySelector('.quick__rooms button, .quick__waits button').click()`)
   ok('one-voice.stay.4 opening something brings the window back at that place, and the panel goes', await until(async () => (await shown('app')) && !(await shown('panel'))), say({ ...(await v.windows()), words: await words(p) }))
   await close(); await sleep(1500)
   ok('one-voice.stay.5 the second time it says nothing', !(await shown('app')) && !(await shown('panel')), say(await v.windows()))
   await v.main.js(`require('electron').app.emit('activate')`)
   ok('one-voice.stay.6 the Dock brings it back', await until(() => shown('app')) && await until(() => v.js('!document.hidden')), say(await v.windows()))
+  await v.inApp("(w) => { w.emit('hide'); w.emit('minimize') }"); await sleep(400)
+  ok('one-voice.stay.12 late word that it was hidden does not stop the window you are looking at', (await v.js('!document.hidden')) && await v.inApp('(w) => w.webContents.getBackgroundThrottling()'), say(await v.windows()))
 
   if (mac) {
     // Elsewhere the app ends with its window.
@@ -118,7 +124,9 @@ async function run(v) {
     const t = Date.now(), carried = await p.js(`window.quick.ask({ kind: 'go', place: { level: 'floor' } })`)
     ok('one-voice.stay.10 an ask made with the panel away is still carried', carried.ok && Date.now() - t < 8000 && await until(() => shown('app')), say({ carried, ms: Date.now() - t }))
   } else {
-    await v.main.js(`require('electron').app.hide()`); await sleep(1000); await v.tray(); await sleep(800)
+    await v.main.js(`require('electron').app.hide()`); await sleep(1000)
+    ok('one-voice.hid.2 hidden by ⌘H it goes on at full speed too', (await v.inApp('(w) => w.webContents.getBackgroundThrottling()')) === false && await v.js('document.hidden'), say(await v.windows()))
+    await v.tray(); await sleep(800)
     ok('one-voice.hid.1 with the app hidden by ⌘H the panel still opens', (await shown('panel')) && await p.js(`document.visibilityState === 'visible'`), say(await v.windows()))
     await p.js(`window.quick.close()`); await v.main.js(`require('electron').app.show()`); await sleep(500)
   }

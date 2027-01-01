@@ -191,9 +191,9 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     const back = (): void => { if (!window.isVisible()) return; unseen(window, false); if (stayed) { unsay(); hide() } }
     window.on('show', back)
     window.on('focus', back)
-    window.on('restore', () => unseen(window, false))
+    window.on('restore', back)
     // By ⌘H and by the yellow button too.
-    const gone = (): void => { if (oneZoomOpen(deps.settings)) unseen(window, true) }
+    const gone = (): void => { if (oneZoomOpen(deps.settings) && (!window.isVisible() || window.isMinimized())) unseen(window, true) }
     window.on('hide', gone)
     window.on('minimize', gone)
   }

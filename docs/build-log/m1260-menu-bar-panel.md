@@ -42,4 +42,6 @@ Checks: `verify-one-voice.cjs` (no window: the bridge, what may cross, the place
 - App Nap was not measured. By hand on a Mac: the steps are in `docs/eight/state/YV.md`.
 - macOS says that a window was shown 20 to 50 ms after it was. Said of a window closed again by then, that put the note about the rooms away and
   let Chromium freeze the hidden page, with every room in it. Seen once on the Mac runner as the note going too soon; forced in `stay.11`. What sent
-  it that one time was not caught: 48 closes with every event written down all went right. A word about a window that is not on screen now counts for nothing.
+  it that one time was not caught: 48 closes with every event written down all went right. A word about the window now counts only when it is true of the window as it is: shown, restored, hidden and minimised alike.
+- The repository offered is the one work was last begun in, and the likely one only before that. With an agent at work most of the canvas is in its own
+  copy, and the panel offered that copy: the next sentence would have built on what the agent had not finished (`say.4`). The prompt bar's guess can still do it.

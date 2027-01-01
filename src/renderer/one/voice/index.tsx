@@ -46,9 +46,7 @@ export default VoicePart
 function Watched({ engine, onView }: { engine: OneEngine; onView: (view: QuickView | null) => void }): null {
   const { rooms: floor, outside } = useFloor(engine)
   const desk = useDesk(deskFor(engine))
-  // The prompt bar's own order: where most of the canvas is, then where work was last begun.
-  const guess = useLikelyFolder(engine, true)
-  const folder = guess ?? desk.folder
+  const folder = useRepository(engine, desk.folder)
   const look = useLook()
   const view = useMemo(() => quickView({ floor, outside, desk, folder, ...look, titleOf: (id) => engine.workItems.find((w) => w.id === id)?.title }), [floor, outside, desk, folder, look, engine.workItems])
   const key = JSON.stringify(view)
@@ -57,6 +55,22 @@ function Watched({ engine, onView }: { engine: OneEngine; onView: (view: QuickVi
   useEffect(() => { onView(latest.current) }, [key, onView])
   useEffect(() => () => onView(null), [onView])
   return null
+}
+
+/**
+ * Where work was last begun, else where most of the canvas is. In that order: once agents are at work most of the canvas
+ * is in their own copies, and a sentence sent into one of those would build on what another agent has not finished.
+ */
+function useRepository(engine: OneEngine, known: string | undefined): string | undefined {
+  const guess = useLikelyFolder(engine, known === undefined)
+  const [of, setOf] = useState<{ guess: string; root: string }>()
+  useEffect(() => {
+    if (guess === undefined) return undefined
+    let gone = false
+    void window.canvas.worktree.list().catch(() => []).then((all) => { if (!gone) setOf({ guess, root: all.find((w) => w.path === guess)?.root ?? guess }) })
+    return () => { gone = true }
+  }, [guess])
+  return known ?? (of?.guess === guess ? of?.root : undefined)
 }
 
 function useLook(): { theme: 'light' | 'dark'; contrast: boolean } {
